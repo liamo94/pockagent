@@ -40,12 +40,15 @@ export function ShortcutRecorder({
           setRecording(false)
         }
       }}
+      // None set is an empty slot, dashed with a quiet "Set…", so set keys stand out (12.20).
+      aria-label={recording || value ? undefined : 'No shortcut. Set one'}
       className={cn(
-        'min-w-28 rounded-md border bg-card px-2.5 py-1 text-center font-mono text-xs',
+        'min-w-28 rounded-md border bg-card px-2.5 py-1 text-center text-xs tracking-wide',
+        !value && !recording && 'border-dashed bg-transparent text-muted-foreground',
         recording && 'border-brand text-brand',
       )}
     >
-      {recording ? 'Press keys…' : value ? `${formatShortcut(value)}${to ? `–${formatShortcut(to)}` : ''}` : 'None'}
+      {recording ? 'Press keys…' : value ? `${formatShortcut(value)}${to ? `–${formatShortcut(to)}` : ''}` : 'Set…'}
     </button>
   )
 }

@@ -3334,6 +3334,30 @@ all.
   - **A saved prompt:** its text, model, own system prompt, reply shape and files. **A persona:**
     its system prompt, model and thinking.
   - Not settings or commands: their rows say enough.
+- **Settings in pages** (12.20, Liam's choices, all as recommended). Settings was one scroll of 21
+  sections; now it's ten pages, one at a time, like System Settings (`shared/settings-pages.ts`):
+  Providers; Chat (with saved prompts, personas and memory); Projects (with tags and the vault);
+  Appearance; Shortcuts; Tools (with MCP servers, skills and plugins); Audio; Usage; Privacy (with
+  Data); General (with Developer).
+  - **Finding a page:** in the expanded window they're listed on the left, ↑ and ↓ moving between
+    them; in the small window a menu at the top picks one. Not ⌘[ and ⌘], which are Back and
+    Forward through chats. Settings opens on the page it was last on until pockagent quits; ⌘K's
+    jump to a setting, Add key, a saved prompt's or a project's editor open their own page. A
+    `Section` draws itself only on its page, so the sections and ⌘K's names for them are as they
+    were.
+  - **Hints are two lines at most** in the small window, rewritten rather than hidden. The detail
+    that went is in these decisions.
+  - **Tools for people:** each of pockagent's tools has a plain name and a line (`forPeople` on its
+    definition: "Read web pages", "Run your shortcuts"); the model's name for it is the row's
+    tooltip and the tool log's. Each switch says what it does: "Asks first; on, it doesn't".
+  - **The recovery code,** until it's saved, is an amber card at the top of Privacy: "Save your
+    recovery code: without it, a new Mac can't read your chats".
+  - **The rows that didn't fit** (Review 1): Add another key sits just under what's connected; MCP
+    servers, Skills and Plugins say what they are and offer Add in their heading rather than a
+    first row that repeated the title; Skills has a search and a count past six; Backups' Choose…
+    sits beside its hint while backups are off; Quick answers' model and thinking are a row each;
+    the spending limit says "None" only in its field; and shortcut keys use the UI's font, an unset
+    one a dashed "Set…" slot.
 - **Every setting in ⌘K** (8.15f, `shared/setting-entries.ts`, `palette/settings-page.tsx`). Liam's
   choices, all as recommended:
   - **Typing a setting's name or a word about it** ("cache", "wrap", "dark") lists it under
@@ -4113,7 +4137,7 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     the welcome and its steps and the unlock screen (from an empty folder and a copy without
     `database.key`; 168 before 12.16 added the steps), chat
     states, ⌘K, a dialog, a toast, Usage, the inspector, the tool log, quick answer and each
-    Settings section. `scorecard.mjs <site> <round>=<out> …` builds the page to publish. A
+    Settings section (each opened on its page since 12.20). `scorecard.mjs <site> <round>=<out> …` builds the page to publish. A
     round given without a folder shows the screenshots already in `<site>/<round>/`; since a
     publish keeps the files it isn't sent, empty `.jpg` files with a published round's names are
     enough to keep its screenshots without uploading them again. Until Review 2, each Settings

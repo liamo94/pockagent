@@ -13,6 +13,34 @@ mkdirSync(out, { recursive: true })
 const ids = JSON.parse(readFileSync(join(dataDir, 'screenshot-chats.json'), 'utf8'))
 const THEMES = ['light', 'dark']
 
+/**
+ * Settings' sections, each with its page (shared/settings-pages.ts), in the order their shots are
+ * numbered: the scorecard groups them by number (scorecard.mjs).
+ */
+const SETTINGS_SECTIONS = [
+  ['Providers', 'providers'],
+  ['Chat', 'chat'],
+  ['Memory', 'chat'],
+  ['Personas', 'chat'],
+  ['Projects', 'projects'],
+  ['Tags', 'projects'],
+  ['Vault', 'projects'],
+  ['Saved prompts', 'chat'],
+  ['Audio', 'audio'],
+  ['Usage', 'usage'],
+  ['Shortcuts anywhere', 'shortcuts'],
+  ['Shortcuts in pockagent', 'shortcuts'],
+  ['Appearance', 'appearance'],
+  ['Tools', 'tools'],
+  ['MCP servers', 'tools'],
+  ['Skills', 'tools'],
+  ['Plugins', 'tools'],
+  ['Privacy', 'privacy'],
+  ['Data', 'privacy'],
+  ['General', 'general'],
+  ['Developer', 'general'],
+]
+
 let tag = ''
 async function shot(page, name) {
   const file = `${tag}--${name}`
@@ -194,10 +222,15 @@ async function everyPage() {
 
       await run(page, 'open-settings')
       await wait(800)
-      const sections = await page.evaluate(() =>
-        [...document.querySelectorAll('[data-section]')].map((s) => s.dataset.section),
-      )
-      for (const [i, section] of sections.entries()) {
+      for (const [i, [section, settingsPage]] of SETTINGS_SECTIONS.entries()) {
+        // Settings shows a page at a time (12.20): the list on the left, or the menu at the top.
+        if (expanded) await page.locator(`[data-settings-page="${settingsPage}"]`).click()
+        else {
+          await page.getByRole('button', { name: /^Settings page/ }).click()
+          await page.getByRole('menuitemradio', { name: new RegExp(`^${settingsPage}$`, 'i') }).click()
+        }
+        await page.mouse.move(5, 5)
+        await wait(250)
         await page.evaluate(
           // Only Settings' own list: scrolling every ancestor shifted the whole window up, hiding the title bar.
           (s) =>

@@ -1,5 +1,19 @@
-import { MinusIcon, PlusIcon } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import {
+  AudioLinesIcon,
+  ChartColumnIcon,
+  FolderKanbanIcon,
+  KeyboardIcon,
+  KeyRoundIcon,
+  LockIcon,
+  MessageSquareIcon,
+  MinusIcon,
+  PaletteIcon,
+  PlusIcon,
+  Settings2Icon,
+  TriangleAlertIcon,
+  WrenchIcon,
+} from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import { isExtraKey } from '@shared/accounts'
@@ -23,6 +37,7 @@ import {
   type KeepChats,
 } from '@shared/settings'
 import { settingEntry } from '@shared/setting-entries'
+import { SETTINGS_PAGES, type SettingsPageId } from '@shared/settings-pages'
 import { THINKING_LEVELS, thinkingName } from '@shared/reasoning'
 import { chatNumberPrefix, chatNumberShortcuts, shortcutClash } from '@shared/shortcuts'
 import type {
@@ -70,9 +85,10 @@ import { Textarea } from '@/components/ui/textarea'
 import { api, reportErrors } from '@/lib/api'
 import { runCommand } from '@/lib/commands'
 import { formatShortcut, formatTokens, modelName, sameModel, timeAgo } from '@/lib/format'
-import { listOf } from '@shared/format'
+import { listOr } from '@shared/format'
 import { useSecretsBeforeSave } from '@/lib/secrets'
 import { useRecording, useStore } from '@/lib/store'
+import { cn } from '@/lib/utils'
 import { AddKeyForm } from './AddKeyForm'
 import { AddLoginForm } from './AddLoginForm'
 import { KeyRow } from './KeyRow'
@@ -193,10 +209,7 @@ function KeepChatsRow({ keep, onChange }: { keep: KeepChats; onChange: (keep: Ke
   }
   const chats = (n: number): string => `${n} ${n === 1 ? 'chat' : 'chats'}`
   return (
-    <Row
-      label="Keep chats"
-      hint="Erase chats for good once they’ve had no message for this long, with their attachments. Pinned chats stay. Chats you delete are erased within a day too, rather than after 30 days."
-    >
+    <Row label="Keep chats" hint="Erases chats with no message for this long. Pinned ones stay">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <MenuButton>{KEEP_CHATS_NAMES[keep]}</MenuButton>
@@ -270,7 +283,7 @@ function AudioRows({ settings, update }: { settings: Settings; update: (patch: P
         label="Transcribe audio with"
         hint={
           settings.transcriber === 'mac'
-            ? 'Free and private: audio you attach is transcribed on this Mac. Ogg and WebM go to OpenAI, with a key'
+            ? 'Free and private on this Mac. Ogg and WebM go to OpenAI'
             : 'OpenAI’s gpt-transcribe, $0.0045 a minute. It hears the language itself. Without a key, this Mac does it'
         }
       >
@@ -293,10 +306,7 @@ function AudioRows({ settings, update }: { settings: Settings; update: (patch: P
         </DropdownMenu>
       </Row>
       {settings.transcriber === 'mac' && languages && languages.languages.length > 0 && (
-        <Row
-          label="Language"
-          hint="The language this Mac listens for. One it hasn’t used before downloads from Apple, once"
-        >
+        <Row label="Language" hint="The language this Mac listens for">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <MenuButton>{nameOf(chosen ?? languages.current)}</MenuButton>
@@ -328,21 +338,38 @@ function AudioRows({ settings, update }: { settings: Settings; update: (patch: P
  * it once, since without it a new Mac can't read your chats.
  */
 function RecoveryCodeRow() {
-  const saved = useRecoveryCodeSaved()
   const show = useStore((s) => s.setRecoveryCodeOpen)
   return (
-    <Row
-      label="Recovery code"
-      hint={
-        saved === false
-          ? 'Not saved yet. Your chats can only be read with it on a new Mac, or if the Keychain loses their key'
-          : 'Unlocks your chats on a new Mac, or if the Keychain loses their key'
-      }
-    >
+    <Row label="Recovery code" hint="Unlocks your chats on a new Mac, or if the Keychain loses their key">
       <Button size="md" variant="outline" onClick={() => show('show')}>
         Show…
       </Button>
     </Row>
+  )
+}
+
+/**
+ * Until the recovery code is saved (12.20), the top of Privacy says so in amber: without it, a new
+ * Mac can't read your chats. Once shown or copied, only its row is left.
+ */
+function RecoveryWarning() {
+  const saved = useRecoveryCodeSaved()
+  const show = useStore((s) => s.setRecoveryCodeOpen)
+  if (saved !== false) return null
+  return (
+    <div
+      role="note"
+      className="flex items-center gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-3"
+    >
+      <TriangleAlertIcon className="size-4 shrink-0 text-amber-700 dark:text-amber-400" />
+      <div className="min-w-0 flex-1">
+        <div className="font-medium">Save your recovery code</div>
+        <div className="text-xs text-muted-foreground">Without it, a new Mac can’t read your chats</div>
+      </div>
+      <Button size="md" variant="outline" onClick={() => show('show')}>
+        Show code…
+      </Button>
+    </div>
   )
 }
 
@@ -378,11 +405,12 @@ function BackupsRow() {
   return (
     <Row
       label="Backups"
-      below
+      // Off, it's one button, beside its hint like every other row's (12.20).
+      below={!!folder}
       hint={
         folder
           ? `${shortPath(folder, home)}. Once a day, the newest 7 kept, still encrypted: another Mac needs your recovery code. Not your API keys. ${last ? `Last backed up ${timeAgo(last.madeAt).toLowerCase()}` : 'None yet'}`
-          : 'Off. Choose a folder, iCloud Drive say, and your chats and settings are copied there once a day, the newest 7 kept'
+          : 'Off. Choose a folder, iCloud Drive say, for a copy each day'
       }
     >
       <div className="flex shrink-0 gap-2">
@@ -427,10 +455,7 @@ function DeleteAllRow() {
   const chats = useStore((s) => s.chats).filter((c) => !c.temporary && !c.deletedAt)
   if (chats.length === 0) return null
   return (
-    <Row
-      label="Delete all chats"
-      hint="Archived and pinned ones too, with Undo. Saved prompts, personas, projects and memory stay"
-    >
+    <Row label="Delete all chats" hint="Archived and pinned too, with Undo. Prompts and personas stay">
       <ConfirmButton
         label="Delete all…"
         confirm={`Delete all ${chats.length} chat${chats.length === 1 ? '' : 's'}?`}
@@ -442,6 +467,7 @@ function DeleteAllRow() {
 
 export function SettingsView() {
   const settings = useStore((s) => s.settings)
+  const page = useStore((s) => s.settingsPage)
   // Opened from ⌘K at a setting (8.15f): scrolled to its row, or its section, and highlighted.
   const settingToShow = useStore((s) => s.settingToShow)
   useEffect(() => {
@@ -507,529 +533,494 @@ export function SettingsView() {
   const localToConnect = providers.filter((p): p is LocalProviderInfo => p.auth === 'local' && !p.connected)
 
   return (
-    <div className="flex-1 overflow-y-auto">
-      <div className="mx-auto flex max-w-xl flex-col gap-6 p-4">
-        <BackToChat />
-
-        <Section title="Providers">
-          {withKeys.map((p) =>
-            p.auth === 'local' ? (
-              <LocalProviderRow key={p.id} provider={p} />
-            ) : p.auth === 'api-key' || p.logins ? (
-              <KeyRow key={p.id} provider={p} />
-            ) : (
-              <Row
-                key={p.id}
-                label={p.name}
-                icon={<ProviderLogo logo={p.logo} className="size-4" />}
-                hint={`${p.status} · ${p.models.length} models`}
-              >
-                <ConfirmButton
-                  label="Disconnect"
-                  confirm="Disconnect?"
-                  onConfirm={() => void api.providers.disconnect(p.id)}
-                />
-              </Row>
-            ),
-          )}
-          {loginKinds.map((p) =>
-            addingLogin === p.id ? (
-              <div key={p.id} className="px-3.5 py-3">
-                <AddLoginForm provider={p} onDone={() => setAddingLogin(null)} />
-              </div>
-            ) : (
-              <Row key={p.id} label={`Add another ${p.kindName} login`} hint="A second Claude account, like a work one">
-                <Button size="md" variant="outline" onClick={() => setAddingLogin(p.id)}>
-                  Add login
-                </Button>
-              </Row>
-            ),
-          )}
-          {cliToConnect.map((p) => (
-            <div key={p.id} className="px-3.5 py-3">
-              <p className="mb-1 flex items-center gap-2.5 font-medium">
-                <ProviderLogo logo={p.logo} className="size-4" />
-                {p.name}
-              </p>
-              <ConnectCliProvider provider={p} />
-            </div>
-          ))}
-          {localToConnect.map((p) => (
-            <div key={p.id} className="px-3.5 py-3">
-              <p className="mb-1 flex items-center gap-2.5 font-medium">
-                <ProviderLogo logo={p.logo} className="size-4" />
-                {p.name}
-              </p>
-              <ConnectLocalProvider provider={p} />
-            </div>
-          ))}
-          {keyKinds.length > 0 &&
-            (adding || withKeys.length === 0 ? (
-              <div className="px-3.5 py-3">
-                <AddKeyForm providers={keyKinds} onAdded={() => setAdding(false)} />
-              </div>
-            ) : (
-              <Row
-                label="Add another key"
-                hint={
-                  withoutKeys.length > 0
-                    ? `Unlocks ${listOf(withoutKeys.map((p) => p.name))} models, or adds a second key, like a work one`
-                    : 'A second key for a provider, like a work one'
-                }
-              >
-                <Button size="md" variant="outline" onClick={() => setAdding(true)}>
-                  Add key
-                </Button>
-              </Row>
-            ))}
-        </Section>
-
-        <Section title="Chat">
-          <Row label="Default model" hint="New chats start with this">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <MenuButton disabled={withKeys.length === 0}>{modelName(models, defaultModel)}</MenuButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="max-h-[50vh] w-80 overflow-y-auto">
-                {withKeys.map((p) => (
-                  <div key={p.id}>
-                    <DropdownMenuLabel className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <ProviderLogo logo={p.logo} className="size-3" />
-                      {p.name}
-                    </DropdownMenuLabel>
-                    {p.models.map((m) => (
-                      <DropdownMenuItem
-                        key={m.modelId}
-                        onSelect={() => update({ defaultModel: { providerId: m.providerId, modelId: m.modelId } })}
-                      >
-                        <ModelRow model={m} selected={sameModel(m, defaultModel)} />
-                      </DropdownMenuItem>
-                    ))}
-                  </div>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </Row>
-          <Row label="Persona" hint="New chats start with its system prompt, model and thinking">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <MenuButton disabled={personas.length === 0}>
-                  {findPersona(personas, settings.newChatPersona)?.name ?? 'None'}
-                </MenuButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="max-h-[50vh] overflow-y-auto">
-                <DropdownMenuRadioGroup
-                  value={findPersona(personas, settings.newChatPersona)?.id ?? ''}
-                  onValueChange={(id) => update({ newChatPersona: id || null })}
-                >
-                  <DropdownMenuRadioItem value="">None</DropdownMenuRadioItem>
-                  {personas.map((p) => (
-                    <DropdownMenuRadioItem key={p.id} value={p.id}>
-                      {p.name}
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </Row>
-          <Row label="Thinking" hint="New chats start with this, for models that can think">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <MenuButton>{thinkingName(settings.newChatThinking)}</MenuButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuRadioGroup
-                  value={settings.newChatThinking}
-                  onValueChange={(level) => update({ newChatThinking: level as ReasoningLevel })}
-                >
-                  {THINKING_LEVELS.map((level) => (
-                    <DropdownMenuRadioItem key={level} value={level}>
-                      {thinkingName(level)}
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </Row>
-          <Row
-            label="Prompt cache"
-            hint="How long Anthropic keeps a chat to read again for less. An hour costs more to write (2× input, not 1.25×), but a reply after a longer pause doesn’t write the whole chat again."
-          >
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <MenuButton>{CACHE_TTL_NAMES[settings.cacheTtl]}</MenuButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuRadioGroup
-                  value={settings.cacheTtl}
-                  onValueChange={(ttl) => update({ cacheTtl: ttl as CacheTtl })}
-                >
-                  {CACHE_TTLS.map((ttl) => (
-                    <DropdownMenuRadioItem key={ttl} value={ttl}>
-                      {CACHE_TTL_NAMES[ttl]}
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </Row>
-          <Row
-            label="Quick answers"
-            hint={`The model and thinking for ⌃⌥Q, ⌃⌥S and ⌃⌥A. Off keeps them quick.${screenshotSwap}`}
-          >
-            <div className="flex flex-wrap justify-end gap-1.5">
-              <PromptModel
-                value={settings.quickModel}
-                onChange={(quickModel) => update({ quickModel })}
-                none="Same as new chats"
-              />
-              <ThinkingChoice
-                value={settings.quickThinking}
-                onChange={(quickThinking) => update({ quickThinking })}
-                none="Same as new chats"
-              />
-            </div>
-          </Row>
-          <Row
-            label="Archive chats"
-            hint="Move chats out of the list once they’ve had no message for this long, when you open pockagent. Pinned chats and ones you’re still writing in stay. Archived chats stay in search."
-          >
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <MenuButton>{ARCHIVE_CHATS_NAMES[settings.archiveChats]}</MenuButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuRadioGroup
-                  value={settings.archiveChats}
-                  onValueChange={(archive) => update({ archiveChats: archive as ArchiveChats })}
-                >
-                  {ARCHIVE_CHATS.map((archive) => (
-                    <DropdownMenuRadioItem key={archive} value={archive}>
-                      {ARCHIVE_CHATS_NAMES[archive]}
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </Row>
-          <Row label="Translate into" hint="For Translate, when you act on selected text">
-            <Input
-              key={settings.translateTo}
-              defaultValue={settings.translateTo}
-              aria-label="Translate into"
-              onBlur={(e) => e.target.value.trim() !== settings.translateTo && update({ translateTo: e.target.value })}
-              className="h-control-md w-36"
-            />
-          </Row>
-          {/* Keyed so it resets if the saved prompt changes elsewhere. */}
-          <SystemPrompt
-            key={settings.systemPrompt}
-            value={settings.systemPrompt}
-            onSave={(systemPrompt) => update({ systemPrompt })}
-          />
-        </Section>
-
-        <MemorySettings />
-
-        <Personas />
-        <Projects />
-        <TagsSettings />
-        <VaultSettings />
-
-        <SavedPrompts />
-
-        <Section title="Audio">
-          <AudioRows settings={settings} update={update} />
-          <Row
-            label="Read replies to what you say"
-            hint="A reply to a message you spoke is read aloud in the Mac's voice (System Settings → Accessibility → Spoken Content). Every reply has Read aloud either way"
-          >
-            <Switch
-              checked={settings.readSpokenReplies}
-              onCheckedChange={(readSpokenReplies) => update({ readSpokenReplies })}
-            />
-          </Row>
-        </Section>
-
-        <Section title="Usage">
-          <MonthUsage />
-          <SpendingLimitRow />
-        </Section>
-
-        <Section title="Shortcuts anywhere">
-          {GLOBAL_COMMANDS.map((command) => (
-            <Row key={command.id} label={command.title}>
-              <ShortcutRecorder
-                value={settings.shortcuts[command.id] ?? ''}
-                onChange={(keys) => setShortcut('shortcuts', command.id, keys)}
+    <SettingsPages>
+      <Section title="Providers">
+        {withKeys.map((p) =>
+          p.auth === 'local' ? (
+            <LocalProviderRow key={p.id} provider={p} />
+          ) : p.auth === 'api-key' || p.logins ? (
+            <KeyRow key={p.id} provider={p} />
+          ) : (
+            <Row
+              key={p.id}
+              label={p.name}
+              icon={<ProviderLogo logo={p.logo} className="size-4" />}
+              hint={`${p.status} · ${p.models.length} models`}
+            >
+              <ConfirmButton
+                label="Disconnect"
+                confirm="Disconnect?"
+                onConfirm={() => void api.providers.disconnect(p.id)}
               />
             </Row>
-          ))}
-        </Section>
-
-        <Section title="Shortcuts in pockagent">
-          {COMMANDS.filter((command) => !('inWindow' in command)).map((command) =>
-            command.id === 'go-to-chat-1' && chatPrefix !== null ? (
-              <Row key={command.id} label="Go to chat 1–9">
-                <ShortcutRecorder
-                  value={chatPrefix && `${chatPrefix}1`}
-                  to={chatPrefix && `${chatPrefix}9`}
-                  inWindow
-                  onChange={setChatNumbers}
-                />
-              </Row>
-            ) : command.id.startsWith('go-to-chat-') && chatPrefix !== null ? null : (
-              <Row key={command.id} label={command.title}>
-                <ShortcutRecorder
-                  value={settings.windowShortcuts[command.id] ?? ''}
-                  inWindow
-                  onChange={(keys) =>
-                    // While the nine don't follow on, keys for chat 1 that end in 1 (⌃1) join them up again.
-                    command.id === 'go-to-chat-1' && keys.endsWith('+1')
-                      ? setChatNumbers(keys)
-                      : setShortcut('windowShortcuts', command.id, keys)
-                  }
-                />
-              </Row>
-            ),
-          )}
-        </Section>
-
-        <Section title="Appearance">
-          <Row label="Appearance">
-            <Segmented<Appearance>
-              label="Appearance"
-              options={[
-                { value: 'system', label: 'System' },
-                { value: 'light', label: 'Light' },
-                { value: 'dark', label: 'Dark' },
-              ]}
-              value={settings.appearance}
-              onChange={(appearance) => update({ appearance })}
-            />
-          </Row>
-          <Row label="Theme" hint="pockagent's black and red, or Mangle's teal">
-            <Segmented<Theme>
-              label="Theme"
-              options={[
-                { value: 'pockagent', label: 'pockagent' },
-                { value: 'mangle', label: 'Mangle' },
-              ]}
-              value={settings.theme}
-              onChange={(theme) => update({ theme })}
-            />
-          </Row>
-          <Row label="Text size" hint="⌘+ and ⌘− anywhere in the window, ⌘0 back to 100%">
-            <TextSizeStepper value={settings.textSize} onChange={(textSize) => update({ textSize })} />
-          </Row>
-          <Row label="Message font" hint="For messages and what you type. Code stays monospaced">
-            <Segmented<MessageFont>
-              label="Message font"
-              options={Object.entries(MESSAGE_FONT_NAMES).map(([value, label]) => ({
-                value: value as MessageFont,
-                label,
-              }))}
-              value={settings.messageFont}
-              onChange={(messageFont) => update({ messageFont })}
-            />
-          </Row>
-          <Row label="Density" hint="Compact fits more rows in the sidebar, Settings and ⌘K, and between messages">
-            <Segmented<Density>
-              label="Density"
-              options={Object.entries(DENSITY_NAMES).map(([value, label]) => ({ value: value as Density, label }))}
-              value={settings.density}
-              onChange={(density) => update({ density })}
-            />
-          </Row>
-          <Row label="Window opens" hint="Where a shortcut opens it. The menu bar icon always opens it under itself">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <MenuButton>{WINDOW_OPENS_NAMES[settings.windowOpens]}</MenuButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuRadioGroup
-                  value={settings.windowOpens}
-                  onValueChange={(windowOpens) => update({ windowOpens: windowOpens as WindowOpens })}
-                >
-                  {Object.entries(WINDOW_OPENS_NAMES).map(([id, name]) => (
-                    <DropdownMenuRadioItem key={id} value={id}>
-                      {name}
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </Row>
-          <Row label="Wrap long lines in code" hint="Or press Wrap on any code block that scrolls sideways">
-            <Switch checked={settings.wrapCode} onCheckedChange={(wrapCode) => update({ wrapCode })} />
-          </Row>
-        </Section>
-
-        <ToolSettings settings={settings} update={update} />
-        <McpSettings settings={settings} update={update} />
-        <SkillSettings />
-        <PluginSettings />
-
-        <Section title="Privacy">
-          <Row
-            label="Local only"
-            hint="Only models on this Mac or your network (Ollama, LM Studio, Apple Intelligence), and nothing sent over the internet: no other providers, prices, web pages or OpenAI transcription. ⌘K turns it on and off too"
-          >
-            <Switch checked={settings.localOnly} onCheckedChange={(localOnly) => update({ localOnly })} />
-          </Row>
-          <Row
-            label="Check for secrets"
-            hint="API keys, tokens, passwords and private keys in what you send, and in pins, memory, system prompts and personas. Sending or saving stops once to offer masking them"
-          >
-            <Switch checked={settings.checkSecrets} onCheckedChange={(checkSecrets) => update({ checkSecrets })} />
-          </Row>
-          <KeepChatsRow keep={settings.keepChats} onChange={(keepChats) => update({ keepChats })} />
-          <Row
-            label="Clipboard history"
-            hint="Keeps what you copy, text and images, the newest 100 for a week, encrypted with your chats, for ⌘K → Clipboard history. Not what password managers mark as secret, nor what pockagent copies. Only you see it; turning it off clears it"
-          >
-            <div className="flex items-center gap-2">
-              {settings.clipboardHistory && (
-                <ConfirmButton
-                  label="Clear"
-                  confirm="Clear clipboard history?"
-                  onConfirm={() =>
-                    reportErrors(api.clipboard.clearHistory().then(() => toast('Clipboard history cleared.')))
-                  }
-                />
-              )}
-              <Switch
-                checked={settings.clipboardHistory}
-                onCheckedChange={(clipboardHistory) => update({ clipboardHistory })}
-              />
+          ),
+        )}
+        {/* The main way to add Anthropic, OpenAI or Gemini, so just under what's connected (12.20). */}
+        {keyKinds.length > 0 &&
+          (adding || withKeys.length === 0 ? (
+            <div className="px-3.5 py-3">
+              <AddKeyForm providers={keyKinds} onAdded={() => setAdding(false)} />
             </div>
-          </Row>
-          <RecoveryCodeRow />
-          <CommandFolders />
-        </Section>
+          ) : (
+            <Row
+              label="Add another key"
+              hint={
+                withoutKeys.length > 0
+                  ? `${listOr(withoutKeys.map((p) => p.name))}, or a second key for one`
+                  : 'A second key for a provider, like a work one'
+              }
+            >
+              <Button size="md" variant="outline" onClick={() => setAdding(true)}>
+                Add key
+              </Button>
+            </Row>
+          ))}
+        {loginKinds.map((p) =>
+          addingLogin === p.id ? (
+            <div key={p.id} className="px-3.5 py-3">
+              <AddLoginForm provider={p} onDone={() => setAddingLogin(null)} />
+            </div>
+          ) : (
+            <Row key={p.id} label={`Add another ${p.kindName} login`} hint="A second Claude account, like a work one">
+              <Button size="md" variant="outline" onClick={() => setAddingLogin(p.id)}>
+                Add login
+              </Button>
+            </Row>
+          ),
+        )}
+        {cliToConnect.map((p) => (
+          <div key={p.id} className="px-3.5 py-3">
+            <p className="mb-1 flex items-center gap-2.5 font-medium">
+              <ProviderLogo logo={p.logo} className="size-4" />
+              {p.name}
+            </p>
+            <ConnectCliProvider provider={p} />
+          </div>
+        ))}
+        {localToConnect.map((p) => (
+          <div key={p.id} className="px-3.5 py-3">
+            <p className="mb-1 flex items-center gap-2.5 font-medium">
+              <ProviderLogo logo={p.logo} className="size-4" />
+              {p.name}
+            </p>
+            <ConnectLocalProvider provider={p} />
+          </div>
+        ))}
+      </Section>
 
-        <Section title="Data">
-          <Row
-            label="Export everything"
-            hint="Your chats, archived ones too, with their attachments, and your saved prompts, personas, projects and memory, as one zip to keep or to import on another Mac. Not your API keys or settings. It isn’t encrypted, so keep it somewhere safe"
-          >
-            <Button
-              size="md"
-              variant="outline"
-              aria-label="Export everything…"
-              title="Export everything…"
-              onClick={exportEverything}
-            >
-              Export…
-            </Button>
-          </Row>
-          <Row
-            label="Import"
-            hint="Adds the chats and setup in a pockagent export. What’s here already stays as it is, and a chat that went on there gets its new messages"
-          >
-            <Button
-              size="md"
-              variant="outline"
-              aria-label="Import a pockagent export…"
-              title="Import a pockagent export…"
-              onClick={pickImport}
-            >
-              Import…
-            </Button>
-          </Row>
-          <BackupsRow />
-          <Row
-            label="Restore from a backup"
-            hint="Your chats and settings become a backup’s, and pockagent restarts. The ones you have now are set aside, so nothing is lost"
-          >
-            <Button
-              size="md"
-              variant="outline"
-              aria-label="Restore from a backup…"
-              title="Restore from a backup…"
-              onClick={restoreBackup}
-            >
-              Restore…
-            </Button>
-          </Row>
-          <DeleteAllRow />
-        </Section>
-
-        <Section title="General">
-          <Row
-            label="Notifications"
-            hint="When a reply finishes, or a tool waits for your answer, in a chat you aren't looking at"
-          >
-            <Switch checked={settings.notifications} onCheckedChange={(notifications) => update({ notifications })} />
-          </Row>
-          <Row label="Clipboard chip" hint="What the composer offers from your clipboard when the window opens">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <MenuButton>{CLIPBOARD_CHIP[settings.clipboardChip]}</MenuButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuRadioGroup
-                  value={settings.clipboardChip}
-                  onValueChange={(clipboardChip) => update({ clipboardChip: clipboardChip as ClipboardChip })}
-                >
-                  {CLIPBOARD_CHIP_IDS.map((id) => (
-                    <DropdownMenuRadioItem key={id} value={id}>
-                      {CLIPBOARD_CHIP[id]}
-                    </DropdownMenuRadioItem>
+      <Section title="Chat">
+        <Row label="Default model" hint="New chats start with this">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <MenuButton disabled={withKeys.length === 0}>{modelName(models, defaultModel)}</MenuButton>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="max-h-[50vh] w-80 overflow-y-auto">
+              {withKeys.map((p) => (
+                <div key={p.id}>
+                  <DropdownMenuLabel className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <ProviderLogo logo={p.logo} className="size-3" />
+                    {p.name}
+                  </DropdownMenuLabel>
+                  {p.models.map((m) => (
+                    <DropdownMenuItem
+                      key={m.modelId}
+                      onSelect={() => update({ defaultModel: { providerId: m.providerId, modelId: m.modelId } })}
+                    >
+                      <ModelRow model={m} selected={sameModel(m, defaultModel)} />
+                    </DropdownMenuItem>
                   ))}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </Row>
-          <Row
-            label="App you came from"
-            hint="What the composer offers from the app you opened pockagent from: its tab, Finder's selection, or its name"
-          >
-            <Switch
-              checked={settings.cameFromChip === 'show'}
-              onCheckedChange={(on) => update({ cameFromChip: on ? 'show' : 'off' })}
+                </div>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </Row>
+        <Row label="Persona" hint="New chats start with its system prompt, model and thinking">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <MenuButton disabled={personas.length === 0}>
+                {findPersona(personas, settings.newChatPersona)?.name ?? 'None'}
+              </MenuButton>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="max-h-[50vh] overflow-y-auto">
+              <DropdownMenuRadioGroup
+                value={findPersona(personas, settings.newChatPersona)?.id ?? ''}
+                onValueChange={(id) => update({ newChatPersona: id || null })}
+              >
+                <DropdownMenuRadioItem value="">None</DropdownMenuRadioItem>
+                {personas.map((p) => (
+                  <DropdownMenuRadioItem key={p.id} value={p.id}>
+                    {p.name}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </Row>
+        <Row label="Thinking" hint="New chats start with this, for models that can think">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <MenuButton>{thinkingName(settings.newChatThinking)}</MenuButton>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuRadioGroup
+                value={settings.newChatThinking}
+                onValueChange={(level) => update({ newChatThinking: level as ReasoningLevel })}
+              >
+                {THINKING_LEVELS.map((level) => (
+                  <DropdownMenuRadioItem key={level} value={level}>
+                    {thinkingName(level)}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </Row>
+        <Row label="Prompt cache" hint="How long Anthropic keeps a chat cheap to read again">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <MenuButton>{CACHE_TTL_NAMES[settings.cacheTtl]}</MenuButton>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuRadioGroup
+                value={settings.cacheTtl}
+                onValueChange={(ttl) => update({ cacheTtl: ttl as CacheTtl })}
+              >
+                {CACHE_TTLS.map((ttl) => (
+                  <DropdownMenuRadioItem key={ttl} value={ttl}>
+                    {CACHE_TTL_NAMES[ttl]}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </Row>
+        {/* A row each, so each menu says what it's for (12.20). */}
+        <Row label="Quick answers" hint={`The model for ⌃⌥Q, ⌃⌥S and ⌃⌥A.${screenshotSwap}`}>
+          <PromptModel
+            value={settings.quickModel}
+            onChange={(quickModel) => update({ quickModel })}
+            none="Same as new chats"
+          />
+        </Row>
+        <Row label="Quick answers’ thinking" hint="Off keeps them quick">
+          <ThinkingChoice
+            value={settings.quickThinking}
+            onChange={(quickThinking) => update({ quickThinking })}
+            none="Same as new chats"
+          />
+        </Row>
+        <Row label="Archive chats" hint="Chats with no message for this long leave the list. Pinned ones stay">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <MenuButton>{ARCHIVE_CHATS_NAMES[settings.archiveChats]}</MenuButton>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuRadioGroup
+                value={settings.archiveChats}
+                onValueChange={(archive) => update({ archiveChats: archive as ArchiveChats })}
+              >
+                {ARCHIVE_CHATS.map((archive) => (
+                  <DropdownMenuRadioItem key={archive} value={archive}>
+                    {ARCHIVE_CHATS_NAMES[archive]}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </Row>
+        <Row label="Translate into" hint="For Translate, when you act on selected text">
+          <Input
+            key={settings.translateTo}
+            defaultValue={settings.translateTo}
+            aria-label="Translate into"
+            onBlur={(e) => e.target.value.trim() !== settings.translateTo && update({ translateTo: e.target.value })}
+            className="h-control-md w-36"
+          />
+        </Row>
+        {/* Keyed so it resets if the saved prompt changes elsewhere. */}
+        <SystemPrompt
+          key={settings.systemPrompt}
+          value={settings.systemPrompt}
+          onSave={(systemPrompt) => update({ systemPrompt })}
+        />
+      </Section>
+
+      <MemorySettings />
+
+      <Personas />
+      <Projects />
+      <TagsSettings />
+      <VaultSettings />
+
+      <SavedPrompts />
+
+      <Section title="Audio">
+        <AudioRows settings={settings} update={update} />
+        <Row label="Read replies to what you say" hint="Reads the reply aloud when you asked by voice">
+          <Switch
+            checked={settings.readSpokenReplies}
+            onCheckedChange={(readSpokenReplies) => update({ readSpokenReplies })}
+          />
+        </Row>
+      </Section>
+
+      <Section title="Usage">
+        <MonthUsage />
+        <SpendingLimitRow />
+      </Section>
+
+      <Section title="Shortcuts anywhere">
+        {GLOBAL_COMMANDS.map((command) => (
+          <Row key={command.id} label={command.title}>
+            <ShortcutRecorder
+              value={settings.shortcuts[command.id] ?? ''}
+              onChange={(keys) => setShortcut('shortcuts', command.id, keys)}
             />
           </Row>
-          <Row
-            label="Suggestions in an empty chat"
-            hint="Things to ask about the page, files or what you copied, and saved prompts that fit. Written by pockagent: nothing is sent until you do"
-          >
-            <Switch checked={settings.suggestions} onCheckedChange={(suggestions) => update({ suggestions })} />
-          </Row>
-          <CommandLineRow on={settings.commandLine} onChange={(commandLine) => update({ commandLine })} />
-          <Row label="Launch at login" hint="Only applies to the installed app">
-            <Switch checked={settings.launchAtLogin} onCheckedChange={(launchAtLogin) => update({ launchAtLogin })} />
-          </Row>
-          <Row label="Editor" hint="Where “Open chat in editor” opens a chat">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <MenuButton>{EDITORS[settings.editor].name}</MenuButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuRadioGroup
-                  value={settings.editor}
-                  onValueChange={(editor) => update({ editor: editor as EditorId })}
-                >
-                  {EDITOR_IDS.map((id) => (
-                    <DropdownMenuRadioItem key={id} value={id}>
-                      {EDITORS[id].name}
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </Row>
-        </Section>
+        ))}
+      </Section>
 
-        <Section title="Developer">
-          <Row
-            label="Record requests"
-            hint="Keeps the last 50 requests to the model in memory, to see what was sent. Forgotten when you quit or turn this off."
-          >
-            <Switch checked={recording} onCheckedChange={(recordRequests) => update({ recordRequests })} />
-          </Row>
-        </Section>
+      <Section title="Shortcuts in pockagent">
+        {COMMANDS.filter((command) => !('inWindow' in command)).map((command) =>
+          command.id === 'go-to-chat-1' && chatPrefix !== null ? (
+            <Row key={command.id} label="Go to chat 1–9">
+              <ShortcutRecorder
+                value={chatPrefix && `${chatPrefix}1`}
+                to={chatPrefix && `${chatPrefix}9`}
+                inWindow
+                onChange={setChatNumbers}
+              />
+            </Row>
+          ) : command.id.startsWith('go-to-chat-') && chatPrefix !== null ? null : (
+            <Row key={command.id} label={command.title}>
+              <ShortcutRecorder
+                value={settings.windowShortcuts[command.id] ?? ''}
+                inWindow
+                onChange={(keys) =>
+                  // While the nine don't follow on, keys for chat 1 that end in 1 (⌃1) join them up again.
+                  command.id === 'go-to-chat-1' && keys.endsWith('+1')
+                    ? setChatNumbers(keys)
+                    : setShortcut('windowShortcuts', command.id, keys)
+                }
+              />
+            </Row>
+          ),
+        )}
+      </Section>
 
+      <Section title="Appearance">
+        <Row label="Appearance">
+          <Segmented<Appearance>
+            label="Appearance"
+            options={[
+              { value: 'system', label: 'System' },
+              { value: 'light', label: 'Light' },
+              { value: 'dark', label: 'Dark' },
+            ]}
+            value={settings.appearance}
+            onChange={(appearance) => update({ appearance })}
+          />
+        </Row>
+        <Row label="Theme" hint="pockagent's black and red, or Mangle's teal">
+          <Segmented<Theme>
+            label="Theme"
+            options={[
+              { value: 'pockagent', label: 'pockagent' },
+              { value: 'mangle', label: 'Mangle' },
+            ]}
+            value={settings.theme}
+            onChange={(theme) => update({ theme })}
+          />
+        </Row>
+        <Row label="Text size" hint="⌘+ and ⌘− anywhere in the window, ⌘0 back to 100%">
+          <TextSizeStepper value={settings.textSize} onChange={(textSize) => update({ textSize })} />
+        </Row>
+        <Row label="Message font" hint="For messages and what you type">
+          <Segmented<MessageFont>
+            label="Message font"
+            options={Object.entries(MESSAGE_FONT_NAMES).map(([value, label]) => ({
+              value: value as MessageFont,
+              label,
+            }))}
+            value={settings.messageFont}
+            onChange={(messageFont) => update({ messageFont })}
+          />
+        </Row>
+        <Row label="Density" hint="Compact fits more rows and messages on screen">
+          <Segmented<Density>
+            label="Density"
+            options={Object.entries(DENSITY_NAMES).map(([value, label]) => ({ value: value as Density, label }))}
+            value={settings.density}
+            onChange={(density) => update({ density })}
+          />
+        </Row>
+        <Row label="Window opens" hint="Where a shortcut opens it. The menu bar icon always opens it under itself">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <MenuButton>{WINDOW_OPENS_NAMES[settings.windowOpens]}</MenuButton>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuRadioGroup
+                value={settings.windowOpens}
+                onValueChange={(windowOpens) => update({ windowOpens: windowOpens as WindowOpens })}
+              >
+                {Object.entries(WINDOW_OPENS_NAMES).map(([id, name]) => (
+                  <DropdownMenuRadioItem key={id} value={id}>
+                    {name}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </Row>
+        <Row label="Wrap long lines in code" hint="Or press Wrap on any code block that scrolls sideways">
+          <Switch checked={settings.wrapCode} onCheckedChange={(wrapCode) => update({ wrapCode })} />
+        </Row>
+      </Section>
+
+      <ToolSettings settings={settings} update={update} />
+      <McpSettings settings={settings} update={update} />
+      <SkillSettings />
+      <PluginSettings />
+
+      {page === 'privacy' && <RecoveryWarning />}
+      <Section title="Privacy">
+        <Row label="Local only" hint="Only models on this Mac or your network; nothing goes online">
+          <Switch checked={settings.localOnly} onCheckedChange={(localOnly) => update({ localOnly })} />
+        </Row>
+        <Row label="Check for secrets" hint="Offers to mask keys and passwords before they’re sent or saved">
+          <Switch checked={settings.checkSecrets} onCheckedChange={(checkSecrets) => update({ checkSecrets })} />
+        </Row>
+        <KeepChatsRow keep={settings.keepChats} onChange={(keepChats) => update({ keepChats })} />
+        <Row label="Clipboard history" hint="What you copy, for a week, in ⌘K → Clipboard history. Never passwords">
+          <div className="flex items-center gap-2">
+            {settings.clipboardHistory && (
+              <ConfirmButton
+                label="Clear"
+                confirm="Clear clipboard history?"
+                onConfirm={() =>
+                  reportErrors(api.clipboard.clearHistory().then(() => toast('Clipboard history cleared.')))
+                }
+              />
+            )}
+            <Switch
+              checked={settings.clipboardHistory}
+              onCheckedChange={(clipboardHistory) => update({ clipboardHistory })}
+            />
+          </div>
+        </Row>
+        <RecoveryCodeRow />
+        <CommandFolders />
+      </Section>
+
+      <Section title="Data">
+        <Row label="Export everything" hint="Everything but your keys and settings, as one zip. It isn’t encrypted">
+          <Button
+            size="md"
+            variant="outline"
+            aria-label="Export everything…"
+            title="Export everything…"
+            onClick={exportEverything}
+          >
+            Export…
+          </Button>
+        </Row>
+        <Row label="Import" hint="Adds the chats and setup from a pockagent export">
+          <Button
+            size="md"
+            variant="outline"
+            aria-label="Import a pockagent export…"
+            title="Import a pockagent export…"
+            onClick={pickImport}
+          >
+            Import…
+          </Button>
+        </Row>
+        <BackupsRow />
+        <Row label="Restore from a backup" hint="Your chats and settings become a backup’s. Yours are set aside">
+          <Button
+            size="md"
+            variant="outline"
+            aria-label="Restore from a backup…"
+            title="Restore from a backup…"
+            onClick={restoreBackup}
+          >
+            Restore…
+          </Button>
+        </Row>
+        <DeleteAllRow />
+      </Section>
+
+      <Section title="General">
+        <Row
+          label="Notifications"
+          hint="When a reply finishes, or a tool waits for your answer, in a chat you aren't looking at"
+        >
+          <Switch checked={settings.notifications} onCheckedChange={(notifications) => update({ notifications })} />
+        </Row>
+        <Row label="Clipboard chip" hint="What the composer offers from your clipboard when the window opens">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <MenuButton>{CLIPBOARD_CHIP[settings.clipboardChip]}</MenuButton>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuRadioGroup
+                value={settings.clipboardChip}
+                onValueChange={(clipboardChip) => update({ clipboardChip: clipboardChip as ClipboardChip })}
+              >
+                {CLIPBOARD_CHIP_IDS.map((id) => (
+                  <DropdownMenuRadioItem key={id} value={id}>
+                    {CLIPBOARD_CHIP[id]}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </Row>
+        <Row
+          label="App you came from"
+          hint="What the composer offers from the app you opened pockagent from: its tab, Finder's selection, or its name"
+        >
+          <Switch
+            checked={settings.cameFromChip === 'show'}
+            onCheckedChange={(on) => update({ cameFromChip: on ? 'show' : 'off' })}
+          />
+        </Row>
+        <Row label="Suggestions in an empty chat" hint="Ideas from the page, files or what you copied. Nothing is sent">
+          <Switch checked={settings.suggestions} onCheckedChange={(suggestions) => update({ suggestions })} />
+        </Row>
+        <CommandLineRow on={settings.commandLine} onChange={(commandLine) => update({ commandLine })} />
+        <Row label="Launch at login" hint="Only applies to the installed app">
+          <Switch checked={settings.launchAtLogin} onCheckedChange={(launchAtLogin) => update({ launchAtLogin })} />
+        </Row>
+        <Row label="Editor" hint="Where “Open chat in editor” opens a chat">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <MenuButton>{EDITORS[settings.editor].name}</MenuButton>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuRadioGroup
+                value={settings.editor}
+                onValueChange={(editor) => update({ editor: editor as EditorId })}
+              >
+                {EDITOR_IDS.map((id) => (
+                  <DropdownMenuRadioItem key={id} value={id}>
+                    {EDITORS[id].name}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </Row>
+      </Section>
+
+      <Section title="Developer">
+        <Row label="Record requests" hint="Keeps the last 50 requests in memory, for the inspector">
+          <Switch checked={recording} onCheckedChange={(recordRequests) => update({ recordRequests })} />
+        </Row>
+      </Section>
+
+      {page === 'general' && (
         <p className="pb-2 text-center text-xs text-muted-foreground">
           If you like pockagent, you’ll like{' '}
           <a
@@ -1042,6 +1033,101 @@ export function SettingsView() {
           </a>
           .
         </p>
+      )}
+    </SettingsPages>
+  )
+}
+
+const PAGE_ICONS: Record<SettingsPageId, ReactNode> = {
+  providers: <KeyRoundIcon />,
+  chat: <MessageSquareIcon />,
+  projects: <FolderKanbanIcon />,
+  appearance: <PaletteIcon />,
+  shortcuts: <KeyboardIcon />,
+  tools: <WrenchIcon />,
+  audio: <AudioLinesIcon />,
+  usage: <ChartColumnIcon />,
+  privacy: <LockIcon />,
+  general: <Settings2Icon />,
+}
+
+/**
+ * Settings' frame (12.20): one page at a time, like System Settings. In the expanded window the
+ * pages are listed on the left, ↑ and ↓ moving between them; in the small window a menu at the top
+ * picks one. Each page starts at its top.
+ */
+function SettingsPages({ children }: { children: ReactNode }) {
+  const page = useStore((s) => s.settingsPage)
+  const setPage = useStore((s) => s.setSettingsPage)
+  const expanded = useStore((s) => s.expanded)
+  const scroller = useRef<HTMLDivElement>(null)
+  const current = SETTINGS_PAGES.find((p) => p.id === page)!
+  useLayoutEffect(() => {
+    scroller.current?.scrollTo({ top: 0 })
+  }, [page])
+  const step = (e: KeyboardEvent<HTMLElement>): void => {
+    const by = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
+    if (!by) return
+    e.preventDefault()
+    const at = SETTINGS_PAGES.findIndex((p) => p.id === page)
+    const next = SETTINGS_PAGES[(at + by + SETTINGS_PAGES.length) % SETTINGS_PAGES.length]!
+    setPage(next.id)
+    // Focus follows, so the list reads as one control with VoiceOver.
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-settings-page="${next.id}"]`)?.focus())
+  }
+  return (
+    <div className="flex min-h-0 flex-1">
+      {expanded && (
+        <nav aria-label="Settings pages" className="flex w-48 shrink-0 flex-col gap-0.5 border-r p-2" onKeyDown={step}>
+          <BackToChat className="mb-2 px-2 pt-1" />
+          {SETTINGS_PAGES.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              data-settings-page={p.id}
+              aria-current={p.id === page ? 'page' : undefined}
+              tabIndex={p.id === page ? 0 : -1}
+              onClick={() => setPage(p.id)}
+              className={cn(
+                'flex items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-muted active:bg-pressed compact:py-1 [&_svg]:size-4 [&_svg]:text-muted-foreground',
+                p.id === page && 'bg-accent text-accent-foreground hover:bg-accent',
+              )}
+            >
+              {PAGE_ICONS[p.id]}
+              {p.title}
+            </button>
+          ))}
+        </nav>
+      )}
+      <div ref={scroller} className="flex-1 overflow-y-auto">
+        <div className="mx-auto flex max-w-xl flex-col gap-6 p-4">
+          {!expanded && (
+            <div className="flex items-center justify-between gap-2">
+              <BackToChat />
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <MenuButton aria-label={`Settings page: ${current.title}`}>
+                    <span className="flex items-center gap-1.5 [&_svg]:size-3.5">
+                      {PAGE_ICONS[page]}
+                      {current.title}
+                    </span>
+                  </MenuButton>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuRadioGroup value={page} onValueChange={(next) => setPage(next as SettingsPageId)}>
+                    {SETTINGS_PAGES.map((p) => (
+                      <DropdownMenuRadioItem key={p.id} value={p.id}>
+                        {p.title}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          )}
+          <h1 className="text-lg font-semibold">{current.title}</h1>
+          {children}
+        </div>
       </div>
     </div>
   )

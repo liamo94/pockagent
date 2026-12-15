@@ -1,14 +1,44 @@
-import { type ReactNode, useEffect, useId, useState } from 'react'
+import { Children, type ReactNode, useEffect, useId, useState } from 'react'
+import { SETTINGS_PAGES } from '@shared/settings-pages'
 import { Button } from '@/components/ui/button'
+import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 
 /** The pieces Settings is built from, shared by its sections in other files. */
 
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+/**
+ * A section of Settings, shown only on its page (12.20). `about` says what it's for and `action`
+ * adds to it (Add server), in its heading rather than a first row that repeats its title.
+ */
+export function Section({
+  title,
+  about,
+  action,
+  children,
+}: {
+  title: string
+  about?: string
+  action?: ReactNode
+  children?: ReactNode
+}) {
+  const page = useStore((s) => SETTINGS_PAGES.find((p) => p.id === s.settingsPage))
+  if (!page || !(page.sections as readonly string[]).includes(title)) return null
+  const rows = Children.toArray(children)
   return (
-    <section data-section={title} className="flex flex-col gap-2">
-      <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</h2>
-      <div className="flex flex-col divide-y rounded-xl border bg-card">{children}</div>
+    // The aria-label names it when its heading is the page's own (its first section, or its only one).
+    <section data-section={title} aria-label={title} className="flex flex-col gap-2">
+      {(title !== page.title || about || action) && (
+        <div className="flex items-end justify-between gap-4">
+          <div className="min-w-0">
+            {title !== page.title && (
+              <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</h2>
+            )}
+            {about && <p className="text-xs text-muted-foreground">{about}</p>}
+          </div>
+          {action && <div className="shrink-0">{action}</div>}
+        </div>
+      )}
+      {rows.length > 0 && <div className="flex flex-col divide-y rounded-xl border bg-card">{rows}</div>}
     </section>
   )
 }
@@ -21,6 +51,7 @@ export function Row({
   label,
   hint,
   icon,
+  title,
   below = false,
   children,
 }: {
@@ -28,6 +59,8 @@ export function Row({
   hint?: string
   /** Before the label, like a provider's logo (12.8). */
   icon?: ReactNode
+  /** Its tooltip: a tool's own name, say (12.20). */
+  title?: string
   below?: boolean
   children?: ReactNode
 }) {
@@ -37,6 +70,7 @@ export function Row({
     // its label, so VoiceOver says which setting a switch or menu is for (12.4).
     <div
       data-setting={label}
+      title={title}
       role="group"
       aria-labelledby={`${id}-label`}
       aria-describedby={hint ? `${id}-hint` : undefined}

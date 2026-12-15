@@ -42,7 +42,7 @@ export function Personas() {
       )}
       <Row
         label={personas.length > 0 ? 'Add another' : 'No personas yet'}
-        hint="A system prompt with the model and thinking level it suits. ⌘K → Persona picks one."
+        hint="A system prompt with its model and thinking. ⌘K → Persona picks one"
       >
         <Button size="md" variant="outline" onClick={create}>
           <PlusIcon /> New persona

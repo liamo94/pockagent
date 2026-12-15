@@ -78,6 +78,7 @@ import {
   type ChatCycle,
 } from '@shared/recent-chats'
 import { openingRequest } from '@shared/requests'
+import { pageToShow, type SettingsPageId } from '@shared/settings-pages'
 import { sameTag } from '@shared/tags'
 import { HIDE_MS, OPEN_MS } from '@shared/window-motion'
 import { api, reportErrors } from './api'
@@ -368,6 +369,8 @@ interface State {
   askModel: ModelRef | null
   /** The setting Settings scrolls to and highlights, by label (8.15f), until it has. */
   settingToShow: string | null
+  /** The page Settings shows (12.20), kept until pockagent quits. */
+  settingsPage: SettingsPageId
   /** The setting whose choices ⌘K lists (8.15f), by label. */
   settingChoice: string | null
   /**
@@ -461,6 +464,8 @@ interface Actions {
   setView(view: View): void
   /** Opens Settings, with the add-key form showing if `addingKey`. Closes ⌘K. */
   openSettings(addingKey?: boolean): void
+  /** Goes to one of Settings' pages (12.20). */
+  setSettingsPage(page: SettingsPageId): void
   /** Opens Settings with a saved prompt's editor showing (⌘K's actions), or null once it shows. */
   editPrompt(promptId: string | null): void
   /** Opens Settings with a project's editor showing (8.6), or null once it shows. */
@@ -1252,6 +1257,7 @@ export const useStore = create<StoreState>()((set, get) => {
     chatFilter: null,
     askModel: null,
     settingToShow: null,
+    settingsPage: 'providers',
     settingChoice: null,
     pins: {},
     pinEditor: null,
@@ -1407,13 +1413,28 @@ export const useStore = create<StoreState>()((set, get) => {
 
     setView: (view) => set({ view }),
     // Settings opens without the add-key form; only "Add API key…" opens it straight away.
-    openSettings: (addingKey = false) => set({ view: 'settings', palette: null, addingKey }),
+    // Adding a key is on Providers; otherwise Settings opens on the page it was last on (12.20).
+    openSettings: (addingKey = false) =>
+      set({ view: 'settings', palette: null, addingKey, ...(addingKey ? { settingsPage: 'providers' as const } : {}) }),
+    setSettingsPage: (settingsPage) => set({ settingsPage }),
     editPrompt: (promptId) =>
-      set(promptId ? { view: 'settings', palette: null, promptToEdit: promptId } : { promptToEdit: null }),
+      set(
+        promptId
+          ? { view: 'settings', palette: null, promptToEdit: promptId, settingsPage: 'chat' }
+          : { promptToEdit: null },
+      ),
     editProject: (projectId) =>
-      set(projectId ? { view: 'settings', palette: null, projectToEdit: projectId } : { projectToEdit: null }),
+      set(
+        projectId
+          ? { view: 'settings', palette: null, projectToEdit: projectId, settingsPage: 'projects' }
+          : { projectToEdit: null },
+      ),
     showSetting: (label) =>
-      set(label ? { view: 'settings', palette: null, settingToShow: label } : { settingToShow: null }),
+      set(
+        label
+          ? { view: 'settings', palette: null, settingToShow: label, settingsPage: pageToShow(label) }
+          : { settingToShow: null },
+      ),
     chooseSetting: (settingChoice) => set({ settingChoice, palette: { page: 'setting' } }),
     askWith: (askModel, query) => set({ askModel, palette: { page: 'ask', ...(query ? { query } : {}) } }),
     setChatFilter(chatFilter) {

@@ -46,17 +46,17 @@ export function McpSettings({ settings, update }: { settings: Settings; update: 
     update({ alwaysAllowedTools: on ? [...always, name] : always.filter((tool) => tool !== name) })
 
   return (
-    <Section title="MCP servers">
-      <Row
-        label="MCP servers"
-        hint="Programs on this Mac, or servers on the web, that give the model more tools, started when a chat first needs them. Each tool asks before it runs"
-      >
-        {editing === null && (
+    <Section
+      title="MCP servers"
+      about="Programs that give models more tools. Each tool asks before it runs"
+      action={
+        editing === null && (
           <Button size="md" variant="outline" onClick={() => setEditing('new')}>
             Add server
           </Button>
-        )}
-      </Row>
+        )
+      }
+    >
       {settings.localOnly && (
         <Row
           label="Local only is on"

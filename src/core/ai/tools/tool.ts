@@ -15,6 +15,11 @@ export interface Tool<Input = unknown, Output = unknown> {
   /** Written for the model: when to use it and what it returns. This is a prompt. */
   description: string
   /**
+   * What Settings → Tools calls it (12.20): a name and one line for people, where `name` and
+   * `description` are the model's. An MCP server's tools have none, and show their own.
+   */
+  forPeople?: { title: string; about: string }
+  /**
    * Becomes the JSON Schema the model fills in. Inputs are checked against it before running.
    * Zod for ours; an MCP server's tools come with JSON Schema already (`jsonSchema()` from `ai`).
    */

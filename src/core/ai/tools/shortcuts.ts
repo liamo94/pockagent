@@ -87,6 +87,7 @@ export function shortcutTools(deps: { run?: RunShortcuts } = {}): Tool[] {
   })
   const runOne = defineTool({
     name: 'run_shortcut',
+    forPeople: { title: 'Run your shortcuts', about: 'A model runs one of your Shortcuts' },
     description:
       'Runs one of the user’s Apple Shortcuts by its exact name (from list_shortcuts), with optional text as its ' +
       'input, and returns what it outputs as text. The user is asked first.',

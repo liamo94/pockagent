@@ -50,6 +50,10 @@ export function fetchPage(deps: {
 
   return defineTool({
     name: 'fetch_page',
+    forPeople: {
+      title: 'Read web pages',
+      about: 'A model reads a link you give it, or one from a search, and the page’s text comes back',
+    },
     description:
       'Reads a web page (or a PDF or text file at a link) and returns its main text as Markdown. ' +
       `Long ones come in parts of about ${PART_CHARS.toLocaleString('en-US')} characters: ask for the next part ` +

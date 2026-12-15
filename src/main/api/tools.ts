@@ -15,9 +15,10 @@ export const toolsApi = ({
 }: AppContext): ApiGroups['tools'] => ({
   list: async () =>
     Promise.all(
-      tools.list().map(async ({ name, description, needsApproval, server, scopes }) => ({
+      tools.list().map(async ({ name, description, forPeople, needsApproval, server, scopes }) => ({
         name,
         description,
+        ...(forPeople && { forPeople }),
         needsApproval,
         ...(server && { server }),
         // A list that can't be read (no Shortcuts on this Mac) leaves it with none.

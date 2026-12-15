@@ -50,6 +50,7 @@ export function openTools(deps: {
   }
   const link = defineTool({
     name: 'open_link',
+    forPeople: { title: 'Open links', about: 'A model opens a web page in your browser, for you to look at' },
     description:
       'Opens a web link in the user’s default browser, for them to see. Returns only whether it opened, not the page: ' +
       'use fetch_page to read one. The user is asked first.',
@@ -70,6 +71,7 @@ export function openTools(deps: {
   })
   const app = defineTool({
     name: 'open_app',
+    forPeople: { title: 'Open apps', about: 'A model opens an app on your Mac by its name, like Notes' },
     description: 'Opens an app on the user’s Mac by its name, like “Notes” or “Calendar”. The user is asked first.',
     inputSchema: z.object({ name: z.string().describe('The app’s name, as in the Applications folder.') }),
     needsApproval: true,

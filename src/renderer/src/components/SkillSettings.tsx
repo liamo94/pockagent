@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { SKILL_SOURCE_NAMES, type SkillInfo } from '@shared/skills'
+import { fuzzySort } from '@shared/fuzzy'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { api, reportErrors } from '@/lib/api'
 import { toast } from 'sonner'
@@ -11,8 +13,12 @@ import { ConfirmButton, Row, Section } from './SettingsParts'
  * and description, and loads its instructions when a task needs it; / in the composer picks one for
  * a message. A linked folder's own skills (`.claude/skills`) go to that folder's chats.
  */
+/** How many skills before Settings offers to search them. */
+const SEARCH_FROM = 6
+
 export function SkillSettings() {
   const [skills, setSkills] = useState<SkillInfo[] | null>(null)
+  const [query, setQuery] = useState('')
   useEffect(() => {
     let current = true
     const load = (): void => reportErrors(api.skills.list().then((list) => current && setSkills(list)))
@@ -27,23 +33,39 @@ export function SkillSettings() {
   }, [])
   const add = (): void => reportErrors(api.skills.add().then((name) => name && toast(`Added the ${name} skill.`)))
 
+  // A search once there are more than a few (12.20): Claude Code's own can run to dozens.
+  const shown = fuzzySort(skills ?? [], query, (skill) => `${skill.name}\n${skill.description}`)
   return (
-    <Section title="Skills">
-      <Row
-        label="Skills"
-        hint="Instructions for kinds of task. The model loads one when a task matches it; / in the composer picks one. A linked folder’s own (.claude/skills) go to its chats"
-      >
+    <Section
+      title="Skills"
+      about={`Instructions a model loads for a kind of task; / picks one${skills && skills.length > 0 ? `. ${skills.length} here` : ''}`}
+      action={
         <Button size="md" variant="outline" onClick={add}>
           Add skill…
         </Button>
-      </Row>
+      }
+    >
+      {skills && skills.length > SEARCH_FROM && (
+        <div className="px-3.5 py-2">
+          <Input
+            aria-label="Search skills"
+            placeholder={`Search ${skills.length} skills`}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="h-control-sm"
+          />
+        </div>
+      )}
+      {skills && skills.length > 0 && shown.length === 0 && (
+        <Row label={`No skill matches “${query}”`} hint="Try another word from its name or what it does" />
+      )}
       {skills && skills.length === 0 && (
         <Row
           label="No skills yet"
           hint="Add a folder with a SKILL.md, or put skills in ~/.claude/skills for Claude Code"
         />
       )}
-      {(skills ?? []).map((skill) => (
+      {shown.map((skill) => (
         <div key={skill.id} data-skill={skill.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
           <div className="min-w-0">
             <div>
