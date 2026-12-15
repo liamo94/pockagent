@@ -49,7 +49,7 @@ export const createApi = (ctx: AppContext): ApiGroups => ({
   handoff: handoffApi(ctx),
   clipboard: clipboardApi(ctx),
   cameFrom: cameFromApi(ctx),
-  voice: voiceApi(),
+  voice: voiceApi(ctx),
   commandLine: commandLineApi(ctx),
   window: windowApi(ctx),
   quick: quickApi(ctx),

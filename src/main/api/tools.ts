@@ -7,6 +7,7 @@ export const toolsApi = ({
   approvals,
   store,
   eventKit,
+  chatWindow,
   settings,
   applySettings,
   emit,
@@ -35,7 +36,7 @@ export const toolsApi = ({
   // Turning Calendar or Reminders on in Settings → Tools (9.10): the one place macOS's prompt shows.
   allowMac: async (kind) => {
     if (!eventKit) return 'restricted'
-    const access = await eventKit.access(kind)
+    const access = await chatWindow.whileAsking(() => eventKit.access(kind))
     if (access === 'allowed') {
       const next = settings.update(kind === 'events' ? { macCalendar: true } : { macReminders: true })
       applySettings(next)
