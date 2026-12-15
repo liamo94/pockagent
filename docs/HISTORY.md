@@ -682,4 +682,4 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   "…" out of the highlight; a bigger dialog ×; and Increase Contrast. #275
 - **12.21 Usage, the inspector and the tool log:** usage's tables line up with Cost apart from
   tokens and a chart with a scale; the tool log as a table grouped by day; and the inspector's
-  list, header, tabs and empty pages matching the rest. #PR
+  list, header, tabs and empty pages matching the rest. #276
