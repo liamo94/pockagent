@@ -683,3 +683,8 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
 - **12.21 Usage, the inspector and the tool log:** usage's tables line up with Cost apart from
   tokens and a chart with a scale; the tool log as a table grouped by day; and the inspector's
   list, header, tabs and empty pages matching the rest. #276
+- **Phase 12 Review 2:** every page rescored blind (`docs/scorecard/review-2.json`); none at 8
+  yet, the scorecard Artifact now has three rounds. Fixes: the chat could not leave the bottom with
+  small scroll steps (Liam), cheap models no longer red, Settings' links and code colours passing
+  AA, the inspector's tabs by keyboard, the tool log's rows named for VoiceOver, and the
+  screenshots' Settings scrolling. New tasks 23 and 24 for what no task covered. #278
