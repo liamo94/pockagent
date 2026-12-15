@@ -16,6 +16,7 @@
  * - Control heights: control-xs (24px), control-sm (28px), control-md (32px), control-lg (36px),
  *   as h-control-sm, size-control-sm and so on; Button's sizes xs, sm, md and default match them.
  * - Spacing: Tailwind's 4px steps (p-2, gap-1.5…).
+ * - The chat's reading width: max-w-reading, shared by the messages and the composer (12.11).
  */
 @theme {
   /* No line height of its own: it takes its parent's, as the text-[11px] it replaced did. */
@@ -28,6 +29,8 @@
   --spacing-control-sm: 1.75rem;
   --spacing-control-md: 2rem;
   --spacing-control-lg: 2.25rem;
+  /* The chat's column: replies, your messages and the composer (12.11), about 75 characters a line. */
+  --container-reading: 30rem;
 }
 
 /* Map the theme's variables onto Tailwind colour names (bg-primary, text-muted-foreground…). */
@@ -108,6 +111,10 @@
   ::-webkit-scrollbar-thumb {
     background: var(--border);
     border-radius: 4px;
+  }
+  /* Clear of a code block's rounded corners, where the thumb was cut off (12.11). */
+  ::-webkit-scrollbar-track:horizontal {
+    margin-inline: 8px;
   }
 }
 

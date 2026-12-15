@@ -813,11 +813,6 @@ function ReplyCopyButton({ text, copies }: { text: string; copies: { json: strin
   )
 }
 
-/**
- * Paste back, as Markdown and formatted text for the app to pick, with a menu for Markdown or
- * plain text on its own. On the last reply the tooltip and menu show the shortcuts, which only
- * paste that one.
- */
 /** Reads the reply aloud in the Mac's voice (10.4), or stops it. */
 function ReadAloudButton({ id, text }: { id: string; text: string }) {
   const speaking = useStore((s) => s.speakingId === id)
@@ -834,6 +829,11 @@ function ReadAloudButton({ id, text }: { id: string; text: string }) {
   )
 }
 
+/**
+ * Paste (paste back), as Markdown and formatted text for the app to pick, with a menu for Markdown or
+ * plain text on its own. On the last reply the tooltip and menu show the shortcuts, which only
+ * paste that one.
+ */
 function PasteButton({
   text,
   isLast,
@@ -853,7 +853,8 @@ function PasteButton({
         size="action"
         onClick={() => (copies ? pasteBack(copies.json) : pasteReply(text))}
       >
-        <ClipboardPasteIcon className="size-3.5" /> Paste back
+        {/* "Paste", as code blocks and tables say (12.11); the tooltip says where it goes. */}
+        <ClipboardPasteIcon className="size-3.5" /> Paste
       </Button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -1064,18 +1065,22 @@ function AssistantMessage({
           {canPaste && <PasteButton text={text} isLast={isLast} copies={copies} />}
           {canPaste && <ReadAloudButton id={message.id} text={text} />}
           {more}
-          <span className="ml-auto text-2xs text-muted-foreground">
+          {/* One line: what the reply says about itself ("Stopped", another model) stays whole, and
+              the cost, shown on hover, shortens with "…" in the small window rather than spilling
+              past the edge (12.11). Each note's hover says it in full. */}
+          <span className="ml-auto flex min-w-0 items-center pl-1 text-2xs whitespace-nowrap text-muted-foreground">
             {notes.map((note, i) => (
               <span
                 key={note.text}
                 title={note.hint}
                 className={cn(
+                  note.quiet ? 'min-w-0 truncate' : 'shrink-0',
                   note.warn && 'text-amber-600 dark:text-amber-400',
                   note.quiet &&
                     'opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 in-data-selected:opacity-100',
                 )}
               >
-                {i > 0 && ' · '}
+                {i > 0 && '\u00a0·\u00a0'}
                 {note.logo && <ProviderLogo logo={note.logo} className="mr-1 inline size-3 align-[-2px]" />}
                 {note.text}
               </span>
@@ -1403,7 +1408,11 @@ export function MessageList({ messages }: { messages: Message[] }) {
           setAtBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 40)
         }}
       >
-        <div data-message-list className="relative mx-auto max-w-3xl" style={{ height: virtualizer.getTotalSize() }}>
+        <div
+          data-message-list
+          className="relative mx-auto max-w-reading"
+          style={{ height: virtualizer.getTotalSize() }}
+        >
           {virtualizer.getVirtualItems().map((item) => (
             <div
               key={item.key}
@@ -1417,15 +1426,21 @@ export function MessageList({ messages }: { messages: Message[] }) {
           ))}
         </div>
       </div>
-      {/* Messages fade out above the composer instead of stopping at a hard edge. */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-linear-to-t from-background" />
+      {/* Messages fade out above the composer instead of stopping at a hard edge; further while
+          scrolled up, so the jump button sits on faded text rather than over code (12.11). */}
+      <div
+        className={cn(
+          'pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-background',
+          atBottom ? 'h-6' : 'h-14 via-background/80',
+        )}
+      />
       {!atBottom && (
         <button
           type="button"
           aria-label="Jump to the latest message"
           title="Jump to the latest message"
           onClick={() => setAtBottom(true)}
-          className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border bg-card p-1.5 text-muted-foreground shadow-sm hover:text-foreground"
+          className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border bg-popover p-1.5 text-muted-foreground shadow-md hover:text-foreground"
         >
           <ArrowDownIcon className="size-4" />
         </button>

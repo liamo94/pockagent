@@ -67,7 +67,7 @@ export function ColdCacheNote() {
   }
 
   return (
-    <div className="mx-auto mb-2 flex max-w-3xl flex-col gap-1.5 rounded-lg border border-sky-500/30 bg-sky-500/5 px-3 py-1.5 text-xs text-sky-800 dark:text-sky-300">
+    <div className="mx-auto mb-2 flex max-w-reading flex-col gap-1.5 rounded-lg border border-sky-500/30 bg-sky-500/5 px-3 py-1.5 text-xs text-sky-800 dark:text-sky-300">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
         <HourglassIcon className="size-3.5 shrink-0" />
         <span className="min-w-48 flex-1">

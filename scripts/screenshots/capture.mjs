@@ -203,7 +203,12 @@ async function everyPage() {
     await shot(page, 'quick-empty')
     await page.keyboard.type('long')
     await page.keyboard.press('Enter')
-    await wait(2500)
+    // Once it's finished, with Open as chat, Copy and Paste in its footer (12.11).
+    await page
+      .getByText('Open as chat')
+      .waitFor({ timeout: 30_000 })
+      .catch(() => {})
+    await wait(300)
     await shot(page, 'quick-answer')
     await escape(2)
     await wait(600)

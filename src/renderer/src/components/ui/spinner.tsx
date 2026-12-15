@@ -53,7 +53,8 @@ export function Loading({ label = 'Loading…', className }: { label?: string; c
       )}
     >
       <Spinner className="size-3.5" />
-      {label}
+      {/* Only once it shows, so the status region's text changes and VoiceOver reads it (12.11). */}
+      {late && label}
     </div>
   )
 }

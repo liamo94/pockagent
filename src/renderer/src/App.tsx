@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 import { AttachmentTextDialog } from './components/AttachmentTextDialog'
 import { NameSpeakersDialog } from './components/NameSpeakersDialog'
 import { ImportDialog } from './components/ImportDialog'
+import { ReplyAnnouncer } from './components/ReplyAnnouncer'
 import { RestoreDialog } from './components/RestoreDialog'
 import { CommandPalette } from './components/CommandPalette'
 import { Composer } from './components/Composer'
@@ -163,6 +164,7 @@ export function App() {
       <NameSpeakersDialog />
       <ImportDialog />
       <RestoreDialog />
+      <ReplyAnnouncer />
       <Toaster
         theme={dark ? 'dark' : 'light'}
         position="bottom-center"

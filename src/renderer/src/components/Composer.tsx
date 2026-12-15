@@ -708,7 +708,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
           onMask={() => void submit()}
           onSendAnyway={() => void submit(true)}
           onEdit={editSecrets}
-          className="mx-auto mb-2 max-w-3xl"
+          className="mx-auto mb-2 max-w-reading"
         />
       )}
       {chatId && <PinnedStrip chatId={chatId} />}
@@ -716,7 +716,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       {chatId && <QueuedChip chatId={chatId} />}
       {replacing && !text.trim() && pending.length === 0 && <ReplaceBar />}
       {linkOffer && text.includes(linkOffer) && (
-        <div className="mx-auto mb-2 flex max-w-3xl items-center gap-1.5">
+        <div className="mx-auto mb-2 flex max-w-reading items-center gap-1.5">
           <button
             type="button"
             onClick={() => {
@@ -744,7 +744,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
         </div>
       )}
       {bangLine && (
-        <div className="mx-auto mb-2 flex max-w-3xl items-center gap-1.5 px-1 text-xs text-muted-foreground">
+        <div className="mx-auto mb-2 flex max-w-reading items-center gap-1.5 px-1 text-xs text-muted-foreground">
           <TerminalIcon className="size-3.5 shrink-0 text-brand" />
           <span className="truncate">↩ runs it in {bangFolder} and attaches what it prints, without sending</span>
         </div>
@@ -777,7 +777,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       )}
       <CameFromChip chatId={chatId} />
       {clipboardOffer && (
-        <div className="mx-auto mb-2 flex max-w-3xl items-center gap-1.5">
+        <div className="mx-auto mb-2 flex max-w-reading items-center gap-1.5">
           <button
             type="button"
             onClick={() => void takeClipboard()}
@@ -815,7 +815,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       {/* Focused nearly always, so a grey border rather than the brand colour, which read as an error in red (12.7). */}
       <div
         className={cn(
-          'relative mx-auto max-w-3xl rounded-xl border bg-card shadow-sm transition-colors focus-within:border-foreground/25',
+          'relative mx-auto max-w-reading rounded-xl border bg-card shadow-sm transition-colors focus-within:border-foreground/25',
           dragging && 'border-brand bg-accent',
         )}
       >
@@ -1129,7 +1129,7 @@ function SlashMenu({
 function LinesOffer({ pasted, onAttach, onDismiss }: { pasted: string; onAttach: () => void; onDismiss: () => void }) {
   const lines = linkedLines(pasted)!
   return (
-    <div className="mx-auto mb-2 flex max-w-3xl items-center gap-1.5">
+    <div className="mx-auto mb-2 flex max-w-reading items-center gap-1.5">
       <button
         type="button"
         onClick={onAttach}
@@ -1174,7 +1174,7 @@ function useReplacing(chatId: string | null): boolean {
 function ReplaceBar() {
   const copyHint = useShortcutHint('copy-last-reply')
   return (
-    <div className="mx-auto mb-2 flex max-w-3xl items-center gap-1.5 text-xs">
+    <div className="mx-auto mb-2 flex max-w-reading items-center gap-1.5 text-xs">
       <Button size="sm" className="rounded-full" onClick={replaceSelection}>
         <ReplaceIcon /> Replace the selection ↩
       </Button>
@@ -1219,7 +1219,7 @@ function SteerChip({ chatId }: { chatId: string }) {
   const text = useStore((s) => s.steering[chatId])
   if (!text) return null
   return (
-    <div className="mx-auto mb-2 flex max-w-3xl">
+    <div className="mx-auto mb-2 flex max-w-reading">
       <div
         title="The model reads it before its next step. If the reply finishes first, it's sent as a message; if it stops or fails, it comes back to the composer."
         className="flex min-w-0 items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs"
@@ -1240,7 +1240,7 @@ function QueuedChip({ chatId }: { chatId: string }) {
   const files = queued.attachments.length
   const preview = oneLine(queued.text) || `${files} attachment${files === 1 ? '' : 's'}`
   return (
-    <div className="mx-auto mb-2 flex max-w-3xl">
+    <div className="mx-auto mb-2 flex max-w-reading">
       <button
         type="button"
         title="Sends when the reply finishes. Click to edit it instead."

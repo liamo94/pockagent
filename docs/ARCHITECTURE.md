@@ -299,7 +299,8 @@ what it's waiting for.
 their click and ⋯ menu from there.
 
 **A screen or a control.** Take sizes from the scales at the top of `styles.css` (`text-2xs`,
-`rounded-lg`, `h-control-md`…) and Button's sizes, never one-off pixels (12.4). Hover is
+`rounded-lg`, `h-control-md`, `max-w-reading` for the chat's column…) and Button's sizes, never
+one-off pixels (12.4). Hover is
 `bg-muted`, pressing `bg-pressed`, and the accent tint only marks what's selected. Colours come by
 job (`brand`, `success`, `destructive`…), never by hue, so a theme can change them (12.7). Use the shared
 pieces rather than drawing your own: `MenuButton` for a value that opens a menu, `Segmented` for

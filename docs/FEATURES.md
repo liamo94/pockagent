@@ -490,9 +490,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 ## Accessibility
 
-- **VoiceOver labels** (Ongoing). Also announce a finished or failed reply through a polite live
-  region, so VoiceOver users know when it's done without hearing every word stream in (Phase 12,
-  12.11, from Review 1: nothing has one yet).
+- **VoiceOver labels** (Ongoing). A finished, stopped or failed reply is announced through a polite
+  live region (shipped, 12.11a), so VoiceOver users know when it's done without hearing every
+  word stream in.
 - **Reduce Motion and Increase Contrast** (Ongoing). Respect the macOS settings for the typing dots,
   fades and borders.
 - **Font size** (Ongoing). Also follow the system text size.
