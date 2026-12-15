@@ -4,6 +4,7 @@ import {
   chatsToKeep,
   finishChatCycle,
   movePinned,
+  pinDrop,
   sidebarOrder,
   stepChatCycle,
   stepDown,
@@ -143,5 +144,28 @@ describe('chatsToKeep', () => {
       'old',
       'quick',
     ])
+  })
+})
+
+describe('pinDrop', () => {
+  const pinned = ['a', 'b', 'c']
+
+  it('pins a chat from the list where it lands', () => {
+    expect(pinDrop(pinned, 'x', { id: 'b', after: false })).toEqual({ type: 'pin', ids: ['a', 'x', 'b', 'c'] })
+    expect(pinDrop(pinned, 'x', 'start')).toEqual({ type: 'pin', ids: ['x', 'a', 'b', 'c'] })
+    expect(pinDrop(pinned, 'x', 'end')).toEqual({ type: 'pin', ids: ['a', 'b', 'c', 'x'] })
+    // Nothing pinned yet: the drop area.
+    expect(pinDrop([], 'x', 'start')).toEqual({ type: 'pin', ids: ['x'] })
+  })
+
+  it('reorders a pinned chat, and does nothing where it already is', () => {
+    expect(pinDrop(pinned, 'c', 'start')).toEqual({ type: 'order', ids: ['c', 'a', 'b'] })
+    expect(pinDrop(pinned, 'a', { id: 'b', after: false })).toBeNull()
+    expect(pinDrop(pinned, 'b', { id: 'b', after: true })).toBeNull()
+  })
+
+  it('unpins a pinned chat dropped on the list, and leaves one that isn’t pinned', () => {
+    expect(pinDrop(pinned, 'b', 'list')).toEqual({ type: 'unpin' })
+    expect(pinDrop(pinned, 'x', 'list')).toBeNull()
   })
 })

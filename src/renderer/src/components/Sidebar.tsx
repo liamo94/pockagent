@@ -1,4 +1,14 @@
-import { Fragment, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
@@ -29,7 +39,7 @@ import {
 } from '@shared/chat-filter'
 import { isBusy, statusLabel } from '@shared/chat-status'
 import { inOrder, NO_SELECTION, selectRun, toggleChat } from '@shared/chat-selection'
-import { movePinned, pinnedChats, sidebarOrder } from '@shared/recent-chats'
+import { movePinned, pinDrop, pinnedChats, sidebarOrder, type PinTarget } from '@shared/recent-chats'
 import { parseSearch, passesHere, searchIn } from '@shared/search-filters'
 import { sameTag } from '@shared/tags'
 import type { Chat } from '@shared/types'
@@ -41,6 +51,7 @@ import { api, reportErrors } from '@/lib/api'
 import { exportChats } from '@/lib/data'
 import { runCommand } from '@/lib/commands'
 import { formatShortcut, groupByDate, timeAgo } from '@/lib/format'
+import { rowMotion, useListMotion } from '@/lib/motion'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { EmptyState, quoted } from './EmptyState'
@@ -54,8 +65,9 @@ import { StatusDot } from './StatusDot'
  * One chat in the list. Search results pass the matching text (if it wasn't the title) as
  * `snippet`. `place` is its project's or folder's name (8.7), left off while the list is filtered,
  * and its tags follow (11.2), apart from the one the list is filtered to.
- * A pinned chat's row has `move`, to move it up or down the Pinned section (11.1) from its menu,
- * and drags, apart from while it's being renamed, so the mouse can select the name's text.
+ * A pinned chat's row has `move`, to move it up or down the Pinned section (11.1) from its menu.
+ * A row in the list drags (`drag`, 12.14), into Pinned or out of it, apart from while it's being
+ * renamed, so the mouse can select the name's text.
  * `pick` takes a ⌘-click or ⇧-click (11.8), saying whether it did, so the click doesn't open it.
  */
 function ChatRow({
@@ -64,6 +76,7 @@ function ChatRow({
   snippet = null,
   place = null,
   move,
+  drag,
   pick,
 }: {
   chat: Chat
@@ -71,6 +84,7 @@ function ChatRow({
   snippet?: string | null
   place?: string | null
   move?: { up: (() => void) | null; down: (() => void) | null }
+  drag?: Drag
   pick: (chat: Chat, e: MouseEvent) => boolean
 }) {
   const status = useStore((s) => s.statuses[chat.id])
@@ -92,7 +106,12 @@ function ChatRow({
   return (
     <div
       title={isBusy(status) ? statusLabel(status) : timeAgo(chat.lastActiveAt)}
-      draggable={!!move && rename.draft === null}
+      draggable={!!drag && rename.draft === null}
+      onDragStart={(e) => {
+        e.dataTransfer.effectAllowed = 'move'
+        drag?.start(chat)
+      }}
+      onDragEnd={drag?.end}
       // ⇧-click would select the rows' text on its way.
       onMouseDown={(e) => (e.shiftKey || e.metaKey) && e.preventDefault()}
       onClick={(e) => pick(chat, e) || void openChat(chat.id)}
@@ -229,6 +248,33 @@ export function Sidebar() {
   const selection = useStore((s) => s.chatSelection)
   const setChatSelection = useStore((s) => s.setChatSelection)
   const list = useRef<HTMLDivElement>(null)
+  // Rows slide and fade as chats come and go (12.14), but not as a search or filter swaps them all.
+  const animateList = useListMotion<HTMLDivElement>(rowMotion, JSON.stringify(filter), results !== null)
+  const listRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      list.current = el
+      animateList(el)
+    },
+    [animateList],
+  )
+  // A row being dragged (12.14), and where it would land. The ref is for the drag's own events,
+  // which can come before the state has drawn.
+  const [dragged, setDragged] = useState<Chat | null>(null)
+  const draggedRef = useRef<Chat | null>(null)
+  const [target, setTarget] = useState<PinTarget | null>(null)
+  const pinChat = useStore((s) => s.pinChat)
+  const unpinChat = useStore((s) => s.unpinChat)
+  const drag: Drag = {
+    start: (chat) => {
+      draggedRef.current = chat
+      setDragged(chat)
+    },
+    end: () => {
+      draggedRef.current = null
+      setDragged(null)
+      setTarget(null)
+    },
+  }
   // What's picked goes with what the list shows: a new search or filter starts again, and so does
   // leaving the list (Settings, the small window), so ⌘K's Tag chat… and Esc never act on chats
   // you can't see.
@@ -239,6 +285,17 @@ export function Sidebar() {
   const listed = sidebarOrder(chats)
   const pinned = pinnedChats(chats)
   const unpinned = listed.slice(pinned.length)
+  const dropOn = (where: PinTarget): void => {
+    const chat = draggedRef.current
+    const ids = pinned.map((c) => c.id)
+    const action = chat && pinDrop(ids, chat.id, where)
+    if (action?.type === 'order') reportErrors(api.chats.orderPinned(action.ids))
+    else if (action?.type === 'pin') pinChat(chat!, action.ids)
+    else if (action?.type === 'unpin') unpinChat(chat!)
+    drag.end()
+  }
+  // A pinned row dragged out of Pinned unpins as it's dropped on the list below.
+  const unpinning = !!dragged && dragged.pinned !== null && target === 'list'
   const archived = chats.filter((c) => c.archivedAt && !c.temporary)
   // Search results include archived chats; a result for a chat that's just been deleted is skipped.
   const searched = (results ?? []).flatMap((r) => {
@@ -300,8 +357,20 @@ export function Sidebar() {
         {filter?.kind === 'project' && <NewChatInProject projectId={filter.id} />}
       </div>
       <div
-        ref={list}
+        ref={listRef}
         tabIndex={-1}
+        onDragOver={(e) => {
+          if (draggedRef.current?.pinned == null) return
+          e.preventDefault()
+          if (target !== 'list') setTarget('list')
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setTarget(null)
+        }}
+        onDrop={(e) => {
+          e.preventDefault()
+          dropOn('list')
+        }}
         onKeyDown={(e) => {
           if (e.metaKey && e.key === 'a') setChatSelection({ ids: shown, anchor: shown[0] ?? null })
           else if (e.key === 'Escape' && picked.length > 0) setChatSelection(NO_SELECTION)
@@ -347,7 +416,23 @@ export function Sidebar() {
                   hint={newChatKeys && `${formatShortcut(newChatKeys)} starts one.`}
                 />
               ))}
-            {pinned.length > 0 && <PinnedChats chats={pinned} placeOf={placeOf} pick={pick} />}
+            {pinned.length === 0 && dragged && (
+              <PinHere over={target === 'start'} onTarget={setTarget} onDrop={dropOn} />
+            )}
+            {pinned.length > 0 && (
+              <PinnedChats
+                chats={pinned}
+                placeOf={placeOf}
+                pick={pick}
+                drag={drag}
+                dragged={dragged}
+                dragging={draggedRef}
+                target={target}
+                unpinning={unpinning}
+                onTarget={setTarget}
+                onDrop={dropOn}
+              />
+            )}
             {unpinned.map((chat) => (
               <Fragment key={chat.id}>
                 {headings.get(chat.id) && (
@@ -355,7 +440,7 @@ export function Sidebar() {
                     {headings.get(chat.id)}
                   </div>
                 )}
-                <ChatRow chat={chat} place={placeOf(chat)} pick={pick} />
+                <ChatRow chat={chat} place={placeOf(chat)} pick={pick} drag={drag} />
               </Fragment>
             ))}
             {archived.length > 0 && (
@@ -452,57 +537,123 @@ function SelectionBar({ picked, all }: { picked: Chat[]; all: (() => void) | nul
   )
 }
 
+/** Dragging a row (12.14): it says when it starts and ends. */
+interface Drag {
+  start: (chat: Chat) => void
+  end: () => void
+}
+
+/**
+ * Where a dragged chat can land with nothing pinned yet (12.14): an area at the top of the list,
+ * there only while you drag.
+ */
+function PinHere({
+  over,
+  onTarget,
+  onDrop,
+}: {
+  over: boolean
+  onTarget: (target: PinTarget) => void
+  onDrop: (target: PinTarget) => void
+}) {
+  return (
+    <div
+      onDragOver={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        if (!over) onTarget('start')
+      }}
+      onDrop={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        onDrop('start')
+      }}
+      className={cn(
+        'mb-2 flex items-center justify-center gap-1.5 rounded-md border border-dashed py-3 text-2xs text-muted-foreground',
+        over && 'border-brand bg-brand/5 text-foreground',
+      )}
+    >
+      <PinIcon className="size-3" /> Drop here to pin
+    </div>
+  )
+}
+
 /**
  * The Pinned section (11.1), at the top of the list in the order you put them: dragging a row
- * moves it, as do Move up and Move down in its menu.
+ * moves it, as do Move up and Move down in its menu. A row from the list dropped in it is pinned
+ * where it lands (12.14), and a red line shows where; its heading and the line under it take the
+ * first and last place. One dragged out, onto the list, is unpinned, and the line under it says so.
  */
 function PinnedChats({
   chats,
   placeOf,
   pick,
+  drag,
+  dragged,
+  dragging,
+  target,
+  unpinning,
+  onTarget,
+  onDrop,
 }: {
   chats: Chat[]
   placeOf: (chat: Chat) => string | null
   pick: (chat: Chat, e: MouseEvent) => boolean
+  drag: Drag
+  dragged: Chat | null
+  /** The row being dragged, for the drag's events. */
+  dragging: RefObject<Chat | null>
+  target: PinTarget | null
+  unpinning: boolean
+  onTarget: (target: PinTarget) => void
+  onDrop: (target: PinTarget) => void
 }) {
-  const [dragging, setDragging] = useState<string | null>(null)
-  const [over, setOver] = useState<{ id: string; after: boolean } | null>(null)
   const ids = chats.map((c) => c.id)
   const order = (next: string[]): void => {
     if (next.some((id, i) => id !== ids[i])) reportErrors(api.chats.orderPinned(next))
   }
-  const stop = (): void => {
-    setDragging(null)
-    setOver(null)
-  }
+  // The first and last places show as a line over the first row and under the last.
+  const line =
+    target === 'start'
+      ? { id: ids[0], after: false }
+      : target === 'end'
+        ? { id: ids.at(-1), after: true }
+        : typeof target === 'object'
+          ? target
+          : null
+  /** Drag events for a part of the section that lands the chat at `where`. */
+  const landing = (where: (e: DragEvent<HTMLDivElement>) => PinTarget) => ({
+    onDragOver: (e: DragEvent<HTMLDivElement>) => {
+      if (!dragging.current) return
+      e.preventDefault()
+      e.stopPropagation()
+      const next = where(e)
+      if (JSON.stringify(next) !== JSON.stringify(target)) onTarget(next)
+    },
+    onDrop: (e: DragEvent<HTMLDivElement>) => {
+      e.preventDefault()
+      e.stopPropagation()
+      onDrop(where(e))
+    },
+  })
   return (
     <>
-      <div className="px-2 pt-1 pb-1 text-2xs font-medium text-muted-foreground">Pinned</div>
+      <div {...landing(() => 'start')} className="px-2 pt-1 pb-1 text-2xs font-medium text-muted-foreground">
+        Pinned
+      </div>
       {chats.map((chat, i) => (
         <div
           key={chat.id}
-          onDragStart={(e) => {
-            e.dataTransfer.effectAllowed = 'move'
-            setDragging(chat.id)
-          }}
-          onDragOver={(e) => {
-            if (!dragging) return
-            e.preventDefault()
+          {...landing((e) => {
             const box = e.currentTarget.getBoundingClientRect()
-            setOver({ id: chat.id, after: e.clientY > box.top + box.height / 2 })
-          }}
-          onDrop={(e) => {
-            e.preventDefault()
-            if (dragging && over) order(movePinned(ids, dragging, over.id, over.after))
-            stop()
-          }}
-          onDragEnd={stop}
+            return { id: chat.id, after: e.clientY > box.top + box.height / 2 }
+          })}
           className={cn(
             'relative',
-            dragging === chat.id && 'opacity-50',
-            over?.id === chat.id &&
-              dragging !== chat.id &&
-              (over.after
+            dragged?.id === chat.id && 'opacity-50',
+            line?.id === chat.id &&
+              dragged?.id !== chat.id &&
+              (line.after
                 ? 'after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:bg-brand'
                 : 'after:absolute after:inset-x-2 after:-top-px after:h-0.5 after:bg-brand'),
           )}
@@ -511,6 +662,7 @@ function PinnedChats({
             chat={chat}
             place={placeOf(chat)}
             pick={pick}
+            drag={drag}
             move={{
               up: i > 0 ? () => order(movePinned(ids, chat.id, ids[i - 1]!, false)) : null,
               down: i < ids.length - 1 ? () => order(movePinned(ids, chat.id, ids[i + 1]!, true)) : null,
@@ -518,7 +670,13 @@ function PinnedChats({
           />
         </div>
       ))}
-      <div className="mx-2 mt-2 border-b" />
+      <div {...landing(() => 'end')} className="px-2 pt-2">
+        {unpinning ? (
+          <div className="pb-1 text-2xs font-medium text-brand">Drop to unpin</div>
+        ) : (
+          <div className="border-b" />
+        )}
+      </div>
     </>
   )
 }

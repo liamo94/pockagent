@@ -2547,6 +2547,13 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     they hold, so pinned chats it can't see (archived, deleted for Undo, or outside the sidebar's
     filter) keep theirs (Review 1). A row being renamed doesn't drag, so the mouse can select its
     text.
+  - **Drag a chat in or out** (12.14, Liam's choice). Any row in the list drags. Dropped on
+    Pinned, it's pinned where the red line shows, its heading taking the first place and the line
+    under the section the last; with nothing pinned, a "Drop here to pin" area shows at the top
+    while you drag. A pinned row dropped on the list below is unpinned, and the line under Pinned
+    says "Drop to unpin" while it's over it. Each gives the same Undo toast as Pin and Unpin;
+    dropping outside the sidebar does nothing (`pinDrop` in `shared/recent-chats.ts`). Search
+    results don't drag, since Pinned isn't there.
   - **Pin and Unpin** are in a sidebar row's ⋯ menu, ⌘K ("Pin chat", "Unpin chat", with "star"
     and "favourite" as aliases) and a chat result's action panel, each with Undo; undoing Unpin
     puts the chat back where it was. No default shortcut and no hover button.
@@ -3950,6 +3957,18 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     `styles.css` the scale and slide variables are pinned to nothing, so the same animations
     only change opacity, and toasts fade in place. A message easing in (`.message-in`) still
     stops altogether.
+  - **Lists move** (12.14, Liam's choices, all as recommended). The sidebar's rows slide to their
+    new places as a chat is added, archived, restored, deleted, pinned or reordered; one that
+    comes fades in as the rows below make room, and one that goes fades while the gap closes, in
+    150 ms. The composer's attachment chips do the same, growing from 95% as menus do. This is
+    `@formkit/auto-animate` (MIT, about 3 KB): it watches a list's children, measures each before
+    and after a change, and plays the difference back (FLIP). Our own plugin for it
+    (`listMotion` in `lib/motion.ts`) sets the movement, since its own options turn everything off
+    with Reduce Motion, where we fade. A search or a new filter swaps every row, so the list stays
+    still while you search and as the filter changes (`useListMotion`).
+  - **The composer grows smoothly,** easing to its new height in 120 ms as you type a line, paste
+    or add an attachment (`SmoothHeight`, with `overflow: clip`, which the caret can't scroll); a
+    long chat stays at its bottom as it grows. With Reduce Motion it changes at once.
 - **Polish checkpoints** (12.1, Liam's choices). Phase 12 ends when every page scores at least 9
   out of 10 on looking professional, ease, accessibility and cool (ROADMAP, Phase 12). The bar for a
   9 is Raycast, Linear and Things 3.
@@ -3991,7 +4010,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
 
 - **App:** Electron + electron-vite, React + TypeScript, Tailwind v4 + shadcn/ui, pnpm.
 - **Libraries:** Vercel AI SDK, better-sqlite3-multiple-ciphers (better-sqlite3 with encryption, 7.4), zustand,
-  nearmatch (typo-tolerant matching for ⌘K, 8.15b; pinned to an exact version while it's 0.x).
+  nearmatch (typo-tolerant matching for ⌘K, 8.15b; pinned to an exact version while it's 0.x),
+  `@formkit/auto-animate` (lists that move, 12.14; pinned to an exact version while it's 0.x).
 - **Tooling:** git, ESLint, Prettier, Vitest, and electron-builder for a local `.app`.
 - **Guiding rule:** keep the code easy to maintain and understand. Use libraries where they fit; write it
   ourselves when that's simpler.
