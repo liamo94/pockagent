@@ -129,12 +129,11 @@ Scores at the baseline (12.1):
    spinners; a list that takes a moment says it's loading; a search that finds nothing offers to
    clear it; "Starting Claude Code…" fills its slow start; one error box, with a failed reply's ⋯
    and Inspect inside it; and toasts come up above the composer, clear of the title bar.
-6. **Keep up with the harnesses** (Liam). Claude Code, the Agent SDK, Codex and the AI SDK change
-   every few weeks, and pockagent leans on how they behave (the CLI's flags and model list, what it
-   sends). A weekly scheduled check reads their release notes against what we rely on and opens an
-   issue when something touches us, and a short run against the real CLI comes before we upgrade
-   it. Each issue ends as a CHANGELOG-AI entry or a task here. Decide whether it runs as a Claude
-   Code routine or a GitHub Action.
+6. **Keep up with the harnesses** (Liam). Done (12.6): a Claude Code routine reads the release
+   notes of Claude Code, the Agent SDK, Codex and the AI SDK every Monday against
+   `docs/harness-check.md`'s list of what we rely on, and opens one issue (`harness-check`) when
+   something touches us. Before an upgrade, `pnpm harness:check` runs the installed CLIs through
+   pockagent's own code against fake model servers, sending nothing.
 7. **Black and red.** Change the theme from Mangle's teal to black and red, with a light version
    as well as the dark one, on 4's tokens. Decide whether Mangle stays as a second theme; if it
    does, add Theme in Settings → Appearance and a "Theme: …" page in ⌘K next to "Appearance: …".
@@ -543,6 +542,7 @@ The repo is also how we keep up with AI. See [concepts/](concepts/README.md) and
 - Add what each task taught about how models work to [LEARNING-LOG.md](LEARNING-LOG.md).
 - Add a concept page with each new idea we build. The tasks above say which.
 - When upgrading the AI SDK or Agent SDK, read their changelogs and note what's new and worth trying.
+  Run `pnpm harness:check` before upgrading Claude Code, Codex or the Agent SDK (12.6).
   Phase 12's 6 checks the harnesses' release notes every week.
 
 ## Before a public release

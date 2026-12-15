@@ -77,7 +77,7 @@ export async function findClaude(): Promise<string | null> {
  * The environment for `claude`. Without an API key in it, Claude Code can only use your
  * subscription login, so it never bills an API account by surprise.
  */
-function claudeEnv(path: string, folder?: string): Record<string, string | undefined> {
+export function claudeEnv(path: string, folder?: string): Record<string, string | undefined> {
   const env: Record<string, string | undefined> = {
     ...process.env,
     // npm installs of claude need the `node` that sits next to them.
@@ -88,6 +88,13 @@ function claudeEnv(path: string, folder?: string): Record<string, string | undef
   }
   for (const name of ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'CLAUDECODE', 'ELECTRON_RUN_AS_NODE']) {
     delete env[name]
+  }
+  // Started from a terminal inside Claude Code (`pnpm dev`), these describe that session: its
+  // entrypoint, ID and messaging socket. `claude` would count itself part of it (12.6).
+  for (const name of Object.keys(env)) {
+    if (/^CLAUDE_CODE_(ENTRYPOINT|SESSION_|CHILD_SESSION|MESSAGING_|EXECPATH)|^CLAUDE_(PID|EFFORT)$/.test(name)) {
+      delete env[name]
+    }
   }
   return env
 }

@@ -536,8 +536,6 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   chat's size starting from the provider's count, and Count exactly never show with it. A Mock
   model with a price, cache reads and writes in its usage, and a counting endpoint would let every
   Phase 3 screen be checked for free.
-- **Keep up with the harnesses** (Phase 12). A weekly check of Claude Code's, Codex's and the SDKs'
-  release notes against what pockagent relies on, opening an issue when something changes.
 - **Paste back without pasting, for tests** (Ongoing). A dev-only switch that records what paste
   back would paste instead of pressing ⌘V, so a Playwright run can't paste into another app by
   mistake.

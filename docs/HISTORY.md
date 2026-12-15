@@ -651,3 +651,7 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   "Loading…" for lists that take a moment, Clear search when a search finds nothing, one error
   box (a failed reply's ⋯ and Inspect inside it) and an inline error for forms, "Starting Claude
   Code…" while it starts, and toasts above the composer instead of over the title bar. #266
+- **12.6 Keep up with the harnesses:** a weekly Claude Code routine reads the release notes of
+  Claude Code, the Agent SDK, Codex and the AI SDK against `docs/harness-check.md` and opens one
+  issue when something touches us; `pnpm harness:check` runs the installed CLIs against fake model
+  servers before an upgrade, sending nothing. #267

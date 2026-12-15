@@ -1,0 +1,136 @@
+import { execFileSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { streamText } from 'ai'
+import { SignedOut } from '../../models/definition'
+import { claudeCodeModel, findClaude, listModels, readAccount } from '../claude-code/cli'
+import { anthropicText, anthropicToolCall, isMessages } from './anthropic'
+import { fakeServer, type FakeServer, type NoNetwork, type Sent } from './fake-servers'
+import { hostsOf, isolate, scratch, workIn, working } from './setup'
+
+/**
+ * The harness check for Claude Code (12.6): the `claude` you have installed, driven by pockagent's
+ * own code (claude-code/cli.ts) through the Agent SDK, against a fake Anthropic API. It checks what
+ * pockagent relies on: the sign-in status it reads, the model list, the stream it shows, what it
+ * sends, and the permission question in a folder. Run with `pnpm harness:check`, before upgrading
+ * Claude Code or the SDK. See docs/harness-check.md.
+ */
+
+/** Where it may go on its own, as checked: its model list. A new one fails, to look at. */
+const KNOWN_HOSTS = ['api.anthropic.com']
+
+const path = await findClaude()
+let net: NoNetwork
+/** Its own config folder, so none of your settings or your login come into it. */
+const folder = scratch('claude-config')
+let server: FakeServer | undefined
+const body = (sent: Sent) => sent.body as Record<string, unknown> & { messages: { content: unknown }[] }
+
+/** A fake API answering with `replies`, for one test. */
+async function serve(replies: Parameters<typeof fakeServer>[1]): Promise<FakeServer> {
+  await server?.close()
+  server = await fakeServer(isMessages, replies)
+  process.env.ANTHROPIC_BASE_URL = server.url
+  return server
+}
+
+describe.skipIf(!path)('Claude Code', () => {
+  beforeAll(async () => {
+    net = await isolate()
+    // A login it accepts without asking Anthropic, so its requests reach the fake API.
+    process.env.CLAUDE_CODE_OAUTH_TOKEN = 'check'
+  })
+  afterAll(async () => {
+    await server?.close()
+    await net?.close()
+  })
+
+  it('says its version', () => {
+    const version = execFileSync(path!, ['--version'], { encoding: 'utf8' }).trim()
+    console.log(`Claude Code ${version}, at ${path}`)
+    expect(version).toMatch(/^\d+\.\d+\.\d+/)
+  })
+
+  it('says it isn’t signed in, as JSON (readAccount)', async () => {
+    delete process.env.CLAUDE_CODE_OAUTH_TOKEN
+    try {
+      await expect(readAccount(path!, folder)).rejects.toThrow(SignedOut)
+    } finally {
+      process.env.CLAUDE_CODE_OAUTH_TOKEN = 'check'
+    }
+  })
+
+  it('lists its models, with names and thinking levels (listModels)', async () => {
+    const models = await listModels({ path: path!, folder })
+    console.log(`Models: ${models.map((m) => `${m.modelId} (${m.resolvesTo ?? '?'})`).join(', ')}`)
+    expect(models.length).toBeGreaterThan(0)
+    for (const model of models) {
+      expect(model.name, model.modelId).toBeTruthy()
+      expect(model.resolvesTo, `${model.modelId} doesn’t say which model it is`).toMatch(/^claude-/)
+    }
+    expect(models.some((m) => m.capabilities?.reasoningLevels?.length)).toBe(true)
+  })
+
+  it('streams a chat’s reply: its thinking, then the text, then the usage', async () => {
+    const api = await serve([anthropicText('Hello from the check.', 'Thinking it over.')])
+    const result = streamText({
+      model: claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'),
+      system: 'You are the harness check.',
+      prompt: 'Say hello.',
+      reasoning: 'high',
+    })
+    expect(await result.reasoningText).toBe('Thinking it over.')
+    expect(await result.text).toBe('Hello from the check.')
+    const usage = await result.usage
+    expect(usage.inputTokens).toBe(20)
+    expect(usage.outputTokens).toBe(7)
+
+    const sent = api.sent.filter(isMessages)
+    expect(sent).toHaveLength(1)
+    const request = body(sent[0]!)
+    const tools = (request.tools as { name: string }[] | undefined) ?? []
+    console.log(
+      `A chat sends: model ${String(request.model)}, ${tools.length} tools, keys ${Object.keys(request).join(', ')}`,
+    )
+    // Plain chat: its tools off, our system prompt, the effort asked for, and the summary of its thinking.
+    expect(tools.map((t) => t.name)).toEqual([])
+    expect(JSON.stringify(request.system)).toContain('You are the harness check.')
+    expect(JSON.stringify(request)).toContain('"effort":"high"')
+    expect(request.thinking).toMatchObject({ type: 'adaptive' })
+    expect(JSON.stringify(request.messages)).toContain('Say hello.')
+  })
+
+  it('works in a folder: runs what you allow, and tells the model why you said no', async () => {
+    const work = scratch('claude-work')
+    const api = await serve([
+      anthropicToolCall('toolu_allowed', 'Bash', { command: 'touch allowed.txt', description: 'Make a file' }),
+      anthropicToolCall('toolu_refused', 'Bash', { command: 'touch refused.txt', description: 'Make another' }),
+      anthropicText('Done.'),
+    ])
+    const harness = workIn(work, [true, 'Not that one.'])
+    const result = streamText({
+      model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
+      system: 'You are the harness check.',
+      prompt: 'Make two files.',
+    })
+    expect(await result.text).toBe('Done.')
+    expect(harness.asked.map((call) => [call.toolName, call.input.command])).toEqual([
+      ['Bash', 'touch allowed.txt'],
+      ['Bash', 'touch refused.txt'],
+    ])
+    expect(existsSync(join(work, 'allowed.txt'))).toBe(true)
+    expect(existsSync(join(work, 'refused.txt'))).toBe(false)
+    const last = JSON.stringify(body(api.sent.filter(isMessages).at(-1)!).messages)
+    expect(last).toContain('The user said no, and why: Not that one.')
+    const tools = (body(api.sent.filter(isMessages)[0]!).tools as { name: string }[]).map((t) => t.name)
+    console.log(`In a folder it offers: ${tools.join(', ')}`)
+    expect(tools).toContain('Bash')
+  })
+
+  it('reaches nowhere new on its own', () => {
+    const hosts = hostsOf(net)
+    console.log(`It tried to reach: ${hosts.join(', ') || 'nothing'}`)
+    expect(hosts.filter((host) => !KNOWN_HOSTS.includes(host))).toEqual([])
+  })
+})

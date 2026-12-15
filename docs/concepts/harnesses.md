@@ -232,10 +232,43 @@ written to yours, and pockagent sends its `AGENTS.md`, which Codex skips in an u
 **Plain chat** runs in an empty folder, with a read-only sandbox, and never asks. That only stops
 writing: Codex still gives its model a shell that reads any file on the Mac, web search, subagents,
 pictures, and your Codex MCP servers, all running without asking and none shown. So plain chat turns
-each off (`features.shell_tool`, `web_search`, each MCP server's `enabled`, and the rest) and its
-model gets no tools, as Claude Code's plain chat has none.
+each off (`features.shell_tool`, `web_search`, each MCP server's `enabled`, and the rest). What's
+left does nothing (12.6's check): `apply_patch`, which the read-only sandbox refuses, and asking you
+a question (`message_user`), which gets an empty answer. Claude Code's plain chat has no tools at all.
 
 Codex counts tokens but says nothing about cost (your plan pays). After each model call it says
 what that call used (`last`) and what the thread has used (`total`); a turn that runs commands makes
 several calls, so a reply's count is what the total grew by. It has no hook before an edit, so
 outside git pockagent keeps its copy when you allow the edit on the card.
+
+## Keeping up with them (12.6)
+
+A harness is someone else's program, and it changes every week or two: a flag, a message's shape,
+a tool it starts giving the model, a server it calls on its own. pockagent's code can't see any of
+that, so two checks look for it (`docs/harness-check.md`):
+
+- **Every Monday a Claude Code routine reads the release notes** for Claude Code, the Agent SDK,
+  Codex and the AI SDK. It checks them against a list of what pockagent relies on, and opens an
+  issue when something touches us.
+- **Before an upgrade, `pnpm harness:check` runs the real CLIs against a fake model.** Claude
+  Code takes its API's address from `ANTHROPIC_BASE_URL`, and Codex from a `model_provider` in its
+  `config.toml`. Both get a fake server on 127.0.0.1 that answers with replies written in advance
+  and keeps every request. A proxy refuses everything else and notes where it was going. Each CLI
+  gets an empty config folder of its own, so none of your settings or logins come in, and nothing
+  is sent anywhere.
+
+The requests are the interesting part. They show what a harness really sends, as opposed to what
+its docs say:
+
+- **Claude Code** adds its own system prompt blocks around yours: a billing header that names
+  the caller (`cc_entrypoint`) and an environment block with the folder, the OS and the date. In
+  a folder, it offers its whole toolset, including `AskUserQuestion` and subagents.
+- **Codex** sends three or four developer messages before yours: its persona, the sandbox's rules,
+  the skills it has and a `<tools>` list.
+- **Codex's newest models (GPT-6) get no tool definitions at all.** Their tools are built in, and
+  they call them by writing code that Codex runs (`functions.exec`). Older ones, like GPT-5.5,
+  are still sent JSON tool schemas. So the folder check uses GPT-5.5: a fake can script a
+  function call, but not the code a GPT-6 model would write.
+- **Each reaches out on its own.** Claude Code tries `api.anthropic.com` for its newest model
+  list, and Codex tries GitHub (for plugins and skills) and ChatGPT. The check fails on a host
+  not seen before, to look at.
