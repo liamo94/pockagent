@@ -2968,17 +2968,22 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
   - **The words go in the composer,** after anything already typed, for you to fix and send.
   - macOS asks about the microphone the first time (`voice.allowMicrophone`,
     `systemPreferences.askForMediaAccess`); turned down, a toast says where to allow it. The
-    packaged app's Info.plist says why (`NSMicrophoneUsageDescription`).
+    packaged app's Info.plist says why (`NSMicrophoneUsageDescription`). The window stays open
+    behind the prompt (`ChatWindow.whileAsking`), as it does for a file dialog: the prompt takes
+    the keyboard, and until 15 December 2026 the window hid as if you'd clicked away. Calendar and
+    Reminders (Settings → Tools) and Allow on the came-from chip ask the same way.
 - **Replies read aloud** in the Mac's voice, through the browser's speech synthesis, which on
   macOS is the system's text-to-speech: free and offline, the voice set in System Settings →
   Accessibility → Spoken Content (`lib/speech.ts`).
   - Read what a person would say (`spokenText` in `shared/spoken.ts`): a link as its words, a code
     block, table or formula named in a few words, no Markdown marks; a line at a time.
   - Read aloud on every finished reply (and ⌘K → Read last reply aloud), Stop on the same button.
-  - **A reply to a message you spoke is read out by itself** (Settings → Audio → Read replies to
-    what you say, on by default): the draft remembers it was spoken, and the next reply in that
-    chat (or, from a new chat or the quick window, the next reply) is read once it's done. One
-    queued while a reply streams has its own reply read, not the one finishing (Review 2).
+  - **A reply to a message you spoke can be read out by itself** (Settings → Audio → Read replies
+    to what you say). Off by default since 15 December 2026, when it had been on (Liam: speaking a
+    question doesn't mean you want the answer spoken). When on, the draft remembers it was spoken,
+    and the next reply in that chat (or, from a new chat or the quick window, the next reply) is
+    read once it's done. One queued while a reply streams has its own reply read, not the one
+    finishing (Review 2).
 - **Review 2 of Phase 10** (group B: 10.4, 10.3): clipboard history deletes what's past a week
   without waiting for a copy; a spoken message queued behind a streaming reply gets its own reply
   read aloud. Checked and fine: one mic at a time (the quick window shows alone), Esc and leaving

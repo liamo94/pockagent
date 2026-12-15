@@ -49,8 +49,8 @@ export class ChatWindow {
   /** Shrunk to the compact answer view (quick answers, acting on selected text). */
   private quick = false
   private quitting = false
-  /** A save dialog is open, so the window stays when it loses focus to it. */
-  private inDialog = false
+  /** How many dialogs or macOS prompts are open, so the window stays when it loses focus to them. */
+  private asking = 0
   /**
    * Quick Look is showing a file, so the window stays when the panel takes focus, until it gets it
    * back or another app takes over.
@@ -119,7 +119,7 @@ export class ChatWindow {
 
     this.win.on('blur', () => {
       this.focused = false
-      if (!this.pinned && !this.inDialog && !this.previewing && !this.win.webContents.isDevToolsFocused()) {
+      if (!this.pinned && !this.asking && !this.previewing && !this.win.webContents.isDevToolsFocused()) {
         this.hide(false)
       }
     })
@@ -158,23 +158,26 @@ export class ChatWindow {
 
   /** Shows a save dialog on the window, which stays open behind it. Resolves to the path, or null if cancelled. */
   async saveDialog(options: SaveDialogOptions): Promise<string | null> {
-    this.inDialog = true
-    try {
-      const { canceled, filePath } = await dialog.showSaveDialog(this.win, options)
-      return canceled || !filePath ? null : filePath
-    } finally {
-      this.inDialog = false
-    }
+    const { canceled, filePath } = await this.whileAsking(() => dialog.showSaveDialog(this.win, options))
+    return canceled || !filePath ? null : filePath
   }
 
   /** Shows an open dialog on the window, which stays open behind it. Resolves to the paths picked, or [] if cancelled. */
   async openDialog(options: OpenDialogOptions): Promise<string[]> {
-    this.inDialog = true
+    const { canceled, filePaths } = await this.whileAsking(() => dialog.showOpenDialog(this.win, options))
+    return canceled ? [] : filePaths
+  }
+
+  /**
+   * Keeps the window open while `ask` runs: a dialog, or one of macOS's prompts (the microphone,
+   * Calendar, another app), which take the keyboard and would otherwise hide it.
+   */
+  async whileAsking<T>(ask: () => Promise<T>): Promise<T> {
+    this.asking++
     try {
-      const { canceled, filePaths } = await dialog.showOpenDialog(this.win, options)
-      return canceled ? [] : filePaths
+      return await ask()
     } finally {
-      this.inDialog = false
+      this.asking--
     }
   }
 

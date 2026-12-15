@@ -976,7 +976,7 @@ export const useStore = create<StoreState>()((set, get) => {
           (waiting.chatId === null || waiting.chatId === reply.chatId)
         ) {
           set({ awaitingSpoken: null })
-          if (reply.status === 'complete' && get().settings?.readSpokenReplies !== false)
+          if (reply.status === 'complete' && get().settings?.readSpokenReplies)
             readAloud(reply.id, messageText(reply))
         }
         break
