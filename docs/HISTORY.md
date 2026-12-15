@@ -663,4 +663,4 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
 - **12.7 Black and red:** a new default theme, pockagent: black and white with the mascot cap's
   red, light and graphite dark, black or white buttons with red for the brand and what's
   selected, 13px UI text, and every pair passing WCAG AA. Mangle stays as a second theme
-  (Settings → Appearance, "Theme: …" in ⌘K). #PR
+  (Settings → Appearance, "Theme: …" in ⌘K). #270
