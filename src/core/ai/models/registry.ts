@@ -41,6 +41,9 @@ import {
 import type { SecretStore } from './secret-store'
 import { worksInFolder, type HarnessWork } from '../harness/work'
 
+/** The apps the welcome recommends when they're on this Mac and signed in: your plan, no key (12.16). */
+const HARNESSES: ProviderId[] = ['claude-code', 'codex']
+
 /**
  * Ties provider definitions to how you've connected them: API keys in the SecretStore,
  * CLI connections and remembered model lists in AppState, prices from the catalogue. A second key
@@ -316,6 +319,25 @@ export class ProviderRegistry {
     this.problems.delete(providerId)
     this.onChange()
     return null
+  }
+
+  /**
+   * Claude Code and Codex, when installed and signed in on this Mac, ready to connect (12.16):
+   * each one's own check, as Connect makes, without saving anything. Not ones connected already or
+   * kept off by Local only. Claude Code takes a second or so to answer.
+   */
+  async detect(): Promise<ProviderId[]> {
+    const found = await Promise.all(
+      this.definitions.map(async (d) => {
+        if (d.auth !== 'cli' || !HARNESSES.includes(d.id) || !this.allowed(d) || this.state.connection(d.id))
+          return null
+        return d
+          .connect()
+          .then(() => d.id)
+          .catch(() => null)
+      }),
+    )
+    return found.filter((id): id is ProviderId => id !== null)
   }
 
   /**

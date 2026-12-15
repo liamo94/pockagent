@@ -103,6 +103,7 @@ export function App() {
   const theme = useStore((s) => s.settings?.theme ?? 'pockagent')
   const providers = useStore((s) => s.providers)
   const quick = useStore((s) => s.quick)
+  const welcome = useStore((s) => s.welcome)
   const dark = useDarkMode()
   const motion = useWindowMotion()
   useShortcuts()
@@ -114,6 +115,8 @@ export function App() {
 
   if (!ready) return null
   const hasKey = hasAnyProvider(providers)
+  // Nothing connected, or partway through the welcome's steps (12.16).
+  const welcoming = !hasKey || welcome !== null
 
   // Shrunk for a quick answer or acting on selected text: only the answer view, which shows toasts
   // itself, since one would cover it.
@@ -138,7 +141,7 @@ export function App() {
         >
           <Header />
           <div className="flex min-h-0 flex-1">
-            {expanded && !sidebarHidden && hasKey && view === 'chat' && <Sidebar />}
+            {expanded && !sidebarHidden && !welcoming && view === 'chat' && <Sidebar />}
             {view === 'settings' ? (
               <SettingsView />
             ) : view === 'inspector' ? (
@@ -147,10 +150,10 @@ export function App() {
               <UsageView />
             ) : view === 'tool-log' ? (
               <ToolLogView />
-            ) : hasKey ? (
-              <ChatView />
-            ) : (
+            ) : welcoming ? (
               <Welcome />
+            ) : (
+              <ChatView />
             )}
           </div>
         </div>

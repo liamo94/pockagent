@@ -1262,6 +1262,8 @@ export type AppEvent =
   | { type: 'window-appearing'; origin: { x: number; y: number } }
   /** The window is fading out to hide (12.12): the content shrinks a little as it goes. */
   | { type: 'window-hiding' }
+  /** A global hotkey was pressed (12.16): the welcome's hotkey step ticks when you try it. */
+  | { type: 'hotkey'; command: string }
   | { type: 'toast'; message: string; kind: 'info' | 'error' }
   /** A recorded request was added or grew (core/ai/recorder.ts); the inspector reloads. */
   | { type: 'requests-changed' }

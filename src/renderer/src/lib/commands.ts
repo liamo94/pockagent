@@ -242,6 +242,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
     else useStore.setState({ view: 'tool-log', palette: null })
   },
   'show-shortcuts': () => useStore.getState().openPalette('shortcuts'),
+  'show-welcome': () => useStore.getState().setWelcome('connect'),
   'chat-info': () => useStore.getState().openPalette('info'),
   'edit-system-prompt': () => useStore.getState().setSystemPromptOpen(true),
   'show-recovery-code': () => useStore.getState().setRecoveryCodeOpen('show'),

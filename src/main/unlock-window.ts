@@ -1,6 +1,6 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, shell } from 'electron'
 import { recoverKey, setAside, type ChatsLocked, type Keychain } from '@core/storage/database-key'
 import { serveApi } from './ipc'
 
@@ -72,6 +72,7 @@ export function askToUnlock({ locked, dataDir, keychain, theme, onUnlocked }: Un
             return name
           },
           quit: async () => finish(false),
+          reveal: async () => shell.showItemInFolder(locked.chatsPath),
         },
       },
       win.webContents,

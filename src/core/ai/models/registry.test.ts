@@ -222,6 +222,16 @@ describe('ProviderRegistry', () => {
     expect((await registry.list())[1]).toMatchObject({ connected: true, status: 'Signed out' })
   })
 
+  it('finds Claude Code and Codex signed in on this Mac, without connecting them (12.16)', async () => {
+    const signedOut = { ...cli, id: 'codex', connect: async () => Promise.reject(new SignedOut('Signed out')) }
+    const { registry } = setup(Date.now, [keyed, cli, { ...cli, id: 'claude-code' }, signedOut])
+    expect(await registry.detect()).toEqual(['claude-code'])
+    expect((await registry.list()).some((p) => p.connected)).toBe(false)
+    // Once connected, it isn't offered again.
+    await registry.connect('claude-code')
+    expect(await registry.detect()).toEqual([])
+  })
+
   it('refreshes again only once the last refresh is old enough', async () => {
     let time = 0
     const { registry } = setup(() => time)

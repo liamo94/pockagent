@@ -540,7 +540,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   PDF they push past the page limit goes as text though its chip said the file.
 - **Describe only when a model can** (shipped, 12.10). Describe shows only when a connected model
   can see, and a saved prompt's image isn't sent to be described when none can.
-- **Onboarding** (Phase 12).
+- **Onboarding** (shipped, 12.16). Three short steps: connect a model (Claude Code or Codex first
+  when they're signed in on this Mac), try the hotkey, allow paste back. Show welcome in ⌘K.
 - **Provider logos** (shipped, 12.8) beside each provider's name: pickers, Settings, ⌘K, the
   add-key form, the welcome screen and replies that name their model.
 - **Themes** (shipped, 12.7). pockagent's black and red by default, or Mangle's teal, in light

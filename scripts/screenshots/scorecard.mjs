@@ -14,7 +14,7 @@ const CRITERIA = ['professional', 'easy', 'accessible', 'cool']
 
 // The pages on ROADMAP's checklist, in its order, and the screenshots that show each.
 const PAGES = [
-  ['Welcome and unlock', /--(welcome|unlock)$/],
+  ['Welcome and unlock', /--(welcome(-\d-\w+)?|unlock)$/],
   ['Chat in the small window', /-small--chat-/],
   ['Chat in the expanded window, with the sidebar', /-expanded--chat-/],
   ['Quick answer', /-quick--/],

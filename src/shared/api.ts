@@ -272,6 +272,11 @@ export interface PockagentApi {
     disconnect(providerId: ProviderId): Promise<void>
     refreshModels(): Promise<void>
     /**
+     * Claude Code and Codex logins that are installed and signed in on this Mac, ready to connect
+     * (12.16): the welcome recommends them. Connects nothing.
+     */
+    detect(): Promise<ProviderId[]>
+    /**
      * Opens a connection to the model's provider before you ask (12.15): when the window opens,
      * and as you start typing. Does nothing when one is open already.
      */
@@ -521,6 +526,10 @@ export interface PockagentApi {
     openLink(url: string): Promise<void>
     /** The app macOS would open a link with, like "Visual Studio Code", or '' if none. */
     linkApp(url: string): Promise<string>
+    /** Whether pasting back can press ⌘V in another app (macOS: Accessibility access). */
+    canPaste(): Promise<boolean>
+    /** Shows macOS's prompt to allow pasting back, for the welcome's last step (12.16). */
+    allowPaste(): Promise<void>
   }
   /** The chats the compact answer view starts. Each resolves to the new chat once its reply has started. */
   quick: {
@@ -833,6 +842,8 @@ export interface PockagentApi {
     /** Moves the chats aside and opens the app with none. Resolves to the name they were given. */
     startFresh(): Promise<string>
     quit(): Promise<void>
+    /** Shows the chats' file in Finder. */
+    reveal(): Promise<void>
   }
   onEvent(listener: (event: AppEvent) => void): () => void
   /** Where a file or folder you dropped is on disk. Runs in the preload script, without main. */
@@ -940,6 +951,7 @@ export const API_METHODS = {
     start: true,
     disconnect: true,
     refreshModels: true,
+    detect: true,
     warm: true,
     defaultModel: true,
     allModels: true,
@@ -1006,6 +1018,8 @@ export const API_METHODS = {
     drag: true,
     openLink: true,
     linkApp: true,
+    canPaste: true,
+    allowPaste: true,
   },
   quick: { ask: true, act: true, task: true },
   commands: { run: true, picks: true, picked: true },
@@ -1078,7 +1092,7 @@ export const API_METHODS = {
     newRecoveryCode: true,
     chatsSize: true,
   },
-  unlock: { problem: true, recover: true, startFresh: true, quit: true },
+  unlock: { problem: true, recover: true, startFresh: true, quit: true, reveal: true },
 } satisfies { [G in keyof ApiGroups | 'unlock']: Record<keyof PockagentApi[G], true> }
 
 /** IPC channel names, shared so the two sides can't drift apart. */

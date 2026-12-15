@@ -47,7 +47,12 @@ export function UnlockView() {
   }
 
   if (!problem) return null
-  const folder = problem.chatsPath.replace(/\/[^/]*$/, '')
+  // The file in Finder, rather than its path broken over five lines (12.16).
+  const reveal = (
+    <Button type="button" variant="link" size="md" className="h-auto p-0" onClick={() => void api.unlock.reveal()}>
+      Show in Finder
+    </Button>
+  )
   return (
     <div className="flex h-screen flex-col gap-4 bg-background p-6 text-sm text-foreground">
       <div className="flex items-center gap-3">
@@ -59,8 +64,8 @@ export function UnlockView() {
           <p>Start with no chats?</p>
           <p className="text-muted-foreground">
             Your chats move aside, still encrypted, as <span className="font-mono text-xs">chats-locked-…sqlite</span>{' '}
-            in <span className="font-mono text-xs break-all">{folder}</span>. Your recovery code still opens them later:
-            quit pockagent, put the file back as chats.sqlite, and enter the code when it asks.
+            in the same folder ({reveal}). Your recovery code still opens them later: quit pockagent, put the file back
+            as chats.sqlite, and enter the code when it asks.
           </p>
           {error && <FieldError>{error}</FieldError>}
           <div className="mt-auto flex justify-end gap-2">
@@ -77,8 +82,8 @@ export function UnlockView() {
           <p>
             {problem.message}{' '}
             {problem.reason === 'unreadable' && 'That happens on a new Mac, or after a Keychain reset. '}
-            Your chats are still there, encrypted, in{' '}
-            <span className="font-mono text-xs break-all">{problem.chatsPath}</span>.
+            Your chats are still there, encrypted, in <span className="font-mono text-xs">chats.sqlite</span> ({reveal}
+            ).
           </p>
           <label className="flex flex-col gap-1.5">
             <span>Enter your recovery code to unlock them:</span>
@@ -101,10 +106,11 @@ export function UnlockView() {
             It’s in Settings → Privacy on the Mac these chats came from, if you didn’t save it.
           </p>
           <div className="mt-auto flex gap-2">
-            <Button type="button" variant="ghost" disabled={busy} onClick={() => void run(() => api.unlock.quit())}>
+            {/* Start fresh sets the chats aside, so it reads as removing something (12.16). */}
+            <Button type="button" variant="outline" disabled={busy} onClick={() => void run(() => api.unlock.quit())}>
               Quit
             </Button>
-            <Button type="button" variant="ghost" disabled={busy} onClick={() => setFreshening(true)}>
+            <Button type="button" variant="destructive-outline" disabled={busy} onClick={() => setFreshening(true)}>
               Start fresh…
             </Button>
             <Button type="submit" className="ml-auto" disabled={busy || !code.trim()}>

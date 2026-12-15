@@ -39,4 +39,6 @@ export const windowApi = ({ chatWindow, clipboard, emit }: AppContext): ApiGroup
     else if (kind !== 'blocked') await shell.openExternal(url)
   },
   linkApp: async (url) => (typeof url === 'string' ? app.getApplicationNameForProtocol(url) : ''),
+  canPaste: async () => platform.canPaste(),
+  allowPaste: async () => platform.requestPastePermission(),
 })
