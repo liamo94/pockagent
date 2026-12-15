@@ -5,6 +5,7 @@ import { useShortcuts } from '@/hooks/useShortcuts'
 import { formatShortcut } from '@/lib/format'
 import { hasAnyProvider, useBusy, useCurrentMessages, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { useWindowMotion } from '@/lib/window-motion'
 import { AttachmentTextDialog } from './components/AttachmentTextDialog'
 import { NameSpeakersDialog } from './components/NameSpeakersDialog'
 import { ImportDialog } from './components/ImportDialog'
@@ -103,6 +104,7 @@ export function App() {
   const providers = useStore((s) => s.providers)
   const quick = useStore((s) => s.quick)
   const dark = useDarkMode()
+  const motion = useWindowMotion()
   useShortcuts()
 
   useEffect(() => {
@@ -125,7 +127,8 @@ export function App() {
 
   return (
     <TooltipProvider delayDuration={500}>
-      <div className="flex h-full flex-col overflow-hidden rounded-xl bg-background">
+      {/* Grows in as the window opens and shrinks a little as it hides (12.12). */}
+      <div className="flex h-full flex-col overflow-hidden rounded-xl bg-background" style={motion}>
         {/* ⌘⇧E fades this out, changes size in one step, and fades it in with the new layout (12.3). */}
         <div
           className={cn(

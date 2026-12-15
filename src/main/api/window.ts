@@ -20,7 +20,8 @@ export const windowApi = ({ chatWindow, clipboard, emit }: AppContext): ApiGroup
       })
       return
     }
-    chatWindow.hide(true)
+    // At once, not fading out: the ⌘V below is for the app behind it.
+    chatWindow.hide(true, { now: true })
     // Give the previous app a moment to come forward before pressing ⌘V.
     setTimeout(() => void platform.paste().catch(() => {}), 150)
   },

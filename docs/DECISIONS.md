@@ -897,6 +897,22 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     Spotlight. (Recent macOS won't let an app force itself to the front, so a normal window opened behind.)
   - A pin button stops it hiding when you click elsewhere. It stays pinned until you unpin it,
     across quitting: it's saved in `state.json` with the window sizes.
+  - **It opens like Spotlight** (12.12, Liam's choices, all as recommended). Opening, it fades in
+    while its content grows from 96% in 150 ms, easing out; hiding, it fades out while the content
+    shrinks to 98% in 100 ms. Electron can't scale a window, so main fades the window itself, its
+    blur and shadow included (`setOpacity`, `fade` in `main/window.ts`), and the UI scales the
+    content inside it (`window-appearing` and `window-hiding`, `useWindowMotion`). The frosted
+    backdrop doesn't scale, which shows only faintly while the window is still mostly see-through.
+    The numbers and curves are in `shared/window-motion.ts`. With Reduce Motion it only fades.
+    - **Every way it opens and hides,** the hotkeys, the menu bar icon, coming back from the
+      screenshot picker, Esc, ⌘W, clicking away and a finished quick answer, but not a hide
+      something waits on: pasting back and the screenshot picker hide it at once (`now`), so the
+      ⌘V and the picker aren't held up.
+    - **It grows from where it came:** under the menu bar icon from its top edge, from the cursor
+      when the hotkey opens it there, and from its centre otherwise (the expanded window, the
+      answer view, coming back where it was). Hiding shrinks it to its centre.
+    - **Opened again as it fades out,** it fades back in from there rather than hiding first:
+      hiding blurs the window, and that blur, arriving after it was shown again, hid it once more.
 - **The compact answer view:** quick answers (⌃⌥Q) and acting on selected text (⌃⌥A) don't open
   the usual window. The same window shrinks to a box as wide as Spotlight, a fifth of the way down
   the screen you're on, and grows to fit the answer as it streams, up to 60% of the screen's height,
@@ -906,7 +922,8 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     view opens it as it starts, so Copy, Paste and Stop act on it, and the usual window shows it
     next time.
   - **↩ opens it as a full chat:** the window grows back to its usual size where it is, on that
-    chat, to carry on. ⌘O does the same. For an action that replaces the selection, ↩ replaces it
+    chat, to carry on. ⌘O does the same. It fades through as ⌘⇧E does (12.12): the view fades out
+    in 70 ms, the window changes size, and the chat fades in. For an action that replaces the selection, ↩ replaces it
     instead, as before, and ⌘O is how you open it.
   - **Keys:** ⌘C copies the answer when no text in it is selected, ⌘↩ pastes it back and ⌘. stops
     it. Only the answer's commands work there (`QUICK_VIEW_COMMANDS` in `shared/shortcuts.ts`), so
@@ -918,8 +935,9 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
   - **Toasts show inside the view,** as a line under the question, with × to close; the window
     grows for them. A toast would cover the one-line box (`QuickNotices`).
   - **A finished answer fades,** 5 seconds after it ends, and the window hides and hands focus
-    back to your app, if it had it. Hovering it, or pressing a key in it, stops the fade. Reduce Motion skips the
-    fade itself. One that can still replace the selection doesn't fade, so it can't disappear as
+    back to your app, if it had it. Hovering it, or pressing a key in it, stops the fade. It leaves
+    as every hide does (12.12), the window fading out in 100 ms; it had its own 300 ms fade of the
+    content, which left the empty frosted box on screen for a moment before the window went. One that can still replace the selection doesn't fade, so it can't disappear as
     you go to paste it. Nor does one that failed: ↩ opens it as a chat, where Retry is.
   - Opening the window any other way while it's shrunk (⌃⌥Space, the menu bar icon) grows it
     back. Hiding it puts it back to the usual size for next time.
@@ -932,7 +950,12 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     thinking off (Claude Code), Off sends its lowest level, as a chat does (`levelToSend`). They win over Settings' persona
     for new chats, whose system prompt still applies. ⌃⌥S and ⌃⌥A use them too, and a saved
     prompt's own model still wins (`quickStart` in `shared/command-context.ts`).
-  - The box shows the model ("Mock Mini ▾"), and so does ⌃⌥A's list, beside the selection.
+  - **The answer keeps the bar's look** (12.12): after ↩, its header is the same row, the mascot
+    (or the screenshot's thumbnail), what you asked in the box's type, and the model answering
+    with its logo where the picker was. Asking looks like the bar staying put while the answer
+    grows under it. Before, it was your question in small type with the model in the footer.
+  - The box shows the model with its provider's logo ("Mock Mini ▾"), and so does ⌃⌥A's list,
+    beside the selection.
     Picking another there is for that question only: the next one goes back to the setting. The
     cursor goes back to the box, so ↩ asks.
   - **It asks for a short answer.** `core/ai/prompts/quick-answer.md` goes at the end of the

@@ -15,6 +15,7 @@ import { quickModelFor } from '@shared/command-context'
 import { fuzzySort } from '@shared/fuzzy'
 import { messageText } from '@shared/message-parts'
 import { SELECTION_ACTIONS, selectionPreview, type SelectionChoice } from '@shared/selection-actions'
+import type { ModelRef } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import {
@@ -31,6 +32,7 @@ import { modelName, sameModel } from '@/lib/format'
 import { secretsIn, sendSignature, useSecretsStop } from '@/lib/secrets'
 import { showsQuickAnswer, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { useWindowMotion } from '@/lib/window-motion'
 import { EmptyState, quoted } from './EmptyState'
 import { ErrorBox } from './ErrorBox'
 import { Mascot } from './Mascot'
@@ -38,12 +40,11 @@ import { MicButton } from './MicButton'
 import { TypingDots, useStartingLabel } from './MessageList'
 import { MessageParts } from './MessageParts'
 import { ModelRow } from './ModelPicker'
+import { ProviderLogo, useProviderLogo } from './ProviderLogo'
 import { SecretsBar } from './SecretsBar'
 
-/** How long a finished answer stays before it fades, unless you hover it or press a key. */
+/** How long a finished answer stays before the window fades out, unless you hover it or press a key. */
 const FADE_AFTER = 5000
-/** How long the fade takes before the window hides. */
-const FADE_TIME = 300
 /** How long a notice stays in the view, unless the toast asked for longer. */
 const NOTICE_TIME = 6000
 
@@ -68,22 +69,23 @@ export function QuickView() {
 
 /**
  * The view's frame. It tells main how tall it wants the window, from what it shows; past the
- * window's limit, the middle (`body`) scrolls. `fading` fades it out. Toasts show as lines under
- * the top part (QuickNotices).
+ * window's limit, the middle (`body`) scrolls. Toasts show as lines under the top part
+ * (QuickNotices). It grows in as the window opens, as the usual window does (12.12), and fades out
+ * before the window grows into the usual one (↩, ⌘O).
  */
 function QuickShell({
   top,
   body,
   bottom,
-  fading = false,
   onHover,
 }: {
   top: ReactNode
   body?: ReactNode
   bottom?: ReactNode
-  fading?: boolean
   onHover?: (hovered: boolean) => void
 }) {
+  const motion = useWindowMotion()
+  const resizing = useStore((s) => s.resizing)
   const root = useRef<HTMLDivElement>(null)
   const header = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
@@ -115,9 +117,10 @@ function QuickShell({
       ref={root}
       onMouseEnter={() => onHover?.(true)}
       onMouseLeave={() => onHover?.(false)}
+      style={motion}
       className={cn(
-        'flex max-h-screen flex-col overflow-hidden rounded-xl bg-background transition-opacity duration-300 motion-reduce:transition-none',
-        fading && 'opacity-0',
+        'flex max-h-screen flex-col overflow-hidden rounded-xl bg-background transition-opacity duration-[70ms] ease-out',
+        resizing && 'opacity-0',
       )}
     >
       <div ref={header} className="shrink-0">
@@ -296,6 +299,7 @@ function QuickModel() {
   const shot = useStore((s) => !!s.quickShot)
   const model = useStore((s) => quickModelFor(s, s.quickModel, shot).model ?? s.defaultModel)
   const models = useStore((s) => s.models)
+  const logo = useProviderLogo(model?.providerId)
   if (!model) return null
   return (
     <DropdownMenu>
@@ -304,8 +308,9 @@ function QuickModel() {
           type="button"
           aria-label="Model for this question"
           title="Model for this question"
-          className="flex max-w-40 shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground"
+          className="flex max-w-40 shrink-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground"
         >
+          <ProviderLogo logo={logo} />
           <span className="truncate">{modelName(models, model)}</span>
           <ChevronDownIcon className="size-3 shrink-0" />
         </button>
@@ -314,7 +319,10 @@ function QuickModel() {
       <DropdownMenuContent align="end" className="max-h-[50vh] w-72 overflow-y-auto" onCloseAutoFocus={focusQuickInput}>
         {providers.map((p) => (
           <div key={p.id}>
-            <DropdownMenuLabel className="text-xs text-muted-foreground">{p.name}</DropdownMenuLabel>
+            <DropdownMenuLabel className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <ProviderLogo logo={p.logo} className="size-3" />
+              {p.name}
+            </DropdownMenuLabel>
             {p.models.map((m) => (
               <DropdownMenuItem
                 key={m.modelId}
@@ -459,12 +467,10 @@ function QuickAnswer() {
   const reply = useStore((s) => (quickChat.chatId ? s.messages[quickChat.chatId] : undefined))?.findLast(
     (m) => m.role === 'assistant',
   )
-  const models = useStore((s) => s.models)
   const starting = useStartingLabel(reply?.model)
   const ready = useStore(showsQuickAnswer)
   const [held, setHeld] = useState(false)
   const [hovered, setHovered] = useState(false)
-  const [fading, setFading] = useState(false)
   const done = reply?.status === 'complete'
   const streaming = !reply || reply.status === 'streaming'
   const hasText = !!reply && messageText(reply) !== ''
@@ -473,14 +479,10 @@ function QuickAnswer() {
 
   useEffect(() => {
     if (!done || replaces || held || hovered) return
-    const timer = setTimeout(() => setFading(true), FADE_AFTER)
+    // The window fades out as it hides, as it does on Esc (12.12).
+    const timer = setTimeout(() => runCommand('hide-window'), FADE_AFTER)
     return () => clearTimeout(timer)
   }, [done, replaces, held, hovered])
-  useEffect(() => {
-    if (!fading) return
-    const timer = setTimeout(() => runCommand('hide-window'), FADE_TIME)
-    return () => clearTimeout(timer)
-  }, [fading])
 
   useEffect(() => {
     // The ↩ that asked, or picked the action, can still be on its way when this appears, or held
@@ -489,7 +491,6 @@ function QuickAnswer() {
     const onKeyDown = (e: KeyboardEvent): void => {
       if (e.repeat || e.timeStamp < since) return
       setHeld(true)
-      setFading(false)
       const plain = !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey
       if (e.key === 'Enter' && plain) {
         // A failed or stopped action opens too, where Retry is.
@@ -519,15 +520,13 @@ function QuickAnswer() {
 
   return (
     <QuickShell
-      fading={fading}
-      onHover={(over) => {
-        setHovered(over)
-        if (over) setFading(false)
-      }}
+      onHover={setHovered}
       top={
-        <div className="flex h-11 shrink-0 items-center gap-2 px-4 text-sm text-muted-foreground">
-          {quickChat.shot && (
-            // The screenshot it's about, as ⌃⌥A's answer shows the selected text. Quick Look enlarges it.
+        // The bar you asked in stays, with the answer under it (12.12): the mascot, or the screenshot
+        // it's about, what you asked, and the model answering where its picker was.
+        <div className="flex h-14 shrink-0 items-center gap-3 px-4">
+          {quickChat.shot ? (
+            // As ⌃⌥A's answer shows the selected text. Quick Look enlarges it.
             <button
               type="button"
               title="The screenshot you asked about. Click to see it in Quick Look"
@@ -537,15 +536,20 @@ function QuickAnswer() {
                 reportErrors(api.attachments.open({ ...quickChat.shot!.image, name: 'Screenshot' }, 'look'))
               }
             >
-              <img src={quickChat.shot.url} alt="" className="h-7 max-w-16 rounded-sm border object-cover" />
+              <img src={quickChat.shot.url} alt="" className="size-9 rounded-sm border object-cover" />
             </button>
+          ) : (
+            <Mascot className="w-6 shrink-0" />
           )}
-          <span className="min-w-0 truncate font-medium text-foreground">{quickChat.asked}</span>
-          {selection && selection.chatId === quickChat.chatId && (
-            <span className="min-w-0 truncate" title={selection.text}>
-              “{selectionPreview(selection.text, 60)}”
-            </span>
-          )}
+          <div className="flex min-w-0 flex-1 items-baseline gap-2">
+            <span className="min-w-0 truncate text-lg">{quickChat.asked}</span>
+            {selection && selection.chatId === quickChat.chatId && (
+              <span className="min-w-0 truncate text-sm text-muted-foreground" title={selection.text}>
+                “{selectionPreview(selection.text, 60)}”
+              </span>
+            )}
+          </div>
+          {reply?.model && <AnsweringModel model={reply.model} />}
         </div>
       }
       body={
@@ -576,9 +580,23 @@ function QuickAnswer() {
               <kbd className="rounded-sm border bg-muted px-1 font-sans text-2xs">{keys}</kbd> {label}
             </button>
           ))}
-          {reply?.model && <span className="ml-auto truncate">{modelName(models, reply.model)}</span>}
         </div>
       }
     />
+  )
+}
+
+/** The model answering, with its logo, where the bar's picker was (12.12). */
+function AnsweringModel({ model }: { model: ModelRef }) {
+  const name = useStore((s) => modelName(s.models, model))
+  const logo = useProviderLogo(model.providerId)
+  return (
+    <span
+      title={`Answered by ${name}`}
+      className="flex max-w-40 shrink-0 items-center gap-1.5 px-1.5 text-xs text-muted-foreground"
+    >
+      <ProviderLogo logo={logo} />
+      <span className="truncate">{name}</span>
+    </span>
   )
 }
