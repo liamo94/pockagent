@@ -167,7 +167,9 @@ It runs `src/core/ai/harness/check/*.check.ts` with `vitest.harness.config.ts`. 
   - Its version.
   - That signed out reads as signed out.
   - That its model list has what we show.
-  - That a chat's reply streams, with its thinking and usage.
+  - That a chat's reply streams, with its thinking and usage. It prints how long the first words
+    took against a fake API that answers at once, which is the CLI's own start (12.15: 45 to
+    170 ms then). A jump there after an upgrade slows every reply.
   - What a chat sends: our system prompt, the effort, and the tools it offers.
   - That in a folder it asks before a command, runs the one you allow, and tells the model why
     you said no to the other.

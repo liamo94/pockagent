@@ -86,6 +86,7 @@ export const gemini: ApiKeyProvider = {
   auth: 'api-key',
   billing: 'per-token',
   keyUrl: 'https://aistudio.google.com/apikey',
+  warmUrl: 'https://generativelanguage.googleapis.com/v1beta/models',
   billingUrl: 'https://aistudio.google.com/usage',
   keyPlaceholder: 'AIza…',
   keyNote:

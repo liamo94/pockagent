@@ -14,6 +14,7 @@ it. Read them in order the first time; each one builds on the last.
 5. [Compaction](compaction.md): making room in a long chat by summarising the start
 6. [Prompts](prompts.md): the instructions we write, and the ones you write
 7. [Streaming](streaming.md): how a reply arrives a few words at a time
+   - [Latency](latency.md): what the wait for the first words is made of, and the part we cut
 8. [Requests](requests.md): exactly what goes to the model, and recording it
 9. [Prompt caching](prompt-caching.md): paying less to resend the same start
 10. [Messages and parts](messages-and-parts.md): how we store a reply that's more than text

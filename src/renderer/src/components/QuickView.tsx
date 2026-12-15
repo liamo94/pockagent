@@ -224,7 +224,11 @@ function QuickAsk({ shot }: { shot?: string }) {
               aria-label="Quick question"
               placeholder={shot ? 'Ask about your screenshot…' : 'Ask a quick question…'}
               value={question}
-              onChange={(e) => setQuestion(e.target.value)}
+              onChange={(e) => {
+                setQuestion(e.target.value)
+                // About to ask: a connection to the provider, if it's gone (12.15).
+                useStore.getState().warmUp(true)
+              }}
               onKeyDown={(e) => {
                 if (shot && e.code === 'KeyO' && e.metaKey && !e.shiftKey) {
                   e.preventDefault()

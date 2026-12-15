@@ -30,6 +30,7 @@ export const anthropic: ApiKeyProvider = {
   auth: 'api-key',
   billing: 'per-token',
   keyUrl: 'https://console.anthropic.com/settings/keys',
+  warmUrl: 'https://api.anthropic.com/v1/models',
   billingUrl: 'https://console.anthropic.com/settings/billing',
   keyPlaceholder: 'sk-ant-…',
   catalogueId: 'anthropic',

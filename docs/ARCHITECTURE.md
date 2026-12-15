@@ -101,6 +101,8 @@ core/
                   price with them, and estimates a call that broke off.
     recorder.ts   Records each model request and its reply in memory, when that's on.
                   ProviderRegistry wraps every model it hands out with it.
+    latency.ts    Keeps connections to providers open a minute, opens one before you ask, and
+                  times a recorded request's connection for the inspector.
     prompt-caching.ts  Marks Anthropic's cache breakpoints on a reply's request. Wraps the
                   recorded model, so the inspector shows them.
     cache-diagnosis.ts  While recording, a fetch for Anthropic that asks why each reply missed

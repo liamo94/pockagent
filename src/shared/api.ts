@@ -271,6 +271,11 @@ export interface PockagentApi {
     /** Removes a key, or disconnects a command-line provider. */
     disconnect(providerId: ProviderId): Promise<void>
     refreshModels(): Promise<void>
+    /**
+     * Opens a connection to the model's provider before you ask (12.15): when the window opens,
+     * and as you start typing. Does nothing when one is open already.
+     */
+    warm(model: ModelRef): Promise<void>
     /** The model new chats start with, or null when nothing is connected. */
     defaultModel(): Promise<ModelRef | null>
     /** Every model a provider has, for one whose pickers list only some (OpenRouter). */
@@ -935,6 +940,7 @@ export const API_METHODS = {
     start: true,
     disconnect: true,
     refreshModels: true,
+    warm: true,
     defaultModel: true,
     allModels: true,
     models: true,

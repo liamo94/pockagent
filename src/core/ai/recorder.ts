@@ -11,6 +11,7 @@ import { wrapLanguageModel } from 'ai'
 import type { ModelPrice, ModelRef, RecordedRequest, RequestLabel, RequestSummary } from '@shared/types'
 import type { CacheDiagnoser } from './cache-diagnosis'
 import { estimateRequest } from './context/estimate-tokens'
+import { timeConnection } from './latency'
 import { repeats } from './prompt-caching'
 import { fromProviderUsage, withPrice } from './usage'
 
@@ -164,7 +165,7 @@ export class RequestRecorder {
         if (!this.enabled) return doStream()
         const request = this.start(info, params)
         try {
-          const result = await doStream()
+          const result = await this.connected(request, doStream)
           request.body = withoutFiles(result.request?.body)
           const record = new TransformStream<LanguageModelV4StreamPart, LanguageModelV4StreamPart>({
             transform: (part, controller) => {
@@ -185,7 +186,7 @@ export class RequestRecorder {
         if (!this.enabled) return doGenerate()
         const request = this.start(info, params)
         try {
-          const result = await doGenerate()
+          const result = await this.connected(request, doGenerate)
           request.body = withoutFiles(result.request?.body)
           const { content, finishReason, usage } = result
           this.add(request, { type: 'result', content, finishReason, usage }, info.price)
@@ -223,6 +224,15 @@ export class RequestRecorder {
       this.onChange()
     })
     return request
+  }
+
+  /**
+   * Makes the call, timing its connection for the inspector (12.15): opening it, or finding one
+   * open, sending, and the answer beginning.
+   */
+  private connected<T>(request: RecordedRequest, call: () => PromiseLike<T>): Promise<T> {
+    request.connection = {}
+    return timeConnection(request.connection, call)
   }
 
   /** Keeps a request that's starting, dropping the oldest past KEEP. */

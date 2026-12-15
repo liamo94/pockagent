@@ -121,7 +121,9 @@ describe('RequestRecorder', () => {
     expect(request!.error).toBeUndefined()
 
     // The inspector lists them without what they sent and got back, and fetches one in full.
-    const { call, body, events, ...summary } = request!
+    // Nor its connection's timing (12.15), which a model that makes no request leaves empty.
+    const { call, body, events, connection, ...summary } = request!
+    expect(connection).toEqual({})
     expect(recorder.summaries()).toEqual([summary])
     expect([call, body, events].every(Boolean)).toBe(true)
     expect(recorder.get(request!.id)).toBe(request)

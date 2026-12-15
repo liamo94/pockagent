@@ -222,9 +222,13 @@ logos and sweep moved few numbers on this strict scale, and fresh scorers vary b
     attachments animate in and out. With the rows:
     - **Drag a chat into Pinned** (from 11.1). Only pinned rows drag, to reorder. Let a row from
       the list drop onto the Pinned section to pin it there, and a pinned row dragged out unpin it.
-15. **Faster first words.** Warm up connections (DNS, TCP and TLS to the chat's provider) when the
-    window opens, and measure the time to the first token before and after. Concept page, and what
-    that time is made of in LEARNING-LOG.
+15. **Faster first words.** Done (12.15): connections to providers stay open a minute rather than
+    4 s, and opening the window (or typing) opens one before you ask; measured with real keys,
+    first words come 52 to 201 ms sooner. The inspector splits the wait into connecting, the
+    answer beginning and the first words. Concept page: latency. As first written: Warm up
+    connections (DNS, TCP and TLS to the chat's provider) when the window opens, and measure the
+    time to the first token before and after. Concept page, and what that time is made of in
+    LEARNING-LOG.
 16. **Onboarding:** add a key or connect Claude Code, try the hotkey, try paste-back. Builds on
     `Welcome.tsx`. From 12.1: the small window opens the welcome scrolled past its key field,
     with no heading in view; seven "or use …" lines offer no recommended way in; and the unlock
@@ -669,6 +673,12 @@ or alongside a phase that changes the same screen.
 
 Add a provider when it's worth it, each in its own small PR (`core/ai/models/providers/`). xAI is
 Phase 12's 9.
+
+- **Start Claude Code and Codex before you ask** (from 12.15). Their replies take about 1.5 s to
+  start, yet `pnpm harness:check` times the programs themselves at 45 to 170 ms against a fake
+  API. First find where the rest goes, with a real login (the CLI's own requests, checking its
+  login, the API's own wait), then start the CLI when the window opens on a harness chat, if
+  that's where it is. What a process kept waiting costs (memory, a stale login) is part of it.
 
 ## Ongoing: learning
 

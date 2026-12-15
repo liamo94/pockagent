@@ -45,6 +45,7 @@ import {
   currentProviderName,
   currentReasoning,
   newChatStart,
+  quickModelFor,
   quickStart,
 } from '@shared/command-context'
 import { chatSettings, findPersona, personaSettings, settingsBefore } from '@shared/personas'
@@ -173,6 +174,8 @@ const EMPTY_DRAFT: Draft = { text: '', attachments: [] }
 let nextAttachmentKey = 0
 /** Brings the content back should a new size never come (12.3). */
 let resizingTimer: ReturnType<typeof setTimeout> | undefined
+/** When warmUp last asked main to open a connection. */
+let lastWarmUp = 0
 /** Ends the content's grow or shrink as the window opens or hides (12.12). */
 let motionTimer: ReturnType<typeof setTimeout> | undefined
 /** Two frames on: the content is drawn as it starts before it moves. A hidden window draws none, so this waits for it to show. */
@@ -618,6 +621,12 @@ interface Actions {
   /** Hides the chat's context warning until it gets worse. */
   dismissWarning(chatId: string, level: ContextSize['level']): void
   focusComposer(): void
+  /**
+   * Opens a connection to the provider you're about to ask (12.15): the open chat's model, a new
+   * chat's, or the quick answer's. When the window opens, and as you type (`typing`), at most
+   * every 10 s, since main does nothing while one is open anyway.
+   */
+  warmUp(typing?: boolean): void
   /** Remembers something picked in ⌘K (`pickKey`), so it ranks higher next time. */
   addPick(key: string): void
 }
@@ -1050,6 +1059,7 @@ export const useStore = create<StoreState>()((set, get) => {
         }))
         get().focusComposer()
         get().autoArchive()
+        get().warmUp()
         break
       case 'came-from':
         set({ cameFrom: event.cameFrom, cameFromApp: event.app })
@@ -1425,6 +1435,14 @@ export const useStore = create<StoreState>()((set, get) => {
     expectSpokenReply: (chatId) => set({ awaitingSpoken: { chatId, at: Date.now() } }),
     dismissWarning: (chatId, level) => set((s) => ({ dismissedWarnings: { ...s.dismissedWarnings, [chatId]: level } })),
     focusComposer: () => composerInput?.focus(),
+
+    warmUp(typing = false) {
+      if (typing && Date.now() - lastWarmUp < 10_000) return
+      lastWarmUp = Date.now()
+      const s = get()
+      const model = s.quick ? (quickModelFor(s, s.quickModel, !!s.quickShot).model ?? s.defaultModel) : currentModel(s)
+      if (model) api.providers.warm(model).catch(() => {})
+    },
     setEditRequested: (editRequested) => set({ editRequested }),
     addPick: (key) => void api.commands.picked(key).then((picks) => set({ picks })),
 

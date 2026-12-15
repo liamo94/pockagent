@@ -74,13 +74,22 @@ describe.skipIf(!path)('Claude Code', () => {
 
   it('streams a chat’s reply: its thinking, then the text, then the usage', async () => {
     const api = await serve([anthropicText('Hello from the check.', 'Thinking it over.')])
+    // The fake API answers at once, so the first words' wait is Claude Code's own start (12.15).
+    const started = performance.now()
+    let firstWords: number | undefined
     const result = streamText({
       model: claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'),
       system: 'You are the harness check.',
       prompt: 'Say hello.',
       reasoning: 'high',
+      onChunk: ({ chunk }) => {
+        if (chunk.type === 'text-delta' || chunk.type === 'reasoning-delta') firstWords ??= performance.now() - started
+      },
     })
     expect(await result.reasoningText).toBe('Thinking it over.')
+    console.log(
+      `Claude Code's first words came ${Math.round(firstWords!)} ms after asking, from an API that answers at once`,
+    )
     expect(await result.text).toBe('Hello from the check.')
     const usage = await result.usage
     expect(usage.inputTokens).toBe(20)

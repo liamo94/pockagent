@@ -660,6 +660,26 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
   chat's last reply, but the next reply isn't compared with a replay. A reply's hover and the
   chat's total say what was read from it too. Our estimate of the same request sits beside tokens in, with how far off it was, to show where
   four characters a token holds and where it doesn't.
+- **Faster first words** (12.15, Liam's choices, all as recommended). A request needs a
+  connection to the provider first (DNS, TCP and TLS), and main's `fetch` (undici) closed an idle
+  one after 4 s, so most messages paid for a new one. Now (`core/ai/latency.ts`,
+  [concepts/latency.md](concepts/latency.md)):
+  - **Connections stay open a minute** between requests (undici's global dispatcher, set at
+    launch; `undici` pinned to the version Electron's Node bundles, 7.30.1).
+  - **Opening the window opens one** to the provider of the open chat's model, a new chat's, or
+    the quick answer's, and typing opens it again if it has gone (`warmUp` in the store, at most
+    every 10 s; main skips a host used in the last 50 s). It's a GET to the provider's
+    `warmUrl` with no key and no body, so the provider sees a connection from you when you open
+    the window, even if you don't ask anything. Not for local models, Claude Code or Codex, nor
+    in Local only mode.
+  - **Measured** with Liam's keys (about $0.025), thinking off: first words 52 to 201 ms sooner on
+    an open connection (Haiku 500 → 433 ms, GPT-5.4 nano 713 → 579, Gemini Flash-Lite 580 → 528,
+    Grok 916 → 715). The model's own wait is most of the rest.
+  - **The inspector splits the wait:** Connecting (or Already open), Answer began (the
+    provider's headers) and First words, with Record requests on.
+  - **Harnesses aren't started early yet.** `pnpm harness:check` times their own start at 45 to
+    170 ms against a fake API, far less than Claude Code's everyday 1.5 s, so what takes the time
+    is measured first (ROADMAP, Ongoing: providers and models).
 - **The inspector's Diff tab compares a request with the last one in the same chat** that sent the
   whole chat (a reply or Continue, not a title or summary). It lists both requests' messages lined
   up by their longest shared run: the same ones folded, new ones open, removed ones struck
@@ -4011,7 +4031,9 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
 - **App:** Electron + electron-vite, React + TypeScript, Tailwind v4 + shadcn/ui, pnpm.
 - **Libraries:** Vercel AI SDK, better-sqlite3-multiple-ciphers (better-sqlite3 with encryption, 7.4), zustand,
   nearmatch (typo-tolerant matching for ⌘K, 8.15b; pinned to an exact version while it's 0.x),
-  `@formkit/auto-animate` (lists that move, 12.14; pinned to an exact version while it's 0.x).
+  `@formkit/auto-animate` (lists that move, 12.14; pinned to an exact version while it's 0.x),
+  undici (Node's HTTP client, for keeping connections open, 12.15; pinned to the version
+  Electron's Node bundles).
 - **Tooling:** git, ESLint, Prettier, Vitest, and electron-builder for a local `.app`.
 - **Guiding rule:** keep the code easy to maintain and understand. Use libraries where they fit; write it
   ourselves when that's simpler.

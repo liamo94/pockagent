@@ -530,7 +530,7 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
   const providerName = useStore((s) => s.providers.find((p) => p.id === request.model.providerId)?.name)
   const logo = useProviderLogo(request.model.providerId)
   const { firstWords, total, tokensPerSecond } = requestTimings(request)
-  const { usage } = request
+  const { usage, connection } = request
   const cost = usageLabel(usage ?? null)
   const thinking = requestThinking(request.call, request.body)
   const audioSeconds = usage?.audioSeconds
@@ -545,6 +545,20 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
         usage && cost && { label: 'Used', value: cost, hint: describeUsage(usage) },
       ]
     : [
+        // What the wait for the first words was made of (12.15): the connection, then the provider.
+        connection?.connecting !== undefined && {
+          label: 'Connecting',
+          value: connection.connecting === null ? 'Already open' : ms(connection.connecting),
+          hint:
+            connection.connecting === null
+              ? 'It used a connection that was open already: pockagent opens one when the window opens, and keeps it a minute'
+              : 'Opening a connection to the provider: looking up its address (DNS), connecting (TCP) and agreeing on encryption (TLS)',
+        },
+        connection?.answered !== undefined && {
+          label: 'Answer began',
+          value: ms(connection.answered),
+          hint: 'When the provider began its answer (its headers): it has the request. Until the first words it queues it, reads the prompt and, for a model that thinks, thinks',
+        },
         firstWords !== null && {
           label: 'First words',
           value: ms(firstWords),

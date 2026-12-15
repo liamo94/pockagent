@@ -266,6 +266,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     if (!value.startsWith('!')) markBang(chatId ?? '', false)
     else if (!text.startsWith('!') && caret === 1 && value.length === text.length + 1) markBang(chatId ?? '', true)
     setText(value)
+    // About to ask: a connection to the provider, if the one from opening the window has gone (12.15).
+    useStore.getState().warmUp(true)
     setCaret(caret)
     mention.reset()
     setSlashIndex(0)

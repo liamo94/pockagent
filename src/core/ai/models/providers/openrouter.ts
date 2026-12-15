@@ -213,6 +213,7 @@ export const openrouter: ApiKeyProvider = {
   auth: 'api-key',
   billing: 'per-token',
   keyUrl: 'https://openrouter.ai/settings/keys',
+  warmUrl: 'https://openrouter.ai/api/v1/',
   billingUrl: 'https://openrouter.ai/settings/credits',
   keyPlaceholder: 'sk-or-…',
   // Claude caches only up to the breakpoints a request marks, and OpenRouter passes them through

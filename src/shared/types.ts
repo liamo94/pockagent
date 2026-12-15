@@ -776,6 +776,17 @@ export interface ReplayOptions {
  * One model call, as the request recorder saw it (core/ai/recorder.ts). Attachments are left
  * out of `call` and `body`, named by their size instead. See docs/concepts/requests.md.
  */
+/**
+ * How a request's connection went (12.15), in ms from when the call started: how long opening it
+ * took (DNS, TCP and TLS), or null when an open one was used; when the request was sent; and when
+ * the provider's answer began (its headers). Missing while it isn't known yet.
+ */
+export interface ConnectionTiming {
+  connecting?: number | null
+  sent?: number
+  answered?: number
+}
+
 export interface RecordedRequest {
   id: string
   label: RequestLabel
@@ -806,6 +817,8 @@ export interface RecordedRequest {
   messageId?: string
   /** Why it missed the prompt cache, as Anthropic's cache diagnostics said (core/ai/cache-diagnosis.ts). */
   cacheDiagnosis?: CacheDiagnosis
+  /** How its connection went (core/ai/latency.ts, 12.15). None for a harness, which makes its own requests. */
+  connection?: ConnectionTiming
 }
 
 /**
