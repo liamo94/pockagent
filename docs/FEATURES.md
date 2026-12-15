@@ -549,12 +549,12 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Settings, themes, fonts and window options** (Phase 12 in part, the rest Ongoing).
 - **⌘+ and ⌘− for text size** (Phase 12, from Liam's list). Smooth steps up and down, ⌘0 back,
   a toast with the size, and remembered.
-- **Window size from the keyboard** (Phase 12). Sizes in ⌘K ("Window size: 60%"), and a pair of
-  keys that grow and shrink the window a step at a time.
+- **Window size from the keyboard** (shipped, 12.17). Small, Medium, Large or a share of the
+  screen in ⌘K ("size 60%"), and ⌃⌘= and ⌃⌘− to grow and shrink it a step at a time.
 - **Remember Pin window** (shipped). A pinned window stays pinned after you quit.
-- **Where the window opens** (Phase 12). It opens at the cursor. Let you choose: at the cursor,
-  where you left it, or centred. Further: remember a place per screen, or open beside the text
-  you're working in.
+- **Where the window opens** (shipped, 12.17). At the cursor, where you left it (per screen
+  arrangement), centred, or under the menu bar icon. Further: open beside the text you're
+  working in.
 - **Empty states** (shipped, 12.5). One empty state: what's missing, a hint, and a button when
   there's one thing to do, like clearing a search. Suggestions of what to ask about the clipboard
   or the app you came from shipped in 10.6.

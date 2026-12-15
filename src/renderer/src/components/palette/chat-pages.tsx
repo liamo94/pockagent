@@ -1,11 +1,12 @@
 import { BookTextIcon, BracesIcon, CheckIcon, GlobeIcon, PencilIcon, PinIcon, XIcon } from 'lucide-react'
-import { APPEARANCE_NAMES, THEME_NAMES } from '@shared/commands'
+import { APPEARANCE_NAMES, THEME_NAMES, WINDOW_OPENS_NAMES } from '@shared/commands'
 import { oneLine } from '@shared/format'
 import { pickKey } from '@shared/frecency'
 import { fuzzyScore, fuzzySort } from '@shared/fuzzy'
 import { siteOf, typedUrl } from '@shared/pages'
 import { sameShape, shapeChoices, shapeFieldNames } from '@shared/structured'
-import type { Appearance, ReplyFormat, SavedPrompt, Theme } from '@shared/types'
+import type { Appearance, ReplyFormat, SavedPrompt, Theme, WindowOpens } from '@shared/types'
+import { PRESET_NAMES, WINDOW_PRESETS, WINDOW_SHARES, windowSizeName, type WindowSize } from '@shared/window-size'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { api, reportErrors } from '@/lib/api'
 import { addLink } from '@/lib/attach'
@@ -176,6 +177,62 @@ export function ThemePage({ query, close }: PageProps) {
           {THEME_ICONS[theme]}
           <span className="flex-1">{name}</span>
           {theme === current && <CheckIcon className="text-brand" />}
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  )
+}
+
+/**
+ * Window size: … (12.17): Small, Medium and Large for the window you're in, then shares of the
+ * screen. A share of the small window is its height; it stays a column.
+ */
+export function WindowSizePage({ query, close }: PageProps) {
+  const expanded = useStore((s) => s.expanded)
+  const presets = WINDOW_PRESETS[expanded ? 'expanded' : 'compact']
+  const sizes: WindowSize[] = [
+    ...(Object.keys(PRESET_NAMES) as (keyof typeof PRESET_NAMES)[]).map((preset) => ({ preset })),
+    ...WINDOW_SHARES.map((share) => ({ share })),
+  ]
+  const shown = fuzzySort(sizes, query, windowSizeName)
+  // The preset it's at now, if any: the window's points are the page's CSS pixels.
+  const now = (size: WindowSize): boolean =>
+    'preset' in size && presets[size.preset][0] === window.innerWidth && presets[size.preset][1] === window.innerHeight
+  if (shown.length === 0) return null
+  return (
+    <CommandGroup heading={expanded ? 'Expanded window' : 'Small window'}>
+      {shown.map((size) => (
+        <CommandItem
+          key={windowSizeName(size)}
+          value={`window-size:${windowSizeName(size)}`}
+          onSelect={() => close(() => api.window.resize(size))}
+        >
+          <span className="flex-1">{windowSizeName(size)}</span>
+          <span className="text-xs text-muted-foreground">
+            {'preset' in size ? presets[size.preset].join(' × ') : expanded ? 'Width and height' : 'Height'}
+          </span>
+          {now(size) && <CheckIcon className="text-brand" />}
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  )
+}
+
+/** Window opens: … (12.17): where a hotkey opens it. Clicking the menu bar icon always opens under it. */
+export function WindowOpensPage({ query, close }: PageProps) {
+  const current = useStore((s) => s.settings?.windowOpens ?? 'cursor')
+  const choices = fuzzySort(Object.entries(WINDOW_OPENS_NAMES) as [WindowOpens, string][], query, ([, name]) => name)
+  if (choices.length === 0) return null
+  return (
+    <CommandGroup heading="Window opens">
+      {choices.map(([opens, name]) => (
+        <CommandItem
+          key={opens}
+          value={`window-opens:${opens}`}
+          onSelect={() => close(() => void api.settings.update({ windowOpens: opens }))}
+        >
+          <span className="flex-1">{name}</span>
+          {opens === current && <CheckIcon className="text-brand" />}
         </CommandItem>
       ))}
     </CommandGroup>

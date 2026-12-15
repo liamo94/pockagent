@@ -242,7 +242,10 @@ still screenshots (Review 3 checked it live instead).
     screen prints its file's full path, broken mid-word. From Review 1: the unlock screen's Quit
     and Start fresh… are bare text (Start fresh should read as removing something), and Mock's
     "Dev builds only" and Ollama's URL field sit in a first-run screen meant for new people.
-17. **Where the window opens, and its size.** Choose where it opens: at the cursor (now), where you
+17. **Where the window opens, and its size.** Done (12.17): Window opens (Settings → Appearance,
+    and ⌘K) is At the cursor, Where you left it, Centred or Under the menu bar icon for a
+    shortcut; "Window size: …" and "size 60%" in ⌘K; ⌃⌘= and ⌃⌘− a step at a time (⌥⌘ is macOS
+    Zoom's). As first written: Choose where it opens: at the cursor (now), where you
     left it, centred, or under the menu bar icon. And its size from the keyboard (Liam): a "Window
     size: …" page in ⌘K (small, medium, large, or a share of the screen such as 60%), "size 60%"
     typed straight in, and a pair of keys that grow and shrink it a step at a time. Sizes stay

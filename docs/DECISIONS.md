@@ -923,6 +923,23 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     It keeps 24 points clear of the screen's edges (`clamp` in `core/window/placement.ts`), so a
     cursor near one doesn't leave it flush against it. Coming back where it was keeps it exactly
     there.
+  - **Where a shortcut opens it is a setting** (12.17, Liam's choices, all as recommended):
+    Settings → Appearance → Window opens, or "Window opens: …" in ⌘K. At the cursor (the
+    default, as before), Where you left it, Centred on the screen you're on, or Under the menu bar
+    icon. Clicking the menu bar icon always opens it under the icon, as menu bar apps do. "Where
+    you left it" remembers the small and the expanded window apart, and per arrangement of
+    screens (`windowPlaces` in state.json, `screensKey`), so a window left on a monitor that's
+    gone opens at the cursor rather than off screen. The expanded window still opens centred
+    otherwise.
+  - **Its size from the keyboard** (12.17). "Window size: …" in ⌘K offers Small, Medium (the
+    size it starts at) and Large for the window you're in (`WINDOW_PRESETS` in
+    `shared/window-size.ts`; small 400×520 to 520×760, expanded 860×600 to 1240×860), and 50 to
+    90% of the screen. A share sets the expanded window's width and height, but only the small
+    window's height, so it stays a column. "size 60%" or "size large" typed straight into ⌘K does
+    the same. ⌃⌘= and ⌃⌘− grow and shrink it 10% about its centre, a step each way coming back to
+    the same size (`stepped` in `core/window/placement.ts`). Not ⌥⌘= and ⌥⌘−: macOS Zoom takes
+    those when its keyboard shortcuts are on. Changes are at once, not animated, so a held key
+    keeps up, and the size is kept for that mode as a drag's is.
   - **Drag it by the header,** the chat's title included. The title can't be part of the drag
     area, since that would swallow the double-click that renames the chat, so it moves the window
     itself once the pointer has gone a few points (`useTitleDrag`): main follows the cursor from

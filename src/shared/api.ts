@@ -7,6 +7,7 @@ import type { McpServerInfo, McpServerInput } from './mcp'
 import type { SkillInfo } from './skills'
 import type { PluginInfo } from './plugins'
 import type { CommandRun } from './shell-commands'
+import type { WindowSize } from './window-size'
 import type {
   BackupChoice,
   ImportSummary,
@@ -526,6 +527,8 @@ export interface PockagentApi {
     openLink(url: string): Promise<void>
     /** The app macOS would open a link with, like "Visual Studio Code", or '' if none. */
     linkApp(url: string): Promise<string>
+    /** A size from ⌘K (12.17): Small, Medium or Large, or a share of the screen. */
+    resize(size: WindowSize): void
     /** Whether pasting back can press ⌘V in another app (macOS: Accessibility access). */
     canPaste(): Promise<boolean>
     /** Shows macOS's prompt to allow pasting back, for the welcome's last step (12.16). */
@@ -1018,6 +1021,7 @@ export const API_METHODS = {
     drag: true,
     openLink: true,
     linkApp: true,
+    resize: true,
     canPaste: true,
     allowPaste: true,
   },

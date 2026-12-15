@@ -715,3 +715,6 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   Claude Code or Codex first when signed in on this Mac; try the hotkey; allow paste back), then
   "You're set", and Show welcome in ⌘K; the unlock screen shows the chats in Finder, with Quit and
   Start fresh… as buttons. #286
+- **12.17 Where the window opens, and its size:** Window opens (At the cursor, Where you left it,
+  Centred, Under the menu bar icon) for a shortcut; "Window size: …" and "size 60%" in ⌘K with
+  presets and shares of the screen; ⌃⌘= and ⌃⌘− a step at a time. #287

@@ -6,10 +6,12 @@ import {
   MessageSquarePlusIcon,
   PencilIcon,
   PinIcon,
+  ScalingIcon,
   SparklesIcon,
   TimerIcon,
 } from 'lucide-react'
 import { typedArgument, typedAsk, type ArgumentCommand } from '@shared/command-args'
+import { typedWindowSize, windowSizeName } from '@shared/window-size'
 import { commandNames } from '@shared/commands'
 import { pickKey } from '@shared/frecency'
 import { modelName } from '@shared/model-ref'
@@ -112,7 +114,13 @@ export function ArgumentRow({ query, close }: PageProps) {
   const asked = typedAsk(query, connected, (m) => rank(pickKey.model(m)))
   const ctx = useCommandContext()
   const typed = typedArgument(query, commandNames(ctx))
-  const row = asked ? (
+  // "size 60%", "size large" (12.17).
+  const sized = typedWindowSize(query)
+  const row = sized ? (
+    <Run value="argument:window-size" icon={<ScalingIcon />} run={() => close(() => api.window.resize(sized))}>
+      Window size: {windowSizeName(sized)}
+    </Run>
+  ) : asked ? (
     <Run
       // Names the model, so Tab carries the same one over.
       value={`argument:ask/${asked.model.providerId}/${asked.model.modelId}`}
