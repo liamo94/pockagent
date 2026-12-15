@@ -154,12 +154,11 @@ reached 8 on anything yet, and no box is ticked):
    Low to High thinking, never Off; the Web toggle uses xAI's web search ($5 per 1,000); and
    each chat's id goes as `prompt_cache_key`, so its turns find their cache. Tried with Liam's
    key: levels, the cache, a web search and an image.
-10. **The composer's row of pickers.** With a persona it has four (persona, provider, model,
-    thinking), and long names squeeze the small window. Fold the provider into the model picker,
-    or the persona and thinking into one control. Also hide Describe (the composer chip's button
-    and the ⋯ item) when no connected model can see, which needs `pickDescriber` in `shared/` so
-    the UI can ask it (6.29); then a saved prompt's new image (6.37) can skip describing, rather
-    than toast for each image.
+10. **The composer's row of pickers.** Done (12.10): one model button with the provider's logo,
+    whose menu holds the other providers' models (opening in place, as a submenu didn't fit the
+    small window); thinking as a lightbulb and its level; and Describe only when a connected model
+    can see (`pickDescriber` now in `shared/`), so a saved prompt's new image isn't described in
+    vain.
 11. **Every screen in light and dark, small and expanded.** Long chat titles, model names and
     error messages truncate or wrap cleanly in the small window; every icon button has a tooltip
     with its shortcut; search snippets stop highlighting the "…" at their end as if it matched;

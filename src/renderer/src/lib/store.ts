@@ -59,6 +59,7 @@ import { joinDrafts, sendsQueued } from '@shared/message-queue'
 import { replyFormat } from '@shared/structured'
 import { applyDelta, messageText } from '@shared/message-parts'
 import { Batcher } from '@shared/batcher'
+import { pickDescriber } from '@shared/model-picks'
 import { availableModel, sameModel } from '@shared/model-ref'
 import { fillInComposer, placeholdersIn, today } from '@shared/placeholders'
 import { SELECTION_ACTIONS, type SelectionChoice } from '@shared/selection-actions'
@@ -1855,6 +1856,18 @@ export const useCurrentModelInfo = (): ModelInfo | null => useStore(currentModel
 export const useCurrentReasoning = (): ReasoningLevel => useStore(currentReasoning)
 export const useCurrentPersona = (): Persona | null => useStore(currentPersona)
 export const useCurrentMessages = (): Message[] => useStore(currentMessages)
+/**
+ * Whether a connected model could describe an image for one that can't see (12.10): main asks the
+ * same pickDescriber, so Describe only shows when it would work.
+ */
+export const useCanDescribe = (): boolean =>
+  useStore(
+    (s) =>
+      pickDescriber(
+        s.providers.flatMap((p) => (p.connected ? p.models : [])),
+        [s.settings?.defaultModel ?? null, currentModel(s)],
+      ) !== null,
+  )
 /** Whether requests are being recorded. Main decides the default (shared/settings.ts, resolveSettings). */
 export const useRecording = (): boolean => useStore((s) => !!s.settings?.recordRequests)
 

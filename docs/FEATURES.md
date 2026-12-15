@@ -505,16 +505,13 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 ## Polish
 
-- **A crowded composer row** (Phase 12). A chat with a persona shows four pickers under the text
-  box: persona, provider, model and thinking. Each truncates, but long names (Claude Code /
-  Sonnet 5.5, a long persona name) squeeze the small window. Fold the provider into the model
-  picker, or the persona and thinking into one control.
+- **A shorter composer row** (shipped, 12.10). One model button with its provider's logo, whose
+  menu holds the other providers' models, and thinking as a lightbulb with its level.
 - **Sent PDFs beside the draft's** (Ongoing). A sent PDF's chip and Chat info say how it goes in
   the next request, but leave out PDFs in the composer. Those go first, so once you send, an older
   PDF they push past the page limit goes as text though its chip said the file.
-- **Describe only when a model can** (Phase 12). The Describe button and menu item show even when
-  no connected model can see an image; clicking says so in a toast. Hide them then. Adding an
-  image to a saved prompt (6.37) tries too, and says so in a toast for each image: skip it then.
+- **Describe only when a model can** (shipped, 12.10). Describe shows only when a connected model
+  can see, and a saved prompt's image isn't sent to be described when none can.
 - **Onboarding** (Phase 12).
 - **Provider logos** (shipped, 12.8) beside each provider's name: pickers, Settings, ⌘K, the
   add-key form, the welcome screen and replies that name their model.

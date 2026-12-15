@@ -120,7 +120,8 @@ export function AttachmentChip({
    * An image the model can't see: it gets a line naming it instead (shared/capabilities.ts). The
    * chip says so; clicking the warning switches model, and the button beside it has it described.
    */
-  unseen?: { model: string; onSwitch: () => void; onDescribe: () => void }
+  /** `onDescribe` only when a connected model could describe it (12.10). */
+  unseen?: { model: string; onSwitch: () => void; onDescribe?: () => void }
   /** An image described for models that can't see (6.29): they read that in its place. */
   described?: boolean
   pdf?: PdfSending
@@ -261,15 +262,17 @@ export function AttachmentChip({
           >
             <EyeOffIcon className="size-3" />
           </button>
-          <button
-            type="button"
-            onClick={unseen.onDescribe}
-            title={`Describe it with a model that can see, so ${unseen.model} reads the description instead. One small call.`}
-            aria-label={`Describe ${name} for ${unseen.model}`}
-            className="absolute right-1 bottom-1 rounded-full border bg-popover p-0.5 text-muted-foreground hover:text-foreground"
-          >
-            <ScanTextIcon className="size-3" />
-          </button>
+          {unseen.onDescribe && (
+            <button
+              type="button"
+              onClick={unseen.onDescribe}
+              title={`Describe it with a model that can see, so ${unseen.model} reads the description instead. One small call.`}
+              aria-label={`Describe ${name} for ${unseen.model}`}
+              className="absolute right-1 bottom-1 rounded-full border bg-popover p-0.5 text-muted-foreground hover:text-foreground"
+            >
+              <ScanTextIcon className="size-3" />
+            </button>
+          )}
         </>
       )}
       {imageUrl && described && !waiting && <DescribedBadge />}

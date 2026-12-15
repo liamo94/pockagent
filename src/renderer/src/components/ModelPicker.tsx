@@ -1,11 +1,13 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   CheckIcon,
   ChevronDownIcon,
+  ChevronRightIcon,
   ColumnsIcon,
   GlobeIcon,
   HammerIcon,
   KeyRoundIcon,
+  LightbulbIcon,
   PlugIcon,
   TriangleAlertIcon,
   XIcon,
@@ -41,8 +43,8 @@ import { canThink, levelToSend, thinkingLevels, thinkingName } from '@shared/rea
 import { providerKind } from '@shared/accounts'
 import { isLocalAddress } from '@shared/local-only'
 import { HARNESSES } from '@shared/needs-harness'
-import type { ModelInfo, Persona, ReasoningLevel } from '@shared/types'
-import { ProviderLogo } from './ProviderLogo'
+import type { ModelInfo, Persona, ProviderId, ReasoningLevel } from '@shared/types'
+import { ProviderLogo, useProviderLogo } from './ProviderLogo'
 
 const TIER_STYLE: Record<CostTier | 'Your plan' | 'On this Mac', string> = {
   'Your plan': 'text-brand-text',
@@ -129,52 +131,6 @@ function PickerButton({
   )
 }
 
-/** Which company (or Claude Code) the chat uses, plus a way to connect another. */
-export function ProviderPicker() {
-  const providers = useStore((s) => s.providers)
-  const setProvider = useStore((s) => s.setProvider)
-  const current = useCurrentProvider()
-  const name = useCurrentProviderName()
-  const missing = providers.filter((p) => !p.connected)
-
-  return (
-    <DropdownMenu>
-      {/* Its logo stands for it (Liam, 12.8), with a named key's name beside it ("Work"), so the row
-          has room; its full name is in the tooltip and read out. A removed key has no logo: its name. */}
-      <PickerButton
-        label={`Provider: ${name ?? 'none'}`}
-        title={name ?? undefined}
-        icon={current && <ProviderLogo logo={current.logo} className="size-3.5" />}
-      >
-        {current ? current.auth !== 'local' && current.keyName : (name ?? 'Provider')}
-      </PickerButton>
-      <DropdownMenuContent side="top" align="start" className="w-64">
-        {providers
-          .filter((p) => p.connected)
-          .map((p) => (
-            <DropdownMenuItem key={p.id} onSelect={() => void setProvider(p.id)}>
-              <ProviderLogo logo={p.logo} className="self-start mt-0.5" />
-              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span>{p.name}</span>
-                <span className="text-2xs text-muted-foreground">{billingNote(p)}</span>
-              </div>
-              {p.id === current?.id && <CheckIcon className="size-3.5 shrink-0 text-brand" />}
-            </DropdownMenuItem>
-          ))}
-        {missing.length > 0 && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => runCommand('open-settings')}>
-              <KeyRoundIcon className="size-3.5" />
-              Add {missing.map((p) => p.name).join(', ')}
-            </DropdownMenuItem>
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
 /** A persona with what it sets, or None. */
 export function PersonaRow({ persona, selected }: { persona: Persona | null; selected: boolean }) {
   const models = useStore((s) => s.models)
@@ -255,7 +211,14 @@ export function ThinkingPicker() {
 
   return (
     <DropdownMenu>
-      <PickerButton label="Thinking">Thinking: {thinkingName(level)}</PickerButton>
+      {/* A lightbulb and the level (12.10), only the lightbulb at Default; the tooltip and VoiceOver say it in full. */}
+      <PickerButton
+        label={`Thinking: ${thinkingName(level)}`}
+        title={`Thinking: ${thinkingName(level)}`}
+        icon={<LightbulbIcon className={cn('size-3.5', level !== 'provider-default' && 'text-foreground')} />}
+      >
+        {level !== 'provider-default' && thinkingName(level)}
+      </PickerButton>
       <DropdownMenuContent side="top" align="start" className="w-64">
         {thinkingLevels(model).map((option) => (
           <DropdownMenuItem key={option} onSelect={() => void setReasoning(option)}>
@@ -421,6 +384,9 @@ export function ModelPicker() {
   const setModel = useStore((s) => s.setModel)
   const current = useCurrentModel()
   const provider = useCurrentProvider()
+  const providers = useStore((s) => s.providers)
+  const providerName = useCurrentProviderName()
+  const logo = useProviderLogo(current?.providerId)
   const listed = provider?.models ?? []
   const unlisted = useStore((s) =>
     listed.some((m) => sameModel(m, current)) ? undefined : s.models.find((m) => sameModel(m, current)),
@@ -433,13 +399,32 @@ export function ModelPicker() {
   const login = useStore((s) =>
     s.providers.some((p) => p.auth === 'cli' && p.id === providerKind(current?.providerId ?? '')),
   )
+  const others = providers.filter((p) => p.connected && p.id !== provider?.id && p.models.length > 0)
+  // The other provider whose models are open in the menu.
+  const [opened, setOpened] = useState<ProviderId | null>(null)
+  const missing = providers.filter((p) => !p.connected)
+  const name = modelName(known, current)
+  // A named key says which (12.10): two Anthropic keys would otherwise look the same.
+  const keyName = provider && provider.auth !== 'local' ? provider.keyName : undefined
 
   return (
-    <DropdownMenu>
-      {/* Every model main knows, so a chat on a removed key (8.16a) still shows its model's name. */}
-      <PickerButton label="Model">{modelName(known, current)}</PickerButton>
+    <DropdownMenu onOpenChange={(open) => !open && setOpened(null)}>
+      {/* The provider and its model in one button (12.10): the logo says which provider, and the
+          menu holds the others. Every model main knows, so a chat on a removed key still shows its name. */}
+      <PickerButton
+        label={`Model: ${name} on ${providerName ?? 'a removed key'}`}
+        title={`${providerName ?? 'A removed key'} · ${name}`}
+        icon={<ProviderLogo logo={logo} className="size-3.5" />}
+      >
+        {keyName ? `${name} · ${keyName}` : name}
+      </PickerButton>
       <DropdownMenuContent side="top" align="start" className="max-h-[60vh] w-80 overflow-y-auto">
-        {!provider && (
+        {provider ? (
+          <DropdownMenuLabel className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <ProviderLogo logo={provider.logo} className="size-3" />
+            {provider.name}
+          </DropdownMenuLabel>
+        ) : (
           <DropdownMenuItem onSelect={() => openPalette('model')}>
             <KeyRoundIcon className="size-3.5" />
             Switch to another {login ? 'login' : 'key'}…
@@ -455,11 +440,44 @@ export function ModelPicker() {
             />
           </DropdownMenuItem>
         ))}
+        {others.length > 0 && <DropdownMenuSeparator />}
+        {/* Another provider's models open in place under it (12.10): a submenu beside this one doesn't
+            fit in the small window. Picking one switches the chat to that provider too. */}
+        {others.map((p) => (
+          <div key={p.id}>
+            <DropdownMenuItem
+              aria-expanded={opened === p.id}
+              onSelect={(e) => {
+                e.preventDefault()
+                setOpened(opened === p.id ? null : p.id)
+              }}
+            >
+              <ProviderLogo logo={p.logo} />
+              <span className="flex-1 truncate">{p.name}</span>
+              <span className="text-2xs text-muted-foreground">{billingNote(p)}</span>
+              <ChevronRightIcon
+                className={cn('size-3.5 text-muted-foreground transition-transform', opened === p.id && 'rotate-90')}
+              />
+            </DropdownMenuItem>
+            {opened === p.id &&
+              p.models.map((model) => (
+                <DropdownMenuItem key={model.modelId} className="pl-8" onSelect={() => void setModel(model)}>
+                  <ModelRow model={model} selected={false} note={fit(model)} />
+                </DropdownMenuItem>
+              ))}
+          </div>
+        ))}
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => runCommand('side-by-side')}>
           <ColumnsIcon className="size-3.5" />
           Side by side with…
         </DropdownMenuItem>
+        {missing.length > 0 && (
+          <DropdownMenuItem onSelect={() => runCommand('open-settings')}>
+            <KeyRoundIcon className="size-3.5" />
+            <span className="truncate">Add {missing.map((p) => p.name).join(', ')}</span>
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )
