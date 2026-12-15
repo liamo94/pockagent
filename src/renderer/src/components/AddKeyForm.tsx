@@ -60,6 +60,7 @@ export function AddKeyForm({ providers: all, onAdded }: { providers: KeyProvider
         <Segmented
           label="Provider"
           wide
+          compact={providers.length > 4}
           options={providers.map((p) => ({
             value: p.id,
             label: p.kindName,

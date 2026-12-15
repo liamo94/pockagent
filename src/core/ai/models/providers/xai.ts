@@ -13,6 +13,25 @@ const LOGO: ProviderLogo = {
 export const isXaiChatModel = (id: string): boolean => /^grok-/.test(id) && !/(imagine|image|video|voice|tts)/.test(id)
 
 /**
+ * A Grok model's name from its id, without the date: "grok-4.20-0309-non-reasoning" is
+ * "Grok 4.20 Non-Reasoning", and "grok-4-1-fast-reasoning" "Grok 4.1 Fast Reasoning".
+ */
+export function xaiName(modelId: string): string {
+  return modelId
+    .replace(/^grok-(\d+)-(\d+)(?=-|$)/, 'grok-$1.$2')
+    .replace(/-\d{4}(?=-|$)/, '')
+    .replace(/(non|multi)-(reasoning|agent)/g, '$1_$2')
+    .split('-')
+    .map((word) =>
+      word
+        .split('_')
+        .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+        .join('-'),
+    )
+    .join(' ')
+}
+
+/**
  * The thinking levels a Grok model takes, from the AI SDK's table of xAI's models (5.0.37, which
  * doesn't export it yet): Grok 4.5 takes Low to High and 4.6 on up to Extra high, none of them Off;
  * the fixed reasoning models (Grok 4, 4.20's, the fast ones) think at their own pace, with no level
@@ -56,7 +75,8 @@ export const xai: ApiKeyProvider = {
     })) as { data: { id: string; created: number }[] }
     return chatModels('xai', body.data, isXaiChatModel).map((m): ModelInfo => {
       const thinking = xaiThinking(m.modelId)
-      return thinking ? { ...m, capabilities: thinking } : m
+      const named = { ...m, name: xaiName(m.modelId) }
+      return thinking ? { ...named, capabilities: thinking } : named
     })
   },
   languageModel: (key, modelId, fetch) => createXai({ apiKey: key, fetch })(modelId),

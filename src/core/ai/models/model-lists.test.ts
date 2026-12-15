@@ -148,6 +148,15 @@ describe('pickSmallModel', () => {
       name: modelId,
     }))
     expect(pickSmallModel(grok, { providerId: 'xai', modelId: 'grok-4.7' }).modelId).toBe('grok-4-1-fast-non-reasoning')
+    // A key that lists no fast model, as Liam's did: the one that doesn't think.
+    const slow = ['grok-4.7', 'grok-4.20-0309-non-reasoning'].map((modelId) => ({
+      providerId: 'xai',
+      modelId,
+      name: modelId,
+    }))
+    expect(pickSmallModel(slow, { providerId: 'xai', modelId: 'grok-4.7' }).modelId).toBe(
+      'grok-4.20-0309-non-reasoning',
+    )
   })
 
   it('reads names as whole words: Gemini isn’t a mini, and neither is MiniMax', () => {

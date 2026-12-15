@@ -5,7 +5,9 @@ export const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim(
 export const listOf = (names: string[]): string => new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(names)
 
 /** "an OpenAI", "a Gemini": the article for a name, going by its first letter. */
-export const withArticle = (name: string): string => `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}`
+export const withArticle = (name: string): string =>
+  // "an xAI key": an initial x is said "ex".
+  `${/^[aeiou]/i.test(name) || /^x[A-Z]/.test(name) ? 'an' : 'a'} ${name}`
 
 /** "5m ago", "3h ago", "Mar 4". */
 export function timeAgo(time: number, now = Date.now()): string {

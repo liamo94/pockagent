@@ -41,9 +41,10 @@ it into each provider's own setting:
   later, a `thinkingBudget` in tokens before that, where 0 is off.
 - **xAI** takes `reasoning.effort` too, on the Responses API (12.9), but only some models take
   one: Grok 4.5 Low to High, 4.6 and later up to Extra high, and none of them Off, so pockagent
-  offers only those (`xaiThinking`, from the AI SDK's table of xAI's models). Grok 4 and 4.20's
-  reasoning models think at their own pace, with no level to set, and the non-reasoning ones
-  don't think.
+  offers Default, Low, Medium and High (`xaiThinking`, from the AI SDK's table of xAI's models;
+  Extra high is left out of the picker for every provider). Grok 4 and 4.20's reasoning models
+  think at their own pace, with no level to set, and the non-reasoning ones don't think. Grok
+  sends a summary of its thinking without being asked, so it shows.
 - **OpenRouter** takes `reasoning.effort` and passes it on to each model in its own terms. Its AI SDK
   provider doesn't read the SDK's `reasoning` option, so a small middleware moves the level into
   OpenRouter's own provider option (`withReasoning`). Its model list says which efforts each

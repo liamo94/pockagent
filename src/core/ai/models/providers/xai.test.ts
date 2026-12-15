@@ -1,11 +1,18 @@
 import { generateText, type ToolSet } from 'ai'
 import { describe, expect, it } from 'vitest'
-import { isXaiChatModel, xai, xaiThinking } from './xai'
+import { isXaiChatModel, xai, xaiName, xaiThinking } from './xai'
 
 describe('xAI (12.9)', () => {
   it('keeps the Grok chat models', () => {
     expect(['grok-4.7', 'grok-4.20-0309-reasoning', 'grok-4-1-fast-non-reasoning'].every(isXaiChatModel)).toBe(true)
     expect(['grok-imagine-image', 'grok-imagine-video-1.5', 'grok-voice-latest'].some(isXaiChatModel)).toBe(false)
+  })
+
+  it('names a model without its date', () => {
+    expect(xaiName('grok-4.7')).toBe('Grok 4.7')
+    expect(xaiName('grok-4.20-0309-non-reasoning')).toBe('Grok 4.20 Non-Reasoning')
+    expect(xaiName('grok-4.20-multi-agent-0309')).toBe('Grok 4.20 Multi-Agent')
+    expect(xaiName('grok-4-1-fast-reasoning')).toBe('Grok 4.1 Fast Reasoning')
   })
 
   it('knows which models think, and at which levels', () => {

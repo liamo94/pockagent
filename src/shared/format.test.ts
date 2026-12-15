@@ -50,6 +50,8 @@ describe('withArticle', () => {
     expect(withArticle('OpenAI')).toBe('an OpenAI')
     expect(withArticle('Anthropic')).toBe('an Anthropic')
     expect(withArticle('Gemini')).toBe('a Gemini')
+    expect(withArticle('xAI')).toBe('an xAI')
+    expect(withArticle('xylophone')).toBe('a xylophone')
   })
 })
 
