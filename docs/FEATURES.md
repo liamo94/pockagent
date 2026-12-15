@@ -118,6 +118,13 @@ code (closing fences, ↩ and Tab inside a code block).
   on.
 - **Voice input and reading aloud** (shipped, 10.4). Speak a message (the mic, or ⌘⇧D) and hear
   the reply in the Mac's voice.
+- **Stop reading from anywhere** (Phase 12, from Liam's list). Esc, or a Stop that stays in view,
+  rather than only the reply's own button.
+- **Words as you speak** (Phase 12, from Liam's list). The words show in the composer as you talk,
+  not only after you stop.
+  _Idea: streaming speech recognition. The recogniser guesses words from the sound so far and
+  revises them as more arrives, so early words can change; a model that only sees the finished
+  recording gets one go at it, with all the context._
 
 ## Attachments
 
@@ -202,6 +209,17 @@ code (closing fences, ↩ and Tab inside a code block).
 - **Chats by folder** (shipped, 8.7). The sidebar shows one project's or folder's chats, rows say
   where each chat is, and ⌘K finds chats by folder.
 - **Chats without a folder** (Phase 12), as a choice in the sidebar's filter.
+- **Chats that changed files** (Phase 12, from Liam's list). A code icon on chats where Claude
+  Code or Codex changed files, and a filter for them, to tell coding work from plain chats.
+- **Archive from the row** (Phase 12, from Liam's list). An Archive button beside ⋯ when you point
+  at a row.
+- **How long a reply has run** (Phase 12, from Liam's list). A running chat's row shows the time
+  so far, not only a spinner.
+- **Replies across sleep** (Phase 12, from Liam's list). A reply running when the Mac sleeps says
+  so on waking and offers to go on, rather than failing with a network error.
+  _Idea: a streamed reply is one long HTTP response. When the connection drops, the provider
+  doesn't keep the rest for you: going on means a new request, which reads the whole chat again
+  and is billed again. A harness keeps its session on disk, so it can resume from its last step._
 - **Search a project's chats in SQL** (Ongoing, from Review 2 of Phase 11). With the sidebar on
   a project or folder, search its chats in the store, so other chats can't use up the results'
   limits, as a tag already does.
@@ -525,6 +543,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Themes** (shipped, 12.7). pockagent's black and red by default, or Mangle's teal, in light
   and dark (Settings → Appearance, "Theme: …" in ⌘K).
 - **Settings, themes, fonts and window options** (Phase 12 in part, the rest Ongoing).
+- **⌘+ and ⌘− for text size** (Phase 12, from Liam's list). Smooth steps up and down, ⌘0 back,
+  a toast with the size, and remembered.
 - **Window size from the keyboard** (Phase 12). Sizes in ⌘K ("Window size: 60%"), and a pair of
   keys that grow and shrink the window a step at a time.
 - **Remember Pin window** (shipped). A pinned window stays pinned after you quit.

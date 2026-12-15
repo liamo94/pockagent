@@ -55,12 +55,14 @@ the end-of-phase review):
 - **B. The look:** 7 to 11, then 21, and Review 2. xAI (9) follows the logos (8), so it brings
   its own.
 - **C. Motion and speed:** 12 to 15, and Review 3.
-- **D. First run, the window and settings:** 16 to 20, then 22 to 24, and the end-of-phase
+- **D. First run, the window and settings:** 16 to 20, then 22 to 26, and the end-of-phase
   review. Settings' sections (20) follow the appearance settings (18), which add rows to them, and
   come before tools per model (22), which adds a page to them.
 
 20 and 21 came from 12.1's scores: they cover what no other task did. 22 came from asking which
-models can search (Liam, 15 December 2026), and 23 and 24 from Review 2's scores.
+models can search (Liam, 15 December 2026), and 23 and 24 from Review 2's scores. 25 and 26, and
+the additions to 18 and 19 marked "from Liam's list", came from Liam's list of ideas on 15
+December 2026; where they go in group D is his to say.
 
 Animations stay under 200 ms, and with Reduce Motion they only fade (12.2). A PR that changes how
 something looks shows it before and after, in light and dark and in the small and expanded window,
@@ -225,7 +227,13 @@ logos and sweep moved few numbers on this strict scale, and fresh scorers vary b
     separate for the small and expanded window, as they are now (`state.json`). Not ⌘+ and ⌘−,
     which belong to text size: ⌥⌘= and ⌥⌘− perhaps, checked against macOS and our menu first.
 18. **Appearance settings:** font and font size, following the system text size, and a compact
-    mode. An accent colour if 7's theme leaves room for one.
+    mode. An accent colour if 7's theme leaves room for one. With it:
+    - **⌘+ and ⌘− for text size** (from Liam's list). They do nothing now: our app menu
+      (`main/menu.ts`) has no View menu, so Electron's zoom went with it. ⌘+, ⌘− and ⌘0 step the
+      text size up, down and back, smoothly (the text eases to its new size; with Reduce Motion it
+      just changes), with a toast saying the size ("Text size 115%"), remembered with the font
+      size setting. Scale the type tokens from 12.4a, not the whole page as zoom does, so the
+      window's controls and the sidebar's width stay put. In ⌘K too.
 19. **Sidebar and ⌘K loose ends:**
     - **⌘K like Raycast** (from Review 2). A footer with its keys (↑↓ to move, ↩ to run, ⌘↩ and
       esc), the provider's logo on "Provider: …" and "Model: …" (a generic building and chip now),
@@ -239,6 +247,17 @@ logos and sweep moved few numbers on this strict scale, and fresh scorers vary b
       `SETTING_ENTRIES` (`shared/setting-entries.ts`), labelled as its row is.
     - **Chats without a folder** (from 8.7). The sidebar's filter lists projects and folders, but
       not "No folder". Add it last in `filterChoices` (`shared/chat-filter.ts`).
+    - **Mark chats that changed files** (from Liam's list). A small code icon before the title of
+      a chat where Claude Code or Codex changed files (a reply with a `changes` part, 9.16), and
+      "Changed files" in the sidebar's filter beside "No folder", with a `has:changes` search
+      filter to match. Tools being on isn't enough: the mark means files changed.
+    - **Archive from the row** (from Liam's list). Pointing at a row shows Archive beside ⋯, so it
+      takes one click rather than two (Unarchive on an archived row). The row is narrow: check
+      that the folder's name and tags still fit, and that it's reachable from the keyboard.
+    - **How long a reply has run** (from Liam's list). A running row shows only a spinner
+      (`StatusDot`): add the time so far ("1:12") beside it, and on "Running chats" in ⌘K, so a
+      long Claude Code run shows it's still going. Share the clock with "Longer `!` commands"
+      (Ongoing), which wants the same on its chip.
 20. **Settings in sections** (from 12.1). Settings is one scroll of 21 sections with no way to
     jump between them; in the expanded window it's a narrow column between empty margins, and it
     has no "Back to chat" where Usage and the inspector do. List the sections (a sidebar in the
@@ -304,6 +323,26 @@ logos and sweep moved few numbers on this strict scale, and fresh scorers vary b
     (say what a quiet month is, and show the days), Spent "$0" beside Cost "—", the inspector's
     settings as raw JSON and its system prompt as one wall of text, and a tool log whose one row
     sits in an empty page. Make each a page you'd show someone.
+25. **Voice, again** (from Liam's list). Two fixes shipped first, in #279: the window no longer
+    hides behind macOS's microphone prompt, and replies to what you say aren't read aloud unless
+    you turn it on (Settings → Audio). Left:
+    - **Stop reading from anywhere.** Reading stops only from the reply's own button or ⌘K's Read
+      last reply aloud. Let Esc stop it, and while it reads show a Stop somewhere you can see it
+      when the reply has scrolled away (the header, or a pill over the composer).
+    - **Words as you speak.** The mic records, then transcribes when you stop, so you see nothing
+      until the end. Show the words as they come: Apple's SpeechAnalyzer gives rough words while
+      you speak and settles them as it goes, so the Swift helper can stream them to the composer.
+      Decide what OpenAI as the transcriber does (its realtime transcription, or the words at the
+      end as now). Concept page: transcription, and what streaming speech recognition is in
+      LEARNING-LOG.
+26. **When the Mac sleeps** (from Liam's list). Nothing handles it now: only the background-task
+    scheduler hears the Mac wake (`powerMonitor` in `main/index.ts`). A reply streaming when you
+    close the lid loses its connection and, as far as the code says, fails with an error, with
+    Retry keeping its finished tool calls (9.2). What Claude Code and Codex do is untested. Try it
+    first (`pmset sleepnow` mid-reply, with a key, Claude Code and Codex), then: note running
+    replies on `suspend`, and on `resume` say "Stopped when your Mac slept" with Retry, or carry
+    on by itself where that's safe (a harness's session can resume where it stopped). Concept
+    page: streaming, on what a dropped stream costs.
 
 ## Ongoing: accessibility
 
