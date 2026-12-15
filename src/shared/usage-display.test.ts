@@ -144,7 +144,9 @@ describe('usage display', () => {
 describe('chartScale', () => {
   it('gives three even, round gridlines reaching the tallest bar (12.21)', () => {
     expect(chartScale(28_000)).toEqual([10_000, 20_000, 30_000])
-    expect(chartScale(0.42)).toEqual([0.2, 0.4, 0.6])
+    expect(chartScale(35_000)).toEqual([12_000, 24_000, 36_000])
+    expect(chartScale(9_000)).toEqual([3_000, 6_000, 9_000])
+    expect(chartScale(0.42)).toEqual([0.15, 0.3, 0.45])
     expect(chartScale(7)).toEqual([2.5, 5, 7.5])
     expect(chartScale(0)).toEqual([])
   })

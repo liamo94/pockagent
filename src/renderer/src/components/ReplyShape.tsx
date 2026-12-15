@@ -144,7 +144,7 @@ export function ReplyShapeEditor({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              className="text-xs text-brand-text underline-offset-2 hover:underline"
+              className="text-xs text-link underline decoration-brand/70 underline-offset-2 hover:decoration-brand"
               onClick={() => setShowSchema(!showSchema)}
             >
               {showSchema ? 'Hide JSON Schema' : 'JSON Schema'}

@@ -47,8 +47,8 @@
   /* Syntax highlighting (highlight.js classes). */
   --code-keyword: #a1268d;
   --code-string: #1a7f4b;
-  --code-number: #b35c00;
-  --code-comment: #8a9190;
+  --code-number: #a35300;
+  --code-comment: #656d6c;
   --code-function: #2a62c9;
   --code-type: #8a5a00;
   --code-attr: #b23d2c;
@@ -82,7 +82,7 @@
   --code-keyword: #e48ad6;
   --code-string: #7fd9a8;
   --code-number: #f2b36b;
-  --code-comment: #6f7978;
+  --code-comment: #8a9493;
   --code-function: #82aaff;
   --code-type: #e8c27a;
   --code-attr: #f28b7b;

@@ -179,7 +179,11 @@ async function everyPage() {
       )
       for (const [i, section] of sections.entries()) {
         await page.evaluate(
-          (s) => document.querySelector(`[data-section="${CSS.escape(s)}"]`).scrollIntoView({ block: 'start' }),
+          // Only Settings' own list: scrolling every ancestor shifted the whole window up, hiding the title bar.
+          (s) =>
+            document
+              .querySelector(`[data-section="${CSS.escape(s)}"]`)
+              .scrollIntoView({ block: 'start', container: 'nearest' }),
           section,
         )
         await wait(250)

@@ -140,7 +140,7 @@ function ChatRow({
       {/* The status and ⋯ share one slot at the row's end, ⋯ over the status while you point at the
           row, so every row's tags end at the same place (12.11). */}
       <span className="relative flex size-4.5 shrink-0 items-center justify-center">
-        <span className="flex group-focus-within:invisible group-hover:invisible ">
+        <span className="flex group-focus-within:invisible group-hover:invisible">
           <StatusDot status={status} />
         </span>
         <DropdownMenu>

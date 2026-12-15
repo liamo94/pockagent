@@ -29,7 +29,7 @@
   --spacing-control-sm: 1.75rem;
   --spacing-control-md: 2rem;
   --spacing-control-lg: 2.25rem;
-  /* The chat's column: replies, your messages and the composer (12.11), about 75 characters a line. */
+  /* The chat's column: replies, your messages and the composer (12.11), about 70 characters a line at 14px. */
   --container-reading: 30rem;
 }
 
@@ -42,7 +42,7 @@
   [data-theme] {
     --border: rgb(0 0 0 / 0.3);
     --input: rgb(0 0 0 / 0.45);
-    --muted-foreground: #48484f;
+    --muted-foreground: #44444b;
     --switch-off: #6b6b73;
   }
   [data-theme].dark {
@@ -85,6 +85,7 @@
   --color-ring: var(--ring);
   --color-brand: var(--brand);
   --color-brand-text: var(--brand-text);
+  --color-link: var(--link);
   --color-on-brand: var(--on-brand);
   --color-success: var(--success);
   --color-switch-off: var(--switch-off);

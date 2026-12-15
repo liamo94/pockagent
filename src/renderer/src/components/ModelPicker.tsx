@@ -46,10 +46,11 @@ import { HARNESSES } from '@shared/needs-harness'
 import type { ModelInfo, Persona, ProviderId, ReasoningLevel } from '@shared/types'
 import { ProviderLogo, useProviderLogo } from './ProviderLogo'
 
+// The cheap end in green, as something good (Review 2): in pockagent's red it read like Very expensive.
 const TIER_STYLE: Record<CostTier | 'Your plan' | 'On this Mac', string> = {
-  'Your plan': 'text-brand-text',
-  'On this Mac': 'text-brand-text',
-  Cheap: 'text-brand-text',
+  'Your plan': 'text-success',
+  'On this Mac': 'text-success',
+  Cheap: 'text-success',
   Mid: 'text-muted-foreground',
   Pricey: 'text-amber-600 dark:text-amber-400',
   'Very expensive': 'text-destructive',

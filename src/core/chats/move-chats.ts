@@ -1,3 +1,4 @@
+import { providerKind } from '@shared/accounts'
 import type { ProviderId } from '@shared/types'
 import type { ChatStore } from '../storage/chat-store'
 
@@ -14,6 +15,8 @@ export async function chatsOn(store: ChatStore, providerId: ProviderId): Promise
 
 /** Puts every chat on `from` onto `to`, each on the same model. Resolves to how many moved. */
 export async function moveChats(store: ChatStore, from: ProviderId, to: ProviderId): Promise<number> {
+  // Only between keys of one provider: another's model ids wouldn't name a model there.
+  if (from === to || providerKind(from) !== providerKind(to)) throw new Error(`Can’t move chats from ${from} to ${to}.`)
   const ids = await chatsOn(store, from)
   for (const id of ids) {
     const chat = await store.getChat(id)

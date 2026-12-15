@@ -51,8 +51,8 @@
   /* Syntax highlighting (highlight.js classes). */
   --code-keyword: #a1268d;
   --code-string: #1a7f4b;
-  --code-number: #b35c00;
-  --code-comment: #85858c;
+  --code-number: #a35300;
+  --code-comment: #6b6b72;
   --code-function: #2a62c9;
   --code-type: #8a5a00;
   --code-attr: #b23d2c;
@@ -90,7 +90,7 @@
   --code-keyword: #e48ad6;
   --code-string: #7fd9a8;
   --code-number: #f2b36b;
-  --code-comment: #74747c;
+  --code-comment: #8a8a92;
   --code-function: #82aaff;
   --code-type: #e8c27a;
   --code-attr: #f28b7b;

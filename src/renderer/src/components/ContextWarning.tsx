@@ -44,7 +44,7 @@ export function ContextWarning() {
     <div
       className={cn(
         // The buttons wrap under the text in the small window rather than squeezing it.
-        'mx-auto mb-2 flex max-w-3xl flex-wrap items-center gap-x-2 gap-y-1.5 rounded-lg border px-3 py-1.5 text-xs',
+        'mx-auto mb-2 flex max-w-reading flex-wrap items-center gap-x-2 gap-y-1.5 rounded-lg border px-3 py-1.5 text-xs',
         over
           ? 'border-destructive/30 bg-destructive/5 text-destructive'
           : 'border-amber-500/30 bg-amber-500/5 text-amber-700 dark:text-amber-400',

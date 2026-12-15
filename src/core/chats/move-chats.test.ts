@@ -17,4 +17,11 @@ describe('moveChats', () => {
     expect((await store.getChat(other.id))?.model.providerId).toBe('openai')
     expect(await chatsOn(store, 'anthropic~work')).toEqual([])
   })
+
+  it("won't move chats to another provider, whose models have other ids", async () => {
+    const store = new SqliteChatStore(':memory:')
+    await store.createChat({ providerId: 'anthropic~work', modelId: 'claude-a' })
+    await expect(moveChats(store, 'anthropic~work', 'openai')).rejects.toThrow()
+    expect(await chatsOn(store, 'anthropic~work')).toHaveLength(1)
+  })
 })
