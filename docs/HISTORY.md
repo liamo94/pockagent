@@ -677,3 +677,6 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
 - **12.11a The chat, swept:** a reading width of about 70 characters, "Paste" everywhere, notes
   and tables' buttons that don't spill or cover, wide diagrams at a readable size, the sidebar's
   tags lined up, the quick answer's actions as buttons, and replies announced to VoiceOver. #274
+- **12.11b The rest, swept:** ⌘K full width, lifted off the page and previewing commands; the
+  menu bar's states in red, amber and a warning sign; a tooltip on every icon button; snippets'
+  "…" out of the highlight; a bigger dialog ×; and Increase Contrast. #PR

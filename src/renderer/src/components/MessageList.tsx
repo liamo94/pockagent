@@ -625,6 +625,7 @@ function BranchSwitcher({ message }: { message: Message }) {
         variant="quiet"
         size="icon-action"
         aria-label="Previous branch"
+        title="Previous branch"
         disabled={busy || at === 1}
         onClick={() => go(-1)}
       >
@@ -637,6 +638,7 @@ function BranchSwitcher({ message }: { message: Message }) {
         variant="quiet"
         size="icon-action"
         aria-label="Next branch"
+        title="Next branch"
         disabled={busy || at === of}
         onClick={() => go(1)}
       >

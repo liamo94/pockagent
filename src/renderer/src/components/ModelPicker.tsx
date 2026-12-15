@@ -506,6 +506,7 @@ export function AlongsidePicker() {
       <button
         type="button"
         aria-label="Stop answering side by side"
+        title="Stop answering side by side"
         onClick={() => setAlongside(null)}
         className="rounded-md p-1 hover:bg-muted active:bg-pressed hover:text-foreground"
       >

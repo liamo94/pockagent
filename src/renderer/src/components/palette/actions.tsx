@@ -273,9 +273,7 @@ function useActions(target: ActionTarget, close: PageProps['close']): { title: s
         : []),
       ...(can.canPaste
         ? [
-            act('paste', 'Paste', <ClipboardPasteIcon />, () =>
-              copies ? pasteBack(copies.json) : pasteReply(text),
-            ),
+            act('paste', 'Paste', <ClipboardPasteIcon />, () => (copies ? pasteBack(copies.json) : pasteReply(text))),
             copies
               ? act('paste-json', 'Paste as JSON', <ClipboardPasteIcon />, () => pasteBack(copies.json))
               : act('paste-markdown', 'Paste as Markdown', <ClipboardPasteIcon />, () => pasteBack(text)),

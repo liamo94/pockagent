@@ -161,6 +161,7 @@ function CommandFolders() {
             size="md"
             variant="destructive-outline"
             aria-label={`Remove ${shortPath(folder, home)}`}
+            title={`Remove ${shortPath(folder, home)}`}
             onClick={() => reportErrors(api.shell.allow(folder, false).then(setFolders))}
           >
             Remove
@@ -391,6 +392,7 @@ function BackupsRow() {
           size="md"
           variant="outline"
           aria-label={folder ? 'Change the backup folder…' : 'Choose a backup folder…'}
+          title={folder ? 'Change the backup folder…' : 'Choose a backup folder…'}
           disabled={busy}
           onClick={() => run(api.backups.pickFolder())}
         >
@@ -401,6 +403,7 @@ function BackupsRow() {
             size="md"
             variant="outline"
             aria-label="Turn off backups, keeping the ones made"
+            title="Turn off backups, keeping the ones made"
             disabled={busy}
             onClick={() => reportErrors(api.settings.update({ backupFolder: null }))}
           >
@@ -861,7 +864,13 @@ export function SettingsView() {
             label="Export everything"
             hint="Your chats, archived ones too, with their attachments, and your saved prompts, personas, projects and memory, as one zip to keep or to import on another Mac. Not your API keys or settings. It isn’t encrypted, so keep it somewhere safe"
           >
-            <Button size="md" variant="outline" aria-label="Export everything…" onClick={exportEverything}>
+            <Button
+              size="md"
+              variant="outline"
+              aria-label="Export everything…"
+              title="Export everything…"
+              onClick={exportEverything}
+            >
               Export…
             </Button>
           </Row>
@@ -869,7 +878,13 @@ export function SettingsView() {
             label="Import"
             hint="Adds the chats and setup in a pockagent export. What’s here already stays as it is, and a chat that went on there gets its new messages"
           >
-            <Button size="md" variant="outline" aria-label="Import a pockagent export…" onClick={pickImport}>
+            <Button
+              size="md"
+              variant="outline"
+              aria-label="Import a pockagent export…"
+              title="Import a pockagent export…"
+              onClick={pickImport}
+            >
               Import…
             </Button>
           </Row>
@@ -878,7 +893,13 @@ export function SettingsView() {
             label="Restore from a backup"
             hint="Your chats and settings become a backup’s, and pockagent restarts. The ones you have now are set aside, so nothing is lost"
           >
-            <Button size="md" variant="outline" aria-label="Restore from a backup…" onClick={restoreBackup}>
+            <Button
+              size="md"
+              variant="outline"
+              aria-label="Restore from a backup…"
+              title="Restore from a backup…"
+              onClick={restoreBackup}
+            >
               Restore…
             </Button>
           </Row>

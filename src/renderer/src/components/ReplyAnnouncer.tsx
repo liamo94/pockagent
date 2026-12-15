@@ -19,11 +19,7 @@ export function ReplyAnnouncer() {
     before.current = id && status ? { id, status } : null
     if (!id || was?.id !== id || was.status !== 'streaming' || status === 'streaming') return
     setSaid(
-      status === 'error'
-        ? `Reply failed. ${error ?? ''}`
-        : status === 'stopped'
-          ? 'Reply stopped.'
-          : 'Reply finished.',
+      status === 'error' ? `Reply failed. ${error ?? ''}` : status === 'stopped' ? 'Reply stopped.' : 'Reply finished.',
     )
     // Cleared again, so the next reply's words are a change VoiceOver reads.
     const timer = setTimeout(() => setSaid(''), 2000)

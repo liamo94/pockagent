@@ -69,7 +69,11 @@ export function CommandPalette() {
         e.preventDefault()
         box.focus()
       }}
-      className={cn('top-16 translate-y-0', expanded ? 'sm:max-w-3xl' : 'sm:max-w-md')}
+      // The menus' surface, a deeper shadow and in dark a faint edge, so it lifts off the page (12.11).
+      className={cn(
+        'top-16 translate-y-0 bg-popover shadow-2xl dark:ring-1 dark:ring-white/10',
+        expanded ? 'sm:max-w-3xl' : 'sm:max-w-md',
+      )}
     >
       {/* The dialog only renders this while open. Keyed, so each list starts with an empty search. */}
       <PaletteBody
@@ -227,7 +231,8 @@ function PaletteBody({
         }}
       />
       <div className="flex min-h-0">
-        <CommandList className={preview !== null ? 'min-w-0 flex-1' : undefined}>
+        {/* Always the full width: sized to its rows, the small window's highlight stopped halfway (12.11). */}
+        <CommandList className="min-w-0 flex-1">
           <CommandEmpty className="py-0">
             <EmptyState
               title={query ? `Nothing matches ${quoted(query)}` : shown?.empty ? undefined : 'Nothing here yet'}

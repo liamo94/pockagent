@@ -163,8 +163,10 @@ reached 8 on anything yet, and no box is ticked):
     (12.11a): a reading width of about 70 characters for replies and the composer, "Paste"
     everywhere, notes that don't spill, tables' Copy and Paste in a row of their own, wide
     diagrams at a readable size, the jump button on a fade, the sidebar's tags lined up, the quick
-    answer's actions as buttons, and VoiceOver told when a reply ends. 12.11b does the rest below:
-    ⌘K, the menu bar dot, tooltips, search snippets, the dialog ×, Increase Contrast. Long chat
+    answer's actions as buttons, and VoiceOver told when a reply ends. The rest is done too
+    (12.11b): ⌘K full width, lifted and with a preview for commands, the menu bar's dots in red
+    and amber with a warning sign for a failure, a tooltip on every icon button, snippets'
+    "…" out of the highlight, a bigger dialog ×, and Increase Contrast. As first written: Long chat
     titles, model names and error messages truncate or wrap cleanly in the small window; every
     icon button has a tooltip with its shortcut; search snippets stop highlighting the "…" at
     their end as if it matched; and the new look is checked with Increase Contrast and VoiceOver.

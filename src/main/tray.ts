@@ -39,8 +39,8 @@ const BLINK = [
 const icon = (name: string): NativeImage => nativeImage.createFromPath(resource('tray', `${name}.png`))
 
 /**
- * The menu bar icon. It shows idle, busy (animated), unread or waiting for you (teal dot) or error
- * (red dot).
+ * The menu bar icon. It shows idle, busy (animated), unread (a red dot), waiting for you (amber)
+ * or error (a red warning sign), as the sidebar does (12.11).
  * Left click opens the chat; right click shows active and recent chats.
  */
 export class TrayIcon {
@@ -77,7 +77,7 @@ export class TrayIcon {
     if (states.some(needsYou)) {
       clearTimeout(this.animation)
       this.animation = undefined
-      this.tray.setImage(icon(`unread${bar}`))
+      this.tray.setImage(icon(`waiting${bar}`))
       return
     }
     if (states.some(isBusy)) {
@@ -109,8 +109,15 @@ export class TrayIcon {
         items.push({
           label: chat.title,
           sublabel: statusLabel(status),
+          // As the sidebar shows them (12.11): red for unread, amber waiting for you, a warning failed.
           icon: icon(
-            needsYou(status) || status.type === 'unread' ? 'dotTeal' : isBusy(status) ? 'dotGreyTemplate' : 'dotRed',
+            needsYou(status)
+              ? 'dotAmber'
+              : status.type === 'unread'
+                ? 'dotRed'
+                : isBusy(status)
+                  ? 'dotGreyTemplate'
+                  : 'warningRed',
           ),
           click: () => this.actions.openChat(chat.id),
         })

@@ -98,6 +98,7 @@ export function ColdCacheNote() {
           <button
             type="button"
             aria-label="Dismiss"
+            title="Dismiss"
             className="rounded-full p-1 hover:bg-sky-500/10"
             onClick={() => setDismissed({ ...dismissed, [chat.id]: warmth.since! })}
           >

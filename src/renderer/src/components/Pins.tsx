@@ -67,6 +67,7 @@ export function PinnedStrip({ chatId }: { chatId: string }) {
           <button
             type="button"
             aria-label={`Unpin ${pin.name}`}
+            title={`Unpin ${pin.name}`}
             onClick={() => reportErrors(unpin(pin))}
             className="rounded-r-full py-1 pr-2 pl-0.5 hover:text-foreground"
           >

@@ -33,6 +33,29 @@
   --container-reading: 30rem;
 }
 
+/*
+ * Increase Contrast (System Settings → Accessibility → Display, 12.11): borders and fields you can
+ * see, secondary text nearer the main text, and a solid focus ring, in every theme. After the
+ * themes, so these win at the same specificity.
+ */
+@media (prefers-contrast: more) {
+  [data-theme] {
+    --border: rgb(0 0 0 / 0.3);
+    --input: rgb(0 0 0 / 0.45);
+    --muted-foreground: #48484f;
+    --switch-off: #6b6b73;
+  }
+  [data-theme].dark {
+    --border: rgb(255 255 255 / 0.3);
+    --input: rgb(255 255 255 / 0.45);
+    --muted-foreground: #c4c4cc;
+    --switch-off: #8e8e96;
+  }
+  :where(button, a, summary, [role='button'], [role='radio'], [role='tab'], [tabindex]):focus-visible {
+    outline-color: var(--ring);
+  }
+}
+
 /* Map the theme's variables onto Tailwind colour names (bg-primary, text-muted-foreground…). */
 @theme inline {
   --font-sans: var(--font-sans);

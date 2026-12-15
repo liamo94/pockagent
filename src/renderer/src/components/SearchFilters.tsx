@@ -50,6 +50,7 @@ export function FilterChips({ query, at, onChange }: { query: string; at: number
           <button
             type="button"
             aria-label={`Remove ${word.label}`}
+            title={`Remove ${word.label}`}
             onClick={() => onChange(withoutFilter(query, word))}
             className="rounded-full p-0.5 text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground"
           >
@@ -93,6 +94,7 @@ export function FilterMenu({
         <button
           type="button"
           aria-label="Filter the search"
+          title="Filter the search"
           className="rounded-sm p-0.5 text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground"
         >
           <FunnelIcon className="size-3.5" />

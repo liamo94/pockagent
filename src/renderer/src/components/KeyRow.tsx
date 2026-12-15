@@ -82,7 +82,12 @@ export function KeyRow({ provider }: { provider: KeyProviderInfo | CliProviderIn
           {keyed && provider.choosesModels && <ShownModels provider={provider} />}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="icon-md" variant="ghost" aria-label={`More for ${provider.name}`}>
+              <Button
+                size="icon-md"
+                variant="ghost"
+                aria-label={`More for ${provider.name}`}
+                title={`More for ${provider.name}`}
+              >
                 <EllipsisIcon className="size-3.5" />
               </Button>
             </DropdownMenuTrigger>

@@ -284,7 +284,13 @@ function ProjectNoteEditor({
           onBlur={() => save()}
           className="h-control-sm text-xs font-medium"
         />
-        <Button size="icon-md" variant="ghost" aria-label={`Remove ${note.name}`} onClick={remove}>
+        <Button
+          size="icon-md"
+          variant="ghost"
+          aria-label={`Remove ${note.name}`}
+          title={`Remove ${note.name}`}
+          onClick={remove}
+        >
           <XIcon className="size-3.5" />
         </Button>
       </div>

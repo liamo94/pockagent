@@ -137,6 +137,7 @@ function MemoryRow({ memory }: { memory: Memory }) {
         variant="ghost"
         className="text-muted-foreground"
         aria-label={`Forget “${memory.text}”`}
+        title={`Forget “${memory.text}”`}
         onClick={() => reportErrors(api.memory.delete(memory.id))}
       >
         <Trash2Icon className="size-3.5" />

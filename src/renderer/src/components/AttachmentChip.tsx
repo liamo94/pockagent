@@ -69,6 +69,7 @@ export function attachmentMenu(
           <button
             type="button"
             aria-label={`More for ${name}`}
+            title={`More for ${name}`}
             className={cn(
               'rounded-full border bg-popover p-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100',
               className,
@@ -197,6 +198,7 @@ export function AttachmentChip({
             <button
               type="button"
               aria-label={`${actions?.openLabel}: ${name}`}
+              title={`${actions?.openLabel}: ${name}`}
               className="absolute inset-0 rounded-lg focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
             />
           )}
@@ -280,6 +282,7 @@ export function AttachmentChip({
       <button
         type="button"
         aria-label={`Remove ${name}`}
+        title={`Remove ${name}`}
         onClick={onRemove}
         className="absolute -top-1.5 -right-1.5 rounded-full border bg-popover p-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
       >
@@ -326,6 +329,7 @@ export function FolderChip({
       <button
         type="button"
         aria-label={`Remove ${name}`}
+        title={`Remove ${name}`}
         onClick={onRemove}
         className="absolute -top-1.5 -right-1.5 rounded-full border bg-popover p-0.5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
       >

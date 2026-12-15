@@ -171,6 +171,7 @@ function QuickNotice({ notice }: { notice: ToastT }) {
       <button
         type="button"
         aria-label="Dismiss"
+        title="Dismiss"
         className="shrink-0 hover:text-foreground"
         onClick={() => toast.dismiss(notice.id)}
       >
@@ -302,6 +303,7 @@ function QuickModel() {
         <button
           type="button"
           aria-label="Model for this question"
+          title="Model for this question"
           className="flex max-w-40 shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground"
         >
           <span className="truncate">{modelName(models, model)}</span>
