@@ -78,6 +78,7 @@ export function ContextWarning() {
         <button
           type="button"
           aria-label="Dismiss"
+          title="Dismiss"
           className="rounded-full p-1 hover:bg-muted active:bg-pressed"
           onClick={() => state.dismissWarning(chat.id, size.level)}
         >

@@ -167,6 +167,7 @@ function AppsChoice({ persona, onChange }: { persona: Persona; onChange: (apps: 
           <button
             type="button"
             aria-label={`Stop using it for ${app.name}`}
+            title={`Stop using it for ${app.name}`}
             className="rounded-full p-0.5 text-muted-foreground hover:bg-muted active:bg-pressed"
             onClick={() => onChange(persona.apps.filter((a) => a.bundleId !== app.bundleId))}
           >

@@ -24,8 +24,9 @@ MASCOT_ART = ROOT / "resources" / "mascot.png"
 MASCOT = ROOT / "src" / "renderer" / "src" / "assets" / "mascot.png"
 ART_BACKGROUND = 223  # the artwork sits on flat grey (#DFDFDF)
 ART_OUTLINE = 50  # and every shape has a dark grey (#323232) outline
-TEAL = (51, 199, 153, 255)
-RED = (235, 77, 75, 255)
+# The mascot cap's red (12.7) for unread, amber for a tool waiting for you, as the sidebar shows.
+RED = (239, 61, 63, 255)
+AMBER = (245, 158, 11, 255)
 SUPER = 8  # draw large, then shrink, for smooth edges
 LOGO_STROKE = 22  # in logo.svg units; the drawing's 14 is too thin at 18px
 HALF_OPEN = 0.35  # how open the eyes are mid-blink
@@ -72,11 +73,23 @@ def render(name, size, paint):
         img.resize((px, px), Image.LANCZOS).save(TRAY / f"{name}{suffix}.png")
 
 
-def tray_icon(colour, openness=1, badge_colour=None):
+def warning(img, s, cx, cy, size, ring=0):
+    """A warning triangle, for a reply that failed: told from unread's dot by its shape (12.11)."""
+    draw = ImageDraw.Draw(img)
+    def triangle(h):
+        return [(cx, cy - h), (cx + h * 1.1, cy + h * 0.8), (cx - h * 1.1, cy + h * 0.8)]
+    if ring:
+        draw.polygon(triangle(size + ring), fill=(0, 0, 0, 0))
+    draw.polygon(triangle(size), fill=RED)
+
+
+def tray_icon(colour, openness=1, badge_colour=None, failed=False):
     def paint(img, s):
         logo(img, colour, openness)
         if badge_colour:
             badge(img, s, badge_colour)
+        if failed:
+            warning(img, s, 15 * s, 4 * s, 3.4 * s, ring=1.4 * s)
     return paint
 
 
@@ -85,6 +98,12 @@ def menu_dot(colour):
         draw = ImageDraw.Draw(img)
         c, r = 8 * s, 3.5 * s
         draw.ellipse([c - r, c - r, c + r, c + r], fill=colour)
+    return paint
+
+
+def menu_warning():
+    def paint(img, s):
+        warning(img, s, 8 * s, 8.6 * s, 4.2 * s)
     return paint
 
 
@@ -140,10 +159,12 @@ def main():
     render("blinkHalfTemplate", 18, tray_icon(black, HALF_OPEN))
     render("blinkShutTemplate", 18, tray_icon(black, 0))
     for bar, colour in (("Light", black), ("Dark", white)):
-        render(f"unread{bar}", 18, tray_icon(colour, badge_colour=TEAL))
-        render(f"error{bar}", 18, tray_icon(colour, badge_colour=RED))
-    render("dotTeal", 16, menu_dot(TEAL))
+        render(f"unread{bar}", 18, tray_icon(colour, badge_colour=RED))
+        render(f"waiting{bar}", 18, tray_icon(colour, badge_colour=AMBER))
+        render(f"error{bar}", 18, tray_icon(colour, failed=True))
     render("dotRed", 16, menu_dot(RED))
+    render("dotAmber", 16, menu_dot(AMBER))
+    render("warningRed", 16, menu_warning())
     render("dotGreyTemplate", 16, menu_dot((0, 0, 0, 140)))
     app_icon()
     mascot()

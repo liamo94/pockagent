@@ -323,6 +323,10 @@ export function Header() {
   const showChatControls = view === 'chat' && hasAnyProvider(providers)
   const newChatHint = useShortcutHint('new-chat')
   const expandHint = useShortcutHint('toggle-expanded')
+  // Every icon button's tooltip names its shortcut, when it has one (12.11).
+  const archiveHint = useShortcutHint('archive-chat')
+  const unarchiveHint = useShortcutHint('unarchive-chat')
+  const pinHint = useShortcutHint('toggle-pinned')
 
   return (
     <header className="group/header drag-region flex h-11 shrink-0 items-center gap-1 border-b px-3">
@@ -351,11 +355,14 @@ export function Header() {
         chat &&
         !chat.temporary &&
         (chat.archivedAt ? (
-          <IconButton label="Unarchive" onClick={() => runCommand('unarchive-chat')}>
+          <IconButton label={`Unarchive${unarchiveHint}`} onClick={() => runCommand('unarchive-chat')}>
             <ArchiveRestoreIcon className="size-4" />
           </IconButton>
         ) : (
-          <IconButton label="Archive: move out of the chat list" onClick={() => runCommand('archive-chat')}>
+          <IconButton
+            label={`Archive: move out of the chat list${archiveHint}`}
+            onClick={() => runCommand('archive-chat')}
+          >
             <ArchiveIcon className="size-4" />
           </IconButton>
         ))}
@@ -365,7 +372,7 @@ export function Header() {
         </IconButton>
       )}
       <IconButton
-        label={pinned ? 'Unpin: hide when you click away' : 'Pin: stay open when you click away'}
+        label={`${pinned ? 'Unpin: hide when you click away' : 'Pin: stay open when you click away'}${pinHint}`}
         active={pinned}
         onClick={() => runCommand('toggle-pinned')}
       >

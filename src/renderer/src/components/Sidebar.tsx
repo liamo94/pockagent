@@ -148,6 +148,7 @@ function ChatRow({
             <button
               type="button"
               aria-label="Chat options"
+              title="Chat options"
               onClick={(e) => e.stopPropagation()}
               className="absolute inset-0 flex items-center justify-center rounded-sm text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-background data-[state=open]:opacity-100"
             >
@@ -542,6 +543,7 @@ function FilterChip({ filter }: { filter: ChatFilter | null }) {
           <button
             type="button"
             aria-label={`Showing ${name}`}
+            title={`Showing ${name}`}
             className={cn(
               'flex min-w-0 items-center gap-1 rounded-full border px-2 py-0.5 text-2xs hover:bg-muted active:bg-pressed',
               filter ? 'border-brand/50 text-foreground' : 'text-muted-foreground',
@@ -571,6 +573,7 @@ function FilterChip({ filter }: { filter: ChatFilter | null }) {
         <button
           type="button"
           aria-label="Show all chats"
+          title="Show all chats"
           onClick={() => setChatFilter(null)}
           className="rounded-sm p-0.5 text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground"
         >

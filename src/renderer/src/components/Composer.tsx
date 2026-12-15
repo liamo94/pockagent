@@ -733,6 +733,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
           <button
             type="button"
             aria-label="Don’t attach the page"
+            title="Don’t attach the page"
             className="rounded-full p-1 text-muted-foreground hover:bg-muted active:bg-pressed"
             onClick={() => {
               setLinkOffer(null)
@@ -801,6 +802,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
           <button
             type="button"
             aria-label="Dismiss clipboard"
+            title="Dismiss clipboard"
             className="rounded-full p-1 text-muted-foreground hover:bg-muted active:bg-pressed"
             onClick={() => {
               api.clipboard.dismiss()
@@ -1038,6 +1040,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
               variant="secondary"
               className="rounded-full"
               aria-label={`Stop${stopHint}`}
+              title={`Stop${stopHint}`}
               onClick={() => runCommand('stop-reply')}
             >
               <SquareIcon className="size-3 fill-current" />
@@ -1049,6 +1052,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
               // Nothing to send: grey rather than a faded red (12.7).
               className="rounded-full disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
               aria-label="Send"
+              title="Send (↩)"
               disabled={!text.trim() && pending.length === 0}
               onClick={() => void submit(false, false)}
             >
@@ -1144,6 +1148,7 @@ function LinesOffer({ pasted, onAttach, onDismiss }: { pasted: string; onAttach:
       <button
         type="button"
         aria-label="Don’t attach the lines"
+        title="Don’t attach the lines"
         className="rounded-full p-1 text-muted-foreground hover:bg-muted active:bg-pressed"
         onClick={onDismiss}
       >
@@ -1183,6 +1188,7 @@ function ReplaceBar() {
         variant="outline"
         className="rounded-full"
         aria-label={`Copy reply${copyHint}`}
+        title={`Copy reply${copyHint}`}
         onClick={() => runCommand('copy-last-reply')}
       >
         <CopyIcon /> Copy
@@ -1279,7 +1285,7 @@ function AttachMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label="Attach">
+        <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label="Attach" title="Attach">
           <PaperclipIcon className="size-4" />
         </Button>
       </DropdownMenuTrigger>
@@ -1399,6 +1405,7 @@ function ReplyFormatChip({ name, onRemove }: { name: string; onRemove: () => voi
       <button
         type="button"
         aria-label="Send as an ordinary message"
+        title="Send as an ordinary message"
         className="rounded-full p-0.5 text-muted-foreground hover:bg-background hover:text-foreground"
         onClick={onRemove}
       >

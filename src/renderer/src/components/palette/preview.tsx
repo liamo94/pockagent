@@ -5,13 +5,17 @@ import { formatPrice } from '@shared/pricing'
 import { thinkingName } from '@shared/reasoning'
 import type { Message, ModelInfo } from '@shared/types'
 import { api } from '@/lib/api'
-import { formatLimits, modelName, timeAgo } from '@/lib/format'
+import { commandLabel, findCommand } from '@shared/commands'
+import { useCommandContext } from '@/lib/commands'
+import { formatLimits, formatShortcut, modelName, timeAgo } from '@/lib/format'
 import { useStore } from '@/lib/store'
+import { ProviderLogo } from '../ProviderLogo'
 
 /**
  * ⌘K's preview (8.15g), beside the list in the expanded window: the highlighted chat's last few
  * messages, a model's price and limits, a saved prompt's or persona's text. `value` is the row's
- * (`chat:<id>`, `model:…`, `prompt:<id>`, `persona:<id>`); other rows have none.
+ * (`chat:<id>`, `model:…`, `prompt:<id>`, `persona:<id>`), and a command's name, keys and the
+ * other words that find it (`command:<id>`, 12.11), so the pane isn't empty for most rows.
  */
 export function Preview({ value }: { value: string }) {
   const at = value.indexOf(':')
@@ -26,6 +30,8 @@ export function Preview({ value }: { value: string }) {
       <PromptPreview id={id} />
     ) : kind === 'persona' ? (
       <PersonaPreview id={id} />
+    ) : kind === 'command' ? (
+      <CommandPreview id={id} />
     ) : null
   return (
     <aside
@@ -118,6 +124,25 @@ function ChatPreview({ id }: { id: string }) {
 }
 
 /** What a model costs and can do. */
+/** A command: its name, its keys in the window and anywhere, the other words that find it, and why it's dimmed. */
+function CommandPreview({ id }: { id: string }) {
+  const ctx = useCommandContext()
+  const keys = useStore((s) => s.settings?.windowShortcuts[id])
+  const global = useStore((s) => (s.settings?.shortcuts as Record<string, string> | undefined)?.[id])
+  const command = findCommand(id)
+  if (!command) return null
+  const why = command.when && !command.when(ctx) ? command.why?.(ctx) : null
+  return (
+    <>
+      <Title about={why ? `Not now: ${why}` : undefined}>{commandLabel(command, ctx)}</Title>
+      {keys && <Fact label="In pockagent">{formatShortcut(keys)}</Fact>}
+      {global && <Fact label="Anywhere">{formatShortcut(global)}</Fact>}
+      {command.aliases?.length ? <Fact label="Also found by">{command.aliases.join(', ')}</Fact> : null}
+      {!keys && !global && <p className="mt-2 text-muted-foreground">No shortcut: set one in Settings → Shortcuts.</p>}
+    </>
+  )
+}
+
 function ModelPreview({ value }: { value: string }) {
   const model = useStore((s) => s.models.find((m) => `${m.providerId}/${m.modelId}` === value))
   const provider = useStore((s) => s.providers.find((p) => p.id === model?.providerId))
@@ -125,7 +150,16 @@ function ModelPreview({ value }: { value: string }) {
   const can = (has: boolean | undefined): string => (has ? 'Yes' : 'No')
   return (
     <>
-      <Title about={provider?.name}>{model.name}</Title>
+      <Title
+        about={
+          <span className="flex items-center gap-1.5">
+            <ProviderLogo logo={provider?.logo} className="size-3" />
+            {provider?.name}
+          </span>
+        }
+      >
+        {model.name}
+      </Title>
       <Fact label="Costs">{billing(model)}</Fact>
       {model.limits && <Fact label="Limits">{formatLimits(model.limits)}</Fact>}
       <Fact label="Thinks">{can(model.capabilities?.reasoning)}</Fact>

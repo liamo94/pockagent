@@ -200,6 +200,7 @@ function Picker({
             <button
               type="button"
               aria-label={open ? `Close ${nameOf(entry.path)}` : `Open ${nameOf(entry.path)}`}
+              title={open ? `Close ${nameOf(entry.path)}` : `Open ${nameOf(entry.path)}`}
               className="rounded-sm p-0.5 text-muted-foreground hover:text-foreground"
               onClick={() =>
                 setExpanded((was) => {

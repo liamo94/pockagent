@@ -79,6 +79,7 @@ export function ScheduleEditor({
                   key={day}
                   type="button"
                   aria-label={DAY_NAMES[day]}
+                  title={DAY_NAMES[day]}
                   aria-pressed={on}
                   className={cn(
                     'size-control-sm rounded-full border text-xs',

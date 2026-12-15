@@ -66,6 +66,7 @@ export function CameFromChip({ chatId }: { chatId: string | null }) {
       <button
         type="button"
         aria-label={`Dismiss ${cameFrom.app.name}`}
+        title={`Dismiss ${cameFrom.app.name}`}
         className="rounded-full p-1 text-muted-foreground hover:bg-muted active:bg-pressed"
         onClick={done}
       >

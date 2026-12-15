@@ -2839,7 +2839,8 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
   Opening goes through main (`window.openLink`), which checks the scheme again. Middle-clicking a
   link does nothing, so nothing gets past the check.
 - **Background replies:** a reply keeps streaming while the window is hidden.
-  - The menu bar icon shows the state: idle, busy (its eyes blink), unread (teal dot) and error (red dot).
+  - The menu bar icon shows the state: idle, busy (its eyes blink), unread (a red dot), waiting
+    for you (amber) and error (a red warning sign) since 12.11; it was teal and red dots before.
   - Running chats show a spinner in the sidebar and ⌘K. The small window has no sidebar, so its header
     shows "2 running" for replies in other chats, with a menu to jump to them.
   - You get a notification when a reply finishes while the window is hidden. Notifications are on by default.
@@ -3714,7 +3715,7 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **13px UI, 14px messages:** `text-sm` is 13px, as in Mac apps; replies, your own messages and
     the composer are `text-md` (14px), their size before. Inputs are 13px at every width, not
     shadcn's 16px below 768px.
-  - The menu bar's unread dot is still teal (`resources/tray`, `make-icons.py`): left for 12.11.
+  - The menu bar's unread dot was still teal until 12.11b redrew it.
 - **Provider logos** (12.8, Liam's choices, all as recommended). Each provider's logo sits beside
   its name: the composer's model button, where the logo stands in for the provider's name (Liam,
   after seeing it; 12.10 then folded the provider into that button),
@@ -3773,6 +3774,22 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     finished", "Reply stopped" or "Reply failed" with its error, for the open chat's reply you
     watched stream, never an old one. `Loading` puts its words in only once it shows, so they're
     read.
+- **The rest, swept** (12.11b).
+  - **⌘K:** its list always takes the full width (sized to its rows, the small window's
+    highlight stopped halfway and its scrollbar sat mid-palette); it has the menus' surface, a
+    deeper shadow and in dark a faint edge, so it lifts off the page; and the expanded window's
+    preview shows a command's name, keys (in pockagent and anywhere), the other words that find
+    it and why it's dimmed, where it was empty for most rows. A model's preview has its logo.
+  - **The menu bar** draws unread in the cap's red, a tool waiting for you in amber, and a failed
+    reply as a red warning sign, as the sidebar does (`make-icons.py`, `resources/tray`).
+  - **Every icon button has a tooltip,** its VoiceOver name (44 had none), and the header's name
+    their shortcut: Archive, Unarchive and Pin joined New chat and Expand. Send says ↩.
+  - **A search snippet's "…"** stays outside the highlight when a match runs to its edge.
+  - **The dialog's ×** is a 24px target with a hover, not a bare 16px icon.
+  - **Increase Contrast** (`prefers-contrast: more`) gives every theme borders and fields you can
+    see, secondary text nearer the main text (9:1 and more) and a solid focus ring.
+  - Checked in the built app, light and dark, small and expanded; VoiceOver itself wasn't run,
+    but every button now has a name and a tooltip, and replies are announced (12.11a).
 - Themes are CSS-variable files, so more themes are easy to add later.
 - **The menu bar icon is a face in a backwards cap,** drawn from `resources/logo.svg` by
   `scripts/make-icons.py`. While a reply runs its eyes blink; a glance (eyes left and right) is

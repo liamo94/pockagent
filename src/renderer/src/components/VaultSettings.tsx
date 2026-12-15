@@ -28,6 +28,7 @@ export function VaultSettings() {
               size="md"
               variant="outline"
               aria-label="Show the vault folder in Finder"
+              title="Show the vault folder in Finder"
               onClick={() => reportErrors(api.vault.reveal())}
             >
               Show
@@ -37,6 +38,7 @@ export function VaultSettings() {
             size="md"
             variant="outline"
             aria-label={folder ? 'Change the vault folder…' : 'Choose a vault folder…'}
+            title={folder ? 'Change the vault folder…' : 'Choose a vault folder…'}
             onClick={() => reportErrors(api.vault.pick())}
           >
             {folder ? 'Change…' : 'Choose…'}
@@ -47,6 +49,7 @@ export function VaultSettings() {
               variant="destructive-outline"
               // Only forgets the folder: the notes in it stay.
               aria-label="Remove the vault folder, keeping its notes"
+              title="Remove the vault folder, keeping its notes"
               onClick={() => reportErrors(api.settings.update({ vaultFolder: null }))}
             >
               Remove
