@@ -15,6 +15,7 @@ import { quickModelFor } from '@shared/command-context'
 import { fuzzySort } from '@shared/fuzzy'
 import { messageText } from '@shared/message-parts'
 import { SELECTION_ACTIONS, selectionPreview, type SelectionChoice } from '@shared/selection-actions'
+import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import {
   DropdownMenu,
@@ -30,9 +31,11 @@ import { modelName, sameModel } from '@/lib/format'
 import { secretsIn, sendSignature, useSecretsStop } from '@/lib/secrets'
 import { showsQuickAnswer, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { EmptyState, quoted } from './EmptyState'
+import { ErrorBox } from './ErrorBox'
 import { Mascot } from './Mascot'
 import { MicButton } from './MicButton'
-import { TypingDots } from './MessageList'
+import { TypingDots, useStartingLabel } from './MessageList'
 import { MessageParts } from './MessageParts'
 import { ModelRow } from './ModelPicker'
 import { SecretsBar } from './SecretsBar'
@@ -389,7 +392,23 @@ function SelectionPicker({ text }: { text: string }) {
             />
           )}
           <CommandList>
-            <CommandEmpty>Nothing found.</CommandEmpty>
+            <CommandEmpty className="py-0">
+              <EmptyState
+                title={`Nothing matches ${quoted(query)}`}
+                action={
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setQuery('')
+                      document.querySelector<HTMLElement>('[cmdk-input]')?.focus()
+                    }}
+                  >
+                    Clear search
+                  </Button>
+                }
+              />
+            </CommandEmpty>
             {actions.length > 0 && (
               <CommandGroup heading="Actions">
                 {actions.map((a) => (
@@ -439,6 +458,7 @@ function QuickAnswer() {
     (m) => m.role === 'assistant',
   )
   const models = useStore((s) => s.models)
+  const starting = useStartingLabel(reply?.model)
   const ready = useStore(showsQuickAnswer)
   const [held, setHeld] = useState(false)
   const [hovered, setHovered] = useState(false)
@@ -528,10 +548,7 @@ function QuickAnswer() {
       }
       body={
         reply?.status === 'error' ? (
-          <div className="flex items-start gap-2 text-sm text-destructive">
-            <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
-            <span className="selectable">{reply.error}</span>
-          </div>
+          <ErrorBox live>{reply.error}</ErrorBox>
         ) : reply && hasText ? (
           <MessageParts
             chatId={reply.chatId}
@@ -541,7 +558,7 @@ function QuickAnswer() {
             format={reply.format}
           />
         ) : (
-          <TypingDots />
+          <TypingDots label={starting} />
         )
       }
       bottom={

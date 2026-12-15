@@ -1,5 +1,5 @@
-import { LoaderCircleIcon } from 'lucide-react'
 import { isBusy, needsYou, STATUS_LABELS, statusLabel, type ChatStatus } from '@shared/chat-status'
+import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
 
 /**
@@ -12,12 +12,7 @@ export function StatusDot({ status }: { status: ChatStatus | undefined }) {
     return <span title={statusLabel(status)} className="size-2 shrink-0 rounded-full bg-amber-500" />
   }
   if (isBusy(status)) {
-    return (
-      <LoaderCircleIcon
-        aria-label={STATUS_LABELS[status.type]}
-        className="size-3 shrink-0 animate-spin text-muted-foreground"
-      />
-    )
+    return <Spinner label={STATUS_LABELS[status.type]} className="size-3 text-muted-foreground" />
   }
   return (
     <span

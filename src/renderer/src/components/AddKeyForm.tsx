@@ -1,11 +1,12 @@
 import { startTransition, useActionState, useState } from 'react'
-import { Loader2Icon } from 'lucide-react'
 import { isExtraKey, MAX_KEY_NAME } from '@shared/accounts'
 import { withArticle } from '@shared/format'
 import type { KeyProviderInfo, ProviderId } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Spinner } from '@/components/ui/spinner'
 import { api } from '@/lib/api'
+import { FieldError } from './ErrorBox'
 import { Segmented } from './Segmented'
 
 interface Failure {
@@ -88,7 +89,7 @@ export function AddKeyForm({ providers: all, onAdded }: { providers: KeyProvider
         placeholder={provider.keyPlaceholder}
         className="font-mono text-xs"
       />
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && <FieldError>{error}</FieldError>}
       {provider.keyNote && <p className="text-xs text-amber-700 dark:text-amber-400">{provider.keyNote}</p>}
       <div className="flex items-center justify-between gap-2">
         <a
@@ -100,7 +101,7 @@ export function AddKeyForm({ providers: all, onAdded }: { providers: KeyProvider
           Get {withArticle(provider.kindName)} key
         </a>
         <Button type="submit" size="md" disabled={!key.trim() || (another && !name.trim()) || testing}>
-          {testing && <Loader2Icon className="animate-spin" />}
+          {testing && <Spinner />}
           {testing ? 'Testing…' : 'Test & save'}
         </Button>
       </div>

@@ -6,8 +6,10 @@ import type { KeyProviderInfo, ModelInfo } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { Loading } from '@/components/ui/spinner'
 import { api, reportErrors } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { EmptyState, quoted } from './EmptyState'
 
 /**
  * Which of a provider's models the pickers list, for one with more than they can show (OpenRouter).
@@ -51,7 +53,7 @@ function ModelChooser({ provider }: { provider: KeyProviderInfo }) {
       <DialogHeader>
         <DialogTitle>{provider.name} models</DialogTitle>
         <DialogDescription>
-          Tick the ones to list in the model pickers. {shown.size} of {all?.length ?? '…'} listed.
+          Tick the ones to list in the model pickers.{all && ` ${shown.size} of ${all.length} listed.`}
         </DialogDescription>
       </DialogHeader>
       <Input
@@ -86,7 +88,19 @@ function ModelChooser({ provider }: { provider: KeyProviderInfo }) {
             </span>
           </button>
         ))}
-        {all && models.length === 0 && <p className="px-1.5 py-2 text-sm text-muted-foreground">Nothing found.</p>}
+        {!all && <Loading label={`Getting ${provider.name}’s models…`} />}
+        {all && models.length === 0 && (
+          <EmptyState
+            title={query ? `No models match ${quoted(query)}` : `${provider.name} lists no models`}
+            action={
+              query && (
+                <Button size="sm" variant="outline" onClick={() => setQuery('')}>
+                  Clear search
+                </Button>
+              )
+            }
+          />
+        )}
       </div>
       <div className="flex justify-end">
         <Button size="md" variant="ghost" onClick={() => save(null)}>

@@ -16,6 +16,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { api, reportErrors } from '@/lib/api'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { ErrorBox, FieldError } from './ErrorBox'
 import { ConfirmButton, Row, Section } from './SettingsParts'
 
 /**
@@ -265,11 +266,11 @@ function ServerRow({
           )
         )}
       </div>
-      {signInError && <p className="pl-8 text-xs text-destructive">{signInError}</p>}
+      {signInError && <FieldError className="pl-8">{signInError}</FieldError>}
       {config.enabled && server.error && (
-        <pre className="selectable max-h-32 overflow-auto rounded-md bg-destructive/5 px-2 py-1.5 text-xs whitespace-pre-wrap text-destructive">
-          {server.error}
-        </pre>
+        <ErrorBox className="text-xs">
+          <pre className="max-h-32 overflow-auto font-sans whitespace-pre-wrap">{server.error}</pre>
+        </ErrorBox>
       )}
       {open && (
         <div className="flex flex-col divide-y rounded-md border">
@@ -487,7 +488,7 @@ function ServerForm({ server, onDone }: { server?: McpServerConfig; onDone: () =
           )}
         </>
       )}
-      {error && <p className="text-xs whitespace-pre-wrap text-destructive">{error}</p>}
+      {error && <FieldError>{error}</FieldError>}
       <div className="flex justify-end gap-2">
         <Button type="button" size="md" variant="ghost" onClick={onDone}>
           Cancel

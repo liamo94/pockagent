@@ -89,6 +89,9 @@ function ChatView() {
   )
 }
 
+// Toasts come up from the bottom, just above the composer (12.5), or the window's edge without one.
+const TOAST_BOTTOM = 'calc(var(--composer-height, 8px) + 8px)'
+
 export function App() {
   const ready = useStore((s) => s.ready)
   const view = useStore((s) => s.view)
@@ -160,7 +163,12 @@ export function App() {
       <NameSpeakersDialog />
       <ImportDialog />
       <RestoreDialog />
-      <Toaster theme={dark ? 'dark' : 'light'} position="top-center" />
+      <Toaster
+        theme={dark ? 'dark' : 'light'}
+        position="bottom-center"
+        offset={{ bottom: TOAST_BOTTOM }}
+        mobileOffset={{ bottom: TOAST_BOTTOM }}
+      />
     </TooltipProvider>
   )
 }

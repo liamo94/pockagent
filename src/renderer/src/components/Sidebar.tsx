@@ -8,10 +8,12 @@ import {
   TagIcon,
   Trash2Icon,
   ChevronRightIcon,
+  MessageSquareIcon,
   MoreHorizontalIcon,
   PinIcon,
   PlusIcon,
   SearchIcon,
+  SearchXIcon,
   SettingsIcon,
   TimerIcon,
   XIcon,
@@ -38,9 +40,10 @@ import { useSearch } from '@/hooks/useSearch'
 import { api, reportErrors } from '@/lib/api'
 import { exportChats } from '@/lib/data'
 import { runCommand } from '@/lib/commands'
-import { groupByDate, timeAgo } from '@/lib/format'
+import { formatShortcut, groupByDate, timeAgo } from '@/lib/format'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { EmptyState, quoted } from './EmptyState'
 import { FilterIcon } from './FilterIcon'
 import { Highlight } from './Highlight'
 import { FilterChips, FilterMenu } from './SearchFilters'
@@ -202,6 +205,8 @@ export function Sidebar() {
   const allChats = useStore((s) => s.chats)
   const projects = useStore((s) => s.projects)
   const filter = useStore((s) => s.chatFilter)
+  const setChatFilter = useStore((s) => s.setChatFilter)
+  const newChatKeys = useStore((s) => s.settings?.windowShortcuts['new-chat'])
   // When you last changed the search, for its date filters' "today" (11.3).
   const [search, setSearch] = useState({ query: '', at: 0 })
   const query = search.query
@@ -301,18 +306,40 @@ export function Sidebar() {
       >
         {results ? (
           <>
-            {found.length === 0 && <p className="px-2 py-4 text-center text-xs text-muted-foreground">No matches</p>}
+            {found.length === 0 && (
+              <EmptyState
+                icon={SearchXIcon}
+                title={`No chats match ${quoted(query)}`}
+                action={
+                  <Button size="sm" variant="outline" onClick={() => changeSearch('')}>
+                    Clear search
+                  </Button>
+                }
+              />
+            )}
             {found.map(({ chat, snippet }) => (
               <ChatRow key={chat.id} chat={chat} searching snippet={snippet} place={placeOf(chat)} pick={pick} />
             ))}
           </>
         ) : (
           <>
-            {listed.length === 0 && (
-              <p className="px-2 py-4 text-center text-xs text-muted-foreground">
-                {filter ? 'No chats here yet' : 'No chats yet'}
-              </p>
-            )}
+            {listed.length === 0 &&
+              (filter ? (
+                <EmptyState
+                  title="No chats here yet"
+                  action={
+                    <Button size="sm" variant="outline" onClick={() => setChatFilter(null)}>
+                      Show every chat
+                    </Button>
+                  }
+                />
+              ) : (
+                <EmptyState
+                  icon={MessageSquareIcon}
+                  title="No chats yet"
+                  hint={newChatKeys && `${formatShortcut(newChatKeys)} starts one.`}
+                />
+              ))}
             {pinned.length > 0 && <PinnedChats chats={pinned} placeOf={placeOf} pick={pick} />}
             {unpinned.map((chat) => (
               <Fragment key={chat.id}>

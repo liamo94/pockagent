@@ -8,7 +8,6 @@ import {
   ChevronRightIcon,
   FolderIcon,
   FolderOpenIcon,
-  LoaderCircleIcon,
   MessageCircleDashedIcon,
   Maximize2Icon,
   Minimize2Icon,
@@ -17,6 +16,7 @@ import {
   WifiOffIcon,
 } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useInlineEdit } from '@/hooks/useInlineEdit'
 import { api } from '@/lib/api'
@@ -268,7 +268,7 @@ function RunningChats() {
           type="button"
           className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground"
         >
-          <LoaderCircleIcon className="size-3 animate-spin" />
+          <Spinner className="size-3" />
           {running.length} running
         </button>
       </DropdownMenuTrigger>

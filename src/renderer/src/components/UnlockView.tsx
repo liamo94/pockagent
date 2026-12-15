@@ -3,6 +3,7 @@ import type { LockedProblem } from '@shared/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { api } from '@/lib/api'
+import { FieldError } from './ErrorBox'
 import { Mascot } from './Mascot'
 
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)')
@@ -61,7 +62,7 @@ export function UnlockView() {
             in <span className="font-mono text-xs break-all">{folder}</span>. Your recovery code still opens them later:
             quit pockagent, put the file back as chats.sqlite, and enter the code when it asks.
           </p>
-          {error && <p className="text-destructive">{error}</p>}
+          {error && <FieldError>{error}</FieldError>}
           <div className="mt-auto flex justify-end gap-2">
             <Button variant="secondary" disabled={busy} onClick={() => setFreshening(false)}>
               Back
@@ -95,7 +96,7 @@ export function UnlockView() {
               className="font-mono"
             />
           </label>
-          {error && <p className="-mt-2 text-destructive">{error}</p>}
+          {error && <FieldError className="-mt-2">{error}</FieldError>}
           <p className="text-xs text-muted-foreground">
             It’s in Settings → Privacy on the Mac these chats came from, if you didn’t save it.
           </p>

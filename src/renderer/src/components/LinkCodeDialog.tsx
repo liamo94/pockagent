@@ -16,6 +16,7 @@ import { api } from '@/lib/api'
 import { addLines, folderOf } from '@/lib/folders'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { FieldError } from './ErrorBox'
 
 /**
  * "Link code…" (8.3): a few lines of a file without typing `@path:30-40`. Find the file as the
@@ -137,7 +138,7 @@ function Picker({ close }: { close: () => void }) {
           ))}
         </div>
       )}
-      {code.error && <p className="text-sm text-destructive">{code.error}</p>}
+      {code.error && <FieldError>{code.error}</FieldError>}
       {code.found && (
         <>
           <div className="flex items-center gap-2 text-sm">
@@ -179,7 +180,7 @@ function Picker({ close }: { close: () => void }) {
           />
         </>
       )}
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {error && <FieldError>{error}</FieldError>}
       <DialogFooter>
         <Button variant="ghost" onClick={close}>
           Cancel

@@ -4,7 +4,6 @@ import {
   ChevronRightIcon,
   GlobeIcon,
   KeyRoundIcon,
-  LoaderCircleIcon,
   NotebookPenIcon,
   ShieldQuestionIcon,
   WrenchIcon,
@@ -24,6 +23,7 @@ import type {
 } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Spinner } from '@/components/ui/spinner'
 import { api, reportErrors } from '@/lib/api'
 import { useFold, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
@@ -197,7 +197,7 @@ function SearchRow({ fold, part, live }: { fold: string; part: ToolPart; live: b
     <Fold fold={fold}>
       <summary className="flex cursor-default items-center gap-1.5 px-2.5 py-1.5 text-muted-foreground select-none">
         <ChevronRightIcon className="size-3.5 transition-transform group-open/fold:rotate-90" />
-        {searching ? <LoaderCircleIcon className="size-3.5 animate-spin" /> : <GlobeIcon className="size-3.5" />}
+        {searching ? <Spinner className="size-3.5" /> : <GlobeIcon className="size-3.5" />}
         <span className="truncate">
           {searching ? 'Searching' : 'Searched'}
           {typeof query === 'string' && query ? `: ${query}` : ' the web'}
@@ -263,7 +263,7 @@ function StepLine({ parts }: { parts: MessagePart[] }) {
   const step = stepsOf(parts) + (busy || lastPart?.type === 'tool' ? 0 : 1)
   return (
     <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-      <LoaderCircleIcon className="size-3 animate-spin" />
+      <Spinner className="size-3" />
       Step {step} · {doing}…
     </div>
   )
@@ -388,7 +388,7 @@ function SignInCard({ chatId, part, live }: { chatId: string; part: SignInPart; 
             : `${part.server} needs you to sign in before the model can use its tools.`}
         </span>
         {part.state === 'signing-in' ? (
-          <LoaderCircleIcon className="size-3.5 animate-spin text-muted-foreground" />
+          <Spinner className="size-3.5 text-muted-foreground" />
         ) : (
           <>
             <Button size="sm" onClick={() => answer(true)}>
@@ -477,7 +477,7 @@ function ToolCall({ fold, part, live }: { fold: string; part: ToolPart; live: bo
       <summary className="flex cursor-default items-center gap-1.5 px-2.5 py-1.5 select-none">
         <ChevronRightIcon className="size-3.5 text-muted-foreground transition-transform group-open/fold:rotate-90" />
         {part.state === 'running' && live ? (
-          <LoaderCircleIcon className="size-3.5 animate-spin text-muted-foreground" />
+          <Spinner className="size-3.5 text-muted-foreground" />
         ) : (
           <WrenchIcon className="size-3.5 text-muted-foreground" />
         )}

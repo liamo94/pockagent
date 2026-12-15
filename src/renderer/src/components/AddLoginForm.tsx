@@ -1,10 +1,11 @@
 import { startTransition, useActionState, useEffect, useRef, useState } from 'react'
-import { Loader2Icon } from 'lucide-react'
 import { keySlug, MAX_KEY_NAME } from '@shared/accounts'
 import type { CliProviderInfo } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Spinner } from '@/components/ui/spinner'
 import { api } from '@/lib/api'
+import { FieldError } from './ErrorBox'
 
 /**
  * Another Claude Code login (8.16b): a name, then pockagent runs `claude auth login` for a config
@@ -50,7 +51,7 @@ export function AddLoginForm({ provider, onDone }: { provider: CliProviderInfo; 
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-3">
           <p className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Loader2Icon className="size-3.5 animate-spin" />
+            <Spinner className="size-3.5" />
             {page ? 'Sign in to Claude in your browser, then come back.' : 'Checking…'}
           </p>
           <Button size="md" variant="outline" onClick={stop}>
@@ -101,7 +102,7 @@ export function AddLoginForm({ provider, onDone }: { provider: CliProviderInfo; 
         <code>CLAUDE_CONFIG_DIR=~/.claude-{keySlug(name || 'Work')} claude</code> uses it in Terminal too. It shows as “
         {provider.kindName} · {name.trim() || 'Work'}”.
       </p>
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && <FieldError>{error}</FieldError>}
       <button
         type="button"
         disabled={!name.trim()}

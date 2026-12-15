@@ -3,11 +3,13 @@ import { isArgumentCommand, splitAsk, typedArgument, type ArgumentCommand } from
 import { currentChat } from '@shared/command-context'
 import { modelName } from '@shared/model-ref'
 import type { ModelRef } from '@shared/types'
+import { Button } from '@/components/ui/button'
 import { CommandDialog, CommandEmpty, CommandInput, CommandList } from '@/components/ui/command'
 import { api } from '@/lib/api'
 import { useStore, type PalettePage } from '@/lib/store'
 import { targetOf, type ActionTarget } from '@shared/palette-targets'
 import { cn } from '@/lib/utils'
+import { EmptyState, quoted } from './EmptyState'
 import { ActionsPage } from './palette/actions'
 import { Preview } from './palette/preview'
 import { PAGES, type PageStep } from './palette/pages'
@@ -226,7 +228,26 @@ function PaletteBody({
       />
       <div className="flex min-h-0">
         <CommandList className={preview !== null ? 'min-w-0 flex-1' : undefined}>
-          <CommandEmpty>{shown?.empty ?? 'Nothing found.'}</CommandEmpty>
+          <CommandEmpty className="py-0">
+            <EmptyState
+              title={query ? `Nothing matches ${quoted(query)}` : shown?.empty ? undefined : 'Nothing here yet'}
+              hint={query ? undefined : shown?.empty}
+              action={
+                query && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      search('')
+                      input.current?.focus()
+                    }}
+                  >
+                    Clear search
+                  </Button>
+                )
+              }
+            />
+          </CommandEmpty>
           {actions ? (
             <ActionsPage target={actions.target} query={query} close={close} setQuery={search} />
           ) : shown ? (

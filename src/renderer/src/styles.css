@@ -284,6 +284,16 @@
   }
 }
 
+/*
+ * In the expanded window, toasts sit over the composer rather than the middle of the window, beside
+ * the sidebar (Composer.tsx). The small window is under Sonner's 600px, where they span it.
+ */
+@media (min-width: 601px) {
+  html [data-sonner-toaster][data-x-position='center'] {
+    left: var(--composer-middle, 50%);
+  }
+}
+
 /* Toasts move in 180 ms, not Sonner's 400 to 500; with Reduce Motion they fade without moving. */
 [data-sonner-toaster] [data-sonner-toast] {
   transition-duration: 180ms !important;
@@ -322,6 +332,26 @@
 }
 .typing-dot {
   animation: typing 1.2s infinite;
+}
+
+/* The spinner (ui/spinner.tsx) turns a spoke at a time, like macOS's; with Reduce Motion it pulses. */
+@keyframes spinner-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes spinner-pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+.spinner {
+  animation: spinner-turn 0.8s steps(8) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: spinner-pulse 1.6s ease-in-out infinite;
+  }
 }
 
 /* Mermaid diagrams (Markdown.tsx, DiagramView.tsx). Mermaid sizes them to fit; enlarged, they're drawn at the zoom. */

@@ -125,12 +125,10 @@ Scores at the baseline (12.1):
    states (grey hover, a darker pressed, the teal tint only for what's selected, one focus ring)
    and one look per kind of control: menu values with a chevron, a switch for on and off, removing
    as a bordered red button, one segmented control, and Settings rows named for VoiceOver (12.4b).
-5. **One spinner, one empty state, one error box.** Twelve components spin their own. Use the
-   shared ones everywhere, and add loading states for model lists, key tests and Claude Code's
-   slow start (about 1.5 seconds), so nothing looks frozen. Empty states that help: no search
-   results offers to clear the search, and no providers goes straight to adding one. From 12.1:
-   a toast covers the small window's title and buttons, so place toasts clear of them; and a
-   failed reply shows a stray "…" under its error box.
+5. **One spinner, one empty state, one error box.** Done (12.5): macOS's spokes replace the 17
+   spinners; a list that takes a moment says it's loading; a search that finds nothing offers to
+   clear it; "Starting Claude Code…" fills its slow start; one error box, with a failed reply's ⋯
+   and Inspect inside it; and toasts come up above the composer, clear of the title bar.
 6. **Keep up with the harnesses** (Liam). Claude Code, the Agent SDK, Codex and the AI SDK change
    every few weeks, and pockagent leans on how they behave (the CLI's flags and model list, what it
    sends). A weekly scheduled check reads their release notes against what we rely on and opens an

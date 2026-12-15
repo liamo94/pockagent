@@ -1,8 +1,9 @@
 import { useEffect, useState, type MouseEvent } from 'react'
 import { toast } from 'sonner'
-import { CopyIcon, DownloadIcon, ImageIcon, ImageOffIcon, LoaderCircleIcon } from 'lucide-react'
+import { CopyIcon, DownloadIcon, ImageIcon, ImageOffIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Spinner } from '@/components/ui/spinner'
 import { api } from '@/lib/api'
 import { imagePng, loadedImage, loadImage } from '@/lib/reply-images'
 import { useFold } from '@/lib/store'
@@ -72,7 +73,7 @@ export function ReplyImage({ src, alt, messageId }: { src: string; alt: string; 
             setAttempt((n) => n + 1)
           }}
         >
-          {loading ? <LoaderCircleIcon className="size-3 animate-spin" /> : null}
+          {loading ? <Spinner className="size-3" /> : null}
           {failed ? 'Try again' : 'Load'}
         </Button>
       </span>

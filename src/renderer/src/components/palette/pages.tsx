@@ -40,7 +40,7 @@ interface Page {
   /** The search box's placeholder. */
   placeholder: string
   Body: ComponentType<PageProps>
-  /** What it says when nothing matches, if not "Nothing found." */
+  /** A hint at how to fill the page, shown when nothing is listed (12.5). */
   empty?: string
   /**
    * For a command that takes what you type (8.15e): the chip in the search box naming it, as Tab
@@ -67,17 +67,17 @@ export const PAGES: Record<PalettePage, Page> = {
   bookmarks: {
     placeholder: 'Search bookmarks…',
     Body: BookmarksPage,
-    empty: 'No bookmarks yet, or none match. A message’s ⋯ → Bookmark, or B on one selected with ⌥↑, adds one.',
+    empty: 'No bookmarks yet. A message’s ⋯ → Bookmark, or B on one selected with ⌥↑, adds one.',
   },
   saved: {
     placeholder: 'Search your vault…',
     Body: SavedPage,
-    empty: 'Nothing saved yet, or nothing matches. Export… → Save to your vault saves a note.',
+    empty: 'Nothing saved yet. Export… → Save to your vault saves a note.',
   },
   costs: {
     placeholder: 'Search this month’s chats by cost…',
     Body: CostsPage,
-    empty: 'Nothing spent this month, or nothing matches.',
+    empty: 'Nothing spent this month.',
   },
   appearance: { placeholder: 'Choose an appearance…', Body: AppearancePage },
   shortcuts: { placeholder: 'Search shortcuts…', Body: ShortcutsPage },
@@ -86,7 +86,7 @@ export const PAGES: Record<PalettePage, Page> = {
   'clipboard-history': {
     placeholder: 'Search what you copied…',
     Body: ClipboardHistoryPage,
-    empty: 'Nothing copied this week yet, or nothing matches.',
+    empty: 'Nothing copied this week yet.',
   },
   link: {
     placeholder: 'Paste or type a link…',
