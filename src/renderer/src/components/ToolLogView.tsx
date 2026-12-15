@@ -107,11 +107,11 @@ export function ToolLogView() {
         )}
         {runs && runs.length > 0 && (
           <div className="rounded-xl border bg-card text-xs">
-            {/* The column names, for the eye: each row is a button that says it all. */}
-            <div aria-hidden className={cn(COLUMNS, 'border-b px-3 py-1.5 text-2xs text-muted-foreground')}>
+            {/* The column names, for the eye: each row's button names its parts for VoiceOver. */}
+            <div aria-hidden className={cn(columns(!chatId), 'border-b px-3 py-1.5 text-2xs text-muted-foreground')}>
               <span />
               <span>Tool</span>
-              <span>{chatId ? '' : 'Chat'}</span>
+              {!chatId && <span>Chat</span>}
               <span>Allowed</span>
               <span>Result</span>
               <span className="text-right">When</span>
@@ -139,8 +139,14 @@ export function ToolLogView() {
   )
 }
 
-/** The table's columns: open, tool, chat, who allowed it, how it ended, when. */
-const COLUMNS = 'grid grid-cols-[1rem_minmax(0,2fr)_minmax(0,1.4fr)_9rem_6rem_4.5rem] items-center gap-3'
+/** The table's columns: open, tool, chat (unless it shows one chat's), who allowed it, how it ended, when. */
+const columns = (withChat: boolean): string =>
+  cn(
+    'grid items-center gap-3',
+    withChat
+      ? 'grid-cols-[1rem_minmax(0,2fr)_minmax(0,1.4fr)_9rem_6rem_4.5rem]'
+      : 'grid-cols-[1rem_minmax(0,1fr)_9rem_6rem_4.5rem]',
+  )
 
 /** Runs under Today, Yesterday and so on, newest first, as the sidebar groups chats. */
 function byDay(runs: ToolRun[]): { label: string; runs: ToolRun[] }[] {
@@ -174,14 +180,24 @@ function RunRow({
 }) {
   // How long it ran, for one that did: a refused or stopped one only waited.
   const took = run.outcome === 'done' || run.outcome === 'error' ? run.finishedAt - run.startedAt : 0
+  const allowed = run.allowedBy ? ALLOWED_BY[run.allowedBy] : null
   return (
     <div data-tool-call={run.toolCallId} className="text-xs">
       <button
         type="button"
-
         onClick={onToggle}
         aria-expanded={open}
-        className={cn(COLUMNS, 'w-full border-t px-3 py-2 text-left hover:bg-muted active:bg-pressed')}
+        // The column names are only for the eye, so VoiceOver hears each part named.
+        aria-label={[
+          runSummary(run),
+          chat && `in ${chat}`,
+          allowed && `allowed: ${allowed}`,
+          OUTCOMES[run.outcome],
+          timeAgo(run.startedAt),
+        ]
+          .filter(Boolean)
+          .join(', ')}
+        className={cn(columns(chat !== null), 'w-full border-t px-3 py-2 text-left hover:bg-muted active:bg-pressed')}
       >
         <ChevronRightIcon className={cn('size-3.5 text-muted-foreground', open && 'rotate-90')} />
         {/* The tool's name in mono, as the chat's tool rows set it, with what it did. */}
@@ -189,8 +205,8 @@ function RunRow({
           <span className="font-mono">{run.toolName}</span>
           {runSummary(run) !== run.toolName && <span className="text-muted-foreground"> · {runSummary(run)}</span>}
         </span>
-        <span className="min-w-0 truncate text-muted-foreground">{chat}</span>
-        <span className="truncate text-muted-foreground">{run.allowedBy ? ALLOWED_BY[run.allowedBy] : '—'}</span>
+        {chat !== null && <span className="min-w-0 truncate text-muted-foreground">{chat}</span>}
+        <span className="truncate text-muted-foreground">{allowed ?? '—'}</span>
         <span
           className={cn(
             'truncate',

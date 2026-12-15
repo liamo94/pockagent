@@ -74,7 +74,12 @@ function Editor({ close }: { close: () => void }) {
             submit()
           }
         }}
-        placeholder="None: the model gets no instructions."
+        // An example where there's nothing yet; otherwise what saving it empty does.
+        placeholder={
+          own === null && !custom
+            ? 'e.g. Answer in British English and keep it short.'
+            : 'Empty: this chat sends no instructions.'
+        }
         className="max-h-[50vh] min-h-32 text-sm"
       />
       <SaveSecretsBar stop={secrets.stop} />

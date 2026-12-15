@@ -4,8 +4,8 @@ import { messageText } from '@shared/message-parts'
 import { formatPrice } from '@shared/pricing'
 import { thinkingName } from '@shared/reasoning'
 import type { Message, ModelInfo } from '@shared/types'
-import { api } from '@/lib/api'
 import { commandLabel, findCommand } from '@shared/commands'
+import { api } from '@/lib/api'
 import { useCommandContext } from '@/lib/commands'
 import { formatLimits, formatShortcut, modelName, timeAgo } from '@/lib/format'
 import { useStore } from '@/lib/store'
@@ -123,7 +123,6 @@ function ChatPreview({ id }: { id: string }) {
   )
 }
 
-/** What a model costs and can do. */
 /** A command: its name, its keys in the window and anywhere, the other words that find it, and why it's dimmed. */
 function CommandPreview({ id }: { id: string }) {
   const ctx = useCommandContext()
@@ -143,6 +142,7 @@ function CommandPreview({ id }: { id: string }) {
   )
 }
 
+/** What a model costs and can do. */
 function ModelPreview({ value }: { value: string }) {
   const model = useStore((s) => s.models.find((m) => `${m.providerId}/${m.modelId}` === value))
   const provider = useStore((s) => s.providers.find((p) => p.id === model?.providerId))

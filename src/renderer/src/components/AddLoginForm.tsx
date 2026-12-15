@@ -63,7 +63,7 @@ export function AddLoginForm({ provider, onDone }: { provider: CliProviderInfo; 
             href={page}
             target="_blank"
             rel="noreferrer"
-            className="text-xs text-brand-text underline-offset-2 hover:underline"
+            className="text-xs text-link underline decoration-brand/70 underline-offset-2 hover:decoration-brand"
           >
             Browser didn’t open? Open the sign-in page
           </a>
@@ -107,7 +107,7 @@ export function AddLoginForm({ provider, onDone }: { provider: CliProviderInfo; 
         type="button"
         disabled={!name.trim()}
         onClick={() => void pickFolder()}
-        className="self-start text-xs text-brand-text underline-offset-2 hover:underline disabled:text-muted-foreground disabled:no-underline"
+        className="self-start text-xs text-link underline decoration-brand/70 underline-offset-2 hover:decoration-brand disabled:text-muted-foreground disabled:no-underline"
       >
         Use a folder you’ve signed in to already…
       </button>

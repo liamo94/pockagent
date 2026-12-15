@@ -55,12 +55,12 @@ the end-of-phase review):
 - **B. The look:** 7 to 11, then 21, and Review 2. xAI (9) follows the logos (8), so it brings
   its own.
 - **C. Motion and speed:** 12 to 15, and Review 3.
-- **D. First run, the window and settings:** 16 to 20, then 22, and the end-of-phase review.
-  Settings' sections (20) follow the appearance settings (18), which add rows to them, and come
-  before tools per model (22), which adds a page to them.
+- **D. First run, the window and settings:** 16 to 20, then 22 to 24, and the end-of-phase
+  review. Settings' sections (20) follow the appearance settings (18), which add rows to them, and
+  come before tools per model (22), which adds a page to them.
 
 20 and 21 came from 12.1's scores: they cover what no other task did. 22 came from asking which
-models can search (Liam, 15 December 2026).
+models can search (Liam, 15 December 2026), and 23 and 24 from Review 2's scores.
 
 Animations stay under 200 ms, and with Reduce Motion they only fade (12.2). A PR that changes how
 something looks shows it before and after, in light and dark and in the small and expanded window,
@@ -91,26 +91,30 @@ reason sit on a private scorecard page, https://claude.ai/artifact/1HDeJ3XuxEiyq
 each round with `scripts/screenshots/` (DECISIONS, Polish checkpoints). The scores are kept in
 `docs/scorecard/<round>.json`.
 
-Scores at the baseline (12.1), then at Review 1 (after group A's foundations: no page has
-reached 8 on anything yet, and no box is ticked):
+Scores at the baseline (12.1), then at Review 1 (after group A's foundations), then at Review 2
+(after group B's look). No page has reached 8 on anything yet, and no box is ticked: the new theme,
+logos and sweep moved few numbers on this strict scale, and fresh scorers vary by a point either way.
 
-- [ ] Welcome and unlock: 6 · 5 · 6 · 6, then 6 · 5 · 6 · 6
+- [ ] Welcome and unlock: 6 · 5 · 6 · 6, then 6 · 5 · 6 · 6, then 6 · 5 · 6 · 5
 - [ ] Chat in the small window: empty, streaming, a long chat, tool cards, errors: 6 · 7 · 6 · 7,
-  then 7 · 7 · 6 · 7
+  then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7
 - [ ] Chat in the expanded window, with the sidebar: filters, search, Pinned, the selection bar:
-  6 · 7 · 7 · 6, then 7 · 7 · 7 · 6
-- [ ] Quick answer: 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7
-- [ ] ⌘K and its pages: 6 · 7 · 7 · 7, then 6 · 7 · 7 · 7
-- [ ] Settings → Providers: 6 · 7 · 7 · 5, then 7 · 7 · 7 · 5
+  6 · 7 · 7 · 6, then 7 · 7 · 7 · 6, then 6 · 7 · 6 · 7
+- [ ] Quick answer: 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 6
+- [ ] ⌘K and its pages: 6 · 7 · 7 · 7, then 6 · 7 · 7 · 7, then 7 · 7 · 6 · 7
+- [ ] Settings → Providers: 6 · 7 · 7 · 5, then 7 · 7 · 7 · 5, then 7 · 7 · 7 · 6
 - [ ] Settings → Chat: memory, personas, projects, tags, the vault, saved prompts: 6 · 6 · 7 · 5,
-  then 7 · 6 · 7 · 5
-- [ ] Settings → Audio, Usage, Shortcuts and Appearance: 6 · 6 · 6 · 5, then 7 · 6 · 6 · 5
-- [ ] Settings → Tools, MCP servers, skills and plugins: 5 · 6 · 6 · 5, then 6 · 6 · 6 · 5
-- [ ] Settings → Privacy, Data, General and Developer: 6 · 6 · 7 · 5, then 7 · 6 · 6 · 5
-- [ ] The usage dashboard: 6 · 7 · 7 · 5, then 6 · 7 · 7 · 5
-- [ ] The inspector: 7 · 7 · 6 · 6, then 7 · 7 · 6 · 6
-- [ ] The tool log: 6 · 6 · 6 · 4, then 6 · 6 · 6 · 4
-- [ ] Dialogs and toasts: 6 · 6 · 6 · 6, then 7 · 7 · 6 · 7
+  then 7 · 6 · 7 · 5, then 7 · 6 · 6 · 5
+- [ ] Settings → Audio, Usage, Shortcuts and Appearance: 6 · 6 · 6 · 5, then 7 · 6 · 6 · 5, then
+  7 · 6 · 6 · 5
+- [ ] Settings → Tools, MCP servers, skills and plugins: 5 · 6 · 6 · 5, then 6 · 6 · 6 · 5, then
+  6 · 5 · 6 · 5
+- [ ] Settings → Privacy, Data, General and Developer: 6 · 6 · 7 · 5, then 7 · 6 · 6 · 5, then
+  7 · 6 · 6 · 5
+- [ ] The usage dashboard: 6 · 7 · 7 · 5, then 6 · 7 · 7 · 5, then 6 · 6 · 7 · 5
+- [ ] The inspector: 7 · 7 · 6 · 6, then 7 · 7 · 6 · 6, then 6 · 6 · 6 · 6
+- [ ] The tool log: 6 · 6 · 6 · 4, then 6 · 6 · 6 · 4, then 6 · 5 · 6 · 4
+- [ ] Dialogs and toasts: 6 · 6 · 6 · 6, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 6
 
 ### Tasks
 
@@ -195,7 +199,9 @@ reached 8 on anything yet, and no box is ticked):
       as they arrive; check `Loading`'s "Loading…" is read when it appears.
 12. **The window opens like Spotlight.** It fades and scales in when it opens and out when it
     hides. The quick answer view's own fade takes 300 ms (`QuickView.tsx`): bring it under 200
-    with the rest (from 12.2).
+    with the rest (from 12.2). From Review 2: the quick answer's header is only the question you
+    typed ("long"), and its model button says "Mock ⌄" without the logo the composer's has; give
+    it the bar's own look (mascot, the question, the model with its logo).
 13. **Waiting for the first words.** A calmer waiting state before the first words than a bare
     spinner, with "Thinking" while the model reasons.
 14. **Sidebar and composer motion.** Sidebar rows animate when a chat is added, archived,
@@ -221,6 +227,10 @@ reached 8 on anything yet, and no box is ticked):
 18. **Appearance settings:** font and font size, following the system text size, and a compact
     mode. An accent colour if 7's theme leaves room for one.
 19. **Sidebar and ⌘K loose ends:**
+    - **⌘K like Raycast** (from Review 2). A footer with its keys (↑↓ to move, ↩ to run, ⌘↩ and
+      esc), the provider's logo on "Provider: …" and "Model: …" (a generic building and chip now),
+      and in dark a scrim that dims the page behind the palette and dialogs; it barely shows on
+      near-black.
     - Keep each chat's scroll position when you switch away and back.
     - **Bold what matched in ⌘K** (from 8.15b). `nearmatch` returns the ranges it matched; show
       them in each row, the way search snippets already mark theirs.
@@ -257,8 +267,8 @@ reached 8 on anything yet, and no box is ticked):
     account and model names are muted grey and look disabled; the inspector calls every request
     "A chat", heads it "mock / mock", shouts "MESSAGES (2) · EVERY REPLY SENDS THE WHOLE CHAT
     AGAIN" in capitals, pairs an outlined Replay… with a plain Copy as JSON, and has a paragraph
-    for an empty state, and in dark the request you picked isn't highlighted; a tool log row doesn't say who allowed it, and sets the tool's name in
-    sans where the chat uses mono.
+    for an empty state, and in dark the request you picked isn't highlighted; a tool log row
+    doesn't say who allowed it, and sets the tool's name in sans where the chat uses mono.
 22. **Tools per model** (Liam). What a model can use is set in many places and shown in none.
     The Web toggle and Settings → Tools → Web search cover search, the plug menu covers MCP
     servers, Settings → Tools covers Calendar, Reminders and tools that never ask, and the rest is
@@ -282,6 +292,18 @@ reached 8 on anything yet, and no box is ticked):
     - **Say what a model has where you pick it:** the model menu shows whether it can search and
       use tools, so "can you search?" has an answer before the model guesses one.
     Concept page: tools.
+23. **The reply's row and wide content** (from Review 2).
+    - In the expanded window, tables and code stay in the 30rem reading column and scroll sideways
+      beside hundreds of empty pixels (12.11a left it): let them break out to the pane's width.
+    - A reply's row is seven controls (Copy ⌄, Regenerate ⌄, Paste ⌄, Read aloud, ⋯, Inspect and
+      the cost): keep the three you use and move the rest into ⋯, with labels where they're icons.
+    - A tool row that "Didn't run" or was "Stopped" says why, and what to do.
+    - The toast covers the reply's buttons in the expanded window, and its Undo is a 22px target.
+24. **Usage, the inspector and the tool log, again** (from Review 2). 12.21 fixed what 12.1 and
+    Review 1 named, and they still score 4 to 6 for Cool: a chart of one bar in an empty month
+    (say what a quiet month is, and show the days), Spent "$0" beside Cost "—", the inspector's
+    settings as raw JSON and its system prompt as one wall of text, and a tool log whose one row
+    sits in an empty page. Make each a page you'd show someone.
 
 ## Ongoing: accessibility
 

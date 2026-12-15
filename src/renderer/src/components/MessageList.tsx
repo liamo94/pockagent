@@ -1276,10 +1276,18 @@ export function MessageList({ messages }: { messages: Message[] }) {
   if (chatId !== shown.chatId) setShown({ chatId, ids: settledIds(messages) })
   const eased = (id: string): void => setShown((s) => ({ ...s, ids: new Set(s.ids).add(id) }))
 
-  // Follow new text while you're at the bottom; stay put if you've scrolled up to read.
+  // Follow new text while you're at the bottom; stay put if you've scrolled up to read. Only when
+  // there's more to show or you've just come back: going down on every render (the virtualiser
+  // renders as you start scrolling) undid each small step up, so a gentle trackpad couldn't leave
+  // the bottom (Review 2).
+  const followed = useRef({ height: 0, atBottom })
+  const lastTop = useRef(0)
   useLayoutEffect(() => {
     const el = scroller.current
-    if (el && atBottom) el.scrollTop = el.scrollHeight
+    if (!el) return
+    const last = followed.current
+    if (atBottom && (el.scrollHeight !== last.height || !last.atBottom)) el.scrollTop = el.scrollHeight
+    followed.current = { height: el.scrollHeight, atBottom }
   })
 
   // A selected message that's gone (a reply regenerated with ⌘R) gives the keyboard back to the
@@ -1407,7 +1415,16 @@ export function MessageList({ messages }: { messages: Message[] }) {
         className="h-full overflow-y-auto"
         onScroll={(e) => {
           const el = e.currentTarget
-          setAtBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 40)
+          const near = el.scrollHeight - el.scrollTop - el.clientHeight < 40
+          // Moving up near the bottom keeps what it was: the wheel says whether you left.
+          const up = el.scrollTop < lastTop.current
+          lastTop.current = el.scrollTop
+          setAtBottom((was) => (near ? (up ? was : true) : false))
+        }}
+        // Scrolling up means you want to read: stop following at once, not only 40px up, or new
+        // text pulls you back down mid-step.
+        onWheel={(e) => {
+          if (e.deltaY < 0) setAtBottom(false)
         }}
       >
         <div

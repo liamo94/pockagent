@@ -102,8 +102,9 @@ function RequestRow({ request, selected }: { request: RequestSummary; selected: 
         {running ? <span>· running</span> : <span>· {ms(request.duration!)}</span>}
         {cost && <span>· {cost}</span>}
         {cacheHit && <span>· {cacheHit}</span>}
-        {request.error && <span className="text-destructive">· {request.error}</span>}
       </span>
+      {/* A line of its own, rather than wrapping onto one that starts with "·" (Review 2). */}
+      {request.error && <span className="truncate text-xs text-destructive">{request.error}</span>}
     </button>
   )
 }
@@ -633,13 +634,30 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
         </div>
       )}
       {request.error && <ErrorBox>{request.error}</ErrorBox>}
-      {/* Tabs that look like the app's other choices (Segmented), not a row of plain words (12.21). */}
-      <div role="tablist" aria-label="What to show" className="flex w-fit gap-0.5 rounded-lg bg-muted p-0.5">
+      {/* Tabs that look like the app's other choices (Segmented), not a row of plain words (12.21).
+          One stop for Tab, and ← → move between them, as tabs do. */}
+      <div
+        role="tablist"
+        aria-label="What to show"
+        className="flex w-fit gap-0.5 rounded-lg bg-muted p-0.5"
+        onKeyDown={(e) => {
+          const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
+          if (!by) return
+          e.preventDefault()
+          const at = tabs.findIndex((t) => t.id === tab)
+          const next = tabs[Math.min(tabs.length - 1, Math.max(0, at + by))]!
+          setTab(next.id)
+          document.getElementById(`inspector-tab-${next.id}`)?.focus()
+        }}
+      >
         {tabs.map((t) => (
           <button
             key={t.id}
+            id={`inspector-tab-${t.id}`}
             role="tab"
             aria-selected={tab === t.id}
+            aria-controls="inspector-tab-panel"
+            tabIndex={tab === t.id ? 0 : -1}
             title={t.hint}
             className={cn(
               'rounded-md px-3 py-1 text-xs',
@@ -653,12 +671,14 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
           </button>
         ))}
       </div>
-      {tab === 'sent' && (transcription ? <TranscriptionSentTab request={request} /> : <SentTab request={request} />)}
-      {tab === 'transcript' && <TranscriptTab request={request} />}
-      {tab === 'diff' && <DiffTab request={request} />}
-      {tab === 'compare' && <CompareTab request={request} />}
-      {tab === 'wire' && <WireTab request={request} />}
-      {tab === 'stream' && <StreamTab request={request} />}
+      <div id="inspector-tab-panel" role="tabpanel" aria-labelledby={`inspector-tab-${tab}`}>
+        {tab === 'sent' && (transcription ? <TranscriptionSentTab request={request} /> : <SentTab request={request} />)}
+        {tab === 'transcript' && <TranscriptTab request={request} />}
+        {tab === 'diff' && <DiffTab request={request} />}
+        {tab === 'compare' && <CompareTab request={request} />}
+        {tab === 'wire' && <WireTab request={request} />}
+        {tab === 'stream' && <StreamTab request={request} />}
+      </div>
     </div>
   )
 }

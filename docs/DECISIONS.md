@@ -318,8 +318,8 @@ something, and paste the answer back where you were.
     five, named with their provider when more than one is connected. Picking one switches the
     chat's provider and model together.
 - **Each chat has a thinking level** (6.1): a picker in the composer after the model's (a lightbulb
-  and the level since 12.10, only the lightbulb at Default), and a ⌘K page ("Thinking: …", or Choose thinking level…). It offers Default, Off, Low,
-  Medium, High and Max, each with a line on what it's for; Minimal and Extra high are left out,
+  and the level since 12.10, only the lightbulb at Default), and a ⌘K page ("Thinking: …", or
+  Choose thinking level…). It offers Default, Off, Low, Medium, High and Max, each with a line on what it's for; Minimal and Extra high are left out,
   since they barely differ from their neighbours. The AI SDK's `reasoning` option turns the level
   into each provider's own setting (`shared/reasoning.ts`, `docs/concepts/reasoning.md`).
   - It only shows for a model the catalogue says can think. A chat keeps its level while it uses
@@ -2673,7 +2673,10 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     messages too, but main doesn't know when the window draws.
   - **New messages ease in** (150 ms, a fade and a 6 px rise; off with Reduce Motion). Messages
     already there when a chat opens don't. The list follows streamed text without jumping, and
-    stays put when you've scrolled up to read.
+    stays put when you've scrolled up to read. Since Review 2 it goes down only when there's more
+    to show or you've just come back, and any scroll up by wheel or trackpad stops following:
+    going down on every render undid each small step up, so a gentle trackpad couldn't leave the
+    bottom of a chat (Liam found it with a thought open).
   - Mock's `huge` reply (the long one ten times over, fast) is for measuring this. On a MacBook,
     over its 2,330 updates, the window's main thread worked 4.1 s instead of 10.0 s, and was busy
     about 31% of the time at the end instead of 99%. Splitting did most of it (4.8 s on its own);
@@ -3698,9 +3701,11 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **Buttons are black in light and white in dark,** like Linear's; red marks the brand and what's
     selected: the send button (Button's `brand` variant), the open chat, ⌘K's current row, a
     switch that's on, keyboard focus. Removing is red too, always outlined (12.4), so a red
-    button never means "go". Links in replies are the text colour with a red underline, fields
-    focus in grey, the composer's border turns grey rather than red when focused, and the usage
-    chart is black or white: red on any of those read as an error.
+    button never means "go". Links in replies are the text colour with a red underline (and
+    Settings' links too since Review 2, as `text-link`), fields focus in grey, the composer's
+    border turns grey rather than red when focused, and the usage chart is black or white: red on
+    any of those read as an error. Cheap models and "Your plan" are green (`success`) since
+    Review 2: the rename from teal had made them the red of "Very expensive".
   - **Dark is near-black graphite,** not pure black: `#0c0c0d` behind, `#161618` cards and
     `#1c1c1f` menus, so menus and ⌘K lift off the page, still a little translucent for vibrancy.
   - **Colours by job, not by name:** `brand`, `brand-text`, `on-brand`, `success` (a diff's added
@@ -3709,6 +3714,7 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     failed one shows a warning sign.
   - **Every pair passes WCAG AA** in light and dark: text 4.5:1, controls 3:1, a switch that's off
     among them. Mangle's text colours were darkened to pass too; its teal fills keep their look.
+    Code's comments and numbers didn't (comments 3.4:1 in light) until Review 2 darkened them.
   - **Mangle stays** as a second theme: Theme in Settings → Appearance and "Theme: …" in ⌘K, with
     each theme's colour beside its name. Older versions saved every default, so a saved "mangle"
     from before 12.7 is dropped once (`SettingsStore`); picking a theme saves `themePicked`.
@@ -3794,11 +3800,13 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **Usage keeps money and tokens apart:** every table has the same fixed columns, Calls, Tokens
     in, Tokens out and Cost, so they line up from one table to the next. Cost is dollars when
     anything was priced, "Plan" when your plan covered it (hover: what it would have cost at API
-    prices), or "—" with no price. Spent at the top is always money ("$0.00" on a plan), beside
+    prices), or "—" with no price. Spent at the top is always money ("$0" on a plan), beside
     the tokens. Account and model names are in the text colour: grey looked disabled.
   - **The chart** plots cost when anything was priced, else tokens, against three round gridlines
     with their values (`chartScale`, `shared/usage-display.ts`); each bar says its day and amount
-    on hover. The range is the app's `Segmented`.
+    on hover. The range is the app's `Segmented`. Its steps are 1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6 or
+    8 times a power of ten since Review 2, so the tallest bar nearly reaches the top line (35K
+    tokens had a scale to 60K).
   - **The tool log is a table across the page,** grouped Today, Yesterday and so on: the tool in
     mono as the chat sets it (with what it did), the chat, who let it run, how it ended and when.
     Each row is still a button that opens its input and output. Its tool filter is our own menu,
@@ -3907,7 +3915,7 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     counts, and Liam has the last word. In the baseline the reviewer's report came in before
     Claude's scores were written, so those weren't blind; at each review Claude writes its scores
     first. Review 1 was the first blind round: Claude's scores went to a file before
-    the reviewer started, and its report was read after.
+    the reviewer started, and its report was read after. Review 2 did the same.
   - **When:** a baseline in 12.1, then a round at each review. The scores and every reason are kept
     in `docs/scorecard/<round>.json` (`blind` and `claude`, one entry per page in ROADMAP's order),
     and the numbers go on ROADMAP's checklist.
@@ -3924,7 +3932,10 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     Settings section. `scorecard.mjs <site> <round>=<out> …` builds the page to publish. A
     round given without a folder shows the screenshots already in `<site>/<round>/`; since a
     publish keeps the files it isn't sent, empty `.jpg` files with a published round's names are
-    enough to keep its screenshots without uploading them again.
+    enough to keep its screenshots without uploading them again. Until Review 2, each Settings
+    section was scrolled into view with every ancestor, which shifted the whole window up: the
+    baseline's and Review 1's Settings shots lack the title bar and show a black strip below.
+    It scrolls only Settings' list now (`container: 'nearest'`).
   - **Safe to run:** `app.mjs` wraps `pockagent:invoke` by name and drops paste back, clipboard
     writes and opening links or files, and checks the wrapper sees a call before anything else
     runs. The clipboard and came-from chips are turned off, so nothing from your Mac shows. It uses

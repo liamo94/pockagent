@@ -50,7 +50,7 @@ export function CameFromChip({ chatId }: { chatId: string | null }) {
   }
   const Icon = offer.icon
   return (
-    <div className="mx-auto mb-2 flex max-w-3xl items-center gap-1.5">
+    <div className="mx-auto mb-2 flex max-w-reading items-center gap-1.5">
       <button
         type="button"
         onClick={() => void take()}

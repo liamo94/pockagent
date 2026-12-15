@@ -18,8 +18,9 @@ import { SpendingLimitRow } from './SpendingLimitRow'
 /**
  * An API key in Settings → Providers: its name, which you can change ("Anthropic · Work", 8.16a),
  * its own spending limit when it has one, and Remove, which offers to move its chats to another key
- * (RemoveKey, 12.8); left on it, they say it was removed when you send, and offer Switch model. A Claude Code login the same
- * (8.16b), with its config folder and without a limit: a plan isn't billed per token.
+ * (RemoveKey, 12.8); left on it, they say it was removed when you send, and offer Switch model. A
+ * Claude Code login the same (8.16b), with its config folder and without a limit: a plan isn't
+ * billed per token.
  */
 export function KeyRow({ provider }: { provider: KeyProviderInfo | CliProviderInfo }) {
   const hasLimit = useStore((s) => !!s.settings?.accounts[provider.id]?.limit)

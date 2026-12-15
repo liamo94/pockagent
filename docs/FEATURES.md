@@ -541,6 +541,13 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **The usage dashboard, the inspector and the tool log** (shipped, 12.21). A chart with values on
   its axis, tables whose columns line up with Cost apart from tokens, a tool log that fills its
   page, and an inspector that matches the rest.
+- **The reply's row and wide content** (Phase 12, from Review 2). Tables and code as wide as the
+  pane in the expanded window, a reply's row of three buttons and ⋯, tool rows that say why they
+  didn't run, and a toast that keeps clear of the reply.
+- **Usage, the inspector and the tool log with character** (Phase 12, from Review 2): pages you'd
+  show someone, not only tables that line up.
+- **⌘K like Raycast** (Phase 12, from Review 2): its keys in a footer, provider logos on its
+  commands, and a scrim you can see in dark.
 - **Release work** (Before a public release): builds and releases, signing, auto-update, crash
   reports, a licence, a README for people installing it, and a guide for contributors.
 
