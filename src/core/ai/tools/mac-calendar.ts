@@ -157,6 +157,7 @@ export function calendarTools(deps: { eventKit: EventKit; now?: () => Date }): T
   })
   const add = defineTool({
     name: 'add_calendar_event',
+    forPeople: { title: 'Add calendar events', about: 'A model adds an event to your calendar' },
     description:
       'Adds an event to the user’s calendar: their default one unless `calendar` names one of theirs. The user is ' +
       `asked first, seeing what it adds. Without an end it lasts an hour (all day for a date). ${DATES}`,
@@ -225,6 +226,7 @@ export function reminderTools(deps: { eventKit: EventKit; now?: () => Date }): T
   })
   const add = defineTool({
     name: 'add_reminder',
+    forPeople: { title: 'Add reminders', about: 'A model adds a reminder to your list' },
     description:
       'Adds a reminder to the user’s Reminders: their default list unless `list` names one of theirs. The user is ' +
       `asked first, seeing what it adds. ${DATES}`,

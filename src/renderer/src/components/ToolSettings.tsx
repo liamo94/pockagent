@@ -31,16 +31,10 @@ export function ToolSettings({ settings, update }: { settings: Settings; update:
           Open
         </Button>
       </Row>
-      <Row
-        label="Web search"
-        hint="Models whose provider has a search of its own use it when a question needs it, at about a cent a search. Each chat's Web toggle can turn it off"
-      >
+      <Row label="Web search" hint="A model searches when a question needs it, about a cent a search">
         <Switch checked={settings.webSearch} onCheckedChange={(webSearch) => update({ webSearch })} />
       </Row>
-      <Row
-        label="Run pages’ JavaScript"
-        hint="A page that comes back nearly empty, from a link you attach or one a model reads, is loaded again in a hidden window that runs its scripts. Signed out, and nothing it stores is kept"
-      >
+      <Row label="Run pages’ JavaScript" hint="An empty page loads again in a hidden, signed-out browser">
         <Switch checked={settings.pageScripts} onCheckedChange={(pageScripts) => update({ pageScripts })} />
       </Row>
       <MacSwitch kind="events" on={settings.macCalendar} update={update} />
@@ -51,11 +45,14 @@ export function ToolSettings({ settings, update }: { settings: Settings; update:
           hint="A tool that sends something out or changes something asks before it runs"
         />
       )}
-      {asking.map((tool) =>
+      {asking.map((tool) => {
+        // Named for people (12.20); the model's name for it is the row's tooltip, and the tool log's.
+        const title = tool.forPeople?.title ?? tool.name
+        const about = tool.forPeople?.about ?? tool.description
         // One allowed a piece at a time (a shortcut, 9.10) has a switch for each, never one for all.
-        tool.scopes ? (
+        return tool.scopes ? (
           tool.scopes.length === 0 ? (
-            <Row key={tool.name} label={tool.name} hint={`${tool.description} Nothing to allow yet`} />
+            <Row key={tool.name} label={title} title={tool.name} hint={`${about}. None to allow yet`} />
           ) : (
             tool.scopes.map((scope) => {
               // As the chat's allowances are kept: "run_shortcut:Morning".
@@ -63,11 +60,12 @@ export function ToolSettings({ settings, update }: { settings: Settings; update:
               return (
                 <Row
                   key={allowance}
-                  label={`${tool.name} · ${scope}`}
-                  hint={`On: “${scope}” runs in every chat without asking`}
+                  label={`${title}: ${scope}`}
+                  title={tool.name}
+                  hint="Asks first. On, it runs in every chat without asking"
                 >
                   <Switch
-                    aria-label={`Always allow ${tool.name} ${scope}`}
+                    aria-label={`Always allow ${title}: ${scope}`}
                     checked={always.includes(allowance)}
                     onCheckedChange={(on) => setAlways(allowance, on)}
                   />
@@ -76,15 +74,15 @@ export function ToolSettings({ settings, update }: { settings: Settings; update:
             })
           )
         ) : (
-          <Row key={tool.name} label={tool.name} hint={`${tool.description} On: runs in every chat without asking`}>
+          <Row key={tool.name} label={title} title={tool.name} hint={`${about}. Asks first; on, it doesn’t`}>
             <Switch
-              aria-label={`Always allow ${tool.name}`}
+              aria-label={`Always allow ${title}`}
               checked={always.includes(tool.name)}
               onCheckedChange={(on) => setAlways(tool.name, on)}
             />
           </Row>
-        ),
-      )}
+        )
+      })}
       {chats.flatMap((chat) =>
         chat.allowedTools.map((tool) => (
           <Row key={`${chat.id}:${tool}`} label={chat.title} hint={`Allowed in this chat: ${tool.replace(':', ' · ')}`}>

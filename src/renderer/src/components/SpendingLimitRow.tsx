@@ -49,8 +49,8 @@ export function SpendingLimitRow({ providerId }: { providerId?: ProviderId }) {
           {spending
             ? `${spendingLabel(spending)}. It warns at 80% and past it; calls still go.`
             : providerId
-              ? 'None. Warns about this key’s spending alone, beside the overall limit.'
-              : 'None. Set one to be warned as you near it; it never stops a call.'}
+              ? 'Warns about this key’s spending alone, beside the overall limit'
+              : 'Warns as you near it; it never stops a call'}
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-1.5">

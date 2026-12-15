@@ -3,6 +3,8 @@ export const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim(
 
 /** "Anthropic, OpenAI and Gemini" */
 export const listOf = (names: string[]): string => new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(names)
+/** "Anthropic, OpenAI or Gemini". */
+export const listOr = (names: string[]): string => new Intl.ListFormat('en-GB', { type: 'disjunction' }).format(names)
 
 /** "an OpenAI", "a Gemini": the article for a name, going by its first letter. */
 export const withArticle = (name: string): string =>

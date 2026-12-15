@@ -298,7 +298,10 @@ checked it live), and fresh scorers vary by a point either way.
       (`StatusDot`): add the time so far ("1:12") beside it, and on "Running chats" in ⌘K, so a
       long Claude Code run shows it's still going. Share the clock with "Longer `!` commands"
       (Ongoing), which wants the same on its chip.
-20. **Settings in sections** (from 12.1). Settings is one scroll of 21 sections with no way to
+20. **Settings in sections.** Done (12.20): ten pages, one at a time, listed on the left in the
+    expanded window and in a menu in the small one; hints two lines at most; pockagent's tools named
+    for people; the recovery code a warning card until saved; and Review 1's odd rows fixed. As
+    first written: Settings is one scroll of 21 sections with no way to
     jump between them; in the expanded window it's a narrow column between empty margins, and it
     has no "Back to chat" where Usage and the inspector do. List the sections (a sidebar in the
     expanded window, a menu in the small one) and keep ⌘K's jump to a setting. Shorten hints that

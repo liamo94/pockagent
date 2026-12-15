@@ -99,7 +99,7 @@ export function MemorySettings() {
         hint={
           memories.length > 0
             ? `About ${memoryTokens(memories).toLocaleString('en-US')} tokens with every request. Start a message with “remember” to add one.`
-            : 'Facts sent with every chat. Start a message with “remember”, or use Remember on a message.'
+            : 'Facts sent with every chat. Say “remember …” to add one'
         }
       >
         <Button size="md" variant="outline" onClick={() => setRemembering('')}>

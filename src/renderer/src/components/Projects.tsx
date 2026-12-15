@@ -56,7 +56,7 @@ export function Projects() {
       )}
       <Row
         label={projects.length > 0 ? 'Add another' : 'No projects yet'}
-        hint="A folder whose chats share instructions and notes. ⌘K → New chat in project starts one there"
+        hint="A folder whose chats share instructions. ⌘K → New chat in project"
       >
         <Button size="md" variant="outline" onClick={() => reportErrors(create())}>
           <PlusIcon /> New project

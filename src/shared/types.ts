@@ -688,6 +688,8 @@ export type ToolAnswer = { allow: 'once' | 'chat' } | { deny: true; reason?: str
 export interface ToolInfo {
   name: string
   description: string
+  /** Its name and a line for people (12.20), for a tool of pockagent's own. */
+  forPeople?: { title: string; about: string }
   /** Whether it asks you first. */
   needsApproval: boolean
   /** The MCP server it comes from, by ID (9.6). */

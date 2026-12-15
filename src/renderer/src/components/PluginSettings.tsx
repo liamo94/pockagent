@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { api, reportErrors } from '@/lib/api'
 import { FieldError } from './ErrorBox'
-import { ConfirmButton, Row, Section } from './SettingsParts'
+import { ConfirmButton, Section } from './SettingsParts'
 
 /** An IPC error's own sentence, without Electron's prefix. */
 const said = (error: unknown): string =>
@@ -65,12 +65,11 @@ export function PluginSettings() {
   }
 
   return (
-    <Section title="Plugins">
-      <Row
-        label="Plugins"
-        hint="Bundles of commands, skills and MCP servers, in Claude Code’s format. Claude Code’s enabled plugins show here too"
-      >
-        {!preview && (
+    <Section
+      title="Plugins"
+      about="Commands, skills and servers in Claude Code’s format"
+      action={
+        !preview && (
           <div className="flex gap-1.5">
             <Button size="md" variant="outline" disabled={looking} onClick={() => look()}>
               From a folder…
@@ -79,8 +78,9 @@ export function PluginSettings() {
               From git…
             </Button>
           </div>
-        )}
-      </Row>
+        )
+      }
+    >
       {askingGit && !preview && (
         <form
           className="flex gap-1.5 px-3.5 py-2.5"
