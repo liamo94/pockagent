@@ -262,7 +262,10 @@ still screenshots (Review 3 checked it live instead).
       just changes), with a toast saying the size ("Text size 115%"), remembered with the font
       size setting. Scale the type tokens from 12.4a, not the whole page as zoom does, so the
       window's controls and the sidebar's width stay put. In ⌘K too.
-19. **Sidebar and ⌘K loose ends:**
+19. **Sidebar and ⌘K loose ends.** In two PRs (Liam). ⌘K is done (12.19a): a footer saying what ↩
+    does, ⌘↩ and esc; the provider's logo on Provider and Model; a scrim you can see in dark; what
+    matched in bold; and each shortcut as a setting ("shortcut for new chat"). The sidebar is next
+    (12.19b). As first written:
     - **⌘K like Raycast** (from Review 2). A footer with its keys (↑↓ to move, ↩ to run, ⌘↩ and
       esc), the provider's logo on "Provider: …" and "Model: …" (a generic building and chip now),
       and in dark a scrim that dims the page behind the palette and dialogs; it barely shows on

@@ -32,7 +32,7 @@ import { currentMessages } from '@shared/command-context'
 import { pickKey } from '@shared/frecency'
 import { fuzzySort } from '@shared/fuzzy'
 import { handoffApp } from '@shared/handoff'
-import { settingEntry } from '@shared/setting-entries'
+import { settingEntry, settingKey } from '@shared/setting-entries'
 import { rerunTarget, messageActions } from '@shared/message-actions'
 import { messageText } from '@shared/message-parts'
 import { modelName } from '@shared/model-ref'
@@ -196,7 +196,7 @@ function useActions(target: ActionTarget, close: PageProps['close']): { title: s
               ),
             ]
           : []),
-        act('show', 'Show in Settings', <SquareArrowOutUpRightIcon />, () => s.showSetting(entry.label)),
+        act('show', 'Show in Settings', <SquareArrowOutUpRightIcon />, () => s.showSetting(settingKey(entry))),
       ],
     }
   }

@@ -11,6 +11,7 @@ import { targetOf, type ActionTarget } from '@shared/palette-targets'
 import { cn } from '@/lib/utils'
 import { EmptyState, quoted } from './EmptyState'
 import { ActionsPage } from './palette/actions'
+import { PaletteFooter } from './palette/footer'
 import { Preview } from './palette/preview'
 import { PAGES, type PageStep } from './palette/pages'
 import { SCOPES, TopLevel } from './palette/top-level'
@@ -81,6 +82,7 @@ export function CommandPalette() {
         page={palette?.page ?? null}
         start={palette?.query}
         select={setSelected}
+        highlighted={selected}
         preview={expanded ? selected : null}
       />
     </CommandDialog>
@@ -92,11 +94,14 @@ function PaletteBody({
   page,
   start,
   select,
+  highlighted,
   preview,
 }: {
   page: PalettePage | null
   start?: string | undefined
   select: (value: string) => void
+  /** The highlighted row, for the footer's keys. */
+  highlighted: string
   /** The highlighted row to preview beside the list, or null for no preview pane. */
   preview: string | null
 }) {
@@ -263,6 +268,7 @@ function PaletteBody({
         </CommandList>
         {preview !== null && <Preview value={preview} />}
       </div>
+      <PaletteFooter highlighted={highlighted} page={page} inActions={actions !== null} />
     </>
   )
 }

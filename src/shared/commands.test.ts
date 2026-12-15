@@ -60,6 +60,7 @@ const base: CommandContext = {
   appearance: 'system',
   theme: 'pockagent',
   windowOpens: 'cursor',
+  providerLogo: null,
   textSize: 100,
   messageFont: 'system',
   density: 'comfortable',

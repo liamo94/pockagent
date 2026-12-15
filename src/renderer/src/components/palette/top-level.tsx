@@ -17,6 +17,7 @@ import { ChatList } from './chats'
 import { commandIcon } from './icons'
 import type { PageProps } from './pages'
 import { usePickRank } from './picks'
+import { Matched } from './matched'
 
 /** How many models the top level shows. */
 const TOP_LEVEL_MODELS = 5
@@ -77,7 +78,7 @@ function Commands({ query, close, suggest = false }: PageProps & { suggest?: boo
       }
     >
       {commandIcon(id, ctx)}
-      {label}
+      <Matched text={label} query={query} />
       {isArgumentCommand(id) && <TabHint />}
       {shortcuts?.[id] && <CommandShortcut>{formatShortcut(shortcuts[id]!)}</CommandShortcut>}
     </CommandItem>
@@ -97,7 +98,7 @@ function Commands({ query, close, suggest = false }: PageProps & { suggest?: boo
               <CommandItem key={c.id} value={`command:${c.id}`} disabled>
                 {commandIcon(c.id, ctx)}
                 <span className="min-w-0 flex-1 truncate">
-                  {c.label} <span className="text-xs">· {c.reason}</span>
+                  <Matched text={c.label} query={query} /> <span className="text-xs">· {c.reason}</span>
                 </span>
               </CommandItem>
             ) : (

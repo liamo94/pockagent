@@ -3331,6 +3331,24 @@ all.
     that deletes only open their row.
   - A row is found by its label (`data-setting` on `Row`), a section by its title
     (`data-section`); each setting is an entry in `SETTING_ENTRIES`.
+- **⌘K like Raycast** (12.19a, Liam's choices, all as recommended).
+  - **A footer:** the mascot and "pockagent" on the left; on the right what ↩ does on the
+    highlighted row ("Open chat", "Switch model", "Run", "Show in Settings": `enterLabel` in
+    `shared/palette-targets.ts`), "⌘↩ Actions" when the row has some, and esc. ↑↓ isn't said.
+    On every list, small and expanded (`palette/footer.tsx`).
+  - **What matched is bold:** the letters your search matched, in commands, settings and chat
+    titles, are semibold in the row's own colour, as Raycast and Linear show them
+    (`matchRanges` in `shared/fuzzy.ts`, from nearmatch's ranges or the letters picked in order;
+    `palette/matched.tsx`). Search snippets keep their highlight, as they mark words in a sentence.
+  - **Provider: … and Model: …** show the provider's logo rather than a building and a chip.
+  - **A scrim you can see in dark:** dialogs and ⌘K dim the page to 40% black in light and 65% in
+    dark, with a 2px blur, where 50% barely showed on near-black.
+  - **Each shortcut is a setting:** "shortcut for new chat" (or "new chat keys") lists that
+    command's shortcut rows, Shortcuts anywhere and in pockagent, with their keys, and ↩ opens
+    Settings at the row (`shortcutQuery`). They're listed only when you ask for a shortcut, or
+    every command would show twice. A row's key is its command and where it works
+    (`settingKey`), as "Tool log" is a setting and a shortcut, and New chat has two shortcuts. The
+    settings 12.17 and 12.18 added (Window opens, Text size, Message font, Density) are in ⌘K too.
 - **Commands that take what you type, and asking from ⌘K** (8.15e, `shared/command-args.ts`,
   `palette/argument-pages.tsx`). Liam's choices, all as recommended:
   - **Tab makes a command a chip.** On Rename chat, Remember, Pin note, Attach page or Link

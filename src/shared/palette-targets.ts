@@ -1,4 +1,5 @@
 import { handoffApp, type HandoffAppId } from './handoff'
+import { settingEntry } from './setting-entries'
 import type { ModelRef } from './types'
 
 /** A ⌘K result you can act on with ⌘↩ or →, or the message selected with ⌥↑. */
@@ -38,3 +39,34 @@ export function targetOf(value: string | null | undefined): ActionTarget | null 
 
 /** The row value `targetOf` reads for a model. */
 export const modelValue = (model: ModelRef): string => `model:${model.providerId}/${model.modelId}`
+
+/**
+ * What ↩ does on the highlighted ⌘K row, for its footer (12.19): "Open chat", "Switch model",
+ * "Run". `page` is the list it's in, null at the top level: a chat or model picked in another
+ * list (Link chat…, Side by side with…) is chosen for it, not opened.
+ */
+export function enterLabel(value: string | null | undefined, page: string | null): string | null {
+  if (!value) return null
+  if (value.startsWith('argument:ask/') || value.startsWith('ask:')) return 'Ask'
+  const kind = value.slice(0, value.indexOf(':'))
+  switch (kind) {
+    case 'command':
+    case 'argument':
+      return 'Run'
+    case 'chat':
+      return page === null || page === 'chat' || page === 'running' ? 'Open chat' : 'Choose'
+    case 'model':
+      return page === null || page === 'model' ? 'Switch model' : 'Choose'
+    case 'prompt':
+      return 'Run prompt'
+    case 'handoff':
+      return 'Continue there'
+    case 'setting': {
+      // A switch flips, a choice lists its options, the rest open Settings at the row.
+      const entry = settingEntry(value.slice('setting:'.length))
+      return entry?.kind === 'switch' ? 'Turn on or off' : entry?.kind === 'choice' ? 'Choose' : 'Show in Settings'
+    }
+    default:
+      return 'Choose'
+  }
+}

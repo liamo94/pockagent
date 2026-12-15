@@ -8,7 +8,17 @@ import { lastCodeBlock } from './markdown'
 import { messageActions } from './message-actions'
 import { sidebarOrder } from './recent-chats'
 import { DENSITY_NAMES, MESSAGE_FONT_NAMES, type Density, type MessageFont } from './appearance'
-import type { Appearance, Chat, Message, ModelInfo, Project, ProviderInfo, Theme, WindowOpens } from './types'
+import type {
+  Appearance,
+  Chat,
+  Message,
+  ModelInfo,
+  Project,
+  ProviderInfo,
+  ProviderLogo,
+  Theme,
+  WindowOpens,
+} from './types'
 
 /** What a command can know about the app when deciding whether it applies, and what it's called. */
 export interface CommandContext {
@@ -33,6 +43,8 @@ export interface CommandContext {
   lastReplyCard: string | null
   /** The header's provider and model, or null while Settings covers the chat. */
   providerName: string | null
+  /** That provider's logo (12.8), for ⌘K's Provider and Model rows (12.19). */
+  providerLogo: ProviderLogo | null
   modelName: string | null
   /** The model the chat had before its current one, while it can switch back to it. */
   previousModel: ModelInfo | null

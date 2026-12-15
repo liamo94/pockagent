@@ -76,3 +76,41 @@ export function fuzzySort<T>(items: T[], query: string, text: (item: T) => strin
     .sort((a, b) => b.score - a.score || b.rank - a.rank || a.index - b.index)
     .map((match) => match.item)
 }
+
+/** Letters of `word` in order in `text`, from a word start, as their positions; null if none. */
+function inOrderAt(word: string, text: string): number[] | null {
+  for (let start = text.indexOf(word[0]!); start >= 0; start = text.indexOf(word[0]!, start + 1)) {
+    if (!isWordStart(text, start)) continue
+    const at = [start]
+    for (const char of word.slice(1)) {
+      const next = text.indexOf(char, at.at(-1)! + 1)
+      if (next < 0) break
+      at.push(next)
+    }
+    if (at.length === word.length) return at
+  }
+  return null
+}
+
+/**
+ * Where `query` matched `text`, to show the matched letters in bold (12.19): each word's run from
+ * nearmatch, or the letters picked in order. Sorted, merged ranges, half-open; none for an empty
+ * query or no match.
+ */
+export function matchRanges(query: string, text: string): [number, number][] {
+  const lower = text.toLowerCase()
+  const ranges: [number, number][] = []
+  for (const word of query.toLowerCase().split(/\s+/).filter(Boolean)) {
+    const match = matchText(text, word)
+    if (match) ranges.push(...match.ranges)
+    else for (const i of inOrderAt(word, lower) ?? []) ranges.push([i, i + 1])
+  }
+  ranges.sort((a, b) => a[0] - b[0])
+  const merged: [number, number][] = []
+  for (const [start, end] of ranges) {
+    const last = merged.at(-1)
+    if (last && start <= last[1]) last[1] = Math.max(last[1], end)
+    else merged.push([start, end])
+  }
+  return merged
+}
