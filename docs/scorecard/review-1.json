@@ -1,0 +1,408 @@
+{
+  "label": "Review 1",
+  "date": "15 Dec 2026",
+  "blind": [
+    {
+      "page": "Welcome and unlock",
+      "professional": 6,
+      "easy": 6,
+      "accessible": 6,
+      "cool": 6,
+      "below9": [
+        "Welcome opens scrolled past its own top: no heading or provider picker visible, and the key field is half hidden under the title bar (expanded, both themes)",
+        "Expanded welcome is a narrow centred column in a big empty window, with no sidebar or framing",
+        "Five identical 'or use X' dividers, each followed by a grey paragraph and a Connect button, read as a monotonous wall with no logos or hierarchy",
+        "Disabled 'Test & save' and 'Unlock' are pale mint with grey text (about 2.6:1 in light); in dark the disabled and enabled states look almost the same",
+        "Unlock prints a 4-line raw monospace temp path broken mid-word, which dominates the message",
+        "'Quit' and 'Start fresh…' are bare text buttons, a different style from the filled 'Unlock' beside them"
+      ]
+    },
+    {
+      "page": "Chat in the small window",
+      "professional": 7,
+      "easy": 7,
+      "accessible": 7,
+      "cool": 7,
+      "below9": [
+        "Token count ('8K tokens', '2K tokens') wraps to two lines and collides with the scrollbar at the right edge (light small), and it's missing in the matching dark shots",
+        "Tool card's 'Stopped' label overflows the card and is clipped by the window edge (chat-tool, both themes)",
+        "Hover toolbar (Copy/Paste) on the wide table overlaps the table border and the next paragraph (light chat-tables)",
+        "Scroll-to-bottom button sits on top of code text (chat-long-top)",
+        "Message action row is crowded: three split buttons plus four icons fill the whole width",
+        "Dark user bubble is a very dark green that barely separates from the background",
+        "Streaming state has no cursor or progress cue in the reply itself, only the stop square"
+      ]
+    },
+    {
+      "page": "Chat in the expanded window, with the sidebar",
+      "professional": 7,
+      "easy": 7,
+      "accessible": 7,
+      "cool": 7,
+      "below9": [
+        "Reply text has no max width, so lines run about 150 characters across the expanded pane",
+        "Sidebar tags (#travel, #work) start at different x positions instead of sharing a right-aligned column",
+        "'Links for the reading list' shows a stuck hover state with '⋯' in nearly every shot",
+        "Light selected row is a pale mint that is hard to tell from hover",
+        "'Stopped' floats at the far right, detached from the tool row it describes",
+        "Long URLs in the table break mid-word ('docs/m / odels')",
+        "The top bar is mostly empty, with the actions pushed to the far right corner"
+      ]
+    },
+    {
+      "page": "Quick answer",
+      "professional": 7,
+      "easy": 7,
+      "accessible": 7,
+      "cool": 7,
+      "below9": [
+        "Header just shows the raw prompt ('long') with no icon or context",
+        "The previous heading is sliced in half under the header divider while scrolled (both themes)",
+        "Footer '⌘. Stop' and 'Mock' are small low-emphasis grey text, and the right side of the footer looks orphaned",
+        "No visible streaming indicator or way to continue in the full window",
+        "The empty bar is clean, but the expanded answer looks like the plain chat view without its own character"
+      ]
+    },
+    {
+      "page": "⌘K and its pages",
+      "professional": 7,
+      "easy": 8,
+      "accessible": 7,
+      "cool": 7,
+      "below9": [
+        "Small window: rows and the selection highlight stop about 80px short of the panel edge, with the scrollbar floating mid-panel (space kept for a hidden detail pane)",
+        "Expanded command list leaves the right half of the palette as an empty pane",
+        "Model picker selection shrink-wraps its content, and the 'Your plan' labels don't line up between 'Mock' and 'Mock Mini'",
+        "No footer hints for ↵ / ⌘↵ / esc",
+        "Match highlights in search snippets are pale mint with low contrast, and the snippet is truncated mid-word",
+        "Dark palette barely rises above the dimmed background"
+      ]
+    },
+    {
+      "page": "Settings → Providers",
+      "professional": 7,
+      "easy": 7,
+      "accessible": 7,
+      "cool": 6,
+      "below9": [
+        "No provider logos or status dot; the connected provider stands out only through a red 'Disconnect'",
+        "Red 'Disconnect' is the loudest thing on the page",
+        "Expanded settings is one long centred column with big empty margins and no section navigation",
+        "Descriptions are copied word for word from the welcome screen, and each fills 2–3 grey lines",
+        "Ollama/LM Studio rows switch to a URL field plus Connect, breaking the row pattern",
+        "'Add another key' copy mentions 'Mock API models', which is internal jargon"
+      ]
+    },
+    {
+      "page": "Settings → Chat",
+      "professional": 7,
+      "easy": 6,
+      "accessible": 7,
+      "cool": 6,
+      "below9": [
+        "Descriptions are long and technical (Prompt cache: '2× input, not 1.25×'), and Archive chats runs 4 lines",
+        "Quick answers row puts two dropdowns beside the label and squeezes the description into a 4-line strip (small)",
+        "Disabled Persona 'None' select has low contrast and gives no hint about why it's disabled",
+        "'Translate into' is a free text field styled differently from the select controls around it",
+        "Memory, Personas, Projects and Saved prompts are repetitive 'No X yet' cards with the same '+ New' button",
+        "Final punctuation is inconsistent (some descriptions end with a full stop, many don't)",
+        "Endless single-page settings with no jump list makes sections hard to find"
+      ]
+    },
+    {
+      "page": "Settings → Audio, Usage, Shortcuts and Appearance",
+      "professional": 7,
+      "easy": 7,
+      "accessible": 6,
+      "cool": 6,
+      "below9": [
+        "Light 'off' toggle track (#EEF0EF on white) is about 1.1:1, far below the 3:1 needed for controls",
+        "Shortcut keycaps use tiny glyphs (around 11pt) in wide boxes, much smaller than the row labels",
+        "Unset shortcuts show 'None' in the same box style as real shortcuts",
+        "Spending limit row crams a '$' field and a day/month segment beside a 4-line description (small)",
+        "'This month: nothing spent · 25K tokens' wraps awkwardly in small",
+        "Appearance segment labels are small and the selected segment is subtle in dark"
+      ]
+    },
+    {
+      "page": "Settings → Tools, MCP servers, skills and plugins",
+      "professional": 6,
+      "easy": 6,
+      "accessible": 6,
+      "cool": 6,
+      "below9": [
+        "Walls of 3–5 line grey descriptions on almost every row",
+        "Plugins row's two buttons squeeze the description into a 6-line narrow column",
+        "Skill descriptions are cut off mid-sentence with '…', with tiny grey '19 more files' meta under them",
+        "fetch_page row shows a snake_case tool name and a model-facing description ('Use it to read a link the user gives')",
+        "Light off toggles are nearly invisible on the white cards",
+        "Long skill list has no search, grouping or collapse",
+        "The MCP servers empty state gives no example or link"
+      ]
+    },
+    {
+      "page": "Settings → Privacy, Data, General and Developer",
+      "professional": 7,
+      "easy": 7,
+      "accessible": 6,
+      "cool": 6,
+      "below9": [
+        "Backups row puts 'Choose…' under the text, breaking the right-aligned control pattern",
+        "Very long descriptions (Clipboard history 5 lines, Keep chats 5 lines, Export 6 lines)",
+        "Light off toggles are nearly invisible (Local only, Clipboard history, Launch at login)",
+        "Footer 'If you like pockagent, you'll like Mangle.' reads like an ad and feels out of place",
+        "Command-line tool description shows raw 'pockagent ask \"...\"' in body text, not styled as code",
+        "'Delete all…' is shown as a red-outlined button among neutral ones, with no separate danger zone"
+      ]
+    },
+    {
+      "page": "The usage dashboard",
+      "professional": 6,
+      "easy": 7,
+      "accessible": 7,
+      "cool": 6,
+      "below9": [
+        "Chart is one bar on a blank 15-day axis, with no gridlines, empty-day ticks or y scale",
+        "'Spent' header says 'Nothing', but the Spent columns show token counts, so units are mixed",
+        "Calls/Tokens columns sit at different x positions in the Account, Model and Chat tables",
+        "Account and model names are grey and look disabled next to the full-ink chat names",
+        "'Back to chat' link plus the page title in the bar duplicates navigation, and there's a large empty left gutter",
+        "Plain stat row with no card, trend or cost-per-day context makes the page feel unfinished"
+      ]
+    },
+    {
+      "page": "The inspector",
+      "professional": 7,
+      "easy": 7,
+      "accessible": 7,
+      "cool": 7,
+      "below9": [
+        "Dark list shows no selected-row highlight, though light does",
+        "Error meta wraps onto its own line starting with '·'",
+        "Every list item is titled 'A chat' instead of the chat's name",
+        "Error banner 'The operation was aborted' is a raw message with no next step",
+        "System prompt is set in large proportional body text with literal backticks, not monospace",
+        "Sent/Diff/Wire/Stream tabs have no explanation for a newcomer"
+      ]
+    },
+    {
+      "page": "The tool log",
+      "professional": 6,
+      "easy": 6,
+      "accessible": 7,
+      "cool": 5,
+      "below9": [
+        "Page is almost entirely empty: one row in a huge window, with no column headers or intro text",
+        "'Every tool' is a native select with its chevron jammed against the edge, unlike the app's other dropdowns",
+        "In dark the select has a different fill from the chat-filter chip beside it",
+        "'Stopped' is plain grey text with no icon or colour",
+        "Tool name isn't monospace here, though it is in the chat card",
+        "Collapsed row shows no chat, arguments or duration preview"
+      ]
+    },
+    {
+      "page": "Dialogs and toasts",
+      "professional": 7,
+      "easy": 7,
+      "accessible": 8,
+      "cool": 7,
+      "below9": [
+        "System prompt dialog says the chat 'uses your custom instructions', but the placeholder says 'None: the model gets no instructions', which contradicts it",
+        "Expanded dialog body wraps to leave an orphaned 'own.'",
+        "Toast 'Undo' is solid black (light) or white (dark), a button style used nowhere else",
+        "Toast has no icon, close button or timer cue",
+        "Dark toast barely separates from the background",
+        "Grey 'Cancel' pill doesn't match the outlined secondary buttons used in settings"
+      ]
+    }
+  ],
+  "claude": [
+    {
+      "page": "Welcome and unlock",
+      "professional": 6,
+      "easy": 5,
+      "accessible": 6,
+      "cool": 6,
+      "below9": [
+        "Unchanged by group A: the small window still opens scrolled past the key field, with no heading in view",
+        "Seven 'or use …' dividers and no recommended way in",
+        "Unlock still prints the data folder's full path, broken mid-word",
+        "Quit and Start fresh… are bare text; disabled Test & save and Unlock are pale teal with low contrast"
+      ]
+    },
+    {
+      "page": "Chat in the small window",
+      "professional": 7,
+      "easy": 7,
+      "accessible": 6,
+      "cool": 7,
+      "below9": [
+        "Better: a failed reply's ⋯ and Inspect sit inside the error box, and the table toolbar no longer runs into the next paragraph",
+        "Tool row: 'Stopped' still spills past the row's edge under 'Didn't run'",
+        "Token count wraps to two lines ('1K / tokens') at the end of the action bar",
+        "Scroll-to-bottom button sits on top of code; the wide diagram's labels are unreadable",
+        "Composer: 'Mock / Mock' repeats; the disabled send button is pale teal; dark user bubble barely stands out",
+        "'Paste back' on replies, 'Paste' on code blocks"
+      ]
+    },
+    {
+      "page": "Chat in the expanded window, with the sidebar",
+      "professional": 7,
+      "easy": 7,
+      "accessible": 7,
+      "cool": 6,
+      "below9": [
+        "Reply text still has no reading width: lines run ~130 characters",
+        "'Stopped' floats at the far right of the action bar, away from its tool row",
+        "Composer stretches the whole pane, send button far from the pickers",
+        "Light: the open chat's teal tint in the sidebar is faint",
+        "No motion when rows change"
+      ]
+    },
+    {
+      "page": "Quick answer",
+      "professional": 7,
+      "easy": 7,
+      "accessible": 6,
+      "cool": 7,
+      "below9": [
+        "Unchanged: footer '⌘. Stop' and the model name are tiny low-contrast grey",
+        "No visible Copy or Continue in chat on the answer",
+        "Code block's scrollbar sits on its rounded bottom edge",
+        "Its fade still takes 300 ms (12.12)"
+      ]
+    },
+    {
+      "page": "⌘K and its pages",
+      "professional": 6,
+      "easy": 7,
+      "accessible": 7,
+      "cool": 7,
+      "below9": [
+        "Small window: model rows' highlight still stops halfway across",
+        "The list's scrollbar sits over the first rows",
+        "Expanded: the preview pane is empty for commands, half the palette dead space",
+        "Dark: the palette barely lifts off the page",
+        "Now opens with a fade and slight scale (12.2), which helps Cool"
+      ]
+    },
+    {
+      "page": "Settings → Providers",
+      "professional": 7,
+      "easy": 7,
+      "accessible": 7,
+      "cool": 5,
+      "below9": [
+        "Better: Disconnect is a bordered red button like the other row actions",
+        "No provider logos: every provider is a block of text (12.8)",
+        "Long paragraphs per row in the small window",
+        "One long scroll with no sections; no Back to chat"
+      ]
+    },
+    {
+      "page": "Settings → Chat",
+      "professional": 7,
+      "easy": 6,
+      "accessible": 7,
+      "cool": 5,
+      "below9": [
+        "Better: menu values show a chevron, Delete is a bordered red button",
+        "Still one long scroll with no way to jump between sections (12.20)",
+        "Hints run to four or five lines beside the controls",
+        "Quick answers row puts two menus side by side with no labels",
+        "Empty states are lines of instructions rather than a short prompt"
+      ]
+    },
+    {
+      "page": "Settings → Audio, Usage, Shortcuts and Appearance",
+      "professional": 7,
+      "easy": 6,
+      "accessible": 7,
+      "cool": 5,
+      "below9": [
+        "Better: one segmented control, as tall as the controls beside it, clear in dark",
+        "Shortcut fields still show '^⌥Space' in boxed mono; 'None' looks like a key",
+        "Spending limit: 'None' as a placeholder and 'None.' in its hint",
+        "'This month: nothing spent · 25K tokens' wraps awkwardly in the small window"
+      ]
+    },
+    {
+      "page": "Settings → Tools, MCP servers, skills and plugins",
+      "professional": 6,
+      "easy": 6,
+      "accessible": 6,
+      "cool": 5,
+      "below9": [
+        "Tool rows still show raw ids (fetch_page, run_shortcut) and model-facing descriptions",
+        "Section headers repeat as row titles (MCP SERVERS / MCP servers)",
+        "Skills: a long wall of switches with truncated descriptions, no search or count",
+        "Plugins row squeezes a six-line hint beside two buttons in the small window"
+      ]
+    },
+    {
+      "page": "Settings → Privacy, Data, General and Developer",
+      "professional": 7,
+      "easy": 6,
+      "accessible": 7,
+      "cool": 5,
+      "below9": [
+        "Better: Delete all… is a bordered red button; 'App you came from' is a switch",
+        "Clipboard chip is still a menu ('Off ⌄') beside switches for similar settings",
+        "Backups puts Choose… under its hint, unlike every other row",
+        "Dense paragraphs; the recovery code has no warning treatment"
+      ]
+    },
+    {
+      "page": "The usage dashboard",
+      "professional": 6,
+      "easy": 7,
+      "accessible": 7,
+      "cool": 5,
+      "below9": [
+        "Unchanged: the chart has no axis values or gridlines",
+        "Columns don't line up from table to table",
+        "'Spent: Nothing' above a Spent column of token counts",
+        "Account and model names in muted grey look disabled"
+      ]
+    },
+    {
+      "page": "The inspector",
+      "professional": 7,
+      "easy": 7,
+      "accessible": 6,
+      "cool": 6,
+      "below9": [
+        "Better: the request's error uses the one error box",
+        "Request list type is still tiny and every row says 'A chat'",
+        "Tabs are plain text; Replay… is outlined but Copy as JSON is ghost",
+        "'MESSAGES (2) · EVERY REPLY SENDS THE WHOLE CHAT AGAIN' shouts in caps"
+      ]
+    },
+    {
+      "page": "The tool log",
+      "professional": 6,
+      "easy": 6,
+      "accessible": 6,
+      "cool": 4,
+      "below9": [
+        "Unchanged: 'Every tool' is the system's own select, foreign in dark",
+        "A narrow strip of one row in an empty page",
+        "Filter chip and select differ in height and style; the chip's × is tiny"
+      ]
+    },
+    {
+      "page": "Dialogs and toasts",
+      "professional": 7,
+      "easy": 7,
+      "accessible": 6,
+      "cool": 7,
+      "below9": [
+        "Better: toasts come up above the composer, clear of the title bar, and dialogs fade and scale in",
+        "Save's pale teal still has low contrast (12.7)",
+        "Cancel is a filled grey button while secondary actions elsewhere are outlined",
+        "The dialog's copy contradicts its placeholder ('uses your custom instructions' vs 'None: the model gets no instructions')",
+        "Dark: the toast barely lifts off the page"
+      ]
+    }
+  ]
+}

@@ -89,23 +89,26 @@ reason sit on a private scorecard page, https://claude.ai/artifact/1HDeJ3XuxEiyq
 each round with `scripts/screenshots/` (DECISIONS, Polish checkpoints). The scores are kept in
 `docs/scorecard/<round>.json`.
 
-Scores at the baseline (12.1):
+Scores at the baseline (12.1), then at Review 1 (after group A's foundations: no page has
+reached 8 on anything yet, and no box is ticked):
 
-- [ ] Welcome and unlock: 6 · 5 · 6 · 6
-- [ ] Chat in the small window: empty, streaming, a long chat, tool cards, errors: 6 · 7 · 6 · 7
+- [ ] Welcome and unlock: 6 · 5 · 6 · 6, then 6 · 5 · 6 · 6
+- [ ] Chat in the small window: empty, streaming, a long chat, tool cards, errors: 6 · 7 · 6 · 7,
+  then 7 · 7 · 6 · 7
 - [ ] Chat in the expanded window, with the sidebar: filters, search, Pinned, the selection bar:
-  6 · 7 · 7 · 6
-- [ ] Quick answer: 7 · 7 · 6 · 7
-- [ ] ⌘K and its pages: 6 · 7 · 7 · 7
-- [ ] Settings → Providers: 6 · 7 · 7 · 5
-- [ ] Settings → Chat: memory, personas, projects, tags, the vault, saved prompts: 6 · 6 · 7 · 5
-- [ ] Settings → Audio, Usage, Shortcuts and Appearance: 6 · 6 · 6 · 5
-- [ ] Settings → Tools, MCP servers, skills and plugins: 5 · 6 · 6 · 5
-- [ ] Settings → Privacy, Data, General and Developer: 6 · 6 · 7 · 5
-- [ ] The usage dashboard: 6 · 7 · 7 · 5
-- [ ] The inspector: 7 · 7 · 6 · 6
-- [ ] The tool log: 6 · 6 · 6 · 4
-- [ ] Dialogs and toasts: 6 · 6 · 6 · 6
+  6 · 7 · 7 · 6, then 7 · 7 · 7 · 6
+- [ ] Quick answer: 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7
+- [ ] ⌘K and its pages: 6 · 7 · 7 · 7, then 6 · 7 · 7 · 7
+- [ ] Settings → Providers: 6 · 7 · 7 · 5, then 7 · 7 · 7 · 5
+- [ ] Settings → Chat: memory, personas, projects, tags, the vault, saved prompts: 6 · 6 · 7 · 5,
+  then 7 · 6 · 7 · 5
+- [ ] Settings → Audio, Usage, Shortcuts and Appearance: 6 · 6 · 6 · 5, then 7 · 6 · 6 · 5
+- [ ] Settings → Tools, MCP servers, skills and plugins: 5 · 6 · 6 · 5, then 6 · 6 · 6 · 5
+- [ ] Settings → Privacy, Data, General and Developer: 6 · 6 · 7 · 5, then 7 · 6 · 6 · 5
+- [ ] The usage dashboard: 6 · 7 · 7 · 5, then 6 · 7 · 7 · 5
+- [ ] The inspector: 7 · 7 · 6 · 6, then 7 · 7 · 6 · 6
+- [ ] The tool log: 6 · 6 · 6 · 4, then 6 · 6 · 6 · 4
+- [ ] Dialogs and toasts: 6 · 6 · 6 · 6, then 7 · 7 · 6 · 7
 
 ### Tasks
 
@@ -139,7 +142,8 @@ Scores at the baseline (12.1):
    does, add Theme in Settings → Appearance and a "Theme: …" page in ⌘K next to "Appearance: …".
    Every text and button colour passes WCAG AA in both versions (from 12.1): today's pale teal
    fails on the disabled send button, Test & save, Unlock, Save and a switch that's on, and in
-   dark your own messages barely stand out from the page.
+   dark your own messages barely stand out from the page. From Review 1: a switch that's off is
+   a pale grey track on a white card, about 1.1 to 1 where controls need 3 to 1.
 8. **Provider logos** in the provider picker, Settings, ⌘K, the add-key form and on replies that
    name their model. Use one-colour SVGs that take the text colour, and keep each logo next to its
    provider's definition so a new provider brings its own. Check each brand's logo rules first.
@@ -241,7 +245,7 @@ Scores at the baseline (12.1):
     account and model names are muted grey and look disabled; the inspector calls every request
     "A chat", heads it "mock / mock", shouts "MESSAGES (2) · EVERY REPLY SENDS THE WHOLE CHAT
     AGAIN" in capitals, pairs an outlined Replay… with a plain Copy as JSON, and has a paragraph
-    for an empty state; a tool log row doesn't say who allowed it, and sets the tool's name in
+    for an empty state, and in dark the request you picked isn't highlighted; a tool log row doesn't say who allowed it, and sets the tool's name in
     sans where the chat uses mono.
 
 ## Ongoing: accessibility

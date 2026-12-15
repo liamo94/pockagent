@@ -655,3 +655,9 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   Claude Code, the Agent SDK, Codex and the AI SDK against `docs/harness-check.md` and opens one
   issue when something touches us; `pnpm harness:check` runs the installed CLIs against fake model
   servers before an upgrade, sending nothing. #267
+- **Phase 12 Review 1:** every page rescored by two blind scorers (`docs/scorecard/review-1.json`,
+  the scorecard Artifact): seven pages up a point, none at 9 yet. Fixes: one look for a dialog's
+  Cancel, `ConfirmButton` read out to VoiceOver, the System prompt dialog's copy with no custom
+  instructions, and where the weekly harness check reads release notes from (its first run
+  opened #268 but couldn't reach Codex's notes). What no task covered went into 7, 11, 16, 20 and
+  21. #PR

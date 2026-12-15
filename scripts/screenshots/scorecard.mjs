@@ -1,7 +1,9 @@
 // Builds the scorecard page from docs/scorecard/<round>.json and each round's screenshots, ready to
 // publish as the private Artifact named in ROADMAP (Phase 12). Oldest round first.
 // node scripts/screenshots/scorecard.mjs <site folder> <round>[=<screenshots folder>] ...
-// A round without a folder keeps only its scores: an Artifact holds about three rounds of screenshots.
+// A round without a folder shows the screenshots already in <site folder>/<round>/, if any, else only
+// its scores: an Artifact holds about three rounds of screenshots. A publish keeps the files it
+// isn't given, so a round published before needs only empty .jpg files of the same names there.
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -35,8 +37,8 @@ const rounds = specs.map((spec) => {
   const [id, shotsDir] = spec.split('=')
   const scores = JSON.parse(readFileSync(join(REPO, 'docs/scorecard', `${id}.json`), 'utf8'))
   mkdirSync(join(site, id), { recursive: true })
-  const names = (shotsDir ? readdirSync(shotsDir) : [])
-    .filter((f) => f.endsWith('.png'))
+  const names = (shotsDir ? readdirSync(shotsDir) : readdirSync(join(site, id)))
+    .filter((f) => f.endsWith(shotsDir ? '.png' : '.jpg'))
     .map((f) => f.slice(0, -4))
     .sort()
   for (const name of names) {
