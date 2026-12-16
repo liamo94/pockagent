@@ -783,4 +783,4 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
 - **12.32 Accessible, checked for real:** through the accessibility tree rather than with VoiceOver
   on: each message says who wrote it, the sidebar opens a chat from the keyboard, ⌘K's field and
   Settings' switches and menus are named; contrast measured, with dark toasts in light mode, edged
-  ones in dark, and a darker "Your plan" green. #PR
+  ones in dark, and a darker "Your plan" green. #305
