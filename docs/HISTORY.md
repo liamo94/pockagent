@@ -750,3 +750,6 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   ⌘K's Tools in this chat and Tools for this model, models on this Mac with none of ours by
   default, Claude Code's and Codex's plain chat searching the web, and a globe and a wrench in
   the model menu. #296
+- **12.25a Stop reading from anywhere, and choose who reads:** a Reading aloud pill over the
+  composer and Esc to stop, and Settings → Audio reading with any voice on this Mac or OpenAI's
+  on your key, at a speed, with Try it. #297

@@ -3,6 +3,7 @@ import type { AppContext } from '../app-context'
 import { attachmentsApi } from './attachments'
 import { chatsApi } from './chats'
 import { cameFromApi } from './came-from'
+import { speechApi } from './speech'
 import { voiceApi } from './voice'
 import { commandLineApi } from './command-line'
 import { clipboardApi } from './clipboard'
@@ -50,6 +51,7 @@ export const createApi = (ctx: AppContext): ApiGroups => ({
   clipboard: clipboardApi(ctx),
   cameFrom: cameFromApi(ctx),
   voice: voiceApi(ctx),
+  speech: speechApi(ctx),
   commandLine: commandLineApi(ctx),
   window: windowApi(ctx),
   quick: quickApi(ctx),

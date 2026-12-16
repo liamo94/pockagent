@@ -9,6 +9,7 @@ it. Read them in order the first time; each one builds on the last.
 4. [Context](context.md): why every request resends the whole conversation
    - [Transcription](transcription.md): turning audio, and a video's sound, into text a chat
      model can read, and telling who said what
+   - [Speech](speech.md): the other way, reading a reply aloud with a Mac voice or OpenAI's
    - [Memory](memory.md): facts kept across chats, sent in every system prompt
    - [Retrieval](retrieval.md): searching a long document rather than sending it whole
 5. [Compaction](compaction.md): making room in a long chat by summarising the start

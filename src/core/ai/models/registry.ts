@@ -1,4 +1,4 @@
-import type { LanguageModelV4, TranscriptionModelV4 } from '@ai-sdk/provider'
+import type { LanguageModelV4, SpeechModelV4, TranscriptionModelV4 } from '@ai-sdk/provider'
 import { wrapLanguageModel, type ToolSet } from 'ai'
 import {
   extraKeys,
@@ -20,6 +20,7 @@ import type { AppState } from '../../settings/app-state'
 import type { SettingsStore } from '../../settings/settings-store'
 import { countTokens } from '../count-tokens'
 import type { ModelContext } from '../context/build-context'
+import type { SpeechChoice } from '../speech'
 import type { TranscriptionChoice } from '../transcription'
 import { classifyError, describeError, keyCantUse, KnownError } from '../errors'
 import { CacheDiagnoser } from '../cache-diagnosis'
@@ -600,6 +601,30 @@ export class ProviderRegistry {
    */
   speakersModel(fetch?: typeof globalThis.fetch, prefer?: ProviderId): Promise<TranscriptionChoice | null> {
     return this.firstModel('speakers', fetch, prefer)
+  }
+
+  /**
+   * The speech model replies are read aloud with (core/ai/speech.ts, 12.25): OpenAI's, on your
+   * key, or Mock's in development without one. Null when neither, or in local-only mode.
+   */
+  async speechModel(): Promise<SpeechChoice | null> {
+    if (this.settings.settings.localOnly) return null
+    const all = this.all
+    for (const provider of [...all.filter((d) => d.id !== 'mock'), ...all.filter((d) => d.id === 'mock')]) {
+      if (provider.auth === 'local' || !provider.speech || !this.allowed(provider)) continue
+      let model: SpeechModelV4 | null = null
+      if (provider.auth === 'api-key') {
+        const key = await this.secrets.get(provider.id)
+        if (key) model = provider.speech.model(key)
+      } else {
+        const connection = this.state.connection(provider.id)
+        if (connection) model = provider.speech.model(connection)
+      }
+      if (!model) continue
+      const { modelId, price } = provider.speech
+      return { model, ref: { providerId: provider.id, modelId }, ...(price && { price }) }
+    }
+    return null
   }
 
   /** The first connected provider's `kind` of audio model, `prefer`'s first. */

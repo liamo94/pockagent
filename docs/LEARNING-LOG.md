@@ -8,6 +8,18 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-16: a voice is a model too (12.25a)
+
+- **Text to speech is its own model.** The chat model writes the words; a separate speech model
+  turns them into sound. A neural one (OpenAI's) learned from hours of people talking, so it
+  pauses and stresses like a person; the Mac's older voices join recorded sounds by rule, and its
+  newer Premium ones are small neural models that run on the Mac.
+- **A speech model finishes before it speaks.** Sent a whole reply, it makes all the audio first,
+  so the wait grows with the reply. Sending a few lines at a time, and asking for the next while
+  one plays, is how a reader starts in a second.
+
+See [speech](concepts/speech.md).
+
 ## 2026-12-16: tools cost room, and small models trip on them (12.22)
 
 - **Every tool's definition is in every request.** Its name, description and JSON Schema are

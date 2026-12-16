@@ -3981,7 +3981,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     still scroll.
   - **A reply's row is Copy ⌄, Regenerate and Paste ⌄, then ⋯.** Read aloud, Rerun with model (a
     submenu of the connected models) and Inspect the request moved to the top of ⋯, named, above
-    Pin, Remember, Bookmark, Fork and Export. While a reply is read aloud its row has Stop reading,
+    Pin, Remember, Bookmark, Fork and Export. While a reply is read aloud its row had Stop reading
+    (since 12.25, the Reading aloud pill over the composer instead),
     so you can stop it where you started it. The cost and notes stay on the right.
   - **A tool that didn't run says why,** in a line under its row: it was next, waiting for your
     yes, or running when you stopped the reply, pockagent quit, or the reply failed
@@ -4033,6 +4034,16 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     can't read a page in plain chat. Not tried live against either yet: it needs Liam's plans.
   - **Where you pick a model:** a globe (searches) and a wrench (gets tools), dimmed when not,
     saying what on hover, in the model menu and ⌘K.
+- **Voice, again** (12.25, Liam's choices, all as recommended, and his additions: bring your own
+  dictation, and another reader). In two parts: 12.25a reads and stops, 12.25b listens.
+  - **Readers:** this Mac's voices, any installed one by name with System voice first, or OpenAI's
+    `gpt-4o-mini-tts` on your key, in one of its voices. A speed (0.8× to 1.5×) for both, and Try
+    it. Not ElevenLabs or a local TTS server for now. OpenAI's go in pieces, each asked for while
+    the one before plays (`speechChunks`), and are logged as "Read aloud" by an estimate of their
+    minutes. Mock stands in with silence in development, so it can be tried without a key.
+  - **Stop from anywhere:** a "Reading aloud · Stop" pill over the composer, at the column's right
+    clear of the jump button, with room left under the last reply while it shows; Esc stops it,
+    first, unless ⌘K, a menu or a dialog is open. The reply's own Stop reading (12.23) went.
 - **The rest, swept** (12.11b).
   - **⌘K:** its list always takes the full width (sized to its rows, the small window's
     highlight stopped halfway and its scrollbar sat mid-palette); it has the menus' surface, a

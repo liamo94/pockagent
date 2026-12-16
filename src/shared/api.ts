@@ -499,6 +499,11 @@ export interface PockagentApi {
     /** Whether pockagent may use the microphone, asking macOS the first time. */
     allowMicrophone(): Promise<boolean>
   }
+  /** Reading aloud with OpenAI's voice (12.25); this Mac's voices are read in the window. */
+  speech: {
+    /** `text` as speech (an MP3), in the voice and speed Settings → Audio has, logged under `chatId`. */
+    say(text: string, chatId?: string): Promise<{ audio: Uint8Array; mediaType: string }>
+  }
   /** What the app you opened pockagent from offers (10.1). */
   cameFrom: {
     /**
@@ -1018,6 +1023,7 @@ export const API_METHODS = {
   },
   cameFrom: { allow: true },
   voice: { allowMicrophone: true },
+  speech: { say: true },
   commandLine: { status: true },
   window: {
     ready: true,

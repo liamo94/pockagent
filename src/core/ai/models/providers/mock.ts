@@ -2,7 +2,7 @@ import { jsonSchema } from 'ai'
 import { KnownError } from '../../errors'
 import type { ProviderLogo } from '@shared/types'
 import type { ApiKeyProvider, CliProvider, WebSearch } from '../definition'
-import { MOCK_LIMITS, MockModel, MockTranscriptionModel } from '../mock-model'
+import { MOCK_LIMITS, MockModel, MockSpeechModel, MockTranscriptionModel } from '../mock-model'
 
 /**
  * Scripted replies and errors on demand, for trying the app for free. Main only lists it in dev
@@ -70,6 +70,8 @@ export const mock: CliProvider<{ connectedAt: number }> = {
   transcription: { modelId: 'mock-transcribe', model: () => new MockTranscriptionModel() },
   // Only used without a Gemini key, which comes first: two scripted speakers, as Gemini answers.
   speakers: { modelId: 'mock-speakers', model: () => new MockTranscriptionModel({ speakers: true }) },
+  // Only used without an OpenAI key: silence the length of each piece (12.25).
+  speech: { modelId: 'mock-speech', model: () => new MockSpeechModel() },
 }
 
 /**

@@ -822,17 +822,6 @@ function ReplyCopyButton({ text, copies }: { text: string; copies: { json: strin
   )
 }
 
-/** While a reply is read aloud (10.4), its row has Stop: ⋯ → Read aloud starts it (12.23). */
-function StopReadingButton({ id, text }: { id: string; text: string }) {
-  const speaking = useStore((s) => s.speakingId === id)
-  if (!speaking) return null
-  return (
-    <Button variant="quiet" size="action" title="Stop reading this reply aloud" onClick={() => readAloud(id, text)}>
-      <SquareIcon className="size-3" /> Stop reading
-    </Button>
-  )
-}
-
 /**
  * Paste (paste back), as Markdown and formatted text for the app to pick, with a menu for Markdown or
  * plain text on its own. On the last reply the tooltip and menu show the shortcuts, which only
@@ -1066,7 +1055,6 @@ function AssistantMessage({
           )}
           {canPaste && <PasteButton text={text} isLast={isLast} copies={copies} />}
           {more}
-          <StopReadingButton id={message.id} text={text} />
           {/* One line: what the reply says about itself ("Stopped", another model) stays whole, and
               the cost, shown on hover, shortens with "…" in the small window rather than spilling
               past the edge (12.11). Each note's hover says it in full. */}
@@ -1253,7 +1241,9 @@ export function MessageList({ messages }: { messages: Message[] }) {
     return index === -1 ? [] : [index]
   })
   const compact = useStore((s) => s.settings?.density === 'compact')
-  const toastRoom = useSonner().toasts.length > 0 ? TOAST_ROOM : 0
+  // The Reading aloud pill (12.25) sits there too.
+  const reading = useStore((s) => s.speakingId !== null)
+  const toastRoom = useSonner().toasts.length > 0 || reading ? TOAST_ROOM : 0
   // The React Compiler would skip this component, but the app doesn't use it; the virtualiser
   // re-renders the list itself when it scrolls or measures a row.
   // eslint-disable-next-line react-hooks/incompatible-library

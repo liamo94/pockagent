@@ -40,6 +40,7 @@ const KINDS: Record<UsageEntry['kind'], string> = {
   replay: 'Replays',
   transcription: 'Transcriptions',
   description: 'Image descriptions',
+  speech: 'Read aloud',
 }
 
 /**
