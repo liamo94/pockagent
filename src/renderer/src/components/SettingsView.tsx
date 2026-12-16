@@ -106,6 +106,7 @@ import { VaultSettings } from './VaultSettings'
 import { useRecoveryCodeSaved } from './RecoveryCode'
 import { SaveSecretsBar } from './SecretsBar'
 import { MenuButton } from './MenuButton'
+import { ReaderSettings } from './ReaderSettings'
 import { Segmented } from './Segmented'
 import { ConfirmButton, Row, Section } from './SettingsParts'
 import { ShortcutRecorder } from './ShortcutRecorder'
@@ -756,6 +757,7 @@ export function SettingsView() {
 
       <Section title="Audio">
         <AudioRows settings={settings} update={update} />
+        <ReaderSettings settings={settings} update={update} />
         <Row label="Read replies to what you say" hint="Reads the reply aloud when you asked by voice">
           <Switch
             checked={settings.readSpokenReplies}

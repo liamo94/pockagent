@@ -1,3 +1,4 @@
+import type { Reader } from '@core/ai/speech'
 import type { Backups } from './backups'
 import type { ClipboardHistory } from './clipboard-history'
 import type { CommandLine } from './cli-server'
@@ -38,6 +39,8 @@ export interface AppContext {
   providers: ProviderRegistry
   /** Turns audio you attach into text (core/ai/transcription.ts). */
   transcriber: Transcriber
+  /** Reads replies aloud with OpenAI's voice (core/ai/speech.ts, 12.25). */
+  reader: Reader
   /** Runs pockagent's Swift helper (native/helper). */
   helper: RunHelper
   /** Your calendar and reminders through the helper (9.10); null off a Mac. */

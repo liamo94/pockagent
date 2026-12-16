@@ -2,6 +2,9 @@ import { createOpenAI, openai as openaiSdk } from '@ai-sdk/openai'
 import type { LanguageModelV4CallOptions } from '@ai-sdk/provider'
 import { wrapLanguageModel } from 'ai'
 import { MAX_TRANSCRIBE_BYTES, TRANSCRIPTION_MODEL, TRANSCRIPTION_PRICE } from '@shared/audio'
+
+/** OpenAI's model for reading aloud (12.25). */
+const SPEECH_MODEL = 'gpt-4o-mini-tts'
 import { strictSchema } from '@shared/structured'
 import type { ProviderLogo } from '@shared/types'
 import { withProviderOptions } from '../../show-thinking'
@@ -63,6 +66,12 @@ export const openai: ApiKeyProvider = {
   // A reasoning summary, which the AI SDK asks for only with a level. Not at Off, which has none.
   showThinking: (params) =>
     params.reasoning === 'none' ? params : withProviderOptions(params, 'openai', { reasoningSummary: 'detailed' }),
+  // Reading replies aloud (12.25): about 1.5 cents a minute of speech, OpenAI says.
+  speech: {
+    modelId: SPEECH_MODEL,
+    price: { input: 0, output: 0, audioMinute: 0.015 },
+    model: (key) => createOpenAI({ apiKey: key }).speech(SPEECH_MODEL),
+  },
   transcription: {
     modelId: TRANSCRIPTION_MODEL,
     price: TRANSCRIPTION_PRICE,

@@ -2042,9 +2042,20 @@ export function readAloud(id: string, markdown: string): void {
   const { speakingId, setSpeakingId } = useStore.getState()
   if (speakingId === id) return stopSpeaking()
   setSpeakingId(id)
-  speak(id, markdown, () => {
-    if (useStore.getState().speakingId === id) setSpeakingId(null)
-  })
+  const { settings, currentChatId } = useStore.getState()
+  speak(
+    id,
+    markdown,
+    () => {
+      if (useStore.getState().speakingId === id) setSpeakingId(null)
+    },
+    {
+      reader: settings?.reader ?? 'mac',
+      macVoice: settings?.macVoice ?? null,
+      speed: settings?.readSpeed ?? 1,
+      ...(currentChatId && { chatId: currentChatId }),
+    },
+  )
 }
 
 /**

@@ -4,6 +4,14 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-16: reading aloud with OpenAI's speech model (12.25)
+
+`experimental_generateSpeech` from `ai` 7 with `createOpenAI().speech('gpt-4o-mini-tts')`
+(`@ai-sdk/openai` 4): text, a voice, a speed and `outputFormat: 'mp3'` in, an MP3 out
+(`audio.uint8Array`). The result carries no length, so the usage log estimates the minutes from
+the words. `ai` 7 also has `experimental_streamSpeech` and `experimental_streamTranscribe`, which
+12.25b looks at for words as you speak.
+
 ## 2026-12-16: the harnesses' own web search in plain chat (12.22)
 
 Claude Code's plain chat now gets `tools: ['WebSearch', 'WebFetch']` (the Agent SDK's `tools`

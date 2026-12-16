@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises'
 import { APICallError } from 'ai'
 import type {
+  SpeechModelV4,
   TranscriptionModelV4,
   TranscriptionModelV4Result,
   LanguageModelV4,
@@ -961,5 +962,37 @@ export class MockTranscriptionModel implements TranscriptionModelV4 {
       warnings: [],
       response: { timestamp: new Date(), modelId: this.modelId },
     }
+  }
+}
+
+/**
+ * Mock's voice (12.25): a moment of silence for each piece of a reply, as a WAV, so reading aloud
+ * with "OpenAI" can be tried, and its Stop, without a key. Development builds only, like Mock.
+ */
+export class MockSpeechModel implements SpeechModelV4 {
+  readonly specificationVersion = 'v4'
+  readonly provider = 'mock'
+  readonly modelId = 'mock-speech'
+
+  async doGenerate({ text, abortSignal }: { text: string; abortSignal?: AbortSignal }) {
+    await sleep(300, undefined, { signal: abortSignal })
+    // A quarter of a second a word, quiet: 8 kHz, 8-bit, mono.
+    const samples = Math.round(text.split(/\s+/).length * 0.25 * 8000)
+    const wav = new Uint8Array(44 + samples).fill(128)
+    const view = new DataView(wav.buffer)
+    const write = (at: number, s: string): void => [...s].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)))
+    write(0, 'RIFF')
+    view.setUint32(4, 36 + samples, true)
+    write(8, 'WAVEfmt ')
+    view.setUint32(16, 16, true)
+    view.setUint16(20, 1, true)
+    view.setUint16(22, 1, true)
+    view.setUint32(24, 8000, true)
+    view.setUint32(28, 8000, true)
+    view.setUint16(32, 1, true)
+    view.setUint16(34, 8, true)
+    write(36, 'data')
+    view.setUint32(40, samples, true)
+    return { audio: wav, warnings: [], response: { timestamp: new Date(), modelId: this.modelId } }
   }
 }

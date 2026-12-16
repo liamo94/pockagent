@@ -5,6 +5,7 @@ import { app, dialog, nativeTheme, powerMonitor, shell } from 'electron'
 import { keepConnectionsOpen } from '@core/ai/latency'
 import { ModelCatalogue } from '@core/ai/models/catalogue'
 import { RequestRecorder } from '@core/ai/recorder'
+import { Reader } from '@core/ai/speech'
 import { chooseTranscription, Transcriber } from '@core/ai/transcription'
 import { eventKitWith } from '@core/ai/harness/helper/event-kit'
 import { helperAt } from '@core/ai/harness/helper/helper'
@@ -679,6 +680,7 @@ async function start(): Promise<void> {
     chats,
     quick,
     providers,
+    reader: new Reader({ model: () => providers.speechModel(), log: logUsage }),
     transcriber: new Transcriber({
       model: (name, watch, chatId) =>
         chooseTranscription(name, {

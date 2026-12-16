@@ -2,6 +2,7 @@ import type {
   LanguageModelV4,
   LanguageModelV4CallOptions,
   SharedV4ProviderOptions,
+  SpeechModelV4,
   TranscriptionModelV4,
 } from '@ai-sdk/provider'
 import type { ModelInfo, ModelPrice, ProviderId, ProviderLogo } from '@shared/types'
@@ -129,6 +130,15 @@ export interface ApiKeyProvider extends Base {
   transcription?: Transcription<string>
   /** A model that also tells who said what (core/ai/diarization.ts, 8.14), signed in with your key. */
   speakers?: Transcription<string>
+  /** A model that reads text aloud (core/ai/speech.ts, 12.25), signed in with your key. */
+  speech?: Speech<string>
+}
+
+/** A provider's speech model: which one, its price, and how to make it from a sign-in. */
+export interface Speech<SignIn> {
+  modelId: string
+  price?: ModelPrice
+  model(signIn: SignIn): SpeechModelV4
 }
 
 /** A provider's transcription model: which one, its price, and how to make it from a sign-in. */
@@ -163,6 +173,7 @@ export interface CliProvider<Connection = unknown> extends Base {
   languageModel(connection: Connection, modelId: string): LanguageModelV4
   transcription?: Transcription<Connection>
   speakers?: Transcription<Connection>
+  speech?: Speech<Connection>
   /**
    * Other logins of the app, each in a config folder of its own (8.16b): "Claude Code · Work" is
    * a provider of its own, like a second key (shared/accounts.ts).

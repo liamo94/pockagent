@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { Toaster } from '@/components/ui/sonner'
+import { EscStopsReading, ReadingPill } from '@/components/ReadingAloud'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useShortcuts } from '@/hooks/useShortcuts'
 import { formatShortcut } from '@/lib/format'
@@ -87,7 +88,10 @@ function ChatView() {
       ) : (
         <MessageList messages={messages} />
       )}
-      <Composer busy={busy} chatId={chatId} />
+      <div className="relative">
+        <ReadingPill />
+        <Composer busy={busy} chatId={chatId} />
+      </div>
     </div>
   )
 }
@@ -137,6 +141,7 @@ export function App() {
       <TooltipProvider delayDuration={500}>
         <QuickView />
         <ReplyAnnouncer />
+        <EscStopsReading />
       </TooltipProvider>
     )
   }
@@ -184,6 +189,7 @@ export function App() {
       <ImportDialog />
       <RestoreDialog />
       <ReplyAnnouncer />
+      <EscStopsReading />
       <Toaster
         theme={dark ? 'dark' : 'light'}
         position="bottom-center"

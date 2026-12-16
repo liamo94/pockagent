@@ -5,6 +5,7 @@ import { EDITOR_IDS } from './editors'
 import { mcpServerSchema } from './mcp'
 import { REASONING_LEVELS } from './reasoning'
 import { TOOL_GROUP_IDS } from './model-tools'
+import { OPENAI_VOICES } from './speech'
 import { typesText } from './shortcuts'
 import type { ProviderId } from './types'
 
@@ -164,6 +165,14 @@ export const settingsSchema = z
     archiveChats: z.enum(ARCHIVE_CHATS).default('never').catch('never'),
     /** Only models on this Mac or your network, and nothing sent over the internet (shared/local-only.ts). */
     localOnly: z.boolean().default(false).catch(false),
+    /** What reads replies aloud (12.25): one of this Mac's voices, or OpenAI's (core/ai/speech.ts). */
+    reader: z.enum(['mac', 'openai']).default('mac').catch('mac'),
+    /** The Mac voice it reads with, by name. Null for the one set in System Settings. */
+    macVoice: z.string().nullable().default(null).catch(null),
+    /** OpenAI's voice it reads with. */
+    openaiVoice: z.enum(OPENAI_VOICES).default('coral').catch('coral'),
+    /** How fast it reads, as a multiple of the voice's own pace (READ_SPEEDS). */
+    readSpeed: z.number().min(0.5).max(2).default(1).catch(1),
     /** Who transcribes audio you attach (7.7): this Mac, or OpenAI (core/ai/transcription.ts). */
     transcriber: z.enum(['mac', 'openai']).default('mac').catch('mac'),
     /** Whether a reply to a message you spoke (10.4) is read aloud by itself. Off unless you turn it on. */

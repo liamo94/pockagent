@@ -118,8 +118,13 @@ code (closing fences, ↩ and Tab inside a code block).
   on.
 - **Voice input and reading aloud** (shipped, 10.4). Speak a message (the mic, or ⌘⇧D) and hear
   the reply in the Mac's voice.
-- **Stop reading from anywhere** (Phase 12, from Liam's list). Esc, or a Stop that stays in view,
-  rather than only the reply's own button.
+- **Stop reading from anywhere** (shipped, 12.25a). Esc, or the Reading aloud pill over the
+  composer, rather than only the reply's own button.
+- **Choose who reads replies** (shipped, 12.25a, Liam). Any voice on this Mac, or OpenAI's voices
+  on your key, at a speed you pick, with Try it.
+- **Bring your own dictation** (Phase 12, 12.25b, Liam). ElevenLabs Scribe, Deepgram or Groq's
+  Whisper on their own keys, any OpenAI-style transcription address (a local Whisper server), or
+  your own dictation app with pockagent's mic off.
 - **Words as you speak** (Phase 12, from Liam's list). The words show in the composer as you talk,
   not only after you stop.
   _Idea: streaming speech recognition. The recogniser guesses words from the sound so far and
