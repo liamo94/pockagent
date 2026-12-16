@@ -58,8 +58,6 @@ below are Liam's.
   - **Wispr Flow.** Make sure the dictation app works with pockagent: with "Use your own
     dictation app" on, Flow's key puts its words in the composer, and Flow's pill showing doesn't
     hide the window. Try it with Liam's Flow, so ask first.
-- **The mic beside Send.** Move the mic from the composer's left, with attach and the model, to
-  its right, next to Send.
 - **No clipboard pill when it opens.** Turn Clipboard chip (Settings → General) off by default,
   for new installs and for Liam's own. The setting stays, so it can be turned back on.
 - **Clicking away shouldn't stop a drag.** The window hides when it loses focus unless it's

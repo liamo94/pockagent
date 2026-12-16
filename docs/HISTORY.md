@@ -886,3 +886,9 @@ with what kept each page below 9 at the close:
   past 8, Accessible 8 on seven. A segmented control's picked chip measured 1.1:1 against its
   track. What keeps each page below 9 is listed at the top of this phase and in DECISIONS; the phase
   closes with it, as Liam planned, and leaves ROADMAP. #306
+
+## Liam's list (from 16 December 2026)
+
+Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
+
+- **The mic beside Send:** the composer's mic moves from beside the paperclip to beside Send. #307

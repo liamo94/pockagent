@@ -131,7 +131,7 @@ code (closing fences, ↩ and Tab inside a code block).
   you speak, tried with a real key.
 - **Wispr Flow** (Liam's list). The dictation app's words land in the composer, and its pill
   doesn't hide the window.
-- **The mic beside Send** (Liam's list), on the composer's right rather than its left.
+- **The mic beside Send** (shipped, Liam's list), on the composer's right rather than its left.
 - **Words as you speak** (shipped, 12.25b). The words show in the composer as you talk, with this
   Mac or OpenAI, not only after you stop.
   _Idea: streaming speech recognition. The recogniser guesses words from the sound so far and
