@@ -598,6 +598,10 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   title; and the usage chart's bars pass 3:1, with tokens as its headline when nothing is priced.
 - **A follow-up from the quick answer** (shipped, 12.31). Start typing once it answers, and ↩
   asks in the same chat; the questions are small lines above their answers.
+- **What Phase 12 left below 9** (Ongoing). The closing review's reasons, page by page: the
+  segmented controls' picked chip (1.1:1), tables and code outside the expanded reading column,
+  the unlock window, Settings' hard sentences, the tool log's two ways back, and the rest under
+  Phase 12 in HISTORY.
 - **Release work** (Before a public release): builds and releases, signing, auto-update, crash
   reports, a licence, a README for people installing it, and a guide for contributors.
 

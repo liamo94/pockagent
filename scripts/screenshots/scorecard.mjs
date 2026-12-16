@@ -1,5 +1,5 @@
 // Builds the scorecard page from docs/scorecard/<round>.json and each round's screenshots, ready to
-// publish as the private Artifact named in ROADMAP (Phase 12). Oldest round first.
+// publish as the private Artifact named in DECISIONS (Polish checkpoints). Oldest round first.
 // node scripts/screenshots/scorecard.mjs <site folder> <round>[=<screenshots folder>] ...
 // A round without a folder shows the screenshots already in <site folder>/<round>/, if any, else only
 // its scores: an Artifact holds about three rounds of screenshots. A publish keeps the files it
@@ -12,7 +12,7 @@ import { REPO, say } from './app.mjs'
 
 const CRITERIA = ['professional', 'easy', 'accessible', 'cool']
 
-// The pages on ROADMAP's checklist, in its order, and the screenshots that show each.
+// The pages on Phase 12's checklist (HISTORY), in its order, and the screenshots that show each.
 const PAGES = [
   ['Welcome and unlock', /--(welcome(-\d-\w+)?|unlock)$/],
   ['Chat in the small window', /-small--chat-/],

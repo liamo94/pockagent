@@ -620,7 +620,104 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   Chats picked in the sidebar are let go when it goes (Settings, the small window), and Delete
   all chats leaves Settings open. Phase 11 leaves ROADMAP. #259
 
-## Phase 12: Polish (from 14 December 2026)
+## Phase 12: Polish (14 to 16 December 2026)
+
+Planned with Liam before any code, in ROADMAP.md until the phase ended: a polish phase, plus xAI
+and a weekly harness check, in five groups with a review after each. A, fix first and
+foundations (scoring every page, motion, sizes, shared states); B, the look (black and red,
+provider logos, xAI, the composer's row, every screen in light and dark); C, motion and speed; D,
+first run, the window and settings, ending in the end-of-phase review; E, what that review left
+(28 to 32, Liam's order 30, 29, 28, 31, 32), then a closing review listing every page still below
+9 and why. Liam asked for an extra Review 4 halfway through group D. Tasks 20 to 32 came from the
+rounds of scores and from Liam's list of ideas (15 December 2026).
+
+Every page was to score 9 out of 10 on Professional, Easy, Accessible and Cool (DECISIONS, Polish
+checkpoints), scored blind by a reviewer agent and by Claude, the lower counting, against Raycast,
+Linear and Things 3. No page got there: the phase closed, as Liam planned, with the closing review.
+The scores, P · E · A · C, at the baseline, Reviews 1 to 4, the end-of-phase review and the close,
+with what kept each page below 9 at the close:
+
+- Welcome and unlock: 6 · 5 · 6 · 6, then 6 · 5 · 6 · 6, then 6 · 5 · 6 · 5, then 6 · 5 · 6 · 5,
+  then 7 · 7 · 7 · 7, then 7 · 7 · 7 · 8, then 7 · 7 · 7 · 8
+  - Short at the close: Continue is outlined on one step and filled on the next; both connect cards
+    say Recommended; the small window hides Other ways and Restore below the fold; the chat's title
+    bar shows through setup, and three dots stand for four screens. Unlock looks like another app
+    (its own grey and black, bigger buttons), its disabled Unlock is grey on grey, and Show in
+    Finder doesn't look clickable.
+- Chat in the small window: empty, streaming, a long chat, tool cards, errors: 6 · 7 · 6 · 7,
+  then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7,
+  then 7 · 7 · 7 · 7, then 7 · 7 · 7 · 7
+  - Short at the close: A table's link column breaks URLs mid-word; a stopped tool shows two
+    statuses and two retries (Didn't run, Stopped, Try again, Regenerate); the 429 box is red
+    throughout; every reply carries a heavy row of actions, with a token count on some and not
+    others; the jump button sits on code; thinking and web search are icons alone.
+- Chat in the expanded window, with the sidebar: filters, search, Pinned, the selection bar:
+  6 · 7 · 7 · 6, then 7 · 7 · 7 · 6, then 6 · 7 · 6 · 7, then 6 · 7 · 6 · 6, then 7 · 7 · 6 · 7,
+  then 7 · 8 · 7 · 7, then 6 · 8 · 7 · 7
+  - Short at the close: Tables and code run past the reading column to the pane's edge, so one reply
+    has two left edges; the sidebar's tags don't line up and titles are cut before them; the open
+    chat's light fill barely shows; the sidebar's type is small.
+- Quick answer: 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 6, then 7 · 7 · 6 · 7, then
+  7 · 7 · 6 · 7, then 7 · 7 · 7 · 7, then 8 · 7 · 8 · 8
+  - Short at the close: Scrolled to the end, nothing on screen shows what you asked (its line is
+    above); "↩ Open as chat" stays when typing makes ↩ ask; the mic goes once it answers; no hint
+    for Esc.
+- ⌘K and its pages: 6 · 7 · 7 · 7, then 6 · 7 · 7 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7,
+  then 7 · 8 · 7 · 7, then 8 · 8 · 7 · 8, then 8 · 8 · 7 · 8
+  - Short at the close: The preview pane is mostly empty for commands; matches are bold in titles
+    but pink in snippets; the list ends mid-row at the footer; a model row packs unlabelled globe
+    and wrench icons, a green Your plan, a red check and ⌘↩; the footer's text is small.
+- Settings → Providers: 6 · 7 · 7 · 5, then 7 · 7 · 7 · 5, then 7 · 7 · 7 · 6, then
+  7 · 7 · 7 · 6, then 7 · 7 · 6 · 6, then 7 · 7 · 7 · 6, then 7 · 8 · 8 · 7
+  - Short at the close: Add another key has no icon, so its text starts at another indent; Ollama's
+    and LM Studio's address fields change the rows' shape; the key providers share one comma list
+    while the rest get a row and a logo each; scrolled, nothing says which page this is.
+- Settings → Chat: memory, personas, projects, tags, the vault, saved prompts: 6 · 6 · 7 · 5,
+  then 7 · 6 · 7 · 5, then 7 · 6 · 6 · 5, then 7 · 6 · 6 · 5, then 7 · 6 · 6 · 5,
+  then 7 · 7 · 7 · 6, then 7 · 7 · 8 · 7
+  - Short at the close: Opening Memory, Personas or Saved prompts doesn't bring that section into
+    view; New persona… and New persona both appear; Translate into is a field among menus; the hints
+    for Prompt cache and thinking are jargon; Archive chats here and Keep chats in Privacy are two
+    retention settings in two places.
+- Settings → Audio, Usage, Shortcuts and Appearance: 6 · 6 · 6 · 5, then 7 · 6 · 6 · 5, then
+  7 · 6 · 6 · 5, then 7 · 6 · 6 · 5, then 7 · 7 · 6 · 6, then 7 · 7 · 7 · 6, then 7 · 7 · 6 · 7
+  - Short at the close: A segmented control's picked option is a chip 1.1:1 against its track in
+    both themes, measured, with only its darker text to tell it apart (Appearance, Theme, Message
+    font, Density, a day or a month); Appearance's first row repeats the page's title; Mangle has no
+    swatch; Shortcuts is a long list, mostly Set…, with no search; Voice gives a System Settings
+    path and no button.
+- Settings → Tools, MCP servers, skills and plugins: 5 · 6 · 6 · 5, then 6 · 6 · 6 · 5, then
+  6 · 5 · 6 · 5, then 6 · 5 · 6 · 5, then 6 · 5 · 6 · 5, then 7 · 6 · 7 · 6, then 7 · 6 · 7 · 7
+  - Short at the close: Models' chips sit above the defaults they override and all look on; the tool
+    log's Open sits among the switches; shortcuts' own names and the dev-only look_up show as they
+    are; "Turning it on asks macOS" is unclear; skills are 15 alike rows of cut descriptions.
+- Settings → Privacy, Data, General and Developer: 6 · 6 · 7 · 5, then 7 · 6 · 6 · 5, then
+  7 · 6 · 6 · 5, then 7 · 6 · 6 · 5, then 7 · 6 · 6 · 5, then 7 · 7 · 7 · 6, then 7 · 6 · 8 · 6
+  - Short at the close: Hard sentences ("become a backup's", "iCloud Drive say", "Off, nothing
+    listens"); Clipboard chip, App you came from and Folders that can run ! commands don't say what
+    they are, and the last has no control; Data has no entry in the list; the Mangle line ends
+    General; plain lists of switches.
+- The usage dashboard: 6 · 7 · 7 · 5, then 6 · 7 · 7 · 5, then 6 · 6 · 7 · 5, then
+  6 · 6 · 7 · 5, then 6 · 6 · 7 · 5, then 7 · 7 · 6 · 7, then 8 · 8 · 8 · 7
+  - Short at the close: One day of use is one bar at the edge of an empty chart; in and out differ
+    only by colour; the Account table repeats Mock; chat rows don't look clickable; the range's
+    picked segment is faint.
+- The inspector: 7 · 7 · 6 · 6, then 7 · 7 · 6 · 6, then 6 · 6 · 6 · 6, then 6 · 6 · 6 · 6, then
+  6 · 6 · 6 · 6, then 7 · 7 · 7 · 6, then 7 · 7 · 7 · 7
+  - Short at the close: "(deleted)" looks about 3:1; nothing says "slow" is the chat's title; Diff,
+    Wire, Stream and "Raw stream parts" aren't explained; the system prompt is a wall of monospace
+    before the messages; the Stopped note has no icon. In dark a hovered row looks picked too.
+- The tool log: 6 · 6 · 6 · 4, then 6 · 6 · 6 · 4, then 6 · 5 · 6 · 4, then 6 · 5 · 6 · 4, then
+  6 · 5 · 6 · 4, then 7 · 6 · 7 · 5, then 7 · 8 · 8 · 6
+  - Short at the close: The small window stacks two ways back (Tool log, All runs); Inspect the
+    request is only in the expanded window; look_up is plain here and monospace in the chat; Result,
+    Allowed and Model sit in uneven columns; no icon or colour for how a run ended; most of the
+    window is empty.
+- Dialogs and toasts: 6 · 6 · 6 · 6, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 6, then 7 · 7 · 6 · 6,
+  then 7 · 7 · 7 · 6, then 7 · 8 · 7 · 7, then 8 · 8 · 8 · 7
+  - Short at the close: The toast sits close to the small window's composer and has no icon; the
+    System prompt dialog starts with your custom instructions, not this chat's prompt; no focus ring
+    shows on its text box; the dark toast's white Undo is the brightest thing on screen.
 
 - **12.1 Score every page:** 168 screenshots of the 14 pages on ROADMAP's checklist, in light and
   dark, small and expanded, from `scripts/screenshots/` (seed, capture and the scorecard page);
@@ -784,3 +881,8 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   on: each message says who wrote it, the sidebar opens a chat from the keyboard, ⌘K's field and
   Settings' switches and menus are named; contrast measured, with dark toasts in light mode, edged
   ones in dark, and a darker "Your plan" green. #305
+- **Closing review:** every page rescored blind from 188 screenshots
+  (`docs/scorecard/closing.json`) after group E; still no box ticked, ten pages up somewhere, none
+  past 8, Accessible 8 on seven. A segmented control's picked chip measured 1.1:1 against its
+  track. What keeps each page below 9 is listed at the top of this phase and in DECISIONS; the phase
+  closes with it, as Liam planned, and leaves ROADMAP. #306
