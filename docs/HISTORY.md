@@ -777,3 +777,6 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
 - **12.28 The chat's small-window details:** tables' text columns wrap in the small window rather
   than being cut, the jump button sits at the right clear of the text, a streaming reply ends in a
   red caret, and ‹ › are always in the header. #303
+- **12.31 The quick answer goes on:** once it answers, start typing and ↩ asks a follow-up in the
+  same chat, its answer under the last; questions are small lines above their answers; the model
+  stays a menu, for the follow-up; the answer fades under the bar as it scrolls. #PR

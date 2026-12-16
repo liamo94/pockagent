@@ -3992,6 +3992,19 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **A toast keeps clear of the reply:** while one shows above the composer, the message list
     leaves 64px more under the last reply and, if you're at the bottom, glides it up (at once with
     Reduce Motion). The Undo button was already our 28px small button (Review 4).
+- **The quick answer goes on** (12.31, Liam's choices, all as recommended; from the end-of-phase
+  review).
+  - **Just start typing:** once a quick answer is in, the bar is a field, "Ask a follow-up…"
+    ("Answering…" while it streams), focused. ↩ with something typed asks it in the same chat,
+    as short as the first (`quick.followUp`, the `quick` flag); with nothing typed, ↩ still opens
+    it as a chat or replaces the selection, and ⌘O always opens it. The hints say ↩ Ask while
+    you've typed something. ⌘C in the field with words picked copies the words.
+  - **A chat, small:** each question is a small muted line above its answer, the first as you
+    typed it or the action you picked (not the message main wrote from it), with the selected
+    text beside it; earlier answers stay above, as in a chat.
+  - **The model stays a menu,** with its chevron: it picks the follow-up's model (the chat keeps
+    it from then on, as a chat's model menu does), and its hover says which answered.
+  - **Scrolled, the answer fades under the bar,** where code met it at a cut.
 - **The chat's small-window details** (12.28, Liam's choices, all as recommended; from the
   end-of-phase review).
   - **Tables fit before they scroll:** in the small window (the chat's container under 34rem) a

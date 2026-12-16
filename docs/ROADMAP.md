@@ -465,7 +465,11 @@ covered. They're group E (Liam), in the order 30, 29, 28, 31, 32.
     empty. The inspector's rows all say "A deleted chat" in a screenshot run, so nothing tells
     them apart. The usage chart's tokens-in bars are under 3:1 against the page, and it spends
     its biggest number on "Not billed per token".
-31. **The quick answer goes on** (from the end-of-phase review). Once it answers, nothing says how
+31. **The quick answer goes on** (from the end-of-phase review). Done (12.31): once it answers, the
+    bar is a field for a follow-up (start typing, ↩ asks in the same chat, the answer under the
+    last); what you asked is a small line above its answer; the model stays a menu, for the
+    follow-up; and the answer fades under the bar when it scrolls. As first written: Once it
+    answers, nothing says how
     to ask a follow-up; the question is set bigger than the answer; the model loses its chevron;
     and the code scrolls under the header with no edge.
 32. **Accessible, checked for real** (from the end-of-phase review). No page scored above 7 on

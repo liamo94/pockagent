@@ -46,6 +46,18 @@ export class QuickChats {
   }
 
   /**
+   * Asks a follow-up in a quick answer's chat (12.31), short as the first, on `model` when you
+   * picked another for it: the chat keeps that model from then on, as a chat's model menu does.
+   */
+  async followUp(chatId: string, question: string, model?: ModelRef): Promise<void> {
+    if (!question.trim()) throw new Error('Type a follow-up first.')
+    const chat = await this.deps.store.getChat(chatId)
+    if (!chat) throw new Error('That chat no longer exists.')
+    if (model && !sameModel(chat.model, model)) await this.deps.store.updateChat(chatId, { model })
+    await this.deps.chats.send(chatId, question.trim(), [], { quick: true })
+  }
+
+  /**
    * Sends the selection to a new chat with what you picked to do with it, as one message
    * (prompts/selection.ts). A saved prompt brings its own text, model, system prompt and files,
    * and its placeholders are filled in.

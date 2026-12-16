@@ -595,8 +595,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **One way to look at what happened** (shipped, 12.30). The tool log is a list beside the picked
   run, as the inspector is; a run says who let it run in words; both name a deleted chat by its
   title; and the usage chart's bars pass 3:1, with tokens as its headline when nothing is priced.
-- **A follow-up from the quick answer** (Phase 12, 31, from the end-of-phase review). Ask again
-  from the bar, with the answer, not the question, as the biggest text.
+- **A follow-up from the quick answer** (shipped, 12.31). Start typing once it answers, and ↩
+  asks in the same chat; the questions are small lines above their answers.
 - **Release work** (Before a public release): builds and releases, signing, auto-update, crash
   reports, a licence, a README for people installing it, and a guide for contributors.
 

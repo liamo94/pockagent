@@ -570,6 +570,8 @@ export interface PockagentApi {
     ask(question: string, start: NewChat, files?: AttachmentInput[]): Promise<string>
     /** Acting on selected text (⌃⌥A): main writes the message from what you picked. */
     act(text: string, choice: SelectionChoice, start: NewChat): Promise<string>
+    /** A follow-up in a quick answer's chat (12.31), on `model` if you picked another for it. */
+    followUp(chatId: string, question: string, model?: ModelRef): Promise<void>
     /**
      * A background task (9.14): `text` in a new chat that runs without opening and pings you when
      * it's done, its reply held to `format` (a reply shape) if given. Resolves to the chat.
@@ -1066,7 +1068,7 @@ export const API_METHODS = {
     canPaste: true,
     allowPaste: true,
   },
-  quick: { ask: true, act: true, task: true },
+  quick: { ask: true, act: true, followUp: true, task: true },
   commands: { run: true, picks: true, picked: true },
   shell: { shell: true, allowed: true, allow: true, run: true, stop: true },
   inspector: { list: true, get: true, replay: true, stopReplay: true, keepReplay: true },
