@@ -638,6 +638,14 @@ Follow-ups from code reviews. They're small, and would get lost otherwise.
 - **More of a plugin command** (from 9.9). Claude Code's commands can run `!` shell lines and pull in
   `@file`s before they're sent; pockagent sends those lines as they're written. Run them through `!`
   commands (8.5) and attach the files.
+- **Skills in ⌘K** (Ongoing, Liam, after Phase 12's end review). A Skills page in ⌘K like
+  Models: search every skill, see where it comes from, ↩ to add it to the message, ⌘↩ to turn it
+  off or open its SKILL.md.
+- **The skills a chat can use** (Ongoing, Liam, after Phase 12's end review). ⌘K's Chat info shows
+  the skills this chat's model can load, the tokens their list takes in each request, and the ones
+  loaded so far, with a switch each for this chat.
+  _Idea: every skill's name and description is sent with every request so the model knows what it
+  can load; the more skills you have, the more each request costs before you've typed a word._
 - **A saved prompt with a skill** (from 9.8). Keep a skill picked from / with a saved prompt, loaded
   when it runs.
 - **Servers whose sign-in won't register apps** (from 9.7). Some sign-in services don't allow

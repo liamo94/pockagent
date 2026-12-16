@@ -627,6 +627,15 @@ or alongside a phase that changes the same screen.
     asking as `!` does.
   - **A saved prompt with a skill** (from 9.8). A prompt can't keep a skill picked from / yet, as it
     can't keep a page or a linked chat. Let it, by the skill's name, loaded when the prompt runs.
+  - **Skills in ⌘K** (Liam, after Phase 12's end review). ⌘K only jumps to Settings → Skills. Give
+    it a Skills page like Models: search every skill by name and description, see where each comes
+    from (yours, Claude Code's, a folder's, a plugin's), and ↩ to add it to the message as / does,
+    with ⌘↩ for its actions (turn it off, show its SKILL.md, open its folder).
+  - **The skills a chat can use** (Liam, after Phase 12's end review). Nothing in a chat says which
+    skills its model can load right now, or what their list costs: every name and description goes
+    in the system prompt of each request. Show it in ⌘K's Chat info, beside where the chat's
+    tokens go: the skills listed for this chat's model and folder, the tokens the list takes, and
+    which ones this chat has loaded so far, each with a switch for this chat.
   - **Servers whose sign-in won't register apps** (from 9.7). Dynamic registration is optional for a
     sign-in service; one without it can't be signed in to. Let the server's form take a client ID
     (and secret) made in the service's settings, registered for `http://127.0.0.1/callback`.
