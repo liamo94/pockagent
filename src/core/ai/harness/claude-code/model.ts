@@ -19,7 +19,15 @@ import type {
 import type { ModelInfo } from '@shared/types'
 import { KnownError, type ErrorKind } from '../../errors'
 import { PLAN_METADATA } from '../../usage'
-import { HARNESS_METADATA, type HarnessWork, type WorksInFolder } from '../work'
+import {
+  HARNESS_METADATA,
+  searchLinks,
+  type HarnessCallMetadata,
+  type HarnessWeb,
+  type HarnessWork,
+  type SearchesWeb,
+  type WorksInFolder,
+} from '../work'
 import { describeClaudeTool } from './tools'
 
 /** Content blocks of one Claude message (text, image…). */
@@ -42,6 +50,8 @@ export type RunClaude = (input: {
   abortSignal?: AbortSignal
   /** With its tools on, in a folder (9.12); plain chat without. */
   work?: HarnessWork
+  /** Plain chat with its web search and page reading (12.22). */
+  web?: HarnessWeb
 }) => ClaudeRun
 
 /**
@@ -236,14 +246,16 @@ const resultText = (content: unknown): string =>
 
 /**
  * Turns Claude Code's messages into AI SDK stream parts: text, and thinking as reasoning parts.
- * Working in a folder (9.12), its tool calls and their results too, as calls the provider ran:
- * Claude Code runs them, and pockagent only shows them (and asks first, through `canUseTool`).
- * Throws a readable error when the turn fails.
+ * Working in a folder (9.12), or in plain chat with the web (12.22), its tool calls and their
+ * results too, as calls the provider ran: Claude Code runs them, and pockagent only shows them
+ * (and asks first, through `canUseTool`). Its searches are marked as such, their results as the
+ * pages they found, with Sources. Throws a readable error when the turn fails.
  */
 export async function* toStreamParts(
   messages: AsyncIterable<SDKMessage>,
   work?: {
-    folder: string
+    /** Where it works; plain chat with the web has no folder. */
+    folder?: string
     denied?: ReadonlySet<string>
     onSession?: (id: string) => void
     spentBefore?: number
@@ -298,6 +310,10 @@ export async function* toStreamParts(
         if (block.type !== 'tool_use') continue
         const input = (block.input ?? {}) as Record<string, unknown>
         called.set(block.id, block.name)
+        const metadata: HarnessCallMetadata = {
+          summary: describeClaudeTool(block.name, input, work!.folder ?? ''),
+          ...(block.name === 'WebSearch' && { search: true as const }),
+        }
         yield {
           type: 'tool-call',
           toolCallId: block.id,
@@ -305,7 +321,7 @@ export async function* toStreamParts(
           input: JSON.stringify(input),
           providerExecuted: true,
           dynamic: true,
-          providerMetadata: { [HARNESS_METADATA]: { summary: describeClaudeTool(block.name, input, work!.folder) } },
+          providerMetadata: { [HARNESS_METADATA]: { ...metadata } },
         }
       }
     } else if (message.type === 'user' && work) {
@@ -314,6 +330,27 @@ export async function* toStreamParts(
       for (const block of Array.isArray(content) ? content : []) {
         if (block.type !== 'tool_result' || !called.has(block.tool_use_id) || work.denied?.has(block.tool_use_id))
           continue
+        // A search's result is the pages it found (12.22), each a source too.
+        if (called.get(block.tool_use_id) === 'WebSearch' && !block.is_error) {
+          const links = searchLinks(resultText(block.content))
+          yield {
+            type: 'tool-result',
+            toolCallId: block.tool_use_id,
+            toolName: 'WebSearch',
+            result: links.map((link) => ({ ...link })),
+            dynamic: true,
+          }
+          for (const [i, link] of links.entries()) {
+            yield {
+              type: 'source',
+              sourceType: 'url',
+              id: `${block.tool_use_id}-${i}`,
+              url: link.url,
+              ...(link.title && { title: link.title }),
+            }
+          }
+          continue
+        }
         yield {
           type: 'tool-result',
           toolCallId: block.tool_use_id,
@@ -358,7 +395,7 @@ export async function* toStreamParts(
  * Claude Code as an AI SDK model, so chats, titles and streaming work as with any other provider.
  * `withWork` gives a copy that works in a folder with its tools on (9.12).
  */
-export class ClaudeCodeModel implements LanguageModelV4, WorksInFolder {
+export class ClaudeCodeModel implements LanguageModelV4, WorksInFolder, SearchesWeb {
   readonly specificationVersion = 'v4'
   readonly provider = 'claude-code'
   readonly supportedUrls = {}
@@ -367,10 +404,16 @@ export class ClaudeCodeModel implements LanguageModelV4, WorksInFolder {
     readonly modelId: string,
     private runClaude: RunClaude,
     private readonly work?: HarnessWork,
+    private readonly web?: HarnessWeb,
   ) {}
 
   withWork(work: HarnessWork): ClaudeCodeModel {
     return new ClaudeCodeModel(this.modelId, this.runClaude, work)
+  }
+
+  /** A copy that searches the web, and reads pages asking per site, in plain chat (12.22). */
+  withWeb(web: HarnessWeb): ClaudeCodeModel {
+    return new ClaudeCodeModel(this.modelId, this.runClaude, undefined, web)
   }
 
   /** A streamed reply, a chat's: it shows its thinking. */
@@ -413,6 +456,7 @@ export class ClaudeCodeModel implements LanguageModelV4, WorksInFolder {
       showThinking,
       abortSignal: options.abortSignal,
       ...(work && { work }),
+      ...(!work && this.web && { web: this.web }),
     })
     // What it applied is the level sent, so the reply and the inspector say so when the CLI lowered it.
     // With thinking off, the effort it would apply doesn't matter.
@@ -420,13 +464,15 @@ export class ClaudeCodeModel implements LanguageModelV4, WorksInFolder {
     const effort = applied === undefined ? asked : (applied ?? undefined)
     const parts = toStreamParts(
       run.messages,
-      work && {
-        folder: work.folder,
-        onSession: (id) => work.onSession(id),
-        ...(run.denied && { denied: run.denied }),
-        ...(work.spentBefore && { spentBefore: work.spentBefore }),
-        ...(work.onSpent && { onSpent: (total: number) => work.onSpent!(total) }),
-      },
+      work
+        ? {
+            folder: work.folder,
+            onSession: (id) => work.onSession(id),
+            ...(run.denied && { denied: run.denied }),
+            ...(work.spentBefore && { spentBefore: work.spentBefore }),
+            ...(work.onSpent && { onSpent: (total: number) => work.onSpent!(total) }),
+          }
+        : this.web && { ...(run.denied && { denied: run.denied }) },
     )
     const stream = new ReadableStream<LanguageModelV4StreamPart>({
       async pull(controller) {

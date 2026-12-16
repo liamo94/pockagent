@@ -16,7 +16,7 @@ import type { LanguageModelV4 } from '@ai-sdk/provider'
 import type { ModelInfo } from '@shared/types'
 import { SignedOut, type SigningIn } from '../../models/definition'
 import { claudeTrusts, folderInstructions } from '../trust'
-import type { HarnessWork } from '../work'
+import type { HarnessWeb, HarnessWork } from '../work'
 import { ClaudeCodeModel, SHOW_THINKING, THINKING_OFF, thinkingOf, type RunClaude } from './model'
 
 /** How to reach Claude Code: saved in state.json once you connect. */
@@ -285,6 +285,22 @@ function workOptions(
   }
 }
 
+/**
+ * Plain chat with the web (12.22): its own WebSearch and WebFetch only, and turns enough to search,
+ * read a page or two and reply. A search goes; a page asks you per site (`canUseTool`).
+ */
+function webOptions(web: HarnessWeb, canUseTool: CanUseTool): Partial<Options> {
+  return {
+    tools: [...(web.search ? ['WebSearch'] : []), ...(web.fetch ? ['WebFetch'] : [])],
+    maxTurns: WEB_TURNS,
+    permissionMode: 'default',
+    canUseTool,
+  }
+}
+
+/** Turns a plain chat with the web gets: a few searches and pages, then the reply. */
+const WEB_TURNS = 8
+
 /** The models your plan offers, from Claude Code itself. Starts `claude` without sending anything. */
 export async function listModels(connection: Pick<ClaudeCodeConnection, 'path' | 'folder'>): Promise<ModelInfo[]> {
   const abortController = new AbortController()
@@ -346,13 +362,16 @@ async function appliedEffort(session: Query, signal: AbortSignal): Promise<Effor
 }
 
 export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: string): LanguageModelV4 {
-  const runClaude: RunClaude = ({ system, content, effort, thinkingOff, showThinking, abortSignal, work }) => {
+  const runClaude: RunClaude = ({ system, content, effort, thinkingOff, showThinking, abortSignal, work, web }) => {
     const abortController = new AbortController()
     abortSignal?.addEventListener('abort', () => abortController.abort(), { once: true })
-    // A call its permissions would ask about asks you on its card; a no goes back as why.
+    // A call its permissions would ask about asks you on its card; a no goes back as why. In plain
+    // chat (12.22) a search goes, being the web toggle's yes, and a page asks per site.
     const denied = new Set<string>()
     const canUseTool: CanUseTool = async (toolName, input, { signal, toolUseID }) => {
-      const answer = await work!.approve({ toolCallId: toolUseID, toolName, input }, signal)
+      if (!work && toolName === 'WebSearch') return { behavior: 'allow', updatedInput: input }
+      const approve = work?.approve ?? web!.approve
+      const answer = await approve({ toolCallId: toolUseID, toolName, input }, signal)
       if (answer.allow) return { behavior: 'allow', updatedInput: input }
       denied.add(toolUseID)
       return {
@@ -378,6 +397,7 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         includePartialMessages: true,
         abortController,
         ...(work && workOptions(connection, work, canUseTool, system)),
+        ...(!work && web && webOptions(web, canUseTool)),
       },
     })
     const messages = (async function* () {
@@ -387,7 +407,7 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         session.close()
       }
     })()
-    return { messages, effort: appliedEffort(session, abortController.signal), ...(work && { denied }) }
+    return { messages, effort: appliedEffort(session, abortController.signal), ...((work || web) && { denied }) }
   }
   return new ClaudeCodeModel(modelId, runClaude)
 }

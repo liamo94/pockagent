@@ -1,3 +1,4 @@
+import type { ToolChoices } from '@shared/model-tools'
 import type {
   ImportSummary,
   Bookmark,
@@ -93,6 +94,8 @@ export type NewChatSettings = Omit<ChatSettings, 'model'> & {
   webSearch?: boolean | null
   /** The MCP servers it doesn't use (9.6). */
   mcpOff?: string[]
+  /** Tool groups on or off for it alone (12.22). */
+  tools?: ToolChoices
   /** Claude Code works in its folder (9.12). */
   worksInFolder?: boolean
   /** Started as a background task (9.14). */
@@ -168,6 +171,8 @@ export interface ChatPatch {
   webSearch?: boolean | null
   /** The MCP servers it doesn't use (9.6). */
   mcpOff?: string[]
+  /** Tool groups on or off for it alone (12.22). */
+  tools?: ToolChoices
   /** Claude Code works in its folder (9.12). */
   worksInFolder?: boolean
   /** The Claude Code session it works in (9.12), or null to start a new one. */

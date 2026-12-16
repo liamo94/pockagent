@@ -4,6 +4,7 @@ import { CLIPBOARD_CHIP_IDS } from './clipboard-chip'
 import { EDITOR_IDS } from './editors'
 import { mcpServerSchema } from './mcp'
 import { REASONING_LEVELS } from './reasoning'
+import { TOOL_GROUP_IDS } from './model-tools'
 import { typesText } from './shortcuts'
 import type { ProviderId } from './types'
 
@@ -179,6 +180,15 @@ export const settingsSchema = z
      * chat's Web toggle can turn it off or on for that chat.
      */
     webSearch: z.boolean().default(true).catch(true),
+    /**
+     * The tools each model gets (12.22), by tool group: a provider's (by its ID), and a model's
+     * own where it differs (`providerId/modelId`). Only what was changed; the rest is the default
+     * (shared/model-tools.ts).
+     */
+    modelTools: z
+      .record(z.string(), z.partialRecord(z.enum(TOOL_GROUP_IDS), z.boolean()))
+      .default({})
+      .catch({}),
     /**
      * Whether a page that comes back nearly empty is loaded again in a hidden window that runs its
      * JavaScript (9.20), for links you attach and pages fetch_page reads.

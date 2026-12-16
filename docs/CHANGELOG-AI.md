@@ -4,6 +4,18 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-16: the harnesses' own web search in plain chat (12.22)
+
+Claude Code's plain chat now gets `tools: ['WebSearch', 'WebFetch']` (the Agent SDK's `tools`
+takes a list of its built-in tools' names, as well as the `claude_code` preset), `maxTurns: 8`,
+and `canUseTool` to allow searches and ask per site for pages. Its WebSearch result is text that
+starts `Links: [{"title":…,"url":…}]`, which `searchLinks` reads for Sources. Codex's thread
+config takes `web_search: disabled | cached | indexed | live` (default `cached`, OpenAI's own
+index); plain chat had it `disabled` and now sets `cached` when search is on. Neither's docs say
+what a search costs on a plan (https://code.claude.com/docs/en/tools-reference,
+https://learn.chatgpt.com/docs/web-search); Claude Code's permissions table has WebFetch asking
+per domain, which pockagent's card does instead.
+
 ## 2026-12-15: xAI as a provider (12.9)
 
 Added `@ai-sdk/xai`, pinned to 5.0.37: from 5.0.39 on it needs `@ai-sdk/provider` 4.0.36 or

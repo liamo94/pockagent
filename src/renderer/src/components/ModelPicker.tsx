@@ -10,8 +10,10 @@ import {
   LightbulbIcon,
   PlugIcon,
   TriangleAlertIcon,
+  WrenchIcon,
   XIcon,
 } from 'lucide-react'
+import { groupBlocked, modelHas, TOOL_GROUPS } from '@shared/model-tools'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -61,6 +63,35 @@ const TIER_STYLE: Record<CostTier | 'Your plan' | 'On this Mac', string> = {
  * it can't do with the open chat (modelFitNote), marked with ⚠ so you know to look. `unlisted`: the
  * chat is on it, but you've left it out of the pickers (7.24).
  */
+/**
+ * What a model can use where you pick it (12.22): a globe when it searches the web, a wrench when it
+ * gets tools, each dimmed when it doesn't, and on hover what it has, or why it can't.
+ */
+function ToolIcons({ model }: { model: ModelInfo }) {
+  const provider = useStore((s) => s.providers.find((p) => p.id === model.providerId))
+  const settings = useStore((s) => s.settings)
+  if (!provider || !settings) return null
+  const searchWhy = groupBlocked('search', provider, model)
+  const searches = !searchWhy && modelHas('search', model, settings)
+  const usable = TOOL_GROUPS.filter((g) => g.id !== 'search' && !groupBlocked(g.id, provider, model))
+  const on = usable.filter((g) => modelHas(g.id, model, settings))
+  const said = [
+    searches ? 'Searches the web' : (searchWhy ?? 'Web search is off for it'),
+    on.length > 0
+      ? `Uses ${on.map((g) => g.name.toLowerCase()).join(', ')}`
+      : usable.length === 0
+        ? groupBlocked('code', provider, model)
+        : 'No tools of ours: Settings → Tools turns some on',
+  ].join('. ')
+  return (
+    <span title={said} className="flex shrink-0 items-center gap-0.5 text-muted-foreground">
+      <span className="sr-only">{said}</span>
+      <GlobeIcon aria-hidden className={cn('size-3!', !searches && 'opacity-30')} />
+      <WrenchIcon aria-hidden className={cn('size-3!', on.length === 0 && 'opacity-30')} />
+    </span>
+  )
+}
+
 export function ModelRow({
   model,
   selected,
@@ -96,6 +127,7 @@ export function ModelRow({
       <div className="flex items-center gap-2">
         <span className="flex-1 truncate">{model.name}</span>
         {note && <TriangleAlertIcon aria-label={note} className="size-3 shrink-0 text-amber-600 dark:text-amber-400" />}
+        <ToolIcons model={model} />
         {tier && <span className={cn('shrink-0 text-2xs', TIER_STYLE[tier])}>{tier}</span>}
         {selected && <CheckIcon className="size-3.5 shrink-0 text-brand" />}
       </div>

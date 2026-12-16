@@ -69,6 +69,11 @@ interface Base {
    */
   webSearch?: WebSearch
   /**
+   * A harness that searches with its own tool in plain chat (12.22): Claude Code's WebSearch,
+   * Codex's web_search. Shown as having web search, though it's no server tool of ours to add.
+   */
+  ownWebSearch?: true
+  /**
    * False when the provider can't take tools pockagent runs: a harness with its own (Claude Code)
    * or a model that calls none (Apple Intelligence). Its chats get no tools, and the no-tools note.
    */

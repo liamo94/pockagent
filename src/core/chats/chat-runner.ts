@@ -52,8 +52,9 @@ import { PROMPTS } from '../ai/prompts'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { refuseAll, type Approver } from '../ai/tools/approval'
 import type { Tool, ToolRegistry } from '../ai/tools/tool'
+import { chatHas, groupOf, type ToolGroup } from '@shared/model-tools'
 import type { Skill } from '../ai/skills/library'
-import type { HarnessWork } from '../ai/harness/work'
+import type { HarnessWeb, HarnessWork } from '../ai/harness/work'
 import type { Snapshots } from '../ai/harness/snapshot'
 import {
   claudeToolScope,
@@ -607,7 +608,8 @@ export class ChatRunner {
     }
     // Its MCP servers start the first time a chat needs them (9.6). One that wants a sign-in asks
     // here (9.7); one that can't start is left out, and a toast says why.
-    if (this.deps.providers.takesTools?.(model) !== false) {
+    // Not when the chat or its model has MCP servers off (12.22).
+    if (this.deps.providers.takesTools?.(model) !== false && this.has('mcp', model, chat)) {
       const pending = this.deps.folderServers?.(chat)
       if (pending) await askFolderServers(pending)
       for (const failed of (await this.deps.prepareTools?.(chat)) ?? []) {
@@ -690,8 +692,12 @@ export class ChatRunner {
     const { work, snapshot } = working
       ? await this.workFor(chat, branch, parentId, live, onEvent, !!(continuing || resuming))
       : { work: null, snapshot: null }
+    // A harness's plain chat with its own search and page reading (12.22), asking per site on the card.
+    const plainWeb = working ? null : this.harnessWeb(chat, model)
+    const web: HarnessWeb | null = plainWeb && { ...plainWeb, approve: this.harnessApprover(chat, live, onEvent, '') }
     const how = {
       ...(work && { work }),
+      ...(web && { web }),
       // A background task gets more steps before it asks (9.14).
       ...(saved.task && { maxSteps: TASK_STEPS }),
       model,
@@ -808,6 +814,7 @@ export class ChatRunner {
       tools,
       askSignIn,
       work,
+      web,
       maxSteps,
     }: {
       model: ModelRef
@@ -816,6 +823,8 @@ export class ChatRunner {
       maxSteps?: number
       /** Claude Code working in the chat's folder (9.12). */
       work?: HarnessWork
+      /** A harness's plain chat with its web search (12.22). */
+      web?: HarnessWeb
       askSignIn?: (server: { id: string; name: string }) => Promise<boolean>
       reasoning: ReasoningLevel
       output?: ReplyFormat
@@ -834,8 +843,8 @@ export class ChatRunner {
       const result = await runAgent(
         {
           chatId,
-          model: await (work
-            ? this.deps.providers.languageModel(model, label, work)
+          model: await (work || web
+            ? this.deps.providers.languageModel(model, label, work, web)
             : this.deps.providers.languageModel(model, label)),
           ...context,
           tools,
@@ -898,10 +907,6 @@ export class ChatRunner {
     const provider = chat.model.providerId
     const carriesOn =
       !fresh && !!saved && saved.folder === folder && saved.provider === provider && saved.through === before?.id
-    const readOutside = (): boolean =>
-      live.parts.parts.some(
-        (p) => p.type === 'tool' && p.harness && p.state === 'done' && harnessReadsOutside(p.toolName),
-      )
     // Starting a new session from the chat, it reads its own replies saying it made those changes:
     // the note goes then too.
     const undone = saved?.folder === folder ? (saved.undone ?? []) : []
@@ -937,44 +942,63 @@ export class ChatRunner {
           )
           .catch(() => {}),
       mcpServers: (await this.deps.harnessMcp?.(chat)) ?? {},
-      approve: async ({ toolCallId, toolName, input, ...said }, signal) => {
-        // A call it asks about before its row arrived (still on its way, or a subagent's): the row
-        // goes in first, and the row arriving later only fills it in. The harness may say what the
-        // call does and what allowing it covers (Codex does); else Claude Code's names are read.
-        if (!this.toolPart(live, toolCallId)) {
-          const summary = said.summary ?? describeClaudeTool(toolName, input, folder)
-          onEvent({ type: 'tool-call', toolCallId, toolName, input, state: 'running', harness: true, step: 1, summary })
-        }
-        const scope = said.scope ?? claudeToolScope(toolName, input)
-        const answer = await (this.deps.approve ?? refuseAll)(
-          {
-            chatId: chat.id,
-            toolCallId,
-            toolName,
-            input,
-            ...(readOutside() && { afterOutside: true }),
-            ...(scope && { scope }),
-          },
-          signal,
-          (again) =>
-            onEvent({
-              type: 'tool-state',
-              toolCallId,
-              state: 'awaiting-approval',
-              ...(again && { askedAgain: true }),
-              ...(scope && { scope }),
-            }),
-        )
-        if (signal.aborted) return { allow: false }
-        if (!answer.allow) {
-          onEvent({ type: 'tool-state', toolCallId, state: 'denied', ...(answer.reason && { reason: answer.reason }) })
-          return answer
-        }
-        onEvent({ type: 'tool-state', toolCallId, state: 'running', allowedBy: answer.by })
-        return { allow: true }
-      },
+      approve: this.harnessApprover(chat, live, onEvent, folder),
     }
     return { work, snapshot }
+  }
+
+  /**
+   * Asks you on its card about a call a harness wants to make (9.12), as ours do: asking again after
+   * outside text came in (9.19); "Allow in this chat" covering a command's program, or a page's site
+   * (12.22). Working in a folder, or in plain chat with the web (no folder).
+   */
+  private harnessApprover(
+    chat: Chat,
+    live: LiveReply,
+    onEvent: (event: AgentEvent) => void,
+    folder: string,
+  ): HarnessWork['approve'] {
+    const readOutside = (): boolean =>
+      live.parts.parts.some(
+        // Its searches show as the provider's (12.22), and are outside text too.
+        (p) => p.type === 'tool' && (p.harness || p.provider) && p.state === 'done' && harnessReadsOutside(p.toolName),
+      )
+    return async ({ toolCallId, toolName, input, ...said }, signal) => {
+      // A call it asks about before its row arrived (still on its way, or a subagent's): the row
+      // goes in first, and the row arriving later only fills it in. The harness may say what the
+      // call does and what allowing it covers (Codex does); else Claude Code's names are read.
+      if (!this.toolPart(live, toolCallId)) {
+        const summary = said.summary ?? describeClaudeTool(toolName, input, folder)
+        onEvent({ type: 'tool-call', toolCallId, toolName, input, state: 'running', harness: true, step: 1, summary })
+      }
+      const scope = said.scope ?? claudeToolScope(toolName, input)
+      const answer = await (this.deps.approve ?? refuseAll)(
+        {
+          chatId: chat.id,
+          toolCallId,
+          toolName,
+          input,
+          ...(readOutside() && { afterOutside: true }),
+          ...(scope && { scope }),
+        },
+        signal,
+        (again) =>
+          onEvent({
+            type: 'tool-state',
+            toolCallId,
+            state: 'awaiting-approval',
+            ...(again && { askedAgain: true }),
+            ...(scope && { scope }),
+          }),
+      )
+      if (signal.aborted) return { allow: false }
+      if (!answer.allow) {
+        onEvent({ type: 'tool-state', toolCallId, state: 'denied', ...(answer.reason && { reason: answer.reason }) })
+        return answer
+      }
+      onEvent({ type: 'tool-state', toolCallId, state: 'running', allowedBy: answer.by })
+      return { allow: true }
+    }
   }
 
   /** Adds what Claude Code changed in this reply, from its snapshots, as a row at the end (9.16). */
@@ -1228,27 +1252,40 @@ export class ChatRunner {
   }
 
   /**
-   * The tools `model` is given in `chat`: all of them, but a development tool only for the providers
-   * it's for, no MCP server's the chat turned off (9.6), and none for a model that can't take ours
-   * (Claude Code, Apple Intelligence).
+   * The tools `model` is given in `chat`: the groups it has there (12.22: the chat's choice over
+   * its model's), a development tool only for the providers it's for, no MCP server's the chat
+   * turned off (9.6), and none for a model that can't take ours (Claude Code, Apple Intelligence).
    */
   toolsFor(model: ModelRef, chat?: Chat): Tool[] {
     if (this.deps.providers.takesTools?.(model) === false) return []
     const kind = providerKind(model.providerId)
+    const has = (group: ToolGroup): boolean => this.has(group, model, chat)
     const used = chat && this.deps.mcpFor?.(chat)
     const uses = (server: string): boolean => (used ? used.includes(server) : !chat?.mcpOff.includes(server))
-    const tools = this.deps.tools
-      .list()
-      .filter((tool) => (!tool.onlyFor || tool.onlyFor.includes(kind)) && (!tool.server || uses(tool.server)))
+    const tools = this.deps.tools.list().filter((tool) => {
+      const group = groupOf(tool)
+      return (
+        (!tool.onlyFor || tool.onlyFor.includes(kind)) &&
+        (!tool.server || uses(tool.server)) &&
+        (group === null || has(group))
+      )
+    })
     // Skills the model may load (9.8), with the tool that loads them.
-    const skills = this.modelSkills(chat)
+    const skills = has('skills') ? this.modelSkills(chat) : []
     const withSkills =
       skills.length > 0 && this.deps.readSkillFile ? [...tools, skillTool(skills, this.deps.readSkillFile)] : tools
     // A chat that uses memory can add to it (9.21); a temporary one keeps nothing, so it can't.
     const withMemory =
-      this.deps.remembers && chat?.usesMemory && !chat.temporary ? [...withSkills, this.remember] : withSkills
+      this.deps.remembers && chat?.usesMemory && !chat.temporary && has('memory')
+        ? [...withSkills, this.remember]
+        : withSkills
     // Code in a sandbox (9.11), with copies of the chat's files to read.
-    return this.deps.runsCode && chat ? [...withMemory, this.runCode(chat.id)] : withMemory
+    return this.deps.runsCode && chat && has('code') ? [...withMemory, this.runCode(chat.id)] : withMemory
+  }
+
+  /** Whether `model` has a tool group in `chat` (12.22): the chat's choice, then its model's, then its provider's. */
+  has(group: ToolGroup, model: ModelRef, chat?: Pick<Chat, 'tools' | 'webSearch'> | null): boolean {
+    return chatHas(group, model, this.deps.settings.settings, chat)
   }
 
   /** The run_code tool for `chatId` (9.11): its runs get copies of the chat's attached files. */
@@ -1301,16 +1338,29 @@ export class ChatRunner {
   }
 
   /** The provider's own web search, when the chat has it on and `model`'s provider has one (9.4). */
-  searchFor(chat: Pick<Chat, 'webSearch'>, model: ModelRef): ReturnType<ProviderRegistry['webSearch']> {
-    const on = chat.webSearch ?? this.deps.settings.settings.webSearch
-    return on ? (this.deps.providers.webSearch?.(model) ?? null) : null
+  searchFor(chat: Pick<Chat, 'webSearch' | 'tools'>, model: ModelRef): ReturnType<ProviderRegistry['webSearch']> {
+    return this.has('search', model, chat) ? (this.deps.providers.webSearch?.(model) ?? null) : null
   }
 
   /** Whether `model`'s replies in `chat` go without tools, so the system prompt starts with the no-tools note. */
   noTools(chat: Chat, model: ModelRef): boolean {
     // Claude Code working in the folder has tools: its own (9.12).
     if (this.worksIn(chat, model)) return false
-    return this.toolsFor(model, chat).length === 0 && !this.searchFor(chat, model)
+    return this.toolsFor(model, chat).length === 0 && !this.searchFor(chat, model) && !this.harnessWeb(chat, model)
+  }
+
+  /**
+   * What a harness searches with in `chat`'s plain chat (12.22): its own search, and Claude Code's
+   * page reading, as the chat and its model have them. Null when neither, or it works in the folder.
+   */
+  harnessWeb(chat: Chat, model: ModelRef): { search: boolean; fetch: boolean } | null {
+    const kind = providerKind(model.providerId)
+    if (!HARNESSES.includes(kind) || this.worksIn(chat, model) || this.deps.settings.settings.localOnly) return null
+    const web = {
+      search: this.has('search', model, chat),
+      fetch: kind === 'claude-code' && this.has('pages', model, chat),
+    }
+    return web.search || web.fetch ? web : null
   }
 
   /**
@@ -1327,11 +1377,13 @@ export class ChatRunner {
       systemPrompt: chat.systemPrompt ?? settings.settings.systemPrompt,
       loadAttachment: (id) => store.getAttachmentData(id),
       noTools: this.noTools(chat, chat.model),
+      webOnly: !!this.harnessWeb(chat, chat.model),
       pdfPages: pdfPageLimit(model),
       // Searched with tools where the model gets ours (the run adds them); otherwise each message
       // brings its passages (9.18). Claude Code working in the folder has only its own tools.
       documents: {
         over: searchOver(model?.limits),
+        // With none of its tool groups on (12.22: a model on this Mac, by default), passages instead.
         tools: !this.worksIn(chat, chat.model) && this.toolsFor(chat.model, chat).length > 0,
         passages: passagesPerMessage(model?.limits),
       },

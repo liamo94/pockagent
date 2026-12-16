@@ -26,6 +26,7 @@ describe('enterLabel (12.19)', () => {
     expect(enterLabel('command:new-chat', null)).toBe('Run')
     expect(enterLabel('chat:abc', null)).toBe('Open chat')
     expect(enterLabel('chat:abc', 'link-chat')).toBe('Choose')
+    expect(enterLabel('tool-group:code', 'chat-tools')).toBe('Turn on or off')
     expect(enterLabel('model:anthropic/claude', null)).toBe('Switch model')
     expect(enterLabel('model:anthropic/claude', 'alongside')).toBe('Choose')
     expect(enterLabel('argument:ask/anthropic/claude', null)).toBe('Ask')

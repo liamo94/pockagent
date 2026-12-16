@@ -17,7 +17,7 @@ import type { AllowedBy, FinishReason, ReasoningLevel, ReplyFormat, TokenUsage, 
 import { deniedText, type Approver } from '../tools/approval'
 import type { Tool } from '../tools/tool'
 import { planRetry } from '../retry'
-import { HARNESS_METADATA } from '../harness/work'
+import { HARNESS_METADATA, type HarnessCallMetadata } from '../harness/work'
 import { chargedPerCall, fromSdkUsage, NO_USAGE, sumUsage } from '../usage'
 
 /**
@@ -295,7 +295,13 @@ async function streamReply(
       // A harness's own tool (Claude Code working in a folder, 9.12): it runs there, asking you
       // first through the harness when it needs to; here it only shows.
       const { toolCallId, toolName, input } = part
-      const summary = (part.providerMetadata?.[HARNESS_METADATA] as { summary?: string } | undefined)?.summary
+      const said = part.providerMetadata?.[HARNESS_METADATA] as HarnessCallMetadata | undefined
+      const summary = said?.summary
+      // Its web search (12.22) shows as a provider's does: a "Searched:" row and Sources.
+      if (said?.search) {
+        onEvent({ type: 'tool-call', toolCallId, toolName, input, state: 'running', provider: true, step })
+        continue
+      }
       onEvent({
         type: 'tool-call',
         toolCallId,

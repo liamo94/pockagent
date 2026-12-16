@@ -8,6 +8,18 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-16: tools cost room, and small models trip on them (12.22)
+
+- **Every tool's definition is in every request.** Its name, description and JSON Schema are
+  part of the prompt, so seven groups of tools can take a few thousand tokens before the chat
+  starts: a lot of an 8K local model's window. That's why models on this Mac start with none.
+- **Small models call tools worse.** Tool calling is a trained skill: big models learned to call
+  one only when it helps, with valid JSON. Small ones often write a call as text, call one they
+  don't need, or loop. Fewer tools, or none, makes them better at plain chat.
+- **A harness's search isn't a server tool of ours.** With an API key, web search is a tool the
+  provider runs inside the request. Through Claude Code it's Claude Code's own `WebSearch`, run by
+  the CLI as a turn of its agent loop, so the reply takes several model calls: search, read, write.
+
 ## 2026-12-16: tokens in and out (12.24)
 
 - **Writing costs more than reading.** A model reads the whole prompt in one pass, in parallel,

@@ -10,7 +10,7 @@ export const SETTINGS_PAGES = [
   { id: 'projects', title: 'Projects', sections: ['Projects', 'Tags', 'Vault'] },
   { id: 'appearance', title: 'Appearance', sections: ['Appearance'] },
   { id: 'shortcuts', title: 'Shortcuts', sections: ['Shortcuts anywhere', 'Shortcuts in pockagent'] },
-  { id: 'tools', title: 'Tools', sections: ['Tools', 'MCP servers', 'Skills', 'Plugins'] },
+  { id: 'tools', title: 'Tools', sections: ['Models', 'Tools', 'MCP servers', 'Skills', 'Plugins'] },
   { id: 'audio', title: 'Audio', sections: ['Audio'] },
   { id: 'usage', title: 'Usage', sections: ['Usage'] },
   { id: 'privacy', title: 'Privacy', sections: ['Privacy', 'Data'] },

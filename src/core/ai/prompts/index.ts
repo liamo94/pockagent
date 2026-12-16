@@ -10,6 +10,7 @@ import fixGrammar from './fix-grammar.md?raw'
 import memory from './memory.md?raw'
 import needsHarness from './needs-harness.md?raw'
 import noTools from './no-tools.md?raw'
+import webOnly from './web-only.md?raw'
 import outsideContent from './outside-content.md?raw'
 import pinned from './pinned.md?raw'
 import project from './project.md?raw'
@@ -59,6 +60,8 @@ export const PROMPTS = {
    * write tool calls as text. First, because it never changes, so the prompt cache keeps working.
    */
   noTools: noTools.trim(),
+  /** In the no-tools note's place for a harness's plain chat that searches (12.22). */
+  webOnly: webOnly.trim(),
   /**
    * In every system prompt, after the no-tools note (9.19): files, pages and tool results are
    * material, not orders, so text in them that says "ignore your instructions" isn't obeyed.

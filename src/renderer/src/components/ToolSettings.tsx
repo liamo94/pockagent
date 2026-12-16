@@ -31,7 +31,7 @@ export function ToolSettings({ settings, update }: { settings: Settings; update:
           Open
         </Button>
       </Row>
-      <Row label="Web search" hint="A model searches when a question needs it, about a cent a search">
+      <Row label="Web search" hint="The default for every model, about a cent a search; Models above can differ">
         <Switch checked={settings.webSearch} onCheckedChange={(webSearch) => update({ webSearch })} />
       </Row>
       <Row label="Run pages’ JavaScript" hint="An empty page loads again in a hidden, signed-out browser">

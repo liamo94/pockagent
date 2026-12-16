@@ -14,7 +14,14 @@ pockagent can chat through Claude Code using your Claude subscription. It runs t
 installed, through Anthropic's Claude Agent SDK (`core/ai/harness/claude-code/cli.ts`):
 
 - Tools, MCP servers, skills and settings files are all switched off, and it runs in an empty
-  folder. It's plain chat, unless you let it work in the chat's folder (below).
+  folder. It's plain chat, unless you let it work in the chat's folder (below). The one exception
+  is the web (12.22): with search on for the chat, it gets its own `WebSearch` and `WebFetch`
+  (`tools: ['WebSearch', 'WebFetch']`) and eight turns to search, read and reply. A search goes
+  without asking, as the provider's own search does with an API key; a page asks you per site on
+  pockagent's card, through the SDK's `canUseTool`. Its searches show as "Searched:" rows with
+  Sources, read from the `Links: [...]` its WebSearch result starts with. Claude Code's docs don't
+  give a search a price on a plan, so it counts toward your plan's usage like the rest, and the
+  system prompt's note says it can search and read pages but nothing more (`web-only.md`).
 - API key environment variables are removed, so it can only use your subscription.
 - Each run takes one message, so the chat goes inside it as a transcript of `<user>` and
   `<assistant>` turns (see [Context](context.md)). The inspector's Wire tab shows exactly that
@@ -194,6 +201,11 @@ instead, Shortcuts' "Use Model" action, which handed back finished text after a 
 the same model behind a slower door.
 
 ## Codex (9.13)
+
+Its plain chat searches too (12.22): `web_search: 'cached'` in the thread's config, OpenAI's own
+index of the web rather than live pages (Codex's own default, which lowers the risk of
+instructions hidden in a page). It can't read a page you link, since plain Codex has nothing like
+`WebFetch` without its commands.
 
 OpenAI's Codex is the same idea with your ChatGPT plan (`core/ai/harness/codex/`), and it plugs in
 the same way: Connect it in Settings, chat through it, and the hammer lets it work in a chat's

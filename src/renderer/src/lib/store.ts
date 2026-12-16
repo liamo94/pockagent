@@ -1,3 +1,4 @@
+import type { ToolChoices, ToolGroup } from '@shared/model-tools'
 import { create } from 'zustand'
 import { toast } from 'sonner'
 import type { CameFrom } from '@shared/came-from'
@@ -90,6 +91,8 @@ export type View = 'chat' | 'settings' | 'inspector' | 'usage' | 'tool-log'
 /** A list ⌘K can switch to, e.g. "Model: …" opens the models. */
 export type PalettePage =
   | 'clipboard-history'
+  | 'chat-tools'
+  | 'model-tools'
   | 'provider'
   | 'model'
   | 'thinking'
@@ -246,6 +249,8 @@ interface State {
   draftFolder: string | null
   /** The new chat's Web toggle (9.4), until it's created: null for the default in Settings. */
   draftWebSearch: boolean | null
+  /** Tool groups on or off for the new chat (12.22), before it's saved. */
+  draftTools: ToolChoices
   /** The MCP servers the new chat won't use (9.6), until it's created. */
   draftMcpOff: string[]
   /** Whether Claude Code works in the new chat's folder (9.12), until it's created. */
@@ -515,6 +520,8 @@ interface Actions {
   setUsesMemory(usesMemory: boolean): Promise<void>
   /** Turns the chat's web search on or off (9.4), or the new chat's before it's created. */
   setWebSearch(webSearch: boolean): Promise<void>
+  /** Turns a tool group on or off for the chat on screen (12.22), or `null` back to its model's; or the new chat's. */
+  setTool(group: ToolGroup, on: boolean | null): Promise<void>
   /** Turns an MCP server off or on for the chat on screen (9.6), or the new chat before it's created. */
   setMcpOff(serverId: string, off: boolean): Promise<void>
   /** Lets Claude Code work in the chat's folder with its tools, or not (9.12); or the new chat's. */
@@ -1210,6 +1217,7 @@ export const useStore = create<StoreState>()((set, get) => {
     draftPreviousModel: null,
     draftFolder: null,
     draftWebSearch: null,
+    draftTools: {},
     draftMcpOff: [],
     draftWorksInFolder: false,
     mcpServers: [],
@@ -1555,6 +1563,13 @@ export const useStore = create<StoreState>()((set, get) => {
       if (chatId) await api.chats.setWebSearch(chatId, webSearch)
       else set({ draftWebSearch: webSearch })
     },
+    async setTool(group, on) {
+      const chatId = get().currentChatId
+      if (chatId) return api.chats.setTool(chatId, group, on)
+      if (group === 'search') return set({ draftWebSearch: on })
+      const rest = Object.fromEntries(Object.entries(get().draftTools).filter(([g]) => g !== group))
+      set({ draftTools: on === null ? rest : { ...rest, [group]: on } })
+    },
     async setMcpOff(serverId, off) {
       const chatId = get().currentChatId
       if (chatId) await api.chats.setMcpOff(chatId, serverId, off)
@@ -1789,6 +1804,7 @@ export const useStore = create<StoreState>()((set, get) => {
           previousModel: get().draftPreviousModel,
           folder: get().draftFolder,
           webSearch: get().draftWebSearch,
+          tools: get().draftTools,
           mcpOff: get().draftMcpOff,
           worksInFolder: get().draftWorksInFolder,
         })
@@ -1803,6 +1819,7 @@ export const useStore = create<StoreState>()((set, get) => {
           draftPreviousModel: null,
           draftFolder: null,
           draftWebSearch: null,
+          draftTools: {},
           draftMcpOff: [],
           draftWorksInFolder: false,
           draftSystemPrompt: null,

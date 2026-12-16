@@ -31,6 +31,7 @@ const SETTINGS_SECTIONS = [
   ['Shortcuts anywhere', 'shortcuts'],
   ['Shortcuts in pockagent', 'shortcuts'],
   ['Appearance', 'appearance'],
+  ['Models', 'tools'],
   ['Tools', 'tools'],
   ['MCP servers', 'tools'],
   ['Skills', 'tools'],

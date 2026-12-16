@@ -39,7 +39,7 @@ import {
   type SigningIn,
 } from './definition'
 import type { SecretStore } from './secret-store'
-import { worksInFolder, type HarnessWork } from '../harness/work'
+import { searchesWeb, worksInFolder, type HarnessWeb, type HarnessWork } from '../harness/work'
 
 /** The apps the welcome recommends when they're on this Mac and signed in: your plan, no key (12.16). */
 const HARNESSES: ProviderId[] = ['claude-code', 'codex']
@@ -114,7 +114,7 @@ export class ProviderRegistry {
           name: d.name,
           logo: d.logo,
           billing: d.billing,
-          ...(d.webSearch ? { webSearch: true } : {}),
+          ...(d.webSearch || d.ownWebSearch ? { webSearch: true } : {}),
           ...(d.clientTools === false ? { clientTools: false as const } : {}),
         }
         if (d.auth === 'api-key') {
@@ -542,7 +542,12 @@ export class ProviderRegistry {
    * added outside the recorder, so the record shows them. With `work`, a model that can work in a
    * folder (Claude Code, 9.12) does, inside the logging, so its runs are counted as any other.
    */
-  async languageModel(ref: ModelRef, label: RequestLabel, work?: HarnessWork): Promise<LanguageModelV4> {
+  async languageModel(
+    ref: ModelRef,
+    label: RequestLabel,
+    work?: HarnessWork,
+    web?: HarnessWeb,
+  ): Promise<LanguageModelV4> {
     const provider = this.find(ref.providerId)
     if (!this.allowed(provider)) {
       throw new KnownError('model-unavailable', `${LOCAL_ONLY}. Switch this chat to a model on this Mac to send.`)
@@ -556,7 +561,12 @@ export class ProviderRegistry {
     const search = this.searchCounting(provider, ref)
     const base = await this.signedIn(provider, ref, diagnoser?.fetch)
     const metered = meterUsage(
-      work && worksInFolder(base) ? base.withWork(work) : base,
+      work && worksInFolder(base)
+        ? base.withWork(work)
+        : // A harness's plain chat with its search (12.22), not in local-only mode.
+          web && searchesWeb(base) && !this.settings.settings.localOnly
+          ? base.withWeb(web)
+          : base,
       { ref, label, price, ...search },
       this.logUsage,
     )

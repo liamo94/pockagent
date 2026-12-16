@@ -57,6 +57,8 @@ export async function buildContext(input: {
   loadAttachment: LoadAttachment
   /** The chat has no tools, so the system prompt says the model can only reply with text. */
   noTools?: boolean
+  /** A harness's plain chat with only its web search (12.22): the system prompt says so instead. */
+  webOnly?: boolean
   /**
    * How many pages of PDFs can go as files, for a model that reads them (pdfPageLimit in
    * shared/pdf.ts). The rest go as their text, as all of them do by default.
@@ -136,7 +138,7 @@ export async function buildContext(input: {
   // less often than the summary does, so the prompt cache keeps more of the start. The project
   // first, as every chat in it shares it.
   const parts = [
-    input.noTools ? PROMPTS.noTools : '',
+    input.noTools ? PROMPTS.noTools : input.webOnly ? PROMPTS.webOnly : '',
     PROMPTS.outsideContent,
     // Fixed for the chat while it keeps its folder and model, so the prompt cache holds.
     input.needsHarness ? PROMPTS.needsHarness : '',

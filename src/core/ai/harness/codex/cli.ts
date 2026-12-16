@@ -10,7 +10,7 @@ import { openCodex, type CodexConnection } from './app-server'
 import { CodexModel, codexModelInfo, type CodexEvent, type RunCodex } from './model'
 import { codexItemCall, unwrapCommand } from './tools'
 import { codexTrusts, folderInstructions, repoRootOf } from '../trust'
-import type { HarnessWork } from '../work'
+import type { HarnessWeb, HarnessWork } from '../work'
 
 /**
  * Codex (9.13): chat with your ChatGPT plan through the `codex` app you've installed and signed in
@@ -175,6 +175,7 @@ export function threadSettings(
   config: CodexConfig | null,
   system: string,
   work?: HarnessWork,
+  web?: Pick<HarnessWeb, 'search'>,
 ): Record<string, unknown> {
   if (!work) {
     const servers = Object.keys(config?.mcp_servers ?? {}).map((name) => [name, { enabled: false }])
@@ -184,7 +185,13 @@ export function threadSettings(
       sandbox: 'read-only',
       baseInstructions: system,
       ephemeral: true,
-      config: { ...PLAIN_CHAT, ...(servers.length && { mcp_servers: Object.fromEntries(servers) }) },
+      config: {
+        ...PLAIN_CHAT,
+        // Its search on (12.22), from OpenAI's own index ('cached', Codex's default) rather than
+        // live pages, which carry more risk of instructions hidden in them.
+        ...(web?.search && { web_search: 'cached' }),
+        ...(servers.length && { mcp_servers: Object.fromEntries(servers) }),
+      },
     }
   }
   const trusted = codexTrusts(config?.projects, work.folder)
@@ -224,7 +231,7 @@ export function refusal(method: string): unknown {
 }
 
 export function codexModel(connection: CodexSetup, modelId: string): LanguageModelV4 {
-  const runCodex: RunCodex = ({ system, content, effort, abortSignal, work }) => {
+  const runCodex: RunCodex = ({ system, content, effort, abortSignal, work, web }) => {
     const out = queue()
     const denied = new Set<string>()
     const signal = abortSignal ?? new AbortController().signal
@@ -310,7 +317,7 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
             (read) => read.config,
             () => null,
           )
-        const settings = threadSettings(config, system, work)
+        const settings = threadSettings(config, system, work, web)
         const started = work?.sessionId
           ? await codex.request<{ thread: { id: string } }>('thread/resume', {
               threadId: work.sessionId,

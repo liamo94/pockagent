@@ -1,3 +1,4 @@
+import type { ToolGroup } from './model-tools'
 import type { CameFrom } from './came-from'
 import type { ChatFilter } from './chat-filter'
 import type { Picks } from './frecency'
@@ -112,6 +113,11 @@ export interface PockagentApi {
     setUsesMemory(chatId: string, usesMemory: boolean): Promise<void>
     /** Whether the chat's model may search the web with its provider's own search (9.4). */
     setWebSearch(chatId: string, webSearch: boolean): Promise<void>
+    /**
+     * Turns a tool group on or off for one chat (12.22), or `null` back to its model's. Search is
+     * the Web toggle's `webSearch`.
+     */
+    setTool(chatId: string, group: ToolGroup, on: boolean | null): Promise<void>
     /** Claude Code works in the chat's folder with its tools on, or doesn't (9.12). */
     setWorksInFolder(chatId: string, worksInFolder: boolean): Promise<void>
     /** The Claude Code model a chat would continue in (9.17), or null when it isn't connected. */
@@ -890,6 +896,7 @@ export const API_METHODS = {
     configure: true,
     setUsesMemory: true,
     setWebSearch: true,
+    setTool: true,
     setWorksInFolder: true,
     harnessModel: true,
     continueInClaudeCode: true,
