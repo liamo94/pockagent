@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronRightIcon, PlusIcon, XIcon } from 'lucide-react'
 import { personaSummary } from '@shared/personas'
 import { THINKING_LEVELS, thinkingName } from '@shared/reasoning'
@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { api, reportErrors } from '@/lib/api'
 import { useSecretsBeforeSave } from '@/lib/secrets'
+import { reducedMotion } from '@/lib/motion'
 import { useStore } from '@/lib/store'
 import { PromptModel } from './SavedPrompts'
 import { SaveSecretsBar } from './SecretsBar'
@@ -26,10 +27,32 @@ import { MenuButton } from './MenuButton'
  * ⌘K copies them into the chat (shared/personas.ts). One can be for apps: new chats started from
  * them use it (10.2).
  */
+/** Who opens a new persona once it's made: the Personas section, while it's on screen. */
+const opening = new Set<(id: string) => void>()
+
+/**
+ * Makes a persona and opens it in the Personas section, scrolled to: from there, or from Chat's
+ * Persona row when there are none yet (12.29).
+ */
+export function newPersona(): void {
+  reportErrors(api.personas.create('New persona').then((persona) => opening.forEach((open) => open(persona.id))))
+}
+
 export function Personas() {
   const personas = useStore((s) => s.personas)
   const [open, setOpen] = useState<string | null>(null)
-  const create = (): void => reportErrors(api.personas.create('New persona').then((persona) => setOpen(persona.id)))
+  useEffect(() => {
+    const show = (id: string): void => {
+      setOpen(id)
+      requestAnimationFrame(() =>
+        document
+          .querySelector('[data-section="Personas"]')
+          ?.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' }),
+      )
+    }
+    opening.add(show)
+    return () => void opening.delete(show)
+  }, [])
 
   return (
     <Section title="Personas">
@@ -44,7 +67,7 @@ export function Personas() {
         label={personas.length > 0 ? 'Add another' : 'No personas yet'}
         hint="A system prompt with its model and thinking. ⌘K → Persona picks one"
       >
-        <Button size="md" variant="outline" onClick={create}>
+        <Button size="md" variant="outline" onClick={newPersona}>
           <PlusIcon /> New persona
         </Button>
       </Row>

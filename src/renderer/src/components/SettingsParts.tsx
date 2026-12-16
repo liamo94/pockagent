@@ -12,11 +12,14 @@ import { cn } from '@/lib/utils'
  */
 export function Section({
   title,
+  heading,
   about,
   action,
   children,
 }: {
   title: string
+  /** A heading other than its title (12.29): Providers' first section says "Connected". */
+  heading?: string
   about?: string
   action?: ReactNode
   children?: ReactNode
@@ -24,14 +27,18 @@ export function Section({
   const page = useStore((s) => SETTINGS_PAGES.find((p) => p.id === s.settingsPage))
   if (!page || !(page.sections as readonly string[]).includes(title)) return null
   const rows = Children.toArray(children)
+  // Nothing in it, and nothing to say or do: Connected with nothing connected, say.
+  if (rows.length === 0 && !about && !action) return null
+  // Its title is the page's own, said once at the top, unless it has a heading of its own.
+  const shownHeading = heading ?? (title !== page.title ? title : null)
   return (
     // The aria-label names it when its heading is the page's own (its first section, or its only one).
     <section data-section={title} aria-label={title} className="flex flex-col gap-2">
-      {(title !== page.title || about || action) && (
+      {(shownHeading || about || action) && (
         <div className="flex items-end justify-between gap-4">
           <div className="min-w-0">
-            {title !== page.title && (
-              <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</h2>
+            {shownHeading && (
+              <h2 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{shownHeading}</h2>
             )}
             {about && <p className="text-xs text-muted-foreground">{about}</p>}
           </div>
@@ -40,6 +47,16 @@ export function Section({
       )}
       {rows.length > 0 && <div className="flex flex-col divide-y rounded-xl border bg-card">{rows}</div>}
     </section>
+  )
+}
+
+/** A connected provider's mark beside its name (12.29): a green dot and the word, not only colour. */
+export function ConnectedBadge() {
+  return (
+    <span className="ml-2 inline-flex items-center gap-1 align-[1px] text-2xs font-medium text-emerald-700 dark:text-emerald-400">
+      <span aria-hidden className="size-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" />
+      Connected
+    </span>
   )
 }
 
@@ -52,10 +69,13 @@ export function Row({
   hint,
   icon,
   title,
+  badge,
   below = false,
   children,
 }: {
   label: string
+  /** After the label, like a provider's Connected (12.29). */
+  badge?: ReactNode
   hint?: string
   /** Before the label, like a provider's logo (12.8). */
   icon?: ReactNode
@@ -82,7 +102,10 @@ export function Row({
       <div className="flex min-w-0 items-start gap-2.5">
         {icon && <span className="mt-0.5 flex">{icon}</span>}
         <div className="min-w-0">
-          <div id={`${id}-label`}>{label}</div>
+          <div id={`${id}-label`}>
+            {label}
+            {badge}
+          </div>
           {hint && (
             <div id={`${id}-hint`} className="text-xs text-muted-foreground">
               {hint}
@@ -90,7 +113,11 @@ export function Row({
           )}
         </div>
       </div>
-      <div className="shrink-0">{children}</div>
+      {/* Menus and fields at one width (12.29), so a page's controls line up as a column; a longer
+          value still grows. */}
+      <div className="shrink-0 [&>[aria-haspopup=menu]]:min-w-40 [&>[aria-haspopup=menu]]:justify-between [&>input]:w-40">
+        {children}
+      </div>
     </div>
   )
 }

@@ -3992,6 +3992,26 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **A toast keeps clear of the reply:** while one shows above the composer, the message list
     leaves 64px more under the last reply and, if you're at the bottom, glides it up (at once with
     Reduce Motion). The Undo button was already our 28px small button (Review 4).
+- **Settings with a point of view** (12.29, Liam's choices, all as recommended; from the
+  end-of-phase review, where every Settings page scored 6 for Cool).
+  - **A tile and a line per page,** as System Settings does: each page's icon on a coloured tile in
+    the list and, larger, at the top of the page beside its title and one line on what's there
+    (`SETTINGS_PAGES[].about`). The model pages (Providers, Chat, Tools, Audio) are in the brand's
+    red, the housekeeping ones grey. In the small window the title is the menu of pages, so it
+    isn't said twice.
+  - **Providers: what's connected first,** under Connected, each with a green dot and the word
+    Connected (not colour alone); every way to add one under Add a provider (its own section, so
+    ⌘K's Add another key lands there). Claude Code's, Codex's and local providers' text starts
+    past their logo, one left edge with the rest.
+  - **One width for menus and fields:** a row's menu or field is at least 10rem, right-aligned, so
+    a page's controls make a column; a longer value still grows.
+  - **Skills a line each,** grouped by where they come from (Yours, Claude Code, This folder, a
+    plugin) with a count: the name and the start of what it's for, all of it, its files and Remove
+    a click away. The one-line text made the small window's page wider than the window, until the
+    Settings frame and its scroller were `min-w-0`.
+  - **Empty rows say what to do:** Persona offers New persona… (it opens in Personas, scrolled to)
+    rather than a greyed None; MCP servers says what a server adds, with examples. The Set… boxes
+    for shortcuts have the fields' 3:1 edge.
 - **One way to look at what happened** (12.30, Liam's choices, all as recommended; from the
   end-of-phase review, where the tool log scored 7 · 6 · 7 · 5).
   - **The tool log is laid out as the inspector is:** the runs on the left, grouped by day, two lines

@@ -14,6 +14,7 @@ import { ProviderLogo } from './ProviderLogo'
 import { RemoveKey } from './RemoveKey'
 import { ShownModels } from './ShownModels'
 import { SpendingLimitRow } from './SpendingLimitRow'
+import { ConnectedBadge } from './SettingsParts'
 
 /**
  * An API key in Settings → Providers: its name, which you can change ("Anthropic · Work", 8.16a),
@@ -50,7 +51,10 @@ export function KeyRow({ provider }: { provider: KeyProviderInfo | CliProviderIn
           </span>
           <div className="min-w-0">
             {rename.draft === null ? (
-              <div>{provider.name}</div>
+              <div>
+                {provider.name}
+                <ConnectedBadge />
+              </div>
             ) : (
               <div className="flex items-center gap-1">
                 {provider.kindName} ·

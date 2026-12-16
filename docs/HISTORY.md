@@ -771,3 +771,6 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   inspector is (a run on its own page in the small window); a run says who let it run in words; the
   tool log and the inspector name a deleted chat by its title; the usage chart's bars pass 3:1, with
   tokens as its headline when nothing is priced. #301
+- **12.29 Settings with a point of view:** a coloured tile and a line on each page, Connected first
+  on Providers, menus and fields in one column, skills a line each by where they come from, New
+  persona… and an MCP empty row where there was nothing, and 3:1 edges on the Set… boxes. #302

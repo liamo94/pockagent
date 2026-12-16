@@ -68,7 +68,7 @@ const options = <T extends string>(
 ): { value: string; name: string }[] => values.map((value) => ({ value, name: name(value) }))
 
 export const SETTING_ENTRIES: SettingEntry[] = [
-  { kind: 'jump', label: 'Add another key', section: 'Providers', words: ['api key', 'provider', 'account'] },
+  { kind: 'jump', label: 'Add another key', section: 'Add a provider', words: ['api key', 'provider', 'account'] },
   { kind: 'jump', label: 'Default model', section: 'Chat', words: ['new chats'] },
   { kind: 'jump', label: 'Persona', section: 'Chat', words: ['new chats'] },
   {

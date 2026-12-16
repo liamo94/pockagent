@@ -40,10 +40,11 @@ export function ShortcutRecorder({
           setRecording(false)
         }
       }}
-      // None set is an empty slot, dashed with a quiet "Set…", so set keys stand out (12.20).
+      // None set is an empty slot, dashed with a quiet "Set…", so set keys stand out (12.20). Its edge
+      // is a control's, 3:1 against the page (12.29), as the fields' are.
       aria-label={recording || value ? undefined : 'No shortcut. Set one'}
       className={cn(
-        'min-w-28 rounded-md border bg-card px-2.5 py-1 text-center text-xs tracking-wide',
+        'min-w-28 rounded-md border border-input bg-card px-2.5 py-1 text-center text-xs tracking-wide',
         !value && !recording && 'border-dashed bg-transparent text-muted-foreground',
         recording && 'border-brand text-brand',
       )}
