@@ -4345,8 +4345,15 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     or add an attachment (`SmoothHeight`, with `overflow: clip`, which the caret can't scroll); a
     long chat stays at its bottom as it grows. With Reduce Motion it changes at once.
 - **Polish checkpoints** (12.1, Liam's choices). Phase 12 ends when every page scores at least 9
-  out of 10 on looking professional, ease, accessibility and cool (ROADMAP, Phase 12). The bar for a
+  out of 10 on looking professional, ease, accessibility and cool (HISTORY, Phase 12). The bar for a
   9 is Raycast, Linear and Things 3.
+  - **The four:** Professional, consistent with the rest of the app (the same sizes, states and
+    components), aligned, and nothing put together from parts, in light and dark, small and
+    expanded. Easy, what to do is clear without the docs, nothing you need is hidden, words say
+    what they do, and errors say what to do next. Accessible, VoiceOver labels and
+    announcements, everything reachable from the keyboard with a visible focus, contrast that
+    passes WCAG AA, and Reduce Motion, Increase Contrast and the system text size followed. Cool,
+    it has character: the look and the motion feel made on purpose.
   - **Two blind scorers:** a fresh reviewer agent that didn't build anything, and the Claude doing
     the work, each score the same screenshots without seeing the other's numbers. The lower score
     counts, and Liam has the last word. In the baseline the reviewer's report came in before
@@ -4367,8 +4374,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     Liam planned, with no box ticked: ten pages rose somewhere, none passed 8, and Accessible
     reached 8 on seven pages. A segmented control's picked chip was measured at 1.1:1 against
     its track in both themes, which a scorer had guessed. What keeps each page below 9, lower
-    score first (both scorers' reasons in `docs/scorecard/closing.json`, and under ROADMAP's
-    checkpoints until Phase 12 leaves it):
+    score first (both scorers' reasons in `docs/scorecard/closing.json`, and under Phase 12 in
+    HISTORY):
     - Welcome and unlock (7 · 7 · 7 · 8): Continue changes style between steps; both connect
       cards say Recommended; the small window hides Other ways below the fold; unlock looks like
       another app.
@@ -4400,8 +4407,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     - Dialogs and toasts (8 · 8 · 8 · 7): the System prompt dialog starts with your custom
       instructions, not this chat's prompt; the toast has no icon.
   - **When:** a baseline in 12.1, then a round at each review. The scores and every reason are kept
-    in `docs/scorecard/<round>.json` (`blind` and `claude`, one entry per page in ROADMAP's order),
-    and the numbers go on ROADMAP's checklist.
+    in `docs/scorecard/<round>.json` (`blind` and `claude`, one entry per page in the checklist's order),
+    and the numbers went on ROADMAP's checklist, kept under Phase 12 in HISTORY since it ended.
   - **The scorecard** is a private Artifact (https://claude.ai/artifact/1HDeJ3XuxEiyqdYocb6Wso):
     a matrix of pages and scores, then each page's reasons and screenshots, light or dark, with
     a round picker. It holds about three rounds of screenshots, so older rounds keep only their

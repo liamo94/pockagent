@@ -1,4 +1,4 @@
-// Screenshots every page on the scorecard (ROADMAP, Phase 12) in light and dark, in the small and
+// Screenshots every page on the scorecard (HISTORY, Phase 12) in light and dark, in the small and
 // expanded window, from the built app. Run pnpm build and seed.mjs first.
 // node scripts/screenshots/capture.mjs <seeded data folder> <out folder> [only shots whose name has this]
 /* global window, document, CSS, innerWidth, getComputedStyle */

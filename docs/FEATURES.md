@@ -601,7 +601,7 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **What Phase 12 left below 9** (Ongoing). The closing review's reasons, page by page: the
   segmented controls' picked chip (1.1:1), tables and code outside the expanded reading column,
   the unlock window, Settings' hard sentences, the tool log's two ways back, and the rest under
-  Phase 12's checkpoints.
+  Phase 12 in HISTORY.
 - **Release work** (Before a public release): builds and releases, signing, auto-update, crash
   reports, a licence, a README for people installing it, and a guide for contributors.
 
