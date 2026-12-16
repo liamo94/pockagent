@@ -285,6 +285,8 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'text-reset': () => stepTextSize(0),
   'choose-message-font': () => useStore.getState().openPalette('message-font'),
   'choose-density': () => useStore.getState().openPalette('density'),
+  'choose-chat-tools': () => useStore.getState().openPalette('chat-tools'),
+  'choose-model-tools': () => useStore.getState().openPalette('model-tools'),
   'choose-window-size': () => useStore.getState().openPalette('window-size'),
   'choose-window-opens': () => useStore.getState().openPalette('window-opens'),
   'add-api-key': () => useStore.getState().openSettings(true),

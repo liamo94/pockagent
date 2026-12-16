@@ -77,6 +77,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
+import { ModelToolSettings } from './ModelToolSettings'
 import { ToolSettings } from './ToolSettings'
 import { McpSettings } from './McpSettings'
 import { SkillSettings } from './SkillSettings'
@@ -877,6 +878,7 @@ export function SettingsView() {
         </Row>
       </Section>
 
+      <ModelToolSettings settings={settings} update={update} />
       <ToolSettings settings={settings} update={update} />
       <McpSettings settings={settings} update={update} />
       <SkillSettings />

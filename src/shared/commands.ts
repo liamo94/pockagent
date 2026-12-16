@@ -809,6 +809,18 @@ export const COMMANDS = [
         : 'The chat’s provider has no web search of its own.',
   },
   {
+    id: 'choose-chat-tools',
+    title: 'Tools in this chat…',
+    runsIn: 'window',
+    aliases: ['turn tools off', 'turn tools on', 'run code', 'mcp', 'mac tools', 'read pages'],
+  },
+  {
+    id: 'choose-model-tools',
+    title: 'Tools for this model…',
+    runsIn: 'window',
+    aliases: ['what can this model use', 'model tools'],
+  },
+  {
     id: 'toggle-chat-memory',
     title: 'Leave memory out of this chat',
     label: (ctx) => (ctx.chat?.usesMemory === false ? 'Send memory with this chat' : 'Leave memory out of this chat'),

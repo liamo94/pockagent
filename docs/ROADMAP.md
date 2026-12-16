@@ -331,7 +331,12 @@ checked it live), and fresh scorers vary by a point either way.
     AGAIN" in capitals, pairs an outlined Replay… with a plain Copy as JSON, and has a paragraph
     for an empty state, and in dark the request you picked isn't highlighted; a tool log row
     doesn't say who allowed it, and sets the tool's name in sans where the chat uses mono.
-22. **Tools per model** (Liam). What a model can use is set in many places and shown in none.
+22. **Tools per model** (Liam). Done (12.22): Settings → Tools → Models by provider with a model
+    able to differ, ⌘K's Tools in this chat and Tools for this model (turned on or off as you go,
+    Liam's addition), local models with none of ours by default, Claude Code's and Codex's plain
+    chat searching, and a globe and a wrench in the model menu. Left: trying Claude Code's and
+    Codex's search live on Liam's plans. As first written: What a model can
+    use is set in many places and shown in none.
     The Web toggle and Settings → Tools → Web search cover search, the plug menu covers MCP
     servers, Settings → Tools covers Calendar, Reminders and tools that never ask, and the rest is
     in code. Claude Code's and Codex's plain chats get no tools at all (`tools: []` in

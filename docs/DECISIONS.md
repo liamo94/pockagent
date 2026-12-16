@@ -4014,6 +4014,25 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **The tool log** says what it is while it has few rows, labels its filters ("Chat:", "Tool:"),
     says "Asked you", "Always allowed" and "Never asks", and a stopped run says whether it ever ran
     (`stoppedWhy`). The day headings line up with the Tool column.
+- **Tools per model** (12.22, Liam's choices, all as recommended, and his ask that ⌘K turn tools
+  on and off for a chat as you go).
+  - **Groups, in layers:** Web search, Read pages, Run code, Memory, Mac tools, MCP servers and
+    Skills (`shared/model-tools.ts`). A chat's choice wins (⌘K → Tools in this chat, or the Web
+    toggle for search), then the model's, then its provider's (Settings → Tools → Models, ⌘K →
+    Tools for this model), then the default. A choice that matches the layer under it is dropped,
+    so it follows that layer again. Kept in `settings.modelTools` and the chat's `tools` column.
+  - **Defaults:** every group on, search following the Web search setting. Ollama and LM Studio
+    start with none of ours: small models call tools badly, and the definitions fill a small
+    window. Apple Intelligence, and a model models.dev says calls no tools, are greyed with why.
+    With every group off, a long document goes as passages, not as tools.
+  - **Claude Code's and Codex's plain chat search.** Claude Code gets its own `WebSearch` and
+    `WebFetch` and eight turns; a search goes without asking, a page asks per site on the card
+    (`canUseTool`, scoped to the site). Codex gets `web_search: 'cached'`, OpenAI's index rather
+    than live pages. Both show their searches as "Searched:" rows, Claude Code's with Sources. Their
+    docs don't price a search on a plan; Settings says it counts toward your plan's usage. Codex
+    can't read a page in plain chat. Not tried live against either yet: it needs Liam's plans.
+  - **Where you pick a model:** a globe (searches) and a wrench (gets tools), dimmed when not,
+    saying what on hover, in the model menu and ⌘K.
 - **The rest, swept** (12.11b).
   - **⌘K:** its list always takes the full width (sized to its rows, the small window's
     highlight stopped halfway and its scrollbar sat mid-palette); it has the menus' surface, a

@@ -1,3 +1,4 @@
+import { ChatToolsPage, ModelToolsPage } from './tool-pages'
 import type { ComponentType } from 'react'
 import type { PalettePage } from '@/lib/store'
 import { ChatInfoPage } from '../ChatInfoPage'
@@ -97,6 +98,8 @@ export const PAGES: Record<PalettePage, Page> = {
   'window-opens': { placeholder: 'Where should it open?', Body: WindowOpensPage },
   'message-font': { placeholder: 'Choose a font for messages…', Body: MessageFontPage },
   density: { placeholder: 'Choose a density…', Body: DensityPage },
+  'chat-tools': { placeholder: 'Turn a tool on or off for this chat…', Body: ChatToolsPage },
+  'model-tools': { placeholder: 'Turn a tool on or off for this model…', Body: ModelToolsPage },
   shortcuts: { placeholder: 'Search shortcuts…', Body: ShortcutsPage },
   info: { placeholder: 'Search chat info…', Body: ChatInfoPage },
   prompt: { placeholder: 'Run a saved prompt…', Body: PromptList },

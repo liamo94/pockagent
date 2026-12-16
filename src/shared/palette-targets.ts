@@ -61,6 +61,9 @@ export function enterLabel(value: string | null | undefined, page: string | null
       return 'Run prompt'
     case 'handoff':
       return 'Continue there'
+    // A tool group in Tools in this chat or Tools for this model (12.22).
+    case 'tool-group':
+      return 'Turn on or off'
     case 'setting': {
       // A switch flips, a choice lists its options, the rest open Settings at the row.
       const entry = settingEntry(value.slice('setting:'.length))

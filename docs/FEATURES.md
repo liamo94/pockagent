@@ -412,10 +412,11 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   _Idea: with a fetch tool the model decides mid-reply to read a page; the app fetches it and hands
   the text back as a tool result, and the model carries on. Attaching a page (shipped) sends the
   same text, but you choose it up front, with any model and no extra round._
-- **Tools per model** (Phase 12, Liam). One place to see and set which tools each model gets,
-  with defaults: web search wherever the provider or harness has it, Claude Code's and Codex's
-  plain chats included (they have no tools today), pockagent's own tools for models that take
-  them, and a chat's toggles still winning. The model menu says what each model can use.
+- **Tools per model** (shipped, 12.22). Settings → Tools → Models sets which tools each provider's
+  models get, a model able to differ; ⌘K → Tools in this chat turns one on or off for a chat as
+  you go, and Tools for this model for every chat. Web search in Claude Code's and Codex's plain
+  chat, models on this Mac with none of ours by default, and a globe and a wrench in the model
+  menu.
   _Idea: a model only has the tools its request lists, or that its harness trained it on. Asked
   whether it can search, it answers from training, so Sonnet with no search tool may still say
   yes, or write a search that never runs._

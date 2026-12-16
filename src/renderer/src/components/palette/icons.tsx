@@ -108,6 +108,7 @@ import {
   XIcon,
   TextSelectIcon,
   CornerLeftUpIcon,
+  WrenchIcon,
 } from 'lucide-react'
 import type { CommandContext, PaletteCommandId } from '@shared/commands'
 import type { Appearance, Theme } from '@shared/types'
@@ -128,6 +129,8 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'background-task': <TimerIcon />,
   'toggle-chat-memory': <BrainIcon />,
   'toggle-web-search': <GlobeIcon />,
+  'choose-chat-tools': <WrenchIcon />,
+  'choose-model-tools': <WrenchIcon />,
   'rerun-with-model': <RotateCcwIcon />,
   'side-by-side': <ColumnsIcon />,
   'stop-side-by-side': <XIcon />,

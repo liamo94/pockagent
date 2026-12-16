@@ -91,6 +91,8 @@ export type View = 'chat' | 'settings' | 'inspector' | 'usage' | 'tool-log'
 /** A list ⌘K can switch to, e.g. "Model: …" opens the models. */
 export type PalettePage =
   | 'clipboard-history'
+  | 'chat-tools'
+  | 'model-tools'
   | 'provider'
   | 'model'
   | 'thinking'

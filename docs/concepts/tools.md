@@ -182,8 +182,25 @@ macOS's `shortcuts` command, and `open_link` and `open_app` (`open-on-mac.ts`) o
 browser or an app. [MCP](mcp.md) servers on
 your Mac (9.6) add their tools beside these, each asking first. Claude Code or Codex working in a
 folder (9.12, 9.13) brings its own, which it runs and pockagent shows and asks about (see
-[harnesses](harnesses.md#letting-the-harness-work-912)). Their plain chat has none: what a model can
-do in a turn is the tool list in that request, whatever the harness says its sandbox allows.
+[harnesses](harnesses.md#letting-the-harness-work-912)). Their plain chat has only their own web
+search, and Claude Code's page reading (12.22, below): what a model can do in a turn is the tool
+list in that request, whatever the harness says its sandbox allows.
+
+## Which model gets which tools (12.22)
+
+Every tool definition goes in every request, and costs its tokens in every request, so giving a
+model tools is a choice. pockagent puts its tools in groups (Web search, Read pages, Run code,
+Memory, Mac tools, MCP servers, Skills, `shared/model-tools.ts`) and decides each group in layers:
+a chat's own choice (⌘K → Tools in this chat, or the Web toggle for search), then the model's,
+then its provider's (Settings → Tools → Models, or ⌘K → Tools for this model), then the default.
+The default is every group on, except for models on this Mac (Ollama, LM Studio), which start
+with none: a small model calls tools badly, writing one as text or calling one it doesn't need,
+and seven groups of definitions can take a few thousand tokens of an 8K window. A model that
+calls no tools at all (Apple Intelligence, or one models.dev says so of) has its groups greyed,
+with the reason, and the model menu shows a globe and a wrench for what each model has.
+
+A long document attached to a chat still goes to a model with every group off: as the passages
+that match each message, rather than as tools to search it ([retrieval](retrieval.md)).
 
 ## A tool that lists, and one that acts (9.10)
 
