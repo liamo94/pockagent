@@ -243,7 +243,7 @@ function CodeFrame({
   }, [wrap])
 
   return (
-    <div ref={block} className="overflow-hidden rounded-lg border bg-code-bg">
+    <div ref={block} className="wide overflow-hidden rounded-lg border bg-code-bg">
       <div data-no-find className="flex items-center justify-between border-b px-3 py-1">
         <span className="flex items-center gap-2 text-xs text-muted-foreground">
           {language ?? 'code'}
@@ -681,7 +681,7 @@ function TableBlock({ node, children }: ComponentProps<'table'> & ExtraProps) {
   // Worked out on click: most tables are never copied.
   const copies = (): TableCopies => (offset == null ? NO_TABLE : (tableAt(source, offset) ?? NO_TABLE))
   return (
-    <div className="group/table relative">
+    <div className="wide group/table relative">
       <div className="relative overflow-hidden rounded-lg border">
         <div ref={scroller} className="overflow-x-auto">
           <table>{children}</table>

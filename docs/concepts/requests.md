@@ -37,7 +37,7 @@ it heard and each segment's timing, and the seconds it's priced by.
 
 ## Inspecting them
 
-⌘K → Open inspector, or the Inspect button on a reply, shows them (`InspectorView.tsx`, laid out by
+⌘K → Open inspector, or a reply's ⋯ → Inspect the request, shows them (`InspectorView.tsx`, laid out by
 `shared/requests.ts`). A transcription has its own three tabs: Sent (the audio file, its type and
 size), Transcript (the text, the language and the segments with their times) and Wire, with its
 time, the audio's length and its cost above them. A chat request has five tabs:

@@ -354,7 +354,10 @@ checked it live), and fresh scorers vary by a point either way.
     - **Say what a model has where you pick it:** the model menu shows whether it can search and
       use tools, so "can you search?" has an answer before the model guesses one.
     Concept page: tools.
-23. **The reply's row and wide content** (from Review 2).
+23. **The reply's row and wide content** (from Review 2). Done (12.23): tables and code up to
+    48rem in a wide pane, the row Copy, Regenerate, Paste and ⋯ (Read aloud, Rerun with model and
+    Inspect in it, named), tool rows that say why they didn't run with Try again, and the list
+    making room for a toast. As first written:
     - In the expanded window, tables and code stay in the 30rem reading column and scroll sideways
       beside hundreds of empty pixels (12.11a left it): let them break out to the pane's width.
     - A reply's row is seven controls (Copy ⌄, Regenerate ⌄, Paste ⌄, Read aloud, ⋯, Inspect and

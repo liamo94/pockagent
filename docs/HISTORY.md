@@ -739,3 +739,6 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   what's selected grey with a red bar on the open chat, edges of 3:1 on fields, outlined buttons
   and the composer, VoiceOver told what a reply waits for and when it thinks, and the quick answer
   fading through from an open window. #293
+- **12.23 The reply's row and wide content:** tables and code up to 48rem in a wide pane, the
+  row Copy, Regenerate, Paste and ⋯ (Read aloud, Rerun with model and Inspect named in it), tool
+  calls that didn't run saying why with Try again, and room left for a toast. #294
