@@ -892,3 +892,7 @@ with what kept each page below 9 at the close:
 Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 
 - **The mic beside Send:** the composer's mic moves from beside the paperclip to beside Send. #307
+- **Clicking away keeps a drag:** a click into another app that starts a drag leaves the window
+  open until the drop, which brings it forward if it lands on the window; the helper's
+  `drag-watch` reports the mouse and the drag pasteboard. Files dropped anywhere in the window
+  attach. #308

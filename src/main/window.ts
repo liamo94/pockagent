@@ -14,6 +14,8 @@ import { IPC } from '@shared/api'
 import type { AppEvent } from '@shared/types'
 import type { AppState } from '@core/settings/app-state'
 import { clamp, resized, screensKey, stepped } from '@core/window/placement'
+import { ClickAway } from '@core/window/click-away'
+import type { RunHelper } from '@core/ai/harness/helper/helper'
 import { PREVIEW_SCHEME } from '@shared/html-preview'
 import type { WindowOpens } from '@shared/settings'
 import { WINDOW_PRESETS, WINDOW_STEP, type WindowSize } from '@shared/window-size'
@@ -82,6 +84,12 @@ export class ChatWindow {
   /** Where a hotkey opens it (12.17), from Settings, and where the menu bar icon is, if it's there. */
   private opens: () => WindowOpens = () => 'cursor'
   private trayBounds: () => Rectangle | null = () => null
+  /** Clicking away hides the window, unless the click starts a drag (Liam's list). */
+  private clickAway = new ClickAway({ hide: () => this.hide(false), dragEnded: () => this.dragEnded() })
+  /** The helper, which says when a drag starts; null where there isn't one. */
+  private runHelper: RunHelper | null = null
+  /** The helper watching the mouse and drags, while the window shows. */
+  private dragWatch: AbortController | null = null
 
   constructor(private state: AppState) {
     this.pinned = state.pinned()
@@ -137,12 +145,13 @@ export class ChatWindow {
     this.win.on('blur', () => {
       this.focused = false
       if (!this.pinned && !this.asking && !this.previewing && !this.win.webContents.isDevToolsFocused()) {
-        this.hide(false)
+        this.clickAway.blurred()
       }
     })
     this.win.on('focus', () => {
       this.focused = true
       this.previewing = false
+      this.clickAway.reset()
     })
     // Clicking another app while Quick Look shows only drops the panel behind it, and the window
     // keeps ignoring blurs, so both go once pockagent stops being the active app.
@@ -236,6 +245,51 @@ export class ChatWindow {
     this.trayBounds = trayBounds
   }
 
+  /** The helper, to keep the window open while a click away drags something (Liam's list). */
+  watchDragsWith(run: RunHelper): void {
+    this.runHelper = run
+    if (this.win.isVisible()) this.startDragWatch()
+  }
+
+  private startDragWatch(): void {
+    const run = this.runHelper
+    if (!run || this.dragWatch) return
+    const watching = new AbortController()
+    this.dragWatch = watching
+    void (async () => {
+      try {
+        for await (const line of run('drag-watch', {}, watching.signal)) {
+          if (line.type === 'mouse') {
+            this.clickAway.watching = true
+            this.clickAway.mouse(line.down === true)
+          } else if (line.type === 'drag') this.clickAway.dragged()
+        }
+      } catch {
+        // Stopped, or the helper failed: clicking away hides at once until the window shows again.
+      }
+      if (watching.signal.aborted) return
+      this.dragWatch = null
+      this.clickAway.stopped()
+    })()
+  }
+
+  private stopDragWatch(): void {
+    this.dragWatch?.abort()
+    this.dragWatch = null
+    this.clickAway.watching = false
+    this.clickAway.reset()
+  }
+
+  /** A drag that started after clicking away ended: dropped on the window, it comes forward. */
+  private dragEnded(): void {
+    const { x, y } = screen.getCursorScreenPoint()
+    const { x: left, y: top, width, height } = this.win.getBounds()
+    if (x >= left && x < left + width && y >= top && y < top + height) {
+      platform.unhide()
+      this.win.focus()
+    } else this.hide(false)
+  }
+
   /** A size from ⌘K (12.17): a preset for the window it is now, or a share of the screen. */
   resizeTo(size: WindowSize): void {
     if (this.quick) return
@@ -303,6 +357,7 @@ export class ChatWindow {
     platform.unhide()
     this.win.show()
     this.win.focus()
+    this.startDragWatch()
     if (appearing) this.fade(1, OPEN_MS)
     for (const listener of this.shownListeners) listener(back)
   }
@@ -331,6 +386,7 @@ export class ChatWindow {
         this.state.setWindowPlace(this.mode, this.screens(), [x, y])
       }
       this.win.hide()
+      this.stopDragWatch()
       // Opaque again while hidden, in case anything shows it other than reveal.
       this.win.setOpacity(1)
       if (returnFocus && focused) platform.returnFocus()

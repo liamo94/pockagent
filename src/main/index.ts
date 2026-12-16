@@ -287,6 +287,8 @@ async function start(): Promise<void> {
     ? join(process.resourcesPath, 'helper', 'pockagent-helper')
     : join(app.getAppPath(), 'out', 'helper', 'pockagent-helper')
   const runHelper = helperAt(helper)
+  // Clicking away keeps a drag from Finder (Liam's list): the helper says when one starts.
+  if (process.platform === 'darwin') chatWindow.watchDragsWith(runHelper)
   // Your calendar and reminders (9.10), through EventKit in the helper, which macOS asks about.
   const eventKit = process.platform === 'darwin' ? eventKitWith(runHelper) : null
   // What you copy, while clipboard history is on (10.3).

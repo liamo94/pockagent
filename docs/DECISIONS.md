@@ -923,6 +923,15 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     It keeps 24 points clear of the screen's edges (`clamp` in `core/window/placement.ts`), so a
     cursor near one doesn't leave it flush against it. Coming back where it was keeps it exactly
     there.
+  - **Clicking away keeps a drag** (Liam's list, 16 December 2026). Clicking into another app
+    hides the window, unless that click starts a drag: then it stays (it floats above other
+    windows) until the drag ends, so a picture dragged from Finder can be dropped in. Dropped on
+    the window, it comes forward; dropped elsewhere or cancelled, it hides. While the window shows,
+    the helper's `drag-watch` reports the left mouse button and the drag pasteboard's change
+    count, every 30 ms (a drag writes to that pasteboard as it starts, from any app);
+    `core/window/click-away.ts` decides. A click hides as the button comes up, and losing focus
+    with no button down (⌘Tab) hides after 150 ms. Without the helper it hides at once, as
+    before. Files dropped anywhere in the window attach, not only on the composer.
   - **Where a shortcut opens it is a setting** (12.17, Liam's choices, all as recommended):
     Settings → Appearance → Window opens, or "Window opens: …" in ⌘K. At the cursor (the
     default, as before), Where you left it, Centred on the screen you're on, or Under the menu bar
