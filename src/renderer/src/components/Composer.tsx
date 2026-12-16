@@ -1,4 +1,13 @@
-import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type RefObject } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type DragEvent,
+  type RefObject,
+} from 'react'
 import { flushSync } from 'react-dom'
 import {
   ArrowUpIcon,
@@ -691,12 +700,16 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
 
   const onDrop = (e: DragEvent): void => {
     e.preventDefault()
+    dropFiles(e.dataTransfer)
+  }
+
+  const dropFiles = (dropped: DataTransfer): void => {
     setDragging(false)
     // The drop's items only last for this event, so sort folders from files now.
     const to = chatId
     const files: File[] = []
     const folders: string[] = []
-    for (const item of e.dataTransfer.items) {
+    for (const item of dropped.items) {
       const file = item.kind === 'file' ? item.getAsFile() : null
       if (!file) continue
       if (item.webkitGetAsEntry()?.isDirectory) folders.push(api.pathForFile(file))
@@ -706,6 +719,35 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     // One folder opens the picker; with several, their chips do.
     for (const path of folders) reportErrors(attachPath(path, to, { pick: folders.length === 1 }))
   }
+
+  // Files dropped anywhere in the window attach, not only on the composer (Liam's list): a
+  // picture dragged from Finder lands wherever the window is. A chat dragged in the sidebar isn't
+  // files, and the composer's own drop comes first.
+  const dropInWindow = useEffectEvent(dropFiles)
+  useEffect(() => {
+    const files = (e: globalThis.DragEvent): boolean => !e.defaultPrevented && !!e.dataTransfer?.types.includes('Files')
+    const over = (e: globalThis.DragEvent): void => {
+      if (!files(e)) return
+      e.preventDefault()
+      setDragging(true)
+    }
+    const leave = (e: globalThis.DragEvent): void => {
+      if (!e.relatedTarget) setDragging(false)
+    }
+    const drop = (e: globalThis.DragEvent): void => {
+      if (!files(e)) return
+      e.preventDefault()
+      dropInWindow(e.dataTransfer!)
+    }
+    window.addEventListener('dragover', over)
+    window.addEventListener('dragleave', leave)
+    window.addEventListener('drop', drop)
+    return () => {
+      window.removeEventListener('dragover', over)
+      window.removeEventListener('dragleave', leave)
+      window.removeEventListener('drop', drop)
+    }
+  }, [])
 
   return (
     <div

@@ -1,4 +1,4 @@
-import { DENSITY_NAMES, MESSAGE_FONT_NAMES } from './appearance'
+import { CLICK_AWAY_NAMES, DENSITY_NAMES, MESSAGE_FONT_NAMES } from './appearance'
 import { CLIPBOARD_CHIP, CLIPBOARD_CHIP_IDS } from './clipboard-chip'
 import { COMMANDS, GLOBAL_COMMANDS, WINDOW_OPENS_NAMES } from './commands'
 import { EDITOR_IDS, EDITORS } from './editors'
@@ -38,6 +38,8 @@ type ChoiceKey =
   | 'messageFont'
   | 'density'
   | 'windowOpens'
+  | 'clickAwaySmall'
+  | 'clickAwayExpanded'
   | 'cacheTtl'
   | 'newChatThinking'
   | 'clipboardChip'
@@ -170,6 +172,22 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     section: 'Appearance',
     words: ['position', 'cursor', 'centre', 'center', 'menu bar'],
     options: options(['cursor', 'last', 'centre', 'tray'] as const, (o) => WINDOW_OPENS_NAMES[o]),
+  },
+  {
+    kind: 'choice',
+    key: 'clickAwaySmall',
+    label: 'Small window, when you click away',
+    section: 'Appearance',
+    words: ['hide', 'close', 'blur', 'keep open', 'stay', 'behind', 'drag', 'click away'],
+    options: options(['keep', 'behind', 'hide'] as const, (c) => CLICK_AWAY_NAMES[c]),
+  },
+  {
+    kind: 'choice',
+    key: 'clickAwayExpanded',
+    label: 'Expanded window, when you click away',
+    section: 'Appearance',
+    words: ['hide', 'close', 'blur', 'keep open', 'stay', 'behind', 'drag', 'click away'],
+    options: options(['keep', 'behind', 'hide'] as const, (c) => CLICK_AWAY_NAMES[c]),
   },
   { kind: 'switch', key: 'wrapCode', label: 'Wrap long lines in code', section: 'Appearance', words: ['wrap'] },
   { kind: 'switch', key: 'localOnly', label: 'Local only', section: 'Privacy', words: ['offline'] },

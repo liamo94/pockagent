@@ -923,6 +923,30 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     It keeps 24 points clear of the screen's edges (`clamp` in `core/window/placement.ts`), so a
     cursor near one doesn't leave it flush against it. Coming back where it was keeps it exactly
     there.
+  - **Clicking away and dragging in** (Liam's list, 16 December 2026). What clicking into another
+    app does is set for the small window and the expanded one apart (Settings → Appearance,
+    `clickAwaySmall` and `clickAwayExpanded`, and in ⌘K): Stay on top (the default for both, so
+    you can open Finder and drag from it; Liam: "I need to be able to open Finder with pockagent
+    open, and then drag from Finder"), Go behind other windows (it stops floating until it has
+    focus again, as a normal window), or Hide, like Spotlight, as it always did before. Liam wanted
+    everyone to win: always hide, hide only the small window, or never. Esc, ⌘W, the shortcut and
+    paste back put it away whichever it is; the answer view always hides; pinning (now also ⌥⌘P)
+    keeps it on top until you unpin it, whatever these say. A first try hid the small window and
+    brought it back only for a drag: to Liam it just disappeared when he clicked Finder.
+    - **A drag brings it back** when it went behind or hid: a drag starting anywhere brings the
+      window back where it was, floating and without the keyboard, to drop on, and a click away
+      that starts a drag keeps it. Dropped on the window, it comes forward with the keyboard;
+      dropped anywhere else or cancelled, it goes back as clicking away says. Files dropped
+      anywhere in the window attach, not only on the composer. This replaces a drop on the menu bar
+      icon, which Liam's list first had.
+    - **Any drag counts.** The helper's `drag-watch` runs while pockagent does, reading the left
+      mouse button and the drag pasteboard's change count (a drag writes to it as it starts, from
+      any app) every 100 ms with the button up and every 30 ms with it down. What a drag carries
+      can't be read from another process (macOS keeps the drag pasteboard's contents for where it's
+      dropped: its types read as empty), so a text or tab drag brings the window too.
+    - `core/window/click-away.ts` decides: a click hides as the button comes up, losing focus with
+      no button down (⌘Tab) after 150 ms, and a drop is looked at 250 ms after the button comes up.
+      Without the helper it hides at once, as before.
   - **Where a shortcut opens it is a setting** (12.17, Liam's choices, all as recommended):
     Settings → Appearance → Window opens, or "Window opens: …" in ⌘K. At the cursor (the
     default, as before), Where you left it, Centred on the screen you're on, or Under the menu bar
@@ -952,8 +976,8 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     everyday use, so there's no watcher for it.
   - It floats above other windows and takes the keyboard without making pockagent the active app, like
     Spotlight. (Recent macOS won't let an app force itself to the front, so a normal window opened behind.)
-  - A pin button stops it hiding when you click elsewhere. It stays pinned until you unpin it,
-    across quitting: it's saved in `state.json` with the window sizes.
+  - A pin button (or ⌥⌘P) keeps it open and on top when you click elsewhere. It stays pinned until
+    you unpin it, across quitting: it's saved in `state.json` with the window sizes.
   - **It opens like Spotlight** (12.12, Liam's choices, all as recommended). Opening, it fades in
     while its content grows from 96% in 150 ms, easing out; hiding, it fades out while the content
     shrinks to 98% in 100 ms. Electron can't scale a window, so main fades the window itself, its

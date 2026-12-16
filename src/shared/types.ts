@@ -1139,7 +1139,7 @@ export interface SearchResult {
   archived: boolean
 }
 
-export type { Appearance, Settings, Theme, WindowOpens } from './settings'
+export type { Appearance, ClickAwayChoice, Settings, Theme, WindowOpens } from './settings'
 import type { SkillLink } from './skills'
 export type { ChatStatus, RetryNote } from './chat-status'
 
