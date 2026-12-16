@@ -779,4 +779,4 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   red caret, and ‹ › are always in the header. #303
 - **12.31 The quick answer goes on:** once it answers, start typing and ↩ asks a follow-up in the
   same chat, its answer under the last; questions are small lines above their answers; the model
-  stays a menu, for the follow-up; the answer fades under the bar as it scrolls. #PR
+  stays a menu, for the follow-up; the answer fades under the bar as it scrolls. #304
