@@ -773,4 +773,4 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   tokens as its headline when nothing is priced. #301
 - **12.29 Settings with a point of view:** a coloured tile and a line on each page, Connected first
   on Providers, menus and fields in one column, skills a line each by where they come from, New
-  persona… and an MCP empty row where there was nothing, and 3:1 edges on the Set… boxes. #PR
+  persona… and an MCP empty row where there was nothing, and 3:1 edges on the Set… boxes. #302
