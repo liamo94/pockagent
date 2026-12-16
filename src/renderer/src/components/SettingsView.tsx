@@ -207,6 +207,38 @@ function CommandFolders() {
  * pinned ones (11.1). A shorter time that would erase chats now says how many and asks first, since
  * they can't come back.
  */
+/** What clicking into another app does to the small or the expanded window (Liam's list). */
+function ClickAwayRow({
+  label,
+  hint,
+  value,
+  onChange,
+}: {
+  label: string
+  hint: string
+  value: ClickAwayChoice
+  onChange: (value: ClickAwayChoice) => void
+}) {
+  return (
+    <Row label={label} hint={hint}>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <MenuButton>{CLICK_AWAY_NAMES[value]}</MenuButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuRadioGroup value={value} onValueChange={(next) => onChange(next as ClickAwayChoice)}>
+            {Object.entries(CLICK_AWAY_NAMES).map(([id, name]) => (
+              <DropdownMenuRadioItem key={id} value={id}>
+                {name}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </Row>
+  )
+}
+
 function KeepChatsRow({ keep, onChange }: { keep: KeepChats; onChange: (keep: KeepChats) => void }) {
   const [asking, setAsking] = useState<{ keep: KeepChats; count: number } | null>(null)
   const pick = async (next: KeepChats): Promise<void> => {
@@ -872,28 +904,18 @@ export function SettingsView() {
             </DropdownMenuContent>
           </DropdownMenu>
         </Row>
-        <Row
-          label="When you click away"
-          hint="Into another app. Esc or the shortcut always hides it; hidden, a drag brings it back"
-        >
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <MenuButton>{CLICK_AWAY_NAMES[settings.clickAway]}</MenuButton>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuRadioGroup
-                value={settings.clickAway}
-                onValueChange={(clickAway) => update({ clickAway: clickAway as ClickAwayChoice })}
-              >
-                {Object.entries(CLICK_AWAY_NAMES).map(([id, name]) => (
-                  <DropdownMenuRadioItem key={id} value={id}>
-                    {name}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </Row>
+        <ClickAwayRow
+          label="Small window, when you click away"
+          hint="Into another app. Behind or hidden, a drag brings it back"
+          value={settings.clickAwaySmall}
+          onChange={(clickAwaySmall) => update({ clickAwaySmall })}
+        />
+        <ClickAwayRow
+          label="Expanded window, when you click away"
+          hint="Pinning keeps either on top; Esc or the shortcut hides it"
+          value={settings.clickAwayExpanded}
+          onChange={(clickAwayExpanded) => update({ clickAwayExpanded })}
+        />
         <Row label="Wrap long lines in code" hint="Or press Wrap on any code block that scrolls sideways">
           <Switch checked={settings.wrapCode} onCheckedChange={(wrapCode) => update({ wrapCode })} />
         </Row>

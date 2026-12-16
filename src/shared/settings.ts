@@ -148,10 +148,13 @@ export const settingsSchema = z
      */
     windowOpens: z.enum(['cursor', 'last', 'centre', 'tray']).default('cursor').catch('cursor'),
     /**
-     * What clicking into another app does (Liam's list): nothing, so it stays on screen while you
-     * use Finder, or hide it, like Spotlight. Hidden, a drag brings it back to drop on.
+     * What clicking into another app does to the small window and to the expanded one, each its own
+     * (Liam's list): stay on top, so you can use Finder and drag from it; go behind other windows,
+     * as a normal window does; or hide, like Spotlight. Behind or hidden, a drag brings it back to
+     * drop on. Pinning keeps it on top whatever these say; the answer view always hides.
      */
-    clickAway: z.enum(['keep', 'hide']).default('keep').catch('keep'),
+    clickAwaySmall: z.enum(['keep', 'behind', 'hide']).default('keep').catch('keep'),
+    clickAwayExpanded: z.enum(['keep', 'behind', 'hide']).default('keep').catch('keep'),
     /** Every text size, in % of the usual (12.18): ⌘+, ⌘− and ⌘0, and Settings → Appearance. */
     textSize: z.number().int().min(90).max(140).default(100).catch(100),
     /** The font messages and the composer are set in (12.18). The UI stays SF Pro; code stays SF Mono. */
@@ -317,7 +320,7 @@ export const settingsSchema = z
 export type Settings = z.output<typeof settingsSchema>
 export type Appearance = Settings['appearance']
 export type WindowOpens = Settings['windowOpens']
-export type ClickAwayChoice = Settings['clickAway']
+export type ClickAwayChoice = Settings['clickAwaySmall']
 export type Theme = Settings['theme']
 
 /** Reads settings from anything (a parsed file, a patch merged over the current settings). */

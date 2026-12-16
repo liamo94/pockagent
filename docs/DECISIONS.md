@@ -923,19 +923,22 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     It keeps 24 points clear of the screen's edges (`clamp` in `core/window/placement.ts`), so a
     cursor near one doesn't leave it flush against it. Coming back where it was keeps it exactly
     there.
-  - **Clicking away and dragging in** (Liam's list, 16 December 2026). Clicking into another app
-    leaves the window where it is, floating above other windows, so you can open Finder and drag
-    from it (Liam: "I need to be able to open Finder with pockagent open, and then drag from
-    Finder"). Esc, ⌘W, the shortcut and paste back put it away; the answer view still hides.
-    Settings → Appearance → When you click away (`clickAway`) offers Hide, the way it was, like
-    Spotlight; pinning (now also ⌥⌘P) keeps it even then. A first try hid the small window and
-    left the expanded one behind other windows, bringing either back for a drag: to Liam it just
-    disappeared when he clicked Finder.
-    - **A drag brings it back** when Hide is on: a drag starting anywhere brings the window back
-      where it was, floating and without the keyboard, to drop on, and a click away that starts a
-      drag keeps it. Dropped on the window, it comes forward with the keyboard; dropped anywhere
-      else or cancelled, it hides again. Files dropped anywhere in the window attach, not only on
-      the composer. This replaces a drop on the menu bar icon, which Liam's list first had.
+  - **Clicking away and dragging in** (Liam's list, 16 December 2026). What clicking into another
+    app does is set for the small window and the expanded one apart (Settings → Appearance,
+    `clickAwaySmall` and `clickAwayExpanded`, and in ⌘K): Stay on top (the default for both, so
+    you can open Finder and drag from it; Liam: "I need to be able to open Finder with pockagent
+    open, and then drag from Finder"), Go behind other windows (it stops floating until it has
+    focus again, as a normal window), or Hide, like Spotlight, as it always did before. Liam wanted
+    everyone to win: always hide, hide only the small window, or never. Esc, ⌘W, the shortcut and
+    paste back put it away whichever it is; the answer view always hides; pinning (now also ⌥⌘P)
+    keeps it on top until you unpin it, whatever these say. A first try hid the small window and
+    brought it back only for a drag: to Liam it just disappeared when he clicked Finder.
+    - **A drag brings it back** when it went behind or hid: a drag starting anywhere brings the
+      window back where it was, floating and without the keyboard, to drop on, and a click away
+      that starts a drag keeps it. Dropped on the window, it comes forward with the keyboard;
+      dropped anywhere else or cancelled, it goes back as clicking away says. Files dropped
+      anywhere in the window attach, not only on the composer. This replaces a drop on the menu bar
+      icon, which Liam's list first had.
     - **Any drag counts.** The helper's `drag-watch` runs while pockagent does, reading the left
       mouse button and the drag pasteboard's change count (a drag writes to it as it starts, from
       any app) every 100 ms with the button up and every 30 ms with it down. What a drag carries

@@ -20,4 +20,8 @@ export type Density = 'comfortable' | 'compact'
 export const DENSITY_NAMES: Record<Density, string> = { comfortable: 'Comfortable', compact: 'Compact' }
 
 /** What clicking into another app does to the window (Liam's list). */
-export const CLICK_AWAY_NAMES: Record<'keep' | 'hide', string> = { keep: 'Stay open', hide: 'Hide' }
+export const CLICK_AWAY_NAMES: Record<'keep' | 'behind' | 'hide', string> = {
+  keep: 'Stay on top',
+  behind: 'Go behind',
+  hide: 'Hide',
+}

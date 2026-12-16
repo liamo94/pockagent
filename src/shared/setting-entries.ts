@@ -38,7 +38,8 @@ type ChoiceKey =
   | 'messageFont'
   | 'density'
   | 'windowOpens'
-  | 'clickAway'
+  | 'clickAwaySmall'
+  | 'clickAwayExpanded'
   | 'cacheTtl'
   | 'newChatThinking'
   | 'clipboardChip'
@@ -174,11 +175,19 @@ export const SETTING_ENTRIES: SettingEntry[] = [
   },
   {
     kind: 'choice',
-    key: 'clickAway',
-    label: 'When you click away',
+    key: 'clickAwaySmall',
+    label: 'Small window, when you click away',
     section: 'Appearance',
-    words: ['hide', 'close', 'blur', 'keep open', 'stay', 'drag'],
-    options: options(['keep', 'hide'] as const, (c) => CLICK_AWAY_NAMES[c]),
+    words: ['hide', 'close', 'blur', 'keep open', 'stay', 'behind', 'drag', 'click away'],
+    options: options(['keep', 'behind', 'hide'] as const, (c) => CLICK_AWAY_NAMES[c]),
+  },
+  {
+    kind: 'choice',
+    key: 'clickAwayExpanded',
+    label: 'Expanded window, when you click away',
+    section: 'Appearance',
+    words: ['hide', 'close', 'blur', 'keep open', 'stay', 'behind', 'drag', 'click away'],
+    options: options(['keep', 'behind', 'hide'] as const, (c) => CLICK_AWAY_NAMES[c]),
   },
   { kind: 'switch', key: 'wrapCode', label: 'Wrap long lines in code', section: 'Appearance', words: ['wrap'] },
   { kind: 'switch', key: 'localOnly', label: 'Local only', section: 'Privacy', words: ['offline'] },
