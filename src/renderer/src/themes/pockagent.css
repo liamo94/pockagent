@@ -17,7 +17,7 @@
   --on-brand: #ffffff;
   --brand-text: var(--brand);
   /* Something that went well: a diff's added lines, a server that's running. */
-  --success: #1d7f4e;
+  --success: #18764a;
   /* Links in replies: the text colour, with a red underline, since red text reads as an error. */
   --link: var(--foreground);
 

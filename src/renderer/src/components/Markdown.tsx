@@ -103,11 +103,14 @@ function textOf(node: ReactNode): string {
 export function CopyButton({
   text,
   label = 'Copy',
+  name,
   iconOnly,
   bordered,
 }: {
   text: string | (() => string)
   label?: string
+  /** What VoiceOver calls it, where "Copy" alone wouldn't say what it copies (12.32). */
+  name?: string
   iconOnly?: boolean
   /** Bordered, beside other bordered buttons (the inspector's Replay…, 12.21). */
   bordered?: boolean
@@ -117,7 +120,7 @@ export function CopyButton({
     <Button
       variant={bordered ? 'outline' : 'quiet'}
       size={bordered ? 'xs' : iconOnly ? 'icon-action' : 'action'}
-      aria-label={iconOnly ? label : undefined}
+      aria-label={name ?? (iconOnly ? label : undefined)}
       title={iconOnly ? label : undefined}
       onClick={() => {
         void navigator.clipboard.writeText(typeof text === 'function' ? text() : text)
@@ -266,11 +269,13 @@ function CodeFrame({
               <WrapTextIcon className="size-3.5" />
             </Button>
           )}
-          <CopyButton text={text} />
+          {/* Named for what they act on (12.32): a reply's own Copy and Paste are just below. */}
+          <CopyButton text={text} name="Copy the code" />
           {actions}
           {!streaming && (
             <Button
               title="Paste this code into the app you came from"
+              aria-label="Paste the code"
               variant="quiet"
               size="action"
               onClick={() => pasteBack(text)}
@@ -706,10 +711,15 @@ function TableBlock({ node, children }: ComponentProps<'table'> & ExtraProps) {
           // paragraph or the reply's own buttons (12.11).
           className="flex h-6 items-center justify-end opacity-0 transition-opacity group-focus-within/table:opacity-100 group-hover/table:opacity-100 has-data-[state=open]:opacity-100"
         >
-          <CopyButton text={() => copies().markdown} />
+          <CopyButton text={() => copies().markdown} name="Copy the table" />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button title="More ways to copy" aria-label="More ways to copy" variant="quiet" size="icon-action">
+              <Button
+                title="More ways to copy"
+                aria-label="More ways to copy the table"
+                variant="quiet"
+                size="icon-action"
+              >
                 <ChevronDownIcon className="size-3" />
               </Button>
             </DropdownMenuTrigger>
@@ -724,6 +734,7 @@ function TableBlock({ node, children }: ComponentProps<'table'> & ExtraProps) {
           </DropdownMenu>
           <Button
             title="Paste this table into the app you came from"
+            aria-label="Paste the table"
             variant="quiet"
             size="action"
             onClick={() => pasteBack(copies().markdown)}
@@ -732,7 +743,12 @@ function TableBlock({ node, children }: ComponentProps<'table'> & ExtraProps) {
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button title="More ways to paste" aria-label="More ways to paste" variant="quiet" size="icon-action">
+              <Button
+                title="More ways to paste"
+                aria-label="More ways to paste the table"
+                variant="quiet"
+                size="icon-action"
+              >
                 <ChevronDownIcon className="size-3" />
               </Button>
             </DropdownMenuTrigger>

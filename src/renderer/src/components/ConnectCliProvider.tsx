@@ -38,6 +38,8 @@ export function ConnectCliProvider({
           variant={primary ? 'default' : 'outline'}
           className="ml-auto shrink-0"
           disabled={connecting}
+          // Which one, for VoiceOver, as Settings lists several Connect buttons (12.32).
+          aria-label={connecting ? `Connecting ${provider.name}…` : `Connect ${provider.name}`}
           onClick={() => startTransition(connect)}
         >
           {connecting && <Spinner />}

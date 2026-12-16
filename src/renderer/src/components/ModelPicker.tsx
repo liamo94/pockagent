@@ -78,7 +78,7 @@ function ToolIcons({ model }: { model: ModelInfo }) {
   const said = [
     searches ? 'Searches the web' : (searchWhy ?? 'Web search is off for it'),
     on.length > 0
-      ? `Uses ${on.map((g) => g.name.toLowerCase()).join(', ')}`
+      ? `Uses ${on.map((g) => inSentence(g.name)).join(', ')}`
       : usable.length === 0
         ? groupBlocked('code', provider, model)
         : 'No tools of ours: Settings → Tools turns some on',
@@ -91,6 +91,20 @@ function ToolIcons({ model }: { model: ModelInfo }) {
     </span>
   )
 }
+
+/** The tick on the one in use, which VoiceOver says too (12.32): a menu item has no checked state of its own. */
+function InUse() {
+  return (
+    <>
+      <CheckIcon aria-hidden className="size-3.5 shrink-0 text-brand" />
+      <span className="sr-only">, in use</span>
+    </>
+  )
+}
+
+/** A tool group's name inside a sentence: "memory", but "Mac tools" and "MCP servers" keep their capitals. */
+const inSentence = (name: string): string =>
+  /^(Mac\b|[A-Z]{2})/.test(name) ? name : name[0]!.toLowerCase() + name.slice(1)
 
 export function ModelRow({
   model,
@@ -129,7 +143,7 @@ export function ModelRow({
         {note && <TriangleAlertIcon aria-label={note} className="size-3 shrink-0 text-amber-600 dark:text-amber-400" />}
         <ToolIcons model={model} />
         {tier && <span className={cn('shrink-0 text-2xs', TIER_STYLE[tier])}>{tier}</span>}
-        {selected && <CheckIcon className="size-3.5 shrink-0 text-brand" />}
+        {selected && <InUse />}
       </div>
       {unlisted && <span className="text-2xs text-muted-foreground">Not in your list</span>}
       {model.about && <span className="line-clamp-2 text-2xs text-muted-foreground">{model.about}</span>}
@@ -171,7 +185,7 @@ export function PersonaRow({ persona, selected }: { persona: Persona | null; sel
     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
       <div className="flex items-center gap-2">
         <span className="flex-1 truncate">{persona?.name ?? 'None'}</span>
-        {selected && <CheckIcon className="size-3.5 shrink-0 text-brand" />}
+        {selected && <InUse />}
       </div>
       <span className="line-clamp-2 text-2xs text-muted-foreground">
         {persona ? personaSummary(persona, models) : 'Your custom instructions, and the chat’s model and level'}
@@ -224,7 +238,7 @@ export function ThinkingRow({ level, selected }: { level: ReasoningLevel; select
     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
       <div className="flex items-center gap-2">
         <span className="flex-1 truncate">{thinkingName(level)}</span>
-        {selected && <CheckIcon className="size-3.5 shrink-0 text-brand" />}
+        {selected && <InUse />}
       </div>
       <span className="text-2xs text-muted-foreground">{THINKING_ABOUT[level]}</span>
     </div>

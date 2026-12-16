@@ -4061,6 +4061,45 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     tokens used, and "Not billed per token" with why is its note.
   - **Screenshots:** `capture.mjs` takes the tool log in the small window too, its list and a run
     (`tool-log`, `tool-log-run`), 188 a round.
+- **Accessible, checked for real** (12.32, from the end-of-phase review, where no page scored above
+  7 on Accessible).
+  - **How it was checked:** Liam didn't run VoiceOver himself, so the check is what VoiceOver
+    reads: Chromium's accessibility tree (Playwright's `ariaSnapshot`) and the order Tab goes in,
+    on every page of the built app, small and expanded, from a scratch folder with Mock. VoiceOver
+    speaking it, and the system text size, still haven't been tried by a person.
+  - **Who said each message:** a heading VoiceOver reads before each one, "You said:" or "Mock
+    said:" (the model's name), so VO-⌘H goes message to message. Level 6, below a reply's own
+    headings, and hidden on screen. Your message's text now comes before its Copy, Edit and ⋯,
+    for VoiceOver and Tab, while they stay to its left on screen.
+  - **The sidebar opens from the keyboard:** a chat's title is a button (Return or Space opens it,
+    the open one is `aria-current`), where the row could only be clicked; the row shows its focus
+    ring. Archive and ⋯ say which chat they're for ("Archive “Trip to Lisbon”").
+  - **⌘K is named:** its field is "Commands" (cmdk's `label`), where VoiceOver said a bare "combo
+    box", and its hidden title and line are inside the dialog: outside it, every page had a
+    "Command Palette" heading and "Search for a command to run..." in it, open or not.
+  - **Settings' switches and menus say their row:** "Local only, switch" and "Keep chats, Forever",
+    where they were "switch" and "Forever". The row's group name (12.4) isn't read when Tab lands
+    inside it, so a Row hands its label's id down (`lib/row-label.ts`) to `Switch` and `MenuButton`.
+    Providers' Connect buttons say which provider ("Connect Ollama").
+  - **Smaller things:** the model in use is said ("Mock, in use") as well as ticked; a model's tools
+    keep their capitals in its line ("MCP servers", not "mcp servers"); the quick answer's buttons
+    are named before their keys ("Open as chat (↩)", not "↩ Open as chat"); a code block's and a
+    table's Copy and Paste say what they copy ("Copy the code"), apart from the reply's own; the
+    chat's title is the window's heading, not a button Tab couldn't reach.
+  - **Contrast, measured** in the built app from screenshot pixels, the translucent window laid over
+    white in light and black in dark, light and dark, small and expanded. The scorers' guesses:
+    the dashed Set… boxes pass (edge 3.4:1 light, 3.8:1 dark; the word 6.0 and 6.6), as do the
+    usage chart's bars (In 3.3 and 4.4, Out 4.8 and 4.9). The green "Your plan" was 5.0:1 on a
+    plain ⌘K row but 4.1:1 on the highlighted one; `--success` is a step darker in light
+    (#18764a), 4.7:1 there. The toast was 1.1:1 against the page in light, its edge too, and 1.5:1
+    in dark, so it read as part of the composer under it. A 3:1 edge alone made it a copy of the
+    composer, so toasts are dark in light mode, as a Mac's HUDs are (16:1), and a raised grey in
+    dark with a 3:1 edge (`--toast`, `--toast-foreground`, `--toast-border`). Undo takes the
+    inverse colours, Sonner's own.
+  - **The global shortcuts stay ⌃⌥** (Liam): it's VoiceOver's own modifier, so while it's on
+    ⌃⌥Space is VoiceOver's "press" and VO-Tab has to come first, and macOS uses ⌃⌥Space for the
+    next input source when there's more than one. Someone who uses VoiceOver changes the keys, in
+    the welcome's hotkey step or Settings → Shortcuts.
 - **Usage, the inspector and the tool log, again** (12.24, Liam's choices, all as recommended; from
   Review 2, still 5 to 7 in Review 4).
   - **One frame:** Settings, Usage, the inspector and the tool log have their way back as ← beside

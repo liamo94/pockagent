@@ -527,9 +527,10 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **The wait said out loud** (shipped, 12.27). "Waiting for Sonnet 5.5…" and "Thinking…"
   read once by VoiceOver through the same live region as a finished reply; the waiting line
   appears with its words in it, which VoiceOver often skips.
-- **Checked with VoiceOver** (Phase 12, 32, from the end-of-phase review). Liam goes through the
-  welcome, a chat, ⌘K and Settings with VoiceOver on, and contrast is measured where the scorers
-  could only guess.
+- **Checked for VoiceOver** (shipped, 12.32). Every message says who wrote it, the sidebar opens
+  a chat from the keyboard, ⌘K's field and Settings' switches and menus have names, and the
+  contrast the scorers guessed at is measured: toasts are dark in light mode and edged in dark, and
+  "Your plan" passes on a highlighted row. VoiceOver itself hasn't been run by a person yet.
 - **Reduce Motion and Increase Contrast** (Ongoing). Respect the macOS settings for the typing dots,
   fades and borders.
 - **Font size** (Ongoing). Also follow the system text size.

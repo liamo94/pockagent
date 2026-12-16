@@ -780,3 +780,7 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
 - **12.31 The quick answer goes on:** once it answers, start typing and ↩ asks a follow-up in the
   same chat, its answer under the last; questions are small lines above their answers; the model
   stays a menu, for the follow-up; the answer fades under the bar as it scrolls. #304
+- **12.32 Accessible, checked for real:** through the accessibility tree rather than with VoiceOver
+  on: each message says who wrote it, the sidebar opens a chat from the keyboard, ⌘K's field and
+  Settings' switches and menus are named; contrast measured, with dark toasts in light mode, edged
+  ones in dark, and a darker "Your plan" green. #305

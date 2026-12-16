@@ -95,6 +95,22 @@
 }
 
 /*
+ * Toasts (12.32): dark in light mode, as a Mac's HUDs are, and a raised grey in dark mode with an
+ * edge 3:1 against the page. A white toast with a hairline was 1.1:1 against the page, and 1.5:1 in
+ * dark, so it read as part of the composer under it; Sonner's Undo takes the inverse colours.
+ */
+[data-theme] {
+  --toast: var(--foreground);
+  --toast-foreground: var(--popover);
+  --toast-border: transparent;
+}
+[data-theme].dark {
+  --toast: var(--pressed);
+  --toast-foreground: var(--foreground);
+  --toast-border: rgb(255 255 255 / 0.25);
+}
+
+/*
  * Increase Contrast (System Settings → Accessibility → Display, 12.11): borders and fields you can
  * see, secondary text nearer the main text, and a solid focus ring, in every theme. After the
  * themes, so these win at the same specificity.

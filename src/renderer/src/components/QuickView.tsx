@@ -311,6 +311,7 @@ function QuickAsk({ shot }: { shot?: string }) {
             <button
               type="button"
               className="hover:text-foreground"
+              aria-label="Open in the window (⌘O)"
               onClick={() => reportErrors(openQuickShot(question))}
             >
               <kbd className="font-sans">⌘O</kbd> Open in the window
@@ -704,6 +705,8 @@ function QuickAnswer() {
               key={label}
               type="button"
               className="flex items-center gap-1.5 rounded-md px-1.5 py-1 hover:bg-muted hover:text-foreground active:bg-pressed"
+              // Its name first and its keys after, as the header's buttons say them (12.32).
+              aria-label={`${label} (${keys})`}
               onClick={run}
             >
               <kbd className="rounded-sm border bg-muted px-1 font-sans text-2xs">{keys}</kbd> {label}
