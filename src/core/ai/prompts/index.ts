@@ -4,6 +4,7 @@
  */
 import compacted from './compacted.md?raw'
 import continueReply from './continue.md?raw'
+import carryOn from './carry-on.md?raw'
 import describeImage from './describe-image.md?raw'
 import explain from './explain.md?raw'
 import fixGrammar from './fix-grammar.md?raw'
@@ -35,6 +36,8 @@ export const PROMPTS = {
   title: title.trim(),
   /** Sent after a reply that hit the output limit, as if you'd asked it to go on. */
   continue: continueReply.trim(),
+  /** Continue's, for a reply the Mac's sleep cut off (12.26) rather than the output limit. */
+  carryOn: carryOn.trim(),
   /** Sent to a small, cheap model with a run of messages, to sum them up. */
   summary: summary.trim(),
   /**

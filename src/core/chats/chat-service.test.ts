@@ -835,6 +835,27 @@ describe('ChatService', () => {
     expect(service.getStatuses()).toEqual({})
   })
 
+  it('stops a reply cleanly when the Mac sleeps, and carries it on when it wakes (12.26)', async () => {
+    let calls = 0
+    const doStream = async (options: { abortSignal?: AbortSignal }) =>
+      // The first call hangs until sleep stops it; the carry-on finishes.
+      calls++ === 0 ? streamOf(['Half a '], { hang: true })(options) : streamOf(['sentence.'])(options)
+    const chatModel = new MockLanguageModelV4({ doStream })
+    const { store, service } = setup(chatModel)
+    const chat = await store.createChat(model)
+    await service.send(chat.id, 'hi', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(true))
+    await new Promise((r) => setTimeout(r, 20))
+    await service.sleep()
+    expect(await lastMessage(store, chat.id)).toMatchObject({ status: 'stopped', finishReason: 'slept' })
+    await service.wake()
+    await vi.waitFor(async () => expect((await lastMessage(store, chat.id)).status).toBe('complete'))
+    expect(messageText(await lastMessage(store, chat.id))).toBe('Half a sentence.')
+    // Told the connection broke, not that it hit its limit.
+    const asked = chatModel.doStreamCalls[1]!.prompt.at(-1)!
+    expect(JSON.stringify(asked.content)).toContain('the connection broke')
+  })
+
   it('estimates the usage of a reply that broke off, since the provider charged but never counted it', async () => {
     const dropped = Object.assign(new Error('terminated'), { name: 'TypeError' })
     const { store, service } = setup(
@@ -1119,6 +1140,9 @@ describe('ChatService', () => {
       expect(onNeedsYou).toHaveBeenCalledWith(chat.id, 'lookup')
       const waiting = (await service.listMessages(chat.id)).at(-1)!.parts.find((p) => p.type === 'tool')
       expect(waiting).toMatchObject({ state: 'awaiting-approval' })
+      // The Mac sleeping leaves it waiting for you (12.26): nothing's on the wire.
+      await service.sleep()
+      expect(service.isRunning(chat.id)).toBe(true)
 
       await approvals.answer(chat.id, 'call-1', { allow: 'chat' })
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))

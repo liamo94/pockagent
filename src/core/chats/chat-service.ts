@@ -370,6 +370,43 @@ export class ChatService {
     emit({ type: 'messages-changed', chatId })
   }
 
+  /** Chats whose reply the Mac's sleep stopped (12.26), to carry on when it wakes. */
+  private slept: string[] = []
+
+  /**
+   * The Mac is going to sleep (12.26): stops the replies that are streaming, cleanly, before the
+   * connection drops under them, to carry on when it wakes. A tool waiting for your yes waits on.
+   */
+  async sleep(): Promise<void> {
+    this.slept = [...new Set([...this.slept, ...(await this.runner.stopForSleep())])]
+  }
+
+  /** The Mac is awake and back online (12.26): carries on each reply its sleep stopped, by itself. */
+  async wake(): Promise<void> {
+    const chats = this.slept
+    this.slept = []
+    for (const chatId of chats) await this.carryOn(chatId).catch(() => {})
+  }
+
+  /**
+   * Carries on a reply the Mac's sleep stopped: from its finished tool calls (9.2's way, so none runs
+   * twice), from the text it wrote (as Continue does), or, with neither, from the start.
+   */
+  private async carryOn(chatId: string): Promise<void> {
+    if (this.runner.isRunning(chatId)) return
+    const { store, emit } = this.deps
+    const last = (await store.listMessages(chatId)).at(-1)
+    if (last?.role !== 'assistant') return
+    // A Continue that sleep stopped is cut off again, as it was: Continue once more.
+    if (last.status === 'complete' && last.finishReason === 'length') return this.continueReply(chatId)
+    if (last.status !== 'stopped' || last.finishReason !== 'slept') return
+    if (finishedTools(last.parts).length > 0) return void this.runner.start(chatId, { resuming: last })
+    if (messageText(last).trim()) return void this.runner.start(chatId, { continuing: last })
+    await store.deleteMessagesFrom(chatId, last.id)
+    emit({ type: 'messages-changed', chatId })
+    this.runner.start(chatId)
+  }
+
   /** Asks the model to carry on with a reply that hit its output limit, adding to the same reply. */
   async continueReply(chatId: string): Promise<void> {
     if (this.runner.isRunning(chatId)) return

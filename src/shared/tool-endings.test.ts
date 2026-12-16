@@ -29,3 +29,12 @@ describe('whyNotRun', () => {
     expect(whyNotRun('queued', null)).toBeNull()
   })
 })
+
+describe('a reply the Mac’s sleep stopped (12.26)', () => {
+  it('says so', () => {
+    expect(replyEnding({ status: 'stopped', finishReason: 'slept' })).toBe('slept')
+    expect(whyNotRun('running', 'slept')).toBe(
+      'It was running when your Mac went to sleep, so it may have done only part of its work.',
+    )
+  })
+})

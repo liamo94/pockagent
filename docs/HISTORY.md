@@ -756,3 +756,6 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
 - **12.25b Words as you speak, and bring your own dictation:** this Mac and OpenAI write what you
   say as you say it; ElevenLabs, Deepgram, Groq or your own server on their own keys; or your own
   dictation app, ⌘⇧D starting macOS Dictation. #298
+- **12.26 When the Mac sleeps:** a streaming reply stops cleanly as the Mac goes to sleep and
+  carries on by itself once it's awake and online; a tool's card waits on, and queued messages
+  wait for it. #299

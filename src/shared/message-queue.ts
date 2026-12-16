@@ -27,6 +27,15 @@ export const joinDrafts = <A>(first: QueuedDraft<A>, second: QueuedDraft<A>): Qu
  * instead. A reply still marked streaming when the chat is free broke off, so it counts as failed.
  * A reply that ended before you queued (you queued during a Compact) doesn't count.
  */
+/**
+ * Whether the chat's last reply was stopped by the Mac's sleep (12.26) and will carry on by itself:
+ * a message queued behind it waits for that, rather than going now or coming back.
+ */
+export function waitsForWake(messages: Message[]): boolean {
+  const last = messages.at(-1)
+  return last?.role === 'assistant' && last.status === 'stopped' && last.finishReason === 'slept'
+}
+
 export function sendsQueued(messages: Message[], queuedAt: number): boolean {
   const last = messages.at(-1)
   const unfinished: Message['status'][] = ['stopped', 'error', 'streaming']

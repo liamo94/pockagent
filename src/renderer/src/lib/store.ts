@@ -57,7 +57,7 @@ import { rememberedFact } from '@shared/memory'
 import { pinName } from '@shared/pins'
 import { pickModelForProvider } from '@shared/default-model'
 import { stepSelection } from '@shared/message-actions'
-import { joinDrafts, sendsQueued } from '@shared/message-queue'
+import { joinDrafts, sendsQueued, waitsForWake } from '@shared/message-queue'
 import { replyFormat } from '@shared/structured'
 import { applyDelta, messageText } from '@shared/message-parts'
 import { Batcher } from '@shared/batcher'
@@ -790,6 +790,8 @@ export const useStore = create<StoreState>()((set, get) => {
   const releaseQueued = (chatId: string): void => {
     const queued = takeQueued(chatId)
     if (!queued) return
+    // Stopped by sleep (12.26), it carries on when the Mac wakes: the message waits for that.
+    if (waitsForWake(get().messages[chatId] ?? [])) return set((s) => ({ queued: { ...s.queued, [chatId]: queued } }))
     if (!sendsQueued(get().messages[chatId] ?? [], queued.at)) {
       handBack(chatId, queued)
       const title = get().chats.find((c) => c.id === chatId)?.title

@@ -4059,6 +4059,17 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **Tried live** with a WAV in place of the microphone (Chromium's fake capture needs the audio
     service in the main process: `--disable-features=AudioServiceOutOfProcess,AudioServiceSandbox`):
     this Mac and OpenAI's live words, and OpenAI's voice (one call each, Liam's OK).
+- **When the Mac sleeps** (12.26, Liam's choices: carry on by itself, over offering Continue).
+  - **On `suspend`,** streaming replies stop cleanly, saved with `finishReason: 'slept'`; one waiting
+    for your yes (a tool's card, a sign-in) waits on.
+  - **On `resume`,** once online, each carries on by itself: from finished tool calls (the 9.2
+    resume), from its text (Continue, with `carry-on.md`), or from the start. A background task is a
+    reply like any other, so it carries on too, and its notification comes when it finishes.
+    Queued messages wait for the carried-on reply (`waitsForWake`).
+  - **Tried:** in tests, and in the built app by emitting `suspend` and `resume` (Mock's slow reply
+    stopped at 15 words, carried on to its 100). The real `pmset sleepnow` with Mock, Claude Code
+    and Codex didn't sleep the Mac (a `caffeinate` assertion was held; only the display went off),
+    and Playwright's link dropped with it; Liam is to try a real sleep in `pnpm dev`.
 - **The rest, swept** (12.11b).
   - **⌘K:** its list always takes the full width (sized to its rows, the small window's
     highlight stopped halfway and its scrollbar sat mid-palette); it has the menus' surface, a

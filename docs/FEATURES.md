@@ -220,8 +220,8 @@ code (closing fences, ↩ and Tab inside a code block).
 - **How long a reply has run** (shipped, 12.19b). A running chat's row shows the time so far,
   beside the spinner, and so does ⌘K's Running chats.
 - **Each chat keeps its scroll position** (shipped, 12.19b), until pockagent quits.
-- **Replies across sleep** (Phase 12, from Liam's list). A reply running when the Mac sleeps says
-  so on waking and offers to go on, rather than failing with a network error.
+- **Replies across sleep** (shipped, 12.26). A reply running when the Mac sleeps stops cleanly and
+  carries on by itself when it wakes, rather than failing with a network error.
   _Idea: a streamed reply is one long HTTP response. When the connection drops, the provider
   doesn't keep the rest for you: going on means a new request, which reads the whole chat again
   and is billed again. A harness keeps its session on disk, so it can resume from its last step._

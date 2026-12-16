@@ -901,8 +901,14 @@ function AssistantMessage({
   // The composer already shows the chat's model; only name one that differs.
   const maybeNotes: (Note | false | null | undefined)[] = [
     message.status === 'stopped' && {
-      text: 'Stopped',
-      hint: message.finishReason === 'interrupted' ? 'pockagent quit while it was replying' : undefined,
+      // Stopped by sleep (12.26), it carries on when the Mac wakes; shown only until it does.
+      text: message.finishReason === 'slept' ? 'Stopped when your Mac slept' : 'Stopped',
+      hint:
+        message.finishReason === 'interrupted'
+          ? 'pockagent quit while it was replying'
+          : message.finishReason === 'slept'
+            ? 'It carries on by itself once your Mac is awake and online'
+            : undefined,
     },
     ending && { text: ending.label, hint: ending.hint, warn: true },
     message.model &&

@@ -864,7 +864,13 @@ export type RequestSummary = Omit<RecordedRequest, 'call' | 'body' | 'events'>
  * Why the model stopped writing, in the AI SDK's words. 'stop' is a normal ending; 'length'
  * means it hit its output token limit mid-reply. See docs/concepts/streaming.md.
  */
-export type FinishReason = 'stop' | 'length' | 'content-filter' | 'tool-calls' | 'error' | 'interrupted' | 'other'
+/**
+ * How a reply ended. Ours as well as the providers': 'interrupted' when pockagent quit while it
+ * streamed (12.23), 'slept' when the Mac went to sleep, which stops it first and carries it on
+ * after (12.26).
+ */
+export type FinishReason =
+  'stop' | 'length' | 'content-filter' | 'tool-calls' | 'error' | 'interrupted' | 'slept' | 'other'
 
 /** A button next to a failed reply's error, for the step most likely to fix it. */
 export type ErrorAction =

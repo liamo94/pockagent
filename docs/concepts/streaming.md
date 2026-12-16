@@ -144,3 +144,19 @@ Some providers offer another way, called **prefill**: end the request with the h
 assistant message itself, and the model carries on writing it, with no extra user message.
 Anthropic supports it on some models, but not with extended thinking; OpenAI's APIs don't. Asking
 in words works everywhere, at the cost of trusting the model to pick up the thread cleanly.
+
+## When the Mac sleeps (12.26)
+
+A streamed reply is one long HTTP response, and sleep cuts it: the Wi-Fi goes, the connection
+drops, and the provider doesn't keep the rest for you. Left alone, the reply would fail with a
+network error halfway. So pockagent listens for macOS saying it's about to sleep (Electron's
+`powerMonitor` `suspend`) and stops each streaming reply first, the way Stop does: it keeps what it
+wrote and its finished tool calls, and saves it as stopped by sleep (`finishReason: 'slept'`). A
+reply waiting for your yes on a tool's card is left waiting, since nothing is on the wire.
+
+When the Mac wakes (`resume`) and is back online (`net.isOnline()`, then a moment more), each one
+carries on by itself (`ChatService.wake`): from its finished tool calls, as Retry does (9.2), so none
+runs twice; from its text, as Continue does, with `carry-on.md`, which says the connection broke
+rather than that the output limit was hit; or, if it had written nothing, from the start. Going on is
+a new request that reads the whole chat again, so it's billed again; the prompt cache usually makes
+the repeated start cheap. A message queued behind it waits for the carried-on reply.

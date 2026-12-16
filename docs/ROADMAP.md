@@ -393,7 +393,11 @@ checked it live), and fresh scorers vary by a point either way.
       Decide what OpenAI as the transcriber does (its realtime transcription, or the words at the
       end as now). Concept page: transcription, and what streaming speech recognition is in
       LEARNING-LOG.
-26. **When the Mac sleeps** (from Liam's list). Nothing handles it now: only the background-task
+26. **When the Mac sleeps** (from Liam's list). Done (12.26): a streaming reply stops cleanly as the
+    Mac sleeps and carries on by itself once it's awake and online; a tool's card waits on, and
+    queued messages wait for it. Left: a real sleep with Claude Code and Codex mid-reply (the
+    test's `pmset sleepnow` didn't sleep the Mac). As first written: Nothing handles it now: only
+    the background-task
     scheduler hears the Mac wake (`powerMonitor` in `main/index.ts`). A reply streaming when you
     close the lid loses its connection and, as far as the code says, fails with an error, with
     Retry keeping its finished tool calls (9.2). What Claude Code and Codex do is untested. Try it
