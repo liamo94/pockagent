@@ -1028,6 +1028,14 @@ describe('SqliteChatStore', () => {
     await store.recoverInterrupted()
     expect((await store.listMessages(chat.id))[0]).toMatchObject({ status: 'stopped', finishReason: 'interrupted' })
   })
+
+  it('marks a reply the Mac’s sleep stopped as interrupted, since nothing will carry it on now', async () => {
+    const chat = await store.createChat(model)
+    const half = await store.addMessage({ chatId: chat.id, role: 'assistant', parts: textParts('half'), status: 'streaming' })
+    await store.updateMessage(half.id, { status: 'stopped', finishReason: 'slept' })
+    await store.recoverInterrupted()
+    expect((await store.listMessages(chat.id))[0]).toMatchObject({ status: 'stopped', finishReason: 'interrupted' })
+  })
 })
 
 describe('migrations', () => {

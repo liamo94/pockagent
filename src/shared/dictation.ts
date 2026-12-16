@@ -25,10 +25,10 @@ export const TRANSCRIBERS: Record<
   }
 > = {
   mac: { name: 'This Mac', about: 'Free and private, the words as you speak', live: true },
-  openai: { name: 'OpenAI', about: 'gpt-transcribe, $0.0045 a minute, the words as you speak', live: true },
+  openai: { name: 'OpenAI', about: 'gpt-live-transcribe, $0.017 a minute, the words as you speak', live: true },
   elevenlabs: {
     name: 'ElevenLabs',
-    about: 'Scribe, about $0.40 an hour; the words when you stop',
+    about: 'Scribe, about $0.20 an hour; the words when you stop',
     live: false,
     keyUrl: 'https://elevenlabs.io/app/settings/api-keys',
   },

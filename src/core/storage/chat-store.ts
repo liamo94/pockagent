@@ -358,7 +358,7 @@ export interface ChatStore {
    * image was removed meanwhile, so there's nothing to save it on.
    */
   setPromptAttachmentText(id: string, text: string): Promise<boolean>
-  /** Marks messages left 'streaming' by a crash or quit as stopped. */
+  /** Marks messages left 'streaming' by a crash or quit, or stopped by sleep (12.26), as interrupted. */
   recoverInterrupted(): Promise<void>
   /**
    * Removes for good whatever was deleted more than KEEP_DELETED_FOR ago, attachments included.

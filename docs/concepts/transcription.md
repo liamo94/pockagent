@@ -149,7 +149,8 @@ the two apart, what's `said` and the `tentative` rest.
 - **OpenAI:** `gpt-live-transcribe` over the Realtime API's WebSocket, through the AI SDK's
   `experimental_streamTranscribe`, which sends 24 kHz PCM and hands back deltas as the words come.
   It's a different model from `gpt-transcribe`, which only transcribes once the sound is committed
-  (when you stop), even over the same WebSocket.
+  (when you stop), even over the same WebSocket. Hearing as you speak costs more: $0.017 a minute
+  against `gpt-transcribe`'s $0.0045.
 
 A model that only hears the finished recording gets one go with all the context, so it can be a
 little more accurate; a streaming one trades that for showing you something at once. Whatever

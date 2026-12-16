@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { transcribe } from 'ai'
-import { serviceTranscription } from './transcription-services'
+import { fileNameFor, serviceTranscription } from './transcription-services'
 
 const wav = new Uint8Array([82, 73, 70, 70, 0, 0, 0, 0])
 const answering = (body: unknown, status = 200) =>
@@ -17,6 +17,20 @@ describe('transcription services you bring (12.25)', () => {
     expect((init!.headers as Record<string, string>).Authorization).toBe('Bearer gsk_1')
     expect((init!.body as FormData).get('model')).toBe('whisper-large-v3-turbo')
     expect(choice.price?.audioMinute).toBeCloseTo(0.04 / 60)
+  })
+
+  it('names the file by its type, since OpenAI-style servers go by the extension', async () => {
+    const fetch = answering({ text: 'Words.' })
+    const choice = serviceTranscription('groq', { key: 'gsk_1' }, fetch)!
+    await choice.model.doGenerate({ audio: wav, mediaType: 'audio/mp4' })
+    expect(((fetch.mock.calls[0]![1]!.body as FormData).get('file') as File).name).toBe('audio.m4a')
+    expect(['audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/webm;codecs=opus', 'audio/flac'].map(fileNameFor)).toEqual([
+      'audio.mp3',
+      'audio.wav',
+      'audio.wav',
+      'audio.webm',
+      'audio.flac',
+    ])
   })
 
   it('reaches your own server at its address, with no key needed', async () => {

@@ -69,11 +69,11 @@ export const openai: ApiKeyProvider = {
   // A reasoning summary, which the AI SDK asks for only with a level. Not at Off, which has none.
   showThinking: (params) =>
     params.reasoning === 'none' ? params : withProviderOptions(params, 'openai', { reasoningSummary: 'detailed' }),
-  // Words as you speak (12.25), over the Realtime API's WebSocket; priced as gpt-transcribe until
-  // OpenAI's price page says otherwise.
+  // Words as you speak (12.25), over the Realtime API's WebSocket: 1.7 cents a minute, nearly four
+  // times gpt-transcribe's (OpenAI's price page, checked 16 December 2026).
   liveTranscription: {
     modelId: LIVE_TRANSCRIPTION_MODEL,
-    price: TRANSCRIPTION_PRICE,
+    price: { input: 0, output: 0, audioMinute: 0.017 },
     model: (key) => createOpenAI({ apiKey: key }).transcription(LIVE_TRANSCRIPTION_MODEL),
   },
   // Reading replies aloud (12.25): about 1.5 cents a minute of speech, OpenAI says.

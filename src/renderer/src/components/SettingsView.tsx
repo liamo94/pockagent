@@ -1075,7 +1075,9 @@ function SettingsPages({ children }: { children: ReactNode }) {
           ))}
         </nav>
       )}
-      <div ref={scroller} className="flex-1 overflow-y-auto">
+      {/* Relative, so a row's hidden VoiceOver line (sr-only, absolute) is placed in here and not
+          against the window, which made the whole window scroll on Privacy. */}
+      <div ref={scroller} className="relative flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-xl flex-col gap-6 p-4">
           {!expanded && (
             <div className="flex items-center gap-2">

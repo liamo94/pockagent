@@ -23,6 +23,26 @@ export interface ServiceSignIn {
 const asBlob = (audio: Uint8Array | string, mediaType: string): Blob =>
   new Blob([Uint8Array.from(typeof audio === 'string' ? Buffer.from(audio, 'base64') : audio)], { type: mediaType })
 
+/** Extensions for audio types whose subtype isn't one. */
+const EXTENSIONS: Record<string, string> = {
+  'audio/mpeg': 'mp3',
+  'audio/mp4': 'm4a',
+  'audio/x-m4a': 'm4a',
+  'audio/x-wav': 'wav',
+  'audio/wave': 'wav',
+  'audio/vnd.wave': 'wav',
+  'audio/x-flac': 'flac',
+}
+
+/**
+ * The file's name, from its type: OpenAI-style servers tell the format by the extension, so an
+ * MP3, or the M4A a long recording shrinks to, mustn't go as a .wav.
+ */
+export const fileNameFor = (mediaType: string): string => {
+  const type = mediaType.split(';')[0]!.trim().toLowerCase()
+  return `audio.${EXTENSIONS[type] ?? type.split('/')[1]?.replace(/^x-/, '') ?? 'wav'}`
+}
+
 /** A transcript with no timings, as these services' plain answers are. */
 const result = (modelId: string, text: string, language?: string, seconds?: number): TranscriptionModelV4Result => ({
   text: text.trim(),
@@ -72,7 +92,7 @@ export function openAIStyleTranscription(
     modelId,
     async doGenerate({ audio, mediaType, abortSignal }) {
       const form = new FormData()
-      form.append('file', asBlob(audio, mediaType), 'audio.wav')
+      form.append('file', asBlob(audio, mediaType), fileNameFor(mediaType))
       form.append('model', modelId)
       form.append('response_format', 'json')
       const response = await fetch(`${base.replace(/\/+$/, '')}/audio/transcriptions`, {
@@ -90,16 +110,21 @@ export function openAIStyleTranscription(
   }
 }
 
-/** ElevenLabs' Scribe: https://elevenlabs.io/docs/api-reference/speech-to-text/convert */
+const SCRIBE_MODEL = 'scribe_v2'
+
+/**
+ * ElevenLabs' Scribe: https://elevenlabs.io/docs/api-reference/speech-to-text/convert. Version 2,
+ * the one its docs show; they no longer mention version 1.
+ */
 export function elevenLabsTranscription(key: string, fetch: Fetch = globalThis.fetch): TranscriptionModelV4 {
   return {
     specificationVersion: 'v4',
     provider: 'elevenlabs',
-    modelId: 'scribe_v1',
+    modelId: SCRIBE_MODEL,
     async doGenerate({ audio, mediaType, abortSignal }) {
       const form = new FormData()
-      form.append('model_id', 'scribe_v1')
-      form.append('file', asBlob(audio, mediaType), 'audio.wav')
+      form.append('model_id', SCRIBE_MODEL)
+      form.append('file', asBlob(audio, mediaType), fileNameFor(mediaType))
       const response = await fetch('https://api.elevenlabs.io/v1/speech-to-text', {
         method: 'POST',
         body: form,
@@ -108,7 +133,7 @@ export function elevenLabsTranscription(key: string, fetch: Fetch = globalThis.f
       })
       if (!response.ok) throw await failed('ElevenLabs', response)
       const body = (await response.json()) as { text?: string; language_code?: string }
-      return result('scribe_v1', body.text ?? '', body.language_code)
+      return result(SCRIBE_MODEL, body.text ?? '', body.language_code)
     },
   }
 }
@@ -147,7 +172,7 @@ export function deepgramTranscription(key: string, fetch: Fetch = globalThis.fet
 
 /** By the minute of audio, as each service says (12.25). Your own server is free. */
 const PRICES: Record<Exclude<AudioService, 'custom'>, ModelPrice> = {
-  elevenlabs: { input: 0, output: 0, audioMinute: 0.4 / 60 },
+  elevenlabs: { input: 0, output: 0, audioMinute: 0.2 / 60 },
   deepgram: { input: 0, output: 0, audioMinute: 0.0043 },
   groq: { input: 0, output: 0, audioMinute: 0.04 / 60 },
 }
