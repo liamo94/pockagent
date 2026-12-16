@@ -933,6 +933,9 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     paste back put it away whichever it is; the answer view always hides; pinning (now also ⌥⌘P)
     keeps it on top until you unpin it, whatever these say. A first try hid the small window and
     brought it back only for a drag: to Liam it just disappeared when he clicked Finder.
+    - **A close button** (Liam). When nothing hides the window by itself (its size is set to Stay
+      on top or Go behind, or it's pinned), the title bar ends in × (Close, ⌘W), which hides it as
+      Esc does. Set to Hide, there's no ×: clicking away closes it.
     - **A drag brings it back** when it went behind or hid: a drag starting anywhere brings the
       window back where it was, floating and without the keyboard, to drop on, and a click away
       that starts a drag keeps it. Dropped on the window, it comes forward with the keyboard;

@@ -15,6 +15,7 @@ import {
   PinIcon,
   SquarePenIcon,
   WifiOffIcon,
+  XIcon,
 } from 'lucide-react'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Spinner } from '@/components/ui/spinner'
@@ -360,6 +361,12 @@ export function Header() {
   const archiveHint = useShortcutHint('archive-chat')
   const unarchiveHint = useShortcutHint('unarchive-chat')
   const pinHint = useShortcutHint('toggle-pinned')
+  const hideHint = useShortcutHint('hide-window')
+  // Kept on screen when you click away (Settings → Appearance) or pinned, nothing hides it by
+  // itself, so it gets a close button (Liam). Esc and ⌘W still work.
+  const staysUp = useStore(
+    (s) => s.pinned || (s.expanded ? s.settings?.clickAwayExpanded : s.settings?.clickAwaySmall) !== 'hide',
+  )
 
   return (
     <header className="group/header drag-region flex h-11 shrink-0 items-center gap-1 border-b px-3">
@@ -411,6 +418,11 @@ export function Header() {
       >
         {expanded ? <Minimize2Icon className="size-4" /> : <Maximize2Icon className="size-4" />}
       </IconButton>
+      {staysUp && (
+        <IconButton label={`Close${hideHint}`} onClick={() => runCommand('hide-window')}>
+          <XIcon className="size-4" />
+        </IconButton>
+      )}
     </header>
   )
 }
