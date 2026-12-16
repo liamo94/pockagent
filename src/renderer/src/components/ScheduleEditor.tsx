@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 
 const SELECT =
-  'h-control-md rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-foreground/40 dark:bg-input/30'
+  'h-control-md rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-foreground/80 dark:bg-white/5'
 
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']

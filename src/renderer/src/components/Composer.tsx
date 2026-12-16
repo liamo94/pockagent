@@ -825,7 +825,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       {/* Focused nearly always, so a grey border rather than the brand colour, which read as an error in red (12.7). */}
       <div
         className={cn(
-          'relative mx-auto max-w-reading rounded-xl border bg-card shadow-sm transition-colors focus-within:border-foreground/25',
+          'relative mx-auto max-w-reading rounded-xl border border-input bg-card shadow-sm transition-colors focus-within:border-foreground/70',
           dragging && 'border-brand bg-accent',
         )}
       >

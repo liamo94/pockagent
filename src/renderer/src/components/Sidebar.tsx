@@ -120,8 +120,10 @@ function ChatRow({
       data-picked={picked || undefined}
       className={cn(
         'group flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted active:bg-pressed compact:py-0.5',
-        current && 'bg-accent text-accent-foreground hover:bg-accent',
-        picked && 'bg-brand/15 hover:bg-brand/20',
+        // The open chat: grey like any selection, with a thin red bar for the brand (12.27).
+        current &&
+          'relative bg-accent text-accent-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-brand hover:bg-accent',
+        picked && 'bg-accent hover:bg-pressed',
       )}
     >
       <div className="min-w-0 flex-1">

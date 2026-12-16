@@ -23,7 +23,7 @@ const REASONING: [ReasoningLevel, string][] = [
 const key = (ref: ModelRef): string => `${ref.providerId}/${ref.modelId}`
 
 const SELECT =
-  'h-control-md w-full rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-foreground/40 dark:bg-input/30'
+  'h-control-md w-full rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-foreground/80 dark:bg-white/5'
 
 /**
  * Sends a reply's request again with another model, reasoning level or system prompt. Main

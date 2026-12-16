@@ -9,7 +9,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 
 const SELECT =
-  'h-control-md rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-foreground/40 dark:bg-input/30'
+  'h-control-md rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-foreground/80 dark:bg-white/5'
 
 const NEW_FIELD: ShapeField = { name: '', type: 'text', description: '' }
 

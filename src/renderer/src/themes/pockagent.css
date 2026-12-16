@@ -1,8 +1,9 @@
 /*
  * The "pockagent" theme, the default (12.7): black and white, with the red of the mascot's cap.
- * Buttons are black in light and white in dark; red only marks the brand and what's selected: the
- * send button, the open chat, a switch that's on, focus, links. Removing things is red too, but
- * always outlined. Every pair of text and background here passes WCAG AA (4.5:1), and controls 3:1.
+ * Buttons and switches that are on are black in light and white in dark; what's selected is grey
+ * (12.27). Red marks the brand: the send button, a thin bar on the open chat, focus, links.
+ * Removing things is red too, but always outlined. Every pair of text and background here passes
+ * WCAG AA (4.5:1), and controls' edges 3:1.
  * A theme is just this set of variables under [data-theme="<name>"], plus a .dark block.
  */
 
@@ -35,14 +36,21 @@
   --muted-foreground: #63636b;
   /* Pressing a button or row (12.4): a step darker than hovering it, which is --muted. */
   --pressed: #e4e4e7;
-  --accent: #fdecec;
-  --accent-foreground: #8f1d1e;
+  /*
+   * What's selected (the open chat, ⌘K's row, a menu's item): grey, between hovering and
+   * pressing, in the text colour (12.27). Red there read as a warning.
+   */
+  --accent: #e9e9ec;
+  --accent-foreground: var(--foreground);
   --destructive: #d63335;
   --border: rgb(0 0 0 / 0.09);
-  --input: rgb(0 0 0 / 0.14);
+  /* The edge of a field, an outlined button or the composer: 3:1 against a card or the page (12.27). */
+  --input: rgb(0 0 0 / 0.45);
   --ring: var(--brand);
-  /* A switch that's off, dark enough to see against a card (3:1). */
+  /* A switch that's off, dark enough to see against a card (3:1); on, like a primary button (12.27). */
   --switch-off: #8a8a92;
+  --switch-on: var(--primary);
+  --switch-thumb-on: #ffffff;
 
   --user-bubble: #efeff1;
   --sidebar: rgb(0 0 0 / 0.03);
@@ -76,12 +84,14 @@
   --muted: #232326;
   --muted-foreground: #9b9ba3;
   --pressed: #2e2e32;
-  --accent: #3a1719;
-  --accent-foreground: #ffd0d0;
+  --accent: #29292d;
+  --accent-foreground: var(--foreground);
   --destructive: #f25a5c;
   --border: rgb(255 255 255 / 0.09);
-  --input: rgb(255 255 255 / 0.15);
+  --input: rgb(255 255 255 / 0.4);
   --switch-off: #6e6e76;
+  --switch-on: var(--primary);
+  --switch-thumb-on: #18181b;
 
   --user-bubble: #2a2a2e;
   --sidebar: rgb(255 255 255 / 0.025);

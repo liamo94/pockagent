@@ -1134,8 +1134,9 @@ export const useStore = create<StoreState>()((set, get) => {
       case 'window-mode': {
         // Leaving the answer view without asking (Esc, clicking away) lets go of ⌃⌥S's screenshot.
         if (!event.quick) setQuickShot(null)
-        // Out of the answer view into the usual window (↩), the chat appears faded out and fades in.
-        const fadeIn = get().quick && !event.quick && get().resizing
+        // Out of the answer view into the usual window (↩), or into it from the open window (12.27),
+        // the new view appears faded out and fades in.
+        const fadeIn = get().quick !== event.quick && get().resizing
         if (fadeIn) afterNextFrame(() => set({ resizing: false }))
         // The inspector and usage need the room, so collapsing the window goes back to the chat.
         set((s) => ({

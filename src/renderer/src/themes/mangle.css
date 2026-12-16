@@ -36,9 +36,12 @@
   --accent-foreground: #0f3d2f;
   --destructive: #c93838;
   --border: rgb(0 0 0 / 0.09);
-  --input: rgb(0 0 0 / 0.12);
+  --input: rgb(0 0 0 / 0.45);
   --ring: var(--brand);
   --switch-off: #8a9190;
+  /* Mangle's switches stay its teal (12.27). */
+  --switch-on: var(--brand);
+  --switch-thumb-on: #ffffff;
 
   --user-bubble: #e9f6f1;
   --sidebar: rgb(0 0 0 / 0.03);
@@ -73,7 +76,7 @@
   --accent-foreground: #bff0df;
   --destructive: #f06663;
   --border: rgb(255 255 255 / 0.09);
-  --input: rgb(255 255 255 / 0.14);
+  --input: rgb(255 255 255 / 0.4);
 
   --user-bubble: #22372f;
   --sidebar: rgb(0 0 0 / 0.18);

@@ -136,6 +136,7 @@ export function App() {
     return (
       <TooltipProvider delayDuration={500}>
         <QuickView />
+        <ReplyAnnouncer />
       </TooltipProvider>
     )
   }
