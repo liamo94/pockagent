@@ -148,11 +148,10 @@ export const settingsSchema = z
      */
     windowOpens: z.enum(['cursor', 'last', 'centre', 'tray']).default('cursor').catch('cursor'),
     /**
-     * What clicking into another app does (Liam's list): hide the small window and leave the
-     * expanded one behind other windows, always hide, or always keep it, behind. A drag brings it
-     * back to drop on whichever it is.
+     * What clicking into another app does (Liam's list): nothing, so it stays on screen while you
+     * use Finder, or hide it, like Spotlight. Hidden, a drag brings it back to drop on.
      */
-    clickAway: z.enum(['small', 'hide', 'keep']).default('small').catch('small'),
+    clickAway: z.enum(['keep', 'hide']).default('keep').catch('keep'),
     /** Every text size, in % of the usual (12.18): ⌘+, ⌘− and ⌘0, and Settings → Appearance. */
     textSize: z.number().int().min(90).max(140).default(100).catch(100),
     /** The font messages and the composer are set in (12.18). The UI stays SF Pro; code stays SF Mono. */

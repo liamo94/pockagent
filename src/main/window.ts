@@ -88,10 +88,8 @@ export class ChatWindow {
   private clickAway = new ClickAway({ hide: () => this.hide(false), dragEnded: () => this.dragEnded() })
   /** Stops the helper watching the mouse and drags, which runs while pockagent does. */
   private dragWatch = new AbortController()
-  /** What clicking away does (Settings → Appearance): hide the small window and keep the expanded one, by default. */
-  private onClickAway: () => ClickAwayChoice = () => 'small'
-  /** Clicked away from without hiding: it stopped floating, and sits behind other windows. */
-  private behind = false
+  /** What clicking away does (Settings → Appearance): stay open, by default, or hide. */
+  private onClickAway: () => ClickAwayChoice = () => 'keep'
 
   constructor(private state: AppState) {
     this.pinned = state.pinned()
@@ -148,14 +146,12 @@ export class ChatWindow {
       this.focused = false
       if (!this.pinned && !this.asking && !this.previewing && !this.win.webContents.isDevToolsFocused()) {
         if (this.hidesOnClickAway()) this.clickAway.blurred()
-        else this.goBehind()
       }
     })
     this.win.on('focus', () => {
       this.focused = true
       this.previewing = false
       this.clickAway.reset()
-      this.float()
     })
     // Clicking another app while Quick Look shows only drops the panel behind it, and the window
     // keeps ignoring blurs, so both go once pockagent stops being the active app.
@@ -255,25 +251,11 @@ export class ChatWindow {
   }
 
   /**
-   * Clicking away hides the small window and the answer view, and leaves the expanded one behind
-   * other windows, unless Settings says always hide or always keep (Liam's list).
+   * Clicking away leaves the window where it is, floating above other windows, so you can use
+   * Finder and drag from it (Liam's list), unless Settings says hide. The answer view always hides.
    */
   private hidesOnClickAway(): boolean {
-    const choice = this.onClickAway()
-    return this.quick || choice === 'hide' || (choice === 'small' && !this.expanded)
-  }
-
-  /** Stops floating, so the app you clicked comes in front, as with a normal window. */
-  private goBehind(): void {
-    this.behind = true
-    this.win.setAlwaysOnTop(false)
-  }
-
-  /** Above other windows again: it has focus, it came back for a drag, or it hid. */
-  private float(): void {
-    if (!this.behind) return
-    this.behind = false
-    this.win.setAlwaysOnTop(true, 'floating')
+    return this.quick || this.onClickAway() === 'hide'
   }
 
   /** The helper, to keep or bring back the window for something dragged in (Liam's list). */
@@ -302,16 +284,14 @@ export class ChatWindow {
 
   /**
    * A drag started somewhere. From pockagent itself, nothing to do; the click away's own, the window
-   * is still up; otherwise it comes back, without the keyboard, to be dropped on. What's dragged
+   * is still up; otherwise it comes back (when it hid), without the keyboard, to be dropped on. What's dragged
    * can't be seen from here, so any drag brings it.
    */
   private dragStarted(): void {
     if (this.focused || this.quitting) return
     if (this.clickAway.dragged()) return
-    if (this.win.isVisible()) {
-      this.float()
-      this.win.moveTop()
-    } else {
+    if (this.win.isVisible()) this.win.moveTop()
+    else {
       this.stopFade()
       this.win.setOpacity(0)
       if (this.listening) this.send({ type: 'window-appearing', origin: growOrigin(this.win.getBounds(), null) })
@@ -323,7 +303,7 @@ export class ChatWindow {
 
   /**
    * A drag that kept or brought back the window ended: dropped on it, it comes forward with the
-   * keyboard; dropped anywhere else, it goes away again as clicking away says.
+   * keyboard; dropped anywhere else, it hides again if clicking away hides it.
    */
   private dragEnded(): void {
     const { x, y } = screen.getCursorScreenPoint()
@@ -332,7 +312,6 @@ export class ChatWindow {
       platform.unhide()
       this.win.focus()
     } else if (this.hidesOnClickAway()) this.hide(false)
-    else this.goBehind()
   }
 
   /** A size from ⌘K (12.17): a preset for the window it is now, or a share of the screen. */
@@ -431,7 +410,6 @@ export class ChatWindow {
       }
       this.win.hide()
       this.clickAway.reset()
-      this.float()
       // Opaque again while hidden, in case anything shows it other than reveal.
       this.win.setOpacity(1)
       if (returnFocus && focused) platform.returnFocus()

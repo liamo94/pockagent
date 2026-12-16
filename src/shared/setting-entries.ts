@@ -178,7 +178,7 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     label: 'When you click away',
     section: 'Appearance',
     words: ['hide', 'close', 'blur', 'keep open', 'stay', 'drag'],
-    options: options(['small', 'hide', 'keep'] as const, (c) => CLICK_AWAY_NAMES[c]),
+    options: options(['keep', 'hide'] as const, (c) => CLICK_AWAY_NAMES[c]),
   },
   { kind: 'switch', key: 'wrapCode', label: 'Wrap long lines in code', section: 'Appearance', words: ['wrap'] },
   { kind: 'switch', key: 'localOnly', label: 'Local only', section: 'Privacy', words: ['offline'] },

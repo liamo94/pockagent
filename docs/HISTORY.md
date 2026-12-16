@@ -892,8 +892,8 @@ with what kept each page below 9 at the close:
 Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 
 - **The mic beside Send:** the composer's mic moves from beside the paperclip to beside Send. #307
-- **Clicking away and dragging in:** clicking away hides the small window and leaves the expanded
-  one behind other windows, or always hides or always keeps it (Settings → Appearance → When you
-  click away); a drag starting anywhere brings the window back where it was to drop on, through
-  the helper's `drag-watch`; files drop anywhere in the window; ⌥⌘P pins it. The menu bar icon
-  drop on Liam's list was dropped for it. #308
+- **Clicking away and dragging in:** clicking another app leaves the window on screen, floating,
+  so you can drag from Finder into it (Settings → Appearance → When you click away can hide it,
+  as before, and then a drag starting anywhere brings it back, through the helper's
+  `drag-watch`); files drop anywhere in the window; ⌥⌘P pins it. The menu bar icon drop on Liam's
+  list was dropped for it. #308

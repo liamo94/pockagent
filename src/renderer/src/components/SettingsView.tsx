@@ -874,7 +874,7 @@ export function SettingsView() {
         </Row>
         <Row
           label="When you click away"
-          hint="Into another app. Kept, it goes behind other windows. Dragging a file brings it back"
+          hint="Into another app. Esc or the shortcut always hides it; hidden, a drag brings it back"
         >
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

@@ -569,9 +569,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   (Comfortable or Compact) in Settings → Appearance.
 - **Window size from the keyboard** (shipped, 12.17). Small, Medium, Large or a share of the
   screen in ⌘K ("size 60%"), and ⌃⌘= and ⌃⌘− to grow and shrink it a step at a time.
-- **Clicking away and dragging in** (shipped, Liam's list). Clicking away hides the small window
-  and leaves the expanded one behind other windows (Settings → Appearance → When you click away),
-  a drag anywhere brings it back to drop on, files drop anywhere in it, and ⌥⌘P pins it.
+- **Clicking away and dragging in** (shipped, Liam's list). Clicking another app leaves the
+  window on screen, so you can drag from Finder into it; Settings → Appearance → When you click
+  away can hide it instead, and then a drag brings it back. Files drop anywhere in it; ⌥⌘P pins it.
 - **Remember Pin window** (shipped). A pinned window stays pinned after you quit.
 - **Where the window opens** (shipped, 12.17). At the cursor, where you left it (per screen
   arrangement), centred, or under the menu bar icon. Further: open beside the text you're
