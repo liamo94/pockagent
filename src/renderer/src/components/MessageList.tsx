@@ -1478,7 +1478,8 @@ export function MessageList({ messages }: { messages: Message[] }) {
         </div>
       </div>
       {/* Messages fade out above the composer instead of stopping at a hard edge; further while
-          scrolled up, so the jump button sits on faded text rather than over code (12.11). */}
+          scrolled up, so the jump button sits on faded text (12.11), at the right, clear of the
+          reading column (12.28). */}
       <div
         className={cn(
           'pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-background',
@@ -1491,7 +1492,7 @@ export function MessageList({ messages }: { messages: Message[] }) {
           aria-label="Jump to the latest message"
           title="Jump to the latest message"
           onClick={() => setAtBottom(true)}
-          className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full border bg-popover p-1.5 text-muted-foreground shadow-md hover:text-foreground"
+          className="absolute right-3 bottom-3 rounded-full border bg-popover p-1.5 text-muted-foreground shadow-md hover:text-foreground"
         >
           <ArrowDownIcon className="size-4" />
         </button>
