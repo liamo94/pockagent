@@ -788,4 +788,4 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   (`docs/scorecard/closing.json`) after group E; still no box ticked, ten pages up somewhere, none
   past 8, Accessible 8 on seven. A segmented control's picked chip measured 1.1:1 against its
   track. What keeps each page below 9 is listed under ROADMAP's checkpoints and in DECISIONS; the
-  phase closes with it, as Liam planned. #PR
+  phase closes with it, as Liam planned. #306
