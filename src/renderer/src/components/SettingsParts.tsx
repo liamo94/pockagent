@@ -1,6 +1,7 @@
 import { Children, type ReactNode, useEffect, useId, useState } from 'react'
 import { SETTINGS_PAGES } from '@shared/settings-pages'
 import { Button } from '@/components/ui/button'
+import { RowLabel } from '@/lib/row-label'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 
@@ -116,7 +117,7 @@ export function Row({
       {/* Menus and fields at one width (12.29), so a page's controls line up as a column; a longer
           value still grows. */}
       <div className="shrink-0 [&>[aria-haspopup=menu]]:min-w-40 [&>[aria-haspopup=menu]]:justify-between [&>input]:w-40">
-        {children}
+        <RowLabel.Provider value={`${id}-label`}>{children}</RowLabel.Provider>
       </div>
     </div>
   )

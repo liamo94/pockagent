@@ -107,13 +107,21 @@ function Title() {
     if (chat) void api.chats.rename(chat.id, title)
   })
 
-  if (!chat) return <span className="truncate font-medium">{temporary ? 'Temporary chat' : 'New chat'}</span>
+  // The window's heading for VoiceOver (12.32), not a button: Tab can't reach it, and a press does
+  // nothing. ⌘K's Rename chat… renames it from the keyboard.
+  if (!chat)
+    return (
+      <span role="heading" aria-level={1} className="truncate font-medium">
+        {temporary ? 'Temporary chat' : 'New chat'}
+      </span>
+    )
   if (rename.draft !== null) {
     return <InlineEdit edit={rename} autoFocus className="min-w-0 flex-1 px-1.5 py-0.5 font-medium" />
   }
   return (
     <span
-      role="button"
+      role="heading"
+      aria-level={1}
       title="Double-click to rename"
       className="truncate font-medium"
       onDoubleClick={rename.start}

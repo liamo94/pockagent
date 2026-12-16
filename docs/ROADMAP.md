@@ -472,7 +472,13 @@ covered. They're group E (Liam), in the order 30, 29, 28, 31, 32.
     answers, nothing says how
     to ask a follow-up; the question is set bigger than the answer; the model loses its chevron;
     and the code scrolls under the header with no edge.
-32. **Accessible, checked for real** (from the end-of-phase review). No page scored above 7 on
+32. **Accessible, checked for real** (from the end-of-phase review). Done (12.32), checked through
+    the accessibility tree VoiceOver reads rather than by Liam with VoiceOver on: every message
+    says who wrote it, the sidebar opens a chat from the keyboard, ⌘K's field and Settings'
+    switches and menus have names, Connect says which provider, the model in use is said; toasts
+    are dark in light mode and edged in dark (1.1 and 1.5:1 against the page before), and "Your
+    plan" passes on a highlighted row (4.1:1 before). The dashed boxes and the chart measured
+    fine. As first written: No page scored above 7 on
     Accessible, because still screenshots can't show VoiceOver, focus order or the system text
     size. Liam runs VoiceOver through the welcome, a chat, ⌘K and Settings, and the findings
     become fixes; contrast is measured where the scorers guessed (dashed boxes, the chart, the
@@ -481,6 +487,13 @@ covered. They're group E (Liam), in the order 30, 29, 28, 31, 32.
 ## Ongoing: accessibility
 
 Check these with every phase, not at the end.
+
+- **Global shortcuts that VoiceOver lets through** (from 12.32). All five (⌃⌥Space, ⌃⌥Q, ⌃⌥A,
+  ⌃⌥S, ⌃⌥N) use ⌃⌥, VoiceOver's own modifier, so with it on they need VO-Tab first, and ⌃⌥Space
+  is also macOS's next input source. Pick defaults that don't clash, or say so in the welcome's
+  hotkey step when VoiceOver is on (`app.isAccessibilitySupportEnabled()`).
+- **VoiceOver run by a person** (from 12.32). 12.32 checked what VoiceOver reads, not how it
+  sounds: the reply announcements, the menus and the welcome are still untried with it on.
 
 - VoiceOver labels on everything, and a finished reply announced through a polite live region.
 - Respect Reduce Motion and Increase Contrast.

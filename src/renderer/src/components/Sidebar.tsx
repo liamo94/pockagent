@@ -120,6 +120,8 @@ function ChatRow({
       data-picked={picked || undefined}
       className={cn(
         'group flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted active:bg-pressed compact:py-0.5',
+        // The row shows the focus of the title's button, which opens it from the keyboard (12.32).
+        'has-[[data-open-chat]:focus-visible]:outline-3 has-[[data-open-chat]:focus-visible]:outline-ring/50',
         // The open chat: grey like any selection, with a thin red bar for the brand (12.27).
         current &&
           'relative bg-accent text-accent-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-brand hover:bg-accent',
@@ -135,7 +137,14 @@ function ChatRow({
             className="w-full px-1 text-xs"
           />
         ) : (
-          <div className="flex items-center gap-1 text-xs font-medium">
+          // A button, so Tab and VoiceOver reach the chat and Return or Space opens it (12.32): a click
+          // on it is the row's.
+          <button
+            type="button"
+            data-open-chat
+            aria-current={current ? 'page' : undefined}
+            className="flex w-full min-w-0 cursor-default items-center gap-1 text-left text-xs font-medium outline-none"
+          >
             {/* Started as a background task (9.14). */}
             {chat.task && <TimerIcon aria-label="Background task" className="size-3 shrink-0 text-muted-foreground" />}
             {/* Claude Code or Codex changed files in it (12.19). */}
@@ -144,7 +153,7 @@ function ChatRow({
             )}
             <span className="truncate">{chat.title}</span>
             {picked && <span className="sr-only">(selected)</span>}
-          </div>
+          </button>
         )}
         {snippet && (
           <div className="truncate text-2xs text-muted-foreground">
@@ -174,7 +183,7 @@ function ChatRow({
       {!chat.temporary && rename.draft === null && (
         <button
           type="button"
-          aria-label={chat.archivedAt ? 'Unarchive' : 'Archive'}
+          aria-label={`${chat.archivedAt ? 'Unarchive' : 'Archive'} “${chat.title}”`}
           title={chat.archivedAt ? 'Unarchive' : 'Archive'}
           onClick={(e) => {
             e.stopPropagation()
@@ -196,7 +205,7 @@ function ChatRow({
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              aria-label="Chat options"
+              aria-label={`Options for “${chat.title}”`}
               title="Chat options"
               onClick={(e) => e.stopPropagation()}
               className="absolute inset-0 flex items-center justify-center rounded-sm text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-background data-[state=open]:opacity-100"

@@ -44,7 +44,14 @@ export function ConnectLocalProvider({
           onChange={(e) => setAddress(e.target.value)}
           className="h-control-md flex-1 font-mono text-xs"
         />
-        <Button type="submit" size="md" variant="outline" disabled={connecting}>
+        <Button
+          type="submit"
+          size="md"
+          variant="outline"
+          disabled={connecting}
+          // Which one, for VoiceOver, as Settings lists several Connect buttons (12.32).
+          aria-label={connecting ? `Looking for ${provider.name}…` : `Connect ${provider.name}`}
+        >
           {connecting && <Spinner />}
           {connecting ? 'Looking…' : 'Connect'}
         </Button>

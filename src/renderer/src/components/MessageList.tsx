@@ -1,4 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type KeyboardEvent } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type HTMLAttributes,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
 import {
   ArrowDownIcon,
   SquareIcon,
@@ -420,11 +428,10 @@ function UserMessage({
   )
 
   return (
-    <div className="group flex items-end justify-end gap-1">
-      {actions}
-      {message.bookmarked && !editing && <BookmarkMark message={message} />}
-      {!editing && <BranchSwitcher message={message} />}
-      <div className={cn('flex max-w-[85%] min-w-0 flex-col items-end', editing && 'w-full')}>
+    <div className="group relative flex items-end justify-end gap-1">
+      <Speaker>You said:</Speaker>
+      {/* First for VoiceOver and Tab, so your words come before their buttons; last on screen. */}
+      <div className={cn('order-last flex max-w-[85%] min-w-0 flex-col items-end', editing && 'w-full')}>
         <Attachments items={message.attachments} listing={listing} onListed={onListed} />
         {editing ? (
           <div className="w-full">
@@ -472,8 +479,19 @@ function UserMessage({
           </div>
         )}
       </div>
+      {actions}
+      {message.bookmarked && !editing && <BookmarkMark message={message} />}
+      {!editing && <BranchSwitcher message={message} />}
     </div>
   )
+}
+
+/**
+ * Who wrote a message, for VoiceOver only (12.32): a heading, so VO-⌘H goes from message to
+ * message, and you hear whose each is. Level 6, out of the way of a reply's own headings.
+ */
+function Speaker({ children }: { children: ReactNode }) {
+  return <h6 className="sr-only">{children}</h6>
 }
 
 /** Replies that ended early, rather than because the model was done. */
@@ -947,6 +965,7 @@ function AssistantMessage({
 
   return (
     <div className="group relative">
+      <Speaker>{message.model ? `${modelName(models, message.model)} said:` : 'The reply:'}</Speaker>
       {message.parts.length > 0 ? (
         <MessageParts
           chatId={message.chatId}

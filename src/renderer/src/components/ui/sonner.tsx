@@ -22,9 +22,11 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }}
       style={
         {
-          "--normal-bg": "var(--popover)",
-          "--normal-text": "var(--popover-foreground)",
-          "--normal-border": "var(--border)",
+          // pockagent: the toast's own colours (styles.css, 12.32), dark in light mode and raised
+          // in dark, so it stands apart from the chat and the composer under it.
+          "--normal-bg": "var(--toast)",
+          "--normal-text": "var(--toast-foreground)",
+          "--normal-border": "var(--toast-border)",
           "--border-radius": "var(--radius)",
         } as React.CSSProperties
       }
