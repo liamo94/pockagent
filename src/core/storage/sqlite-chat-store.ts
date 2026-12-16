@@ -505,6 +505,9 @@ interface ToolRunRow {
   summary: string | null
   started_at: number
   finished_at: number
+  /** Joined from its chat (12.30). */
+  chat_title: string | null
+  chat_deleted_at: number | null
 }
 
 interface MemoryRow {
@@ -2470,11 +2473,16 @@ export class SqliteChatStore implements ChatStore {
   }
 
   async listToolRuns(filter: { chatId?: string; toolName?: string; limit?: number } = {}): Promise<ToolRun[]> {
-    const where = [filter.chatId ? 'chat_id = @chatId' : '', filter.toolName ? 'tool_name = @toolName' : '']
+    const where = [filter.chatId ? 'r.chat_id = @chatId' : '', filter.toolName ? 'r.tool_name = @toolName' : '']
       .filter(Boolean)
       .join(' AND ')
+    // With its chat's title (12.30): a deleted chat keeps its row, and its runs, until it's erased.
     const rows = this.db
-      .prepare(`SELECT * FROM tool_runs ${where ? `WHERE ${where}` : ''} ORDER BY started_at DESC LIMIT @limit`)
+      .prepare(
+        `SELECT r.*, c.title AS chat_title, c.deleted_at AS chat_deleted_at
+         FROM tool_runs r LEFT JOIN chats c ON c.id = r.chat_id
+         ${where ? `WHERE ${where}` : ''} ORDER BY r.started_at DESC LIMIT @limit`,
+      )
       .all({ chatId: filter.chatId, toolName: filter.toolName, limit: filter.limit ?? 500 }) as ToolRunRow[]
     return rows.map((row) => ({
       id: row.id,
@@ -2493,6 +2501,7 @@ export class SqliteChatStore implements ChatStore {
       ...(row.summary !== null && { summary: row.summary }),
       startedAt: row.started_at,
       finishedAt: row.finished_at,
+      ...(row.chat_title !== null && { chat: { title: row.chat_title, deleted: row.chat_deleted_at !== null } }),
     }))
   }
 

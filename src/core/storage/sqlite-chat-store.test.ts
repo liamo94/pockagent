@@ -810,6 +810,10 @@ describe('SqliteChatStore', () => {
         input: { url: 'https://example.com' },
       }),
     ])
+    // Its chat's title comes with it, a deleted one's too (12.30).
+    expect((await store.listToolRuns({ chatId: b.id }))[0]!.chat).toEqual({ title: b.title, deleted: false })
+    await store.deleteChat(b.id)
+    expect((await store.listToolRuns({ chatId: b.id }))[0]!.chat).toEqual({ title: b.title, deleted: true })
     store.eraseChat(a.id)
     expect((await store.listToolRuns()).map((r) => r.chatId)).toEqual([b.id])
   })

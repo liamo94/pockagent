@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { api, reportErrors } from '@/lib/api'
 import { modelName } from '@/lib/format'
+import { useChatName } from '@/lib/chat-names'
 import { useRecording, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { EmptyState } from './EmptyState'
@@ -78,7 +79,6 @@ function Code({ children }: { children: string }) {
 
 function RequestRow({ request, selected }: { request: RequestSummary; selected: boolean }) {
   const models = useStore((s) => s.models)
-  const chat = useStore((s) => s.chats.find((c) => c.id === request.label.chatId))
   const cost = usageLabel(request.usage ?? null)
   const cacheHit = request.usage && cacheHitLabel(request.usage)
   const running = request.duration === undefined
@@ -99,8 +99,7 @@ function RequestRow({ request, selected }: { request: RequestSummary; selected: 
       <span className="flex w-full items-baseline gap-1.5">
         <span className="shrink-0 font-medium">{REQUEST_KINDS[request.label.kind]}</span>
         <span className="min-w-0 flex-1 truncate text-muted-foreground">
-          {/* Audio is transcribed as you attach it, before a new chat exists, or for a saved prompt. */}
-          {chat?.title ?? (request.label.chatId ? 'A deleted chat' : 'No chat yet')}
+          <ChatName chatId={request.label.chatId} />
         </span>
         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{clock(request.startedAt)}</span>
       </span>
@@ -117,6 +116,21 @@ function RequestRow({ request, selected }: { request: RequestSummary; selected: 
         {cacheHit && ` · ${cacheHit}`}
       </span>
     </button>
+  )
+}
+
+/**
+ * The chat a request was in (12.30): its title, a deleted one's too while this session remembers
+ * it. Audio is transcribed as you attach it, before a new chat exists, or for a saved prompt.
+ */
+function ChatName({ chatId }: { chatId: string }) {
+  const name = useChatName(chatId || undefined)
+  if (!name) return <>{chatId ? 'A deleted chat' : 'No chat yet'}</>
+  return (
+    <>
+      {name.title}
+      {name.deleted && <span className="opacity-70"> (deleted)</span>}
+    </>
   )
 }
 
@@ -601,7 +615,6 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
   }
   const models = useStore((s) => s.models)
   const providerName = useStore((s) => s.providers.find((p) => p.id === request.model.providerId)?.name)
-  const chat = useStore((s) => s.chats.find((c) => c.id === request.label.chatId))
   const logo = useProviderLogo(request.model.providerId)
   const { firstWords, total, tokensPerSecond } = requestTimings(request)
   const { usage, connection } = request
@@ -676,7 +689,7 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
               {REQUEST_KINDS[request.label.kind]}
               <span className="font-normal text-muted-foreground">
                 {' '}
-                · {chat?.title ?? (request.label.chatId ? 'A deleted chat' : 'No chat yet')}
+                · <ChatName chatId={request.label.chatId} />
               </span>
             </div>
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">

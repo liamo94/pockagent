@@ -767,3 +767,7 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   window; `gpt-live-transcribe` logged at its real $0.017 a minute; transcription uploads named
   for their type; ElevenLabs on `scribe_v2`; a reply's "Stopped" at the row's end; clearer hints.
   New tasks 28–32. #300
+- **12.30 One way to look at what happened:** the tool log is a list beside the picked run, as the
+  inspector is (a run on its own page in the small window); a run says who let it run in words; the
+  tool log and the inspector name a deleted chat by its title; the usage chart's bars pass 3:1, with
+  tokens as its headline when nothing is priced. #301

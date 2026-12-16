@@ -58,6 +58,9 @@ the end-of-phase review):
 - **D. First run, the window and settings:** 16 to 20, then 22 to 27, and the end-of-phase
   review. Settings' sections (20) follow the appearance settings (18), which add rows to them, and
   come before tools per model (22), which adds a page to them.
+- **E. What the end-of-phase review left** (Liam, 16 December 2026): 28 to 32, lowest scores
+  first: 30, 29, 28, 31, then 32 with Liam. A closing review follows, which lists every page still
+  below 9 and why; the phase ends with it.
 
 20 and 21 came from 12.1's scores: they cover what no other task did. 22 came from asking which
 models can search (Liam, 15 December 2026), 23 and 24 from Review 2's scores, and 27 from Review
@@ -99,8 +102,7 @@ Scores at the baseline (12.1), then at Review 1 (after group A's foundations), t
 No box is ticked. At the end most pages are 7s, ⌘K is the best (8 · 8 · 7 · 8), the tool log
 the lowest (Cool 5), and no Accessible score passed 7: still screenshots can't show VoiceOver.
 Group C's motion doesn't show in stills either (Review 3 and this one checked it live), and
-fresh scorers vary by a point either way. What's left below 9 became 28 to 32, for Liam to take
-as a group E or leave.
+fresh scorers vary by a point either way. What's left below 9 became 28 to 32, group E.
 
 - [ ] Welcome and unlock: 6 · 5 · 6 · 6, then 6 · 5 · 6 · 6, then 6 · 5 · 6 · 5, then 6 · 5 · 6 · 5,
   then 7 · 7 · 7 · 7, then 7 · 7 · 7 · 8
@@ -430,7 +432,7 @@ as a group E or leave.
       chat to the bar: 12.12 animates it only from hidden. Fade through, as ↩ does the other way.
 
 Tasks 28 to 32 came from the end-of-phase review's scores: what both scorers named that no task
-covered. They're a group E if Liam wants one; otherwise they move to Ongoing: UX and UI polish.
+covered. They're group E (Liam), in the order 30, 29, 28, 31, 32.
 
 28. **The chat's small-window details** (from the end-of-phase review). A wide table or diagram in
     the small window is cut mid-word at the edge, with only a thin scrollbar to say there's more:
@@ -444,9 +446,12 @@ covered. They're a group E if Liam wants one; otherwise they move to Ongoing: UX
     Shortcuts have no page title where the others do. Menus change width row by row; Persona
     shows a greyed "None" with no way to make one there; MCP servers has no empty state; skills
     are a wall of cut-off descriptions; the dashed "Set…" boxes are under 3:1.
-30. **One way to look at what happened** (from the end-of-phase review). The tool log is filter
-    chips over a table and the inspector a list beside its detail, for two pages of the same
-    kind. The log's Allowed says "—" for a call that never asked, and with one row it's 90%
+30. **One way to look at what happened** (from the end-of-phase review). Done (12.30): the tool
+    log is a list beside the picked run as the inspector is, the small window showing a run on its
+    own page; a run says who allowed it in words ("Didn't ask"); the tool log and the inspector name
+    a deleted chat by its title; and the usage chart's bars pass 3:1, with tokens as its headline
+    when nothing has a price. As first written: The tool log is filter chips over a table and the
+    inspector a list beside its detail, for two pages of the same kind. The log's Allowed says "—" for a call that never asked, and with one row it's 90%
     empty. The inspector's rows all say "A deleted chat" in a screenshot run, so nothing tells
     them apart. The usage chart's tokens-in bars are under 3:1 against the page, and it spends
     its biggest number on "Not billed per token".
