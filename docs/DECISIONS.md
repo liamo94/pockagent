@@ -3066,7 +3066,8 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
 ## Voice
 
 - **Speak a message** (10.4, `components/MicButton.tsx`, `lib/voice.ts`; Liam's answers, all as
-  recommended): the mic beside the paperclip, and in the quick window, or ⌘⇧D. Click to start,
+  recommended): the mic beside Send (beside the paperclip until Liam's list moved it, 16
+  December 2026), and in the quick window, or ⌘⇧D. Click to start,
   again to stop, Esc to throw it away; a running time shows while it records.
   - **Recorded, then transcribed** by the transcriber Settings → Audio picks (the Mac's own by
     default, offline), as an attached recording is (`attachments.transcribe`). What MediaRecorder

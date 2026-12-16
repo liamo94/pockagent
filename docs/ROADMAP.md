@@ -44,6 +44,32 @@ to each other. "Concept page" means the change adds or updates a page in
 The core loop (hotkey in, ask, paste the answer back) stays the priority. If a quick-loop feature
 in a later phase turns out to be cheap, pull it forward.
 
+## Liam's list (16 December 2026)
+
+Captured after Phase 12, before Liam has tried the build for himself; more will come from that.
+They get planned into a phase, with their order, along with the rest of his list. The choices
+below are Liam's.
+
+- **The best speech to text.**
+  - **ElevenLabs, live.** ElevenLabs writes the words only when you stop (Scribe, 12.25b). Move it
+    to its realtime Scribe, so the words come as you speak, as they do with This Mac and OpenAI.
+    Then try it with Liam's key, a paid check, so ask first. Nothing has tried ElevenLabs with a
+    real key yet. Concept page: transcription.
+  - **Wispr Flow.** Make sure the dictation app works with pockagent: with "Use your own
+    dictation app" on, Flow's key puts its words in the composer, and Flow's pill showing doesn't
+    hide the window. Try it with Liam's Flow, so ask first.
+- **No clipboard pill when it opens.** Turn Clipboard chip (Settings → General) off by default,
+  for new installs and for Liam's own. The setting stays, so it can be turned back on.
+- **Clicking away shouldn't stop a drag.** The window hides when it loses focus unless it's
+  pinned, so you can't click Finder and drag an image in. All three:
+  - **Stay open for a drag.** When you click away, wait a moment: if a drag started anywhere (the
+    drag pasteboard's change count moves, which the Swift helper can watch), stay open until it's
+    dropped or cancelled, then hide unless you came back.
+  - **Drop on the menu bar icon.** Dragging files onto pockagent's icon opens the window with
+    them attached, even while it's hidden (Electron's Tray `drop-files`).
+  - **A setting to never hide.** Settings → Appearance, When you click away: Hide or Stay open
+    (pinned by default). Esc and the hotkey still hide it.
+
 ## Ongoing: accessibility
 
 Check these with every phase, not at the end.

@@ -1025,7 +1025,30 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
 
         <div className="flex items-center justify-between px-2 pb-2">
           <AttachMenu />
-          {/* Your own dictation app (12.25) types into the composer itself. */}
+          <div className="flex min-w-0 flex-1 items-center">
+            <PersonaPicker />
+            <ModelPicker />
+            <AlongsidePicker />
+            <ThinkingPicker />
+            <WebToggle />
+            <WorkToggle />
+            <McpPicker />
+          </div>
+          <TokenCounter chatId={chatId} />
+          {(markdown || previewing) && (
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              className={cn('rounded-full text-muted-foreground', previewing && 'bg-muted text-foreground')}
+              aria-label="Preview"
+              aria-pressed={previewing}
+              title={`${previewing ? 'Back to editing' : 'Preview your message'}${previewHint}`}
+              onClick={() => setPreview(!previewing)}
+            >
+              <EyeIcon className="size-4" />
+            </Button>
+          )}
+          {/* Beside Send (Liam's list). Your own dictation app (12.25) types into the composer itself. */}
           {!dictationApp && (
             <MicButton
               chatId={chatId}
@@ -1054,29 +1077,6 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
                 focusComposer()
               }}
             />
-          )}
-          <div className="flex min-w-0 flex-1 items-center">
-            <PersonaPicker />
-            <ModelPicker />
-            <AlongsidePicker />
-            <ThinkingPicker />
-            <WebToggle />
-            <WorkToggle />
-            <McpPicker />
-          </div>
-          <TokenCounter chatId={chatId} />
-          {(markdown || previewing) && (
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              className={cn('rounded-full text-muted-foreground', previewing && 'bg-muted text-foreground')}
-              aria-label="Preview"
-              aria-pressed={previewing}
-              title={`${previewing ? 'Back to editing' : 'Preview your message'}${previewHint}`}
-              onClick={() => setPreview(!previewing)}
-            >
-              <EyeIcon className="size-4" />
-            </Button>
           )}
           {busy ? (
             <Button

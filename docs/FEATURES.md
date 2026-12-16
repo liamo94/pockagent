@@ -114,6 +114,8 @@ code (closing fences, ↩ and Tab inside a code block).
   lines are copied when you send, with the file name and line numbers, so the chat still makes sense
   after the file changes. Sending 10 lines rather than a 2,000-line file keeps the context small
   and tells the model exactly where to look.
+- **No clipboard pill by default** (Liam's list). The chip of what you copied is off until you
+  turn it on (Settings → General).
 - **Clipboard history** (shipped, 10.3). What you copied this week, in ⌘K, off until you turn it
   on.
 - **Voice input and reading aloud** (shipped, 10.4). Speak a message (the mic, or ⌘⇧D) and hear
@@ -125,6 +127,11 @@ code (closing fences, ↩ and Tab inside a code block).
 - **Bring your own dictation** (shipped, 12.25b, Liam). ElevenLabs Scribe, Deepgram or Groq's
   Whisper on their own keys, any OpenAI-style transcription address (a local Whisper server), or
   your own dictation app with pockagent's mic off.
+- **ElevenLabs as you speak** (Liam's list). ElevenLabs' realtime Scribe, so its words come as
+  you speak, tried with a real key.
+- **Wispr Flow** (Liam's list). The dictation app's words land in the composer, and its pill
+  doesn't hide the window.
+- **The mic beside Send** (shipped, Liam's list), on the composer's right rather than its left.
 - **Words as you speak** (shipped, 12.25b). The words show in the composer as you talk, with this
   Mac or OpenAI, not only after you stop.
   _Idea: streaming speech recognition. The recogniser guesses words from the sound so far and
@@ -562,6 +569,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   (Comfortable or Compact) in Settings → Appearance.
 - **Window size from the keyboard** (shipped, 12.17). Small, Medium, Large or a share of the
   screen in ⌘K ("size 60%"), and ⌃⌘= and ⌃⌘− to grow and shrink it a step at a time.
+- **Clicking away keeps a drag** (Liam's list). The window stays open when clicking away starts
+  a drag, takes files dropped on the menu bar icon, and can be set never to hide on its own.
 - **Remember Pin window** (shipped). A pinned window stays pinned after you quit.
 - **Where the window opens** (shipped, 12.17). At the cursor, where you left it (per screen
   arrangement), centred, or under the menu bar icon. Further: open beside the text you're
