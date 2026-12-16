@@ -100,6 +100,14 @@ const RUNS_OTHERS = new Set([
  * the next `grep x; rm …` through.
  */
 export function claudeToolScope(name: string, input: Input): string | undefined {
+  // A page, by its site (12.22), as fetch_page's: allowing one site doesn't allow them all.
+  if (name === 'WebFetch') {
+    try {
+      return new URL(str(input.url)).hostname || undefined
+    } catch {
+      return undefined
+    }
+  }
   if (name !== 'Bash') return undefined
   const command = str(input.command).trim()
   const own = command.replace(READING_TAIL, '').replace(/^(\w+=\S*\s+)+/, '') // and FOO=bar before it

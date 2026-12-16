@@ -9,7 +9,14 @@ import type {
 } from '@ai-sdk/provider'
 import type { ModelInfo, ReasoningLevel } from '@shared/types'
 import { toClaudeInput, toWorkInput, type ClaudeContent } from '../claude-code/model'
-import { HARNESS_METADATA, type HarnessWork, type WorksInFolder } from '../work'
+import {
+  HARNESS_METADATA,
+  type HarnessCallMetadata,
+  type HarnessWeb,
+  type HarnessWork,
+  type SearchesWeb,
+  type WorksInFolder,
+} from '../work'
 import { codexItemCall } from './tools'
 
 /**
@@ -36,6 +43,8 @@ export type RunCodex = (input: {
   effort?: string
   abortSignal?: AbortSignal
   work?: HarnessWork
+  /** Plain chat with its web search (12.22). */
+  web?: HarnessWeb
 }) => { events: AsyncIterable<CodexEvent>; denied: ReadonlySet<string> }
 
 /** The thinking levels Codex takes that pockagent has names for; its own `ultra` and the rest aren't offered. */
@@ -133,7 +142,8 @@ interface Item {
  */
 export async function* codexStreamParts(
   events: AsyncIterable<CodexEvent>,
-  work?: { folder: string; denied?: ReadonlySet<string> },
+  /** Working in a folder, or (no folder) plain chat with the web (12.22), where only its searches come. */
+  work?: { folder?: string; denied?: ReadonlySet<string> },
 ): AsyncGenerator<LanguageModelV4StreamPart> {
   yield { type: 'stream-start', warnings: [] }
   const open = new Map<string, 'text' | 'reasoning'>()
@@ -176,10 +186,15 @@ export async function* codexStreamParts(
         yield { type: 'text-delta', id: item.id, delta: item.text }
         yield { type: 'text-end', id: item.id }
       }
-      const call = work ? codexItemCall(item, work.folder) : null
+      const call = work ? codexItemCall(item, work.folder ?? '') : null
       if (!call) continue
       if (!called.has(item.id)) {
         called.add(item.id)
+        // Its search shows as a provider's search does (12.22).
+        const metadata: HarnessCallMetadata = {
+          summary: call.summary,
+          ...(call.toolName === 'web_search' && { search: true as const }),
+        }
         yield {
           type: 'tool-call',
           toolCallId: item.id,
@@ -187,7 +202,7 @@ export async function* codexStreamParts(
           input: JSON.stringify(call.input),
           providerExecuted: true,
           dynamic: true,
-          providerMetadata: { [HARNESS_METADATA]: { summary: call.summary } },
+          providerMetadata: { [HARNESS_METADATA]: { ...metadata } },
         }
       }
       // Done: what it returned. One you said no to keeps its no.
@@ -221,7 +236,7 @@ export async function* codexStreamParts(
 }
 
 /** Codex as an AI SDK model. `withWork` gives a copy that works in a folder with its tools (9.13). */
-export class CodexModel implements LanguageModelV4, WorksInFolder {
+export class CodexModel implements LanguageModelV4, WorksInFolder, SearchesWeb {
   readonly specificationVersion = 'v4'
   readonly provider = 'codex'
   readonly supportedUrls = {}
@@ -230,10 +245,16 @@ export class CodexModel implements LanguageModelV4, WorksInFolder {
     readonly modelId: string,
     private runCodex: RunCodex,
     private readonly work?: HarnessWork,
+    private readonly web?: HarnessWeb,
   ) {}
 
   withWork(work: HarnessWork): CodexModel {
     return new CodexModel(this.modelId, this.runCodex, work)
+  }
+
+  /** A copy that searches the web in plain chat (12.22), with Codex's own search. */
+  withWeb(web: HarnessWeb): CodexModel {
+    return new CodexModel(this.modelId, this.runCodex, undefined, web)
   }
 
   doStream(options: LanguageModelV4CallOptions) {
@@ -266,8 +287,12 @@ export class CodexModel implements LanguageModelV4, WorksInFolder {
       ...(effort && { effort }),
       ...(options.abortSignal && { abortSignal: options.abortSignal }),
       ...(work && { work }),
+      ...(!work && this.web && { web: this.web }),
     })
-    const parts = codexStreamParts(run.events, work && { folder: work.folder, denied: run.denied })
+    const parts = codexStreamParts(
+      run.events,
+      work ? { folder: work.folder, denied: run.denied } : this.web?.search ? { denied: run.denied } : undefined,
+    )
     const stream = new ReadableStream<LanguageModelV4StreamPart>({
       async pull(controller) {
         try {

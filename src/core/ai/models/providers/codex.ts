@@ -15,6 +15,7 @@ export const codex: CliProvider<CodexSetup> = {
   billing: 'plan',
   // It runs its own tools, or none (harness/codex/), so it takes none of ours.
   clientTools: false,
+  ownWebSearch: true,
   // Codex runs OpenAI's models, whose context limits are on models.dev's OpenAI list.
   catalogueId: 'openai',
   holdsToSchema: false,

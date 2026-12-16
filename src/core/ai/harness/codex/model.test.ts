@@ -194,6 +194,13 @@ describe('Codex’s thread settings (Review 3)', () => {
     expect(settings.config.mcp_servers).toEqual({ github: { enabled: false }, demo: { enabled: false } })
   })
 
+  it('searches in plain chat when asked (12.22), from OpenAI’s index', () => {
+    const off = threadSettings(null, 'SYS') as { config: { web_search: string } }
+    expect(off.config.web_search).toBe('disabled')
+    const on = threadSettings(null, 'SYS', undefined, { search: true }) as { config: { web_search: string } }
+    expect(on.config.web_search).toBe('cached')
+  })
+
   it('working in a folder Codex doesn’t trust, keeps it untrusted and sends its AGENTS.md itself', () => {
     const folder = mkdtempSync(join(tmpdir(), 'codex-trust-'))
     try {

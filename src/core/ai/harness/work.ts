@@ -61,3 +61,54 @@ export interface WorksInFolder {
 
 export const worksInFolder = (model: LanguageModelV4): model is LanguageModelV4 & WorksInFolder =>
   typeof (model as Partial<WorksInFolder>).withWork === 'function'
+
+/**
+ * A harness's plain chat with the web (12.22): its own web search, and Claude Code's page reading
+ * (`WebFetch`), which asks you per site on pockagent's card as fetch_page does. Nothing else of
+ * its own: plain chat still can't read files or run commands. Search is the provider's own tool,
+ * so it shows as one, with Sources.
+ */
+export interface HarnessWeb {
+  search: boolean
+  /** Claude Code's WebFetch. */
+  fetch: boolean
+  approve: HarnessWork['approve']
+}
+
+/** A harness model that can search in plain chat: Claude Code's and Codex's. */
+export interface SearchesWeb {
+  withWeb(web: HarnessWeb): LanguageModelV4
+}
+
+export const searchesWeb = (model: LanguageModelV4): model is LanguageModelV4 & SearchesWeb =>
+  typeof (model as Partial<SearchesWeb>).withWeb === 'function'
+
+/**
+ * Marks a harness's web search in its call's `HARNESS_METADATA` (12.22): the agent loop shows it
+ * as the provider's searches are, a "Searched:" row and Sources, not as a tool it ran in a folder.
+ */
+export interface HarnessCallMetadata {
+  summary?: string
+  search?: true
+}
+
+/**
+ * The pages a search found, from Claude Code's WebSearch result: "Links: [{"title":…,"url":…}]".
+ * Falls back to any links in it.
+ */
+export function searchLinks(result: string): { url: string; title?: string }[] {
+  const listed = /Links:\s*(\[[\s\S]*?\])\s*(?:\n|$)/.exec(result)?.[1]
+  if (listed) {
+    try {
+      const links = JSON.parse(listed) as { url?: unknown; title?: unknown }[]
+      return links.flatMap((link) =>
+        typeof link.url === 'string'
+          ? [{ url: link.url, ...(typeof link.title === 'string' && link.title && { title: link.title }) }]
+          : [],
+      )
+    } catch {
+      // Not the list it usually is: any links will do.
+    }
+  }
+  return [...new Set(result.match(/https?:\/\/[^\s"'<>)\]]+/g) ?? [])].map((url) => ({ url }))
+}

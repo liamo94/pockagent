@@ -364,6 +364,55 @@ describe('Claude Code working in a folder (9.12)', () => {
     expect(sessions).toEqual(['session-1'])
   })
 
+  it('searches in plain chat with the web (12.22): a search row, its pages as the result and Sources', async () => {
+    const asked: unknown[] = []
+    const run: RunClaude = (input) => {
+      asked.push(input.web)
+      return {
+        messages: (async function* () {
+          yield {
+            type: 'assistant',
+            parent_tool_use_id: null,
+            message: {
+              content: [{ type: 'tool_use', id: 's1', name: 'WebSearch', input: { query: 'lisbon weather' } }],
+            },
+          } as unknown as SDKMessage
+          yield {
+            type: 'user',
+            parent_tool_use_id: null,
+            message: {
+              content: [
+                {
+                  type: 'tool_result',
+                  tool_use_id: 's1',
+                  content: 'Links: [{"title":"Forecast","url":"https://example.com/lisbon"}]\n',
+                },
+              ],
+            },
+          } as unknown as SDKMessage
+          yield* reply(['Sunny.'])
+        })(),
+        effort: Promise.resolve(undefined),
+        denied: new Set(),
+      }
+    }
+    const web = { search: true, fetch: false, approve: async () => ({ allow: true as const }) }
+    const result = streamText({ model: new ClaudeCodeModel('sonnet', run).withWeb(web), prompt: 'Weather?' })
+    const parts = []
+    for await (const part of result.fullStream) parts.push(part)
+    expect(asked).toEqual([web])
+    const call = parts.find((p) => p.type === 'tool-call') as { providerMetadata?: Record<string, unknown> }
+    expect(call.providerMetadata).toEqual({ harness: { summary: 'Search the web for lisbon weather', search: true } })
+    expect(parts.find((p) => p.type === 'tool-result')).toMatchObject({
+      output: [{ url: 'https://example.com/lisbon', title: 'Forecast' }],
+    })
+    expect(parts.find((p) => p.type === 'source')).toMatchObject({
+      url: 'https://example.com/lisbon',
+      title: 'Forecast',
+    })
+    expect(await result.text).toBe('Sunny.')
+  })
+
   it('keeps a no as a no, not a failed call', async () => {
     const { model } = editing((approve) => approve())
     const { work: w } = work(async () => ({ allow: false }))

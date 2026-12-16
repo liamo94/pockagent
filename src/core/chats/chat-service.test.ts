@@ -349,6 +349,36 @@ describe('ChatService', () => {
     })
   })
 
+  describe('tools per model (12.22)', () => {
+    const withFetch = () => {
+      const tools = new ToolRegistry()
+      tools.register(
+        defineTool({
+          name: 'fetch_page',
+          description: 'Reads a page.',
+          inputSchema: z.object({}),
+          needsApproval: false,
+          execute: async () => 'page',
+        }),
+      )
+      return tools
+    }
+
+    it('gives a group as its provider says, and a chat can turn it back on', async () => {
+      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Hi.']) })
+      const { store, service, unseen, settings } = setup(chatModel, { tools: withFetch() })
+      settings.update({ modelTools: { anthropic: { pages: false } } })
+      const plain = await store.createChat(model)
+      await service.send(plain.id, 'Read it', [])
+      await vi.waitFor(() => expect(unseen).toHaveBeenCalledTimes(1))
+      expect(chatModel.doStreamCalls[0]!.tools ?? []).toEqual([])
+      const reading = await store.createChat(model, { tools: { pages: true } })
+      await service.send(reading.id, 'Read it', [])
+      await vi.waitFor(() => expect(unseen).toHaveBeenCalledTimes(2))
+      expect(chatModel.doStreamCalls[1]!.tools?.map((t) => t.name)).toEqual(['fetch_page'])
+    })
+  })
+
   describe('PDFs already in the chat', () => {
     // A 200K model gets 27 pages as files, so of two 20-page PDFs only the newer goes as the file.
     const book = (name: string) => ({

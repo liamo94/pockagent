@@ -44,7 +44,8 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow, state 
     const chosen = start?.model ?? (await providers.defaultModel())
     if (!chosen) throw new Error('Add an API key or connect Claude Code first.')
     const reasoning = start?.reasoning ?? settings.settings.newChatThinking
-    const { systemPrompt, personaId, temporary, previousModel, folder, webSearch, mcpOff, worksInFolder } = start ?? {}
+    const { systemPrompt, personaId, temporary, previousModel, folder, webSearch, mcpOff, tools, worksInFolder } =
+      start ?? {}
     return store.createChat(chosen, {
       systemPrompt,
       reasoning,
@@ -54,6 +55,7 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow, state 
       folder,
       webSearch,
       mcpOff,
+      tools,
       worksInFolder,
     })
   },
@@ -113,6 +115,13 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow, state 
   },
   setWorksInFolder: async (chatId, worksInFolder) => {
     await store.updateChat(chatId, { worksInFolder })
+  },
+  setTool: async (chatId, group, on) => {
+    if (group === 'search') return void (await store.updateChat(chatId, { webSearch: on }))
+    const chat = await store.getChat(chatId)
+    if (!chat) return
+    const rest = Object.fromEntries(Object.entries(chat.tools).filter(([g]) => g !== group))
+    await store.updateChat(chatId, { tools: on === null ? rest : { ...rest, [group]: on } })
   },
   setMcpOff: async (chatId, serverId, off) => {
     const chat = await store.getChat(chatId)

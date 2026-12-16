@@ -1,3 +1,4 @@
+import type { ToolChoices } from './model-tools'
 // Types shared by the main process and the UI.
 import type { CameFrom } from './came-from'
 import type { DeepLink } from './deep-link'
@@ -286,6 +287,11 @@ export interface Chat extends Timestamps {
   webSearch: boolean | null
   /** The MCP servers it doesn't use, by ID (9.6): every server that's on goes to every chat but these. */
   mcpOff: string[]
+  /**
+   * Tool groups turned on or off for this chat alone (12.22), over its model's (shared/model-tools.ts).
+   * Search is `webSearch`, the Web toggle.
+   */
+  tools: ToolChoices
   /**
    * Claude Code works in its folder with its own tools on (9.12): reading, editing and running
    * commands there, asking before the ones that change something. Off: it's plain chat.
@@ -1215,6 +1221,8 @@ export interface NewChat {
   folder?: string | null
   /** Whether it searches the web (9.4), set with the Web toggle before its first message; null for the default. */
   webSearch?: boolean | null
+  /** Tool groups on or off for it alone (12.22), set in ⌘K before its first message. */
+  tools?: ToolChoices
   /** The MCP servers it doesn't use (9.6), set before its first message. */
   mcpOff?: string[]
   /** Claude Code works in its folder (9.12), switched on before its first message. */
