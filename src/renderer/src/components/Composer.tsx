@@ -144,6 +144,15 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const modelInfo = useCurrentModelInfo()
   const canDescribe = useCanDescribe()
   const updateDraft = useStore((s) => s.updateDraft)
+  // Leaving a chat while speaking into it (12.25): its draft goes back to how it was.
+  useEffect(
+    () => () => {
+      const before = spokenFrom.current
+      spokenFrom.current = null
+      if (before !== null) updateDraft(chatId, (draft) => ({ ...draft, text: before }))
+    },
+    [chatId, updateDraft],
+  )
   const previewing = useStore((s) => s.composerPreview) && text.trim() !== ''
   const setPreview = useStore((s) => s.setComposerPreview)
   const previewHint = useShortcutHint('toggle-composer-preview')

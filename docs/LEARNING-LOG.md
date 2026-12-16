@@ -8,6 +8,17 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-16: hearing as you speak costs more (end of Phase 12)
+
+- **Live transcription is nearly four times the price.** OpenAI charges $0.017 a minute for
+  `gpt-live-transcribe` and $0.0045 for `gpt-transcribe`, for the same sound. Seeing the words as
+  you talk is a different model, trained to commit early, and it's priced as one: the batch model
+  reads the finished recording once, at the end.
+- **Prices are per minute of sound, not per word.** A pause costs the same as speech, so
+  dictating with long silences costs more than the words suggest.
+
+See [transcription](concepts/transcription.md#words-as-you-speak-1225).
+
 ## 2026-12-16: a dropped stream isn't paused (12.26)
 
 - **Nothing waits for you on the other end.** A streamed reply is one HTTP response; when the

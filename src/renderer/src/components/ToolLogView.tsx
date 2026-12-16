@@ -70,7 +70,7 @@ export function ToolLogView() {
           {/* What the log is, while there's little in it to say so itself (12.24). */}
           <p className="min-w-0 flex-1 basis-64 text-muted-foreground">
             {runs && runs.length > 0 && runs.length < FEW
-              ? 'Every time a model uses a tool, it’s here: who let it run, how it ended, and, opened, what it was given and returned.'
+              ? 'Every time a model uses a tool, with who let it run and how it ended. Open a row for what it was given and returned.'
               : runs && runs.length >= FEW
                 ? `${runs.length.toLocaleString('en-US')} runs`
                 : null}

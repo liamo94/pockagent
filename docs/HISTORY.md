@@ -759,3 +759,11 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
 - **12.26 When the Mac sleeps:** a streaming reply stops cleanly as the Mac goes to sleep and
   carries on by itself once it's awake and online; a tool's card waits on, and queued messages
   wait for it. #299
+- **Phase 12 end-of-phase review:** every page rescored blind (`docs/scorecard/final.json`); no
+  box ticked, most pages at 7, ⌘K best at 8 · 8 · 7 · 8 and the tool log lowest. Group D's motion
+  checked live (120–180 ms, loops off with Reduce Motion). Fixes: dictation stops when you leave
+  the chat rather than writing into it and then into the next; a reply the Mac's sleep stopped
+  says pockagent quit if it never woke in that run; Settings → Privacy no longer scrolls the whole
+  window; `gpt-live-transcribe` logged at its real $0.017 a minute; transcription uploads named
+  for their type; ElevenLabs on `scribe_v2`; a reply's "Stopped" at the row's end; clearer hints.
+  New tasks 28–32. #300

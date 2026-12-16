@@ -95,38 +95,42 @@ each round with `scripts/screenshots/` (DECISIONS, Polish checkpoints). The scor
 
 Scores at the baseline (12.1), then at Review 1 (after group A's foundations), then at Review 2
 (after group B's look), then at Review 3 (after group C's motion and speed), then at Review 4
-(halfway through group D, Liam's call). No box is ticked yet. The welcome rose most at Review 4
-(5s and 6s to 7s), ⌘K reached an 8; group C's motion doesn't show in still screenshots (Review 3
-checked it live), and fresh scorers vary by a point either way.
+(halfway through group D, Liam's call), then at the end-of-phase review (after all of group D).
+No box is ticked. At the end most pages are 7s, ⌘K is the best (8 · 8 · 7 · 8), the tool log
+the lowest (Cool 5), and no Accessible score passed 7: still screenshots can't show VoiceOver.
+Group C's motion doesn't show in stills either (Review 3 and this one checked it live), and
+fresh scorers vary by a point either way. What's left below 9 became 28 to 32, for Liam to take
+as a group E or leave.
 
 - [ ] Welcome and unlock: 6 · 5 · 6 · 6, then 6 · 5 · 6 · 6, then 6 · 5 · 6 · 5, then 6 · 5 · 6 · 5,
-  then 7 · 7 · 7 · 7
+  then 7 · 7 · 7 · 7, then 7 · 7 · 7 · 8
 - [ ] Chat in the small window: empty, streaming, a long chat, tool cards, errors: 6 · 7 · 6 · 7,
-  then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7
+  then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 7 · 7
 - [ ] Chat in the expanded window, with the sidebar: filters, search, Pinned, the selection bar:
-  6 · 7 · 7 · 6, then 7 · 7 · 7 · 6, then 6 · 7 · 6 · 7, then 6 · 7 · 6 · 6, then 7 · 7 · 6 · 7
-- [ ] Quick answer: 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 6, then 7 · 7 · 6 · 7, then
-  7 · 7 · 6 · 7
-- [ ] ⌘K and its pages: 6 · 7 · 7 · 7, then 6 · 7 · 7 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7,
+  6 · 7 · 7 · 6, then 7 · 7 · 7 · 6, then 6 · 7 · 6 · 7, then 6 · 7 · 6 · 6, then 7 · 7 · 6 · 7,
   then 7 · 8 · 7 · 7
+- [ ] Quick answer: 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 6, then 7 · 7 · 6 · 7, then
+  7 · 7 · 6 · 7, then 7 · 7 · 7 · 7
+- [ ] ⌘K and its pages: 6 · 7 · 7 · 7, then 6 · 7 · 7 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7,
+  then 7 · 8 · 7 · 7, then 8 · 8 · 7 · 8
 - [ ] Settings → Providers: 6 · 7 · 7 · 5, then 7 · 7 · 7 · 5, then 7 · 7 · 7 · 6, then
-  7 · 7 · 7 · 6, then 7 · 7 · 6 · 6
+  7 · 7 · 7 · 6, then 7 · 7 · 6 · 6, then 7 · 7 · 7 · 6
 - [ ] Settings → Chat: memory, personas, projects, tags, the vault, saved prompts: 6 · 6 · 7 · 5,
-  then 7 · 6 · 7 · 5, then 7 · 6 · 6 · 5, then 7 · 6 · 6 · 5, then 7 · 6 · 6 · 5
+  then 7 · 6 · 7 · 5, then 7 · 6 · 6 · 5, then 7 · 6 · 6 · 5, then 7 · 6 · 6 · 5, then 7 · 7 · 7 · 6
 - [ ] Settings → Audio, Usage, Shortcuts and Appearance: 6 · 6 · 6 · 5, then 7 · 6 · 6 · 5, then
-  7 · 6 · 6 · 5, then 7 · 6 · 6 · 5, then 7 · 7 · 6 · 6
+  7 · 6 · 6 · 5, then 7 · 6 · 6 · 5, then 7 · 7 · 6 · 6, then 7 · 7 · 7 · 6
 - [ ] Settings → Tools, MCP servers, skills and plugins: 5 · 6 · 6 · 5, then 6 · 6 · 6 · 5, then
-  6 · 5 · 6 · 5, then 6 · 5 · 6 · 5, then 6 · 5 · 6 · 5
+  6 · 5 · 6 · 5, then 6 · 5 · 6 · 5, then 6 · 5 · 6 · 5, then 7 · 6 · 7 · 6
 - [ ] Settings → Privacy, Data, General and Developer: 6 · 6 · 7 · 5, then 7 · 6 · 6 · 5, then
-  7 · 6 · 6 · 5, then 7 · 6 · 6 · 5, then 7 · 6 · 6 · 5
+  7 · 6 · 6 · 5, then 7 · 6 · 6 · 5, then 7 · 6 · 6 · 5, then 7 · 7 · 7 · 6
 - [ ] The usage dashboard: 6 · 7 · 7 · 5, then 6 · 7 · 7 · 5, then 6 · 6 · 7 · 5, then
-  6 · 6 · 7 · 5, then 6 · 6 · 7 · 5
+  6 · 6 · 7 · 5, then 6 · 6 · 7 · 5, then 7 · 7 · 6 · 7
 - [ ] The inspector: 7 · 7 · 6 · 6, then 7 · 7 · 6 · 6, then 6 · 6 · 6 · 6, then 6 · 6 · 6 · 6, then
-  6 · 6 · 6 · 6
+  6 · 6 · 6 · 6, then 7 · 7 · 7 · 6
 - [ ] The tool log: 6 · 6 · 6 · 4, then 6 · 6 · 6 · 4, then 6 · 5 · 6 · 4, then 6 · 5 · 6 · 4, then
-  6 · 5 · 6 · 4
+  6 · 5 · 6 · 4, then 7 · 6 · 7 · 5
 - [ ] Dialogs and toasts: 6 · 6 · 6 · 6, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 6, then 7 · 7 · 6 · 6,
-  then 7 · 7 · 7 · 6
+  then 7 · 7 · 7 · 6, then 7 · 8 · 7 · 7
 
 ### Tasks
 
@@ -381,9 +385,11 @@ checked it live), and fresh scorers vary by a point either way.
     hides behind macOS's microphone prompt, and replies to what you say aren't read aloud unless
     you turn it on (Settings → Audio). Done (12.25a and b): Stop from anywhere, a Mac voice or
     OpenAI's to read with, words as you speak on this Mac and with OpenAI, and your own dictation
-    (ElevenLabs, Deepgram, Groq, your own server, or your own app), the last two Liam's. Left:
-    checking `gpt-live-transcribe`'s price, logged at `gpt-transcribe`'s for now. As first
-    written:
+    (ElevenLabs, Deepgram, Groq, your own server, or your own app), the last two Liam's.
+    `gpt-live-transcribe`'s price, checked at the end-of-phase review, is $0.017 a minute; that
+    review also moved ElevenLabs to `scribe_v2`, the model its docs now show. Left for Liam, as
+    each costs money or needs a key: OpenAI's voice played aloud, and ElevenLabs, Deepgram and
+    Groq with real keys. As first written:
     - **Stop reading from anywhere.** Reading stops only from the reply's own button or ⌘K's Read
       last reply aloud. Let Esc stop it, and while it reads show a Stop somewhere you can see it
       when the reply has scrolled away (the header, or a pill over the composer).
@@ -396,7 +402,8 @@ checked it live), and fresh scorers vary by a point either way.
 26. **When the Mac sleeps** (from Liam's list). Done (12.26): a streaming reply stops cleanly as the
     Mac sleeps and carries on by itself once it's awake and online; a tool's card waits on, and
     queued messages wait for it. Left: a real sleep with Claude Code and Codex mid-reply (the
-    test's `pmset sleepnow` didn't sleep the Mac). As first written: Nothing handles it now: only
+    test's `pmset sleepnow` didn't sleep the Mac: a `caffeinate` assertion was held). As first
+    written: Nothing handles it now: only
     the background-task
     scheduler hears the Mac wake (`powerMonitor` in `main/index.ts`). A reply streaming when you
     close the lid loses its connection and, as far as the code says, fails with an error, with
@@ -421,6 +428,36 @@ checked it live), and fresh scorers vary by a point either way.
       live region at all. Say both through `ReplyAnnouncer`, once each, and check with VoiceOver.
     - **The quick answer from an open window.** Asked while the window shows, it jumps from the
       chat to the bar: 12.12 animates it only from hidden. Fade through, as ↩ does the other way.
+
+Tasks 28 to 32 came from the end-of-phase review's scores: what both scorers named that no task
+covered. They're a group E if Liam wants one; otherwise they move to Ongoing: UX and UI polish.
+
+28. **The chat's small-window details** (from the end-of-phase review). A wide table or diagram in
+    the small window is cut mid-word at the edge, with only a thin scrollbar to say there's more:
+    fade the edge, or let a table's text columns take the room. The scroll-to-bottom button sits
+    on top of code and diagrams; give it a gutter, or move it clear. A streaming reply looks
+    finished apart from the Stop button; show a caret or shimmer at its end. The empty chat's
+    header has back and forward arrows in one theme and not the other.
+29. **Settings with a point of view** (from the end-of-phase review). Every page is rows of label,
+    hint and control: correct, but Cool is 6 on all four Settings pages. Providers says which is
+    connected only as grey "Ready"; give it a badge and line up its two text edges. Chat and
+    Shortcuts have no page title where the others do. Menus change width row by row; Persona
+    shows a greyed "None" with no way to make one there; MCP servers has no empty state; skills
+    are a wall of cut-off descriptions; the dashed "Set…" boxes are under 3:1.
+30. **One way to look at what happened** (from the end-of-phase review). The tool log is filter
+    chips over a table and the inspector a list beside its detail, for two pages of the same
+    kind. The log's Allowed says "—" for a call that never asked, and with one row it's 90%
+    empty. The inspector's rows all say "A deleted chat" in a screenshot run, so nothing tells
+    them apart. The usage chart's tokens-in bars are under 3:1 against the page, and it spends
+    its biggest number on "Not billed per token".
+31. **The quick answer goes on** (from the end-of-phase review). Once it answers, nothing says how
+    to ask a follow-up; the question is set bigger than the answer; the model loses its chevron;
+    and the code scrolls under the header with no edge.
+32. **Accessible, checked for real** (from the end-of-phase review). No page scored above 7 on
+    Accessible, because still screenshots can't show VoiceOver, focus order or the system text
+    size. Liam runs VoiceOver through the welcome, a chat, ⌘K and Settings, and the findings
+    become fixes; contrast is measured where the scorers guessed (dashed boxes, the chart, the
+    green "Your plan", the dark toast's edge).
 
 ## Ongoing: accessibility
 
@@ -590,6 +627,15 @@ or alongside a phase that changes the same screen.
     asking as `!` does.
   - **A saved prompt with a skill** (from 9.8). A prompt can't keep a skill picked from / yet, as it
     can't keep a page or a linked chat. Let it, by the skill's name, loaded when the prompt runs.
+  - **Skills in ⌘K** (Liam, after Phase 12's end review). ⌘K only jumps to Settings → Skills. Give
+    it a Skills page like Models: search every skill by name and description, see where each comes
+    from (yours, Claude Code's, a folder's, a plugin's), and ↩ to add it to the message as / does,
+    with ⌘↩ for its actions (turn it off, show its SKILL.md, open its folder).
+  - **The skills a chat can use** (Liam, after Phase 12's end review). Nothing in a chat says which
+    skills its model can load right now, or what their list costs: every name and description goes
+    in the system prompt of each request. Show it in ⌘K's Chat info, beside where the chat's
+    tokens go: the skills listed for this chat's model and folder, the tokens the list takes, and
+    which ones this chat has loaded so far, each with a switch for this chat.
   - **Servers whose sign-in won't register apps** (from 9.7). Dynamic registration is optional for a
     sign-in service; one without it can't be signed in to. Let the server's form take a client ID
     (and secret) made in the service's settings, registered for `http://127.0.0.1/callback`.

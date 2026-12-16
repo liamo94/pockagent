@@ -38,7 +38,7 @@ export function SkillSettings() {
   return (
     <Section
       title="Skills"
-      about={`Instructions a model loads for a kind of task; / picks one${skills && skills.length > 0 ? `. ${skills.length} here` : ''}`}
+      about={`Instructions a model loads for a kind of task. Type / in a message to pick one${skills && skills.length > 0 ? `. ${skills.length} here` : ''}`}
       action={
         <Button size="md" variant="outline" onClick={add}>
           Add skill…

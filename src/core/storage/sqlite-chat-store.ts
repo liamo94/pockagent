@@ -2372,9 +2372,12 @@ export class SqliteChatStore implements ChatStore {
 
   async recoverInterrupted(): Promise<void> {
     // Marked as interrupted, so the reply can say pockagent quit rather than that you stopped it (12.23).
+    // One the Mac's sleep stopped (12.26) carries on only in the run of the app that stopped it: quit
+    // before it woke, it's interrupted too, rather than saying it will carry on.
     this.db
       .prepare(
-        "UPDATE messages SET status = 'stopped', finish_reason = 'interrupted', updated_at = ? WHERE status = 'streaming'",
+        `UPDATE messages SET status = 'stopped', finish_reason = 'interrupted', updated_at = ?
+         WHERE status = 'streaming' OR (status = 'stopped' AND finish_reason = 'slept')`,
       )
       .run(this.now())
   }

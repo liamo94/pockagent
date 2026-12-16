@@ -4049,11 +4049,19 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     your own OpenAI-style server, which write when you stop. Each service is one request, written by
     hand as an AI SDK transcription model (`transcription-services.ts`) rather than with its SDK
     package, whose `@ai-sdk/provider` would have to match ours (12.9's lesson). Keys in
-    `audio-keys.json`. Local only allows only your own server, at a local address.
+    `audio-keys.json`. Local only allows only your own server, at a local address. The file goes
+    named for its type (`audio.m4a`, `audio.mp3`), since OpenAI-style servers tell the format by
+    the extension; until the end-of-phase review every file went as `audio.wav`. ElevenLabs is
+    `scribe_v2` at $0.20 an hour, the model and price its docs show now (12.25b had `scribe_v1`
+    at $0.40). None of the three services has been tried with a real key.
   - **Live:** this Mac through the helper's `listen` (SpeechAnalyzer's progressive preset, sound on
     stdin), OpenAI through `gpt-live-transcribe` and the AI SDK's streamed transcription. The words
-    go after what was in the composer when you started; Esc puts it back. `gpt-live-transcribe` is
-    logged at `gpt-transcribe`'s price until OpenAI's page is checked.
+    go after what was in the composer when you started; Esc puts it back. Leaving the chat while
+    you speak throws the listening away and puts that chat's draft back, as Esc does (the
+    end-of-phase review found the mic kept writing into the chat you'd left, and Stop then put
+    that chat's draft into the new one). `gpt-live-transcribe` is
+    logged at $0.017 a minute, nearly four times `gpt-transcribe`'s $0.0045 (OpenAI's price page,
+    checked at the end-of-phase review; until then it was logged at `gpt-transcribe`'s).
   - **Your own dictation app:** pockagent's mic hides; ⌘⇧D focuses the composer and sends
     `startDictation:` to it, as Edit → Start Dictation does.
   - **Tried live** with a WAV in place of the microphone (Chromium's fake capture needs the audio
@@ -4066,6 +4074,10 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     resume), from its text (Continue, with `carry-on.md`), or from the start. A background task is a
     reply like any other, so it carries on too, and its notification comes when it finishes.
     Queued messages wait for the carried-on reply (`waitsForWake`).
+  - **Only in the run that stopped it:** which replies to carry on is kept in memory. Quit before
+    the Mac wakes, and at the next start a `slept` reply is marked `interrupted` with the ones
+    left streaming (`recoverInterrupted`), so it says pockagent quit rather than promising to carry
+    on (end-of-phase review).
   - **Tried:** in tests, and in the built app by emitting `suspend` and `resume` (Mock's slow reply
     stopped at 15 words, carried on to its 100). The real `pmset sleepnow` with Mock, Claude Code
     and Codex didn't sleep the Mac (a `caffeinate` assertion was held; only the display went off),
@@ -4234,7 +4246,12 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     first. Review 1 was the first blind round: Claude's scores went to a file before
     the reviewer started, and its report was read after. Reviews 2, 3 and 4 did the same. Review 4
     was an extra round halfway through group D (Liam asked for it after 12.19), before Settings'
-    sections and the rest; the end-of-phase review still comes last. Review 3
+    sections and the rest. The end-of-phase review (after all of group D) did the same, and also
+    judged group D's motion live: every CSS animation and transition its pages start was logged
+    with its duration, with and without Reduce Motion. All are 120 to 180 ms; the two loops (the
+    waiting line's shimmer, the reading pill's pulse) stop under Reduce Motion. No box was ticked
+    at the end: most pages are 7s, and no Accessible score passed 7, which a still screenshot
+    can't show. What's left became tasks 28 to 32, for Liam to take as a group E or not. Review 3
     also judged group C's motion live (the window opening and hiding, the waiting line, rows
     moving, the composer growing), frame by frame, since still screenshots can't show it.
   - **When:** a baseline in 12.1, then a round at each review. The scores and every reason are kept
@@ -4244,7 +4261,10 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     a matrix of pages and scores, then each page's reasons and screenshots, light or dark, with
     a round picker. It holds about three rounds of screenshots, so older rounds keep only their
     scores: from Review 3 on, the baseline is scores only. With the welcome's steps a round is 180
-    screenshots, so from Review 4 two rounds keep theirs and the rest are scores only.
+    screenshots, so from Review 4 two rounds keep theirs and the rest are scores only. At the
+    end-of-phase review, 12.22's Models section moved the later Settings shots up a number, so
+    Review 4's were uploaded again under the new numbers (a publish can't copy files within the
+    same artifact).
   - **Screenshots** come from `scripts/screenshots/`, run against the built app (`pnpm build`) on a
     scratch data folder with Mock. `seed.mjs <folder>` connects Mock and makes ten chats, one per
     kind of reply (long, tables, code, thinking, a tool, a 429, a diagram, maths, links, plain).
@@ -4264,6 +4284,12 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     runs. The clipboard and came-from chips are turned off, so nothing from your Mac shows. It uses
     `playwright-core` (a dev dependency, no browsers) and the main checkout's Electron when a
     worktree has none (`POCKAGENT_ELECTRON` overrides).
+  - **A hidden VoiceOver line needs a positioned scroller.** A `sr-only` span is `position:
+    absolute`; with no positioned ancestor it's placed against the window, at its spot deep in a
+    scrolled list, and the whole document grows to reach it. On Settings → Privacy (Delete all's
+    "Press again to confirm") that made the window itself scroll by a scrollbar's width, found
+    because the end-of-phase review's Privacy shots were 8 pt narrower. Settings' scroller is
+    `relative` now.
   - **Playwright pins `prefers-color-scheme` to light,** so the script tells the page the theme as
     well as setting Appearance; otherwise every dark screenshot comes out light.
 

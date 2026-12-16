@@ -68,7 +68,7 @@ export function DictationSettings({
       )}
       <Row
         label="Use your own dictation app"
-        hint="macOS Dictation, or an app like Superwhisper. pockagent’s mic goes, and ⌘⇧D starts macOS Dictation"
+        hint="macOS Dictation, or an app like Superwhisper. The mic button hides; ⌘⇧D starts macOS Dictation"
       >
         <Switch checked={settings.dictationApp} onCheckedChange={(dictationApp) => update({ dictationApp })} />
       </Row>

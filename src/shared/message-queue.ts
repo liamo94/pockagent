@@ -22,12 +22,6 @@ export const joinDrafts = <A>(first: QueuedDraft<A>, second: QueuedDraft<A>): Qu
 }
 
 /**
- * Whether the message queued at `queuedAt` goes once the chat is free. Not after a reply you
- * stopped or that failed: you may want to change what you asked, so it goes back to the composer
- * instead. A reply still marked streaming when the chat is free broke off, so it counts as failed.
- * A reply that ended before you queued (you queued during a Compact) doesn't count.
- */
-/**
  * Whether the chat's last reply was stopped by the Mac's sleep (12.26) and will carry on by itself:
  * a message queued behind it waits for that, rather than going now or coming back.
  */
@@ -36,6 +30,12 @@ export function waitsForWake(messages: Message[]): boolean {
   return last?.role === 'assistant' && last.status === 'stopped' && last.finishReason === 'slept'
 }
 
+/**
+ * Whether the message queued at `queuedAt` goes once the chat is free. Not after a reply you
+ * stopped or that failed: you may want to change what you asked, so it goes back to the composer
+ * instead. A reply still marked streaming when the chat is free broke off, so it counts as failed.
+ * A reply that ended before you queued (you queued during a Compact) doesn't count.
+ */
 export function sendsQueued(messages: Message[], queuedAt: number): boolean {
   const last = messages.at(-1)
   const unfinished: Message['status'][] = ['stopped', 'error', 'streaming']

@@ -527,6 +527,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **The wait said out loud** (shipped, 12.27). "Waiting for Sonnet 5.5…" and "Thinking…"
   read once by VoiceOver through the same live region as a finished reply; the waiting line
   appears with its words in it, which VoiceOver often skips.
+- **Checked with VoiceOver** (Phase 12, 32, from the end-of-phase review). Liam goes through the
+  welcome, a chat, ⌘K and Settings with VoiceOver on, and contrast is measured where the scorers
+  could only guess.
 - **Reduce Motion and Increase Contrast** (Ongoing). Respect the macOS settings for the typing dots,
   fades and borders.
 - **Font size** (Ongoing). Also follow the system text size.
@@ -583,6 +586,17 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Calmer red and firmer edges** (shipped, 12.27). Red for the brand, errors and Delete; switches
   black or white when on, selection grey; fields, outlined buttons and the composer with edges of
   3:1; and the quick answer fading through when asked from an open window.
+- **The chat's small-window details** (Phase 12, 28, from the end-of-phase review). Wide tables
+  and diagrams fade at the edge rather than cut mid-word, the scroll-to-bottom button keeps off
+  the content, and a streaming reply shows that more is coming.
+- **Settings with a point of view** (Phase 12, 29, from the end-of-phase review). A connected
+  badge on Providers, a title on every page, menus of one width, empty states for personas and MCP
+  servers, and skills you can scan.
+- **One way to look at what happened** (Phase 12, 30, from the end-of-phase review). The tool log
+  and the inspector share a list-and-detail layout, the log's Allowed always says something, and
+  the usage chart's bars pass 3:1.
+- **A follow-up from the quick answer** (Phase 12, 31, from the end-of-phase review). Ask again
+  from the bar, with the answer, not the question, as the biggest text.
 - **Release work** (Before a public release): builds and releases, signing, auto-update, crash
   reports, a licence, a README for people installing it, and a guide for contributors.
 
@@ -624,6 +638,14 @@ Follow-ups from code reviews. They're small, and would get lost otherwise.
 - **More of a plugin command** (from 9.9). Claude Code's commands can run `!` shell lines and pull in
   `@file`s before they're sent; pockagent sends those lines as they're written. Run them through `!`
   commands (8.5) and attach the files.
+- **Skills in ⌘K** (Ongoing, Liam, after Phase 12's end review). A Skills page in ⌘K like
+  Models: search every skill, see where it comes from, ↩ to add it to the message, ⌘↩ to turn it
+  off or open its SKILL.md.
+- **The skills a chat can use** (Ongoing, Liam, after Phase 12's end review). ⌘K's Chat info shows
+  the skills this chat's model can load, the tokens their list takes in each request, and the ones
+  loaded so far, with a switch each for this chat.
+  _Idea: every skill's name and description is sent with every request so the model knows what it
+  can load; the more skills you have, the more each request costs before you've typed a word._
 - **A saved prompt with a skill** (from 9.8). Keep a skill picked from / with a saved prompt, loaded
   when it runs.
 - **Servers whose sign-in won't register apps** (from 9.7). Some sign-in services don't allow

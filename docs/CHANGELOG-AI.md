@@ -4,6 +4,14 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-16: `gpt-live-transcribe`'s price (end of Phase 12)
+
+OpenAI's price page lists `gpt-live-transcribe` at $0.017 a minute of sound, nearly four times
+`gpt-transcribe`'s $0.0045. 12.25b logged it at `gpt-transcribe`'s until the page was checked;
+`core/ai/models/providers/openai.ts` now has its own price, so the usage dashboard counts it right.
+`gpt-4o-mini-tts` is priced by the token there ($0.60 per million text in, $12 per million audio
+out), which our estimate of about 1.5 cents a minute of speech still matches.
+
 ## 2026-12-16: streamed transcription, and Apple's live preset (12.25b)
 
 - `experimental_streamTranscribe` from `ai` 7 takes a `ReadableStream` of PCM and an

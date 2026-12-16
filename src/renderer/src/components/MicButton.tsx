@@ -152,18 +152,22 @@ export function MicButton({
     }
   }, [state, endLive])
 
-  // Leaving (another chat, closing the quick window) throws away a recording.
+  // Leaving (another chat, closing the quick window) throws away a recording. The words heard so
+  // far are the chat's own to put back: no more go to the next one.
   useEffect(
     () => () => {
       recording.current?.cancel()
+      recording.current = null
       const current = live.current
+      live.current = null
       if (current) {
         current.capture.stop()
         current.stopHeard()
         void api.voice.cancelListening(current.id)
       }
+      setState((was) => (was === 'transcribing' ? was : 'idle'))
     },
-    [],
+    [chatId],
   )
 
   if (state === 'recording')

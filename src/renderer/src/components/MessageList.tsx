@@ -925,7 +925,10 @@ function AssistantMessage({
     // What it cost is there on hover; the rest say something's different about this reply.
     usage && message.usage ? { text: usage, hint: describeUsage(message.usage), quiet: true } : null,
   ]
-  const notes = maybeNotes.filter((note): note is Note => !!note)
+  // The cost, shown on hover, goes first: hidden, it keeps its room, and the notes always shown stay
+  // at the row's right end rather than floating left of an empty gap.
+  const shown = maybeNotes.filter((note): note is Note => !!note)
+  const notes = [...shown.filter((note) => note.quiet), ...shown.filter((note) => !note.quiet)]
   // A reply that failed before writing anything keeps ⋯ and Inspect in its error box (12.5), rather
   // than on a row of their own under it.
   const inBox = message.status === 'error' && !text
@@ -1076,9 +1079,11 @@ function AssistantMessage({
                     'opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 in-data-selected:opacity-100',
                 )}
               >
-                {i > 0 && '\u00a0·\u00a0'}
+                {i > 0 && !notes[i - 1]!.quiet && '\u00a0·\u00a0'}
                 {note.logo && <ProviderLogo logo={note.logo} className="mr-1 inline size-3 align-[-2px]" />}
                 {note.text}
+                {/* The hidden cost's dot hides with it. */}
+                {note.quiet && i < notes.length - 1 && '\u00a0·\u00a0'}
               </span>
             ))}
           </span>
