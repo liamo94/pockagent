@@ -1026,7 +1026,7 @@ describe('SqliteChatStore', () => {
     const chat = await store.createChat(model)
     await store.addMessage({ chatId: chat.id, role: 'assistant', parts: textParts('half'), status: 'streaming' })
     await store.recoverInterrupted()
-    expect((await store.listMessages(chat.id))[0]!.status).toBe('stopped')
+    expect((await store.listMessages(chat.id))[0]).toMatchObject({ status: 'stopped', finishReason: 'interrupted' })
   })
 })
 

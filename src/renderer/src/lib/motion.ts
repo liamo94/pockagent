@@ -4,7 +4,7 @@ import autoAnimate, { type AnimationController, type AutoAnimationPlugin } from 
 /** How long a list's items take to come, go and move (12.14). */
 export const LIST_MS = 150
 
-const reducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+export const reducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /**
  * How a list's items come, go and move (12.14), for auto-animate: an item fades in, growing from

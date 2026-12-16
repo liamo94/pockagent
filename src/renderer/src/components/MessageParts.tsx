@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   BrainIcon,
   ChevronRightIcon,
@@ -36,6 +36,12 @@ import { ChangesRow, Diff, editDiff } from './Changes'
 import { NeedsHarnessNote } from './NeedsHarness'
 import { withoutMarker } from '@shared/needs-harness'
 import { REMEMBER_TOOL, rememberedOf } from '@shared/memory'
+import { whyNotRun, type ReplyEnding } from '@shared/tool-endings'
+
+/** How the reply ended early, if it did, and its Try again, for tool calls it left unrun (12.23). */
+const Ended = createContext<{ ending: ReplyEnding | null; tryAgain?: () => void; tryAgainOn?: string }>({
+  ending: null,
+})
 
 /**
  * A reply's parts in order: thinking, text, tool calls. See shared/message-parts.ts. Which thoughts
@@ -48,6 +54,8 @@ export function MessageParts({
   parts,
   streaming,
   format,
+  ending = null,
+  onTryAgain,
 }: {
   /** The message's chat, which a tool's card answers in. */
   chatId: string
@@ -56,6 +64,10 @@ export function MessageParts({
   streaming: boolean
   /** A structured reply's shape: its text shows as one card (StructuredReply), after any thinking. */
   format?: ReplyFormat | null
+  /** How the reply ended early, if it did: its unrun tool calls say why (12.23). */
+  ending?: ReplyEnding | null
+  /** Writes the reply again, offered under the first tool call it left unrun. */
+  onTryAgain?: () => void
 }) {
   if (format) {
     const text = parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('')
@@ -76,56 +88,60 @@ export function MessageParts({
   // What the model remembered (9.21) stays a chip of its own, with Undo, rather than in the fold.
   const tools = parts.flatMap((p, i) => (p.type === 'tool' && !isRemembered(p) ? [i] : []))
   const folded = !streaming && tools.length >= 2
+  const unrun = streaming ? undefined : parts.find((p) => p.type === 'tool' && whyNotRun(p.state, ending))
   return (
-    <div className="flex flex-col gap-2">
-      {parts.map((part, i) => {
-        const last = i === parts.length - 1
-        if (folded && part.type === 'tool') {
-          return i === tools[0] ? <ToolsSummary key={i} messageId={messageId} parts={parts} tools={tools} /> : null
-        }
-        switch (part.type) {
-          case 'text':
-            // The marker for 9.17's note is the model's, not yours to read: hidden as it streams.
-            return part.text ? (
-              <Markdown key={i} text={withoutMarker(part.text)} streaming={streaming && last} messageId={messageId} />
-            ) : null
-          case 'reasoning':
-            // A thought with nothing in it shows while it's the latest thing, "Thinking…", and after
-            // if it took a while: "Thought for 12s" (12.13).
-            return part.text || (streaming && last) || timed(part) ? (
-              <Reasoning key={i} fold={foldKey(messageId, i)} part={part} active={streaming && last} />
-            ) : null
-          case 'tool':
-            // A call waiting for you asks where it is, while the reply is still running (9.1).
-            return streaming && part.state === 'awaiting-approval' ? (
-              <ApprovalCard key={i} chatId={chatId} part={part} />
-            ) : isRemembered(part) ? (
-              <RememberedChip key={i} fact={rememberedOf(part.output)!} />
-            ) : part.provider ? (
-              <SearchRow key={i} fold={foldKey(messageId, i)} part={part} live={streaming} />
-            ) : (
-              <ToolCall key={i} fold={foldKey(messageId, i)} part={part} live={streaming} />
-            )
-          case 'source':
-            // Listed together at the end (Sources).
-            return null
-          case 'steer':
-            return <SteerNote key={i} text={part.text} />
-          case 'step-limit':
-            return <StepLimit key={i} part={part} live={streaming} />
-          case 'sign-in':
-            return <SignInCard key={i} chatId={chatId} part={part} live={streaming} />
-          case 'folder-servers':
-            return <FolderServersCard key={i} chatId={chatId} part={part} live={streaming} />
-          case 'needs-harness':
-            return streaming ? null : <NeedsHarnessNote key={i} chatId={chatId} messageId={messageId} />
-          case 'changes':
-            return <ChangesRow key={i} chatId={chatId} messageId={messageId} part={part} live={streaming} />
-        }
-      })}
-      {streaming && tools.length > 0 && <StepLine parts={parts} />}
-      <Sources parts={parts} />
-    </div>
+    <Ended value={{ ending, tryAgain: onTryAgain, tryAgainOn: unrun?.type === 'tool' ? unrun.toolCallId : undefined }}>
+      {/* data-parts: the reply's own text, whose tables and code can widen (styles.css, 12.23). */}
+      <div data-parts className="flex flex-col gap-2">
+        {parts.map((part, i) => {
+          const last = i === parts.length - 1
+          if (folded && part.type === 'tool') {
+            return i === tools[0] ? <ToolsSummary key={i} messageId={messageId} parts={parts} tools={tools} /> : null
+          }
+          switch (part.type) {
+            case 'text':
+              // The marker for 9.17's note is the model's, not yours to read: hidden as it streams.
+              return part.text ? (
+                <Markdown key={i} text={withoutMarker(part.text)} streaming={streaming && last} messageId={messageId} />
+              ) : null
+            case 'reasoning':
+              // A thought with nothing in it shows while it's the latest thing, "Thinking…", and after
+              // if it took a while: "Thought for 12s" (12.13).
+              return part.text || (streaming && last) || timed(part) ? (
+                <Reasoning key={i} fold={foldKey(messageId, i)} part={part} active={streaming && last} />
+              ) : null
+            case 'tool':
+              // A call waiting for you asks where it is, while the reply is still running (9.1).
+              return streaming && part.state === 'awaiting-approval' ? (
+                <ApprovalCard key={i} chatId={chatId} part={part} />
+              ) : isRemembered(part) ? (
+                <RememberedChip key={i} fact={rememberedOf(part.output)!} />
+              ) : part.provider ? (
+                <SearchRow key={i} fold={foldKey(messageId, i)} part={part} live={streaming} />
+              ) : (
+                <ToolCall key={i} fold={foldKey(messageId, i)} part={part} live={streaming} />
+              )
+            case 'source':
+              // Listed together at the end (Sources).
+              return null
+            case 'steer':
+              return <SteerNote key={i} text={part.text} />
+            case 'step-limit':
+              return <StepLimit key={i} part={part} live={streaming} />
+            case 'sign-in':
+              return <SignInCard key={i} chatId={chatId} part={part} live={streaming} />
+            case 'folder-servers':
+              return <FolderServersCard key={i} chatId={chatId} part={part} live={streaming} />
+            case 'needs-harness':
+              return streaming ? null : <NeedsHarnessNote key={i} chatId={chatId} messageId={messageId} />
+            case 'changes':
+              return <ChangesRow key={i} chatId={chatId} messageId={messageId} part={part} live={streaming} />
+          }
+        })}
+        {streaming && tools.length > 0 && <StepLine parts={parts} />}
+        <Sources parts={parts} />
+      </div>
+    </Ended>
   )
 }
 
@@ -514,7 +530,10 @@ const ENDED_STATE: Partial<Record<ToolState, string>> = {
 
 function ToolCall({ fold, part, live }: { fold: string; part: ToolPart; live: boolean }) {
   const label = (!live && ENDED_STATE[part.state]) || TOOL_STATE[part.state]
-  return (
+  const { ending, tryAgain, tryAgainOn } = useContext(Ended)
+  // Under a call that didn't run or finish, why, and on the first one, what to do (12.23).
+  const why = live ? null : whyNotRun(part.state, ending)
+  const call = (
     <Fold fold={fold}>
       <summary className="flex cursor-default items-center gap-1.5 px-2.5 py-1.5 select-none">
         <ChevronRightIcon className="size-3.5 text-muted-foreground transition-transform group-open/fold:rotate-90" />
@@ -555,6 +574,20 @@ function ToolCall({ fold, part, live }: { fold: string; part: ToolPart; live: bo
         <InToolLog toolCallId={part.toolCallId} />
       </div>
     </Fold>
+  )
+  if (!why) return call
+  return (
+    <div className="flex flex-col gap-1">
+      {call}
+      <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground">
+        <span className="min-w-0 flex-1">{why}</span>
+        {tryAgain && tryAgainOn === part.toolCallId && (
+          <Button size="xs" variant="outline" onClick={tryAgain} title="Write this reply again, keeping this one">
+            Try again
+          </Button>
+        )}
+      </div>
+    </div>
   )
 }
 

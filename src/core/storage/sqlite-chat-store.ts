@@ -2362,7 +2362,12 @@ export class SqliteChatStore implements ChatStore {
   }
 
   async recoverInterrupted(): Promise<void> {
-    this.db.prepare("UPDATE messages SET status = 'stopped', updated_at = ? WHERE status = 'streaming'").run(this.now())
+    // Marked as interrupted, so the reply can say pockagent quit rather than that you stopped it (12.23).
+    this.db
+      .prepare(
+        "UPDATE messages SET status = 'stopped', finish_reason = 'interrupted', updated_at = ? WHERE status = 'streaming'",
+      )
+      .run(this.now())
   }
 
   async purgeDeleted(keepChatsFor: number | null = null, spare: string[] = []): Promise<void> {

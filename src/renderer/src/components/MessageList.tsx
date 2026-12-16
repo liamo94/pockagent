@@ -33,7 +33,7 @@ import {
   Trash2Icon,
 } from 'lucide-react'
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
-import { toast } from 'sonner'
+import { toast, useSonner } from 'sonner'
 import { otherKey, providerLabel } from '@shared/accounts'
 import { useShallow } from 'zustand/react/shallow'
 import { shapeFieldNames, structuredCopies } from '@shared/structured'
@@ -52,6 +52,7 @@ import { pageSummary } from '@shared/pages'
 import { chatPdfs, pdfPageLimit, textSwitch, type PdfGoing } from '@shared/pdf'
 import { markdownToPlainText } from '@shared/plain-text'
 import { thinkingNote } from '@shared/reasoning'
+import { replyEnding } from '@shared/tool-endings'
 import { searchOver, textTokensOf } from '@shared/retrieval'
 import { formatTokens } from '@shared/format'
 import type {
@@ -70,7 +71,11 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuShortcut,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Spinner } from '@/components/ui/spinner'
@@ -78,6 +83,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useInlineEdit } from '@/hooks/useInlineEdit'
 import { api, reportErrors } from '@/lib/api'
 import { attachmentActions } from '@/lib/attachment-actions'
+import { reducedMotion } from '@/lib/motion'
 import { formatBytes } from '@/lib/attachments'
 import {
   copyReply,
@@ -546,7 +552,7 @@ function ComparePair({ pair, box }: { pair: [Message, Message]; box: (message: M
   const keep = (m: Message): void =>
     reportErrors(api.messages.keep(m.chatId, m.id).then(() => useStore.getState().focusComposer()))
   const column = (m: Message) => (
-    <div key={m.id} {...box(m)} className={cn(MESSAGE_BOX, 'min-w-0 flex-1 border px-3 pt-2 pb-1')}>
+    <div key={m.id} {...box(m)} data-compare className={cn(MESSAGE_BOX, 'min-w-0 flex-1 border px-3 pt-2 pb-1')}>
       <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
         <ModelLabel message={m} className="flex-1 font-medium" />
         <Button size="xs" variant="outline" disabled={busy} onClick={() => keep(m)} title="Carry on from this reply">
@@ -651,22 +657,15 @@ const regenerate = (message: Message, model?: ModelRef, fromStart = false): void
   )
 
 /** Regenerate's ▾: write the reply again with another model, as another version. The chat keeps its own. */
-function RerunMenu({ message }: { message: Message }) {
+/** Rerun with model, in ⋯ (12.23): this reply written again by another model, as another version. */
+function RerunItems({ message }: { message: Message }) {
   const providers = useStore((s) => s.providers).filter((p) => p.connected)
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="quiet"
-          size="icon-action"
-          className="-ml-1 w-4"
-          aria-label="Rerun with model"
-          title="Rerun with model: write this reply again with another model, as another version"
-        >
-          <ChevronDownIcon className="size-3" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-h-[50vh] w-72 overflow-y-auto">
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>
+        <RotateCcwIcon /> Rerun with model
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent className="max-h-[50vh] w-72 overflow-y-auto">
         {providers.map((p) => (
           <div key={p.id}>
             <DropdownMenuLabel className="text-xs text-muted-foreground">Rerun with {p.name}</DropdownMenuLabel>
@@ -680,8 +679,8 @@ function RerunMenu({ message }: { message: Message }) {
             ))}
           </div>
         ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
   )
 }
 
@@ -701,12 +700,28 @@ function BookmarkMark({ message }: { message: Message }) {
   )
 }
 
-/** A message's less used actions, kept off its row of buttons: Pin to chat, Remember, Bookmark and Fork. */
-function MoreMenu({ message, text }: { message: Message; text: string }) {
+/**
+ * A message's less used actions, kept off its row of buttons (12.23): Read aloud, Rerun with model
+ * and Inspect, then Pin to chat, Remember, Bookmark, Fork and Export.
+ */
+function MoreMenu({
+  message,
+  text,
+  canRead = false,
+  canRerun = false,
+}: {
+  message: Message
+  text: string
+  canRead?: boolean
+  canRerun?: boolean
+}) {
   const pinMessage = useStore((s) => s.pinMessage)
   const setRemembering = useStore((s) => s.setRemembering)
   const forkFrom = useStore((s) => s.forkFrom)
+  const speaking = useStore((s) => s.speakingId === message.id)
+  const recording = useRecording()
   const busy = useBusy(message.chatId)
+  const first = canRead || canRerun || recording
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -715,6 +730,19 @@ function MoreMenu({ message, text }: { message: Message; text: string }) {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
+        {canRead && (
+          <DropdownMenuItem onSelect={() => readAloud(message.id, text)}>
+            {speaking ? <SquareIcon /> : <Volume2Icon />}
+            {speaking ? 'Stop reading' : 'Read aloud'}
+          </DropdownMenuItem>
+        )}
+        {canRerun && <RerunItems message={message} />}
+        {recording && (
+          <DropdownMenuItem onSelect={() => inspect(message.id)}>
+            <ScanSearchIcon /> Inspect the request
+          </DropdownMenuItem>
+        )}
+        {first && <DropdownMenuSeparator />}
         {text && (
           <DropdownMenuItem onSelect={() => reportErrors(pinMessage(message))}>
             <PinIcon /> Pin to chat
@@ -794,18 +822,13 @@ function ReplyCopyButton({ text, copies }: { text: string; copies: { json: strin
   )
 }
 
-/** Reads the reply aloud in the Mac's voice (10.4), or stops it. */
-function ReadAloudButton({ id, text }: { id: string; text: string }) {
+/** While a reply is read aloud (10.4), its row has Stop: ⋯ → Read aloud starts it (12.23). */
+function StopReadingButton({ id, text }: { id: string; text: string }) {
   const speaking = useStore((s) => s.speakingId === id)
+  if (!speaking) return null
   return (
-    <Button
-      variant="quiet"
-      size="icon-action"
-      aria-label={speaking ? 'Stop reading' : 'Read aloud'}
-      title={speaking ? 'Stop reading' : 'Read aloud, in the Mac’s voice'}
-      onClick={() => readAloud(id, text)}
-    >
-      {speaking ? <SquareIcon className="size-3.5" /> : <Volume2Icon className="size-3.5" />}
+    <Button variant="quiet" size="action" title="Stop reading this reply aloud" onClick={() => readAloud(id, text)}>
+      <SquareIcon className="size-3" /> Stop reading
     </Button>
   )
 }
@@ -883,13 +906,15 @@ function AssistantMessage({
   // A failed reply's tools that finished, which Retry goes on from (9.2).
   const ranTools = message.status === 'error' ? finishedTools(message.parts).length : 0
   const copies = structuredCopies(message)
-  const recording = useRecording()
   const ending = message.finishReason ? ENDINGS[message.finishReason] : undefined
   const usage = usageLabel(message.usage)
   const otherLogo = useProviderLogo(message.model?.providerId)
   // The composer already shows the chat's model; only name one that differs.
   const maybeNotes: (Note | false | null | undefined)[] = [
-    message.status === 'stopped' && { text: 'Stopped' },
+    message.status === 'stopped' && {
+      text: 'Stopped',
+      hint: message.finishReason === 'interrupted' ? 'pockagent quit while it was replying' : undefined,
+    },
     ending && { text: ending.label, hint: ending.hint, warn: true },
     message.model &&
       !sameModel(message.model, chatModel) && {
@@ -909,21 +934,16 @@ function AssistantMessage({
   // A reply that failed before writing anything keeps ⋯ and Inspect in its error box (12.5), rather
   // than on a row of their own under it.
   const inBox = message.status === 'error' && !text
+  // The row keeps Copy, Regenerate and Paste; the rest is in ⋯, named (12.23).
   const more = (
     <>
-      <MoreMenu message={message} text={text} />
+      <MoreMenu
+        message={message}
+        text={text}
+        canRead={canPaste && !!text}
+        canRerun={canRerun && message.status !== 'error'}
+      />
       {message.bookmarked && <BookmarkMark message={message} />}
-      {recording && (
-        <Button
-          title="Inspect: see the request behind this reply"
-          aria-label="Inspect"
-          variant="quiet"
-          size="icon-action"
-          onClick={() => inspect(message.id)}
-        >
-          <ScanSearchIcon className="size-3.5" />
-        </Button>
-      )}
     </>
   )
 
@@ -936,6 +956,9 @@ function AssistantMessage({
           parts={message.parts}
           streaming={streaming}
           format={message.format}
+          ending={replyEnding(message)}
+          // A failed reply has Retry in its error box; a stopped one's tools offer Try again.
+          onTryAgain={isLast && canRerun && message.status === 'stopped' ? () => regenerate(message) : undefined}
         />
       ) : (
         streaming && <Waiting model={message.model ?? chatModel} since={message.createdAt} />
@@ -1041,10 +1064,9 @@ function AssistantMessage({
               {isLast && 'Regenerate'}
             </Button>
           )}
-          {canRerun && message.status !== 'error' && <RerunMenu message={message} />}
           {canPaste && <PasteButton text={text} isLast={isLast} copies={copies} />}
-          {canPaste && <ReadAloudButton id={message.id} text={text} />}
           {more}
+          <StopReadingButton id={message.id} text={text} />
           {/* One line: what the reply says about itself ("Stopped", another model) stays whole, and
               the cost, shown on hover, shortens with "…" in the small window rather than spilling
               past the edge (12.11). Each note's hover says it in full. */}
@@ -1174,6 +1196,9 @@ type MessageBox = Pick<HTMLAttributes<HTMLDivElement>, 'tabIndex' | 'onKeyDown' 
  */
 const scrollPlaces = new Map<string, number | 'bottom'>()
 
+/** A toast's height and the gap under it, kept clear below the last reply while one shows. */
+const TOAST_ROOM = 64
+
 const MESSAGE_BOX =
   'scroll-m-3 rounded-lg outline-none data-selected:ring-2 data-selected:ring-ring/60 data-selected:ring-offset-4 data-selected:ring-offset-background'
 
@@ -1228,6 +1253,7 @@ export function MessageList({ messages }: { messages: Message[] }) {
     return index === -1 ? [] : [index]
   })
   const compact = useStore((s) => s.settings?.density === 'compact')
+  const toastRoom = useSonner().toasts.length > 0 ? TOAST_ROOM : 0
   // The React Compiler would skip this component, but the app doesn't use it; the virtualiser
   // re-renders the list itself when it scrolls or measures a row.
   // eslint-disable-next-line react-hooks/incompatible-library
@@ -1241,7 +1267,9 @@ export function MessageList({ messages }: { messages: Message[] }) {
     // Density: Compact (12.18) brings messages closer.
     gap: compact ? 14 : 24,
     paddingStart: 16,
-    paddingEnd: 24,
+    // Room under the last reply while a toast shows above the composer, so it doesn't cover the
+    // reply's buttons (12.23).
+    paddingEnd: 24 + toastRoom,
     useFlushSync: false,
   })
 
@@ -1272,7 +1300,7 @@ export function MessageList({ messages }: { messages: Message[] }) {
   // there's more to show or you've just come back: going down on every render (the virtualiser
   // renders as you start scrolling) undid each small step up, so a gentle trackpad couldn't leave
   // the bottom (Review 2).
-  const followed = useRef({ height: 0, atBottom })
+  const followed = useRef({ height: 0, atBottom, toastRoom })
   const lastTop = useRef(0)
   useLayoutEffect(() => {
     if (restore === null || !scroller.current) return
@@ -1283,8 +1311,12 @@ export function MessageList({ messages }: { messages: Message[] }) {
     const el = scroller.current
     if (!el) return
     const last = followed.current
-    if (atBottom && (el.scrollHeight !== last.height || !last.atBottom)) el.scrollTop = el.scrollHeight
-    followed.current = { height: el.scrollHeight, atBottom }
+    if (atBottom && (el.scrollHeight !== last.height || !last.atBottom)) {
+      // Making room for a toast glides the reply up, rather than jumping it.
+      if (toastRoom > last.toastRoom && !reducedMotion()) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+      else el.scrollTop = el.scrollHeight
+    }
+    followed.current = { height: el.scrollHeight, atBottom, toastRoom }
   })
 
   // A selected message that's gone (a reply regenerated with ⌘R) gives the keyboard back to the
@@ -1409,7 +1441,8 @@ export function MessageList({ messages }: { messages: Message[] }) {
     <div className="relative min-h-0 flex-1">
       <div
         ref={scroller}
-        className="h-full overflow-y-auto"
+        // A container, so wide tables and code can size themselves by the pane (styles.css, 12.23).
+        className="@container/chat h-full overflow-y-auto"
         onScroll={(e) => {
           const el = e.currentTarget
           const near = el.scrollHeight - el.scrollTop - el.clientHeight < 40

@@ -1774,7 +1774,7 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   inspector closes, and they're never in Copy diagnostics. ⌘K → Copy last request copies the latest
   reply's request as JSON.
 - **The inspector shows them,** as a page inside the window like Settings (⌘K → Open inspector, or
-  the Inspect button on a reply while recording is on). It grows the small window first, and
+  the Inspect button on a reply while recording is on, in its ⋯ since 12.23). It grows the small window first, and
   collapsing the window goes back to the chat, since the inspector needs the room. Back to chat,
   Esc and ⌘[ go back too. On the left, every recorded request, newest first: what it was for, the model,
   the chat, how long it took and what it cost. On the right, one request: time to the first words,
@@ -3972,6 +3972,25 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     and 40% white in dark (`--input`), 3.3 to 3.8:1 against cards, the page and menus. Cards and
     dividers keep their quiet line. Focused, a field's border is the text colour at 80%, firmer than
     at rest; Increase Contrast goes to 65% and 60%. Fields' dark fill stays a faint 5% white.
+- **The reply's row and wide content** (12.23, Liam's choices, all as recommended; from Review 2).
+  - **Tables and code widen** past the 30rem reading column, up to 48rem (`--container-wide`) and
+    1rem short of the pane's edges, centred on the text, so a wide one doesn't scroll sideways
+    beside empty space. Text stays at 30rem. Only in a pane wider than the small window (a
+    container query on the message list, `@container chat`, 34rem and up), only in a reply's own
+    text: not inside a list, a thought, your message or replies side by side. Past 48rem they
+    still scroll.
+  - **A reply's row is Copy ⌄, Regenerate and Paste ⌄, then ⋯.** Read aloud, Rerun with model (a
+    submenu of the connected models) and Inspect the request moved to the top of ⋯, named, above
+    Pin, Remember, Bookmark, Fork and Export. While a reply is read aloud its row has Stop reading,
+    so you can stop it where you started it. The cost and notes stay on the right.
+  - **A tool that didn't run says why,** in a line under its row: it was next, waiting for your
+    yes, or running when you stopped the reply, pockagent quit, or the reply failed
+    (`shared/tool-endings.ts`). Under the first one, on the last reply, Try again writes it again; a
+    failed reply already has Retry in its error box. Replies left streaming when pockagent quit
+    are now saved with the finish reason `interrupted`, so they can say so (hover "Stopped").
+  - **A toast keeps clear of the reply:** while one shows above the composer, the message list
+    leaves 64px more under the last reply and, if you're at the bottom, glides it up (at once with
+    Reduce Motion). The Undo button was already our 28px small button (Review 4).
 - **The rest, swept** (12.11b).
   - **⌘K:** its list always takes the full width (sized to its rows, the small window's
     highlight stopped halfway and its scrollbar sat mid-palette); it has the menus' surface, a
