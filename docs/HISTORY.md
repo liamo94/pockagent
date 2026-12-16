@@ -753,3 +753,6 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
 - **12.25a Stop reading from anywhere, and choose who reads:** a Reading aloud pill over the
   composer and Esc to stop, and Settings → Audio reading with any voice on this Mac or OpenAI's
   on your key, at a speed, with Try it. #297
+- **12.25b Words as you speak, and bring your own dictation:** this Mac and OpenAI write what you
+  say as you say it; ElevenLabs, Deepgram, Groq or your own server on their own keys; or your own
+  dictation app, ⌘⇧D starting macOS Dictation. #298
