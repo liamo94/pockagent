@@ -256,3 +256,51 @@ export function cacheDiagnosisText(diagnosis: CacheDiagnosis | undefined): strin
     }
   }
 }
+
+/** The AI SDK's call settings in words (12.24), the raw key and value kept for hovering. */
+const SETTING_NAMES: Record<string, string> = {
+  maxOutputTokens: 'Longest reply',
+  temperature: 'Temperature',
+  topP: 'Top P',
+  topK: 'Top K',
+  presencePenalty: 'Presence penalty',
+  frequencyPenalty: 'Frequency penalty',
+  stopSequences: 'Stops at',
+  seed: 'Seed',
+  responseFormat: 'Reply shape',
+  toolChoice: 'Tools',
+  includeRawChunks: 'Raw stream parts',
+  reasoning: 'Thinking',
+  providerOptions: 'Provider options',
+  headers: 'Headers',
+}
+
+/**
+ * One of a request's settings as a person reads it: "Tools: the model decides" for
+ * `toolChoice: { type: 'auto' }`. Ones it doesn't know keep their key, and a value it can't put in
+ * words stays as JSON.
+ */
+export function settingInWords(key: string, value: unknown): { name: string; value: string; words: boolean } {
+  const name = SETTING_NAMES[key] ?? key
+  const said = (text: string) => ({ name, value: text, words: true })
+  if (key === 'toolChoice' && isObject(value)) {
+    if (value.type === 'auto') return said('The model decides')
+    if (value.type === 'required') return said('Must use one')
+    if (value.type === 'none') return said('None this time')
+    if (value.type === 'tool') return said(`Must use ${String(value.toolName)}`)
+  }
+  if (key === 'includeRawChunks') return said(value ? 'Asked for' : 'Not asked for')
+  if (key === 'maxOutputTokens' && typeof value === 'number') return said(`${value.toLocaleString('en-US')} tokens`)
+  if (key === 'reasoning' && typeof value === 'string')
+    return said(value === 'provider-default' ? 'The provider’s default' : value)
+  if (key === 'responseFormat' && isObject(value)) return said(value.type === 'json' ? 'JSON' : 'Text')
+  if (typeof value === 'number' || typeof value === 'string') return said(String(value))
+  return { name, value: JSON.stringify(value, null, 2), words: false }
+}
+
+/**
+ * Whether a request's error is only that it was stopped (12.24): you pressed Stop, or the chat
+ * moved on. The provider's own aborts say "aborted" too; a timeout says so and is a real failure.
+ */
+export const wasStopped = (error: string | undefined): boolean =>
+  !!error && /\babort/i.test(error) && !/time(d)? ?out/i.test(error)

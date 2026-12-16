@@ -3991,6 +3991,29 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **A toast keeps clear of the reply:** while one shows above the composer, the message list
     leaves 64px more under the last reply and, if you're at the bottom, glides it up (at once with
     Reduce Motion). The Undo button was already our 28px small button (Review 4).
+- **Usage, the inspector and the tool log, again** (12.24, Liam's choices, all as recommended; from
+  Review 2, still 5 to 7 in Review 4).
+  - **One frame:** Settings, Usage, the inspector and the tool log have their way back as ← beside
+    their name in the title bar (⌘[ or esc), where each had a "Back to chat" link in a different
+    place. Usage and the tool log are one centred width (56rem); the inspector keeps its list on
+    the left, full height.
+  - **The chart has every day,** a faint tick on the empty ones, and each bar split into tokens in
+    (grey) and out (the brand's red), with a key. Money splits the same way when anything is priced,
+    the output side being its output tokens at the output price (`outputCostOf`). Pointing at a day,
+    or ← → once the chart has the keyboard, says its numbers in the caption, which VoiceOver reads.
+    A quiet range says "Only 2 days with use" rather than leaving one bar to speak for it.
+  - **No price, no Cost column:** when nothing in the range has a price, Spent says "Not billed per
+    token" with why (Mock is free, your plan covers these calls, or no known price, `whyNoCost`) and
+    the tables drop their Cost column of dashes. With prices, an unpriced row says "Plan" or "No
+    price". Deleted and temporary chats come last, quieter, "together".
+  - **The inspector reads for people:** two-line list rows (what and which chat, then how it went,
+    the model and what it used); a request you stopped is a grey "Stopped", only a failure red, and
+    its banner says what stops one; its settings in words ("Tools: The model decides", the AI SDK's
+    key on hover, `settingInWords`); the system prompt in monospace with its `<tags>` tinted; long
+    text folds at 18rem with Show all; and a line under the tabs says what each shows.
+  - **The tool log** says what it is while it has few rows, labels its filters ("Chat:", "Tool:"),
+    says "Asked you", "Always allowed" and "Never asks", and a stopped run says whether it ever ran
+    (`stoppedWhy`). The day headings line up with the Tool column.
 - **The rest, swept** (12.11b).
   - **⌘K:** its list always takes the full width (sized to its rows, the small window's
     highlight stopped halfway and its scrollbar sat mid-palette); it has the menus' surface, a

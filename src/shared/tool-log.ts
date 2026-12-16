@@ -9,13 +9,24 @@ import type { AllowedBy, ToolOutcome, ToolRun } from './types'
 /** The most of a run's output the log keeps, in characters. The whole is in the reply. */
 export const TOOL_OUTPUT_KEPT = 4000
 
-/** Who let it run, in a few words. */
+/** Who let it run, in a few words (12.24: what happened, rather than who). */
 export const ALLOWED_BY: Record<AllowedBy, string> = {
-  asked: 'You allowed it',
+  asked: 'Asked you',
   chat: 'Allowed in this chat',
-  everywhere: 'Allowed everywhere',
-  'no-ask': 'Doesn’t ask',
+  everywhere: 'Always allowed',
+  'no-ask': 'Never asks',
   provider: 'Ran at the provider',
+}
+
+/**
+ * Why a run stopped (12.24): the reply it was in ended first, by your Stop or a failure. One that
+ * was never allowed never ran; one that was may have done part of its work. Null if it didn't stop.
+ */
+export function stoppedWhy(run: Pick<ToolRun, 'outcome' | 'allowedBy'>): string | null {
+  if (run.outcome !== 'stopped') return null
+  return run.allowedBy === null
+    ? 'The reply ended before it was allowed, so it never ran.'
+    : 'The reply ended while it ran, so it may have done only part of its work.'
 }
 
 /** How it ended, in a word or two. */

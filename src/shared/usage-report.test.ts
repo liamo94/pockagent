@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { UsageEntry } from './types'
-import { costByChat, rangeStart, usageReport } from './usage-report'
+import { costByChat, rangeStart, usageReport, whyNoCost } from './usage-report'
 
 const sonnet = { providerId: 'anthropic', modelId: 'claude-sonnet' } as const
 const haiku = { providerId: 'anthropic', modelId: 'claude-haiku' } as const
@@ -40,7 +40,7 @@ describe('usageReport', () => {
     expect(report.measure).toBe('cost')
     // A bar for each day so far, empty ones too.
     expect(report.buckets.map((b) => Math.round(b.cost * 10) / 10)).toEqual([3.3, 0, 0, 0, 3, 0])
-    expect(report.buckets[5]).toMatchObject({ tokens: 600, calls: 1 })
+    expect(report.buckets[5]).toMatchObject({ tokens: 600, inputTokens: 500, outputTokens: 100, calls: 1 })
     expect(report.byModel.map((m) => [m.model.modelId, m.calls])).toEqual([
       ['claude-sonnet', 2],
       ['claude-haiku', 1],
@@ -101,5 +101,26 @@ describe('costByChat (11.5)', () => {
   it('counts a kept temporary chat as itself, calls from before it was kept too', () => {
     const rows = costByChat([entry(day(1), { chatId: 'kept', temporary: true })], (id) => id === 'kept')
     expect(rows.map((r) => (r.kind === 'chat' ? r.chatId : r.kind))).toEqual(['kept'])
+  })
+})
+
+describe('the chart’s split and an unpriced range (12.24)', () => {
+  it('keeps what the model wrote apart from what was sent, in tokens and money', () => {
+    const report = usageReport(
+      [entry(day(2), { usage: { inputTokens: 1_000_000, outputTokens: 100_000, price } })], // $3 in, $1.50 out
+      'month',
+      now,
+    )
+    expect(report.buckets[1]).toMatchObject({ inputTokens: 1_000_000, outputTokens: 100_000, cost: 4.5 })
+    expect(report.buckets[1]!.outputCost).toBeCloseTo(1.5)
+  })
+
+  it('says why nothing has a price', () => {
+    const mock = { model: { providerId: 'mock', modelId: 'mock' }, usage: { inputTokens: 10, outputTokens: 5 } }
+    const plan = { model: opus, usage: { inputTokens: 10, outputTokens: 5, apiCost: 0.1 } }
+    expect(whyNoCost(usageReport([entry(day(1), mock)], 'month', now))).toBe('Mock is free.')
+    expect(whyNoCost(usageReport([entry(day(1), mock), entry(day(2), plan)], 'month', now))).toBe(
+      'Mock is free; your plan covers these calls.',
+    )
   })
 })

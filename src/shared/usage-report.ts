@@ -1,5 +1,6 @@
 import { sameModel } from './model-ref'
-import { costOf } from './pricing'
+import { providerKind } from './accounts'
+import { costOf, outputCostOf } from './pricing'
 import type { ModelRef, ProviderId, RequestLabel, UsageEntry } from './types'
 import { totalUsage, type UsageTotal } from './usage-display'
 
@@ -23,7 +24,11 @@ export interface UsageBucket {
   start: number
   /** Cost of the priced calls in it, in USD. */
   cost: number
+  /** Of `cost`, what the models wrote (12.24): each bar shows it apart from what was sent. */
+  outputCost: number
   tokens: number
+  inputTokens: number
+  outputTokens: number
   calls: number
 }
 
@@ -71,11 +76,15 @@ export function usageReport(entries: UsageEntry[], range: UsageRange, now = Date
 
   // Every day (or month) in the range gets a bar, empty ones too, so gaps show as gaps.
   const buckets = new Map<number, UsageBucket>()
-  for (let t = from; t <= now; t = next(t)) buckets.set(t, { start: t, cost: 0, tokens: 0, calls: 0 })
+  for (let t = from; t <= now; t = next(t))
+    buckets.set(t, { start: t, cost: 0, outputCost: 0, tokens: 0, inputTokens: 0, outputTokens: 0, calls: 0 })
   for (const entry of shown) {
     const bucket = buckets.get(bucketOf(entry.at))
     if (!bucket) continue
     bucket.cost += costOf(entry.usage) ?? 0
+    bucket.outputCost += outputCostOf(entry.usage) ?? 0
+    bucket.inputTokens += entry.usage.inputTokens
+    bucket.outputTokens += entry.usage.outputTokens
     bucket.tokens += entry.usage.inputTokens + entry.usage.outputTokens
     bucket.calls++
   }
@@ -103,6 +112,21 @@ export function usageReport(entries: UsageEntry[], range: UsageRange, now = Date
       (a, b) => a === b,
     ).map(([kind, group]) => ({ kind, calls: group.length, total: totalUsage(group.map((e) => e.usage)) })),
   }
+}
+
+/**
+ * Why nothing in the report has a price (12.24), for the dashboard, which then drops its Cost
+ * column: Mock is free, a plan covers its calls, and the rest have no known price.
+ */
+export function whyNoCost(report: Pick<UsageReport, 'byProvider'>): string {
+  const reasons = new Set<string>()
+  for (const { providerId, total } of report.byProvider) {
+    if (providerKind(providerId) === 'mock') reasons.add('Mock is free')
+    else if (total.apiCost > 0) reasons.add('your plan covers these calls')
+    else reasons.add('models on this Mac, and ones with no known price, cost nothing here')
+  }
+  const said = [...reasons].join('; ')
+  return said.charAt(0).toUpperCase() + said.slice(1) + '.'
 }
 
 /** One row of cost by chat (11.5): a chat you can open, or the spending of chats that are gone. */

@@ -3,6 +3,7 @@ import { useShallow } from 'zustand/react/shallow'
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
+  ArrowLeftIcon,
   HardDriveDownloadIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -314,6 +315,29 @@ function HistoryArrows() {
   )
 }
 
+/** The pages that cover the chat, by the name the title bar gives them. */
+const PAGE_TITLES = { settings: 'Settings', inspector: 'Inspector', usage: 'Usage', 'tool-log': 'Tool log' } as const
+
+/**
+ * A page that covers the chat has its way back beside its name, in the title bar (12.24), where
+ * Settings, Usage, the inspector and the tool log each had a "Back to chat" link of their own.
+ */
+function PageTitle({ title }: { title: string }) {
+  const backHint = useShortcutHint('back-to-chat')
+  return (
+    <>
+      <IconButton
+        label={`Back to chat${backHint || ' (esc)'}`}
+        onClick={() => runCommand('back-to-chat')}
+        className="mr-1 p-1"
+      >
+        <ArrowLeftIcon className="size-4" />
+      </IconButton>
+      <span className="font-medium">{title}</span>
+    </>
+  )
+}
+
 export function Header() {
   const expanded = useStore((s) => s.expanded)
   const pinned = useStore((s) => s.pinned)
@@ -333,14 +357,8 @@ export function Header() {
   return (
     <header className="group/header drag-region flex h-11 shrink-0 items-center gap-1 border-b px-3">
       <div className="flex min-w-0 flex-1 items-center">
-        {view === 'settings' ? (
-          <span className="font-medium">Settings</span>
-        ) : view === 'inspector' ? (
-          <span className="font-medium">Inspector</span>
-        ) : view === 'usage' ? (
-          <span className="font-medium">Usage</span>
-        ) : view === 'tool-log' ? (
-          <span className="font-medium">Tool log</span>
+        {view !== 'chat' ? (
+          <PageTitle title={PAGE_TITLES[view]} />
         ) : (
           <>
             <HistoryArrows />

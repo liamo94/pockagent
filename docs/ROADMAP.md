@@ -364,7 +364,10 @@ checked it live), and fresh scorers vary by a point either way.
       the cost): keep the three you use and move the rest into ⋯, with labels where they're icons.
     - A tool row that "Didn't run" or was "Stopped" says why, and what to do.
     - The toast covers the reply's buttons in the expanded window, and its Undo is a 22px target.
-24. **Usage, the inspector and the tool log, again** (from Review 2). 12.21 fixed what 12.1 and
+24. **Usage, the inspector and the tool log, again** (from Review 2). Done (12.24): the way back in
+    the title bar, one width, a chart of every day split in and out, no Cost column without prices,
+    an inspector in words, and a tool log that says what it is and why a run stopped. As first
+    written: 12.21 fixed what 12.1 and
     Review 1 named, and they still score 4 to 6 for Cool: a chart of one bar in an empty month
     (say what a quiet month is, and show the days), Spent "$0" beside Cost "—", the inspector's
     settings as raw JSON and its system prompt as one wall of text, and a tool log whose one row

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ScanSearchIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { providerKind } from '@shared/accounts'
@@ -13,7 +13,9 @@ import {
   REQUEST_KINDS,
   requestTimings,
   sendsWholeChat,
+  settingInWords,
   streamRows,
+  wasStopped,
   type SentPart,
 } from '@shared/requests'
 import type { RecordedRequest, RequestSummary } from '@shared/types'
@@ -26,7 +28,6 @@ import { api, reportErrors } from '@/lib/api'
 import { modelName } from '@/lib/format'
 import { useRecording, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
-import { BackToChat } from './BackToChat'
 import { EmptyState } from './EmptyState'
 import { ErrorBox, FieldError } from './ErrorBox'
 import { CopyButton } from './Markdown'
@@ -40,17 +41,22 @@ import { ReplayForm } from './ReplayForm'
 
 type Tab = 'sent' | 'diff' | 'compare' | 'transcript' | 'wire' | 'stream'
 
+// Each tab says what it shows under the tabs (12.24), not only on hover.
 const TABS: { id: Tab; label: string; hint: string }[] = [
-  { id: 'sent', label: 'Sent', hint: 'What the AI SDK handed the provider: the prompt, tools and settings' },
+  {
+    id: 'sent',
+    label: 'Sent',
+    hint: 'What the model was given: its settings, every message and the tools it could use.',
+  },
   {
     id: 'diff',
     label: 'Diff',
-    hint: 'What changed since the last request in this chat (or the one a replay replays), and how far its start matches',
+    hint: 'What changed since the last request in this chat (or the one a replay replays), and how much of its start the prompt cache could reuse.',
   },
-  { id: 'compare', label: 'Compare', hint: 'This replay’s reply beside the original’s' },
-  { id: 'transcript', label: 'Transcript', hint: 'The text the transcription model sent back, and its timings' },
-  { id: 'wire', label: 'Wire', hint: 'The body the provider sent over the network, in its own format' },
-  { id: 'stream', label: 'Stream', hint: 'Every part of the reply as it arrived, with its time' },
+  { id: 'compare', label: 'Compare', hint: 'This replay’s reply beside the original’s.' },
+  { id: 'transcript', label: 'Transcript', hint: 'The words the transcription model heard, with when each was said.' },
+  { id: 'wire', label: 'Wire', hint: 'The request as it went over the network, in the provider’s own format.' },
+  { id: 'stream', label: 'Stream', hint: 'The reply as it arrived, piece by piece, with the time of each.' },
 ]
 
 /** A transcription sends a file, not a chat, and comes back whole: what it sent, and its transcript. */
@@ -76,35 +82,40 @@ function RequestRow({ request, selected }: { request: RequestSummary; selected: 
   const cost = usageLabel(request.usage ?? null)
   const cacheHit = request.usage && cacheHitLabel(request.usage)
   const running = request.duration === undefined
+  const stopped = wasStopped(request.error)
+  // Two lines (12.24): what and where, then how it went. A stop is grey; only a failure is red.
+  const how = stopped ? 'Stopped' : request.error ? 'Failed' : running ? 'Running' : ms(request.duration!)
   return (
     <button
       aria-current={selected || undefined}
       // The selected request in the accent tint, as the sidebar's open chat (12.21): muted grey didn't
       // show in dark.
       className={cn(
-        'flex w-full flex-col gap-0.5 rounded-md px-2.5 py-2 text-left hover:bg-muted active:bg-pressed',
+        'flex w-full flex-col gap-0.5 rounded-md px-2.5 py-1.5 text-left hover:bg-muted active:bg-pressed',
         selected && 'bg-accent text-accent-foreground hover:bg-accent',
       )}
       onClick={() => useStore.getState().inspectRequest(request.id)}
     >
-      <span className="flex items-center gap-1.5">
-        <span className="font-medium">{REQUEST_KINDS[request.label.kind]}</span>
-        <span className="truncate text-muted-foreground">
-          {request.label.fileName ?? modelName(models, request.model)}
+      <span className="flex w-full items-baseline gap-1.5">
+        <span className="shrink-0 font-medium">{REQUEST_KINDS[request.label.kind]}</span>
+        <span className="min-w-0 flex-1 truncate text-muted-foreground">
+          {/* Audio is transcribed as you attach it, before a new chat exists, or for a saved prompt. */}
+          {chat?.title ?? (request.label.chatId ? 'A deleted chat' : 'No chat yet')}
         </span>
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{clock(request.startedAt)}</span>
       </span>
-      <span className="truncate text-xs text-muted-foreground">
-        {/* Audio is transcribed as you attach it, before a new chat exists, or for a saved prompt. */}
-        {chat?.title ?? (request.label.chatId ? 'A deleted chat' : 'No chat yet')}
+      <span className="w-full truncate text-xs text-muted-foreground tabular-nums">
+        <span
+          className={cn(request.error && !stopped && 'text-destructive')}
+          title={request.error && !stopped ? request.error : undefined}
+        >
+          {how}
+        </span>
+        {' · '}
+        {request.label.fileName ?? modelName(models, request.model)}
+        {cost && ` · ${cost}`}
+        {cacheHit && ` · ${cacheHit}`}
       </span>
-      <span className="flex flex-wrap gap-x-1.5 text-xs text-muted-foreground tabular-nums">
-        <span>{clock(request.startedAt)}</span>
-        {running ? <span>· running</span> : <span>· {ms(request.duration!)}</span>}
-        {cost && <span>· {cost}</span>}
-        {cacheHit && <span>· {cacheHit}</span>}
-      </span>
-      {/* A line of its own, rather than wrapping onto one that starts with "·" (Review 2). */}
-      {request.error && <span className="truncate text-xs text-destructive">{request.error}</span>}
     </button>
   )
 }
@@ -120,12 +131,68 @@ function Breakpoint() {
   )
 }
 
-function Part({ part }: { part: SentPart }) {
-  if ('text' in part) {
-    return (
-      <div className={cn('selectable whitespace-pre-wrap', part.type === 'reasoning' && 'text-muted-foreground')}>
-        {part.text}
+/** How tall a message's text gets before it folds, with a button for the rest (12.24): 18rem. */
+const FOLD_HEIGHT = 288
+
+/** A system prompt's `<tags>`, tinted, so its structure shows (12.24). */
+function Tagged({ text }: { text: string }) {
+  return text.split(/(<\/?[A-Za-z][\w-]*(?:\s[^<>\n]*)?>)/).map((piece, i) =>
+    i % 2 ? (
+      <span key={i} className="text-brand-text">
+        {piece}
+      </span>
+    ) : (
+      piece
+    ),
+  )
+}
+
+/** Text that folds past FOLD_HEIGHT, fading out, with a button for the rest (12.24). */
+function FoldedText({ className, children }: { className?: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [tall, setTall] = useState(false)
+  const [all, setAll] = useState(false)
+  useLayoutEffect(() => setTall((box.current?.scrollHeight ?? 0) > FOLD_HEIGHT + 48), [children])
+  const folded = tall && !all
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <div
+        ref={box}
+        className={cn('selectable w-full whitespace-pre-wrap', folded && 'overflow-hidden', className)}
+        style={
+          folded
+            ? {
+                maxHeight: FOLD_HEIGHT,
+                maskImage: 'linear-gradient(to bottom, black 70%, transparent)',
+              }
+            : undefined
+        }
+      >
+        {children}
       </div>
+      {tall && (
+        <button
+          type="button"
+          aria-expanded={all}
+          onClick={() => setAll(!all)}
+          className="text-xs text-muted-foreground hover:text-foreground"
+        >
+          {all ? 'Show less' : 'Show all'}
+        </button>
+      )}
+    </div>
+  )
+}
+
+function Part({ part, role }: { part: SentPart; role?: string }) {
+  if ('text' in part) {
+    // The system prompt is instructions written for the model, set as code is, not as prose.
+    return role === 'system' ? (
+      <FoldedText className="font-mono text-xs leading-relaxed">
+        <Tagged text={part.text} />
+      </FoldedText>
+    ) : (
+      <FoldedText className={cn(part.type === 'reasoning' && 'text-muted-foreground')}>{part.text}</FoldedText>
     )
   }
   return (
@@ -145,13 +212,19 @@ function SentTab({ request }: { request: RecordedRequest }) {
         {settings.length === 0 ? (
           <p className="text-muted-foreground">The provider’s defaults.</p>
         ) : (
-          <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1 text-xs">
-            {settings.map(([key, value]) => (
-              <div key={key} className="contents">
-                <dt className="text-muted-foreground">{key}</dt>
-                <dd className="selectable font-mono break-all">{json(value)}</dd>
-              </div>
-            ))}
+          // In words (12.24), the AI SDK's own key and value on hover.
+          <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-xs">
+            {settings.map(([key, value]) => {
+              const setting = settingInWords(key, value)
+              return (
+                <div key={key} className="contents" title={`${key}: ${json(value)}`}>
+                  <dt className="text-muted-foreground">{setting.name}</dt>
+                  <dd className={cn('selectable break-all', !setting.words && 'font-mono whitespace-pre-wrap')}>
+                    {setting.value}
+                  </dd>
+                </div>
+              )
+            })}
           </dl>
         )}
       </section>
@@ -169,7 +242,7 @@ function SentTab({ request }: { request: RecordedRequest }) {
               {message.breakpoint && <Breakpoint />}
             </div>
             {message.parts.map((part, j) => (
-              <Part key={j} part={part} />
+              <Part key={j} part={part} role={message.role} />
             ))}
           </div>
         ))}
@@ -528,6 +601,7 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
   }
   const models = useStore((s) => s.models)
   const providerName = useStore((s) => s.providers.find((p) => p.id === request.model.providerId)?.name)
+  const chat = useStore((s) => s.chats.find((c) => c.id === request.label.chatId))
   const logo = useProviderLogo(request.model.providerId)
   const { firstWords, total, tokensPerSecond } = requestTimings(request)
   const { usage, connection } = request
@@ -593,118 +667,134 @@ function RequestDetail({ request }: { request: RecordedRequest }) {
   const shown = facts.filter((fact): fact is { label: string; value: string; hint?: string } => !!fact)
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <div className="font-medium">
-            {REQUEST_KINDS[request.label.kind]} · {modelName(models, request.model)}
-          </div>
-          {/* Its provider by name and logo, and the model's id as the API knows it (12.21). */}
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <ProviderLogo logo={logo} className="size-3" />
-            {providerName ?? request.model.providerId} · <span className="font-mono">{request.model.modelId}</span> ·{' '}
-            {clock(request.startedAt)}
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
-          {isReplay && run && request.duration === undefined && (
-            <Button size="xs" variant="outline" onClick={() => reportErrors(api.inspector.stopReplay(run))}>
-              Stop
-            </Button>
-          )}
-          {isReplay && request.duration !== undefined && !request.error && (
-            <Button
-              size="xs"
-              variant="outline"
-              disabled={kept}
-              title="Save this reply in the chat, beside the one it replays, as another version"
-              onClick={keep}
-            >
-              {kept ? 'Kept' : 'Keep as reply'}
-            </Button>
-          )}
-          {canReplay(request.label) && !replaying && (
-            <Button
-              size="xs"
-              variant="outline"
-              title="Send this request again with another model, reasoning level or system prompt"
-              onClick={() => setReplaying(true)}
-            >
-              Replay…
-            </Button>
-          )}
-          <CopyButton text={() => json(request)} label="Copy as JSON" bordered />
-        </div>
-      </div>
-      {replaying && <ReplayForm request={request} onClose={() => setReplaying(false)} />}
-      {shown.length > 0 && (
-        <div className="flex flex-wrap gap-x-5 gap-y-1">
-          {shown.map((fact) => (
-            <div key={fact.label} title={fact.hint}>
-              <div className="text-2xs text-muted-foreground">{fact.label}</div>
-              <div className="tabular-nums">{fact.value}</div>
+    <div className="flex min-w-0 flex-1 overflow-y-auto">
+      <div className="mx-auto flex w-full max-w-4xl min-w-0 flex-col gap-3 p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            {/* What and where, then who (12.24): the model's name once, its id only when it says more. */}
+            <div className="truncate font-medium">
+              {REQUEST_KINDS[request.label.kind]}
+              <span className="font-normal text-muted-foreground">
+                {' '}
+                · {chat?.title ?? (request.label.chatId ? 'A deleted chat' : 'No chat yet')}
+              </span>
             </div>
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span title={providerName ?? request.model.providerId}>
+                <ProviderLogo logo={logo} className="size-3" />
+              </span>
+              {modelName(models, request.model)}
+              {modelName(models, request.model).toLowerCase() !== request.model.modelId.toLowerCase() && (
+                <span className="font-mono">{request.model.modelId}</span>
+              )}
+              <span>· {clock(request.startedAt)}</span>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            {isReplay && run && request.duration === undefined && (
+              <Button size="xs" variant="outline" onClick={() => reportErrors(api.inspector.stopReplay(run))}>
+                Stop
+              </Button>
+            )}
+            {isReplay && request.duration !== undefined && !request.error && (
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={kept}
+                title="Save this reply in the chat, beside the one it replays, as another version"
+                onClick={keep}
+              >
+                {kept ? 'Kept' : 'Keep as reply'}
+              </Button>
+            )}
+            {canReplay(request.label) && !replaying && (
+              <Button
+                size="xs"
+                variant="outline"
+                title="Send this request again with another model, reasoning level or system prompt"
+                onClick={() => setReplaying(true)}
+              >
+                Replay…
+              </Button>
+            )}
+            <CopyButton text={() => json(request)} label="Copy as JSON" bordered />
+          </div>
+        </div>
+        {replaying && <ReplayForm request={request} onClose={() => setReplaying(false)} />}
+        {shown.length > 0 && (
+          <div className="flex flex-wrap gap-x-5 gap-y-1">
+            {shown.map((fact) => (
+              <div key={fact.label} title={fact.hint}>
+                <div className="text-2xs text-muted-foreground">{fact.label}</div>
+                <div className="tabular-nums">{fact.value}</div>
+              </div>
+            ))}
+          </div>
+        )}
+        {/* A stop isn't a failure (12.24): it says so, in grey. */}
+        {request.error &&
+          (wasStopped(request.error) ? (
+            <p className="rounded-lg border bg-muted/40 px-3 py-2 text-muted-foreground">
+              Stopped before it finished: you pressed Stop, sent something else, or the chat moved on.
+            </p>
+          ) : (
+            <ErrorBox>{request.error}</ErrorBox>
+          ))}
+        {/* Tabs that look like the app's other choices (Segmented), not a row of plain words (12.21).
+          One stop for Tab, and ← → move between them, as tabs do. */}
+        <div
+          role="tablist"
+          aria-label="What to show"
+          className="flex w-fit gap-0.5 rounded-lg bg-muted p-0.5"
+          onKeyDown={(e) => {
+            const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
+            if (!by) return
+            e.preventDefault()
+            const at = tabs.findIndex((t) => t.id === tab)
+            const next = tabs[Math.min(tabs.length - 1, Math.max(0, at + by))]!
+            setTab(next.id)
+            document.getElementById(`inspector-tab-${next.id}`)?.focus()
+          }}
+        >
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              id={`inspector-tab-${t.id}`}
+              role="tab"
+              aria-selected={tab === t.id}
+              aria-controls="inspector-tab-panel"
+              tabIndex={tab === t.id ? 0 : -1}
+              title={t.hint}
+              className={cn(
+                'rounded-md px-3 py-1 text-xs',
+                tab === t.id
+                  ? 'bg-card font-medium text-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+              onClick={() => setTab(t.id)}
+            >
+              {t.label}
+            </button>
           ))}
         </div>
-      )}
-      {request.error && <ErrorBox>{request.error}</ErrorBox>}
-      {/* Tabs that look like the app's other choices (Segmented), not a row of plain words (12.21).
-          One stop for Tab, and ← → move between them, as tabs do. */}
-      <div
-        role="tablist"
-        aria-label="What to show"
-        className="flex w-fit gap-0.5 rounded-lg bg-muted p-0.5"
-        onKeyDown={(e) => {
-          const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
-          if (!by) return
-          e.preventDefault()
-          const at = tabs.findIndex((t) => t.id === tab)
-          const next = tabs[Math.min(tabs.length - 1, Math.max(0, at + by))]!
-          setTab(next.id)
-          document.getElementById(`inspector-tab-${next.id}`)?.focus()
-        }}
-      >
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            id={`inspector-tab-${t.id}`}
-            role="tab"
-            aria-selected={tab === t.id}
-            aria-controls="inspector-tab-panel"
-            tabIndex={tab === t.id ? 0 : -1}
-            title={t.hint}
-            className={cn(
-              'rounded-md px-3 py-1 text-xs',
-              tab === t.id
-                ? 'bg-card font-medium text-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground',
-            )}
-            onClick={() => setTab(t.id)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-      <div id="inspector-tab-panel" role="tabpanel" aria-labelledby={`inspector-tab-${tab}`}>
-        {tab === 'sent' && (transcription ? <TranscriptionSentTab request={request} /> : <SentTab request={request} />)}
-        {tab === 'transcript' && <TranscriptTab request={request} />}
-        {tab === 'diff' && <DiffTab request={request} />}
-        {tab === 'compare' && <CompareTab request={request} />}
-        {tab === 'wire' && <WireTab request={request} />}
-        {tab === 'stream' && <StreamTab request={request} />}
+        <p className="-mt-1 text-xs text-muted-foreground">{tabs.find((t) => t.id === tab)?.hint}</p>
+        <div id="inspector-tab-panel" role="tabpanel" aria-labelledby={`inspector-tab-${tab}`}>
+          {tab === 'sent' &&
+            (transcription ? <TranscriptionSentTab request={request} /> : <SentTab request={request} />)}
+          {tab === 'transcript' && <TranscriptTab request={request} />}
+          {tab === 'diff' && <DiffTab request={request} />}
+          {tab === 'compare' && <CompareTab request={request} />}
+          {tab === 'wire' && <WireTab request={request} />}
+          {tab === 'stream' && <StreamTab request={request} />}
+        </div>
       </div>
     </div>
   )
 }
 
-/** A page with nothing to list yet: the way back, and a message in the middle. */
+/** A page with nothing to list yet: a message in the middle. The way back is in the title bar. */
 function Empty({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex flex-1 flex-col p-2">
-      <BackToChat className="px-2.5 py-1.5" />
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">{children}</div>
-    </div>
-  )
+  return <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">{children}</div>
 }
 
 function RecordingOff() {
@@ -751,7 +841,6 @@ export function InspectorView() {
   return (
     <div className="flex min-h-0 min-w-0 flex-1">
       <div className="flex w-72 shrink-0 flex-col gap-0.5 overflow-y-auto border-r p-2">
-        <BackToChat className="px-2.5 py-1.5" />
         {[...requests].reverse().map((request) => (
           <RequestRow key={request.id} request={request} selected={request.id === inspectedId} />
         ))}

@@ -569,8 +569,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **The reply's row and wide content** (shipped, 12.23). Tables and code up to 48rem wide in the
   expanded window, a reply's row of three buttons and ⋯, tool rows that say why they didn't run,
   and a toast that keeps clear of the reply.
-- **Usage, the inspector and the tool log with character** (Phase 12, from Review 2): pages you'd
-  show someone, not only tables that line up.
+- **Usage, the inspector and the tool log with character** (shipped, 12.24): a chart of every day,
+  split into tokens in and out; no Cost column when nothing has a price; an inspector in plain
+  words; a tool log that says why a run stopped; and the way back in the title bar.
 - **⌘K like Raycast** (shipped, 12.19a): a footer saying what ↩ does, ⌘↩ and esc, provider
   logos on Provider and Model, and a scrim you can see in dark.
 - **Calmer red and firmer edges** (shipped, 12.27). Red for the brand, errors and Delete; switches
