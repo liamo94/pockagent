@@ -8,6 +8,19 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-16: tokens in and out (12.24)
+
+- **Writing costs more than reading.** A model reads the whole prompt in one pass, in parallel,
+  but writes its reply one token at a time, running the whole model for each. So output tokens
+  cost about five times as much as input ones on most models. The usage chart splits each day
+  into the two for that reason: a long chat is mostly tokens in, but much of its cost can be the
+  few tokens out.
+- **A tool choice is a setting.** `toolChoice` tells the model whether it may call a tool
+  ("auto", the model decides), must call one ("required"), must call a given one, or none. The
+  inspector now shows it in those words.
+
+See [tokens and cost](concepts/tokens-and-cost.md).
+
 ## 2026-12-15: what the first words wait for (12.15)
 
 - **Most of the wait is the model, not the network.** With thinking off and a tiny prompt, first

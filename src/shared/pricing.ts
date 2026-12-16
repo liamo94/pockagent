@@ -77,6 +77,21 @@ export const promptSize = (usage: TokenUsage): number => usage.promptTokens ?? u
  * and a long prompt its tier's.
  * A transcription priced by the minute is null too when nobody could tell how long the audio was.
  */
+/**
+ * Of `costOf`, the part for what the model wrote, its output tokens, for the usage chart's split
+ * (12.24). A bill with no price of ours is split by tokens.
+ */
+export function outputCostOf(usage: TokenUsage): number | null {
+  const total = costOf(usage)
+  if (total === null) return null
+  if (!usage.price) {
+    const tokens = usage.inputTokens + usage.outputTokens
+    return tokens > 0 ? (total * usage.outputTokens) / tokens : 0
+  }
+  const output = (usage.outputTokens * priceAt(usage.price, promptSize(usage)).output) / 1_000_000
+  return Math.min(total, output)
+}
+
 export function costOf(usage: TokenUsage): number | null {
   if (usage.billed !== undefined) return usage.billed
   if (!usage.price) return null

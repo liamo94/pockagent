@@ -3,6 +3,8 @@ import {
   cacheDiagnosisText,
   canReplay,
   describeCall,
+  settingInWords,
+  wasStopped,
   openingRequest,
   previousRequest,
   recordedInstructions,
@@ -212,5 +214,36 @@ describe('cacheDiagnosisText', () => {
       cacheDiagnosisText({ previousId: 'm', state: 'changed', reason: 'messages_changed', missedTokens: 1200 }),
     ).toBe('An earlier message changed (about 1,200 tokens after it)')
     expect(cacheDiagnosisText({ previousId: 'm', state: 'changed', reason: 'something_new' })).toBe('Something new')
+  })
+})
+
+describe('settingInWords (12.24)', () => {
+  it('puts the AI SDK’s settings in words', () => {
+    expect(settingInWords('toolChoice', { type: 'auto' })).toMatchObject({ name: 'Tools', value: 'The model decides' })
+    expect(settingInWords('toolChoice', { type: 'tool', toolName: 'look_up' }).value).toBe('Must use look_up')
+    expect(settingInWords('includeRawChunks', false)).toMatchObject({
+      name: 'Raw stream parts',
+      value: 'Not asked for',
+    })
+    expect(settingInWords('maxOutputTokens', 64000).value).toBe('64,000 tokens')
+    expect(settingInWords('reasoning', 'provider-default').value).toBe('The provider’s default')
+  })
+
+  it('keeps what it can’t say as JSON, and an unknown key as it is', () => {
+    expect(settingInWords('providerOptions', { anthropic: { thinking: 1 } })).toMatchObject({
+      name: 'Provider options',
+      words: false,
+    })
+    expect(settingInWords('somethingNew', 2)).toEqual({ name: 'somethingNew', value: '2', words: true })
+  })
+})
+
+describe('wasStopped (12.24)', () => {
+  it('tells a stop from a failure', () => {
+    expect(wasStopped('The operation was aborted')).toBe(true)
+    expect(wasStopped('This operation was aborted')).toBe(true)
+    expect(wasStopped('The operation was aborted due to timeout')).toBe(false)
+    expect(wasStopped('Overloaded')).toBe(false)
+    expect(wasStopped(undefined)).toBe(false)
   })
 })

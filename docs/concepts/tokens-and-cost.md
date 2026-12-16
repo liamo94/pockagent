@@ -262,5 +262,10 @@ provider it went to and an extra key is a provider of its own
 key: "Anthropic · Work has spent $8.10 of its $10.00 limit this month". The usage dashboard adds
 up by account the same way.
 
+Its chart splits each day into what was sent (tokens in, grey) and what the models wrote (tokens
+out, red), because the two are priced differently: output tokens cost about five times as much as
+input ones on most models, since each is made one at a time by running the whole model, while the
+prompt is read in one pass. So a day of long chats is mostly grey, and its cost mostly the red.
+
 It's only as right as the prices, which is why a long prompt's price matters (above): on a key, no
 billed cost comes back, so the limit adds up what pockagent works out.

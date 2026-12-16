@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ChevronRightIcon, WrenchIcon, XIcon } from 'lucide-react'
 import { dateGroup, timeAgo } from '@shared/format'
-import { ALLOWED_BY, OUTCOMES, runSummary, TOOL_OUTPUT_KEPT } from '@shared/tool-log'
+import { ALLOWED_BY, OUTCOMES, runSummary, stoppedWhy, TOOL_OUTPUT_KEPT } from '@shared/tool-log'
 import type { ToolRun } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Loading } from '@/components/ui/spinner'
@@ -17,7 +17,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { MenuButton } from './MenuButton'
-import { BackToChat } from './BackToChat'
 import { EmptyState } from './EmptyState'
 
 /**
@@ -64,38 +63,52 @@ export function ToolLogView() {
   const names = [...new Set((runs ?? []).map((r) => r.toolName))].sort()
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col overflow-y-auto p-2">
-      <BackToChat className="px-2.5 py-1.5" />
-      <div className="flex w-full flex-col gap-3 px-3 pb-6">
-        <div className="flex flex-wrap items-center justify-end gap-2 text-xs">
-          {chatId && (
-            <Button
-              size="md"
-              variant="outline"
-              className="max-w-64"
-              onClick={() => setChatId(null)}
-              title="Show every chat's tool runs"
-            >
-              <span className="truncate">{title(chatId)}</span>
-              <XIcon className="size-3.5 text-muted-foreground" />
-            </Button>
-          )}
-          {/* Our own menu, not the system's, which looked foreign in dark (12.21). */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <MenuButton aria-label="Tool">{toolName ?? 'Every tool'}</MenuButton>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="max-h-[60vh] overflow-y-auto">
-              <DropdownMenuRadioGroup value={toolName ?? ''} onValueChange={(v) => setToolName(v || null)}>
-                <DropdownMenuRadioItem value="">Every tool</DropdownMenuRadioItem>
-                {[...new Set([...names, ...(toolName ? [toolName] : [])])].map((name) => (
-                  <DropdownMenuRadioItem key={name} value={name} className="font-mono text-xs">
-                    {name}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
+    // One width with Usage (12.24), its way back in the title bar.
+    <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-3 px-5 py-5">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs">
+          {/* What the log is, while there's little in it to say so itself (12.24). */}
+          <p className="min-w-0 flex-1 basis-64 text-muted-foreground">
+            {runs && runs.length > 0 && runs.length < FEW
+              ? 'Every time a model uses a tool, it’s here: who let it run, how it ended, and, opened, what it was given and returned.'
+              : runs && runs.length >= FEW
+                ? `${runs.length.toLocaleString('en-US')} runs`
+                : null}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {chatId && (
+              <Button
+                size="md"
+                variant="outline"
+                className="max-w-72"
+                onClick={() => setChatId(null)}
+                aria-label={`Chat: ${title(chatId)}. Show every chat’s`}
+                title="Show every chat's tool runs"
+              >
+                <span className="text-muted-foreground">Chat:</span>
+                <span className="truncate">{title(chatId)}</span>
+                <XIcon className="size-3.5 text-muted-foreground" />
+              </Button>
+            )}
+            {/* Our own menu, not the system's, which looked foreign in dark (12.21). */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <MenuButton aria-label={`Tool: ${toolName ?? 'every tool'}`}>
+                  <span className="text-muted-foreground">Tool:</span> {toolName ?? 'Every tool'}
+                </MenuButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="max-h-[60vh] overflow-y-auto">
+                <DropdownMenuRadioGroup value={toolName ?? ''} onValueChange={(v) => setToolName(v || null)}>
+                  <DropdownMenuRadioItem value="">Every tool</DropdownMenuRadioItem>
+                  {[...new Set([...names, ...(toolName ? [toolName] : [])])].map((name) => (
+                    <DropdownMenuRadioItem key={name} value={name} className="font-mono text-xs">
+                      {name}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
         {!runs && <Loading />}
         {runs && runs.length === 0 && (
@@ -118,7 +131,10 @@ export function ToolLogView() {
             </div>
             {byDay(runs).map((day) => (
               <div key={day.label} role="group" aria-label={day.label}>
-                <div className="bg-muted/50 px-3 py-1 text-2xs font-medium text-muted-foreground">{day.label}</div>
+                {/* In line with the Tool column, past the rows' chevrons. */}
+                <div className="bg-muted/50 py-1 pr-3 pl-10 text-2xs font-medium text-muted-foreground">
+                  {day.label}
+                </div>
                 {day.runs.map((run) => (
                   <RunRow
                     key={run.id}
@@ -138,6 +154,9 @@ export function ToolLogView() {
     </div>
   )
 }
+
+/** Fewer runs than this, and the log says what it is (12.24). */
+const FEW = 5
 
 /** The table's columns: open, tool, chat (unless it shows one chat's), who allowed it, how it ended, when. */
 const columns = (withChat: boolean): string =>
@@ -180,7 +199,8 @@ function RunRow({
 }) {
   // How long it ran, for one that did: a refused or stopped one only waited.
   const took = run.outcome === 'done' || run.outcome === 'error' ? run.finishedAt - run.startedAt : 0
-  const allowed = run.allowedBy ? ALLOWED_BY[run.allowedBy] : null
+  const allowed = run.allowedBy ? ALLOWED_BY[run.allowedBy] : run.outcome === 'denied' ? 'Asked you' : null
+  const why = stoppedWhy(run)
   return (
     <div data-tool-call={run.toolCallId} className="text-xs">
       <button
@@ -193,6 +213,7 @@ function RunRow({
           chat && `in ${chat}`,
           allowed && `allowed: ${allowed}`,
           OUTCOMES[run.outcome],
+          why,
           timeAgo(run.startedAt),
         ]
           .filter(Boolean)
@@ -206,8 +227,14 @@ function RunRow({
           {runSummary(run) !== run.toolName && <span className="text-muted-foreground"> · {runSummary(run)}</span>}
         </span>
         {chat !== null && <span className="min-w-0 truncate text-muted-foreground">{chat}</span>}
-        <span className="truncate text-muted-foreground">{allowed ?? '—'}</span>
         <span
+          className="truncate text-muted-foreground"
+          title={allowed ? undefined : 'Nobody was asked: it never got that far'}
+        >
+          {allowed ?? '—'}
+        </span>
+        <span
+          title={why ?? undefined}
           className={cn(
             'truncate',
             run.outcome === 'error' && 'text-destructive',
@@ -232,6 +259,7 @@ function RunRow({
               </button>
             )}
           </div>
+          {why && <div>{why}</div>}
           {run.reason && <div>You said: {run.reason}</div>}
           <div>
             <div className="text-muted-foreground">Input</div>

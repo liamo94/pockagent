@@ -40,7 +40,9 @@ it heard and each segment's timing, and the seconds it's priced by.
 ⌘K → Open inspector, or a reply's ⋯ → Inspect the request, shows them (`InspectorView.tsx`, laid out by
 `shared/requests.ts`). A transcription has its own three tabs: Sent (the audio file, its type and
 size), Transcript (the text, the language and the segments with their times) and Wire, with its
-time, the audio's length and its cost above them. A chat request has five tabs:
+time, the audio's length and its cost above them. A request's settings are in words, with the AI SDK's own
+key on hover: `toolChoice: { type: 'auto' }` is "Tools: The model decides", the model choosing
+whether to call one (12.24). A chat request has five tabs:
 
 - **Sent.** The messages are the whole chat, every time, which is why a long chat costs more per
   reply.

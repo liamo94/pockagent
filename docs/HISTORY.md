@@ -742,3 +742,7 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
 - **12.23 The reply's row and wide content:** tables and code up to 48rem in a wide pane, the
   row Copy, Regenerate, Paste and ⋯ (Read aloud, Rerun with model and Inspect named in it), tool
   calls that didn't run saying why with Try again, and room left for a toast. #294
+- **12.24 Usage, the inspector and the tool log, again:** the way back in the title bar, one
+  width, a chart of every day split into tokens in and out, no Cost column when nothing has a
+  price, an inspector in plain words with stops in grey, and a tool log that says why a run
+  stopped. #295

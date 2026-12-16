@@ -92,7 +92,6 @@ import { cn } from '@/lib/utils'
 import { AddKeyForm } from './AddKeyForm'
 import { AddLoginForm } from './AddLoginForm'
 import { KeyRow } from './KeyRow'
-import { BackToChat } from './BackToChat'
 import { ConnectCliProvider } from './ConnectCliProvider'
 import { ConnectLocalProvider, LocalProviderRow } from './LocalProvider'
 import { ModelRow } from './ModelPicker'
@@ -1079,7 +1078,6 @@ function SettingsPages({ children }: { children: ReactNode }) {
     <div className="flex min-h-0 flex-1">
       {expanded && (
         <nav aria-label="Settings pages" className="flex w-48 shrink-0 flex-col gap-0.5 border-r p-2" onKeyDown={step}>
-          <BackToChat className="mb-2 px-2 pt-1" />
           {SETTINGS_PAGES.map((p) => (
             <button
               key={p.id}
@@ -1102,8 +1100,7 @@ function SettingsPages({ children }: { children: ReactNode }) {
       <div ref={scroller} className="flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-xl flex-col gap-6 p-4">
           {!expanded && (
-            <div className="flex items-center justify-between gap-2">
-              <BackToChat />
+            <div className="flex items-center gap-2">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <MenuButton aria-label={`Settings page: ${current.title}`}>
