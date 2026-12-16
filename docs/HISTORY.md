@@ -620,7 +620,7 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   Chats picked in the sidebar are let go when it goes (Settings, the small window), and Delete
   all chats leaves Settings open. Phase 11 leaves ROADMAP. #259
 
-## Phase 12: Polish (from 14 December 2026)
+## Phase 12: Polish (14 to 16 December 2026)
 
 - **12.1 Score every page:** 168 screenshots of the 14 pages on ROADMAP's checklist, in light and
   dark, small and expanded, from `scripts/screenshots/` (seed, capture and the scorecard page);
@@ -784,3 +784,8 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   on: each message says who wrote it, the sidebar opens a chat from the keyboard, ⌘K's field and
   Settings' switches and menus are named; contrast measured, with dark toasts in light mode, edged
   ones in dark, and a darker "Your plan" green. #305
+- **Closing review:** every page rescored blind from 188 screenshots
+  (`docs/scorecard/closing.json`) after group E; still no box ticked, ten pages up somewhere, none
+  past 8, Accessible 8 on seven. A segmented control's picked chip measured 1.1:1 against its
+  track. What keeps each page below 9 is listed under ROADMAP's checkpoints and in DECISIONS; the
+  phase closes with it, as Liam planned. #PR

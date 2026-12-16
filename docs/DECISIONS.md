@@ -4363,6 +4363,42 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     closing review that lists every page still below 9 and why ends the phase. Review 3
     also judged group C's motion live (the window opening and hiding, the waiting line, rows
     moving, the composer growing), frame by frame, since still screenshots can't show it.
+  - **The close** (16 December 2026, after group E). Phase 12 ended with the closing review, as
+    Liam planned, with no box ticked: ten pages rose somewhere, none passed 8, and Accessible
+    reached 8 on seven pages. A segmented control's picked chip was measured at 1.1:1 against
+    its track in both themes, which a scorer had guessed. What keeps each page below 9, lower
+    score first (both scorers' reasons in `docs/scorecard/closing.json`, and under ROADMAP's
+    checkpoints until Phase 12 leaves it):
+    - Welcome and unlock (7 · 7 · 7 · 8): Continue changes style between steps; both connect
+      cards say Recommended; the small window hides Other ways below the fold; unlock looks like
+      another app.
+    - Chat in the small window (7 · 7 · 7 · 7): link columns break URLs mid-word; a stopped tool
+      shows two statuses and two retries; the 429 box is red throughout; a heavy row of actions
+      under every reply.
+    - Chat in the expanded window (6 · 8 · 7 · 7): tables and code break out of the reading
+      column, so a reply has two left edges; the sidebar's tags don't line up.
+    - Quick answer (8 · 7 · 8 · 8): scrolled to the end, nothing shows what you asked; "↩ Open as
+      chat" stays when typing makes ↩ ask.
+    - ⌘K (8 · 8 · 7 · 8): the preview pane is mostly empty for commands; matches are bold in
+      titles but pink in snippets; model rows are busy.
+    - Settings → Providers (7 · 8 · 8 · 7): Add another key starts at another indent; the local
+      providers' address fields change the rows' shape.
+    - Settings → Chat (7 · 7 · 8 · 7): opening a section doesn't bring it into view; jargon in
+      the hints; Archive chats and Keep chats are two retention settings in two places.
+    - Settings → Audio, Usage, Shortcuts and Appearance (7 · 7 · 6 · 7): the segmented controls'
+      picked chip; Appearance's first row repeats its title; Shortcuts has no search.
+    - Settings → Tools, MCP servers, skills and plugins (7 · 6 · 7 · 7): Models' chips sit above
+      the defaults they override; raw tool names show; skills are 15 alike rows.
+    - Settings → Privacy, Data, General and Developer (7 · 6 · 8 · 6): hard sentences; Clipboard
+      chip and Folders that can run ! commands don't say what they are.
+    - The usage dashboard (8 · 8 · 8 · 7): one day of use is one bar in an empty chart; in and
+      out differ only by colour.
+    - The inspector (7 · 7 · 7 · 7): Diff, Wire and Stream aren't explained; the system prompt is
+      a wall of monospace before the messages.
+    - The tool log (7 · 8 · 8 · 6): two ways back in the small window; no icon or colour for how
+      a run ended; mostly empty.
+    - Dialogs and toasts (8 · 8 · 8 · 7): the System prompt dialog starts with your custom
+      instructions, not this chat's prompt; the toast has no icon.
   - **When:** a baseline in 12.1, then a round at each review. The scores and every reason are kept
     in `docs/scorecard/<round>.json` (`blind` and `claude`, one entry per page in ROADMAP's order),
     and the numbers go on ROADMAP's checklist.
@@ -4373,7 +4409,9 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     screenshots, so from Review 4 two rounds keep theirs and the rest are scores only. At the
     end-of-phase review, 12.22's Models section moved the later Settings shots up a number, so
     Review 4's were uploaded again under the new numbers (a publish can't copy files within the
-    same artifact).
+    same artifact). A version holds at most 511 files, so at the closing review the oldest round
+    with screenshots (Review 4) was removed first (`null` in `files`), in the same publish as part
+    of the new round, and the rest followed in a second: one publish sends at most 255.
   - **Screenshots** come from `scripts/screenshots/`, run against the built app (`pnpm build`) on a
     scratch data folder with Mock. `seed.mjs <folder>` connects Mock and makes ten chats, one per
     kind of reply (long, tables, code, thinking, a tool, a 429, a diagram, maths, links, plain).

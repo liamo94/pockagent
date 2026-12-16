@@ -35,15 +35,20 @@ to each other. "Concept page" means the change adds or updates a page in
    history, links and a command-line tool. Phase 11, done, organised a growing history: pins,
    tags, search filters, a vault, bookmarks, export and import, selecting several chats, and
    backups.
-5. **Phase 12 polishes what's there before more people see it:** one look (black and red), the
-   same sizes, states and components everywhere, motion, onboarding and faster first words, until
-   every page scores at least 9 out of 10. Getting ready for a public release (below) comes next,
-   as Phase 13, so the first public build is the polished one.
+5. **Phase 12, done, polished what's there before more people see it:** one look (black and
+   red), the same sizes, states and components everywhere, motion, onboarding and faster first
+   words. It aimed for 9 out of 10 on every page and closed with most pages at 7 and 8; what keeps
+   each below 9 is listed under its checkpoints. Getting ready for a public release (below) comes
+   next, as Phase 13, so the first public build is the polished one.
 
 The core loop (hotkey in, ask, paste the answer back) stays the priority. If a quick-loop feature
 in a later phase turns out to be cheap, pull it forward.
 
-## Phase 12: Polish
+## Phase 12: Polish (done)
+
+Closed on 16 December 2026 by the closing review (Liam's plan for group E), with no box ticked:
+the checkpoints below say what keeps each page short of 9, and Ongoing (UX and UI polish) picks
+them up.
 
 The app works, but it still looks put together from parts. This phase makes it feel like one
 native Mac app, good enough on every page to show someone. The order agreed at the start of the
@@ -104,35 +109,97 @@ the lowest (Cool 5), and no Accessible score passed 7: still screenshots can't s
 Group C's motion doesn't show in stills either (Review 3 and this one checked it live), and
 fresh scorers vary by a point either way. What's left below 9 became 28 to 32, group E.
 
+The closing review, after group E, is the last number on each line: rescored blind from 188
+screenshots (`docs/scorecard/closing.json`). Still no box is ticked. Ten pages rose somewhere and
+none passed 8: Quick answer, ⌘K, the usage dashboard and Dialogs reach 8 on three of four, and
+Accessible is 8 on seven pages (12.32 checked the accessibility tree and measured contrast; still
+screenshots and no VoiceOver run by a person hold it there). The lowest are 6s: the expanded
+chat's Professional (tables and code break out of the reading column, a point down), Accessible
+on Audio, Usage, Shortcuts and Appearance (the segmented controls), Easy on Settings → Tools and
+Privacy, and Cool on Privacy and the tool log. Under each page, what keeps it below 9 at the
+close, from both scorers' reasons.
+
 - [ ] Welcome and unlock: 6 · 5 · 6 · 6, then 6 · 5 · 6 · 6, then 6 · 5 · 6 · 5, then 6 · 5 · 6 · 5,
-  then 7 · 7 · 7 · 7, then 7 · 7 · 7 · 8
+  then 7 · 7 · 7 · 7, then 7 · 7 · 7 · 8, then 7 · 7 · 7 · 8
+  - Short at the close: Continue is outlined on one step and filled on the next; both connect cards
+    say Recommended; the small window hides Other ways and Restore below the fold; the chat's title
+    bar shows through setup, and three dots stand for four screens. Unlock looks like another app
+    (its own grey and black, bigger buttons), its disabled Unlock is grey on grey, and Show in
+    Finder doesn't look clickable.
 - [ ] Chat in the small window: empty, streaming, a long chat, tool cards, errors: 6 · 7 · 6 · 7,
-  then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 7 · 7
+  then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7,
+  then 7 · 7 · 7 · 7, then 7 · 7 · 7 · 7
+  - Short at the close: A table's link column breaks URLs mid-word; a stopped tool shows two
+    statuses and two retries (Didn't run, Stopped, Try again, Regenerate); the 429 box is red
+    throughout; every reply carries a heavy row of actions, with a token count on some and not
+    others; the jump button sits on code; thinking and web search are icons alone.
 - [ ] Chat in the expanded window, with the sidebar: filters, search, Pinned, the selection bar:
   6 · 7 · 7 · 6, then 7 · 7 · 7 · 6, then 6 · 7 · 6 · 7, then 6 · 7 · 6 · 6, then 7 · 7 · 6 · 7,
-  then 7 · 8 · 7 · 7
+  then 7 · 8 · 7 · 7, then 6 · 8 · 7 · 7
+  - Short at the close: Tables and code run past the reading column to the pane's edge, so one reply
+    has two left edges; the sidebar's tags don't line up and titles are cut before them; the open
+    chat's light fill barely shows; the sidebar's type is small.
 - [ ] Quick answer: 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 6, then 7 · 7 · 6 · 7, then
-  7 · 7 · 6 · 7, then 7 · 7 · 7 · 7
+  7 · 7 · 6 · 7, then 7 · 7 · 7 · 7, then 8 · 7 · 8 · 8
+  - Short at the close: Scrolled to the end, nothing on screen shows what you asked (its line is
+    above); "↩ Open as chat" stays when typing makes ↩ ask; the mic goes once it answers; no hint
+    for Esc.
 - [ ] ⌘K and its pages: 6 · 7 · 7 · 7, then 6 · 7 · 7 · 7, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 7,
-  then 7 · 8 · 7 · 7, then 8 · 8 · 7 · 8
+  then 7 · 8 · 7 · 7, then 8 · 8 · 7 · 8, then 8 · 8 · 7 · 8
+  - Short at the close: The preview pane is mostly empty for commands; matches are bold in titles
+    but pink in snippets; the list ends mid-row at the footer; a model row packs unlabelled globe
+    and wrench icons, a green Your plan, a red check and ⌘↩; the footer's text is small.
 - [ ] Settings → Providers: 6 · 7 · 7 · 5, then 7 · 7 · 7 · 5, then 7 · 7 · 7 · 6, then
-  7 · 7 · 7 · 6, then 7 · 7 · 6 · 6, then 7 · 7 · 7 · 6
+  7 · 7 · 7 · 6, then 7 · 7 · 6 · 6, then 7 · 7 · 7 · 6, then 7 · 8 · 8 · 7
+  - Short at the close: Add another key has no icon, so its text starts at another indent; Ollama's
+    and LM Studio's address fields change the rows' shape; the key providers share one comma list
+    while the rest get a row and a logo each; scrolled, nothing says which page this is.
 - [ ] Settings → Chat: memory, personas, projects, tags, the vault, saved prompts: 6 · 6 · 7 · 5,
-  then 7 · 6 · 7 · 5, then 7 · 6 · 6 · 5, then 7 · 6 · 6 · 5, then 7 · 6 · 6 · 5, then 7 · 7 · 7 · 6
+  then 7 · 6 · 7 · 5, then 7 · 6 · 6 · 5, then 7 · 6 · 6 · 5, then 7 · 6 · 6 · 5,
+  then 7 · 7 · 7 · 6, then 7 · 7 · 8 · 7
+  - Short at the close: Opening Memory, Personas or Saved prompts doesn't bring that section into
+    view; New persona… and New persona both appear; Translate into is a field among menus; the hints
+    for Prompt cache and thinking are jargon; Archive chats here and Keep chats in Privacy are two
+    retention settings in two places.
 - [ ] Settings → Audio, Usage, Shortcuts and Appearance: 6 · 6 · 6 · 5, then 7 · 6 · 6 · 5, then
-  7 · 6 · 6 · 5, then 7 · 6 · 6 · 5, then 7 · 7 · 6 · 6, then 7 · 7 · 7 · 6
+  7 · 6 · 6 · 5, then 7 · 6 · 6 · 5, then 7 · 7 · 6 · 6, then 7 · 7 · 7 · 6, then 7 · 7 · 6 · 7
+  - Short at the close: A segmented control's picked option is a chip 1.1:1 against its track in
+    both themes, measured, with only its darker text to tell it apart (Appearance, Theme, Message
+    font, Density, a day or a month); Appearance's first row repeats the page's title; Mangle has no
+    swatch; Shortcuts is a long list, mostly Set…, with no search; Voice gives a System Settings
+    path and no button.
 - [ ] Settings → Tools, MCP servers, skills and plugins: 5 · 6 · 6 · 5, then 6 · 6 · 6 · 5, then
-  6 · 5 · 6 · 5, then 6 · 5 · 6 · 5, then 6 · 5 · 6 · 5, then 7 · 6 · 7 · 6
+  6 · 5 · 6 · 5, then 6 · 5 · 6 · 5, then 6 · 5 · 6 · 5, then 7 · 6 · 7 · 6, then 7 · 6 · 7 · 7
+  - Short at the close: Models' chips sit above the defaults they override and all look on; the tool
+    log's Open sits among the switches; shortcuts' own names and the dev-only look_up show as they
+    are; "Turning it on asks macOS" is unclear; skills are 15 alike rows of cut descriptions.
 - [ ] Settings → Privacy, Data, General and Developer: 6 · 6 · 7 · 5, then 7 · 6 · 6 · 5, then
-  7 · 6 · 6 · 5, then 7 · 6 · 6 · 5, then 7 · 6 · 6 · 5, then 7 · 7 · 7 · 6
+  7 · 6 · 6 · 5, then 7 · 6 · 6 · 5, then 7 · 6 · 6 · 5, then 7 · 7 · 7 · 6, then 7 · 6 · 8 · 6
+  - Short at the close: Hard sentences ("become a backup's", "iCloud Drive say", "Off, nothing
+    listens"); Clipboard chip, App you came from and Folders that can run ! commands don't say what
+    they are, and the last has no control; Data has no entry in the list; the Mangle line ends
+    General; plain lists of switches.
 - [ ] The usage dashboard: 6 · 7 · 7 · 5, then 6 · 7 · 7 · 5, then 6 · 6 · 7 · 5, then
-  6 · 6 · 7 · 5, then 6 · 6 · 7 · 5, then 7 · 7 · 6 · 7
+  6 · 6 · 7 · 5, then 6 · 6 · 7 · 5, then 7 · 7 · 6 · 7, then 8 · 8 · 8 · 7
+  - Short at the close: One day of use is one bar at the edge of an empty chart; in and out differ
+    only by colour; the Account table repeats Mock; chat rows don't look clickable; the range's
+    picked segment is faint.
 - [ ] The inspector: 7 · 7 · 6 · 6, then 7 · 7 · 6 · 6, then 6 · 6 · 6 · 6, then 6 · 6 · 6 · 6, then
-  6 · 6 · 6 · 6, then 7 · 7 · 7 · 6
+  6 · 6 · 6 · 6, then 7 · 7 · 7 · 6, then 7 · 7 · 7 · 7
+  - Short at the close: "(deleted)" looks about 3:1; nothing says "slow" is the chat's title; Diff,
+    Wire, Stream and "Raw stream parts" aren't explained; the system prompt is a wall of monospace
+    before the messages; the Stopped note has no icon. In dark a hovered row looks picked too.
 - [ ] The tool log: 6 · 6 · 6 · 4, then 6 · 6 · 6 · 4, then 6 · 5 · 6 · 4, then 6 · 5 · 6 · 4, then
-  6 · 5 · 6 · 4, then 7 · 6 · 7 · 5
+  6 · 5 · 6 · 4, then 7 · 6 · 7 · 5, then 7 · 8 · 8 · 6
+  - Short at the close: The small window stacks two ways back (Tool log, All runs); Inspect the
+    request is only in the expanded window; look_up is plain here and monospace in the chat; Result,
+    Allowed and Model sit in uneven columns; no icon or colour for how a run ended; most of the
+    window is empty.
 - [ ] Dialogs and toasts: 6 · 6 · 6 · 6, then 7 · 7 · 6 · 7, then 7 · 7 · 6 · 6, then 7 · 7 · 6 · 6,
-  then 7 · 7 · 7 · 6, then 7 · 8 · 7 · 7
+  then 7 · 7 · 7 · 6, then 7 · 8 · 7 · 7, then 8 · 8 · 8 · 7
+  - Short at the close: The toast sits close to the small window's composer and has no icon; the
+    System prompt dialog starts with your custom instructions, not this chat's prompt; no focus ring
+    shows on its text box; the dark toast's white Undo is the brightest thing on screen.
 
 ### Tasks
 
@@ -497,9 +564,16 @@ Check these with every phase, not at the end.
 
 ## Ongoing: UX and UI polish
 
-The goal is for pockagent to feel like one native Mac app. Phase 12 takes the look, consistency,
+The goal is for pockagent to feel like one native Mac app. Phase 12 took the look, consistency,
 motion, onboarding and the loose ends on the same screens; pick the rest from here between phases,
 or alongside a phase that changes the same screen.
+
+- **What Phase 12 left below 9** (closing review). Each page's reasons are under Phase 12's
+  checkpoints and in `docs/scorecard/closing.json`. The ones that cost most: a segmented control's
+  picked chip is 1.1:1 against its track (measured, both themes); in the expanded window tables
+  and code break out of the reading column; the unlock window looks like another app; Settings'
+  hard sentences and unclear names (Clipboard chip, Folders that can run ! commands); the tool
+  log's two ways back in the small window.
 
 - **Checking it:**
   - A dev-only gallery page that shows each component in each state (streaming, error, empty, long
