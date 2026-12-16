@@ -19,6 +19,24 @@ export const ALLOWED_BY: Record<AllowedBy, string> = {
 }
 
 /**
+ * Who let it run, with a line for its hover (12.30). One that never got as far as being asked about
+ * says so, rather than a bare dash.
+ */
+export function whoAllowed(run: Pick<ToolRun, 'outcome' | 'allowedBy'>): { label: string; hint: string } {
+  if (run.allowedBy) return { label: ALLOWED_BY[run.allowedBy], hint: ALLOWED_HINTS[run.allowedBy] }
+  if (run.outcome === 'denied') return { label: 'Asked you', hint: 'You said no on its card' }
+  return { label: 'Didn’t ask', hint: 'The reply ended before it was asked about' }
+}
+
+const ALLOWED_HINTS: Record<AllowedBy, string> = {
+  asked: 'You said yes on its card',
+  chat: 'You said yes for the rest of this chat',
+  everywhere: 'Allowed everywhere in Settings → Tools, so it doesn’t ask',
+  'no-ask': 'This tool runs without asking',
+  provider: 'The provider ran it on its side, as part of the reply',
+}
+
+/**
  * Why a run stopped (12.24): the reply it was in ended first, by your Stop or a failure. One that
  * was never allowed never ran; one that was may have done part of its work. Null if it didn't stop.
  */

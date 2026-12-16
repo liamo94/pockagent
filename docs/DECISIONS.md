@@ -3992,6 +3992,27 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **A toast keeps clear of the reply:** while one shows above the composer, the message list
     leaves 64px more under the last reply and, if you're at the bottom, glides it up (at once with
     Reduce Motion). The Undo button was already our 28px small button (Review 4).
+- **One way to look at what happened** (12.30, Liam's choices, all as recommended; from the
+  end-of-phase review, where the tool log scored 7 · 6 · 7 · 5).
+  - **The tool log is laid out as the inspector is:** the runs on the left, grouped by day, two lines
+    each (what it did and when, then how it ended, who let it run and its chat), with the filters
+    above them; the picked run on the right: its result, who allowed it, how long it took and the
+    model, why it stopped, and what it was given and returned. The expanded window always shows
+    one, the newest until you pick. The small window shows the list, then a run on its own page
+    with ← All runs. A run has Open chat (at its reply), Only this chat, and Inspect the request
+    when the window is expanded and requests are recorded.
+  - **Who allowed it, in words** (`whoAllowed`): "Didn't ask" for a run the reply ended before it
+    was asked about, where it said "—"; each answer has a line on hover.
+  - **A chat's name after it's gone:** the tool log reads its chats' titles with the runs (a
+    deleted chat keeps its row, and its runs, until it's erased), so a deleted one says "(deleted)"
+    after its title. The inspector's requests are only this session's, so the window remembers
+    each chat's title it has seen this session (`lib/chat-names.ts`) and names a deleted or left
+    temporary chat the same way; "A deleted chat" is left only for one it never saw.
+  - **Usage:** tokens-in bars at 75% of the muted text colour, 3.3:1 against the page in light and
+    4.4:1 in dark (were 1.7 and 1.8); with nothing priced in the range, the first number is the
+    tokens used, and "Not billed per token" with why is its note.
+  - **Screenshots:** `capture.mjs` takes the tool log in the small window too, its list and a run
+    (`tool-log`, `tool-log-run`), 188 a round.
 - **Usage, the inspector and the tool log, again** (12.24, Liam's choices, all as recommended; from
   Review 2, still 5 to 7 in Review 4).
   - **One frame:** Settings, Usage, the inspector and the tool log have their way back as ← beside
@@ -4251,7 +4272,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     with its duration, with and without Reduce Motion. All are 120 to 180 ms; the two loops (the
     waiting line's shimmer, the reading pill's pulse) stop under Reduce Motion. No box was ticked
     at the end: most pages are 7s, and no Accessible score passed 7, which a still screenshot
-    can't show. What's left became tasks 28 to 32, for Liam to take as a group E or not. Review 3
+    can't show. What's left became tasks 28 to 32, group E (Liam: 30, 29, 28, 31, 32), and a
+    closing review that lists every page still below 9 and why ends the phase. Review 3
     also judged group C's motion live (the window opening and hiding, the waiting line, rows
     moving, the composer growing), frame by frame, since still screenshots can't show it.
   - **When:** a baseline in 12.1, then a round at each review. The scores and every reason are kept
@@ -4268,7 +4290,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **Screenshots** come from `scripts/screenshots/`, run against the built app (`pnpm build`) on a
     scratch data folder with Mock. `seed.mjs <folder>` connects Mock and makes ten chats, one per
     kind of reply (long, tables, code, thinking, a tool, a 429, a diagram, maths, links, plain).
-    `capture.mjs <folder> <out>` takes 180 screenshots in light and dark, small and expanded:
+    `capture.mjs <folder> <out>` takes 188 screenshots (180 before 12.30's small tool log, 184 with
+    12.22's Models) in light and dark, small and expanded:
     the welcome and its steps and the unlock screen (from an empty folder and a copy without
     `database.key`; 168 before 12.16 added the steps), chat
     states, ⌘K, a dialog, a toast, Usage, the inspector, the tool log, quick answer and each
@@ -4284,8 +4307,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     runs. The clipboard and came-from chips are turned off, so nothing from your Mac shows. It uses
     `playwright-core` (a dev dependency, no browsers) and the main checkout's Electron when a
     worktree has none (`POCKAGENT_ELECTRON` overrides).
-  - **A hidden VoiceOver line needs a positioned scroller.** A `sr-only` span is `position:
-    absolute`; with no positioned ancestor it's placed against the window, at its spot deep in a
+  - **A hidden VoiceOver line needs a positioned scroller.** A `sr-only` span is positioned
+    `absolute`; with no positioned ancestor it's placed against the window, at its spot deep in a
     scrolled list, and the whole document grows to reach it. On Settings → Privacy (Delete all's
     "Press again to confirm") that made the window itself scroll by a scrollbar's width, found
     because the end-of-phase review's Privacy shots were 8 pt narrower. Settings' scroller is

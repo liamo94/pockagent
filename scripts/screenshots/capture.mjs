@@ -213,13 +213,20 @@ async function everyPage() {
         await shot(page, 'inspector-request')
         await run(page, 'back-to-chat')
         await wait()
-        await openChat(ids.tool)
-        await run(page, 'open-tool-log')
-        await wait(900)
-        await shot(page, 'tool-log')
-        await run(page, 'back-to-chat')
-        await wait()
       }
+
+      // The tool log in both sizes (12.30): the small window shows the list, then a run on its own.
+      await openChat(ids.tool)
+      await run(page, 'open-tool-log')
+      await wait(900)
+      await shot(page, 'tool-log')
+      if (!expanded) {
+        await page.locator('[data-tool-call]').first().click()
+        await wait()
+        await shot(page, 'tool-log-run')
+      }
+      await run(page, 'back-to-chat')
+      await wait()
 
       await run(page, 'open-settings')
       await wait(800)

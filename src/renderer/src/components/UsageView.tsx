@@ -141,7 +141,7 @@ function Bars({
             {measure === 'cost' ? 'Spent' : 'Tokens'} each {unit}
           </span>
           <span>
-            <Swatch className="bg-muted-foreground/35" /> In
+            <Swatch className="bg-muted-foreground/75" /> In
           </span>
           <span>
             <Swatch className="bg-brand" /> Out
@@ -207,7 +207,8 @@ function Bars({
               {height > 0 ? (
                 <div className="flex flex-col overflow-hidden rounded-t-sm" style={{ height }}>
                   <div className="bg-brand" style={{ height: top }} />
-                  <div className="flex-1 bg-muted-foreground/35" />
+                  {/* 75%: 3.3:1 against the page in light, 4.4:1 in dark, as a chart's marks need (12.30). */}
+                  <div className="flex-1 bg-muted-foreground/75" />
                 </div>
               ) : (
                 <div className="mx-auto h-1 w-px bg-muted-foreground/30" />
@@ -395,7 +396,12 @@ export function UsageView() {
                       }
                     />
                   ) : (
-                    <Stat label="Spent" value="Not billed per token" note={whyNoCost(report)} />
+                    // With no price in the range, what was used leads (12.30); why it cost nothing is its note.
+                    <Stat
+                      label="Tokens used"
+                      value={formatTokens(report.total.inputTokens + report.total.outputTokens)}
+                      note={`Not billed per token. ${whyNoCost(report)}`}
+                    />
                   )}
                   {report.total.apiCost > 0 && (
                     <Stat

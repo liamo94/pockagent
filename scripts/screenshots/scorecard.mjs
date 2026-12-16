@@ -26,7 +26,7 @@ const PAGES = [
   ['Settings → Privacy, Data, General and Developer', /--settings-(1[89]|2[01])-/],
   ['The usage dashboard', /-expanded--usage$/],
   ['The inspector', /-expanded--inspector/],
-  ['The tool log', /-expanded--tool-log$/],
+  ['The tool log', /--tool-log/],
   ['Dialogs and toasts', /--(dialog|toast)-/],
 ]
 

@@ -685,6 +685,11 @@ export interface ToolRun {
   summary?: string
   startedAt: number
   finishedAt: number
+  /**
+   * Its chat as the log read it (12.30): the title, and whether you've deleted it since, so a run
+   * keeps its chat's name after the chat has gone from the list.
+   */
+  chat?: { title: string; deleted: boolean }
 }
 
 /** How you answered a tool's approval card (9.1): once, for the rest of the chat, or no, with why if you said. */

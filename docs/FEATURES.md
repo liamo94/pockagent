@@ -592,9 +592,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Settings with a point of view** (Phase 12, 29, from the end-of-phase review). A connected
   badge on Providers, a title on every page, menus of one width, empty states for personas and MCP
   servers, and skills you can scan.
-- **One way to look at what happened** (Phase 12, 30, from the end-of-phase review). The tool log
-  and the inspector share a list-and-detail layout, the log's Allowed always says something, and
-  the usage chart's bars pass 3:1.
+- **One way to look at what happened** (shipped, 12.30). The tool log is a list beside the picked
+  run, as the inspector is; a run says who let it run in words; both name a deleted chat by its
+  title; and the usage chart's bars pass 3:1, with tokens as its headline when nothing is priced.
 - **A follow-up from the quick answer** (Phase 12, 31, from the end-of-phase review). Ask again
   from the bar, with the answer, not the question, as the biggest text.
 - **Release work** (Before a public release): builds and releases, signing, auto-update, crash
