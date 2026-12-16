@@ -7,8 +7,10 @@ import { ModelCatalogue } from '@core/ai/models/catalogue'
 import { RequestRecorder } from '@core/ai/recorder'
 import { Reader } from '@core/ai/speech'
 import { chooseTranscription, Transcriber } from '@core/ai/transcription'
+import { serviceTranscription } from '@core/ai/transcription-services'
+import type { AudioService } from '@shared/dictation'
 import { eventKitWith } from '@core/ai/harness/helper/event-kit'
-import { helperAt } from '@core/ai/harness/helper/helper'
+import { helperAt, streamingHelperAt } from '@core/ai/harness/helper/helper'
 import { macTranscription } from '@core/ai/harness/helper/mac-transcription'
 import { recognizeWith } from '@core/ai/harness/helper/recognize-text'
 import { shrinkWith } from '@core/ai/harness/helper/shrink-pictures'
@@ -370,6 +372,14 @@ async function start(): Promise<void> {
   // (9.7), signed in to in your browser. Their tools join the registry while they run. Local-only
   // mode leaves out all but web servers on your own network: one on this Mac can reach anywhere.
   const mcpSecrets = new KeyVault(join(dataDir, 'mcp-secrets.json'))
+  // The keys of transcription services you bring (12.25), apart from chat providers'.
+  const audioKeys = new KeyVault(join(dataDir, 'audio-keys.json'))
+  /** A service's transcription model, with its key; in local-only mode only your own server, on this Mac. */
+  const serviceModel = async (service: AudioService, fetch?: typeof globalThis.fetch) => {
+    const custom = settings.settings.customTranscription
+    if (settings.settings.localOnly && (service !== 'custom' || !isLocalAddress(custom.url))) return null
+    return serviceTranscription(service, { key: await audioKeys.get(service), ...custom }, fetch)
+  }
   const secretsOf = async (names: string[], key: (name: string) => string): Promise<Record<string, string>> =>
     Object.fromEntries(await Promise.all(names.map(async (name) => [name, (await mcpSecrets.get(key(name))) ?? ''])))
   // Claude Code's servers (9.24), read from ~/.claude.json and folders' .mcp.json, never written.
@@ -680,6 +690,8 @@ async function start(): Promise<void> {
     chats,
     quick,
     providers,
+    audioKeys,
+    streamHelper: process.platform === 'darwin' ? streamingHelperAt(helper) : null,
     reader: new Reader({ model: () => providers.speechModel(), log: logUsage }),
     transcriber: new Transcriber({
       model: (name, watch, chatId) =>
@@ -701,6 +713,7 @@ async function start(): Promise<void> {
               watch.fetch,
               ((chatId ? await store.getChat(chatId) : null)?.model ?? settings.settings.defaultModel)?.providerId,
             ),
+          service: (service) => serviceModel(service, watch.fetch),
           localOnly: settings.settings.localOnly,
         }),
       shrink: (data, name) => platform.shrinkAudio(data, name),

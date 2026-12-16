@@ -76,3 +76,38 @@ export function encodeWav(samples: Float32Array, rate: number): Uint8Array {
   })
   return new Uint8Array(bytes)
 }
+
+/** Listening as you speak (12.25): the microphone's sound, sent on as it comes. */
+export interface LiveCapture {
+  stop(): void
+}
+
+/**
+ * Sends the microphone's sound to `send` as it comes, as 16-bit mono PCM at `rate` (the browser
+ * resamples it), about every tenth of a second, for a recogniser that writes as you speak.
+ */
+export async function captureLive(rate: number, send: (pcm: Uint8Array) => void): Promise<LiveCapture> {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+  const context = new AudioContext({ sampleRate: rate })
+  const source = context.createMediaStreamSource(stream)
+  // A ScriptProcessor is deprecated but needs no module file, and a tenth of a second is plenty.
+  const frames = 2048
+  const processor = context.createScriptProcessor(frames, 1, 1)
+  processor.onaudioprocess = (e) => {
+    const samples = e.inputBuffer.getChannelData(0)
+    const pcm = new Int16Array(samples.length)
+    for (let i = 0; i < samples.length; i++) pcm[i] = Math.max(-1, Math.min(1, samples[i]!)) * 0x7fff
+    send(new Uint8Array(pcm.buffer))
+  }
+  source.connect(processor)
+  // It only runs while connected to the output; it writes nothing to it.
+  processor.connect(context.destination)
+  return {
+    stop() {
+      processor.disconnect()
+      source.disconnect()
+      stream.getTracks().forEach((track) => track.stop())
+      void context.close()
+    },
+  }
+}

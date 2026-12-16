@@ -1,6 +1,7 @@
 import type { TranscriptionModelV4 } from '@ai-sdk/provider'
 import { transcribe } from 'ai'
 import { audioType, countWords, macReadsAudio, MAX_AUDIO_BYTES } from '@shared/audio'
+import type { AudioService, Transcriber as TranscriberId } from '@shared/dictation'
 import { LOCAL_ONLY } from '@shared/local-only'
 import type { AudioInfo, ModelPrice, ModelRef, RequestLabel } from '@shared/types'
 import { joinParts, MAX_SPEAKER_SECONDS, speakerTurns, withoutLabels } from './diarization'
@@ -25,23 +26,32 @@ export interface TranscriptionChoice {
 }
 
 /**
- * Who transcribes `name` (7.7): this Mac, unless Settings says OpenAI. The Mac can't read Ogg or
- * WebM, so those go to OpenAI. Either way, when the one asked for can't, the other does. Null when
- * neither can: not a Mac, or a file it can't read, and no OpenAI key. In local-only mode (7.6) it's
- * always the Mac, and a file it can't read throws a sentence that says why.
+ * Who transcribes `name` (7.7): the one Settings says, this Mac by default. A service you brought
+ * (12.25: ElevenLabs, Deepgram, Groq, your own server) is used when it has its key. The Mac can't
+ * read Ogg or WebM, so those go to OpenAI. When the one asked for can't, this Mac does, then OpenAI.
+ * Null when none can: not a Mac, or a file it can't read, and no OpenAI key. In local-only mode
+ * (7.6) it's always the Mac (or your own server on this Mac), and a file it can't read throws a
+ * sentence that says why.
  */
 export async function chooseTranscription(
   name: string,
   options: {
-    prefer: 'mac' | 'openai'
+    prefer: TranscriberId
     /** This Mac's, or null when it has none (not a Mac). */
     mac: TranscriptionChoice | null
     /** A connected provider's (OpenAI's), or null. */
     provider: () => Promise<TranscriptionChoice | null>
-    /** Local-only mode is on: only the Mac. */
+    /** A service you brought, or null without its key. */
+    service?: (service: AudioService) => Promise<TranscriptionChoice | null>
+    /** Local-only mode is on: only the Mac, or your own server when it's on this Mac. */
     localOnly?: boolean
   },
 ): Promise<TranscriptionChoice | null> {
+  const prefer = options.prefer
+  if (prefer !== 'mac' && prefer !== 'openai') {
+    const service = (await options.service?.(prefer)) ?? null
+    if (service) return service
+  }
   const mac = options.mac && macReadsAudio(name) ? options.mac : null
   if (options.localOnly) {
     if (mac) return mac
@@ -49,7 +59,7 @@ export async function chooseTranscription(
       `This Mac can’t read ${name}, and ${LOCAL_ONLY}, so it can’t go to OpenAI. Save it as M4A or MP3, then attach that.`,
     )
   }
-  return options.prefer === 'openai' ? ((await options.provider()) ?? mac) : (mac ?? (await options.provider()))
+  return prefer === 'openai' ? ((await options.provider()) ?? mac) : (mac ?? (await options.provider()))
 }
 
 /** What a transcription says while it works, for the chip that waits on it (7.22). */

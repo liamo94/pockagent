@@ -135,6 +135,9 @@ function useToastsAbove(): RefObject<HTMLDivElement | null> {
 
 export function Composer({ busy, chatId }: { busy: boolean; chatId: string | null }) {
   const toastsAbove = useToastsAbove()
+  const dictationApp = useStore((s) => s.settings?.dictationApp ?? false)
+  /** The draft when you started speaking (12.25), which the words as you speak go after. */
+  const spokenFrom = useRef<string | null>(null)
   const { text, attachments: pending, format } = useDraft(chatId)
   // Another chat's draft swaps every chip, which stays still.
   const chips = useListMotion<HTMLDivElement>(chipMotion, chatId ?? '')
@@ -1013,17 +1016,36 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
 
         <div className="flex items-center justify-between px-2 pb-2">
           <AttachMenu />
-          <MicButton
-            chatId={chatId}
-            onText={(said) => {
-              updateDraft(chatId, (draft) => ({
-                ...draft,
-                text: draft.text.trim() ? `${draft.text.trimEnd()} ${said}` : said,
-                spoken: true,
-              }))
-              focusComposer()
-            }}
-          />
+          {/* Your own dictation app (12.25) types into the composer itself. */}
+          {!dictationApp && (
+            <MicButton
+              chatId={chatId}
+              // Words as you speak (12.25) go after what was there when you started; thrown away,
+              // it's as it was.
+              onHeard={(heard) => {
+                const before = (spokenFrom.current ??= text)
+                if (!heard) {
+                  spokenFrom.current = null
+                  return updateDraft(chatId, (draft) => ({ ...draft, text: before }))
+                }
+                const words = [heard.said.trim(), heard.tentative.trim()].filter(Boolean).join(' ')
+                updateDraft(chatId, (draft) => ({
+                  ...draft,
+                  text: before.trim() ? `${before.trimEnd()} ${words}` : words,
+                }))
+              }}
+              onText={(said) => {
+                const before = spokenFrom.current ?? text
+                spokenFrom.current = null
+                updateDraft(chatId, (draft) => ({
+                  ...draft,
+                  text: before.trim() ? `${before.trimEnd()} ${said}` : said,
+                  spoken: true,
+                }))
+                focusComposer()
+              }}
+            />
+          )}
           <div className="flex min-w-0 flex-1 items-center">
             <PersonaPicker />
             <ModelPicker />

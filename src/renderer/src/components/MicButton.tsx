@@ -4,19 +4,70 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { api } from '@/lib/api'
-import { startRecording, VOICE_EVENT, type Recording } from '@/lib/voice'
+import { captureLive, startRecording, VOICE_EVENT, type LiveCapture, type Recording } from '@/lib/voice'
+
+/** What's been heard so far as you speak (12.25), or null once it's thrown away. */
+export type HeardSoFar = { said: string; tentative: string } | null
+
+/** Electron's prefix off an IPC error, so it reads as the sentence it was. */
+const said = (error: unknown): string =>
+  (error as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
 
 /**
- * Voice input (10.4): click (or ⌘⇧D) to start, again to stop, Esc to throw it away. What you said
- * is transcribed by the transcriber Settings → Audio picks, as an attached recording is, and handed
- * to `onText` for the composer, where you can fix a word before sending.
+ * Voice input (10.4): click (or ⌘⇧D) to start, again to stop, Esc to throw it away. With this Mac
+ * or OpenAI as the transcriber (12.25), the words come into the composer as you speak (`onHeard`);
+ * with the others, the recording is transcribed when you stop. Either way, what you said goes to
+ * `onText` at the end, where you can fix a word before sending.
  */
-export function MicButton({ chatId, onText }: { chatId: string | null; onText: (text: string) => void }) {
+export function MicButton({
+  chatId,
+  onText,
+  onHeard,
+}: {
+  chatId: string | null
+  onText: (text: string) => void
+  onHeard: (heard: HeardSoFar) => void
+}) {
   const [state, setState] = useState<'idle' | 'starting' | 'recording' | 'transcribing'>('idle')
   const [seconds, setSeconds] = useState(0)
   const recording = useRef<Recording | null>(null)
+  const live = useRef<{ id: string; capture: LiveCapture; stopHeard: () => void } | null>(null)
+
+  /** Stops listening live, keeping what was heard, or throwing it away. */
+  const endLive = useCallback(
+    async (keep: boolean): Promise<void> => {
+      const current = live.current
+      if (!current) return
+      live.current = null
+      current.capture.stop()
+      if (!keep) {
+        current.stopHeard()
+        onHeard(null)
+        await api.voice.cancelListening(current.id)
+        return
+      }
+      setState('transcribing')
+      try {
+        const text = (await api.voice.stopListening(current.id)).trim()
+        current.stopHeard()
+        if (text) onText(text)
+        else {
+          onHeard(null)
+          toast('Nothing was heard.')
+        }
+      } catch (error) {
+        current.stopHeard()
+        onHeard(null)
+        toast.error(said(error))
+      } finally {
+        setState('idle')
+      }
+    },
+    [onHeard, onText],
+  )
 
   const toggle = useCallback(async (): Promise<void> => {
+    if (state === 'recording' && live.current) return endLive(true)
     if (state === 'recording' && recording.current) {
       const current = recording.current
       recording.current = null
@@ -34,7 +85,7 @@ export function MicButton({ chatId, onText }: { chatId: string | null; onText: (
         if (text) onText(text)
         else toast('Nothing was heard.')
       } catch (error) {
-        toast.error((error as Error).message)
+        toast.error(said(error))
       } finally {
         setState('idle')
       }
@@ -50,14 +101,29 @@ export function MicButton({ chatId, onText }: { chatId: string | null; onText: (
       return
     }
     try {
-      recording.current = await startRecording()
+      // Live where the transcriber can (12.25), else a recording transcribed at the end.
+      const id = crypto.randomUUID()
+      const listening = await api.voice.listen(id, chatId ?? undefined)
+      if (listening) {
+        const stopHeard = api.onEvent((event) => {
+          if (event.type === 'heard' && event.id === id) onHeard({ said: event.said, tentative: event.tentative })
+        })
+        try {
+          const capture = await captureLive(listening.rate, (pcm) => void api.voice.hear(id, pcm).catch(() => {}))
+          live.current = { id, capture, stopHeard }
+        } catch (error) {
+          stopHeard()
+          void api.voice.cancelListening(id)
+          throw error
+        }
+      } else recording.current = await startRecording()
       setSeconds(0)
       setState('recording')
     } catch (error) {
-      toast.error(`Couldn’t start recording: ${(error as Error).message}`)
+      toast.error(`Couldn’t start listening: ${said(error)}`)
       setState('idle')
     }
-  }, [state, chatId, onText])
+  }, [state, chatId, onText, onHeard, endLive])
 
   // ⌘⇧D, from the command.
   useEffect(() => {
@@ -76,6 +142,7 @@ export function MicButton({ chatId, onText }: { chatId: string | null; onText: (
       e.stopPropagation()
       recording.current?.cancel()
       recording.current = null
+      void endLive(false)
       setState('idle')
     }
     window.addEventListener('keydown', onKey, true)
@@ -83,10 +150,21 @@ export function MicButton({ chatId, onText }: { chatId: string | null; onText: (
       clearInterval(tick)
       window.removeEventListener('keydown', onKey, true)
     }
-  }, [state])
+  }, [state, endLive])
 
   // Leaving (another chat, closing the quick window) throws away a recording.
-  useEffect(() => () => recording.current?.cancel(), [])
+  useEffect(
+    () => () => {
+      recording.current?.cancel()
+      const current = live.current
+      if (current) {
+        current.capture.stop()
+        current.stopHeard()
+        void api.voice.cancelListening(current.id)
+      }
+    },
+    [],
+  )
 
   if (state === 'recording')
     return (
@@ -95,7 +173,7 @@ export function MicButton({ chatId, onText }: { chatId: string | null; onText: (
         variant="ghost"
         size="md"
         aria-label="Stop recording"
-        title="Stop and write what you said (Esc throws it away)"
+        title="Stop and keep what you said (Esc throws it away)"
         className="gap-1.5 text-red-600 dark:text-red-400"
         onClick={() => void toggle()}
       >

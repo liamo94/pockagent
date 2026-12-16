@@ -131,7 +131,40 @@ When nothing can tell (`afinfo` doesn't read Ogg), the call is counted as unpric
 
 Voice input (10.4) is transcription again: the mic records a WAV, the same transcriber turns it into
 text, and the text goes in the composer. Going the other way, reading a reply aloud is
-text-to-speech, a third kind of model, here the Mac's own voices, which run offline.
+text-to-speech, a third kind of model ([speech](speech.md)): a Mac voice, offline, or OpenAI's.
+
+### Words as you speak (12.25)
+
+With this Mac or OpenAI as the transcriber, the words come into the composer while you talk. That's
+**streaming speech recognition**: the microphone's sound goes to the recogniser a tenth of a second
+at a time (`renderer/src/lib/voice.ts`, 16-bit PCM), and it says back its best guess at the words so
+far. The newest words are rough and get revised as more sound arrives: a recogniser hears "I", then
+"Ice", then "Ice cream" a beat later, once the next sound tells it which. Older words settle, and
+punctuation usually comes only then, with the whole sentence in view. `core/ai/dictation.ts` keeps
+the two apart, what's `said` and the `tentative` rest.
+
+- **This Mac:** the helper's `listen` command takes the sound on stdin and runs Apple's
+  SpeechAnalyzer with its `progressiveTranscription` preset, which reports volatile (partial)
+  results and then final ones.
+- **OpenAI:** `gpt-live-transcribe` over the Realtime API's WebSocket, through the AI SDK's
+  `experimental_streamTranscribe`, which sends 24 kHz PCM and hands back deltas as the words come.
+  It's a different model from `gpt-transcribe`, which only transcribes once the sound is committed
+  (when you stop), even over the same WebSocket.
+
+A model that only hears the finished recording gets one go with all the context, so it can be a
+little more accurate; a streaming one trades that for showing you something at once. Whatever
+streamed, the final words replace it when you stop.
+
+### Bringing your own (12.25)
+
+Settings → Audio → Transcribe with also offers services you bring with their own key: ElevenLabs'
+Scribe, Deepgram's Nova-3 and Groq's Whisper, and any server that speaks OpenAI's transcription
+API, like whisper.cpp's server or faster-whisper on this Mac (`core/ai/transcription-services.ts`).
+Each is one HTTP request with the recording, written as an AI SDK transcription model, so it's
+used, shrunk and logged like OpenAI's; the words come when you stop. Their keys are kept apart from
+chat providers', in `audio-keys.json`, encrypted the same way. Or you can use your own dictation
+app (macOS Dictation, Superwhisper): pockagent's mic goes, ⌘⇧D starts macOS Dictation through the
+Edit menu's own `startDictation:` action, and whatever your app types in the composer is just text.
 
 So a spoken conversation with pockagent is three models in a row: speech to text, the chat model,
 text to speech. The chat model never hears you; it reads a transcript and writes text. That's
