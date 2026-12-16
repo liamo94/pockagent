@@ -746,3 +746,7 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   width, a chart of every day split into tokens in and out, no Cost column when nothing has a
   price, an inspector in plain words with stops in grey, and a tool log that says why a run
   stopped. #295
+- **12.22 Tools per model:** Settings → Tools → Models by provider with a model able to differ,
+  ⌘K's Tools in this chat and Tools for this model, models on this Mac with none of ours by
+  default, Claude Code's and Codex's plain chat searching the web, and a globe and a wrench in
+  the model menu. #296
