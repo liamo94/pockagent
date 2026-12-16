@@ -8,6 +8,20 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-16: hearing words before the sentence ends (12.25b)
+
+- **Streaming recognition guesses, then settles.** Given sound a tenth of a second at a time, a
+  recogniser says its best guess so far and revises it as more arrives: "I" became "Ice", then
+  "Ice cream", once the next sound decided it. Words settle once enough follows them, and
+  punctuation comes last, when the whole sentence is in view.
+- **Live and accurate pull against each other.** A model that hears the finished recording gets
+  one go with all the context; a streaming one commits early. That's why the final transcript
+  replaces what streamed when you stop.
+- **The same API, a different model.** OpenAI's `gpt-transcribe` over its realtime WebSocket only
+  answers once the audio is committed; `gpt-live-transcribe` is trained to emit as it hears.
+
+See [transcription](concepts/transcription.md#words-as-you-speak-1225).
+
 ## 2026-12-16: a voice is a model too (12.25a)
 
 - **Text to speech is its own model.** The chat model writes the words; a separate speech model

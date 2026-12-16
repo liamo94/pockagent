@@ -33,10 +33,11 @@ function electronPath() {
   throw new Error('No Electron found: set POCKAGENT_ELECTRON')
 }
 
-export async function launch(dataDir) {
+/** `extraArgs`: Chromium switches too, like a WAV in place of the microphone (12.25). */
+export async function launch(dataDir, extraArgs = []) {
   const app = await _electron.launch({
     executablePath: electronPath(),
-    args: [REPO],
+    args: [REPO, ...extraArgs],
     cwd: REPO,
     env: { ...process.env, POCKAGENT_DATA_DIR: dataDir },
   })

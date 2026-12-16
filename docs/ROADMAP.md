@@ -379,9 +379,11 @@ checked it live), and fresh scorers vary by a point either way.
     sits in an empty page. Make each a page you'd show someone.
 25. **Voice, again** (from Liam's list). Two fixes shipped first, in #279: the window no longer
     hides behind macOS's microphone prompt, and replies to what you say aren't read aloud unless
-    you turn it on (Settings → Audio). 12.25a (Stop from anywhere, and a Mac voice or OpenAI's
-    to read with, Liam's addition) is done; 12.25b (words as you speak, and your own dictation:
-    more services, any OpenAI-style address, or your own app) is next. Left:
+    you turn it on (Settings → Audio). Done (12.25a and b): Stop from anywhere, a Mac voice or
+    OpenAI's to read with, words as you speak on this Mac and with OpenAI, and your own dictation
+    (ElevenLabs, Deepgram, Groq, your own server, or your own app), the last two Liam's. Left:
+    checking `gpt-live-transcribe`'s price, logged at `gpt-transcribe`'s for now. As first
+    written:
     - **Stop reading from anywhere.** Reading stops only from the reply's own button or ⌘K's Read
       last reply aloud. Let Esc stop it, and while it reads show a Stop somewhere you can see it
       when the reply has scrolled away (the header, or a pill over the composer).

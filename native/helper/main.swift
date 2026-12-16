@@ -6,6 +6,7 @@
 //   pockagent-helper respond      A reply from Apple Intelligence, streamed.
 //   pockagent-helper languages    The languages this Mac can transcribe.
 //   pockagent-helper transcribe   An audio file's transcript, a segment at a time.
+//   pockagent-helper listen       Words as you speak, from sound sent on stdin (12.25).
 //   pockagent-helper recognize    The text on a PDF's scanned pages, a page at a time (8.9).
 //   pockagent-helper shrink       Pictures from Office files made small enough to send (8.10).
 //   pockagent-helper calendar-*   Your calendar and reminders through EventKit (9.10): status,
@@ -78,6 +79,8 @@ case "languages":
   await Transcription.languages()
 case "transcribe":
   await Transcription.transcribe(readRequest(Transcription.Request.self))
+case "listen":
+  await Listening.listen()
 case "recognize":
   await Scans.recognize(readRequest(Scans.Request.self))
 case "shrink":

@@ -6,6 +6,7 @@ import { mcpServerSchema } from './mcp'
 import { REASONING_LEVELS } from './reasoning'
 import { TOOL_GROUP_IDS } from './model-tools'
 import { OPENAI_VOICES } from './speech'
+import { TRANSCRIBER_IDS } from './dictation'
 import { typesText } from './shortcuts'
 import type { ProviderId } from './types'
 
@@ -174,7 +175,17 @@ export const settingsSchema = z
     /** How fast it reads, as a multiple of the voice's own pace (READ_SPEEDS). */
     readSpeed: z.number().min(0.5).max(2).default(1).catch(1),
     /** Who transcribes audio you attach (7.7): this Mac, or OpenAI (core/ai/transcription.ts). */
-    transcriber: z.enum(['mac', 'openai']).default('mac').catch('mac'),
+    transcriber: z.enum(TRANSCRIBER_IDS).default('mac').catch('mac'),
+    /** Your own transcription server (12.25): where it is, and the model it's asked for. */
+    customTranscription: z
+      .object({ url: z.string().default(''), model: z.string().default('') })
+      .default({ url: '', model: '' })
+      .catch({ url: '', model: '' }),
+    /**
+     * You dictate with your own app (12.25): macOS Dictation, or one like Superwhisper. pockagent's
+     * mic goes, and ⌘⇧D starts macOS Dictation in the composer.
+     */
+    dictationApp: z.boolean().default(false).catch(false),
     /** Whether a reply to a message you spoke (10.4) is read aloud by itself. Off unless you turn it on. */
     readSpokenReplies: z.boolean().default(false).catch(false),
     /** The language this Mac transcribes in, like `fr_FR`. Null for the Mac's own. */

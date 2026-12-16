@@ -4,6 +4,20 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-16: streamed transcription, and Apple's live preset (12.25b)
+
+- `experimental_streamTranscribe` from `ai` 7 takes a `ReadableStream` of PCM and an
+  `inputAudioFormat`, and calls the model's `doStream`. `@ai-sdk/openai`'s does it over the
+  Realtime API's WebSocket (`/realtime?intent=transcription`) with `turn_detection: null`, so
+  `gpt-transcribe` only answers when the buffer is committed, at the end. `gpt-live-transcribe`
+  (`streamingDelay` in its model entry) is the one that streams deltas while you speak.
+- Apple's `SpeechTranscriber(locale:preset: .progressiveTranscription)` reports volatile results;
+  `SpeechAnalyzer.start(inputSequence:)` takes an `AsyncStream<AnalyzerInput>` of buffers in
+  `bestAvailableAudioFormat(compatibleWith:)`, converted from 16 kHz Int16 with `AVAudioConverter`.
+- Testing a microphone in Electron: `--use-fake-device-for-media-stream` with
+  `--use-file-for-fake-audio-capture=<wav>` plays silence unless the audio service runs in the main
+  process (`--disable-features=AudioServiceOutOfProcess,AudioServiceSandbox`).
+
 ## 2026-12-16: reading aloud with OpenAI's speech model (12.25)
 
 `experimental_generateSpeech` from `ai` 7 with `createOpenAI().speech('gpt-4o-mini-tts')`

@@ -192,6 +192,9 @@ function QuickNotice({ notice }: { notice: ToastT }) {
 function QuickAsk({ shot }: { shot?: string }) {
   const question = useStore((s) => s.quickQuestion)
   const setQuestion = useStore((s) => s.setQuickQuestion)
+  const dictationApp = useStore((s) => s.settings?.dictationApp ?? false)
+  /** The question when you started speaking (12.25). */
+  const spokenFrom = useRef<string | null>(null)
   const askQuick = useStore((s) => s.askQuick)
   const openQuickShot = useStore((s) => s.openQuickShot)
   const checkSecrets = useStore((s) => s.settings?.checkSecrets ?? true)
@@ -247,15 +250,28 @@ function QuickAsk({ shot }: { shot?: string }) {
               }}
               className="min-w-0 flex-1 bg-transparent text-lg outline-none placeholder:text-muted-foreground"
             />
-            <MicButton
-              chatId={null}
-              onText={(said) => {
-                spoken.current = true
-                const typed = useStore.getState().quickQuestion
-                setQuestion(typed.trim() ? `${typed.trimEnd()} ${said}` : said)
-                document.querySelector<HTMLElement>('[aria-label="Quick question"]')?.focus()
-              }}
-            />
+            {!dictationApp && (
+              <MicButton
+                chatId={null}
+                // Words as you speak (12.25), after what was typed when you started.
+                onHeard={(heard) => {
+                  const before = (spokenFrom.current ??= useStore.getState().quickQuestion)
+                  if (!heard) {
+                    spokenFrom.current = null
+                    return setQuestion(before)
+                  }
+                  const words = [heard.said.trim(), heard.tentative.trim()].filter(Boolean).join(' ')
+                  setQuestion(before.trim() ? `${before.trimEnd()} ${words}` : words)
+                }}
+                onText={(said) => {
+                  spoken.current = true
+                  const typed = spokenFrom.current ?? useStore.getState().quickQuestion
+                  spokenFrom.current = null
+                  setQuestion(typed.trim() ? `${typed.trimEnd()} ${said}` : said)
+                  document.querySelector<HTMLElement>('[aria-label="Quick question"]')?.focus()
+                }}
+              />
+            )}
             <QuickModel />
           </div>
           {shot && <UnseenNote />}

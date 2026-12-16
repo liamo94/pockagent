@@ -1,3 +1,4 @@
+import type { AudioService } from './dictation'
 import type { ToolGroup } from './model-tools'
 import type { CameFrom } from './came-from'
 import type { ChatFilter } from './chat-filter'
@@ -498,6 +499,24 @@ export interface PockagentApi {
   voice: {
     /** Whether pockagent may use the microphone, asking macOS the first time. */
     allowMicrophone(): Promise<boolean>
+    /** The last four characters of each transcription service's key (12.25), or null without one. */
+    serviceKeys(): Promise<Record<AudioService, string | null>>
+    /** Saves a service's key, or removes it with null. */
+    setServiceKey(service: AudioService, key: string | null): Promise<void>
+    /** Starts macOS Dictation in the focused field (12.25): your own dictation, from ⌘⇧D. */
+    startSystemDictation(): Promise<void>
+    /**
+     * Starts listening as you speak (12.25) with the transcriber Settings has, as `id`: its words come
+     * as `heard` events. Resolves to the sample rate of the 16-bit mono PCM to send, or null when
+     * the transcriber writes the words only when you stop (record, then transcribe).
+     */
+    listen(id: string, chatId?: string): Promise<{ rate: number } | null>
+    /** Another piece of sound for `id`. */
+    hear(id: string, pcm: Uint8Array): Promise<void>
+    /** No more sound: resolves to everything said, once the last words settle. */
+    stopListening(id: string): Promise<string>
+    /** Throws `id`'s listening away. */
+    cancelListening(id: string): Promise<void>
   }
   /** Reading aloud with OpenAI's voice (12.25); this Mac's voices are read in the window. */
   speech: {
@@ -1022,7 +1041,16 @@ export const API_METHODS = {
     clearHistory: true,
   },
   cameFrom: { allow: true },
-  voice: { allowMicrophone: true },
+  voice: {
+    allowMicrophone: true,
+    serviceKeys: true,
+    setServiceKey: true,
+    startSystemDictation: true,
+    listen: true,
+    hear: true,
+    stopListening: true,
+    cancelListening: true,
+  },
   speech: { say: true },
   commandLine: { status: true },
   window: {

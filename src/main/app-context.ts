@@ -1,3 +1,4 @@
+import type { StreamHelper } from '@core/ai/dictation'
 import type { Reader } from '@core/ai/speech'
 import type { Backups } from './backups'
 import type { ClipboardHistory } from './clipboard-history'
@@ -39,6 +40,10 @@ export interface AppContext {
   providers: ProviderRegistry
   /** Turns audio you attach into text (core/ai/transcription.ts). */
   transcriber: Transcriber
+  /** Runs the helper's `listen`, sending it sound as it comes (12.25); null off a Mac. */
+  streamHelper: StreamHelper | null
+  /** The keys of transcription services you bring (12.25): ElevenLabs, Deepgram, Groq, your own server. */
+  audioKeys: KeyVault
   /** Reads replies aloud with OpenAI's voice (core/ai/speech.ts, 12.25). */
   reader: Reader
   /** Runs pockagent's Swift helper (native/helper). */

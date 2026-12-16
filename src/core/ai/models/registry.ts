@@ -627,6 +627,26 @@ export class ProviderRegistry {
     return null
   }
 
+  /**
+   * The model that transcribes as you speak (core/ai/dictation.ts, 12.25): OpenAI's, on your key.
+   * Null without one, or in local-only mode.
+   */
+  async liveTranscriptionModel(): Promise<TranscriptionChoice | null> {
+    if (this.settings.settings.localOnly) return null
+    for (const provider of this.all) {
+      if (provider.auth !== 'api-key' || !provider.liveTranscription || !this.allowed(provider)) continue
+      const key = await this.secrets.get(provider.id)
+      if (!key) continue
+      const { modelId, price } = provider.liveTranscription
+      return {
+        model: provider.liveTranscription.model(key),
+        ref: { providerId: provider.id, modelId },
+        ...(price && { price }),
+      }
+    }
+    return null
+  }
+
   /** The first connected provider's `kind` of audio model, `prefer`'s first. */
   private async firstModel(
     kind: 'transcription' | 'speakers',

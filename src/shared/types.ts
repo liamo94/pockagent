@@ -1277,6 +1277,8 @@ export type AppEvent =
   /** A global hotkey was pressed (12.16): the welcome's hotkey step ticks when you try it. */
   | { type: 'hotkey'; command: string }
   | { type: 'toast'; message: string; kind: 'info' | 'error' }
+  /** What's been heard so far as you speak (12.25): `said` settled, `tentative` still a guess. */
+  | { type: 'heard'; id: string; said: string; tentative: string }
   /** A recorded request was added or grew (core/ai/recorder.ts); the inspector reloads. */
   | { type: 'requests-changed' }
   /** A model call's usage was logged (core/ai/usage-meter.ts); the usage dashboard reloads. */

@@ -132,6 +132,8 @@ export interface ApiKeyProvider extends Base {
   speakers?: Transcription<string>
   /** A model that reads text aloud (core/ai/speech.ts, 12.25), signed in with your key. */
   speech?: Speech<string>
+  /** A model that transcribes as you speak (core/ai/dictation.ts, 12.25), signed in with your key. */
+  liveTranscription?: Transcription<string>
 }
 
 /** A provider's speech model: which one, its price, and how to make it from a sign-in. */

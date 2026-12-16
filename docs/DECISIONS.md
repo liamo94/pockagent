@@ -4044,6 +4044,21 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **Stop from anywhere:** a "Reading aloud · Stop" pill over the composer, at the column's right
     clear of the jump button, with room left under the last reply while it shows; Esc stops it,
     first, unless ⌘K, a menu or a dialog is open. The reply's own Stop reading (12.23) went.
+  - **Transcribers** (12.25b, one choice for what you say and audio you attach): this Mac and
+    OpenAI, which write as you speak, and ElevenLabs Scribe, Deepgram Nova-3, Groq's Whisper and
+    your own OpenAI-style server, which write when you stop. Each service is one request, written by
+    hand as an AI SDK transcription model (`transcription-services.ts`) rather than with its SDK
+    package, whose `@ai-sdk/provider` would have to match ours (12.9's lesson). Keys in
+    `audio-keys.json`. Local only allows only your own server, at a local address.
+  - **Live:** this Mac through the helper's `listen` (SpeechAnalyzer's progressive preset, sound on
+    stdin), OpenAI through `gpt-live-transcribe` and the AI SDK's streamed transcription. The words
+    go after what was in the composer when you started; Esc puts it back. `gpt-live-transcribe` is
+    logged at `gpt-transcribe`'s price until OpenAI's page is checked.
+  - **Your own dictation app:** pockagent's mic hides; ⌘⇧D focuses the composer and sends
+    `startDictation:` to it, as Edit → Start Dictation does.
+  - **Tried live** with a WAV in place of the microphone (Chromium's fake capture needs the audio
+    service in the main process: `--disable-features=AudioServiceOutOfProcess,AudioServiceSandbox`):
+    this Mac and OpenAI's live words, and OpenAI's voice (one call each, Liam's OK).
 - **The rest, swept** (12.11b).
   - **⌘K:** its list always takes the full width (sized to its rows, the small window's
     highlight stopped halfway and its scrollbar sat mid-palette); it has the menus' surface, a

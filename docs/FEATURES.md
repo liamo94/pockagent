@@ -122,11 +122,11 @@ code (closing fences, ↩ and Tab inside a code block).
   composer, rather than only the reply's own button.
 - **Choose who reads replies** (shipped, 12.25a, Liam). Any voice on this Mac, or OpenAI's voices
   on your key, at a speed you pick, with Try it.
-- **Bring your own dictation** (Phase 12, 12.25b, Liam). ElevenLabs Scribe, Deepgram or Groq's
+- **Bring your own dictation** (shipped, 12.25b, Liam). ElevenLabs Scribe, Deepgram or Groq's
   Whisper on their own keys, any OpenAI-style transcription address (a local Whisper server), or
   your own dictation app with pockagent's mic off.
-- **Words as you speak** (Phase 12, from Liam's list). The words show in the composer as you talk,
-  not only after you stop.
+- **Words as you speak** (shipped, 12.25b). The words show in the composer as you talk, with this
+  Mac or OpenAI, not only after you stop.
   _Idea: streaming speech recognition. The recogniser guesses words from the sound so far and
   revises them as more arrives, so early words can change; a model that only sees the finished
   recording gets one go at it, with all the context._

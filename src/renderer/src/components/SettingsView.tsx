@@ -105,6 +105,7 @@ import { TagsSettings } from './TagsSettings'
 import { VaultSettings } from './VaultSettings'
 import { useRecoveryCodeSaved } from './RecoveryCode'
 import { SaveSecretsBar } from './SecretsBar'
+import { DictationSettings } from './DictationSettings'
 import { MenuButton } from './MenuButton'
 import { ReaderSettings } from './ReaderSettings'
 import { Segmented } from './Segmented'
@@ -256,8 +257,6 @@ function KeepChatsRow({ keep, onChange }: { keep: KeepChats; onChange: (keep: Ke
   )
 }
 
-const TRANSCRIBERS = { mac: 'This Mac', openai: 'OpenAI' } as const
-
 /**
  * Settings → Audio (7.7): who transcribes audio you attach, and the language this Mac listens for.
  * It can't tell the language itself, so it uses the Mac's unless you pick one.
@@ -280,32 +279,7 @@ function AudioRows({ settings, update }: { settings: Settings; update: (patch: P
   const chosen = settings.transcriptionLanguage
   return (
     <>
-      <Row
-        label="Transcribe audio with"
-        hint={
-          settings.transcriber === 'mac'
-            ? 'Free and private on this Mac. Ogg and WebM go to OpenAI'
-            : 'OpenAI’s gpt-transcribe, $0.0045 a minute. It hears the language itself. Without a key, this Mac does it'
-        }
-      >
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <MenuButton>{TRANSCRIBERS[settings.transcriber]}</MenuButton>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuRadioGroup
-              value={settings.transcriber}
-              onValueChange={(transcriber) => update({ transcriber: transcriber as Settings['transcriber'] })}
-            >
-              {Object.entries(TRANSCRIBERS).map(([id, name]) => (
-                <DropdownMenuRadioItem key={id} value={id}>
-                  {name}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </Row>
+      <DictationSettings settings={settings} update={update} />
       {settings.transcriber === 'mac' && languages && languages.languages.length > 0 && (
         <Row label="Language" hint="The language this Mac listens for">
           <DropdownMenu>

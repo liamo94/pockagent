@@ -79,3 +79,111 @@ enum Transcription {
     }
   }
 }
+
+/// Words as you speak (12.25): the microphone's sound, a tenth of a second at a time, through
+/// SpeechAnalyzer, which says its rough words as it goes and settles them. The request is the first
+/// line on stdin; 16 kHz, 16-bit mono PCM follows until stdin closes. Emits `listening`, then
+/// `partial`s (the newest words, each replacing the last) and `final`s (settled), then `done`.
+enum Listening {
+  struct Request: Decodable {
+    let language: String?
+    let download: Bool?
+  }
+
+  static func listen() async {
+    let input = FileHandle.standardInput
+    // The request is everything up to the first newline; what follows is sound.
+    var pending = Data()
+    var line = Data()
+    while true {
+      let chunk = input.availableData
+      if chunk.isEmpty { fail("bad-request", "The helper got no request.") }
+      pending.append(chunk)
+      if let newline = pending.firstIndex(of: 10) {
+        line = pending[pending.startIndex..<newline]
+        pending = Data(pending[pending.index(after: newline)...])
+        break
+      }
+    }
+    guard let request = try? JSONDecoder().decode(Request.self, from: line) else {
+      fail("bad-request", "The helper couldn’t read its request.")
+    }
+    let asked = request.language.map { Locale(identifier: $0) } ?? Locale.current
+    guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: asked) else {
+      let name = Locale.current.localizedString(forIdentifier: asked.identifier) ?? asked.identifier
+      fail("model-unavailable", "This Mac can’t transcribe \(name). Pick another language in Settings → Audio.")
+    }
+    let transcriber = SpeechTranscriber(locale: locale, preset: .progressiveTranscription)
+    do {
+      if let download = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
+        if request.download == false {
+          let name = Locale.current.localizedString(forIdentifier: locale.identifier) ?? locale.identifier
+          fail(
+            "model-unavailable",
+            "\(name) isn’t on this Mac yet, and Local only is on. Turn it off to download \(name) from Apple, once.")
+        }
+        emit(["type": "downloading", "language": locale.identifier])
+        try await download.downloadAndInstall()
+      }
+      guard
+        let wanted = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]),
+        let given = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16000, channels: 1, interleaved: true),
+        let converter = AVAudioConverter(from: given, to: wanted)
+      else {
+        fail("other", "This Mac couldn’t set up listening.")
+      }
+      let (sound, feed) = AsyncStream<AnalyzerInput>.makeStream()
+      let analyzer = SpeechAnalyzer(modules: [transcriber])
+      let results = Task.detached {
+        for try await result in transcriber.results {
+          emit(["type": result.isFinal ? "final" : "partial", "text": String(result.text.characters)])
+        }
+      }
+      try await analyzer.start(inputSequence: sound)
+      emit(["type": "listening", "language": locale.identifier])
+
+      // Sound from stdin, on a thread of its own: reading it blocks.
+      let reading = Task.detached {
+        var leftover = pending
+        func send(_ data: Data) {
+          leftover.append(data)
+          let frames = leftover.count / 2
+          guard frames > 0, let buffer = AVAudioPCMBuffer(pcmFormat: given, frameCapacity: AVAudioFrameCount(frames))
+          else { return }
+          buffer.frameLength = AVAudioFrameCount(frames)
+          leftover.withUnsafeBytes { bytes in
+            _ = memcpy(buffer.int16ChannelData![0], bytes.baseAddress!, frames * 2)
+          }
+          leftover = leftover.count % 2 == 1 ? Data([leftover.last!]) : Data()
+          let capacity = AVAudioFrameCount(Double(frames) * wanted.sampleRate / given.sampleRate) + 16
+          guard let converted = AVAudioPCMBuffer(pcmFormat: wanted, frameCapacity: capacity) else { return }
+          var given: AVAudioPCMBuffer? = buffer
+          var error: NSError?
+          converter.convert(to: converted, error: &error) { _, status in
+            guard let next = given else {
+              status.pointee = .noDataNow
+              return nil
+            }
+            given = nil
+            status.pointee = .haveData
+            return next
+          }
+          if converted.frameLength > 0 { feed.yield(AnalyzerInput(buffer: converted)) }
+        }
+        send(Data())
+        while true {
+          let chunk = input.availableData
+          if chunk.isEmpty { break }
+          send(chunk)
+        }
+        feed.finish()
+      }
+      await reading.value
+      try await analyzer.finalizeAndFinishThroughEndOfInput()
+      try await results.value
+      emit(["type": "done"])
+    } catch {
+      fail("other", error.localizedDescription)
+    }
+  }
+}

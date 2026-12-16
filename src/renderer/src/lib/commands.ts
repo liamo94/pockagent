@@ -314,7 +314,13 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
     const { composerPreview, setComposerPreview } = useStore.getState()
     setComposerPreview(!composerPreview)
   },
-  'voice-input': () => void window.dispatchEvent(new Event(VOICE_EVENT)),
+  // With your own dictation (12.25), macOS Dictation in the composer; else pockagent's mic.
+  'voice-input': () => {
+    const state = useStore.getState()
+    if (!state.settings?.dictationApp) return void window.dispatchEvent(new Event(VOICE_EVENT))
+    state.focusComposer()
+    reportErrors(api.voice.startSystemDictation())
+  },
   'read-aloud': (ctx) => {
     const reply = ctx.messages.findLast((m) => m.role === 'assistant')
     if (reply) readAloud(reply.id, messageText(reply))

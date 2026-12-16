@@ -73,3 +73,69 @@ async function* run(path: string, command: string, request: unknown, signal?: Ab
     if (child.exitCode === null) child.kill()
   }
 }
+
+/**
+ * Runs a helper command that takes sound as it comes (12.25's `listen`): the request as the first
+ * line on stdin, then `audio`'s bytes as they arrive, and stdin closed when it ends. Reads its JSON
+ * lines back as `run` does. `signal` stops it.
+ */
+export const streamingHelperAt =
+  (path: string) => (command: string, request: unknown, audio: ReadableStream<Uint8Array>, signal: AbortSignal) =>
+    stream(path, command, request, audio, signal)
+
+async function* stream(
+  path: string,
+  command: string,
+  request: unknown,
+  audio: ReadableStream<Uint8Array>,
+  signal: AbortSignal,
+): AsyncIterable<HelperLine> {
+  const child = spawn(path, [command], { stdio: ['pipe', 'pipe', 'pipe'], signal })
+  let stderr = ''
+  child.stderr.on('data', (chunk: Buffer) => void (stderr += chunk.toString()))
+  const exited = new Promise<number | null>((done, failed) => {
+    child.on('error', failed)
+    child.on('close', done)
+  })
+  exited.catch(() => {})
+  child.stdin.on('error', () => {})
+  child.stdin.write(`${JSON.stringify(request ?? {})}\n`)
+  // The sound goes on its own, while the lines come back.
+  void (async () => {
+    const reader = audio.getReader()
+    try {
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        if (!child.stdin.write(value)) await new Promise((resolve) => child.stdin.once('drain', resolve))
+      }
+    } catch {
+      // Stopped: the helper is killed below.
+    } finally {
+      child.stdin.end()
+    }
+  })()
+  let buffered = ''
+  try {
+    for await (const chunk of child.stdout as AsyncIterable<Buffer>) {
+      buffered += chunk.toString()
+      let newline: number
+      while ((newline = buffered.indexOf('\n')) >= 0) {
+        const text = buffered.slice(0, newline).trim()
+        buffered = buffered.slice(newline + 1)
+        if (!text) continue
+        const line = JSON.parse(text) as HelperLine
+        if (line.type === 'error') throw helperError(line)
+        yield line
+      }
+    }
+    const code = await exited
+    if (code !== 0 && !signal.aborted)
+      throw new Error(stderr.trim().split('\n')[0] || `The helper stopped (exit ${code}).`)
+  } catch (error) {
+    if (signal.aborted) throw signal.reason
+    throw error
+  } finally {
+    if (child.exitCode === null) child.kill()
+  }
+}
