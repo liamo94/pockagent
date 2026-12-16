@@ -488,10 +488,6 @@ covered. They're group E (Liam), in the order 30, 29, 28, 31, 32.
 
 Check these with every phase, not at the end.
 
-- **Global shortcuts that VoiceOver lets through** (from 12.32). All five (⌃⌥Space, ⌃⌥Q, ⌃⌥A,
-  ⌃⌥S, ⌃⌥N) use ⌃⌥, VoiceOver's own modifier, so with it on they need VO-Tab first, and ⌃⌥Space
-  is also macOS's next input source. Pick defaults that don't clash, or say so in the welcome's
-  hotkey step when VoiceOver is on (`app.isAccessibilitySupportEnabled()`).
 - **VoiceOver run by a person** (from 12.32). 12.32 checked what VoiceOver reads, not how it
   sounds: the reply announcements, the menus and the welcome are still untried with it on.
 

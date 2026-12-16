@@ -4096,10 +4096,10 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     composer, so toasts are dark in light mode, as a Mac's HUDs are (16:1), and a raised grey in
     dark with a 3:1 edge (`--toast`, `--toast-foreground`, `--toast-border`). Undo takes the
     inverse colours, Sonner's own.
-  - **Not changed:** the global shortcuts all use ⌃⌥, which is VoiceOver's own modifier: while it's
-    on, ⌃⌥Space is VoiceOver's "press", and VO-Tab has to come first. macOS also uses ⌃⌥Space for
-    the next input source, when there's more than one. A ROADMAP task, as a default is Liam's
-    call; the keys can be changed in the welcome and Settings → Shortcuts.
+  - **The global shortcuts stay ⌃⌥** (Liam): it's VoiceOver's own modifier, so while it's on
+    ⌃⌥Space is VoiceOver's "press" and VO-Tab has to come first, and macOS uses ⌃⌥Space for the
+    next input source when there's more than one. Someone who uses VoiceOver changes the keys, in
+    the welcome's hotkey step or Settings → Shortcuts.
 - **Usage, the inspector and the tool log, again** (12.24, Liam's choices, all as recommended; from
   Review 2, still 5 to 7 in Review 4).
   - **One frame:** Settings, Usage, the inspector and the tool log have their way back as ← beside
