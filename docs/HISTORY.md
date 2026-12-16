@@ -766,4 +766,4 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
   says pockagent quit if it never woke in that run; Settings → Privacy no longer scrolls the whole
   window; `gpt-live-transcribe` logged at its real $0.017 a minute; transcription uploads named
   for their type; ElevenLabs on `scribe_v2`; a reply's "Stopped" at the row's end; clearer hints.
-  New tasks 28–32. #PR
+  New tasks 28–32. #300
