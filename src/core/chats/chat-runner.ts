@@ -1,6 +1,6 @@
 import { providerKind } from '@shared/accounts'
 import { seesImages } from '@shared/capabilities'
-import type { ChatStatus } from '@shared/chat-status'
+import { needsYou, type ChatStatus } from '@shared/chat-status'
 import { documentFormat, documentType, type DocumentFormat } from '@shared/documents'
 import {
   finishedTools,
@@ -153,6 +153,8 @@ interface Run {
   folderServers?: (allow: boolean) => void
   /** A background task's (9.14): counted in the menu bar while it runs. */
   task?: boolean
+  /** Stopped because the Mac went to sleep (12.26): saved as such, to carry on after. */
+  slept?: boolean
 }
 
 /** How one reply of a run goes. */
@@ -256,6 +258,27 @@ export class ChatRunner {
 
   stop(chatId: string): void {
     this.runs.get(chatId)?.controller.abort()
+  }
+
+  /**
+   * The Mac is going to sleep (12.26): stops each reply that's streaming, as Stop does, keeping what
+   * it wrote and its finished tool calls, and saves it as stopped by sleep, rather than leaving the
+   * connection to drop mid-reply and fail. One waiting for you (a tool's card, a sign-in) is left
+   * to wait: nothing's on the wire. Resolves to the chats it stopped, once they've saved (or after
+   * `wait` ms).
+   */
+  async stopForSleep(wait = 2000): Promise<string[]> {
+    const stopped: string[] = []
+    for (const [chatId, run] of this.runs) {
+      if (needsYou(this.deps.statuses.get(chatId))) continue
+      run.slept = true
+      run.controller.abort()
+      stopped.push(chatId)
+    }
+    const until = Date.now() + wait
+    while (stopped.some((id) => this.runs.has(id)) && Date.now() < until)
+      await new Promise((done) => setTimeout(done, 50))
+    return stopped
   }
 
   /**
@@ -745,7 +768,9 @@ export class ChatRunner {
     const definitions = estimateToolTokens(tools)
     const partial = written ? estimateUsage(estimateTokens(sent) + definitions, written) : null
     const brokeOff = finished && partial ? sumUsage(finished, partial) : (finished ?? partial)
-    const ending = this.ending(attempt, signal.aborted, model, brokeOff, continuing, resuming?.usage)
+    const ended = this.ending(attempt, signal.aborted, model, brokeOff, continuing, resuming?.usage)
+    // Stopped for the Mac's sleep (12.26), to carry on when it wakes.
+    const ending: Ending = ended.status === 'stopped' && run.slept ? { ...ended, finishReason: 'slept' } : ended
     // A Continue that added nothing keeps the price the reply was written at.
     const added = ending.usage !== (continuing ?? resuming)?.usage
     const usage = ending.usage && added ? withPrice(ending.usage, await this.priceOf(model)) : ending.usage
@@ -1179,7 +1204,11 @@ export class ChatRunner {
     if (scans || documents) messages = await this.deps.store.listMessages(chat.id)
     const context = await this.contextOf(chat, messages)
     // The model sees its cut-off reply, then a request to go on that you never see.
-    if (continuing) context.messages.push({ role: 'user', content: PROMPTS.continue })
+    if (continuing)
+      context.messages.push({
+        role: 'user',
+        content: continuing.finishReason === 'slept' ? PROMPTS.carryOn : PROMPTS.continue,
+      })
     // Last, so the rest of the system prompt is the same as the chat's later requests.
     if (run.quick) context.instructions = [context.instructions, PROMPTS.quickAnswer].filter(Boolean).join('\n\n')
     return context

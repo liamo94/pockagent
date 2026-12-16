@@ -8,6 +8,17 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-16: a dropped stream isn't paused (12.26)
+
+- **Nothing waits for you on the other end.** A streamed reply is one HTTP response; when the
+  connection drops, the provider stops, and what it would have written next is gone. Carrying on
+  is a new request with the whole chat, which the model reads afresh and which is billed again.
+- **The model has no memory of writing it.** Asked to carry on, it sees its half-finished reply as
+  text in the conversation, like anything else, and continues from there. Telling it why it was cut
+  off (a broken connection, not the output limit) helps it pick up the thread rather than wrap up.
+
+See [streaming](concepts/streaming.md#when-the-mac-sleeps-1226).
+
 ## 2026-12-16: hearing words before the sentence ends (12.25b)
 
 - **Streaming recognition guesses, then settles.** Given sound a tenth of a second at a time, a

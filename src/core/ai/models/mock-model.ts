@@ -627,7 +627,7 @@ export function pickScenario(prompt: LanguageModelV4Prompt, tools: string[] = []
       return { about: '', text: 'And one more. ', toolCall: { toolName: 'look_up', input: { word: 'pock' } } }
     return after
   }
-  if (message === PROMPTS.continue) return continuation(prompt)
+  if (message === PROMPTS.continue || message === PROMPTS.carryOn) return continuation(prompt)
   if (system.includes(PROMPTS.summary)) return summaryOf(message)
   if (system.includes(PROMPTS.title)) {
     const word = firstWord(message.replace(/^User:\s*/, ''))

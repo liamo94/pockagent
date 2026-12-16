@@ -1,7 +1,7 @@
 import { unwatchFile, watchFile } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { app, dialog, nativeTheme, powerMonitor, shell } from 'electron'
+import { app, dialog, nativeTheme, net, powerMonitor, shell } from 'electron'
 import { keepConnectionsOpen } from '@core/ai/latency'
 import { ModelCatalogue } from '@core/ai/models/catalogue'
 import { RequestRecorder } from '@core/ai/recorder'
@@ -683,6 +683,10 @@ async function start(): Promise<void> {
     })
   }
   powerMonitor.on('resume', () => void scheduler.check())
+  // The Mac's sleep (12.26): a reply streaming stops cleanly first, rather than failing when the
+  // connection drops, and carries on by itself once the Mac is awake and back online.
+  powerMonitor.on('suspend', () => void chats.sleep())
+  powerMonitor.on('resume', () => void whenOnline().then(() => chats.wake()))
   setTimeout(() => void scheduler.check(), 5_000)
 
   const ctx: AppContext = {
@@ -830,4 +834,15 @@ async function start(): Promise<void> {
     clearCopies()
     clearAudioFiles()
   })
+}
+
+/**
+ * Resolves once the Mac is online, checking each second, or after `most` ms anyway (12.26): Wi-Fi
+ * takes a moment to come back after sleep, and a reply sent before it would fail.
+ */
+async function whenOnline(most = 60_000): Promise<void> {
+  const until = Date.now() + most
+  while (!net.isOnline() && Date.now() < until) await new Promise((done) => setTimeout(done, 1000))
+  // Online isn't always reachable at once: a moment more.
+  await new Promise((done) => setTimeout(done, 1500))
 }
