@@ -47,6 +47,16 @@ describe('QuickChats', () => {
     expect(await store.getChat(chatId)).toMatchObject({ model: opus, systemPrompt: 'Be terse.' })
   })
 
+  it('asks a follow-up in the same chat, short, on the model you picked for it (12.31)', async () => {
+    const { store, send, quick } = setup()
+    const chatId = await quick.ask('Capital of France?', defaults)
+    const other = sonnet
+    await quick.followUp(chatId, ' And of Spain? ', other)
+    expect(send).toHaveBeenLastCalledWith(chatId, 'And of Spain?', [], { quick: true })
+    expect((await store.getChat(chatId))?.model).toEqual(other)
+    await expect(quick.followUp(chatId, '  ')).rejects.toThrow('Type a follow-up first.')
+  })
+
   it('sends what the quick question is about with it, like ⌃⌥S’s screenshot', async () => {
     const { send, quick } = setup()
     const shot = { kind: 'image', name: 'Screenshot.png', mediaType: 'image/png', data: new Uint8Array([1]) } as const

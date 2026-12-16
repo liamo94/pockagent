@@ -15,7 +15,7 @@ import { quickModelFor } from '@shared/command-context'
 import { fuzzySort } from '@shared/fuzzy'
 import { messageText } from '@shared/message-parts'
 import { SELECTION_ACTIONS, selectionPreview, type SelectionChoice } from '@shared/selection-actions'
-import type { ModelRef, ReasoningPart } from '@shared/types'
+import type { Message, ModelRef, ReasoningPart } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import {
@@ -90,6 +90,7 @@ function QuickShell({
   const header = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
+  const [scrolled, setScrolled] = useState(false)
 
   useLayoutEffect(() => {
     const measure = (): void => {
@@ -128,7 +129,19 @@ function QuickShell({
         <QuickNotices />
       </div>
       {body && (
-        <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto border-t">
+        <div
+          ref={scroller}
+          className="min-h-0 flex-1 overflow-y-auto border-t"
+          onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 0)}
+        >
+          {/* Scrolled, the answer fades under the bar rather than meeting it at a cut (12.31). */}
+          <div
+            aria-hidden
+            className={cn(
+              'pointer-events-none sticky top-0 z-10 -mb-4 h-4 bg-linear-to-b from-background to-transparent transition-opacity',
+              !scrolled && 'opacity-0',
+            )}
+          />
           <div ref={content} className="px-4 py-3">
             {body}
           </div>
@@ -313,21 +326,33 @@ function QuickAsk({ shot }: { shot?: string }) {
  * The model the quick answer goes to: Settings' quick-answer model, or the one you pick here for
  * this question alone. A saved prompt's own model still wins over it.
  */
-function QuickModel() {
+function QuickModel({
+  followUp,
+}: {
+  /** Under an answer (12.31): the model for a follow-up, which answered, and what picking does. */
+  followUp?: { model: ModelRef; answeredBy?: ModelRef; onPick: (model: ModelRef) => void }
+}) {
   const providers = useStore((s) => s.providers).filter((p) => p.connected)
   const setQuickModel = useStore((s) => s.setQuickModel)
   const shot = useStore((s) => !!s.quickShot)
-  const model = useStore((s) => quickModelFor(s, s.quickModel, shot).model ?? s.defaultModel)
+  const asking = useStore((s) => quickModelFor(s, s.quickModel, shot).model ?? s.defaultModel)
+  const model = followUp?.model ?? asking
   const models = useStore((s) => s.models)
   const logo = useProviderLogo(model?.providerId)
   if (!model) return null
+  const label = !followUp
+    ? 'Model for this question'
+    : followUp.answeredBy && sameModel(followUp.answeredBy, model)
+      ? `Answered by ${modelName(models, model)}. Pick another for a follow-up`
+      : 'Model for a follow-up'
+  const pick = (picked: ModelRef): void => (followUp ? followUp.onPick(picked) : setQuickModel(picked))
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          aria-label="Model for this question"
-          title="Model for this question"
+          aria-label={label}
+          title={label}
           className="flex max-w-40 shrink-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground"
         >
           <ProviderLogo logo={logo} />
@@ -344,10 +369,7 @@ function QuickModel() {
               {p.name}
             </DropdownMenuLabel>
             {p.models.map((m) => (
-              <DropdownMenuItem
-                key={m.modelId}
-                onSelect={() => setQuickModel({ providerId: m.providerId, modelId: m.modelId })}
-              >
+              <DropdownMenuItem key={m.modelId} onSelect={() => pick({ providerId: m.providerId, modelId: m.modelId })}>
                 <ModelRow
                   model={m}
                   selected={sameModel(m, model)}
@@ -383,7 +405,9 @@ function UnseenNote() {
 
 /** Puts the cursor back in the answer view's text box after a menu closes. */
 function focusQuickInput(event: Event): void {
-  const input = document.querySelector<HTMLElement>('[aria-label="Quick question"], [cmdk-input]')
+  const input = document.querySelector<HTMLElement>(
+    '[aria-label="Quick question"], [aria-label="Follow-up question"], [cmdk-input]',
+  )
   if (!input) return
   event.preventDefault()
   input.focus()
@@ -476,25 +500,46 @@ function SelectionPicker({ text }: { text: string }) {
 
 /**
  * What you asked, then the answer as it streams. ↩ opens it as a chat, or replaces the selection
- * for an action that does; ⌘O always opens it, and ⌘C copies it when nothing's selected. A
- * finished answer fades unless you hover it or press a key; one that can still replace the
- * selection stays, so it can't vanish as you go to paste it. Copy, Paste and Stop wait until the
- * answer's chat is open (`ready`), or they'd act on the chat behind the view.
+ * for an action that does; ⌘O always opens it, and ⌘C copies it when nothing's selected. Once it's
+ * in, the bar is a field for a follow-up (12.31): start typing, and ↩ asks it in the same chat, its
+ * answer under the last, as in a chat. A finished answer fades unless you hover it or press a key;
+ * one that can still replace the selection stays, so it can't vanish as you go to paste it. Copy,
+ * Paste and Stop wait until the answer's chat is open (`ready`), or they'd act on the chat behind
+ * the view.
  */
 function QuickAnswer() {
   const quickChat = useStore((s) => s.quickChat)!
   const selection = useStore((s) => s.selection)
-  const reply = useStore((s) => (quickChat.chatId ? s.messages[quickChat.chatId] : undefined))?.findLast(
-    (m) => m.role === 'assistant',
-  )
+  const messages = useStore((s) => (quickChat.chatId ? s.messages[quickChat.chatId] : undefined)) ?? NO_MESSAGES
+  const reply = messages.findLast((m) => m.role === 'assistant')
   const ready = useStore(showsQuickAnswer)
   const [held, setHeld] = useState(false)
   const [hovered, setHovered] = useState(false)
-  const done = reply?.status === 'complete'
-  const streaming = !reply || reply.status === 'streaming'
+  const [followUp, setFollowUp] = useState('')
+  const [followModel, setFollowModel] = useState<ModelRef | null>(null)
+  /** The follow-up asked, and when, until its reply starts. */
+  const [asked, setAsked] = useState<{ question: string; at: number } | null>(null)
+  // Its reply has started: it's in the list from here.
+  if (asked !== null && reply && reply.createdAt >= asked.at) setAsked(null)
+  const done = reply?.status === 'complete' && asked === null
+  const streaming = !reply || reply.status === 'streaming' || asked !== null
   const hasText = !!reply && messageText(reply) !== ''
   // Replace only works once (DECISIONS.md), so after it, ↩ opens the chat.
   const replaces = quickChat.replaces && selection?.chatId === quickChat.chatId
+
+  const askFollowUp = (): void => {
+    const question = followUp.trim()
+    if (!question || !quickChat.chatId || streaming) return
+    setAsked({ question, at: Date.now() })
+    setFollowUp('')
+    reportErrors(
+      api.quick.followUp(quickChat.chatId, question, followModel ?? undefined).catch((error: Error) => {
+        setAsked(null)
+        setFollowUp(question)
+        throw error
+      }),
+    )
+  }
 
   useEffect(() => {
     if (!done || replaces || held || hovered) return
@@ -511,38 +556,65 @@ function QuickAnswer() {
       if (e.repeat || e.timeStamp < since) return
       setHeld(true)
       const plain = !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey
+      const typing = document.activeElement instanceof HTMLInputElement
       if (e.key === 'Enter' && plain) {
+        // A follow-up typed goes; with none, ↩ does what it did before (12.31).
+        if (followUp.trim()) askFollowUp()
         // A failed or stopped action opens too, where Retry is.
-        if (replaces && done) replaceSelection()
+        else if (replaces && done) replaceSelection()
         else if (!replaces || !streaming) openAsChat()
       } else if (e.code === 'KeyO' && e.metaKey && !e.shiftKey) {
         openAsChat()
-      } else if (ready && e.code === 'KeyC' && e.metaKey && !e.shiftKey && !window.getSelection()?.toString()) {
+      } else if (
+        ready &&
+        e.code === 'KeyC' &&
+        e.metaKey &&
+        !e.shiftKey &&
+        !window.getSelection()?.toString() &&
+        // Words picked in the follow-up field copy as words.
+        !(
+          typing &&
+          (document.activeElement as HTMLInputElement).selectionStart !==
+            (document.activeElement as HTMLInputElement).selectionEnd
+        )
+      ) {
         runCommand('copy-last-reply')
       } else return
       e.preventDefault()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [replaces, done, streaming, ready])
+  })
 
   const copy: [string, string, () => void] = ['⌘C', 'Copy', () => runCommand('copy-last-reply')]
   const hints: [string, string, () => void][] = !ready
     ? []
     : streaming
       ? [['⌘.', 'Stop', () => runCommand('stop-reply')]]
-      : replaces && done
-        ? [['↩', 'Replace', replaceSelection], ['⌘O', 'Open as chat', openAsChat], copy]
-        : hasText
-          ? [['↩', 'Open as chat', openAsChat], copy, ['⌘↩', 'Paste', () => runCommand('paste-last-reply')]]
-          : [['↩', 'Open as chat', openAsChat]]
+      : followUp.trim()
+        ? [
+            ['↩', 'Ask', askFollowUp],
+            ['⌘O', 'Open as chat', openAsChat],
+          ]
+        : replaces && done
+          ? [['↩', 'Replace', replaceSelection], ['⌘O', 'Open as chat', openAsChat], copy]
+          : hasText
+            ? [['↩', 'Open as chat', openAsChat], copy, ['⌘↩', 'Paste', () => runCommand('paste-last-reply')]]
+            : [['↩', 'Open as chat', openAsChat]]
+
+  // What you asked, then its answer, for each turn (12.31). The first question is what you typed,
+  // or the action you picked, not the message main wrote from it.
+  const turns = quickTurns(messages, quickChat.asked)
+  if (asked !== null) turns.push({ question: asked.question })
+  if (turns.length === 0) turns.push({ question: quickChat.asked })
+  const last = turns.length - 1
 
   return (
     <QuickShell
       onHover={setHovered}
       top={
-        // The bar you asked in stays, with the answer under it (12.12): the mascot, or the screenshot
-        // it's about, what you asked, and the model answering where its picker was.
+        // The bar you asked in stays (12.12): the mascot, or the screenshot it's about. Once the
+        // answer's in, it's where a follow-up goes, the model for it beside it (12.31).
         <div className="flex h-14 shrink-0 items-center gap-3 px-4">
           {quickChat.shot ? (
             // As ⌃⌥A's answer shows the selected text. Quick Look enlarges it.
@@ -560,36 +632,69 @@ function QuickAnswer() {
           ) : (
             <Mascot className="w-6 shrink-0" />
           )}
-          <div className="flex min-w-0 flex-1 items-baseline gap-2">
-            <span className="min-w-0 truncate text-lg">{quickChat.asked}</span>
-            {selection && selection.chatId === quickChat.chatId && (
-              <span className="min-w-0 truncate text-sm text-muted-foreground" title={selection.text}>
-                “{selectionPreview(selection.text, 60)}”
-              </span>
-            )}
-          </div>
-          {reply?.model && <AnsweringModel model={reply.model} />}
+          <input
+            autoFocus
+            aria-label="Follow-up question"
+            placeholder={streaming ? 'Answering…' : 'Ask a follow-up…'}
+            value={followUp}
+            onChange={(e) => {
+              setFollowUp(e.target.value)
+              // About to ask: a connection to the provider, if it's gone (12.15).
+              useStore.getState().warmUp(true)
+            }}
+            className="min-w-0 flex-1 bg-transparent text-lg outline-none placeholder:text-muted-foreground"
+          />
+          {reply?.model && (
+            <QuickModel
+              followUp={{ model: followModel ?? reply.model, answeredBy: reply.model, onPick: setFollowModel }}
+            />
+          )}
         </div>
       }
       body={
-        reply?.status === 'error' ? (
-          <ErrorBox live>{reply.error}</ErrorBox>
-        ) : reply && hasText ? (
-          <MessageParts
-            chatId={reply.chatId}
-            messageId={reply.id}
-            parts={reply.parts}
-            streaming={streaming}
-            format={reply.format}
-          />
-        ) : (
-          // The same line as a chat's while it waits for the first words, "Thinking…" too (12.13).
-          <Waiting
-            model={reply?.model}
-            since={reply?.createdAt}
-            thought={reply?.parts.findLast((p): p is ReasoningPart => p.type === 'reasoning')}
-          />
-        )
+        <div className="flex flex-col gap-3">
+          {turns.map((turn, i) => (
+            <div key={i} className="flex flex-col gap-1.5">
+              {/* What you asked, small, so the answer is the biggest thing (12.31). */}
+              <p className="line-clamp-2 text-xs text-muted-foreground">
+                {turn.question}
+                {i === 0 && selection && selection.chatId === quickChat.chatId && (
+                  <span title={selection.text}> · “{selectionPreview(selection.text, 60)}”</span>
+                )}
+              </p>
+              {i < last && turn.answer ? (
+                <MessageParts
+                  chatId={turn.answer.chatId}
+                  messageId={turn.answer.id}
+                  parts={turn.answer.parts}
+                  streaming={false}
+                  format={turn.answer.format}
+                />
+              ) : i < last ? null : asked === null && reply?.status === 'error' && turn.answer === reply ? (
+                <ErrorBox live>{reply.error}</ErrorBox>
+              ) : asked === null && reply && hasText && turn.answer === reply ? (
+                <MessageParts
+                  chatId={reply.chatId}
+                  messageId={reply.id}
+                  parts={reply.parts}
+                  streaming={streaming}
+                  format={reply.format}
+                />
+              ) : (
+                // The same line as a chat's while it waits for the first words, "Thinking…" too (12.13).
+                <Waiting
+                  model={asked === null ? reply?.model : (followModel ?? reply?.model)}
+                  since={asked === null ? reply?.createdAt : asked.at}
+                  thought={
+                    asked === null
+                      ? reply?.parts.findLast((p): p is ReasoningPart => p.type === 'reasoning')
+                      : undefined
+                  }
+                />
+              )}
+            </div>
+          ))}
+        </div>
       }
       bottom={
         // What you can do with the answer, as buttons with their keys (12.11), not a line of small print.
@@ -610,17 +715,17 @@ function QuickAnswer() {
   )
 }
 
-/** The model answering, with its logo, where the bar's picker was (12.12). */
-function AnsweringModel({ model }: { model: ModelRef }) {
-  const name = useStore((s) => modelName(s.models, model))
-  const logo = useProviderLogo(model.providerId)
-  return (
-    <span
-      title={`Answered by ${name}`}
-      className="flex max-w-40 shrink-0 items-center gap-1.5 px-1.5 text-xs text-muted-foreground"
-    >
-      <ProviderLogo logo={logo} />
-      <span className="truncate">{name}</span>
-    </span>
-  )
+const NO_MESSAGES: Message[] = []
+
+/**
+ * A quick answer's chat as questions and answers (12.31): each of your messages, and the reply
+ * after it. The first question is `first`, what you typed or the action you picked.
+ */
+function quickTurns(messages: Message[], first: string): { question: string; answer?: Message }[] {
+  const turns: { question: string; answer?: Message }[] = []
+  for (const message of messages) {
+    if (message.role === 'user') turns.push({ question: turns.length === 0 ? first : messageText(message) })
+    else if (message.role === 'assistant' && turns.length > 0) turns[turns.length - 1]!.answer = message
+  }
+  return turns
 }
