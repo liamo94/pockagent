@@ -17,7 +17,7 @@ import { clamp, resized, screensKey, stepped } from '@core/window/placement'
 import { ClickAway } from '@core/window/click-away'
 import type { RunHelper } from '@core/ai/harness/helper/helper'
 import { PREVIEW_SCHEME } from '@shared/html-preview'
-import type { WindowOpens } from '@shared/settings'
+import type { ClickAwayChoice, WindowOpens } from '@shared/settings'
 import { WINDOW_PRESETS, WINDOW_STEP, type WindowSize } from '@shared/window-size'
 import { fadeOpacity, growOrigin, HIDE_MS, OPEN_MS } from '@shared/window-motion'
 import { platform } from './platform'
@@ -86,10 +86,12 @@ export class ChatWindow {
   private trayBounds: () => Rectangle | null = () => null
   /** Clicking away hides the window, unless the click starts a drag (Liam's list). */
   private clickAway = new ClickAway({ hide: () => this.hide(false), dragEnded: () => this.dragEnded() })
-  /** The helper, which says when a drag starts; null where there isn't one. */
-  private runHelper: RunHelper | null = null
-  /** The helper watching the mouse and drags, while the window shows. */
-  private dragWatch: AbortController | null = null
+  /** Stops the helper watching the mouse and drags, which runs while pockagent does. */
+  private dragWatch = new AbortController()
+  /** What clicking away does (Settings → Appearance): hide the small window and keep the expanded one, by default. */
+  private onClickAway: () => ClickAwayChoice = () => 'small'
+  /** Clicked away from without hiding: it stopped floating, and sits behind other windows. */
+  private behind = false
 
   constructor(private state: AppState) {
     this.pinned = state.pinned()
@@ -145,13 +147,15 @@ export class ChatWindow {
     this.win.on('blur', () => {
       this.focused = false
       if (!this.pinned && !this.asking && !this.previewing && !this.win.webContents.isDevToolsFocused()) {
-        this.clickAway.blurred()
+        if (this.hidesOnClickAway()) this.clickAway.blurred()
+        else this.goBehind()
       }
     })
     this.win.on('focus', () => {
       this.focused = true
       this.previewing = false
       this.clickAway.reset()
+      this.float()
     })
     // Clicking another app while Quick Look shows only drops the panel behind it, and the window
     // keeps ignoring blurs, so both go once pockagent stops being the active app.
@@ -245,49 +249,90 @@ export class ChatWindow {
     this.trayBounds = trayBounds
   }
 
-  /** The helper, to keep the window open while a click away drags something (Liam's list). */
-  watchDragsWith(run: RunHelper): void {
-    this.runHelper = run
-    if (this.win.isVisible()) this.startDragWatch()
+  /** What clicking away does, from Settings (Liam's list). */
+  clickAwayBy(choice: () => ClickAwayChoice): void {
+    this.onClickAway = choice
   }
 
-  private startDragWatch(): void {
-    const run = this.runHelper
-    if (!run || this.dragWatch) return
-    const watching = new AbortController()
-    this.dragWatch = watching
-    void (async () => {
+  /**
+   * Clicking away hides the small window and the answer view, and leaves the expanded one behind
+   * other windows, unless Settings says always hide or always keep (Liam's list).
+   */
+  private hidesOnClickAway(): boolean {
+    const choice = this.onClickAway()
+    return this.quick || choice === 'hide' || (choice === 'small' && !this.expanded)
+  }
+
+  /** Stops floating, so the app you clicked comes in front, as with a normal window. */
+  private goBehind(): void {
+    this.behind = true
+    this.win.setAlwaysOnTop(false)
+  }
+
+  /** Above other windows again: it has focus, it came back for a drag, or it hid. */
+  private float(): void {
+    if (!this.behind) return
+    this.behind = false
+    this.win.setAlwaysOnTop(true, 'floating')
+  }
+
+  /** The helper, to keep or bring back the window for something dragged in (Liam's list). */
+  watchDragsWith(run: RunHelper): void {
+    void this.watchDrags(run)
+  }
+
+  /** Runs while pockagent does; if the helper stops by itself, it starts again a moment later. */
+  private async watchDrags(run: RunHelper): Promise<void> {
+    const { signal } = this.dragWatch
+    while (!signal.aborted) {
       try {
-        for await (const line of run('drag-watch', {}, watching.signal)) {
+        for await (const line of run('drag-watch', {}, signal)) {
           if (line.type === 'mouse') {
             this.clickAway.watching = true
             this.clickAway.mouse(line.down === true)
-          } else if (line.type === 'drag') this.clickAway.dragged()
+          } else if (line.type === 'drag') this.dragStarted()
         }
       } catch {
-        // Stopped, or the helper failed: clicking away hides at once until the window shows again.
+        // The helper failed: clicking away hides at once until it's running again.
       }
-      if (watching.signal.aborted) return
-      this.dragWatch = null
       this.clickAway.stopped()
-    })()
+      await new Promise((resolve) => setTimeout(resolve, 5000))
+    }
   }
 
-  private stopDragWatch(): void {
-    this.dragWatch?.abort()
-    this.dragWatch = null
-    this.clickAway.watching = false
-    this.clickAway.reset()
+  /**
+   * A drag started somewhere. From pockagent itself, nothing to do; the click away's own, the window
+   * is still up; otherwise it comes back, without the keyboard, to be dropped on. What's dragged
+   * can't be seen from here, so any drag brings it.
+   */
+  private dragStarted(): void {
+    if (this.focused || this.quitting) return
+    if (this.clickAway.dragged()) return
+    if (this.win.isVisible()) {
+      this.float()
+      this.win.moveTop()
+    } else {
+      this.stopFade()
+      this.win.setOpacity(0)
+      if (this.listening) this.send({ type: 'window-appearing', origin: growOrigin(this.win.getBounds(), null) })
+      this.win.showInactive()
+      this.fade(1, OPEN_MS)
+    }
+    this.clickAway.cameBack()
   }
 
-  /** A drag that started after clicking away ended: dropped on the window, it comes forward. */
+  /**
+   * A drag that kept or brought back the window ended: dropped on it, it comes forward with the
+   * keyboard; dropped anywhere else, it goes away again as clicking away says.
+   */
   private dragEnded(): void {
     const { x, y } = screen.getCursorScreenPoint()
     const { x: left, y: top, width, height } = this.win.getBounds()
     if (x >= left && x < left + width && y >= top && y < top + height) {
       platform.unhide()
       this.win.focus()
-    } else this.hide(false)
+    } else if (this.hidesOnClickAway()) this.hide(false)
+    else this.goBehind()
   }
 
   /** A size from ⌘K (12.17): a preset for the window it is now, or a share of the screen. */
@@ -357,7 +402,6 @@ export class ChatWindow {
     platform.unhide()
     this.win.show()
     this.win.focus()
-    this.startDragWatch()
     if (appearing) this.fade(1, OPEN_MS)
     for (const listener of this.shownListeners) listener(back)
   }
@@ -386,7 +430,8 @@ export class ChatWindow {
         this.state.setWindowPlace(this.mode, this.screens(), [x, y])
       }
       this.win.hide()
-      this.stopDragWatch()
+      this.clickAway.reset()
+      this.float()
       // Opaque again while hidden, in case anything shows it other than reveal.
       this.win.setOpacity(1)
       if (returnFocus && focused) platform.returnFocus()
@@ -565,6 +610,7 @@ export class ChatWindow {
 
   prepareToQuit(): void {
     this.quitting = true
+    this.dragWatch.abort()
   }
 
   private sendMode(): void {

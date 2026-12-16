@@ -408,6 +408,8 @@ export const COMMANDS = [
     title: 'Pin or unpin window',
     label: (ctx) => (ctx.pinned ? 'Unpin window' : 'Pin window'),
     runsIn: 'main',
+    // Liam's list: pinning keeps it on top while you work elsewhere, so a key for it.
+    shortcut: 'Alt+Command+P',
     aliases: ['always on top', 'keep open'],
   },
   {

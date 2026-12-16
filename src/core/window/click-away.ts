@@ -1,8 +1,10 @@
 /**
- * Clicking into another app hides the window, unless that click starts a drag (Liam's list, 16
- * December 2026): then it stays until the drag ends, so a picture dragged from Finder can be dropped
- * in. The helper says when the mouse button goes down and up and when a drag starts (`drag-watch`);
- * without it, clicking away hides at once, as before.
+ * Clicking into another app hides the window (where Settings says it should), unless that click
+ * starts a drag (Liam's list, 16 December 2026): then it stays until the drag ends, so a picture
+ * dragged from Finder can be dropped in. A drag that starts later, with the window hidden or behind
+ * other windows, brings it back (main), and waits here the same way. The helper says when the mouse
+ * button goes down and up and when a drag starts (`drag-watch`); without it, clicking away hides
+ * at once, as before.
  *
  * The click that takes focus away is the button going down in the other app. Going up again with
  * no drag is a click: hide. A drag on the way: wait for it to end, then main looks at where it was
@@ -53,9 +55,16 @@ export class ClickAway {
     this.timer = setTimeout(() => this.end('dragEnded'), DROP_MS)
   }
 
-  /** A drag started somewhere on the Mac. */
-  dragged(): void {
-    if (!this.away) return
+  /** A drag started somewhere on the Mac. True when it's the click away's own, the window still up. */
+  dragged(): boolean {
+    if (!this.away) return false
+    this.away = 'dragging'
+    this.clear()
+    return true
+  }
+
+  /** The window came back for a drag: say when it ends, as for a click away's own. */
+  cameBack(): void {
     this.away = 'dragging'
     this.clear()
   }

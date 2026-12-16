@@ -399,7 +399,7 @@ export function Header() {
         </IconButton>
       )}
       <IconButton
-        label={`${pinned ? 'Unpin: hide when you click away' : 'Pin: stay open when you click away'}${pinHint}`}
+        label={`${pinned ? 'Unpin: go away when you click away' : 'Pin: stay on top when you click away'}${pinHint}`}
         active={pinned}
         onClick={() => runCommand('toggle-pinned')}
       >

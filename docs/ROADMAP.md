@@ -60,13 +60,6 @@ below are Liam's.
     hide the window. Try it with Liam's Flow, so ask first.
 - **No clipboard pill when it opens.** Turn Clipboard chip (Settings → General) off by default,
   for new installs and for Liam's own. The setting stays, so it can be turned back on.
-- **Clicking away shouldn't stop a drag.** The window staying open for a drag shipped (#308), with
-  files dropped anywhere in the window attaching. The other two Liam chose:
-  - **Drop on the menu bar icon.** Dragging files onto pockagent's icon opens the window with
-    them attached, even while it's hidden (Electron's Tray `drop-files`).
-  - **A setting to never hide.** Settings → Appearance, When you click away: Hide or Stay open
-    (pinned by default). Esc and the hotkey still hide it.
-
 ## Ongoing: accessibility
 
 Check these with every phase, not at the end.

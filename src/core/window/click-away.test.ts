@@ -84,6 +84,17 @@ describe('ClickAway', () => {
     expect(dragEnded).not.toHaveBeenCalled()
   })
 
+  it('says when a drag it came back for ends', () => {
+    const { away, hide, dragEnded } = setup()
+    away.mouse(true)
+    expect(away.dragged()).toBe(false)
+    away.cameBack()
+    away.mouse(false)
+    vi.advanceTimersByTime(DROP_MS)
+    expect(dragEnded).toHaveBeenCalledOnce()
+    expect(hide).not.toHaveBeenCalled()
+  })
+
   it('hides if the helper stops while waiting', () => {
     const { away, hide } = setup()
     away.mouse(true)

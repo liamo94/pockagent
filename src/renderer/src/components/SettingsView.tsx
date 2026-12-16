@@ -20,7 +20,14 @@ import { useShallow } from 'zustand/react/shallow'
 import { isExtraKey } from '@shared/accounts'
 import { quickModelFor } from '@shared/command-context'
 import { shortPath } from '@shared/folders'
-import { DENSITY_NAMES, MESSAGE_FONT_NAMES, nextTextSize, type Density, type MessageFont } from '@shared/appearance'
+import {
+  CLICK_AWAY_NAMES,
+  DENSITY_NAMES,
+  MESSAGE_FONT_NAMES,
+  nextTextSize,
+  type Density,
+  type MessageFont,
+} from '@shared/appearance'
 import { COMMANDS, GLOBAL_COMMANDS, WINDOW_OPENS_NAMES } from '@shared/commands'
 import { CLIPBOARD_CHIP, CLIPBOARD_CHIP_IDS, type ClipboardChip } from '@shared/clipboard-chip'
 import { EDITOR_IDS, EDITORS, type EditorId } from '@shared/editors'
@@ -52,6 +59,7 @@ import type {
   TranscriptionLanguages,
   Theme,
   WindowOpens,
+  ClickAwayChoice,
   UsageEntry,
   BackupChoice,
 } from '@shared/types'
@@ -856,6 +864,28 @@ export function SettingsView() {
                 onValueChange={(windowOpens) => update({ windowOpens: windowOpens as WindowOpens })}
               >
                 {Object.entries(WINDOW_OPENS_NAMES).map(([id, name]) => (
+                  <DropdownMenuRadioItem key={id} value={id}>
+                    {name}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </Row>
+        <Row
+          label="When you click away"
+          hint="Into another app. Kept, it goes behind other windows. Dragging a file brings it back"
+        >
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <MenuButton>{CLICK_AWAY_NAMES[settings.clickAway]}</MenuButton>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuRadioGroup
+                value={settings.clickAway}
+                onValueChange={(clickAway) => update({ clickAway: clickAway as ClickAwayChoice })}
+              >
+                {Object.entries(CLICK_AWAY_NAMES).map(([id, name]) => (
                   <DropdownMenuRadioItem key={id} value={id}>
                     {name}
                   </DropdownMenuRadioItem>

@@ -348,6 +348,7 @@ async function start(): Promise<void> {
     () => settings.settings.windowOpens,
     () => tray.bounds(),
   )
+  chatWindow.clickAwayBy(() => settings.settings.clickAway)
 
   // Tools the model can use (Phase 9), and your answers when one asks first (9.1): fetching a
   // page (9.4), which asks per site. Mock's tool is for trying them in development; only Mock's

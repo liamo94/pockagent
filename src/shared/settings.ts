@@ -147,6 +147,12 @@ export const settingsSchema = z
      * the screen you're on, or under the menu bar icon. Clicking the icon always opens under it.
      */
     windowOpens: z.enum(['cursor', 'last', 'centre', 'tray']).default('cursor').catch('cursor'),
+    /**
+     * What clicking into another app does (Liam's list): hide the small window and leave the
+     * expanded one behind other windows, always hide, or always keep it, behind. A drag brings it
+     * back to drop on whichever it is.
+     */
+    clickAway: z.enum(['small', 'hide', 'keep']).default('small').catch('small'),
     /** Every text size, in % of the usual (12.18): ⌘+, ⌘− and ⌘0, and Settings → Appearance. */
     textSize: z.number().int().min(90).max(140).default(100).catch(100),
     /** The font messages and the composer are set in (12.18). The UI stays SF Pro; code stays SF Mono. */
@@ -312,6 +318,7 @@ export const settingsSchema = z
 export type Settings = z.output<typeof settingsSchema>
 export type Appearance = Settings['appearance']
 export type WindowOpens = Settings['windowOpens']
+export type ClickAwayChoice = Settings['clickAway']
 export type Theme = Settings['theme']
 
 /** Reads settings from anything (a parsed file, a patch merged over the current settings). */

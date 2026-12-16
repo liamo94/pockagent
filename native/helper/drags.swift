@@ -1,8 +1,9 @@
-// Clicking away keeps a drag (Liam's list, 16 December 2026): says when the mouse button goes down
-// or up, and when a drag starts anywhere on the Mac, so main can keep the window open while you
-// drag something from Finder into it. A drag writes to the drag pasteboard as it starts, whichever
-// app it's from, so its change count goes up. Checked every 30 ms while the window shows; main
-// stops it when the window hides.
+// Clicking away and dragging in (Liam's list, 16 December 2026): says when the left mouse button
+// goes down or up, and when a drag starts anywhere on the Mac, so main can keep or bring back the
+// window to drop on. A drag writes to the drag pasteboard as it starts, whichever app it's from,
+// so its change count goes up. What it carries can't be read from here (macOS keeps it for where
+// it's dropped), so any drag counts. Runs while pockagent does: every 100 ms while the button is
+// up, every 30 ms while it's down (a drag only starts with it down).
 
 import AppKit
 
@@ -14,7 +15,7 @@ enum DragWatch {
     var down = NSEvent.pressedMouseButtons & 1 != 0
     emit(["type": "mouse", "down": down])
     while true {
-      try? await Task.sleep(nanoseconds: 30_000_000)
+      try? await Task.sleep(nanoseconds: down ? 30_000_000 : 100_000_000)
       let isDown = NSEvent.pressedMouseButtons & 1 != 0
       if isDown != down {
         down = isDown

@@ -923,15 +923,27 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     It keeps 24 points clear of the screen's edges (`clamp` in `core/window/placement.ts`), so a
     cursor near one doesn't leave it flush against it. Coming back where it was keeps it exactly
     there.
-  - **Clicking away keeps a drag** (Liam's list, 16 December 2026). Clicking into another app
-    hides the window, unless that click starts a drag: then it stays (it floats above other
-    windows) until the drag ends, so a picture dragged from Finder can be dropped in. Dropped on
-    the window, it comes forward; dropped elsewhere or cancelled, it hides. While the window shows,
-    the helper's `drag-watch` reports the left mouse button and the drag pasteboard's change
-    count, every 30 ms (a drag writes to that pasteboard as it starts, from any app);
-    `core/window/click-away.ts` decides. A click hides as the button comes up, and losing focus
-    with no button down (⌘Tab) hides after 150 ms. Without the helper it hides at once, as
-    before. Files dropped anywhere in the window attach, not only on the composer.
+  - **Clicking away and dragging in** (Liam's list, 16 December 2026, Liam's choices, all as
+    recommended). The small window is a quick popover and the expanded one somewhere you work, so
+    by default clicking into another app hides the small window (and the answer view) and leaves
+    the expanded one behind other windows: it stops floating until it has focus again, and the
+    shortcut or the menu bar icon brings it forward. Settings → Appearance → When you click away
+    (`clickAway`) also offers Always hide and Keep it open (behind, in both sizes). Esc, ⌘W and
+    paste back still hide it; pinning (now also ⌥⌘P) keeps it on top of everything.
+    - **A drag brings it back.** Whether it's hidden or behind, a drag starting anywhere brings the
+      window back where it was, floating and without the keyboard, to drop on; a click away that
+      starts a drag keeps it. Dropped on the window, it comes forward with the keyboard; dropped
+      anywhere else or cancelled, it goes away again as clicking away says. Files dropped anywhere
+      in the window attach, not only on the composer. This replaces a drop on the menu bar icon,
+      which Liam's list first had.
+    - **Any drag counts.** The helper's `drag-watch` runs while pockagent does, reading the left
+      mouse button and the drag pasteboard's change count (a drag writes to it as it starts, from
+      any app) every 100 ms with the button up and every 30 ms with it down. What a drag carries
+      can't be read from another process (macOS keeps the drag pasteboard's contents for where it's
+      dropped: its types read as empty), so a text or tab drag brings the window too.
+    - `core/window/click-away.ts` decides: a click hides as the button comes up, losing focus with
+      no button down (⌘Tab) after 150 ms, and a drop is looked at 250 ms after the button comes up.
+      Without the helper it hides at once, as before.
   - **Where a shortcut opens it is a setting** (12.17, Liam's choices, all as recommended):
     Settings → Appearance → Window opens, or "Window opens: …" in ⌘K. At the cursor (the
     default, as before), Where you left it, Centred on the screen you're on, or Under the menu bar
@@ -961,8 +973,8 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     everyday use, so there's no watcher for it.
   - It floats above other windows and takes the keyboard without making pockagent the active app, like
     Spotlight. (Recent macOS won't let an app force itself to the front, so a normal window opened behind.)
-  - A pin button stops it hiding when you click elsewhere. It stays pinned until you unpin it,
-    across quitting: it's saved in `state.json` with the window sizes.
+  - A pin button (or ⌥⌘P) keeps it open and on top when you click elsewhere. It stays pinned until
+    you unpin it, across quitting: it's saved in `state.json` with the window sizes.
   - **It opens like Spotlight** (12.12, Liam's choices, all as recommended). Opening, it fades in
     while its content grows from 96% in 150 ms, easing out; hiding, it fades out while the content
     shrinks to 98% in 100 ms. Electron can't scale a window, so main fades the window itself, its
