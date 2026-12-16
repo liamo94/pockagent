@@ -434,7 +434,12 @@ fresh scorers vary by a point either way. What's left below 9 became 28 to 32, g
 Tasks 28 to 32 came from the end-of-phase review's scores: what both scorers named that no task
 covered. They're group E (Liam), in the order 30, 29, 28, 31, 32.
 
-28. **The chat's small-window details** (from the end-of-phase review). A wide table or diagram in
+28. **The chat's small-window details** (from the end-of-phase review). Done (12.28): a table's
+    text columns wrap in the small window (columns' minimum capped at 8 characters, headers
+    counting their longest word), and one still too wide fades at its edge; the jump button sits
+    at the right, clear of the text; a streaming reply ends in a blinking red caret, steady with
+    Reduce Motion; ‹ › are always in the header, dimmed with nowhere to go. As first written: A
+    wide table or diagram in
     the small window is cut mid-word at the edge, with only a thin scrollbar to say there's more:
     fade the edge, or let a table's text columns take the room. The scroll-to-bottom button sits
     on top of code and diagrams; give it a gutter, or move it clear. A streaming reply looks

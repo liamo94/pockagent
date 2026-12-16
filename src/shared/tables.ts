@@ -54,7 +54,8 @@ export const MIN_COLUMN = 16
  * A rehype plugin that gives each table cell a minimum width (`--min-ch`, in characters) from the
  * longest cell in its column, up to `MIN_COLUMN`. Without it, a table too wide for the window
  * squeezes every column to its longest word before it scrolls: a column of sentences ends up a
- * word wide and very tall, beside a URL that won't break.
+ * word wide and very tall, beside a URL that won't break. A header counts only its longest word
+ * (12.28): "Output $/M" over a column of prices wraps rather than widening it.
  */
 export function rehypeTableColumns() {
   return (tree: Root): void => {
@@ -73,7 +74,9 @@ function sizeColumns(table: Element): void {
   const widths: number[] = []
   for (const row of cells) {
     row.forEach((cell, column) => {
-      widths[column] = Math.max(widths[column] ?? 0, Math.min(textOf(cell.children).trim().length, MIN_COLUMN))
+      const text = textOf(cell.children).trim()
+      const length = cell.tagName === 'th' ? Math.max(0, ...text.split(/\s+/).map((word) => word.length)) : text.length
+      widths[column] = Math.max(widths[column] ?? 0, Math.min(length, MIN_COLUMN))
     })
   }
   for (const row of cells) {

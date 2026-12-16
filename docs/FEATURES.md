@@ -586,9 +586,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Calmer red and firmer edges** (shipped, 12.27). Red for the brand, errors and Delete; switches
   black or white when on, selection grey; fields, outlined buttons and the composer with edges of
   3:1; and the quick answer fading through when asked from an open window.
-- **The chat's small-window details** (Phase 12, 28, from the end-of-phase review). Wide tables
-  and diagrams fade at the edge rather than cut mid-word, the scroll-to-bottom button keeps off
-  the content, and a streaming reply shows that more is coming.
+- **The chat's small-window details** (shipped, 12.28). Tables' text columns wrap in the small
+  window, the jump button keeps to the right, clear of the text, and a streaming reply ends in a
+  caret.
 - **Settings with a point of view** (shipped, 12.29). Coloured page tiles and a line on each page,
   Connected first on Providers, menus in one column, skills a line each by source, and empty rows
   that say what to do.

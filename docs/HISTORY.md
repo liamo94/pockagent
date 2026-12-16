@@ -774,3 +774,6 @@ plans"`, as the funnel menu now types it) where it was cut at the space; the sto
 - **12.29 Settings with a point of view:** a coloured tile and a line on each page, Connected first
   on Providers, menus and fields in one column, skills a line each by where they come from, New
   persona… and an MCP empty row where there was nothing, and 3:1 edges on the Set… boxes. #302
+- **12.28 The chat's small-window details:** tables' text columns wrap in the small window rather
+  than being cut, the jump button sits at the right clear of the text, a streaming reply ends in a
+  red caret, and ‹ › are always in the header. #PR

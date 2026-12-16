@@ -285,14 +285,13 @@ function RunningChats() {
 }
 
 /**
- * ‹ and › (11.9): Back and Forward through the chats you've opened, once there's somewhere to go,
- * dimmed on the side with nowhere.
+ * ‹ and › (11.9): Back and Forward through the chats you've opened, dimmed on a side with nowhere
+ * to go. Always there (12.28), so the title doesn't move when there's first somewhere to go.
  */
 function HistoryArrows() {
   const { backTo, forwardTo } = useStore(useShallow(historySteps))
   const backHint = useShortcutHint('back-to-chat')
   const forwardHint = useShortcutHint('go-forward')
-  if (backTo === null && forwardTo === null) return null
   return (
     <div className="mr-1 flex shrink-0 items-center">
       <IconButton

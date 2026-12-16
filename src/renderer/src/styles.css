@@ -268,6 +268,20 @@
   & td:not([align]) {
     text-align: left;
   }
+  /* A reply still coming (12.28): a caret after its last word, in the brand's red, blinking; steady
+     with Reduce Motion. Not after a table or code, which show their own progress. */
+  &[data-streaming] > :is(p, h1, h2, h3, h4, h5, h6):last-child::after,
+  &[data-streaming] > :is(ul, ol):last-child > li:last-child::after {
+    content: '';
+    display: inline-block;
+    width: 0.45em;
+    height: 1.05em;
+    margin-left: 0.15em;
+    vertical-align: -0.15em;
+    border-radius: 1px;
+    background: var(--brand);
+    animation: caret-blink 1s steps(1) infinite;
+  }
   & th {
     @apply bg-muted/60 font-medium;
   }
@@ -291,6 +305,18 @@
  * empty space. Only in a pane wider than the small window, only in a reply's own text (not in a
  * list, a thought or your message), and not in replies side by side.
  */
+/*
+ * In the small window (12.28) a column's minimum is capped at 8 characters and the cells are a
+ * little tighter, so a table of six columns fits before it scrolls: its text columns wrap rather
+ * than being cut at the edge.
+ */
+@container chat (width < 34rem) {
+  .markdown :is(th, td) {
+    min-width: calc(min(var(--min-ch, 6), 8) * 1ch + 0.8rem);
+    padding-inline: 0.4rem;
+  }
+}
+
 @container chat (min-width: 34rem) {
   [data-parts] > .markdown > .wide:not([data-compare] *) {
     --wide: max(100%, min(var(--container-wide), 100cqw - 2rem));
@@ -446,6 +472,17 @@
  * colour sweeping across it, so it never drops below the muted colour's contrast. With Reduce
  * Motion it pulses gently in place instead.
  */
+@keyframes caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .markdown[data-streaming] *::after {
+    animation: none !important;
+  }
+}
+
 @keyframes shimmer {
   from {
     background-position: 100% 0;

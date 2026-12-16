@@ -976,7 +976,7 @@ function Blocks({ text, streaming }: { text: string; streaming: boolean }) {
   const [blocks] = useState(() => new MarkdownBlocks())
   if (crossesBlocks(text)) {
     return (
-      <div data-find className="markdown selectable">
+      <div data-find data-streaming={streaming || undefined} className="markdown selectable">
         <Block text={text} streaming={streaming} />
       </div>
     )
@@ -986,7 +986,7 @@ function Blocks({ text, streaming }: { text: string; streaming: boolean }) {
   // Once its closing fence is in, it's finished: render it as one, and what's after it on its own.
   const code = streaming ? streamingCode(last) : null
   return (
-    <div data-find className="markdown selectable">
+    <div data-find data-streaming={streaming || undefined} className="markdown selectable">
       {done.map((block, i) => (
         <Block key={i} text={block} streaming={false} />
       ))}

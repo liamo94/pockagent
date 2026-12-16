@@ -3992,6 +3992,21 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **A toast keeps clear of the reply:** while one shows above the composer, the message list
     leaves 64px more under the last reply and, if you're at the bottom, glides it up (at once with
     Reduce Motion). The Undo button was already our 28px small button (Review 4).
+- **The chat's small-window details** (12.28, Liam's choices, all as recommended; from the
+  end-of-phase review).
+  - **Tables fit before they scroll:** in the small window (the chat's container under 34rem) a
+    column's minimum is capped at 8 characters and cells are a little tighter, and a header counts
+    only its longest word (`rehypeTableColumns`), so "Output $/M" wraps over its prices. The
+    seed's six-column table fits a 440pt window with its text columns wrapped, where it cut
+    "Quick ans" at the edge; a wider one still scrolls, its edge fading (12.11).
+  - **The jump button** sits at the bottom right, on the fade above the composer, out of the
+    reading column, where centred it covered code and diagrams.
+  - **A caret while it streams:** the brand's red, after the last word of a paragraph, heading or
+    list item, blinking once a second (steps, not a fade); steady with Reduce Motion; not after a
+    table or code, which show their own progress (`.markdown[data-streaming]`).
+  - **‹ › always shown,** dimmed with nowhere to go, so the title doesn't move the first time
+    there's somewhere to go back to: the end-of-phase review read it as light and dark differing,
+    but it was history, not the theme.
 - **Settings with a point of view** (12.29, Liam's choices, all as recommended; from the
   end-of-phase review, where every Settings page scored 6 for Cool).
   - **A tile and a line per page,** as System Settings does: each page's icon on a coloured tile in

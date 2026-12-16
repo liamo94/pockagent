@@ -84,4 +84,11 @@ describe('rehypeTableColumns', () => {
       ['--min-ch: 3', `--min-ch: ${MIN_COLUMN}`],
     ])
   })
+
+  it('counts only a header’s longest word, so it wraps over a narrow column (12.28)', () => {
+    const rows = [row('th', ['Output $/M']), row('td', ['15.00'])]
+    const tree: Root = { type: 'root', children: [element('table', [element('tbody', rows)])] }
+    rehypeTableColumns()(tree)
+    expect((rows[1]!.children as Element[])[0]!.properties.style).toBe('--min-ch: 6')
+  })
 })
