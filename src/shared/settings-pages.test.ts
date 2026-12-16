@@ -15,6 +15,6 @@ describe('Settings pages (12.20)', () => {
     expect(pageToShow('Vault')).toBe('projects')
     const sections = SETTINGS_PAGES.flatMap((p) => p.sections)
     expect(new Set(sections).size).toBe(sections.length)
-    expect(sections).toHaveLength(22)
+    expect(sections).toHaveLength(23)
   })
 })

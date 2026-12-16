@@ -1,6 +1,7 @@
 import {
   AudioLinesIcon,
   ChartColumnIcon,
+  ChevronDownIcon,
   FolderKanbanIcon,
   KeyboardIcon,
   KeyRoundIcon,
@@ -99,7 +100,7 @@ import { ModelRow } from './ModelPicker'
 import { PromptModel, SavedPrompts } from './SavedPrompts'
 import { exportEverything, pickImport, restoreBackup } from '@/lib/data'
 import { MemorySettings } from './Memory'
-import { Personas, ThinkingChoice } from './Personas'
+import { newPersona, Personas, ThinkingChoice } from './Personas'
 import { Projects } from './Projects'
 import { TagsSettings } from './TagsSettings'
 import { VaultSettings } from './VaultSettings'
@@ -109,7 +110,7 @@ import { DictationSettings } from './DictationSettings'
 import { MenuButton } from './MenuButton'
 import { ReaderSettings } from './ReaderSettings'
 import { Segmented } from './Segmented'
-import { ConfirmButton, Row, Section } from './SettingsParts'
+import { ConfirmButton, ConnectedBadge, Row, Section } from './SettingsParts'
 import { ShortcutRecorder } from './ShortcutRecorder'
 import { SpendingLimitRow } from './SpendingLimitRow'
 import { ProviderLogo } from './ProviderLogo'
@@ -509,7 +510,8 @@ export function SettingsView() {
 
   return (
     <SettingsPages>
-      <Section title="Providers">
+      {/* What's connected first, each marked so; then every way to add one (12.29). */}
+      <Section title="Providers" heading="Connected">
         {withKeys.map((p) =>
           p.auth === 'local' ? (
             <LocalProviderRow key={p.id} provider={p} />
@@ -520,6 +522,7 @@ export function SettingsView() {
               key={p.id}
               label={p.name}
               icon={<ProviderLogo logo={p.logo} className="size-4" />}
+              badge={<ConnectedBadge />}
               hint={`${p.status} · ${p.models.length} models`}
             >
               <ConfirmButton
@@ -530,7 +533,9 @@ export function SettingsView() {
             </Row>
           ),
         )}
-        {/* The main way to add Anthropic, OpenAI or Gemini, so just under what's connected (12.20). */}
+      </Section>
+      <Section title="Add a provider">
+        {/* The main way to add Anthropic, OpenAI or Gemini, so first (12.20). */}
         {keyKinds.length > 0 &&
           (adding || withKeys.length === 0 ? (
             <div className="px-3.5 py-3">
@@ -563,22 +568,27 @@ export function SettingsView() {
             </Row>
           ),
         )}
+        {/* What each says sits under its name, past the logo, as in the other rows (12.29). */}
         {cliToConnect.map((p) => (
           <div key={p.id} className="px-3.5 py-3">
-            <p className="mb-1 flex items-center gap-2.5 font-medium">
+            <p className="mb-1 flex items-center gap-2.5">
               <ProviderLogo logo={p.logo} className="size-4" />
               {p.name}
             </p>
-            <ConnectCliProvider provider={p} />
+            <div className="pl-6.5">
+              <ConnectCliProvider provider={p} />
+            </div>
           </div>
         ))}
         {localToConnect.map((p) => (
           <div key={p.id} className="px-3.5 py-3">
-            <p className="mb-1 flex items-center gap-2.5 font-medium">
+            <p className="mb-1 flex items-center gap-2.5">
               <ProviderLogo logo={p.logo} className="size-4" />
               {p.name}
             </p>
-            <ConnectLocalProvider provider={p} />
+            <div className="pl-6.5">
+              <ConnectLocalProvider provider={p} />
+            </div>
           </div>
         ))}
       </Section>
@@ -610,26 +620,31 @@ export function SettingsView() {
           </DropdownMenu>
         </Row>
         <Row label="Persona" hint="New chats start with its system prompt, model and thinking">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <MenuButton disabled={personas.length === 0}>
-                {findPersona(personas, settings.newChatPersona)?.name ?? 'None'}
-              </MenuButton>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="max-h-[50vh] overflow-y-auto">
-              <DropdownMenuRadioGroup
-                value={findPersona(personas, settings.newChatPersona)?.id ?? ''}
-                onValueChange={(id) => update({ newChatPersona: id || null })}
-              >
-                <DropdownMenuRadioItem value="">None</DropdownMenuRadioItem>
-                {personas.map((p) => (
-                  <DropdownMenuRadioItem key={p.id} value={p.id}>
-                    {p.name}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {/* None yet: a way to make one, not a greyed-out menu (12.29). */}
+          {personas.length === 0 ? (
+            <Button size="md" variant="outline" onClick={newPersona}>
+              <PlusIcon /> New persona…
+            </Button>
+          ) : (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <MenuButton>{findPersona(personas, settings.newChatPersona)?.name ?? 'None'}</MenuButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="max-h-[50vh] overflow-y-auto">
+                <DropdownMenuRadioGroup
+                  value={findPersona(personas, settings.newChatPersona)?.id ?? ''}
+                  onValueChange={(id) => update({ newChatPersona: id || null })}
+                >
+                  <DropdownMenuRadioItem value="">None</DropdownMenuRadioItem>
+                  {personas.map((p) => (
+                    <DropdownMenuRadioItem key={p.id} value={p.id}>
+                      {p.name}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </Row>
         <Row label="Thinking" hint="New chats start with this, for models that can think">
           <DropdownMenu>
@@ -1029,6 +1044,28 @@ const PAGE_ICONS: Record<SettingsPageId, ReactNode> = {
 }
 
 /**
+ * The pages about models, pockagent's own business, in its red; the app's housekeeping in grey
+ * (12.29), as System Settings colours its pages' tiles.
+ */
+const BRAND_PAGES: SettingsPageId[] = ['providers', 'chat', 'tools', 'audio']
+
+/** A page's icon on a coloured tile (12.29): small in the list, larger at the top of the page. */
+function PageTile({ id, large = false }: { id: SettingsPageId; large?: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'flex shrink-0 items-center justify-center text-white [&_svg]:text-white',
+        BRAND_PAGES.includes(id) ? 'bg-brand' : 'bg-zinc-500 dark:bg-zinc-600',
+        large ? 'size-9 rounded-lg [&_svg]:size-5' : 'size-5 rounded-[5px] [&_svg]:size-3.5',
+      )}
+    >
+      {PAGE_ICONS[id]}
+    </span>
+  )
+}
+
+/**
  * Settings' frame (12.20): one page at a time, like System Settings. In the expanded window the
  * pages are listed on the left, ↑ and ↓ moving between them; in the small window a menu at the top
  * picks one. Each page starts at its top.
@@ -1053,7 +1090,8 @@ function SettingsPages({ children }: { children: ReactNode }) {
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-settings-page="${next.id}"]`)?.focus())
   }
   return (
-    <div className="flex min-h-0 flex-1">
+    // min-w-0: a skill's one line (12.29) mustn't widen the page past the window.
+    <div className="flex min-h-0 min-w-0 flex-1">
       {expanded && (
         <nav aria-label="Settings pages" className="flex w-48 shrink-0 flex-col gap-0.5 border-r p-2" onKeyDown={step}>
           {SETTINGS_PAGES.map((p) => (
@@ -1065,11 +1103,11 @@ function SettingsPages({ children }: { children: ReactNode }) {
               tabIndex={p.id === page ? 0 : -1}
               onClick={() => setPage(p.id)}
               className={cn(
-                'flex items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-muted active:bg-pressed compact:py-1 [&_svg]:size-4 [&_svg]:text-muted-foreground',
+                'flex items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-muted active:bg-pressed compact:py-1',
                 p.id === page && 'bg-accent text-accent-foreground hover:bg-accent',
               )}
             >
-              {PAGE_ICONS[p.id]}
+              <PageTile id={p.id} />
               {p.title}
             </button>
           ))}
@@ -1077,32 +1115,43 @@ function SettingsPages({ children }: { children: ReactNode }) {
       )}
       {/* Relative, so a row's hidden VoiceOver line (sr-only, absolute) is placed in here and not
           against the window, which made the whole window scroll on Privacy. */}
-      <div ref={scroller} className="relative flex-1 overflow-y-auto">
+      <div ref={scroller} className="relative min-w-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-xl flex-col gap-6 p-4">
-          {!expanded && (
-            <div className="flex items-center gap-2">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <MenuButton aria-label={`Settings page: ${current.title}`}>
-                    <span className="flex items-center gap-1.5 [&_svg]:size-3.5">
-                      {PAGE_ICONS[page]}
-                      {current.title}
-                    </span>
-                  </MenuButton>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuRadioGroup value={page} onValueChange={(next) => setPage(next as SettingsPageId)}>
-                    {SETTINGS_PAGES.map((p) => (
-                      <DropdownMenuRadioItem key={p.id} value={p.id}>
-                        {p.title}
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
+          {/* The page's tile, title and what's on it (12.29). In the small window the title is also
+              the menu of pages, so it isn't said twice. */}
+          <header className="flex items-center gap-3">
+            <PageTile id={page} large />
+            <div className="min-w-0">
+              <h1 className="text-lg leading-tight font-semibold">
+                {expanded ? (
+                  current.title
+                ) : (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        aria-label={`Settings page: ${current.title}`}
+                        className="-mx-1 inline-flex items-center gap-1 rounded-md px-1 hover:bg-muted active:bg-pressed"
+                      >
+                        {current.title}
+                        <ChevronDownIcon className="size-4 text-muted-foreground" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start">
+                      <DropdownMenuRadioGroup value={page} onValueChange={(next) => setPage(next as SettingsPageId)}>
+                        {SETTINGS_PAGES.map((p) => (
+                          <DropdownMenuRadioItem key={p.id} value={p.id}>
+                            {p.title}
+                          </DropdownMenuRadioItem>
+                        ))}
+                      </DropdownMenuRadioGroup>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+              </h1>
+              <p className="text-xs text-muted-foreground">{current.about}</p>
             </div>
-          )}
-          <h1 className="text-lg font-semibold">{current.title}</h1>
+          </header>
           {children}
         </div>
       </div>

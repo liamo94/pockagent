@@ -589,9 +589,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **The chat's small-window details** (Phase 12, 28, from the end-of-phase review). Wide tables
   and diagrams fade at the edge rather than cut mid-word, the scroll-to-bottom button keeps off
   the content, and a streaming reply shows that more is coming.
-- **Settings with a point of view** (Phase 12, 29, from the end-of-phase review). A connected
-  badge on Providers, a title on every page, menus of one width, empty states for personas and MCP
-  servers, and skills you can scan.
+- **Settings with a point of view** (shipped, 12.29). Coloured page tiles and a line on each page,
+  Connected first on Providers, menus in one column, skills a line each by source, and empty rows
+  that say what to do.
 - **One way to look at what happened** (shipped, 12.30). The tool log is a list beside the picked
   run, as the inspector is; a run says who let it run in words; both name a deleted chat by its
   title; and the usage chart's bars pass 3:1, with tokens as its headline when nothing is priced.

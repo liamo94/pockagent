@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { api } from '@/lib/api'
 import { FieldError } from './ErrorBox'
-import { ConfirmButton, Row } from './SettingsParts'
+import { ConfirmButton, ConnectedBadge, Row } from './SettingsParts'
 import { ProviderLogo } from './ProviderLogo'
 
 /**
@@ -84,6 +84,7 @@ export function LocalProviderRow({ provider }: { provider: LocalProviderInfo }) 
     <Row
       label={provider.name}
       icon={<ProviderLogo logo={provider.logo} className="size-4" />}
+      badge={!down && !problem && <ConnectedBadge />}
       hint={[`${provider.status} · ${provider.models.length} models on this Mac`, !starting && problem]
         .filter(Boolean)
         .join('. ')}

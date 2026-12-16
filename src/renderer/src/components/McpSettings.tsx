@@ -64,6 +64,13 @@ export function McpSettings({ settings, update }: { settings: Settings; update: 
         />
       )}
       {editing === 'new' && <ServerForm onDone={() => setEditing(null)} />}
+      {/* None yet: what one is, with an example, as the other sections' empty rows say (12.29). */}
+      {servers && servers.length === 0 && editing === null && (
+        <Row
+          label="No servers yet"
+          hint="A server adds tools, like GitHub’s for your repositories or a database’s for its tables. Add server takes its command or web address"
+        />
+      )}
       {(servers ?? [])
         .filter((server) => !server.claudeCode && !server.plugin)
         .map((server) =>

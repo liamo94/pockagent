@@ -440,7 +440,12 @@ covered. They're group E (Liam), in the order 30, 29, 28, 31, 32.
     on top of code and diagrams; give it a gutter, or move it clear. A streaming reply looks
     finished apart from the Stop button; show a caret or shimmer at its end. The empty chat's
     header has back and forward arrows in one theme and not the other.
-29. **Settings with a point of view** (from the end-of-phase review). Every page is rows of label,
+29. **Settings with a point of view** (from the end-of-phase review). Done (12.29): each page has
+    a coloured tile (red for the model pages, grey for the rest) in the list and at its top, with
+    a line on what's there; Providers puts what's connected first, marked Connected; menus and
+    fields line up as a column; Skills are grouped by source, a line each; Persona offers New
+    persona… when there's none; MCP servers says what one is when there's none; the Set… boxes
+    have 3:1 edges. As first written: Every page is rows of label,
     hint and control: correct, but Cool is 6 on all four Settings pages. Providers says which is
     connected only as grey "Ready"; give it a badge and line up its two text edges. Chat and
     Shortcuts have no page title where the others do. Menus change width row by row; Persona
