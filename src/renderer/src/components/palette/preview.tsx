@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { FolderIcon } from 'lucide-react'
 import { chatPlace } from '@shared/chat-filter'
+import { folderName, shortPath } from '@shared/folders'
 import { messageText } from '@shared/message-parts'
 import { formatPrice } from '@shared/pricing'
 import { thinkingName } from '@shared/reasoning'
@@ -32,6 +34,8 @@ export function Preview({ value }: { value: string }) {
       <PersonaPreview id={id} />
     ) : kind === 'command' ? (
       <CommandPreview id={id} />
+    ) : kind === 'folder' || kind === 'folder-into' || kind === 'folder-here' ? (
+      <FolderPreview path={id} />
     ) : null
   return (
     <aside
@@ -214,3 +218,44 @@ function PersonaPreview({ id }: { id: string }) {
     </>
   )
 }
+
+/** What's in a folder in Link folder… (Liam's list), as Finder's next column would show it. */
+function FolderPreview({ path }: { path: string }) {
+  const home = useStore((s) => s.home)
+  const [inside, setInside] = useState<{ path: string; folders: string[] } | null>(null)
+  useEffect(() => {
+    let current = true
+    void api.folders.browse(path, null).then(
+      (found) => current && setInside(found ? { path, folders: found.folders.filter((n) => !n.startsWith('.')) } : null),
+      () => current && setInside(null),
+    )
+    return () => {
+      current = false
+    }
+  }, [path])
+  if (inside?.path !== path) return null
+  const shown = inside.folders.slice(0, PREVIEW_FOLDERS)
+  return (
+    <>
+      <Title about={shortPath(path, home)}>{folderName(path)}</Title>
+      {shown.length === 0 ? (
+        <div className="text-muted-foreground">No folders inside.</div>
+      ) : (
+        <ul className="space-y-1">
+          {shown.map((name) => (
+            <li key={name} className="flex items-center gap-1.5 truncate">
+              <FolderIcon className="size-3 shrink-0 text-muted-foreground" />
+              {name}
+            </li>
+          ))}
+          {inside.folders.length > shown.length && (
+            <li className="text-muted-foreground">and {inside.folders.length - shown.length} more</li>
+          )}
+        </ul>
+      )}
+    </>
+  )
+}
+
+/** How many folders the preview lists. */
+const PREVIEW_FOLDERS = 14

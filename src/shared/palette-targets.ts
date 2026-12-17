@@ -59,6 +59,12 @@ export function enterLabel(value: string | null | undefined, page: string | null
       return page === null || page === 'model' ? 'Switch model' : 'Choose'
     case 'prompt':
       return 'Run prompt'
+    // Link folder…'s browser (Liam's list): ↩ goes into a folder; a recent one, or the one you're in, links.
+    case 'folder-into':
+      return 'Open'
+    case 'folder':
+    case 'folder-here':
+      return 'Link'
     case 'handoff':
       return 'Continue there'
     // A tool group in Tools in this chat or Tools for this model (12.22).

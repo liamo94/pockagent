@@ -1651,6 +1651,21 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     `/opt/x`, or relative to the chat's folder (`apps/item`, `../mangle`), or your home folder
     without one. It has "Choose a folder…" (macOS's dialog) and Unlink. Once linked, ⌘K says
     "Folder: pockagent", and Unlink folder is a command of its own.
+  - **Link folder… is a folder browser** (Liam's list, 17 December 2026, Liam's choices, all as
+    recommended, after T3 Code's): Liam didn't like the page, two lines a folder and most of them
+    T3 Code's worktrees, and a typed path that only offered itself. Now the search holds a path,
+    `~/` for a new chat or the linked folder's parent (so a folder beside it is a key away), and
+    lists the folders in it (`folders.browse`, `listFolders`), picked by what's typed after the
+    last `/` (`browsePath`). ↩ goes into one, ⌘↩ links it, ⌫ at a `/` goes up (`folderAbove`;
+    from `~/` to the folder home is in), and "Link this folder" first links the one you're in.
+    Hidden folders show only once you type a `.`. Recent comes first before you type: five, one
+    line each with the folder above in grey, leaving out any in a hidden folder (`inHiddenFolder`:
+    `~/.t3/worktrees`, `~/.claude`), which the `@` menu and links still use. Without a path,
+    typing searches them, as before. Choose in Finder… stays, and Unlink and the project's rows
+    show before you type. The footer says Open ↩ and Link ⌘↩ on a folder, and in the expanded
+    window the preview lists what's in the highlighted folder, as Finder's next column would.
+    The page waits for its first answers before showing rows, so ↩ starts on the first recent
+    folder rather than on Choose in Finder….
   - **Recent folders** are the folders your chats are linked to, plus the ones Claude Code and
     Codex have worked in: each session file under `~/.claude/projects` and
     `~/.codex/sessions` records its `cwd`, read from its first 64 KB on this Mac only (the newest
@@ -1757,6 +1772,15 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     status tracker stamps a busy status with `since` as a chat becomes busy and keeps it through
     summarising, retries and waiting for you (`formatClock` in `shared/format.ts`, `RunningTime`),
     ready for "Longer `!` commands" (Ongoing) to use too.
+- **The empty chat stays put** (Liam's list: closing the app's chip pushed the greeting down). It
+  was centred in the room above the composer, so anything that changed the composer's height (the
+  chip of the app you came from, attachments, a long draft) moved it by half as much. In an empty
+  chat the composer now lies over the bottom of the window, out of the layout (`ChatView`), and
+  the greeting keeps room for one of its usual height (`USUAL_COMPOSER`, about 84 px), so nothing
+  the composer holds can move it; with messages, the composer takes its room as before. A first
+  try moved the greeting by the composer's measured height (`--composer-height`): it still jumped
+  17 px for two frames, as the measurement comes a frame late, and settled 2 px off (Liam: "still
+  happens"); measured frame by frame, the greeting now doesn't move at all.
 - **Every `title` is the app's own tooltip** (Liam's list: "it's unclear what this icon is", the
   composer's globe). macOS shows a `title` late or not at all in pockagent's floating window, so
   237 of them across the app (icon buttons, chips, truncated names) said nothing when you
