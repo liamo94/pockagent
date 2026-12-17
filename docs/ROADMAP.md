@@ -85,7 +85,9 @@ below are Liam's.
 From the review of how pockagent works with Claude Code and Codex, against what they and T3 Code
 offer (Liam: "lets tackle these now"). In this order, each its own PR, stacked; questions and
 tools that outlive the reply went first, then what it's doing as it goes, talking to it while it
-works, a mode for each chat, and a worktree for each chat (HISTORY.md). Concept page for each: harnesses.
+works, a mode for each chat, a worktree for each chat, Commit, Push and Open a pull request, and
+reviewing the whole reply's diff, and Claude Code's own / commands (HISTORY.md). What's left is
+below. Concept page for each: harnesses.
 
 - **The mode in ⌘K and on the keyboard** (from the mode chip). The chip by the hammer is the only
   way to change a chat's mode. Add "Mode: Plan" and the rest to ⌘K, and a key that steps through
@@ -94,13 +96,18 @@ works, a mode for each chat, and a worktree for each chat (HISTORY.md). Concept 
   code still read the folder, not the worktree; a new chat can't ask for one before its first
   message; erasing a chat leaves its worktree. Point them at the worktree, offer it on the new
   chat's chip, and remove a clean one when its chat is erased (asking when it has changes).
-- **Commit, push and open a pull request.** From the Changed row: a commit message written from the
-  reply's changes, Commit, Push, and Open a pull request (`gh`), each asking first.
-- **The whole reply's diff, and comments on it.** One diff for everything a reply changed, file by
-  file, where a comment on a line goes back to the agent as your next message.
-- **Their own / commands.** Claude Code's commands (yours in `~/.claude/commands`, the folder's in
-  `.claude/commands`) and its built-in ones (`/compact`, `/review`, `/init`) in the / menu of a
-  chat working in a folder, sent to it as typed.
+- **Undo after a commit** (from Commit on the Changed row). Undo puts the files back in the working
+  tree, but a reply already committed keeps its commit, so the undo shows as a new change. Offer a
+  revert commit instead once its files are committed, and say so.
+- **Codex's / commands** (from Claude Code's own / commands). Codex's aren't offered: its
+  app-server has no list of them. Watch for one.
+- **The question card's keys** (from the review). Its options are radio buttons and check boxes
+  for a screen reader, but ↑ and ↓ don't move between them as they do in a radio group: each is
+  its own Tab stop. Move with the arrows, one Tab stop per question.
+- **Full access for Codex's own rules** (from the review). Claude Code still asks in Full access
+  when one of your ask rules or its safety checks says so. Codex gets `approvalPolicy: never`, so
+  its own rules that would ask (`prompt` in its exec policy) can't: check what it does with them
+  and, if it runs them, say so in the mode's line.
 
 ## Ongoing: accessibility
 

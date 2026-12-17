@@ -11,7 +11,7 @@ import { openCodex, type CodexConnection } from './app-server'
 import { CodexModel, codexModelInfo, type CodexEvent, type RunCodex } from './model'
 import { codexItemCall, unwrapCommand } from './tools'
 import { codexTrusts, folderInstructions, repoRootOf } from '../trust'
-import { editableIn, type HarnessWeb, type HarnessWork } from '../work'
+import { editableIn, worktreeNote, type HarnessWeb, type HarnessWork } from '../work'
 
 /**
  * Codex (9.13): chat with your ChatGPT plan through the `codex` app you've installed and signed in
@@ -208,6 +208,7 @@ export function threadSettings(
     system,
     trusted ? '' : folderInstructions(work.folder, 'AGENTS.md'),
     work.mode === 'plan' ? PLAN_NOTE : '',
+    worktreeNote(work),
   ].filter(Boolean)
   return {
     cwd: work.folder,

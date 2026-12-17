@@ -5,6 +5,9 @@ import { app } from 'electron'
 import { chatAsMarkdown, writeMarkdownFiles } from '@core/chats/export'
 import { chatsOn, moveChats } from '@core/chats/move-chats'
 import type { ApiGroups } from '@shared/api'
+import { listCommands, type ClaudeCodeConnection } from '@core/ai/harness/claude-code/cli'
+import { providerKind } from '@shared/accounts'
+import type { HarnessCommand } from '@shared/types'
 import { readFilter } from '@shared/chat-filter'
 import { readChatPart } from '@shared/markdown'
 import { tagName } from '@shared/tags'
@@ -37,6 +40,13 @@ function checkedTag(typed: string): string {
   if (!name) throw new Error('A tag needs a name.')
   return name
 }
+
+/**
+ * Claude Code's commands by login and folder, for a few minutes: listing them starts `claude`, which
+ * takes a second, and the `/` menu asks each time it opens.
+ */
+const commandLists = new Map<string, { at: number; list: HarnessCommand[] }>()
+const COMMANDS_KEPT = 5 * 60_000
 
 export const chatsApi = ({
   store,
@@ -137,6 +147,17 @@ export const chatsApi = ({
   },
   setHarnessMode: async (chatId, harnessMode) => {
     await store.updateChat(chatId, { harnessMode })
+  },
+  harnessCommands: async (model, folder) => {
+    if (providerKind(model.providerId) !== 'claude-code') return []
+    const connection = state.connection<ClaudeCodeConnection>(model.providerId)
+    if (!connection) return []
+    const key = `${model.providerId}\n${folder}`
+    const known = commandLists.get(key)
+    if (known && Date.now() - known.at < COMMANDS_KEPT) return known.list
+    const list = await listCommands(connection, folder).catch(() => [])
+    commandLists.set(key, { at: Date.now(), list })
+    return list
   },
   setOwnWorktree: async (chatId, on, force) => {
     const chat = await store.getChat(chatId)

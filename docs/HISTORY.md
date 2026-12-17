@@ -973,21 +973,49 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   Before, Allow sent the question back unanswered ("The user did not answer the questions"). Its
   plan (ExitPlanMode) gets a card with Go ahead and Keep planning. Claude Code's tools that need its
   session to last past the reply (ScheduleWakeup, Cron*, Monitor, worktrees…) are off, and it's
-  told background commands stop when the reply ends.
+  told background commands stop when the reply ends. #329
 - **What it's doing, as it goes:** Codex's plan (`turn/plan/updated`) and Claude Code's to-do list
   (TodoWrite, which it gives only older models) show as one checklist in the reply, its latest
-  state, and a Codex command's output shows as it prints, its last 4,000 characters.
+  state, and a Codex command's output shows as it prints, its last 4,000 characters. #330
 - **Talk to it while it works:** a message sent while Claude Code or Codex works in a folder goes
   into the running task, as in their terminals (Claude Code's streamed input with `priority:
   'next'`, Codex's `turn/steer`), and shows in the reply where it went in. Before, it waited for the
-  reply to end.
+  reply to end. #331
 - **A mode for each chat:** a chip by the hammer picks Ask, Edits, Plan or Full access while Claude
   Code or Codex works in the folder; Default follows Settings → Tools. Plan only reads and plans:
   Claude Code's plan mode with its plan on a card (Go ahead puts the chat back to Default), and
   Codex's read-only sandbox, with a Go ahead chip when its reply ends. Full access asks nothing
-  but questions and plans, and runs Codex outside its sandbox.
+  but questions and plans, and runs Codex outside its sandbox. #332
 - **A worktree for each chat:** "Its own worktree" in the mode menu makes, on the chat's next working
   reply, a git worktree of its folder's repo on a branch of its own (`pockagent/<id>`), in
   pockagent's data folder, and Claude Code or Codex works there, trusted as the folder is. Two
   chats in one repo no longer see each other's edits, or take them with Undo. Off removes it,
-  refusing while it has changes unless you say Remove anyway; the branch stays.
+  refusing while it has changes unless you say Remove anyway; the branch stays. #333
+- **Commit, push and open a pull request:** Commit on a reply's Changed row (in a git repo) shows its
+  branch, a commit message a small model wrote from the reply's diff and what you asked, and
+  Commit (only the reply's files), Push, and Open a pull request (`gh`, pushing first, into the
+  remote's default branch). #334
+- **Review the whole reply's diff:** Review on a reply's Changed row shows every file's changes in one
+  view with line numbers; + on a line adds a comment, and "Add 2 comments to your message" puts them
+  in the composer, each with where it is (`src/a.ts:12`, or a removed line) and the line itself.
+  The Changed row's buttons fit on one line in the small window (Review, Commit, Undo). #335
+- **Claude Code's own / commands:** in a chat Claude Code works in, the / menu lists its commands for
+  the folder, from Claude Code itself (`supportedCommands`): its built-in prompts (`/init`,
+  `/code-review`, `/security-review`…) and yours and the folder's, marked Claude Code. Its terminal's
+  own (`/compact`, `/model`, `/config`…) are left out. They go as typed and Claude Code runs them.
+  #336
+- **Review of working in a folder:** a question or plan always asks, whatever an older "Allow in
+  this chat" covered (it sent the question back unanswered, or went ahead with an unread plan);
+  what you write in the composer while one waits answers it; a Codex secret answer is kept as dots;
+  the agreed plan and the questions stay readable in their rows. Full access still asks about your
+  ask rules and Claude Code's safety checks (a write to its own settings). Turning a chat's
+  worktree off and on again gets its branch back, and one that can't be made fails the reply
+  instead of quietly working in the folder. Commit takes files with a space in their name, and
+  asks for a message only when there's something to commit. A `/command` runs in a new session
+  too, with the chat so far beside it, and Claude Code's skills aren't listed twice in the / menu.
+  Liam's answers: Full access keeps asking about ask rules and safety checks; on `main` there's
+  no Push, and Open a pull request moves its new commits to a branch first; a fork of a chat in
+  its own worktree gets one too, with the same files; a reply from a removed worktree says so,
+  without Undo or Commit, and Review still reads it. Claude Code and Codex are told when they work
+  in a chat's own worktree, on which branch, and that the switch is in the mode menu.
+  **Working in a folder done**; what's left of it is on ROADMAP. #337
