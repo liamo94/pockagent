@@ -141,7 +141,10 @@ describe.skipIf(!path)('Claude Code', () => {
     const work = scratch('claude-edits')
     const calls = (): Parameters<typeof serve>[0] => [
       anthropicToolCall('toolu_edit', 'Write', { file_path: join(work, 'notes.md'), content: 'Hi' }),
-      anthropicToolCall('toolu_own', 'Write', { file_path: join(work, '.claude', 'settings.local.json'), content: '{}' }),
+      anthropicToolCall('toolu_own', 'Write', {
+        file_path: join(work, '.claude', 'settings.local.json'),
+        content: '{}',
+      }),
       anthropicToolCall('toolu_run', 'Bash', { command: 'touch ran.txt', description: 'Make a file' }),
       anthropicText('Done.'),
     ]
