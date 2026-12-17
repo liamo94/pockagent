@@ -13,6 +13,7 @@ import type { McpSetup } from '@core/ai/mcp/setup'
 import type { ClaudeCodeServers } from '@core/ai/mcp/claude-code'
 import type { SkillLibrary } from '@core/ai/skills/library'
 import type { Snapshots } from '@core/ai/harness/snapshot'
+import type { Worktrees } from '@core/folders/worktrees'
 import type { PluginLibrary } from '@core/ai/plugins/library'
 import type { ToolRegistry } from '@core/ai/tools/tool'
 import type { PictureReader } from '@core/ai/context/office-pictures'
@@ -72,6 +73,8 @@ export interface AppContext {
   plugins: PluginLibrary
   /** Snapshots of folders Claude Code works in, for what it changed and Undo (9.16). */
   snapshots: Snapshots
+  /** Chats' own worktrees (core/folders/worktrees.ts), in the data folder. */
+  worktrees: Worktrees
   /** Word's and PowerPoint's pictures, ready to send (8.10), for What the model reads too. */
   pictures: PictureReader
   settings: SettingsStore

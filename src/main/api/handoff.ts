@@ -27,7 +27,7 @@ const GHOSTTY = 'com.mitchellh.ghostty'
 const handles = (scheme: string): boolean => !!app.getApplicationNameForProtocol(`${scheme}://`)
 
 /** Where your login shell finds `name`, or null. Apps opened from Finder don't get your PATH. */
-async function findCommand(name: string): Promise<string | null> {
+export async function findCommand(name: string): Promise<string | null> {
   try {
     const { stdout } = await run(process.env.SHELL || '/bin/zsh', ['-ilc', `command -v ${name}`], { timeout: 5000 })
     return stdout.trim().split('\n').pop()?.trim() || null

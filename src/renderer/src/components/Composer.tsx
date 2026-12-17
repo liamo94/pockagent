@@ -29,6 +29,7 @@ import {
   TerminalIcon,
   TextSelectIcon,
   XIcon,
+  ListChecksIcon,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { startInBackground } from '@/lib/ask'
@@ -51,7 +52,8 @@ import { pdfPageLimit, pdfsGoing } from '@shared/pdf'
 import { pluginCommands, slashItems, slashQuery, type SlashCommand, type SlashItem } from '@shared/slash-commands'
 import { searchOver } from '@shared/retrieval'
 import { composerCount, estimateDraft } from '@shared/token-estimate'
-import type { ChatLink, PdfInfo } from '@shared/types'
+import type { ChatLink, HarnessCommand, PdfInfo, ToolAnswer, ToolPart } from '@shared/types'
+import { questionsOf } from '@shared/questions'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -81,6 +83,8 @@ import { MentionMenu, mentionOptionId, useMentionMenu } from './MentionMenu'
 import { replaceSelection, runCommand, useShortcutHint } from '@/lib/commands'
 import { maskDraft, secretsIn, sendSignature, useSecretsStop } from '@/lib/secrets'
 import { formatShortcut, modelName, sameModel } from '@/lib/format'
+import { HARNESSES } from '@shared/needs-harness'
+import { providerKind } from '@shared/accounts'
 import {
   composerElement,
   composerRef,
@@ -114,6 +118,7 @@ import {
   ThinkingPicker,
   WebToggle,
   WorkToggle,
+  ModeChip,
 } from './ModelPicker'
 
 /**
@@ -187,6 +192,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const queueMessage = useStore((s) => s.queueMessage)
   const steer = useStore((s) => s.steer)
   const betweenSteps = useBetweenSteps(chatId)
+  const waitingCard = useWaitingCard(chatId)
   const replacing = useReplacing(chatId) && !busy
   const stopHint = useShortcutHint('stop-reply')
   /** Where ↑ and ↓ are in what you've sent (shared/message-history.ts). */
@@ -262,7 +268,10 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     }
   }, [folder])
   const query = slashQuery(text)
-  const slashMenu = query !== null && !slashClosed ? slashItems(prompts, query, slashSkills, commands) : []
+  // Claude Code's own commands (/init, /code-review, yours and the folder's), while it works in the folder.
+  const harnessCommands = useHarnessCommands(folder, query !== null)
+  const slashMenu =
+    query !== null && !slashClosed ? slashItems(prompts, query, slashSkills, commands, harnessCommands) : []
   const slashPicked = slashMenu[Math.min(slashIndex, slashMenu.length - 1)]
   // Where the caret is, for the `@` menu (MentionMenu.tsx).
   const [caret, setCaret] = useState<number | null>(null)
@@ -587,6 +596,17 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       updateDraft(chatId, () => ({ text: '', attachments: [] }))
       return
     }
+    // A harness waiting on its question or plan card takes what you write as your answer: it reads
+    // nothing else until then. One question gets it as your own answer; a plan, as what to change.
+    if (busy && chatId && waitingCard && pending.length === 0) {
+      const questions = questionsOf(waitingCard.toolName, waitingCard.input)
+      const answer: ToolAnswer =
+        questions?.length === 1 ? { answers: { [questions[0]!.id]: [message] } } : { deny: true, reason: message }
+      if (await api.tools.answer(chatId, waitingCard.toolCallId, answer)) {
+        updateDraft(chatId, () => ({ text: '', attachments: [] }))
+        return
+      }
+    }
     // While the reply is between tool steps, it goes in before the next one (9.5); files wait.
     if (busy && chatId && betweenSteps && pending.length === 0 && (await steer(chatId, message))) {
       updateDraft(chatId, () => ({ text: '', attachments: [] }))
@@ -655,6 +675,11 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     // A plugin's command (9.9): it waits for what you type after it, then goes as its prompt.
     if (item.kind === 'command') {
       setText(`/${item.command.slash} `)
+      return
+    }
+    // Claude Code's own: it goes as typed, with what you add after it, and Claude Code runs it.
+    if (item.kind === 'harness') {
+      setText(`/${item.command.name} `)
       return
     }
     // A skill joins the message as a chip, so the model gets its instructions with it (9.8).
@@ -775,6 +800,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       )}
       {chatId && <PinnedStrip chatId={chatId} />}
       {chatId && <SteerChip chatId={chatId} />}
+      {chatId && !busy && <PlanReady chatId={chatId} />}
       {chatId && <QueuedChip chatId={chatId} />}
       {replacing && !text.trim() && pending.length === 0 && <ReplaceBar />}
       {linkOffer && text.includes(linkOffer) && (
@@ -986,9 +1012,13 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
               dragging
                 ? 'Drop to attach'
                 : busy
-                  ? betweenSteps
-                    ? 'Add to its next step…'
-                    : 'Queue a message…'
+                  ? waitingCard
+                    ? waitingCard.toolName === 'ExitPlanMode'
+                      ? 'Or say what to change in its plan…'
+                      : 'Or write your answer…'
+                    : betweenSteps
+                      ? 'Add to its next step…'
+                      : 'Queue a message…'
                   : 'Ask anything…'
             }
             onChange={(e) => typed(e.target.value, e.target.selectionStart)}
@@ -1074,6 +1104,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
             <ThinkingPicker />
             <WebToggle />
             <WorkToggle />
+            <ModeChip />
             <McpPicker />
           </div>
           <TokenCounter chatId={chatId} />
@@ -1158,7 +1189,12 @@ const slashOptionId = (item: SlashItem): string =>
       ? `slash-skill-${item.skill.id.replace(/[^\w-]/g, '-')}`
       : item.kind === 'command'
         ? `slash-command-${item.command.slash.replace(/[^\w-]/g, '-')}`
-        : `slash-${item.id}`
+        : item.kind === 'harness'
+          ? `slash-harness-${item.command.name.replace(/[^\w-]/g, '-')}`
+          : `slash-${item.id}`
+
+/** An argument hint of up to 24 characters, cut with an ellipsis after. */
+const shortHint = (hint: string): string => (hint.length > 24 ? `${hint.slice(0, 23)}…` : hint)
 
 /** The `/` menu above the composer. The text box keeps the keyboard; a click picks without taking it. */
 function SlashMenu({
@@ -1202,11 +1238,13 @@ function SlashMenu({
         >
           <span className="shrink-0 font-medium">
             /{item.kind === 'builtin' ? item.id : item.kind === 'command' ? item.command.slash : item.name}
-            {item.kind === 'command' && item.command.argumentHint && (
-              <span className="font-normal text-muted-foreground"> {item.command.argumentHint}</span>
+            {(item.kind === 'command' || item.kind === 'harness') && item.command.argumentHint && (
+              // A long hint (Claude Code's /code-review has a whole usage line) would push the rest out.
+              <span className="font-normal text-muted-foreground"> {shortHint(item.command.argumentHint)}</span>
             )}
           </span>
           {item.kind === 'skill' && <span className="shrink-0 text-2xs text-brand">Skill</span>}
+          {item.kind === 'harness' && <span className="shrink-0 text-2xs text-brand">Claude Code</span>}
           {item.kind === 'command' && <span className="shrink-0 text-2xs text-brand">{item.command.plugin}</span>}
           <span className="truncate text-xs text-muted-foreground">{item.title}</span>
         </div>
@@ -1289,21 +1327,106 @@ function ReplaceBar() {
  * the model makes another call after, which a message from you can join. Not Claude Code's own
  * tools (9.12): it runs its loop itself, so a message waits for its reply to end.
  */
+/**
+ * Claude Code's own `/` commands for the chat's folder, once the menu first opens, while Claude Code
+ * works there (the hammer on). Empty for any other model, or before it's asked.
+ */
+function useHarnessCommands(folder: string | null, asked: boolean): HarnessCommand[] {
+  const chat = useCurrentChat()
+  const model = useCurrentModel()
+  const draftOn = useStore((s) => s.draftWorksInFolder)
+  const on = chat ? chat.worksInFolder : draftOn
+  const [list, setList] = useState<{ key: string; commands: HarnessCommand[] } | null>(null)
+  const key =
+    model && folder && on && providerKind(model.providerId) === 'claude-code' ? `${model.providerId}\n${folder}` : null
+  useEffect(() => {
+    if (!asked || !key || list?.key === key) return
+    let current = true
+    api.chats
+      .harnessCommands(model!, folder!)
+      .then((commands) => current && setList({ key, commands }))
+      .catch(() => {})
+    return () => {
+      current = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked, key])
+  return key && list?.key === key ? list.commands : []
+}
+
+/**
+ * A harness's question or plan waiting on its card in the reply, which what you send answers.
+ */
+function useWaitingCard(chatId: string | null): ToolPart | null {
+  return useStore((s) => {
+    const last = chatId ? s.messages[chatId]?.at(-1) : undefined
+    if (last?.role !== 'assistant' || last.status !== 'streaming') return null
+    const waiting = last.parts.find(
+      (p): p is ToolPart =>
+        p.type === 'tool' &&
+        p.state === 'awaiting-approval' &&
+        (!!questionsOf(p.toolName, p.input) || (!!p.harness && p.toolName === 'ExitPlanMode')),
+    )
+    return waiting ?? null
+  })
+}
+
 function useBetweenSteps(chatId: string | null): boolean {
+  // Claude Code or Codex at work in the folder takes a message any time, into its running task.
+  const chat = useCurrentChat()
+  const harness =
+    !!chat &&
+    chat.id === chatId &&
+    chat.worksInFolder &&
+    !!chat.folder &&
+    HARNESSES.includes(providerKind(chat.model.providerId))
   return useStore((s) => {
     const last = chatId ? s.messages[chatId]?.at(-1) : undefined
     return (
       last?.role === 'assistant' &&
       last.status === 'streaming' &&
-      last.parts.some(
-        (p) =>
-          p.type === 'tool' &&
-          !p.provider &&
-          !p.harness &&
-          ['queued', 'running', 'awaiting-approval'].includes(p.state),
-      )
+      (harness ||
+        last.parts.some(
+          (p) =>
+            p.type === 'tool' &&
+            !p.provider &&
+            !p.harness &&
+            ['queued', 'running', 'awaiting-approval'].includes(p.state),
+        ))
     )
   })
+}
+
+/**
+ * A chat in Plan whose last reply has finished: its plan is there, nothing has changed, and Go ahead
+ * puts the chat back to its default mode and says so. Claude Code asks on its plan's card
+ * instead (ExitPlanMode), which does the same; this is for Codex, and a plan that ended without it.
+ */
+function PlanReady({ chatId }: { chatId: string }) {
+  const chat = useCurrentChat()
+  const last = useStore((s) => s.messages[chatId]?.at(-1))
+  const send = useStore((s) => s.send)
+  const setHarnessMode = useStore((s) => s.setHarnessMode)
+  if (chat?.id !== chatId || chat.harnessMode !== 'plan' || !chat.worksInFolder) return null
+  if (last?.role !== 'assistant' || last.status !== 'complete') return null
+  return (
+    <div className="mx-auto mb-2 flex max-w-reading">
+      <div className="flex min-w-0 items-center gap-2 rounded-full border bg-card py-1 pr-1 pl-2.5 text-xs">
+        <ListChecksIcon className="size-3.5 shrink-0 text-brand" />
+        <span className="truncate text-muted-foreground">Planned, nothing changed yet</span>
+        <Button
+          size="xs"
+          className="rounded-full"
+          title="Back to the chat’s default mode, and tell it to go ahead"
+          onClick={() => {
+            void setHarnessMode(null).then(() => send('Go ahead with the plan.', [], chatId))
+          }}
+        >
+          Go ahead
+        </Button>
+      </div>
+    </div>
+  )
 }
 
 /** What you sent between steps, until the model reads it before its next one (9.5). */

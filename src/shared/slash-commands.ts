@@ -2,7 +2,7 @@ import { oneLine } from './format'
 import { fuzzySort } from './fuzzy'
 import type { PluginCommand, PluginInfo } from './plugins'
 import type { SkillInfo } from './skills'
-import type { SavedPrompt } from './types'
+import type { HarnessCommand, SavedPrompt } from './types'
 
 /**
  * The `/` menu in the composer: a few built-in commands, your saved prompts, and skills (9.8). It
@@ -27,6 +27,8 @@ export type SlashItem =
   | { kind: 'skill'; skill: Pick<SkillInfo, 'id' | 'name' | 'description'>; name: string; title: string }
   /** A plugin's command (9.9): picking it waits for what you type after it. */
   | { kind: 'command'; command: SlashCommand; name: string; title: string }
+  /** Claude Code's own command, in a chat it works in: it goes as you type it, and Claude Code runs it. */
+  | { kind: 'harness'; command: HarnessCommand; name: string; title: string }
 
 /** A plugin's command, with what you type after / for it and the plugin it's from. */
 export interface SlashCommand extends PluginCommand {
@@ -58,6 +60,7 @@ export function slashItems(
   query: string,
   skills: Pick<SkillInfo, 'id' | 'name' | 'description'>[] = [],
   commands: SlashCommand[] = [],
+  harness: HarnessCommand[] = [],
 ): SlashItem[] {
   const items: SlashItem[] = [
     ...SLASH_BUILTINS.map((b) => ({ kind: 'builtin' as const, id: b.id, name: b.id, title: b.title })),
@@ -74,6 +77,20 @@ export function slashItems(
       name: command.slash,
       title: oneLine(command.description),
     })),
+    // One of pockagent's own of the same name wins, as it's what / did before. Claude Code lists
+    // its skills and plugins' commands too, which are here already as pockagent's.
+    ...harness
+      .filter(
+        (command) =>
+          !skills.some((skill) => skill.name === command.name) &&
+          !commands.some((c) => c.slash === command.name || `${c.plugin}:${c.name}` === command.name),
+      )
+      .map((command) => ({
+        kind: 'harness' as const,
+        command,
+        name: command.name,
+        title: oneLine(command.description),
+      })),
   ]
   // Typed words can run together after a slash (`/codereview`), so match the name without spaces too.
   return fuzzySort(items, query, (item) => `${item.name} ${item.name.replace(/\s+/g, '')}`)

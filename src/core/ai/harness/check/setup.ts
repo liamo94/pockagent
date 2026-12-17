@@ -2,7 +2,7 @@ import { mkdtempSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { LanguageModelV4 } from '@ai-sdk/provider'
-import { worksInFolder, type HarnessCall, type HarnessWork } from '../work'
+import { worksInFolder, type HarnessCall, type HarnessSteers, type HarnessWork } from '../work'
 import { noNetwork, type NoNetwork } from './fake-servers'
 
 /**
@@ -49,10 +49,38 @@ export function workIn(
     asked,
     approve: async (call) => {
       asked.push(call)
+      // One the harness lets go itself (Edits, Full access) needs no answer.
+      if (call.allowed) return { allow: true }
       const answer = answers[asked.length - 1]
       if (answer === true) return { allow: true }
       if (typeof answer === 'object') return { allow: true, answers: answer.answers }
       return { allow: false, reason: answer ?? 'Not asked for.' }
+    },
+  }
+}
+
+/**
+ * What you send while it works, for a check: `send` puts a message in as you would, `went` is what
+ * went into the task.
+ */
+export function steering(): { steers: HarnessSteers; send(text: string): void; went: string[] } {
+  const waiting: string[] = []
+  const went: string[] = []
+  let wake: (() => void) | undefined
+  return {
+    went,
+    send: (text) => {
+      waiting.push(text)
+      wake?.()
+    },
+    steers: {
+      take: () => waiting.splice(0).join('\n\n') || null,
+      subscribe: (w) => {
+        wake = w
+        return () => (wake = undefined)
+      },
+      delivered: (text) => void went.push(text),
+      giveBack: (text) => void waiting.unshift(text),
     },
   }
 }

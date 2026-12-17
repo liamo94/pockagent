@@ -7,7 +7,12 @@ import {
   ColumnsIcon,
   GlobeIcon,
   GlobeOffIcon,
+  GitBranchIcon,
   HammerIcon,
+  ListChecksIcon,
+  PencilIcon,
+  ShieldQuestionIcon,
+  ZapIcon,
   KeyRoundIcon,
   LightbulbIcon,
   PlugIcon,
@@ -22,9 +27,12 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { api } from '@/lib/api'
 import { runCommand } from '@/lib/commands'
 import { billingNote, formatLimits, modelName, sameModel } from '@/lib/format'
 import {
@@ -47,7 +55,9 @@ import { canThink, levelToSend, thinkingLevels, thinkingName } from '@shared/rea
 import { providerKind } from '@shared/accounts'
 import { isLocalAddress } from '@shared/local-only'
 import { HARNESSES } from '@shared/needs-harness'
-import type { ModelInfo, Persona, ProviderId, ReasoningLevel } from '@shared/types'
+import { HARNESS_MODES, harnessModeName } from '@shared/harness-mode'
+import { HARNESS_EDITS_NAMES } from '@shared/settings'
+import type { Chat, HarnessMode, ModelInfo, Persona, ProviderId, ReasoningLevel } from '@shared/types'
 import { ProviderLogo, useProviderLogo } from './ProviderLogo'
 
 // The cheap end in green, as something good (Review 2): in pockagent's red it read like Very expensive.
@@ -352,6 +362,114 @@ export function WorkToggle() {
       <HammerIcon className="size-3.5" />
       {!on && <span aria-hidden className="absolute h-px w-4 rotate-45 bg-current" />}
     </button>
+  )
+}
+
+const MODE_ICONS: Record<HarnessMode, typeof HammerIcon> = {
+  ask: ShieldQuestionIcon,
+  edits: PencilIcon,
+  plan: ListChecksIcon,
+  full: ZapIcon,
+}
+
+/**
+ * The chat's mode while Claude Code or Codex works in its folder, beside the hammer: Ask, Edits, Plan
+ * or Full access, as their own modes are; Default is Settings → Tools' Edits. Shown while it works.
+ */
+export function ModeChip() {
+  const provider = useCurrentProvider()
+  const chat = useCurrentChat()
+  const draftOn = useStore((s) => s.draftWorksInFolder)
+  const draftFolder = useStore((s) => s.draftFolder)
+  const draftMode = useStore((s) => s.draftHarnessMode)
+  const settings = useStore((s) => s.settings)
+  const setHarnessMode = useStore((s) => s.setHarnessMode)
+  const showSetting = useStore((s) => s.showSetting)
+  const folder = chat ? chat.folder : draftFolder
+  const on = chat ? chat.worksInFolder : draftOn
+  if (!provider || !HARNESSES.includes(providerKind(provider.id)) || !folder || !on) return null
+  const mode = chat ? chat.harnessMode : draftMode
+  const Icon = mode ? MODE_ICONS[mode] : ShieldQuestionIcon
+  const fallback = settings ? HARNESS_EDITS_NAMES[settings.harnessEdits] : 'Settings'
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`Mode: ${harnessModeName(mode)}`}
+        title={
+          mode
+            ? `${harnessModeName(mode)}: ${HARNESS_MODES.find((m) => m.mode === mode)!.about}`
+            : `Default: edits as Settings → Tools says (${fallback}); commands ask.`
+        }
+        className={cn(
+          'flex h-control-xs shrink-0 items-center gap-1 rounded-md px-1.5 text-xs hover:bg-muted active:bg-pressed hover:text-foreground',
+          mode ? 'text-foreground' : 'text-muted-foreground',
+          mode === 'full' && 'text-brand',
+        )}
+      >
+        <Icon className="size-3.5" />
+        {mode && <span>{harnessModeName(mode)}</span>}
+        {chat?.worktree && <GitBranchIcon className="size-3.5" aria-label="in its own worktree" />}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="top" align="start" className="w-72">
+        <DropdownMenuLabel className="text-xs text-muted-foreground">
+          While it works in {folder.split('/').filter(Boolean).at(-1)}
+        </DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={mode ?? ''}
+          onValueChange={(value) => void setHarnessMode((value || null) as HarnessMode | null)}
+        >
+          <DropdownMenuRadioItem value="" className="items-start">
+            <div className="flex flex-col">
+              <span>Default</span>
+              <span className="text-xs text-muted-foreground">Edits as Settings says: {fallback}.</span>
+            </div>
+          </DropdownMenuRadioItem>
+          {HARNESS_MODES.map((m) => (
+            <DropdownMenuRadioItem key={m.mode} value={m.mode} className="items-start">
+              <div className="flex flex-col">
+                <span>{m.name}</span>
+                <span className="text-xs text-muted-foreground">{m.about}</span>
+              </div>
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        {chat && <WorktreeItem chatId={chat.id} worktree={chat.worktree} />}
+        <DropdownMenuItem onSelect={() => showSetting('Edits in a chat’s folder')}>
+          Default for new chats…
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+/**
+ * Its own worktree, in the mode menu: on, the next reply works in a checkout of the repo on a branch of
+ * its own; off, back in the folder, the worktree removed (asking first when it has changes).
+ */
+function WorktreeItem({ chatId, worktree }: { chatId: string; worktree: Chat['worktree'] }) {
+  const set = (on: boolean, force = false): void => {
+    api.chats.setOwnWorktree(chatId, on, force).catch((error: Error) => {
+      if (on || force) return toast.error(error.message)
+      toast.error(error.message, {
+        description: 'Commit them on its branch first, or remove it with them.',
+        action: { label: 'Remove anyway', onClick: () => set(false, true) },
+      })
+    })
+  }
+  return (
+    <DropdownMenuCheckboxItem checked={!!worktree} onCheckedChange={(on) => set(on)} className="items-start">
+      <div className="flex flex-col">
+        <span>Its own worktree</span>
+        <span className="text-xs text-muted-foreground">
+          {worktree && worktree !== 'new'
+            ? `On ${worktree.branch}, apart from the folder. Off removes it; the branch stays.`
+            : worktree
+              ? 'Made on its next reply, on a branch of its own.'
+              : 'Work on a branch of its own, so other chats in the folder don’t see its changes.'}
+        </span>
+      </div>
+    </DropdownMenuCheckboxItem>
   )
 }
 

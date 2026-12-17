@@ -11,7 +11,7 @@ import { openCodex, type CodexConnection } from './app-server'
 import { CodexModel, codexModelInfo, type CodexEvent, type RunCodex } from './model'
 import { codexItemCall, unwrapCommand } from './tools'
 import { codexTrusts, folderInstructions, repoRootOf } from '../trust'
-import { editableIn, type HarnessWeb, type HarnessWork } from '../work'
+import { editableIn, worktreeNote, type HarnessWeb, type HarnessWork } from '../work'
 
 /**
  * Codex (9.13): chat with your ChatGPT plan through the `codex` app you've installed and signed in
@@ -159,6 +159,12 @@ const PLAIN_CHAT = {
   skills: { include_instructions: false },
 }
 
+/** Said to Codex in Plan, the chat's mode: its sandbox reads only, and this says why. */
+const PLAN_NOTE =
+  'You are in plan mode: explore and read as much as you need, but change nothing, since your sandbox ' +
+  'is read-only. End with a concrete plan, as a numbered list of the changes you would make, and wait ' +
+  'for the user to say go ahead.'
+
 /** Codex's settings as `config/read` says them: the few pockagent looks at. */
 interface CodexConfig {
   projects?: Record<string, { trust_level?: string }>
@@ -195,14 +201,21 @@ export function threadSettings(
       },
     }
   }
-  const trusted = codexTrusts(config?.projects, work.folder)
+  const trusted = codexTrusts(config?.projects, work.trustFrom ?? work.folder)
   const root = repoRootOf(work.folder)
   const untrusted = [...new Set([work.folder, root ?? work.folder])].map((dir) => [dir, { trust_level: 'untrusted' }])
-  const instructions = [system, trusted ? '' : folderInstructions(work.folder, 'AGENTS.md')].filter(Boolean)
+  const instructions = [
+    system,
+    trusted ? '' : folderInstructions(work.folder, 'AGENTS.md'),
+    work.mode === 'plan' ? PLAN_NOTE : '',
+    worktreeNote(work),
+  ].filter(Boolean)
   return {
     cwd: work.folder,
-    approvalPolicy: 'untrusted',
-    sandbox: 'workspace-write',
+    // Plan reads only, so nothing needs asking; Full access asks nothing, and runs outside the
+    // sandbox, as its own "full access" does.
+    approvalPolicy: work.mode ? 'never' : 'untrusted',
+    sandbox: work.mode === 'plan' ? 'read-only' : work.mode === 'full' ? 'danger-full-access' : 'workspace-write',
     ...(instructions.length && { developerInstructions: instructions.join('\n\n') }),
     ...(!trusted && { config: { projects: Object.fromEntries(untrusted) } }),
   }
@@ -260,11 +273,32 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
       codex.onClose((reason) => out.finish(new Error(reason)))
       // What it's about to edit, by item, for the card and the copy outside git (9.16).
       const items = new Map<string, { type: string; [field: string]: unknown }>()
+      // What you send while it works goes into the running turn (`turn/steer`), once it has one.
+      let ended = false
+      const sendSteers = (): void => {
+        if (!turn || ended || !work?.steers) return
+        const text = work.steers.take()
+        if (!text) return
+        const into = turn
+        void codex
+          .request('turn/steer', {
+            threadId: into.threadId,
+            expectedTurnId: into.turnId,
+            input: [{ type: 'text', text, text_elements: [] }],
+          })
+          .then(
+            () => work.steers!.delivered(text),
+            () => work.steers!.giveBack(text),
+          )
+      }
+      const stopSteers = work?.steers?.subscribe(sendSteers)
       codex.onNotification((method, params) => {
         const item = (params as { item?: { id: string; type: string } }).item
         if (method === 'item/started' && item) items.set(item.id, item)
         out.push({ method, params })
         if (method === 'turn/completed') {
+          ended = true
+          stopSteers?.()
           out.finish()
           codex.close()
         }
@@ -373,8 +407,11 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
         })
         turn = { threadId: started.thread.id, turnId: begun.turn.id }
         if (signal.aborted) stop()
+        // Sent before the turn had begun.
+        sendSteers()
       } catch (error) {
         // It didn't get as far as a turn (a thread it couldn't resume, say): nothing more comes.
+        stopSteers?.()
         codex.close()
         throw error
       }

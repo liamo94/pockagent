@@ -533,6 +533,12 @@ const TOOL_STATE: Record<ToolState, string> = {
   denied: 'Not allowed',
 }
 
+/** The plan a harness showed you (Claude Code's ExitPlanMode), or null. */
+const planOf = (part: ToolPart): string | null => {
+  const plan = part.toolName === 'ExitPlanMode' ? (part.input as { plan?: unknown } | null)?.plan : undefined
+  return typeof plan === 'string' && plan.trim() ? plan : null
+}
+
 const pretty = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value, null, 2))
 
 /**
@@ -573,7 +579,19 @@ function ToolCall({ fold, part, live }: { fold: string; part: ToolPart; live: bo
       </summary>
       <div className="selectable space-y-2 border-t px-3 py-2 font-mono">
         {/* Claude Code's edits show as the lines they change (9.16). */}
-        {part.harness && editDiff(part) !== null ? (
+        {part.harness && planOf(part) !== null ? (
+          // Its plan, as you read it on its card.
+          <div className="font-sans text-sm">
+            <Markdown text={planOf(part)!} streaming={false} messageId={part.toolCallId} />
+          </div>
+        ) : questionsOf(part.toolName, part.input) ? (
+          // Its questions, as asked; your answers are its output below.
+          <ul className="space-y-0.5 font-sans">
+            {questionsOf(part.toolName, part.input)!.map((q) => (
+              <li key={q.id}>{q.question}</li>
+            ))}
+          </ul>
+        ) : part.harness && editDiff(part) !== null ? (
           <div className="-mx-3">
             <Diff text={editDiff(part)!} />
           </div>

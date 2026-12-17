@@ -169,7 +169,7 @@ export class QuickChats {
   }
 
   private async create(
-    { model, systemPrompt, reasoning, personaId, folder, webSearch, worksInFolder }: NewChat,
+    { model, systemPrompt, reasoning, personaId, folder, webSearch, worksInFolder, harnessMode }: NewChat,
     extra: { task?: boolean } = {},
   ): Promise<string> {
     const chosen = model ?? (await this.deps.providers.defaultModel())
@@ -179,7 +179,13 @@ export class QuickChats {
       systemPrompt,
       reasoning: level,
       personaId,
-      ...(extra.task && { task: true, folder: folder ?? null, webSearch: webSearch ?? null, worksInFolder }),
+      ...(extra.task && {
+        task: true,
+        folder: folder ?? null,
+        webSearch: webSearch ?? null,
+        worksInFolder,
+        harnessMode: harnessMode ?? null,
+      }),
     }
     return (await this.deps.store.createChat(chosen, settings)).id
   }
