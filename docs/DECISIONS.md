@@ -4676,7 +4676,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     logged by the second sent. Attached audio stays batch `scribe_v2`. Without a key, or in local-only
     mode, it records and transcribes as before. Tried live with Liam's key in the built app (12 s of
     `say` with two pauses): first words at about 2 s, a run settled at each pause, the final words
-    0.17 s after stop. Guessing the language, it ended every settled English run with `。`, so
+    0.17 s after stop (0.58 s since the review's fixes: a commit every time, then 0.4 s for more).
+    Guessing the language, it ended every settled English run with `。`, so
     `latinStops` turns full-width punctuation (`。，？！：；`) into English in text with no Chinese or
     Japanese. Your Mac's language isn't sent when the setting is on Detect, as that would break
     dictating in another. The words
