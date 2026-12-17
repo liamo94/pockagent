@@ -897,3 +897,5 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   app (Settings → Appearance); behind or hidden, a drag starting anywhere brings the window back,
   through the helper's `drag-watch`; files drop anywhere in the window; ⌥⌘P pins it. The menu bar
   icon drop on Liam's list was dropped for it. #308
+- **A close button:** when the window doesn't hide by itself (Stay on top, Go behind or pinned),
+  × at the end of the title bar closes it, as Esc and ⌘W do. #309

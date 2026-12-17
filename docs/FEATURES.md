@@ -572,7 +572,7 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Clicking away and dragging in** (shipped, Liam's list). The small and the expanded window each
   stay on top, go behind or hide when you click another app (Settings → Appearance); stay on top
   by default, so you can drag from Finder. Behind or hidden, a drag brings it back. Files drop
-  anywhere in it; ⌥⌘P pins it.
+  anywhere in it; ⌥⌘P pins it; when it doesn't hide by itself, × in the title bar closes it.
 - **Remember Pin window** (shipped). A pinned window stays pinned after you quit.
 - **Where the window opens** (shipped, 12.17). At the cursor, where you left it (per screen
   arrangement), centred, or under the menu bar icon. Further: open beside the text you're
