@@ -1168,9 +1168,13 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     - Only the blur and macOS's own shadow stand in for those 220 ms: the panel is a few percent
       different in tint and its shadow is CSS.
     - **Pressed again** as the content fades out, it stays as it was; during the morph, it goes
-      back once it lands, the content staying hidden in between. Hiding stops it where it is.
-    - The see-through window is made once the chat window's page has loaded, so the chat window is
-      the first one (Playwright's `firstWindow`); scripts that look for it take the focusable one.
+      back once it lands, the content staying hidden in between. Hiding or the answer view stops it
+      where it is and takes the window from there.
+    - The see-through window is made the first time it morphs (never with Reduce Motion, so it costs
+      nothing there), and kept; that first time waits up to 250 ms for it to load, then changes size
+      without it. Being made after the chat window keeps that one Playwright's `firstWindow`;
+      scripts that look for it take the focusable one. Any step that takes too long, or a page
+      that doesn't answer, falls back to changing size at once, and never leaves ⌘⇧E stuck.
 - **Settings** is a page inside the chat window, not a separate window. At its foot, a line
   points to Mangle on the App Store: "If you like pockagent, you'll like Mangle".
 - **No Dock icon.** Launch at login is off by default.

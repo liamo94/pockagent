@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import {
   app,
   BrowserWindow,
@@ -37,8 +38,8 @@ const QUICK_MAX_SHARE = 0.6
 const FADE_OUT_MS = 70
 /** How often a fade sets the window's opacity: a frame on a 120 Hz screen. */
 const FRAME_MS = 8
-/** The chat window comes back under the morph's stand-in this long before it goes: one 60 Hz frame. */
-const OVERLAP_MS = 16
+/** How long the morph waits to read the page's panel before changing size without it. */
+const LOOK_MS = 250
 
 /**
  * Where to open: next to the mouse (hotkey), under the menu bar icon (click), or where it was when
@@ -60,6 +61,8 @@ export class ChatWindow {
   private morph = new Morph()
   private morphing = false
   private toggleAgain = false
+  /** Counts morphs, so one stopped (stopMorph) leaves the window alone after. */
+  private morphRun = 0
   private pinned: boolean
   /** Shrunk to the compact answer view (quick answers, acting on selected text). */
   private quick = false
@@ -146,7 +149,6 @@ export class ChatWindow {
       return { action: 'deny' }
     })
     this.win.webContents.on('will-navigate', (event) => event.preventDefault())
-    this.win.webContents.once('did-finish-load', () => this.morph.create())
     // A preview of a reply's HTML (main/previews.ts) runs its scripts, but can't take its frame
     // anywhere else: not to a web page, and not to the app.
     this.win.webContents.on('will-frame-navigate', (event) => {
@@ -437,7 +439,7 @@ export class ChatWindow {
    */
   hide(returnFocus: boolean, { now = false, clickedAway = false } = {}): void {
     if (!this.win.isVisible()) return
-    this.morph.stop()
+    this.stopMorph()
     if (this.hiding) {
       if (now) this.hiding()
       return
@@ -452,6 +454,8 @@ export class ChatWindow {
         this.state.setWindowPlace(this.mode, this.screens(), [x, y])
       }
       this.win.hide()
+      // Anything still fading through (⌘⇧E, the answer view) shows its content next time.
+      this.send({ type: 'window-resized' })
       this.clickedAway = clickedAway
       this.clickAway.reset()
       this.float()
@@ -500,6 +504,7 @@ export class ChatWindow {
    * screen you're on, growing as the answer comes in (setQuickHeight).
    */
   showQuick(): void {
+    this.stopMorph()
     const returning = this.stopHiding()
     if (this.leaveTimer) {
       // Asked for again as it grew into the usual window: it stays the answer view.
@@ -554,6 +559,7 @@ export class ChatWindow {
    */
   leaveQuick(): void {
     if (!this.quick || this.leaveTimer) return
+    this.stopMorph()
     this.send({ type: 'window-resizing' })
     this.leaveTimer = setTimeout(() => {
       this.leaveTimer = undefined
@@ -623,28 +629,49 @@ export class ChatWindow {
     this.expandTo = undefined
     this.morphing = true
     this.toggleAgain = false
+    const run = ++this.morphRun
+    try {
+      await this.playMorph(expanded, run)
+    } finally {
+      // Something failed partway: back to a window that shows and can expand again.
+      if (run === this.morphRun && this.morphing) {
+        this.morphing = false
+        this.morph.stop()
+        if (this.isVisible()) this.win.setOpacity(1)
+        this.send({ type: 'window-resized' })
+      }
+    }
+  }
+
+  private async playMorph(expanded: boolean, run: number): Promise<void> {
+    const stopped = (): boolean => run !== this.morphRun
     // The content stays hidden through the new mode, laid out unseen, until the panel lands.
     this.send({ type: 'window-resizing', hold: true })
-    const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
-    // Pressed again as the content faded out, it stays as it was; hiding meanwhile, it just goes.
-    const fadedOut = pause(FADE_OUT_MS).then(() => !this.toggleAgain && this.isVisible())
+    // Pressed again as the content faded out, it stays as it was.
+    const fadedOut = sleep(FADE_OUT_MS).then(() => !this.toggleAgain && this.isVisible())
     const look = await this.panelLook()
+    if (stopped()) return
+    // Worked out once, so the stand-in lands where the window goes.
+    const to = this.boundsFor(expanded)
     let resized = false
     const resize = (): void => {
       resized = true
       this.win.setOpacity(0)
-      this.applyExpanded(expanded)
+      this.applyExpanded(expanded, to)
     }
-    if (look) await this.morph.play(this.win.getBounds(), this.boundsFor(expanded), look, fadedOut, resize)
-    else await fadedOut
-    const undone = !resized && this.toggleAgain
-    if (undone) this.toggleAgain = false
-    // It couldn't draw, or the window started hiding: the size changes at once, as before.
-    if (!resized && !undone) this.applyExpanded(expanded)
-    if (this.isVisible()) this.win.setOpacity(1)
-    // A frame with both showing, so neither blinks; then the stand-in goes.
-    await pause(OVERLAP_MS)
-    this.morph.done()
+    if (look) await this.morph.play(this.win.getBounds(), to, look, fadedOut, resize)
+    // Hiding or the answer view took over, and does what it does with the window.
+    if (stopped()) return
+    if (!resized) {
+      // It couldn't draw: once the content has faded out, the size changes at once, as before.
+      const goOn = await fadedOut
+      if (stopped()) return
+      if (goOn) this.applyExpanded(expanded)
+      else this.toggleAgain = false
+    }
+    this.win.setOpacity(1)
+    await this.morph.done()
+    if (stopped()) return
     this.morphing = false
     // Pressed again during the morph: it goes back, the content staying hidden in between.
     if (this.toggleAgain) {
@@ -654,16 +681,30 @@ export class ChatWindow {
     this.send({ type: 'window-resized' })
   }
 
+  /**
+   * Stops a morph where it is, for hiding or the answer view, which take over the window from there:
+   * it's opaque again, at whichever size it had got to.
+   */
+  private stopMorph(): void {
+    if (!this.morphing) return
+    this.morphRun++
+    this.morphing = false
+    this.toggleAgain = false
+    this.morph.stop()
+    this.win.setOpacity(1)
+  }
+
   /** How the page's panel looks, for the morph's stand-in; null without one (the answer view). */
   private async panelLook(): Promise<PanelLook | null> {
     try {
-      return await this.win.webContents.executeJavaScript(`(() => {
+      const look = this.win.webContents.executeJavaScript(`(() => {
         const panel = document.querySelector('[data-window-panel]')
         if (!panel) return null
         const style = getComputedStyle(panel)
         const dark = document.documentElement.classList.contains('dark')
         return { background: style.backgroundColor, radius: style.borderTopLeftRadius, dark }
-      })()`)
+      })()`) as Promise<PanelLook | null>
+      return await Promise.race([look, sleep(LOOK_MS, null)])
     } catch {
       return null
     }
@@ -678,11 +719,11 @@ export class ChatWindow {
     return clamp({ x, y, width, height }, screen.getDisplayMatching(current).workArea)
   }
 
-  private applyExpanded(expanded = this.expandTo ?? this.expanded): void {
+  private applyExpanded(expanded = this.expandTo ?? this.expanded, bounds?: Rectangle): void {
     this.expandTimer = undefined
     this.expandTo = undefined
     if (expanded !== this.expanded) {
-      const bounds = this.boundsFor(expanded)
+      bounds ??= this.boundsFor(expanded)
       this.expanded = expanded
       this.win.setBounds(bounds)
     }

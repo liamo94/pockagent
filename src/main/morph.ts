@@ -1,18 +1,14 @@
+import { setTimeout as sleep } from 'node:timers/promises'
 import { BrowserWindow, type Rectangle } from 'electron'
 import { morphFrame } from '@core/window/placement'
 import { MORPH_EASING, MORPH_MS } from '@shared/window-motion'
 
 /** Room around the panel for its shadow. */
 const SHADOW_MARGIN = 60
-/** A frame on a 60 Hz screen: the stand-in and the chat window overlap for one, so neither blinks. */
+/** A frame on a 60 Hz screen: the stand-in and the chat window overlap for one at each end, so neither blinks. */
 const FRAME_MS = 16
-/** Longer than any of it should take: past this the chat window just changes size, as without the morph. */
+/** Longer than any step should take: past this the chat window just changes size, as without the morph. */
 const PATIENCE_MS = 250
-
-/** `promise`, or false if it takes longer than `ms`. */
-const within = <T>(promise: Promise<T>, ms: number): Promise<T | false> =>
-  Promise.race([promise, new Promise<false>((resolve) => setTimeout(() => resolve(false), ms))])
-const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** How the chat window's panel looks, read from its page so the stand-in matches it. */
 export interface PanelLook {
@@ -52,16 +48,17 @@ window.morph = (from, to, ms, easing) =>
  */
 export class Morph {
   private ghost: BrowserWindow | undefined
-  /** Counts runs, so a stopped one knows it was. */
-  private run = 0
+  private loaded: Promise<boolean> = Promise.resolve(false)
+  /** The morph under way; `stop` aborts it. */
+  private current: AbortController | undefined
 
   /**
-   * Makes the see-through window, hidden. Main does this once the chat window's page has loaded, so
-   * the chat window is always the first (scripts and tests look for it there).
+   * The see-through window, made the first time it's needed: never with Reduce Motion, and after the
+   * chat window, so that one stays the first (scripts and tests look for it there).
    */
-  create(): void {
-    if (this.ghost) return
-    this.ghost = new BrowserWindow({
+  private made(): BrowserWindow {
+    if (this.ghost && !this.ghost.isDestroyed()) return this.ghost
+    const ghost = new BrowserWindow({
       show: false,
       type: 'panel',
       frame: false,
@@ -73,11 +70,15 @@ export class Morph {
       fullscreenable: false,
       webPreferences: { sandbox: true, contextIsolation: true, backgroundThrottling: false, devTools: false },
     })
-    // Over the chat window, which floats, and never in the way of the mouse.
-    this.ghost.setAlwaysOnTop(true, 'pop-up-menu')
-    this.ghost.setIgnoreMouseEvents(true)
-    this.ghost.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
-    void this.ghost.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(PAGE)}`)
+    // Over the chat window, which floats, and never in the way of the mouse. It never takes focus,
+    // so it needn't change the app's kind to show over full-screen apps, which flickers its windows.
+    ghost.setAlwaysOnTop(true, 'pop-up-menu')
+    ghost.setIgnoreMouseEvents(true)
+    ghost.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
+    this.loaded = new Promise((resolve) => ghost.webContents.once('did-finish-load', () => resolve(true)))
+    void ghost.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(PAGE)}`)
+    this.ghost = ghost
+    return ghost
   }
 
   /**
@@ -93,43 +94,54 @@ export class Morph {
     ready: Promise<boolean>,
     covered: () => void,
   ): Promise<boolean> {
-    const run = ++this.run
-    const ghost = this.ghost
-    if (!ghost || ghost.isDestroyed() || ghost.webContents.isLoading()) return false
+    this.current?.abort()
+    const run = new AbortController()
+    this.current = run
+    const { signal } = run
+    // Each step gives up if the morph is stopped (it throws) or takes too long (false).
+    const step = <T>(promise: Promise<T>, ms = PATIENCE_MS): Promise<T | false> =>
+      Promise.race([promise, sleep(ms, false as const, { signal })])
     const frame = morphFrame(from, to, SHADOW_MARGIN)
     try {
+      const ghost = this.made()
+      if (!(await step(this.loaded))) return this.giveUp(run)
       ghost.setOpacity(0)
       ghost.setBounds(frame.frame)
       ghost.showInactive()
       // Drawn before it can be seen, so it never shows a frame from last time, while the content fades.
-      const placed = await within(
+      const placed = await step(
         ghost.webContents.executeJavaScript(`place(${JSON.stringify(frame.from)}, ${JSON.stringify(look)})`),
-        PATIENCE_MS,
       )
-      if (!(await ready) || placed === false || run !== this.run) {
-        if (run === this.run) this.done()
-        return false
-      }
+      if (placed === false || !(await step(ready))) return this.giveUp(run)
       ghost.setOpacity(1)
-      await wait(FRAME_MS)
-      if (run !== this.run) return false
+      await sleep(FRAME_MS, undefined, { signal })
       covered()
       const args = [frame.from, frame.to, MORPH_MS, MORPH_EASING].map((arg) => JSON.stringify(arg)).join(', ')
-      const landed = await within(ghost.webContents.executeJavaScript(`morph(${args})`), MORPH_MS + PATIENCE_MS)
-      return landed === true && run === this.run
+      return (await step(ghost.webContents.executeJavaScript(`morph(${args})`), MORPH_MS + PATIENCE_MS)) === true
     } catch {
-      return false
+      return this.giveUp(run)
     }
   }
 
-  /** Puts the stand-in away once the chat window is back under it. */
-  done(): void {
-    if (this.ghost && !this.ghost.isDestroyed()) this.ghost.hide()
+  /** The stand-in goes, unless a newer morph has it. */
+  private giveUp(run: AbortController): false {
+    if (this.current === run) this.hide()
+    return false
+  }
+
+  /** Once the chat window is back under it: a frame with both showing, so neither blinks, then it goes. */
+  async done(): Promise<void> {
+    await sleep(FRAME_MS)
+    this.hide()
   }
 
   /** Stops a morph where it is (the window is hiding, or turning into the answer view). */
   stop(): void {
-    this.run++
-    this.done()
+    this.current?.abort()
+    this.hide()
+  }
+
+  private hide(): void {
+    if (this.ghost && !this.ghost.isDestroyed()) this.ghost.hide()
   }
 }
