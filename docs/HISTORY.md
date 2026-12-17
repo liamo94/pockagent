@@ -939,3 +939,6 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   rather than broken in table cells, an error card red only in its icon, one status and one retry
   for a stopped tool, 32 px dialog buttons, a System prompt dialog that says what it's for,
   tooltips in the toasts' colours, and ⌘K's chat rows with the sidebar's tag pills and times. #PR
+- **The third round of the blind review:** small chat 8 · 8 · 7 · 8, expanded 7 · 8 · 7 · 8, ⌘K
+  8 · 8 · 8 · 8, toasts and dialogs 8 · 8 · 8 · 8 (`docs/scorecard/liams-ui-3.json`): up from 7 on
+  small chat's Professional and from 7 on ⌘K's and toasts' Accessible; none at 9 yet. #PR
