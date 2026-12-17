@@ -1,7 +1,15 @@
 import { Menu, systemPreferences } from 'electron'
-import { listen, macRecogniser, openAIRecogniser, type LiveRecogniser, type Listening } from '@core/ai/dictation'
+import {
+  elevenLabsRecogniser,
+  listen,
+  macRecogniser,
+  openAIRecogniser,
+  type LiveRecogniser,
+  type Listening,
+} from '@core/ai/dictation'
 import type { ApiGroups } from '@shared/api'
 import { AUDIO_SERVICES } from '@shared/dictation'
+import type { UsageEntry } from '@shared/types'
 import type { AppContext } from '../app-context'
 
 /** Listening as you speak (12.25), by the id the window gave it. */
@@ -10,14 +18,17 @@ const listening = new Map<string, Listening>()
 /** The live recogniser Settings' transcriber has, or null for one that writes the words when you stop. */
 async function recogniserFor(ctx: AppContext, chatId?: string): Promise<LiveRecogniser | null> {
   const { transcriber, transcriptionLanguage, localOnly } = ctx.settings.settings
+  const log = (entry: UsageEntry) => void ctx.store.logUsage(entry).catch(() => {})
   if (transcriber === 'mac' && ctx.streamHelper)
     return macRecogniser(ctx.streamHelper, { language: transcriptionLanguage, download: !localOnly })
   if (transcriber === 'openai') {
     const choice = await ctx.providers.liveTranscriptionModel()
-    if (choice)
-      return openAIRecogniser(choice, (entry) => void ctx.store.logUsage(entry).catch(() => {}), {
-        ...(chatId && { chatId }),
-      })
+    if (choice) return openAIRecogniser(choice, log, { ...(chatId && { chatId }) })
+  }
+  // Without its key, or in local-only mode, it records and the usual fallback transcribes it.
+  if (transcriber === 'elevenlabs' && !localOnly) {
+    const key = await ctx.audioKeys.get('elevenlabs')
+    if (key) return elevenLabsRecogniser(key, log, { language: transcriptionLanguage, ...(chatId && { chatId }) })
   }
   return null
 }

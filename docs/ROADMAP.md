@@ -51,10 +51,6 @@ They get planned into a phase, with their order, along with the rest of his list
 below are Liam's.
 
 - **The best speech to text.**
-  - **ElevenLabs, live.** ElevenLabs writes the words only when you stop (Scribe, 12.25b). Move it
-    to its realtime Scribe, so the words come as you speak, as they do with This Mac and OpenAI.
-    Then try it with Liam's key, a paid check, so ask first. Nothing has tried ElevenLabs with a
-    real key yet. Concept page: transcription.
   - **Wispr Flow.** Make sure the dictation app works with pockagent: with "Use your own
     dictation app" on, Flow's key puts its words in the composer, and Flow's pill showing doesn't
     hide the window. Try it with Liam's Flow, so ask first.
@@ -202,6 +198,11 @@ or alongside a phase that changes the same screen.
     selected message…" covers the message's own buttons, but not a table's (Copy and Paste as
     CSV or for a spreadsheet, in `Markdown.tsx`), an image's Save image (`ReplyImage.tsx`) or an
     attachment's Describe (`AttachmentChip.tsx`). Add them there, one group per table or image.
+  - **Live dictation that fails while you speak** (from the review of ElevenLabs live). OpenAI's
+    and ElevenLabs' live words say a refused key, an empty account or a dropped connection only
+    when you stop (`stopListening` rejects), and nothing was recorded to fall back on. Send the
+    error to the window as it happens (a `heard` event with an error), and keep the sound so the
+    recording can go to the usual transcriber instead.
   - **A new chat's audio on the key picked for it** (from 8.16a). Audio attached before a new
     chat's first message is transcribed with the default model's key (`transcribe` gets `''` for
     its chat), not the one you picked for the draft. Pass the draft's model with it.
@@ -467,8 +468,9 @@ Add a provider when it's worth it, each in its own small PR (`core/ai/models/pro
 Phase 12's 9.
 
 - **Checks Phase 12 left for Liam**, each needing his plan, a key or the Mac itself: Claude
-  Code's and Codex's web search tried live (12.22); OpenAI's voice played aloud, and ElevenLabs,
-  Deepgram and Groq transcribing with real keys (12.25); a real sleep with Claude Code and Codex
+  Code's and Codex's web search tried live (12.22); OpenAI's voice played aloud, and Deepgram,
+  Groq and ElevenLabs on an attached recording transcribing with real keys (12.25; ElevenLabs
+  live was tried with Liam's key, #347); a real sleep with Claude Code and Codex
   mid-reply (12.26: the test's `pmset sleepnow` didn't sleep the Mac, as a `caffeinate`
   assertion was held).
 - **Start Claude Code and Codex before you ask** (from 12.15). Their replies take about 1.5 s to

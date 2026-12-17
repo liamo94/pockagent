@@ -1,8 +1,8 @@
 /**
  * Who turns what you say, and audio you attach, into text (7.7, 10.4, 12.25): this Mac, OpenAI, or
  * a service you bring with its own key, or any server that speaks OpenAI's transcription API (a
- * Whisper on your Mac, say). This Mac and OpenAI write the words as you speak; the rest when you
- * stop. See docs/concepts/transcription.md.
+ * Whisper on your Mac, say). This Mac, OpenAI and ElevenLabs write the words as you speak; the rest
+ * when you stop. See docs/concepts/transcription.md.
  */
 
 export const TRANSCRIBER_IDS = ['mac', 'openai', 'elevenlabs', 'deepgram', 'groq', 'custom'] as const
@@ -28,8 +28,8 @@ export const TRANSCRIBERS: Record<
   openai: { name: 'OpenAI', about: 'gpt-live-transcribe, $0.017 a minute, the words as you speak', live: true },
   elevenlabs: {
     name: 'ElevenLabs',
-    about: 'Scribe, about $0.20 an hour; the words when you stop',
-    live: false,
+    about: 'Scribe, about $0.22 an hour, the words as you speak',
+    live: true,
     keyUrl: 'https://elevenlabs.io/app/settings/api-keys',
   },
   deepgram: {

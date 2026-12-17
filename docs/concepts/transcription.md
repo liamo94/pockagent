@@ -135,7 +135,7 @@ text-to-speech, a third kind of model ([speech](speech.md)): a Mac voice, offlin
 
 ### Words as you speak (12.25)
 
-With this Mac or OpenAI as the transcriber, the words come into the composer while you talk. That's
+With this Mac, OpenAI or ElevenLabs as the transcriber, the words come into the composer while you talk. That's
 **streaming speech recognition**: the microphone's sound goes to the recogniser a tenth of a second
 at a time (`renderer/src/lib/voice.ts`, 16-bit PCM), and it says back its best guess at the words so
 far. The newest words are rough and get revised as more sound arrives: a recogniser hears "I", then
@@ -151,6 +151,17 @@ the two apart, what's `said` and the `tentative` rest.
   It's a different model from `gpt-transcribe`, which only transcribes once the sound is committed
   (when you stop), even over the same WebSocket. Hearing as you speak costs more: $0.017 a minute
   against `gpt-transcribe`'s $0.0045.
+- **ElevenLabs:** Scribe v2 Realtime (`scribe_v2_realtime`) over its own WebSocket, written by hand
+  (`elevenLabsRecogniser`): 16 kHz PCM as base64 in JSON messages. Its `partial_transcript` is the
+  whole of the words since the last settled run, not a delta, so each one replaces the tentative
+  rest; a `committed_transcript` settles them. With **voice activity detection**
+  (`commit_strategy=vad`) it settles a run each time you pause, so words firm up as you go; when
+  you stop, a last `commit` settles what's left. A settle from a pause can cross with that one, so
+  it waits a moment after each for more; and once you've stopped, a late error keeps what's on
+  screen rather than throwing it away. Its key goes in a header, which a standard
+  WebSocket can't send (only a Node library like `ws` can), so pockagent buys a **single-use
+  token** with the key first and connects with that: good for one connection, the way a browser
+  app would do it. $0.22 an hour, against $0.20 for the same Scribe on a recording.
 
 A model that only hears the finished recording gets one go with all the context, so it can be a
 little more accurate; a streaming one trades that for showing you something at once. Whatever
@@ -161,8 +172,9 @@ streamed, the final words replace it when you stop.
 Settings → Audio → Transcribe with also offers services you bring with their own key: ElevenLabs'
 Scribe, Deepgram's Nova-3 and Groq's Whisper, and any server that speaks OpenAI's transcription
 API, like whisper.cpp's server or faster-whisper on this Mac (`core/ai/transcription-services.ts`).
-Each is one HTTP request with the recording, written as an AI SDK transcription model, so it's
-used, shrunk and logged like OpenAI's; the words come when you stop. Their keys are kept apart from
+For a recording you attach, each is one HTTP request, written as an AI SDK transcription model, so
+it's used, shrunk and logged like OpenAI's. ElevenLabs writes what you say as you speak (above);
+the others write it when you stop. Their keys are kept apart from
 chat providers', in `audio-keys.json`, encrypted the same way. Or you can use your own dictation
 app (macOS Dictation, Superwhisper): pockagent's mic goes, ⌘⇧D starts macOS Dictation through the
 Edit menu's own `startDictation:` action, and whatever your app types in the composer is just text.

@@ -1045,3 +1045,6 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   and told asking for a file doesn't replace it. Tried live on Claude Code (Sonnet, 36 runs, with
   and without liamo.co's project): the old prompt never missed either, so why it once did is on
   ROADMAP. #346
+- **ElevenLabs as you speak:** with ElevenLabs as the transcriber, the words come into the composer
+  while you talk, through its realtime Scribe (`scribe_v2_realtime`), settling at each pause.
+  Attached audio still goes to batch Scribe. #347

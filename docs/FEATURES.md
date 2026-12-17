@@ -127,8 +127,11 @@ code (closing fences, ↩ and Tab inside a code block).
 - **Bring your own dictation** (shipped, 12.25b, Liam). ElevenLabs Scribe, Deepgram or Groq's
   Whisper on their own keys, any OpenAI-style transcription address (a local Whisper server), or
   your own dictation app with pockagent's mic off.
-- **ElevenLabs as you speak** (Liam's list). ElevenLabs' realtime Scribe, so its words come as
-  you speak, tried with a real key.
+- **ElevenLabs as you speak** (shipped, Liam's list). ElevenLabs' realtime Scribe, so its words
+  come as you speak, as This Mac's and OpenAI's do.
+- **Live dictation that fails while you speak** (from the review of ElevenLabs live). A refused key
+  or a dropped connection says so at once, and what you said is transcribed from a recording
+  instead of lost.
 - **Wispr Flow** (Liam's list). The dictation app's words land in the composer, and its pill
   doesn't hide the window.
 - **The mic beside Send** (shipped, Liam's list), on the composer's right rather than its left.
