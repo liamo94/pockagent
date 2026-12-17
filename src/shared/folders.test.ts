@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  browsePath,
+  folderAbove,
+  inHiddenFolder,
   canTick,
   findMentions,
   folderFileKind,
@@ -164,5 +167,29 @@ describe('mentionFor and replaceMention', () => {
   it('replaces the @ being typed, and the rest of its word, putting the caret after', () => {
     expect(replaceMention('see @sr and', 4, 7, '@src/')).toEqual({ text: 'see @src/ and', caret: 9 })
     expect(replaceMention('@srXYZ end', 0, 3, '@src/')).toEqual({ text: '@src/ end', caret: 5 })
+  })
+})
+
+describe('browsing in Link folder… (Liam’s list)', () => {
+  it('splits what’s typed into the folder and what picks among its folders', () => {
+    expect(browsePath('~/dev/po')).toEqual({ dir: '~/dev/', filter: 'po' })
+    expect(browsePath('~/dev/')).toEqual({ dir: '~/dev/', filter: '' })
+    expect(browsePath('/')).toEqual({ dir: '/', filter: '' })
+    expect(browsePath('pock')).toEqual({ dir: '', filter: 'pock' })
+  })
+
+  it('goes up a folder, from home to the folder it’s in, and no further than the top', () => {
+    expect(folderAbove('~/dev/pockagent/', '/Users/me')).toBe('~/dev/')
+    expect(folderAbove('~/dev/', '/Users/me')).toBe('~/')
+    expect(folderAbove('~/', '/Users/me')).toBe('/Users/')
+    expect(folderAbove('/Users/', '/Users/me')).toBe('/')
+    expect(folderAbove('/', '/Users/me')).toBe('/')
+  })
+
+  it('knows a path in a hidden folder, like a worktree’s', () => {
+    expect(inHiddenFolder('/Users/me/.t3/worktrees/pockagent/x')).toBe(true)
+    expect(inHiddenFolder('/Users/me/.claude')).toBe(true)
+    expect(inHiddenFolder('/Users/me/dev/pockagent')).toBe(false)
+    expect(inHiddenFolder('../mangle')).toBe(false)
   })
 })

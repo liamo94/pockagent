@@ -275,7 +275,7 @@ export interface Chat extends Timestamps {
   previousModel: ModelRef | null
   /**
    * The folder it's linked to (8.1), as a full path, or null: its working directory, where `@`
-   * paths, Link code and `!` commands start. Nothing about it is sent to the model.
+   * paths, Link code and `!` commands start. The model gets its name, path and an outline of its files (folderText).
    */
   folder: string | null
   /** The tools that run without asking in it: those you allowed with "Allow in this chat" (9.1). */
