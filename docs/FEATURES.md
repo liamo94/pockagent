@@ -233,6 +233,9 @@ code (closing fences, ↩ and Tab inside a code block).
   and New at the top, in the shown project when it shows one.
 - **The last message under a chat's title** (Liam's list, an option he saw and passed over). The
   sidebar's second line could show it, as Messages does, if the chat list carried a preview.
+- **Web search's globe only when it's off** (shipped, Liam's list). The composer shows a
+  struck-through globe in a chat where you turned search off (⌘K), and clicking it turns it back
+  on; with search on, as it is by default, there's no globe.
 - **Tooltips everywhere** (shipped, Liam's list). Pointing at any icon or chip that explains
   itself shows it in the app's own tooltip, half a second in; macOS's own rarely showed.
 - **Tag pills in ⌘K** (Liam's list). ⌘K's chat lists still show "#tax" in grey; give them the

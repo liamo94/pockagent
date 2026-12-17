@@ -2370,11 +2370,15 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     Responses `web_search`, Gemini's grounding with Google Search, OpenRouter's `web_search` (the
     model's own search, else Exa's). No new key. Local models, Claude Code and Apple Intelligence
     have none, and local-only mode turns it off.
-  - **On by default, the model decides** when a question needs it. The composer's Web toggle (a
-    globe beside Thinking, struck through when off, only where the provider has search; an icon so
-    the provider's and model's names keep their room) turns it off or on for a chat (`chats.web_search`,
-    null for the default), and Settings → Tools → Web search sets the default; ⌘K has "Turn web
-    search off for this chat". A new chat's toggle goes with it when it's created.
+  - **On by default, the model decides** when a question needs it. ⌘K's "Turn web search off for
+    this chat" turns it off or on for a chat (`chats.web_search`, null for the default), and
+    Settings → Tools → Web search sets the default. A new chat's choice goes with it when it's
+    created.
+  - **The composer shows a globe only when it's off** for the chat: struck through, beside
+    Thinking, and a click turns search back on (Liam's list). It was there on every chat, where
+    the provider has search, to turn it off; Liam asked whether it was needed at all, as search
+    is on by default and seldom turned off, and it said nothing until you pointed at it. Off by
+    default in Settings, no chat shows it: that was your choice everywhere.
   - **Shown as it happens:** each search is a quiet row, "Searched: otter facts", that opens to the
     results' titles; the pages the provider drew on are listed at the end of the reply as
     "Sources:", one chip per site with how many of its pages ("nodejs.org · 9"), opening its first
