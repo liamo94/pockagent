@@ -59,13 +59,9 @@ function EmptyChat() {
   return (
     <div
       className="flex flex-1 flex-col items-center justify-center gap-1 p-6 text-center text-muted-foreground"
-      // Reaches down behind the composer and keeps room for one of its usual height, so it's centred
-      // the same whatever the composer holds: closing the app's chip above it no longer moves it
-      // down (Liam). The composer is drawn over it.
-      style={{
-        marginBottom: 'calc(-1 * var(--composer-height, 0px))',
-        paddingBottom: `calc(${USUAL_COMPOSER} + 1.5rem)`,
-      }}
+      // The composer lies over the bottom of an empty chat (ChatView), so this keeps room for one of
+      // its usual height and is centred the same whatever the composer holds (Liam).
+      style={{ paddingBottom: `calc(${USUAL_COMPOSER} + 1.5rem)` }}
     >
       <Mascot className="mb-3 w-12" />
       <p className="font-medium text-foreground">What can I help with?</p>
@@ -91,17 +87,21 @@ function ChatView() {
   // A chat that isn't in memory yet (never opened, or forgotten) loads in a moment: show nothing
   // meanwhile rather than flash the new-chat greeting.
   const loading = useStore((s) => !!s.currentChatId && !s.messages[s.currentChatId])
+  const empty = !loading && messages.length === 0
   return (
-    <div className="flex min-w-0 flex-1 flex-col">
+    <div className="relative flex min-w-0 flex-1 flex-col">
       {findOpen && messages.length > 0 && <FindBar />}
       {loading ? (
         <div className="flex-1" />
-      ) : messages.length === 0 ? (
+      ) : empty ? (
         <EmptyChat />
       ) : (
         <MessageList messages={messages} />
       )}
-      <div className="relative">
+      {/* In an empty chat the composer lies over the bottom of the window, out of the layout, so
+          what it holds (the chip of the app you came from, attachments, a long draft) can't move
+          the greeting (Liam: closing the chip pushed it down). With messages it takes its room. */}
+      <div className={empty ? 'absolute inset-x-0 bottom-0' : 'relative'}>
         <ReadingPill />
         <Composer busy={busy} chatId={chatId} />
       </div>

@@ -1774,10 +1774,13 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     ready for "Longer `!` commands" (Ongoing) to use too.
 - **The empty chat stays put** (Liam's list: closing the app's chip pushed the greeting down). It
   was centred in the room above the composer, so anything that changed the composer's height (the
-  chip of the app you came from, attachments, a long draft) moved it by half as much. It now
-  reaches down behind the composer (`--composer-height`) and keeps room for one of its usual
-  height (`USUAL_COMPOSER`, about 84 px), so it's centred the same whatever the composer holds; a
-  composer taller than the greeting's room is drawn over it.
+  chip of the app you came from, attachments, a long draft) moved it by half as much. In an empty
+  chat the composer now lies over the bottom of the window, out of the layout (`ChatView`), and
+  the greeting keeps room for one of its usual height (`USUAL_COMPOSER`, about 84 px), so nothing
+  the composer holds can move it; with messages, the composer takes its room as before. A first
+  try moved the greeting by the composer's measured height (`--composer-height`): it still jumped
+  17 px for two frames, as the measurement comes a frame late, and settled 2 px off (Liam: "still
+  happens"); measured frame by frame, the greeting now doesn't move at all.
 - **Every `title` is the app's own tooltip** (Liam's list: "it's unclear what this icon is", the
   composer's globe). macOS shows a `title` late or not at all in pockagent's floating window, so
   237 of them across the app (icon buttons, chips, truncated names) said nothing when you
