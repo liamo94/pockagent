@@ -117,6 +117,18 @@ export const ARCHIVE_CHATS_NAMES: Record<ArchiveChats, string> = {
 export const archiveChatsAfter = (archive: ArchiveChats): number | null =>
   ({ never: null, '7d': 7 * DAY, '30d': 30 * DAY, '90d': 90 * DAY })[archive]
 
+/**
+ * Edits in a chat's folder by Claude Code or Codex (Liam's list): as Claude Code's own setting
+ * says (its `defaultMode`; Codex asks), ask first, or allow. Commands ask either way.
+ */
+export const HARNESS_EDITS = ['claude-code', 'ask', 'allow'] as const
+export type HarnessEdits = (typeof HARNESS_EDITS)[number]
+export const HARNESS_EDITS_NAMES: Record<HarnessEdits, string> = {
+  'claude-code': 'As in Claude Code',
+  ask: 'Ask first',
+  allow: 'Allow',
+}
+
 export const settingsSchema = z
   .object({
     defaultModel: modelRef.nullable().default(null).catch(null),
@@ -203,6 +215,11 @@ export const settingsSchema = z
      * asks first, and "Allow in this chat" covers one chat.
      */
     alwaysAllowedTools: z.array(z.string()).default([]).catch([]),
+    /**
+     * Whether Claude Code and Codex, working in a chat's folder (9.12), edit its files without
+     * asking (Liam's list): as Claude Code's own `defaultMode` says, ask first, or allow.
+     */
+    harnessEdits: z.enum(HARNESS_EDITS).default('claude-code').catch('claude-code'),
     /**
      * Whether new chats' models may search the web with their provider's own search (9.4). Each
      * chat's Web toggle can turn it off or on for that chat.

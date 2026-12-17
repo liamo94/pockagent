@@ -962,3 +962,8 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **Claude Code works in a linked folder by default:** the hammer starts on in a new chat, so a
   Claude Code chat linked to a folder reads and edits it (asking first) instead of asking you to
   attach files. Forks and background tasks keep their chat’s switch. #327
+- **Edits without asking, as Settings says:** Settings → Tools → Edits in a chat's folder is As in
+  Claude Code (its own `defaultMode`: acceptEdits lets edits go), Ask first, or Allow, for Claude
+  Code and Codex. Commands still ask, and so do edits to the files Claude Code's own acceptEdits
+  protects (`.git`, `.claude`, `.zshrc`…, ignoring case), ones your ask rules match, and ones after
+  the reply read a page. #328

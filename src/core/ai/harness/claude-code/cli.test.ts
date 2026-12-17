@@ -1,5 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { claudeEnv, signInUrl } from './cli'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { claudeEnv, editGoes, editsGo, signInUrl } from './cli'
 
 describe('signInUrl', () => {
   it('finds the sign-in page in what `claude auth login` prints', () => {
@@ -41,5 +44,85 @@ describe('claudeEnv', () => {
     expect(env.CLAUDE_CODE_MAX_OUTPUT_TOKENS).toBe('1000')
     expect(env.CLAUDE_CONFIG_DIR).toBe('/Users/me/.claude-work')
     expect(env.PATH?.split(':')[0]).toBe('/opt/homebrew/bin')
+  })
+})
+
+describe('editsGo (Liam’s list)', () => {
+  let base: string
+  let config: string
+  let folder: string
+  let managed: string
+  beforeEach(() => {
+    base = mkdtempSync(join(tmpdir(), 'pockagent-modes-'))
+    config = join(base, 'config')
+    folder = join(base, 'app')
+    managed = join(base, 'managed-settings.json')
+    mkdirSync(config)
+    mkdirSync(join(folder, '.claude'), { recursive: true })
+  })
+  afterEach(() => rmSync(base, { recursive: true, force: true }))
+  const set = (file: string, permissions: Record<string, string>): void =>
+    writeFileSync(file, JSON.stringify({ permissions }))
+  const goes = (trusted: boolean, edits?: 'ask' | 'allow'): Promise<boolean> =>
+    editsGo(config, { folder, ...(edits && { edits }) }, trusted, managed)
+
+  it('asks with no settings, and goes as Claude Code’s own default mode says', async () => {
+    expect(await goes(true)).toBe(false)
+    for (const [mode, go] of [
+      ['acceptEdits', true],
+      ['bypassPermissions', true],
+      ['plan', false],
+      ['auto', false],
+      ['default', false],
+    ] as const) {
+      set(join(config, 'settings.json'), { defaultMode: mode })
+      expect(await goes(false), mode).toBe(go)
+    }
+  })
+
+  it('reads the folder’s settings over yours only once it’s trusted, and an organisation’s over both', async () => {
+    set(join(config, 'settings.json'), { defaultMode: 'acceptEdits' })
+    set(join(folder, '.claude', 'settings.json'), { defaultMode: 'default' })
+    expect(await goes(false)).toBe(true)
+    expect(await goes(true)).toBe(false)
+    set(join(folder, '.claude', 'settings.local.json'), { defaultMode: 'acceptEdits' })
+    expect(await goes(true)).toBe(true)
+    set(managed, { defaultMode: 'default' })
+    expect(await goes(true)).toBe(false)
+  })
+
+  it('doesn’t count bypassPermissions when an organisation turned it off', async () => {
+    set(join(config, 'settings.json'), { defaultMode: 'bypassPermissions' })
+    set(managed, { disableBypassPermissionsMode: 'disable' })
+    expect(await goes(false)).toBe(false)
+  })
+
+  it('does as Settings says when it isn’t left to Claude Code', async () => {
+    set(managed, { defaultMode: 'acceptEdits' })
+    expect(await goes(true, 'ask')).toBe(false)
+    set(managed, { defaultMode: 'default' })
+    expect(await goes(true, 'allow')).toBe(true)
+  })
+})
+
+describe('editGoes (Liam’s list)', () => {
+  let folder: string
+  beforeEach(() => {
+    folder = mkdtempSync(join(tmpdir(), 'pockagent-edit-'))
+  })
+  afterEach(() => rmSync(folder, { recursive: true, force: true }))
+  const file = (name: string) => ({ file_path: join(folder, name) })
+
+  it('lets its edit tools’ edits in the folder go', () => {
+    for (const tool of ['Edit', 'MultiEdit', 'Write']) expect(editGoes(tool, file('a.ts'), {}, folder), tool).toBe(true)
+    expect(editGoes('NotebookEdit', { notebook_path: join(folder, 'a.ipynb') }, {}, folder)).toBe(true)
+    expect(editGoes('Bash', { command: 'touch a.ts' }, {}, folder)).toBe(false)
+    expect(editGoes('Write', file('.claude/settings.json'), {}, folder)).toBe(false)
+  })
+
+  it('asks when Claude Code says a person must: an ask rule of yours matched, or the ask defaults to no', () => {
+    const rule = { source: 'userSettings', toolName: 'Edit', ruleContent: 'src/secrets/**' }
+    expect(editGoes('Edit', file('src/secrets/key.ts'), { matchedAskRule: rule }, folder)).toBe(false)
+    expect(editGoes('Write', file('a.ts'), { defaultToNo: true }, folder)).toBe(false)
   })
 })

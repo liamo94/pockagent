@@ -1,3 +1,6 @@
+import { realpathSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { LanguageModelV4 } from '@ai-sdk/provider'
 
 /**
@@ -19,6 +22,11 @@ export interface HarnessWork {
    * `signal` ends the wait, as no.
    */
   approve(call: HarnessCall, signal: AbortSignal): Promise<{ allow: true } | { allow: false; reason?: string }>
+  /**
+   * Whether its edits in the folder ask first (Settings → Tools, Liam's list): `allow` lets them go,
+   * `ask` asks. Left out, the harness's own setting decides: Claude Code's `defaultMode`.
+   */
+  edits?: 'ask' | 'allow'
   /** MCP servers to give it, in Claude Code's own config format, by name (9.24's folder consent). */
   mcpServers?: Record<string, unknown>
   /**
@@ -46,6 +54,105 @@ export interface HarnessCall {
   summary?: string
   /** What "Allow in this chat" covers, when not the whole tool: a command by its program. */
   scope?: string
+  /**
+   * The harness lets it go without asking: an edit in the folder, with edits allowed (`edits`, or
+   * its own setting). It's said so its row and the tool log show who let it.
+   */
+  allowed?: 'edits'
+}
+
+/**
+ * What an allowed edit still asks about, as Claude Code's own acceptEdits does (its lists, read from
+ * Claude Code 2.1.311), plus Codex's settings: folders and files that hold settings, hooks, scripts
+ * or credentials that run or reach out later, so editing them could let more run without asking.
+ * Matched ignoring case, as the Mac's disk does: `.Claude` is `.claude` there.
+ */
+const GUARDED_FOLDERS = [
+  '.git',
+  '.vscode',
+  '.idea',
+  '.claude',
+  '.husky',
+  '.cargo',
+  '.devcontainer',
+  '.yarn',
+  '.mvn',
+  '.codex',
+]
+const GUARDED_FILES = new Set([
+  '.gitconfig',
+  '.gitmodules',
+  '.bashrc',
+  '.bash_profile',
+  '.zshrc',
+  '.zprofile',
+  '.profile',
+  '.zshenv',
+  '.zlogin',
+  '.zlogout',
+  '.bash_login',
+  '.bash_aliases',
+  '.bash_logout',
+  '.envrc',
+  '.ripgreprc',
+  '.mcp.json',
+  '.claude.json',
+  '.npmrc',
+  '.yarnrc',
+  '.yarnrc.yml',
+  '.pnp.cjs',
+  '.pnp.loader.mjs',
+  '.pnpmfile.cjs',
+  'bunfig.toml',
+  '.bunfig.toml',
+  '.bazelrc',
+  '.bazelversion',
+  '.bazeliskrc',
+  '.pre-commit-config.yaml',
+  'lefthook.yml',
+  '.lefthook.yml',
+  'lefthook.yaml',
+  '.lefthook.yaml',
+  'gradle-wrapper.properties',
+  'maven-wrapper.properties',
+  '.devcontainer.json',
+  'pyrightconfig.json',
+])
+
+/**
+ * Whether `path` is a file in `folder` that an allowed edit may change without asking: inside it once
+ * links are followed (so a link out of it doesn't count), in no guarded folder (`.git`, `.claude`,
+ * `.config/git`…) and not a guarded file (`.zshrc`, `.mcp.json`…). Nothing in your home folder
+ * itself, or a folder above it, goes: `Library/LaunchAgents` is there.
+ */
+export function editableIn(folder: string, path: string, home = homedir()): boolean {
+  const root = realPath(folder)
+  const above = relative(root, realPath(home))
+  if (above.split(sep)[0] !== '..' && !isAbsolute(above)) return false
+  const inside = relative(root, realPath(resolve(folder, path)))
+  if (!inside || isAbsolute(inside)) return false
+  const parts = inside.toLowerCase().split(sep)
+  if (parts[0] === '..') return false
+  // A worktree's `.git` is a file, naming where its repo is: guarded too.
+  if (parts.some((part) => GUARDED_FOLDERS.includes(part))) return false
+  if (parts.some((part, i) => part === '.config' && parts[i + 1] === 'git')) return false
+  return !GUARDED_FILES.has(parts.at(-1)!)
+}
+
+/**
+ * `path` with links followed, as far as it exists (a file not written yet takes its folder's), in
+ * the case it has on disk (`realpathSync.native`; the plain one keeps the case it was given).
+ */
+function realPath(path: string): string {
+  const rest: string[] = []
+  for (let dir = path; ; dir = dirname(dir)) {
+    try {
+      return join(realpathSync.native(dir), ...rest)
+    } catch {
+      if (dirname(dir) === dir) return path
+      rest.unshift(basename(dir))
+    }
+  }
 }
 
 /**

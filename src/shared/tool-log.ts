@@ -16,6 +16,7 @@ export const ALLOWED_BY: Record<AllowedBy, string> = {
   everywhere: 'Always allowed',
   'no-ask': 'Never asks',
   provider: 'Ran at the provider',
+  edits: 'Edits allowed',
 }
 
 /**
@@ -34,6 +35,7 @@ const ALLOWED_HINTS: Record<AllowedBy, string> = {
   everywhere: 'Allowed everywhere in Settings → Tools, so it doesn’t ask',
   'no-ask': 'This tool runs without asking',
   provider: 'The provider ran it on its side, as part of the reply',
+  edits: 'An edit in the chat’s folder, which Edits in Settings → Tools lets go without asking',
 }
 
 /**

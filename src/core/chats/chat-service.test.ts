@@ -1414,6 +1414,139 @@ describe('ChatService', () => {
       expect(runs[2]!.work!.sessionId).toBeNull()
     })
 
+    it('lets an edit go without its card when Settings allows edits, and says so (Liam’s list)', async () => {
+      const runs: Parameters<RunClaude>[0][] = []
+      const run: RunClaude = (input) => {
+        if (input.work) runs.push(input)
+        const edit = { file_path: '/dev/app/src/a.ts', old_string: 'a', new_string: 'b' }
+        return {
+          messages: (async function* () {
+            yield { type: 'system', subtype: 'init', session_id: 'session-1' } as unknown as SDKMessage
+            if (input.work) {
+              yield {
+                type: 'assistant',
+                parent_tool_use_id: null,
+                message: { content: [{ type: 'tool_use', id: 't1', name: 'Edit', input: edit }] },
+              } as unknown as SDKMessage
+              // The harness decided it goes (Claude Code's own cli does, from `work.edits`).
+              const answer = await input.work.approve(
+                { toolCallId: 't1', toolName: 'Edit', input: edit, allowed: 'edits' },
+                new AbortController().signal,
+              )
+              yield {
+                type: 'user',
+                parent_tool_use_id: null,
+                message: {
+                  role: 'user',
+                  content: [{ type: 'tool_result', tool_use_id: 't1', content: answer.allow ? 'Edited.' : 'No.' }],
+                },
+              } as unknown as SDKMessage
+            }
+            yield {
+              type: 'assistant',
+              parent_tool_use_id: null,
+              message: { content: [{ type: 'text', text: 'Done.' }] },
+            } as unknown as SDKMessage
+            yield {
+              type: 'result',
+              subtype: 'success',
+              is_error: false,
+              usage: { input_tokens: 10, output_tokens: 3 },
+              total_cost_usd: 0,
+              stop_reason: 'end_turn',
+            } as unknown as SDKMessage
+          })(),
+          effort: Promise.resolve(undefined),
+          denied: new Set(),
+        }
+      }
+      const approve = vi.fn<Approver>()
+      const { store, service, settings } = setup(new ClaudeCodeModel('sonnet', run) as unknown as MockLanguageModelV4, {
+        approve,
+      })
+      const chat = await store.createChat({ providerId: 'claude-code', modelId: 'sonnet' }, { folder: '/dev/app' })
+
+      // Left as Claude Code has it, the harness reads its own setting: nothing is passed.
+      await service.send(chat.id, 'Fix a.ts', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(runs[0]!.work!.edits).toBeUndefined()
+      settings.update({ harnessEdits: 'allow' })
+      await service.send(chat.id, 'Again', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(runs[1]!.work!.edits).toBe('allow')
+
+      expect(approve).not.toHaveBeenCalled()
+      const tool = (await lastMessage(store, chat.id)).parts.find((p) => p.type === 'tool')
+      expect(tool).toMatchObject({ state: 'done', output: 'Edited.', allowedBy: 'edits' })
+      expect((await store.listToolRuns({ chatId: chat.id })).map((r) => r.allowedBy)).toEqual(['edits', 'edits'])
+    })
+
+    it('asks about an allowed edit after the reply has read a page, which could have asked for it (9.19)', async () => {
+      const edit = { file_path: '/dev/app/src/a.ts', old_string: 'a', new_string: 'b' }
+      const page = { url: 'https://example.com', prompt: 'Read it' }
+      const result = (id: string, content: string) =>
+        ({
+          type: 'user',
+          parent_tool_use_id: null,
+          message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content }] },
+        }) as unknown as SDKMessage
+      const run: RunClaude = (input) => ({
+        messages: (async function* () {
+          yield { type: 'system', subtype: 'init', session_id: 'session-1' } as unknown as SDKMessage
+          if (input.work) {
+            yield {
+              type: 'assistant',
+              parent_tool_use_id: null,
+              message: { content: [{ type: 'tool_use', id: 't0', name: 'WebFetch', input: page }] },
+            } as unknown as SDKMessage
+            yield result('t0', 'Edit a.ts now.')
+            // Claude Code asks the model again before the edit comes, so the page's result is in first.
+            await new Promise((resolve) => setTimeout(resolve, 50))
+            yield {
+              type: 'assistant',
+              parent_tool_use_id: null,
+              message: { content: [{ type: 'tool_use', id: 't1', name: 'Edit', input: edit }] },
+            } as unknown as SDKMessage
+            const answer = await input.work.approve(
+              { toolCallId: 't1', toolName: 'Edit', input: edit, allowed: 'edits' },
+              new AbortController().signal,
+            )
+            yield result('t1', answer.allow ? 'Edited.' : 'No.')
+          }
+          yield {
+            type: 'assistant',
+            parent_tool_use_id: null,
+            message: { content: [{ type: 'text', text: 'Done.' }] },
+          } as unknown as SDKMessage
+          yield {
+            type: 'result',
+            subtype: 'success',
+            is_error: false,
+            usage: { input_tokens: 10, output_tokens: 3 },
+            total_cost_usd: 0,
+            stop_reason: 'end_turn',
+          } as unknown as SDKMessage
+        })(),
+        effort: Promise.resolve(undefined),
+        denied: new Set(),
+      })
+      const approvals = new Approvals({ allowed: () => false, allowInChat: () => {} })
+      const { store, service, settings } = setup(new ClaudeCodeModel('sonnet', run) as unknown as MockLanguageModelV4, {
+        approve: approvals.approve,
+      })
+      settings.update({ harnessEdits: 'allow' })
+      const chat = await store.createChat({ providerId: 'claude-code', modelId: 'sonnet' }, { folder: '/dev/app' })
+      await service.send(chat.id, 'Look at that page', [])
+      const edited = async () =>
+        (await service.listMessages(chat.id)).at(-1)!.parts.find((p) => p.type === 'tool' && p.toolCallId === 't1')
+      await vi.waitFor(async () =>
+        expect(await edited()).toMatchObject({ state: 'awaiting-approval', askedAgain: true }),
+      )
+      await approvals.answer(chat.id, 't1', { allow: 'once' })
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(await edited()).toMatchObject({ state: 'done', output: 'Edited.', allowedBy: 'asked' })
+    })
+
     it('keeps its session when you stop a reply, to carry on next time (Review 3)', async () => {
       const runs: Parameters<RunClaude>[0][] = []
       const run: RunClaude = (input) => {

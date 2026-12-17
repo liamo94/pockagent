@@ -1,5 +1,6 @@
 import { execFile, spawn } from 'node:child_process'
 import { accessSync, constants, mkdtempSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { promisify } from 'node:util'
@@ -16,7 +17,7 @@ import type { LanguageModelV4 } from '@ai-sdk/provider'
 import type { ModelInfo } from '@shared/types'
 import { SignedOut, type SigningIn } from '../../models/definition'
 import { claudeTrusts, folderInstructions } from '../trust'
-import type { HarnessWeb, HarnessWork } from '../work'
+import { editableIn, type HarnessWeb, type HarnessWork } from '../work'
 import { ClaudeCodeModel, SHOW_THINKING, THINKING_OFF, thinkingOf, type RunClaude } from './model'
 
 /** How to reach Claude Code: saved in state.json once you connect. */
@@ -242,13 +243,7 @@ function chatOptions({ path, folder }: Pick<ClaudeCodeConnection, 'path' | 'fold
  * tools run without asking) only when you trusted the folder in Claude Code, as the terminal asks
  * first. Otherwise it works with your settings alone, and its CLAUDE.md comes from pockagent.
  */
-function workOptions(
-  connection: Pick<ClaudeCodeConnection, 'folder'>,
-  work: HarnessWork,
-  canUseTool: CanUseTool,
-  system: string,
-): Partial<Options> {
-  const trusted = claudeTrusts(join(connection.folder ?? homedir(), '.claude.json'), work.folder)
+function workOptions(work: HarnessWork, trusted: boolean, canUseTool: CanUseTool, system: string): Partial<Options> {
   const append = [system, trusted ? '' : folderInstructions(work.folder, 'CLAUDE.md')].filter(Boolean).join('\n\n')
   return {
     cwd: work.folder,
@@ -269,7 +264,7 @@ function workOptions(
       hooks: {
         PreToolUse: [
           {
-            matcher: 'Edit|MultiEdit|Write|NotebookEdit',
+            matcher: EDIT_TOOLS.join('|'),
             hooks: [
               async (input) => {
                 const tool = (input as { tool_input?: { file_path?: string; notebook_path?: string } }).tool_input
@@ -283,6 +278,68 @@ function workOptions(
       },
     }),
   }
+}
+
+/** Its edit tools, which Edits in Settings → Tools can let go without asking. */
+const EDIT_TOOLS = ['Edit', 'MultiEdit', 'Write', 'NotebookEdit']
+
+/** Settings an organisation sets for every Claude Code on the Mac, over everyone else's. */
+const MANAGED_SETTINGS = '/Library/Application Support/ClaudeCode/managed-settings.json'
+
+/**
+ * Whether Claude Code's edits in the folder go without asking: Edits in Settings → Tools, or with it
+ * left as Claude Code has it, the `defaultMode` its settings give (the folder's only once trusted),
+ * as it reads them: an organisation's first, then the folder's local and shared ones, then yours.
+ * pockagent always starts it in `default` mode, so the card asks for the rest; only the modes that
+ * let edits through count here, for edits alone: acceptEdits, and bypassPermissions unless any of
+ * them turns it off (`disableBypassPermissionsMode`). `auto`, where a model judges each call, asks.
+ */
+export async function editsGo(
+  configDir: string,
+  work: Pick<HarnessWork, 'folder' | 'edits'>,
+  trusted: boolean,
+  managed = MANAGED_SETTINGS,
+): Promise<boolean> {
+  if (work.edits) return work.edits === 'allow'
+  const files = [
+    managed,
+    ...(trusted
+      ? [join(work.folder, '.claude', 'settings.local.json'), join(work.folder, '.claude', 'settings.json')]
+      : []),
+    join(configDir, 'settings.json'),
+  ]
+  const permissions = await Promise.all(
+    files.map(async (file) => {
+      try {
+        const settings = JSON.parse(await readFile(file, 'utf8')) as {
+          permissions?: { defaultMode?: unknown; disableBypassPermissionsMode?: unknown }
+        }
+        return settings.permissions ?? {}
+      } catch {
+        return {}
+      }
+    }),
+  )
+  const mode = permissions.map((p) => p.defaultMode).find((m) => typeof m === 'string')
+  const noBypass = permissions.some((p) => p.disableBypassPermissionsMode === 'disable')
+  return mode === 'acceptEdits' || (mode === 'bypassPermissions' && !noBypass)
+}
+
+/**
+ * Whether a call Claude Code asks about is an edit that goes without its card, edits being allowed:
+ * by one of its edit tools, to a file the folder lets go (`editableIn`), and not one it says must
+ * ask a person: an ask rule of yours matched it (`permissions.ask`), or the ask mustn't be easy to
+ * say yes to (`defaultToNo`).
+ */
+export function editGoes(
+  toolName: string,
+  input: Record<string, unknown>,
+  asked: Pick<Parameters<CanUseTool>[2], 'matchedAskRule' | 'defaultToNo'>,
+  folder: string,
+): boolean {
+  const path = input.file_path ?? input.notebook_path
+  if (!EDIT_TOOLS.includes(toolName) || typeof path !== 'string') return false
+  return !asked.matchedAskRule && !asked.defaultToNo && editableIn(folder, path)
 }
 
 /**
@@ -368,10 +425,20 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
     // A call its permissions would ask about asks you on its card; a no goes back as why. In plain
     // chat (12.22) a search goes, being the web toggle's yes, and a page asks per site.
     const denied = new Set<string>()
-    const canUseTool: CanUseTool = async (toolName, input, { signal, toolUseID }) => {
+    // Its own `.claude.json` says which folders you trusted, and its settings say how it edits.
+    const configDir = connection.folder ?? join(homedir(), '.claude')
+    const trusted = !!work && claudeTrusts(join(connection.folder ?? homedir(), '.claude.json'), work.folder)
+    const allowEdits = work ? editsGo(configDir, work, trusted).catch(() => false) : Promise.resolve(false)
+    const canUseTool: CanUseTool = async (toolName, input, { signal, toolUseID, ...asked }) => {
       if (!work && toolName === 'WebSearch') return { behavior: 'allow', updatedInput: input }
       const approve = work?.approve ?? web!.approve
-      const answer = await approve({ toolCallId: toolUseID, toolName, input }, signal)
+      // An edit in the folder, with edits allowed, goes without its card (unless the reply has read
+      // outside text since: the approver asks then, 9.19).
+      const edit = !!work && (await allowEdits) && editGoes(toolName, input, asked, work.folder)
+      const answer = await approve(
+        { toolCallId: toolUseID, toolName, input, ...(edit && { allowed: 'edits' }) },
+        signal,
+      )
       if (answer.allow) return { behavior: 'allow', updatedInput: input }
       denied.add(toolUseID)
       return {
@@ -396,7 +463,7 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         ...(thinkingOff ? { thinking: THINKING_OFF } : showThinking ? { thinking: SHOW_THINKING } : {}),
         includePartialMessages: true,
         abortController,
-        ...(work && workOptions(connection, work, canUseTool, system)),
+        ...(work && workOptions(work, trusted, canUseTool, system)),
         ...(!work && web && webOptions(web, canUseTool)),
       },
     })
