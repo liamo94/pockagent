@@ -84,11 +84,9 @@ below are Liam's.
 
 From the review of how pockagent works with Claude Code and Codex, against what they and T3 Code
 offer (Liam: "lets tackle these now"). In this order, each its own PR, stacked; questions and
-tools that outlive the reply went first, then what it's doing as it goes (HISTORY.md). Concept page for each: harnesses.
+tools that outlive the reply went first, then what it's doing as it goes, then talking to it while
+it works (HISTORY.md). Concept page for each: harnesses.
 
-- **Talk to it while it works.** A message sent while Claude Code or Codex works in a folder goes
-  into the running task, as in their terminals: Codex's `turn/steer`, Claude Code's streamed input
-  (`priority: 'next'`). Replaces "Talk to Claude Code while it works" below.
 - **A mode for each chat.** A chip by the hammer: Ask (edits and commands ask), Edits (edits go),
   Plan (it only reads and plans, then asks to go ahead on a card) and Full access (nothing asks).
   Settings → Tools' Edits becomes the default for new chats. Plan is Claude Code's `plan` mode,
@@ -303,9 +301,6 @@ or alongside a phase that changes the same screen.
     older than 30 days are cleared as new ones are taken (`Snapshots.clearOld`, `KEPT_DAYS`). Also
     remove a chat's refs under `refs/pockagent/<message>-before|after` and its copies in the data
     folder's `snapshots/` when it's erased (`eraseChat`, `purgeDeleted`).
-  - **Talk to Claude Code while it works** (from 9.12). Working in a folder, Claude Code runs its loop
-    in one call, so a message you send waits for the reply to end. Its SDK takes more messages while
-    it runs (streaming input), as its terminal does: send them in, as 9.5 does between steps.
   - **Claude Code's calls waiting their turn** (from 9.12). Claude Code can ask for several tools in
     one message; each shows Running at once, though one may be waiting for another's card. Its SDK
     says nothing when a call starts, so show the later ones as queued until the earlier finish.

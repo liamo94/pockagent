@@ -154,6 +154,8 @@ interface Run {
   model?: ModelRef
   /** What you sent between steps that the model hasn't read yet (9.5). */
   steers: string[]
+  /** A harness at work takes them as they come: this wakes it (`HarnessWork.steers`). */
+  wakeHarness?: () => void
   /** Answers the step-limit question while it's asked (9.5). */
   keepGoing?: (yes: boolean) => void
   /** Answers each sign-in card while it asks, by server (9.7). */
@@ -318,6 +320,7 @@ export class ChatRunner {
     const run = this.runs.get(chatId)
     if (!run || !text.trim()) return false
     run.steers.push(text.trim())
+    run.wakeHarness?.()
     return true
   }
 
@@ -732,6 +735,18 @@ export class ChatRunner {
     const { work, snapshot } = working
       ? await this.workFor(chat, branch, parentId, live, onEvent, !!(continuing || resuming))
       : { work: null, snapshot: null }
+    // What you send while it works goes into its running task, and shows where it went in.
+    if (work) {
+      work.steers = {
+        take: takeSteers,
+        subscribe: (wake) => {
+          run.wakeHarness = wake
+          return () => void (run.wakeHarness === wake && delete run.wakeHarness)
+        },
+        delivered: (text) => onEvent({ type: 'steer', text }),
+        giveBack: (text) => void run.steers.unshift(text),
+      }
+    }
     // A harness's plain chat with its own search and page reading (12.22), asking per site on the card.
     const plainWeb = working ? null : this.harnessWeb(chat, model)
     const web: HarnessWeb | null = plainWeb && { ...plainWeb, approve: this.harnessApprover(chat, live, onEvent, '') }

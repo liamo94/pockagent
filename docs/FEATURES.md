@@ -468,7 +468,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   checklist, and a Codex command's output as it prints.
   _Idea: a to-do tool changes nothing outside; it's the model writing its plan into its own
   context, where every later step reads it, which keeps a long task on track._
-- **Talk to it while it works** (planned). A message sent mid-task goes into the running task.
+- **Talk to it while it works** (shipped, December 17). A message sent while Claude Code or Codex
+  works in a folder goes into the running task, read before its next step.
   _Idea: a harness's loop runs inside one call, so pockagent can't add a message between its steps;
   the harness has to take it (streamed input, Codex's turn/steer) and put it in before its next one._
 - **A mode for each chat** (planned). Ask, Edits, Plan or Full access, on a chip by the hammer.
@@ -736,8 +737,6 @@ Follow-ups from code reviews. They're small, and would get lost otherwise.
   wrote `[[needs-harness]]`, so no Continue in Claude Code note showed: folder.md's "name it, and
   the user can add it with @" likely wins over needs-harness.md's marker. Word them as one, and try
   it on that message several times.
-- **Talk to Claude Code while it works** (from 9.12). Send a message into its run, as its terminal
-  takes one, rather than after the reply.
 - **Claude Code's calls waiting their turn** (from 9.12). A call behind another's card shows as queued,
   not running.
 - **Claude Code's subagents in the reply** (from 9.12; shown since Review 3 of Phase 9). A Task's own

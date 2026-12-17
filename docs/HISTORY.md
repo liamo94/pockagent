@@ -977,3 +977,7 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **What it's doing, as it goes:** Codex's plan (`turn/plan/updated`) and Claude Code's to-do list
   (TodoWrite, which it gives only older models) show as one checklist in the reply, its latest
   state, and a Codex command's output shows as it prints, its last 4,000 characters.
+- **Talk to it while it works:** a message sent while Claude Code or Codex works in a folder goes
+  into the running task, as in their terminals (Claude Code's streamed input with `priority:
+  'next'`, Codex's `turn/steer`), and shows in the reply where it went in. Before, it waited for the
+  reply to end.

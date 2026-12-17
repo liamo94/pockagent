@@ -2128,8 +2128,20 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     Claude Code reports a resumed session's running total, so the total so far is kept (`spent`)
     and taken off.
   - **Its tool calls show, and stay with it:** each is a row in the reply saying what it does ("Edit
-    src/app.ts"), in the tool log too; they aren't sent to another model later. A message sent while
-    it works waits for the reply (it runs its loop in one call). What changed and Undo: 9.16, below.
+    src/app.ts"), in the tool log too; they aren't sent to another model later. What changed and
+    Undo: 9.16, below.
+  - **What you send while it works goes into the task** (17 December 2026, from the review of
+    working in a folder; it waited for the reply before). Its loop runs in one call, so 9.5's
+    between-steps doesn't reach it; the harness takes the message itself (`HarnessWork.steers`). The
+    composer says "Add to its next step…" for the whole reply. Claude Code's input stays open while
+    it works and the message goes in with `priority: 'next'`, at its next step, as its terminal does
+    (seen in the harness check: sent during a command, it reached the model with the command's
+    result, in the same task). Its input closes when the task has its result; one sent after its
+    last step can be a turn of its own, so once a message went in the reply reads on to the
+    session's end, its tokens added up. Codex gets `turn/steer` once its turn has begun (one sent
+    before waits for it), and one it refuses comes back to wait. Either way the reply shows it
+    where it went in ("You, between steps"), and one that never went in is sent after the reply, as
+    before.
   - **Its questions and its plan on cards of their own** (17 December 2026, from the review of
     working in a folder). Claude Code's AskUserQuestion reaches `canUseTool` like any call, and the
     SDK leaves asking to the host: allowed as it came, Claude Code tells its model "The user did not

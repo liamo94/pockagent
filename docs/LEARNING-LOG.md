@@ -8,6 +8,15 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-17: steering is just a message at a step boundary (working in a folder)
+
+- **A model can only hear you between requests.** While it writes a reply nothing can reach it; at
+  each tool call its turn ends and the harness sends a new request. A message you send mid-task
+  goes into that next request, beside the tool's result, so it reads it before deciding what to do
+  next. Claude Code and Codex both work this way; pockagent's own loop does the same (9.5).
+
+See [harnesses](concepts/harnesses.md#letting-the-harness-work-912).
+
 ## 2026-12-17: a to-do list is the model writing to itself (working in a folder)
 
 - **A plan tool changes nothing outside.** Codex's plan and Claude Code's TodoWrite only put a list

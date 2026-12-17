@@ -523,3 +523,25 @@ describe('what a resumed session cost (9.12)', () => {
     expect(totals).toEqual([0.04])
   })
 })
+
+describe('what you send while it works', () => {
+  it('reads on past a result when something you sent went in, and counts both turns', async () => {
+    const messages = [...reply(['First.']), ...reply([' Then hi.'])]
+    const run: RunClaude = () => ({
+      messages: (async function* () {
+        yield* messages
+      })(),
+      effort: Promise.resolve(undefined),
+      steered: () => true,
+    })
+    const work = {
+      folder: '/dev/app',
+      sessionId: null,
+      onSession: () => {},
+      approve: async () => ({ allow: true as const }),
+    }
+    const result = streamText({ model: new ClaudeCodeModel('sonnet', run).withWork(work), prompt: 'Go' })
+    expect(await result.text).toBe('First. Then hi.')
+    expect((await result.usage).inputTokens).toBe(30)
+  })
+})

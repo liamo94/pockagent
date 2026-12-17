@@ -478,8 +478,34 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         message: answer.reason ? `The user said no, and why: ${answer.reason}` : 'The user said no.',
       }
     }
-    const prompt = (async function* () {
-      yield { type: 'user' as const, parent_tool_use_id: null, message: { role: 'user' as const, content } }
+    // At work, the input stays open for what you send while it works, which goes in at its next
+    // step (`priority: 'next'`), as in its terminal. It closes once the task has its result.
+    let finished = false
+    const waiting: { wake?: () => void } = {}
+    let steered = false
+    const steers = work?.steers
+    const prompt = (async function* (): AsyncGenerator<SDKUserMessage> {
+      yield { type: 'user', parent_tool_use_id: null, message: { role: 'user', content } }
+      if (!steers) return
+      const stop = steers.subscribe(() => waiting.wake?.())
+      try {
+        while (!finished && !abortController.signal.aborted) {
+          const text = steers.take()
+          if (text) {
+            steered = true
+            yield { type: 'user', parent_tool_use_id: null, message: { role: 'user', content: text }, priority: 'next' }
+            steers.delivered(text)
+            continue
+          }
+          await new Promise<void>((resolve) => {
+            waiting.wake = resolve
+            abortController.signal.addEventListener('abort', () => resolve(), { once: true })
+          })
+          delete waiting.wake
+        }
+      } finally {
+        stop()
+      }
     })()
     const session = query({
       prompt,
@@ -501,12 +527,24 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
     })
     const messages = (async function* () {
       try {
-        yield* session
+        for await (const message of session) {
+          // The task has its result: no more goes in, so the session can end.
+          if (message.type === 'result') {
+            finished = true
+            waiting.wake?.()
+          }
+          yield message
+        }
       } finally {
         session.close()
       }
     })()
-    return { messages, effort: appliedEffort(session, abortController.signal), ...((work || web) && { denied }) }
+    return {
+      messages,
+      effort: appliedEffort(session, abortController.signal),
+      ...((work || web) && { denied }),
+      ...(steers && { steered: () => steered }),
+    }
   }
   return new ClaudeCodeModel(modelId, runClaude)
 }

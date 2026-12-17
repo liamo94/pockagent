@@ -260,11 +260,32 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
       codex.onClose((reason) => out.finish(new Error(reason)))
       // What it's about to edit, by item, for the card and the copy outside git (9.16).
       const items = new Map<string, { type: string; [field: string]: unknown }>()
+      // What you send while it works goes into the running turn (`turn/steer`), once it has one.
+      let ended = false
+      const sendSteers = (): void => {
+        if (!turn || ended || !work?.steers) return
+        const text = work.steers.take()
+        if (!text) return
+        const into = turn
+        void codex
+          .request('turn/steer', {
+            threadId: into.threadId,
+            expectedTurnId: into.turnId,
+            input: [{ type: 'text', text, text_elements: [] }],
+          })
+          .then(
+            () => work.steers!.delivered(text),
+            () => work.steers!.giveBack(text),
+          )
+      }
+      const stopSteers = work?.steers?.subscribe(sendSteers)
       codex.onNotification((method, params) => {
         const item = (params as { item?: { id: string; type: string } }).item
         if (method === 'item/started' && item) items.set(item.id, item)
         out.push({ method, params })
         if (method === 'turn/completed') {
+          ended = true
+          stopSteers?.()
           out.finish()
           codex.close()
         }
@@ -373,8 +394,11 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
         })
         turn = { threadId: started.thread.id, turnId: begun.turn.id }
         if (signal.aborted) stop()
+        // Sent before the turn had begun.
+        sendSteers()
       } catch (error) {
         // It didn't get as far as a turn (a thread it couldn't resume, say): nothing more comes.
+        stopSteers?.()
         codex.close()
         throw error
       }

@@ -7,7 +7,7 @@ import { SignedOut } from '../../models/definition'
 import { claudeCodeModel, findClaude, listModels, OUTLIVES_REPLY, readAccount } from '../claude-code/cli'
 import { anthropicText, anthropicToolCall, isMessages } from './anthropic'
 import { fakeServer, type FakeServer, type NoNetwork, type Sent } from './fake-servers'
-import { hostsOf, isolate, scratch, workIn, working } from './setup'
+import { hostsOf, isolate, scratch, steering, workIn, working } from './setup'
 
 /**
  * The harness check for Claude Code (12.6): the `claude` you have installed, driven by pockagent's
@@ -172,6 +172,37 @@ describe.skipIf(!path)('Claude Code', () => {
     const answered = JSON.stringify(blocks.find((b) => b.tool_use_id === 'toolu_ask') ?? null)
     console.log(`A question's answer reads: ${answered}`)
     expect(answered).toContain('Luxon')
+  })
+
+  it('takes what you send while it works into the task, before its next step', async () => {
+    const work = scratch('claude-steer')
+    const api = await serve([
+      anthropicToolCall('toolu_wait', 'Bash', { command: 'perl -e "sleep 2"', description: 'Wait' }),
+      anthropicText('Done, and hi.'),
+    ])
+    const { steers, send, went } = steering()
+    const harness = { ...workIn(work, [true]), steers }
+    // Sent while its command runs.
+    const approve = harness.approve
+    harness.approve = async (call, signal) => {
+      const answer = await approve(call, signal)
+      setTimeout(() => send('Also say hi.'), 500)
+      return answer
+    }
+    const result = streamText({
+      model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
+      system: 'You are the harness check.',
+      prompt: 'Wait a moment.',
+    })
+    expect(await result.text).toContain('Done, and hi.')
+    expect(went).toEqual(['Also say hi.'])
+    const requests = api.sent.filter(isMessages).map((s) => JSON.stringify(body(s).messages))
+    console.log(
+      `A message sent while it works: ${requests.length} requests, in #${requests.findIndex((r) => r.includes('Also say hi.')) + 1}`,
+    )
+    // It reached the model with the command's result, not as a turn after the reply.
+    expect(requests).toHaveLength(2)
+    expect(requests[1]).toContain('Also say hi.')
   })
 
   it('lets edits go as Edits says, but asks about its own settings and commands', async () => {

@@ -6,7 +6,7 @@ import { streamText } from 'ai'
 import { codexModel, findCodex, listModels, readAccount } from '../codex/cli'
 import { fakeServer, type FakeServer, type NoNetwork, type Sent } from './fake-servers'
 import { isResponses, openaiShell, openaiText } from './openai'
-import { hostsOf, isolate, scratch, workIn, working } from './setup'
+import { hostsOf, isolate, scratch, steering, workIn, working } from './setup'
 
 /**
  * The harness check for Codex (12.6): the `codex` you have installed, driven by pockagent's own
@@ -161,6 +161,34 @@ describe.skipIf(!path)('Codex', () => {
     const said = JSON.stringify(api.sent.filter(isResponses).map((sent) => body(sent).input))
     expect(said).toContain('Not that one.')
     console.log(`In a folder it offers: ${toolsOf(api.sent.filter(isResponses)[0]!).join(', ')}`)
+  })
+
+  it('takes what you send while it works into the turn (turn/steer)', async ({ skip }) => {
+    if (!models.includes(WORK_MODEL))
+      skip(`Codex no longer offers ${WORK_MODEL}: pick another model whose tools are functions`)
+    const work = scratch('codex-steer')
+    const api = await serve([openaiShell('call_wait', 'perl -e "sleep 2"'), openaiText('Done, and hi.')])
+    const { steers, send, went } = steering()
+    const harness = { ...workIn(work, [true]), steers }
+    const approve = harness.approve
+    harness.approve = async (call, signal) => {
+      const answer = await approve(call, signal)
+      setTimeout(() => send('Also say hi.'), 500)
+      return answer
+    }
+    const result = streamText({
+      model: working(codexModel({ path: path!, account: 'check' }, WORK_MODEL), harness),
+      system: 'You are the harness check.',
+      prompt: 'Wait a moment.',
+    })
+    expect(await result.text).toContain('Done, and hi.')
+    expect(went).toEqual(['Also say hi.'])
+    const requests = api.sent.filter(isResponses).map((sent) => JSON.stringify(body(sent).input))
+    console.log(
+      `A message sent while it works: ${requests.length} requests, in #${requests.findIndex((r) => r.includes('Also say hi.')) + 1}`,
+    )
+    expect(requests).toHaveLength(2)
+    expect(requests[1]).toContain('Also say hi.')
   })
 
   it('reaches nowhere new on its own', () => {

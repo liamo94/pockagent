@@ -43,6 +43,24 @@ export interface HarnessWork {
   spentBefore?: number
   /** The session's running total once this run ends, to subtract next time. */
   onSpent?(total: number): void
+  /** What you send while it works, to go into the running task (as in its terminal). */
+  steers?: HarnessSteers
+}
+
+/**
+ * Messages you send while a harness works (9.5's steering, for a harness): its loop runs inside
+ * one call, so they go in through the harness itself, Claude Code's streamed input or Codex's
+ * `turn/steer`, which it reads before its next step.
+ */
+export interface HarnessSteers {
+  /** What's waiting, joined, taking it; null when nothing is. */
+  take(): string | null
+  /** Calls `wake` when you send one. Returns a function that stops it. */
+  subscribe(wake: () => void): () => void
+  /** It went in: the reply shows it where it did. */
+  delivered(text: string): void
+  /** It couldn't go in (the turn had ended): back to wait, to send after the reply. */
+  giveBack(text: string): void
 }
 
 /**

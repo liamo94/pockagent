@@ -138,6 +138,11 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
   `RemoteTrigger`, `EnterWorktree`) are turned off with `disallowedTools`, and it's told a
   background command stops then. Many of its other tools aren't sent at first: it lists them by
   name and loads one when needed (`ToolSearch`), which keeps the request small.
+- **You can add to it while it works.** Its loop runs inside one call, so pockagent's own
+  between-steps message (see [agent loop](agent-loop.md)) can't reach it. The harness takes it
+  instead: Claude Code's SDK keeps its input open (streaming input) and a message with `priority:
+  'next'` goes in at its next step; Codex has `turn/steer`. In the harness check, one sent while a
+  command ran reached the model beside that command's result.
 - **What it keeps, it keeps.** Its tool calls stay in the reply for you, but aren't sent to another
   model later: no other model has its tools, and Claude Code has them in its session.
 

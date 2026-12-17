@@ -4,6 +4,15 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-17: steering a harness mid-task
+
+- Agent SDK 0.3.317: an `SDKUserMessage` with `priority: 'next'`, sent on the prompt's iterable while
+  the turn runs, goes in at the next tool boundary: the harness check saw it in the same request as
+  the command's result. Claude Code 2.1.311 refuses `sleep N` on its own, so the checks wait with
+  `perl -e "sleep 2"`.
+- Codex app-server: `turn/steer` (`threadId`, `expectedTurnId`, `input`) adds to a running turn, and
+  the check saw it beside the command's output too.
+
 ## 2026-12-17: to-do lists and printing commands
 
 - Claude Code 2.1.311 offers its to-do tools only to older models (Sonnet 4.x, Haiku 4.5, a Bedrock

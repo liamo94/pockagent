@@ -72,6 +72,11 @@ export interface ClaudeRun {
   effort: Promise<EffortLevel | null | undefined>
   /** The tool calls you said no to (9.12): their results are Claude Code's note of it, not a failure. */
   denied?: ReadonlySet<string>
+  /**
+   * Whether something you sent while it worked went in. Then a result may not be the last: one sent
+   * after its final step is a turn of its own, so the reply reads on until the session ends.
+   */
+  steered?: () => boolean
 }
 
 /**
@@ -260,6 +265,7 @@ export async function* toStreamParts(
     onSession?: (id: string) => void
     spentBefore?: number
     onSpent?: (total: number) => void
+    steered?: () => boolean
   },
 ): AsyncGenerator<LanguageModelV4StreamPart> {
   yield { type: 'stream-start', warnings: [] }
@@ -272,6 +278,10 @@ export async function* toStreamParts(
   let fullText = ''
   let problem: string | undefined
   let code: SDKAssistantMessage['error'] | undefined
+  /** A result held back while a message you sent may still start a turn of its own. */
+  let held: LanguageModelV4StreamPart | undefined
+  /** Tokens of the turns before, when a message you sent made more than one. */
+  const earlier: LanguageModelV4Usage[] = []
 
   for await (const message of messages) {
     if (work?.onSession && 'session_id' in message && message.session_id && message.session_id !== session) {
@@ -369,9 +379,10 @@ export async function* toStreamParts(
           yield { type: 'text-end', id: 'reply' }
         }
         work?.onSpent?.(message.total_cost_usd)
-        yield {
+        if (held?.type === 'finish') earlier.push(held.usage)
+        const finish: LanguageModelV4StreamPart = {
           type: 'finish',
-          usage: usageOf(message.usage, message.modelUsage),
+          usage: addUsage([...earlier, usageOf(message.usage, message.modelUsage)]),
           // Your plan covers it, but Claude Code says what it would have cost at API prices.
           // A resumed session reports its running total (9.12): this run's share is what's new.
           providerMetadata: {
@@ -382,13 +393,45 @@ export async function* toStreamParts(
             raw: message.stop_reason ?? undefined,
           },
         }
-        return
+        // Something you sent went in: it may be a turn of its own still to come, so read to the end.
+        if (!work?.steered?.()) {
+          yield finish
+          return
+        }
+        held = finish
+        streamedText = false
+        fullText = ''
+        continue
       }
       const detail = message.subtype === 'success' ? message.result : message.errors?.join('\n')
       throw failure(problem ?? (detail || 'Claude Code couldn’t answer.'), code)
     }
   }
+  if (held) {
+    yield held
+    return
+  }
   throw failure(problem ?? 'Claude Code stopped without replying.', code)
+}
+
+/** Several turns' tokens as one reply's. */
+function addUsage(all: LanguageModelV4Usage[]): LanguageModelV4Usage {
+  if (all.length === 1) return all[0]!
+  const sum = (pick: (u: LanguageModelV4Usage) => number | undefined): number | undefined =>
+    all.some((u) => pick(u) !== undefined) ? all.reduce((n, u) => n + (pick(u) ?? 0), 0) : undefined
+  return {
+    inputTokens: {
+      total: sum((u) => u.inputTokens.total),
+      noCache: sum((u) => u.inputTokens.noCache),
+      cacheRead: sum((u) => u.inputTokens.cacheRead),
+      cacheWrite: sum((u) => u.inputTokens.cacheWrite),
+    },
+    outputTokens: {
+      total: sum((u) => u.outputTokens.total),
+      text: sum((u) => u.outputTokens.text),
+      reasoning: sum((u) => u.outputTokens.reasoning),
+    },
+  }
 }
 
 /**
@@ -471,6 +514,7 @@ export class ClaudeCodeModel implements LanguageModelV4, WorksInFolder, Searches
             ...(run.denied && { denied: run.denied }),
             ...(work.spentBefore && { spentBefore: work.spentBefore }),
             ...(work.onSpent && { onSpent: (total: number) => work.onSpent!(total) }),
+            ...(run.steered && { steered: run.steered }),
           }
         : this.web && { ...(run.denied && { denied: run.denied }) },
     )

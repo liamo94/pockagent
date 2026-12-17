@@ -81,6 +81,8 @@ import { MentionMenu, mentionOptionId, useMentionMenu } from './MentionMenu'
 import { replaceSelection, runCommand, useShortcutHint } from '@/lib/commands'
 import { maskDraft, secretsIn, sendSignature, useSecretsStop } from '@/lib/secrets'
 import { formatShortcut, modelName, sameModel } from '@/lib/format'
+import { HARNESSES } from '@shared/needs-harness'
+import { providerKind } from '@shared/accounts'
 import {
   composerElement,
   composerRef,
@@ -1290,18 +1292,27 @@ function ReplaceBar() {
  * tools (9.12): it runs its loop itself, so a message waits for its reply to end.
  */
 function useBetweenSteps(chatId: string | null): boolean {
+  // Claude Code or Codex at work in the folder takes a message any time, into its running task.
+  const chat = useCurrentChat()
+  const harness =
+    !!chat &&
+    chat.id === chatId &&
+    chat.worksInFolder &&
+    !!chat.folder &&
+    HARNESSES.includes(providerKind(chat.model.providerId))
   return useStore((s) => {
     const last = chatId ? s.messages[chatId]?.at(-1) : undefined
     return (
       last?.role === 'assistant' &&
       last.status === 'streaming' &&
-      last.parts.some(
-        (p) =>
-          p.type === 'tool' &&
-          !p.provider &&
-          !p.harness &&
-          ['queued', 'running', 'awaiting-approval'].includes(p.state),
-      )
+      (harness ||
+        last.parts.some(
+          (p) =>
+            p.type === 'tool' &&
+            !p.provider &&
+            !p.harness &&
+            ['queued', 'running', 'awaiting-approval'].includes(p.state),
+        ))
     )
   })
 }
