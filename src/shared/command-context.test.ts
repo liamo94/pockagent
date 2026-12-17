@@ -169,6 +169,15 @@ describe('commandContext', () => {
     expect(from({ app }, { view: 'settings' })).toBeNull()
   })
 
+  it('says when the chat on screen is temporary, sent yet or not', () => {
+    const temporary = { ...chat('t1'), temporary: true }
+    expect(commandContext({ ...base, chats: [...base.chats, temporary], currentChatId: 't1' }).temporary).toBe(true)
+    expect(commandContext({ ...base, currentChatId: null, draftTemporary: true }).temporary).toBe(true)
+    expect(commandContext({ ...base, currentChatId: null, draftTemporary: false }).temporary).toBe(false)
+    // A new chat's switch is left over once a saved chat is open.
+    expect(commandContext({ ...base, draftTemporary: true }).temporary).toBe(false)
+  })
+
   it('finds unread and running chats, counting only chats in the list', () => {
     const ctx = commandContext({
       ...base,
