@@ -924,4 +924,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   changes the composer's height, no longer moves the greeting. #320
 - **A blind review of this list's UI changes:** both scorers, lower score counted: small chat 7 · 8 · 7 · 8,
   expanded chat with the sidebar 7 · 8 · 7 · 8, ⌘K 8 · 8 · 7 · 8, toasts 8 · 8 · 7 · 8; none at 9 yet. The
-  reasons are in `docs/scorecard/liams-ui.json`. #PR
+  reasons are in `docs/scorecard/liams-ui.json`. #321
