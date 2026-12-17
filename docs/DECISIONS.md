@@ -2174,6 +2174,21 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
       allows each call in `canUseTool` (its deny rules still hold); Codex gets `approvalPolicy:
       never` and `danger-full-access`, its own full access, so its commands reach the network and
       outside the folder. The chip turns red. Undo's snapshots are taken as before.
+  - **A worktree for each chat** (same review). The mode menu has "Its own worktree" for a chat linked to
+    a folder in a git repo (`chats.worktree`: `new` until made, then where it is). The chat's next
+    working reply runs `git worktree add -b pockagent/<first 8 of the chat's ID>` from the repo's
+    HEAD, into `worktrees/<repo>-<id>` in the data folder, and the harness works in the chat's
+    folder inside it: a folder below the repo's top stays below it there. It's trusted as the
+    folder it came from (`trustFrom`), since Claude Code's and Codex's trust is kept by path. Its
+    session, snapshots, diffs and Undo are the worktree's. Why: two chats in one folder see each
+    other's half-done edits, and a snapshot can't tell whose a change was, so Undo took both (9.16).
+    - **Where:** in pockagent's data folder rather than inside the repo, so the repo's `git status`
+      doesn't list it, as T3 Code keeps its own under `~/.t3/worktrees`.
+    - **Off:** `git worktree remove`, refused while it has changes not committed ("Its worktree has 2
+      changed files not committed"), with Remove anyway on the toast. The branch stays, with its
+      commits, to merge. Its session goes too, and the next reply starts one in the folder. A
+      worktree that can't be made (the folder left git) leaves the chat in the folder, its switch
+      off. Forks don't share it.
   - **Its to-do list as a checklist** (same review). Codex sends its plan whole each time it changes
     (`turn/plan/updated`); pockagent makes each an `update_plan` call it ran, and the reply shows only
     the latest as a checklist (`Checklist` in `HarnessCards.tsx`, `shared/checklist.ts`): done struck

@@ -85,14 +85,15 @@ below are Liam's.
 From the review of how pockagent works with Claude Code and Codex, against what they and T3 Code
 offer (Liam: "lets tackle these now"). In this order, each its own PR, stacked; questions and
 tools that outlive the reply went first, then what it's doing as it goes, talking to it while it
-works, and a mode for each chat (HISTORY.md). Concept page for each: harnesses.
+works, a mode for each chat, and a worktree for each chat (HISTORY.md). Concept page for each: harnesses.
 
 - **The mode in ⌘K and on the keyboard** (from the mode chip). The chip by the hammer is the only
   way to change a chat's mode. Add "Mode: Plan" and the rest to ⌘K, and a key that steps through
   them as Shift-Tab does in Claude Code's terminal (not Shift-Tab itself, which moves focus).
-- **A worktree for each chat.** Optional: a chat linked to a git repo can work in its own
-  worktree on its own branch, so two chats in one repo don't touch each other's files (or each
-  other's Undo). Removed when you say, kept while it has changes.
+- **The rest of a chat's worktree** (from its own worktree). `!` commands, the `@` menu and Link
+  code still read the folder, not the worktree; a new chat can't ask for one before its first
+  message; erasing a chat leaves its worktree. Point them at the worktree, offer it on the new
+  chat's chip, and remove a clean one when its chat is erased (asking when it has changes).
 - **Commit, push and open a pull request.** From the Changed row: a commit message written from the
   reply's changes, Commit, Push, and Open a pull request (`gh`), each asking first.
 - **The whole reply's diff, and comments on it.** One diff for everything a reply changed, file by

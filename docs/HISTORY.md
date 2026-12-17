@@ -986,3 +986,8 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   Claude Code's plan mode with its plan on a card (Go ahead puts the chat back to Default), and
   Codex's read-only sandbox, with a Go ahead chip when its reply ends. Full access asks nothing
   but questions and plans, and runs Codex outside its sandbox.
+- **A worktree for each chat:** "Its own worktree" in the mode menu makes, on the chat's next working
+  reply, a git worktree of its folder's repo on a branch of its own (`pockagent/<id>`), in
+  pockagent's data folder, and Claude Code or Codex works there, trusted as the folder is. Two
+  chats in one repo no longer see each other's edits, or take them with Undo. Off removes it,
+  refusing while it has changes unless you say Remove anyway; the branch stays.

@@ -8,6 +8,13 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-17: agents in parallel need separate files, not separate models (working in a folder)
+
+- **Two agents, one folder, one mess.** Each reads files the other is half-way through editing, and
+  a test run sees both sets of changes. Nothing about the models conflicts; the shared folder does.
+  A git worktree gives each its own copy of the files on its own branch, sharing one history, so
+  their work meets only when merged, the way two people's would.
+
 ## 2026-12-17: plan mode is a prompt and a permission (working in a folder)
 
 - **Same model, fewer tools, different instructions.** Claude Code's plan mode adds a reminder that

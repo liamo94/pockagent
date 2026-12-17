@@ -84,6 +84,10 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
   card: Go ahead lets it out of plan mode and it carries on in the same reply. Codex plans in a
   read-only sandbox. Full access lets everything go, as Claude Code's `bypassPermissions` and
   Codex's full access do.
+- **A worktree of its own.** Turned on in the mode menu, the chat works in a second checkout of its
+  folder's repo, on its own branch (`git worktree`), so it can't trip over another chat working in
+  the same folder, or your own edits there. The harness neither knows nor cares: its folder is the
+  worktree. Its trust follows the folder it came from.
 - **Permission modes, and edits that don't ask** (Liam's list). Claude Code has modes for how much
   it asks: `default` asks before an edit or a command, `acceptEdits` lets edits in the working
   folder go, `plan` only plans, `bypassPermissions` asks nothing, and `auto` has a second model judge

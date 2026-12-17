@@ -43,6 +43,7 @@ import type {
   ToolRun,
   UsageEntry,
   HarnessMode,
+  ChatWorktree,
 } from '@shared/types'
 import {
   EXPORT_TABLES,
@@ -372,6 +373,8 @@ export const MIGRATIONS = [
   `ALTER TABLE chats ADD COLUMN tools TEXT NOT NULL DEFAULT '{}';`,
   // Its mode while a harness works in its folder (ask, edits, plan, full); null for the default.
   `ALTER TABLE chats ADD COLUMN harness_mode TEXT;`,
+  // Its own worktree: 'new' until made, then where it is (JSON); null works in the folder.
+  `ALTER TABLE chats ADD COLUMN worktree TEXT;`,
 ]
 
 /**
@@ -485,6 +488,7 @@ interface ChatRow {
   web_search: number | null
   works_in_folder: number
   harness_mode: string | null
+  worktree: string | null
   task: number
   harness_session: string | null
   changed_files: number
@@ -694,6 +698,7 @@ const toChat = (row: ChatRow): Omit<Chat, 'temporary'> => ({
   tools: JSON.parse(row.tools) as ToolChoices,
   worksInFolder: row.works_in_folder === 1,
   harnessMode: (row.harness_mode as HarnessMode | null) ?? null,
+  worktree: row.worktree === 'new' ? 'new' : row.worktree ? (JSON.parse(row.worktree) as ChatWorktree) : null,
   task: row.task === 1,
   harnessSession: row.harness_session ? (JSON.parse(row.harness_session) as HarnessSession) : null,
   changedFiles: row.changed_files === 1,
@@ -910,6 +915,7 @@ export class SqliteChatStore implements ChatStore {
       tools: patch.tools ?? current.tools,
       worksInFolder: patch.worksInFolder ?? current.worksInFolder,
       harnessMode: patch.harnessMode === undefined ? current.harnessMode : patch.harnessMode,
+      worktree: patch.worktree === undefined ? current.worktree : patch.worktree,
       harnessSession: patch.harnessSession === undefined ? current.harnessSession : patch.harnessSession,
     }
     this.db
@@ -917,7 +923,7 @@ export class SqliteChatStore implements ChatStore {
         `UPDATE chats SET title = ?, title_source = ?, provider_id = ?, model_id = ?, system_prompt = ?, reasoning = ?,
            persona_id = ?, uses_memory = ?, previous_provider_id = ?, previous_model_id = ?, folder = ?,
            allowed_tools = ?, web_search = ?, mcp_off = ?, tools = ?, works_in_folder = ?, harness_mode = ?,
-           harness_session = ?, updated_at = ?
+           worktree = ?, harness_session = ?, updated_at = ?
          WHERE id = ?`,
       )
       .run(
@@ -938,6 +944,7 @@ export class SqliteChatStore implements ChatStore {
         JSON.stringify(next.tools),
         next.worksInFolder ? 1 : 0,
         next.harnessMode,
+        next.worktree === 'new' ? 'new' : next.worktree ? JSON.stringify(next.worktree) : null,
         next.harnessSession ? JSON.stringify(next.harnessSession) : null,
         this.now(),
         id,

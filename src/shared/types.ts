@@ -303,6 +303,11 @@ export interface Chat extends Timestamps {
    */
   harnessMode: HarnessMode | null
   /**
+   * Its own worktree, where the harness works instead of the folder: made on its next working reply
+   * (`new`), then where it is. Null: it works in the folder itself.
+   */
+  worktree: ChatWorktree | 'new' | null
+  /**
    * Started as a background task (9.14): it ran without opening, and its reply pinged you. Its step
    * limit is higher (50), and the sidebar marks it.
    */
@@ -574,6 +579,20 @@ export interface NeedsHarnessPart {
  * reads and plans, then asks to go ahead; `full`, nothing asks (questions and a plan still do).
  */
 export type HarnessMode = 'ask' | 'edits' | 'plan' | 'full'
+
+/**
+ * A chat's own worktree: a checkout of its folder's repo on a branch of its own (`pockagent/<id>`), in
+ * pockagent's data folder.
+ */
+export interface ChatWorktree {
+  /** Where the chat works: its folder, inside the worktree. */
+  path: string
+  /** The worktree's top. */
+  top: string
+  branch: string
+  /** The repo it's a worktree of: the top of the chat's folder's repo. */
+  repo: string
+}
 
 /** A harness's session for a chat (9.12): its ID, and the last reply it was part of. */
 export interface HarnessSession {

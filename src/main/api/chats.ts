@@ -38,7 +38,15 @@ function checkedTag(typed: string): string {
   return name
 }
 
-export const chatsApi = ({ store, chats, providers, settings, chatWindow, state }: AppContext): ApiGroups['chats'] => ({
+export const chatsApi = ({
+  store,
+  chats,
+  providers,
+  settings,
+  chatWindow,
+  state,
+  worktrees,
+}: AppContext): ApiGroups['chats'] => ({
   list: () => store.listChats(),
   create: async (start) => {
     const chosen = start?.model ?? (await providers.defaultModel())
@@ -129,6 +137,19 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow, state 
   },
   setHarnessMode: async (chatId, harnessMode) => {
     await store.updateChat(chatId, { harnessMode })
+  },
+  setOwnWorktree: async (chatId, on, force) => {
+    const chat = await store.getChat(chatId)
+    if (!chat) return
+    if (on) {
+      if (!chat.folder || !worktrees.canHave(chat.folder))
+        throw new Error('Only a chat linked to a folder in a git repo can have its own worktree.')
+      if (!chat.worktree) await store.updateChat(chatId, { worktree: 'new' })
+      return
+    }
+    if (chat.worktree && chat.worktree !== 'new') await worktrees.remove(chat.worktree, force)
+    // Its session was in the worktree: the next reply starts one in the folder.
+    await store.updateChat(chatId, { worktree: null, harnessSession: null })
   },
   setTool: async (chatId, group, on) => {
     if (group === 'search') return void (await store.updateChat(chatId, { webSearch: on }))

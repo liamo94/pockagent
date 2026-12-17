@@ -461,7 +461,8 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
     const denied = new Set<string>()
     // Its own `.claude.json` says which folders you trusted, and its settings say how it edits.
     const configDir = connection.folder ?? join(homedir(), '.claude')
-    const trusted = !!work && claudeTrusts(join(connection.folder ?? homedir(), '.claude.json'), work.folder)
+    const trusted =
+      !!work && claudeTrusts(join(connection.folder ?? homedir(), '.claude.json'), work.trustFrom ?? work.folder)
     const allowEdits = work ? editsGo(configDir, work, trusted).catch(() => false) : Promise.resolve(false)
     // In plan mode, until you agree to its plan: Claude Code asks the host about an edit there
     // rather than refusing it (seen in the harness check), so pockagent refuses it.

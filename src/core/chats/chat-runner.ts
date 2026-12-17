@@ -40,6 +40,7 @@ import type {
   FolderServersPart,
   TurnSnapshot,
   ToolRun,
+  ChatWorktree,
 } from '@shared/types'
 import { TASK_STEPS } from '@shared/types'
 import { TOOL_OUTPUT_KEPT } from '@shared/tool-log'
@@ -65,6 +66,7 @@ import { chatHas, groupOf, type ToolGroup } from '@shared/model-tools'
 import type { Skill } from '../ai/skills/library'
 import type { HarnessWeb, HarnessWork } from '../ai/harness/work'
 import type { Snapshots } from '../ai/harness/snapshot'
+import type { Worktrees } from '../folders/worktrees'
 import {
   claudeToolScope,
   describeClaudeTool,
@@ -142,6 +144,8 @@ export interface RunnerDeps {
   harnessMcp?: (chat: Chat) => Promise<Record<string, unknown>> | Record<string, unknown>
   /** Snapshots of the folder Claude Code works in, before and after each reply, for Undo (9.16). */
   snapshots?: Snapshots
+  /** Chats' own worktrees, made on the first working reply of a chat that wants one. */
+  worktrees?: Worktrees
 }
 
 interface Run {
@@ -953,7 +957,9 @@ export class ChatRunner {
     onEvent: (event: AgentEvent) => void,
     fresh: boolean,
   ): Promise<{ work: HarnessWork; snapshot: TurnSnapshot | null }> {
-    const folder = chat.folder!
+    // In its own worktree, when it has one (made now, on its first working reply).
+    const tree = await this.worktreeOf(chat)
+    const folder = tree?.path ?? chat.folder!
     // Its own snapshot of the folder, so Undo doesn't rely on Claude Code (9.16). Without one (git
     // failing, say) it still works, without Undo.
     const snapshots = this.deps.snapshots
@@ -969,6 +975,8 @@ export class ChatRunner {
     const undone = saved?.folder === folder ? (saved.undone ?? []) : []
     const work: HarnessWork = {
       folder,
+      // A worktree is trusted as the folder it came from is.
+      ...(tree && { trustFrom: chat.folder! }),
       sessionId: carriesOn ? saved.id : null,
       ...(undone.length && {
         note: `(Before this message, the user undid your changes to ${undone.join(', ')}: those files are back as they were before that turn. Read them again before relying on them.)`,
@@ -1010,6 +1018,18 @@ export class ChatRunner {
             }),
     }
     return { work, snapshot }
+  }
+
+  /**
+   * The chat's own worktree, making it if it's wanted and not made yet. One that can't be made (the
+   * folder left git, say) leaves the chat working in the folder, its switch off.
+   */
+  private async worktreeOf(chat: Chat): Promise<ChatWorktree | null> {
+    if (!chat.worktree) return null
+    if (chat.worktree !== 'new') return chat.worktree
+    const made = await this.deps.worktrees?.create(chat.folder!, chat.id).catch(() => null)
+    await this.deps.store.updateChat(chat.id, { worktree: made ?? null }).catch(() => {})
+    return made ?? null
   }
 
   /**

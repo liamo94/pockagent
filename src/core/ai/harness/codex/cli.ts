@@ -201,7 +201,7 @@ export function threadSettings(
       },
     }
   }
-  const trusted = codexTrusts(config?.projects, work.folder)
+  const trusted = codexTrusts(config?.projects, work.trustFrom ?? work.folder)
   const root = repoRootOf(work.folder)
   const untrusted = [...new Set([work.folder, root ?? work.folder])].map((dir) => [dir, { trust_level: 'untrusted' }])
   const instructions = [

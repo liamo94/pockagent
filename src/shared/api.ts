@@ -124,6 +124,11 @@ export interface PockagentApi {
     setWorksInFolder(chatId: string, worksInFolder: boolean): Promise<void>
     /** Its mode while the harness works in its folder; null for Settings' default. */
     setHarnessMode(chatId: string, mode: HarnessMode | null): Promise<void>
+    /**
+     * Works in its own worktree from its next reply (on), or back in the folder (off), removing the
+     * worktree it had: refused while that has changes not committed, unless `force`.
+     */
+    setOwnWorktree(chatId: string, on: boolean, force?: boolean): Promise<void>
     /** The Claude Code model a chat would continue in (9.17), or null when it isn't connected. */
     harnessModel(): Promise<Pick<ModelInfo, 'providerId' | 'modelId' | 'name'> | null>
     /** Moves the chat to Claude Code working in its folder and sends your last message again (9.17). */
@@ -933,6 +938,7 @@ export const API_METHODS = {
     setTool: true,
     setWorksInFolder: true,
     setHarnessMode: true,
+    setOwnWorktree: true,
     harnessModel: true,
     continueInClaudeCode: true,
     setMcpOff: true,

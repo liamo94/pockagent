@@ -11,8 +11,10 @@ import type { LanguageModelV4 } from '@ai-sdk/provider'
  * stands behind them. See docs/concepts/harnesses.md.
  */
 export interface HarnessWork {
-  /** The folder it works in: the chat's linked folder. */
+  /** The folder it works in: the chat's linked folder, or that folder in the chat's own worktree. */
   folder: string
+  /** Whose trust counts, when not `folder`'s: the folder a worktree was made from. */
+  trustFrom?: string
   /** Its session to carry on (it remembers what it read and ran), or null to start one. */
   sessionId: string | null
   /** The session it ran in, once it says, to carry on next time. */

@@ -476,7 +476,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   the hammer; Default is Settings → Tools' Edits. Still to do: the modes in ⌘K and on a key.
   _Idea: plan mode is the same model with its write tools refused, told to plan; reading first and
   agreeing on a plan catches a wrong approach before any file changes._
-- **A worktree for each chat** (planned). A chat can work on its own branch in its own checkout.
+- **A worktree for each chat** (shipped, December 17). The mode menu's "Its own worktree": the
+  chat works on a branch of its own (`pockagent/<id>`) in a checkout of the repo, apart from the
+  folder; off removes it (asking first when it has changes), and the branch stays.
   _Idea: two agents in one folder see each other's half-done edits; a worktree gives each its own
   copy of the files sharing one repository._
 - **Commit, push and open a pull request** (planned), from the Changed row, with a message written
