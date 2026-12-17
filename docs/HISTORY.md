@@ -965,4 +965,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **Edits without asking, as Settings says:** Settings → Tools → Edits in a chat's folder is As in
   Claude Code (its own `defaultMode`: acceptEdits lets edits go), Ask first, or Allow, for Claude
   Code and Codex. Commands still ask, and so do edits to `.git`, `.claude`, `.codex` and
-  `.mcp.json`. #PR
+  `.mcp.json`. #328
