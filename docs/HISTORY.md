@@ -918,3 +918,5 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   is turned off, and a click turns it back on; ⌘K turns it off. #317
 - **A folder for a new chat:** a Folder chip in a new chat's header, and the model is told a
   linked folder's name, path and outline (its files near the top, at most 100 lines). #318
+- **Link folder… browses:** a path in the search lists the folders in it (↩ in, ⌘↩ link, ⌫ up), five
+  recent folders without worktrees, and a preview of what's inside. #PR

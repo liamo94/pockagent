@@ -199,6 +199,28 @@ export const folderName = (path: string): string => path.replace(/\/+$/, '').spl
  * Whether what you typed in Link folder… is a path to go to (`~/dev`, `../x`, `apps/item`)
  * rather than words to search the recent folders for.
  */
+/**
+ * A path typed in Link folder… split where you're browsing (Liam's list): the folder up to its last
+ * `/`, and what's typed after it, which picks among that folder's folders. `~/dev/po` is `~/dev/`
+ * and `po`.
+ */
+export function browsePath(typed: string): { dir: string; filter: string } {
+  const at = typed.lastIndexOf('/')
+  return { dir: typed.slice(0, at + 1), filter: typed.slice(at + 1) }
+}
+
+/** The folder above `dir`, as typed: `~/dev/x/` goes to `~/dev/`, `~/` to the folder your home is in, `/` stays. */
+export function folderAbove(dir: string, home: string): string {
+  const trimmed = dir.replace(/\/+$/, '')
+  if (trimmed === '~') return `${home.replace(/\/[^/]+\/?$/, '')}/`
+  if (!trimmed) return '/'
+  const at = trimmed.lastIndexOf('/')
+  return at < 0 ? dir : trimmed.slice(0, at + 1)
+}
+
+/** Whether a path is in, or is, a hidden folder (a name starting with `.`), like `~/.t3/worktrees/x`. */
+export const inHiddenFolder = (path: string): boolean => /(^|\/)\.[^/.]/.test(path)
+
 export const looksLikePath = (typed: string): boolean => /^(~|\.{1,2})(\/|$)|^\/|\//.test(typed.trim())
 
 /**
