@@ -1030,3 +1030,6 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **⌘⇧E grows rather than blinks:** after the content fades out, the empty panel grows or shrinks
   to its new size in 220 ms, drawn in a see-through window over the chat window while it changes
   size unseen, and the new layout fades in once it lands. Reduce Motion keeps the plain fade. #342
+- **Opening a row keeps it where you clicked:** at the bottom of a chat, opening a reply's tool
+  calls or thought grew the list upwards and pushed the row off the top. Now it stays put and
+  opens downwards. #343
