@@ -15,7 +15,7 @@ export function Suggestions({ chatId }: { chatId: string | null }) {
   const on = useStore((s) => s.settings?.suggestions ?? true)
   const cameFrom = useStore((s) => (s.settings?.cameFromChip === 'off' ? null : s.cameFrom))
   const clipboardOffer = useStore((s) => s.clipboardOffer)
-  const clipboardChip = useStore((s) => s.settings?.clipboardChip ?? 'show')
+  const clipboardChip = useStore((s) => s.settings?.clipboardChip ?? 'off')
   const prompts = useStore((s) => s.prompts)
   const picks = useStore((s) => s.picks)
   const typed = useDraft(chatId).text.trim() !== ''

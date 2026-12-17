@@ -3372,6 +3372,10 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     image", or no chip, for when you'd rather what you copied didn't show, say while sharing your
     screen. Main leaves the preview out before it reaches the UI, and with the chip off doesn't
     read the clipboard at all (`chipOffer` in `shared/clipboard-chip.ts`). A change shows at once.
+  - **Off until you turn it on** (Liam's list): what you copied stayed on screen each time the
+    window opened, when most of the time you hadn't come to ask about it. Attach clipboard (⌘K and
+    the paperclip) still attaches it. Settings saved before only hold what you changed, so an
+    install that never touched it gets the new default; one that chose Show keeps it.
 - **Clipboard history** (10.3, `main/clipboard-history.ts`; Liam's answers, all as recommended):
   what you copy, kept for ⌘K → Clipboard history, where picking one attaches it as the clipboard
   chip would (the chip has a button for it too).

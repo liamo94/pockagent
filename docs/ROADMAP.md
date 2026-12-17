@@ -63,8 +63,6 @@ below are Liam's.
   `[[needs-harness]]`, so no Continue in Claude Code note. Folder.md's "name it for @" likely wins
   over the marker. Word the two as one and try it on that message several times, on Claude Code
   (Liam's plan, so ask first). Less likely now the hammer starts on (#327).
-- **No clipboard pill when it opens.** Turn Clipboard chip (Settings → General) off by default,
-  for new installs and for Liam's own. The setting stays, so it can be turned back on.
 - **From 8 to 9** (the review of Liam's UI changes, 17 December 2026). Four blind rounds took the
   chat, ⌘K and toasts to 8 on every criterion, and Liam merged there, to come back to. What the
   fourth round said stands between them and 9 (`docs/scorecard/liams-ui-4.json`), then a fifth
