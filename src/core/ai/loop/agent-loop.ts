@@ -319,7 +319,10 @@ async function streamReply(
       searchCalls.push(input)
       onEvent({ type: 'tool-call', toolCallId, toolName, input, state: 'running', provider: true, step })
     } else if (part.type === 'tool-result' && part.providerExecuted) {
-      onEvent({ type: 'tool-state', toolCallId: part.toolCallId, state: 'done', output: part.output })
+      // A harness's command printing as it runs is still running.
+      const said = part.providerMetadata?.[HARNESS_METADATA] as HarnessCallMetadata | undefined
+      const state = said?.printing ? 'running' : 'done'
+      onEvent({ type: 'tool-state', toolCallId: part.toolCallId, state, output: part.output })
     } else if (part.type === 'source' && part.sourceType === 'url') {
       onEvent({ type: 'source', url: part.url, ...(part.title && { title: part.title }) })
     } else if (part.type === 'tool-call') {

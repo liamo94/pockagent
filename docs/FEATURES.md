@@ -464,25 +464,40 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   (ExitPlanMode) shows with Go ahead and Keep planning.
   _Idea: asking the person is a tool too. The model calls it like any other and waits for the
   result, so the host has to supply the answer: a plain "allowed" gives it nothing to read._
-- **What it's doing, as it goes** (planned). Its to-do list or plan as a live checklist, and a
-  command's output as it prints.
+- **What it's doing, as it goes** (shipped, December 17). Its to-do list or plan as a live
+  checklist, and a Codex command's output as it prints.
   _Idea: a to-do tool changes nothing outside; it's the model writing its plan into its own
   context, where every later step reads it, which keeps a long task on track._
-- **Talk to it while it works** (planned). A message sent mid-task goes into the running task.
+- **Talk to it while it works** (shipped, December 17). A message sent while Claude Code or Codex
+  works in a folder goes into the running task, read before its next step.
   _Idea: a harness's loop runs inside one call, so pockagent can't add a message between its steps;
   the harness has to take it (streamed input, Codex's turn/steer) and put it in before its next one._
-- **A mode for each chat** (planned). Ask, Edits, Plan or Full access, on a chip by the hammer.
+- **A mode for each chat** (shipped, December 17). Ask, Edits, Plan or Full access, on a chip by
+  the hammer; Default is Settings → Tools' Edits. Still to do: the modes in ⌘K and on a key.
   _Idea: plan mode is the same model with its write tools refused, told to plan; reading first and
   agreeing on a plan catches a wrong approach before any file changes._
-- **A worktree for each chat** (planned). A chat can work on its own branch in its own checkout.
+- **A worktree for each chat** (shipped, December 17). The mode menu's "Its own worktree": the
+  chat works on a branch of its own (`pockagent/<id>`) in a checkout of the repo, apart from the
+  folder; off removes it (asking first when it has changes), and the branch stays. A fork gets a
+  worktree of its own with the same files; a reply from a removed one says so, and can still be
+  reviewed.
   _Idea: two agents in one folder see each other's half-done edits; a worktree gives each its own
   copy of the files sharing one repository._
-- **Commit, push and open a pull request** (planned), from the Changed row, with a message written
-  from the reply's changes.
-- **The whole reply's diff, with comments** (planned). One diff for a reply; a comment on a line
-  goes back to the agent.
-- **Their own / commands** (planned). Claude Code's commands, yours and the folder's and its own
-  `/compact`, `/review` and `/init`, in the / menu when it works in a folder.
+- **Commit, push and open a pull request** (shipped, December 17). Commit on the Changed row: a
+  message written from the reply's diff to edit, Commit (its files only), Push, and Open a pull
+  request with GitHub's `gh`. On `main` there's no Push: a pull request moves its new commits to a
+  branch of their own first.
+  _Idea: a commit message is a summary of a diff, a job a small, cheap model does well, as it
+  does titles._
+- **The whole reply's diff, with comments** (shipped, December 17). Review on the Changed row: every
+  file's changes in one view, numbered, where + on a line adds a comment, and the comments go into
+  your message saying where each is (`src/a.ts:12`).
+- **Claude Code's own / commands** (shipped, December 17). In a chat Claude Code works in, the /
+  menu adds its commands for the folder, as Claude Code lists them: built-in prompts such as
+  `/init`, `/code-review` and `/security-review`, and yours and the folder's. They go as typed, and
+  Claude Code runs them.
+  _Idea: a slash command is a saved prompt the harness expands before the model sees it; the model
+  only ever reads the expanded text._
 - **Clear old snapshots** (from 9.16; after 30 days shipped in Review 3 of Phase 9). Snapshots older
   than 30 days are cleared as new ones are taken. Still to do: remove a chat's when it's erased.
 - **Notice when a chat needs a harness** (shipped, 9.17). Ask a chat model to change files in the
@@ -685,6 +700,10 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 Follow-ups from code reviews. They're small, and would get lost otherwise.
 
+- **The question card's arrow keys** (from the review of working in a folder). Its options are a radio group without ↑ and ↓.
+- **Codex's own rules in Full access** (same review). Check what `approvalPolicy: never` does with
+  a rule of Codex's that would ask.
+
 - **Outside text from earlier replies** (from Review 1 of Phase 9). A page fetched or searched in
   one reply is still in the chat for the next, which can call a tool you allowed in the chat
   without asking. Decide whether that should ask again (`remember` does, since Review 4 of Phase 9).
@@ -736,8 +755,6 @@ Follow-ups from code reviews. They're small, and would get lost otherwise.
   wrote `[[needs-harness]]`, so no Continue in Claude Code note showed: folder.md's "name it, and
   the user can add it with @" likely wins over needs-harness.md's marker. Word them as one, and try
   it on that message several times.
-- **Talk to Claude Code while it works** (from 9.12). Send a message into its run, as its terminal
-  takes one, rather than after the reply.
 - **Claude Code's calls waiting their turn** (from 9.12). A call behind another's card shows as queued,
   not running.
 - **Claude Code's subagents in the reply** (from 9.12; shown since Review 3 of Phase 9). A Task's own

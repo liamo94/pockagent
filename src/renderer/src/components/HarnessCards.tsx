@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { ListChecksIcon, MessageCircleQuestionIcon } from 'lucide-react'
+import { CheckIcon, CircleIcon, ListChecksIcon, MessageCircleQuestionIcon } from 'lucide-react'
+import type { ChecklistItem } from '@shared/checklist'
 import { questionsOf, type Question } from '@shared/questions'
 import type { ToolAnswer, ToolPart } from '@shared/types'
 import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
 import { Input } from '@/components/ui/input'
 import { api, reportErrors } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -198,6 +200,51 @@ export function PlanCard({ chatId, part }: { chatId: string; part: ToolPart }) {
           </Button>
         </div>
       )}
+    </div>
+  )
+}
+
+/**
+ * The agent's to-do list as it keeps it (its TodoWrite, Codex's plan): done, underway, and still to
+ * do. Underway shows a spinner while the reply runs; after, where it got to.
+ */
+export function Checklist({ items, live }: { items: ChecklistItem[]; live: boolean }) {
+  const done = items.filter((item) => item.status === 'done').length
+  return (
+    <div className="rounded-lg border text-xs" role="group" aria-label="Its to-do list">
+      <div className="flex items-center gap-1.5 px-2.5 py-1.5 text-muted-foreground">
+        <ListChecksIcon className="size-3.5" />
+        <span>To do</span>
+        <span className="ml-auto tabular-nums">
+          {done} of {items.length} done
+        </span>
+      </div>
+      <ul className="space-y-1 border-t px-2.5 py-2">
+        {items.map((item, i) => (
+          <li key={i} className="flex items-start gap-2">
+            <span className="mt-px flex size-3.5 shrink-0 items-center justify-center" aria-hidden>
+              {item.status === 'done' ? (
+                <CheckIcon className="size-3.5 text-muted-foreground" />
+              ) : item.status === 'active' && live ? (
+                <Spinner className="size-3" />
+              ) : (
+                <CircleIcon className={cn('size-2.5', item.status === 'active' && 'fill-current')} />
+              )}
+            </span>
+            <span
+              className={cn(
+                item.status === 'done' && 'text-muted-foreground line-through',
+                item.status === 'active' && 'font-medium',
+              )}
+            >
+              <span className="sr-only">
+                {item.status === 'done' ? 'Done: ' : item.status === 'active' ? 'Underway: ' : 'To do: '}
+              </span>
+              {item.text}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }

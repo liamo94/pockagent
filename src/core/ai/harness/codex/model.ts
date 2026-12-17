@@ -85,6 +85,9 @@ function toCodex(content: ClaudeContent): CodexInput[] {
   })
 }
 
+/** How much of a running command's output shows as it prints: its last 4,000 characters. */
+const PRINTED_KEPT = 4000
+
 /** Codex's count of tokens: input includes what was read from the cache, output its reasoning. */
 interface Count {
   inputTokens: number
@@ -149,6 +152,9 @@ export async function* codexStreamParts(
   const open = new Map<string, 'text' | 'reasoning'>()
   const streamed = new Set<string>()
   const called = new Set<string>()
+  /** A running command's output so far, by item, as it prints. */
+  const printed = new Map<string, string>()
+  let plans = 0
   let first: { total: Count; last: Count } | undefined
   let usage: Count | undefined
   for await (const { method, params } of events) {
@@ -161,6 +167,8 @@ export async function* codexStreamParts(
       error?: { message?: string }
       message?: string
       willRetry?: boolean
+      plan?: unknown[]
+      explanation?: string | null
     }
     if (method === 'item/agentMessage/delta' && p.itemId && p.delta) {
       if (!open.has(p.itemId)) {
@@ -216,6 +224,34 @@ export async function* codexStreamParts(
           dynamic: true,
         }
       }
+    } else if (method === 'item/commandExecution/outputDelta' && work && p.itemId && p.delta && called.has(p.itemId)) {
+      // What a command prints, as it prints, so a long test run doesn't look stuck. The finished
+      // item's output replaces it.
+      const sofar = (printed.get(p.itemId) ?? '') + p.delta
+      printed.set(p.itemId, sofar)
+      yield {
+        type: 'tool-result',
+        toolCallId: p.itemId,
+        toolName: 'shell',
+        result: sofar.length > PRINTED_KEPT ? `…${sofar.slice(-PRINTED_KEPT)}` : sofar,
+        dynamic: true,
+        // Not finished: the AI SDK drops `preliminary` from a provider's result, so it's said here.
+        providerMetadata: { [HARNESS_METADATA]: { printing: true } },
+      }
+    } else if (method === 'turn/plan/updated' && work && Array.isArray(p.plan)) {
+      // Its plan, the whole list each time: a call of its own, shown as a checklist.
+      const id = `plan-${++plans}`
+      const input = { plan: p.plan, ...(p.explanation && { explanation: p.explanation }) }
+      yield {
+        type: 'tool-call',
+        toolCallId: id,
+        toolName: 'update_plan',
+        input: JSON.stringify(input),
+        providerExecuted: true,
+        dynamic: true,
+        providerMetadata: { [HARNESS_METADATA]: { summary: 'Update its plan' } },
+      }
+      yield { type: 'tool-result', toolCallId: id, toolName: 'update_plan', result: 'Plan updated', dynamic: true }
     } else if (method === 'thread/tokenUsage/updated' && p.tokenUsage) {
       first ??= p.tokenUsage
       usage = turnCount(first, p.tokenUsage)

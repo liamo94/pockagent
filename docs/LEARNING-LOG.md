@@ -8,6 +8,55 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-17: an agent's "may I?" carries its reason (Review of working in a folder)
+
+- **Allowing everything isn't one switch.** When Claude Code asks its host about a tool call, it
+  says why: the mode needs a yes, one of your own ask rules matched, or a safety check fired (a
+  write to its own settings, which would change what it may do next time, outside this chat). A
+  host that answers for you, as Full access does, should still pass the last two to you: they're
+  the cases where you, or the harness, said a person must decide.
+- **A question is a tool call that needs a person, not a permission.** Allowing AskUserQuestion as
+  you'd allow a command gives the model "the user did not answer", so no blanket allowance should
+  ever cover it. The same goes for a plan: an allowance that approves a plan nobody read defeats
+  plan mode.
+
+## 2026-12-17: agents in parallel need separate files, not separate models (working in a folder)
+
+- **Two agents, one folder, one mess.** Each reads files the other is half-way through editing, and
+  a test run sees both sets of changes. Nothing about the models conflicts; the shared folder does.
+  A git worktree gives each its own copy of the files on its own branch, sharing one history, so
+  their work meets only when merged, the way two people's would.
+
+## 2026-12-17: plan mode is a prompt and a permission (working in a folder)
+
+- **Same model, fewer tools, different instructions.** Claude Code's plan mode adds a reminder that
+  it's planning and refuses writes; Codex's is a read-only sandbox and a note. Nothing about the
+  model changes. Reading first and agreeing on a plan is cheap, and it catches a wrong approach
+  before any file does.
+- **The harness enforces less than you'd think.** In plan mode Claude Code still asked pockagent
+  whether an edit could go; a host that said yes would have let it write. The guarantee is the
+  host's to keep.
+
+## 2026-12-17: steering is just a message at a step boundary (working in a folder)
+
+- **A model can only hear you between requests.** While it writes a reply nothing can reach it; at
+  each tool call its turn ends and the harness sends a new request. A message you send mid-task
+  goes into that next request, beside the tool's result, so it reads it before deciding what to do
+  next. Claude Code and Codex both work this way; pockagent's own loop does the same (9.5).
+
+See [harnesses](concepts/harnesses.md#letting-the-harness-work-912).
+
+## 2026-12-17: a to-do list is the model writing to itself (working in a folder)
+
+- **A plan tool changes nothing outside.** Codex's plan and Claude Code's TodoWrite only put a list
+  into the conversation. Every later step reads it, so a long task keeps its place: the list is
+  memory the model writes for itself, and a progress bar for you.
+- **Newer models need it less.** Claude Code gives its to-do tool only to older models; on the 5.x
+  ones it isn't offered at all. A harness's toolset is tuned to the model, and a crutch one model
+  needed can be left out for the next.
+
+See [harnesses](concepts/harnesses.md#letting-the-harness-work-912).
+
 ## 2026-12-17: asking you is a tool call (working in a folder)
 
 - **The model can't wait for you, so it calls a tool.** When Claude Code wants a choice from you

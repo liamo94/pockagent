@@ -2,6 +2,7 @@ import type { ToolChoices, ToolGroup } from '@shared/model-tools'
 import { create } from 'zustand'
 import { toast } from 'sonner'
 import type { CameFrom } from '@shared/came-from'
+import type { HarnessMode } from '@shared/types'
 import type { McpServerInfo } from '@shared/mcp'
 import type {
   BackupChoice,
@@ -255,6 +256,8 @@ interface State {
   draftMcpOff: string[]
   /** Whether Claude Code works in the new chat's folder (9.12), until it's created. */
   draftWorksInFolder: boolean
+  /** The new chat's mode at work, until it's created; null for the default. */
+  draftHarnessMode: HarnessMode | null
   /** Every MCP server, yours and Claude Code's (9.24), for the composer's plug menu. */
   mcpServers: McpServerInfo[]
   /** Where the tool log opens (9.3): a chat's runs, and a call to show, until it's shown. */
@@ -530,6 +533,8 @@ interface Actions {
   setMcpOff(serverId: string, off: boolean): Promise<void>
   /** Lets Claude Code work in the chat's folder with its tools, or not (9.12); or the new chat's. */
   setWorksInFolder(worksInFolder: boolean): Promise<void>
+  /** The chat's mode while the harness works in its folder; or the new chat's. Null for the default. */
+  setHarnessMode(mode: HarnessMode | null): Promise<void>
   /** A new chat with the messages up to and including `message`, opened. */
   forkFrom(message: Message): Promise<void>
   /** A new chat from a summary of the chat on screen, which is archived; opened. */
@@ -1226,6 +1231,7 @@ export const useStore = create<StoreState>()((set, get) => {
     draftTools: {},
     draftMcpOff: [],
     draftWorksInFolder: true,
+    draftHarnessMode: null,
     mcpServers: [],
     toolLogFocus: null,
     home: '',
@@ -1591,6 +1597,11 @@ export const useStore = create<StoreState>()((set, get) => {
       if (chatId) await api.chats.setWorksInFolder(chatId, worksInFolder)
       else set({ draftWorksInFolder: worksInFolder })
     },
+    async setHarnessMode(mode) {
+      const chatId = get().currentChatId
+      if (chatId) await api.chats.setHarnessMode(chatId, mode)
+      else set({ draftHarnessMode: mode })
+    },
     async setReasoning(reasoning) {
       const chatId = get().currentChatId
       if (chatId) await api.chats.setReasoning(chatId, reasoning)
@@ -1815,6 +1826,7 @@ export const useStore = create<StoreState>()((set, get) => {
           tools: get().draftTools,
           mcpOff: get().draftMcpOff,
           worksInFolder: get().draftWorksInFolder,
+          harnessMode: get().draftHarnessMode,
         })
         chatId = chat.id
         moveMasks(null, chat.id)
@@ -1830,6 +1842,7 @@ export const useStore = create<StoreState>()((set, get) => {
           draftTools: {},
           draftMcpOff: [],
           draftWorksInFolder: true,
+          draftHarnessMode: null,
           draftSystemPrompt: null,
           draftReasoning: null,
           draftPersonaId: undefined,

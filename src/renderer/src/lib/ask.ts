@@ -101,6 +101,7 @@ export async function startInBackground(
         folder: state.draftFolder,
         webSearch: state.draftWebSearch,
         worksInFolder: state.draftWorksInFolder,
+        harnessMode: state.draftHarnessMode,
       }
   const text = checked ? typed : masked(typed, null)
   const chatId = await api.quick.task(text, start, files, format)

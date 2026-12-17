@@ -30,6 +30,7 @@ import { buildContext, pinnedText, type BuiltContext, type LoadPictures } from '
 import { toSdkTools } from '../ai/loop/agent-loop'
 import type { Skill } from '../ai/skills/library'
 import type { Snapshots } from '../ai/harness/snapshot'
+import type { Worktrees } from '../folders/worktrees'
 import type { ChatSize } from '../ai/context/chat-size'
 import { measureContext, roomToSend } from '../ai/context/context-window'
 import { estimateBreakdown, estimateTokens } from '../ai/context/estimate-tokens'
@@ -89,6 +90,8 @@ interface Deps {
   folderServers?: (chat: Chat) => { folder: string; servers: string[] } | null
   /** Snapshots of the folder Claude Code works in, for Undo (9.16). */
   snapshots?: Snapshots
+  /** Chats' own worktrees, made on the first working reply of a chat that wants one. */
+  worktrees?: Worktrees
   /** The MCP servers Claude Code gets when it works in a chat's folder (9.12), in its config format. */
   harnessMcp?: (chat: Chat) => Promise<Record<string, unknown>> | Record<string, unknown>
   /** Keeps your answer about a folder's `.mcp.json` servers. */
@@ -797,14 +800,29 @@ export class ChatService {
   }
 
   /**
-   * A new chat with `chat`'s model, level, system prompt, persona, folder and whether Claude Code
-   * works in it, tags, memory switch and pins.
+   * A new chat with `chat`'s model, level, system prompt, persona, folder, whether Claude Code
+   * works in it, its mode and its own worktree (forked), tags, memory switch and pins.
    */
   private async copyChat(chat: Chat, title: string): Promise<Chat> {
     const { store } = this.deps
-    const { systemPrompt, reasoning, personaId, folder, worksInFolder, tags } = chat
-    const copy = await store.createChat(chat.model, { systemPrompt, reasoning, personaId, folder, worksInFolder, tags })
+    const { systemPrompt, reasoning, personaId, folder, worksInFolder, harnessMode, tags } = chat
+    const copy = await store.createChat(chat.model, {
+      systemPrompt,
+      reasoning,
+      personaId,
+      folder,
+      worksInFolder,
+      harnessMode,
+      tags,
+    })
     await store.updateChat(copy.id, { title, titleSource: 'user', usesMemory: chat.usesMemory })
+    // In its own worktree, the copy gets one of its own with the same files, its replies' changes
+    // and all; one wanted but not made yet, or one that can't be forked, is made on its first reply.
+    if (chat.worktree) {
+      const forked =
+        chat.worktree !== 'new' ? await this.deps.worktrees?.fork(chat.worktree, copy.id).catch(() => null) : null
+      await store.updateChat(copy.id, { worktree: forked ?? 'new' })
+    }
     for (const pin of await store.listPins(chat.id)) {
       await store.addPin(copy.id, { name: pin.name, text: pin.text, messageId: null })
     }

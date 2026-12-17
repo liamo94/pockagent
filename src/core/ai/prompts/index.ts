@@ -2,6 +2,7 @@
  * Every prompt pockagent writes itself, as plain files so they're easy to read and compare.
  * (Your custom instructions come from Settings, not from here.) See docs/concepts/prompts.md.
  */
+import commitMessage from './commit-message.md?raw'
 import compacted from './compacted.md?raw'
 import continueReply from './continue.md?raw'
 import carryOn from './carry-on.md?raw'
@@ -35,6 +36,8 @@ export const PROMPTS = {
   skills: skills.trim(),
   /** Sent to a small, cheap model after the first reply, to name the chat. */
   title: title.trim(),
+  /** Sent to a small model with a reply's diff, for Commit on its Changed row. */
+  commitMessage: commitMessage.trim(),
   /** Sent after a reply that hit the output limit, as if you'd asked it to go on. */
   continue: continueReply.trim(),
   /** Continue's, for a reply the Mac's sleep cut off (12.26) rather than the output limit. */
