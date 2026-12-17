@@ -1036,3 +1036,7 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **Long lines stay inside tool cards:** a long link or path in a tool's input or output, a
   thought or a permission card breaks where it has to, rather than running past the card's edge.
   #344
+- **Performance review:** typing and a streaming reply no longer restyle the whole window. A
+  title bar rule for open menus and the composer's place for toasts each made Chromium restyle
+  every element, so with a long chat list a keystroke in the expanded window took 34 ms (now 2.5)
+  and a fast reply kept it busy 76% of the time (now 45%). What's left is on ROADMAP. #345
