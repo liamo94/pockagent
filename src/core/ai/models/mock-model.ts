@@ -354,7 +354,7 @@ export const SCENARIOS: Record<string, Scenario> = {
   },
   'needs-harness': {
     about:
-      'answers as a chat model asked to change files it can’t (9.17): in a chat with a folder, it ends with the marker that shows the Continue in Claude Code note',
+      'answers as a chat model asked to change files it can’t (9.17): in a chat with a folder whose model can’t change it, it ends with the marker that shows the Continue in Claude Code note',
     pace: 60,
     text: 'Here’s the change to make: in app.ts, return early when the list is empty.',
   },

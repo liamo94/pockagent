@@ -375,6 +375,26 @@ describe('buildContext', () => {
     )
   })
 
+  it('asks for the needs-harness marker in the folder’s line, not on its own (Liam’s list)', async () => {
+    const context = await buildContext({
+      messages: [message('user', [{ type: 'text', text: 'Fix it' }])],
+      systemPrompt: '',
+      loadAttachment: async () => null,
+      folder: { name: 'app', path: '~/dev/app', tree: 'a.ts\n', needsHarness: true },
+    })
+    expect(context.instructions).toBe(
+      [
+        PROMPTS.outsideContent,
+        `${PROMPTS.folder} ${PROMPTS.needsHarness}`,
+        '<folder name="app" path="~/dev/app">\na.ts\n</folder>',
+      ].join('\n\n'),
+    )
+    // A folder that can't be read still carries it, without its files.
+    expect(folderText({ name: 'app', path: '~/dev/app', tree: '', needsHarness: true })).toBe(
+      `${PROMPTS.folder} ${PROMPTS.needsHarness}\n\n<folder name="app" path="~/dev/app"></folder>`,
+    )
+  })
+
   it('sends your memory after the system prompt and before the chat’s pins', async () => {
     const context = await buildContext({
       messages: [message('user', [{ type: 'text', text: 'Hi' }])],

@@ -1508,9 +1508,6 @@ export class ChatRunner {
       memory: chat.usesMemory ? await store.listMemories() : [],
       // Listed only where the model can load them: it takes tools.
       skills: providers.takesTools?.(chat.model) === false ? '' : skillsText(this.modelSkills(chat)),
-      // A folder its model can't change: it marks replies that needed to, for Claude Code (9.17).
-      // Not in local-only mode, where neither harness may run.
-      needsHarness: !!chat.folder && !this.worksIn(chat, chat.model) && !settings.settings.localOnly,
       pinned: await store.listPins(chat.id),
       project: project && {
         name: project.name,
@@ -1519,23 +1516,36 @@ export class ChatRunner {
         // Claude Code working in the folder reads its CLAUDE.md itself (9.12), so it isn't sent twice.
         files: project.agentFiles && !this.worksIn(chat, chat.model) ? await readAgentFiles(project.folder) : [],
       },
-      // Claude Code working in the folder sees it itself.
-      folder: chat.folder && !this.worksIn(chat, chat.model) ? await this.folderContext(chat.folder) : null,
+      // Claude Code working in the folder sees it itself. Its model can't change the files there, so
+      // it marks replies that needed to, for Claude Code (9.17); not in local-only mode, where
+      // neither harness may run.
+      folder:
+        chat.folder && !this.worksIn(chat, chat.model)
+          ? await this.folderContext(chat.folder, !settings.settings.localOnly)
+          : null,
     })
   }
 
   /**
    * What the model is told about the chat's folder (Liam's list): its name, its path from your home
-   * folder, and its files near the top, listed at most once a minute. Null for a folder that's gone.
+   * folder, and its files near the top, listed at most once a minute. Null for a folder that's gone
+   * or can't be read, unless it carries the needs-harness marker: then without its files, so an
+   * unmounted drive or a folder macOS won't list doesn't lose the note (Review).
    */
-  private async folderContext(folder: string): Promise<FolderContext | null> {
+  private async folderContext(folder: string, needsHarness: boolean): Promise<FolderContext | null> {
     let outline = this.outlines.get(folder)
     if (!outline || Date.now() - outline.at > OUTLINE_MS) {
       outline = { at: Date.now(), tree: folderOutline(folder) }
       this.outlines.set(folder, outline)
     }
     const tree = await outline.tree
-    return tree === null ? null : { name: folderName(folder), path: shortPath(folder, homedir()), tree }
+    if (tree === null && !needsHarness) return null
+    return {
+      name: folderName(folder),
+      path: shortPath(folder, homedir()),
+      tree: tree ?? '',
+      ...(needsHarness && { needsHarness }),
+    }
   }
 
   /**
