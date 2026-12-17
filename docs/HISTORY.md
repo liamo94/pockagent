@@ -901,3 +901,5 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   × at the end of the title bar closes it, as Esc and ⌘W do. #309
 - **Toasts as small pills:** as wide as their words, centred over the composer, white in light mode
   (dark since 12.32), one at a time, with Undo a word in the pill. #310
+- **A drag only brings back a window you clicked away from:** after Esc, ⌘W, the shortcut or ×,
+  dragging out of Finder no longer opens pockagent. #PR

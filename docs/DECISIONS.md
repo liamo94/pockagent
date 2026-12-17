@@ -936,12 +936,14 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     - **A close button** (Liam). When nothing hides the window by itself (its size is set to Stay
       on top or Go behind, or it's pinned), the title bar ends in × (Close, ⌘W), which hides it as
       Esc does. Set to Hide, there's no ×: clicking away closes it.
-    - **A drag brings it back** when it went behind or hid: a drag starting anywhere brings the
-      window back where it was, floating and without the keyboard, to drop on, and a click away
-      that starts a drag keeps it. Dropped on the window, it comes forward with the keyboard;
-      dropped anywhere else or cancelled, it goes back as clicking away says. Files dropped
-      anywhere in the window attach, not only on the composer. This replaces a drop on the menu bar
-      icon, which Liam's list first had.
+    - **A drag brings it back** when it went behind or hid because you clicked away: a drag
+      starting anywhere brings the window back where it was, floating and without the keyboard, to
+      drop on, and a click away that starts a drag keeps it. Dropped on the window, it comes
+      forward with the keyboard; dropped anywhere else or cancelled, it goes back as clicking away
+      says. Files dropped anywhere in the window attach, not only on the composer. This replaces a
+      drop on the menu bar icon, which Liam's list first had. Put away (Esc, ⌘W, the shortcut, ×, paste back) or not yet
+      opened, it stays away: at first any drag brought it back, so every drag out of Finder opened
+      pockagent (Liam, 17 December).
     - **Any drag counts.** The helper's `drag-watch` runs while pockagent does, reading the left
       mouse button and the drag pasteboard's change count (a drag writes to it as it starts, from
       any app) every 100 ms with the button up and every 30 ms with it down. What a drag carries
