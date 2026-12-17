@@ -1,6 +1,6 @@
-import { AppWindowIcon, FolderIcon, GlobeIcon, PlusIcon, UserRoundIcon, XIcon } from 'lucide-react'
+import { FolderIcon, GlobeIcon, PlusIcon, UserRoundIcon, XIcon } from 'lucide-react'
 import { toast } from 'sonner'
-import { appText, type CameFrom } from '@shared/came-from'
+import type { CameFrom } from '@shared/came-from'
 import { siteOf } from '@shared/pages'
 import { personaForApp } from '@shared/personas'
 import {
@@ -17,9 +17,10 @@ import { useStore } from '@/lib/store'
 
 /**
  * Where you came from (10.1): a chip beside the clipboard's offering what the app you opened
- * pockagent from has. A browser's tab attaches as its page, Finder's selection as its files, any
- * other app as a line telling the model you're in it. Until macOS has let pockagent read a browser
- * or Finder, the chip offers to, and clicking lets macOS ask.
+ * pockagent from has. A browser's tab attaches as its page, Finder's selection as its files. Until
+ * macOS has let pockagent read a browser or Finder, the chip offers to, and clicking lets macOS ask.
+ * Any other app offers only its name, so it has no chip: ⌘K's "Tell the model you came from …"
+ * adds it (Liam: little use for a chip every time).
  */
 export function CameFromChip({ chatId }: { chatId: string | null }) {
   const cameFrom = useStore((s) => s.cameFrom)
@@ -28,6 +29,7 @@ export function CameFromChip({ chatId }: { chatId: string | null }) {
   const focusComposer = useStore((s) => s.focusComposer)
   if (!cameFrom || !on) return null
   const offer = describe(cameFrom)
+  if (!offer) return null
   const done = (): void => {
     setCameFrom(null)
     focusComposer()
@@ -124,8 +126,8 @@ function AppPersona({ app }: { app: CameFrom['app'] }) {
   )
 }
 
-/** What the chip says and does, in words. */
-function describe({ app, tab, files }: CameFrom): { icon: typeof GlobeIcon; label: string; title: string } {
+/** What the chip says and does, in words, or null for an app that offers only its name. */
+function describe({ app, tab, files }: CameFrom): { icon: typeof GlobeIcon; label: string; title: string } | null {
   if (tab === 'ask')
     return { icon: GlobeIcon, label: 'Show its tab', title: `macOS asks whether pockagent may read ${app.name}’s tab` }
   if (tab) return { icon: GlobeIcon, label: tab.title || siteOf(tab.url), title: `Attach ${tab.url}` }
@@ -135,13 +137,11 @@ function describe({ app, tab, files }: CameFrom): { icon: typeof GlobeIcon; labe
       label: 'Show selected files',
       title: 'macOS asks whether pockagent may read Finder’s selection',
     }
-  if (files) {
-    const name = files[0]!.split('/').pop() ?? files[0]!
-    return {
-      icon: FolderIcon,
-      label: files.length === 1 ? name : `${files.length} items`,
-      title: files.join('\n'),
-    }
+  if (!files) return null
+  const name = files[0]!.split('/').pop() ?? files[0]!
+  return {
+    icon: FolderIcon,
+    label: files.length === 1 ? name : `${files.length} items`,
+    title: files.join('\n'),
   }
-  return { icon: AppWindowIcon, label: 'Tell the model', title: `Adds “${appText(app.name)}” to your message` }
 }

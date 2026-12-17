@@ -155,6 +155,20 @@ describe('commandContext', () => {
     expect(commandContext({ ...base, messages: summarised }).lastReply).toBe('hello')
   })
 
+  it('offers to tell the model the app you came from only when its name is all it offers', () => {
+    const app = { name: 'T3 Code', bundleId: 'com.t3tools.t3code' }
+    const from = (cameFrom: CommandState['cameFrom'], more: Partial<CommandState> = {}): string | null =>
+      commandContext({ ...base, cameFrom, ...more }).cameFromApp
+    expect(from({ app })).toBe('T3 Code')
+    // A tab or Finder's files have their chip, even before macOS lets pockagent read them.
+    expect(from({ app, tab: { url: 'https://example.com', title: 'Example' } })).toBeNull()
+    expect(from({ app, tab: 'ask' })).toBeNull()
+    expect(from({ app, files: ['/tmp/a.txt'] })).toBeNull()
+    expect(from(null)).toBeNull()
+    expect(from({ app }, { settings: { ...DEFAULT_SETTINGS, cameFromChip: 'off' } })).toBeNull()
+    expect(from({ app }, { view: 'settings' })).toBeNull()
+  })
+
   it('finds unread and running chats, counting only chats in the list', () => {
     const ctx = commandContext({
       ...base,

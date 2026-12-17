@@ -1,4 +1,5 @@
 import { providerLabel } from './accounts'
+import { appOnly, type CameFrom } from './came-from'
 import { seesImages } from './capabilities'
 import { structuredCopies } from './structured'
 import { inFilter, type ChatFilter } from './chat-filter'
@@ -60,6 +61,8 @@ export interface CommandState {
   draftPersonaId: string | null | undefined
   /** The app you opened pockagent from (10.1), whose persona new chats start with (10.2). */
   cameFromApp?: AppRef | null
+  /** What that app offers the composer, until it's taken or dismissed; null with the setting off. */
+  cameFrom?: CameFrom | null
   personas: Persona[]
   /** Your projects (8.6). */
   projects: Project[]
@@ -328,6 +331,7 @@ export function commandContext(s: CommandState): CommandContext {
     personas: s.personas.length,
     pinCount: onScreen && s.currentChatId ? (s.pins[s.currentChatId]?.length ?? 0) : 0,
     clipboardHistory: !!s.settings?.clipboardHistory,
+    cameFromApp: onScreen && s.settings?.cameFromChip !== 'off' ? appOnly(s.cameFrom) : null,
     expanded: s.expanded,
     pinned: s.pinned,
     sidebarHidden: s.sidebarHidden,

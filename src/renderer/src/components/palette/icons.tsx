@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import {
   AArrowDownIcon,
+  AppWindowIcon,
   AArrowUpIcon,
   CaseSensitiveIcon,
   Rows3Icon,
@@ -217,6 +218,7 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'attach-screenshot': <CameraIcon />,
   'attach-page': <GlobeIcon />,
   'attach-folder': <FolderPlusIcon />,
+  'tell-came-from': <AppWindowIcon />,
   'link-folder': <FolderSymlinkIcon />,
   'link-code': <TextSelectIcon />,
   'link-chat': <MessageSquareQuoteIcon />,
