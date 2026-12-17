@@ -376,7 +376,8 @@ pages, and Backspace goes back.
   into previous app.
 - **Find in chat** (shipped). The ⌘K entry for ⌘F (Chats).
 - **Pin chat and Unpin chat** (shipped, 11.1).
-- **New temporary chat and Keep this chat** (shipped). ⇧⌘N, kept in memory until you leave it.
+- **New temporary chat and Keep this chat** (shipped). ⇧⌘N, kept in memory until you leave it;
+  ⇧⌘N again takes you back out.
 - **Attach…** (shipped). Attach clipboard, Attach file…, Attach screenshot, Attach page… and Attach
   folder…, side by side so "att" lists them all, and in the composer's attach button menu, with
   Link code… (8.3) as "Code lines…".

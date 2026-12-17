@@ -63,6 +63,8 @@ export interface CommandState {
   cameFromApp?: AppRef | null
   /** What that app offers the composer, until it's taken or dismissed; null with the setting off. */
   cameFrom?: CameFrom | null
+  /** The new chat is temporary (7.2), before its first message. */
+  draftTemporary?: boolean
   personas: Persona[]
   /** Your projects (8.6). */
   projects: Project[]
@@ -332,6 +334,7 @@ export function commandContext(s: CommandState): CommandContext {
     pinCount: onScreen && s.currentChatId ? (s.pins[s.currentChatId]?.length ?? 0) : 0,
     clipboardHistory: !!s.settings?.clipboardHistory,
     cameFromApp: onScreen && s.settings?.cameFromChip !== 'off' ? appOnly(s.cameFrom) : null,
+    temporary: onScreen && (s.currentChatId ? !!currentChat(s)?.temporary : !!s.draftTemporary),
     expanded: s.expanded,
     pinned: s.pinned,
     sidebarHidden: s.sidebarHidden,

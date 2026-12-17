@@ -86,6 +86,8 @@ export interface CommandContext {
   clipboardHistory: boolean
   /** The app you came from, when all it offers is its name (appOnly), else null. */
   cameFromApp: string | null
+  /** The chat on screen is temporary (7.2), sent yet or not. */
+  temporary: boolean
   expanded: boolean
   pinned: boolean
   /** You hid the sidebar of the expanded window. */
@@ -288,8 +290,14 @@ export const COMMANDS = [
     globalShortcut: 'Control+Alt+N',
     aliases: ['blank', 'fresh', 'start over'],
   },
-  // Kept in memory and gone once you leave it (7.2).
-  { id: 'new-temporary-chat', title: 'New temporary chat', runsIn: 'window', shortcut: 'Shift+Command+N' },
+  // Kept in memory and gone once you leave it (7.2). In one, it takes you back out (Liam).
+  {
+    id: 'new-temporary-chat',
+    title: 'New temporary chat',
+    label: (ctx) => (ctx.temporary ? 'Leave temporary chat' : 'New temporary chat'),
+    runsIn: 'window',
+    shortcut: 'Shift+Command+N',
+  },
   {
     id: 'keep-chat',
     title: 'Keep this chat',
