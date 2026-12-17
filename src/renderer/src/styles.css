@@ -139,12 +139,14 @@
   [data-theme] {
     --border: rgb(0 0 0 / 0.3);
     --input: rgb(0 0 0 / 0.65);
+    --toast-border: rgb(0 0 0 / 0.45);
     --muted-foreground: #44444b;
     --switch-off: #6b6b73;
   }
   [data-theme].dark {
     --border: rgb(255 255 255 / 0.3);
     --input: rgb(255 255 255 / 0.6);
+    --toast-border: rgb(255 255 255 / 0.45);
     --muted-foreground: #c4c4cc;
     --switch-off: #8e8e96;
   }
@@ -498,6 +500,8 @@ html [data-sonner-toaster] [data-sonner-toast][data-styled='true'] {
   padding: 7px 14px;
   gap: 8px;
   border-radius: 17px;
+  /* Text size grows it, as it does every other text (12.18). Sonner's is a fixed 13px. */
+  font-size: var(--text-sm);
   box-shadow:
     0 4px 16px rgb(0 0 0 / 0.12),
     0 1px 3px rgb(0 0 0 / 0.08);
@@ -509,6 +513,12 @@ html [data-sonner-toast][data-styled='true'] [data-title] {
 html [data-sonner-toast][data-styled='true'] [data-description] {
   color: color-mix(in srgb, var(--toast-foreground) 75%, transparent);
 }
+html [data-sonner-toast][data-type='warning'] [data-icon] {
+  color: #b45309; /* amber 700: 4.5:1 on the white pill */
+}
+html.dark [data-sonner-toast][data-type='warning'] [data-icon] {
+  color: #fbbf24; /* amber 400 on the grey one */
+}
 html [data-sonner-toast][data-type='error'] [data-icon] {
   color: var(--destructive);
 }
@@ -519,7 +529,7 @@ html [data-sonner-toast][data-styled='true'] :is([data-button], [data-cancel]) {
   border-radius: 6px;
   background: transparent;
   color: inherit;
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 600;
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);

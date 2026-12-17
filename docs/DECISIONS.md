@@ -1666,6 +1666,15 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     window the preview lists what's in the highlighted folder, as Finder's next column would.
     The page waits for its first answers before showing rows, so ↩ starts on the first recent
     folder rather than on Choose in Finder….
+    After the blind review (Liam's list, all as recommended): ↩ goes into a folder on every row,
+    a recent one too (with a chevron), and ⌘↩ links it, where ↩ had linked a recent folder and
+    opened any other; Recent is three in the small window, so the folder you're in shows below
+    it; rows are a line each, closer together than ⌘K's other pages; the group says "In
+    Documents" (or "In your home folder") rather than repeating the path; and VoiceOver hears
+    where you are and how many folders there are as ↩ and ⌫ move you (a polite live region).
+    The second round: rows are 30 px (`py-1.5!`; the dialog's own padding had overridden the
+    page's), and apps, libraries and other packages aren't listed (`PACKAGE` in
+    `working-folder.ts`), as Finder shows them as one file.
   - **Recent folders** are the folders your chats are linked to, plus the ones Claude Code and
     Codex have worked in: each session file under `~/.claude/projects` and
     `~/.codex/sessions` records its `cwd`, read from its first 64 KB on this Mac only (the newest
@@ -1781,6 +1790,12 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   try moved the greeting by the composer's measured height (`--composer-height`): it still jumped
   17 px for two frames, as the measurement comes a frame late, and settled 2 px off (Liam: "still
   happens"); measured frame by frame, the greeting now doesn't move at all.
+- **Messages fade into the composer with a mask** (the blind review). A layer of the background
+  drawn over the list's end doubled up with the window's own see-through background, so in dark
+  mode a darker band ended in a hard line at the composer. The scroller's own mask
+  (`FADE_AT_BOTTOM`, `FADE_SCROLLED_UP` in `MessageList.tsx`) fades the messages to nothing
+  instead, so what's behind shows through the same everywhere. The list keeps 24 px below the last
+  reply, so its row of actions sits above the fade rather than in it (the second round).
 - **Every `title` is the app's own tooltip** (Liam's list: "it's unclear what this icon is", the
   composer's globe). macOS shows a `title` late or not at all in pockagent's floating window, so
   237 of them across the app (icon buttons, chips, truncated names) said nothing when you
@@ -1788,8 +1803,10 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   tooltip the header's buttons use, after the same 500 ms, above what it describes (below near
   the top), kept inside the window. It takes the attribute off while you point, so the native one
   can't show too, and puts it back as you leave, click, type or scroll. One place, rather than 237
-  edits; new `title`s get it for free. It isn't shown on keyboard focus, as Radix's are; VoiceOver
-  reads `aria-label`s, as before.
+  edits; new `title`s get it for free. It shows on keyboard focus too (Tab, not a click), as Radix's
+  tooltips do, since the blind review; VoiceOver reads `aria-label`s, as before, and while the
+  `title` is off the element carries it as `aria-description`, so its description isn't lost
+  (the second round).
 - **A livelier sidebar** (Liam's list, 17 December 2026, Liam's choices, all as recommended: "left
   chat list looks a bit boring"):
   - **Search is a filled box** with no edge until it has the keyboard, then the text colour at 60%
@@ -1802,14 +1819,17 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     there opens its own menu (slash commands), so `/` alone would seldom reach the search.
   - **Rows are two lines** (Comfortable, the default): the title and how long ago, "5m", "2d",
     "3w" (`shortAgo`, one timer moving them all on a minute at a time), then the chat's model with
-    its provider's logo, its tags and its folder. One line left a third of the row empty once the
+    its provider's logo, its tags and its folder. The model only where it isn't your default (the
+    blind review: "Mock" on every row told rows apart by nothing), so a chat on your default with
+    no tag or folder is one line. One line left a third of the row empty once the
     title was short, as Liam saw, and cut long titles short. T3 Code's threads were the model; a
     third line (model above the title, as T3's project is) fitted a quarter fewer chats. Mockups of
     the second line also tried the last message (Messages and Mail do), with tags as a dot, and how
     many messages: Liam picked model, tags and folder, which needs nothing new stored. A search's
     match takes the second line's place.
-  - **Compact keeps one line** (Settings → Appearance → Density): the first tag and the folder in
-    the time's place, "+1" for more tags (all of them on hover).
+  - **Compact keeps one line** (Settings → Appearance → Density): the first tag and the folder
+    before the time, "+1" for more tags (all of them on hover). The time stays in one column at
+    the end; at first a tag took its place, so the column switched between times and pills.
   - **Tags are pills,** each one's name beside a dot in its colour. A tag's colour is picked from
     its name (`tagColor` in `shared/tags.ts`, `--tag-0` to `--tag-6`), so it's the same everywhere
     with nothing to choose or store. A dot alone, as in Finder, was tidier, but you'd have to learn
@@ -1818,13 +1838,25 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     row, have the keyboard in it or have its menu open, and no width otherwise (still there for
     VoiceOver and Tab). The status dot and spinner sit beside the time. Archive says what it does
     in the app's own tooltip (Liam): its `title` was slow and often didn't show. It waits 800 ms,
-    a little longer than the others' 500, so moving down the list doesn't flash it (Liam).
+    a little longer than the others' 500, so moving down the list doesn't flash it (Liam). Since
+    the blind review: both are 24 px to hit (WCAG 2.2; they were 18) without making the row
+    taller, hover as the app's other icon buttons do (they hovered with the page's colour, a
+    black square in dark), Archive's tooltip sits on the left so it covers neither the row above
+    nor the menu, and closes as the menu opens; the menu, opened with the mouse, leaves no focus
+    ring on ⋯ as it closes. The open chat scrolls into view, so one opened from ⌘K isn't under
+    the Settings bar. The second round: a row's hover and the open chat are tints of the text
+    colour (5% and 8%), as `--muted` on the sidebar's own tint measured 242 against 241 in light;
+    Archive's tooltip is controlled by the row, so it doesn't come back after the menu; a row
+    describes itself to VoiceOver ("17m ago", the model, tags and folder, `aria-describedby`),
+    a search says how many chats it found, and a result's archived or pinned mark sits before
+    the time, which keeps its column.
   - **Titles in regular weight,** only the open chat's in medium, so it stands out; section
     headings are semibold.
   - **New** (Liam), at the end of the filter's row, where there was room: a chat as ⌘N starts
     one, its tooltip "New chat (⌘N)". While the sidebar shows a project it starts one there, with
     the project's defaults ("New chat in mangle"), so that line under the search went. The
-    header's New chat stays, for the small window, which has no sidebar.
+    header's New chat shows only without the sidebar (the small window, or ⌘\), so the expanded
+    window has one, not two. VoiceOver reads it "New chat", with the keys in `aria-keyshortcuts`.
   - **No red bar on the open chat** (Liam: "looks a little odd"). On a two-line row with rounded
     corners it ran down the row's very edge, outside the corners, like a stray outline. Shorter
     or inset bars sat against the title, and a red dot read as unread; the grey and the medium
@@ -2415,7 +2447,9 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     Thinking, and a click turns search back on (Liam's list). It was there on every chat, where
     the provider has search, to turn it off; Liam asked whether it was needed at all, as search
     is on by default and seldom turned off, and it said nothing until you pointed at it. Off by
-    default in Settings, no chat shows it: that was your choice everywhere.
+    default in Settings, no chat shows it: that was your choice everywhere. It's lucide's globe
+    with a slash (`GlobeOffIcon`): a line drawn over the globe merged with its meridians and read
+    as a plain globe. As the click makes it go, a toast says "Web search is on for this chat."
   - **Shown as it happens:** each search is a quiet row, "Searched: otter facts", that opens to the
     results' titles; the pages the provider drew on are listed at the end of the reply as
     "Sources:", one chip per site with how many of its pages ("nodejs.org · 9"), opening its first
@@ -3995,6 +4029,16 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     stacking.
   - A toast's second line was Sonner's fixed dark grey, unreadable on the dark toast; it takes the
     pill's text colour at 75%.
+  - **After the blind review** (Liam's list, all as recommended): the pill's text and its action
+    follow Text size (`--text-sm`; Sonner's were a fixed 13 px); Increase Contrast gives its edge
+    45% (`--toast-border`), as every other border; a warning's icon is amber (amber 700 on the
+    white pill, 400 on the grey), as an error's is red; it sits 16 px above the composer, not 8.
+    The spending warning is one line, "84% of your $10.00 monthly limit · Open usage"
+    (`spendingToast`), where it was a four-line card; the limit's row in Settings says it only
+    warns, and the notification keeps the full sentence (`spendingWarning`). A copy that fails
+    offers Try again, so the error says what to do next. The second round: toasts stay six
+    seconds, not Sonner's four, so Undo and Try again can be reached (pointing holds them), and a
+    failed reply's card says Try again, as the rest of the app does, where it said Retry.
 - **Black and red** (12.7, Liam's choices, all as recommended). The default theme, `pockagent`
   (`themes/pockagent.css`), is black and white with the red of the mascot's cap (`#ef3d3f`; a
   step darker, `#d63335`, in light so it reads as text on white).

@@ -925,3 +925,13 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **A blind review of this list's UI changes:** both scorers, lower score counted: small chat 7 · 8 · 7 · 8,
   expanded chat with the sidebar 7 · 8 · 7 · 8, ⌘K 8 · 8 · 7 · 8, toasts 8 · 8 · 7 · 8; none at 9 yet. The
   reasons are in `docs/scorecard/liams-ui.json`. #321
+- **The blind review's fixes:** Link folder… opens on ↩ everywhere and links on ⌘↩, three recents
+  in the small window, tighter rows, announced moves; toasts follow Text size and Increase
+  Contrast, a one-line spending warning, amber warnings, Try again on copy errors; the sidebar's
+  24 px Archive and ⋯, the model only where it isn't your default, one New chat, the open chat in
+  view; a slashed globe; tooltips on keyboard focus; no hard line above the composer in dark. #PR
+- **The second round of the blind review:** small chat 7 · 8 · 7 · 8, expanded 7 · 8 · 7 · 8, ⌘K
+  8 · 8 · 7 · 8, toasts 8 · 8 · 7 · 8 (`docs/scorecard/liams-ui-2.json`). Fixed after it: tighter
+  Link folder… rows and no packages, a visible sidebar hover, rows described to VoiceOver, kept
+  descriptions under tooltips, focus after the globe, six-second toasts, room above the fade, Try
+  again everywhere. What's left at 7 is from Phase 12. #PR

@@ -993,7 +993,7 @@ function AssistantMessage({
               )}
               {canRerun && ranTools === 0 && (
                 <Button size="xs" variant="outline" onClick={() => regenerate(message)}>
-                  Retry
+                  Try again
                 </Button>
               )}
               {/* Its tools ran (9.2): Retry goes on from them, so a fetch or an action doesn't happen twice. */}
@@ -1005,7 +1005,7 @@ function AssistantMessage({
                     title={`Goes on from its ${ranTools === 1 ? 'tool, which doesn’t' : `${ranTools} tools, which don’t`} run again. ⌥-click to start over`}
                     onClick={(e) => regenerate(message, undefined, e.altKey)}
                   >
-                    Retry
+                    Try again
                   </Button>
                   <Button
                     size="xs"
@@ -1237,6 +1237,10 @@ function estimateHeight(row: Row): number {
  * Each row is measured once it's there. The selected message, your last message (which you can
  * edit) and the message ⌘F is on stay on the page wherever you scroll.
  */
+/** How the list fades into the composer: 24 px at the bottom, 56 px scrolled up (MessageList). */
+const FADE_AT_BOTTOM = 'linear-gradient(to bottom, black calc(100% - 24px), transparent)'
+const FADE_SCROLLED_UP = 'linear-gradient(to bottom, black calc(100% - 56px), rgb(0 0 0 / 0.2) calc(100% - 28px), transparent)'
+
 export function MessageList({ messages }: { messages: Message[] }) {
   const scroller = useRef<HTMLDivElement>(null)
   /** Whether you're at the bottom, so new text should keep it in view. */
@@ -1462,7 +1466,14 @@ export function MessageList({ messages }: { messages: Message[] }) {
       <div
         ref={scroller}
         // A container, so wide tables and code can size themselves by the pane (styles.css, 12.23).
-        className="@container/chat h-full overflow-y-auto"
+        // Room below the last reply, so its row of actions sits above the fade, not in it.
+        className="@container/chat h-full overflow-y-auto pb-6"
+        // Messages fade out above the composer instead of stopping at a hard edge; further while
+        // scrolled up, so the jump button sits on faded text (12.11), at the right, clear of the
+        // reading column (12.28). A mask, not a layer of the background over them: the window's
+        // background is see-through, and a second layer of it drew a darker band with a hard line
+        // at the composer in dark mode (Liam's list).
+        style={{ maskImage: atBottom ? FADE_AT_BOTTOM : FADE_SCROLLED_UP }}
         onScroll={(e) => {
           const el = e.currentTarget
           const near = el.scrollHeight - el.scrollTop - el.clientHeight < 40
@@ -1496,15 +1507,6 @@ export function MessageList({ messages }: { messages: Message[] }) {
           ))}
         </div>
       </div>
-      {/* Messages fade out above the composer instead of stopping at a hard edge; further while
-          scrolled up, so the jump button sits on faded text (12.11), at the right, clear of the
-          reading column (12.28). */}
-      <div
-        className={cn(
-          'pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-background',
-          atBottom ? 'h-6' : 'h-14 via-background/80',
-        )}
-      />
       {!atBottom && (
         <button
           type="button"

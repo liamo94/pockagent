@@ -14,9 +14,9 @@ interface Tip {
 /**
  * Every `title` shown as the app's own tooltip (Liam's list: "unclear what this icon is"). macOS
  * shows a `title` late or not at all in pockagent's floating window, so the composer's icons and
- * the rest said nothing when you pointed at them. Pointing at an element with a `title` takes the
- * attribute off while you're on it, so the native one can't show as well, and puts it back as you
- * leave, click, type or scroll.
+ * the rest said nothing when you pointed at them. Pointing at an element with a `title`, or
+ * reaching it with Tab (as Radix's tooltips show on focus), takes the attribute off while you're on
+ * it, so the native one can't show as well, and puts it back as you leave, click, type or scroll.
  */
 export function TitleTips() {
   const [tip, setTip] = useState<Tip | null>(null)
@@ -30,28 +30,46 @@ export function TitleTips() {
       clearTimeout(timer)
       // Unless React has set a new one meanwhile.
       if (target && !target.hasAttribute('title')) target.setAttribute('title', title)
+      target?.removeAttribute('aria-description')
       target = null
       setTip(null)
     }
-    const onMove = (e: PointerEvent): void => {
-      const under = e.target instanceof Element ? e.target : null
-      if (target && under && target.contains(under)) return
-      letGo()
-      const found = under?.closest<HTMLElement>('[title]')
+    /** Shows `found`'s title after the delay, if it has one. */
+    const describe = (found: HTMLElement | null | undefined): void => {
       const text = found?.getAttribute('title')?.trim()
       if (!found || !text) return
       target = found
       title = found.getAttribute('title')!
       found.removeAttribute('title')
+      // VoiceOver reads a title as the description: it stays one while the attribute is off.
+      found.setAttribute('aria-description', title)
       timer = setTimeout(() => {
         if (target === found && found.isConnected) setTip({ text, box: found.getBoundingClientRect() })
       }, DELAY_MS)
+    }
+    const onMove = (e: PointerEvent): void => {
+      const under = e.target instanceof Element ? e.target : null
+      if (target && under && target.contains(under)) return
+      letGo()
+      describe(under?.closest<HTMLElement>('[title]'))
+    }
+    // Keyboard focus only (Tab), not a click's: the pointer has shown it already.
+    const onFocus = (e: FocusEvent): void => {
+      const el = e.target instanceof HTMLElement ? e.target : null
+      if (!el?.matches(':focus-visible') || el === target) return
+      letGo()
+      describe(el.hasAttribute('title') ? el : null)
+    }
+    const onBlur = (e: FocusEvent): void => {
+      if (e.target === target) letGo()
     }
     const onLeave = (e: PointerEvent): void => {
       if (!e.relatedTarget) letGo()
     }
 
     document.addEventListener('pointermove', onMove, true)
+    document.addEventListener('focusin', onFocus, true)
+    document.addEventListener('focusout', onBlur, true)
     document.addEventListener('pointerdown', letGo, true)
     document.addEventListener('pointerout', onLeave, true)
     document.addEventListener('keydown', letGo, true)
@@ -60,6 +78,8 @@ export function TitleTips() {
     return () => {
       letGo()
       document.removeEventListener('pointermove', onMove, true)
+      document.removeEventListener('focusin', onFocus, true)
+      document.removeEventListener('focusout', onBlur, true)
       document.removeEventListener('pointerdown', letGo, true)
       document.removeEventListener('pointerout', onLeave, true)
       document.removeEventListener('keydown', letGo, true)

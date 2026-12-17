@@ -1,10 +1,12 @@
 import { useState, type ReactNode } from 'react'
+import { toast } from 'sonner'
 import {
   CheckIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   ColumnsIcon,
   GlobeIcon,
+  GlobeOffIcon,
   HammerIcon,
   KeyRoundIcon,
   LightbulbIcon,
@@ -298,12 +300,19 @@ export function WebToggle() {
       aria-pressed={false}
       aria-label="Web search"
       title="Web search is off for this chat. Click to let the model search again."
-      onClick={() => void setWebSearch(true)}
-      // An icon, so the model's and provider's names keep their room in a narrow window.
-      className="relative flex size-control-xs shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground"
+      onClick={() =>
+        // The globe goes as search comes back on, so a toast says it did (Liam's list), and the
+        // keyboard goes to the composer rather than nowhere.
+        void setWebSearch(true).then(() => {
+          toast('Web search is on for this chat.')
+          useStore.getState().focusComposer()
+        })
+      }
+      // An icon, so the model's and provider's names keep their room in a narrow window. A globe
+      // with a slash through it (Liam's list): a line drawn over the globe merged with its meridians.
+      className="flex size-control-xs shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground"
     >
-      <GlobeIcon className="size-3.5" />
-      <span aria-hidden className="absolute h-px w-4 rotate-45 bg-current" />
+      <GlobeOffIcon className="size-3.5" />
     </button>
   )
 }

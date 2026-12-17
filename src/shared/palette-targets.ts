@@ -61,6 +61,7 @@ export function enterLabel(value: string | null | undefined, page: string | null
       return 'Run prompt'
     // Link folder…'s browser (Liam's list): ↩ goes into a folder; a recent one, or the one you're in, links.
     case 'folder-into':
+    case 'folder-recent':
       return 'Open'
     case 'folder':
     case 'folder-here':

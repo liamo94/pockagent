@@ -81,9 +81,9 @@ describe('recentFolders', () => {
 })
 
 describe('listFolders (Liam’s list)', () => {
-  it('lists the folders inside one, in Finder’s order, without its files', async () => {
+  it('lists the folders inside one, in Finder’s order, without its files or packages', async () => {
     const dir = tempDir()
-    for (const name of ['b', 'A', 'folder 10', 'folder 2', '.hidden']) mkdirSync(join(dir, name))
+    for (const name of ['b', 'A', 'folder 10', 'folder 2', '.hidden', 'Mangle.app']) mkdirSync(join(dir, name))
     writeFileSync(join(dir, 'notes.txt'), 'x')
     expect(await listFolders(dir)).toEqual(['.hidden', 'A', 'b', 'folder 2', 'folder 10'])
     expect(await listFolders(join(dir, 'notes.txt'))).toBeNull()

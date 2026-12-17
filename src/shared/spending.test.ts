@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseSpendingAmount, periodKey, periodStart, spendingLabel, spendingOf, spendingWarning } from './spending'
+import { parseSpendingAmount, periodKey, periodStart, spendingLabel, spendingOf, spendingToast, spendingWarning } from './spending'
 import type { UsageEntry } from './types'
 
 const now = new Date(2026, 11, 6, 15, 0).getTime() // 6 December, 3pm local
@@ -43,6 +43,10 @@ describe('spending', () => {
     expect(spendingWarning(near)).toBe('You’ve spent $8.40 of your $10.00 limit this month (84%).')
     const over = spendingOf([entry(now, 2.6)], { amount: 2.5, per: 'day' }, now)
     expect(spendingWarning(over)).toBe('You’ve passed your $2.50 limit today: $2.60 so far.')
+    // A toast's one line (Liam's list).
+    expect(spendingToast(near)).toBe('84% of your $10.00 monthly limit')
+    expect(spendingToast(over)).toBe('Past your $2.50 daily limit: $2.60')
+    expect(spendingToast({ ...near, key: 'Anthropic · Work' })).toBe('Anthropic · Work: 84% of its $10.00 monthly limit')
   })
 
   it('reads the amount as you might type it, and leaves a typo alone rather than turning the limit off', () => {

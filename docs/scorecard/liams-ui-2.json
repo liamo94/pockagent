@@ -1,0 +1,134 @@
+{
+  "label": "Liam's UI changes, round 2",
+  "date": "17 Dec 2026",
+  "blind": [
+    {
+      "page": "Chat in the small window",
+      "professional": 7,
+      "easy": 8,
+      "accessible": 7,
+      "cool": 8,
+      "below9": [
+        "(older) Wide tables still crush their columns and break URLs mid-word ('https://exa / mple.com/d / ocs/models / /medium') in light-small--chat-tables. Let wide tables scroll sideways at a sensible minimum column width, and truncate long links with the full URL on hover, instead of breaking by character.",
+        "(new) The fade mask turns the last reply's action row into ghost text that the came-from chip and toasts then sit on: Copy / Regenerate / Paste is about 10% visible under 'T3 Code (Beta) Tell the model' in light-small--chat-web-search-off-tooltip and dark-small--chat-tooltip-attach, and it reads as a rendering glitch rather than a fade. Either start the fade below the last row, or give the came-from chip its own band so the mask ends above it.",
+        "(new) Toasts land on top of body text instead of a calm surface: 'Text size 110%' cuts through the middle of a half-faded paragraph in light-small--toast-plain, and the spending pill covers the action row ('C' of Copy peeks out) and touches the scroll-to-bottom button with no gap (light-small--toast-description, dark-small--toast-description). Keep a toast clear of the jump button, at least 8px, and either put it in the faded band or under a backdrop blur so the words behind don't read through on both sides.",
+        "(new) Clicking the slashed globe makes the button vanish (WebToggle unmounts once search is on), so keyboard focus drops to the document and VoiceOver loses its place; only the toast says what happened. Move focus to the composer after the click, as the Temporary chip does with focusComposer().",
+        "(new) TitleTips takes the `title` attribute off as a control gets keyboard focus (onFocus → describe → removeAttribute), and its bubble is aria-hidden with no aria-describedby. Anything whose accessible description comes from `title` loses it for VoiceOver exactly when it's focused, e.g. the Temporary chip's 'Kept in memory only, never saved…' and the folder chip's 'is missing: moved or deleted. Click to link another.' Give the bubble an id and point aria-describedby at it while it's showing, or copy the title into aria-description before removing it.",
+        "(older) A table's own Copy ▾ / Paste ▾ row sits directly above the reply's Copy ▾ / Regenerate / Paste ▾ / ⋯ row with the same icons and weight (light-small--chat-tables). Two identical-looking rows, 56px apart, so it isn't clear which copies what. Show the table's actions only on hover over the table, or move them into its top-right corner like the code block's.",
+        "(older) Streaming still has no cue in the message itself: 'This reply takes its time. This reply takes its' just stops, and the only sign is the stop square and 'Queue a message…' (dark-small--chat-streaming). Add a caret or the waiting shimmer at the end of the streaming text.",
+        "(older) Wording for the same action differs: the error card says 'Retry' (dark-small--chat-error), the stopped tool says 'Try again' (light-small--chat-tool), and so does the copy-failed toast. Pick one word everywhere.",
+        "(older) Pin state is still colour alone: a red filled pin, with nothing else changing between pinned and unpinned (title bar of every *-small--chat-* shot). Add a shape change (filled vs outline, or a slash when unpinned) so it isn't red-only.",
+        "(older) In the small window at 110% text, the title truncates to 'Trip to Lisbon in s…' to make room for '2K tokens' (light-small--toast-plain). Drop the token count from the title bar first when space runs out; the title matters more."
+      ]
+    },
+    {
+      "page": "Chat in the expanded window, with the sidebar",
+      "professional": 7,
+      "easy": 8,
+      "accessible": 7,
+      "cool": 8,
+      "below9": [
+        "(older) Tables and code blocks still break out of the reading column: they run from x≈540 to the window's right edge while prose, the user bubble, the action row and the composer sit in a column from x≈780 to x≈1715 (light-expanded--chat-tables, light-expanded--chat-code, dark-expanded--sidebar-archive-tooltip). The table starts about 240px left of the sentence that introduces it. Keep blocks in the column, or widen the whole column.",
+        "(new) In light mode a row's hover is invisible: --muted (#f2f2f3) on the sidebar's tint measures (242,242,243) against (241,241,241), so pointing at 'Links for the reading list' makes Archive and ⋯ appear with no row highlight (light-expanded--sidebar-row-menu, light-expanded--chat-code). With the menu open, nothing marks which row it belongs to. Use a hover fill that differs visibly from the sidebar (about #e9e9ec, as selection uses, and darken selection to match), and keep the row highlighted while its menu is open.",
+        "(new) The open chat is marked by a fill of #e9e9ec on about #f1f1f1, about 1.07:1, now that the red bar is gone (light-expanded--sidebar-archive-tooltip, 'Trip to Lisbon in spring'). The medium weight helps, but at a glance it's hard to find the open chat. Make the selected fill clearly darker, or bring back a non-colour marker such as a leading bar or dot.",
+        "(new) Search results change how a row is laid out: a pinned match gets a pin icon after the time, which moves '8m' from x≈461 to x≈421, out of the time column every other row uses (light-expanded--sidebar-search, dark-expanded--sidebar-search). Nothing tells VoiceOver how many chats matched either: the Sidebar has no live region. Put the pin before the title, or in the time's column, and announce 'N chats match' politely as the query changes.",
+        "(new) A row's second line (time, model, tags, folder) is outside the row's button (data-open-chat wraps only the title), so Tab and VoiceOver hear 'Trip to Lisbon in spring' with no '8 minutes ago, travel'. Put the meta in the button's accessible name, or give the row aria-describedby pointing at its meta line.",
+        "(new) Tags look different on each surface: a dotted pill 'travel' in the sidebar, but '#work' as plain grey text with '2m ago' in ⌘K's Matching chats (dark-small--palette-search), where the sidebar says '6m'. Use one tag component and one time format.",
+        "(new) The 'New chat (⌘N)' tooltip sits on the header and covers the open chat's title ('Trip to Lisbon in' is cut off under it, light-expanded--sidebar-new-tooltip). For controls just under the header, place the tip below or to the side.",
+        "(older) Hover actions are still frozen on 'Links for the reading list' in most expanded shots (light-expanded--chat-tables, light-expanded--chat-code), which hides that row's time. If that's the test's pointer, move it off the sidebar before capturing. If not, the row is keeping its hover state.",
+        "(older) Two-line and one-line rows mix within a section ('Quarterly report summary' + work pill, then four one-line rows, light-expanded--new-chat-came-from), so the list's rhythm jumps from 64px to 40px. That's acceptable as designed, but the 'Archived (1)' disclosure at the end uses a third style (chevron, indented, regular weight, light-expanded--toast-undo) that matches neither rows nor the 'Pinned' and 'Today' headings."
+      ]
+    },
+    {
+      "page": "⌘K and its pages",
+      "professional": 8,
+      "easy": 8,
+      "accessible": 7,
+      "cool": 8,
+      "below9": [
+        "(new) Link folder…'s rows are not closer together than ⌘K's: both are 42pt apart (light-small--link-folder-open rows at y=332/416/500, light-small--palette at y=332/416/500). folder-page.tsx sets ROW = 'py-1', but CommandDialog's `[&_[cmdk-item]]:py-3` (ui/command.tsx:67) has higher specificity and wins. Fix the override (e.g. `!py-1` or a data attribute the dialog's selector excludes) so the browser is as dense as DECISIONS says. It would then also match the 20pt rhythm of its own preview column.",
+        "(new) App bundles show as folders you can open: 'Mangle.app' is listed in Documents' preview (light-expanded--link-folder-inside), because listFolders keeps anything isDirectory(). Leave out packages (*.app, *.bundle, *.photoslibrary and so on), or show them with their own icon and no chevron.",
+        "(new) In expanded, the browser list is very wide and empty: each name sits at the left of a 900px row with its chevron 800px away (light-expanded--link-folder-inside, dark-expanded--link-folder-open), and two scrollbars stand side by side at the divider. Narrow the list column or give the preview more room, and hide the list's scrollbar until it scrolls.",
+        "(new) The bottom row of the list and the preview is cut through mid-glyph with no fade ('claude-config' in light-small--link-folder-open, a row under 'rode_bridge' in light-expanded--link-folder-inside). Fade the last 16px or snap the height to whole rows.",
+        "(older) The highlighted row is hard to see in dark: #29292d on #1c1c1f, about 1.2:1 (dark-expanded--link-folder-open, dark-expanded--palette). It's the only marker of where ↩ will act, so it should reach 3:1 against the panel (WCAG 1.4.11), or add a second cue such as a left bar or a brighter text colour.",
+        "(older) The command preview pane is mostly empty: for 'Provider: Mock' it holds one line, 'No shortcut: set one in Settings → Shortcuts.', in a 560px column (dark-expanded--palette). Show what the command does and its current value, or collapse the pane for commands.",
+        "(older) The model row repeats the footer: '⌘↩' sits inside the selected row as well as 'Actions ⌘↩' in the footer, next to a red check and green 'Your plan' (light-expanded--palette-models). Three colours and two hints in one row. Drop the in-row ⌘↩, and keep the check in the text colour or the brand red only.",
+        "(older) Chat search's match highlight is a dark red wash ('opens', 'ope…' in dark-small--palette-search), which reads as an error. Use a neutral or yellow highlight, as Spotlight and Raycast do."
+      ]
+    },
+    {
+      "page": "Dialogs and toasts",
+      "professional": 8,
+      "easy": 8,
+      "accessible": 7,
+      "cool": 8,
+      "below9": [
+        "(new) A toast with an action still goes in Sonner's default 4 s, and with visibleToasts={1} the next toast replaces it at once. Archive two chats in a row and the first Undo is gone; 'Couldn't copy… Try again' can be wiped by any later 'Copied' (App.tsx Toaster sets no duration; lib/commands.ts toast.error has none). Give toasts with an action a longer duration (8–10 s, or until dismissed for errors), and don't let a plain toast replace one that has an action.",
+        "(new) The pill lies over body text with the words showing on both sides ('More text so the rep| Text size 110% |to scroll', light-small--toast-plain, dark-expanded--toast-plain), and the white pill's edge is 1.1:1 on the light page (light-small--toast-error), so it is held apart only by its shadow. Add a backdrop blur behind the pill, or raise its edge to the 3:1 that Increase Contrast already uses.",
+        "(new) The spending pill is a fragment: '84% of your $10.00 monthly limit' doesn't say it is spending, and it collides with the jump button at its right end (light-small--toast-description). Say '84% of your $10.00 monthly limit spent', and keep the pill at least 8px from the jump button, or narrow it in the small window.",
+        "(older) The dialog's buttons are about 36px tall and wider-padded than every other button in the app (the sidebar's 'New' and the ⌘K footer keys are about 20–28px, light-small--dialog-system-prompt), and the textarea keeps the browser's resize grip. Use the app's button size, and drop the native grip or style it.",
+        "(older) The system-prompt dialog has no keyboard hint for saving (⌘↩) and no count or limit, and 'System prompt' is jargon next to the plain sentence under it (dark-expanded--dialog-system-prompt). Title it 'Instructions for this chat' and show ⌘↩ beside Save.",
+        "(older) The tooltip inverts per theme: a near-white bubble in dark mode ('Archive' in dark-expanded--sidebar-archive-tooltip, 'Attach' in dark-small--chat-tooltip-attach) is the brightest thing on the screen. Use a raised dark grey in dark mode, as the dark toast does. TitleTips's bubble also has pointer-events: none, so it disappears when the pointer moves onto it (WCAG 1.4.13 hoverable)."
+      ]
+    }
+  ],
+  "claude": [
+    {
+      "page": "Chat in the small window",
+      "professional": 8,
+      "easy": 8,
+      "accessible": 8,
+      "cool": 8,
+      "below9": [
+        "Left from Phase 12: wide tables break URLs mid-word, a stopped tool shows two statuses and two retries, the 429 box is red throughout, and the action row sits at full weight under every reply.",
+        "A short toast still lands beside the round jump-to-latest button (light-small--toast-plain): two floating things side by side over the reply.",
+        "The header crowds in the small window: title, '2K tokens' and five icons; the title truncates."
+      ]
+    },
+    {
+      "page": "Chat in the expanded window, with the sidebar",
+      "professional": 8,
+      "easy": 8,
+      "accessible": 8,
+      "cool": 8,
+      "below9": [
+        "Left from Phase 12: tables and code break out of the reading column, so a reply has two left edges.",
+        "Rows are now one or two lines depending on tags, folder and model: the list's rhythm is uneven (dark-expanded--sidebar-archive-tooltip).",
+        "Archive's tooltip, now on the left, covers the end of its own row's title."
+      ]
+    },
+    {
+      "page": "⌘K and its pages",
+      "professional": 8,
+      "easy": 8,
+      "accessible": 8,
+      "cool": 8,
+      "below9": [
+        "Left from Phase 12: ⌘K opens on 'Provider: Mock'; the preview pane is mostly empty for commands; matches are bold in titles but pink in snippets; model rows are busy.",
+        "Link folder…'s search box still shows the magnifier while it holds a path.",
+        "Link this folder comes first inside a folder, so ↩ there links rather than opens; it's labelled, but differs from the rows under it."
+      ]
+    },
+    {
+      "page": "Dialogs and toasts",
+      "professional": 8,
+      "easy": 9,
+      "accessible": 8,
+      "cool": 8,
+      "below9": [
+        "Left from Phase 12: the System prompt dialog opens with the global setting, not this chat's field.",
+        "The light pill's edge is 1.1:1 without Increase Contrast; it stands apart by its shadow only.",
+        "Plain toasts have no icon, so 'Text size 110%' and 'Reply copied.' are text alone."
+      ]
+    }
+  ],
+  "againstDocs": [
+    "DECISIONS (Link folder… is a folder browser) says its rows are 'a line each, closer together than ⌘K's other pages', and folder-page.tsx sets ROW = 'py-1'. CommandDialog's `[&_[cmdk-item]]:py-3` overrides it, so the rows are exactly as far apart as ⌘K's (42pt, light-small--link-folder-open vs light-small--palette).",
+    "DECISIONS (Every `title` is the app's own tooltip) says 'VoiceOver reads aria-labels, as before'. That holds for names, but TitleTips removes `title` as a control gets keyboard focus, which also removes the accessible description VoiceOver would have read from it. The 'as before' isn't true for descriptions.",
+    "DECISIONS (A livelier sidebar) says Archive and ⋯ 'hover as the app's other icon buttons do' and treats the row's hover as visible. In light mode the row's hover fill (--muted #f2f2f3) can't be told from the sidebar (about #f1f1f1), so the hovered row isn't marked. The selected fill, #e9e9ec, is barely distinct too, now that the red bar is gone.",
+    "DECISIONS (Toasts are small pills) says Undo and the other actions are words in the pill, and 'one at a time' means a new toast takes the last one's place. Together with Sonner's default 4 s, an action can vanish before it can be used. That conflicts with 'errors say what to do next' in Polish checkpoints, since the Try again can be gone before it's read.",
+    "DECISIONS (Recent folders, Link folder…) is about folders, but listFolders counts any directory, so .app packages ('Mangle.app', light-expanded--link-folder-inside) are offered as folders to go into and link.",
+    "App convention: retrying is 'Retry' in the error card and 'Try again' on stopped tools, failed images and the copy toast (MessageList.tsx:996 vs MessageParts.tsx:586, lib/commands.ts:55).",
+    "App convention: tags are a dotted pill with the tag's colour in the sidebar but '#work' plain text in ⌘K's Matching chats, and times are '6m' in the sidebar (shortAgo) but '2m ago' in ⌘K (dark-small--palette-search)."
+  ]
+}

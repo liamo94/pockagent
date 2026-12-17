@@ -283,7 +283,7 @@ function useActions(target: ActionTarget, close: PageProps['close']): { title: s
       ...(can.canEdit ? [act('edit', 'Edit', <PencilIcon />, () => s.setEditRequested(message.id))] : []),
       ...(can.canRegenerate
         ? [
-            act('regenerate', message.status === 'error' ? 'Retry' : 'Regenerate', <RotateCcwIcon />, () =>
+            act('regenerate', message.status === 'error' ? 'Try again' : 'Regenerate', <RotateCcwIcon />, () =>
               reportErrors(api.messages.regenerate(message.chatId, message.id)),
             ),
             ...(message.status === 'error'

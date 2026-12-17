@@ -34,7 +34,7 @@ export function Preview({ value }: { value: string }) {
       <PersonaPreview id={id} />
     ) : kind === 'command' ? (
       <CommandPreview id={id} />
-    ) : kind === 'folder' || kind === 'folder-into' || kind === 'folder-here' ? (
+    ) : kind === 'folder' || kind === 'folder-into' || kind === 'folder-recent' || kind === 'folder-here' ? (
       <FolderPreview path={id} />
     ) : null
   return (
