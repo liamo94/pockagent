@@ -195,10 +195,8 @@ export function App() {
         position="bottom-center"
         offset={{ bottom: TOAST_BOTTOM }}
         mobileOffset={{ bottom: TOAST_BOTTOM }}
-        // Undo looks like our own small buttons, not Sonner's (Review 4).
-        toastOptions={{
-          classNames: { actionButton: 'h-control-sm! rounded-md! px-2.5! text-xs! font-medium!' },
-        }}
+        // One pill at a time: a new toast takes the place of the last (Liam, 17 December).
+        visibleToasts={1}
       />
     </TooltipProvider>
   )

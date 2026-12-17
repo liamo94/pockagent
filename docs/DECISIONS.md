@@ -3879,6 +3879,23 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
 
 ## Look and feel
 
+- **Toasts are small pills** (Liam's list, 17 December 2026, Liam's choices, both as recommended:
+  a pill, and white). The toast was a card as wide as the small window and about 100 px tall for
+  one line, and a second one left the first's edge showing above it. Liam found it too big and
+  ugly.
+  - **A pill as wide as its words,** at most 440 px, centred over the composer, 34 px tall for a
+    line. Two lines (a description, or a long message) keep the rounded ends.
+  - **White in light mode,** like the composer and the menus, with a soft shadow and a faint edge;
+    dark mode keeps its raised grey with a 3:1 edge. 12.32 had made it dark in light mode, because
+    the white card read as part of the composer under it (1.1:1). The pill's shape and shadow set
+    it apart now, and the dark one was the heaviest thing on a light page. Its edge is still about
+    1.1:1, which the scorers may mark down.
+  - **Undo is a word in the pill,** underlined, not a button; so are Open usage and the others. An
+    error's icon is red.
+  - **One at a time:** a new toast takes the last one's place (`visibleToasts={1}`) instead of
+    stacking.
+  - A toast's second line was Sonner's fixed dark grey, unreadable on the dark toast; it takes the
+    pill's text colour at 75%.
 - **Black and red** (12.7, Liam's choices, all as recommended). The default theme, `pockagent`
   (`themes/pockagent.css`), is black and white with the red of the mascot's cap (`#ef3d3f`; a
   step darker, `#d63335`, in light so it reads as text on white).
@@ -4123,7 +4140,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     in dark, so it read as part of the composer under it. A 3:1 edge alone made it a copy of the
     composer, so toasts are dark in light mode, as a Mac's HUDs are (16:1), and a raised grey in
     dark with a 3:1 edge (`--toast`, `--toast-foreground`, `--toast-border`). Undo takes the
-    inverse colours, Sonner's own.
+    inverse colours, Sonner's own. (Since Liam's list, toasts are white pills in light mode: see
+    "Toasts are small pills".)
   - **The global shortcuts stay ⌃⌥** (Liam): it's VoiceOver's own modifier, so while it's on
     ⌃⌥Space is VoiceOver's "press" and VO-Tab has to come first, and macOS uses ⌃⌥Space for the
     next input source when there's more than one. Someone who uses VoiceOver changes the keys, in
