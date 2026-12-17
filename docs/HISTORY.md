@@ -1040,3 +1040,6 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   title bar rule for open menus and the composer's place for toasts each made Chromium restyle
   every element, so with a long chat list a keystroke in the expanded window took 34 ms (now 2.5)
   and a fast reply kept it busy 76% of the time (now 45%). What's left is on ROADMAP. #345
+- **ElevenLabs as you speak:** with ElevenLabs as the transcriber, the words come into the composer
+  while you talk, through its realtime Scribe (`scribe_v2_realtime`), settling at each pause.
+  Attached audio still goes to batch Scribe. #PR

@@ -8,6 +8,18 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-17: when a streaming recogniser settles its words (ElevenLabs live)
+
+- **Something has to say "that's final".** A streaming recogniser keeps revising the newest words,
+  so a transcript has two parts: settled words, and a guess that's replaced each time. This Mac
+  settles a run when its own model is sure; OpenAI's live model sends only words it won't take back;
+  ElevenLabs settles when it's told to commit. Voice activity detection (VAD), a small model of its
+  own listening for speech against silence, commits at each pause, so the words firm up with your
+  sentences instead of all at the end.
+- **Context costs the guess its speed.** A run settled at a pause is transcribed with only that
+  run in view, so a word split across a pause can come out differently from the same audio sent
+  whole. That's why a recording, sent at once, is cheaper and can be a little more accurate.
+
 ## 2026-12-17: an agent's "may I?" carries its reason (Review of working in a folder)
 
 - **Allowing everything isn't one switch.** When Claude Code asks its host about a tool call, it

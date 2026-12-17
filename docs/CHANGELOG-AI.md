@@ -4,6 +4,16 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-17: ElevenLabs' realtime Scribe
+
+ElevenLabs transcribes as you speak with `scribe_v2_realtime` (and `scribe_v3_live`, the same
+price) over `wss://api.elevenlabs.io/v1/speech-to-text/realtime`, at $0.22 an hour against batch
+Scribe's $0.20. pockagent's dictation uses v2 Realtime (`elevenLabsRecogniser` in
+`core/ai/dictation.ts`), by hand rather than through `@ai-sdk/elevenlabs` 3.0.100, which streams it
+too but brings its own `@ai-sdk/provider` (4.0.43 against our 4.0.35) and needs the `ws` package,
+since the key goes in an `xi-api-key` header a standard WebSocket can't send. A single-use token
+from `POST /v1/single-use-token/realtime_scribe` in the URL's `token` does instead.
+
 ## 2026-12-17: why Claude Code asks (Review of working in a folder)
 
 Claude Code 2.1.311 passes `canUseTool` a `decisionReasonType` the Agent SDK 0.3.317's types leave

@@ -51,10 +51,6 @@ They get planned into a phase, with their order, along with the rest of his list
 below are Liam's.
 
 - **The best speech to text.**
-  - **ElevenLabs, live.** ElevenLabs writes the words only when you stop (Scribe, 12.25b). Move it
-    to its realtime Scribe, so the words come as you speak, as they do with This Mac and OpenAI.
-    Then try it with Liam's key, a paid check, so ask first. Nothing has tried ElevenLabs with a
-    real key yet. Concept page: transcription.
   - **Wispr Flow.** Make sure the dictation app works with pockagent: with "Use your own
     dictation app" on, Flow's key puts its words in the composer, and Flow's pill showing doesn't
     hide the window. Try it with Liam's Flow, so ask first.

@@ -4652,8 +4652,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     clear of the jump button, with room left under the last reply while it shows; Esc stops it,
     first, unless ⌘K, a menu or a dialog is open. The reply's own Stop reading (12.23) went.
   - **Transcribers** (12.25b, one choice for what you say and audio you attach): this Mac and
-    OpenAI, which write as you speak, and ElevenLabs Scribe, Deepgram Nova-3, Groq's Whisper and
-    your own OpenAI-style server, which write when you stop. Each service is one request, written by
+    OpenAI, which write as you speak, ElevenLabs Scribe, which does too since Liam's list, and
+    Deepgram Nova-3, Groq's Whisper and your own OpenAI-style server, which write when you stop. Each service is one request, written by
     hand as an AI SDK transcription model (`transcription-services.ts`) rather than with its SDK
     package, whose `@ai-sdk/provider` would have to match ours (12.9's lesson). Keys in
     `audio-keys.json`. Local only allows only your own server, at a local address. The file goes
@@ -4662,7 +4662,15 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     `scribe_v2` at $0.20 an hour, the model and price its docs show now (12.25b had `scribe_v1`
     at $0.40). None of the three services has been tried with a real key.
   - **Live:** this Mac through the helper's `listen` (SpeechAnalyzer's progressive preset, sound on
-    stdin), OpenAI through `gpt-live-transcribe` and the AI SDK's streamed transcription. The words
+    stdin), OpenAI through `gpt-live-transcribe` and the AI SDK's streamed transcription.
+    ElevenLabs (Liam's list) through `scribe_v2_realtime` over its WebSocket, by hand
+    (`elevenLabsRecogniser`) for the same reason as its batch Scribe: `@ai-sdk/elevenlabs` streams
+    it, but needs its own `@ai-sdk/provider` and the `ws` package for the key's header. A
+    single-use token (`/v1/single-use-token/realtime_scribe`) goes in the URL instead, so Node's
+    own WebSocket does. `commit_strategy=vad` settles a run at each pause; on stop, a `commit` when
+    words are still tentative, waiting at most 3 seconds before taking what's shown. $0.22 an hour,
+    logged by the second sent. Attached audio stays batch `scribe_v2`. Without a key, or in local-only
+    mode, it records and transcribes as before. The words
     go after what was in the composer when you started; Esc puts it back. Leaving the chat while
     you speak throws the listening away and puts that chat's draft back, as Esc does (the
     end-of-phase review found the mic kept writing into the chat you'd left, and Stop then put
