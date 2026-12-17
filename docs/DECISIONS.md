@@ -2189,7 +2189,15 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
       commits, to merge. Its session goes too, and the next reply starts one in the folder. A
       worktree that can't be made (the folder left git) leaves the chat in the folder, its switch
       off. Forks don't share it.
-  - **Commit, push and open a pull request** (same review), from Commit… on a reply's Changed row, in
+  - **Review, with comments on lines** (same review). Review on the Changed row reads each file's diff
+    (pockagent's own, from its snapshots) into one view, numbered as the files have them
+    (`shared/review-comments.ts`): the new file's line for an added or unchanged line, the old one's
+    for a removed line. + beside a line (on hover, or Tab) adds a comment under it. "Add 2 comments to
+    your message" puts them in the composer as one list, each `file:line` with the line itself, so
+    the agent can find it even if lines moved: in the composer rather than sent, so you can add to it,
+    and while it works it goes in as any message would (talking to it while it works). Why the
+    composer and not a send: a review is usually more than its comments.
+  - **Commit, push and open a pull request** (same review), from Commit on a reply's Changed row, in
     a git repo (`core/folders/git-actions.ts`, `changes.*` in the API).
     - **What it commits:** the reply's own files that still have changes (not ones Undo put back),
       with `git commit --only`, so anything else you've staged or changed stays out. A later

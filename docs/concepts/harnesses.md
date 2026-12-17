@@ -159,7 +159,8 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
 
 ## What it changed, and Undo (9.16)
 
-(Commit…, on the same row, commits those files with a message a small model writes from the diff,
+(Review, on the same row, shows every file's diff in one view, and a comment on a line goes into
+your message with where it is. Commit, on the same row, commits those files with a message a small model writes from the diff,
 then pushes them and opens a pull request with `gh`: see DECISIONS.)
 
 

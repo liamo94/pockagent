@@ -85,8 +85,8 @@ below are Liam's.
 From the review of how pockagent works with Claude Code and Codex, against what they and T3 Code
 offer (Liam: "lets tackle these now"). In this order, each its own PR, stacked; questions and
 tools that outlive the reply went first, then what it's doing as it goes, talking to it while it
-works, a mode for each chat, a worktree for each chat, and Commit, Push and Open a pull request
-(HISTORY.md). Concept page for each: harnesses.
+works, a mode for each chat, a worktree for each chat, Commit, Push and Open a pull request, and
+reviewing the whole reply's diff (HISTORY.md). Concept page for each: harnesses.
 
 - **The mode in ⌘K and on the keyboard** (from the mode chip). The chip by the hammer is the only
   way to change a chat's mode. Add "Mode: Plan" and the rest to ⌘K, and a key that steps through
@@ -98,8 +98,6 @@ works, a mode for each chat, a worktree for each chat, and Commit, Push and Open
 - **Undo after a commit** (from Commit on the Changed row). Undo puts the files back in the working
   tree, but a reply already committed keeps its commit, so the undo shows as a new change. Offer a
   revert commit instead once its files are committed, and say so.
-- **The whole reply's diff, and comments on it.** One diff for everything a reply changed, file by
-  file, where a comment on a line goes back to the agent as your next message.
 - **Their own / commands.** Claude Code's commands (yours in `~/.claude/commands`, the folder's in
   `.claude/commands`) and its built-in ones (`/compact`, `/review`, `/init`) in the / menu of a
   chat working in a folder, sent to it as typed.
