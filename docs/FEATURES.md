@@ -481,8 +481,11 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   folder; off removes it (asking first when it has changes), and the branch stays.
   _Idea: two agents in one folder see each other's half-done edits; a worktree gives each its own
   copy of the files sharing one repository._
-- **Commit, push and open a pull request** (planned), from the Changed row, with a message written
-  from the reply's changes.
+- **Commit, push and open a pull request** (shipped, December 17). Commit… on the Changed row: a
+  message written from the reply's diff to edit, Commit (its files only), Push, and Open a pull
+  request with GitHub's `gh`.
+  _Idea: a commit message is a summary of a diff, a job a small, cheap model does well, as it
+  does titles._
 - **The whole reply's diff, with comments** (planned). One diff for a reply; a comment on a line
   goes back to the agent.
 - **Their own / commands** (planned). Claude Code's commands, yours and the folder's and its own

@@ -2189,6 +2189,22 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
       commits, to merge. Its session goes too, and the next reply starts one in the folder. A
       worktree that can't be made (the folder left git) leaves the chat in the folder, its switch
       off. Forks don't share it.
+  - **Commit, push and open a pull request** (same review), from Commit… on a reply's Changed row, in
+    a git repo (`core/folders/git-actions.ts`, `changes.*` in the API).
+    - **What it commits:** the reply's own files that still have changes (not ones Undo put back),
+      with `git commit --only`, so anything else you've staged or changed stays out. A later
+      reply's change to the same file goes in with it, as the file is one file.
+    - **The message:** a small model, as for titles (`pickSmallModel`), reads what you asked and the
+      reply's diff (its first 16,000 characters) with `prompts/commit-message.md`: a subject under
+      60 characters in the imperative, and a short why when it isn't obvious. It's in a field to edit
+      first; ⌘↩ commits. Logged as "Commit messages" in usage.
+    - **Push:** `git push -u` to `origin` (or the first remote), once it's committed.
+    - **Open a pull request:** GitHub's `gh`, found through your login shell (`brew install gh` if
+      not), pushing first, into the remote's default branch, titled and described from the commit
+      message (or the branch's last commit's), then opened in your browser. Not offered on the base
+      branch itself: the note says to give the chat its own worktree, which has a branch.
+    - **Each is a click of yours**, never the model's: these reach outside the Mac, so they don't run
+      as tools.
   - **Its to-do list as a checklist** (same review). Codex sends its plan whole each time it changes
     (`turn/plan/updated`); pockagent makes each an `update_plan` call it ran, and the reply shows only
     the latest as a checklist (`Checklist` in `HarnessCards.tsx`, `shared/checklist.ts`): done struck

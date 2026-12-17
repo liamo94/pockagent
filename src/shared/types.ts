@@ -629,6 +629,19 @@ export interface UndoPlan {
   later: { id: string; files: string[] }[]
 }
 
+/** Where a repo stands, for the Changed row's buttons. */
+export interface RepoState {
+  branch: string | null
+  /** The branch new work usually merges into: the remote's default, else `main`. */
+  base: string
+  /** It has a remote to push to (`origin`, or the first). */
+  remote: string | null
+  /** Commits on this branch the remote doesn't have yet, or null when it isn't pushed at all. */
+  ahead: number | null
+  /** Of the files asked about, those with changes not committed. */
+  uncommitted: string[]
+}
+
 /** One file a turn changed (9.16), by path inside the repo or folder. */
 export interface FileChange {
   path: string
@@ -794,7 +807,17 @@ export interface TokenUsage {
 
 /** What a model call was for, and the chat and reply it belongs to. */
 export interface RequestLabel {
-  kind: 'reply' | 'continue' | 'title' | 'summary' | 'recap' | 'replay' | 'transcription' | 'description' | 'speech'
+  kind:
+    | 'reply'
+    | 'continue'
+    | 'title'
+    | 'summary'
+    | 'recap'
+    | 'replay'
+    | 'transcription'
+    | 'description'
+    | 'speech'
+    | 'commit-message'
   chatId: string
   /** The reply it wrote, for 'reply' and 'continue'; the reply it was sent again for, for 'replay'. */
   messageId?: string

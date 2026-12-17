@@ -1,0 +1,93 @@
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import type { RepoState } from '@shared/types'
+
+const run = promisify(execFile)
+
+/**
+ * Committing what a reply changed, pushing it and opening a pull request, from the Changed row: what
+ * you'd do in a terminal after the harness finished. Each runs git (or GitHub's `gh`) in the repo,
+ * only when you click, and only on the reply's own files.
+ */
+
+export async function repoState(root: string, files: string[] = []): Promise<RepoState> {
+  const branch = (await git(root, ['branch', '--show-current']).catch(() => '')).trim() || null
+  const remotes = (await git(root, ['remote']).catch(() => '')).split('\n').filter(Boolean)
+  const remote = remotes.includes('origin') ? 'origin' : (remotes[0] ?? null)
+  const head = remote
+    ? (await git(root, ['symbolic-ref', '--short', `refs/remotes/${remote}/HEAD`]).catch(() => '')).trim()
+    : ''
+  const base = head ? head.slice(remote!.length + 1) : 'main'
+  const upstream = await git(root, ['rev-list', '--count', '@{upstream}..HEAD']).catch(() => null)
+  const status = files.length ? await git(root, ['status', '--porcelain', '--', ...files]).catch(() => '') : ''
+  return {
+    branch,
+    base,
+    remote,
+    ahead: upstream === null ? null : Number(upstream.trim()),
+    uncommitted: status
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => line.slice(3).replace(/^.* -> /, '')),
+  }
+}
+
+/**
+ * Commits `files` (the reply's) with `message`, leaving anything else you have staged or changed
+ * alone. Resolves to the new commit's short hash.
+ */
+export async function commitFiles(root: string, files: string[], message: string): Promise<string> {
+  if (!message.trim()) throw new Error('Write a commit message first.')
+  if (files.length === 0) throw new Error('There’s nothing of this reply’s to commit.')
+  // `--` before paths; `add -A` so a deleted file's deletion goes in too.
+  await git(root, ['add', '-A', '--', ...files])
+  await git(root, ['commit', '-m', message.trim(), '--only', '--', ...files])
+  return (await git(root, ['rev-parse', '--short', 'HEAD'])).trim()
+}
+
+/** Pushes the branch to its remote, setting it as upstream the first time. */
+export async function pushBranch(root: string): Promise<{ remote: string; branch: string }> {
+  const state = await repoState(root)
+  if (!state.branch) throw new Error('The repo isn’t on a branch, so there’s nothing to push.')
+  if (!state.remote) throw new Error('The repo has no remote to push to.')
+  await git(root, ['push', '-u', state.remote, state.branch], 120_000)
+  return { remote: state.remote, branch: state.branch }
+}
+
+/**
+ * Opens a pull request for the branch with GitHub's `gh`, pushing it first if it isn't. Resolves to
+ * its address. On the base branch itself there's nothing to open one from.
+ */
+export async function openPullRequest(root: string, title: string, body: string, gh: string): Promise<string> {
+  const state = await repoState(root)
+  if (!state.branch) throw new Error('The repo isn’t on a branch.')
+  if (state.branch === state.base)
+    throw new Error(`It’s on ${state.base} itself. Work on a branch (its own worktree has one) to open a pull request.`)
+  if (state.ahead === null || state.ahead > 0) await pushBranch(root)
+  // No message given: the branch's latest commit's.
+  if (!title.trim()) ({ title, body } = splitMessage(await git(root, ['log', '-1', '--format=%B'])))
+  const out = await command(gh, root, ['pr', 'create', '--base', state.base, '--title', title, '--body', body], 60_000)
+  const url = /https:\/\/\S+/.exec(out)?.[0]
+  if (!url) throw new Error('GitHub didn’t say where the pull request is.')
+  return url
+}
+
+/** A commit message's first line and the rest, as a pull request's title and body. */
+export function splitMessage(message: string): { title: string; body: string } {
+  const [title = '', ...rest] = message.trim().split('\n')
+  return { title: title.trim(), body: rest.join('\n').trim() }
+}
+
+const git = (cwd: string, args: string[], timeout = 30_000): Promise<string> => command('git', cwd, args, timeout)
+
+async function command(program: string, cwd: string, args: string[], timeout: number): Promise<string> {
+  try {
+    return (await run(program, args, { cwd, timeout })).stdout
+  } catch (error) {
+    const said = ((error as { stderr?: string }).stderr ?? '').trim()
+    const name = program.split('/').at(-1)
+    throw new Error(said ? `${name} ${args[0]}: ${said.split('\n').at(-1)}` : `${name} ${args[0]} failed.`, {
+      cause: error,
+    })
+  }
+}

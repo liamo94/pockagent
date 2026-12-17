@@ -1,5 +1,10 @@
 import { join } from 'node:path'
+import { shell } from 'electron'
 import type { ApiGroups } from '@shared/api'
+import { commitFiles, openPullRequest, pushBranch, repoState, splitMessage } from '@core/folders/git-actions'
+import { writeCommitMessage } from '@core/chats/commit-message'
+import { messageText } from '@shared/message-parts'
+import { findCommand } from './handoff'
 import type { ChangesPart, Message } from '@shared/types'
 import type { Turn } from '@core/ai/harness/snapshot'
 import { openInEditor } from '../editor'
@@ -13,7 +18,20 @@ const changesOf = (message: Message): ChangesPart | undefined =>
  * were before it, with the replies after it that changed them too (the plan names them first), and
  * leaves alone a file you changed since. Its session hears of it with the next message.
  */
-export const changesApi = ({ store, snapshots, settings, emit }: AppContext): ApiGroups['changes'] => {
+export const changesApi = ({ store, snapshots, settings, emit, providers }: AppContext): ApiGroups['changes'] => {
+  /** The reply's changes in a git repo, for Commit, Push and Open a pull request. */
+  const inRepo = async (chatId: string, messageId: string) => {
+    const messages = await store.listMessages(chatId)
+    const at = messages.findIndex((m) => m.id === messageId)
+    const part = at >= 0 ? changesOf(messages[at]!) : undefined
+    if (!part) throw new Error('That reply changed no files.')
+    if (part.snapshot.kind !== 'git') throw new Error('The folder isn’t a git repo.')
+    // What's still the reply's: not the files Undo put back.
+    const undone = new Set(part.undone?.files ?? [])
+    const files = part.files.map((f) => f.path).filter((path) => !undone.has(path))
+    const asked = messages.slice(0, at).findLast((m) => m.role === 'user')
+    return { part, root: part.snapshot.root, files, asked: asked ? messageText(asked) : '' }
+  }
   /** The reply's turn, and the later replies in the chat whose changes aren't undone yet. */
   const turns = async (chatId: string, messageId: string): Promise<{ turn: Turn; later: Turn[]; message: Message }> => {
     const messages = await store.listMessages(chatId)
@@ -67,6 +85,40 @@ export const changesApi = ({ store, snapshots, settings, emit }: AppContext): Ap
       const part = message && changesOf(message)
       if (!part) return 'That reply changed no files.'
       return openInEditor(join(part.snapshot.root, path), settings.settings.editor)
+    },
+    repo: async (chatId, messageId) => {
+      const found = await inRepo(chatId, messageId).catch(() => null)
+      return found ? repoState(found.root, found.files) : null
+    },
+    commitMessage: async (chatId, messageId) => {
+      const { part, files, asked } = await inRepo(chatId, messageId)
+      const chat = await store.getChat(chatId)
+      if (!chat) throw new Error('That chat isn’t there any more.')
+      const diffs = await Promise.all(files.map((path) => snapshots.diff(part.snapshot, path).catch(() => '')))
+      return writeCommitMessage(providers, chat, asked, diffs.join('\n'))
+    },
+    commit: async (chatId, messageId, message) => {
+      const { root, files } = await inRepo(chatId, messageId)
+      const pending = (await repoState(root, files)).uncommitted
+      if (pending.length === 0) throw new Error('Its changes are committed already.')
+      return commitFiles(root, pending, message)
+    },
+    push: async (chatId, messageId) => {
+      const { root } = await inRepo(chatId, messageId)
+      const { remote, branch } = await pushBranch(root)
+      return `${remote}/${branch}`
+    },
+    pullRequest: async (chatId, messageId, message) => {
+      const { root } = await inRepo(chatId, messageId)
+      const gh = await findCommand('gh')
+      if (!gh)
+        throw new Error(
+          'Opening a pull request needs GitHub’s `gh`. Install it with `brew install gh`, then sign in with `gh auth login`.',
+        )
+      const { title, body } = splitMessage(message)
+      const url = await openPullRequest(root, title, body, gh)
+      await shell.openExternal(url)
+      return url
     },
   }
 }

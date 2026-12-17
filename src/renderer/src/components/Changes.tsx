@@ -1,7 +1,9 @@
-import { useState } from 'react'
-import { ChevronRightIcon, FileDiffIcon, Undo2Icon } from 'lucide-react'
-import type { ChangesPart, FileChange, ToolPart, UndoPlan } from '@shared/types'
+import { useEffect, useState } from 'react'
+import { toast } from 'sonner'
+import { ChevronRightIcon, FileDiffIcon, GitCommitHorizontalIcon, Undo2Icon } from 'lucide-react'
+import type { ChangesPart, FileChange, RepoState, ToolPart, UndoPlan } from '@shared/types'
 import { Button } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea'
 import { api, reportErrors } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
@@ -24,6 +26,7 @@ export function ChangesRow({
   const [open, setOpen] = useState(false)
   const [asking, setAsking] = useState<UndoPlan | null>(null)
   const [busy, setBusy] = useState(false)
+  const [committing, setCommitting] = useState(false)
   const count = `${part.files.length} ${part.files.length === 1 ? 'file' : 'files'}`
   const undo = (plan: UndoPlan | null): void => {
     setBusy(true)
@@ -52,11 +55,24 @@ export function ChangesRow({
           <FileDiffIcon className="size-3.5 text-muted-foreground" />
           <span>{part.undone ? `Changed ${count}, undone` : `Changed ${count}`}</span>
         </button>
-        {!part.undone && !live && (
+        {!part.undone && !live && part.snapshot.kind === 'git' && (
           <Button
             size="md"
             variant="ghost"
             className="ml-auto h-control-xs gap-1"
+            aria-expanded={committing}
+            title="Commit these files, then push them or open a pull request"
+            onClick={() => setCommitting(!committing)}
+          >
+            <GitCommitHorizontalIcon className="size-3.5" />
+            Commit…
+          </Button>
+        )}
+        {!part.undone && !live && (
+          <Button
+            size="md"
+            variant="ghost"
+            className={cn('h-control-xs gap-1', part.snapshot.kind !== 'git' && 'ml-auto')}
             disabled={busy}
             title="Puts these files back as they were before this reply"
             onClick={() => undo(null)}
@@ -66,6 +82,7 @@ export function ChangesRow({
           </Button>
         )}
       </div>
+      {committing && <GitPanel chatId={chatId} messageId={messageId} />}
       {asking && (
         <div className="space-y-1.5 border-t px-2.5 py-2">
           {asking.later.length > 0 && (
@@ -111,6 +128,124 @@ export function ChangesRow({
             />
           ))}
         </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Commit, Push and Open a pull request for a reply's changes: a message written from its diff to edit,
+ * then each step a click. Only the reply's files are committed; anything else you've changed stays.
+ */
+function GitPanel({ chatId, messageId }: { chatId: string; messageId: string }) {
+  const [repo, setRepo] = useState<RepoState | null>(null)
+  const [message, setMessage] = useState('')
+  const [writing, setWriting] = useState(true)
+  const [doing, setDoing] = useState<string | null>(null)
+  const [done, setDone] = useState<string | null>(null)
+  const refresh = (): Promise<void> => api.changes.repo(chatId, messageId).then(setRepo)
+  useEffect(() => {
+    void refresh()
+    api.changes
+      .commitMessage(chatId, messageId)
+      .then((text) => setMessage((now) => now || text))
+      .catch(() => {})
+      .finally(() => setWriting(false))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chatId, messageId])
+  const step = (label: string, run: () => Promise<string>): void => {
+    setDoing(label)
+    run()
+      .then((said) => setDone(said))
+      .catch((error: Error) => toast.error(error.message))
+      .finally(() => {
+        setDoing(null)
+        void refresh()
+      })
+  }
+  if (!repo) return <p className="border-t px-2.5 py-2 text-muted-foreground">Reading the repo…</p>
+  const toCommit = repo.uncommitted.length
+  const onBase = repo.branch === repo.base
+  return (
+    <div className="space-y-2 border-t px-2.5 py-2">
+      <p className="text-muted-foreground">
+        {repo.branch ? (
+          <>
+            On <span className="font-mono">{repo.branch}</span>
+          </>
+        ) : (
+          'Not on a branch'
+        )}
+        {toCommit > 0
+          ? ` · ${toCommit} ${toCommit === 1 ? 'file' : 'files'} to commit`
+          : ' · its changes are committed'}
+        {repo.ahead !== null && repo.ahead > 0 && ` · ${repo.ahead} not pushed`}
+      </p>
+      {toCommit > 0 && (
+        <Textarea
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          placeholder={writing ? 'Writing a message…' : 'Commit message'}
+          aria-label="Commit message"
+          rows={3}
+          className="font-mono text-xs"
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && e.metaKey && message.trim())
+              step('Committing', () =>
+                api.changes.commit(chatId, messageId, message).then((sha) => `Committed ${sha}.`),
+              )
+          }}
+        />
+      )}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {toCommit > 0 && (
+          <Button
+            size="sm"
+            disabled={!!doing || !message.trim()}
+            title="Commit the reply’s files, nothing else (⌘↩)"
+            onClick={() =>
+              step('Committing', () =>
+                api.changes.commit(chatId, messageId, message).then((sha) => `Committed ${sha}.`),
+              )
+            }
+          >
+            Commit
+          </Button>
+        )}
+        {repo.remote && repo.branch && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!!doing || toCommit > 0 || repo.ahead === 0}
+            title={`Push ${repo.branch} to ${repo.remote}`}
+            onClick={() => step('Pushing', () => api.changes.push(chatId, messageId).then((to) => `Pushed to ${to}.`))}
+          >
+            Push
+          </Button>
+        )}
+        {repo.remote && repo.branch && !onBase && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!!doing || toCommit > 0}
+            title={`Push ${repo.branch} and open a pull request into ${repo.base}, titled from the commit message`}
+            onClick={() =>
+              step('Opening a pull request', () =>
+                api.changes.pullRequest(chatId, messageId, message).then((url) => `Opened ${url}.`),
+              )
+            }
+          >
+            Open a pull request
+          </Button>
+        )}
+        <span className="min-w-0 truncate text-muted-foreground" role="status">
+          {doing ? `${doing}…` : done}
+        </span>
+      </div>
+      {repo.remote && onBase && (
+        <p className="text-muted-foreground">
+          A pull request needs a branch: give the chat its own worktree (the mode menu by the hammer).
+        </p>
       )}
     </div>
   )

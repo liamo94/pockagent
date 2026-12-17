@@ -159,6 +159,10 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
 
 ## What it changed, and Undo (9.16)
 
+(Commit…, on the same row, commits those files with a message a small model writes from the diff,
+then pushes them and opens a pull request with `gh`: see DECISIONS.)
+
+
 A harness that edits your files can also break them, and an agent's own "undo" is only as good as
 its memory of what it did. So pockagent takes its own snapshot of the folder before each reply
 (`core/ai/harness/snapshot.ts`), and another after:

@@ -991,3 +991,7 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   pockagent's data folder, and Claude Code or Codex works there, trusted as the folder is. Two
   chats in one repo no longer see each other's edits, or take them with Undo. Off removes it,
   refusing while it has changes unless you say Remove anyway; the branch stays.
+- **Commit, push and open a pull request:** Commit… on a reply's Changed row (in a git repo) shows its
+  branch, a commit message a small model wrote from the reply's diff and what you asked, and
+  Commit (only the reply's files), Push, and Open a pull request (`gh`, pushing first, into the
+  remote's default branch).

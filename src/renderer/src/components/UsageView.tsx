@@ -41,6 +41,7 @@ const KINDS: Record<UsageEntry['kind'], string> = {
   transcription: 'Transcriptions',
   description: 'Image descriptions',
   speech: 'Read aloud',
+  'commit-message': 'Commit messages',
 }
 
 /**
