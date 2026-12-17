@@ -2339,7 +2339,10 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     changes there with `[[needs-harness]]`, even when it also asks for a file with @. Fixed for the
     chat, so the cache holds. pockagent takes it out (hidden while it streams too) and adds a note to
     the reply. It was a line of its own after the outside-text line until Liam's list moved it
-    beside "name it for @"; with no folder to name (one that's gone), it isn't sent.
+    beside "name it for @". It's on the folder (`FolderContext.needsHarness`), so a folder that
+    can't be read (an unplugged drive, one macOS won't list) still goes, without its files, to
+    carry it. About 100 more tokens now come after your instructions and the project, so they're
+    sent again uncached when either changes.
   - **Continue in Claude Code** moves this chat to Claude Code, turns on working in the folder and
     sends your last message again (a new version of the reply, a new session). The model is the
     Claude Code one you used last in any chat, else Sonnet; the note names it. Continue on… (8.8)

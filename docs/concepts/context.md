@@ -42,7 +42,10 @@ This has consequences:
   when it sends them (below).
 - The chat's **folder**, when it's linked to one, goes in the system prompt after the project: a
   line saying what it is (`folder.md`), then one `<folder name="..." path="...">` block with its
-  files near the top as a tree (below).
+  files near the top as a tree (below). When the chat's model can't change the files there, the
+  line goes on to ask it to mark a reply that needed to (`needs-harness.md`, see
+  [harnesses](harnesses.md#noticing-a-chat-needs-one-917)); then a folder that can't be read
+  still goes, without its files, so the request isn't lost.
 - What's **pinned** to the chat goes in the system prompt, after your instructions: a line saying
   what these are (`pinned.md`), then each pin in `<pinned name="...">` tags (below).
 - Once a chat has been compacted, the latest summary stands in for every message before it, and
