@@ -25,6 +25,23 @@ export async function findFolder(typed: string, from: string | null, home: strin
   return (await isFolder(path)) ? path : null
 }
 
+/**
+ * The folders inside `path`, by name in the order Finder sorts them, for browsing to one in Link
+ * folder… (Liam's list). Links to folders count; files don't. Null when `path` isn't a folder.
+ */
+export async function listFolders(path: string): Promise<string[] | null> {
+  const items = await readdir(path, { withFileTypes: true }).catch(() => null)
+  if (!items) return null
+  const found = await Promise.all(
+    items.map(async (item) =>
+      item.isDirectory() || (item.isSymbolicLink() && (await isFolder(join(path, item.name)))) ? item.name : null,
+    ),
+  )
+  return found
+    .filter((name): name is string => name !== null)
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
+}
+
 const isFolder = (path: string): Promise<boolean> =>
   stat(path).then(
     (info) => info.isDirectory(),

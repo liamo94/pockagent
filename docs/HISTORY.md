@@ -908,3 +908,20 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   open chat in bold, icons in the ⋯ menu. #312
 - **The shortcut hides a window in view:** pressing ⌃⌥Space again hides the window even when it
   stayed on top after a click away, not only when it has the keyboard. #313
+- **New in the sidebar:** a New button at the end of the filter's row starts a chat, in the shown
+  project when the sidebar shows one. #314
+- **A ghost for temporary chats:** the Temporary chip and ⌘K's New temporary chat show a ghost in
+  place of a dashed speech bubble. #315
+- **Tooltips everywhere:** every `title` in the app shows as its own tooltip (`TitleTips`), as
+  macOS's rarely showed in pockagent's window. #316
+- **Web search's globe only when it's off:** the composer's globe shows only in a chat where search
+  is turned off, and a click turns it back on; ⌘K turns it off. #317
+- **A folder for a new chat:** a Folder chip in a new chat's header, and the model is told a
+  linked folder's name, path and outline (its files near the top, at most 100 lines). #318
+- **Link folder… browses:** a path in the search lists the folders in it (↩ in, ⌘↩ link, ⌫ up), five
+  recent folders without worktrees, and a preview of what's inside. #319
+- **The empty chat stays put:** closing the chip of the app you came from, or anything else that
+  changes the composer's height, no longer moves the greeting. #320
+- **A blind review of this list's UI changes:** both scorers, lower score counted: small chat 7 · 8 · 7 · 8,
+  expanded chat with the sidebar 7 · 8 · 7 · 8, ⌘K 8 · 8 · 7 · 8, toasts 8 · 8 · 7 · 8; none at 9 yet. The
+  reasons are in `docs/scorecard/liams-ui.json`. #321
