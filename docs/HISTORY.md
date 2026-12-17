@@ -921,4 +921,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **Link folder… browses:** a path in the search lists the folders in it (↩ in, ⌘↩ link, ⌫ up), five
   recent folders without worktrees, and a preview of what's inside. #319
 - **The empty chat stays put:** closing the chip of the app you came from, or anything else that
-  changes the composer's height, no longer moves the greeting. #PR
+  changes the composer's height, no longer moves the greeting. #320
