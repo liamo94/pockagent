@@ -269,7 +269,8 @@ function ChatRow({
         >
           {!chat.temporary && !renaming && (
             // The app's own tooltip (Liam's list): a `title` was slow and often didn't show at all.
-            <Tooltip>
+            // It waits a little longer than others (800 ms, not 500), so passing over rows doesn't flash it.
+            <Tooltip delayDuration={800}>
               <TooltipTrigger asChild>
                 <button
                   type="button"
