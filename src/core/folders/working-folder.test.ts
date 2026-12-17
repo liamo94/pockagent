@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { Chat } from '@shared/types'
-import { findFolder, folderPath, recentFolders, sessionCwd } from './working-folder'
+import { findFolder, folderPath, listFolders, recentFolders, sessionCwd } from './working-folder'
 
 const tempDir = (): string => mkdtempSync(join(tmpdir(), 'pockagent-test-'))
 
@@ -77,5 +77,16 @@ describe('recentFolders', () => {
 
   it('lists nothing without chats or session files', async () => {
     expect(await recentFolders(tempDir(), [], () => false)).toEqual([])
+  })
+})
+
+describe('listFolders (Liam’s list)', () => {
+  it('lists the folders inside one, in Finder’s order, without its files', async () => {
+    const dir = tempDir()
+    for (const name of ['b', 'A', 'folder 10', 'folder 2', '.hidden']) mkdirSync(join(dir, name))
+    writeFileSync(join(dir, 'notes.txt'), 'x')
+    expect(await listFolders(dir)).toEqual(['.hidden', 'A', 'b', 'folder 2', 'folder 10'])
+    expect(await listFolders(join(dir, 'notes.txt'))).toBeNull()
+    expect(await listFolders(join(dir, 'gone'))).toBeNull()
   })
 })

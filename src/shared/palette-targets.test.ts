@@ -35,4 +35,10 @@ describe('enterLabel (12.19)', () => {
     expect(enterLabel('setting:shortcut:windowShortcuts:new-chat', null)).toBe('Show in Settings')
     expect(enterLabel('', null)).toBeNull()
   })
+
+  it('goes into a folder in Link folder…, and links a recent one or the one you’re in (Liam’s list)', () => {
+    expect(enterLabel('folder-into:/Users/me/dev', 'folder')).toBe('Open')
+    expect(enterLabel('folder:/Users/me/dev/pockagent', 'folder')).toBe('Link')
+    expect(enterLabel('folder-here:/Users/me/dev', 'folder')).toBe('Link')
+  })
 })
