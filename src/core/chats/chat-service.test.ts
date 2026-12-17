@@ -1750,7 +1750,10 @@ describe('ChatService', () => {
         // Asked in the folder's own line, after "name it for @" (Liam's list).
         expect(JSON.stringify(chatModel.doStreamCalls[0]!.prompt[0])).toContain(asked)
         const reply = await lastMessage(store, chat.id)
-        expect(reply.parts).toEqual([{ type: 'text', text: 'Change line 3 to return early.' }, { type: 'needs-harness' }])
+        expect(reply.parts).toEqual([
+          { type: 'text', text: 'Change line 3 to return early.' },
+          { type: 'needs-harness' },
+        ])
       } finally {
         rmSync(folder, { recursive: true, force: true })
       }
