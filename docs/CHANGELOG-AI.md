@@ -4,6 +4,64 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-17: why Claude Code asks (Review of working in a folder)
+
+Claude Code 2.1.311 passes `canUseTool` a `decisionReasonType` the Agent SDK 0.3.317's types leave
+out (they have it only on the wire, as `decision_reason_type`): `rule` when one of your
+`permissions.ask` rules matched, `safetyCheck` for a write to its own `.claude/settings.local.json`
+and the like, besides `matchedAskRule` and `defaultToNo`. Full access reads them (`mustAsk` in
+`claude-code/cli.ts`) and still asks about those; the harness check covers both. Its
+`supportedCommands()` lists its skills too (`dataviz`, `deep-research`…), so the / menu leaves out
+the ones pockagent shows as its own Skills.
+
+## 2026-12-17: Claude Code's / commands through the SDK
+
+`Query.supportedCommands()` (Agent SDK 0.3.317) lists a session's commands with `builtin` marking
+Claude Code's own. With Claude Code 2.1.311, a fresh config lists 43, among them skills it bundles
+(`code-review`, `simplify`, `verify`, `debug`…) and terminal ones (`clear`, `config`, `model`…).
+There's no `/review` any more: it's `/code-review`. A user message whose text starts with `/name`
+runs the command unless `client_composed` is set.
+
+## 2026-12-17: plan mode through the SDK
+
+Agent SDK 0.3.317 with Claude Code 2.1.311, `permissionMode: 'plan'` and a `canUseTool`: an edit tool
+the model calls in plan mode reaches `canUseTool` instead of being refused, so a host that allows
+it lets it write. `ExitPlanMode` (offered only in plan mode) reaches `canUseTool` with the plan as
+`input.plan`; allowed, the session leaves plan mode and goes on in the same turn. Codex: `sandbox:
+'read-only'` with `approvalPolicy: 'never'` for planning, `danger-full-access` with `never` for full
+access.
+
+## 2026-12-17: steering a harness mid-task
+
+- Agent SDK 0.3.317: an `SDKUserMessage` with `priority: 'next'`, sent on the prompt's iterable while
+  the turn runs, goes in at the next tool boundary: the harness check saw it in the same request as
+  the command's result. Claude Code 2.1.311 refuses `sleep N` on its own, so the checks wait with
+  `perl -e "sleep 2"`.
+- Codex app-server: `turn/steer` (`threadId`, `expectedTurnId`, `input`) adds to a running turn, and
+  the check saw it beside the command's output too.
+
+## 2026-12-17: to-do lists and printing commands
+
+- Claude Code 2.1.311 offers its to-do tools only to older models (Sonnet 4.x, Haiku 4.5, a Bedrock
+  inference profile…) or with `CLAUDE_CODE_ENABLE_TODO_TOOLS=true`: in the harness check, the 5.x
+  models get neither TodoWrite nor TaskCreate.
+- `ai` 7's `fullStream` drops `preliminary` from a provider-executed `tool-result`, but keeps its
+  `providerMetadata`, so Codex's command output as it prints is marked `harness.printing` there.
+- Codex app-server: `turn/plan/updated` (`plan: { step, status: pending | inProgress | completed }[]`)
+  and `item/commandExecution/outputDelta` (`itemId`, `delta`).
+
+## 2026-12-17: AskUserQuestion needs the host's answers (Claude Code 2.1.311, Agent SDK 0.3.317)
+
+Working in a folder, Claude Code's preset tools include `AskUserQuestion`, which reaches
+`canUseTool` like any call. Allowed with its input as it came, its result tells the model "The user
+did not answer the questions"; with `answers` added to the input (question text to answer), it
+says "Your questions have been answered: …". `pnpm harness:check` now checks this. The preset also
+offers tools that need the session to outlive the call (`ScheduleWakeup`, `CronCreate`, `Monitor`,
+`EnterWorktree`…), now listed in `disallowedTools`. In a folder it sends `Agent`, `AskUserQuestion`,
+`Bash`, `Edit`, `Read`, `Write`, `Skill`, `ToolSearch` and a few more in full, the rest by name only
+for `ToolSearch` to load. Codex's `item/tool/requestUserInput` (experimental in its protocol) takes
+`{ answers: { [questionId]: { answers: string[] } } }`.
+
 ## 2026-12-16: `gpt-live-transcribe`'s price (end of Phase 12)
 
 OpenAI's price page lists `gpt-live-transcribe` at $0.017 a minute of sound, nearly four times

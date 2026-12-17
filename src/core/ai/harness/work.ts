@@ -11,8 +11,12 @@ import type { LanguageModelV4 } from '@ai-sdk/provider'
  * stands behind them. See docs/concepts/harnesses.md.
  */
 export interface HarnessWork {
-  /** The folder it works in: the chat's linked folder. */
+  /** The folder it works in: the chat's linked folder, or that folder in the chat's own worktree. */
   folder: string
+  /** Whose trust counts, when not `folder`'s: the folder a worktree was made from. */
+  trustFrom?: string
+  /** The chat's own worktree's branch, when `folder` is in one: it's told (`worktreeNote`). */
+  worktreeBranch?: string
   /** Its session to carry on (it remembers what it read and ran), or null to start one. */
   sessionId: string | null
   /** The session it ran in, once it says, to carry on next time. */
@@ -21,12 +25,17 @@ export interface HarnessWork {
    * A tool call that needs your yes (an edit, a command, a page): asks you on its card in the reply.
    * `signal` ends the wait, as no.
    */
-  approve(call: HarnessCall, signal: AbortSignal): Promise<{ allow: true } | { allow: false; reason?: string }>
+  approve(call: HarnessCall, signal: AbortSignal): Promise<HarnessAnswer>
   /**
    * Whether its edits in the folder ask first (Settings → Tools, Liam's list): `allow` lets them go,
    * `ask` asks. Left out, the harness's own setting decides: Claude Code's `defaultMode`.
    */
   edits?: 'ask' | 'allow'
+  /**
+   * The chat's mode, when it's one edits alone don't say: `plan`, it only reads and plans (Claude
+   * Code's plan mode, Codex's read-only sandbox); `full`, nothing asks but its questions and plan.
+   */
+  mode?: 'plan' | 'full'
   /** MCP servers to give it, in Claude Code's own config format, by name (9.24's folder consent). */
   mcpServers?: Record<string, unknown>
   /**
@@ -43,7 +52,46 @@ export interface HarnessWork {
   spentBefore?: number
   /** The session's running total once this run ends, to subtract next time. */
   onSpent?(total: number): void
+  /** What you send while it works, to go into the running task (as in its terminal). */
+  steers?: HarnessSteers
 }
+
+/**
+ * What a harness is told when it works in the chat's own worktree: where it is, and that the user
+ * turns it off in pockagent, since it can't itself (its own worktree tools are off). Without it, it
+ * can't say why your folder doesn't have its changes, or which branch a push goes to.
+ */
+export function worktreeNote(work: Pick<HarnessWork, 'worktreeBranch' | 'trustFrom'>): string {
+  if (!work.worktreeBranch) return ''
+  return (
+    `You are working in this chat's own git worktree, on the branch ${work.worktreeBranch}, not in the ` +
+    `user's folder${work.trustFrom ? ` (${work.trustFrom})` : ''}: your changes are only on that branch until ` +
+    'they are merged. You cannot leave it yourself. If the user wants you to work in their folder instead, ' +
+    'tell them to turn off "Its own worktree" in the mode menu by the hammer in pockagent.'
+  )
+}
+
+/**
+ * Messages you send while a harness works (9.5's steering, for a harness): its loop runs inside
+ * one call, so they go in through the harness itself, Claude Code's streamed input or Codex's
+ * `turn/steer`, which it reads before its next step.
+ */
+export interface HarnessSteers {
+  /** What's waiting, joined, taking it; null when nothing is. */
+  take(): string | null
+  /** Calls `wake` when you send one. Returns a function that stops it. */
+  subscribe(wake: () => void): () => void
+  /** It went in: the reply shows it where it did. */
+  delivered(text: string): void
+  /** It couldn't go in (the turn had ended): back to wait, to send after the reply. */
+  giveBack(text: string): void
+}
+
+/**
+ * Your answer to a harness's call: yes, or no with why. A question it asked (AskUserQuestion,
+ * Codex's request_user_input) comes back with what you picked for each, by question ID.
+ */
+export type HarnessAnswer = { allow: true; answers?: Record<string, string[]> } | { allow: false; reason?: string }
 
 /** One of the harness's tool calls, as it asks to run it. */
 export interface HarnessCall {
@@ -58,7 +106,7 @@ export interface HarnessCall {
    * The harness lets it go without asking: an edit in the folder, with edits allowed (`edits`, or
    * its own setting). It's said so its row and the tool log show who let it.
    */
-  allowed?: 'edits'
+  allowed?: 'edits' | 'full'
 }
 
 /**
@@ -197,6 +245,8 @@ export const searchesWeb = (model: LanguageModelV4): model is LanguageModelV4 & 
 export interface HarnessCallMetadata {
   summary?: string
   search?: true
+  /** On a result: what it has printed so far, still running. */
+  printing?: true
 }
 
 /**

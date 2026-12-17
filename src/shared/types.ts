@@ -298,6 +298,16 @@ export interface Chat extends Timestamps {
    */
   worksInFolder: boolean
   /**
+   * How much asks while the harness works in its folder: its own mode, or null for Settings →
+   * Tools' Edits (`HarnessMode`).
+   */
+  harnessMode: HarnessMode | null
+  /**
+   * Its own worktree, where the harness works instead of the folder: made on its next working reply
+   * (`new`), then where it is. Null: it works in the folder itself.
+   */
+  worktree: ChatWorktree | 'new' | null
+  /**
    * Started as a background task (9.14): it ran without opening, and its reply pinged you. Its step
    * limit is higher (50), and the sidebar marks it.
    */
@@ -563,6 +573,34 @@ export interface NeedsHarnessPart {
   type: 'needs-harness'
 }
 
+/**
+ * How much a harness asks while it works in a chat's folder, as Claude Code's and Codex's own modes:
+ * `ask`, edits and commands ask; `edits`, edits in the folder go and commands ask; `plan`, it only
+ * reads and plans, then asks to go ahead; `full`, nothing asks (questions and a plan still do).
+ */
+export type HarnessMode = 'ask' | 'edits' | 'plan' | 'full'
+
+/**
+ * A chat's own worktree: a checkout of its folder's repo on a branch of its own (`pockagent/<id>`), in
+ * pockagent's data folder.
+ */
+export interface ChatWorktree {
+  /** Where the chat works: its folder, inside the worktree. */
+  path: string
+  /** The worktree's top. */
+  top: string
+  branch: string
+  /** The repo it's a worktree of: the top of the chat's folder's repo. */
+  repo: string
+}
+
+/** One of Claude Code's own `/` commands, for the menu of a chat it works in. */
+export interface HarnessCommand {
+  name: string
+  description: string
+  argumentHint?: string
+}
+
 /** A harness's session for a chat (9.12): its ID, and the last reply it was part of. */
 export interface HarnessSession {
   id: string
@@ -596,6 +634,19 @@ export interface UndoPlan {
   restore: string[]
   yours: string[]
   later: { id: string; files: string[] }[]
+}
+
+/** Where a repo stands, for the Changed row's buttons. */
+export interface RepoState {
+  branch: string | null
+  /** The branch new work usually merges into: the remote's default, else `main`. */
+  base: string
+  /** It has a remote to push to (`origin`, or the first). */
+  remote: string | null
+  /** Commits on this branch the remote doesn't have yet, or null when it isn't pushed at all. */
+  ahead: number | null
+  /** Of the files asked about, those with changes not committed. */
+  uncommitted: string[]
 }
 
 /** One file a turn changed (9.16), by path inside the repo or folder. */
@@ -657,7 +708,7 @@ export interface ToolPart {
  * it's one that doesn't ask; it ran at the provider (its web search); or it's a harness's edit in
  * the chat's folder, which Edits in Settings → Tools lets go.
  */
-export type AllowedBy = 'asked' | 'chat' | 'everywhere' | 'no-ask' | 'provider' | 'edits'
+export type AllowedBy = 'asked' | 'chat' | 'everywhere' | 'no-ask' | 'provider' | 'edits' | 'full'
 
 /** How a tool run ended (9.3): it ran, failed, you said no, or the reply stopped before it finished. */
 export type ToolOutcome = 'done' | 'error' | 'denied' | 'stopped'
@@ -693,8 +744,13 @@ export interface ToolRun {
   chat?: { title: string; deleted: boolean }
 }
 
-/** How you answered a tool's approval card (9.1): once, for the rest of the chat, or no, with why if you said. */
-export type ToolAnswer = { allow: 'once' | 'chat' } | { deny: true; reason?: string }
+/**
+ * How you answered a tool's approval card (9.1): once, for the rest of the chat, or no, with why if
+ * you said. A harness's question (its AskUserQuestion, Codex's request_user_input) is answered with
+ * what you picked or wrote for each question, by its ID (`shared/questions.ts`).
+ */
+export type ToolAnswer =
+  { allow: 'once' | 'chat' } | { deny: true; reason?: string } | { answers: Record<string, string[]> }
 
 /** A tool the model can be given, for Settings → Tools. */
 export interface ToolInfo {
@@ -758,7 +814,17 @@ export interface TokenUsage {
 
 /** What a model call was for, and the chat and reply it belongs to. */
 export interface RequestLabel {
-  kind: 'reply' | 'continue' | 'title' | 'summary' | 'recap' | 'replay' | 'transcription' | 'description' | 'speech'
+  kind:
+    | 'reply'
+    | 'continue'
+    | 'title'
+    | 'summary'
+    | 'recap'
+    | 'replay'
+    | 'transcription'
+    | 'description'
+    | 'speech'
+    | 'commit-message'
   chatId: string
   /** The reply it wrote, for 'reply' and 'continue'; the reply it was sent again for, for 'replay'. */
   messageId?: string
@@ -1236,6 +1302,8 @@ export interface NewChat {
   mcpOff?: string[]
   /** Claude Code works in its folder (9.12), on unless switched off before its first message. */
   worksInFolder?: boolean
+  /** Its mode at work (HarnessMode), picked before its first message; null for the default. */
+  harnessMode?: HarnessMode | null
 }
 
 /** The steps a background task (9.14) takes before asking whether to go on; a chat reply takes 20. */

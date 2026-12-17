@@ -1,0 +1,1 @@
+Write a git commit message for these changes. The first line says what changed, in the imperative, under 60 characters, with no full stop ("Add date parsing with Luxon"). If the why isn't obvious from that line, add a blank line and a short paragraph saying why. Reply with the message only: no quotes, no code fence, no preamble.

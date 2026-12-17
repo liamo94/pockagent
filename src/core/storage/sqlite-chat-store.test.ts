@@ -41,6 +41,11 @@ describe('SqliteChatStore', () => {
   it("lets Claude Code work in a new chat's folder unless told not to (9.12)", async () => {
     expect((await store.createChat(model)).worksInFolder).toBe(true)
     expect((await store.createChat(model, { worksInFolder: false })).worksInFolder).toBe(false)
+    // Its mode at work: the default until picked, and kept.
+    const chat = await store.createChat(model, { harnessMode: 'plan' })
+    expect(chat.harnessMode).toBe('plan')
+    expect((await store.updateChat(chat.id, { harnessMode: null })).harnessMode).toBeNull()
+    expect((await store.createChat(model)).harnessMode).toBeNull()
   })
 
   it('marks a chat where a reply changed files, and finds it with has:changes (12.19)', async () => {
@@ -1040,7 +1045,12 @@ describe('SqliteChatStore', () => {
 
   it('marks a reply the Mac’s sleep stopped as interrupted, since nothing will carry it on now', async () => {
     const chat = await store.createChat(model)
-    const half = await store.addMessage({ chatId: chat.id, role: 'assistant', parts: textParts('half'), status: 'streaming' })
+    const half = await store.addMessage({
+      chatId: chat.id,
+      role: 'assistant',
+      parts: textParts('half'),
+      status: 'streaming',
+    })
     await store.updateMessage(half.id, { status: 'stopped', finishReason: 'slept' })
     await store.recoverInterrupted()
     expect((await store.listMessages(chat.id))[0]).toMatchObject({ status: 'stopped', finishReason: 'interrupted' })

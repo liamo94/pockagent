@@ -3,6 +3,7 @@ import { seesImages } from '@shared/capabilities'
 import { needsYou, type ChatStatus } from '@shared/chat-status'
 import { documentFormat, documentType, type DocumentFormat } from '@shared/documents'
 import { folderName, shortPath } from '@shared/folders'
+import { answersKept } from '@shared/questions'
 import {
   finishedTools,
   keptOfFailed,
@@ -40,6 +41,7 @@ import type {
   FolderServersPart,
   TurnSnapshot,
   ToolRun,
+  ChatWorktree,
 } from '@shared/types'
 import { TASK_STEPS } from '@shared/types'
 import { TOOL_OUTPUT_KEPT } from '@shared/tool-log'
@@ -65,6 +67,7 @@ import { chatHas, groupOf, type ToolGroup } from '@shared/model-tools'
 import type { Skill } from '../ai/skills/library'
 import type { HarnessWeb, HarnessWork } from '../ai/harness/work'
 import type { Snapshots } from '../ai/harness/snapshot'
+import type { Worktrees } from '../folders/worktrees'
 import {
   claudeToolScope,
   describeClaudeTool,
@@ -142,6 +145,8 @@ export interface RunnerDeps {
   harnessMcp?: (chat: Chat) => Promise<Record<string, unknown>> | Record<string, unknown>
   /** Snapshots of the folder Claude Code works in, before and after each reply, for Undo (9.16). */
   snapshots?: Snapshots
+  /** Chats' own worktrees, made on the first working reply of a chat that wants one. */
+  worktrees?: Worktrees
 }
 
 interface Run {
@@ -154,6 +159,8 @@ interface Run {
   model?: ModelRef
   /** What you sent between steps that the model hasn't read yet (9.5). */
   steers: string[]
+  /** A harness at work takes them as they come: this wakes it (`HarnessWork.steers`). */
+  wakeHarness?: () => void
   /** Answers the step-limit question while it's asked (9.5). */
   keepGoing?: (yes: boolean) => void
   /** Answers each sign-in card while it asks, by server (9.7). */
@@ -318,6 +325,7 @@ export class ChatRunner {
     const run = this.runs.get(chatId)
     if (!run || !text.trim()) return false
     run.steers.push(text.trim())
+    run.wakeHarness?.()
     return true
   }
 
@@ -732,6 +740,18 @@ export class ChatRunner {
     const { work, snapshot } = working
       ? await this.workFor(chat, branch, parentId, live, onEvent, !!(continuing || resuming))
       : { work: null, snapshot: null }
+    // What you send while it works goes into its running task, and shows where it went in.
+    if (work) {
+      work.steers = {
+        take: takeSteers,
+        subscribe: (wake) => {
+          run.wakeHarness = wake
+          return () => void (run.wakeHarness === wake && delete run.wakeHarness)
+        },
+        delivered: (text) => onEvent({ type: 'steer', text }),
+        giveBack: (text) => void run.steers.unshift(text),
+      }
+    }
     // A harness's plain chat with its own search and page reading (12.22), asking per site on the card.
     const plainWeb = working ? null : this.harnessWeb(chat, model)
     const web: HarnessWeb | null = plainWeb && { ...plainWeb, approve: this.harnessApprover(chat, live, onEvent, '') }
@@ -938,7 +958,9 @@ export class ChatRunner {
     onEvent: (event: AgentEvent) => void,
     fresh: boolean,
   ): Promise<{ work: HarnessWork; snapshot: TurnSnapshot | null }> {
-    const folder = chat.folder!
+    // In its own worktree, when it has one (made now, on its first working reply).
+    const tree = await this.worktreeOf(chat)
+    const folder = tree?.path ?? chat.folder!
     // Its own snapshot of the folder, so Undo doesn't rely on Claude Code (9.16). Without one (git
     // failing, say) it still works, without Undo.
     const snapshots = this.deps.snapshots
@@ -954,6 +976,8 @@ export class ChatRunner {
     const undone = saved?.folder === folder ? (saved.undone ?? []) : []
     const work: HarnessWork = {
       folder,
+      // A worktree is trusted as the folder it came from is, and it's told where it is.
+      ...(tree && { trustFrom: chat.folder!, worktreeBranch: tree.branch }),
       sessionId: carriesOn ? saved.id : null,
       ...(undone.length && {
         note: `(Before this message, the user undid your changes to ${undone.join(', ')}: those files are back as they were before that turn. Read them again before relying on them.)`,
@@ -985,12 +1009,35 @@ export class ChatRunner {
           .catch(() => {}),
       mcpServers: (await this.deps.harnessMcp?.(chat)) ?? {},
       approve: this.harnessApprover(chat, live, onEvent, folder),
-      // Left as Claude Code has it, the harness reads its own setting.
-      ...(this.deps.settings.settings.harnessEdits !== 'claude-code' && {
-        edits: this.deps.settings.settings.harnessEdits,
-      }),
+      // The chat's mode; without one, Settings' Edits, and left as Claude Code has it, its own setting.
+      ...(chat.harnessMode === 'ask' || chat.harnessMode === 'edits'
+        ? { edits: chat.harnessMode === 'edits' ? 'allow' : 'ask' }
+        : chat.harnessMode
+          ? { mode: chat.harnessMode }
+          : this.deps.settings.settings.harnessEdits !== 'claude-code' && {
+              edits: this.deps.settings.settings.harnessEdits,
+            }),
     }
     return { work, snapshot }
+  }
+
+  /**
+   * The chat's own worktree, making it if it's wanted and not made yet. One that can't be made (the
+   * folder left git, say) fails the reply, saying why: working in the folder instead would change
+   * the files you asked it to keep apart from.
+   */
+  private async worktreeOf(chat: Chat): Promise<ChatWorktree | null> {
+    if (!chat.worktree) return null
+    if (chat.worktree !== 'new') return chat.worktree
+    if (!this.deps.worktrees) throw new Error('This chat’s own worktree can’t be made here.')
+    const made = await this.deps.worktrees.create(chat.folder!, chat.id).catch((error: Error) => {
+      throw new Error(
+        `Couldn’t make this chat’s own worktree: ${error.message.replace(/\.?$/, '.')} Turn off Its own worktree in the mode menu to work in the folder.`,
+        { cause: error },
+      )
+    })
+    await this.deps.store.updateChat(chat.id, { worktree: made })
+    return made
   }
 
   /**
@@ -1019,8 +1066,9 @@ export class ChatRunner {
       }
       // An edit the harness lets go (Edits in Settings → Tools): no card, but the log says why. Once
       // the reply has read outside text, which could have asked for it, it asks again (9.19).
+      // Full access lets everything go, outside text or not: that's what it says.
       const outside = readOutside()
-      if (said.allowed && !outside) {
+      if (said.allowed === 'full' || (said.allowed && !outside)) {
         onEvent({ type: 'tool-state', toolCallId, state: 'running', allowedBy: said.allowed })
         return { allow: true }
       }
@@ -1050,7 +1098,16 @@ export class ChatRunner {
         return answer
       }
       onEvent({ type: 'tool-state', toolCallId, state: 'running', allowedBy: answer.by })
-      return { allow: true }
+      // Its plan agreed, it works as the chat's default from here, the next message too.
+      if (toolName === 'ExitPlanMode' && chat.harnessMode === 'plan') {
+        void this.deps.store.updateChat(chat.id, { harnessMode: null }).catch(() => {})
+      }
+      // Codex's question has no item of its own to finish it: your answers are its result, a
+      // secret one kept as dots.
+      if (answer.answers && toolName === 'request_user_input') {
+        onEvent({ type: 'tool-state', toolCallId, state: 'done', output: answersKept(toolName, input, answer.answers) })
+      }
+      return { allow: true, ...(answer.answers && { answers: answer.answers }) }
     }
   }
 
@@ -1156,7 +1213,8 @@ export class ChatRunner {
         const { toolCallId, ...change } = event
         send(parts.updateTool(toolCallId, { ...change, type: 'tool' }))
         const known = reply.tools.get(toolCallId)
-        if (event.state === 'running' && known) {
+        // What a running command has printed so far (a harness's, as it prints) isn't a new start.
+        if (event.state === 'running' && known && event.output === undefined) {
           known.startedAt = Date.now()
           if (event.allowedBy) known.allowedBy = event.allowedBy
         }

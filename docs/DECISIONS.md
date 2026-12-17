@@ -2128,8 +2128,166 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     Claude Code reports a resumed session's running total, so the total so far is kept (`spent`)
     and taken off.
   - **Its tool calls show, and stay with it:** each is a row in the reply saying what it does ("Edit
-    src/app.ts"), in the tool log too; they aren't sent to another model later. A message sent while
-    it works waits for the reply (it runs its loop in one call). What changed and Undo: 9.16, below.
+    src/app.ts"), in the tool log too; they aren't sent to another model later. What changed and
+    Undo: 9.16, below.
+  - **What you send while it works goes into the task** (17 December 2026, from the review of
+    working in a folder; it waited for the reply before). Its loop runs in one call, so 9.5's
+    between-steps doesn't reach it; the harness takes the message itself (`HarnessWork.steers`). The
+    composer says "Add to its next step…" for the whole reply. Claude Code's input stays open while
+    it works and the message goes in with `priority: 'next'`, at its next step, as its terminal does
+    (seen in the harness check: sent during a command, it reached the model with the command's
+    result, in the same task). Its input closes when the task has its result; one sent after its
+    last step can be a turn of its own, so once a message went in the reply reads on to the
+    session's end, its tokens added up. Codex gets `turn/steer` once its turn has begun (one sent
+    before waits for it), and one it refuses comes back to wait. Either way the reply shows it
+    where it went in ("You, between steps"), and one that never went in is sent after the reply, as
+    before.
+  - **Its questions and its plan on cards of their own** (17 December 2026, from the review of
+    working in a folder). Claude Code's AskUserQuestion reaches `canUseTool` like any call, and the
+    SDK leaves asking to the host: allowed as it came, Claude Code tells its model "The user did not
+    answer the questions" (seen in the harness check). So a call to it shows a question card in
+    the reply (`HarnessCards.tsx`): each question with its options (picked like radio buttons, or
+    check boxes for several), a field for your own answer (Claude Code always offers Other), Answer
+    and Skip. Your answers go back as its input's `answers`, by the question's text, several joined
+    with ", " (`shared/questions.ts`); Skip, or Esc, is a no it's told ("The user skipped the
+    question"). One question with one choice answers on the click. Codex's request_user_input is the
+    same card, answered by question ID, each a list; its secret questions hide what you type. Its
+    plan (ExitPlanMode, offered once it's in plan mode) shows as the plan with Go ahead (a yes) and
+    Keep planning, which says what to change. A question never offers Allow in this chat, and no
+    allowance covers a question or a plan (`alwaysAsks` in `approval.ts`, Review of working in a
+    folder): a chat that allowed AskUserQuestion or ExitPlanMode in this chat before they had
+    cards would otherwise send the question back unanswered, or go ahead with a plan nobody read.
+    While one waits, what you write in the composer answers it ("Or write your answer…"): one
+    question takes it as your own answer, several or a plan take it as Skip or Keep planning with
+    what you wrote, which the model is told; the harness reads nothing else until then. A secret
+    answer (Codex's `isSecret`) goes to Codex but is kept in the reply as dots (`answersKept`).
+    Once answered, the row shows the questions, or the plan as you read it.
+  - **A mode for each chat** (same review; Liam: "lets tackle these now"). A chip beside the hammer,
+    shown while it works, picks the chat's mode (`chats.harness_mode`, `HarnessMode`), as Claude
+    Code's Shift-Tab and Codex's `/approvals` do. Default (none picked) is Settings → Tools' Edits,
+    as before; it's kept by forks, Move to a new chat and background tasks.
+    - **Ask:** edits and commands ask (Edits "Ask first"). **Edits:** edits in the folder go,
+      commands ask (Edits "Allow"), with the same guarded files.
+    - **Plan:** it reads and plans and changes nothing until you agree. Claude Code runs in its
+      `plan` mode. It still asks the host about an edit there rather than refusing it (seen in the
+      harness check), so pockagent refuses its edit tools without a card ("You are in plan mode…")
+      until you say Go ahead on its plan's card (ExitPlanMode). That puts the chat back to Default,
+      and the session carries on working in the same reply. Codex runs with a read-only sandbox,
+      no approvals and a note to end with a numbered plan; when the reply ends, a "Planned, nothing
+      changed yet" chip above the composer has Go ahead, which sets Default and sends "Go ahead
+      with the plan."
+    - **Full access:** nothing asks, even after the reply has read a page or an MCP result (9.19
+      doesn't apply: that's what you picked; the mode menu says so), except its questions and plan,
+      which only you can answer, and what Claude Code says a person must answer (`mustAsk`, Review
+      of working in a folder): an ask rule of yours (`permissions.ask`), one of its safety checks
+      (a write to its own `.claude/settings`, which would outlast the chat), or an ask marked
+      `defaultToNo`. Those get the usual card. The tool log says "Full access". Claude Code still starts in `default` and pockagent
+      allows each call in `canUseTool` (its deny rules still hold); Codex gets `approvalPolicy:
+      never` and `danger-full-access`, its own full access, so its commands reach the network and
+      outside the folder. The chip turns red. Undo's snapshots are taken as before.
+  - **A worktree for each chat** (same review). The mode menu has "Its own worktree" for a chat linked to
+    a folder in a git repo (`chats.worktree`: `new` until made, then where it is). The chat's next
+    working reply runs `git worktree add -b pockagent/<first 8 of the chat's ID>` from the repo's
+    HEAD, into `worktrees/<repo>-<id>` in the data folder, and the harness works in the chat's
+    folder inside it: a folder below the repo's top stays below it there. It's trusted as the
+    folder it came from (`trustFrom`), since Claude Code's and Codex's trust is kept by path. Its
+    session, snapshots, diffs and Undo are the worktree's. Why: two chats in one folder see each
+    other's half-done edits, and a snapshot can't tell whose a change was, so Undo took both (9.16).
+    - **Where:** in pockagent's data folder rather than inside the repo, so the repo's `git status`
+      doesn't list it, as T3 Code keeps its own under `~/.t3/worktrees`.
+    - **Off:** `git worktree remove`, refused while it has changes not committed ("Its worktree has 2
+      changed files not committed"), with Remove anyway on the toast. The branch stays, with its
+      commits, to merge, and turning it on again checks that branch out again. Its session goes
+      too, and the next reply starts one in the folder. A worktree that can't be made (the folder
+      left git) fails the reply, saying why and to turn the switch off to work in the folder (Review
+      of working in a folder): before, it worked in the folder quietly, changing the very files you
+      asked it to keep apart from, and turning a worktree off and on again always did that, since
+      `git worktree add -b` refused the branch that stayed.
+    - **It's told** (Liam, at the review): its instructions say it's in the chat's own worktree, on
+      which branch, not in your folder, and that you turn it off in the mode menu, since it can't
+      leave itself (`worktreeNote` in `work.ts`, for Claude Code and Codex, in the harness check).
+      So "I don't want a worktree" gets pointed at the switch, and a push goes to the right branch.
+    - **A fork gets its own** (Liam, at the review): a branch `pockagent/<fork's id>` from the
+      chat's branch, with the chat's changes not committed yet copied over (`Worktrees.fork`, a
+      diff against a tree made with an index of its own, so the chat's index isn't touched). So the
+      fork has the files its replies say were changed, and the two don't edit each other's. Move to
+      a new chat does the same. One that can't be forked is made on the copy's first reply instead.
+    - **After it's removed** (Liam, at the review): a reply made there says "Changed 2 files, in a
+      worktree since removed" (`changes.gone`), without Undo, Commit or Open, since the files are
+      gone. Review still shows its changes: its snapshots are commits in the repo it shared, so the
+      diff runs there.
+  - **Claude Code's own / commands** (same review). In a chat whose Claude Code works in its folder (the
+    hammer on), the / menu adds Claude Code's commands for that folder, marked "Claude Code",
+    after pockagent's own. They come from Claude Code (the SDK's `supportedCommands`, started in the
+    folder as working there would be, `listCommands` in `claude-code/cli.ts`), kept five minutes per
+    login and folder, since listing starts `claude` (about a second). Picking one types `/name `, and
+    the message goes as typed: Claude Code expands it (seen in the harness check: `/greet Liam` from
+    a `greet.md` reached the model as "Say hello to Liam.").
+    - **Left out:** its built-ins that work its terminal rather than ask the model (`TERMINAL_ONLY`:
+      `/compact`, `/model`, `/config`, `/clear`, `/mcp`, `/usage`…), which through the SDK show
+      nothing or do what pockagent does its own way, and hidden ones (`__…`). `/review` is
+      `/code-review` in Claude Code 2.1.311. A plugin command of pockagent's with the same name wins,
+      as before.
+    - **Where it works:** as the start of what Claude Code is sent. After an Undo, the note that
+      says so goes with the instructions rather than before the command, and a new session (an
+      edited chat, a Retry, a worktree just made) sends the chat so far with the instructions too,
+      as text, with the command as its message (Review of working in a folder; before, the command
+      went inside the transcript, where it was only text). Codex's aren't offered: its app-server
+      doesn't list them.
+    - **Not twice:** Claude Code lists its skills and plugins' commands as commands too. Those
+      pockagent already shows as its own Skill or plugin command keep that row.
+  - **Review, with comments on lines** (same review). Review on the Changed row reads each file's diff
+    (pockagent's own, from its snapshots) into one view, numbered as the files have them
+    (`shared/review-comments.ts`): the new file's line for an added or unchanged line, the old one's
+    for a removed line. + beside a line (on hover, or Tab) adds a comment under it. "Add 2 comments to
+    your message" puts them in the composer as one list, each `file:line` with the line itself, so
+    the agent can find it even if lines moved: in the composer rather than sent, so you can add to it,
+    and while it works it goes in as any message would (talking to it while it works). Why the
+    composer and not a send: a review is usually more than its comments.
+  - **Commit, push and open a pull request** (same review), from Commit on a reply's Changed row, in
+    a git repo (`core/folders/git-actions.ts`, `changes.*` in the API).
+    - **What it commits:** the reply's own files that still have changes (not ones Undo put back),
+      with `git commit --only`, so anything else you've staged or changed stays out. A later
+      reply's change to the same file goes in with it, as the file is one file.
+    - **The message:** a small model, as for titles (`pickSmallModel`), reads what you asked and the
+      reply's diff (its first 16,000 characters) with `prompts/commit-message.md`: a subject under
+      60 characters in the imperative, and a short why when it isn't obvious. It's in a field to edit
+      first; ⌘↩ commits. Logged as "Commit messages" in usage. Only written when there's something
+      to commit: opening the panel again to push doesn't pay for another.
+    - **Paths as they are:** `git status --porcelain -z`, so a file with a space or an accent in its
+      name is committed (git quotes it otherwise, and the quoted name matched nothing).
+    - **Push:** `git push -u` to `origin` (or the first remote), once it's committed. Never the base
+      branch itself (`main`, the remote's default): Liam, at the review, "raise PR, then merge".
+      There's no Push there, and `pushBranch` refuses it too.
+    - **Open a pull request:** GitHub's `gh`, found through your login shell (`brew install gh` if
+      not), pushing first, into the remote's default branch, titled and described from the commit
+      message (or the branch's last commit's), then opened in your browser. On the base branch,
+      its commits the remote doesn't have move to a new branch first (`moveToBranch`): `git switch
+      -c pockagent/<chat's id>` (`-2`… if taken), which carries what you haven't committed along,
+      then the base branch goes back to where its remote has it. The folder carries on on the new
+      branch, and the panel says so before you click. You merge the pull request on GitHub.
+    - **Each is a click of yours**, never the model's: these reach outside the Mac, so they don't run
+      as tools.
+  - **Its to-do list as a checklist** (same review). Codex sends its plan whole each time it changes
+    (`turn/plan/updated`); pockagent makes each an `update_plan` call it ran, and the reply shows only
+    the latest as a checklist (`Checklist` in `HarnessCards.tsx`, `shared/checklist.ts`): done struck
+    through, the step underway in bold with a spinner while it runs, "2 of 5 done". It isn't counted
+    among the reply's tools. Claude Code's TodoWrite reads the same, an item underway by its
+    `activeForm` ("Fixing the bug"), but Claude Code 2.1.311 only gives it to older models (Sonnet
+    4.x and the like) unless `CLAUDE_CODE_ENABLE_TODO_TOOLS` is set; pockagent leaves that as
+    Anthropic has it.
+  - **A command's output as it prints** (same review). Codex streams it
+    (`item/commandExecution/outputDelta`): each piece updates the row's output, its last 4,000
+    characters, while it still says Running, and the finished item's output replaces it. The AI
+    SDK drops `preliminary` from a provider's own result, so the piece says it's unfinished in its
+    harness metadata (`printing`). Claude Code's SDK sends only how long a tool has run
+    (`tool_progress`), not its output.
+  - **No tools that outlive the reply** (same review). pockagent closes Claude Code's session when the
+    reply ends, so its tools that wait past that can't work: ScheduleWakeup, CronCreate, CronDelete,
+    CronList, Monitor, RemoteTrigger and PushNotification never fire, and EnterWorktree would leave
+    the chat pointing at the old folder. They're off (`disallowedTools`, `OUTLIVES_REPLY` in
+    `claude-code/cli.ts`), and the system prompt says a background command stops with the reply, so
+    it runs tests in the foreground. Worktrees come back as pockagent's own (ROADMAP).
 - **Codex, as Claude Code is** (9.13, `core/ai/harness/codex/`, `providers/codex.ts`, Liam's
   choices, all as recommended). See [harnesses](concepts/harnesses.md#codex-913).
   - **A provider you Connect:** your ChatGPT plan through Codex's own sign-in, never seen by

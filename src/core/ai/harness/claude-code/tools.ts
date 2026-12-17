@@ -52,6 +52,14 @@ export function describeClaudeTool(name: string, input: Input, folder: string): 
       return `Hand off: ${oneLine(str(input.description), 60)}`
     case 'TodoWrite':
       return 'Update its to-do list'
+    case 'AskUserQuestion': {
+      const first = (input.questions as { question?: unknown }[] | undefined)?.[0]
+      return `Ask you: ${oneLine(str(first?.question), 80)}`
+    }
+    case 'EnterPlanMode':
+      return 'Plan first, changing nothing until you agree'
+    case 'ExitPlanMode':
+      return 'Its plan'
   }
   const mcp = /^mcp__(.+?)__(.+)$/.exec(name)
   return mcp ? `Use ${mcp[2]} from ${mcp[1]}` : `Use ${name}`

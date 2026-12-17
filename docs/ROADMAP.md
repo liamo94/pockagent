@@ -80,6 +80,35 @@ below are Liam's.
     on it; maths that can't be drawn is red text, where a diagram's error is grey with a red
     icon; the light pill's edge is 1.1:1 (Liam chose white over black for it).
 
+## Working in a folder (17 December 2026)
+
+From the review of how pockagent works with Claude Code and Codex, against what they and T3 Code
+offer (Liam: "lets tackle these now"). In this order, each its own PR, stacked; questions and
+tools that outlive the reply went first, then what it's doing as it goes, talking to it while it
+works, a mode for each chat, a worktree for each chat, Commit, Push and Open a pull request, and
+reviewing the whole reply's diff, and Claude Code's own / commands (HISTORY.md). What's left is
+below. Concept page for each: harnesses.
+
+- **The mode in ⌘K and on the keyboard** (from the mode chip). The chip by the hammer is the only
+  way to change a chat's mode. Add "Mode: Plan" and the rest to ⌘K, and a key that steps through
+  them as Shift-Tab does in Claude Code's terminal (not Shift-Tab itself, which moves focus).
+- **The rest of a chat's worktree** (from its own worktree). `!` commands, the `@` menu and Link
+  code still read the folder, not the worktree; a new chat can't ask for one before its first
+  message; erasing a chat leaves its worktree. Point them at the worktree, offer it on the new
+  chat's chip, and remove a clean one when its chat is erased (asking when it has changes).
+- **Undo after a commit** (from Commit on the Changed row). Undo puts the files back in the working
+  tree, but a reply already committed keeps its commit, so the undo shows as a new change. Offer a
+  revert commit instead once its files are committed, and say so.
+- **Codex's / commands** (from Claude Code's own / commands). Codex's aren't offered: its
+  app-server has no list of them. Watch for one.
+- **The question card's keys** (from the review). Its options are radio buttons and check boxes
+  for a screen reader, but ↑ and ↓ don't move between them as they do in a radio group: each is
+  its own Tab stop. Move with the arrows, one Tab stop per question.
+- **Full access for Codex's own rules** (from the review). Claude Code still asks in Full access
+  when one of your ask rules or its safety checks says so. Codex gets `approvalPolicy: never`, so
+  its own rules that would ask (`prompt` in its exec policy) can't: check what it does with them
+  and, if it runs them, say so in the mode's line.
+
 ## Ongoing: accessibility
 
 Check these with every phase, not at the end.
@@ -279,9 +308,6 @@ or alongside a phase that changes the same screen.
     older than 30 days are cleared as new ones are taken (`Snapshots.clearOld`, `KEPT_DAYS`). Also
     remove a chat's refs under `refs/pockagent/<message>-before|after` and its copies in the data
     folder's `snapshots/` when it's erased (`eraseChat`, `purgeDeleted`).
-  - **Talk to Claude Code while it works** (from 9.12). Working in a folder, Claude Code runs its loop
-    in one call, so a message you send waits for the reply to end. Its SDK takes more messages while
-    it runs (streaming input), as its terminal does: send them in, as 9.5 does between steps.
   - **Claude Code's calls waiting their turn** (from 9.12). Claude Code can ask for several tools in
     one message; each shows Running at once, though one may be waiting for another's card. Its SDK
     says nothing when a call starts, so show the later ones as queued until the earlier finish.
@@ -294,10 +320,10 @@ or alongside a phase that changes the same screen.
   - **Keep Codex's allowed commands in its sandbox** (from Review 3 of Phase 9). Under `untrusted`, a
     command you allow runs outside the sandbox. Decide (Liam) between a policy that keeps it in
     (`on-request`, granular) and saying so on the card.
-  - **Codex's other questions on a card** (from Review 3 of Phase 9). `item/permissions/requestApproval`,
-    `mcpServer/elicitation/request` (which its own MCP servers' approvals use) and
-    `item/tool/requestUserInput` are declined (`refusal` in `codex/cli.ts`). Ask them in the reply.
-    Subcommand approvals that share one `itemId` (`approvalId`) need their own rows too.
+  - **Codex's other questions on a card** (from Review 3 of Phase 9). `item/permissions/requestApproval`
+    and `mcpServer/elicitation/request` (which its own MCP servers' approvals use) are declined
+    (`refusal` in `codex/cli.ts`); its `request_user_input` has its card since December 17. Ask them in
+    the reply. Subcommand approvals that share one `itemId` (`approvalId`) need their own rows too.
   - **Scheduled prompts while pockagent is closed** (from 9.15). The `Scheduler` only runs while the
     app is open; a missed run waits for it to open. A launch agent (`launchd`) could open it at the
     time. Also show each prompt's schedule in the Saved prompts list.

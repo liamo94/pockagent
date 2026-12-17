@@ -1,3 +1,4 @@
+import { isQuestionTool } from '@shared/questions'
 import type { ToolAnswer } from '@shared/types'
 
 /**
@@ -20,6 +21,13 @@ export interface ApprovalRequest {
   scope?: string
 }
 
+/**
+ * Calls only you can answer, so no allowance covers them: a harness's questions, and its plan
+ * (ExitPlanMode). A chat that allowed one before they had cards of their own would otherwise send
+ * the question back unanswered, or go ahead with a plan nobody read.
+ */
+export const alwaysAsks = (toolName: string): boolean => isQuestionTool(toolName) || toolName === 'ExitPlanMode'
+
 /** What a chat keeps for an allowed tool: its name, or its name and scope ("fetch_page:example.com"). */
 export const allowanceOf = (toolName: string, scope?: string): string => (scope ? `${toolName}:${scope}` : toolName)
 
@@ -27,7 +35,9 @@ export const allowanceOf = (toolName: string, scope?: string): string => (scope 
  * Your answer: run it, or don't, with why when you said. A yes says who gave it (9.3): you on its
  * card, or the chat's or Settings' allowance.
  */
-export type ApprovalAnswer = { allow: true; by: 'asked' | 'chat' | 'everywhere' } | { allow: false; reason?: string }
+export type ApprovalAnswer =
+  | { allow: true; by: 'asked' | 'chat' | 'everywhere'; answers?: Record<string, string[]> }
+  | { allow: false; reason?: string }
 
 /**
  * Resolves to your answer. `waiting` is called when it really has to ask you, so the call can say
@@ -78,7 +88,8 @@ export class Approvals {
   ) {}
 
   approve: Approver = async (request, signal, waiting) => {
-    const allowed = await this.deps.allowed(request.chatId, request.toolName, request.scope)
+    const allowed =
+      !alwaysAsks(request.toolName) && (await this.deps.allowed(request.chatId, request.toolName, request.scope))
     if (allowed && !request.afterOutside) return { allow: true, by: allowed }
     if (signal.aborted) return { allow: false }
     return new Promise((resolve) => {
@@ -104,7 +115,12 @@ export class Approvals {
       found.settle({ allow: false, ...(answer.reason?.trim() && { reason: answer.reason.trim() }) })
       return true
     }
-    if (answer.allow === 'chat') {
+    // A question (a harness's AskUserQuestion): what you picked goes with the yes.
+    if ('answers' in answer) {
+      found.settle({ allow: true, by: 'asked', answers: answer.answers })
+      return true
+    }
+    if (answer.allow === 'chat' && !alwaysAsks(found.request.toolName)) {
       const { chatId, toolName, scope } = found.request
       await this.deps.allowInChat(chatId, toolName, scope)
     }

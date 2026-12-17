@@ -33,6 +33,9 @@ import { Markdown } from './Markdown'
 import { useElapsed } from './Waiting'
 import { StructuredReply } from './StructuredReply'
 import { ChangesRow, Diff, editDiff } from './Changes'
+import { Checklist, PlanCard, QuestionCard } from './HarnessCards'
+import { checklistOf } from '@shared/checklist'
+import { questionsOf } from '@shared/questions'
 import { NeedsHarnessNote } from './NeedsHarness'
 import { withoutMarker } from '@shared/needs-harness'
 import { REMEMBER_TOOL, rememberedOf } from '@shared/memory'
@@ -86,7 +89,9 @@ export function MessageParts({
   }
   // A finished reply that used several tools shows them as one row, so its answer isn't buried (9.5).
   // What the model remembered (9.21) stays a chip of its own, with Undo, rather than in the fold.
-  const tools = parts.flatMap((p, i) => (p.type === 'tool' && !isRemembered(p) ? [i] : []))
+  // An agent's to-do list (its TodoWrite, Codex's plan) shows once, as its latest checklist.
+  const lists = parts.flatMap((p, i) => (p.type === 'tool' && checklistOf(p.toolName, p.input) ? [i] : []))
+  const tools = parts.flatMap((p, i) => (p.type === 'tool' && !isRemembered(p) && !lists.includes(i) ? [i] : []))
   const folded = !streaming && tools.length >= 2
   const unrun = streaming ? undefined : parts.find((p) => p.type === 'tool' && whyNotRun(p.state, ending))
   return (
@@ -95,6 +100,11 @@ export function MessageParts({
       <div data-parts className="flex flex-col gap-2">
         {parts.map((part, i) => {
           const last = i === parts.length - 1
+          if (lists.includes(i)) {
+            return i === lists.at(-1) && part.type === 'tool' ? (
+              <Checklist key={i} items={checklistOf(part.toolName, part.input)!} live={streaming} />
+            ) : null
+          }
           if (folded && part.type === 'tool') {
             return i === tools[0] ? <ToolsSummary key={i} messageId={messageId} parts={parts} tools={tools} /> : null
           }
@@ -112,8 +122,15 @@ export function MessageParts({
               ) : null
             case 'tool':
               // A call waiting for you asks where it is, while the reply is still running (9.1).
+              // A harness's question or plan has a card of its own.
               return streaming && part.state === 'awaiting-approval' ? (
-                <ApprovalCard key={i} chatId={chatId} part={part} />
+                questionsOf(part.toolName, part.input) ? (
+                  <QuestionCard key={i} chatId={chatId} part={part} />
+                ) : part.harness && part.toolName === 'ExitPlanMode' ? (
+                  <PlanCard key={i} chatId={chatId} part={part} />
+                ) : (
+                  <ApprovalCard key={i} chatId={chatId} part={part} />
+                )
               ) : isRemembered(part) ? (
                 <RememberedChip key={i} fact={rememberedOf(part.output)!} />
               ) : part.provider ? (
@@ -516,6 +533,12 @@ const TOOL_STATE: Record<ToolState, string> = {
   denied: 'Not allowed',
 }
 
+/** The plan a harness showed you (Claude Code's ExitPlanMode), or null. */
+const planOf = (part: ToolPart): string | null => {
+  const plan = part.toolName === 'ExitPlanMode' ? (part.input as { plan?: unknown } | null)?.plan : undefined
+  return typeof plan === 'string' && plan.trim() ? plan : null
+}
+
 const pretty = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value, null, 2))
 
 /**
@@ -556,7 +579,19 @@ function ToolCall({ fold, part, live }: { fold: string; part: ToolPart; live: bo
       </summary>
       <div className="selectable space-y-2 border-t px-3 py-2 font-mono">
         {/* Claude Code's edits show as the lines they change (9.16). */}
-        {part.harness && editDiff(part) !== null ? (
+        {part.harness && planOf(part) !== null ? (
+          // Its plan, as you read it on its card.
+          <div className="font-sans text-sm">
+            <Markdown text={planOf(part)!} streaming={false} messageId={part.toolCallId} />
+          </div>
+        ) : questionsOf(part.toolName, part.input) ? (
+          // Its questions, as asked; your answers are its output below.
+          <ul className="space-y-0.5 font-sans">
+            {questionsOf(part.toolName, part.input)!.map((q) => (
+              <li key={q.id}>{q.question}</li>
+            ))}
+          </ul>
+        ) : part.harness && editDiff(part) !== null ? (
           <div className="-mx-3">
             <Diff text={editDiff(part)!} />
           </div>
