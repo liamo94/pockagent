@@ -163,8 +163,6 @@ function ChatRow({
   // ⋯'s menu is open: Archive's tooltip gives way to it, and doesn't come back as it closes.
   const [menuOpen, setMenuOpen] = useState(false)
   const [tipOpen, setTipOpen] = useState(false)
-  // Opened with the mouse, the menu doesn't hand focus back to ⋯ as it closes, so no ring is left.
-  const byPointer = useRef(false)
   const row = useRef<HTMLDivElement>(null)
   const rowId = `chat-row-${chat.id}`
   // The open chat is kept in view, so one opened from ⌘K or ⌃Tab isn't under the Settings bar.
@@ -329,8 +327,6 @@ function ChatRow({
                 aria-label={`Options for “${chat.title}”`}
                 title="Chat options"
                 onClick={(e) => e.stopPropagation()}
-                onPointerDown={() => (byPointer.current = true)}
-                onKeyDown={() => (byPointer.current = false)}
                 className={ROW_BUTTON}
               >
                 <MoreHorizontalIcon className="size-3.5" />
@@ -341,10 +337,7 @@ function ChatRow({
               onClick={(e) => e.stopPropagation()}
               // The menu gives focus back to ⋯ as it closes, which would leave the rename box unfocused.
               onCloseAutoFocus={(e) => {
-                if (rename.draft === null) {
-                  if (byPointer.current) e.preventDefault()
-                  return
-                }
+                if (rename.draft === null) return
                 e.preventDefault()
                 renameInput.current?.select()
               }}
