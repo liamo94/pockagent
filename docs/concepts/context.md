@@ -40,6 +40,9 @@ This has consequences:
   instructions: a line saying what it is (`project.md`), then one `<project name="...">` block
   with its instructions, its notes as `<pinned>` tags, and its folder's CLAUDE.md and AGENTS.md
   when it sends them (below).
+- The chat's **folder**, when it's linked to one, goes in the system prompt after the project: a
+  line saying what it is (`folder.md`), then one `<folder name="..." path="...">` block with its
+  files near the top as a tree (below).
 - What's **pinned** to the chat goes in the system prompt, after your instructions: a line saying
   what these are (`pinned.md`), then each pin in `<pinned name="...">` tags (below).
 - Once a chat has been compacted, the latest summary stands in for every message before it, and
@@ -47,8 +50,8 @@ This has consequences:
 - Only the branch on screen is sent: an edit or a regenerated reply starts a branch, and the
   others stay saved but unseen (see [messages and parts](messages-and-parts.md#storage)).
 
-So the system prompt is, in order: the no-tools note, your instructions, the project, memory,
-pins, then the summary. What changes least goes first, for the [prompt cache](prompt-caching.md). A quick answer
+So the system prompt is, in order: the no-tools note, your instructions, the project, the
+folder, memory, pins, then the summary. What changes least goes first, for the [prompt cache](prompt-caching.md). A quick answer
 adds its note at the very end, for that one reply.
 
 `build-context.test.ts` shows the exact shapes. `estimateTokens` measures roughly how big the
@@ -289,11 +292,23 @@ with the message, so the chat still makes sense after the files change.
 
 ### A chat's working folder
 
-Attaching a folder sends it. Linking one doesn't (8.1, `core/folders/working-folder.ts`): a
-linked folder is the chat's **working directory**, the place relative paths start, like a
-terminal's current folder after `cd`. Nothing about it reaches the model by itself. It decides
-where `@` paths, Link code and `!` commands look, and those send what they find as ordinary
-context.
+Attaching a folder sends its whole tree and the files you tick. Linking one (8.1,
+`core/folders/working-folder.ts`) makes it the chat's **working directory**, the place relative
+paths start, like a terminal's current folder after `cd`. It decides where `@` paths, Link code
+and `!` commands look, and those send what they find as ordinary context.
+
+Since Liam's list the model is also told about it, in a small way: its name, its path from your
+home folder, and an **outline**, the tree of files near its top cut to 100 lines
+(`folderOutline`, then `folderText` in `build-context.ts`). It's the same trick as attaching a
+folder, made cheaper: names cost a few tokens a line, and seeing `src/`, `docs/` and
+`package.json` tells a model what kind of project it's in, so it can talk about the right files
+and ask for one by name ("add `src/app.ts` with @"). It can't open them itself; a model with file
+tools, like Claude Code working in the folder, doesn't need the outline at all.
+
+The outline sits in the system prompt and changes only when files near the top do, so a
+provider's [prompt cache](prompt-caching.md) holds it from one request to the next: you pay its
+full price once, then a fraction. pockagent lists the folder at most once a minute for the same
+reason, and because the composer's size bar rebuilds the context as you type.
 
 Agent harnesses lean on the same idea much harder. Claude Code and Codex start in a folder, and
 that folder scopes the agent: its file tools resolve paths from there, it reads the folder's

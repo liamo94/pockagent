@@ -1628,8 +1628,21 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     yet: they have nowhere to keep a page's link or a folder's ticked files.
 - **A chat can be linked to one folder, its working folder** (8.1, `core/folders/working-folder.ts`).
   It's where `@` paths, Link code and `!` commands start, the way a terminal's current folder is
-  where relative paths start. **Linking sends the model nothing**: no path, no tree, no files.
-  See [concepts/context.md](concepts/context.md#a-chats-working-folder).
+  where relative paths start. **Linking sent the model nothing** (no path, no tree, no files)
+  until Liam's list, below. See [concepts/context.md](concepts/context.md#a-chats-working-folder).
+  - **The model is told about it** (Liam's list, 17 December 2026, Liam's choice as recommended:
+    "a way to tell the model what folder I optionally want chat to pertain to"): its name, its
+    path from your home folder (`~/dev/mangle`, so your user name stays out) and its files near
+    the top as a tree, at most 100 lines (`folderOutline`, OUTLINE_LINES; the deepest folders
+    shrink to a line first), in one `<folder name="…" path="…">` block in the system prompt after
+    the project (`folderText`, `folder.md`). The line above it says the model can't open the
+    files and should name one for you to add with `@`. A few hundred to a couple of thousand
+    tokens a request, the same each time, so the prompt cache keeps it cheap. Listed at most once
+    a minute per folder (`ChatRunner.folderContext`), as the composer's size bar builds the context
+    as you type. Not for Claude Code working in the folder, which sees it itself, nor a folder
+    that's gone. Name only, or nothing as before, were the other choices.
+  - **A new chat offers it:** a "Folder" chip in its header, beside Temporary, opens Link
+    folder…; once linked it shows the folder's name, as for any chat. Before, only ⌘K found it.
   - **New chats start with none,** rather than the folder of the chat you were in or a default:
     each chat links its own, and Projects (8.6) will cover "every chat in this repo". A new chat
     keeps the folder you link before its first message, like its model.
@@ -1638,6 +1651,21 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     `/opt/x`, or relative to the chat's folder (`apps/item`, `../mangle`), or your home folder
     without one. It has "Choose a folder…" (macOS's dialog) and Unlink. Once linked, ⌘K says
     "Folder: pockagent", and Unlink folder is a command of its own.
+  - **Link folder… is a folder browser** (Liam's list, 17 December 2026, Liam's choices, all as
+    recommended, after T3 Code's): Liam didn't like the page, two lines a folder and most of them
+    T3 Code's worktrees, and a typed path that only offered itself. Now the search holds a path,
+    `~/` for a new chat or the linked folder's parent (so a folder beside it is a key away), and
+    lists the folders in it (`folders.browse`, `listFolders`), picked by what's typed after the
+    last `/` (`browsePath`). ↩ goes into one, ⌘↩ links it, ⌫ at a `/` goes up (`folderAbove`;
+    from `~/` to the folder home is in), and "Link this folder" first links the one you're in.
+    Hidden folders show only once you type a `.`. Recent comes first before you type: five, one
+    line each with the folder above in grey, leaving out any in a hidden folder (`inHiddenFolder`:
+    `~/.t3/worktrees`, `~/.claude`), which the `@` menu and links still use. Without a path,
+    typing searches them, as before. Choose in Finder… stays, and Unlink and the project's rows
+    show before you type. The footer says Open ↩ and Link ⌘↩ on a folder, and in the expanded
+    window the preview lists what's in the highlighted folder, as Finder's next column would.
+    The page waits for its first answers before showing rows, so ↩ starts on the first recent
+    folder rather than on Choose in Finder….
   - **Recent folders** are the folders your chats are linked to, plus the ones Claude Code and
     Codex have worked in: each session file under `~/.claude/projects` and
     `~/.codex/sessions` records its `cwd`, read from its first 64 KB on this Mac only (the newest
@@ -1672,8 +1700,8 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     persona new chats start with. The model picks the account too (8.16). ⌘K's "Project
     settings: mangle" opens the chat's. The header's folder chip shows the project's name.
   - **What it sends:** its instructions and notes, in the system prompt after yours, as one
-    `<project name="…">` block (`projectText` in `core/ai/context/build-context.ts`). Not its
-    folder's path, as linking sends none. The folder's **CLAUDE.md and AGENTS.md** go too only
+    `<project name="…">` block (`projectText` in `core/ai/context/build-context.ts`). Its folder's
+    name, path and tree go on their own, as for any linked folder (Liam's list). The folder's **CLAUDE.md and AGENTS.md** go too only
     with the project's switch on, off by default but on for an agent folder made by itself: they
     were written for coding agents ("run pnpm test"), noise in most chats. They're read again at
     each send, and one that's a copy of the other goes once (`core/folders/projects.ts`).
@@ -1744,6 +1772,24 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     status tracker stamps a busy status with `since` as a chat becomes busy and keeps it through
     summarising, retries and waiting for you (`formatClock` in `shared/format.ts`, `RunningTime`),
     ready for "Longer `!` commands" (Ongoing) to use too.
+- **The empty chat stays put** (Liam's list: closing the app's chip pushed the greeting down). It
+  was centred in the room above the composer, so anything that changed the composer's height (the
+  chip of the app you came from, attachments, a long draft) moved it by half as much. In an empty
+  chat the composer now lies over the bottom of the window, out of the layout (`ChatView`), and
+  the greeting keeps room for one of its usual height (`USUAL_COMPOSER`, about 84 px), so nothing
+  the composer holds can move it; with messages, the composer takes its room as before. A first
+  try moved the greeting by the composer's measured height (`--composer-height`): it still jumped
+  17 px for two frames, as the measurement comes a frame late, and settled 2 px off (Liam: "still
+  happens"); measured frame by frame, the greeting now doesn't move at all.
+- **Every `title` is the app's own tooltip** (Liam's list: "it's unclear what this icon is", the
+  composer's globe). macOS shows a `title` late or not at all in pockagent's floating window, so
+  237 of them across the app (icon buttons, chips, truncated names) said nothing when you
+  pointed. `TitleTips` (App.tsx, both the window and the answer view) shows any `title` as the
+  tooltip the header's buttons use, after the same 500 ms, above what it describes (below near
+  the top), kept inside the window. It takes the attribute off while you point, so the native one
+  can't show too, and puts it back as you leave, click, type or scroll. One place, rather than 237
+  edits; new `title`s get it for free. It isn't shown on keyboard focus, as Radix's are; VoiceOver
+  reads `aria-label`s, as before.
 - **A livelier sidebar** (Liam's list, 17 December 2026, Liam's choices, all as recommended: "left
   chat list looks a bit boring"):
   - **Search is a filled box** with no edge until it has the keyboard, then the text colour at 60%
@@ -2361,11 +2407,15 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     Responses `web_search`, Gemini's grounding with Google Search, OpenRouter's `web_search` (the
     model's own search, else Exa's). No new key. Local models, Claude Code and Apple Intelligence
     have none, and local-only mode turns it off.
-  - **On by default, the model decides** when a question needs it. The composer's Web toggle (a
-    globe beside Thinking, struck through when off, only where the provider has search; an icon so
-    the provider's and model's names keep their room) turns it off or on for a chat (`chats.web_search`,
-    null for the default), and Settings → Tools → Web search sets the default; ⌘K has "Turn web
-    search off for this chat". A new chat's toggle goes with it when it's created.
+  - **On by default, the model decides** when a question needs it. ⌘K's "Turn web search off for
+    this chat" turns it off or on for a chat (`chats.web_search`, null for the default), and
+    Settings → Tools → Web search sets the default. A new chat's choice goes with it when it's
+    created.
+  - **The composer shows a globe only when it's off** for the chat: struck through, beside
+    Thinking, and a click turns search back on (Liam's list). It was there on every chat, where
+    the provider has search, to turn it off; Liam asked whether it was needed at all, as search
+    is on by default and seldom turned off, and it said nothing until you pointed at it. Off by
+    default in Settings, no chat shows it: that was your choice everywhere.
   - **Shown as it happens:** each search is a quiet row, "Searched: otter facts", that opens to the
     results' titles; the pages the provider drew on are listed at the end of the reply as
     "Sources:", one chip per site with how many of its pages ("nodejs.org · 9"), opening its first

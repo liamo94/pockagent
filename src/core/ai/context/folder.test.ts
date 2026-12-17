@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { FolderEntry } from '@shared/folders'
-import { folderFileStamp, folderTree, readFolderFile, walkFolder } from './folder'
+import { folderFileStamp, folderOutline, folderTree, OUTLINE_LINES, readFolderFile, walkFolder } from './folder'
 
 let root: string
 let outside: string
@@ -186,5 +186,22 @@ describe('folderFileStamp', () => {
     expect(await folderFileStamp(root, 'gone.ts')).toBeNull()
     expect(await folderFileStamp(root, 'src')).toBeNull()
     expect(await folderFileStamp(root, '../x')).toBeNull()
+  })
+})
+
+describe('folderOutline (Liam’s list)', () => {
+  it('lists a linked folder’s files for the system prompt, and nothing for one that’s gone', async () => {
+    await files({ 'README.md': 'hello', 'src/a.ts': 'a', 'node_modules/x/index.js': 'x' })
+    expect(await folderOutline(root)).toBe(folderTree((await walkFolder(root)).entries, { maxLines: OUTLINE_LINES }))
+    expect(await folderOutline(root)).toContain('src/')
+    expect(await folderOutline(join(outside, 'gone'))).toBeNull()
+    expect(await folderOutline(join(root, 'README.md'))).toBeNull()
+  })
+
+  it('keeps a big folder to OUTLINE_LINES', async () => {
+    const many: Record<string, string> = {}
+    for (let i = 0; i < 30; i++) for (let j = 0; j < 10; j++) many[`d${i}/f${j}.ts`] = ''
+    await files(many)
+    expect((await folderOutline(root))!.split('\n').length).toBeLessThanOrEqual(OUTLINE_LINES + 1)
   })
 })

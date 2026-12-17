@@ -195,15 +195,30 @@ function TemporaryChip() {
 
 /**
  * The folder the chat is linked to (8.1), its working folder, by name. Clicking it opens Link
- * folder… in ⌘K to change or unlink it. A folder since moved or deleted says so.
+ * folder… in ⌘K to change or unlink it. A folder since moved or deleted says so. A new chat
+ * without one offers it, "Folder" (Liam's list), so you can say what it's about before you send.
  */
 function FolderChip() {
   const folder = useStore(currentFolder)
   const home = useStore((s) => s.home)
+  const isNew = useStore((s) => !s.currentChatId)
   // A folder in a project shows the project's name (8.6).
   const project = useStore((s) => projectOf(folder, s.projects))
   const missing = useMissingFolder(folder)
-  if (!folder) return null
+  if (!folder) {
+    if (!isNew) return null
+    return (
+      <button
+        type="button"
+        aria-label="Link a folder"
+        title="Link a folder this chat is about: the model gets its name and the names of its files"
+        onClick={() => runCommand('link-folder')}
+        className="ml-2 flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-2xs text-muted-foreground [app-region:no-drag] hover:bg-muted active:bg-pressed hover:text-foreground"
+      >
+        <FolderIcon className="size-3 shrink-0" /> Folder
+      </button>
+    )
+  }
   const path = shortPath(folder, home)
   const where = project ? `Project ${project.name}, in ${path}` : path
   return (

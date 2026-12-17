@@ -1,0 +1,140 @@
+{
+  "label": "Liam's UI changes review",
+  "date": "17 Dec 2026",
+  "blind": [
+    {
+      "page": "Chat in the small window",
+      "professional": 7,
+      "easy": 8,
+      "accessible": 7,
+      "cool": 8,
+      "below9": [
+        "The struck-through globe doesn't read as off. The strike is a 1px line (`h-px` in ModelPicker.tsx WebToggle) that merges with the globe's own meridians, so at 14px it looks like a plain globe (light-small--chat-web-search-off-tooltip, dark-small--chat-web-search-off-tooltip). Use a knocked-out slash (a 1.5px line with a background-coloured halo, as SF Symbols' *.slash icons do), or a 'globe off' glyph.",
+        "The globe vanishes as soon as you click it, because it only shows while search is off. The control disappears under the pointer, with nothing to say search is back on and no way to turn it off again from the composer (only ⌘K). Give it a short-lived confirmation (a pill: 'Web search on for this chat'), or keep the globe visible until the chat's next message.",
+        "Wide tables still break URLs mid-word ('https://exa / mple.com/d / ocs/models') and squeeze a column to one word per line (light-small--chat-tables). Let the table scroll sideways, or truncate link text with the full URL on hover.",
+        "In dark, the fade above the composer is more opaque than the composer's own strip, so a hard horizontal line runs across the chat at the top of the came-from chip (dark-small--chat-tooltip-attach, dark-small--chat-web-search-off-tooltip, dark-small--toast-description). Measured: alpha 0.99 in the fade against 0.94 below. End the fade at the strip's colour and opacity.",
+        "A stopped tool still shows two statuses ('Didn't run' on the card and 'Stopped' at the end of the action row) and two retries ('Try again' and Regenerate) (light-small--chat-tool). Keep one status and one retry.",
+        "The 429 error is red from edge to edge: red text, red border, red tint and a red Retry (dark-small--chat-error). Make the box neutral and keep red for the icon, as the new error toast does.",
+        "The action row (Copy ▾, Regenerate, Paste ▾, ⋯) sits at full weight under every reply, and the came-from chip sits over the last reply's row so it shows faded behind the chip (light-small--chat-web-search-off-tooltip). Show the row on hover or on the last reply only, or leave room for the chip.",
+        "TitleTips shows only for the pointer. Keyboard focus on an icon button (the globe, Attach, the header's icons) shows nothing, though the Radix tooltips elsewhere in the app do show on focus (TitleTips.tsx: 'It isn't shown on keyboard focus'). Show the bubble on :focus-visible as well, after the same delay."
+      ]
+    },
+    {
+      "page": "Chat in the expanded window, with the sidebar",
+      "professional": 7,
+      "easy": 8,
+      "accessible": 7,
+      "cool": 8,
+      "below9": [
+        "Tables and code blocks still break out of the reading column: the table starts at x≈537 while its heading 'A table', the prose and the action row start at x≈780, so a reply has two left edges (dark-expanded--sidebar-search, light-expanded--sidebar-row-menu, dark-expanded--chat-code). This was the top reason last round. Keep blocks in the column, or widen the column for everything.",
+        "Archive and ⋯ are 18px targets (`size-4.5` in Sidebar.tsx), below the 24px minimum in WCAG 2.2, and they sit 4px apart. In dark, their hover fill is `bg-background`, a near-black square cut into the grey row (dark-expanded--sidebar-archive-tooltip, dark-expanded--chat-code). In light it's a white square (light-expanded--chat-streaming). Use 24px buttons and hover with `bg-pressed`, as other icon buttons do.",
+        "The Archive tooltip covers the time of the row above ('4m' under 'Archive' in dark-expanded--sidebar-archive-tooltip and light-expanded--sidebar-row-menu), and it stays up while ⋯'s menu is open, so two popovers overlap (light-expanded--sidebar-row-menu). Put it on the left (`side=\"left\"`), and close it when the menu opens.",
+        "The open chat isn't scrolled into view: 'Fix the date parser' is open but sits half under the Settings bar, with its second line cut (dark-expanded--chat-code). Every expanded shot also ends on a row sliced by the footer. Scroll the open row into view, and fade the list's bottom edge.",
+        "With one model, the second line says 'Mock' on every row (all *-expanded--*), so it adds height without telling rows apart. Show the model only where it differs from your default, or dim it further so the tags carry the line.",
+        "In Compact, rows with a tag lose their time and show a pill in its place, so the right-hand column switches between times and pills (dark-expanded--sidebar-compact). Keep the time in a fixed column and put the tag before it, or give tagged rows a dot only.",
+        "Expanded shows two New chat buttons, the header's pencil and the sidebar's '+ New', a few hundred pixels apart (light-expanded--new-chat-came-from). Hide the header's one while the sidebar is showing.",
+        "'+ New' has `aria-label=\"New chat (⌘N)\"`, so VoiceOver reads the parenthesised shortcut as part of the name. Name it 'New chat' and put the keys in `aria-keyshortcuts`. The sidebar-new-tooltip shots don't show its tooltip at all; the pointer is on the header's pencil (light-expanded--sidebar-new-tooltip, dark-expanded--sidebar-new-tooltip). Re-take them.",
+        "After ⋯'s menu closes, its red focus ring stays on the row (light-expanded--sidebar-new-tooltip), which looks like an error next to the otherwise grey selection. Return focus to the row's title button, or show the ring only for keyboard use."
+      ]
+    },
+    {
+      "page": "⌘K and its pages",
+      "professional": 8,
+      "easy": 8,
+      "accessible": 7,
+      "cool": 8,
+      "below9": [
+        "↩ does two things on one page. On a Recent row it links the folder (footer 'Link ↩'). On a browsed row it opens the folder (footer 'Open ↩ · Link ⌘↩'), and Recent rows have no chevron, so you can't tell they can't be opened (light-small--link-folder-open against light-small--link-folder-typed). Make ↩ open everywhere and ⌘↩ link everywhere, with a chevron on Recent rows too, or say so in the Recent heading.",
+        "As it opens in the small window, the browser isn't visible. Five 42px Recent rows fill the list, the '~/' group starts below them, and 'Link this folder: ~' is cut in half by the footer (light-small--link-folder-open, dark-expanded--link-folder-open). Make the Recent rows one compact line each, or put the current folder's rows first in the small window.",
+        "Location changes aren't announced. ↩ into a folder and ⌫ up a level replace the whole list, but nothing tells VoiceOver where you now are (folder-page.tsx has no live region). Announce 'Documents, 14 folders' politely on each move.",
+        "Group headings are raw paths and generic words: '~/', '~/Documents/' and 'Folder' above 'Choose in Finder…' (light-small--link-folder-typed, light-small--link-folder-inside). Head the browse group 'In Documents' and fold Choose in Finder… into a footer action, so the page reads as one browser.",
+        "The preview pane lists only folders, all with the same folder icon, including 'Mangle.app', and at a tighter row height than the list beside it (dark-expanded--link-folder-inside, light-expanded--link-folder-typed). Show files greyed under the folders, as Finder's next column does, give bundles their own icon, and use the list's spacing.",
+        "The field still shows the search magnifier while it holds a path (all *-link-folder-*). Use a folder icon in path mode, so it's clear you're typing a location.",
+        "Left over from last round: ⌘K opens on 'Provider: Mock'; the preview pane holds one line ('No shortcut…') in a mostly empty half (light-expanded--palette); matches are bold in titles but pink in snippets (dark-small--palette-search); the last row is cut through the middle; and model rows mix a green 'Your plan', a red check and ⌘↩ (light-small--palette-models)."
+      ]
+    },
+    {
+      "page": "Dialogs and toasts",
+      "professional": 8,
+      "easy": 8,
+      "accessible": 7,
+      "cool": 8,
+      "below9": [
+        "Toast text doesn't follow Text size. Sonner fixes its toast at 13px, and the action is hard-coded `font-size: 13px` (styles.css). At 110% the reply text grew but 'Text size 110%' in the pill didn't (light-small--toast-plain, dark-small--toast-plain). Set the toast's font size and the action's from `--text-sm`.",
+        "The description toast is a four-line, window-wide rounded block rather than a pill. In the small window it covers the scroll-to-bottom button and leaves a sliver of it showing at its right edge (light-small--toast-description, dark-small--toast-description). Cut it to one line ('84% of your $10 limit used this month · Open usage') and put the explanation in Usage, or hide ↓ while a toast shows.",
+        "The light pill's edge is about 1.1:1, and Increase Contrast doesn't raise it: `--toast-border` isn't in the `prefers-contrast: more` block, though every other border is (styles.css). Add it there, at 3:1.",
+        "The error toast doesn't say what to do next: 'Couldn't copy: the clipboard is busy.' (light-small--toast-error, dark-expanded--toast-error). Add 'Try again' as the pill's action, which the rubric's 'errors say what to do next' asks for.",
+        "The spending-limit warning icon is the text colour, while the error's is red, so a warning looks like plain information (light-small--toast-description). Use amber for warnings.",
+        "In the small window the pill sits 8 to 10px above the composer or the came-from chip (light-small--toast-archive, light-small--toast-error). Give it 16px.",
+        "Nothing shows that the pill's Undo can be reached from the keyboard: Sonner's ⌥T isn't shown, and ⌘Z doesn't undo an archive (light-expanded--toast-undo). Show '⌘Z' beside Undo and make it work while the pill is up.",
+        "The System prompt dialog still opens with the global setting ('You have no custom instructions, so this chat sends none'), not with what this field does for this chat (light-small--dialog-system-prompt, dark-expanded--dialog-system-prompt)."
+      ]
+    }
+  ],
+  "claude": [
+    {
+      "page": "Chat in the small window",
+      "professional": 8,
+      "easy": 8,
+      "accessible": 7,
+      "cool": 8,
+      "below9": [
+        "A toast lands right beside the round jump-to-latest button above the composer (light-small--toast-plain): two floating things touching, over the reply's text.",
+        "The header is crowded in the small window: title, '2K tokens', and five icons; the title truncates ('Trip to Lisbon in s…').",
+        "Two floating surfaces disagree: tooltips are dark in light mode (inverse), toasts are white pills. Pick one family.",
+        "Web search's globe only shows when it's off, so a new user can't find the switch except through ⌘K.",
+        "Tooltips (TitleTips) show on hover only, not on keyboard focus, so Tab users get no names for the icons."
+      ]
+    },
+    {
+      "page": "Chat in the expanded window, with the sidebar",
+      "professional": 8,
+      "easy": 8,
+      "accessible": 7,
+      "cool": 8,
+      "below9": [
+        "Every row's second line repeats the model ('Mock', in real use 'Sonnet 5.5' on nearly all): noise that says little when most chats share a model.",
+        "Two New-chat buttons in view: the sidebar's '+ New' and the header's pen icon.",
+        "Tag colours come from a hash, so 'travel' (purple) and 'work' (pink) are close; colour alone doesn't tell them apart (the name does).",
+        "Pointing at a row swaps the time for Archive and ⋯, so the time can't be read while hovering.",
+        "Tooltips don't show on keyboard focus (Archive's does, as a Radix tooltip; title tooltips don't)."
+      ]
+    },
+    {
+      "page": "⌘K and its pages",
+      "professional": 8,
+      "easy": 8,
+      "accessible": 7,
+      "cool": 8,
+      "below9": [
+        "Link folder…'s group heading repeats the path already in the box ('~/Documents/' twice).",
+        "Inside a folder, ↩ on the first row links it ('Link this folder') rather than opening the highlighted folder, unlike T3 Code where ↩ always opens and ⌘↩ adds; easy to link by accident.",
+        "In the small window, Recent pushes the folder list below the fold: '~/' and its folders start under five recents.",
+        "The footer doesn't say ⌫ goes up; nothing on screen teaches it.",
+        "The preview lists node_modules and build folders, which the rest of the app treats as ignored."
+      ]
+    },
+    {
+      "page": "Dialogs and toasts",
+      "professional": 8,
+      "easy": 8,
+      "accessible": 7,
+      "cool": 8,
+      "below9": [
+        "The white pill's edge in light mode is about 1.1:1 against the page (shadow only).",
+        "A toast with a description in the small window becomes a wide card, not a pill (dark-small--toast-description).",
+        "Plain toasts have no icon (the closing review asked for one); only errors and warnings do.",
+        "Toasts float over the reply's text and the jump button rather than in clear space."
+      ]
+    }
+  ],
+  "againstDocs": [
+    "DECISIONS → Appearance settings says 'Every type token in styles.css is times --text-scale, so all text grows'. Toasts stay at Sonner's fixed 13px, and the pill's action is hard-coded `font-size: 13px` (styles.css, about line 522), so toasts don't grow with Text size.",
+    "DECISIONS → Increase Contrast (12.11) gives 'borders and fields you can see … in every theme', but `--toast-border` isn't overridden under `prefers-contrast: more`. The light pill keeps its 1.1:1 edge, which 'Toasts are small pills' already calls out.",
+    "DECISIONS → 'Link folder… is a folder browser' says '↩ goes into one, ⌘↩ links it'. Recent rows link on ↩ (`onSelect={… link(path)}` in folder-page.tsx) and can't be opened, so ↩ means Link or Open depending on the row's group.",
+    "DECISIONS → 'Toasts are small pills' says 34px for a line and that two lines keep the rounded ends. The spending-limit toast runs to four lines at the full 440px and reads as a rounded card, not a pill (*-toast-description).",
+    "App convention: Radix tooltips show on keyboard focus, but TitleTips (now 237 `title`s) doesn't. DECISIONS records this, but the result is that the same kind of icon button shows a tooltip on focus in one place and not in another.",
+    "App convention: icon buttons hover with `bg-muted`/`bg-pressed`. The sidebar's Archive and ⋯ hover with `bg-background`, which is darker than the row in dark mode and whiter than it in light (Sidebar.tsx).",
+    "DECISIONS → 'A livelier sidebar' says 'The header's New chat stays, for the small window, which has no sidebar', but it also shows in the expanded window beside the sidebar's '+ New', so expanded has two."
+  ]
+}

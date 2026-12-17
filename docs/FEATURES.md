@@ -233,6 +233,17 @@ code (closing fences, ↩ and Tab inside a code block).
   and New at the top, in the shown project when it shows one.
 - **The last message under a chat's title** (Liam's list, an option he saw and passed over). The
   sidebar's second line could show it, as Messages does, if the chat list carried a preview.
+- **Link folder… browses** (shipped, Liam's list). Folders listed from `~/` or beside the chat's
+  folder: ↩ goes in, ⌘↩ links, ⌫ goes up; five recent folders first, without worktrees; what's
+  inside shows beside it in the expanded window.
+- **A folder for a new chat** (shipped, Liam's list). A "Folder" chip in a new chat's header links
+  one, and the model is told its name, where it is and its files near the top, so it knows what
+  the chat is about.
+- **Web search's globe only when it's off** (shipped, Liam's list). The composer shows a
+  struck-through globe in a chat where you turned search off (⌘K), and clicking it turns it back
+  on; with search on, as it is by default, there's no globe.
+- **Tooltips everywhere** (shipped, Liam's list). Pointing at any icon or chip that explains
+  itself shows it in the app's own tooltip, half a second in; macOS's own rarely showed.
 - **Tag pills in ⌘K** (Liam's list). ⌘K's chat lists still show "#tax" in grey; give them the
   sidebar's pills.
 - **Replies across sleep** (shipped, 12.26). A reply running when the Mac sleeps stops cleanly and

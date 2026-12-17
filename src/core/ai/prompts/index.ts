@@ -8,6 +8,7 @@ import carryOn from './carry-on.md?raw'
 import describeImage from './describe-image.md?raw'
 import explain from './explain.md?raw'
 import fixGrammar from './fix-grammar.md?raw'
+import folder from './folder.md?raw'
 import memory from './memory.md?raw'
 import needsHarness from './needs-harness.md?raw'
 import noTools from './no-tools.md?raw'
@@ -58,6 +59,8 @@ export const PROMPTS = {
   pinned: pinned.trim(),
   /** Goes above a project's instructions, notes and agent files, in the system prompt (8.6). */
   project: project.trim(),
+  /** Goes above the chat's folder, its name, place and files near its top, in the system prompt (Liam's list). */
+  folder: folder.trim(),
   /**
    * Starts the system prompt while a chat has no tools, so the model doesn't offer to run things or
    * write tool calls as text. First, because it never changes, so the prompt cache keeps working.
