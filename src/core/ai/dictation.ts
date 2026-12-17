@@ -1,6 +1,7 @@
 import type { TranscriptionModelV4 } from '@ai-sdk/provider'
 import { experimental_streamTranscribe as streamTranscribe } from 'ai'
 import type { ModelPrice, ModelRef } from '@shared/types'
+import { failed, SCRIBE_LIVE_PRICE } from './transcription-services'
 import type { LogUsage } from './usage-meter'
 
 /**
@@ -49,9 +50,19 @@ export function listen(recogniser: LiveRecogniser, onHeard: (heard: Heard) => vo
   done.catch(() => {})
   return {
     rate: recogniser.rate,
-    hear: (pcm) => feed?.enqueue(pcm),
+    hear: (pcm) => {
+      try {
+        feed?.enqueue(pcm)
+      } catch {
+        // The recogniser failed and stopped reading: the window learns why when it stops.
+      }
+    },
     stop: () => {
-      feed?.close()
+      try {
+        feed?.close()
+      } catch {
+        // Already closed by a recogniser that failed: `done` says why.
+      }
       return done
     },
     cancel: () => {
@@ -138,9 +149,8 @@ export interface Socket {
   addEventListener(type: 'close' | 'error', listener: () => void): void
 }
 
-/** ElevenLabs' realtime Scribe, and its price by the minute ($0.22 an hour, against batch's $0.20). */
+/** ElevenLabs' realtime Scribe. Its price is SCRIBE_LIVE_PRICE, beside its batch one. */
 export const SCRIBE_LIVE_MODEL = 'scribe_v2_realtime'
-export const SCRIBE_LIVE_PRICE: ModelPrice = { input: 0, output: 0, audioMinute: 0.22 / 60 }
 
 /** What ElevenLabs sends when it gives up: each has an `error`, and ends the transcription. */
 const SCRIBE_ERRORS = new Set([
@@ -159,8 +169,16 @@ const SCRIBE_ERRORS = new Set([
   'transcriber_error',
 ])
 
-/** How long to wait for the last words to settle once you stop, before taking what's shown. */
+/**
+ * Once you stop, at most this long for the last words to settle; then what's shown stands. Counted
+ * from the stop, so a connection that never comes up can't keep you waiting.
+ */
 const SETTLE_MS = 3_000
+/**
+ * After you stop, how long a settled run waits for another: one settled by a pause can arrive
+ * before the one the last `commit` asked for, with words still to come (Review).
+ */
+const AFTER_COMMIT_MS = 400
 
 /**
  * ElevenLabs' live transcription (Scribe v2 Realtime) over its WebSocket:
@@ -171,8 +189,10 @@ const SETTLE_MS = 3_000
  * as you go rather than only at the end. On stop, a last `commit` settles what's left.
  *
  * The key goes in a header, which a standard WebSocket can't send, so it buys a single-use token
- * first (good for one connection, for 15 minutes) and connects with that. Logged by the minute of
- * sound sent.
+ * first (good for one connection, for 15 minutes) and connects with that. The sound is read from the
+ * start, held until the session starts, so a stop is seen even before ElevenLabs answers. Once you've
+ * stopped, what's shown stands: a late error or a slow answer doesn't take it away. Logged by the
+ * minute of sound sent.
  */
 export function elevenLabsRecogniser(
   key: string,
@@ -189,35 +209,53 @@ export function elevenLabsRecogniser(
   const rate = 16_000
   const fetch = options.fetch ?? globalThis.fetch
   const connect = options.connect ?? ((url) => new WebSocket(url) as unknown as Socket)
+  const address = (token: string): string => {
+    const url = new URL('wss://api.elevenlabs.io/v1/speech-to-text/realtime')
+    url.searchParams.set('model_id', SCRIBE_LIVE_MODEL)
+    url.searchParams.set('audio_format', `pcm_${rate}`)
+    url.searchParams.set('commit_strategy', 'vad')
+    // ISO 639-1, the first part of the Mac's identifier.
+    if (options.language) url.searchParams.set('language_code', options.language.split(/[_-]/)[0]!.toLowerCase())
+    url.searchParams.set('token', token)
+    return url.toString()
+  }
   return {
     rate,
     async run(audio, onHeard, signal) {
-      const token = await scribeToken(key, fetch, signal)
-      const url = new URL('wss://api.elevenlabs.io/v1/speech-to-text/realtime')
-      url.searchParams.set('model_id', SCRIBE_LIVE_MODEL)
-      url.searchParams.set('audio_format', `pcm_${rate}`)
-      url.searchParams.set('commit_strategy', 'vad')
-      // ISO 639-1, the first part of the Mac's identifier.
-      if (options.language) url.searchParams.set('language_code', options.language.split(/[_-]/)[0]!.toLowerCase())
-      url.searchParams.set('token', token)
-      let bytes = 0
+      let socket: Socket | undefined
+      let sent = 0
       let said = ''
       let tentative = ''
-      const socket = connect(url.toString())
       try {
         await new Promise<void>((resolve, reject) => {
-          let stopping = false
-          let settle: ReturnType<typeof setTimeout> | undefined
+          /** The session has started: sound can go. */
+          let started = false
+          /** You've stopped: no more sound. */
+          let stopped = false
+          let over = false
+          let deadline: ReturnType<typeof setTimeout> | undefined
+          let afterCommit: ReturnType<typeof setTimeout> | undefined
+          const held: Uint8Array[] = []
+          const end = () => {
+            over = true
+            clearTimeout(deadline)
+            clearTimeout(afterCommit)
+          }
           const finish = () => {
-            clearTimeout(settle)
+            if (over) return
+            end()
             resolve()
           }
           const fail = (error: Error) => {
-            clearTimeout(settle)
+            if (over) return
+            // Once you've stopped, keep what's shown, unless it was cancelled or never started.
+            if (stopped && started && error.name !== 'AbortError') return finish()
+            end()
             reject(error)
           }
-          signal.addEventListener('abort', () => fail(new DOMException('Stopped', 'AbortError')), { once: true })
-          const send = (pcm: Uint8Array, commit = false) =>
+          const send = (pcm: Uint8Array, commit = false) => {
+            if (over || !socket) return
+            sent += pcm.byteLength
             socket.send(
               JSON.stringify({
                 message_type: 'input_audio_chunk',
@@ -226,54 +264,82 @@ export function elevenLabsRecogniser(
                 sample_rate: rate,
               }),
             )
-          const pump = async () => {
-            for await (const pcm of audio as unknown as AsyncIterable<Uint8Array>) {
-              if (signal.aborted) return
-              bytes += pcm.byteLength
-              send(pcm)
-            }
-            stopping = true
-            // Nothing left unsettled: done. Otherwise settle it, and take what's shown if that's slow.
-            if (!tentative.trim()) return finish()
-            send(new Uint8Array(), true)
-            settle = setTimeout(finish, SETTLE_MS)
           }
-          socket.addEventListener('message', ({ data }) => {
-            let message: { message_type?: string; text?: string; error?: string }
-            try {
-              message = JSON.parse(String(data))
-            } catch {
-              return
+          const settleRest = () => send(new Uint8Array(), true)
+          const stop = () => {
+            stopped = true
+            deadline = setTimeout(
+              () => (started ? finish() : fail(new Error('ElevenLabs didn’t answer in time. Try again.'))),
+              SETTLE_MS,
+            )
+            if (started) settleRest()
+          }
+          const abort = () => fail(new DOMException('Stopped', 'AbortError'))
+          if (signal.aborted) return abort()
+          signal.addEventListener('abort', abort, { once: true })
+          void (async () => {
+            for await (const pcm of audio as unknown as AsyncIterable<Uint8Array>) {
+              // Failed: nothing more goes to a closed connection.
+              if (over) return
+              if (started) send(pcm)
+              else held.push(pcm)
             }
-            const type = message.message_type ?? ''
-            if (type === 'session_started') pump().catch(fail)
-            else if (type === 'partial_transcript') {
-              tentative = latinStops(message.text ?? '')
-              onHeard({ said, tentative })
-            } else if (type === 'committed_transcript') {
-              said = join(said, latinStops(message.text ?? ''))
-              tentative = ''
-              onHeard({ said, tentative })
-              if (stopping) finish()
-            } else if (type === 'insufficient_audio_activity') {
-              // Silence: nothing to settle.
-              if (stopping) finish()
-            } else if (SCRIBE_ERRORS.has(type)) fail(scribeError(type, message.error))
-          })
-          socket.addEventListener('error', () => fail(new Error('Couldn’t reach ElevenLabs to transcribe.')))
-          socket.addEventListener('close', () =>
-            stopping ? finish() : fail(new Error('ElevenLabs closed the connection before you stopped.')),
-          )
+            stop()
+          })().catch(fail)
+          const listen = (to: Socket) => {
+            to.addEventListener('message', ({ data }) => {
+              let message: { message_type?: string; text?: string; error?: string }
+              try {
+                message = JSON.parse(String(data))
+              } catch {
+                return
+              }
+              const type = message.message_type ?? ''
+              if (type === 'session_started') {
+                started = true
+                for (const pcm of held.splice(0)) send(pcm)
+                if (stopped) settleRest()
+              } else if (type === 'partial_transcript') {
+                tentative = latinStops(message.text ?? '')
+                // More words after you stopped: wait for them to settle too.
+                if (tentative) clearTimeout(afterCommit)
+                onHeard({ said, tentative })
+              } else if (type === 'committed_transcript') {
+                said = join(said, latinStops(message.text ?? ''))
+                tentative = ''
+                onHeard({ said, tentative })
+                if (stopped) {
+                  clearTimeout(afterCommit)
+                  afterCommit = setTimeout(finish, AFTER_COMMIT_MS)
+                }
+              } else if (type === 'insufficient_audio_activity') {
+                // Silence: nothing to settle.
+                if (stopped) finish()
+              } else if (SCRIBE_ERRORS.has(type)) fail(scribeError(type, message.error))
+            })
+            to.addEventListener('error', () => fail(new Error('Couldn’t reach ElevenLabs to transcribe.')))
+            to.addEventListener('close', () =>
+              stopped ? finish() : fail(new Error('ElevenLabs closed the connection before you stopped.')),
+            )
+          }
+          scribeToken(key, fetch, signal)
+            .then((token) => {
+              // Cancelled, failed or out of time while it was bought: no connection.
+              if (over) return
+              socket = connect(address(token))
+              listen(socket)
+            })
+            .catch(fail)
         })
       } finally {
-        socket.close(1000)
-        if (bytes > 0)
+        socket?.close(1000)
+        if (sent > 0)
           log({
             at: (options.now ?? Date.now)(),
             chatId: options.chatId ?? '',
             kind: 'transcription',
             model: { providerId: 'elevenlabs', modelId: SCRIBE_LIVE_MODEL },
-            usage: { inputTokens: 0, outputTokens: 0, audioSeconds: secondsOf(bytes, rate), price: SCRIBE_LIVE_PRICE },
+            usage: { inputTokens: 0, outputTokens: 0, audioSeconds: secondsOf(sent, rate), price: SCRIBE_LIVE_PRICE },
           })
       }
       return join(said, tentative)
@@ -281,13 +347,18 @@ export function elevenLabsRecogniser(
   }
 }
 
+/** Full-width punctuation, and its English form. */
+const FULL_WIDTH: Record<string, string> = { '。': '.', '，': ',', '？': '?', '！': '!', '：': ':', '；': ';' }
+
 /**
- * Scribe, guessing the language, can end an English sentence with Chinese and Japanese's full stop
- * (。): its tokens are shared across languages, so a stop is a stop to it. Tried live, every settled
- * run ended so. Only in text with no Chinese or Japanese in it, where it can't be meant.
+ * Scribe, guessing the language, can punctuate English as Chinese and Japanese do (。，？！): its
+ * tokens are shared across languages, so a stop is a stop to it. Tried live, every settled run
+ * ended in 。. Only in text with no Chinese or Japanese in it, where they can't be meant.
  */
 export const latinStops = (text: string): string =>
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text) ? text : text.replace(/。\s?/g, '. ').trimEnd()
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text)
+    ? text
+    : text.replace(/([。，？！：；])\s?/g, (_, mark: string) => `${FULL_WIDTH[mark]} `).trimEnd()
 
 /** A single-use token for one realtime connection, bought with the key. */
 async function scribeToken(key: string, fetch: typeof globalThis.fetch, signal: AbortSignal): Promise<string> {
@@ -296,8 +367,7 @@ async function scribeToken(key: string, fetch: typeof globalThis.fetch, signal: 
     headers: { 'xi-api-key': key },
     signal,
   })
-  if (response.status === 401 || response.status === 403) throw scribeError('auth_error')
-  if (!response.ok) throw new Error(`ElevenLabs couldn’t start transcribing (${response.status}).`)
+  if (!response.ok) throw await failed('ElevenLabs', response)
   const { token } = (await response.json()) as { token?: string }
   if (!token) throw new Error('ElevenLabs couldn’t start transcribing.')
   return token

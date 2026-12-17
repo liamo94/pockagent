@@ -54,7 +54,7 @@ const result = (modelId: string, text: string, language?: string, seconds?: numb
 })
 
 /** The service's own words when it says no, else its status. */
-async function failed(name: string, response: Response): Promise<Error> {
+export async function failed(name: string, response: Response): Promise<Error> {
   const body = await response.text().catch(() => '')
   let said: string
   try {
@@ -169,6 +169,9 @@ export function deepgramTranscription(key: string, fetch: Fetch = globalThis.fet
     },
   }
 }
+
+/** ElevenLabs' realtime Scribe (core/ai/dictation.ts), by the minute: $0.22 an hour. */
+export const SCRIBE_LIVE_PRICE: ModelPrice = { input: 0, output: 0, audioMinute: 0.22 / 60 }
 
 /** By the minute of audio, as each service says (12.25). Your own server is free. */
 const PRICES: Record<Exclude<AudioService, 'custom'>, ModelPrice> = {

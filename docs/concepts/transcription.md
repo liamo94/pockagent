@@ -156,7 +156,9 @@ the two apart, what's `said` and the `tentative` rest.
   whole of the words since the last settled run, not a delta, so each one replaces the tentative
   rest; a `committed_transcript` settles them. With **voice activity detection**
   (`commit_strategy=vad`) it settles a run each time you pause, so words firm up as you go; when
-  you stop, a last `commit` settles what's left. Its key goes in a header, which a standard
+  you stop, a last `commit` settles what's left. A settle from a pause can cross with that one, so
+  it waits a moment after each for more; and once you've stopped, a late error keeps what's on
+  screen rather than throwing it away. Its key goes in a header, which a standard
   WebSocket can't send (only a Node library like `ws` can), so pockagent buys a **single-use
   token** with the key first and connects with that: good for one connection, the way a browser
   app would do it. $0.22 an hour, against $0.20 for the same Scribe on a recording.

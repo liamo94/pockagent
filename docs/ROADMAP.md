@@ -198,6 +198,11 @@ or alongside a phase that changes the same screen.
     selected message…" covers the message's own buttons, but not a table's (Copy and Paste as
     CSV or for a spreadsheet, in `Markdown.tsx`), an image's Save image (`ReplyImage.tsx`) or an
     attachment's Describe (`AttachmentChip.tsx`). Add them there, one group per table or image.
+  - **Live dictation that fails while you speak** (from the review of ElevenLabs live). OpenAI's
+    and ElevenLabs' live words say a refused key, an empty account or a dropped connection only
+    when you stop (`stopListening` rejects), and nothing was recorded to fall back on. Send the
+    error to the window as it happens (a `heard` event with an error), and keep the sound so the
+    recording can go to the usual transcriber instead.
   - **A new chat's audio on the key picked for it** (from 8.16a). Audio attached before a new
     chat's first message is transcribed with the default model's key (`transcribe` gets `''` for
     its chat), not the one you picked for the draft. Pass the draft's model with it.
