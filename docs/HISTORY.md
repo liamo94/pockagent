@@ -942,3 +942,11 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **The third round of the blind review:** small chat 8 · 8 · 7 · 8, expanded 7 · 8 · 7 · 8, ⌘K
   8 · 8 · 8 · 8, toasts and dialogs 8 · 8 · 8 · 8 (`docs/scorecard/liams-ui-3.json`): up from 7 on
   small chat's Professional and from 7 on ⌘K's and toasts' Accessible; none at 9 yet. #323
+- **After the third round:** a solid 2px focus ring everywhere, a chat column that doesn't shift with
+  its scrollbar, the open chat apart from a hovered row, grey checks, a preview for Link this
+  folder, no jump button beside a toast, a grey diagram error, icon-only table buttons, and a
+  System prompt Save that waits for a change. #324
+- **The fourth round of the blind review:** every page 8 · 8 · 8 · 8 (`docs/scorecard/liams-ui-4.json`),
+  up from 7 on both chats' Accessible and the expanded chat's Professional; the reviewer gave ⌘K's
+  Cool a 9, Claude an 8. None at 9 on every criterion yet; what would take them there is in the
+  round's file. #324

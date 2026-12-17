@@ -197,13 +197,14 @@ function ChatRow({
       className={cn(
         // A tint of the text colour, not --muted: the sidebar is itself a tint of the page, and
         // --muted on it was 242 against 241 in light (the blind review).
-        'group flex cursor-default flex-col gap-0.5 rounded-lg px-2 py-1.5 hover:bg-foreground/5 active:bg-foreground/10 compact:rounded-md compact:py-0.5',
+        'group flex cursor-default flex-col gap-0.5 rounded-lg px-2 py-1.5 hover:bg-foreground/4 active:bg-foreground/8 compact:rounded-md compact:py-0.5',
         // The row shows the focus of the title's button, which opens it from the keyboard (12.32).
-        'has-[[data-open-chat]:focus-visible]:outline-3 has-[[data-open-chat]:focus-visible]:outline-ring/50',
+        'has-[[data-open-chat]:focus-visible]:outline-2 has-[[data-open-chat]:focus-visible]:outline-ring',
         // The open chat: grey like any selection, its title in medium. Its red bar (12.27) went with
         // two-line rows, where it read as a stray edge (Liam).
-        current && 'bg-foreground/8 hover:bg-foreground/8',
-        picked && 'bg-foreground/8 hover:bg-foreground/10',
+        // Three times a hovered row's tint, so the open chat isn't mistaken for the one you point at.
+        current && 'bg-foreground/12 hover:bg-foreground/12',
+        picked && 'bg-foreground/12 hover:bg-foreground/14',
       )}
     >
       {/* Spaced by margins, not a gap, so Archive and ⋯ take no room at all until they show. */}
@@ -1052,7 +1053,8 @@ function NewChatButton({ filter }: { filter: ChatFilter | null }) {
           New
         </button>
       </TooltipTrigger>
-      <TooltipContent>
+      {/* Below, so it doesn't cover the chat's title in the header above. */}
+      <TooltipContent side="bottom">
         {name}
         {project ? '' : hint}
       </TooltipContent>

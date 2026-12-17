@@ -1812,6 +1812,29 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - Left as they are: ⌘K's top level opens on Provider (its order also drives the command tests),
     "Your plan" stays green (Review 2: cheap as good), and the newest reply's labelled row
     (12.23; older replies' rows already show on hover).
+- **After the review's third round** (Liam: "make these fixed and run a fourth"):
+  - **The keyboard's focus ring is solid:** 2px of the brand's red, 1px outside the control, in
+    the global rule, shadcn's buttons and switches, chips and sidebar rows. It was 3px at 50%,
+    about 2:1 against the page, short of WCAG's 3:1 for a focus indicator; solid it's about 4.6:1
+    in light and 5:1 in dark.
+  - **The chat's column doesn't move** as a chat grows long enough to scroll: the message list
+    keeps the scrollbar's room either way (`scrollbar-gutter: stable`), where it shifted 8px.
+  - **The open chat stands apart from a hovered row:** 12% of the text colour against 4%, so
+    it's more than the weight of its title that tells them apart.
+  - **A current choice's check is in the text colour,** not red, in ⌘K's lists and the model menu,
+    as 12.27 has what's selected in grey; red stays for the brand and errors.
+  - **Link this folder's preview says what linking does,** rather than listing the folders
+    beside it again. New's tooltip opens below it, not over the chat's title.
+  - **The jump-to-latest button hides while a toast shows,** so the two don't sit side by side
+    above the composer.
+  - **A diagram that can't be drawn says so in grey, with a red icon,** as an error card does.
+  - **A table's own Copy and Paste are icons,** so under a reply's last table they aren't a second
+    "Copy ⌄ Paste ⌄" row above the reply's.
+  - **The System prompt dialog's Save waits for a change** and says ⌘↩ on hover; with no custom
+    instructions it says "Nothing is sent now. What you write here goes to this chat only."
+  - Left as they are: plain toasts have no icon (an icon says a status: warning, error); the
+    header's pin stays red while the window is pinned (a state worth seeing); ⌘K's preview for a
+    command is its shortcut and the words that find it.
 - **Messages fade into the composer with a mask** (the blind review). A layer of the background
   drawn over the list's end doubled up with the window's own see-through background, so in dark
   mode a darker band ended in a hard line at the composer. The scroller's own mask

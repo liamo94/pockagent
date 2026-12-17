@@ -1,0 +1,122 @@
+{
+  "label": "Liam's UI changes, round 4",
+  "date": "17 Dec 2026",
+  "blind": [
+    {
+      "page": "Chat in the small window",
+      "professional": 8,
+      "easy": 8,
+      "accessible": 8,
+      "cool": 8,
+      "below9": [
+        "The title truncates long before the header buttons: 'Compound interest f…' ends at about x=400 with roughly 150px free (dark-small--chat-maths). On hover the cost label shows and the title shrinks further ('Trip to Lisbon in s… 2K tokens', light-small--toast-plain). The cause is ChatCost in Header.tsx, which is opacity-0 but still takes up its width. Take it out of the layout when hidden (absolute position, or width 0 until hover), so the title gets the whole row and doesn't reflow on hover.",
+        "The 'came from' chip looks assembled from parts. A bordered pill ('Ghostty  Tell the model  +') has a loose × floating outside it (light-small--new-chat-came-from, dark-small--toast-description). 'Tell the model +' doesn't say what happens: is it attaching something, or sending a line? Put the dismiss × inside the pill's right end and use a verb label like 'Tell the model you're in Ghostty', or show what gets attached in the tooltip.",
+        "Three floating layers pile up above the composer: the toast pill, then the came-from chip, then the composer (light-small--toast-description, dark-small--toast-error). In the 580pt window that takes about 140px of the reading area. Hide the chip while a toast shows, as the jump-to-latest button already hides, or put the toast over the chip's row.",
+        "A wide table still squeezes its prose column to one or two words per line: 'Long / documents, / hard / problems, / planning / several / steps / ahead' fills seven lines while the Docs column is cut off at 'https://examp' (light-small--chat-tables, dark-small--chat-tables). Give text columns a min-width of about 12–14em, so the table scrolls sideways sooner rather than stacking words.",
+        "The error card's copy and its button use different words: 'Wait a moment and retry.' sits beside a 'Try again' button (light-small--chat-error). Say 'Wait a moment, then try again.', or drop the second sentence, since the button already says it. The '⋯' beside Try again has no label you can see, so what's in it is a guess.",
+        "The row's token count shows on some replies and not others: '8K tokens' in light-small--chat-code but not in dark-small--chat-code, which is the same state, and '1K tokens' in light-small--chat-tables but not in dark-small--chat-tables. If it depends on hover, make it consistent: always on the newest reply, or only on hover everywhere.",
+        "Under every reply there's a scrollbar thumb stub, cut by the fade mask, at the right edge just above the composer (light-small--chat-code, dark-small--chat-code, at about x=870, y=940). It reads as a stray mark. Let the scrollbar's track stop above the mask, or fade the thumb with the content."
+      ]
+    },
+    {
+      "page": "Chat in the expanded window, with the sidebar",
+      "professional": 8,
+      "easy": 8,
+      "accessible": 8,
+      "cool": 8,
+      "below9": [
+        "In a 980pt window a wide table still hides a whole column. 'Docs' shows as 'Doc' and the links as 'http' behind a dark fade, while 'Good at' wraps to five lines and about 280px of empty margin sits either side of the reading column (dark-expanded--chat-tables). Keeping tables in the reading column is the documented choice, but then give the prose column a min-width so wrapping doesn't eat the room, or put an 'Expand table' control on a table that overflows, as diagrams have one to enlarge.",
+        "A running chat's status disappears under the pointer. While a row is hovered, Archive and ⋯ take the place of the time, and the spinner and status dot that sit beside the time go with it (dark-expanded--chat-streaming: the open, streaming 'slow' row shows no sign that it's running). Keep the status dot visible to the left of Archive/⋯, or put it before the title.",
+        "In a new chat the sidebar looks like a chat is open. With no chat selected, the hovered 'Quarterly report summary' row has a solid tint and active icons, so it reads as the selected chat (light-expanded--chat-empty; compare dark-expanded--new-chat-came-from, where nothing is hovered). This is partly the test's pointer, but hover at 4% beside the open chat at 12% still makes them look alike at a glance (dark-expanded--chat-code: rows sampled at 28 and 45). Add a non-colour cue to the open chat, such as a 2px leading bar or a bold title, which is in place already but light.",
+        "Archive's tooltip covers the row's own title: 'Links for the readi|Archive|' (dark-expanded--sidebar-archive-tooltip). It looks like the title is clipped. Put it above the row's end (the row above is less important than the one you're on), or end the title with an ellipsis before the tooltip's edge.",
+        "New's tooltip, 'New chat (⌘N)', runs past the sidebar's divider into the chat pane (light-expanded--sidebar-new-tooltip). It also writes the shortcut in brackets, where ⌘K and the footer use keycaps. Align it to the button's right edge inside the sidebar, and draw the shortcut as a keycap, as Linear and Raycast do.",
+        "The row menu's 'Continue on…' icon (↗) is visibly smaller and thinner than the pencil, tag, pin and archive icons next to it (light-expanded--sidebar-row-menu). Use a 16px icon from the same set, such as ArrowUpRight at the same size, or a device or handoff icon."
+      ]
+    },
+    {
+      "page": "⌘K and its pages",
+      "professional": 8,
+      "easy": 8,
+      "accessible": 8,
+      "cool": 9,
+      "below9": [
+        "The palette's height jumps from page to page: about 385pt for commands (light-small--palette), 260pt for models (dark-small--palette-models) and 200pt once Link folder is filtered to 'Doc' (dark-small--link-folder-typed). The footer bounces up and down as you type. Raycast keeps one height. Fix the list area's height and leave empty space below short results.",
+        "In the expanded window, half of ⌘K's top level is an almost empty preview. For a command it says only 'No shortcut: set one in Settings → Shortcuts.' (dark-expanded--palette). Either hide the preview for plain commands and widen the list, or make it earn its space: what the command does, its current value (Provider: Mock → the providers), and the shortcut.",
+        "The model rows show globe and wrench icons, but the preview beside them lists only Thinks, Sees images and Reads PDFs, so nothing explains the icons (light-expanded--palette-models, dark-small--palette-models). Add 'Searches the web' and 'Uses tools' facts to ModelPreview (palette/preview.tsx), and give the icons titles.",
+        "⌘K's first, highlighted row is 'Provider: Mock' (light-small--palette), so ↩ straight after ⌘K changes the provider, the least frequent of these actions. This is documented as deliberate, but it costs Easy. Rank New chat, or recent and frequent commands, first.",
+        "On the models page the selected row shows '⌘↩' inline, which repeats the footer's 'Actions ⌘↩' (dark-small--palette-models). Show the hint in one place.",
+        "Link folder's preview uses jargon: 'It becomes the chat's folder: @ paths and ! commands start here…' (light-expanded--link-folder-inside). Say 'Files you mention with @ and commands you run with ! start here'. 'Link this folder: ~' is also terse for the home folder (light-small--link-folder-open). Say 'Link your home folder'."
+      ]
+    },
+    {
+      "page": "Dialogs and toasts",
+      "professional": 8,
+      "easy": 8,
+      "accessible": 8,
+      "cool": 8,
+      "below9": [
+        "The disabled Save is a solid mid-grey slab with white text in light, and a light-grey slab in dark (light-small--dialog-system-prompt, dark-expanded--dialog-system-prompt). It's the heaviest thing in the dialog, and it reads as a pressed or odd-coloured button rather than an unavailable one. Use the primary button at about 40–50% opacity, as macOS and Linear do. Its title 'Save (⌘↩)' sits on a disabled button, which gets no pointer events, so the hint never shows until there's a change. Put ⌘↩ in the button as a small keycap.",
+        "The dialog's empty-state copy is ambiguous: 'Nothing is sent now. What you write here goes to this chat only.' (light-small--dialog-system-prompt). 'Nothing is sent now' can read as 'saving won't send anything'. Say 'This chat has no system prompt yet. What you write here applies to this chat only.'",
+        "The dialog is the stock shadcn layout: a title with a × far from it, body text in muted grey and a plain textarea. Nothing ties it to the app's look the way the toast pill and ⌘K do (both dialog shots). Use ⌘K's surface, radius and footer pattern (keycaps for Save ⌘↩ and Cancel esc), so dialogs feel part of the same family.",
+        "In light, the toast pill's edge is about 1.1:1 against the page, which the docs already admit, so the white pill over a white composer relies on its shadow alone (light-small--toast-plain, light-expanded--toast-undo). In Increase Contrast that rises to 45%, but the default doesn't meet the 3:1 non-text contrast the docs hold controls to. Use rgb(0 0 0 / 0.2) or so by default; the pill shape still keeps it light.",
+        "The apostrophes are mixed: the dialog says 'chat's' with a straight quote, while toasts and cards say 'Couldn’t' and 'Didn’t run' with curly ones (light-small--dialog-system-prompt next to dark-small--toast-error). Use ’ throughout the UI strings (SystemPromptDialog.tsx, palette/preview.tsx)."
+      ]
+    }
+  ],
+  "claude": [
+    {
+      "page": "Chat in the small window",
+      "professional": 8,
+      "easy": 8,
+      "accessible": 8,
+      "cool": 8,
+      "below9": [
+        "A wide table still narrows its text column to a word a line before it scrolls (light-small--chat-tables).",
+        "The header crowds in the small window: title, '2K tokens' and five icons.",
+        "The newest reply's labelled action row is the heaviest thing under a short reply."
+      ]
+    },
+    {
+      "page": "Chat in the expanded window, with the sidebar",
+      "professional": 8,
+      "easy": 8,
+      "accessible": 8,
+      "cool": 8,
+      "below9": [
+        "A wide table now scrolls inside the 30rem column beside empty space.",
+        "Sidebar rows are one or two lines, so the list's rhythm is uneven.",
+        "The header keeps the pin in red while pinned, the only red in the chrome."
+      ]
+    },
+    {
+      "page": "⌘K and its pages",
+      "professional": 8,
+      "easy": 8,
+      "accessible": 8,
+      "cool": 8,
+      "below9": [
+        "The top level opens on 'Provider: Mock' rather than what you'd reach for most.",
+        "The preview for a command is a few lines in a wide pane.",
+        "Model rows carry a green 'Your plan', a globe, a wrench, the check and ⌘↩ at once."
+      ]
+    },
+    {
+      "page": "Dialogs and toasts",
+      "professional": 9,
+      "easy": 9,
+      "accessible": 8,
+      "cool": 8,
+      "below9": [
+        "The light pill's edge is 1.1:1 without Increase Contrast; only its shadow sets it apart.",
+        "Plain toasts have no icon, so their kind isn't shown at a glance.",
+        "Tooltips have no arrow."
+      ]
+    }
+  ],
+  "againstDocs": [
+    "'Black and red' says red is for the brand, send, focus and errors (removing included), and that fields and the composer focus in grey because red on those read as an error. Yet the came-from chip and the link-offer chip turn their border red on hover (`hover:border-brand` in CameFromChip.tsx and Composer.tsx), and their generic app or globe icon is red (`text-brand`) in every look (light-small--new-chat-came-from). That's red for neither brand nor error, so make it the text colour.",
+    "'A diagram that can't be drawn says so in grey, with a red icon, as an error card does', but broken maths still shows its source in red text (`errorColor: 'var(--destructive)'` in Markdown.tsx; light-expanded--chat-maths, dark-small--chat-maths: '\\frac{1}{' in red). Use muted text with an icon or a dashed underline, to match.",
+    "'The jump-to-latest button hides while a toast shows, so the two don't sit side by side above the composer.' The came-from chip doesn't, though, so a toast and the chip still stack above the composer (light-small--toast-description, light-expanded--toast-undo). It's the same crowding the decision set out to avoid.",
+    "The palette preview's 'No shortcut: set one in Settings → Shortcuts.' is listed under 'Left as they are', but on the expanded ⌘K top level it fills the whole right half (dark-expanded--palette). Polish checkpoints ask that nothing look put together from parts."
+  ]
+}

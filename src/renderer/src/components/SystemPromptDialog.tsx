@@ -63,7 +63,7 @@ function Editor({ close }: { close: () => void }) {
             ? 'This chat has its own, in place of your custom instructions.'
             : custom
               ? 'It starts as your custom instructions; changing it here changes this chat only.'
-              : 'Empty for now: write one for this chat only.'}
+              : 'Nothing is sent now. What you write here goes to this chat only.'}
         </DialogDescription>
       </DialogHeader>
       <Textarea
@@ -95,7 +95,10 @@ function Editor({ close }: { close: () => void }) {
         <Button variant="outline" onClick={close}>
           Cancel
         </Button>
-        <Button onClick={submit}>Save</Button>
+        {/* Nothing to save until it changes; ⌘↩ saves from the box. */}
+        <Button onClick={submit} disabled={text === (own ?? custom)} title="Save (⌘↩)">
+          Save
+        </Button>
       </DialogFooter>
     </>
   )

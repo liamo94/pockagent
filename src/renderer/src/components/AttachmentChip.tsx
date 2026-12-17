@@ -199,7 +199,7 @@ export function AttachmentChip({
               type="button"
               aria-label={`${actions?.openLabel}: ${name}`}
               title={`${actions?.openLabel}: ${name}`}
-              className="absolute inset-0 rounded-lg focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+              className="absolute inset-0 rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             />
           )}
           <Icon className="relative size-4 shrink-0 text-muted-foreground" />
