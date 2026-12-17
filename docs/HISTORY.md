@@ -904,4 +904,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **A drag only brings back a window you clicked away from:** after Esc, ⌘W, the shortcut or ×,
   dragging out of Finder no longer opens pockagent. #311
 - **A livelier sidebar:** a filled search box with `/` and ⌥⌘F, tags as pills in their own colour,
-  how long ago on each row, the open chat in bold, icons in the ⋯ menu. #PR
+  how long ago on each row, the open chat in bold, icons in the ⋯ menu. #312
