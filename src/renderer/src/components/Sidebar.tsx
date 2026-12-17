@@ -181,9 +181,9 @@ function ChatRow({
         'group flex cursor-default flex-col gap-0.5 rounded-lg px-2 py-1.5 hover:bg-muted active:bg-pressed compact:rounded-md compact:py-0.5',
         // The row shows the focus of the title's button, which opens it from the keyboard (12.32).
         'has-[[data-open-chat]:focus-visible]:outline-3 has-[[data-open-chat]:focus-visible]:outline-ring/50',
-        // The open chat: grey like any selection, with a thin red bar for the brand (12.27).
-        current &&
-          'relative bg-accent text-accent-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-brand hover:bg-accent',
+        // The open chat: grey like any selection, its title in medium. Its red bar (12.27) went with
+        // two-line rows, where it read as a stray edge (Liam).
+        current && 'bg-accent text-accent-foreground hover:bg-accent',
         picked && 'bg-accent hover:bg-pressed',
       )}
     >

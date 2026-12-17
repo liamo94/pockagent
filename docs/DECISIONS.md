@@ -1771,6 +1771,10 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     a little longer than the others' 500, so moving down the list doesn't flash it (Liam).
   - **Titles in regular weight,** only the open chat's in medium, so it stands out; section
     headings are semibold.
+  - **No red bar on the open chat** (Liam: "looks a little odd"). On a two-line row with rounded
+    corners it ran down the row's very edge, outside the corners, like a stray outline. Shorter
+    or inset bars sat against the title, and a red dot read as unread; the grey and the medium
+    title are enough, as in T3 Code and Finder. Red is left for unread and Delete.
   - **The ⋯ menu has icons,** and a line above Delete. Delete has no keys unless you give it some
     (⌘⌫ from an empty composer deleted chats), so the menu shows them only then.
 - **Clicking an attachment opens the original,** in the composer, on a sent message and in a saved
@@ -4047,8 +4051,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **Switches that are on** are the primary buttons' black in light and white in dark
     (`--switch-on`, with a dark knob in dark). Mangle keeps its teal.
   - **What's selected is grey,** between hovering and pressing, in the text colour: the open chat,
-    ⌘K's row, a menu's highlighted item, chats picked with ⌘-click. The open chat keeps a thin red
-    bar on its left edge, for the brand.
+    ⌘K's row, a menu's highlighted item, chats picked with ⌘-click. The open chat kept a thin red
+    bar on its left edge, for the brand, until the sidebar's rows became two lines (Liam's list).
   - **Edges of 3:1:** fields, outlined buttons and the composer have a border of 45% black in light
     and 40% white in dark (`--input`), 3.3 to 3.8:1 against cards, the page and menus. Cards and
     dividers keep their quiet line. Focused, a field's border is the text colour at 80%, firmer than
