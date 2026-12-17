@@ -977,6 +977,11 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     area, since that would swallow the double-click that renames the chat, so it moves the window
     itself once the pointer has gone a few points (`useTitleDrag`): main follows the cursor from
     where it was then. Before, dragging from the title did nothing.
+  - **With the sidebar showing, the bar splits at its edge** (Liam): ‹ › sit over the sidebar,
+    whose colour and line run up to the window's top, and the chat's title, Folder, Temporary
+    and buttons start over the chat. Across the whole width, the title and chips sat above "All
+    chats" and New and read as the chat list's. The small window, or ⌘\ hiding the sidebar,
+    keeps the one bar.
   - Esc, or clicking into another app, hides it and hands focus back to the app you were in.
     Hiding hands focus back only when the window had it (`ChatWindow.hide`), so a pinned window
     that hides while you work in another app, like an answer fading, leaves you where you are.

@@ -950,3 +950,5 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   up from 7 on both chats' Accessible and the expanded chat's Professional; the reviewer gave ⌘K's
   Cool a 9, Claude an 8. None at 9 on every criterion yet; what would take them there is in the
   round's file. #324
+- **The expanded bar splits at the sidebar:** ‹ › over the sidebar, the chat's title and its
+  Folder and Temporary chips over the chat, so they read as the chat's. #PR
