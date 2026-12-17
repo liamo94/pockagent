@@ -545,3 +545,15 @@ describe('what you send while it works', () => {
     expect((await result.usage).inputTokens).toBe(30)
   })
 })
+
+describe('Claude Code’s own / commands', () => {
+  it('keeps a command at the start of the message, the undo note going with the instructions', () => {
+    const prompt = [
+      { role: 'system' as const, content: 'SYS' },
+      { role: 'user' as const, content: [{ type: 'text' as const, text: '/code-review src' }] },
+    ]
+    const input = toWorkInput(prompt, true, '(You were undone.)')
+    expect(input.content).toEqual([{ type: 'text', text: '/code-review src' }])
+    expect(input.system).toBe('SYS\n\n(You were undone.)')
+  })
+})

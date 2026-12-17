@@ -19,6 +19,7 @@ import { SignedOut, type SigningIn } from '../../models/definition'
 import { claudeAnswers, isQuestionTool } from '@shared/questions'
 import { claudeTrusts, folderInstructions } from '../trust'
 import { editableIn, type HarnessWeb, type HarnessWork } from '../work'
+import type { HarnessCommand } from '@shared/types'
 import { ClaudeCodeModel, SHOW_THINKING, THINKING_OFF, thinkingOf, type RunClaude } from './model'
 
 /** How to reach Claude Code: saved in state.json once you connect. */
@@ -417,6 +418,85 @@ export async function listModels(connection: Pick<ClaudeCodeConnection, 'path' |
         about: m.description,
         billing: 'plan',
         capabilities: thinkingOf(m),
+      }))
+  } finally {
+    abortController.abort()
+    session.close()
+  }
+}
+
+/**
+ * Claude Code's built-in commands that work its terminal (its settings, its screen, its own session's
+ * bookkeeping) rather than ask the model something: through the SDK they'd do nothing you could see,
+ * or something pockagent does its own way (compacting, the model, MCP servers, usage).
+ */
+const TERMINAL_ONLY = [
+  'agents',
+  'auto-mode-setup',
+  'autocompact',
+  'clear',
+  'color',
+  'compact',
+  'config',
+  'context',
+  'doctor',
+  'effort',
+  'fast',
+  'focus',
+  'goal',
+  'insights',
+  'list-agents',
+  'loop',
+  'mcp',
+  'model',
+  'output-style',
+  'recap',
+  'reload-plugins',
+  'reload-skills',
+  'rename',
+  'usage',
+  'workflow-launch-exec',
+]
+
+/**
+ * Claude Code's own `/` commands for working in `folder` (its built-in ones, like /compact and /review,
+ * and yours and the folder's from their `commands` folders), from Claude Code itself. Starts `claude`
+ * there without sending anything, set up as working there would be.
+ */
+export async function listCommands(
+  connection: Pick<ClaudeCodeConnection, 'path' | 'folder'>,
+  folder: string,
+  trustFrom = folder,
+): Promise<HarnessCommand[]> {
+  const abortController = new AbortController()
+  const waitForever: AsyncIterable<SDKUserMessage> = {
+    [Symbol.asyncIterator]: () => ({
+      next: () =>
+        new Promise((resolve) =>
+          abortController.signal.addEventListener('abort', () => resolve({ done: true, value: undefined })),
+        ),
+    }),
+  }
+  const trusted = claudeTrusts(join(connection.folder ?? homedir(), '.claude.json'), trustFrom)
+  const session = query({
+    prompt: waitForever,
+    options: {
+      ...chatOptions(connection),
+      cwd: folder,
+      settingSources: trusted ? ['user', 'project', 'local'] : ['user'],
+      skills: 'all',
+      env: { ...claudeEnv(connection.path, connection.folder), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' },
+      abortController,
+    },
+  })
+  try {
+    const all = await session.supportedCommands()
+    return all
+      .filter((c) => !c.name.startsWith('_') && !(c.builtin && TERMINAL_ONLY.includes(c.name)))
+      .map((c) => ({
+        name: c.name,
+        description: c.description,
+        ...(c.argumentHint && { argumentHint: c.argumentHint }),
       }))
   } finally {
     abortController.abort()

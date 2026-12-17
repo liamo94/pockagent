@@ -489,8 +489,12 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **The whole reply's diff, with comments** (shipped, December 17). Review on the Changed row: every
   file's changes in one view, numbered, where + on a line adds a comment, and the comments go into
   your message saying where each is (`src/a.ts:12`).
-- **Their own / commands** (planned). Claude Code's commands, yours and the folder's and its own
-  `/compact`, `/review` and `/init`, in the / menu when it works in a folder.
+- **Claude Code's own / commands** (shipped, December 17). In a chat Claude Code works in, the /
+  menu adds its commands for the folder, as Claude Code lists them: built-in prompts such as
+  `/init`, `/code-review` and `/security-review`, and yours and the folder's. They go as typed, and
+  Claude Code runs them.
+  _Idea: a slash command is a saved prompt the harness expands before the model sees it; the model
+  only ever reads the expanded text._
 - **Clear old snapshots** (from 9.16; after 30 days shipped in Review 3 of Phase 9). Snapshots older
   than 30 days are cleared as new ones are taken. Still to do: remove a chat's when it's erased.
 - **Notice when a chat needs a harness** (shipped, 9.17). Ask a chat model to change files in the

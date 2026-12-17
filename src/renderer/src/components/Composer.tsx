@@ -52,7 +52,7 @@ import { pdfPageLimit, pdfsGoing } from '@shared/pdf'
 import { pluginCommands, slashItems, slashQuery, type SlashCommand, type SlashItem } from '@shared/slash-commands'
 import { searchOver } from '@shared/retrieval'
 import { composerCount, estimateDraft } from '@shared/token-estimate'
-import type { ChatLink, PdfInfo } from '@shared/types'
+import type { ChatLink, HarnessCommand, PdfInfo } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -266,7 +266,10 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     }
   }, [folder])
   const query = slashQuery(text)
-  const slashMenu = query !== null && !slashClosed ? slashItems(prompts, query, slashSkills, commands) : []
+  // Claude Code's own commands (/init, /code-review, yours and the folder's), while it works in the folder.
+  const harnessCommands = useHarnessCommands(folder, query !== null)
+  const slashMenu =
+    query !== null && !slashClosed ? slashItems(prompts, query, slashSkills, commands, harnessCommands) : []
   const slashPicked = slashMenu[Math.min(slashIndex, slashMenu.length - 1)]
   // Where the caret is, for the `@` menu (MentionMenu.tsx).
   const [caret, setCaret] = useState<number | null>(null)
@@ -659,6 +662,11 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     // A plugin's command (9.9): it waits for what you type after it, then goes as its prompt.
     if (item.kind === 'command') {
       setText(`/${item.command.slash} `)
+      return
+    }
+    // Claude Code's own: it goes as typed, with what you add after it, and Claude Code runs it.
+    if (item.kind === 'harness') {
+      setText(`/${item.command.name} `)
       return
     }
     // A skill joins the message as a chip, so the model gets its instructions with it (9.8).
@@ -1164,7 +1172,12 @@ const slashOptionId = (item: SlashItem): string =>
       ? `slash-skill-${item.skill.id.replace(/[^\w-]/g, '-')}`
       : item.kind === 'command'
         ? `slash-command-${item.command.slash.replace(/[^\w-]/g, '-')}`
-        : `slash-${item.id}`
+        : item.kind === 'harness'
+          ? `slash-harness-${item.command.name.replace(/[^\w-]/g, '-')}`
+          : `slash-${item.id}`
+
+/** An argument hint of up to 24 characters, cut with an ellipsis after. */
+const shortHint = (hint: string): string => (hint.length > 24 ? `${hint.slice(0, 23)}…` : hint)
 
 /** The `/` menu above the composer. The text box keeps the keyboard; a click picks without taking it. */
 function SlashMenu({
@@ -1208,11 +1221,13 @@ function SlashMenu({
         >
           <span className="shrink-0 font-medium">
             /{item.kind === 'builtin' ? item.id : item.kind === 'command' ? item.command.slash : item.name}
-            {item.kind === 'command' && item.command.argumentHint && (
-              <span className="font-normal text-muted-foreground"> {item.command.argumentHint}</span>
+            {(item.kind === 'command' || item.kind === 'harness') && item.command.argumentHint && (
+              // A long hint (Claude Code's /code-review has a whole usage line) would push the rest out.
+              <span className="font-normal text-muted-foreground"> {shortHint(item.command.argumentHint)}</span>
             )}
           </span>
           {item.kind === 'skill' && <span className="shrink-0 text-2xs text-brand">Skill</span>}
+          {item.kind === 'harness' && <span className="shrink-0 text-2xs text-brand">Claude Code</span>}
           {item.kind === 'command' && <span className="shrink-0 text-2xs text-brand">{item.command.plugin}</span>}
           <span className="truncate text-xs text-muted-foreground">{item.title}</span>
         </div>
@@ -1295,6 +1310,33 @@ function ReplaceBar() {
  * the model makes another call after, which a message from you can join. Not Claude Code's own
  * tools (9.12): it runs its loop itself, so a message waits for its reply to end.
  */
+/**
+ * Claude Code's own `/` commands for the chat's folder, once the menu first opens, while Claude Code
+ * works there (the hammer on). Empty for any other model, or before it's asked.
+ */
+function useHarnessCommands(folder: string | null, asked: boolean): HarnessCommand[] {
+  const chat = useCurrentChat()
+  const model = useCurrentModel()
+  const draftOn = useStore((s) => s.draftWorksInFolder)
+  const on = chat ? chat.worksInFolder : draftOn
+  const [list, setList] = useState<{ key: string; commands: HarnessCommand[] } | null>(null)
+  const key =
+    model && folder && on && providerKind(model.providerId) === 'claude-code' ? `${model.providerId}\n${folder}` : null
+  useEffect(() => {
+    if (!asked || !key || list?.key === key) return
+    let current = true
+    api.chats
+      .harnessCommands(model!, folder!)
+      .then((commands) => current && setList({ key, commands }))
+      .catch(() => {})
+    return () => {
+      current = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked, key])
+  return key && list?.key === key ? list.commands : []
+}
+
 function useBetweenSteps(chatId: string | null): boolean {
   // Claude Code or Codex at work in the folder takes a message any time, into its running task.
   const chat = useCurrentChat()

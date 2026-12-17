@@ -42,3 +42,16 @@ describe('slashItems', () => {
     expect(slashItems(prompts, 'zzz')).toEqual([])
   })
 })
+
+describe('Claude Code’s own commands in the menu', () => {
+  it('lists them after the rest, leaving one a plugin of ours has the name of', () => {
+    const plugin = { name: 'init', description: 'Ours', body: 'x', slash: 'init', plugin: 'mine' }
+    const harness = [
+      { name: 'init', description: 'Write a CLAUDE.md' },
+      { name: 'code-review', description: 'Review the code', argumentHint: '[files]' },
+    ]
+    const items = slashItems([], 'code', [], [plugin], harness)
+    expect(items.map((i) => [i.kind, i.name])).toEqual([['harness', 'code-review']])
+    expect(slashItems([], 'init', [], [plugin], harness).map((i) => i.kind)).toEqual(['command'])
+  })
+})

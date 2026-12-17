@@ -62,6 +62,7 @@ import type {
   UndoPlan,
   HarnessMode,
   RepoState,
+  HarnessCommand,
 } from './types'
 import type { FileStamp, FolderListing } from './folders'
 import type { PreviewKind } from './html-preview'
@@ -130,6 +131,11 @@ export interface PockagentApi {
      * worktree it had: refused while that has changes not committed, unless `force`.
      */
     setOwnWorktree(chatId: string, on: boolean, force?: boolean): Promise<void>
+    /**
+     * Claude Code's own `/` commands for working in `folder` with `model` (its built-in prompts like
+     * /init and /code-review, and yours and the folder's); none for another provider.
+     */
+    harnessCommands(model: ModelRef, folder: string): Promise<HarnessCommand[]>
     /** The Claude Code model a chat would continue in (9.17), or null when it isn't connected. */
     harnessModel(): Promise<Pick<ModelInfo, 'providerId' | 'modelId' | 'name'> | null>
     /** Moves the chat to Claude Code working in its folder and sends your last message again (9.17). */
@@ -950,6 +956,7 @@ export const API_METHODS = {
     setWorksInFolder: true,
     setHarnessMode: true,
     setOwnWorktree: true,
+    harnessCommands: true,
     harnessModel: true,
     continueInClaudeCode: true,
     setMcpOff: true,

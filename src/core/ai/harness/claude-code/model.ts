@@ -141,7 +141,13 @@ export function toWorkInput(
   const turns = prompt.filter((m) => m.role === 'user' || m.role === 'assistant')
   const last = turns.at(-1)
   if ((resuming || turns.length === 1) && last?.role === 'user') {
-    return { system, content: joinText([...(note ? [text(note)] : []), ...toBlocks(last.content)]) }
+    const blocks = toBlocks(last.content)
+    // A `/command` runs only as the message's start, so the note goes with the instructions then.
+    const first = blocks[0]
+    if (note && first?.type === 'text' && first.text.startsWith('/')) {
+      return { system: [system, note].filter(Boolean).join('\n\n'), content: joinText(blocks) }
+    }
+    return { system, content: joinText([...(note ? [text(note)] : []), ...blocks]) }
   }
   // A new session reads the chat, with its replies saying what it changed: the note goes above it.
   const transcript = toClaudeInput(prompt)

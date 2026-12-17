@@ -2189,6 +2189,22 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
       commits, to merge. Its session goes too, and the next reply starts one in the folder. A
       worktree that can't be made (the folder left git) leaves the chat in the folder, its switch
       off. Forks don't share it.
+  - **Claude Code's own / commands** (same review). In a chat whose Claude Code works in its folder (the
+    hammer on), the / menu adds Claude Code's commands for that folder, marked "Claude Code",
+    after pockagent's own. They come from Claude Code (the SDK's `supportedCommands`, started in the
+    folder as working there would be, `listCommands` in `claude-code/cli.ts`), kept five minutes per
+    login and folder, since listing starts `claude` (about a second). Picking one types `/name `, and
+    the message goes as typed: Claude Code expands it (seen in the harness check: `/greet Liam` from
+    a `greet.md` reached the model as "Say hello to Liam.").
+    - **Left out:** its built-ins that work its terminal rather than ask the model (`TERMINAL_ONLY`:
+      `/compact`, `/model`, `/config`, `/clear`, `/mcp`, `/usage`…), which through the SDK show
+      nothing or do what pockagent does its own way, and hidden ones (`__…`). `/review` is
+      `/code-review` in Claude Code 2.1.311. A plugin command of pockagent's with the same name wins,
+      as before.
+    - **Where it works:** as the start of what Claude Code is sent, so a first message or one
+      carrying on its session. After an Undo, the note that says so goes with the instructions
+      rather than before the command. A new session from an edited chat sends a transcript, where a
+      command is only text (ROADMAP). Codex's aren't offered: its app-server doesn't list them.
   - **Review, with comments on lines** (same review). Review on the Changed row reads each file's diff
     (pockagent's own, from its snapshots) into one view, numbered as the files have them
     (`shared/review-comments.ts`): the new file's line for an added or unchanged line, the old one's

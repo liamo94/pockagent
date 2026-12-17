@@ -999,3 +999,8 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   view with line numbers; + on a line adds a comment, and "Add 2 comments to your message" puts them
   in the composer, each with where it is (`src/a.ts:12`, or a removed line) and the line itself.
   The Changed row's buttons fit on one line in the small window (Review, Commit, Undo).
+- **Claude Code's own / commands:** in a chat Claude Code works in, the / menu lists its commands for
+  the folder, from Claude Code itself (`supportedCommands`): its built-in prompts (`/init`,
+  `/code-review`, `/security-review`…) and yours and the folder's, marked Claude Code. Its terminal's
+  own (`/compact`, `/model`, `/config`…) are left out. They go as typed and Claude Code runs them.
+  **Working in a folder done**; what's left of it is on ROADMAP.

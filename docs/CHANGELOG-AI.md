@@ -4,6 +4,14 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-17: Claude Code's / commands through the SDK
+
+`Query.supportedCommands()` (Agent SDK 0.3.317) lists a session's commands with `builtin` marking
+Claude Code's own. With Claude Code 2.1.311, a fresh config lists 43, among them skills it bundles
+(`code-review`, `simplify`, `verify`, `debug`…) and terminal ones (`clear`, `config`, `model`…).
+There's no `/review` any more: it's `/code-review`. A user message whose text starts with `/name`
+runs the command unless `client_composed` is set.
+
 ## 2026-12-17: plan mode through the SDK
 
 Agent SDK 0.3.317 with Claude Code 2.1.311, `permissionMode: 'plan'` and a `canUseTool`: an edit tool

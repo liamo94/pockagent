@@ -77,6 +77,10 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
   command; one that chains others, or runs one through `env`, `xargs`, `timeout` or a shell, only as
   written) or Deny with a reason, which Claude Code hands its model. After a page or an MCP result
   it asks again, as for outside text (9.19).
+- **Its own / commands.** Claude Code's commands (built-in prompts like `/code-review`, and yours)
+  are prompts it expands before its model sees them. Sent as the start of a message, it runs them;
+  pockagent lists them in the / menu from the SDK (`supportedCommands`). Inside a transcript, a
+  command is just text, since only what's typed as a message is expanded.
 - **A mode for each chat.** The chip by the hammer picks Ask, Edits, Plan or Full access for one
   chat, over Settings' Edits below. Plan is the interesting one: the same model, told it's planning
   and with its write tools refused, so it reads and proposes before anything changes. Claude Code's

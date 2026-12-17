@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { streamText } from 'ai'
 import { SignedOut } from '../../models/definition'
-import { claudeCodeModel, findClaude, listModels, OUTLIVES_REPLY, readAccount } from '../claude-code/cli'
+import { claudeCodeModel, findClaude, listCommands, listModels, OUTLIVES_REPLY, readAccount } from '../claude-code/cli'
 import { anthropicText, anthropicToolCall, isMessages } from './anthropic'
 import { fakeServer, type FakeServer, type NoNetwork, type Sent } from './fake-servers'
 import { hostsOf, isolate, scratch, steering, workIn, working } from './setup'
@@ -252,6 +252,29 @@ describe.skipIf(!path)('Claude Code', () => {
       ['Write', 'full'],
     ])
     expect(existsSync(join(work, 'ran.txt'))).toBe(true)
+  })
+
+  it('lists its own / commands, and runs one sent as typed', async () => {
+    const work = scratch('claude-commands')
+    mkdirSync(join(folder, 'commands'), { recursive: true })
+    writeFileSync(join(folder, 'commands', 'greet.md'), '---\ndescription: Say hello\n---\nSay hello to $ARGUMENTS.')
+    try {
+      const commands = await listCommands({ path: path!, folder }, work)
+      console.log(`Its / commands: ${commands.map((c) => c.name).join(', ')}`)
+      expect(commands.map((c) => c.name)).toEqual(expect.arrayContaining(['greet', 'init', 'code-review']))
+      // Its terminal's own (settings, screen, compacting) aren't offered.
+      expect(commands.map((c) => c.name)).not.toContain('compact')
+      const api = await serve([anthropicText('Hello, Liam.')])
+      const result = streamText({
+        model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), workIn(work, [])),
+        system: 'You are the harness check.',
+        prompt: '/greet Liam',
+      })
+      expect(await result.text).toBe('Hello, Liam.')
+      expect(JSON.stringify(body(api.sent.filter(isMessages).at(-1)!).messages)).toContain('Say hello to Liam.')
+    } finally {
+      rmSync(join(folder, 'commands'), { recursive: true, force: true })
+    }
   })
 
   it('lets edits go as Edits says, but asks about its own settings and commands', async () => {
