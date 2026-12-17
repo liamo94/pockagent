@@ -934,4 +934,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   8 · 8 · 7 · 8, toasts 8 · 8 · 7 · 8 (`docs/scorecard/liams-ui-2.json`). Fixed after it: tighter
   Link folder… rows and no packages, a visible sidebar hover, rows described to VoiceOver, kept
   descriptions under tooltips, focus after the globe, six-second toasts, room above the fade, Try
-  again everywhere. What's left at 7 is from Phase 12. #PR
+  again everywhere. Most of what still keeps them below 9 is from Phase 12. #PR
