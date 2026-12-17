@@ -1013,4 +1013,8 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   instead of quietly working in the folder. Commit takes files with a space in their name, and
   asks for a message only when there's something to commit. A `/command` runs in a new session
   too, with the chat so far beside it, and Claude Code's skills aren't listed twice in the / menu.
+  Liam's answers: Full access keeps asking about ask rules and safety checks; on `main` there's
+  no Push, and Open a pull request moves its new commits to a branch first; a fork of a chat in
+  its own worktree gets one too, with the same files; a reply from a removed worktree says so,
+  without Undo or Commit, and Review still reads it.
   **Working in a folder done**; what's left of it is on ROADMAP. #337

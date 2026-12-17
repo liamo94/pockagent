@@ -2202,7 +2202,16 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
       left git) fails the reply, saying why and to turn the switch off to work in the folder (Review
       of working in a folder): before, it worked in the folder quietly, changing the very files you
       asked it to keep apart from, and turning a worktree off and on again always did that, since
-      `git worktree add -b` refused the branch that stayed. Forks don't share it.
+      `git worktree add -b` refused the branch that stayed.
+    - **A fork gets its own** (Liam, at the review): a branch `pockagent/<fork's id>` from the
+      chat's branch, with the chat's changes not committed yet copied over (`Worktrees.fork`, a
+      diff against a tree made with an index of its own, so the chat's index isn't touched). So the
+      fork has the files its replies say were changed, and the two don't edit each other's. Move to
+      a new chat does the same. One that can't be forked is made on the copy's first reply instead.
+    - **After it's removed** (Liam, at the review): a reply made there says "Changed 2 files, in a
+      worktree since removed" (`changes.gone`), without Undo, Commit or Open, since the files are
+      gone. Review still shows its changes: its snapshots are commits in the repo it shared, so the
+      diff runs there.
   - **Claude Code's own / commands** (same review). In a chat whose Claude Code works in its folder (the
     hammer on), the / menu adds Claude Code's commands for that folder, marked "Claude Code",
     after pockagent's own. They come from Claude Code (the SDK's `supportedCommands`, started in the
@@ -2243,11 +2252,16 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
       to commit: opening the panel again to push doesn't pay for another.
     - **Paths as they are:** `git status --porcelain -z`, so a file with a space or an accent in its
       name is committed (git quotes it otherwise, and the quoted name matched nothing).
-    - **Push:** `git push -u` to `origin` (or the first remote), once it's committed.
+    - **Push:** `git push -u` to `origin` (or the first remote), once it's committed. Never the base
+      branch itself (`main`, the remote's default): Liam, at the review, "raise PR, then merge".
+      There's no Push there, and `pushBranch` refuses it too.
     - **Open a pull request:** GitHub's `gh`, found through your login shell (`brew install gh` if
       not), pushing first, into the remote's default branch, titled and described from the commit
-      message (or the branch's last commit's), then opened in your browser. Not offered on the base
-      branch itself: the note says to give the chat its own worktree, which has a branch.
+      message (or the branch's last commit's), then opened in your browser. On the base branch,
+      its commits the remote doesn't have move to a new branch first (`moveToBranch`): `git switch
+      -c pockagent/<chat's id>` (`-2`… if taken), which carries what you haven't committed along,
+      then the base branch goes back to where its remote has it. The folder carries on on the new
+      branch, and the panel says so before you click. You merge the pull request on GitHub.
     - **Each is a click of yours**, never the model's: these reach outside the Mac, so they don't run
       as tools.
   - **Its to-do list as a checklist** (same review). Codex sends its plan whole each time it changes

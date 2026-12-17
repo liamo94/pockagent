@@ -3,7 +3,7 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { commitFiles, pushBranch, repoState, splitMessage } from './git-actions'
+import { commitFiles, moveToBranch, pushBranch, repoState, splitMessage } from './git-actions'
 
 const made: string[] = []
 afterEach(() => {
@@ -70,6 +70,21 @@ describe('committing and pushing a reply’s changes', () => {
     expect((await repoState(dir)).ahead).toBeNull()
     expect(await pushBranch(dir)).toEqual({ remote: 'origin', branch: 'pockagent/abc' })
     expect((await repoState(dir)).ahead).toBe(0)
+  })
+
+  it('never pushes main itself, and moves its new commits to a branch for a pull request', async () => {
+    const dir = repo()
+    writeFileSync(join(dir, 'a.txt'), 'two')
+    writeFileSync(join(dir, 'mine.txt'), 'yours')
+    await commitFiles(dir, ['a.txt'], 'Two')
+    await expect(pushBranch(dir)).rejects.toThrow('doesn’t push main itself')
+    git(dir, 'branch', 'pockagent/abc')
+    expect(await moveToBranch(dir, await repoState(dir), 'pockagent/abc')).toBe('pockagent/abc-2')
+    expect(await repoState(dir)).toMatchObject({ branch: 'pockagent/abc-2', ahead: null })
+    expect(git(dir, 'log', '-1', '--format=%s').trim()).toBe('Two')
+    // main is back where origin has it, and what you hadn't committed came along.
+    expect(git(dir, 'rev-parse', 'main')).toBe(git(dir, 'rev-parse', 'origin/main'))
+    expect(git(dir, 'status', '--porcelain').trim()).toBe('?? mine.txt')
   })
 
   it('refuses an empty message, and splits one into a title and body', async () => {

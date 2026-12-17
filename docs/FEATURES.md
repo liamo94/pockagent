@@ -478,12 +478,15 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   agreeing on a plan catches a wrong approach before any file changes._
 - **A worktree for each chat** (shipped, December 17). The mode menu's "Its own worktree": the
   chat works on a branch of its own (`pockagent/<id>`) in a checkout of the repo, apart from the
-  folder; off removes it (asking first when it has changes), and the branch stays.
+  folder; off removes it (asking first when it has changes), and the branch stays. A fork gets a
+  worktree of its own with the same files; a reply from a removed one says so, and can still be
+  reviewed.
   _Idea: two agents in one folder see each other's half-done edits; a worktree gives each its own
   copy of the files sharing one repository._
 - **Commit, push and open a pull request** (shipped, December 17). Commit on the Changed row: a
   message written from the reply's diff to edit, Commit (its files only), Push, and Open a pull
-  request with GitHub's `gh`.
+  request with GitHub's `gh`. On `main` there's no Push: a pull request moves its new commits to a
+  branch of their own first.
   _Idea: a commit message is a summary of a diff, a job a small, cheap model does well, as it
   does titles._
 - **The whole reply's diff, with comments** (shipped, December 17). Review on the Changed row: every
@@ -697,13 +700,7 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 Follow-ups from code reviews. They're small, and would get lost otherwise.
 
-- **Push to the base branch asks first** (from the review of working in a folder). Push on the
-  Changed row pushes `main` itself with one click when the chat works on it.
-- **A fork keeps its chat's worktree** (same review). A fork of a chat in its own worktree works in
-  the folder, where the changes its replies describe aren't.
-- **Undo after its worktree is gone** (same review). A reply made in a worktree since removed can't
-  be undone; the row should say so.
-- **The question card's arrow keys** (same review). Its options are a radio group without ↑ and ↓.
+- **The question card's arrow keys** (from the review of working in a folder). Its options are a radio group without ↑ and ↓.
 - **Codex's own rules in Full access** (same review). Check what `approvalPolicy: never` does with
   a rule of Codex's that would ask.
 

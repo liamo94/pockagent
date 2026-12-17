@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { promisify } from 'node:util'
 import type { ChatWorktree } from '@shared/types'
@@ -15,6 +16,11 @@ const run = promisify(execFile)
  */
 export class Worktrees {
   constructor(private readonly dir: string) {}
+
+  /** Whether `path` is in one of these worktrees (or where one was). */
+  holds(path: string): boolean {
+    return path.startsWith(`${this.dir}/`)
+  }
 
   /** Whether `folder` is in a git repo, so it can have a worktree. */
   canHave(folder: string): boolean {
@@ -44,6 +50,35 @@ export class Worktrees {
   }
 
   /**
+   * A worktree for `chatId`, a fork of a chat working in `from`: a new branch from `from`'s, with its
+   * changes not committed yet copied over, so the fork has the files its replies say were changed.
+   * Each then works apart from the other.
+   */
+  async fork(from: ChatWorktree, chatId: string): Promise<ChatWorktree> {
+    const id = chatId.slice(0, 8)
+    const branch = `pockagent/${id}`
+    const top = join(this.dir, `${basename(from.repo)}-${id}`)
+    await mkdir(this.dir, { recursive: true })
+    await git(from.repo, ['worktree', 'add', '-b', branch, top, from.branch])
+    // Its changes, new files too, as a tree made with an index of its own, so `from`'s isn't touched.
+    const scratch = await mkdtemp(join(tmpdir(), 'pockagent-fork-'))
+    try {
+      const env = { ...process.env, GIT_INDEX_FILE: join(scratch, 'index') }
+      await git(from.top, ['read-tree', 'HEAD'], env)
+      await git(from.top, ['add', '-A'], env)
+      const tree = (await git(from.top, ['write-tree'], env)).trim()
+      const patch = await git(from.top, ['diff', '--binary', 'HEAD', tree])
+      if (patch) {
+        await writeFile(join(scratch, 'changes.patch'), patch)
+        await git(top, ['apply', '--binary', join(scratch, 'changes.patch')])
+      }
+    } finally {
+      await rm(scratch, { recursive: true, force: true })
+    }
+    return { path: join(top, from.path.slice(from.top.length)), top, branch, repo: from.repo }
+  }
+
+  /**
    * Removes a worktree. Its branch stays, with every commit on it. One with changes not committed is
    * refused, saying so, unless `force`.
    */
@@ -59,9 +94,9 @@ export class Worktrees {
   }
 }
 
-async function git(cwd: string, args: string[]): Promise<string> {
+async function git(cwd: string, args: string[], env?: NodeJS.ProcessEnv): Promise<string> {
   try {
-    return (await run('git', args, { cwd, timeout: 30_000 })).stdout
+    return (await run('git', args, { cwd, timeout: 30_000, maxBuffer: 64 * 1024 * 1024, ...(env && { env }) })).stdout
   } catch (error) {
     const said = (error as { stderr?: string }).stderr?.trim()
     throw new Error(said ? `git ${args[0]}: ${said.split('\n').at(-1)}` : `git ${args[0]} failed.`, { cause: error })
