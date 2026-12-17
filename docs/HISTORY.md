@@ -929,9 +929,9 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   in the small window, tighter rows, announced moves; toasts follow Text size and Increase
   Contrast, a one-line spending warning, amber warnings, Try again on copy errors; the sidebar's
   24 px Archive and ⋯, the model only where it isn't your default, one New chat, the open chat in
-  view; a slashed globe; tooltips on keyboard focus; no hard line above the composer in dark. #PR
+  view; a slashed globe; tooltips on keyboard focus; no hard line above the composer in dark. #322
 - **The second round of the blind review:** small chat 7 · 8 · 7 · 8, expanded 7 · 8 · 7 · 8, ⌘K
   8 · 8 · 7 · 8, toasts 8 · 8 · 7 · 8 (`docs/scorecard/liams-ui-2.json`). Fixed after it: tighter
   Link folder… rows and no packages, a visible sidebar hover, rows described to VoiceOver, kept
   descriptions under tooltips, focus after the globe, six-second toasts, room above the fade, Try
-  again everywhere. Most of what still keeps them below 9 is from Phase 12. #PR
+  again everywhere. Most of what still keeps them below 9 is from Phase 12. #322
