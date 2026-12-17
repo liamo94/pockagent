@@ -63,7 +63,7 @@ function EmptyChat() {
       // its usual height and is centred the same whatever the composer holds (Liam).
       style={{ paddingBottom: `calc(${USUAL_COMPOSER} + 1.5rem)` }}
     >
-      <Mascot className="mb-3 w-12" />
+      <Mascot className="mb-3 w-12" incognito={temporary} />
       <p className="font-medium text-foreground">What can I help with?</p>
       {temporary && (
         <p className="mb-1 max-w-[60ch] text-xs text-brand">
