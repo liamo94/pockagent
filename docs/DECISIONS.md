@@ -3885,7 +3885,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   pin it names. Nothing of the chat reaches the disk, and quitting (or a crash) takes it with it.
   - **Starting one:** the "Temporary" switch in a new chat's header, before you send, or ⌘K "New
     temporary chat" (⇧⌘N). The header and the empty chat say it's temporary. ⌘N starts an
-    ordinary chat again.
+    ordinary chat again. Its mark is a ghost (Liam's list; a dashed speech bubble before), in the
+    header's chip and on ⌘K's row.
   - **It ends when you leave it,** one at a time: opening another chat, ⌘N or ⇧⌘N deletes it, and
     the toast's Undo opens it again. Main erases it for good 30 seconds later, once Undo has had
     its time. Quick answers open a chat of their own, so they count as leaving it too.

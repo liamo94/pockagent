@@ -9,7 +9,7 @@ import {
   ChevronRightIcon,
   FolderIcon,
   FolderOpenIcon,
-  MessageCircleDashedIcon,
+  GhostIcon,
   Maximize2Icon,
   Minimize2Icon,
   PinIcon,
@@ -165,7 +165,7 @@ function TemporaryChip() {
     return (
       <>
         <span title={about} className={cn(chip, 'border-dashed border-brand/60 text-brand')}>
-          <MessageCircleDashedIcon className="size-3" /> Temporary
+          <GhostIcon className="size-3" /> Temporary
         </span>
         <IconButton label="Keep this chat: save it to your chats" onClick={() => runCommand('keep-chat')}>
           <HardDriveDownloadIcon className="size-4" />
@@ -188,7 +188,7 @@ function TemporaryChip() {
           : 'text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground',
       )}
     >
-      <MessageCircleDashedIcon className="size-3" /> Temporary
+      <GhostIcon className="size-3" /> Temporary
     </button>
   )
 }
