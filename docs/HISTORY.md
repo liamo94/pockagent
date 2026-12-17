@@ -1044,4 +1044,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   files is asked for `[[needs-harness]]` in the folder's own line, straight after "name it for @",
   and told asking for a file doesn't replace it. Tried live on Claude Code (Sonnet, 36 runs, with
   and without liamo.co's project): the old prompt never missed either, so why it once did is on
-  ROADMAP. #PR
+  ROADMAP. #346
