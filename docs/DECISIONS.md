@@ -2203,6 +2203,10 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
       of working in a folder): before, it worked in the folder quietly, changing the very files you
       asked it to keep apart from, and turning a worktree off and on again always did that, since
       `git worktree add -b` refused the branch that stayed.
+    - **It's told** (Liam, at the review): its instructions say it's in the chat's own worktree, on
+      which branch, not in your folder, and that you turn it off in the mode menu, since it can't
+      leave itself (`worktreeNote` in `work.ts`, for Claude Code and Codex, in the harness check).
+      So "I don't want a worktree" gets pointed at the switch, and a push goes to the right branch.
     - **A fork gets its own** (Liam, at the review): a branch `pockagent/<fork's id>` from the
       chat's branch, with the chat's changes not committed yet copied over (`Worktrees.fork`, a
       diff against a tree made with an index of its own, so the chat's index isn't touched). So the

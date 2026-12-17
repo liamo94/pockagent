@@ -1016,5 +1016,6 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   Liam's answers: Full access keeps asking about ask rules and safety checks; on `main` there's
   no Push, and Open a pull request moves its new commits to a branch first; a fork of a chat in
   its own worktree gets one too, with the same files; a reply from a removed worktree says so,
-  without Undo or Commit, and Review still reads it.
+  without Undo or Commit, and Review still reads it. Claude Code and Codex are told when they work
+  in a chat's own worktree, on which branch, and that the switch is in the mode menu.
   **Working in a folder done**; what's left of it is on ROADMAP. #337

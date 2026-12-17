@@ -976,8 +976,8 @@ export class ChatRunner {
     const undone = saved?.folder === folder ? (saved.undone ?? []) : []
     const work: HarnessWork = {
       folder,
-      // A worktree is trusted as the folder it came from is.
-      ...(tree && { trustFrom: chat.folder! }),
+      // A worktree is trusted as the folder it came from is, and it's told where it is.
+      ...(tree && { trustFrom: chat.folder!, worktreeBranch: tree.branch }),
       sessionId: carriesOn ? saved.id : null,
       ...(undone.length && {
         note: `(Before this message, the user undid your changes to ${undone.join(', ')}: those files are back as they were before that turn. Read them again before relying on them.)`,

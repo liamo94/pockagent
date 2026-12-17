@@ -94,8 +94,9 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
 - **A worktree of its own.** Turned on in the mode menu, the chat works in a second checkout of its
   folder's repo, on its own branch (`git worktree`), so it can't trip over another chat working in
   the same folder, or your own edits there. The harness neither knows nor cares: its folder is the
-  worktree. Its trust follows the folder it came from, and a fork of the chat gets a worktree of its
-  own with the same files.
+  worktree. pockagent tells it so in its instructions, with the branch, since it can't turn the
+  worktree off itself. Its trust follows the folder it came from, and a fork of the chat gets a
+  worktree of its own with the same files.
 - **Permission modes, and edits that don't ask** (Liam's list). Claude Code has modes for how much
   it asks: `default` asks before an edit or a command, `acceptEdits` lets edits in the working
   folder go, `plan` only plans, `bypassPermissions` asks nothing, and `auto` has a second model judge

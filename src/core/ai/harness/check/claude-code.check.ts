@@ -117,7 +117,8 @@ describe.skipIf(!path)('Claude Code', () => {
       anthropicToolCall('toolu_refused', 'Bash', { command: 'touch refused.txt', description: 'Make another' }),
       anthropicText('Done.'),
     ])
-    const harness = workIn(work, [true, 'Not that one.'])
+    // As in a chat's own worktree, so it's told where it is.
+    const harness = { ...workIn(work, [true, 'Not that one.']), worktreeBranch: 'pockagent/check' }
     const result = streamText({
       model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
       system: 'You are the harness check.',
@@ -137,6 +138,9 @@ describe.skipIf(!path)('Claude Code', () => {
     expect(tools).toContain('Bash')
     // The tools that need the session to outlive the reply aren't offered.
     expect(tools.filter((name) => OUTLIVES_REPLY.includes(name))).toEqual([])
+    expect(JSON.stringify(body(api.sent.filter(isMessages)[0]!).system)).toContain(
+      'own git worktree, on the branch pockagent/check',
+    )
   })
 
   it('asks its questions on pockagent’s card, and hears the answers', async () => {
