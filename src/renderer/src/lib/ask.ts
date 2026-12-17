@@ -94,8 +94,14 @@ export async function startInBackground(
         personaId: chat.personaId,
         folder: chat.folder,
         webSearch: chat.webSearch,
+        worksInFolder: chat.worksInFolder,
       }
-    : { ...newChatStart(state), folder: state.draftFolder, webSearch: state.draftWebSearch }
+    : {
+        ...newChatStart(state),
+        folder: state.draftFolder,
+        webSearch: state.draftWebSearch,
+        worksInFolder: state.draftWorksInFolder,
+      }
   const text = checked ? typed : masked(typed, null)
   const chatId = await api.quick.task(text, start, files, format)
   const first = text.trim().split('\n')[0]!

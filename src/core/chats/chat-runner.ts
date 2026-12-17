@@ -985,6 +985,10 @@ export class ChatRunner {
           .catch(() => {}),
       mcpServers: (await this.deps.harnessMcp?.(chat)) ?? {},
       approve: this.harnessApprover(chat, live, onEvent, folder),
+      // Left as Claude Code has it, the harness reads its own setting.
+      ...(this.deps.settings.settings.harnessEdits !== 'claude-code' && {
+        edits: this.deps.settings.settings.harnessEdits,
+      }),
     }
     return { work, snapshot }
   }
@@ -1013,6 +1017,13 @@ export class ChatRunner {
         const summary = said.summary ?? describeClaudeTool(toolName, input, folder)
         onEvent({ type: 'tool-call', toolCallId, toolName, input, state: 'running', harness: true, step: 1, summary })
       }
+      // An edit the harness lets go (Edits in Settings → Tools): no card, but the log says why. Once
+      // the reply has read outside text, which could have asked for it, it asks again (9.19).
+      const outside = readOutside()
+      if (said.allowed && !outside) {
+        onEvent({ type: 'tool-state', toolCallId, state: 'running', allowedBy: said.allowed })
+        return { allow: true }
+      }
       const scope = said.scope ?? claudeToolScope(toolName, input)
       const answer = await (this.deps.approve ?? refuseAll)(
         {
@@ -1020,7 +1031,7 @@ export class ChatRunner {
           toolCallId,
           toolName,
           input,
-          ...(readOutside() && { afterOutside: true }),
+          ...(outside && { afterOutside: true }),
           ...(scope && { scope }),
         },
         signal,
@@ -1029,7 +1040,7 @@ export class ChatRunner {
             type: 'tool-state',
             toolCallId,
             state: 'awaiting-approval',
-            ...(again && { askedAgain: true }),
+            ...((again || !!said.allowed) && { askedAgain: true }),
             ...(scope && { scope }),
           }),
       )

@@ -654,9 +654,10 @@ export interface ToolPart {
 
 /**
  * Who let a tool run (9.3): you, on its card; it was allowed in the chat or everywhere already;
- * it's one that doesn't ask; or it ran at the provider (its web search).
+ * it's one that doesn't ask; it ran at the provider (its web search); or it's a harness's edit in
+ * the chat's folder, which Edits in Settings → Tools lets go.
  */
-export type AllowedBy = 'asked' | 'chat' | 'everywhere' | 'no-ask' | 'provider'
+export type AllowedBy = 'asked' | 'chat' | 'everywhere' | 'no-ask' | 'provider' | 'edits'
 
 /** How a tool run ended (9.3): it ran, failed, you said no, or the reply stopped before it finished. */
 export type ToolOutcome = 'done' | 'error' | 'denied' | 'stopped'
@@ -1233,7 +1234,7 @@ export interface NewChat {
   tools?: ToolChoices
   /** The MCP servers it doesn't use (9.6), set before its first message. */
   mcpOff?: string[]
-  /** Claude Code works in its folder (9.12), switched on before its first message. */
+  /** Claude Code works in its folder (9.12), on unless switched off before its first message. */
   worksInFolder?: boolean
 }
 
