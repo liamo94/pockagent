@@ -263,8 +263,10 @@
   app-region: no-drag;
 }
 /* macOS keeps a click on a drag area for itself, so the page never hears it. While a menu or a
-   dialog is open, a click on the bar closes it instead (Liam's list). */
-body:has([role='menu'], [role='dialog']) .drag-region {
+   dialog is open, a click on the bar closes it instead (Liam's list). Radix puts both straight
+   under body, a menu or popover in a positioning wrapper, and the selector only looks there: a
+   plain :has([role=…]) made Chromium restyle the whole page on every change anywhere in it. */
+body:has(> [role='dialog'], > [data-radix-popper-content-wrapper] > :is([role='menu'], [role='dialog'])) .drag-region {
   app-region: no-drag;
 }
 
@@ -378,7 +380,6 @@ body:has([role='menu'], [role='dialog']) .drag-region {
     padding-inline: 0.4rem;
   }
 }
-
 
 /* Code blocks (Markdown.tsx). Each line is a span.code-line with its indent (shared/code-lines.ts). */
 .markdown pre {

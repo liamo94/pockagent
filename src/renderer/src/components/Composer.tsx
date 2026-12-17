@@ -121,17 +121,21 @@ import {
   ModeChip,
 } from './ModelPicker'
 
+/** The box around the toasts (App.tsx), which holds the composer's place for them. */
+export const TOASTS_ID = 'toasts'
+
 /**
- * Where the composer is, as --composer-height and --composer-middle on the page while it's there,
- * so toasts (App.tsx, styles.css) sit just above it as it grows, clear of the title bar's buttons,
- * and centred on it rather than the window when the sidebar's open (12.5).
+ * Where the composer is, as --composer-height and --composer-middle on the toasts' box while it's
+ * there, so toasts (App.tsx, styles.css) sit just above it as it grows, clear of the title bar's
+ * buttons, and centred on it rather than the window when the sidebar's open (12.5). Not on the
+ * page: a variable there restyled every element in the window each time the composer grew a line.
  */
 function useToastsAbove(): RefObject<HTMLDivElement | null> {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = ref.current
-    if (!el) return
-    const page = document.documentElement.style
+    const page = document.getElementById(TOASTS_ID)?.style
+    if (!el || !page) return
     const observer = new ResizeObserver(() => {
       const { left, width, height } = el.getBoundingClientRect()
       page.setProperty('--composer-height', `${height}px`)

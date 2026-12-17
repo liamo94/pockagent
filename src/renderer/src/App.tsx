@@ -15,7 +15,7 @@ import { ImportDialog } from './components/ImportDialog'
 import { ReplyAnnouncer } from './components/ReplyAnnouncer'
 import { RestoreDialog } from './components/RestoreDialog'
 import { CommandPalette } from './components/CommandPalette'
-import { Composer } from './components/Composer'
+import { Composer, TOASTS_ID } from './components/Composer'
 import { FindBar } from './components/FindBar'
 import { FolderPicker } from './components/FolderPicker'
 import { CommandConfirm } from './components/CommandConfirm'
@@ -215,16 +215,19 @@ export function App() {
       <RestoreDialog />
       <ReplyAnnouncer />
       <EscStopsReading />
-      <Toaster
-        theme={dark ? 'dark' : 'light'}
-        position="bottom-center"
-        offset={{ bottom: TOAST_BOTTOM }}
-        mobileOffset={{ bottom: TOAST_BOTTOM }}
-        // One pill at a time: a new toast takes the place of the last (Liam, 17 December). Six
-        // seconds, not Sonner's four, so Undo and Try again can be reached; pointing holds it.
-        visibleToasts={1}
-        duration={6000}
-      />
+      {/* Where the composer is reaches the toasts through this box (Composer.tsx); it takes no room. */}
+      <div id={TOASTS_ID} className="contents">
+        <Toaster
+          theme={dark ? 'dark' : 'light'}
+          position="bottom-center"
+          offset={{ bottom: TOAST_BOTTOM }}
+          mobileOffset={{ bottom: TOAST_BOTTOM }}
+          // One pill at a time: a new toast takes the place of the last (Liam, 17 December). Six
+          // seconds, not Sonner's four, so Undo and Try again can be reached; pointing holds it.
+          visibleToasts={1}
+          duration={6000}
+        />
+      </div>
     </TooltipProvider>
   )
 }

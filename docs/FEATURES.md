@@ -609,6 +609,12 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 ## Performance
 
 - **Faster first words** (Phase 12): warm up connections when the window opens.
+- **Typing and streaming that don't slow with the chat list** (shipped, performance review): a
+  keystroke or a streamed word restyles only what it changes, not the whole window.
+- **A sidebar that draws only what's on screen** (ROADMAP, Performance review). With hundreds of
+  chats it holds thousands of elements, which opening ⌘K or a menu restyles.
+- **A repeatable performance check** (ROADMAP, Performance review): the same chats, the same
+  steps and the same numbers, so a change can be measured against the last one.
 
 ## Polish
 
