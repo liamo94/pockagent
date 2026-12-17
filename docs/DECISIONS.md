@@ -1750,16 +1750,25 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     window it expands first, and it shows the sidebar if ⌘\ hid it. **`/` does too** when you
     aren't typing in a box, as on GitHub. The composer nearly always has the keyboard, and `/`
     there opens its own menu (slash commands), so `/` alone would seldom reach the search.
-  - **Tags are pills:** the first tag, its name beside a dot in its colour, and "+1" for more
-    (all of them on hover). A tag's colour is picked from its name (`tagColor` in
-    `shared/tags.ts`, `--tag-0` to `--tag-6`), so it's the same everywhere with nothing to choose
-    or store. A dot alone, as in Finder, was tidier, but you'd have to learn which colour is which.
-    A chat's folder is a folder icon and its name.
-  - **How long ago,** "5m", "2d", "3w" (`shortAgo`), ends a row with no tag or folder, in place of
-    the "1d ago" that only showed on hover; those rows keep it on hover. One timer moves them on a
-    minute at a time. Pointing at a row, they make room for Archive and ⋯ as tags do.
-  - **Rows are 30 px,** titles in regular weight, only the open chat's in medium, so it stands
-    out; section headings are semibold.
+  - **Rows are two lines** (Comfortable, the default): the title and how long ago, "5m", "2d",
+    "3w" (`shortAgo`, one timer moving them all on a minute at a time), then the chat's model with
+    its provider's logo, its tags and its folder. One line left a third of the row empty once the
+    title was short, as Liam saw, and cut long titles short. T3 Code's threads were the model; a
+    third line (model above the title, as T3's project is) fitted a quarter fewer chats. Mockups of
+    the second line also tried the last message (Messages and Mail do), with tags as a dot, and how
+    many messages: Liam picked model, tags and folder, which needs nothing new stored. A search's
+    match takes the second line's place.
+  - **Compact keeps one line** (Settings → Appearance → Density): the first tag and the folder in
+    the time's place, "+1" for more tags (all of them on hover).
+  - **Tags are pills,** each one's name beside a dot in its colour. A tag's colour is picked from
+    its name (`tagColor` in `shared/tags.ts`, `--tag-0` to `--tag-6`), so it's the same everywhere
+    with nothing to choose or store. A dot alone, as in Finder, was tidier, but you'd have to learn
+    which colour is which. A chat's folder is a folder icon and its name.
+  - **No room kept at a row's end:** Archive and ⋯ take the time's place while you point at the
+    row, have the keyboard in it or have its menu open, and no width otherwise (still there for
+    VoiceOver and Tab). The status dot and spinner sit beside the time.
+  - **Titles in regular weight,** only the open chat's in medium, so it stands out; section
+    headings are semibold.
   - **The ⋯ menu has icons,** and a line above Delete. Delete has no keys unless you give it some
     (⌘⌫ from an empty composer deleted chats), so the menu shows them only then.
 - **Clicking an attachment opens the original,** in the composer, on a sent message and in a saved

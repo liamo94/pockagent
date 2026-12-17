@@ -45,6 +45,7 @@ import {
   type ChatFilter,
 } from '@shared/chat-filter'
 import { isBusy, statusLabel } from '@shared/chat-status'
+import { modelName } from '@shared/model-ref'
 import { inOrder, NO_SELECTION, selectRun, toggleChat } from '@shared/chat-selection'
 import { movePinned, pinDrop, pinnedChats, sidebarOrder, type PinTarget } from '@shared/recent-chats'
 import { parseSearch, passesHere, searchIn } from '@shared/search-filters'
@@ -73,6 +74,7 @@ import { FilterIcon } from './FilterIcon'
 import { Highlight } from './Highlight'
 import { FilterChips, FilterMenu } from './SearchFilters'
 import { InlineEdit } from './InlineEdit'
+import { ProviderLogo, useProviderLogo } from './ProviderLogo'
 import { StatusDot } from './StatusDot'
 import { RunningTime } from './RunningTime'
 
@@ -107,8 +109,9 @@ function useMinute(): number {
  * A row in the list drags (`drag`, 12.14), into Pinned or out of it, apart from while it's being
  * renamed, so the mouse can select the name's text.
  * `pick` takes a ⌘-click or ⇧-click (11.8), saying whether it did, so the click doesn't open it.
- * Its end says how long ago it was last used ("2d"), or its first tag in its colour and its folder
- * (Liam's list).
+ * Two lines (Liam's list): its title and how long ago it was last used ("2d"), then its model,
+ * tags in their colours and folder. Compact keeps one line, its first tag and folder in the time's
+ * place.
  */
 function ChatRow({
   chat,
@@ -145,15 +148,25 @@ function ChatRow({
   const deleteKeys = useStore((s) => s.settings?.windowShortcuts['delete-chat'])
   const now = useMinute()
   const busy = isBusy(status)
-  // A tag or a folder takes the place of the time, so the title keeps its room.
-  const showsTime = !place && tags.length === 0 && !busy && rename.draft === null
-  // While you point at the row, its end makes room for Archive and ⋯ (12.19).
-  const roomForButtons = 'group-focus-within:hidden group-hover:hidden'
+  const compact = useStore((s) => s.settings?.density === 'compact')
+  const models = useStore((s) => s.models)
+  const logo = useProviderLogo(chat.model.providerId)
+  const renaming = rename.draft !== null
+  // In one line (Compact), a tag or a folder takes the place of the time, so the title keeps its room.
+  const showsTime = !busy && !renaming && (!compact || (!place && tags.length === 0))
+  // While you point at the row, its end makes way for Archive and ⋯ (12.19), and while ⋯'s menu is open.
+  const makesWay = 'group-focus-within:hidden group-hover:hidden group-has-[[data-state=open]]:hidden'
+  const folder = place && (
+    <span className="flex min-w-0 items-center gap-1">
+      <FolderIcon aria-hidden className="size-3 shrink-0" />
+      <span className="truncate">{place}</span>
+    </span>
+  )
 
   return (
     <div
       title={busy ? statusLabel(status) : showsTime ? undefined : timeAgo(chat.lastActiveAt, now)}
-      draggable={!!drag && rename.draft === null}
+      draggable={!!drag && !renaming}
       onDragStart={(e) => {
         e.dataTransfer.effectAllowed = 'move'
         drag?.start(chat)
@@ -164,7 +177,7 @@ function ChatRow({
       onClick={(e) => pick(chat, e) || void openChat(chat.id)}
       data-picked={picked || undefined}
       className={cn(
-        'group flex cursor-default items-center gap-2 rounded-md px-2 py-1.75 hover:bg-muted active:bg-pressed compact:py-0.5',
+        'group flex cursor-default flex-col gap-0.5 rounded-lg px-2 py-1.5 hover:bg-muted active:bg-pressed compact:rounded-md compact:py-0.5',
         // The row shows the focus of the title's button, which opens it from the keyboard (12.32).
         'has-[[data-open-chat]:focus-visible]:outline-3 has-[[data-open-chat]:focus-visible]:outline-ring/50',
         // The open chat: grey like any selection, with a thin red bar for the brand (12.27).
@@ -173,13 +186,14 @@ function ChatRow({
         picked && 'bg-accent hover:bg-pressed',
       )}
     >
-      <div className="min-w-0 flex-1">
-        {rename.draft !== null ? (
+      {/* Spaced by margins, not a gap, so Archive and ⋯ take no room at all until they show. */}
+      <div className="flex min-h-5 items-center compact:min-h-0">
+        {renaming ? (
           <InlineEdit
             edit={rename}
             ref={renameInput}
             onClick={(e) => e.stopPropagation()}
-            className="w-full px-1 text-xs"
+            className="min-w-0 flex-1 px-1 text-xs"
           />
         ) : (
           // A button, so Tab and VoiceOver reach the chat and Return or Space opens it (12.32): a click
@@ -189,7 +203,7 @@ function ChatRow({
             data-open-chat
             aria-current={current ? 'page' : undefined}
             className={cn(
-              'flex w-full min-w-0 cursor-default items-center gap-1 text-left text-xs text-foreground/90 outline-none',
+              'flex min-w-0 flex-1 cursor-default items-center gap-1 text-left text-xs text-foreground/90 outline-none',
               // Only the open chat's title is bold (Liam's list), so it stands out from the rest.
               current && 'font-medium text-foreground',
             )}
@@ -204,167 +218,194 @@ function ChatRow({
             {picked && <span className="sr-only">(selected)</span>}
           </button>
         )}
-        {snippet && (
-          <div className="truncate text-2xs text-muted-foreground">
-            <Highlight snippet={snippet} />
-          </div>
+        {/* In one line, its folder and first tag sit at its end (Compact). */}
+        {compact && !renaming && folder && (
+          <span className={cn('ml-2 flex max-w-20 shrink-0 text-2xs text-muted-foreground', makesWay)}>{folder}</span>
         )}
-      </div>
-      {place && rename.draft === null && (
-        <span className={cn('flex max-w-20 shrink-0 items-center gap-1 text-2xs text-muted-foreground', roomForButtons)}>
-          <FolderIcon aria-hidden className="size-3 shrink-0" />
-          <span className="truncate">{place}</span>
-        </span>
-      )}
-      {tags.length > 0 && rename.draft === null && (
-        <span
-          title={tags.map((t) => `#${t}`).join(' ')}
-          className={cn('flex min-w-0 shrink-0 items-center gap-1 text-2xs text-muted-foreground', roomForButtons)}
-        >
-          <span className="flex max-w-24 items-center gap-1 rounded-full bg-foreground/6 py-px pr-1.5 pl-1">
-            <span
-              aria-hidden
-              className="size-1.5 shrink-0 rounded-full"
-              style={{ background: `var(--tag-${tagColor(tags[0]!)})` }}
-            />
-            <span className="truncate">
-              <span className="sr-only">#</span>
-              {tags[0]}
-            </span>
+        {compact && !renaming && tags.length > 0 && (
+          <span
+            title={tags.map((t) => `#${t}`).join(' ')}
+            className={cn('ml-2 flex shrink-0 items-center gap-1 text-2xs text-muted-foreground', makesWay)}
+          >
+            <TagPill tag={tags[0]!} className="max-w-24" />
+            {tags.length > 1 && (
+              <span>
+                <span className="sr-only">and </span>+{tags.length - 1}
+                <span className="sr-only"> more</span>
+              </span>
+            )}
           </span>
-          {tags.length > 1 && (
-            <span>
-              <span className="sr-only">and </span>+{tags.length - 1}
-              <span className="sr-only"> more</span>
-            </span>
+        )}
+        {status && (
+          <span className={cn('ml-2 flex shrink-0', makesWay)}>
+            <StatusDot status={status} />
+          </span>
+        )}
+        {/* How long its reply has run (12.19), beside the spinner. */}
+        {busy && status.since !== undefined && <RunningTime since={status.since} className={cn('ml-1.5', makesWay)} />}
+        {showsTime && (
+          <span className={cn('ml-2 shrink-0 text-2xs text-muted-foreground tabular-nums', makesWay)}>
+            {shortAgo(chat.lastActiveAt, now)}
+          </span>
+        )}
+        {searching && chat.archivedAt && (
+          <ArchiveIcon aria-label="Archived" className={cn('ml-2 size-3 shrink-0 text-muted-foreground', makesWay)} />
+        )}
+        {searching && !chat.archivedAt && chat.pinned !== null && (
+          <PinIcon aria-label="Pinned" className={cn('ml-2 size-3 shrink-0 text-muted-foreground', makesWay)} />
+        )}
+        {/* Archive in one click (12.19), Unarchive on an archived row, and ⋯: there while you point
+            at the row or reach it with Tab, in the time's place. No width otherwise, but still there
+            for VoiceOver and Tab. */}
+        <span
+          className={cn(
+            'flex w-0 shrink-0 items-center gap-0.5 overflow-hidden',
+            // Shown, it lets their focus rings out.
+            'group-focus-within:ml-2 group-focus-within:w-auto group-focus-within:overflow-visible',
+            'group-hover:ml-2 group-hover:w-auto group-hover:overflow-visible',
+            'group-has-[[data-state=open]]:ml-2 group-has-[[data-state=open]]:w-auto group-has-[[data-state=open]]:overflow-visible',
           )}
-        </span>
-      )}
-      {showsTime && (
-        <span className={cn('shrink-0 text-2xs text-muted-foreground tabular-nums', roomForButtons)}>
-          {shortAgo(chat.lastActiveAt, now)}
-        </span>
-      )}
-      {/* How long its reply has run (12.19), beside the spinner. */}
-      {busy && status.since !== undefined && <RunningTime since={status.since} />}
-      {searching && chat.archivedAt && <ArchiveIcon aria-label="Archived" className="size-3 text-muted-foreground" />}
-      {searching && !chat.archivedAt && chat.pinned !== null && (
-        <PinIcon aria-label="Pinned" className="size-3 text-muted-foreground" />
-      )}
-      {/* Archive in one click (12.19), Unarchive on an archived row: there while you point at the
-          row or reach it with Tab. No width otherwise, so nothing moves when it isn't. */}
-      {!chat.temporary && rename.draft === null && (
-        <button
-          type="button"
-          aria-label={`${chat.archivedAt ? 'Unarchive' : 'Archive'} “${chat.title}”`}
-          title={chat.archivedAt ? 'Unarchive' : 'Archive'}
-          onClick={(e) => {
-            e.stopPropagation()
-            if (chat.archivedAt) unarchive(chat)
-            else archive(chat)
-          }}
-          className="flex h-4.5 w-0 shrink-0 items-center justify-center overflow-hidden rounded-sm text-muted-foreground opacity-0 group-focus-within:w-4.5 group-focus-within:opacity-100 group-hover:w-4.5 group-hover:opacity-100 hover:bg-background focus-visible:w-4.5 focus-visible:opacity-100"
         >
-          {chat.archivedAt ? <ArchiveRestoreIcon className="size-3.5" /> : <ArchiveIcon className="size-3.5" />}
-        </button>
-      )}
-      {/* The status and ⋯ share one slot at the row's end, ⋯ over the status while you point at the
-          row, so every row's tags end at the same place (12.11). */}
-      <span className="relative flex size-4.5 shrink-0 items-center justify-center">
-        <span className="flex group-focus-within:invisible group-hover:invisible">
-          <StatusDot status={status} />
-        </span>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
+          {!chat.temporary && !renaming && (
             <button
               type="button"
-              aria-label={`Options for “${chat.title}”`}
-              title="Chat options"
-              onClick={(e) => e.stopPropagation()}
-              className="absolute inset-0 flex items-center justify-center rounded-sm text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-background data-[state=open]:opacity-100"
+              aria-label={`${chat.archivedAt ? 'Unarchive' : 'Archive'} “${chat.title}”`}
+              title={chat.archivedAt ? 'Unarchive' : 'Archive'}
+              onClick={(e) => {
+                e.stopPropagation()
+                if (chat.archivedAt) unarchive(chat)
+                else archive(chat)
+              }}
+              className="flex size-4.5 items-center justify-center rounded-sm text-muted-foreground hover:bg-background"
             >
-              <MoreHorizontalIcon className="size-3.5" />
+              {chat.archivedAt ? <ArchiveRestoreIcon className="size-3.5" /> : <ArchiveIcon className="size-3.5" />}
             </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="end"
-            onClick={(e) => e.stopPropagation()}
-            // The menu gives focus back to ⋯ as it closes, which would leave the rename box unfocused.
-            onCloseAutoFocus={(e) => {
-              if (rename.draft === null) return
-              e.preventDefault()
-              renameInput.current?.select()
-            }}
-          >
-            <DropdownMenuItem onSelect={rename.start}>
-              <PencilIcon />
-              Rename
-            </DropdownMenuItem>
-            {!chat.temporary && (
-              <DropdownMenuItem
-                onSelect={() => void openChat(chat.id).then(() => useStore.getState().openPalette('tags'))}
+          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label={`Options for “${chat.title}”`}
+                title="Chat options"
+                onClick={(e) => e.stopPropagation()}
+                className="flex size-4.5 items-center justify-center rounded-sm text-muted-foreground hover:bg-background"
               >
-                <TagIcon />
-                Tags…
+                <MoreHorizontalIcon className="size-3.5" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              onClick={(e) => e.stopPropagation()}
+              // The menu gives focus back to ⋯ as it closes, which would leave the rename box unfocused.
+              onCloseAutoFocus={(e) => {
+                if (rename.draft === null) return
+                e.preventDefault()
+                renameInput.current?.select()
+              }}
+            >
+              <DropdownMenuItem onSelect={rename.start}>
+                <PencilIcon />
+                Rename
               </DropdownMenuItem>
-            )}
-            {!chat.temporary && (
-              <DropdownMenuItem
-                onSelect={() => {
-                  void openChat(chat.id).then(() => useStore.getState().openPalette('continue'))
-                }}
-              >
-                <ArrowUpRightIcon />
-                Continue on…
-              </DropdownMenuItem>
-            )}
-            {chat.pinned !== null ? (
-              <DropdownMenuItem onSelect={() => unpinChat(chat)}>
-                <PinOffIcon />
-                Unpin
-              </DropdownMenuItem>
-            ) : (
-              !chat.archivedAt && (
-                <DropdownMenuItem onSelect={() => pinChat(chat)}>
-                  <PinIcon />
-                  Pin
+              {!chat.temporary && (
+                <DropdownMenuItem
+                  onSelect={() => void openChat(chat.id).then(() => useStore.getState().openPalette('tags'))}
+                >
+                  <TagIcon />
+                  Tags…
                 </DropdownMenuItem>
-              )
-            )}
-            {move?.up && (
-              <DropdownMenuItem onSelect={move.up}>
-                <ArrowUpIcon />
-                Move up
+              )}
+              {!chat.temporary && (
+                <DropdownMenuItem
+                  onSelect={() => {
+                    void openChat(chat.id).then(() => useStore.getState().openPalette('continue'))
+                  }}
+                >
+                  <ArrowUpRightIcon />
+                  Continue on…
+                </DropdownMenuItem>
+              )}
+              {chat.pinned !== null ? (
+                <DropdownMenuItem onSelect={() => unpinChat(chat)}>
+                  <PinOffIcon />
+                  Unpin
+                </DropdownMenuItem>
+              ) : (
+                !chat.archivedAt && (
+                  <DropdownMenuItem onSelect={() => pinChat(chat)}>
+                    <PinIcon />
+                    Pin
+                  </DropdownMenuItem>
+                )
+              )}
+              {move?.up && (
+                <DropdownMenuItem onSelect={move.up}>
+                  <ArrowUpIcon />
+                  Move up
+                </DropdownMenuItem>
+              )}
+              {move?.down && (
+                <DropdownMenuItem onSelect={move.down}>
+                  <ArrowDownIcon />
+                  Move down
+                </DropdownMenuItem>
+              )}
+              {chat.archivedAt ? (
+                <DropdownMenuItem onSelect={() => unarchive(chat)}>
+                  <ArchiveRestoreIcon />
+                  Unarchive
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem onSelect={() => archive(chat)}>
+                  <ArchiveIcon />
+                  Archive
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onSelect={() => deleteChat(chat)}>
+                <Trash2Icon />
+                Delete
+                {/* Delete has no keys of its own unless you give it some (Settings → Shortcuts). */}
+                {deleteKeys && <DropdownMenuShortcut>{formatShortcut(deleteKeys)}</DropdownMenuShortcut>}
               </DropdownMenuItem>
-            )}
-            {move?.down && (
-              <DropdownMenuItem onSelect={move.down}>
-                <ArrowDownIcon />
-                Move down
-              </DropdownMenuItem>
-            )}
-            {chat.archivedAt ? (
-              <DropdownMenuItem onSelect={() => unarchive(chat)}>
-                <ArchiveRestoreIcon />
-                Unarchive
-              </DropdownMenuItem>
-            ) : (
-              <DropdownMenuItem onSelect={() => archive(chat)}>
-                <ArchiveIcon />
-                Archive
-              </DropdownMenuItem>
-            )}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" onSelect={() => deleteChat(chat)}>
-              <Trash2Icon />
-              Delete
-              {/* Delete has no keys of its own unless you give it some (Settings → Shortcuts). */}
-              {deleteKeys && <DropdownMenuShortcut>{formatShortcut(deleteKeys)}</DropdownMenuShortcut>}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </span>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </span>
+      </div>
+      {/* The second line (Liam's list): what it matched in a search, or its model, tags and folder.
+          Compact leaves it off but for a search's match. */}
+      {snippet ? (
+        <div className="truncate text-2xs text-muted-foreground">
+          <Highlight snippet={snippet} />
+        </div>
+      ) : (
+        !compact && (
+          <div className="flex min-w-0 items-center gap-2 overflow-hidden text-2xs text-muted-foreground">
+            <span className="flex shrink-0 items-center gap-1">
+              <ProviderLogo logo={logo} className="size-3" />
+              {modelName(models, chat.model)}
+            </span>
+            {tags.map((tag) => (
+              <TagPill key={tag} tag={tag} className="max-w-28 shrink-0" />
+            ))}
+            {folder}
+          </div>
+        )
+      )}
     </div>
+  )
+}
+
+/** A tag in its colour (Liam's list): a dot and its name, in a pill. */
+function TagPill({ tag, className }: { tag: string; className?: string }) {
+  return (
+    <span className={cn('flex items-center gap-1 rounded-full bg-foreground/6 py-px pr-1.5 pl-1', className)}>
+      <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: `var(--tag-${tagColor(tag)})` }} />
+      <span className="truncate">
+        <span className="sr-only">#</span>
+        {tag}
+      </span>
+    </span>
   )
 }
 
