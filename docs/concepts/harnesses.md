@@ -128,6 +128,11 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
   Code tells its model "The user did not answer the questions", which is what a plain Allow did
   before. pockagent shows a question card instead of Allow and Deny (`shared/questions.ts` reads
   both shapes), and its plan in plan mode (`ExitPlanMode`) shows as the plan, with Go ahead.
+- **Its to-do list, as it goes.** Codex keeps a plan and sends it whole each time it changes; a
+  command's output comes as it prints. pockagent shows the plan's latest state as a checklist and
+  the output in the command's row while it runs. Claude Code's to-do tool (`TodoWrite`) shows the
+  same way, but its 5.x models don't get one: Claude Code gives it only to older models, so the
+  newer ones keep track of a task without writing a list.
 - **Only tools that end with the reply.** pockagent closes the session when the reply ends, so the
   tools that wait past it (`ScheduleWakeup`, the `Cron` ones, `Monitor`, `PushNotification`,
   `RemoteTrigger`, `EnterWorktree`) are turned off with `disallowedTools`, and it's told a

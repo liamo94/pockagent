@@ -8,6 +8,17 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-17: a to-do list is the model writing to itself (working in a folder)
+
+- **A plan tool changes nothing outside.** Codex's plan and Claude Code's TodoWrite only put a list
+  into the conversation. Every later step reads it, so a long task keeps its place: the list is
+  memory the model writes for itself, and a progress bar for you.
+- **Newer models need it less.** Claude Code gives its to-do tool only to older models; on the 5.x
+  ones it isn't offered at all. A harness's toolset is tuned to the model, and a crutch one model
+  needed can be left out for the next.
+
+See [harnesses](concepts/harnesses.md#letting-the-harness-work-912).
+
 ## 2026-12-17: asking you is a tool call (working in a folder)
 
 - **The model can't wait for you, so it calls a tool.** When Claude Code wants a choice from you

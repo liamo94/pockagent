@@ -974,3 +974,6 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   plan (ExitPlanMode) gets a card with Go ahead and Keep planning. Claude Code's tools that need its
   session to last past the reply (ScheduleWakeup, Cron*, Monitor, worktrees…) are off, and it's
   told background commands stop when the reply ends.
+- **What it's doing, as it goes:** Codex's plan (`turn/plan/updated`) and Claude Code's to-do list
+  (TodoWrite, which it gives only older models) show as one checklist in the reply, its latest
+  state, and a Codex command's output shows as it prints, its last 4,000 characters.

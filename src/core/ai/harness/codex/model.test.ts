@@ -99,6 +99,47 @@ describe('Codex as a model (9.13)', () => {
     expect(await result.text).toBe('Done.')
   })
 
+  it('working in a folder, shows a command’s output as it prints, and its plan as a call', async () => {
+    const command = { type: 'commandExecution', id: 'c1', command: 'pnpm test', status: 'inProgress' }
+    const plan = [
+      { step: 'Run the tests', status: 'inProgress' },
+      { step: 'Fix what fails', status: 'pending' },
+    ]
+    const { model } = fakeCodex([
+      { method: 'turn/plan/updated', params: { turnId: 't1', explanation: null, plan } },
+      { method: 'item/started', params: { item: command } },
+      { method: 'item/commandExecution/outputDelta', params: { itemId: 'c1', delta: '1 passed\n' } },
+      { method: 'item/commandExecution/outputDelta', params: { itemId: 'c1', delta: '2 passed\n' } },
+      {
+        method: 'item/completed',
+        params: { item: { ...command, status: 'completed', aggregatedOutput: '1 passed\n2 passed\n', exitCode: 0 } },
+      },
+      done,
+    ])
+    const work = {
+      folder: '/dev/app',
+      sessionId: null,
+      onSession: () => {},
+      approve: async () => ({ allow: true as const }),
+    }
+    const result = streamText({ model: model.withWork(work), prompt: 'Fix it' })
+    const parts = []
+    for await (const part of result.fullStream) parts.push(part)
+    const calls = parts.filter((p) => p.type === 'tool-call')
+    expect(calls.map((c) => c.toolName)).toEqual(['update_plan', 'shell'])
+    expect(calls[0]!.input).toEqual({ plan })
+    const results = parts.flatMap((p) =>
+      p.type === 'tool-result' && p.toolCallId === 'c1'
+        ? [[p.output, !!(p.providerMetadata?.harness as { printing?: true } | undefined)?.printing]]
+        : [],
+    )
+    expect(results).toEqual([
+      ['1 passed\n', true],
+      ['1 passed\n2 passed\n', true],
+      ['1 passed\n2 passed\n', false],
+    ])
+  })
+
   it('says why a turn failed', async () => {
     const { model } = fakeCodex([
       { method: 'turn/completed', params: { turn: { status: 'failed', error: { message: 'Usage limit reached.' } } } },

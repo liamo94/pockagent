@@ -84,11 +84,8 @@ below are Liam's.
 
 From the review of how pockagent works with Claude Code and Codex, against what they and T3 Code
 offer (Liam: "lets tackle these now"). In this order, each its own PR, stacked; questions and
-tools that outlive the reply went first (HISTORY.md). Concept page for each: harnesses.
+tools that outlive the reply went first, then what it's doing as it goes (HISTORY.md). Concept page for each: harnesses.
 
-- **What it's doing, as it goes.** Claude Code's to-do list (TodoWrite) and Codex's plan
-  (`turn/plan/updated`) as a live checklist in the reply, and a command's output as it prints
-  (Codex's `item/commandExecution/outputDelta`), so a long test run doesn't look stuck.
 - **Talk to it while it works.** A message sent while Claude Code or Codex works in a folder goes
   into the running task, as in their terminals: Codex's `turn/steer`, Claude Code's streamed input
   (`priority: 'next'`). Replaces "Talk to Claude Code while it works" below.

@@ -464,8 +464,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   (ExitPlanMode) shows with Go ahead and Keep planning.
   _Idea: asking the person is a tool too. The model calls it like any other and waits for the
   result, so the host has to supply the answer: a plain "allowed" gives it nothing to read._
-- **What it's doing, as it goes** (planned). Its to-do list or plan as a live checklist, and a
-  command's output as it prints.
+- **What it's doing, as it goes** (shipped, December 17). Its to-do list or plan as a live
+  checklist, and a Codex command's output as it prints.
   _Idea: a to-do tool changes nothing outside; it's the model writing its plan into its own
   context, where every later step reads it, which keeps a long task on track._
 - **Talk to it while it works** (planned). A message sent mid-task goes into the running task.

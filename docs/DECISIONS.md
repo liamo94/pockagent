@@ -2142,6 +2142,20 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     same card, answered by question ID, each a list; its secret questions hide what you type. Its
     plan (ExitPlanMode, offered once it's in plan mode) shows as the plan with Go ahead (a yes) and
     Keep planning, which says what to change. A question never offers Allow in this chat.
+  - **Its to-do list as a checklist** (same review). Codex sends its plan whole each time it changes
+    (`turn/plan/updated`); pockagent makes each an `update_plan` call it ran, and the reply shows only
+    the latest as a checklist (`Checklist` in `HarnessCards.tsx`, `shared/checklist.ts`): done struck
+    through, the step underway in bold with a spinner while it runs, "2 of 5 done". It isn't counted
+    among the reply's tools. Claude Code's TodoWrite reads the same, an item underway by its
+    `activeForm` ("Fixing the bug"), but Claude Code 2.1.311 only gives it to older models (Sonnet
+    4.x and the like) unless `CLAUDE_CODE_ENABLE_TODO_TOOLS` is set; pockagent leaves that as
+    Anthropic has it.
+  - **A command's output as it prints** (same review). Codex streams it
+    (`item/commandExecution/outputDelta`): each piece updates the row's output, its last 4,000
+    characters, while it still says Running, and the finished item's output replaces it. The AI
+    SDK drops `preliminary` from a provider's own result, so the piece says it's unfinished in its
+    harness metadata (`printing`). Claude Code's SDK sends only how long a tool has run
+    (`tool_progress`), not its output.
   - **No tools that outlive the reply** (same review). pockagent closes Claude Code's session when the
     reply ends, so its tools that wait past that can't work: ScheduleWakeup, CronCreate, CronDelete,
     CronList, Monitor, RemoteTrigger and PushNotification never fire, and EnterWorktree would leave

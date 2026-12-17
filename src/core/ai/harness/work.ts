@@ -203,6 +203,8 @@ export const searchesWeb = (model: LanguageModelV4): model is LanguageModelV4 & 
 export interface HarnessCallMetadata {
   summary?: string
   search?: true
+  /** On a result: what it has printed so far, still running. */
+  printing?: true
 }
 
 /**

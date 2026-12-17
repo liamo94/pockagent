@@ -1160,7 +1160,8 @@ export class ChatRunner {
         const { toolCallId, ...change } = event
         send(parts.updateTool(toolCallId, { ...change, type: 'tool' }))
         const known = reply.tools.get(toolCallId)
-        if (event.state === 'running' && known) {
+        // What a running command has printed so far (a harness's, as it prints) isn't a new start.
+        if (event.state === 'running' && known && event.output === undefined) {
           known.startedAt = Date.now()
           if (event.allowedBy) known.allowedBy = event.allowedBy
         }
