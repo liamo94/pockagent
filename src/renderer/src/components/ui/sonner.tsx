@@ -22,12 +22,12 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }}
       style={
         {
-          // pockagent: the toast's own colours (styles.css, 12.32), dark in light mode and raised
-          // in dark, so it stands apart from the chat and the composer under it.
+          // pockagent: the toast's own colours (styles.css), white in light mode and raised in dark.
           "--normal-bg": "var(--toast)",
           "--normal-text": "var(--toast-foreground)",
           "--normal-border": "var(--toast-border)",
-          "--border-radius": "var(--radius)",
+          // The most a pill (styles.css) may widen to, in the expanded window; Sonner's is 356px.
+          "--width": "min(440px, calc(100vw - 32px))",
         } as React.CSSProperties
       }
       {...props}

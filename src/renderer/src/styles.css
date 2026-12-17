@@ -95,14 +95,15 @@
 }
 
 /*
- * Toasts (12.32): dark in light mode, as a Mac's HUDs are, and a raised grey in dark mode with an
- * edge 3:1 against the page. A white toast with a hairline was 1.1:1 against the page, and 1.5:1 in
- * dark, so it read as part of the composer under it; Sonner's Undo takes the inverse colours.
+ * Toasts: white in light mode, like the composer and the menus, and a raised grey in dark mode with
+ * an edge 3:1 against the page (12.32). 12.32 made them dark in light mode, as a Mac's HUDs are,
+ * because a white card read as part of the composer under it; as a small pill with a shadow it
+ * doesn't, and Liam found the dark one heavy (17 December).
  */
 [data-theme] {
-  --toast: var(--foreground);
-  --toast-foreground: var(--popover);
-  --toast-border: transparent;
+  --toast: var(--popover);
+  --toast-foreground: var(--foreground);
+  --toast-border: rgb(0 0 0 / 0.12);
 }
 [data-theme].dark {
   --toast: var(--pressed);
@@ -449,12 +450,69 @@
 
 /*
  * In the expanded window, toasts sit over the composer rather than the middle of the window, beside
- * the sidebar (Composer.tsx). The small window is under Sonner's 600px, where they span it.
+ * the sidebar (Composer.tsx). The small window is under Sonner's 600px, where the toaster is as
+ * wide as the window less its edges: `width: auto` lets Sonner's left and right both hold.
  */
 @media (min-width: 601px) {
   html [data-sonner-toaster][data-x-position='center'] {
     left: var(--composer-middle, 50%);
   }
+}
+@media (max-width: 600px) {
+  html [data-sonner-toaster] {
+    width: auto;
+  }
+}
+
+/*
+ * Toasts are small pills (Liam, 17 December): as wide as their words, centred over the composer,
+ * Undo a word in the pill rather than a button. Two lines (a description, or a long message) keep
+ * the same rounded ends. Sonner's toaster is only the space they may fill (`--width`, sonner.tsx).
+ */
+html [data-sonner-toaster] [data-sonner-toast][data-styled='true'] {
+  left: 0;
+  right: 0;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  min-height: 34px;
+  padding: 7px 14px;
+  gap: 8px;
+  border-radius: 17px;
+  box-shadow:
+    0 4px 16px rgb(0 0 0 / 0.12),
+    0 1px 3px rgb(0 0 0 / 0.08);
+}
+html [data-sonner-toast][data-styled='true'] [data-title] {
+  line-height: 1.4;
+}
+/* Sonner's description is a fixed grey; this follows the pill's own text colour. */
+html [data-sonner-toast][data-styled='true'] [data-description] {
+  color: color-mix(in srgb, var(--toast-foreground) 75%, transparent);
+}
+html [data-sonner-toast][data-type='error'] [data-icon] {
+  color: var(--destructive);
+}
+html [data-sonner-toast][data-styled='true'] :is([data-button], [data-cancel]) {
+  height: auto;
+  padding: 2px 4px;
+  margin-inline: 2px -4px;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-underline-offset: 3px;
+}
+html [data-sonner-toast][data-styled='true'] :is([data-button], [data-cancel]):hover {
+  text-decoration-color: currentColor;
+}
+html [data-sonner-toast][data-styled='true'] :is([data-button], [data-cancel]):focus-visible {
+  box-shadow: none;
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
 }
 
 /* Toasts move in 180 ms, not Sonner's 400 to 500; with Reduce Motion they fade without moving. */

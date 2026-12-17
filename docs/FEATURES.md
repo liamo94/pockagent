@@ -536,8 +536,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   appears with its words in it, which VoiceOver often skips.
 - **Checked for VoiceOver** (shipped, 12.32). Every message says who wrote it, the sidebar opens
   a chat from the keyboard, ⌘K's field and Settings' switches and menus have names, and the
-  contrast the scorers guessed at is measured: toasts are dark in light mode and edged in dark, and
-  "Your plan" passes on a highlighted row. VoiceOver itself hasn't been run by a person yet.
+  contrast the scorers guessed at is measured: toasts are edged in dark (and white pills in light
+  since Liam's list), and "Your plan" passes on a highlighted row. VoiceOver itself hasn't been run by a person yet.
 - **Reduce Motion and Increase Contrast** (Ongoing). Respect the macOS settings for the typing dots,
   fades and borders.
 - **Font size** (Ongoing). Also follow the system text size.
@@ -573,6 +573,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   stay on top, go behind or hide when you click another app (Settings → Appearance); stay on top
   by default, so you can drag from Finder. Behind or hidden, a drag brings it back. Files drop
   anywhere in it; ⌥⌘P pins it.
+- **Toasts as small pills** (shipped, Liam's list). As wide as their words and centred over the
+  composer, white in light mode and raised grey in dark, one at a time, with Undo a word in them.
 - **Remember Pin window** (shipped). A pinned window stays pinned after you quit.
 - **Where the window opens** (shipped, 12.17). At the cursor, where you left it (per screen
   arrangement), centred, or under the menu bar icon. Further: open beside the text you're

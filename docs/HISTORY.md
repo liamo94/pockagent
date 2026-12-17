@@ -897,3 +897,5 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   app (Settings → Appearance); behind or hidden, a drag starting anywhere brings the window back,
   through the helper's `drag-watch`; files drop anywhere in the window; ⌥⌘P pins it. The menu bar
   icon drop on Liam's list was dropped for it. #308
+- **Toasts as small pills:** as wide as their words, centred over the composer, white in light mode
+  (dark since 12.32), one at a time, with Undo a word in the pill. #PR
