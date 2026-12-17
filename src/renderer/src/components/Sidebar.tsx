@@ -8,10 +8,16 @@ import {
   type MouseEvent,
   type ReactNode,
   type RefObject,
+  useSyncExternalStore,
 } from 'react'
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
+  ArrowDownIcon,
+  ArrowUpIcon,
+  ArrowUpRightIcon,
+  FolderIcon,
+  PencilIcon,
   CodeXmlIcon,
   ChevronDownIcon,
   DownloadIcon,
@@ -39,19 +45,28 @@ import {
   type ChatFilter,
 } from '@shared/chat-filter'
 import { isBusy, statusLabel } from '@shared/chat-status'
+import { modelName } from '@shared/model-ref'
 import { inOrder, NO_SELECTION, selectRun, toggleChat } from '@shared/chat-selection'
 import { movePinned, pinDrop, pinnedChats, sidebarOrder, type PinTarget } from '@shared/recent-chats'
 import { parseSearch, passesHere, searchIn } from '@shared/search-filters'
-import { sameTag } from '@shared/tags'
+import { sameTag, tagColor } from '@shared/tags'
 import type { Chat } from '@shared/types'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useInlineEdit } from '@/hooks/useInlineEdit'
 import { useSearch } from '@/hooks/useSearch'
 import { api, reportErrors } from '@/lib/api'
 import { exportChats } from '@/lib/data'
-import { runCommand } from '@/lib/commands'
-import { formatShortcut, groupByDate, timeAgo } from '@/lib/format'
+import { runCommand, useShortcutHint } from '@/lib/commands'
+import { formatShortcut, groupByDate, shortAgo, timeAgo } from '@/lib/format'
 import { rowMotion, useListMotion } from '@/lib/motion'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
@@ -60,8 +75,32 @@ import { FilterIcon } from './FilterIcon'
 import { Highlight } from './Highlight'
 import { FilterChips, FilterMenu } from './SearchFilters'
 import { InlineEdit } from './InlineEdit'
+import { ProviderLogo, useProviderLogo } from './ProviderLogo'
 import { StatusDot } from './StatusDot'
 import { RunningTime } from './RunningTime'
+
+/** The time, a minute at a time, for the rows' "5m" and "2d": one timer however many rows there are. */
+let minute = Date.now()
+const minuteListeners = new Set<() => void>()
+let minuteTimer: ReturnType<typeof setInterval> | undefined
+function useMinute(): number {
+  return useSyncExternalStore(
+    (onChange) => {
+      minuteListeners.add(onChange)
+      minuteTimer ??= setInterval(() => {
+        minute = Date.now()
+        for (const listener of minuteListeners) listener()
+      }, 60_000)
+      return () => {
+        minuteListeners.delete(onChange)
+        if (minuteListeners.size > 0) return
+        clearInterval(minuteTimer)
+        minuteTimer = undefined
+      }
+    },
+    () => minute,
+  )
+}
 
 /**
  * One chat in the list. Search results pass the matching text (if it wasn't the title) as
@@ -71,6 +110,9 @@ import { RunningTime } from './RunningTime'
  * A row in the list drags (`drag`, 12.14), into Pinned or out of it, apart from while it's being
  * renamed, so the mouse can select the name's text.
  * `pick` takes a ⌘-click or ⇧-click (11.8), saying whether it did, so the click doesn't open it.
+ * Two lines (Liam's list): its title and how long ago it was last used ("2d"), then its model,
+ * tags in their colours and folder. Compact keeps one line, its first tag and folder in the time's
+ * place.
  */
 function ChatRow({
   chat,
@@ -104,11 +146,28 @@ function ChatRow({
   const tags = chat.tags.filter((t) => filter?.kind !== 'tag' || !sameTag(t, filter.name))
   const rename = useInlineEdit(chat.title, (title) => void api.chats.rename(chat.id, title))
   const renameInput = useRef<HTMLInputElement>(null)
+  const deleteKeys = useStore((s) => s.settings?.windowShortcuts['delete-chat'])
+  const now = useMinute()
+  const busy = isBusy(status)
+  const compact = useStore((s) => s.settings?.density === 'compact')
+  const models = useStore((s) => s.models)
+  const logo = useProviderLogo(chat.model.providerId)
+  const renaming = rename.draft !== null
+  // In one line (Compact), a tag or a folder takes the place of the time, so the title keeps its room.
+  const showsTime = !busy && !renaming && (!compact || (!place && tags.length === 0))
+  // While you point at the row, its end makes way for Archive and ⋯ (12.19), and while ⋯'s menu is open.
+  const makesWay = 'group-focus-within:hidden group-hover:hidden group-has-[[data-state=open]]:hidden'
+  const folder = place && (
+    <span className="flex min-w-0 items-center gap-1">
+      <FolderIcon aria-hidden className="size-3 shrink-0" />
+      <span className="truncate">{place}</span>
+    </span>
+  )
 
   return (
     <div
-      title={isBusy(status) ? statusLabel(status) : timeAgo(chat.lastActiveAt)}
-      draggable={!!drag && rename.draft === null}
+      title={busy ? statusLabel(status) : showsTime ? undefined : timeAgo(chat.lastActiveAt, now)}
+      draggable={!!drag && !renaming}
       onDragStart={(e) => {
         e.dataTransfer.effectAllowed = 'move'
         drag?.start(chat)
@@ -119,22 +178,23 @@ function ChatRow({
       onClick={(e) => pick(chat, e) || void openChat(chat.id)}
       data-picked={picked || undefined}
       className={cn(
-        'group flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted active:bg-pressed compact:py-0.5',
+        'group flex cursor-default flex-col gap-0.5 rounded-lg px-2 py-1.5 hover:bg-muted active:bg-pressed compact:rounded-md compact:py-0.5',
         // The row shows the focus of the title's button, which opens it from the keyboard (12.32).
         'has-[[data-open-chat]:focus-visible]:outline-3 has-[[data-open-chat]:focus-visible]:outline-ring/50',
-        // The open chat: grey like any selection, with a thin red bar for the brand (12.27).
-        current &&
-          'relative bg-accent text-accent-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-brand hover:bg-accent',
+        // The open chat: grey like any selection, its title in medium. Its red bar (12.27) went with
+        // two-line rows, where it read as a stray edge (Liam).
+        current && 'bg-accent text-accent-foreground hover:bg-accent',
         picked && 'bg-accent hover:bg-pressed',
       )}
     >
-      <div className="min-w-0 flex-1">
-        {rename.draft !== null ? (
+      {/* Spaced by margins, not a gap, so Archive and ⋯ take no room at all until they show. */}
+      <div className="flex min-h-5 items-center compact:min-h-0">
+        {renaming ? (
           <InlineEdit
             edit={rename}
             ref={renameInput}
             onClick={(e) => e.stopPropagation()}
-            className="w-full px-1 text-xs"
+            className="min-w-0 flex-1 px-1 text-xs"
           />
         ) : (
           // A button, so Tab and VoiceOver reach the chat and Return or Space opens it (12.32): a click
@@ -143,7 +203,11 @@ function ChatRow({
             type="button"
             data-open-chat
             aria-current={current ? 'page' : undefined}
-            className="flex w-full min-w-0 cursor-default items-center gap-1 text-left text-xs font-medium outline-none"
+            className={cn(
+              'flex min-w-0 flex-1 cursor-default items-center gap-1 text-left text-xs text-foreground/90 outline-none',
+              // Only the open chat's title is bold (Liam's list), so it stands out from the rest.
+              current && 'font-medium text-foreground',
+            )}
           >
             {/* Started as a background task (9.14). */}
             {chat.task && <TimerIcon aria-label="Background task" className="size-3 shrink-0 text-muted-foreground" />}
@@ -155,110 +219,200 @@ function ChatRow({
             {picked && <span className="sr-only">(selected)</span>}
           </button>
         )}
-        {snippet && (
-          <div className="truncate text-2xs text-muted-foreground">
-            <Highlight snippet={snippet} />
-          </div>
+        {/* In one line, its folder and first tag sit at its end (Compact). */}
+        {compact && !renaming && folder && (
+          <span className={cn('ml-2 flex max-w-20 shrink-0 text-2xs text-muted-foreground', makesWay)}>{folder}</span>
         )}
-      </div>
-      {/* Where it is and its tags make room for Archive while you point at the row (12.19). */}
-      {place && rename.draft === null && (
-        <span className="max-w-20 shrink-0 truncate text-2xs text-muted-foreground group-focus-within:hidden group-hover:hidden">
-          {place}
-        </span>
-      )}
-      {tags.length > 0 && rename.draft === null && (
-        <span className="max-w-24 shrink-0 truncate text-2xs text-muted-foreground group-focus-within:hidden group-hover:hidden">
-          {tags.map((t) => `#${t}`).join(' ')}
-        </span>
-      )}
-      {/* How long its reply has run (12.19), beside the spinner. */}
-      {isBusy(status) && status.since !== undefined && <RunningTime since={status.since} />}
-      {searching && chat.archivedAt && <ArchiveIcon aria-label="Archived" className="size-3 text-muted-foreground" />}
-      {searching && !chat.archivedAt && chat.pinned !== null && (
-        <PinIcon aria-label="Pinned" className="size-3 text-muted-foreground" />
-      )}
-      {/* Archive in one click (12.19), Unarchive on an archived row: there while you point at the
-          row or reach it with Tab. No width otherwise, so nothing moves when it isn't. */}
-      {!chat.temporary && rename.draft === null && (
-        <button
-          type="button"
-          aria-label={`${chat.archivedAt ? 'Unarchive' : 'Archive'} “${chat.title}”`}
-          title={chat.archivedAt ? 'Unarchive' : 'Archive'}
-          onClick={(e) => {
-            e.stopPropagation()
-            if (chat.archivedAt) unarchive(chat)
-            else archive(chat)
-          }}
-          className="flex h-4.5 w-0 shrink-0 items-center justify-center overflow-hidden rounded-sm text-muted-foreground opacity-0 group-focus-within:w-4.5 group-focus-within:opacity-100 group-hover:w-4.5 group-hover:opacity-100 hover:bg-background focus-visible:w-4.5 focus-visible:opacity-100"
-        >
-          {chat.archivedAt ? <ArchiveRestoreIcon className="size-3.5" /> : <ArchiveIcon className="size-3.5" />}
-        </button>
-      )}
-      {/* The status and ⋯ share one slot at the row's end, ⋯ over the status while you point at the
-          row, so every row's tags end at the same place (12.11). */}
-      <span className="relative flex size-4.5 shrink-0 items-center justify-center">
-        <span className="flex group-focus-within:invisible group-hover:invisible">
-          <StatusDot status={status} />
-        </span>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              aria-label={`Options for “${chat.title}”`}
-              title="Chat options"
-              onClick={(e) => e.stopPropagation()}
-              className="absolute inset-0 flex items-center justify-center rounded-sm text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:bg-background data-[state=open]:opacity-100"
-            >
-              <MoreHorizontalIcon className="size-3.5" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="end"
-            onClick={(e) => e.stopPropagation()}
-            // The menu gives focus back to ⋯ as it closes, which would leave the rename box unfocused.
-            onCloseAutoFocus={(e) => {
-              if (rename.draft === null) return
-              e.preventDefault()
-              renameInput.current?.select()
-            }}
+        {compact && !renaming && tags.length > 0 && (
+          <span
+            title={tags.map((t) => `#${t}`).join(' ')}
+            className={cn('ml-2 flex shrink-0 items-center gap-1 text-2xs text-muted-foreground', makesWay)}
           >
-            <DropdownMenuItem onSelect={rename.start}>Rename</DropdownMenuItem>
-            {!chat.temporary && (
-              <DropdownMenuItem
-                onSelect={() => void openChat(chat.id).then(() => useStore.getState().openPalette('tags'))}
+            <TagPill tag={tags[0]!} className="max-w-24" />
+            {tags.length > 1 && (
+              <span>
+                <span className="sr-only">and </span>+{tags.length - 1}
+                <span className="sr-only"> more</span>
+              </span>
+            )}
+          </span>
+        )}
+        {status && (
+          <span className={cn('ml-2 flex shrink-0', makesWay)}>
+            <StatusDot status={status} />
+          </span>
+        )}
+        {/* How long its reply has run (12.19), beside the spinner. */}
+        {busy && status.since !== undefined && <RunningTime since={status.since} className={cn('ml-1.5', makesWay)} />}
+        {showsTime && (
+          <span className={cn('ml-2 shrink-0 text-2xs text-muted-foreground tabular-nums', makesWay)}>
+            {shortAgo(chat.lastActiveAt, now)}
+          </span>
+        )}
+        {searching && chat.archivedAt && (
+          <ArchiveIcon aria-label="Archived" className={cn('ml-2 size-3 shrink-0 text-muted-foreground', makesWay)} />
+        )}
+        {searching && !chat.archivedAt && chat.pinned !== null && (
+          <PinIcon aria-label="Pinned" className={cn('ml-2 size-3 shrink-0 text-muted-foreground', makesWay)} />
+        )}
+        {/* Archive in one click (12.19), Unarchive on an archived row, and ⋯: there while you point
+            at the row or reach it with Tab, in the time's place. No width otherwise, but still there
+            for VoiceOver and Tab. */}
+        <span
+          className={cn(
+            'flex w-0 shrink-0 items-center gap-0.5 overflow-hidden',
+            // Shown, it lets their focus rings out.
+            'group-focus-within:ml-2 group-focus-within:w-auto group-focus-within:overflow-visible',
+            'group-hover:ml-2 group-hover:w-auto group-hover:overflow-visible',
+            'group-has-[[data-state=open]]:ml-2 group-has-[[data-state=open]]:w-auto group-has-[[data-state=open]]:overflow-visible',
+          )}
+        >
+          {!chat.temporary && !renaming && (
+            // The app's own tooltip (Liam's list): a `title` was slow and often didn't show at all.
+            // It waits a little longer than others (800 ms, not 500), so passing over rows doesn't flash it.
+            <Tooltip delayDuration={800}>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={`${chat.archivedAt ? 'Unarchive' : 'Archive'} “${chat.title}”`}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    if (chat.archivedAt) unarchive(chat)
+                    else archive(chat)
+                  }}
+                  className="flex size-4.5 items-center justify-center rounded-sm text-muted-foreground hover:bg-background"
+                >
+                  {chat.archivedAt ? <ArchiveRestoreIcon className="size-3.5" /> : <ArchiveIcon className="size-3.5" />}
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>{chat.archivedAt ? 'Unarchive' : 'Archive'}</TooltipContent>
+            </Tooltip>
+          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label={`Options for “${chat.title}”`}
+                title="Chat options"
+                onClick={(e) => e.stopPropagation()}
+                className="flex size-4.5 items-center justify-center rounded-sm text-muted-foreground hover:bg-background"
               >
-                Tags…
+                <MoreHorizontalIcon className="size-3.5" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              onClick={(e) => e.stopPropagation()}
+              // The menu gives focus back to ⋯ as it closes, which would leave the rename box unfocused.
+              onCloseAutoFocus={(e) => {
+                if (rename.draft === null) return
+                e.preventDefault()
+                renameInput.current?.select()
+              }}
+            >
+              <DropdownMenuItem onSelect={rename.start}>
+                <PencilIcon />
+                Rename
               </DropdownMenuItem>
-            )}
-            {!chat.temporary && (
-              <DropdownMenuItem
-                onSelect={() => {
-                  void openChat(chat.id).then(() => useStore.getState().openPalette('continue'))
-                }}
-              >
-                Continue on…
+              {!chat.temporary && (
+                <DropdownMenuItem
+                  onSelect={() => void openChat(chat.id).then(() => useStore.getState().openPalette('tags'))}
+                >
+                  <TagIcon />
+                  Tags…
+                </DropdownMenuItem>
+              )}
+              {!chat.temporary && (
+                <DropdownMenuItem
+                  onSelect={() => {
+                    void openChat(chat.id).then(() => useStore.getState().openPalette('continue'))
+                  }}
+                >
+                  <ArrowUpRightIcon />
+                  Continue on…
+                </DropdownMenuItem>
+              )}
+              {chat.pinned !== null ? (
+                <DropdownMenuItem onSelect={() => unpinChat(chat)}>
+                  <PinOffIcon />
+                  Unpin
+                </DropdownMenuItem>
+              ) : (
+                !chat.archivedAt && (
+                  <DropdownMenuItem onSelect={() => pinChat(chat)}>
+                    <PinIcon />
+                    Pin
+                  </DropdownMenuItem>
+                )
+              )}
+              {move?.up && (
+                <DropdownMenuItem onSelect={move.up}>
+                  <ArrowUpIcon />
+                  Move up
+                </DropdownMenuItem>
+              )}
+              {move?.down && (
+                <DropdownMenuItem onSelect={move.down}>
+                  <ArrowDownIcon />
+                  Move down
+                </DropdownMenuItem>
+              )}
+              {chat.archivedAt ? (
+                <DropdownMenuItem onSelect={() => unarchive(chat)}>
+                  <ArchiveRestoreIcon />
+                  Unarchive
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem onSelect={() => archive(chat)}>
+                  <ArchiveIcon />
+                  Archive
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onSelect={() => deleteChat(chat)}>
+                <Trash2Icon />
+                Delete
+                {/* Delete has no keys of its own unless you give it some (Settings → Shortcuts). */}
+                {deleteKeys && <DropdownMenuShortcut>{formatShortcut(deleteKeys)}</DropdownMenuShortcut>}
               </DropdownMenuItem>
-            )}
-            {chat.pinned !== null ? (
-              <DropdownMenuItem onSelect={() => unpinChat(chat)}>Unpin</DropdownMenuItem>
-            ) : (
-              !chat.archivedAt && <DropdownMenuItem onSelect={() => pinChat(chat)}>Pin</DropdownMenuItem>
-            )}
-            {move?.up && <DropdownMenuItem onSelect={move.up}>Move up</DropdownMenuItem>}
-            {move?.down && <DropdownMenuItem onSelect={move.down}>Move down</DropdownMenuItem>}
-            {chat.archivedAt ? (
-              <DropdownMenuItem onSelect={() => unarchive(chat)}>Unarchive</DropdownMenuItem>
-            ) : (
-              <DropdownMenuItem onSelect={() => archive(chat)}>Archive</DropdownMenuItem>
-            )}
-            <DropdownMenuItem variant="destructive" onSelect={() => deleteChat(chat)}>
-              Delete
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </span>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </span>
+      </div>
+      {/* The second line (Liam's list): what it matched in a search, or its model, tags and folder.
+          Compact leaves it off but for a search's match. */}
+      {snippet ? (
+        <div className="truncate text-2xs text-muted-foreground">
+          <Highlight snippet={snippet} />
+        </div>
+      ) : (
+        !compact && (
+          <div className="flex min-w-0 items-center gap-2 overflow-hidden text-2xs text-muted-foreground">
+            <span className="flex shrink-0 items-center gap-1">
+              <ProviderLogo logo={logo} className="size-3" />
+              {modelName(models, chat.model)}
+            </span>
+            {tags.map((tag) => (
+              <TagPill key={tag} tag={tag} className="max-w-28 shrink-0" />
+            ))}
+            {folder}
+          </div>
+        )
+      )}
     </div>
+  )
+}
+
+/** A tag in its colour (Liam's list): a dot and its name, in a pill. */
+function TagPill({ tag, className }: { tag: string; className?: string }) {
+  return (
+    <span className={cn('flex items-center gap-1 rounded-full bg-foreground/6 py-px pr-1.5 pl-1', className)}>
+      <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: `var(--tag-${tagColor(tag)})` }} />
+      <span className="truncate">
+        <span className="sr-only">#</span>
+        {tag}
+      </span>
+    </span>
   )
 }
 
@@ -278,6 +432,28 @@ export function Sidebar() {
   const setQuery = (next: string): void => setSearch({ query: next, at: Date.now() })
   const results = useSearch(searchIn(query, filter))
   const searchBox = useRef<HTMLInputElement>(null)
+  // ⌥⌘F (search-chats) asked for the search box, maybe before the window had grown to show it.
+  const searchWanted = useStore((s) => s.chatSearchWanted)
+  useEffect(() => {
+    if (!searchWanted) return
+    searchBox.current?.focus()
+    searchBox.current?.select()
+    useStore.setState({ chatSearchWanted: false })
+  }, [searchWanted])
+  // `/` goes to the search box when you aren't typing somewhere (Liam's list), as on GitHub.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return
+      const target = e.target instanceof HTMLElement ? e.target : null
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
+      if (document.querySelector('[role="dialog"], [role="menu"]')) return
+      e.preventDefault()
+      searchBox.current?.focus()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+  const searchKeys = useStore((s) => s.settings?.windowShortcuts['search-chats'])
   // A filter picked from the menu or taken out by its chip (11.3), with the search ready for more.
   const changeSearch = (next: string): void => {
     setQuery(next)
@@ -380,20 +556,52 @@ export function Sidebar() {
   return (
     <aside className="flex w-64 shrink-0 flex-col border-r bg-sidebar">
       <div className="flex flex-col gap-1.5 p-2">
-        <FilterChip filter={filter} />
-        <div className="flex items-center gap-1.5 rounded-md border bg-card px-2">
-          <SearchIcon className="size-3.5 text-muted-foreground" />
+        <div className="flex items-center gap-1">
+          <FilterChip filter={filter} />
+          <div className="flex-1" />
+          <NewChatButton filter={filter} />
+        </div>
+        {/* A filled box with no edge until it has the keyboard (Liam's list); Increase Contrast
+            gives it one. `/` waits in it, and × clears what's typed. */}
+        <div className="group/search flex items-center gap-1.5 rounded-lg border border-transparent bg-foreground/6 px-2 focus-within:border-foreground/60 contrast-more:border-input">
+          <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" />
           <input
             ref={searchBox}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== 'Escape') return
+              // Esc clears the search, then goes back to the composer, rather than hiding the window.
+              e.preventDefault()
+              if (query) setQuery('')
+              else useStore.getState().focusComposer()
+            }}
+            aria-keyshortcuts={searchKeys ? `/ ${searchKeys.replace(/Command/g, 'Meta')}` : '/'}
             placeholder={filter ? `Search ${filterName(filter, projects) ?? 'these'} chats` : 'Search chats'}
-            className="h-control-sm w-full bg-transparent text-xs outline-none placeholder:text-muted-foreground"
+            className="h-7.5 w-full min-w-0 bg-transparent text-xs outline-none placeholder:text-muted-foreground"
           />
+          {query ? (
+            <button
+              type="button"
+              aria-label="Clear the search"
+              title="Clear the search (Esc)"
+              onClick={() => changeSearch('')}
+              className="rounded-sm p-0.5 text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground"
+            >
+              <XIcon className="size-3" />
+            </button>
+          ) : (
+            <kbd
+              aria-hidden
+              title={searchKeys ? `Search chats (/ or ${formatShortcut(searchKeys)})` : 'Search chats (/)'}
+              className="rounded border px-1 font-sans text-2xs leading-4 text-muted-foreground group-focus-within/search:hidden"
+            >
+              /
+            </kbd>
+          )}
           <FilterMenu query={query} onChange={setQuery} input={searchBox} />
         </div>
         <FilterChips query={query} at={search.at} onChange={changeSearch} />
-        {filter?.kind === 'project' && <NewChatInProject projectId={filter.id} />}
       </div>
       <div
         ref={listRef}
@@ -475,7 +683,7 @@ export function Sidebar() {
             {unpinned.map((chat) => (
               <Fragment key={chat.id}>
                 {headings.get(chat.id) && (
-                  <div className="px-2 pt-3 pb-1 text-2xs font-medium text-muted-foreground first:pt-1">
+                  <div className="px-2 pt-3 pb-1 text-2xs font-semibold text-muted-foreground first:pt-1">
                     {headings.get(chat.id)}
                   </div>
                 )}
@@ -677,7 +885,7 @@ function PinnedChats({
   })
   return (
     <>
-      <div {...landing(() => 'start')} className="px-2 pt-1 pb-1 text-2xs font-medium text-muted-foreground">
+      <div {...landing(() => 'start')} className="px-2 pt-1 pb-1 text-2xs font-semibold text-muted-foreground">
         Pinned
       </div>
       {chats.map((chat, i) => (
@@ -781,19 +989,30 @@ function FilterChip({ filter }: { filter: ChatFilter | null }) {
   )
 }
 
-/** While the sidebar shows a project's chats: a new one there, with its defaults (8.6). */
-function NewChatInProject({ projectId }: { projectId: string }) {
-  const project = useStore((s) => s.projects.find((p) => p.id === projectId))
+/**
+ * New, at the end of the filter's row (Liam's list), as ⌘N does. While the sidebar shows a project's
+ * chats it starts one there, with the project's defaults (8.6), as "New chat in …" under the search
+ * did.
+ */
+function NewChatButton({ filter }: { filter: ChatFilter | null }) {
+  const project = useStore((s) => (filter?.kind === 'project' ? s.projects.find((p) => p.id === filter.id) : null))
   const newChatInProject = useStore((s) => s.newChatInProject)
-  if (!project) return null
+  const hint = useShortcutHint('new-chat')
+  const label = project ? `New chat in ${project.name}` : `New chat${hint}`
   return (
-    <button
-      type="button"
-      onClick={() => void newChatInProject(project.id)}
-      className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground"
-    >
-      <PlusIcon className="size-3.5" />
-      <span className="truncate">New chat in {project.name}</span>
-    </button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label={label}
+          onClick={() => (project ? void newChatInProject(project.id) : runCommand('new-chat'))}
+          className="flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-2xs text-foreground hover:bg-muted active:bg-pressed"
+        >
+          <PlusIcon className="size-3" />
+          New
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   )
 }

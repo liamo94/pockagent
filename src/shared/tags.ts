@@ -17,6 +17,19 @@ export function tagName(typed: string): string | null {
   return name || null
 }
 
+/** How many tag colours there are: `--tag-0` to `--tag-6` (styles.css). */
+export const TAG_COLORS = 7
+
+/**
+ * A tag's colour, picked from its name (Liam's list), so it's the same in every list and on every
+ * Mac without being chosen or stored; "Tax" and "tax" match. 0 to 6, for `--tag-0` and on.
+ */
+export function tagColor(tag: string): number {
+  let hash = 0
+  for (const char of tag.toLowerCase()) hash = (hash * 31 + char.codePointAt(0)!) >>> 0
+  return hash % TAG_COLORS
+}
+
 /** Tags are the same whatever their case: "Tax" is "tax". */
 export const sameTag = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase()
 

@@ -1,0 +1,1 @@
+This chat is about a folder on the user's Mac. Below are its name, where it is and the names of the files near its top, as a tree (a name ending in `/` is a folder). You can't open the files from here: when one would help, name it, and the user can add it to their message by typing @ and its path.

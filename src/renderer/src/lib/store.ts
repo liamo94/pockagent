@@ -342,6 +342,8 @@ interface State {
   pinned: boolean
   /** You hid the expanded window's sidebar with ⌘\. Kept until the app quits. */
   sidebarHidden: boolean
+  /** ⌥⌘F asked for the sidebar's search box; the sidebar focuses it once it's there, and says so. */
+  chatSearchWanted: boolean
   clipboardOffer: ClipboardOffer | null
   /** What the app you opened pockagent from offers the composer (10.1). */
   cameFrom: CameFrom | null
@@ -497,6 +499,8 @@ interface Actions {
   forgetRequests(): void
   /** Shows or hides the expanded window's sidebar. */
   toggleSidebar(): void
+  /** Shows the sidebar with its search box focused (⌥⌘F). */
+  searchChats(): void
   /** Opens ⌘K, or switches it to one of its lists if `page` is given. */
   /** Opens ⌘K, on `page` if given, about `messageId` for a page that takes one (Export…). */
   openPalette(page?: PalettePage | null, query?: string, messageId?: string): void
@@ -1253,6 +1257,7 @@ export const useStore = create<StoreState>()((set, get) => {
     windowMotion: null,
     pinned: false,
     sidebarHidden: false,
+    chatSearchWanted: false,
     clipboardOffer: null,
     cameFrom: null,
     cameFromApp: null,
@@ -1484,6 +1489,7 @@ export const useStore = create<StoreState>()((set, get) => {
     forgetRequests: () =>
       set({ requests: [], inspectedRequestId: null, inspectedRequest: null, unrecordedReply: false }),
     toggleSidebar: () => set((s) => ({ sidebarHidden: !s.sidebarHidden })),
+    searchChats: () => set({ sidebarHidden: false, view: 'chat', chatSearchWanted: true }),
     openPalette: (page = null, query, messageId) =>
       set({ palette: { page, ...(query ? { query } : {}), ...(messageId ? { messageId } : {}) } }),
     closePalette: () => set({ palette: null }),

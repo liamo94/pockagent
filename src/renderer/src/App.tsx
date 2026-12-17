@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { Toaster } from '@/components/ui/sonner'
 import { EscStopsReading, ReadingPill } from '@/components/ReadingAloud'
+import { TitleTips } from '@/components/TitleTips'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useShortcuts } from '@/hooks/useShortcuts'
 import { formatShortcut } from '@/lib/format'
@@ -48,12 +49,20 @@ function useDarkMode(): boolean {
   )
 }
 
+/** The composer's height with nothing above it, in either window (about 84 px). */
+const USUAL_COMPOSER = '5.25rem'
+
 function EmptyChat() {
   const paletteKeys = useStore((s) => s.settings?.windowShortcuts['open-palette'])
   const temporary = useStore((s) => s.draftTemporary && !s.currentChatId)
   const chatId = useStore((s) => s.currentChatId)
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-1 p-6 text-center text-muted-foreground">
+    <div
+      className="flex flex-1 flex-col items-center justify-center gap-1 p-6 text-center text-muted-foreground"
+      // The composer lies over the bottom of an empty chat (ChatView), so this keeps room for one of
+      // its usual height and is centred the same whatever the composer holds (Liam).
+      style={{ paddingBottom: `calc(${USUAL_COMPOSER} + 1.5rem)` }}
+    >
       <Mascot className="mb-3 w-12" />
       <p className="font-medium text-foreground">What can I help with?</p>
       {temporary && (
@@ -78,17 +87,21 @@ function ChatView() {
   // A chat that isn't in memory yet (never opened, or forgotten) loads in a moment: show nothing
   // meanwhile rather than flash the new-chat greeting.
   const loading = useStore((s) => !!s.currentChatId && !s.messages[s.currentChatId])
+  const empty = !loading && messages.length === 0
   return (
-    <div className="flex min-w-0 flex-1 flex-col">
+    <div className="relative flex min-w-0 flex-1 flex-col">
       {findOpen && messages.length > 0 && <FindBar />}
       {loading ? (
         <div className="flex-1" />
-      ) : messages.length === 0 ? (
+      ) : empty ? (
         <EmptyChat />
       ) : (
         <MessageList messages={messages} />
       )}
-      <div className="relative">
+      {/* In an empty chat the composer lies over the bottom of the window, out of the layout, so
+          what it holds (the chip of the app you came from, attachments, a long draft) can't move
+          the greeting (Liam: closing the chip pushed it down). With messages it takes its room. */}
+      <div className={empty ? 'absolute inset-x-0 bottom-0' : 'relative'}>
         <ReadingPill />
         <Composer busy={busy} chatId={chatId} />
       </div>
@@ -139,6 +152,7 @@ export function App() {
   if (quick) {
     return (
       <TooltipProvider delayDuration={500}>
+        <TitleTips />
         <QuickView />
         <ReplyAnnouncer />
         <EscStopsReading />
@@ -148,6 +162,8 @@ export function App() {
 
   return (
     <TooltipProvider delayDuration={500}>
+      {/* Every `title` as the app's own tooltip: macOS shows few of them in this window. */}
+      <TitleTips />
       {/* Grows in as the window opens and shrinks a little as it hides (12.12). */}
       <div className="flex h-full flex-col overflow-hidden rounded-xl bg-background" style={motion}>
         {/* ⌘⇧E fades this out, changes size in one step, and fades it in with the new layout (12.3). */}
