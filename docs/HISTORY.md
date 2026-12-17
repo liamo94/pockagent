@@ -911,4 +911,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **New in the sidebar:** a New button at the end of the filter's row starts a chat, in the shown
   project when the sidebar shows one. #314
 - **A ghost for temporary chats:** the Temporary chip and ⌘K's New temporary chat show a ghost in
-  place of a dashed speech bubble. #PR
+  place of a dashed speech bubble. #315
