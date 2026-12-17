@@ -78,7 +78,9 @@ reliably than a rule, and it tells the model what to leave out, not only how lon
 
 **Prompts we write.** Things pockagent asks a model to do for you, like naming a chat. These live
 as plain files in `core/ai/prompts/`, so you can read and tweak them without hunting through code.
-`title.md` goes to a small, cheap model with the first exchange, to name the chat. `summary.md`
+`title.md` goes to a small, cheap model with the first exchange, to name the chat, and
+`commit-message.md` to the same kind of model with a reply's diff and what you asked, for Commit on
+its Changed row. `summary.md`
 goes to one with a transcript of the chat, to sum it up (see [context](context.md#summarising)),
 and `compacted.md` introduces that summary when it stands in for the start of a chat (see
 [compaction](compaction.md)). `recap.md` asks the same small model for a few sentences on where you

@@ -49,6 +49,8 @@ export function workIn(
     asked,
     approve: async (call) => {
       asked.push(call)
+      // One the harness lets go itself (Edits, Full access) needs no answer.
+      if (call.allowed) return { allow: true }
       const answer = answers[asked.length - 1]
       if (answer === true) return { allow: true }
       if (typeof answer === 'object') return { allow: true, answers: answer.answers }

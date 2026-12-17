@@ -1,4 +1,5 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
@@ -13,6 +14,7 @@ import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { ClaudeCodeModel, type RunClaude } from '../ai/harness/claude-code/model'
 import { worksInFolder, type HarnessWork } from '../ai/harness/work'
 import { Snapshots } from '../ai/harness/snapshot'
+import { Worktrees } from '../folders/worktrees'
 import { ChatRunner } from './chat-runner'
 import { pinnedText } from '../ai/context/build-context'
 import { estimateTextTokens } from '../ai/context/estimate-tokens'
@@ -123,6 +125,8 @@ function setup(
     skillsFor?: (chat: Chat) => Skill[]
     /** Snapshots of the folder Claude Code works in (9.16). */
     snapshots?: Snapshots
+    /** Chats' own worktrees. */
+    worktrees?: Worktrees
     /** Chats that use memory get the remember tool (9.21). */
     remembers?: boolean
     /** A reply you aren't looking at reached its step limit (9.14). */
@@ -196,6 +200,7 @@ function setup(
     ...(options.answerFolderServers ? { answerFolderServers: options.answerFolderServers } : {}),
     ...(options.skillsFor ? { skillsFor: options.skillsFor, readSkillFile: async () => 'A file.' } : {}),
     ...(options.snapshots ? { snapshots: options.snapshots } : {}),
+    ...(options.worktrees ? { worktrees: options.worktrees } : {}),
     ...(options.remembers ? { remembers: true } : {}),
     ...(options.onStepLimit ? { onStepLimit: options.onStepLimit } : {}),
     ...(options.onTasksChanged ? { onTasksChanged: options.onTasksChanged } : {}),
@@ -1659,6 +1664,76 @@ describe('ChatService', () => {
       // Told once: the session it carries on from now has nothing undone.
       expect((await store.getChat(chat.id))!.harnessSession!.undone).toBeUndefined()
       rmSync(folder, { recursive: true, force: true })
+    })
+
+    it('works in the chat’s own worktree, made on its first working reply, trusted as its folder', async () => {
+      const repo = realpathSync(mkdtempSync(join(tmpdir(), 'worktree-repo-')))
+      const git = (...args: string[]) => execFileSync('git', args, { cwd: repo })
+      git('init', '-q')
+      git('-c', 'user.email=t@example.com', '-c', 'user.name=T', 'commit', '-q', '--allow-empty', '-m', 'First')
+      const runs: Parameters<RunClaude>[0][] = []
+      const run: RunClaude = (input) => {
+        runs.push(input)
+        return {
+          messages: (async function* () {
+            yield {
+              type: 'assistant',
+              parent_tool_use_id: null,
+              message: { content: [{ type: 'text', text: 'Done.' }] },
+            } as unknown as SDKMessage
+            yield {
+              type: 'result',
+              subtype: 'success',
+              is_error: false,
+              usage: { input_tokens: 1, output_tokens: 1 },
+              total_cost_usd: 0,
+              stop_reason: 'end_turn',
+            } as unknown as SDKMessage
+          })(),
+          effort: Promise.resolve(undefined),
+          denied: new Set(),
+        }
+      }
+      const home = realpathSync(mkdtempSync(join(tmpdir(), 'worktrees-')))
+      const { store, service } = setup(new ClaudeCodeModel('sonnet', run) as unknown as MockLanguageModelV4, {
+        worktrees: new Worktrees(home),
+      })
+      const chat = await store.createChat(
+        { providerId: 'claude-code', modelId: 'sonnet' },
+        { folder: repo, worksInFolder: true },
+      )
+      await store.updateChat(chat.id, { worktree: 'new' })
+      await service.send(chat.id, 'Fix it', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      const tree = (await store.getChat(chat.id))!.worktree
+      expect(tree).toMatchObject({ branch: `pockagent/${chat.id.slice(0, 8)}`, repo })
+      expect(runs[0]!.work).toMatchObject({ folder: (tree as { path: string }).path, trustFrom: repo })
+      rmSync(repo, { recursive: true, force: true })
+      rmSync(home, { recursive: true, force: true })
+    })
+
+    it('forks a chat in its own worktree into one of its own, with the same files', async () => {
+      const repo = realpathSync(mkdtempSync(join(tmpdir(), 'worktree-repo-')))
+      const git = (...args: string[]) => execFileSync('git', args, { cwd: repo })
+      git('init', '-q')
+      git('-c', 'user.email=t@example.com', '-c', 'user.name=T', 'commit', '-q', '--allow-empty', '-m', 'First')
+      const home = realpathSync(mkdtempSync(join(tmpdir(), 'worktrees-')))
+      const worktrees = new Worktrees(home)
+      const { store, service } = setup(new MockLanguageModelV4({ doStream: streamOf(['Done.']) }), { worktrees })
+      const chat = await store.createChat(
+        { providerId: 'claude-code', modelId: 'sonnet' },
+        { folder: repo, worksInFolder: true },
+      )
+      const tree = await worktrees.create(repo, chat.id)
+      writeFileSync(join(tree.path, 'notes.md'), 'Notes')
+      await store.updateChat(chat.id, { worktree: tree })
+      const asked = await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts('Write notes') })
+      const fork = await service.fork(chat.id, asked.id)
+      const forked = (await store.getChat(fork.id))!.worktree as { path: string; branch: string }
+      expect(forked.branch).toBe(`pockagent/${fork.id.slice(0, 8)}`)
+      expect(readFileSync(join(forked.path, 'notes.md'), 'utf8')).toBe('Notes')
+      rmSync(repo, { recursive: true, force: true })
+      rmSync(home, { recursive: true, force: true })
     })
 
     it('in a chat with a folder, asks the model to mark a reply that needed files changed, and notes it (9.17)', async () => {

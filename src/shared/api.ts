@@ -60,6 +60,9 @@ import type {
   TranscriptionLanguages,
   UsageEntry,
   UndoPlan,
+  HarnessMode,
+  RepoState,
+  HarnessCommand,
 } from './types'
 import type { FileStamp, FolderListing } from './folders'
 import type { PreviewKind } from './html-preview'
@@ -121,6 +124,18 @@ export interface PockagentApi {
     setTool(chatId: string, group: ToolGroup, on: boolean | null): Promise<void>
     /** Claude Code works in the chat's folder with its tools on, or doesn't (9.12). */
     setWorksInFolder(chatId: string, worksInFolder: boolean): Promise<void>
+    /** Its mode while the harness works in its folder; null for Settings' default. */
+    setHarnessMode(chatId: string, mode: HarnessMode | null): Promise<void>
+    /**
+     * Works in its own worktree from its next reply (on), or back in the folder (off), removing the
+     * worktree it had: refused while that has changes not committed, unless `force`.
+     */
+    setOwnWorktree(chatId: string, on: boolean, force?: boolean): Promise<void>
+    /**
+     * Claude Code's own `/` commands for working in `folder` with `model` (its built-in prompts like
+     * /init and /code-review, and yours and the folder's); none for another provider.
+     */
+    harnessCommands(model: ModelRef, folder: string): Promise<HarnessCommand[]>
     /** The Claude Code model a chat would continue in (9.17), or null when it isn't connected. */
     harnessModel(): Promise<Pick<ModelInfo, 'providerId' | 'modelId' | 'name'> | null>
     /** Moves the chat to Claude Code working in its folder and sends your last message again (9.17). */
@@ -805,6 +820,21 @@ export interface PockagentApi {
     undo(chatId: string, messageId: string): Promise<UndoPlan>
     /** Opens one of the reply's files in your editor. Resolves to an error message or null. */
     open(chatId: string, messageId: string, path: string): Promise<string | null>
+    /**
+     * Where the reply worked, if that's gone since: `worktree`, the chat's own worktree was
+     * removed; `folder`, the folder itself. Null while it's there. Undo, Review and Commit need it.
+     */
+    gone(chatId: string, messageId: string): Promise<'worktree' | 'folder' | null>
+    /** Where the reply's repo stands: its branch, remote and which of the reply's files aren't committed. Null outside git. */
+    repo(chatId: string, messageId: string): Promise<RepoState | null>
+    /** A commit message for the reply's changes, written by a small model from its diff. */
+    commitMessage(chatId: string, messageId: string): Promise<string>
+    /** Commits the reply's files with `message`, nothing else. Resolves to the commit's short hash. */
+    commit(chatId: string, messageId: string, message: string): Promise<string>
+    /** Pushes the repo's branch to its remote. Resolves to where: "origin/pockagent/abc". */
+    push(chatId: string, messageId: string): Promise<string>
+    /** Opens a pull request for the branch with `gh` (pushing it first), titled from `message`, and opens it. */
+    pullRequest(chatId: string, messageId: string, message: string): Promise<string>
   }
   /** Skills (9.8, core/ai/skills/): yours, Claude Code's and a linked folder's. */
   skills: {
@@ -929,6 +959,9 @@ export const API_METHODS = {
     setWebSearch: true,
     setTool: true,
     setWorksInFolder: true,
+    setHarnessMode: true,
+    setOwnWorktree: true,
+    harnessCommands: true,
     harnessModel: true,
     continueInClaudeCode: true,
     setMcpOff: true,
@@ -1122,7 +1155,18 @@ export const API_METHODS = {
     files: true,
   },
   tools: { list: true, answer: true, disallowInChat: true, log: true, macAccess: true, allowMac: true },
-  changes: { diff: true, plan: true, undo: true, open: true },
+  changes: {
+    diff: true,
+    plan: true,
+    undo: true,
+    open: true,
+    gone: true,
+    repo: true,
+    commitMessage: true,
+    commit: true,
+    push: true,
+    pullRequest: true,
+  },
   skills: { list: true, add: true, remove: true, setEnabled: true, attachment: true },
   plugins: { list: true, preview: true, add: true, cancel: true, update: true, remove: true, setEnabled: true },
   mcp: {

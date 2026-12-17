@@ -1,0 +1,98 @@
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { Worktrees } from './worktrees'
+
+const made: string[] = []
+afterEach(() => {
+  for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
+function repo(): string {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'worktrees-repo-')))
+  made.push(dir)
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: dir })
+  git('init', '-q')
+  git('config', 'user.email', 'test@example.com')
+  git('config', 'user.name', 'Test')
+  mkdirSync(join(dir, 'app'))
+  writeFileSync(join(dir, 'app', 'a.txt'), 'one')
+  git('add', '.')
+  git('commit', '-qm', 'First')
+  return dir
+}
+
+function store(): Worktrees {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'worktrees-store-')))
+  made.push(dir)
+  return new Worktrees(join(dir, 'worktrees'))
+}
+
+describe('a chat’s own worktree', () => {
+  it('checks out the repo on a branch of its own, in the same folder inside it', async () => {
+    const root = repo()
+    const worktrees = store()
+    const tree = await worktrees.create(join(root, 'app'), 'abcdef12-3456')
+    expect(tree.branch).toBe('pockagent/abcdef12')
+    expect(tree.repo).toBe(root)
+    expect(tree.path).toBe(join(tree.top, 'app'))
+    expect(readFileSync(join(tree.path, 'a.txt'), 'utf8')).toBe('one')
+    // A change there isn't in the folder.
+    writeFileSync(join(tree.path, 'a.txt'), 'two')
+    expect(readFileSync(join(root, 'app', 'a.txt'), 'utf8')).toBe('one')
+    expect(execFileSync('git', ['branch', '--list', 'pockagent/*'], { cwd: root, encoding: 'utf8' })).toContain(
+      'pockagent/abcdef12',
+    )
+  })
+
+  it('won’t remove one with changes unless forced, and keeps its branch', async () => {
+    const root = repo()
+    const worktrees = store()
+    const tree = await worktrees.create(root, 'abcdef12-3456')
+    writeFileSync(join(tree.path, 'app', 'a.txt'), 'two')
+    await expect(worktrees.remove(tree)).rejects.toThrow('1 changed file not committed')
+    await worktrees.remove(tree, true)
+    expect(existsSync(tree.top)).toBe(false)
+    expect(execFileSync('git', ['branch', '--list', 'pockagent/*'], { cwd: root, encoding: 'utf8' })).toContain(
+      'pockagent/abcdef12',
+    )
+  })
+
+  it('gives a chat its branch back when it has one again, with what it committed there', async () => {
+    const root = repo()
+    const worktrees = store()
+    const first = await worktrees.create(root, 'abcdef12-3456')
+    writeFileSync(join(first.path, 'app', 'a.txt'), 'two')
+    execFileSync('git', ['commit', '-qam', 'Second'], { cwd: first.path })
+    await worktrees.remove(first)
+    const again = await worktrees.create(root, 'abcdef12-3456')
+    expect(again.branch).toBe('pockagent/abcdef12')
+    expect(readFileSync(join(again.path, 'app', 'a.txt'), 'utf8')).toBe('two')
+  })
+
+  it('forks one: a branch of its own from the chat’s, with its changes not committed yet', async () => {
+    const root = repo()
+    const worktrees = store()
+    const tree = await worktrees.create(join(root, 'app'), 'abcdef12-3456')
+    writeFileSync(join(tree.path, 'a.txt'), 'two')
+    writeFileSync(join(tree.path, 'new.txt'), 'new')
+    const fork = await worktrees.fork(tree, '98765432-1000')
+    expect(fork).toMatchObject({ branch: 'pockagent/98765432', repo: root, path: join(fork.top, 'app') })
+    expect(readFileSync(join(fork.path, 'a.txt'), 'utf8')).toBe('two')
+    expect(readFileSync(join(fork.path, 'new.txt'), 'utf8')).toBe('new')
+    // The original's own index is as it was, and a change in one isn't in the other.
+    expect(execFileSync('git', ['status', '--porcelain'], { cwd: tree.top, encoding: 'utf8' })).toBe(
+      ' M app/a.txt\n?? app/new.txt\n',
+    )
+    writeFileSync(join(fork.path, 'a.txt'), 'three')
+    expect(readFileSync(join(tree.path, 'a.txt'), 'utf8')).toBe('two')
+  })
+
+  it('says a folder outside git can’t have one', () => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), 'worktrees-plain-')))
+    made.push(dir)
+    expect(store().canHave(dir)).toBe(false)
+  })
+})
