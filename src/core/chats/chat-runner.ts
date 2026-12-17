@@ -2,6 +2,7 @@ import { providerKind } from '@shared/accounts'
 import { seesImages } from '@shared/capabilities'
 import { needsYou, type ChatStatus } from '@shared/chat-status'
 import { documentFormat, documentType, type DocumentFormat } from '@shared/documents'
+import { folderName, shortPath } from '@shared/folders'
 import {
   finishedTools,
   keptOfFailed,
@@ -16,6 +17,7 @@ import { projectOf } from '@shared/projects'
 import { isSearched, passagesPerMessage, searchOver } from '@shared/retrieval'
 import { levelToSend } from '@shared/reasoning'
 import { randomUUID } from 'node:crypto'
+import { homedir } from 'node:os'
 import type {
   AllowedBy,
   AppEvent,
@@ -42,7 +44,14 @@ import type {
 import { TASK_STEPS } from '@shared/types'
 import { TOOL_OUTPUT_KEPT } from '@shared/tool-log'
 import { HARNESSES, takeMarker } from '@shared/needs-harness'
-import { buildContext, type BuiltContext, type LoadPictures, type ModelContext } from '../ai/context/build-context'
+import {
+  buildContext,
+  type BuiltContext,
+  type FolderContext,
+  type LoadPictures,
+  type ModelContext,
+} from '../ai/context/build-context'
+import { folderOutline } from '../ai/context/folder'
 import { askForFormat, checked } from '../ai/loop/structured'
 import { chatSize, type ChatSize } from '../ai/context/chat-size'
 import { dropOldest, planCompaction, shouldCompact } from '../ai/context/compaction'
@@ -232,6 +241,9 @@ function continued(reply: TokenUsage, more: TokenUsage): TokenUsage {
  * as message parts, streaming each change to the UI. One run per chat at a time, and the chat's
  * status (shared/chat-status.ts) says what the run is doing.
  */
+/** How long a linked folder's outline is kept before it's listed again (folderContext). */
+const OUTLINE_MS = 60_000
+
 export class ChatRunner {
   private runs = new Map<string, Run>()
   /**
@@ -239,6 +251,11 @@ export class ChatRunner {
    * attachment, so a broken one isn't read again on every send while the app is open.
    */
   private unreadable = new Set<string>()
+  /**
+   * Linked folders' outlines (folderContext), by folder, for a minute: the context is built for the
+   * composer's size bar as you type, not only to send, and listing a folder each time would be slow.
+   */
+  private outlines = new Map<string, { at: number; tree: Promise<string | null> }>()
 
   constructor(private deps: RunnerDeps) {}
 
@@ -1433,7 +1450,23 @@ export class ChatRunner {
         // Claude Code working in the folder reads its CLAUDE.md itself (9.12), so it isn't sent twice.
         files: project.agentFiles && !this.worksIn(chat, chat.model) ? await readAgentFiles(project.folder) : [],
       },
+      // Claude Code working in the folder sees it itself.
+      folder: chat.folder && !this.worksIn(chat, chat.model) ? await this.folderContext(chat.folder) : null,
     })
+  }
+
+  /**
+   * What the model is told about the chat's folder (Liam's list): its name, its path from your home
+   * folder, and its files near the top, listed at most once a minute. Null for a folder that's gone.
+   */
+  private async folderContext(folder: string): Promise<FolderContext | null> {
+    let outline = this.outlines.get(folder)
+    if (!outline || Date.now() - outline.at > OUTLINE_MS) {
+      outline = { at: Date.now(), tree: folderOutline(folder) }
+      this.outlines.set(folder, outline)
+    }
+    const tree = await outline.tree
+    return tree === null ? null : { name: folderName(folder), path: shortPath(folder, homedir()), tree }
   }
 
   /**

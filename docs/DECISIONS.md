@@ -1628,8 +1628,21 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     yet: they have nowhere to keep a page's link or a folder's ticked files.
 - **A chat can be linked to one folder, its working folder** (8.1, `core/folders/working-folder.ts`).
   It's where `@` paths, Link code and `!` commands start, the way a terminal's current folder is
-  where relative paths start. **Linking sends the model nothing**: no path, no tree, no files.
-  See [concepts/context.md](concepts/context.md#a-chats-working-folder).
+  where relative paths start. **Linking sent the model nothing** (no path, no tree, no files)
+  until Liam's list, below. See [concepts/context.md](concepts/context.md#a-chats-working-folder).
+  - **The model is told about it** (Liam's list, 17 December 2026, Liam's choice as recommended:
+    "a way to tell the model what folder I optionally want chat to pertain to"): its name, its
+    path from your home folder (`~/dev/mangle`, so your user name stays out) and its files near
+    the top as a tree, at most 100 lines (`folderOutline`, OUTLINE_LINES; the deepest folders
+    shrink to a line first), in one `<folder name="…" path="…">` block in the system prompt after
+    the project (`folderText`, `folder.md`). The line above it says the model can't open the
+    files and should name one for you to add with `@`. A few hundred to a couple of thousand
+    tokens a request, the same each time, so the prompt cache keeps it cheap. Listed at most once
+    a minute per folder (`ChatRunner.folderContext`), as the composer's size bar builds the context
+    as you type. Not for Claude Code working in the folder, which sees it itself, nor a folder
+    that's gone. Name only, or nothing as before, were the other choices.
+  - **A new chat offers it:** a "Folder" chip in its header, beside Temporary, opens Link
+    folder…; once linked it shows the folder's name, as for any chat. Before, only ⌘K found it.
   - **New chats start with none,** rather than the folder of the chat you were in or a default:
     each chat links its own, and Projects (8.6) will cover "every chat in this repo". A new chat
     keeps the folder you link before its first message, like its model.
@@ -1672,8 +1685,8 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     persona new chats start with. The model picks the account too (8.16). ⌘K's "Project
     settings: mangle" opens the chat's. The header's folder chip shows the project's name.
   - **What it sends:** its instructions and notes, in the system prompt after yours, as one
-    `<project name="…">` block (`projectText` in `core/ai/context/build-context.ts`). Not its
-    folder's path, as linking sends none. The folder's **CLAUDE.md and AGENTS.md** go too only
+    `<project name="…">` block (`projectText` in `core/ai/context/build-context.ts`). Its folder's
+    name, path and tree go on their own, as for any linked folder (Liam's list). The folder's **CLAUDE.md and AGENTS.md** go too only
     with the project's switch on, off by default but on for an agent folder made by itself: they
     were written for coding agents ("run pnpm test"), noise in most chats. They're read again at
     each send, and one that's a copy of the other goes once (`core/folders/projects.ts`).

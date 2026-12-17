@@ -8,6 +8,19 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-17: a file tree is cheap context (Liam's list)
+
+- **Names tell a model a lot for little.** Telling the model about a chat's linked folder sends
+  its name, where it is and the names of its files near the top: at most 100 lines, a few
+  hundred to a couple of thousand tokens. `package.json`, `src/` and `docs/` say what kind of
+  project it is, so the model talks about the right files and can ask for one by name, without
+  any file's contents being sent.
+- **Stable text belongs in the system prompt.** The outline changes only when files near the top
+  do, so it sits after the project and before memory, and the provider's prompt cache keeps it
+  from one request to the next: its full price once, then a fraction.
+
+See [context](concepts/context.md#a-chats-working-folder).
+
 ## 2026-12-16: hearing as you speak costs more (end of Phase 12)
 
 - **Live transcription is nearly four times the price.** OpenAI charges $0.017 a minute for
