@@ -62,6 +62,19 @@ export function questionsOf(toolName: string, input: unknown): Question[] | null
 }
 
 /**
+ * Your answers as the reply keeps and shows them: a secret one (Codex's `isSecret`) as dots, so it
+ * goes to the harness but isn't saved in the chat, the tool log or a later model's context.
+ */
+export function answersKept(
+  toolName: string,
+  input: unknown,
+  answers: Record<string, string[]>,
+): Record<string, string[]> {
+  const secret = new Set((questionsOf(toolName, input) ?? []).filter((q) => q.secret).map((q) => q.id))
+  return Object.fromEntries(Object.entries(answers).map(([id, picked]) => [id, secret.has(id) ? ['••••••'] : picked]))
+}
+
+/**
  * Your answers as Claude Code's AskUserQuestion takes them: by the question's text, several picks
  * joined with ", ".
  */

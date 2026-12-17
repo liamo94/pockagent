@@ -15,6 +15,8 @@ export interface HarnessWork {
   folder: string
   /** Whose trust counts, when not `folder`'s: the folder a worktree was made from. */
   trustFrom?: string
+  /** The chat's own worktree's branch, when `folder` is in one: it's told (`worktreeNote`). */
+  worktreeBranch?: string
   /** Its session to carry on (it remembers what it read and ran), or null to start one. */
   sessionId: string | null
   /** The session it ran in, once it says, to carry on next time. */
@@ -52,6 +54,21 @@ export interface HarnessWork {
   onSpent?(total: number): void
   /** What you send while it works, to go into the running task (as in its terminal). */
   steers?: HarnessSteers
+}
+
+/**
+ * What a harness is told when it works in the chat's own worktree: where it is, and that the user
+ * turns it off in pockagent, since it can't itself (its own worktree tools are off). Without it, it
+ * can't say why your folder doesn't have its changes, or which branch a push goes to.
+ */
+export function worktreeNote(work: Pick<HarnessWork, 'worktreeBranch' | 'trustFrom'>): string {
+  if (!work.worktreeBranch) return ''
+  return (
+    `You are working in this chat's own git worktree, on the branch ${work.worktreeBranch}, not in the ` +
+    `user's folder${work.trustFrom ? ` (${work.trustFrom})` : ''}: your changes are only on that branch until ` +
+    'they are merged. You cannot leave it yourself. If the user wants you to work in their folder instead, ' +
+    'tell them to turn off "Its own worktree" in the mode menu by the hammer in pockagent.'
+  )
 }
 
 /**

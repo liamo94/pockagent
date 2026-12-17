@@ -286,6 +286,20 @@ describe('Codex’s thread settings (Review 3)', () => {
     expect(settings('full')).toMatchObject({ approvalPolicy: 'never', sandbox: 'danger-full-access' })
   })
 
+  it('tells it when it works in the chat’s own worktree, and how you turn that off', () => {
+    const work = {
+      folder: '/data/worktrees/app-abc/src',
+      trustFrom: '/dev/app/src',
+      worktreeBranch: 'pockagent/abc',
+      sessionId: null,
+      onSession: () => {},
+      approve: async () => ({ allow: true as const }),
+    }
+    const said = (threadSettings({}, 'SYS', work) as { developerInstructions: string }).developerInstructions
+    expect(said).toContain("on the branch pockagent/abc, not in the user's folder (/dev/app/src)")
+    expect(said).toContain('turn off "Its own worktree"')
+  })
+
   it('says no to what it asks that pockagent doesn’t ask you, in each request’s own words', () => {
     expect(refusal('item/permissions/requestApproval')).toEqual({ permissions: {}, scope: 'turn' })
     expect(refusal('mcpServer/elicitation/request')).toEqual({ action: 'decline', content: null, _meta: null })

@@ -1,10 +1,20 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { ChevronRightIcon, FileDiffIcon, GitCommitHorizontalIcon, Undo2Icon } from 'lucide-react'
+import {
+  ChevronRightIcon,
+  FileDiffIcon,
+  GitCommitHorizontalIcon,
+  MessageSquarePlusIcon,
+  Undo2Icon,
+  XIcon,
+} from 'lucide-react'
+import { diffLines, reviewMessage, type DiffLine, type ReviewComment } from '@shared/review-comments'
 import type { ChangesPart, FileChange, RepoState, ToolPart, UndoPlan } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
+import { Input } from '@/components/ui/input'
 import { api, reportErrors } from '@/lib/api'
+import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 
 /**
@@ -27,7 +37,29 @@ export function ChangesRow({
   const [asking, setAsking] = useState<UndoPlan | null>(null)
   const [busy, setBusy] = useState(false)
   const [committing, setCommitting] = useState(false)
+  const [reviewing, setReviewing] = useState(false)
+  // Its chat's own worktree removed since (or the folder gone): nothing left to undo or commit, but
+  // a worktree's changes can still be reviewed, from the repo it shared.
+  const [gone, setGone] = useState<'worktree' | 'folder' | null>(null)
+  useEffect(() => {
+    if (live || part.undone) return
+    let current = true
+    api.changes
+      .gone(chatId, messageId)
+      .then((where) => current && setGone(where))
+      .catch(() => {})
+    return () => {
+      current = false
+    }
+  }, [chatId, messageId, live, part.undone])
   const count = `${part.files.length} ${part.files.length === 1 ? 'file' : 'files'}`
+  const label = part.undone
+    ? `Changed ${count}, undone`
+    : gone === 'worktree'
+      ? `Changed ${count}, in a worktree since removed`
+      : gone === 'folder'
+        ? `Changed ${count}, in a folder that’s gone`
+        : `Changed ${count}`
   const undo = (plan: UndoPlan | null): void => {
     setBusy(true)
     reportErrors(
@@ -53,26 +85,40 @@ export function ChangesRow({
             className={cn('size-3.5 text-muted-foreground transition-transform', open && 'rotate-90')}
           />
           <FileDiffIcon className="size-3.5 text-muted-foreground" />
-          <span>{part.undone ? `Changed ${count}, undone` : `Changed ${count}`}</span>
+          <span className="truncate">{label}</span>
         </button>
-        {!part.undone && !live && part.snapshot.kind === 'git' && (
+        {!part.undone && !live && gone !== 'folder' && (
           <Button
             size="md"
             variant="ghost"
-            className="ml-auto h-control-xs gap-1"
+            className="ml-auto h-control-xs shrink-0 gap-1 px-1.5"
+            aria-expanded={reviewing}
+            title="Every file’s changes in one view, where a comment on a line goes back to it"
+            onClick={() => setReviewing(!reviewing)}
+          >
+            <MessageSquarePlusIcon className="size-3.5" />
+            Review
+          </Button>
+        )}
+        {!part.undone && !live && !gone && part.snapshot.kind === 'git' && (
+          <Button
+            size="md"
+            variant="ghost"
+            className="h-control-xs shrink-0 gap-1 px-1.5"
             aria-expanded={committing}
+            aria-label="Commit, push or open a pull request"
             title="Commit these files, then push them or open a pull request"
             onClick={() => setCommitting(!committing)}
           >
             <GitCommitHorizontalIcon className="size-3.5" />
-            Commit…
+            Commit
           </Button>
         )}
-        {!part.undone && !live && (
+        {!part.undone && !live && !gone && (
           <Button
             size="md"
             variant="ghost"
-            className={cn('h-control-xs gap-1', part.snapshot.kind !== 'git' && 'ml-auto')}
+            className="h-control-xs shrink-0 gap-1 px-1.5"
             disabled={busy}
             title="Puts these files back as they were before this reply"
             onClick={() => undo(null)}
@@ -83,6 +129,9 @@ export function ChangesRow({
         )}
       </div>
       {committing && <GitPanel chatId={chatId} messageId={messageId} />}
+      {reviewing && (
+        <ReviewPanel chatId={chatId} messageId={messageId} part={part} onDone={() => setReviewing(false)} />
+      )}
       {asking && (
         <div className="space-y-1.5 border-t px-2.5 py-2">
           {asking.later.length > 0 && (
@@ -124,7 +173,11 @@ export function ChangesRow({
               messageId={messageId}
               file={file}
               // A file the reply made, undone, isn't there to open.
-              gone={file.status === 'deleted' || (file.status === 'added' && !!part.undone?.files.includes(file.path))}
+              gone={
+                !!gone ||
+                file.status === 'deleted' ||
+                (file.status === 'added' && !!part.undone?.files.includes(file.path))
+              }
             />
           ))}
         </div>
@@ -143,14 +196,21 @@ function GitPanel({ chatId, messageId }: { chatId: string; messageId: string }) 
   const [writing, setWriting] = useState(true)
   const [doing, setDoing] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
-  const refresh = (): Promise<void> => api.changes.repo(chatId, messageId).then(setRepo)
+  const refresh = (): Promise<RepoState | null> =>
+    api.changes.repo(chatId, messageId).then((state) => {
+      setRepo(state)
+      return state
+    })
   useEffect(() => {
-    void refresh()
-    api.changes
-      .commitMessage(chatId, messageId)
-      .then((text) => setMessage((now) => now || text))
-      .catch(() => {})
-      .finally(() => setWriting(false))
+    // A message is written only when there's something to commit: it costs a small model's call.
+    void refresh().then((state) => {
+      if (!state?.uncommitted.length) return setWriting(false)
+      api.changes
+        .commitMessage(chatId, messageId)
+        .then((text) => setMessage((now) => now || text))
+        .catch(() => {})
+        .finally(() => setWriting(false))
+    })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chatId, messageId])
   const step = (label: string, run: () => Promise<string>): void => {
@@ -212,7 +272,7 @@ function GitPanel({ chatId, messageId }: { chatId: string; messageId: string }) 
             Commit
           </Button>
         )}
-        {repo.remote && repo.branch && (
+        {repo.remote && repo.branch && !onBase && (
           <Button
             size="sm"
             variant="outline"
@@ -223,12 +283,16 @@ function GitPanel({ chatId, messageId }: { chatId: string; messageId: string }) 
             Push
           </Button>
         )}
-        {repo.remote && repo.branch && !onBase && (
+        {repo.remote && repo.branch && (
           <Button
             size="sm"
             variant="outline"
-            disabled={!!doing || toCommit > 0}
-            title={`Push ${repo.branch} and open a pull request into ${repo.base}, titled from the commit message`}
+            disabled={!!doing || toCommit > 0 || (onBase && !repo.ahead)}
+            title={
+              onBase
+                ? `Move ${repo.base}’s new commits to a branch of their own, push it and open a pull request into ${repo.base}`
+                : `Push ${repo.branch} and open a pull request into ${repo.base}, titled from the commit message`
+            }
             onClick={() =>
               step('Opening a pull request', () =>
                 api.changes.pullRequest(chatId, messageId, message).then((url) => `Opened ${url}.`),
@@ -244,9 +308,162 @@ function GitPanel({ chatId, messageId }: { chatId: string; messageId: string }) 
       </div>
       {repo.remote && onBase && (
         <p className="text-muted-foreground">
-          A pull request needs a branch: give the chat its own worktree (the mode menu by the hammer).
+          pockagent doesn’t push {repo.base} itself. A pull request moves {repo.base}’s commits that {repo.remote}{' '}
+          doesn’t have to a branch of their own, and the folder goes on there.
         </p>
       )}
+    </div>
+  )
+}
+
+/**
+ * The whole reply's changes in one view, file after file, where a comment on any line joins your
+ * message to it: "Add 2 comments to your message" puts them in the composer, each saying where it is,
+ * to send as they are or with more.
+ */
+function ReviewPanel({
+  chatId,
+  messageId,
+  part,
+  onDone,
+}: {
+  chatId: string
+  messageId: string
+  part: ChangesPart
+  onDone: () => void
+}) {
+  const [diffs, setDiffs] = useState<{ file: string; lines: DiffLine[] }[] | null>(null)
+  const [comments, setComments] = useState<ReviewComment[]>([])
+  const [writing, setWriting] = useState<{ file: string; at: number } | null>(null)
+  const [draft, setDraft] = useState('')
+  useEffect(() => {
+    const files = part.files.map((f) => f.path)
+    reportErrors(
+      Promise.all(
+        files.map((file) =>
+          api.changes
+            .diff(chatId, messageId, file)
+            .then((diff) => ({ file, lines: diffLines(diff) }))
+            .catch(() => ({ file, lines: [] })),
+        ),
+      ).then(setDiffs),
+    )
+  }, [chatId, messageId, part.files])
+  const save = (file: string, line: DiffLine): void => {
+    if (draft.trim()) setComments((now) => [...now, { file, line, text: draft.trim() }])
+    setWriting(null)
+    setDraft('')
+  }
+  const send = (): void => {
+    const text = reviewMessage(comments)
+    useStore
+      .getState()
+      .updateDraft(chatId, (d) => ({ ...d, text: d.text.trim() ? `${d.text.trim()}\n\n${text}` : text }))
+    useStore.getState().focusComposer()
+    onDone()
+  }
+  if (!diffs) return <p className="border-t px-2.5 py-2 text-muted-foreground">Reading its changes…</p>
+  return (
+    <div className="border-t" role="region" aria-label="Review its changes">
+      <div className="max-h-[32rem] divide-y overflow-auto">
+        {diffs.map(({ file, lines }) => (
+          <div key={file}>
+            <div className="sticky top-0 z-10 bg-card px-2.5 py-1 font-mono text-xs">{file}</div>
+            <div className="font-mono text-2xs leading-snug">
+              {lines.map((line, i) => {
+                const here = comments.filter((c) => c.file === file && c.line === line)
+                const open = writing?.file === file && writing.at === i
+                return (
+                  <div key={i}>
+                    <div
+                      className={cn(
+                        'group/line flex items-start',
+                        line.kind === 'added' && 'bg-success/10 text-success',
+                        line.kind === 'removed' && 'bg-destructive/10 text-destructive',
+                        line.kind === 'hunk' && 'text-muted-foreground',
+                      )}
+                    >
+                      <span className="w-8 shrink-0 pr-1 text-right text-muted-foreground/70 select-none">
+                        {line.newLine ?? line.oldLine ?? ''}
+                      </span>
+                      {line.kind !== 'hunk' ? (
+                        <button
+                          type="button"
+                          aria-label={`Comment on line ${line.newLine ?? line.oldLine} of ${file}`}
+                          className="mr-1 flex size-3.5 shrink-0 items-center justify-center rounded-sm text-muted-foreground opacity-0 group-hover/line:opacity-100 hover:bg-brand hover:text-brand-foreground focus-visible:opacity-100"
+                          onClick={() => {
+                            setWriting({ file, at: i })
+                            setDraft('')
+                          }}
+                        >
+                          +
+                        </button>
+                      ) : (
+                        <span className="mr-1 size-3.5 shrink-0" />
+                      )}
+                      <span className="selectable min-w-0 flex-1 whitespace-pre-wrap">{line.text || ' '}</span>
+                    </div>
+                    {here.map((c) => (
+                      <div
+                        key={comments.indexOf(c)}
+                        className="mx-2 my-1 flex items-start gap-1.5 rounded-md border bg-card px-2 py-1 font-sans text-xs text-foreground"
+                      >
+                        <span className="min-w-0 flex-1 whitespace-pre-wrap">{c.text}</span>
+                        <button
+                          type="button"
+                          aria-label="Remove this comment"
+                          className="text-muted-foreground hover:text-foreground"
+                          onClick={() => setComments((now) => now.filter((x) => x !== c))}
+                        >
+                          <XIcon className="size-3" />
+                        </button>
+                      </div>
+                    ))}
+                    {open && (
+                      <form
+                        className="mx-2 my-1 flex gap-1.5 font-sans"
+                        onSubmit={(e) => {
+                          e.preventDefault()
+                          save(file, line)
+                        }}
+                      >
+                        <Input
+                          autoFocus
+                          value={draft}
+                          onChange={(e) => setDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Escape') {
+                              e.stopPropagation()
+                              setWriting(null)
+                            }
+                          }}
+                          placeholder="Your comment on this line"
+                          aria-label="Your comment on this line"
+                          className="h-control-sm text-xs"
+                        />
+                        <Button type="submit" size="sm" variant="outline" disabled={!draft.trim()}>
+                          Add
+                        </Button>
+                      </form>
+                    )}
+                  </div>
+                )
+              })}
+              {lines.length === 0 && <p className="px-2.5 py-1 font-sans text-muted-foreground">No diff to show.</p>}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="flex items-center gap-1.5 border-t px-2.5 py-2">
+        <Button size="sm" disabled={comments.length === 0} onClick={send}>
+          {comments.length === 0
+            ? 'Comment on a line with +'
+            : `Add ${comments.length} ${comments.length === 1 ? 'comment' : 'comments'} to your message`}
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onDone}>
+          Close
+        </Button>
+      </div>
     </div>
   )
 }
