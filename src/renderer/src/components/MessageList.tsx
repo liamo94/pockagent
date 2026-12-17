@@ -60,7 +60,7 @@ import { pageSummary } from '@shared/pages'
 import { chatPdfs, pdfPageLimit, textSwitch, type PdfGoing } from '@shared/pdf'
 import { markdownToPlainText } from '@shared/plain-text'
 import { thinkingNote } from '@shared/reasoning'
-import { replyEnding } from '@shared/tool-endings'
+import { replyEnding, whyNotRun } from '@shared/tool-endings'
 import { searchOver, textTokensOf } from '@shared/retrieval'
 import { formatTokens } from '@shared/format'
 import type {
@@ -917,8 +917,14 @@ function AssistantMessage({
   const usage = usageLabel(message.usage)
   const otherLogo = useProviderLogo(message.model?.providerId)
   // The composer already shows the chat's model; only name one that differs.
+  // A tool it left unrun says why under it ("…when you stopped the reply"), so the row doesn't say
+  // Stopped as well.
+  const toolSaysWhy = message.parts.some(
+    (p) => p.type === 'tool' && whyNotRun(p.state, replyEnding(message)) !== null,
+  )
   const maybeNotes: (Note | false | null | undefined)[] = [
-    message.status === 'stopped' && {
+    message.status === 'stopped' &&
+      !toolSaysWhy && {
       // Stopped by sleep (12.26), it carries on when the Mac wakes; shown only until it does.
       text: message.finishReason === 'slept' ? 'Stopped when your Mac slept' : 'Stopped',
       hint:
@@ -975,7 +981,8 @@ function AssistantMessage({
           format={message.format}
           ending={replyEnding(message)}
           // A failed reply has Retry in its error box; a stopped one's tools offer Try again.
-          onTryAgain={isLast && canRerun && message.status === 'stopped' ? () => regenerate(message) : undefined}
+          // One way to try again: the row's Regenerate, not a second button under the tool (the
+          // review of Liam's list: two statuses and two retries for one stopped tool).
         />
       ) : (
         streaming && <Waiting model={message.model ?? chatModel} since={message.createdAt} />
@@ -993,7 +1000,7 @@ function AssistantMessage({
               )}
               {canRerun && ranTools === 0 && (
                 <Button size="xs" variant="outline" onClick={() => regenerate(message)}>
-                  Retry
+                  Try again
                 </Button>
               )}
               {/* Its tools ran (9.2): Retry goes on from them, so a fetch or an action doesn't happen twice. */}
@@ -1005,7 +1012,7 @@ function AssistantMessage({
                     title={`Goes on from its ${ranTools === 1 ? 'tool, which doesn’t' : `${ranTools} tools, which don’t`} run again. ⌥-click to start over`}
                     onClick={(e) => regenerate(message, undefined, e.altKey)}
                   >
-                    Retry
+                    Try again
                   </Button>
                   <Button
                     size="xs"
@@ -1237,7 +1244,12 @@ function estimateHeight(row: Row): number {
  * Each row is measured once it's there. The selected message, your last message (which you can
  * edit) and the message ⌘F is on stay on the page wherever you scroll.
  */
+/** How the list fades into the composer: 24 px at the bottom, 56 px scrolled up (MessageList). */
+const FADE_AT_BOTTOM = 'linear-gradient(to bottom, black calc(100% - 24px), transparent)'
+const FADE_SCROLLED_UP = 'linear-gradient(to bottom, black calc(100% - 56px), rgb(0 0 0 / 0.2) calc(100% - 28px), transparent)'
+
 export function MessageList({ messages }: { messages: Message[] }) {
+  const { toasts } = useSonner()
   const scroller = useRef<HTMLDivElement>(null)
   /** Whether you're at the bottom, so new text should keep it in view. */
   const [atBottom, setAtBottom] = useState(true)
@@ -1273,7 +1285,7 @@ export function MessageList({ messages }: { messages: Message[] }) {
   const compact = useStore((s) => s.settings?.density === 'compact')
   // The Reading aloud pill (12.25) sits there too.
   const reading = useStore((s) => s.speakingId !== null)
-  const toastRoom = useSonner().toasts.length > 0 || reading ? TOAST_ROOM : 0
+  const toastRoom = toasts.length > 0 || reading ? TOAST_ROOM : 0
   // The React Compiler would skip this component, but the app doesn't use it; the virtualiser
   // re-renders the list itself when it scrolls or measures a row.
   // eslint-disable-next-line react-hooks/incompatible-library
@@ -1462,7 +1474,16 @@ export function MessageList({ messages }: { messages: Message[] }) {
       <div
         ref={scroller}
         // A container, so wide tables and code can size themselves by the pane (styles.css, 12.23).
-        className="@container/chat h-full overflow-y-auto"
+        // Room below the last reply, so its row of actions sits above the fade, not in it.
+        // The scrollbar's room is kept either way, so the column doesn't move 8px as a chat grows
+        // long enough to scroll.
+        className="@container/chat h-full overflow-y-auto pb-6 [scrollbar-gutter:stable]"
+        // Messages fade out above the composer instead of stopping at a hard edge; further while
+        // scrolled up, so the jump button sits on faded text (12.11), at the right, clear of the
+        // reading column (12.28). A mask, not a layer of the background over them: the window's
+        // background is see-through, and a second layer of it drew a darker band with a hard line
+        // at the composer in dark mode (Liam's list).
+        style={{ maskImage: atBottom ? FADE_AT_BOTTOM : FADE_SCROLLED_UP }}
         onScroll={(e) => {
           const el = e.currentTarget
           const near = el.scrollHeight - el.scrollTop - el.clientHeight < 40
@@ -1496,16 +1517,9 @@ export function MessageList({ messages }: { messages: Message[] }) {
           ))}
         </div>
       </div>
-      {/* Messages fade out above the composer instead of stopping at a hard edge; further while
-          scrolled up, so the jump button sits on faded text (12.11), at the right, clear of the
-          reading column (12.28). */}
-      <div
-        className={cn(
-          'pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-background',
-          atBottom ? 'h-6' : 'h-14 via-background/80',
-        )}
-      />
-      {!atBottom && (
+      {/* Not while a toast shows: they'd sit side by side above the composer (the review of
+          Liam's list). */}
+      {!atBottom && toasts.length === 0 && (
         <button
           type="button"
           aria-label="Jump to the latest message"

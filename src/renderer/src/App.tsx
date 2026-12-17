@@ -110,7 +110,7 @@ function ChatView() {
 }
 
 // Toasts come up from the bottom, just above the composer (12.5), or the window's edge without one.
-const TOAST_BOTTOM = 'calc(var(--composer-height, 8px) + 8px)'
+const TOAST_BOTTOM = 'calc(var(--composer-height, 8px) + 16px)'
 
 export function App() {
   const ready = useStore((s) => s.ready)
@@ -211,8 +211,10 @@ export function App() {
         position="bottom-center"
         offset={{ bottom: TOAST_BOTTOM }}
         mobileOffset={{ bottom: TOAST_BOTTOM }}
-        // One pill at a time: a new toast takes the place of the last (Liam, 17 December).
+        // One pill at a time: a new toast takes the place of the last (Liam, 17 December). Six
+        // seconds, not Sonner's four, so Undo and Try again can be reached; pointing holds it.
         visibleToasts={1}
+        duration={6000}
       />
     </TooltipProvider>
   )

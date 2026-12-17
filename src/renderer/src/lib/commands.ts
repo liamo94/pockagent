@@ -18,7 +18,7 @@ import { markdownToHtml } from '@shared/formatted'
 import { markdownToPlainText } from '@shared/plain-text'
 import { nextTextSize } from '@shared/appearance'
 import { formatTokens, listOf } from '@shared/format'
-import { spendingWarning } from '@shared/spending'
+import { spendingToast } from '@shared/spending'
 import type { TextSwitch } from '@shared/pdf'
 import type { AttachmentMeta, Message } from '@shared/types'
 import { api, reportErrors } from './api'
@@ -50,11 +50,15 @@ export function toggleImageBookmark(image: AttachmentMeta): void {
   )
 }
 
+/** A copy that failed says so, with Try again (Liam's list: an error says what to do next). */
+const copyFailed = (error: Error, again: () => void): void =>
+  void toast.error(error.message, { action: { label: 'Try again', onClick: again } })
+
 /** Puts text on the clipboard and says so, e.g. "Reply copied." */
 export const copyText = (text: string, done: string): void =>
   void api.clipboard.write(text).then(
     () => toast(done),
-    (error: Error) => toast.error(error.message),
+    (error: Error) => copyFailed(error, () => copyText(text, done)),
   )
 
 /**
@@ -73,7 +77,7 @@ export const pasteBack = (text: string): void => reportErrors(api.window.pasteBa
 export const copyReply = (markdown: string, done = 'Reply copied.'): void =>
   void api.clipboard.write(markdown, markdownToHtml(markdown)).then(
     () => toast(done),
-    (error: Error) => toast.error(error.message),
+    (error: Error) => copyFailed(error, () => copyReply(markdown, done)),
   )
 
 /** Pastes a reply into the app you came from, as Markdown and formatted text, for it to pick. */
@@ -424,8 +428,8 @@ export const listenForCommands = (): (() => void) =>
   api.onEvent((event) => {
     if (event.type === 'run-command') runCommand(event.id)
     else if (event.type === 'spending-warning')
-      toast.warning(spendingWarning(event.spending), {
-        description: `It only warns: calls still go. Settings → ${event.spending.key ? 'Providers' : 'Usage'} changes the limit.`,
+      // One line, a pill like the rest (Liam's list); Usage says the limit only warns.
+      toast.warning(spendingToast(event.spending), {
         action: { label: 'Open usage', onClick: () => runCommand('open-usage') },
       })
   })

@@ -925,3 +925,28 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **A blind review of this list's UI changes:** both scorers, lower score counted: small chat 7 · 8 · 7 · 8,
   expanded chat with the sidebar 7 · 8 · 7 · 8, ⌘K 8 · 8 · 7 · 8, toasts 8 · 8 · 7 · 8; none at 9 yet. The
   reasons are in `docs/scorecard/liams-ui.json`. #321
+- **The blind review's fixes:** Link folder… opens on ↩ everywhere and links on ⌘↩, three recents
+  in the small window, tighter rows, announced moves; toasts follow Text size and Increase
+  Contrast, a one-line spending warning, amber warnings, Try again on copy errors; the sidebar's
+  24 px Archive and ⋯, the model only where it isn't your default, one New chat, the open chat in
+  view; a slashed globe; tooltips on keyboard focus; no hard line above the composer in dark. #322
+- **The second round of the blind review:** small chat 7 · 8 · 7 · 8, expanded 7 · 8 · 7 · 8, ⌘K
+  8 · 8 · 7 · 8, toasts 8 · 8 · 7 · 8 (`docs/scorecard/liams-ui-2.json`). Fixed after it: tighter
+  Link folder… rows and no packages, a visible sidebar hover, rows described to VoiceOver, kept
+  descriptions under tooltips, focus after the globe, six-second toasts, room above the fade, Try
+  again everywhere. Most of what still keeps them below 9 is from Phase 12. #322
+- **Phase 12's leftovers:** tables and code back in the reading column (12.23 undone), links cut
+  rather than broken in table cells, an error card red only in its icon, one status and one retry
+  for a stopped tool, 32 px dialog buttons, a System prompt dialog that says what it's for,
+  tooltips in the toasts' colours, and ⌘K's chat rows with the sidebar's tag pills and times. #323
+- **The third round of the blind review:** small chat 8 · 8 · 7 · 8, expanded 7 · 8 · 7 · 8, ⌘K
+  8 · 8 · 8 · 8, toasts and dialogs 8 · 8 · 8 · 8 (`docs/scorecard/liams-ui-3.json`): up from 7 on
+  small chat's Professional and from 7 on ⌘K's and toasts' Accessible; none at 9 yet. #323
+- **After the third round:** a solid 2px focus ring everywhere, a chat column that doesn't shift with
+  its scrollbar, the open chat apart from a hovered row, grey checks, a preview for Link this
+  folder, no jump button beside a toast, a grey diagram error, icon-only table buttons, and a
+  System prompt Save that waits for a change. #324
+- **The fourth round of the blind review:** every page 8 · 8 · 8 · 8 (`docs/scorecard/liams-ui-4.json`),
+  up from 7 on both chats' Accessible and the expanded chat's Professional; the reviewer gave ⌘K's
+  Cool a 9, Claude an 8. None at 9 on every criterion yet; what would take them there is in the
+  round's file. #324

@@ -21,8 +21,16 @@ import { useStore } from '@/lib/store'
 import type { PageProps } from './pages'
 import { usePickRank } from './picks'
 
-/** How many recent folders it lists: the few you go back to, not every one you've used. */
-const RECENT = 5
+/**
+ * How many recent folders it lists: the few you go back to, not every one you've used. Three in the
+ * small window, so the folder you're in shows below them without scrolling.
+ */
+const RECENT = { small: 3, expanded: 5 }
+/**
+ * Its rows are a line each, closer together than ⌘K's (Liam's list: T3 Code's are). Important, as
+ * the dialog sets every row's padding itself (ui/command.tsx).
+ */
+const ROW = 'py-1.5!'
 
 /**
  * Link folder… (8.1), as a folder browser (Liam's list, after T3 Code's). The search holds a path,
@@ -33,6 +41,7 @@ const RECENT = 5
  */
 export function FolderPage({ query, setQuery, close }: PageProps) {
   const home = useStore((s) => s.home)
+  const expanded = useStore((s) => s.expanded)
   const linked = useStore(currentFolder)
   const project = useStore((s) => projectOf(linked, s.projects))
   const editProject = useStore((s) => s.editProject)
@@ -72,10 +81,11 @@ export function FolderPage({ query, setQuery, close }: PageProps) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
       const highlighted = document.querySelector('[cmdk-item][data-selected="true"]')?.getAttribute('data-value')
-      if (e.key === 'Enter' && e.metaKey && highlighted?.startsWith('folder-into:')) {
+      const folder = highlighted?.match(/^folder-(?:into|recent):(.*)$/)?.[1]
+      if (e.key === 'Enter' && e.metaKey && folder) {
         e.preventDefault()
         e.stopPropagation()
-        link(highlighted.slice('folder-into:'.length))
+        link(folder)
       } else if (e.key === 'Backspace' && browsing && !filter && query !== '/' && !e.metaKey && !e.altKey) {
         const field = e.target instanceof HTMLInputElement ? e.target : null
         if (!field || field.selectionStart !== field.value.length || field.selectionEnd !== field.value.length) return
@@ -97,7 +107,7 @@ export function FolderPage({ query, setQuery, close }: PageProps) {
     browsing ? '' : query,
     (path) => `${folderName(path)}\n${shortPath(path, home)}`,
     !browsing && query.trim() ? (path) => rank(pickKey.folder(path)) : undefined,
-  ).slice(0, RECENT)
+  ).slice(0, expanded ? RECENT.expanded : RECENT.small)
   // Hidden folders only once you type a `.`.
   const inside = here
     ? fuzzySort(
@@ -107,41 +117,57 @@ export function FolderPage({ query, setQuery, close }: PageProps) {
       )
     : []
   const untouched = browsing && !filter
+  const where = here && (here.path === home ? 'In your home folder' : `In ${folderName(here.path)}`)
 
   return (
     <>
+      {/* Where you are, for VoiceOver, as ↩ and ⌫ move you (the list changes all at once). */}
+      <div aria-live="polite" className="sr-only">
+        {where && `${where}, ${inside.length} folder${inside.length === 1 ? '' : 's'}`}
+      </div>
       {showRecent && recentShown.length > 0 && (
         <CommandGroup heading="Recent">
+          {/* ↩ goes into a recent folder too, and ⌘↩ links it, as everywhere on the page. */}
           {recentShown.map((path) => (
             <CommandItem
               key={path}
-              value={`folder:${path}`}
-              onSelect={() => (path === linked ? close(() => {}) : link(path))}
+              value={`folder-recent:${path}`}
+              onSelect={() => setQuery(`${shortPath(path, home)}/`)}
+              className={ROW}
             >
               <FolderIcon />
               <span className="shrink-0">{folderName(path)}</span>
               <span className="ml-auto min-w-0 truncate pl-3 text-xs text-muted-foreground">
                 {shortPath(path.replace(/\/[^/]+\/?$/, ''), home)}
               </span>
-              {path === linked && <CheckIcon className="text-brand" />}
+              {path === linked ? (
+                <CheckIcon className="text-foreground" />
+              ) : (
+                <ChevronRightIcon className="text-muted-foreground" />
+              )}
             </CommandItem>
           ))}
         </CommandGroup>
       )}
       {browsing && here && (
-        <CommandGroup heading={dir}>
+        <CommandGroup heading={where}>
           {untouched && (
-            <CommandItem value={`folder-here:${here.path}`} onSelect={() => link(here.path)}>
+            <CommandItem value={`folder-here:${here.path}`} onSelect={() => link(here.path)} className={ROW}>
               <LinkIcon />
               <span className="truncate">
                 {here.path === linked ? 'Linked: ' : 'Link this folder: '}
                 {shortPath(here.path, home)}
               </span>
-              {here.path === linked && <CheckIcon className="text-brand" />}
+              {here.path === linked && <CheckIcon className="text-foreground" />}
             </CommandItem>
           )}
           {inside.map((name) => (
-            <CommandItem key={name} value={`folder-into:${joinPath(here.path, name)}`} onSelect={() => into(name)}>
+            <CommandItem
+              key={name}
+              value={`folder-into:${joinPath(here.path, name)}`}
+              onSelect={() => into(name)}
+              className={ROW}
+            >
               <FolderIcon />
               <span className="truncate">{name}</span>
               <ChevronRightIcon className="ml-auto text-muted-foreground" />
@@ -157,7 +183,7 @@ export function FolderPage({ query, setQuery, close }: PageProps) {
           </CommandItem>
         </CommandGroup>
       )}
-      <CommandGroup heading="Folder">
+      <CommandGroup>
         {fuzzyScore(browsing ? '' : query, 'Choose in Finder… browse') !== null && (
           <CommandItem value="folder-choose" onSelect={choose}>
             <FolderSearchIcon />

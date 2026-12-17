@@ -403,7 +403,9 @@ function MermaidBlock({ source, children }: { source: string; children: ReactNod
         actions={imageMenu}
         note={
           error && (
-            <div title={error} className="border-b px-3 py-1.5 text-xs text-destructive">
+            // Red only in its icon, as an error card is (ErrorBox).
+            <div title={error} className="flex items-start gap-1.5 border-b px-3 py-1.5 text-xs text-muted-foreground">
+              <TriangleAlertIcon aria-hidden className="mt-px size-3.5 shrink-0 text-destructive" />
               Couldn’t draw this diagram: {diagramError(error)}
             </div>
           )
@@ -708,10 +710,11 @@ function TableBlock({ node, children }: ComponentProps<'table'> & ExtraProps) {
         <div
           data-no-find
           // In a row of its own under the table, shown on hover: floating below, it covered the next
-          // paragraph or the reply's own buttons (12.11).
+          // paragraph or the reply's own buttons (12.11). Icons only, so under a reply's last table it
+          // isn't a second "Copy ⌄ Paste ⌄" row above the reply's own (the review of Liam's list).
           className="flex h-6 items-center justify-end opacity-0 transition-opacity group-focus-within/table:opacity-100 group-hover/table:opacity-100 has-data-[state=open]:opacity-100"
         >
-          <CopyButton text={() => copies().markdown} name="Copy the table" />
+          <CopyButton text={() => copies().markdown} name="Copy the table" iconOnly />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -736,10 +739,10 @@ function TableBlock({ node, children }: ComponentProps<'table'> & ExtraProps) {
             title="Paste this table into the app you came from"
             aria-label="Paste the table"
             variant="quiet"
-            size="action"
+            size="icon-action"
             onClick={() => pasteBack(copies().markdown)}
           >
-            <ClipboardPasteIcon className="size-3.5" /> Paste
+            <ClipboardPasteIcon className="size-3.5" />
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -868,7 +871,7 @@ function Link({ href = '', children }: ComponentProps<'a'> & ExtraProps) {
           <div className="font-semibold">{check.destination || check.address}</div>
           <div className="break-all opacity-80">{check.address}</div>
           {DOES[check.kind] && <div className="opacity-80">{DOES[check.kind]}</div>}
-          {check.warning && <div className="mt-1 font-medium text-amber-300 dark:text-amber-700">{check.warning}</div>}
+          {check.warning && <div className="mt-1 font-medium text-amber-700 dark:text-amber-300">{check.warning}</div>}
         </TooltipContent>
       </Tooltip>
       {dialog}

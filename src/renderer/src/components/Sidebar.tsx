@@ -45,11 +45,11 @@ import {
   type ChatFilter,
 } from '@shared/chat-filter'
 import { isBusy, statusLabel } from '@shared/chat-status'
-import { modelName } from '@shared/model-ref'
+import { modelName, sameModel } from '@shared/model-ref'
 import { inOrder, NO_SELECTION, selectRun, toggleChat } from '@shared/chat-selection'
 import { movePinned, pinDrop, pinnedChats, sidebarOrder, type PinTarget } from '@shared/recent-chats'
 import { parseSearch, passesHere, searchIn } from '@shared/search-filters'
-import { sameTag, tagColor } from '@shared/tags'
+import { sameTag } from '@shared/tags'
 import type { Chat } from '@shared/types'
 import {
   DropdownMenu,
@@ -77,6 +77,7 @@ import { FilterChips, FilterMenu } from './SearchFilters'
 import { InlineEdit } from './InlineEdit'
 import { ProviderLogo, useProviderLogo } from './ProviderLogo'
 import { StatusDot } from './StatusDot'
+import { TagPill } from './TagPill'
 import { RunningTime } from './RunningTime'
 
 /** The time, a minute at a time, for the rows' "5m" and "2d": one timer however many rows there are. */
@@ -151,10 +152,25 @@ function ChatRow({
   const busy = isBusy(status)
   const compact = useStore((s) => s.settings?.density === 'compact')
   const models = useStore((s) => s.models)
+  // The model is said only where it isn't your default (Liam's list): the same name on every row
+  // told rows apart by nothing.
+  const usual = useStore((s) => s.defaultModel)
+  const showsModel = !usual || !sameModel(chat.model, usual)
   const logo = useProviderLogo(chat.model.providerId)
   const renaming = rename.draft !== null
-  // In one line (Compact), a tag or a folder takes the place of the time, so the title keeps its room.
-  const showsTime = !busy && !renaming && (!compact || (!place && tags.length === 0))
+  // The time always ends the row, in one column; in one line (Compact) a tag and a folder come before it.
+  const showsTime = !busy && !renaming
+  // ⋯'s menu is open: Archive's tooltip gives way to it, and doesn't come back as it closes.
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [tipOpen, setTipOpen] = useState(false)
+  // Opened with the mouse, the menu doesn't hand focus back to ⋯ as it closes, so no ring is left.
+  const byPointer = useRef(false)
+  const row = useRef<HTMLDivElement>(null)
+  const rowId = `chat-row-${chat.id}`
+  // The open chat is kept in view, so one opened from ⌘K or ⌃Tab isn't under the Settings bar.
+  useEffect(() => {
+    if (current) row.current?.scrollIntoView({ block: 'nearest' })
+  }, [current])
   // While you point at the row, its end makes way for Archive and ⋯ (12.19), and while ⋯'s menu is open.
   const makesWay = 'group-focus-within:hidden group-hover:hidden group-has-[[data-state=open]]:hidden'
   const folder = place && (
@@ -166,7 +182,8 @@ function ChatRow({
 
   return (
     <div
-      title={busy ? statusLabel(status) : showsTime ? undefined : timeAgo(chat.lastActiveAt, now)}
+      ref={row}
+      title={busy ? statusLabel(status) : undefined}
       draggable={!!drag && !renaming}
       onDragStart={(e) => {
         e.dataTransfer.effectAllowed = 'move'
@@ -178,13 +195,16 @@ function ChatRow({
       onClick={(e) => pick(chat, e) || void openChat(chat.id)}
       data-picked={picked || undefined}
       className={cn(
-        'group flex cursor-default flex-col gap-0.5 rounded-lg px-2 py-1.5 hover:bg-muted active:bg-pressed compact:rounded-md compact:py-0.5',
+        // A tint of the text colour, not --muted: the sidebar is itself a tint of the page, and
+        // --muted on it was 242 against 241 in light (the blind review).
+        'group flex cursor-default flex-col gap-0.5 rounded-lg px-2 py-1.5 hover:bg-foreground/4 active:bg-foreground/8 compact:rounded-md compact:py-0.5',
         // The row shows the focus of the title's button, which opens it from the keyboard (12.32).
-        'has-[[data-open-chat]:focus-visible]:outline-3 has-[[data-open-chat]:focus-visible]:outline-ring/50',
+        'has-[[data-open-chat]:focus-visible]:outline-2 has-[[data-open-chat]:focus-visible]:outline-ring',
         // The open chat: grey like any selection, its title in medium. Its red bar (12.27) went with
         // two-line rows, where it read as a stray edge (Liam).
-        current && 'bg-accent text-accent-foreground hover:bg-accent',
-        picked && 'bg-accent hover:bg-pressed',
+        // Three times a hovered row's tint, so the open chat isn't mistaken for the one you point at.
+        current && 'bg-foreground/12 hover:bg-foreground/12',
+        picked && 'bg-foreground/12 hover:bg-foreground/14',
       )}
     >
       {/* Spaced by margins, not a gap, so Archive and ⋯ take no room at all until they show. */}
@@ -203,6 +223,9 @@ function ChatRow({
             type="button"
             data-open-chat
             aria-current={current ? 'page' : undefined}
+            // VoiceOver reads the rest of the row with its title: how long ago, then the model,
+            // tags and folder, which sit outside the button.
+            aria-describedby={`${rowId}-time ${rowId}-more`}
             className={cn(
               'flex min-w-0 flex-1 cursor-default items-center gap-1 text-left text-xs text-foreground/90 outline-none',
               // Only the open chat's title is bold (Liam's list), so it stands out from the rest.
@@ -237,6 +260,13 @@ function ChatRow({
             )}
           </span>
         )}
+        {/* A search's result says it's archived or pinned before the time, which keeps its column. */}
+        {searching && chat.archivedAt && (
+          <ArchiveIcon aria-label="Archived" className={cn('ml-2 size-3 shrink-0 text-muted-foreground', makesWay)} />
+        )}
+        {searching && !chat.archivedAt && chat.pinned !== null && (
+          <PinIcon aria-label="Pinned" className={cn('ml-2 size-3 shrink-0 text-muted-foreground', makesWay)} />
+        )}
         {status && (
           <span className={cn('ml-2 flex shrink-0', makesWay)}>
             <StatusDot status={status} />
@@ -245,15 +275,10 @@ function ChatRow({
         {/* How long its reply has run (12.19), beside the spinner. */}
         {busy && status.since !== undefined && <RunningTime since={status.since} className={cn('ml-1.5', makesWay)} />}
         {showsTime && (
-          <span className={cn('ml-2 shrink-0 text-2xs text-muted-foreground tabular-nums', makesWay)}>
-            {shortAgo(chat.lastActiveAt, now)}
+          <span id={`${rowId}-time`} className={cn('ml-2 shrink-0 text-2xs text-muted-foreground tabular-nums', makesWay)}>
+            <span aria-hidden>{shortAgo(chat.lastActiveAt, now)}</span>
+            <span className="sr-only">{timeAgo(chat.lastActiveAt, now)}</span>
           </span>
-        )}
-        {searching && chat.archivedAt && (
-          <ArchiveIcon aria-label="Archived" className={cn('ml-2 size-3 shrink-0 text-muted-foreground', makesWay)} />
-        )}
-        {searching && !chat.archivedAt && chat.pinned !== null && (
-          <PinIcon aria-label="Pinned" className={cn('ml-2 size-3 shrink-0 text-muted-foreground', makesWay)} />
         )}
         {/* Archive in one click (12.19), Unarchive on an archived row, and ⋯: there while you point
             at the row or reach it with Tab, in the time's place. No width otherwise, but still there
@@ -270,7 +295,8 @@ function ChatRow({
           {!chat.temporary && !renaming && (
             // The app's own tooltip (Liam's list): a `title` was slow and often didn't show at all.
             // It waits a little longer than others (800 ms, not 500), so passing over rows doesn't flash it.
-            <Tooltip delayDuration={800}>
+            // On the left, so it covers neither the row above nor the menu.
+            <Tooltip delayDuration={800} open={tipOpen && !menuOpen} onOpenChange={setTipOpen}>
               <TooltipTrigger asChild>
                 <button
                   type="button"
@@ -280,22 +306,29 @@ function ChatRow({
                     if (chat.archivedAt) unarchive(chat)
                     else archive(chat)
                   }}
-                  className="flex size-4.5 items-center justify-center rounded-sm text-muted-foreground hover:bg-background"
+                  className={ROW_BUTTON}
                 >
                   {chat.archivedAt ? <ArchiveRestoreIcon className="size-3.5" /> : <ArchiveIcon className="size-3.5" />}
                 </button>
               </TooltipTrigger>
-              <TooltipContent>{chat.archivedAt ? 'Unarchive' : 'Archive'}</TooltipContent>
+              <TooltipContent side="left">{chat.archivedAt ? 'Unarchive' : 'Archive'}</TooltipContent>
             </Tooltip>
           )}
-          <DropdownMenu>
+          <DropdownMenu
+            onOpenChange={(open) => {
+              setMenuOpen(open)
+              setTipOpen(false)
+            }}
+          >
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
                 aria-label={`Options for “${chat.title}”`}
                 title="Chat options"
                 onClick={(e) => e.stopPropagation()}
-                className="flex size-4.5 items-center justify-center rounded-sm text-muted-foreground hover:bg-background"
+                onPointerDown={() => (byPointer.current = true)}
+                onKeyDown={() => (byPointer.current = false)}
+                className={ROW_BUTTON}
               >
                 <MoreHorizontalIcon className="size-3.5" />
               </button>
@@ -305,7 +338,10 @@ function ChatRow({
               onClick={(e) => e.stopPropagation()}
               // The menu gives focus back to ⋯ as it closes, which would leave the rename box unfocused.
               onCloseAutoFocus={(e) => {
-                if (rename.draft === null) return
+                if (rename.draft === null) {
+                  if (byPointer.current) e.preventDefault()
+                  return
+                }
                 e.preventDefault()
                 renameInput.current?.select()
               }}
@@ -386,12 +422,15 @@ function ChatRow({
           <Highlight snippet={snippet} />
         </div>
       ) : (
-        !compact && (
-          <div className="flex min-w-0 items-center gap-2 overflow-hidden text-2xs text-muted-foreground">
-            <span className="flex shrink-0 items-center gap-1">
-              <ProviderLogo logo={logo} className="size-3" />
-              {modelName(models, chat.model)}
-            </span>
+        !compact &&
+        (showsModel || tags.length > 0 || folder) && (
+          <div id={`${rowId}-more`} className="flex min-w-0 items-center gap-2 overflow-hidden text-2xs text-muted-foreground">
+            {showsModel && (
+              <span className="flex shrink-0 items-center gap-1">
+                <ProviderLogo logo={logo} className="size-3" />
+                {modelName(models, chat.model)}
+              </span>
+            )}
             {tags.map((tag) => (
               <TagPill key={tag} tag={tag} className="max-w-28 shrink-0" />
             ))}
@@ -403,18 +442,13 @@ function ChatRow({
   )
 }
 
-/** A tag in its colour (Liam's list): a dot and its name, in a pill. */
-function TagPill({ tag, className }: { tag: string; className?: string }) {
-  return (
-    <span className={cn('flex items-center gap-1 rounded-full bg-foreground/6 py-px pr-1.5 pl-1', className)}>
-      <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: `var(--tag-${tagColor(tag)})` }} />
-      <span className="truncate">
-        <span className="sr-only">#</span>
-        {tag}
-      </span>
-    </span>
-  )
-}
+/**
+ * Archive and ⋯ at a row's end: 24 px to hit (WCAG 2.2), without making the line taller, and the
+ * hover of the app's other icon buttons.
+ */
+const ROW_BUTTON =
+  '-my-1 flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-pressed hover:text-foreground'
+
 
 /**
  * The chat list shown when the window is expanded. Archived chats fold away at the bottom. It can
@@ -629,6 +663,10 @@ export function Sidebar() {
       >
         {results ? (
           <>
+            {/* How many it found, for VoiceOver, as the list changes under the search box. */}
+            <div aria-live="polite" className="sr-only">
+              {found.length === 1 ? '1 chat found' : `${found.length} chats found`}
+            </div>
             {found.length === 0 && (
               <EmptyState
                 icon={SearchXIcon}
@@ -998,13 +1036,16 @@ function NewChatButton({ filter }: { filter: ChatFilter | null }) {
   const project = useStore((s) => (filter?.kind === 'project' ? s.projects.find((p) => p.id === filter.id) : null))
   const newChatInProject = useStore((s) => s.newChatInProject)
   const hint = useShortcutHint('new-chat')
-  const label = project ? `New chat in ${project.name}` : `New chat${hint}`
+  const keys = useStore((s) => s.settings?.windowShortcuts['new-chat'])
+  // The name VoiceOver reads is the words; the keys go in aria-keyshortcuts, as the search box's do.
+  const name = project ? `New chat in ${project.name}` : 'New chat'
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <button
           type="button"
-          aria-label={label}
+          aria-label={name}
+          aria-keyshortcuts={keys?.replace(/Command/g, 'Meta')}
           onClick={() => (project ? void newChatInProject(project.id) : runCommand('new-chat'))}
           className="flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-2xs text-foreground hover:bg-muted active:bg-pressed"
         >
@@ -1012,7 +1053,11 @@ function NewChatButton({ filter }: { filter: ChatFilter | null }) {
           New
         </button>
       </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
+      {/* Below, so it doesn't cover the chat's title in the header above. */}
+      <TooltipContent side="bottom">
+        {name}
+        {project ? '' : hint}
+      </TooltipContent>
     </Tooltip>
   )
 }

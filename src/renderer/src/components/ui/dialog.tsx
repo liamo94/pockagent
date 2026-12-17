@@ -107,7 +107,9 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
+        // pockagent: a dialog's buttons are the app's medium (32px), as in Settings, not the 36px
+        // default, which made dialogs the only place with bigger buttons (the review of Liam's list).
+        "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end [&_[data-slot=button]]:h-control-md [&_[data-slot=button]]:px-3",
         className
       )}
       {...props}

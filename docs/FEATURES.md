@@ -239,13 +239,16 @@ code (closing fences, ↩ and Tab inside a code block).
 - **A folder for a new chat** (shipped, Liam's list). A "Folder" chip in a new chat's header links
   one, and the model is told its name, where it is and its files near the top, so it knows what
   the chat is about.
+- **From 8 to 9** (Liam's list). The chat, ⌘K and toasts are at 8 on every criterion after four
+  blind rounds; what the fourth said stands between them and 9 is on ROADMAP.
 - **Web search's globe only when it's off** (shipped, Liam's list). The composer shows a
   struck-through globe in a chat where you turned search off (⌘K), and clicking it turns it back
   on; with search on, as it is by default, there's no globe.
 - **Tooltips everywhere** (shipped, Liam's list). Pointing at any icon or chip that explains
-  itself shows it in the app's own tooltip, half a second in; macOS's own rarely showed.
-- **Tag pills in ⌘K** (Liam's list). ⌘K's chat lists still show "#tax" in grey; give them the
-  sidebar's pills.
+  itself, or reaching it with Tab, shows it in the app's own tooltip, half a second in; macOS's
+  own rarely showed.
+- **Tag pills in ⌘K** (shipped, Liam's list). ⌘K's chat rows show the first tag as the sidebar's
+  pill, the folder by its icon and "2m" for how long ago.
 - **Replies across sleep** (shipped, 12.26). A reply running when the Mac sleeps stops cleanly and
   carries on by itself when it wakes, rather than failing with a network error.
   _Idea: a streamed reply is one long HTTP response. When the connection drops, the provider

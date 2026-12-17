@@ -78,7 +78,22 @@ const period = (per: SpendingPeriod): string => (per === 'day' ? 'today' : 'this
 export const spendingLabel = ({ spent, limit }: Spending): string =>
   `${formatCost(spent)} of ${formatCost(limit.amount)} ${period(limit.per)}`
 
-/** The warning, as a toast or a notification says it. */
+const every = (per: SpendingPeriod): string => (per === 'day' ? 'daily' : 'monthly')
+
+/**
+ * The warning in a toast's one line (Liam's list), beside Open usage: "84% of your $10.00 monthly
+ * limit". The notification, with room, says it in full (spendingWarning).
+ */
+export function spendingToast(spending: Spending): string {
+  const { spent, limit, share, key } = spending
+  const whose = key ? `${key}: ` : ''
+  const its = key ? 'its' : 'your'
+  return spending.level === 'over'
+    ? `${whose}${key ? 'past' : 'Past'} ${its} ${formatCost(limit.amount)} ${every(limit.per)} limit: ${formatCost(spent)}`
+    : `${whose}${Math.floor(share * 100)}% of ${its} ${formatCost(limit.amount)} ${every(limit.per)} limit`
+}
+
+/** The warning, as a notification says it. */
 export function spendingWarning(spending: Spending): string {
   const { spent, limit, share, key } = spending
   if (key) {

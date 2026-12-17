@@ -371,6 +371,7 @@ export function Header() {
   const welcome = useStore((s) => s.welcome)
   const showChatControls = view === 'chat' && hasAnyProvider(providers) && welcome === null
   const newChatHint = useShortcutHint('new-chat')
+  const sidebarShows = useStore((s) => s.expanded && !s.sidebarHidden)
   const expandHint = useShortcutHint('toggle-expanded')
   // Every icon button's tooltip names its shortcut, when it has one (12.11).
   const archiveHint = useShortcutHint('archive-chat')
@@ -415,7 +416,8 @@ export function Header() {
             <ArchiveIcon className="size-4" />
           </IconButton>
         ))}
-      {showChatControls && (
+      {/* The sidebar's New stands in for it while the sidebar shows (Liam's list): one, not two. */}
+      {showChatControls && !sidebarShows && (
         <IconButton label={`New chat${newChatHint}`} onClick={() => runCommand('new-chat')}>
           <SquarePenIcon className="size-4" />
         </IconButton>
