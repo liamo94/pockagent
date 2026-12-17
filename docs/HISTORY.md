@@ -961,4 +961,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   focus goes back with its ring. #326
 - **Claude Code works in a linked folder by default:** the hammer starts on in a new chat, so a
   Claude Code chat linked to a folder reads and edits it (asking first) instead of asking you to
-  attach files. Forks and background tasks keep their chat's switch. #PR
+  attach files. Forks and background tasks keep their chat’s switch. #327
