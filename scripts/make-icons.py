@@ -6,7 +6,8 @@ templates, so they come in a light-bar and dark-bar version.
 
 The menu bar icon is drawn from resources/logo.svg, rendered with rsvg-convert
 (`brew install librsvg`). The app icon and the mascot shown in the window come from the
-artwork in resources/app-icon.png and resources/mascot.png.
+artwork in resources/app-icon.png and resources/mascot.png; the masked one a temporary chat shows,
+from resources/mascot-incognito.png.
 """
 
 import io
@@ -22,6 +23,8 @@ LOGO = ROOT / "resources" / "logo.svg"
 APP_ICON_ART = ROOT / "resources" / "app-icon.png"
 MASCOT_ART = ROOT / "resources" / "mascot.png"
 MASCOT = ROOT / "src" / "renderer" / "src" / "assets" / "mascot.png"
+INCOGNITO_ART = ROOT / "resources" / "mascot-incognito.png"
+INCOGNITO = ROOT / "src" / "renderer" / "src" / "assets" / "mascot-incognito.png"
 ART_BACKGROUND = 223  # the artwork sits on flat grey (#DFDFDF)
 ART_OUTLINE = 50  # and every shape has a dark grey (#323232) outline
 # The mascot cap's red (12.7) for unread, amber for a tool waiting for you, as the sidebar shows.
@@ -151,6 +154,12 @@ def mascot():
     img.crop(img.getbbox()).save(MASCOT)
 
 
+def incognito_mascot():
+    """The masked mascot for a temporary chat. Its artwork has no background, so it's only trimmed."""
+    img = Image.open(INCOGNITO_ART).convert("RGBA")
+    img.crop(img.getbbox()).save(INCOGNITO)
+
+
 def main():
     TRAY.mkdir(parents=True, exist_ok=True)
     black, white = (0, 0, 0, 255), (255, 255, 255, 255)
@@ -168,6 +177,7 @@ def main():
     render("dotGreyTemplate", 16, menu_dot((0, 0, 0, 140)))
     app_icon()
     mascot()
+    incognito_mascot()
 
 
 if __name__ == "__main__":

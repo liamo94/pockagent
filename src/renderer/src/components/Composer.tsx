@@ -181,7 +181,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   // As the clipboard chip setting says, right away when you change it (main applies it on the next open).
   const clipboardOffer = chipOffer(
     useStore((s) => s.clipboardOffer),
-    useStore((s) => s.settings?.clipboardChip ?? 'show'),
+    useStore((s) => s.settings?.clipboardChip ?? 'off'),
   )
   const dismissClipboardOffer = useStore((s) => s.dismissClipboardOffer)
   const clipboardHistoryOn = useStore((s) => !!s.settings?.clipboardHistory)

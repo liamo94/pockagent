@@ -1019,5 +1019,9 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   without Undo or Commit, and Review still reads it. Claude Code and Codex are told when they work
   in a chat's own worktree, on which branch, and that the switch is in the mode menu.
   **Working in a folder done**; what's left of it is on ROADMAP. #337
+- **A masked mascot for temporary chats:** a new temporary chat greets you with the mascot in a
+  grey cap and a blue mask, in the same spot as the usual one. #338
+- **No clipboard pill when it opens:** Clipboard chip (Settings → General) is off until you turn it
+  on. Liam's own install already had it off. #339
 - **The app you came from in ⌘K, not a chip:** an app that offers only its name (not a browser's
   tab or Finder's files) has no chip; ⌘K's "Tell the model you came from …" adds the line. #340

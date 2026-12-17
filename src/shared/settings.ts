@@ -274,8 +274,11 @@ export const settingsSchema = z
       .catch({ off: [], folders: {} }),
     /** Stop before sending or saving keys, tokens and passwords, and offer to mask them (shared/secrets.ts). */
     checkSecrets: z.boolean().default(true).catch(true),
-    /** What the clipboard chip shows when the window opens (shared/clipboard-chip.ts). */
-    clipboardChip: z.enum(CLIPBOARD_CHIP_IDS).default('show').catch('show'),
+    /**
+     * What the clipboard chip shows when the window opens (shared/clipboard-chip.ts). Off until you
+     * turn it on (Liam's list), so what you copied isn't on screen each time it opens.
+     */
+    clipboardChip: z.enum(CLIPBOARD_CHIP_IDS).default('off').catch('off'),
     /**
      * Whether the composer offers what the app you opened pockagent from has (10.1): a browser's
      * tab, Finder's selection, or the app's name. Off, the app isn't looked at.

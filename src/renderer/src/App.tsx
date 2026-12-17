@@ -63,13 +63,12 @@ function EmptyChat() {
       // its usual height and is centred the same whatever the composer holds (Liam).
       style={{ paddingBottom: `calc(${USUAL_COMPOSER} + 1.5rem)` }}
     >
-      <Mascot className="mb-3 w-12" />
+      {/* The mascot and greeting stay where a usual new chat has them (Liam): the block is centred,
+          so the temporary line's height is matched by an unseen copy above. */}
+      {temporary && <TemporaryNote hidden />}
+      <Mascot className="mb-3 w-12" incognito={temporary} />
       <p className="font-medium text-foreground">What can I help with?</p>
-      {temporary && (
-        <p className="mb-1 max-w-[60ch] text-xs text-brand">
-          A temporary chat: kept in memory only, never saved or searched, and gone once you leave it.
-        </p>
-      )}
+      {temporary && <TemporaryNote />}
       {/* Two short lines, not one across the expanded window. */}
       <p className="max-w-[60ch] text-xs text-balance">
         Paste or drop images, PDFs, documents, audio, video and text files, a folder or a link.
@@ -77,6 +76,14 @@ function EmptyChat() {
       </p>
       <Suggestions chatId={chatId} />
     </div>
+  )
+}
+
+function TemporaryNote({ hidden }: { hidden?: boolean }) {
+  return (
+    <p aria-hidden={hidden} className={cn('mb-1 max-w-[60ch] text-xs text-brand', hidden && 'invisible')}>
+      A temporary chat: kept in memory only, never saved or searched, and gone once you leave it.
+    </p>
   )
 }
 
