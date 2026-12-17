@@ -1032,4 +1032,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   size unseen, and the new layout fades in once it lands. Reduce Motion keeps the plain fade. #342
 - **Long lines stay inside tool cards:** a long link or path in a tool's input or output, a
   thought or a permission card breaks where it has to, rather than running past the card's edge.
-  #PR
+  #344
