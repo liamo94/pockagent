@@ -343,7 +343,7 @@ function SteerNote({ text }: { text: string }) {
     <div className="flex justify-end">
       <div className="max-w-[85%] rounded-xl bg-brand/10 px-3 py-1.5 text-sm">
         <div className="text-2xs text-muted-foreground">You, between steps</div>
-        <div className="selectable whitespace-pre-wrap">{text}</div>
+        <div className="selectable whitespace-pre-wrap wrap-anywhere">{text}</div>
       </div>
     </div>
   )
@@ -519,7 +519,9 @@ function Reasoning({ fold, part, active }: { fold: string; part: ReasoningPart; 
         {/* Under the label; open, the whole thought shows instead. */}
         {latest && <span className="truncate pl-10 group-open/fold:hidden">{latest}</span>}
       </summary>
-      <div className="selectable border-t px-3 py-2 whitespace-pre-wrap text-muted-foreground">{part.text}</div>
+      <div className="selectable border-t px-3 py-2 whitespace-pre-wrap text-muted-foreground wrap-anywhere">
+        {part.text}
+      </div>
     </Fold>
   )
 }
@@ -577,7 +579,8 @@ function ToolCall({ fold, part, live }: { fold: string; part: ToolPart; live: bo
           {label}
         </span>
       </summary>
-      <div className="selectable space-y-2 border-t px-3 py-2 font-mono">
+      {/* A long path or link breaks where it has to, rather than running past the card. */}
+      <div className="selectable space-y-2 border-t px-3 py-2 font-mono wrap-anywhere">
         {/* Claude Code's edits show as the lines they change (9.16). */}
         {part.harness && planOf(part) !== null ? (
           // Its plan, as you read it on its card.
@@ -701,7 +704,7 @@ function ApprovalCard({ chatId, part }: { chatId: string; part: ToolPart }) {
           <Diff text={editDiff(part)!} />
         </div>
       ) : (
-        <pre className="selectable max-h-40 overflow-auto border-t px-3 py-2 font-mono whitespace-pre-wrap">
+        <pre className="selectable max-h-40 overflow-auto border-t px-3 py-2 font-mono whitespace-pre-wrap wrap-anywhere">
           {pretty(part.input)}
         </pre>
       )}
