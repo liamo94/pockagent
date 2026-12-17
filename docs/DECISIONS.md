@@ -1772,6 +1772,12 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     status tracker stamps a busy status with `since` as a chat becomes busy and keeps it through
     summarising, retries and waiting for you (`formatClock` in `shared/format.ts`, `RunningTime`),
     ready for "Longer `!` commands" (Ongoing) to use too.
+- **The empty chat stays put** (Liam's list: closing the app's chip pushed the greeting down). It
+  was centred in the room above the composer, so anything that changed the composer's height (the
+  chip of the app you came from, attachments, a long draft) moved it by half as much. It now
+  reaches down behind the composer (`--composer-height`) and keeps room for one of its usual
+  height (`USUAL_COMPOSER`, about 84 px), so it's centred the same whatever the composer holds; a
+  composer taller than the greeting's room is drawn over it.
 - **Every `title` is the app's own tooltip** (Liam's list: "it's unclear what this icon is", the
   composer's globe). macOS shows a `title` late or not at all in pockagent's floating window, so
   237 of them across the app (icon buttons, chips, truncated names) said nothing when you

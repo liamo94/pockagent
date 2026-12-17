@@ -49,12 +49,24 @@ function useDarkMode(): boolean {
   )
 }
 
+/** The composer's height with nothing above it, in either window (about 84 px). */
+const USUAL_COMPOSER = '5.25rem'
+
 function EmptyChat() {
   const paletteKeys = useStore((s) => s.settings?.windowShortcuts['open-palette'])
   const temporary = useStore((s) => s.draftTemporary && !s.currentChatId)
   const chatId = useStore((s) => s.currentChatId)
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-1 p-6 text-center text-muted-foreground">
+    <div
+      className="flex flex-1 flex-col items-center justify-center gap-1 p-6 text-center text-muted-foreground"
+      // Reaches down behind the composer and keeps room for one of its usual height, so it's centred
+      // the same whatever the composer holds: closing the app's chip above it no longer moves it
+      // down (Liam). The composer is drawn over it.
+      style={{
+        marginBottom: 'calc(-1 * var(--composer-height, 0px))',
+        paddingBottom: `calc(${USUAL_COMPOSER} + 1.5rem)`,
+      }}
+    >
       <Mascot className="mb-3 w-12" />
       <p className="font-medium text-foreground">What can I help with?</p>
       {temporary && (
