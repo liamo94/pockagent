@@ -951,4 +951,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   Cool a 9, Claude an 8. None at 9 on every criterion yet; what would take them there is in the
   round's file. #324
 - **The expanded bar splits at the sidebar:** ‹ › over the sidebar, the chat's title and its
-  Folder and Temporary chips over the chat, so they read as the chat's. #PR
+  Folder and Temporary chips over the chat, so they read as the chat's. #325
