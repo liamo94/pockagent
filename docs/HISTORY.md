@@ -1040,3 +1040,8 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   title bar rule for open menus and the composer's place for toasts each made Chromium restyle
   every element, so with a long chat list a keystroke in the expanded window took 34 ms (now 2.5)
   and a fast reply kept it busy 76% of the time (now 45%). What's left is on ROADMAP. #345
+- **The needs-harness marker beside the folder line:** a chat whose model can't change its folder's
+  files is asked for `[[needs-harness]]` in the folder's own line, straight after "name it for @",
+  and told asking for a file doesn't replace it. Tried live on Claude Code (Sonnet, 36 runs, with
+  and without liamo.co's project): the old prompt never missed either, so why it once did is on
+  ROADMAP. #PR

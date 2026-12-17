@@ -58,11 +58,6 @@ below are Liam's.
   - **Wispr Flow.** Make sure the dictation app works with pockagent: with "Use your own
     dictation app" on, Flow's key puts its words in the composer, and Flow's pill showing doesn't
     hide the window. Try it with Liam's Flow, so ask first.
-- **The needs-harness note, beside the folder line.** A Claude Code chat linked to a folder, the
-  hammer off, asked to change a file: the reply asked for `@pages/index.tsx` and left out
-  `[[needs-harness]]`, so no Continue in Claude Code note. Folder.md's "name it for @" likely wins
-  over the marker. Word the two as one and try it on that message several times, on Claude Code
-  (Liam's plan, so ask first). Less likely now the hammer starts on (#327).
 - **From 8 to 9** (the review of Liam's UI changes, 17 December 2026). Four blind rounds took the
   chat, ⌘K and toasts to 8 on every criterion, and Liam merged there, to come back to. What the
   fourth round said stands between them and 9 (`docs/scorecard/liams-ui-4.json`), then a fifth
@@ -106,6 +101,11 @@ below. Concept page for each: harnesses.
   when one of your ask rules or its safety checks says so. Codex gets `approvalPolicy: never`, so
   its own rules that would ask (`prompt` in its exec policy) can't: check what it does with them
   and, if it runs them, say so in the mode's line.
+- **Why a needs-harness note was missed** (from the note beside the folder line). The miss that
+  moved the marker beside "name it for @" didn't come back in 36 live runs on Claude Code (Sonnet,
+  no tools, with and without liamo.co's project and AGENTS.md; old and new prompt alike). Try it
+  with web search on, the default (`web-only.md`, WebSearch and WebFetch, more than one turn), and
+  as a later message in a chat, on Liam's plan (ask first). If it still never misses, drop this.
 
 ## Performance review (17 December 2026)
 

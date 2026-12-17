@@ -204,8 +204,8 @@ same time (you, or another chat working there) shows as the harness's change, an
 ## Noticing a chat needs one (9.17)
 
 The same model that edits files through Claude Code can only describe the edit in plain chat. In
-a chat linked to a folder whose model can't change files, the system prompt has one more line
-(`prompts/needs-harness.md`): when you ask for changes there, help as well as it can, then end with
+a chat linked to a folder whose model can't change files, the folder's line in the system prompt
+goes on (`prompts/needs-harness.md`): when you ask for changes there, help as well as it can, then end with
 `[[needs-harness]]`. pockagent takes the marker out (`shared/needs-harness.ts`) and puts a note under
 the reply: this model can't change the files, with **Continue in Claude Code**, which moves the chat
 to the Claude Code model you used last (or Sonnet), turns on working in the folder, and sends your

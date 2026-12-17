@@ -1741,10 +1741,14 @@ describe('ChatService', () => {
         doStream: streamOf(['Change line 3 to return early.\n\n', '[[needs-harness]]']),
       })
       const { store, service } = setup(chatModel)
-      const chat = await store.createChat(model, { folder: '/dev/app' })
+      const folder = mkdtempSync(join(tmpdir(), 'needs-harness-'))
+      const chat = await store.createChat(model, { folder })
       await service.send(chat.id, 'Fix the bug in app.ts', [])
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
-      expect(JSON.stringify(chatModel.doStreamCalls[0]!.prompt[0])).toContain('[[needs-harness]]')
+      // Asked in the folder's own line, after "name it for @" (Liam's list).
+      expect(JSON.stringify(chatModel.doStreamCalls[0]!.prompt[0])).toContain(
+        JSON.stringify(`${PROMPTS.folder} ${PROMPTS.needsHarness}`).slice(1, -1),
+      )
       const reply = await lastMessage(store, chat.id)
       expect(reply.parts).toEqual([{ type: 'text', text: 'Change line 3 to return early.' }, { type: 'needs-harness' }])
       // Without a folder there's nothing to hand over, so it isn't asked.
@@ -1752,12 +1756,14 @@ describe('ChatService', () => {
       await service.send(plain.id, 'Hi', [])
       await vi.waitFor(() => expect(service.isRunning(plain.id)).toBe(false))
       expect(JSON.stringify(chatModel.doStreamCalls.at(-1)!.prompt[0])).not.toContain('[[needs-harness]]')
+      rmSync(folder, { recursive: true, force: true })
     })
 
     it('never shows half a marker, and doesn’t ask for it in local-only mode (Review 3)', async () => {
       const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Change line 3.\n\n', '[[needs-har']) })
       const { store, service, settings } = setup(chatModel)
-      const chat = await store.createChat(model, { folder: '/dev/app' })
+      const folder = mkdtempSync(join(tmpdir(), 'needs-harness-'))
+      const chat = await store.createChat(model, { folder })
       await service.send(chat.id, 'Fix it', [])
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
       expect((await lastMessage(store, chat.id)).parts).toEqual([{ type: 'text', text: 'Change line 3.' }])
@@ -1766,6 +1772,7 @@ describe('ChatService', () => {
       await service.send(chat.id, 'And again', [])
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
       expect(JSON.stringify(chatModel.doStreamCalls.at(-1)!.prompt[0])).not.toContain('[[needs-harness]]')
+      rmSync(folder, { recursive: true, force: true })
     })
 
     it('gives a background task 50 steps, pings you at the limit, and counts it while it runs (9.14)', async () => {

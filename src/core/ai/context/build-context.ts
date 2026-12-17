@@ -85,7 +85,10 @@ export async function buildContext(input: {
   folder?: FolderContext | null
   /** The skills the model can load, as the system prompt lists them (skillsText, 9.8). */
   skills?: string
-  /** The chat has a folder its model can't change: it marks replies that needed to (9.17). */
+  /**
+   * The chat has a folder its model can't change: it marks replies that needed to (9.17). Said
+   * with the folder (folderText), so it has nothing to send without one.
+   */
   needsHarness?: boolean
   /**
    * Long documents (9.18): one whose text is over `over` tokens goes as its outline (searchOver in
@@ -142,11 +145,9 @@ export async function buildContext(input: {
   const parts = [
     input.noTools ? PROMPTS.noTools : input.webOnly ? PROMPTS.webOnly : '',
     PROMPTS.outsideContent,
-    // Fixed for the chat while it keeps its folder and model, so the prompt cache holds.
-    input.needsHarness ? PROMPTS.needsHarness : '',
     input.systemPrompt.trim(),
     input.project ? projectText(input.project) : '',
-    input.folder ? folderText(input.folder) : '',
+    input.folder ? folderText(input.folder, input.needsHarness) : '',
     input.skills ?? '',
     memoryText(input.memory ?? []),
     pinnedText(input.pinned ?? []),
@@ -209,10 +210,16 @@ export interface FolderContext {
  * block with its name, where it is and the tree of files near its top. Sent so a model that can't
  * read files still knows what the chat is about and what's there to ask for. After the project,
  * which says what to do there; it changes as little.
+ *
+ * With `needsHarness`, the line goes on to ask for the 9.17 marker. It follows "name it for @" in
+ * the same paragraph: said apart, at the top of the prompt, a model asked for a change asked for the
+ * file with @ and left the marker out (Liam's list). Fixed for the chat while it keeps its folder
+ * and model, so the prompt cache holds.
  */
-export function folderText(folder: FolderContext): string {
+export function folderText(folder: FolderContext, needsHarness = false): string {
   const tree = folder.tree.trim()
-  return `${PROMPTS.folder}\n\n<folder name="${attribute(folder.name)}" path="${attribute(folder.path)}">${tree ? `\n${tree}\n` : ''}</folder>`
+  const line = needsHarness ? `${PROMPTS.folder} ${PROMPTS.needsHarness}` : PROMPTS.folder
+  return `${line}\n\n<folder name="${attribute(folder.name)}" path="${attribute(folder.path)}">${tree ? `\n${tree}\n` : ''}</folder>`
 }
 
 /**

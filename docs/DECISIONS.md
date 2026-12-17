@@ -2335,9 +2335,11 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
 - **Noticing a chat needs a harness** (9.17, `prompts/needs-harness.md`, `shared/needs-harness.ts`,
   Liam's choices, all as recommended). See [harnesses](concepts/harnesses.md#noticing-a-chat-needs-one-917).
   - **The model's own marker:** in a chat linked to a folder whose model can't change files (any but
-    Claude Code working there), the system prompt says so after the outside-text line and asks it to
-    end a reply that needed changes there with `[[needs-harness]]`. Fixed for the chat, so the cache
-    holds. pockagent takes it out (hidden while it streams too) and adds a note to the reply.
+    Claude Code working there), the folder's line says so and asks it to end a reply that needed
+    changes there with `[[needs-harness]]`, even when it also asks for a file with @. Fixed for the
+    chat, so the cache holds. pockagent takes it out (hidden while it streams too) and adds a note to
+    the reply. It was a line of its own after the outside-text line until Liam's list moved it
+    beside "name it for @"; with no folder to name (one that's gone), it isn't sent.
   - **Continue in Claude Code** moves this chat to Claude Code, turns on working in the folder and
     sends your last message again (a new version of the reply, a new session). The model is the
     Claude Code one you used last in any chat, else Sonnet; the note names it. Continue on… (8.8)
