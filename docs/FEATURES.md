@@ -229,8 +229,8 @@ code (closing fences, ↩ and Tab inside a code block).
 - **Each chat keeps its scroll position** (shipped, 12.19b), until pockagent quits.
 - **A livelier sidebar** (shipped, Liam's list). Rows of two lines: the title and how long ago,
   then the model, tags as pills in their own colour and the folder (one line with Compact). A
-  filled search box, ⌥⌘F or `/` to search chats, the open chat in bold, and icons in a row's ⋯
-  menu.
+  filled search box, ⌥⌘F or `/` to search chats, the open chat in bold, icons in a row's ⋯ menu,
+  and New at the top, in the shown project when it shows one.
 - **The last message under a chat's title** (Liam's list, an option he saw and passed over). The
   sidebar's second line could show it, as Messages does, if the chat list carried a preview.
 - **Tag pills in ⌘K** (Liam's list). ⌘K's chat lists still show "#tax" in grey; give them the

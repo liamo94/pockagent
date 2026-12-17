@@ -1717,8 +1717,8 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     (the chats it holds, so a nested project keeps its own); a folder's are those linked to exactly
     it. Search searches within it ("Search mangle chats"), and × goes back to all.
   - **It lasts until you clear it,** across restarts (state.json `chatFilter`). Opening a chat
-    from elsewhere (⌘K, ⌃Tab) leaves it on. While it shows a project, "New chat in mangle" sits
-    under the search. ⌘1 to ⌘9 still go by the whole list, as a search doesn't change them either.
+    from elsewhere (⌘K, ⌃Tab) leaves it on. While it shows a project, "New chat in mangle" sat
+    under the search; since Liam's list, the sidebar's New starts one there. ⌘1 to ⌘9 still go by the whole list, as a search doesn't change them either.
   - **Rows say where a chat is:** its project's name, else its folder's, small and grey, in the
     sidebar and ⌘K's chat lists. Left off while the sidebar is filtered, where every row would say
     the same.
@@ -1775,6 +1775,10 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     a little longer than the others' 500, so moving down the list doesn't flash it (Liam).
   - **Titles in regular weight,** only the open chat's in medium, so it stands out; section
     headings are semibold.
+  - **New** (Liam), at the end of the filter's row, where there was room: a chat as ⌘N starts
+    one, its tooltip "New chat (⌘N)". While the sidebar shows a project it starts one there, with
+    the project's defaults ("New chat in mangle"), so that line under the search went. The
+    header's New chat stays, for the small window, which has no sidebar.
   - **No red bar on the open chat** (Liam: "looks a little odd"). On a two-line row with rounded
     corners it ran down the row's very edge, outside the corners, like a stray outline. Shorter
     or inset bars sat against the title, and a red dot read as unread; the grey and the medium

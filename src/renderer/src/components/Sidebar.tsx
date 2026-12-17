@@ -65,7 +65,7 @@ import { useInlineEdit } from '@/hooks/useInlineEdit'
 import { useSearch } from '@/hooks/useSearch'
 import { api, reportErrors } from '@/lib/api'
 import { exportChats } from '@/lib/data'
-import { runCommand } from '@/lib/commands'
+import { runCommand, useShortcutHint } from '@/lib/commands'
 import { formatShortcut, groupByDate, shortAgo, timeAgo } from '@/lib/format'
 import { rowMotion, useListMotion } from '@/lib/motion'
 import { useStore } from '@/lib/store'
@@ -556,7 +556,11 @@ export function Sidebar() {
   return (
     <aside className="flex w-64 shrink-0 flex-col border-r bg-sidebar">
       <div className="flex flex-col gap-1.5 p-2">
-        <FilterChip filter={filter} />
+        <div className="flex items-center gap-1">
+          <FilterChip filter={filter} />
+          <div className="flex-1" />
+          <NewChatButton filter={filter} />
+        </div>
         {/* A filled box with no edge until it has the keyboard (Liam's list); Increase Contrast
             gives it one. `/` waits in it, and × clears what's typed. */}
         <div className="group/search flex items-center gap-1.5 rounded-lg border border-transparent bg-foreground/6 px-2 focus-within:border-foreground/60 contrast-more:border-input">
@@ -598,7 +602,6 @@ export function Sidebar() {
           <FilterMenu query={query} onChange={setQuery} input={searchBox} />
         </div>
         <FilterChips query={query} at={search.at} onChange={changeSearch} />
-        {filter?.kind === 'project' && <NewChatInProject projectId={filter.id} />}
       </div>
       <div
         ref={listRef}
@@ -986,19 +989,30 @@ function FilterChip({ filter }: { filter: ChatFilter | null }) {
   )
 }
 
-/** While the sidebar shows a project's chats: a new one there, with its defaults (8.6). */
-function NewChatInProject({ projectId }: { projectId: string }) {
-  const project = useStore((s) => s.projects.find((p) => p.id === projectId))
+/**
+ * New, at the end of the filter's row (Liam's list), as ⌘N does. While the sidebar shows a project's
+ * chats it starts one there, with the project's defaults (8.6), as "New chat in …" under the search
+ * did.
+ */
+function NewChatButton({ filter }: { filter: ChatFilter | null }) {
+  const project = useStore((s) => (filter?.kind === 'project' ? s.projects.find((p) => p.id === filter.id) : null))
   const newChatInProject = useStore((s) => s.newChatInProject)
-  if (!project) return null
+  const hint = useShortcutHint('new-chat')
+  const label = project ? `New chat in ${project.name}` : `New chat${hint}`
   return (
-    <button
-      type="button"
-      onClick={() => void newChatInProject(project.id)}
-      className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground"
-    >
-      <PlusIcon className="size-3.5" />
-      <span className="truncate">New chat in {project.name}</span>
-    </button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label={label}
+          onClick={() => (project ? void newChatInProject(project.id) : runCommand('new-chat'))}
+          className="flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-2xs text-foreground hover:bg-muted active:bg-pressed"
+        >
+          <PlusIcon className="size-3" />
+          New
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   )
 }
