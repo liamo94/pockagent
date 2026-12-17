@@ -49,7 +49,7 @@ import { modelName, sameModel } from '@shared/model-ref'
 import { inOrder, NO_SELECTION, selectRun, toggleChat } from '@shared/chat-selection'
 import { movePinned, pinDrop, pinnedChats, sidebarOrder, type PinTarget } from '@shared/recent-chats'
 import { parseSearch, passesHere, searchIn } from '@shared/search-filters'
-import { sameTag, tagColor } from '@shared/tags'
+import { sameTag } from '@shared/tags'
 import type { Chat } from '@shared/types'
 import {
   DropdownMenu,
@@ -77,6 +77,7 @@ import { FilterChips, FilterMenu } from './SearchFilters'
 import { InlineEdit } from './InlineEdit'
 import { ProviderLogo, useProviderLogo } from './ProviderLogo'
 import { StatusDot } from './StatusDot'
+import { TagPill } from './TagPill'
 import { RunningTime } from './RunningTime'
 
 /** The time, a minute at a time, for the rows' "5m" and "2d": one timer however many rows there are. */
@@ -447,18 +448,6 @@ function ChatRow({
 const ROW_BUTTON =
   '-my-1 flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-pressed hover:text-foreground'
 
-/** A tag in its colour (Liam's list): a dot and its name, in a pill. */
-function TagPill({ tag, className }: { tag: string; className?: string }) {
-  return (
-    <span className={cn('flex items-center gap-1 rounded-full bg-foreground/6 py-px pr-1.5 pl-1', className)}>
-      <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: `var(--tag-${tagColor(tag)})` }} />
-      <span className="truncate">
-        <span className="sr-only">#</span>
-        {tag}
-      </span>
-    </span>
-  )
-}
 
 /**
  * The chat list shown when the window is expanded. Archived chats fold away at the bottom. It can

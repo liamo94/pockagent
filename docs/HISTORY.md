@@ -935,3 +935,7 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   Link folder… rows and no packages, a visible sidebar hover, rows described to VoiceOver, kept
   descriptions under tooltips, focus after the globe, six-second toasts, room above the fade, Try
   again everywhere. Most of what still keeps them below 9 is from Phase 12. #322
+- **Phase 12's leftovers:** tables and code back in the reading column (12.23 undone), links cut
+  rather than broken in table cells, an error card red only in its icon, one status and one retry
+  for a stopped tool, 32 px dialog buttons, a System prompt dialog that says what it's for,
+  tooltips in the toasts' colours, and ⌘K's chat rows with the sidebar's tag pills and times. #PR

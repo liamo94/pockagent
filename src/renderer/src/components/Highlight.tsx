@@ -11,7 +11,8 @@ export function Highlight({ snippet }: { snippet: string }) {
         return (
           <span key={i}>
             {before}
-            <mark className="rounded-sm bg-brand/25 text-inherit">{words}</mark>
+            {/* Bold, as a title's match is in ⌘K (Matched), not a pink fill (the review of Liam's list). */}
+            <mark className="bg-transparent font-semibold text-foreground">{words}</mark>
             {after}
           </span>
         )

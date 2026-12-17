@@ -245,8 +245,8 @@ code (closing fences, ↩ and Tab inside a code block).
 - **Tooltips everywhere** (shipped, Liam's list). Pointing at any icon or chip that explains
   itself, or reaching it with Tab, shows it in the app's own tooltip, half a second in; macOS's
   own rarely showed.
-- **Tag pills in ⌘K** (Liam's list). ⌘K's chat lists still show "#tax" in grey; give them the
-  sidebar's pills.
+- **Tag pills in ⌘K** (shipped, Liam's list). ⌘K's chat rows show the first tag as the sidebar's
+  pill, the folder by its icon and "2m" for how long ago.
 - **Replies across sleep** (shipped, 12.26). A reply running when the Mac sleeps stops cleanly and
   carries on by itself when it wakes, rather than failing with a network error.
   _Idea: a streamed reply is one long HTTP response. When the connection drops, the provider

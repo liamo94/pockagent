@@ -22,11 +22,13 @@ export function ErrorBox({
     <div
       role={live ? 'alert' : undefined}
       className={cn(
-        'flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-destructive',
+        // A card in the app's own colours, red only in its icon (Phase 12's closing review: red
+        // text, edge, fill and buttons at once read as alarm, not as what to do next).
+        'flex items-start gap-2 rounded-lg border bg-card px-3 py-2 text-foreground',
         className,
       )}
     >
-      <TriangleAlertIcon className="mt-[0.2em] size-[1.15em] shrink-0" />
+      <TriangleAlertIcon className="mt-[0.2em] size-[1.15em] shrink-0 text-destructive" />
       <div className="selectable min-w-0 flex-1 break-words">{children}</div>
       {actions && <div className="flex shrink-0 items-start gap-1">{actions}</div>}
     </div>

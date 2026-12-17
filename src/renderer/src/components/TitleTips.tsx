@@ -97,7 +97,7 @@ export function TitleTips() {
  */
 function Bubble({ tip }: { tip: Tip }) {
   const ref = useRef<HTMLDivElement>(null)
-  const [place, setPlace] = useState<{ left: number; top: number; arrow: number; below: boolean } | null>(null)
+  const [place, setPlace] = useState<{ left: number; top: number } | null>(null)
 
   useLayoutEffect(() => {
     const el = ref.current
@@ -108,7 +108,7 @@ function Bubble({ tip }: { tip: Tip }) {
     const left = Math.min(Math.max(centre - width / 2, EDGE), window.innerWidth - width - EDGE)
     const below = box.top - height - EDGE < 0
     const top = below ? box.bottom + 6 : box.top - height - 6
-    setPlace({ left, top, arrow: centre - left, below })
+    setPlace({ left, top })
   }, [tip])
 
   return (
@@ -116,15 +116,9 @@ function Bubble({ tip }: { tip: Tip }) {
       ref={ref}
       aria-hidden
       style={place ? { left: place.left, top: place.top } : { left: 0, top: 0, visibility: 'hidden' }}
-      className="pointer-events-none fixed z-[60] w-fit max-w-64 animate-in rounded-md bg-foreground px-3 py-1.5 text-xs text-balance text-background fade-in-0 zoom-in-95"
+      className="pointer-events-none fixed z-[60] w-fit max-w-64 animate-in rounded-md border border-(--toast-border) bg-(--toast) px-3 py-1.5 text-xs text-balance text-(--toast-foreground) shadow-md fade-in-0 zoom-in-95"
     >
       {tip.text}
-      {place && (
-        <span
-          style={{ left: place.arrow }}
-          className={`absolute size-2.5 -translate-x-1/2 rotate-45 rounded-[2px] bg-foreground ${place.below ? '-top-1' : '-bottom-1'}`}
-        />
-      )}
     </div>
   )
 }

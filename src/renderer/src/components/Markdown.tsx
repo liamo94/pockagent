@@ -868,7 +868,7 @@ function Link({ href = '', children }: ComponentProps<'a'> & ExtraProps) {
           <div className="font-semibold">{check.destination || check.address}</div>
           <div className="break-all opacity-80">{check.address}</div>
           {DOES[check.kind] && <div className="opacity-80">{DOES[check.kind]}</div>}
-          {check.warning && <div className="mt-1 font-medium text-amber-300 dark:text-amber-700">{check.warning}</div>}
+          {check.warning && <div className="mt-1 font-medium text-amber-700 dark:text-amber-300">{check.warning}</div>}
         </TooltipContent>
       </Tooltip>
       {dialog}

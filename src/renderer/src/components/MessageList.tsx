@@ -60,7 +60,7 @@ import { pageSummary } from '@shared/pages'
 import { chatPdfs, pdfPageLimit, textSwitch, type PdfGoing } from '@shared/pdf'
 import { markdownToPlainText } from '@shared/plain-text'
 import { thinkingNote } from '@shared/reasoning'
-import { replyEnding } from '@shared/tool-endings'
+import { replyEnding, whyNotRun } from '@shared/tool-endings'
 import { searchOver, textTokensOf } from '@shared/retrieval'
 import { formatTokens } from '@shared/format'
 import type {
@@ -917,8 +917,14 @@ function AssistantMessage({
   const usage = usageLabel(message.usage)
   const otherLogo = useProviderLogo(message.model?.providerId)
   // The composer already shows the chat's model; only name one that differs.
+  // A tool it left unrun says why under it ("…when you stopped the reply"), so the row doesn't say
+  // Stopped as well.
+  const toolSaysWhy = message.parts.some(
+    (p) => p.type === 'tool' && whyNotRun(p.state, replyEnding(message)) !== null,
+  )
   const maybeNotes: (Note | false | null | undefined)[] = [
-    message.status === 'stopped' && {
+    message.status === 'stopped' &&
+      !toolSaysWhy && {
       // Stopped by sleep (12.26), it carries on when the Mac wakes; shown only until it does.
       text: message.finishReason === 'slept' ? 'Stopped when your Mac slept' : 'Stopped',
       hint:
@@ -975,7 +981,8 @@ function AssistantMessage({
           format={message.format}
           ending={replyEnding(message)}
           // A failed reply has Retry in its error box; a stopped one's tools offer Try again.
-          onTryAgain={isLast && canRerun && message.status === 'stopped' ? () => regenerate(message) : undefined}
+          // One way to try again: the row's Regenerate, not a second button under the tool (the
+          // review of Liam's list: two statuses and two retries for one stopped tool).
         />
       ) : (
         streaming && <Waiting model={message.model ?? chatModel} since={message.createdAt} />

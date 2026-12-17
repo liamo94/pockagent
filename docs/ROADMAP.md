@@ -60,8 +60,6 @@ below are Liam's.
     hide the window. Try it with Liam's Flow, so ask first.
 - **No clipboard pill when it opens.** Turn Clipboard chip (Settings → General) off by default,
   for new installs and for Liam's own. The setting stays, so it can be turned back on.
-- **Tag pills in ⌘K.** The sidebar's tags became pills in their colour; ⌘K's chat lists (Open
-  chat…, Bookmarks, Running chats) still show "#tax" in grey. Give them the same pill.
 
 ## Ongoing: accessibility
 

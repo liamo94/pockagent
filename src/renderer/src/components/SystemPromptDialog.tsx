@@ -55,12 +55,15 @@ function Editor({ close }: { close: () => void }) {
     <>
       <DialogHeader className="text-left">
         <DialogTitle className="text-base">System prompt</DialogTitle>
+        {/* What the field is for comes first, then where its text comes from now (Phase 12's
+            closing review: it opened with the global setting, not this chat). */}
         <DialogDescription>
+          What this chat's model reads before your messages.{' '}
           {own !== null
-            ? 'This chat has its own, sent in place of your custom instructions.'
+            ? 'This chat has its own, in place of your custom instructions.'
             : custom
-              ? 'This chat uses your custom instructions. Change them here to give it its own.'
-              : 'You have no custom instructions, so this chat sends none. Write some here to give it its own.'}
+              ? 'It starts as your custom instructions; changing it here changes this chat only.'
+              : 'Empty for now: write one for this chat only.'}
         </DialogDescription>
       </DialogHeader>
       <Textarea

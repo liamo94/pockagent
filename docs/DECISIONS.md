@@ -1790,6 +1790,28 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   try moved the greeting by the composer's measured height (`--composer-height`): it still jumped
   17 px for two frames, as the measurement comes a frame late, and settled 2 px off (Liam: "still
   happens"); measured frame by frame, the greeting now doesn't move at all.
+- **Phase 12's leftovers, after the review of Liam's list** (Liam: "yes", to taking them on before
+  a third round; all as recommended):
+  - **Tables and code stay in the reading column** (12.23's widening undone, above).
+  - **An error card is the app's card, red only in its icon** (`ErrorBox`): red text, edge, fill
+    and button at once read as alarm rather than what to do next.
+  - **A stopped tool says so once.** Its line under the tool ("It was waiting for your yes when
+    you stopped the reply") stays; the row's "Stopped" goes when a tool says why, and the line's
+    own Try again went, as the row's Regenerate does the same.
+  - **Dialogs use the app's 32 px buttons** (`DialogFooter`), not shadcn's 36 px, the only place
+    they were bigger, and text boxes have no resize grip (they grow with their text).
+  - **The System prompt dialog says what the field is for first** ("What this chat's model reads
+    before your messages."), then where its text comes from now.
+  - **Tooltips take the toasts' colours** (`--toast`, `--toast-foreground`, `--toast-border`):
+    white with an edge in light, raised grey in dark, as macOS's own are. The inverse bubble was
+    the brightest thing on a dark page, and the two kinds of floating surface disagreed. No arrow,
+    as it can't carry the edge.
+  - **⌘K's chat rows look like the sidebar's:** the first tag as a pill (`TagPill`), the folder by
+    its icon, and "2m" for how long ago (the full "2m ago" for VoiceOver). A search's matches in
+    snippets are bold, as in titles, not a pink fill.
+  - Left as they are: ⌘K's top level opens on Provider (its order also drives the command tests),
+    "Your plan" stays green (Review 2: cheap as good), and the newest reply's labelled row
+    (12.23; older replies' rows already show on hover).
 - **Messages fade into the composer with a mask** (the blind review). A layer of the background
   drawn over the list's end doubled up with the window's own see-through background, so in dark
   mode a darker band ended in a hard line at the composer. The scroller's own mask
@@ -4166,7 +4188,10 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     beside empty space. Text stays at 30rem. Only in a pane wider than the small window (a
     container query on the message list, `@container chat`, 34rem and up), only in a reply's own
     text: not inside a list, a thought, your message or replies side by side. Past 48rem they
-    still scroll.
+    still scroll. **Undone** after Phase 12 (the review of Liam's list): a reply with two left
+    edges was the top reason in Phase 12's closing review and both rounds of the review, so tables
+    and code stay in the reading column and scroll sideways when they're wider. In a table's
+    cells, a link is cut with … rather than broken mid-word (its hover says where it goes).
   - **A reply's row is Copy ⌄, Regenerate and Paste ⌄, then ⋯.** Read aloud, Rerun with model (a
     submenu of the connected models) and Inspect the request moved to the top of ⋯, named, above
     Pin, Remember, Bookmark, Fork and Export. While a reply is read aloud its row had Stop reading
