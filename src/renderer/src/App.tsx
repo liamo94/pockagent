@@ -166,9 +166,10 @@ export function App() {
     <TooltipProvider delayDuration={500}>
       {/* Every `title` as the app's own tooltip: macOS shows few of them in this window. */}
       <TitleTips />
-      {/* Grows in as the window opens and shrinks a little as it hides (12.12). */}
-      <div className="flex h-full flex-col overflow-hidden rounded-xl bg-background" style={motion}>
-        {/* ⌘⇧E fades this out, changes size in one step, and fades it in with the new layout (12.3). */}
+      {/* Grows in as the window opens and shrinks a little as it hides (12.12). ⌘⇧E's morph copies
+          its colour and corners for the panel it draws (main/morph.ts). */}
+      <div data-window-panel className="flex h-full flex-col overflow-hidden rounded-xl bg-background" style={motion}>
+        {/* ⌘⇧E fades this out, and fades it in with the new layout once the panel has its new size. */}
         <div
           className={cn(
             'flex min-h-0 flex-1 flex-col transition-opacity ease-out',

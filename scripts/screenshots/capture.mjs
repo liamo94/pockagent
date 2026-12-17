@@ -277,7 +277,11 @@ async function everyPage() {
     await shot(page, 'quick-answer')
     await escape(2)
     await wait(600)
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].show())
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()
+        .find((w) => w.isFocusable())
+        .show(),
+    )
     await removeScratchChats(page)
   }
   await app.close()

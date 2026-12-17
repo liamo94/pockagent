@@ -32,3 +32,11 @@ export function growOrigin(window: { x: number; y: number; width: number; height
   const inside = (value: number, size: number): number => Math.round(Math.min(size, Math.max(0, value)))
   return { x: inside(from.x - window.x, window.width), y: inside(from.y - window.y, window.height) }
 }
+
+/**
+ * ⌘⇧E's morph (Liam's list): the empty panel grows or shrinks to its new size in this long,
+ * settling gently at the end, after the content fades out (main's FADE_OUT_MS) and before the new
+ * layout fades in (App.tsx).
+ */
+export const MORPH_MS = 220
+export const MORPH_EASING = 'cubic-bezier(0.32, 0.72, 0, 1)'
