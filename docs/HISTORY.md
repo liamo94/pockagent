@@ -915,4 +915,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **Tooltips everywhere:** every `title` in the app shows as its own tooltip (`TitleTips`), as
   macOS's rarely showed in pockagent's window. #316
 - **Web search's globe only when it's off:** the composer's globe shows only in a chat where search
-  is turned off, and a click turns it back on; ⌘K turns it off. #PR
+  is turned off, and a click turns it back on; ⌘K turns it off. #317
