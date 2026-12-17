@@ -159,7 +159,8 @@ function TemporaryChip() {
   const setDraftTemporary = useStore((s) => s.setDraftTemporary)
   const hint = useShortcutHint('new-temporary-chat')
   const about = 'Kept in memory only, never saved, and gone once you leave it'
-  const chip = 'ml-2 flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-2xs [app-region:no-drag]'
+  const chip =
+    'ml-2 flex shrink-0 items-center gap-1 rounded-full border border-foreground/20 px-2 py-0.5 text-2xs [app-region:no-drag]'
   if (chat && !chat.temporary) return null
   if (chat)
     return (
@@ -213,7 +214,7 @@ function FolderChip() {
         aria-label="Link a folder"
         title="Link a folder this chat is about: the model gets its name and the names of its files"
         onClick={() => runCommand('link-folder')}
-        className="ml-2 flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-2xs text-muted-foreground [app-region:no-drag] hover:bg-muted active:bg-pressed hover:text-foreground"
+        className="ml-2 flex shrink-0 items-center gap-1 rounded-full border border-foreground/20 px-2 py-0.5 text-2xs text-muted-foreground [app-region:no-drag] hover:bg-muted active:bg-pressed hover:text-foreground"
       >
         <FolderIcon className="size-3 shrink-0" /> Folder
       </button>
@@ -228,7 +229,7 @@ function FolderChip() {
       title={missing ? `${path} is missing: moved or deleted. Click to link another.` : `${where}. Click to change.`}
       onClick={() => runCommand('link-folder')}
       className={cn(
-        'ml-2 flex min-w-0 shrink items-center gap-1 rounded-full border px-2 py-0.5 text-2xs [app-region:no-drag]',
+        'ml-2 flex min-w-0 shrink items-center gap-1 rounded-full border border-foreground/20 px-2 py-0.5 text-2xs [app-region:no-drag]',
         missing
           ? 'border-dashed border-destructive/60 text-destructive'
           : 'text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground',
@@ -384,73 +385,62 @@ export function Header() {
     (s) => s.pinned || (s.expanded ? s.settings?.clickAwayExpanded : s.settings?.clickAwaySmall) !== 'hide',
   )
 
-  // With the sidebar showing, the bar splits at its edge (Liam): ‹ › over the sidebar, the chat's
-  // title and chips over the chat, so they read as the chat's and not the chat list's.
-  const split = sidebarShows && showChatControls
-
   return (
-    <header className="group/header drag-region flex h-11 shrink-0">
-      {split && (
-        <div className="flex w-64 shrink-0 items-center border-r bg-sidebar px-3">
-          <HistoryArrows />
-        </div>
-      )}
-      <div className="flex min-w-0 flex-1 items-center gap-1 border-b px-3">
-        <div className="flex min-w-0 flex-1 items-center">
-          {view !== 'chat' ? (
-            <PageTitle title={PAGE_TITLES[view]} />
-          ) : (
-            <>
-              {!split && <HistoryArrows />}
-              <Title />
-              {showChatControls && <FolderChip />}
-              {showChatControls && <TemporaryChip />}
-              <LocalOnlyChip />
-              <ChatCost />
-            </>
-          )}
-        </div>
-        {showChatControls && !expanded && <RunningChats />}
-        {showChatControls &&
-          chat &&
-          !chat.temporary &&
-          (chat.archivedAt ? (
-            <IconButton label={`Unarchive${unarchiveHint}`} onClick={() => runCommand('unarchive-chat')}>
-              <ArchiveRestoreIcon className="size-4" />
-            </IconButton>
-          ) : (
-            <IconButton
-              label={`Archive: move out of the chat list${archiveHint}`}
-              onClick={() => runCommand('archive-chat')}
-            >
-              <ArchiveIcon className="size-4" />
-            </IconButton>
-          ))}
-        {/* The sidebar's New stands in for it while the sidebar shows (Liam's list): one, not two. */}
-        {showChatControls && !sidebarShows && (
-          <IconButton label={`New chat${newChatHint}`} onClick={() => runCommand('new-chat')}>
-            <SquarePenIcon className="size-4" />
-          </IconButton>
-        )}
-        <IconButton
-          label={`${pinned ? 'Unpin: go away when you click away' : 'Pin: stay on top when you click away'}${pinHint}`}
-          active={pinned}
-          onClick={() => runCommand('toggle-pinned')}
-        >
-          <PinIcon className={cn('size-4', pinned && 'fill-current')} />
-        </IconButton>
-        <IconButton
-          label={`${expanded ? 'Collapse' : 'Expand'}${expandHint}`}
-          onClick={() => runCommand('toggle-expanded')}
-        >
-          {expanded ? <Minimize2Icon className="size-4" /> : <Maximize2Icon className="size-4" />}
-        </IconButton>
-        {staysUp && (
-          <IconButton label={`Close${hideHint}`} onClick={() => runCommand('hide-window')}>
-            <XIcon className="size-4" />
-          </IconButton>
+    <header className="group/header drag-region flex h-11 shrink-0 items-center gap-1 border-b px-3">
+      <div className="flex min-w-0 flex-1 items-center">
+        {view !== 'chat' ? (
+          <PageTitle title={PAGE_TITLES[view]} />
+        ) : (
+          <>
+            <HistoryArrows />
+            <Title />
+            {showChatControls && <FolderChip />}
+            {showChatControls && <TemporaryChip />}
+            <LocalOnlyChip />
+            <ChatCost />
+          </>
         )}
       </div>
+      {showChatControls && !expanded && <RunningChats />}
+      {showChatControls &&
+        chat &&
+        !chat.temporary &&
+        (chat.archivedAt ? (
+          <IconButton label={`Unarchive${unarchiveHint}`} onClick={() => runCommand('unarchive-chat')}>
+            <ArchiveRestoreIcon className="size-4" />
+          </IconButton>
+        ) : (
+          <IconButton
+            label={`Archive: move out of the chat list${archiveHint}`}
+            onClick={() => runCommand('archive-chat')}
+          >
+            <ArchiveIcon className="size-4" />
+          </IconButton>
+        ))}
+      {/* The sidebar's New stands in for it while the sidebar shows (Liam's list): one, not two. */}
+      {showChatControls && !sidebarShows && (
+        <IconButton label={`New chat${newChatHint}`} onClick={() => runCommand('new-chat')}>
+          <SquarePenIcon className="size-4" />
+        </IconButton>
+      )}
+      <IconButton
+        label={`${pinned ? 'Unpin: go away when you click away' : 'Pin: stay on top when you click away'}${pinHint}`}
+        active={pinned}
+        onClick={() => runCommand('toggle-pinned')}
+      >
+        <PinIcon className={cn('size-4', pinned && 'fill-current')} />
+      </IconButton>
+      <IconButton
+        label={`${expanded ? 'Collapse' : 'Expand'}${expandHint}`}
+        onClick={() => runCommand('toggle-expanded')}
+      >
+        {expanded ? <Minimize2Icon className="size-4" /> : <Maximize2Icon className="size-4" />}
+      </IconButton>
+      {staysUp && (
+        <IconButton label={`Close${hideHint}`} onClick={() => runCommand('hide-window')}>
+          <XIcon className="size-4" />
+        </IconButton>
+      )}
     </header>
   )
 }

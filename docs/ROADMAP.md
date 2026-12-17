@@ -65,8 +65,8 @@ below are Liam's.
   fourth round said stands between them and 9 (`docs/scorecard/liams-ui-4.json`), then a fifth
   round:
   - **Small chat:** the title cuts off early, as the header's hidden token count keeps its width;
-    the came-from chip's × sits outside the pill and its edge turns red on hover; a toast, the
-    chip and the composer stack about 140px high in a 580pt window.
+    a toast, the chip and the composer stack about 140px high in a 580pt window. (The came-from
+    chip's × outside its pill and red hover edge went in #325.)
   - **Expanded chat:** a wide table hides a column beside wide margins (tables stay in the 30rem
     column now); pointing at a running chat's row hides its spinner with its time.
   - **⌘K:** its height changes from page to page, so the footer moves as you type; a command's

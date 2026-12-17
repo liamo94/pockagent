@@ -233,9 +233,19 @@
     width: 8px;
     height: 8px;
   }
+  /* Only while it scrolls, as macOS shows them (lib/scrollbars.ts), so a list's thumb isn't a
+     second line beside the sidebar's edge (Liam). Increase Contrast keeps them. */
   ::-webkit-scrollbar-thumb {
-    background: var(--border);
+    background: transparent;
     border-radius: 4px;
+  }
+  [data-scrolling]::-webkit-scrollbar-thumb {
+    background: var(--border);
+  }
+  @media (prefers-contrast: more) {
+    ::-webkit-scrollbar-thumb {
+      background: var(--input);
+    }
   }
   /* Clear of a code block's rounded corners, where the thumb was cut off (12.11). */
   ::-webkit-scrollbar-track:horizontal {
