@@ -71,6 +71,7 @@ describe('QuickChats', () => {
       systemPrompt: null,
       folder: '/dev/notes',
       webSearch: false,
+      worksInFolder: false,
     })
     expect(send).toHaveBeenCalledWith(chatId, 'Tidy my notes', [], { format: null })
     // The composer's reply shape goes with it (Review 4).
@@ -82,6 +83,8 @@ describe('QuickChats', () => {
       task: true,
       folder: '/dev/notes',
       webSearch: false,
+      // Claude Code working in the folder or not, as in the chat it came from.
+      worksInFolder: false,
     })
     // A quick answer isn't one.
     expect((await store.getChat(await quick.ask('Hi', defaults)))?.task).toBe(false)

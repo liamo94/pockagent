@@ -697,7 +697,7 @@ Follow-ups from code reviews. They're small, and would get lost otherwise.
   when the model needs them, once they add thousands of tokens.
   _Idea: tool definitions are prompt text on every request; deferring them keeps the prompt small
   and the cache steady, at the cost of one more step when a tool is needed._
-- **Claude Code works in the chat's folder** (shipped, 9.12). The hammer by the composer lets it read,
+- **Claude Code works in the chat's folder** (shipped, 9.12; on by default since 17 December 2026). The hammer by the composer lets it read,
   edit and run commands there with its own tools, asking on pockagent's card before anything its
   permissions would ask about, and carrying on its session from message to message.
   _Idea: a harness is the program around a model that makes it an agent. Here pockagent is the

@@ -796,11 +796,14 @@ export class ChatService {
     await store.setPinned(from, false)
   }
 
-  /** A new chat with `chat`'s model, level, system prompt, persona, folder, tags, memory switch and pins. */
+  /**
+   * A new chat with `chat`'s model, level, system prompt, persona, folder and whether Claude Code
+   * works in it, tags, memory switch and pins.
+   */
   private async copyChat(chat: Chat, title: string): Promise<Chat> {
     const { store } = this.deps
-    const { systemPrompt, reasoning, personaId, folder, tags } = chat
-    const copy = await store.createChat(chat.model, { systemPrompt, reasoning, personaId, folder, tags })
+    const { systemPrompt, reasoning, personaId, folder, worksInFolder, tags } = chat
+    const copy = await store.createChat(chat.model, { systemPrompt, reasoning, personaId, folder, worksInFolder, tags })
     await store.updateChat(copy.id, { title, titleSource: 'user', usesMemory: chat.usesMemory })
     for (const pin of await store.listPins(chat.id)) {
       await store.addPin(copy.id, { name: pin.name, text: pin.text, messageId: null })

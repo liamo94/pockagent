@@ -959,3 +959,6 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   (a macOS drag area, so the page never heard it) closes an open menu, and a menu opened with the
   mouse doesn't hand focus back to its button, so Esc leaves no red ring. Opened from the keys,
   focus goes back with its ring. #326
+- **Claude Code works in a linked folder by default:** the hammer starts on in a new chat, so a
+  Claude Code chat linked to a folder reads and edits it (asking first) instead of asking you to
+  attach files. Forks and background tasks keep their chat's switch. #PR

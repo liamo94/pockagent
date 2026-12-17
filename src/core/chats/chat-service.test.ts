@@ -2382,7 +2382,12 @@ describe('ChatService', () => {
   it('forks the branch on screen up to a message into a new chat, with its settings and pins', async () => {
     const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok']) })
     const { store, service } = setup(chatModel)
-    const chat = await store.createChat(model, { systemPrompt: 'Be terse.', reasoning: 'high', folder: '/dev/a' })
+    const chat = await store.createChat(model, {
+      systemPrompt: 'Be terse.',
+      reasoning: 'high',
+      folder: '/dev/a',
+      worksInFolder: false,
+    })
     await store.addPin(chat.id, { name: 'Stack', text: 'Postgres.', messageId: null })
     const file = { kind: 'text', name: 'a.txt', mediaType: 'text/plain', data: new TextEncoder().encode('A') } as const
     await service.send(chat.id, 'first', [file])
@@ -2394,7 +2399,13 @@ describe('ChatService', () => {
 
     const fork = await service.fork(chat.id, reply!.id)
     const { title } = (await store.getChat(chat.id))!
-    expect(fork).toMatchObject({ title: `Fork: ${title}`, systemPrompt: 'Be terse.', reasoning: 'high', model })
+    expect(fork).toMatchObject({
+      title: `Fork: ${title}`,
+      systemPrompt: 'Be terse.',
+      reasoning: 'high',
+      model,
+      worksInFolder: false,
+    })
     // The chat's folder now, and each message's own.
     expect(fork.folder).toBe('/dev/b')
     const copied = await store.listMessages(fork.id)

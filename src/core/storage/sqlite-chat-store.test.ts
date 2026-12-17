@@ -38,6 +38,11 @@ describe('SqliteChatStore', () => {
     ])
   })
 
+  it("lets Claude Code work in a new chat's folder unless told not to (9.12)", async () => {
+    expect((await store.createChat(model)).worksInFolder).toBe(true)
+    expect((await store.createChat(model, { worksInFolder: false })).worksInFolder).toBe(false)
+  })
+
   it('marks a chat where a reply changed files, and finds it with has:changes (12.19)', async () => {
     const plain = await store.createChat(model)
     const coding = await store.createChat(model)

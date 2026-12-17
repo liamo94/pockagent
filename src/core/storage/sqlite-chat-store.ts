@@ -874,7 +874,7 @@ export class SqliteChatStore implements ChatStore {
         settings.webSearch === undefined || settings.webSearch === null ? null : settings.webSearch ? 1 : 0,
         JSON.stringify(settings.mcpOff ?? []),
         JSON.stringify(settings.tools ?? {}),
-        settings.worksInFolder ? 1 : 0,
+        settings.worksInFolder === false ? 0 : 1,
         settings.task ? 1 : 0,
         JSON.stringify(settings.tags ?? []),
         now,

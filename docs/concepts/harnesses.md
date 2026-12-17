@@ -60,7 +60,9 @@ until we check (DECISIONS.md).
 ## Letting the harness work (9.12)
 
 In a chat linked to a folder, the hammer by the composer lets Claude Code work there with its own
-tools on. Now pockagent is the outer app and Claude Code the harness doing the work: it reads files,
+tools on. It's on in a new chat (since 17 December 2026; it was off before), so linking a folder is
+enough: Claude Code reads files there without asking and asks on the card before it changes one.
+Now pockagent is the outer app and Claude Code the harness doing the work: it reads files,
 edits them, runs commands and searches, in a loop of its own, as in your terminal.
 
 - **Its loop, not ours.** Claude Code runs its agent loop inside one call. To pockagent's

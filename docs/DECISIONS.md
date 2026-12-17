@@ -2067,7 +2067,13 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
 - **Claude Code works in the chat's folder** (9.12, `core/ai/harness/claude-code/`, `harness/work.ts`,
   Liam's choices, all as recommended). See [harnesses](concepts/harnesses.md#letting-the-harness-work-912).
   - **A switch per chat:** the hammer by the composer, shown for Claude Code models in a chat linked
-    to a folder (`chats.works_in_folder`), off by default. Off, it's plain chat as before.
+    to a folder (`chats.works_in_folder`). Off, it's plain chat as before.
+  - **On by default** (Liam's list, 17 December 2026: "i think that should be on by default", after
+    a Claude Code chat linked to a folder answered "I can't open pages/index.tsx" with the hammer
+    off). Every new chat starts with it on, however it's made; a fork, Move to a new chat and a
+    background task keep the switch of the chat they came from. Chats made before keep theirs. It
+    had been off since 9.12, so linking a folder alone never let Claude Code touch it; now linking
+    one does, still asking on the card before an edit, a write or a command.
   - **Its permissions decide, pockagent's card asks:** reading inside the folder doesn't ask, as in
     Claude Code; where its rules would ask (an edit, a write, a command, a page, an MCP tool), the SDK's
     `canUseTool` puts the 9.1 card in the reply: Allow once, Allow in this chat (a command by its

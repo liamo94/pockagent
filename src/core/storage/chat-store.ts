@@ -96,7 +96,7 @@ export type NewChatSettings = Omit<ChatSettings, 'model'> & {
   mcpOff?: string[]
   /** Tool groups on or off for it alone (12.22). */
   tools?: ToolChoices
-  /** Claude Code works in its folder (9.12). */
+  /** Claude Code works in its folder (9.12). On unless false. */
   worksInFolder?: boolean
   /** Started as a background task (9.14). */
   task?: boolean

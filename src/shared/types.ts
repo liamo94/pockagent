@@ -1233,7 +1233,7 @@ export interface NewChat {
   tools?: ToolChoices
   /** The MCP servers it doesn't use (9.6), set before its first message. */
   mcpOff?: string[]
-  /** Claude Code works in its folder (9.12), switched on before its first message. */
+  /** Claude Code works in its folder (9.12), on unless switched off before its first message. */
   worksInFolder?: boolean
 }
 
