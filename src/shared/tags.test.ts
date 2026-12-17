@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { allTags, existingTag, hasTag, renamedTag, tagName, withoutTag, withTag } from './tags'
+import { allTags, existingTag, hasTag, renamedTag, TAG_COLORS, tagColor, tagName, withoutTag, withTag } from './tags'
 import type { Chat } from './types'
 
 const chat = (id: string, tags: string[], lastActiveAt: number, more: Partial<Chat> = {}): Chat =>
@@ -36,5 +36,19 @@ describe('tags (11.2)', () => {
     ])
     expect(existingTag(chats, 'TRAVEL')).toBe('Travel')
     expect(existingTag(chats, 'books')).toBe('books')
+  })
+})
+
+describe('tag colours (Liam\'s list)', () => {
+  it('gives a tag the same colour every time, whatever its case', () => {
+    expect(tagColor('Tax')).toBe(tagColor('tax'))
+    expect(tagColor('work')).toBe(tagColor('work'))
+  })
+
+  it('spreads tags over every colour', () => {
+    const names = ['work', 'test', 'travel', 'tax', 'ideas', 'home', 'reading', 'music', 'code', 'food', 'health']
+    for (const name of names) expect(tagColor(name)).toBeGreaterThanOrEqual(0)
+    expect(new Set(names.map(tagColor)).size).toBeGreaterThan(3)
+    expect(Math.max(...names.map(tagColor))).toBeLessThan(TAG_COLORS)
   })
 })

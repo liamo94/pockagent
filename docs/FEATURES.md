@@ -227,6 +227,11 @@ code (closing fences, ↩ and Tab inside a code block).
 - **How long a reply has run** (shipped, 12.19b). A running chat's row shows the time so far,
   beside the spinner, and so does ⌘K's Running chats.
 - **Each chat keeps its scroll position** (shipped, 12.19b), until pockagent quits.
+- **A livelier sidebar** (shipped, Liam's list). A filled search box, ⌥⌘F or `/` to search chats,
+  tags as pills in their own colour, how long ago at the end of each row, the open chat in bold,
+  and icons in a row's ⋯ menu.
+- **Tag pills in ⌘K** (Liam's list). ⌘K's chat lists still show "#tax" in grey; give them the
+  sidebar's pills.
 - **Replies across sleep** (shipped, 12.26). A reply running when the Mac sleeps stops cleanly and
   carries on by itself when it wakes, rather than failing with a network error.
   _Idea: a streamed reply is one long HTTP response. When the connection drops, the provider

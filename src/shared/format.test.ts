@@ -8,6 +8,7 @@ import {
   oneLine,
   withArticle,
   formatClock,
+  shortAgo,
 } from './format'
 
 const now = new Date(2026, 11, 1, 9, 30).getTime() // 1 Dec 2026, 9:30
@@ -85,5 +86,24 @@ describe('formatClock (12.19)', () => {
     expect(formatClock(42_000)).toBe('0:42')
     expect(formatClock(72_000)).toBe('1:12')
     expect(formatClock(3_725_000)).toBe('1:02:05')
+  })
+})
+
+describe('shortAgo (Liam\'s list)', () => {
+  const ago = (ms: number): string => shortAgo(now - ms, now)
+  const minute = 60_000
+  const day = 24 * 60 * minute
+
+  it('says how long ago in a few letters', () => {
+    expect(ago(20_000)).toBe('now')
+    expect(ago(5 * minute)).toBe('5m')
+    expect(ago(3 * 60 * minute)).toBe('3h')
+    expect(ago(2 * day)).toBe('2d')
+    expect(ago(6 * day)).toBe('6d')
+    expect(ago(7 * day)).toBe('1w')
+    expect(ago(29 * day)).toBe('4w')
+    expect(ago(30 * day)).toBe('1mo')
+    expect(ago(200 * day)).toBe('6mo')
+    expect(ago(800 * day)).toBe('2y')
   })
 })

@@ -1740,6 +1740,28 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     status tracker stamps a busy status with `since` as a chat becomes busy and keeps it through
     summarising, retries and waiting for you (`formatClock` in `shared/format.ts`, `RunningTime`),
     ready for "Longer `!` commands" (Ongoing) to use too.
+- **A livelier sidebar** (Liam's list, 17 December 2026, Liam's choices, all as recommended: "left
+  chat list looks a bit boring"):
+  - **Search is a filled box** with no edge until it has the keyboard, then the text colour at 60%
+    (Increase Contrast keeps the usual 3:1 edge). It's 30 px tall; `/` waits at its end, and × in
+    its place clears what's typed. Esc clears the search, and Esc again goes back to the composer
+    rather than hiding the window.
+  - **⌥⌘F searches chats** from anywhere, as in Notes and Mail (`search-chats`): in the small
+    window it expands first, and it shows the sidebar if ⌘\ hid it. **`/` does too** when you
+    aren't typing in a box, as on GitHub. The composer nearly always has the keyboard, and `/`
+    there opens its own menu (slash commands), so `/` alone would seldom reach the search.
+  - **Tags are pills:** the first tag, its name beside a dot in its colour, and "+1" for more
+    (all of them on hover). A tag's colour is picked from its name (`tagColor` in
+    `shared/tags.ts`, `--tag-0` to `--tag-6`), so it's the same everywhere with nothing to choose
+    or store. A dot alone, as in Finder, was tidier, but you'd have to learn which colour is which.
+    A chat's folder is a folder icon and its name.
+  - **How long ago,** "5m", "2d", "3w" (`shortAgo`), ends a row with no tag or folder, in place of
+    the "1d ago" that only showed on hover; those rows keep it on hover. One timer moves them on a
+    minute at a time. Pointing at a row, they make room for Archive and ⋯ as tags do.
+  - **Rows are 30 px,** titles in regular weight, only the open chat's in medium, so it stands
+    out; section headings are semibold.
+  - **The ⋯ menu has icons,** and a line above Delete. Delete has no keys unless you give it some
+    (⌘⌫ from an empty composer deleted chats), so the menu shows them only then.
 - **Clicking an attachment opens the original,** in the composer, on a sent message and in a saved
   prompt (`renderer/src/lib/attachment-actions.ts`).
   - **Files go to Quick Look,** macOS's preview panel, over the window (Electron's `previewFile`):
@@ -2708,7 +2730,8 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     exists while a chat has it. Names are case-insensitive ("Tax" is "tax", spelled as you first
     wrote it), lose a leading `#`, and stop at 40 characters.
   - **Rows show them** small and grey after the title, where the project name goes ("#tax"), in
-    the sidebar and ⌘K's chat lists, apart from the tag the list is filtered to.
+    the sidebar and ⌘K's chat lists, apart from the tag the list is filtered to. Since Liam's list
+    the sidebar shows the first as a pill in its colour (see "A livelier sidebar").
   - **The sidebar's filter** (8.7) lists your tags after projects and folders, each with its count,
     and shows one thing at a time. The Pinned section, ⌥⌘↑ and ⌥⌘↓ follow it as they do a folder.
     Open chat… and the sidebar's search find chats by a tag's name too, with or without the `#`.

@@ -206,6 +206,7 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'jump-to-latest': <ArrowDownToLineIcon />,
   'message-actions': <ListIcon />,
   'find-in-chat': <SearchIcon />,
+  'search-chats': <SearchIcon />,
   'chat-info': <InfoIcon />,
   'edit-system-prompt': <ScrollTextIcon />,
   'show-recovery-code': <LockKeyholeIcon />,

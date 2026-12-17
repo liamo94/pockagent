@@ -356,6 +356,11 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'select-previous-message': () => useStore.getState().selectMessage(-1),
   'select-next-message': () => useStore.getState().selectMessage(1),
   'find-in-chat': () => useStore.getState().openFind(),
+  'search-chats': () => {
+    // The sidebar is only in the expanded window.
+    if (!useStore.getState().expanded) runCommand('toggle-expanded')
+    useStore.getState().searchChats()
+  },
   'rename-chat': () => useStore.getState().openPalette('rename'),
   'archive-chat': (ctx) => useStore.getState().archive(ctx.chat!),
   'new-temporary-chat': () => useStore.getState().newTemporaryChat(),

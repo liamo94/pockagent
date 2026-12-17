@@ -8,10 +8,16 @@ import {
   type MouseEvent,
   type ReactNode,
   type RefObject,
+  useSyncExternalStore,
 } from 'react'
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
+  ArrowDownIcon,
+  ArrowUpIcon,
+  ArrowUpRightIcon,
+  FolderIcon,
+  PencilIcon,
   CodeXmlIcon,
   ChevronDownIcon,
   DownloadIcon,
@@ -42,16 +48,23 @@ import { isBusy, statusLabel } from '@shared/chat-status'
 import { inOrder, NO_SELECTION, selectRun, toggleChat } from '@shared/chat-selection'
 import { movePinned, pinDrop, pinnedChats, sidebarOrder, type PinTarget } from '@shared/recent-chats'
 import { parseSearch, passesHere, searchIn } from '@shared/search-filters'
-import { sameTag } from '@shared/tags'
+import { sameTag, tagColor } from '@shared/tags'
 import type { Chat } from '@shared/types'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
 import { useInlineEdit } from '@/hooks/useInlineEdit'
 import { useSearch } from '@/hooks/useSearch'
 import { api, reportErrors } from '@/lib/api'
 import { exportChats } from '@/lib/data'
 import { runCommand } from '@/lib/commands'
-import { formatShortcut, groupByDate, timeAgo } from '@/lib/format'
+import { formatShortcut, groupByDate, shortAgo, timeAgo } from '@/lib/format'
 import { rowMotion, useListMotion } from '@/lib/motion'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
@@ -63,6 +76,29 @@ import { InlineEdit } from './InlineEdit'
 import { StatusDot } from './StatusDot'
 import { RunningTime } from './RunningTime'
 
+/** The time, a minute at a time, for the rows' "5m" and "2d": one timer however many rows there are. */
+let minute = Date.now()
+const minuteListeners = new Set<() => void>()
+let minuteTimer: ReturnType<typeof setInterval> | undefined
+function useMinute(): number {
+  return useSyncExternalStore(
+    (onChange) => {
+      minuteListeners.add(onChange)
+      minuteTimer ??= setInterval(() => {
+        minute = Date.now()
+        for (const listener of minuteListeners) listener()
+      }, 60_000)
+      return () => {
+        minuteListeners.delete(onChange)
+        if (minuteListeners.size > 0) return
+        clearInterval(minuteTimer)
+        minuteTimer = undefined
+      }
+    },
+    () => minute,
+  )
+}
+
 /**
  * One chat in the list. Search results pass the matching text (if it wasn't the title) as
  * `snippet`. `place` is its project's or folder's name (8.7), left off while the list is filtered,
@@ -71,6 +107,8 @@ import { RunningTime } from './RunningTime'
  * A row in the list drags (`drag`, 12.14), into Pinned or out of it, apart from while it's being
  * renamed, so the mouse can select the name's text.
  * `pick` takes a ⌘-click or ⇧-click (11.8), saying whether it did, so the click doesn't open it.
+ * Its end says how long ago it was last used ("2d"), or its first tag in its colour and its folder
+ * (Liam's list).
  */
 function ChatRow({
   chat,
@@ -104,10 +142,17 @@ function ChatRow({
   const tags = chat.tags.filter((t) => filter?.kind !== 'tag' || !sameTag(t, filter.name))
   const rename = useInlineEdit(chat.title, (title) => void api.chats.rename(chat.id, title))
   const renameInput = useRef<HTMLInputElement>(null)
+  const deleteKeys = useStore((s) => s.settings?.windowShortcuts['delete-chat'])
+  const now = useMinute()
+  const busy = isBusy(status)
+  // A tag or a folder takes the place of the time, so the title keeps its room.
+  const showsTime = !place && tags.length === 0 && !busy && rename.draft === null
+  // While you point at the row, its end makes room for Archive and ⋯ (12.19).
+  const roomForButtons = 'group-focus-within:hidden group-hover:hidden'
 
   return (
     <div
-      title={isBusy(status) ? statusLabel(status) : timeAgo(chat.lastActiveAt)}
+      title={busy ? statusLabel(status) : showsTime ? undefined : timeAgo(chat.lastActiveAt, now)}
       draggable={!!drag && rename.draft === null}
       onDragStart={(e) => {
         e.dataTransfer.effectAllowed = 'move'
@@ -119,7 +164,7 @@ function ChatRow({
       onClick={(e) => pick(chat, e) || void openChat(chat.id)}
       data-picked={picked || undefined}
       className={cn(
-        'group flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted active:bg-pressed compact:py-0.5',
+        'group flex cursor-default items-center gap-2 rounded-md px-2 py-1.75 hover:bg-muted active:bg-pressed compact:py-0.5',
         // The row shows the focus of the title's button, which opens it from the keyboard (12.32).
         'has-[[data-open-chat]:focus-visible]:outline-3 has-[[data-open-chat]:focus-visible]:outline-ring/50',
         // The open chat: grey like any selection, with a thin red bar for the brand (12.27).
@@ -143,7 +188,11 @@ function ChatRow({
             type="button"
             data-open-chat
             aria-current={current ? 'page' : undefined}
-            className="flex w-full min-w-0 cursor-default items-center gap-1 text-left text-xs font-medium outline-none"
+            className={cn(
+              'flex w-full min-w-0 cursor-default items-center gap-1 text-left text-xs text-foreground/90 outline-none',
+              // Only the open chat's title is bold (Liam's list), so it stands out from the rest.
+              current && 'font-medium text-foreground',
+            )}
           >
             {/* Started as a background task (9.14). */}
             {chat.task && <TimerIcon aria-label="Background task" className="size-3 shrink-0 text-muted-foreground" />}
@@ -161,19 +210,43 @@ function ChatRow({
           </div>
         )}
       </div>
-      {/* Where it is and its tags make room for Archive while you point at the row (12.19). */}
       {place && rename.draft === null && (
-        <span className="max-w-20 shrink-0 truncate text-2xs text-muted-foreground group-focus-within:hidden group-hover:hidden">
-          {place}
+        <span className={cn('flex max-w-20 shrink-0 items-center gap-1 text-2xs text-muted-foreground', roomForButtons)}>
+          <FolderIcon aria-hidden className="size-3 shrink-0" />
+          <span className="truncate">{place}</span>
         </span>
       )}
       {tags.length > 0 && rename.draft === null && (
-        <span className="max-w-24 shrink-0 truncate text-2xs text-muted-foreground group-focus-within:hidden group-hover:hidden">
-          {tags.map((t) => `#${t}`).join(' ')}
+        <span
+          title={tags.map((t) => `#${t}`).join(' ')}
+          className={cn('flex min-w-0 shrink-0 items-center gap-1 text-2xs text-muted-foreground', roomForButtons)}
+        >
+          <span className="flex max-w-24 items-center gap-1 rounded-full bg-foreground/6 py-px pr-1.5 pl-1">
+            <span
+              aria-hidden
+              className="size-1.5 shrink-0 rounded-full"
+              style={{ background: `var(--tag-${tagColor(tags[0]!)})` }}
+            />
+            <span className="truncate">
+              <span className="sr-only">#</span>
+              {tags[0]}
+            </span>
+          </span>
+          {tags.length > 1 && (
+            <span>
+              <span className="sr-only">and </span>+{tags.length - 1}
+              <span className="sr-only"> more</span>
+            </span>
+          )}
+        </span>
+      )}
+      {showsTime && (
+        <span className={cn('shrink-0 text-2xs text-muted-foreground tabular-nums', roomForButtons)}>
+          {shortAgo(chat.lastActiveAt, now)}
         </span>
       )}
       {/* How long its reply has run (12.19), beside the spinner. */}
-      {isBusy(status) && status.since !== undefined && <RunningTime since={status.since} />}
+      {busy && status.since !== undefined && <RunningTime since={status.since} />}
       {searching && chat.archivedAt && <ArchiveIcon aria-label="Archived" className="size-3 text-muted-foreground" />}
       {searching && !chat.archivedAt && chat.pinned !== null && (
         <PinIcon aria-label="Pinned" className="size-3 text-muted-foreground" />
@@ -223,11 +296,15 @@ function ChatRow({
               renameInput.current?.select()
             }}
           >
-            <DropdownMenuItem onSelect={rename.start}>Rename</DropdownMenuItem>
+            <DropdownMenuItem onSelect={rename.start}>
+              <PencilIcon />
+              Rename
+            </DropdownMenuItem>
             {!chat.temporary && (
               <DropdownMenuItem
                 onSelect={() => void openChat(chat.id).then(() => useStore.getState().openPalette('tags'))}
               >
+                <TagIcon />
                 Tags…
               </DropdownMenuItem>
             )}
@@ -237,23 +314,52 @@ function ChatRow({
                   void openChat(chat.id).then(() => useStore.getState().openPalette('continue'))
                 }}
               >
+                <ArrowUpRightIcon />
                 Continue on…
               </DropdownMenuItem>
             )}
             {chat.pinned !== null ? (
-              <DropdownMenuItem onSelect={() => unpinChat(chat)}>Unpin</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => unpinChat(chat)}>
+                <PinOffIcon />
+                Unpin
+              </DropdownMenuItem>
             ) : (
-              !chat.archivedAt && <DropdownMenuItem onSelect={() => pinChat(chat)}>Pin</DropdownMenuItem>
+              !chat.archivedAt && (
+                <DropdownMenuItem onSelect={() => pinChat(chat)}>
+                  <PinIcon />
+                  Pin
+                </DropdownMenuItem>
+              )
             )}
-            {move?.up && <DropdownMenuItem onSelect={move.up}>Move up</DropdownMenuItem>}
-            {move?.down && <DropdownMenuItem onSelect={move.down}>Move down</DropdownMenuItem>}
+            {move?.up && (
+              <DropdownMenuItem onSelect={move.up}>
+                <ArrowUpIcon />
+                Move up
+              </DropdownMenuItem>
+            )}
+            {move?.down && (
+              <DropdownMenuItem onSelect={move.down}>
+                <ArrowDownIcon />
+                Move down
+              </DropdownMenuItem>
+            )}
             {chat.archivedAt ? (
-              <DropdownMenuItem onSelect={() => unarchive(chat)}>Unarchive</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => unarchive(chat)}>
+                <ArchiveRestoreIcon />
+                Unarchive
+              </DropdownMenuItem>
             ) : (
-              <DropdownMenuItem onSelect={() => archive(chat)}>Archive</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => archive(chat)}>
+                <ArchiveIcon />
+                Archive
+              </DropdownMenuItem>
             )}
+            <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onSelect={() => deleteChat(chat)}>
+              <Trash2Icon />
               Delete
+              {/* Delete has no keys of its own unless you give it some (Settings → Shortcuts). */}
+              {deleteKeys && <DropdownMenuShortcut>{formatShortcut(deleteKeys)}</DropdownMenuShortcut>}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -278,6 +384,28 @@ export function Sidebar() {
   const setQuery = (next: string): void => setSearch({ query: next, at: Date.now() })
   const results = useSearch(searchIn(query, filter))
   const searchBox = useRef<HTMLInputElement>(null)
+  // ⌥⌘F (search-chats) asked for the search box, maybe before the window had grown to show it.
+  const searchWanted = useStore((s) => s.chatSearchWanted)
+  useEffect(() => {
+    if (!searchWanted) return
+    searchBox.current?.focus()
+    searchBox.current?.select()
+    useStore.setState({ chatSearchWanted: false })
+  }, [searchWanted])
+  // `/` goes to the search box when you aren't typing somewhere (Liam's list), as on GitHub.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return
+      const target = e.target instanceof HTMLElement ? e.target : null
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
+      if (document.querySelector('[role="dialog"], [role="menu"]')) return
+      e.preventDefault()
+      searchBox.current?.focus()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+  const searchKeys = useStore((s) => s.settings?.windowShortcuts['search-chats'])
   // A filter picked from the menu or taken out by its chip (11.3), with the search ready for more.
   const changeSearch = (next: string): void => {
     setQuery(next)
@@ -381,15 +509,44 @@ export function Sidebar() {
     <aside className="flex w-64 shrink-0 flex-col border-r bg-sidebar">
       <div className="flex flex-col gap-1.5 p-2">
         <FilterChip filter={filter} />
-        <div className="flex items-center gap-1.5 rounded-md border bg-card px-2">
-          <SearchIcon className="size-3.5 text-muted-foreground" />
+        {/* A filled box with no edge until it has the keyboard (Liam's list); Increase Contrast
+            gives it one. `/` waits in it, and × clears what's typed. */}
+        <div className="group/search flex items-center gap-1.5 rounded-lg border border-transparent bg-foreground/6 px-2 focus-within:border-foreground/60 contrast-more:border-input">
+          <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" />
           <input
             ref={searchBox}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== 'Escape') return
+              // Esc clears the search, then goes back to the composer, rather than hiding the window.
+              e.preventDefault()
+              if (query) setQuery('')
+              else useStore.getState().focusComposer()
+            }}
+            aria-keyshortcuts={searchKeys ? `/ ${searchKeys.replace(/Command/g, 'Meta')}` : '/'}
             placeholder={filter ? `Search ${filterName(filter, projects) ?? 'these'} chats` : 'Search chats'}
-            className="h-control-sm w-full bg-transparent text-xs outline-none placeholder:text-muted-foreground"
+            className="h-7.5 w-full min-w-0 bg-transparent text-xs outline-none placeholder:text-muted-foreground"
           />
+          {query ? (
+            <button
+              type="button"
+              aria-label="Clear the search"
+              title="Clear the search (Esc)"
+              onClick={() => changeSearch('')}
+              className="rounded-sm p-0.5 text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground"
+            >
+              <XIcon className="size-3" />
+            </button>
+          ) : (
+            <kbd
+              aria-hidden
+              title={searchKeys ? `Search chats (/ or ${formatShortcut(searchKeys)})` : 'Search chats (/)'}
+              className="rounded border px-1 font-sans text-2xs leading-4 text-muted-foreground group-focus-within/search:hidden"
+            >
+              /
+            </kbd>
+          )}
           <FilterMenu query={query} onChange={setQuery} input={searchBox} />
         </div>
         <FilterChips query={query} at={search.at} onChange={changeSearch} />
@@ -475,7 +632,7 @@ export function Sidebar() {
             {unpinned.map((chat) => (
               <Fragment key={chat.id}>
                 {headings.get(chat.id) && (
-                  <div className="px-2 pt-3 pb-1 text-2xs font-medium text-muted-foreground first:pt-1">
+                  <div className="px-2 pt-3 pb-1 text-2xs font-semibold text-muted-foreground first:pt-1">
                     {headings.get(chat.id)}
                   </div>
                 )}
@@ -677,7 +834,7 @@ function PinnedChats({
   })
   return (
     <>
-      <div {...landing(() => 'start')} className="px-2 pt-1 pb-1 text-2xs font-medium text-muted-foreground">
+      <div {...landing(() => 'start')} className="px-2 pt-1 pb-1 text-2xs font-semibold text-muted-foreground">
         Pinned
       </div>
       {chats.map((chat, i) => (
