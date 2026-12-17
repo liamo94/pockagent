@@ -4,6 +4,15 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-17: plan mode through the SDK
+
+Agent SDK 0.3.317 with Claude Code 2.1.311, `permissionMode: 'plan'` and a `canUseTool`: an edit tool
+the model calls in plan mode reaches `canUseTool` instead of being refused, so a host that allows
+it lets it write. `ExitPlanMode` (offered only in plan mode) reaches `canUseTool` with the plan as
+`input.plan`; allowed, the session leaves plan mode and goes on in the same turn. Codex: `sandbox:
+'read-only'` with `approvalPolicy: 'never'` for planning, `danger-full-access` with `never` for full
+access.
+
 ## 2026-12-17: steering a harness mid-task
 
 - Agent SDK 0.3.317: an `SDKUserMessage` with `priority: 'next'`, sent on the prompt's iterable while

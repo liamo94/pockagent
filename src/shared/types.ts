@@ -298,6 +298,11 @@ export interface Chat extends Timestamps {
    */
   worksInFolder: boolean
   /**
+   * How much asks while the harness works in its folder: its own mode, or null for Settings →
+   * Tools' Edits (`HarnessMode`).
+   */
+  harnessMode: HarnessMode | null
+  /**
    * Started as a background task (9.14): it ran without opening, and its reply pinged you. Its step
    * limit is higher (50), and the sidebar marks it.
    */
@@ -563,6 +568,13 @@ export interface NeedsHarnessPart {
   type: 'needs-harness'
 }
 
+/**
+ * How much a harness asks while it works in a chat's folder, as Claude Code's and Codex's own modes:
+ * `ask`, edits and commands ask; `edits`, edits in the folder go and commands ask; `plan`, it only
+ * reads and plans, then asks to go ahead; `full`, nothing asks (questions and a plan still do).
+ */
+export type HarnessMode = 'ask' | 'edits' | 'plan' | 'full'
+
 /** A harness's session for a chat (9.12): its ID, and the last reply it was part of. */
 export interface HarnessSession {
   id: string
@@ -657,7 +669,7 @@ export interface ToolPart {
  * it's one that doesn't ask; it ran at the provider (its web search); or it's a harness's edit in
  * the chat's folder, which Edits in Settings → Tools lets go.
  */
-export type AllowedBy = 'asked' | 'chat' | 'everywhere' | 'no-ask' | 'provider' | 'edits'
+export type AllowedBy = 'asked' | 'chat' | 'everywhere' | 'no-ask' | 'provider' | 'edits' | 'full'
 
 /** How a tool run ended (9.3): it ran, failed, you said no, or the reply stopped before it finished. */
 export type ToolOutcome = 'done' | 'error' | 'denied' | 'stopped'
@@ -1241,6 +1253,8 @@ export interface NewChat {
   mcpOff?: string[]
   /** Claude Code works in its folder (9.12), on unless switched off before its first message. */
   worksInFolder?: boolean
+  /** Its mode at work (HarnessMode), picked before its first message; null for the default. */
+  harnessMode?: HarnessMode | null
 }
 
 /** The steps a background task (9.14) takes before asking whether to go on; a chat reply takes 20. */

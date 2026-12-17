@@ -60,6 +60,7 @@ import type {
   TranscriptionLanguages,
   UsageEntry,
   UndoPlan,
+  HarnessMode,
 } from './types'
 import type { FileStamp, FolderListing } from './folders'
 import type { PreviewKind } from './html-preview'
@@ -121,6 +122,8 @@ export interface PockagentApi {
     setTool(chatId: string, group: ToolGroup, on: boolean | null): Promise<void>
     /** Claude Code works in the chat's folder with its tools on, or doesn't (9.12). */
     setWorksInFolder(chatId: string, worksInFolder: boolean): Promise<void>
+    /** Its mode while the harness works in its folder; null for Settings' default. */
+    setHarnessMode(chatId: string, mode: HarnessMode | null): Promise<void>
     /** The Claude Code model a chat would continue in (9.17), or null when it isn't connected. */
     harnessModel(): Promise<Pick<ModelInfo, 'providerId' | 'modelId' | 'name'> | null>
     /** Moves the chat to Claude Code working in its folder and sends your last message again (9.17). */
@@ -929,6 +932,7 @@ export const API_METHODS = {
     setWebSearch: true,
     setTool: true,
     setWorksInFolder: true,
+    setHarnessMode: true,
     harnessModel: true,
     continueInClaudeCode: true,
     setMcpOff: true,

@@ -36,6 +36,7 @@ import type {
   TokenUsage,
   ToolRun,
   UsageEntry,
+  HarnessMode,
 } from '@shared/types'
 
 /** An attachment to save. A PDF or Office file comes with what main read from it, and its `text`. */
@@ -98,6 +99,8 @@ export type NewChatSettings = Omit<ChatSettings, 'model'> & {
   tools?: ToolChoices
   /** Claude Code works in its folder (9.12). On unless false. */
   worksInFolder?: boolean
+  /** Its mode at work; null or missing for the default. */
+  harnessMode?: HarnessMode | null
   /** Started as a background task (9.14). */
   task?: boolean
 }
@@ -175,6 +178,8 @@ export interface ChatPatch {
   tools?: ToolChoices
   /** Claude Code works in its folder (9.12). */
   worksInFolder?: boolean
+  /** Its mode at work; null for the default. */
+  harnessMode?: HarnessMode | null
   /** The Claude Code session it works in (9.12), or null to start a new one. */
   harnessSession?: HarnessSession | null
 }

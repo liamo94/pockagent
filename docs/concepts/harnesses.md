@@ -77,6 +77,13 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
   command; one that chains others, or runs one through `env`, `xargs`, `timeout` or a shell, only as
   written) or Deny with a reason, which Claude Code hands its model. After a page or an MCP result
   it asks again, as for outside text (9.19).
+- **A mode for each chat.** The chip by the hammer picks Ask, Edits, Plan or Full access for one
+  chat, over Settings' Edits below. Plan is the interesting one: the same model, told it's planning
+  and with its write tools refused, so it reads and proposes before anything changes. Claude Code's
+  `plan` mode ends with `ExitPlanMode`, a tool call carrying the plan, which pockagent shows as a
+  card: Go ahead lets it out of plan mode and it carries on in the same reply. Codex plans in a
+  read-only sandbox. Full access lets everything go, as Claude Code's `bypassPermissions` and
+  Codex's full access do.
 - **Permission modes, and edits that don't ask** (Liam's list). Claude Code has modes for how much
   it asks: `default` asks before an edit or a command, `acceptEdits` lets edits in the working
   folder go, `plan` only plans, `bypassPermissions` asks nothing, and `auto` has a second model judge

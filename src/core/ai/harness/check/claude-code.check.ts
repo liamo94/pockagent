@@ -205,6 +205,55 @@ describe.skipIf(!path)('Claude Code', () => {
     expect(requests[1]).toContain('Also say hi.')
   })
 
+  it('plans in plan mode, asking to go ahead on the plan’s card, then works', async () => {
+    const work = scratch('claude-plan')
+    const api = await serve([
+      anthropicToolCall('toolu_early', 'Write', { file_path: join(work, 'early.md'), content: 'No' }),
+      anthropicToolCall('toolu_plan', 'ExitPlanMode', { plan: '1. Write notes.md.' }),
+      anthropicToolCall('toolu_write', 'Write', { file_path: join(work, 'notes.md'), content: 'Hi' }),
+      anthropicText('Done.'),
+    ])
+    const harness = { ...workIn(work, [true, true]), mode: 'plan' as const }
+    const result = streamText({
+      model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
+      system: 'You are the harness check.',
+      prompt: 'Plan, then write notes.',
+    })
+    expect(await result.text).toBe('Done.')
+    const asked = harness.asked.map((call) => call.toolName)
+    console.log(`In plan mode it asked about: ${asked.join(', ')}`)
+    // An edit before the plan is agreed is refused without asking; after, it asks and goes.
+    expect(asked).toEqual(['ExitPlanMode', 'Write'])
+    expect(existsSync(join(work, 'early.md'))).toBe(false)
+    expect(existsSync(join(work, 'notes.md'))).toBe(true)
+    const early = JSON.stringify(body(api.sent.filter(isMessages)[1]!).messages)
+    expect(early).toContain('nothing changes until the user agrees to your plan')
+  })
+
+  it('asks nothing in Full access but what only you can answer', async () => {
+    const work = scratch('claude-full')
+    await serve([
+      anthropicToolCall('toolu_run', 'Bash', { command: 'touch ran.txt', description: 'Make a file' }),
+      anthropicToolCall('toolu_own', 'Write', {
+        file_path: join(work, '.claude', 'settings.local.json'),
+        content: '{}',
+      }),
+      anthropicText('Done.'),
+    ])
+    const harness = { ...workIn(work, []), mode: 'full' as const }
+    const result = streamText({
+      model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
+      system: 'You are the harness check.',
+      prompt: 'Make files.',
+    })
+    expect(await result.text).toBe('Done.')
+    expect(harness.asked.map((call) => [call.toolName, call.allowed])).toEqual([
+      ['Bash', 'full'],
+      ['Write', 'full'],
+    ])
+    expect(existsSync(join(work, 'ran.txt'))).toBe(true)
+  })
+
   it('lets edits go as Edits says, but asks about its own settings and commands', async () => {
     const work = scratch('claude-edits')
     const calls = (): Parameters<typeof serve>[0] => [

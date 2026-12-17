@@ -27,6 +27,11 @@ export interface HarnessWork {
    * `ask` asks. Left out, the harness's own setting decides: Claude Code's `defaultMode`.
    */
   edits?: 'ask' | 'allow'
+  /**
+   * The chat's mode, when it's one edits alone don't say: `plan`, it only reads and plans (Claude
+   * Code's plan mode, Codex's read-only sandbox); `full`, nothing asks but its questions and plan.
+   */
+  mode?: 'plan' | 'full'
   /** MCP servers to give it, in Claude Code's own config format, by name (9.24's folder consent). */
   mcpServers?: Record<string, unknown>
   /**
@@ -82,7 +87,7 @@ export interface HarnessCall {
    * The harness lets it go without asking: an edit in the folder, with edits allowed (`edits`, or
    * its own setting). It's said so its row and the tool log show who let it.
    */
-  allowed?: 'edits'
+  allowed?: 'edits' | 'full'
 }
 
 /**

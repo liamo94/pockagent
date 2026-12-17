@@ -2154,6 +2154,26 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     same card, answered by question ID, each a list; its secret questions hide what you type. Its
     plan (ExitPlanMode, offered once it's in plan mode) shows as the plan with Go ahead (a yes) and
     Keep planning, which says what to change. A question never offers Allow in this chat.
+  - **A mode for each chat** (same review; Liam: "lets tackle these now"). A chip beside the hammer,
+    shown while it works, picks the chat's mode (`chats.harness_mode`, `HarnessMode`), as Claude
+    Code's Shift-Tab and Codex's `/approvals` do. Default (none picked) is Settings → Tools' Edits,
+    as before; it's kept by forks, Move to a new chat and background tasks.
+    - **Ask:** edits and commands ask (Edits "Ask first"). **Edits:** edits in the folder go,
+      commands ask (Edits "Allow"), with the same guarded files.
+    - **Plan:** it reads and plans and changes nothing until you agree. Claude Code runs in its
+      `plan` mode. It still asks the host about an edit there rather than refusing it (seen in the
+      harness check), so pockagent refuses its edit tools without a card ("You are in plan mode…")
+      until you say Go ahead on its plan's card (ExitPlanMode). That puts the chat back to Default,
+      and the session carries on working in the same reply. Codex runs with a read-only sandbox,
+      no approvals and a note to end with a numbered plan; when the reply ends, a "Planned, nothing
+      changed yet" chip above the composer has Go ahead, which sets Default and sends "Go ahead
+      with the plan."
+    - **Full access:** nothing asks, even after the reply has read a page or an MCP result (9.19
+      doesn't apply: that's what you picked), except its questions and plan, which only you can
+      answer. The tool log says "Full access". Claude Code still starts in `default` and pockagent
+      allows each call in `canUseTool` (its deny rules still hold); Codex gets `approvalPolicy:
+      never` and `danger-full-access`, its own full access, so its commands reach the network and
+      outside the folder. The chip turns red. Undo's snapshots are taken as before.
   - **Its to-do list as a checklist** (same review). Codex sends its plan whole each time it changes
     (`turn/plan/updated`); pockagent makes each an `update_plan` call it ran, and the reply shows only
     the latest as a checklist (`Checklist` in `HarnessCards.tsx`, `shared/checklist.ts`): done struck

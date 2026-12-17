@@ -472,7 +472,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   works in a folder goes into the running task, read before its next step.
   _Idea: a harness's loop runs inside one call, so pockagent can't add a message between its steps;
   the harness has to take it (streamed input, Codex's turn/steer) and put it in before its next one._
-- **A mode for each chat** (planned). Ask, Edits, Plan or Full access, on a chip by the hammer.
+- **A mode for each chat** (shipped, December 17). Ask, Edits, Plan or Full access, on a chip by
+  the hammer; Default is Settings → Tools' Edits. Still to do: the modes in ⌘K and on a key.
   _Idea: plan mode is the same model with its write tools refused, told to plan; reading first and
   agreeing on a plan catches a wrong approach before any file changes._
 - **A worktree for each chat** (planned). A chat can work on its own branch in its own checkout.

@@ -42,6 +42,7 @@ import type {
   TokenUsage,
   ToolRun,
   UsageEntry,
+  HarnessMode,
 } from '@shared/types'
 import {
   EXPORT_TABLES,
@@ -369,6 +370,8 @@ export const MIGRATIONS = [
    WHERE id IN (SELECT DISTINCT chat_id FROM messages WHERE parts LIKE '%"type":"changes"%');`,
   // Tool groups on or off for one chat (12.22), over its model's.
   `ALTER TABLE chats ADD COLUMN tools TEXT NOT NULL DEFAULT '{}';`,
+  // Its mode while a harness works in its folder (ask, edits, plan, full); null for the default.
+  `ALTER TABLE chats ADD COLUMN harness_mode TEXT;`,
 ]
 
 /**
@@ -481,6 +484,7 @@ interface ChatRow {
   tools: string
   web_search: number | null
   works_in_folder: number
+  harness_mode: string | null
   task: number
   harness_session: string | null
   changed_files: number
@@ -689,6 +693,7 @@ const toChat = (row: ChatRow): Omit<Chat, 'temporary'> => ({
   mcpOff: JSON.parse(row.mcp_off) as string[],
   tools: JSON.parse(row.tools) as ToolChoices,
   worksInFolder: row.works_in_folder === 1,
+  harnessMode: (row.harness_mode as HarnessMode | null) ?? null,
   task: row.task === 1,
   harnessSession: row.harness_session ? (JSON.parse(row.harness_session) as HarnessSession) : null,
   changedFiles: row.changed_files === 1,
@@ -857,9 +862,9 @@ export class SqliteChatStore implements ChatStore {
       .prepare(
         `INSERT INTO chats
            (id, title, title_source, provider_id, model_id, system_prompt, reasoning, persona_id,
-            previous_provider_id, previous_model_id, folder, web_search, mcp_off, tools, works_in_folder, task,
-            tags, created_at, updated_at)
-         VALUES (?, 'New chat', 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            previous_provider_id, previous_model_id, folder, web_search, mcp_off, tools, works_in_folder, harness_mode,
+            task, tags, created_at, updated_at)
+         VALUES (?, 'New chat', 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -875,6 +880,7 @@ export class SqliteChatStore implements ChatStore {
         JSON.stringify(settings.mcpOff ?? []),
         JSON.stringify(settings.tools ?? {}),
         settings.worksInFolder === false ? 0 : 1,
+        settings.harnessMode ?? null,
         settings.task ? 1 : 0,
         JSON.stringify(settings.tags ?? []),
         now,
@@ -903,14 +909,15 @@ export class SqliteChatStore implements ChatStore {
       mcpOff: patch.mcpOff ?? current.mcpOff,
       tools: patch.tools ?? current.tools,
       worksInFolder: patch.worksInFolder ?? current.worksInFolder,
+      harnessMode: patch.harnessMode === undefined ? current.harnessMode : patch.harnessMode,
       harnessSession: patch.harnessSession === undefined ? current.harnessSession : patch.harnessSession,
     }
     this.db
       .prepare(
         `UPDATE chats SET title = ?, title_source = ?, provider_id = ?, model_id = ?, system_prompt = ?, reasoning = ?,
            persona_id = ?, uses_memory = ?, previous_provider_id = ?, previous_model_id = ?, folder = ?,
-           allowed_tools = ?, web_search = ?, mcp_off = ?, tools = ?, works_in_folder = ?, harness_session = ?,
-           updated_at = ?
+           allowed_tools = ?, web_search = ?, mcp_off = ?, tools = ?, works_in_folder = ?, harness_mode = ?,
+           harness_session = ?, updated_at = ?
          WHERE id = ?`,
       )
       .run(
@@ -930,6 +937,7 @@ export class SqliteChatStore implements ChatStore {
         JSON.stringify(next.mcpOff),
         JSON.stringify(next.tools),
         next.worksInFolder ? 1 : 0,
+        next.harnessMode,
         next.harnessSession ? JSON.stringify(next.harnessSession) : null,
         this.now(),
         id,

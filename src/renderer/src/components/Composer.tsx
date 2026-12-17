@@ -29,6 +29,7 @@ import {
   TerminalIcon,
   TextSelectIcon,
   XIcon,
+  ListChecksIcon,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { startInBackground } from '@/lib/ask'
@@ -116,6 +117,7 @@ import {
   ThinkingPicker,
   WebToggle,
   WorkToggle,
+  ModeChip,
 } from './ModelPicker'
 
 /**
@@ -777,6 +779,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       )}
       {chatId && <PinnedStrip chatId={chatId} />}
       {chatId && <SteerChip chatId={chatId} />}
+      {chatId && !busy && <PlanReady chatId={chatId} />}
       {chatId && <QueuedChip chatId={chatId} />}
       {replacing && !text.trim() && pending.length === 0 && <ReplaceBar />}
       {linkOffer && text.includes(linkOffer) && (
@@ -1076,6 +1079,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
             <ThinkingPicker />
             <WebToggle />
             <WorkToggle />
+            <ModeChip />
             <McpPicker />
           </div>
           <TokenCounter chatId={chatId} />
@@ -1315,6 +1319,38 @@ function useBetweenSteps(chatId: string | null): boolean {
         ))
     )
   })
+}
+
+/**
+ * A chat in Plan whose last reply has finished: its plan is there, nothing has changed, and Go ahead
+ * puts the chat back to its default mode and says so. Claude Code asks on its plan's card
+ * instead (ExitPlanMode), which does the same; this is for Codex, and a plan that ended without it.
+ */
+function PlanReady({ chatId }: { chatId: string }) {
+  const chat = useCurrentChat()
+  const last = useStore((s) => s.messages[chatId]?.at(-1))
+  const send = useStore((s) => s.send)
+  const setHarnessMode = useStore((s) => s.setHarnessMode)
+  if (chat?.id !== chatId || chat.harnessMode !== 'plan' || !chat.worksInFolder) return null
+  if (last?.role !== 'assistant' || last.status !== 'complete') return null
+  return (
+    <div className="mx-auto mb-2 flex max-w-reading">
+      <div className="flex min-w-0 items-center gap-2 rounded-full border bg-card py-1 pr-1 pl-2.5 text-xs">
+        <ListChecksIcon className="size-3.5 shrink-0 text-brand" />
+        <span className="truncate text-muted-foreground">Planned, nothing changed yet</span>
+        <Button
+          size="xs"
+          className="rounded-full"
+          title="Back to the chat’s default mode, and tell it to go ahead"
+          onClick={() => {
+            void setHarnessMode(null).then(() => send('Go ahead with the plan.', [], chatId))
+          }}
+        >
+          Go ahead
+        </Button>
+      </div>
+    </div>
+  )
 }
 
 /** What you sent between steps, until the model reads it before its next one (9.5). */

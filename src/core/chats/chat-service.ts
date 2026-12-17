@@ -802,8 +802,16 @@ export class ChatService {
    */
   private async copyChat(chat: Chat, title: string): Promise<Chat> {
     const { store } = this.deps
-    const { systemPrompt, reasoning, personaId, folder, worksInFolder, tags } = chat
-    const copy = await store.createChat(chat.model, { systemPrompt, reasoning, personaId, folder, worksInFolder, tags })
+    const { systemPrompt, reasoning, personaId, folder, worksInFolder, harnessMode, tags } = chat
+    const copy = await store.createChat(chat.model, {
+      systemPrompt,
+      reasoning,
+      personaId,
+      folder,
+      worksInFolder,
+      harnessMode,
+      tags,
+    })
     await store.updateChat(copy.id, { title, titleSource: 'user', usesMemory: chat.usesMemory })
     for (const pin of await store.listPins(chat.id)) {
       await store.addPin(copy.id, { name: pin.name, text: pin.text, messageId: null })

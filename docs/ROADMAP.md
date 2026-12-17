@@ -84,13 +84,12 @@ below are Liam's.
 
 From the review of how pockagent works with Claude Code and Codex, against what they and T3 Code
 offer (Liam: "lets tackle these now"). In this order, each its own PR, stacked; questions and
-tools that outlive the reply went first, then what it's doing as it goes, then talking to it while
-it works (HISTORY.md). Concept page for each: harnesses.
+tools that outlive the reply went first, then what it's doing as it goes, talking to it while it
+works, and a mode for each chat (HISTORY.md). Concept page for each: harnesses.
 
-- **A mode for each chat.** A chip by the hammer: Ask (edits and commands ask), Edits (edits go),
-  Plan (it only reads and plans, then asks to go ahead on a card) and Full access (nothing asks).
-  Settings → Tools' Edits becomes the default for new chats. Plan is Claude Code's `plan` mode,
-  with its ExitPlanMode on a card of its own, and Codex's read-only sandbox.
+- **The mode in ⌘K and on the keyboard** (from the mode chip). The chip by the hammer is the only
+  way to change a chat's mode. Add "Mode: Plan" and the rest to ⌘K, and a key that steps through
+  them as Shift-Tab does in Claude Code's terminal (not Shift-Tab itself, which moves focus).
 - **A worktree for each chat.** Optional: a chat linked to a git repo can work in its own
   worktree on its own branch, so two chats in one repo don't touch each other's files (or each
   other's Undo). Removed when you say, kept while it has changes.

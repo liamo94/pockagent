@@ -1000,10 +1000,14 @@ export class ChatRunner {
           .catch(() => {}),
       mcpServers: (await this.deps.harnessMcp?.(chat)) ?? {},
       approve: this.harnessApprover(chat, live, onEvent, folder),
-      // Left as Claude Code has it, the harness reads its own setting.
-      ...(this.deps.settings.settings.harnessEdits !== 'claude-code' && {
-        edits: this.deps.settings.settings.harnessEdits,
-      }),
+      // The chat's mode; without one, Settings' Edits, and left as Claude Code has it, its own setting.
+      ...(chat.harnessMode === 'ask' || chat.harnessMode === 'edits'
+        ? { edits: chat.harnessMode === 'edits' ? 'allow' : 'ask' }
+        : chat.harnessMode
+          ? { mode: chat.harnessMode }
+          : this.deps.settings.settings.harnessEdits !== 'claude-code' && {
+              edits: this.deps.settings.settings.harnessEdits,
+            }),
     }
     return { work, snapshot }
   }
@@ -1034,8 +1038,9 @@ export class ChatRunner {
       }
       // An edit the harness lets go (Edits in Settings → Tools): no card, but the log says why. Once
       // the reply has read outside text, which could have asked for it, it asks again (9.19).
+      // Full access lets everything go, outside text or not: that's what it says.
       const outside = readOutside()
-      if (said.allowed && !outside) {
+      if (said.allowed === 'full' || (said.allowed && !outside)) {
         onEvent({ type: 'tool-state', toolCallId, state: 'running', allowedBy: said.allowed })
         return { allow: true }
       }
@@ -1065,6 +1070,10 @@ export class ChatRunner {
         return answer
       }
       onEvent({ type: 'tool-state', toolCallId, state: 'running', allowedBy: answer.by })
+      // Its plan agreed, it works as the chat's default from here, the next message too.
+      if (toolName === 'ExitPlanMode' && chat.harnessMode === 'plan') {
+        void this.deps.store.updateChat(chat.id, { harnessMode: null }).catch(() => {})
+      }
       // Codex's question has no item of its own to finish it: your answers are its result.
       if (answer.answers && toolName === 'request_user_input') {
         onEvent({ type: 'tool-state', toolCallId, state: 'done', output: answer.answers })

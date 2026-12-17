@@ -16,7 +16,7 @@ import {
 import type { LanguageModelV4 } from '@ai-sdk/provider'
 import type { ModelInfo } from '@shared/types'
 import { SignedOut, type SigningIn } from '../../models/definition'
-import { claudeAnswers } from '@shared/questions'
+import { claudeAnswers, isQuestionTool } from '@shared/questions'
 import { claudeTrusts, folderInstructions } from '../trust'
 import { editableIn, type HarnessWeb, type HarnessWork } from '../work'
 import { ClaudeCodeModel, SHOW_THINKING, THINKING_OFF, thinkingOf, type RunClaude } from './model'
@@ -261,7 +261,8 @@ function workOptions(work: HarnessWork, trusted: boolean, canUseTool: CanUseTool
     strictMcpConfig: true,
     persistSession: true,
     ...(work.sessionId && { resume: work.sessionId }),
-    permissionMode: 'default',
+    // Plan mode reads and plans, then asks to go ahead (ExitPlanMode, on its own card).
+    permissionMode: work.mode === 'plan' ? 'plan' : 'default',
     canUseTool,
     // Before its edit tools write a file, pockagent keeps a copy, outside git (9.16).
     ...(work.beforeEdit && {
@@ -301,6 +302,11 @@ export const OUTLIVES_REPLY = [
   'EnterWorktree',
   'ExitWorktree',
 ]
+
+/** What it's told of an edit in plan mode, before you've agreed to its plan. */
+const PLANNING =
+  'You are in plan mode: nothing changes until the user agrees to your plan. Finish exploring, then ' +
+  'present it with ExitPlanMode.'
 
 /** Said to it at work: what runs in the background stops with the reply. */
 const WORK_NOTE =
@@ -457,20 +463,28 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
     const configDir = connection.folder ?? join(homedir(), '.claude')
     const trusted = !!work && claudeTrusts(join(connection.folder ?? homedir(), '.claude.json'), work.folder)
     const allowEdits = work ? editsGo(configDir, work, trusted).catch(() => false) : Promise.resolve(false)
+    // In plan mode, until you agree to its plan: Claude Code asks the host about an edit there
+    // rather than refusing it (seen in the harness check), so pockagent refuses it.
+    let planning = work?.mode === 'plan'
     const canUseTool: CanUseTool = async (toolName, input, { signal, toolUseID, ...asked }) => {
       if (!work && toolName === 'WebSearch') return { behavior: 'allow', updatedInput: input }
+      if (planning && EDIT_TOOLS.includes(toolName)) {
+        denied.add(toolUseID)
+        return { behavior: 'deny', message: PLANNING }
+      }
       const approve = work?.approve ?? web!.approve
       // An edit in the folder, with edits allowed, goes without its card (unless the reply has read
       // outside text since: the approver asks then, 9.19).
       const edit = !!work && (await allowEdits) && editGoes(toolName, input, asked, work.folder)
-      const answer = await approve(
-        { toolCallId: toolUseID, toolName, input, ...(edit && { allowed: 'edits' }) },
-        signal,
-      )
+      // Full access: everything goes but what only you can answer, its questions and plan.
+      const full = work?.mode === 'full' && !isQuestionTool(toolName) && toolName !== 'ExitPlanMode'
+      const allowed = full ? ('full' as const) : edit ? ('edits' as const) : undefined
+      const answer = await approve({ toolCallId: toolUseID, toolName, input, ...(allowed && { allowed }) }, signal)
       // A question it asked (AskUserQuestion) goes on with what you picked: the SDK leaves asking to us.
       if (answer.allow && answer.answers) {
         return { behavior: 'allow', updatedInput: { ...input, answers: claudeAnswers(answer.answers) } }
       }
+      if (answer.allow && toolName === 'ExitPlanMode') planning = false
       if (answer.allow) return { behavior: 'allow', updatedInput: input }
       denied.add(toolUseID)
       return {

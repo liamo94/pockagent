@@ -266,6 +266,26 @@ describe('Codex’s thread settings (Review 3)', () => {
     }
   })
 
+  it('works in the chat’s mode: Plan reads only, Full access asks nothing outside the sandbox', () => {
+    const work = {
+      folder: '/dev/app',
+      sessionId: null,
+      onSession: () => {},
+      approve: async () => ({ allow: true as const }),
+    }
+    const config = { projects: { '/dev/app': { trust_level: 'trusted' } } }
+    const settings = (mode?: 'plan' | 'full') =>
+      threadSettings(config, 'SYS', { ...work, ...(mode && { mode }) }) as {
+        approvalPolicy: string
+        sandbox: string
+        developerInstructions: string
+      }
+    expect(settings()).toMatchObject({ approvalPolicy: 'untrusted', sandbox: 'workspace-write' })
+    expect(settings('plan')).toMatchObject({ approvalPolicy: 'never', sandbox: 'read-only' })
+    expect(settings('plan').developerInstructions).toContain('plan mode')
+    expect(settings('full')).toMatchObject({ approvalPolicy: 'never', sandbox: 'danger-full-access' })
+  })
+
   it('says no to what it asks that pockagent doesn’t ask you, in each request’s own words', () => {
     expect(refusal('item/permissions/requestApproval')).toEqual({ permissions: {}, scope: 'turn' })
     expect(refusal('mcpServer/elicitation/request')).toEqual({ action: 'decline', content: null, _meta: null })

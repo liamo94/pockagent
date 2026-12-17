@@ -981,3 +981,8 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   into the running task, as in their terminals (Claude Code's streamed input with `priority:
   'next'`, Codex's `turn/steer`), and shows in the reply where it went in. Before, it waited for the
   reply to end.
+- **A mode for each chat:** a chip by the hammer picks Ask, Edits, Plan or Full access while Claude
+  Code or Codex works in the folder; Default follows Settings → Tools. Plan only reads and plans:
+  Claude Code's plan mode with its plan on a card (Go ahead puts the chat back to Default), and
+  Codex's read-only sandbox, with a Go ahead chip when its reply ends. Full access asks nothing
+  but questions and plans, and runs Codex outside its sandbox.

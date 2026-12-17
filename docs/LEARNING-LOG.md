@@ -8,6 +8,16 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-17: plan mode is a prompt and a permission (working in a folder)
+
+- **Same model, fewer tools, different instructions.** Claude Code's plan mode adds a reminder that
+  it's planning and refuses writes; Codex's is a read-only sandbox and a note. Nothing about the
+  model changes. Reading first and agreeing on a plan is cheap, and it catches a wrong approach
+  before any file does.
+- **The harness enforces less than you'd think.** In plan mode Claude Code still asked pockagent
+  whether an edit could go; a host that said yes would have let it write. The guarantee is the
+  host's to keep.
+
 ## 2026-12-17: steering is just a message at a step boundary (working in a folder)
 
 - **A model can only hear you between requests.** While it writes a reply nothing can reach it; at
