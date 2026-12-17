@@ -1029,4 +1029,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   keeping what you typed; after, it leaves for a new chat. ⌘K calls it Leave temporary chat. #341
 - **Opening a row keeps it where you clicked:** at the bottom of a chat, opening a reply's tool
   calls or thought grew the list upwards and pushed the row off the top. Now it stays put and
-  opens downwards. #PR
+  opens downwards. #343
