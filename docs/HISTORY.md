@@ -1029,4 +1029,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   keeping what you typed; after, it leaves for a new chat. ⌘K calls it Leave temporary chat. #341
 - **⌘⇧E grows rather than blinks:** after the content fades out, the empty panel grows or shrinks
   to its new size in 220 ms, drawn in a see-through window over the chat window while it changes
-  size unseen, and the new layout fades in once it lands. Reduce Motion keeps the plain fade. #PR
+  size unseen, and the new layout fades in once it lands. Reduce Motion keeps the plain fade. #342
