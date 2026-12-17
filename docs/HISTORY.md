@@ -1020,4 +1020,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   in a chat's own worktree, on which branch, and that the switch is in the mode menu.
   **Working in a folder done**; what's left of it is on ROADMAP. #337
 - **The app you came from in ⌘K, not a chip:** an app that offers only its name (not a browser's
-  tab or Finder's files) has no chip; ⌘K's "Tell the model you came from …" adds the line. #PR
+  tab or Finder's files) has no chip; ⌘K's "Tell the model you came from …" adds the line. #340
