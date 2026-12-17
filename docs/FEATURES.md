@@ -705,7 +705,8 @@ Follow-ups from code reviews. They're small, and would get lost otherwise.
   approvals cross back._
 - **Edits without asking** (shipped, Liam's list). Settings → Tools → Edits in a chat's folder: As
   in Claude Code (its own `defaultMode`), Ask first, or Allow, for Claude Code and Codex. Commands
-  always ask, and `.git`, `.claude`, `.codex` and `.mcp.json` still do.
+  always ask, and so do the files Claude Code's own acceptEdits protects (`.git`, `.claude`,
+  `.zshrc`…), your ask rules, and edits after the reply read a page.
 - **The needs-harness note, beside the folder line** (from Liam's list, 17 December 2026). A Claude
   Code chat with the hammer off asked to change a file replied "Type @pages/index.tsx" and never
   wrote `[[needs-harness]]`, so no Continue in Claude Code note showed: folder.md's "name it, and

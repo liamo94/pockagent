@@ -1,7 +1,7 @@
-import { mkdirSync, mkdtempSync, symlinkSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { editableIn, searchLinks } from './work'
 
 describe('searchLinks (12.22)', () => {
@@ -23,29 +23,62 @@ describe('searchLinks (12.22)', () => {
 })
 
 describe('editableIn (Liam’s list)', () => {
-  const base = mkdtempSync(join(tmpdir(), 'pockagent-edits-'))
-  const folder = join(base, 'app')
-  mkdirSync(join(folder, 'src'), { recursive: true })
-  mkdirSync(join(base, 'elsewhere'))
-  symlinkSync(join(base, 'elsewhere'), join(folder, 'out'))
+  let base: string
+  let folder: string
+  beforeEach(() => {
+    base = mkdtempSync(join(tmpdir(), 'pockagent-edits-'))
+    folder = join(base, 'app')
+    mkdirSync(join(folder, 'src'), { recursive: true })
+    mkdirSync(join(folder, '.claude'))
+    mkdirSync(join(base, 'elsewhere'))
+    symlinkSync(join(base, 'elsewhere'), join(folder, 'out'))
+  })
+  afterEach(() => rmSync(base, { recursive: true, force: true }))
+  const editable = (path: string): boolean => editableIn(folder, path, join(base, 'home'))
 
   it('takes files in the folder, written already or not, by full path or from it', () => {
-    expect(editableIn(folder, join(folder, 'src', 'a.ts'))).toBe(true)
-    expect(editableIn(folder, 'src/new/b.ts')).toBe(true)
-    expect(editableIn(folder, join(folder, '..notes.md'))).toBe(true)
+    expect(editable(join(folder, 'src', 'a.ts'))).toBe(true)
+    expect(editable('src/new/b.ts')).toBe(true)
+    expect(editable(join(folder, '..notes.md'))).toBe(true)
   })
 
   it('leaves out files outside it, through .. or a link, and the folder itself', () => {
-    expect(editableIn(folder, join(base, 'elsewhere', 'a.ts'))).toBe(false)
-    expect(editableIn(folder, join(folder, '..', 'elsewhere', 'a.ts'))).toBe(false)
-    expect(editableIn(folder, join(folder, 'out', 'a.ts'))).toBe(false)
-    expect(editableIn(folder, folder)).toBe(false)
+    expect(editable(join(base, 'elsewhere', 'a.ts'))).toBe(false)
+    expect(editable(join(folder, '..', 'elsewhere', 'a.ts'))).toBe(false)
+    expect(editable(join(folder, 'out', 'a.ts'))).toBe(false)
+    expect(editable(folder)).toBe(false)
   })
 
-  it('still asks about the harnesses’ and git’s own settings', () => {
-    for (const path of ['.claude/settings.local.json', '.codex/config.toml', '.git/hooks/pre-commit', '.mcp.json']) {
-      expect(editableIn(folder, join(folder, path)), path).toBe(false)
+  it('still asks about what Claude Code’s acceptEdits does: settings, hooks and scripts, anywhere in it', () => {
+    for (const path of [
+      '.claude/settings.local.json',
+      '.codex/config.toml',
+      '.git/hooks/pre-commit',
+      '.git',
+      '.vscode/tasks.json',
+      '.husky/pre-commit',
+      'packages/web/.git/config',
+      'src/.claude/commands/x.md',
+      '.config/git/config',
+      '.mcp.json',
+      '.zshrc',
+      'packages/web/.npmrc',
+      'lefthook.yml',
+    ]) {
+      expect(editable(join(folder, path)), path).toBe(false)
     }
-    expect(editableIn(folder, join(folder, 'src', '.claude', 'x.md'))).toBe(true)
+    expect(editable(join(folder, 'src', 'git', 'x.md'))).toBe(true)
+  })
+
+  it('ignores case, as the Mac’s disk does', () => {
+    expect(editable(join(folder, '.Claude', 'settings.json'))).toBe(false)
+    expect(editable(join(folder, '.GIT', 'hooks', 'pre-commit'))).toBe(false)
+    expect(editable(join(folder, '.ZSHRC'))).toBe(false)
+  })
+
+  it('lets nothing go in your home folder itself, or one above it', () => {
+    expect(editableIn(folder, join(folder, 'notes.md'), folder)).toBe(false)
+    expect(editableIn(base, join(base, 'notes.md'), folder)).toBe(false)
+    expect(editableIn(folder, join(folder, 'notes.md'), base)).toBe(true)
   })
 })

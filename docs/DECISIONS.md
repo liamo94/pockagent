@@ -2087,15 +2087,30 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     fall back to 2", a setting of pockagent's that falls back to Claude Code's own). "Edits in a
     chat's folder" is As in Claude Code (the default), Ask first, or Allow. As in Claude Code goes
     by `permissions.defaultMode` in its settings, read as it reads them (managed, then the folder's
-    local and shared once trusted, then yours): `acceptEdits` and `bypassPermissions` let edits go,
-    any other mode or none asks. pockagent still starts Claude Code in `default` mode and decides in
-    `canUseTool`, so commands always ask, whatever the mode, and plan mode doesn't stop it working.
-    An edit that goes is one by Edit, MultiEdit, Write or NotebookEdit to a file inside the folder
-    once links are followed, and not under `.git`, `.claude`, `.codex` or `.mcp.json`, which hold
-    hooks and permissions: those still ask. It shows "Edits allowed" in the tool log
-    (`allowedBy: 'edits'`), and the snapshot for Undo (9.16) is taken as before. Codex: Allow lets a file change
-    go when every file in it qualifies; As in Claude Code asks, as Codex has no setting pockagent
-    reads.
+    local and shared once trusted, then yours): `acceptEdits` lets edits go, and so does
+    `bypassPermissions` unless a settings file turns it off (`disableBypassPermissionsMode`); any
+    other mode or none asks, `auto` too. pockagent still starts Claude Code in `default` mode and
+    decides in `canUseTool`, so commands always ask, whatever the mode, and plan mode doesn't stop
+    it working. It shows "Edits allowed" in the tool log (`allowedBy: 'edits'`), and the snapshot
+    for Undo (9.16) is taken as before.
+    - **What goes:** an edit by Edit, MultiEdit, Write or NotebookEdit to a file inside the folder
+      once links are followed (`editableIn`), unless any of these hold, when it asks on the card.
+    - **Claude Code's protected files** (after the review, Liam: "fix all"): what its own
+      acceptEdits still asks about, as its lists say (read from Claude Code 2.1.311): the folders
+      `.git`, `.vscode`, `.idea`, `.claude`, `.husky`, `.cargo`, `.devcontainer`, `.yarn`, `.mvn`
+      and `.config/git` anywhere in the path, plus `.codex`, and 37 files such as `.zshrc`,
+      `.gitconfig`, `.npmrc`, `.mcp.json` and `lefthook.yml`. Hooks, settings and scripts there run
+      or reach out later, so an edit could let more run without asking. Matched ignoring case,
+      as the Mac's disk does, so `.Claude` is `.claude`.
+    - **Not in your home folder itself,** or a folder above it: `Library/LaunchAgents` is there.
+    - **An ask rule of yours matched** (`matchedAskRule`), or Claude Code says the ask mustn't be
+      easy to say yes to (`defaultToNo`): the SDK asks apps that approve by themselves to ask a
+      person then.
+    - **The reply has read outside text since it began** (9.19), which could have asked for the
+      edit: the card asks again, as for a tool allowed in the chat.
+    - **Codex:** Allow lets a file change go when every file it touches qualifies, where a rename
+      moves one to (`move_path`) too; As in Claude Code asks, as Codex has no setting pockagent
+      reads.
   - **Set up like your terminal:** your settings, the folder's CLAUDE.md, skills and permissions
     (`settingSources: user, project, local`), Claude Code's own system prompt with the chat's after
     it. The project's agent files aren't added by pockagent then (Claude Code reads them). Its MCP

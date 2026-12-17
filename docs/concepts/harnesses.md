@@ -83,15 +83,22 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
   each call. You set yours as `permissions.defaultMode` in its `settings.json`. pockagent always
   starts it in `default`, so every call that could change something reaches `canUseTool`, and
   pockagent decides there: Edits in Settings → Tools is "As in Claude Code" (an edit goes when
-  your own `defaultMode` is `acceptEdits` or `bypassPermissions`, read in Claude Code's order:
-  an organisation's managed settings, then the folder's local and shared ones once it's trusted,
-  then yours), "Ask first" or "Allow" (`editsGo` in `claude-code/cli.ts`). An edit that goes skips
-  the card and shows "Edits allowed" in the tool log. Commands ask whatever you pick: a mode like
-  `bypassPermissions` doesn't carry over to them. An allowed edit is one inside the folder once
-  links are followed, and not in `.git`, `.claude`, `.codex` or `.mcp.json` (`editableIn` in
-  `harness/work.ts`): those hold hooks and permissions, so an edit there could let more run
-  without asking, the way a prompt hidden in a page could try. Codex has no such setting pockagent
-  reads, so "As in Claude Code" asks there, and "Allow" lets its file changes in the folder go.
+  your own `defaultMode` is `acceptEdits`, or `bypassPermissions` where nothing turned it off, read
+  in Claude Code's order: an organisation's managed settings, then the folder's local and shared
+  ones once it's trusted, then yours), "Ask first" or "Allow" (`editsGo` in `claude-code/cli.ts`).
+  An edit that goes skips the card and shows "Edits allowed" in the tool log. Commands ask whatever
+  you pick: a mode like `bypassPermissions` doesn't carry over to them.
+  - **An allowed edit still asks** where Claude Code's own acceptEdits would (`editableIn` in
+    `harness/work.ts`): a file in `.git`, `.claude`, `.vscode`, `.husky` and the like, or one such as
+    `.zshrc`, `.npmrc` or `.mcp.json`. Those hold hooks, settings and scripts that run later, so an
+    edit there could let more run without asking. Names match ignoring case, as the Mac's disk
+    does. It asks too in your home folder itself, where an edit could add a login item.
+  - **Hosts that approve by themselves have to ask a person sometimes.** `canUseTool` says when one
+    of your `permissions.ask` rules matched (`matchedAskRule`), or the ask should default to no
+    (`defaultToNo`): those always show the card (`editGoes`). And once the reply has read a page or
+    an MCP result, an edit it then makes asks again, since the text could have asked for it (9.19).
+  - Codex has no such setting pockagent reads, so "As in Claude Code" asks there, and "Allow"
+    lets a file change go when every file it touches qualifies, a rename's new name too.
 - **Set up like your terminal:** your Claude Code settings, the folder's `CLAUDE.md`, skills and
   permissions (`settingSources`), Claude Code's own system prompt with pockagent's added after it.
   MCP servers are only the ones pockagent's folder answers allow (9.24), passed in.

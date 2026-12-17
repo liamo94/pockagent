@@ -136,10 +136,6 @@ const MAC = {
   },
 } as const
 
-/**
- * Calendar or Reminders (9.10): off until you turn it on, which is when macOS asks (in the helper's
- * name, "pockagent"). Only then do models get its tools. Turning it off leaves macOS's answer as it is.
- */
 /** What each choice of Edits does, under its row. */
 const EDITS_HINTS: Record<HarnessEdits, string> = {
   'claude-code': 'When Claude Code or Codex works there: Claude Code’s own default mode decides, and Codex asks',
@@ -147,6 +143,10 @@ const EDITS_HINTS: Record<HarnessEdits, string> = {
   allow: 'When Claude Code or Codex works there, edits go without asking. Commands still ask, and Undo puts files back',
 }
 
+/**
+ * Calendar or Reminders (9.10): off until you turn it on, which is when macOS asks (in the helper's
+ * name, "pockagent"). Only then do models get its tools. Turning it off leaves macOS's answer as it is.
+ */
 function MacSwitch({
   kind,
   on,

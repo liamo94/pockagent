@@ -187,6 +187,23 @@ describe.skipIf(!path)('Claude Code', () => {
     } finally {
       rmSync(join(folder, 'settings.json'))
     }
+
+    // An ask rule of yours still asks, with edits allowed: Claude Code says it matched.
+    rmSync(join(work, 'notes.md'))
+    writeFileSync(join(folder, 'settings.json'), JSON.stringify({ permissions: { ask: ['Write'] } }))
+    try {
+      await serve(calls())
+      const ruled = { ...workIn(work, ['No.', 'No.', 'No.']), edits: 'allow' as const }
+      await run(ruled)
+      expect(said(ruled)).toEqual([
+        ['Write', undefined],
+        ['Write', undefined],
+        ['Bash', undefined],
+      ])
+      expect(existsSync(join(work, 'notes.md'))).toBe(false)
+    } finally {
+      rmSync(join(folder, 'settings.json'))
+    }
   })
 
   it('reaches nowhere new on its own', () => {

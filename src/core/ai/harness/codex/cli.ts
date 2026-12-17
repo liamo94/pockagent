@@ -230,6 +230,19 @@ export function refusal(method: string): unknown {
   }
 }
 
+/** The files a file change touches: each change's, and where a rename moves one to (`move_path`). */
+export function filesChanged(item: { [field: string]: unknown }): string[] {
+  const changes = (item.changes as { path: string; kind?: { move_path?: string | null } }[] | undefined) ?? []
+  return changes.flatMap((c) => [c.path, ...(c.kind?.move_path ? [c.kind.move_path] : [])])
+}
+
+/**
+ * Whether a file change goes without its card, edits being allowed (Edits in Settings → Tools; Codex
+ * has no setting of its own pockagent reads): every file it touches is one the folder lets go.
+ */
+export const changeGoes = (files: string[], folder: string): boolean =>
+  files.length > 0 && files.every((path) => editableIn(folder, path))
+
 export function codexModel(connection: CodexSetup, modelId: string): LanguageModelV4 {
   const runCodex: RunCodex = ({ system, content, effort, abortSignal, work, web }) => {
     const out = queue()
@@ -296,11 +309,8 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
           const item = items.get(p.itemId) ?? { type: 'fileChange', changes: [] }
           const call = codexItemCall(item, work.folder)!
           const input = { ...call.input, ...(p.reason && { why: p.reason }) }
-          const changes = (item.changes as { path: string }[] | undefined) ?? []
-          // With edits allowed (Edits in Settings → Tools; Codex has no setting of its own pockagent
-          // reads), a change to files in the folder goes without its card.
-          const allowed =
-            work.edits === 'allow' && changes.length > 0 && changes.every((c) => editableIn(work.folder, c.path))
+          const touched = filesChanged(item)
+          const allowed = work.edits === 'allow' && changeGoes(touched, work.folder)
           const answer = await work.approve(
             {
               toolCallId: p.itemId,
@@ -313,8 +323,8 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
           )
           if (!answer.allow) return refused(p, call.summary, answer.reason)
           // Outside git, a copy of each file first (9.16).
-          for (const change of changes) {
-            await work.beforeEdit?.(change.path).catch(() => {})
+          for (const path of touched) {
+            await work.beforeEdit?.(path).catch(() => {})
           }
           return { decision: 'accept' }
         }
