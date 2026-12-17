@@ -1026,4 +1026,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **The app you came from in ⌘K, not a chip:** an app that offers only its name (not a browser's
   tab or Finder's files) has no chip; ⌘K's "Tell the model you came from …" adds the line. #340
 - **⇧⌘N takes you back out of a temporary chat:** before you send it turns the chat ordinary,
-  keeping what you typed; after, it leaves for a new chat. ⌘K calls it Leave temporary chat. #PR
+  keeping what you typed; after, it leaves for a new chat. ⌘K calls it Leave temporary chat. #341
