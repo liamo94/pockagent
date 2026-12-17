@@ -262,6 +262,11 @@
 .drag-region [role='button'] {
   app-region: no-drag;
 }
+/* macOS keeps a click on a drag area for itself, so the page never hears it. While a menu or a
+   dialog is open, a click on the bar closes it instead (Liam's list). */
+body:has([role='menu'], [role='dialog']) .drag-region {
+  app-region: no-drag;
+}
 
 /* Markdown in replies. Messages stay at 14px while the UI around them is 13px (12.7). */
 .markdown {
