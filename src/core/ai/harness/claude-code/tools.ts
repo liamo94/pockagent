@@ -59,7 +59,7 @@ export function describeClaudeTool(name: string, input: Input, folder: string): 
     case 'EnterPlanMode':
       return 'Plan first, changing nothing until you agree'
     case 'ExitPlanMode':
-      return 'Show you its plan'
+      return 'Its plan'
   }
   const mcp = /^mcp__(.+?)__(.+)$/.exec(name)
   return mcp ? `Use ${mcp[2]} from ${mcp[1]}` : `Use ${name}`

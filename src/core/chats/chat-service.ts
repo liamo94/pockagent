@@ -800,8 +800,8 @@ export class ChatService {
   }
 
   /**
-   * A new chat with `chat`'s model, level, system prompt, persona, folder and whether Claude Code
-   * works in it, tags, memory switch and pins.
+   * A new chat with `chat`'s model, level, system prompt, persona, folder, whether Claude Code
+   * works in it, its mode and its own worktree (forked), tags, memory switch and pins.
    */
   private async copyChat(chat: Chat, title: string): Promise<Chat> {
     const { store } = this.deps
@@ -816,6 +816,13 @@ export class ChatService {
       tags,
     })
     await store.updateChat(copy.id, { title, titleSource: 'user', usesMemory: chat.usesMemory })
+    // In its own worktree, the copy gets one of its own with the same files, its replies' changes
+    // and all; one wanted but not made yet, or one that can't be forked, is made on its first reply.
+    if (chat.worktree) {
+      const forked =
+        chat.worktree !== 'new' ? await this.deps.worktrees?.fork(chat.worktree, copy.id).catch(() => null) : null
+      await store.updateChat(copy.id, { worktree: forked ?? 'new' })
+    }
     for (const pin of await store.listPins(chat.id)) {
       await store.addPin(copy.id, { name: pin.name, text: pin.text, messageId: null })
     }

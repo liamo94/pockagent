@@ -54,4 +54,17 @@ describe('Claude Code’s own commands in the menu', () => {
     expect(items.map((i) => [i.kind, i.name])).toEqual([['harness', 'code-review']])
     expect(slashItems([], 'init', [], [plugin], harness).map((i) => i.kind)).toEqual(['command'])
   })
+
+  it('leaves out the skills and plugin commands Claude Code lists, which are there as pockagent’s', () => {
+    const skill = { id: 'claude-code:tidy', name: 'tidy', description: 'Tidy up' }
+    const plugin = { name: 'ship', description: 'Ship it', body: 'x', slash: 'ship', plugin: 'release' }
+    const harness = [
+      { name: 'tidy', description: 'Tidy up' },
+      { name: 'release:ship', description: 'Ship it' },
+      { name: 'init', description: 'Write a CLAUDE.md' },
+    ]
+    expect(
+      slashItems([], '', [skill], [plugin], harness).flatMap((i) => (i.kind === 'harness' ? [i.name] : [])),
+    ).toEqual(['init'])
+  })
 })

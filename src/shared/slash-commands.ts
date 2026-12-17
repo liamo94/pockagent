@@ -77,9 +77,14 @@ export function slashItems(
       name: command.slash,
       title: oneLine(command.description),
     })),
-    // One of pockagent's own of the same name wins, as it's what / did before.
+    // One of pockagent's own of the same name wins, as it's what / did before. Claude Code lists
+    // its skills and plugins' commands too, which are here already as pockagent's.
     ...harness
-      .filter((command) => !commands.some((c) => c.slash === command.name))
+      .filter(
+        (command) =>
+          !skills.some((skill) => skill.name === command.name) &&
+          !commands.some((c) => c.slash === command.name || `${c.plugin}:${c.name}` === command.name),
+      )
       .map((command) => ({
         kind: 'harness' as const,
         command,

@@ -60,6 +60,36 @@ describe('a chat’s own worktree', () => {
     )
   })
 
+  it('gives a chat its branch back when it has one again, with what it committed there', async () => {
+    const root = repo()
+    const worktrees = store()
+    const first = await worktrees.create(root, 'abcdef12-3456')
+    writeFileSync(join(first.path, 'app', 'a.txt'), 'two')
+    execFileSync('git', ['commit', '-qam', 'Second'], { cwd: first.path })
+    await worktrees.remove(first)
+    const again = await worktrees.create(root, 'abcdef12-3456')
+    expect(again.branch).toBe('pockagent/abcdef12')
+    expect(readFileSync(join(again.path, 'app', 'a.txt'), 'utf8')).toBe('two')
+  })
+
+  it('forks one: a branch of its own from the chat’s, with its changes not committed yet', async () => {
+    const root = repo()
+    const worktrees = store()
+    const tree = await worktrees.create(join(root, 'app'), 'abcdef12-3456')
+    writeFileSync(join(tree.path, 'a.txt'), 'two')
+    writeFileSync(join(tree.path, 'new.txt'), 'new')
+    const fork = await worktrees.fork(tree, '98765432-1000')
+    expect(fork).toMatchObject({ branch: 'pockagent/98765432', repo: root, path: join(fork.top, 'app') })
+    expect(readFileSync(join(fork.path, 'a.txt'), 'utf8')).toBe('two')
+    expect(readFileSync(join(fork.path, 'new.txt'), 'utf8')).toBe('new')
+    // The original's own index is as it was, and a change in one isn't in the other.
+    expect(execFileSync('git', ['status', '--porcelain'], { cwd: tree.top, encoding: 'utf8' })).toBe(
+      ' M app/a.txt\n?? app/new.txt\n',
+    )
+    writeFileSync(join(fork.path, 'a.txt'), 'three')
+    expect(readFileSync(join(tree.path, 'a.txt'), 'utf8')).toBe('two')
+  })
+
   it('says a folder outside git can’t have one', () => {
     const dir = realpathSync(mkdtempSync(join(tmpdir(), 'worktrees-plain-')))
     made.push(dir)

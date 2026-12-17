@@ -145,7 +145,8 @@ describe.skipIf(!path)('Codex', () => {
       openaiText('Done.'),
       openaiText('Done.'),
     ])
-    const harness = workIn(work, [true, 'Not that one.'])
+    // As in a chat's own worktree, so it's told where it is.
+    const harness = { ...workIn(work, [true, 'Not that one.']), worktreeBranch: 'pockagent/check' }
     const result = streamText({
       model: working(codexModel({ path: path!, account: 'check' }, WORK_MODEL), harness),
       system: 'You are the harness check.',
@@ -160,6 +161,7 @@ describe.skipIf(!path)('Codex', () => {
     expect(existsSync(join(work, 'refused.txt'))).toBe(false)
     const said = JSON.stringify(api.sent.filter(isResponses).map((sent) => body(sent).input))
     expect(said).toContain('Not that one.')
+    expect(said).toContain('own git worktree, on the branch pockagent/check')
     console.log(`In a folder it offers: ${toolsOf(api.sent.filter(isResponses)[0]!).join(', ')}`)
   })
 

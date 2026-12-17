@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
@@ -1708,6 +1708,30 @@ describe('ChatService', () => {
       const tree = (await store.getChat(chat.id))!.worktree
       expect(tree).toMatchObject({ branch: `pockagent/${chat.id.slice(0, 8)}`, repo })
       expect(runs[0]!.work).toMatchObject({ folder: (tree as { path: string }).path, trustFrom: repo })
+      rmSync(repo, { recursive: true, force: true })
+      rmSync(home, { recursive: true, force: true })
+    })
+
+    it('forks a chat in its own worktree into one of its own, with the same files', async () => {
+      const repo = realpathSync(mkdtempSync(join(tmpdir(), 'worktree-repo-')))
+      const git = (...args: string[]) => execFileSync('git', args, { cwd: repo })
+      git('init', '-q')
+      git('-c', 'user.email=t@example.com', '-c', 'user.name=T', 'commit', '-q', '--allow-empty', '-m', 'First')
+      const home = realpathSync(mkdtempSync(join(tmpdir(), 'worktrees-')))
+      const worktrees = new Worktrees(home)
+      const { store, service } = setup(new MockLanguageModelV4({ doStream: streamOf(['Done.']) }), { worktrees })
+      const chat = await store.createChat(
+        { providerId: 'claude-code', modelId: 'sonnet' },
+        { folder: repo, worksInFolder: true },
+      )
+      const tree = await worktrees.create(repo, chat.id)
+      writeFileSync(join(tree.path, 'notes.md'), 'Notes')
+      await store.updateChat(chat.id, { worktree: tree })
+      const asked = await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts('Write notes') })
+      const fork = await service.fork(chat.id, asked.id)
+      const forked = (await store.getChat(fork.id))!.worktree as { path: string; branch: string }
+      expect(forked.branch).toBe(`pockagent/${fork.id.slice(0, 8)}`)
+      expect(readFileSync(join(forked.path, 'notes.md'), 'utf8')).toBe('Notes')
       rmSync(repo, { recursive: true, force: true })
       rmSync(home, { recursive: true, force: true })
     })

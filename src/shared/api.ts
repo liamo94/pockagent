@@ -820,6 +820,11 @@ export interface PockagentApi {
     undo(chatId: string, messageId: string): Promise<UndoPlan>
     /** Opens one of the reply's files in your editor. Resolves to an error message or null. */
     open(chatId: string, messageId: string, path: string): Promise<string | null>
+    /**
+     * Where the reply worked, if that's gone since: `worktree`, the chat's own worktree was
+     * removed; `folder`, the folder itself. Null while it's there. Undo, Review and Commit need it.
+     */
+    gone(chatId: string, messageId: string): Promise<'worktree' | 'folder' | null>
     /** Where the reply's repo stands: its branch, remote and which of the reply's files aren't committed. Null outside git. */
     repo(chatId: string, messageId: string): Promise<RepoState | null>
     /** A commit message for the reply's changes, written by a small model from its diff. */
@@ -1155,6 +1160,7 @@ export const API_METHODS = {
     plan: true,
     undo: true,
     open: true,
+    gone: true,
     repo: true,
     commitMessage: true,
     commit: true,

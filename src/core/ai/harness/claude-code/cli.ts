@@ -18,7 +18,7 @@ import type { ModelInfo } from '@shared/types'
 import { SignedOut, type SigningIn } from '../../models/definition'
 import { claudeAnswers, isQuestionTool } from '@shared/questions'
 import { claudeTrusts, folderInstructions } from '../trust'
-import { editableIn, type HarnessWeb, type HarnessWork } from '../work'
+import { editableIn, worktreeNote, type HarnessWeb, type HarnessWork } from '../work'
 import type { HarnessCommand } from '@shared/types'
 import { ClaudeCodeModel, SHOW_THINKING, THINKING_OFF, thinkingOf, type RunClaude } from './model'
 
@@ -246,7 +246,7 @@ function chatOptions({ path, folder }: Pick<ClaudeCodeConnection, 'path' | 'fold
  * first. Otherwise it works with your settings alone, and its CLAUDE.md comes from pockagent.
  */
 function workOptions(work: HarnessWork, trusted: boolean, canUseTool: CanUseTool, system: string): Partial<Options> {
-  const append = [system, trusted ? '' : folderInstructions(work.folder, 'CLAUDE.md'), WORK_NOTE]
+  const append = [system, trusted ? '' : folderInstructions(work.folder, 'CLAUDE.md'), WORK_NOTE, worktreeNote(work)]
     .filter(Boolean)
     .join('\n\n')
   return {
@@ -314,6 +314,17 @@ const WORK_NOTE =
   'You are running inside pockagent, which ends your session when this reply ends. A command you run in the ' +
   'background stops then, so run what you need to finish (tests, builds) in the foreground, and say so ' +
   'rather than leaving a server running.'
+
+/**
+ * A call Claude Code says a person must answer, which even Full access asks about: an ask rule of
+ * yours matched it, it's one of its safety checks (a write to its own settings, say, which would
+ * outlast the chat), or the ask mustn't be an easy yes (`defaultToNo`). `decisionReasonType` comes
+ * with the call though the SDK's types leave it out.
+ */
+export function mustAsk(asked: Pick<Parameters<CanUseTool>[2], 'matchedAskRule' | 'defaultToNo'>): boolean {
+  const reason = (asked as { decisionReasonType?: string }).decisionReasonType
+  return !!asked.matchedAskRule || !!asked.defaultToNo || reason === 'rule' || reason === 'safetyCheck'
+}
 
 /** Its edit tools, which Edits in Settings → Tools can let go without asking. */
 const EDIT_TOOLS = ['Edit', 'MultiEdit', 'Write', 'NotebookEdit']
@@ -557,8 +568,9 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
       // An edit in the folder, with edits allowed, goes without its card (unless the reply has read
       // outside text since: the approver asks then, 9.19).
       const edit = !!work && (await allowEdits) && editGoes(toolName, input, asked, work.folder)
-      // Full access: everything goes but what only you can answer, its questions and plan.
-      const full = work?.mode === 'full' && !isQuestionTool(toolName) && toolName !== 'ExitPlanMode'
+      // Full access: everything goes but what only you can answer (its questions and plan), and what
+      // must ask a person (`mustAsk`).
+      const full = work?.mode === 'full' && !isQuestionTool(toolName) && toolName !== 'ExitPlanMode' && !mustAsk(asked)
       const allowed = full ? ('full' as const) : edit ? ('edits' as const) : undefined
       const answer = await approve({ toolCallId: toolUseID, toolName, input, ...(allowed && { allowed }) }, signal)
       // A question it asked (AskUserQuestion) goes on with what you picked: the SDK leaves asking to us.

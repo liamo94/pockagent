@@ -1,9 +1,11 @@
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { shell } from 'electron'
 import type { ApiGroups } from '@shared/api'
 import { commitFiles, openPullRequest, pushBranch, repoState, splitMessage } from '@core/folders/git-actions'
 import { writeCommitMessage } from '@core/chats/commit-message'
 import { messageText } from '@shared/message-parts'
+import { repoRootOf } from '@core/ai/harness/trust'
 import { findCommand } from './handoff'
 import type { ChangesPart, Message } from '@shared/types'
 import type { Turn } from '@core/ai/harness/snapshot'
@@ -18,7 +20,19 @@ const changesOf = (message: Message): ChangesPart | undefined =>
  * were before it, with the replies after it that changed them too (the plan names them first), and
  * leaves alone a file you changed since. Its session hears of it with the next message.
  */
-export const changesApi = ({ store, snapshots, settings, emit, providers }: AppContext): ApiGroups['changes'] => {
+export const changesApi = ({
+  store,
+  snapshots,
+  settings,
+  emit,
+  providers,
+  worktrees,
+}: AppContext): ApiGroups['changes'] => {
+  /** Where the reply worked, gone since: a chat's own worktree removed, or the folder itself. */
+  const goneFrom = (part: ChangesPart): 'worktree' | 'folder' | null =>
+    existsSync(part.snapshot.root) ? null : worktrees.holds(part.snapshot.root) ? 'worktree' : 'folder'
+  const whereGone = (part: ChangesPart): string =>
+    goneFrom(part) === 'worktree' ? 'Its worktree was removed since.' : 'Its folder isn’t there any more.'
   /** The reply's changes in a git repo, for Commit, Push and Open a pull request. */
   const inRepo = async (chatId: string, messageId: string) => {
     const messages = await store.listMessages(chatId)
@@ -26,6 +40,7 @@ export const changesApi = ({ store, snapshots, settings, emit, providers }: AppC
     const part = at >= 0 ? changesOf(messages[at]!) : undefined
     if (!part) throw new Error('That reply changed no files.')
     if (part.snapshot.kind !== 'git') throw new Error('The folder isn’t a git repo.')
+    if (goneFrom(part)) throw new Error(whereGone(part))
     // What's still the reply's: not the files Undo put back.
     const undone = new Set(part.undone?.files ?? [])
     const files = part.files.map((f) => f.path).filter((path) => !undone.has(path))
@@ -40,6 +55,7 @@ export const changesApi = ({ store, snapshots, settings, emit, providers }: AppC
     const part = message && changesOf(message)
     if (!message || !part) throw new Error('That reply changed no files.')
     if (part.undone) throw new Error('Its changes were undone already.')
+    if (goneFrom(part)) throw new Error(`Its changes can’t be undone. ${whereGone(part)}`)
     const later = messages.slice(at + 1).flatMap((m): Turn[] => {
       const p = changesOf(m)
       return p && !p.undone && p.snapshot.root === part.snapshot.root
@@ -53,7 +69,11 @@ export const changesApi = ({ store, snapshots, settings, emit, providers }: AppC
       const message = (await store.listMessages(chatId)).find((m) => m.id === messageId)
       const part = message && changesOf(message)
       if (!part) throw new Error('That reply changed no files.')
-      return snapshots.diff(part.snapshot, path)
+      // A worktree removed since: its snapshots are commits in the repo it shared, still there.
+      const folder =
+        part.snapshot.kind === 'git' && goneFrom(part) === 'worktree' && (await store.getChat(chatId))?.folder
+      const repo = folder ? repoRootOf(folder) : null
+      return snapshots.diff(repo ? { ...part.snapshot, root: repo } : part.snapshot, path)
     },
     plan: async (chatId, messageId) => {
       const { turn, later } = await turns(chatId, messageId)
@@ -86,6 +106,11 @@ export const changesApi = ({ store, snapshots, settings, emit, providers }: AppC
       if (!part) return 'That reply changed no files.'
       return openInEditor(join(part.snapshot.root, path), settings.settings.editor)
     },
+    gone: async (chatId, messageId) => {
+      const message = (await store.listMessages(chatId)).find((m) => m.id === messageId)
+      const part = message && changesOf(message)
+      return part ? goneFrom(part) : null
+    },
     repo: async (chatId, messageId) => {
       const found = await inRepo(chatId, messageId).catch(() => null)
       return found ? repoState(found.root, found.files) : null
@@ -116,7 +141,8 @@ export const changesApi = ({ store, snapshots, settings, emit, providers }: AppC
           'Opening a pull request needs GitHub’s `gh`. Install it with `brew install gh`, then sign in with `gh auth login`.',
         )
       const { title, body } = splitMessage(message)
-      const url = await openPullRequest(root, title, body, gh)
+      // On main, its commits go to a branch named for the chat first.
+      const url = await openPullRequest(root, title, body, gh, `pockagent/${chatId.slice(0, 8)}`)
       await shell.openExternal(url)
       return url
     },

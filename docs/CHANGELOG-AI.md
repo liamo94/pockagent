@@ -4,6 +4,16 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-17: why Claude Code asks (Review of working in a folder)
+
+Claude Code 2.1.311 passes `canUseTool` a `decisionReasonType` the Agent SDK 0.3.317's types leave
+out (they have it only on the wire, as `decision_reason_type`): `rule` when one of your
+`permissions.ask` rules matched, `safetyCheck` for a write to its own `.claude/settings.local.json`
+and the like, besides `matchedAskRule` and `defaultToNo`. Full access reads them (`mustAsk` in
+`claude-code/cli.ts`) and still asks about those; the harness check covers both. Its
+`supportedCommands()` lists its skills too (`dataviz`, `deep-research`…), so the / menu leaves out
+the ones pockagent shows as its own Skills.
+
 ## 2026-12-17: Claude Code's / commands through the SDK
 
 `Query.supportedCommands()` (Agent SDK 0.3.317) lists a session's commands with `builtin` marking
