@@ -579,8 +579,13 @@ export class ChatWindow {
     this.win.setPosition(window.x + now.x - cursor.x, window.y + now.y - cursor.y)
   }
 
+  /**
+   * The shortcut and the menu bar icon: in view, it hides, with the keyboard or not (Liam: staying
+   * on top after a click away, it's in view, and pressing again should put it away). Hidden, or
+   * behind other windows after a click away, it comes forward.
+   */
   toggle(anchor?: Anchor): void {
-    if (this.isVisible() && this.win.isFocused()) this.hide(true)
+    if (this.isVisible() && !this.behind) this.hide(true)
     else this.show(anchor)
   }
 

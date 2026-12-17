@@ -903,6 +903,8 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   (dark since 12.32), one at a time, with Undo a word in the pill. #310
 - **A drag only brings back a window you clicked away from:** after Esc, ⌘W, the shortcut or ×,
   dragging out of Finder no longer opens pockagent. #311
+- **The shortcut hides a window in view:** pressing ⌃⌥Space again hides the window even when it
+  stayed on top after a click away, not only when it has the keyboard. #PR
 - **A livelier sidebar:** rows of two lines (title and how long ago, then model, tags as pills in
   their own colour and folder; one line with Compact), a filled search box with `/` and ⌥⌘F, the
   open chat in bold, icons in the ⋯ menu. #312

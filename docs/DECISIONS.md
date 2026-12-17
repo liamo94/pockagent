@@ -933,6 +933,10 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     paste back put it away whichever it is; the answer view always hides; pinning (now also ⌥⌘P)
     keeps it on top until you unpin it, whatever these say. A first try hid the small window and
     brought it back only for a drag: to Liam it just disappeared when he clicked Finder.
+    - **The shortcut puts away a window in view** (Liam): pressed again, ⌃⌥Space (and the menu
+      bar icon) hides the window whether or not it has the keyboard, since staying on top after a
+      click away it's still in front of you. It only hid a focused window, so the first press
+      after clicking Finder just focused it. Gone behind other windows, it comes forward instead.
     - **A close button** (Liam). When nothing hides the window by itself (its size is set to Stay
       on top or Go behind, or it's pinned), the title bar ends in × (Close, ⌘W), which hides it as
       Esc does. Set to Hide, there's no ×: clicking away closes it.
