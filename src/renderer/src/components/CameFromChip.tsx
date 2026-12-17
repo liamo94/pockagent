@@ -50,28 +50,33 @@ export function CameFromChip({ chatId }: { chatId: string | null }) {
   }
   const Icon = offer.icon
   return (
-    <div className="mx-auto mb-2 flex max-w-reading items-center gap-1.5">
-      <button
-        type="button"
-        onClick={() => void take()}
-        title={offer.title}
-        className="flex min-w-0 items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs hover:border-brand"
-      >
-        <Icon className="size-3.5 shrink-0 text-brand" />
-        <span className="shrink-0">{cameFrom.app.name}</span>
-        <span className="truncate text-muted-foreground">{offer.label}</span>
-        <PlusIcon className="size-3.5 shrink-0" />
-      </button>
-      <AppPersona app={cameFrom.app} />
-      <button
-        type="button"
-        aria-label={`Dismiss ${cameFrom.app.name}`}
-        title={`Dismiss ${cameFrom.app.name}`}
-        className="rounded-full p-1 text-muted-foreground hover:bg-muted active:bg-pressed"
-        onClick={done}
-      >
-        <XIcon className="size-3" />
-      </button>
+    // One pill, its persona and × inside it rather than loose beside it, grey under the pointer as
+    // buttons are, not red (the review of Liam's UI changes).
+    <div className="mx-auto mb-2 flex max-w-reading">
+      <div className="flex min-w-0 items-center gap-0.5 rounded-full border bg-card pr-1 has-[[data-take]:hover]:bg-muted">
+        <button
+          type="button"
+          data-take
+          onClick={() => void take()}
+          title={offer.title}
+          className="flex min-w-0 items-center gap-1.5 rounded-full py-1 pr-1.5 pl-2.5 text-xs"
+        >
+          <Icon className="size-3.5 shrink-0 text-brand" />
+          <span className="shrink-0">{cameFrom.app.name}</span>
+          <span className="truncate text-muted-foreground">{offer.label}</span>
+          <PlusIcon className="size-3.5 shrink-0" />
+        </button>
+        <AppPersona app={cameFrom.app} />
+        <button
+          type="button"
+          aria-label={`Dismiss ${cameFrom.app.name}`}
+          title={`Dismiss ${cameFrom.app.name}`}
+          className="rounded-full p-1 text-muted-foreground hover:bg-muted active:bg-pressed"
+          onClick={done}
+        >
+          <XIcon className="size-3" />
+        </button>
+      </div>
     </div>
   )
 }

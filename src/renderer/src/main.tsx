@@ -3,12 +3,16 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { UnlockView } from './components/UnlockView'
 import { listenForCommands } from './lib/commands'
+import { trackLastPress } from './lib/last-press'
 import { watchScans } from './lib/scans'
+import { showScrollbarsWhileScrolling } from './lib/scrollbars'
 import { useStore } from './lib/store'
 import './styles.css'
 
 // The window main opens when it can't unlock the chats (7.17), before there's an app to talk to.
 const unlocking = location.hash === '#unlock'
+showScrollbarsWhileScrolling()
+trackLastPress()
 
 // Outside React, so it runs once: StrictMode runs effects twice in development, which would
 // subscribe to main's events twice. Commands listen first, so none held back at launch are missed.

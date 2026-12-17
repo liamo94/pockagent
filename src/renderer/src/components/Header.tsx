@@ -159,7 +159,8 @@ function TemporaryChip() {
   const setDraftTemporary = useStore((s) => s.setDraftTemporary)
   const hint = useShortcutHint('new-temporary-chat')
   const about = 'Kept in memory only, never saved, and gone once you leave it'
-  const chip = 'ml-2 flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-2xs [app-region:no-drag]'
+  const chip =
+    'ml-2 flex shrink-0 items-center gap-1 rounded-full border border-foreground/20 px-2 py-0.5 text-2xs [app-region:no-drag]'
   if (chat && !chat.temporary) return null
   if (chat)
     return (
@@ -213,7 +214,7 @@ function FolderChip() {
         aria-label="Link a folder"
         title="Link a folder this chat is about: the model gets its name and the names of its files"
         onClick={() => runCommand('link-folder')}
-        className="ml-2 flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-2xs text-muted-foreground [app-region:no-drag] hover:bg-muted active:bg-pressed hover:text-foreground"
+        className="ml-2 flex shrink-0 items-center gap-1 rounded-full border border-foreground/20 px-2 py-0.5 text-2xs text-muted-foreground [app-region:no-drag] hover:bg-muted active:bg-pressed hover:text-foreground"
       >
         <FolderIcon className="size-3 shrink-0" /> Folder
       </button>
@@ -228,7 +229,7 @@ function FolderChip() {
       title={missing ? `${path} is missing: moved or deleted. Click to link another.` : `${where}. Click to change.`}
       onClick={() => runCommand('link-folder')}
       className={cn(
-        'ml-2 flex min-w-0 shrink items-center gap-1 rounded-full border px-2 py-0.5 text-2xs [app-region:no-drag]',
+        'ml-2 flex min-w-0 shrink items-center gap-1 rounded-full border border-foreground/20 px-2 py-0.5 text-2xs [app-region:no-drag]',
         missing
           ? 'border-dashed border-destructive/60 text-destructive'
           : 'text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground',

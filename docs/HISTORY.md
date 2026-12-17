@@ -950,3 +950,12 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   up from 7 on both chats' Accessible and the expanded chat's Professional; the reviewer gave ⌘K's
   Cool a 9, Claude an 8. None at 9 on every criterion yet; what would take them there is in the
   round's file. #324
+- **The header over the chat only:** with the sidebar showing, it runs the window's full height
+  with All chats and New at its top, and the header beside it has ‹ ›, the chat's title, Folder
+  and Temporary, so they read as the chat's. Also scrollbars only while scrolling, a welcome line
+  in two balanced lines, clearer Folder and Temporary edges, and the came-from chip's persona and
+  × inside its pill, grey on hover. #325
+- **Menus close from the title bar, and Esc leaves no ring after a click:** a click on the bar
+  (a macOS drag area, so the page never heard it) closes an open menu, and a menu opened with the
+  mouse doesn't hand focus back to its button, so Esc leaves no red ring. Opened from the keys,
+  focus goes back with its ring. #326

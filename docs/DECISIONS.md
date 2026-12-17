@@ -396,7 +396,8 @@ something, and paste the answer back where you were.
     quick answers and acting on selected text (`personaForApp` in `newChatStart`). An app is one
     persona's at most: giving it to another takes it from the first (`updatePersona`). The chat's
     persona button shows it, so None or another is one pick away; open chats aren't changed. The
-    came-from chip (10.1) has a persona menu too ("Always Reviewer" for new chats from that app).
+    came-from chip (10.1) has a persona menu too ("Always Reviewer" for new chats from that app),
+    inside the pill with its ×.
     Which app it is goes to the UI whenever the window opens, even with the chip set to Never,
     which only stops the chip and reading the app's tab or files.
 - **Memory across chats** (6.4): short facts kept in Settings → Memory and sent with every chat.
@@ -977,6 +978,16 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     area, since that would swallow the double-click that renames the chat, so it moves the window
     itself once the pointer has gone a few points (`useTitleDrag`): main follows the cursor from
     where it was then. Before, dragging from the title did nothing.
+  - **With the sidebar showing, the header is over the chat only** (Liam): the sidebar runs the
+    window's full height, its All chats and New in a top row in line with the header, and the
+    header beside it has ‹ ›, the chat's title, Folder, Temporary and the buttons. Across the
+    whole width, the title and chips sat above All chats and New and read as the chat list's, and
+    ‹ › went over the sidebar when they step through chats, as Safari's and Finder's go over what
+    they change. The small window, or ⌘\ hiding the sidebar, keeps the one bar.
+  - **Scrollbars show while something scrolls** and go a second after, as macOS's do: the
+    sidebar's sat beside its edge like a second line. Increase Contrast keeps them. The scrolling
+    element is marked `data-scrolling` (`lib/scrollbars.ts`), since Chromium doesn't repaint a
+    custom scrollbar when `:hover` changes.
   - Esc, or clicking into another app, hides it and hands focus back to the app you were in.
     Hiding hands focus back only when the window had it (`ChatWindow.hide`), so a pinned window
     that hides while you work in another app, like an answer fading, leaves you where you are.

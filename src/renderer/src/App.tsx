@@ -66,11 +66,12 @@ function EmptyChat() {
       <Mascot className="mb-3 w-12" />
       <p className="font-medium text-foreground">What can I help with?</p>
       {temporary && (
-        <p className="mb-1 text-xs text-brand">
+        <p className="mb-1 max-w-[60ch] text-xs text-brand">
           A temporary chat: kept in memory only, never saved or searched, and gone once you leave it.
         </p>
       )}
-      <p className="text-xs">
+      {/* Two short lines, not one across the expanded window. */}
+      <p className="max-w-[60ch] text-xs text-balance">
         Paste or drop images, PDFs, documents, audio, video and text files, a folder or a link.
         {paletteKeys && ` ${formatShortcut(paletteKeys)} finds old chats.`}
       </p>
@@ -91,13 +92,7 @@ function ChatView() {
   return (
     <div className="relative flex min-w-0 flex-1 flex-col">
       {findOpen && messages.length > 0 && <FindBar />}
-      {loading ? (
-        <div className="flex-1" />
-      ) : empty ? (
-        <EmptyChat />
-      ) : (
-        <MessageList messages={messages} />
-      )}
+      {loading ? <div className="flex-1" /> : empty ? <EmptyChat /> : <MessageList messages={messages} />}
       {/* In an empty chat the composer lies over the bottom of the window, out of the layout, so
           what it holds (the chip of the app you came from, attachments, a long draft) can't move
           the greeting (Liam: closing the chip pushed it down). With messages it takes its room. */}
@@ -173,22 +168,28 @@ export function App() {
             resizing ? 'opacity-0 duration-[70ms]' : 'duration-[120ms]',
           )}
         >
-          <Header />
+          {/* The sidebar runs the window's full height with a top row of its own, and the header
+              is over the chat only (Liam): its title, Folder and Temporary read as the chat's. */}
           <div className="flex min-h-0 flex-1">
             {expanded && !sidebarHidden && !welcoming && view === 'chat' && <Sidebar />}
-            {view === 'settings' ? (
-              <SettingsView />
-            ) : view === 'inspector' ? (
-              <InspectorView />
-            ) : view === 'usage' ? (
-              <UsageView />
-            ) : view === 'tool-log' ? (
-              <ToolLogView />
-            ) : welcoming ? (
-              <Welcome />
-            ) : (
-              <ChatView />
-            )}
+            <div className="flex min-w-0 flex-1 flex-col">
+              <Header />
+              <div className="flex min-h-0 flex-1">
+                {view === 'settings' ? (
+                  <SettingsView />
+                ) : view === 'inspector' ? (
+                  <InspectorView />
+                ) : view === 'usage' ? (
+                  <UsageView />
+                ) : view === 'tool-log' ? (
+                  <ToolLogView />
+                ) : welcoming ? (
+                  <Welcome />
+                ) : (
+                  <ChatView />
+                )}
+              </div>
+            </div>
           </div>
         </div>
       </div>

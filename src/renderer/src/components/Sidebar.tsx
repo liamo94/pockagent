@@ -163,8 +163,6 @@ function ChatRow({
   // ⋯'s menu is open: Archive's tooltip gives way to it, and doesn't come back as it closes.
   const [menuOpen, setMenuOpen] = useState(false)
   const [tipOpen, setTipOpen] = useState(false)
-  // Opened with the mouse, the menu doesn't hand focus back to ⋯ as it closes, so no ring is left.
-  const byPointer = useRef(false)
   const row = useRef<HTMLDivElement>(null)
   const rowId = `chat-row-${chat.id}`
   // The open chat is kept in view, so one opened from ⌘K or ⌃Tab isn't under the Settings bar.
@@ -275,7 +273,10 @@ function ChatRow({
         {/* How long its reply has run (12.19), beside the spinner. */}
         {busy && status.since !== undefined && <RunningTime since={status.since} className={cn('ml-1.5', makesWay)} />}
         {showsTime && (
-          <span id={`${rowId}-time`} className={cn('ml-2 shrink-0 text-2xs text-muted-foreground tabular-nums', makesWay)}>
+          <span
+            id={`${rowId}-time`}
+            className={cn('ml-2 shrink-0 text-2xs text-muted-foreground tabular-nums', makesWay)}
+          >
             <span aria-hidden>{shortAgo(chat.lastActiveAt, now)}</span>
             <span className="sr-only">{timeAgo(chat.lastActiveAt, now)}</span>
           </span>
@@ -326,8 +327,6 @@ function ChatRow({
                 aria-label={`Options for “${chat.title}”`}
                 title="Chat options"
                 onClick={(e) => e.stopPropagation()}
-                onPointerDown={() => (byPointer.current = true)}
-                onKeyDown={() => (byPointer.current = false)}
                 className={ROW_BUTTON}
               >
                 <MoreHorizontalIcon className="size-3.5" />
@@ -338,10 +337,7 @@ function ChatRow({
               onClick={(e) => e.stopPropagation()}
               // The menu gives focus back to ⋯ as it closes, which would leave the rename box unfocused.
               onCloseAutoFocus={(e) => {
-                if (rename.draft === null) {
-                  if (byPointer.current) e.preventDefault()
-                  return
-                }
+                if (rename.draft === null) return
                 e.preventDefault()
                 renameInput.current?.select()
               }}
@@ -424,7 +420,10 @@ function ChatRow({
       ) : (
         !compact &&
         (showsModel || tags.length > 0 || folder) && (
-          <div id={`${rowId}-more`} className="flex min-w-0 items-center gap-2 overflow-hidden text-2xs text-muted-foreground">
+          <div
+            id={`${rowId}-more`}
+            className="flex min-w-0 items-center gap-2 overflow-hidden text-2xs text-muted-foreground"
+          >
             {showsModel && (
               <span className="flex shrink-0 items-center gap-1">
                 <ProviderLogo logo={logo} className="size-3" />
@@ -448,7 +447,6 @@ function ChatRow({
  */
 const ROW_BUTTON =
   '-my-1 flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-pressed hover:text-foreground'
-
 
 /**
  * The chat list shown when the window is expanded. Archived chats fold away at the bottom. It can
@@ -589,12 +587,13 @@ export function Sidebar() {
 
   return (
     <aside className="flex w-64 shrink-0 flex-col border-r bg-sidebar">
-      <div className="flex flex-col gap-1.5 p-2">
-        <div className="flex items-center gap-1">
-          <FilterChip filter={filter} />
-          <div className="flex-1" />
-          <NewChatButton filter={filter} />
-        </div>
+      {/* In line with the header beside it, and like it drags the window. */}
+      <div className="drag-region flex h-11 shrink-0 items-center gap-1 px-2">
+        <FilterChip filter={filter} />
+        <div className="flex-1" />
+        <NewChatButton filter={filter} />
+      </div>
+      <div className="flex flex-col gap-1.5 px-2 pb-2">
         {/* A filled box with no edge until it has the keyboard (Liam's list); Increase Contrast
             gives it one. `/` waits in it, and × clears what's typed. */}
         <div className="group/search flex items-center gap-1.5 rounded-lg border border-transparent bg-foreground/6 px-2 focus-within:border-foreground/60 contrast-more:border-input">
