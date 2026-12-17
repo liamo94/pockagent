@@ -294,10 +294,11 @@
   & td {
     @apply px-2.5 py-1.5 align-top;
     /* Each column at least as wide as its longest cell, up to a limit (rehypeTableColumns), plus
-       padding; past that, words and URLs break wherever they need to. */
+       padding. Words stay whole, so a column never narrows inside one ("document s"): a table
+       too wide for its words scrolls sideways instead; only a word longer than a line breaks. */
     min-width: calc(var(--min-ch, 6) * 1ch + 1.25rem);
     max-width: calc(40ch + 1.25rem);
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
   /* A link in a cell is cut with … rather than broken mid-word; hovering it shows where it goes. */
   & td a {
