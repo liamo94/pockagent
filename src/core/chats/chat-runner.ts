@@ -3,6 +3,7 @@ import { seesImages } from '@shared/capabilities'
 import { needsYou, type ChatStatus } from '@shared/chat-status'
 import { documentFormat, documentType, type DocumentFormat } from '@shared/documents'
 import { folderName, shortPath } from '@shared/folders'
+import { answersKept } from '@shared/questions'
 import {
   finishedTools,
   keptOfFailed,
@@ -1022,14 +1023,21 @@ export class ChatRunner {
 
   /**
    * The chat's own worktree, making it if it's wanted and not made yet. One that can't be made (the
-   * folder left git, say) leaves the chat working in the folder, its switch off.
+   * folder left git, say) fails the reply, saying why: working in the folder instead would change
+   * the files you asked it to keep apart from.
    */
   private async worktreeOf(chat: Chat): Promise<ChatWorktree | null> {
     if (!chat.worktree) return null
     if (chat.worktree !== 'new') return chat.worktree
-    const made = await this.deps.worktrees?.create(chat.folder!, chat.id).catch(() => null)
-    await this.deps.store.updateChat(chat.id, { worktree: made ?? null }).catch(() => {})
-    return made ?? null
+    if (!this.deps.worktrees) throw new Error('This chat’s own worktree can’t be made here.')
+    const made = await this.deps.worktrees.create(chat.folder!, chat.id).catch((error: Error) => {
+      throw new Error(
+        `Couldn’t make this chat’s own worktree: ${error.message.replace(/\.?$/, '.')} Turn off Its own worktree in the mode menu to work in the folder.`,
+        { cause: error },
+      )
+    })
+    await this.deps.store.updateChat(chat.id, { worktree: made })
+    return made
   }
 
   /**
@@ -1094,9 +1102,10 @@ export class ChatRunner {
       if (toolName === 'ExitPlanMode' && chat.harnessMode === 'plan') {
         void this.deps.store.updateChat(chat.id, { harnessMode: null }).catch(() => {})
       }
-      // Codex's question has no item of its own to finish it: your answers are its result.
+      // Codex's question has no item of its own to finish it: your answers are its result, a
+      // secret one kept as dots.
       if (answer.answers && toolName === 'request_user_input') {
-        onEvent({ type: 'tool-state', toolCallId, state: 'done', output: answer.answers })
+        onEvent({ type: 'tool-state', toolCallId, state: 'done', output: answersKept(toolName, input, answer.answers) })
       }
       return { allow: true, ...(answer.answers && { answers: answer.answers }) }
     }

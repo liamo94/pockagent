@@ -95,15 +95,26 @@ below. Concept page for each: harnesses.
 - **The rest of a chat's worktree** (from its own worktree). `!` commands, the `@` menu and Link
   code still read the folder, not the worktree; a new chat can't ask for one before its first
   message; erasing a chat leaves its worktree. Point them at the worktree, offer it on the new
-  chat's chip, and remove a clean one when its chat is erased (asking when it has changes).
+  chat's chip, and remove a clean one when its chat is erased (asking when it has changes). From
+  its review: a fork of a chat in its own worktree works in the folder, where none of the changes
+  its replies describe are (give the fork its own worktree from the same branch's commit); and
+  Undo on a reply made in a worktree that's since been removed fails (say so on the row, or
+  leave Undo off once its worktree is gone).
 - **Undo after a commit** (from Commit on the Changed row). Undo puts the files back in the working
   tree, but a reply already committed keeps its commit, so the undo shows as a new change. Offer a
   revert commit instead once its files are committed, and say so.
-- **Claude Code's commands after a new session** (from its own / commands). A `/command` runs only
-  as the start of what Claude Code is sent: a first message or one carrying on its session. Starting
-  a new session from an edited chat sends the chat as a transcript, and the command inside it is
-  just text. Send the command as the transcript's last message instead. Codex's commands aren't
-  offered at all: its app-server has no list of them.
+- **Codex's / commands** (from Claude Code's own / commands). Codex's aren't offered: its
+  app-server has no list of them. Watch for one.
+- **Push to the base branch asks first** (from the review). In a chat working in the folder on
+  `main`, Push is one click that pushes `main` to its remote, where a mistake is the hardest to take
+  back. Ask on the button (Push to main?) or leave Push off there, offering its own worktree.
+- **The question card's keys** (from the review). Its options are radio buttons and check boxes
+  for a screen reader, but ↑ and ↓ don't move between them as they do in a radio group: each is
+  its own Tab stop. Move with the arrows, one Tab stop per question.
+- **Full access for Codex's own rules** (from the review). Claude Code still asks in Full access
+  when one of your ask rules or its safety checks says so. Codex gets `approvalPolicy: never`, so
+  its own rules that would ask (`prompt` in its exec policy) can't: check what it does with them
+  and, if it runs them, say so in the mode's line.
 
 ## Ongoing: accessibility
 

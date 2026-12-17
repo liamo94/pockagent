@@ -19,17 +19,28 @@ export async function repoState(root: string, files: string[] = []): Promise<Rep
     : ''
   const base = head ? head.slice(remote!.length + 1) : 'main'
   const upstream = await git(root, ['rev-list', '--count', '@{upstream}..HEAD']).catch(() => null)
-  const status = files.length ? await git(root, ['status', '--porcelain', '--', ...files]).catch(() => '') : ''
+  // `-z`, so a path with a space or an accent comes as it is, not quoted.
+  const status = files.length ? await git(root, ['status', '--porcelain', '-z', '--', ...files]).catch(() => '') : ''
   return {
     branch,
     base,
     remote,
     ahead: upstream === null ? null : Number(upstream.trim()),
-    uncommitted: status
-      .split('\n')
-      .filter(Boolean)
-      .map((line) => line.slice(3).replace(/^.* -> /, '')),
+    uncommitted: uncommittedOf(status),
   }
+}
+
+/** The paths in `git status --porcelain -z`: a rename's new one, its old one after it skipped. */
+function uncommittedOf(status: string): string[] {
+  const entries = status.split('\0')
+  const paths: string[] = []
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i]!
+    if (!entry) continue
+    paths.push(entry.slice(3))
+    if (entry[0] === 'R' || entry[0] === 'C') i++
+  }
+  return paths
 }
 
 /**

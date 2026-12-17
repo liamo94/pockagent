@@ -697,6 +697,16 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 Follow-ups from code reviews. They're small, and would get lost otherwise.
 
+- **Push to the base branch asks first** (from the review of working in a folder). Push on the
+  Changed row pushes `main` itself with one click when the chat works on it.
+- **A fork keeps its chat's worktree** (same review). A fork of a chat in its own worktree works in
+  the folder, where the changes its replies describe aren't.
+- **Undo after its worktree is gone** (same review). A reply made in a worktree since removed can't
+  be undone; the row should say so.
+- **The question card's arrow keys** (same review). Its options are a radio group without ↑ and ↓.
+- **Codex's own rules in Full access** (same review). Check what `approvalPolicy: never` does with
+  a rule of Codex's that would ask.
+
 - **Outside text from earlier replies** (from Review 1 of Phase 9). A page fetched or searched in
   one reply is still in the chat for the next, which can call a tool you allowed in the chat
   without asking. Decide whether that should ask again (`remember` does, since Review 4 of Phase 9).

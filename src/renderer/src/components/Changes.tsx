@@ -171,14 +171,21 @@ function GitPanel({ chatId, messageId }: { chatId: string; messageId: string }) 
   const [writing, setWriting] = useState(true)
   const [doing, setDoing] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
-  const refresh = (): Promise<void> => api.changes.repo(chatId, messageId).then(setRepo)
+  const refresh = (): Promise<RepoState | null> =>
+    api.changes.repo(chatId, messageId).then((state) => {
+      setRepo(state)
+      return state
+    })
   useEffect(() => {
-    void refresh()
-    api.changes
-      .commitMessage(chatId, messageId)
-      .then((text) => setMessage((now) => now || text))
-      .catch(() => {})
-      .finally(() => setWriting(false))
+    // A message is written only when there's something to commit: it costs a small model's call.
+    void refresh().then((state) => {
+      if (!state?.uncommitted.length) return setWriting(false)
+      api.changes
+        .commitMessage(chatId, messageId)
+        .then((text) => setMessage((now) => now || text))
+        .catch(() => {})
+        .finally(() => setWriting(false))
+    })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chatId, messageId])
   const step = (label: string, run: () => Promise<string>): void => {

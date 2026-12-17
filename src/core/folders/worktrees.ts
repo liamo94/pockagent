@@ -23,7 +23,8 @@ export class Worktrees {
 
   /**
    * Makes a worktree for `chatId` from the repo's current commit (HEAD), on a new branch named for
-   * the chat (`pockagent/<id>`). Where `folder` is below the repo's top, the chat works in the same
+   * the chat (`pockagent/<id>`). A chat that had one before, removed, gets its branch back, with
+   * what it committed there. Where `folder` is below the repo's top, the chat works in the same
    * folder inside the worktree.
    */
   async create(folder: string, chatId: string): Promise<ChatWorktree> {
@@ -33,7 +34,11 @@ export class Worktrees {
     const branch = `pockagent/${id}`
     const top = join(this.dir, `${basename(root)}-${id}`)
     await mkdir(this.dir, { recursive: true })
-    await git(root, ['worktree', 'add', '-b', branch, top, 'HEAD'])
+    const had = await git(root, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`]).then(
+      () => true,
+      () => false,
+    )
+    await git(root, ['worktree', 'add', ...(had ? [top, branch] : ['-b', branch, top, 'HEAD'])])
     const inside = folder.slice(root.length)
     return { path: join(top, inside), top, branch, repo: root }
   }

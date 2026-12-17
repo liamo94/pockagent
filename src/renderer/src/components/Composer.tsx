@@ -52,7 +52,8 @@ import { pdfPageLimit, pdfsGoing } from '@shared/pdf'
 import { pluginCommands, slashItems, slashQuery, type SlashCommand, type SlashItem } from '@shared/slash-commands'
 import { searchOver } from '@shared/retrieval'
 import { composerCount, estimateDraft } from '@shared/token-estimate'
-import type { ChatLink, HarnessCommand, PdfInfo } from '@shared/types'
+import type { ChatLink, HarnessCommand, PdfInfo, ToolAnswer, ToolPart } from '@shared/types'
+import { questionsOf } from '@shared/questions'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -191,6 +192,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const queueMessage = useStore((s) => s.queueMessage)
   const steer = useStore((s) => s.steer)
   const betweenSteps = useBetweenSteps(chatId)
+  const waitingCard = useWaitingCard(chatId)
   const replacing = useReplacing(chatId) && !busy
   const stopHint = useShortcutHint('stop-reply')
   /** Where ↑ and ↓ are in what you've sent (shared/message-history.ts). */
@@ -593,6 +595,17 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       revokeUrls(pending)
       updateDraft(chatId, () => ({ text: '', attachments: [] }))
       return
+    }
+    // A harness waiting on its question or plan card takes what you write as your answer: it reads
+    // nothing else until then. One question gets it as your own answer; a plan, as what to change.
+    if (busy && chatId && waitingCard && pending.length === 0) {
+      const questions = questionsOf(waitingCard.toolName, waitingCard.input)
+      const answer: ToolAnswer =
+        questions?.length === 1 ? { answers: { [questions[0]!.id]: [message] } } : { deny: true, reason: message }
+      if (await api.tools.answer(chatId, waitingCard.toolCallId, answer)) {
+        updateDraft(chatId, () => ({ text: '', attachments: [] }))
+        return
+      }
     }
     // While the reply is between tool steps, it goes in before the next one (9.5); files wait.
     if (busy && chatId && betweenSteps && pending.length === 0 && (await steer(chatId, message))) {
@@ -999,9 +1012,13 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
               dragging
                 ? 'Drop to attach'
                 : busy
-                  ? betweenSteps
-                    ? 'Add to its next step…'
-                    : 'Queue a message…'
+                  ? waitingCard
+                    ? waitingCard.toolName === 'ExitPlanMode'
+                      ? 'Or say what to change in its plan…'
+                      : 'Or write your answer…'
+                    : betweenSteps
+                      ? 'Add to its next step…'
+                      : 'Queue a message…'
                   : 'Ask anything…'
             }
             onChange={(e) => typed(e.target.value, e.target.selectionStart)}
@@ -1335,6 +1352,23 @@ function useHarnessCommands(folder: string | null, asked: boolean): HarnessComma
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked, key])
   return key && list?.key === key ? list.commands : []
+}
+
+/**
+ * A harness's question or plan waiting on its card in the reply, which what you send answers.
+ */
+function useWaitingCard(chatId: string | null): ToolPart | null {
+  return useStore((s) => {
+    const last = chatId ? s.messages[chatId]?.at(-1) : undefined
+    if (last?.role !== 'assistant' || last.status !== 'streaming') return null
+    const waiting = last.parts.find(
+      (p): p is ToolPart =>
+        p.type === 'tool' &&
+        p.state === 'awaiting-approval' &&
+        (!!questionsOf(p.toolName, p.input) || (!!p.harness && p.toolName === 'ExitPlanMode')),
+    )
+    return waiting ?? null
+  })
 }
 
 function useBetweenSteps(chatId: string | null): boolean {

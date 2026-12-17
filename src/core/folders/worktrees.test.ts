@@ -60,6 +60,18 @@ describe('a chat’s own worktree', () => {
     )
   })
 
+  it('gives a chat its branch back when it has one again, with what it committed there', async () => {
+    const root = repo()
+    const worktrees = store()
+    const first = await worktrees.create(root, 'abcdef12-3456')
+    writeFileSync(join(first.path, 'app', 'a.txt'), 'two')
+    execFileSync('git', ['commit', '-qam', 'Second'], { cwd: first.path })
+    await worktrees.remove(first)
+    const again = await worktrees.create(root, 'abcdef12-3456')
+    expect(again.branch).toBe('pockagent/abcdef12')
+    expect(readFileSync(join(again.path, 'app', 'a.txt'), 'utf8')).toBe('two')
+  })
+
   it('says a folder outside git can’t have one', () => {
     const dir = realpathSync(mkdtempSync(join(tmpdir(), 'worktrees-plain-')))
     made.push(dir)

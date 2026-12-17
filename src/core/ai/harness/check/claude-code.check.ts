@@ -230,7 +230,7 @@ describe.skipIf(!path)('Claude Code', () => {
     expect(early).toContain('nothing changes until the user agrees to your plan')
   })
 
-  it('asks nothing in Full access but what only you can answer', async () => {
+  it('asks nothing in Full access but what only you can answer, its safety checks and your ask rules', async () => {
     const work = scratch('claude-full')
     await serve([
       anthropicToolCall('toolu_run', 'Bash', { command: 'touch ran.txt', description: 'Make a file' }),
@@ -238,20 +238,28 @@ describe.skipIf(!path)('Claude Code', () => {
         file_path: join(work, '.claude', 'settings.local.json'),
         content: '{}',
       }),
+      anthropicToolCall('toolu_rule', 'Bash', { command: 'touch asked.txt', description: 'Make another' }),
       anthropicText('Done.'),
     ])
-    const harness = { ...workIn(work, []), mode: 'full' as const }
-    const result = streamText({
-      model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
-      system: 'You are the harness check.',
-      prompt: 'Make files.',
-    })
-    expect(await result.text).toBe('Done.')
-    expect(harness.asked.map((call) => [call.toolName, call.allowed])).toEqual([
-      ['Bash', 'full'],
-      ['Write', 'full'],
-    ])
-    expect(existsSync(join(work, 'ran.txt'))).toBe(true)
+    writeFileSync(join(folder, 'settings.json'), JSON.stringify({ permissions: { ask: ['Bash(touch asked.txt)'] } }))
+    try {
+      const harness = { ...workIn(work, [true, true, true]), mode: 'full' as const }
+      const result = streamText({
+        model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
+        system: 'You are the harness check.',
+        prompt: 'Make files.',
+      })
+      expect(await result.text).toBe('Done.')
+      expect(harness.asked.map((call) => [call.toolName, call.allowed])).toEqual([
+        ['Bash', 'full'],
+        // Its own settings, which would outlast the chat: a safety check.
+        ['Write', undefined],
+        ['Bash', undefined],
+      ])
+      expect(existsSync(join(work, 'ran.txt'))).toBe(true)
+    } finally {
+      rmSync(join(folder, 'settings.json'))
+    }
   })
 
   it('lists its own / commands, and runs one sent as typed', async () => {

@@ -52,6 +52,16 @@ describe('committing and pushing a reply’s changes', () => {
     expect(await repoState(dir)).toMatchObject({ branch: 'main', remote: 'origin', ahead: 1 })
   })
 
+  it('commits a file whose name has a space, in a new folder', async () => {
+    const dir = repo()
+    execFileSync('mkdir', ['-p', join(dir, 'docs', 'new')])
+    writeFileSync(join(dir, 'docs', 'new', 'my notes.md'), 'hi')
+    const files = ['docs/new/my notes.md']
+    expect((await repoState(dir, files)).uncommitted).toEqual(files)
+    await commitFiles(dir, (await repoState(dir, files)).uncommitted, 'Notes')
+    expect(git(dir, 'status', '--porcelain').trim()).toBe('')
+  })
+
   it('pushes a new branch, setting its upstream', async () => {
     const dir = repo()
     git(dir, 'switch', '-q', '-c', 'pockagent/abc')
