@@ -239,6 +239,8 @@ code (closing fences, ↩ and Tab inside a code block).
 - **A folder for a new chat** (shipped, Liam's list). A "Folder" chip in a new chat's header links
   one, and the model is told its name, where it is and its files near the top, so it knows what
   the chat is about.
+- **From 8 to 9** (Liam's list). The chat, ⌘K and toasts are at 8 on every criterion after four
+  blind rounds; what the fourth said stands between them and 9 is on ROADMAP.
 - **Web search's globe only when it's off** (shipped, Liam's list). The composer shows a
   struck-through globe in a chat where you turned search off (⌘K), and clicking it turns it back
   on; with search on, as it is by default, there's no globe.
