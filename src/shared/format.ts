@@ -44,6 +44,20 @@ export function timeAgo(time: number, now = Date.now()): string {
   return new Date(time).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 }
 
+/** "now", "5m", "3h", "2d", "3w", "4mo", "2y": how long ago, short enough for the end of a sidebar row. */
+export function shortAgo(time: number, now = Date.now()): string {
+  const minutes = Math.floor((now - time) / 60_000)
+  if (minutes < 1) return 'now'
+  if (minutes < 60) return `${minutes}m`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours}h`
+  const days = Math.floor(hours / 24)
+  if (days < 7) return `${days}d`
+  if (days < 30) return `${Math.floor(days / 7)}w`
+  if (days < 365) return `${Math.max(1, Math.floor(days / 30.44))}mo`
+  return `${Math.floor(days / 365)}y`
+}
+
 const startOfDay = (time: number): number => new Date(time).setHours(0, 0, 0, 0)
 
 /** "Today", "Yesterday", "Previous 7 days", "Previous 30 days", then the month ("October 2025" in other years). */

@@ -85,7 +85,12 @@ export class ChatWindow {
   private opens: () => WindowOpens = () => 'cursor'
   private trayBounds: () => Rectangle | null = () => null
   /** Clicking away hides the window, unless the click starts a drag (Liam's list). */
-  private clickAway = new ClickAway({ hide: () => this.hide(false), dragEnded: () => this.dragEnded() })
+  private clickAway = new ClickAway({
+    hide: () => this.hide(false, { clickedAway: true }),
+    dragEnded: () => this.dragEnded(),
+  })
+  /** It hid because you clicked away: only then does a drag bring it back, not after Esc or ⌘W. */
+  private clickedAway = false
   /** Stops the helper watching the mouse and drags, which runs while pockagent does. */
   private dragWatch = new AbortController()
   /** What clicking away does to the small and the expanded window (Settings → Appearance). */
@@ -309,6 +314,8 @@ export class ChatWindow {
   private dragStarted(): void {
     if (this.focused || this.quitting) return
     if (this.clickAway.dragged()) return
+    // Put away (Esc, ⌘W, the shortcut, ×) or never opened, it stays away.
+    if (!this.win.isVisible() && !this.clickedAway) return
     if (this.win.isVisible()) {
       this.float()
       this.win.moveTop()
@@ -334,7 +341,7 @@ export class ChatWindow {
       this.win.focus()
     } else {
       const choice = this.clickAwayChoice()
-      if (choice === 'hide') this.hide(false)
+      if (choice === 'hide') this.hide(false, { clickedAway: true })
       else if (choice === 'behind') this.goBehind()
     }
   }
@@ -416,9 +423,10 @@ export class ChatWindow {
    * would otherwise bring the app before pockagent in front of the one you're in.
    *
    * It fades out first, as the UI shrinks its content a little (12.12), unless something waits
-   * for it to go (`now`): pasting back, or the screenshot picker.
+   * for it to go (`now`): pasting back, or the screenshot picker. `clickedAway`: clicking another
+   * app hid it, so a drag may bring it back.
    */
-  hide(returnFocus: boolean, { now = false } = {}): void {
+  hide(returnFocus: boolean, { now = false, clickedAway = false } = {}): void {
     if (!this.win.isVisible()) return
     if (this.hiding) {
       if (now) this.hiding()
@@ -434,6 +442,7 @@ export class ChatWindow {
         this.state.setWindowPlace(this.mode, this.screens(), [x, y])
       }
       this.win.hide()
+      this.clickedAway = clickedAway
       this.clickAway.reset()
       this.float()
       // Opaque again while hidden, in case anything shows it other than reveal.
@@ -570,8 +579,13 @@ export class ChatWindow {
     this.win.setPosition(window.x + now.x - cursor.x, window.y + now.y - cursor.y)
   }
 
+  /**
+   * The shortcut and the menu bar icon: in view, it hides, with the keyboard or not (Liam: staying
+   * on top after a click away, it's in view, and pressing again should put it away). Hidden, or
+   * behind other windows after a click away, it comes forward.
+   */
   toggle(anchor?: Anchor): void {
-    if (this.isVisible() && this.win.isFocused()) this.hide(true)
+    if (this.isVisible() && !this.behind) this.hide(true)
     else this.show(anchor)
   }
 

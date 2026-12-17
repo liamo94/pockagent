@@ -2,7 +2,7 @@ import { formatTokens } from '@shared/format'
 import { modelName, sameModel } from '@shared/model-ref'
 import type { ModelLimits, ProviderInfo } from '@shared/types'
 
-export { formatTokens, groupByDate, timeAgo } from '@shared/format'
+export { formatTokens, groupByDate, shortAgo, timeAgo } from '@shared/format'
 export { modelName, sameModel }
 
 const SYMBOLS: Record<string, string> = {

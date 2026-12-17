@@ -105,6 +105,25 @@
   --toast-foreground: var(--foreground);
   --toast-border: rgb(0 0 0 / 0.12);
 }
+/* Tags' colours (Liam's list), picked from each tag's name (shared/tags.ts): a dot beside its name. */
+[data-theme] {
+  --tag-0: #e5484d;
+  --tag-1: #0091ff;
+  --tag-2: #30a46c;
+  --tag-3: #e2a336;
+  --tag-4: #8e4ec6;
+  --tag-5: #f76b15;
+  --tag-6: #d6409f;
+}
+[data-theme].dark {
+  --tag-0: #ff6369;
+  --tag-1: #52a9ff;
+  --tag-2: #3dd68c;
+  --tag-3: #ffc53d;
+  --tag-4: #bf7af0;
+  --tag-5: #ff8b3e;
+  --tag-6: #f76ab4;
+}
 [data-theme].dark {
   --toast: var(--pressed);
   --toast-foreground: var(--foreground);

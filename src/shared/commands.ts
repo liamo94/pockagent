@@ -784,6 +784,14 @@ export const COMMANDS = [
     why: noMessages,
     aliases: ['search this chat'],
   },
+  {
+    id: 'search-chats',
+    title: 'Search chats',
+    runsIn: 'window',
+    // ⌥⌘F, as in Notes and Mail; `/` too, in the sidebar, when you aren't typing (Liam's list).
+    shortcut: 'Alt+Command+F',
+    aliases: ['find chats', 'search sidebar'],
+  },
   { id: 'chat-info', title: 'Chat info…', runsIn: 'window', when: (ctx) => !!ctx.chat },
   {
     id: 'edit-system-prompt',

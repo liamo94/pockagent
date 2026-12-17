@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Message, MessagePart } from '@shared/types'
 import { PROMPTS } from '../prompts'
-import { buildContext, fenced, memoryText, pinnedText, projectText } from './build-context'
+import { buildContext, fenced, folderText, memoryText, pinnedText, projectText } from './build-context'
 import { estimateBreakdown } from './estimate-tokens'
 
 let nextId = 0
@@ -347,6 +347,32 @@ describe('buildContext', () => {
       ].join('\n\n'),
     )
     expect(projectText({ name: 'Empty', instructions: ' ', notes: [], files: [] })).toBe('')
+  })
+
+  it('sends the chat’s folder after its project and before your memory (Liam’s list)', async () => {
+    const context = await buildContext({
+      messages: [message('user', [{ type: 'text', text: 'Hi' }])],
+      systemPrompt: '',
+      loadAttachment: async () => null,
+      memory: [{ text: 'I use pnpm.' }],
+      project: { name: 'app', instructions: 'Answer as a maintainer.', notes: [], files: [] },
+      folder: { name: 'app', path: '~/dev/app', tree: 'src/\n  a.ts\nREADME.md\n' },
+    })
+    expect(context.instructions).toBe(
+      [
+        PROMPTS.outsideContent,
+        PROMPTS.project,
+        '<project name="app">\n<instructions>\nAnswer as a maintainer.\n</instructions>\n</project>',
+        PROMPTS.folder,
+        '<folder name="app" path="~/dev/app">\nsrc/\n  a.ts\nREADME.md\n</folder>',
+        PROMPTS.memory,
+        '<memory>\n- I use pnpm.\n</memory>',
+      ].join('\n\n'),
+    )
+    // An empty folder still says what the chat is about.
+    expect(folderText({ name: 'new"app', path: '~/new', tree: '' })).toBe(
+      `${PROMPTS.folder}\n\n<folder name="new&quot;app" path="~/new"></folder>`,
+    )
   })
 
   it('sends your memory after the system prompt and before the chat’s pins', async () => {

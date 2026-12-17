@@ -15,6 +15,13 @@ import type { FileStamp, FolderEntry } from '@shared/folders'
 export const MAX_FOLDER_ENTRIES = 20_000
 /** About 5–10K tokens. Past it, the deepest folders shrink to one line each. */
 export const MAX_TREE_LINES = 1_000
+/**
+ * A linked folder's tree in the system prompt (Liam's list): a few hundred to a couple of thousand
+ * tokens, enough to see the project's shape. It's in every request, so it's kept short.
+ */
+export const OUTLINE_LINES = 100
+/** Listing a linked folder for its outline stops here, so a big one doesn't hold up a reply. */
+const OUTLINE_ENTRIES = 3_000
 
 /** Never listed: git's own data, and Finder's. */
 const SKIPPED = new Set(['.git', '.DS_Store'])
@@ -273,6 +280,21 @@ async function insideFolder(root: string, path: string): Promise<string> {
   })
   if (!real.startsWith(realRoot + sep)) throw new Error(`${path} isn’t in the folder.`)
   return real
+}
+
+/**
+ * A linked folder's files near its top, as the system prompt shows them (folderText): its tree, cut
+ * to OUTLINE_LINES with the deepest folders shrunk first. Null for a folder that's gone or can't be
+ * read.
+ */
+export async function folderOutline(root: string): Promise<string | null> {
+  try {
+    if (!(await stat(root)).isDirectory()) return null
+  } catch {
+    return null
+  }
+  const { entries, truncated } = await walkFolder(root, { maxEntries: OUTLINE_ENTRIES })
+  return folderTree(entries, { truncated, maxLines: OUTLINE_LINES })
 }
 
 /** Reads a file inside `root`, by its path there (`insideFolder`), with when it last changed and its size. */

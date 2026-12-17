@@ -933,15 +933,21 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     paste back put it away whichever it is; the answer view always hides; pinning (now also ⌥⌘P)
     keeps it on top until you unpin it, whatever these say. A first try hid the small window and
     brought it back only for a drag: to Liam it just disappeared when he clicked Finder.
+    - **The shortcut puts away a window in view** (Liam): pressed again, ⌃⌥Space (and the menu
+      bar icon) hides the window whether or not it has the keyboard, since staying on top after a
+      click away it's still in front of you. It only hid a focused window, so the first press
+      after clicking Finder just focused it. Gone behind other windows, it comes forward instead.
     - **A close button** (Liam). When nothing hides the window by itself (its size is set to Stay
       on top or Go behind, or it's pinned), the title bar ends in × (Close, ⌘W), which hides it as
       Esc does. Set to Hide, there's no ×: clicking away closes it.
-    - **A drag brings it back** when it went behind or hid: a drag starting anywhere brings the
-      window back where it was, floating and without the keyboard, to drop on, and a click away
-      that starts a drag keeps it. Dropped on the window, it comes forward with the keyboard;
-      dropped anywhere else or cancelled, it goes back as clicking away says. Files dropped
-      anywhere in the window attach, not only on the composer. This replaces a drop on the menu bar
-      icon, which Liam's list first had.
+    - **A drag brings it back** when it went behind or hid because you clicked away: a drag
+      starting anywhere brings the window back where it was, floating and without the keyboard, to
+      drop on, and a click away that starts a drag keeps it. Dropped on the window, it comes
+      forward with the keyboard; dropped anywhere else or cancelled, it goes back as clicking away
+      says. Files dropped anywhere in the window attach, not only on the composer. This replaces a
+      drop on the menu bar icon, which Liam's list first had. Put away (Esc, ⌘W, the shortcut, ×, paste back) or not yet
+      opened, it stays away: at first any drag brought it back, so every drag out of Finder opened
+      pockagent (Liam, 17 December).
     - **Any drag counts.** The helper's `drag-watch` runs while pockagent does, reading the left
       mouse button and the drag pasteboard's change count (a drag writes to it as it starts, from
       any app) every 100 ms with the button up and every 30 ms with it down. What a drag carries
@@ -1622,8 +1628,21 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     yet: they have nowhere to keep a page's link or a folder's ticked files.
 - **A chat can be linked to one folder, its working folder** (8.1, `core/folders/working-folder.ts`).
   It's where `@` paths, Link code and `!` commands start, the way a terminal's current folder is
-  where relative paths start. **Linking sends the model nothing**: no path, no tree, no files.
-  See [concepts/context.md](concepts/context.md#a-chats-working-folder).
+  where relative paths start. **Linking sent the model nothing** (no path, no tree, no files)
+  until Liam's list, below. See [concepts/context.md](concepts/context.md#a-chats-working-folder).
+  - **The model is told about it** (Liam's list, 17 December 2026, Liam's choice as recommended:
+    "a way to tell the model what folder I optionally want chat to pertain to"): its name, its
+    path from your home folder (`~/dev/mangle`, so your user name stays out) and its files near
+    the top as a tree, at most 100 lines (`folderOutline`, OUTLINE_LINES; the deepest folders
+    shrink to a line first), in one `<folder name="…" path="…">` block in the system prompt after
+    the project (`folderText`, `folder.md`). The line above it says the model can't open the
+    files and should name one for you to add with `@`. A few hundred to a couple of thousand
+    tokens a request, the same each time, so the prompt cache keeps it cheap. Listed at most once
+    a minute per folder (`ChatRunner.folderContext`), as the composer's size bar builds the context
+    as you type. Not for Claude Code working in the folder, which sees it itself, nor a folder
+    that's gone. Name only, or nothing as before, were the other choices.
+  - **A new chat offers it:** a "Folder" chip in its header, beside Temporary, opens Link
+    folder…; once linked it shows the folder's name, as for any chat. Before, only ⌘K found it.
   - **New chats start with none,** rather than the folder of the chat you were in or a default:
     each chat links its own, and Projects (8.6) will cover "every chat in this repo". A new chat
     keeps the folder you link before its first message, like its model.
@@ -1632,6 +1651,21 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     `/opt/x`, or relative to the chat's folder (`apps/item`, `../mangle`), or your home folder
     without one. It has "Choose a folder…" (macOS's dialog) and Unlink. Once linked, ⌘K says
     "Folder: pockagent", and Unlink folder is a command of its own.
+  - **Link folder… is a folder browser** (Liam's list, 17 December 2026, Liam's choices, all as
+    recommended, after T3 Code's): Liam didn't like the page, two lines a folder and most of them
+    T3 Code's worktrees, and a typed path that only offered itself. Now the search holds a path,
+    `~/` for a new chat or the linked folder's parent (so a folder beside it is a key away), and
+    lists the folders in it (`folders.browse`, `listFolders`), picked by what's typed after the
+    last `/` (`browsePath`). ↩ goes into one, ⌘↩ links it, ⌫ at a `/` goes up (`folderAbove`;
+    from `~/` to the folder home is in), and "Link this folder" first links the one you're in.
+    Hidden folders show only once you type a `.`. Recent comes first before you type: five, one
+    line each with the folder above in grey, leaving out any in a hidden folder (`inHiddenFolder`:
+    `~/.t3/worktrees`, `~/.claude`), which the `@` menu and links still use. Without a path,
+    typing searches them, as before. Choose in Finder… stays, and Unlink and the project's rows
+    show before you type. The footer says Open ↩ and Link ⌘↩ on a folder, and in the expanded
+    window the preview lists what's in the highlighted folder, as Finder's next column would.
+    The page waits for its first answers before showing rows, so ↩ starts on the first recent
+    folder rather than on Choose in Finder….
   - **Recent folders** are the folders your chats are linked to, plus the ones Claude Code and
     Codex have worked in: each session file under `~/.claude/projects` and
     `~/.codex/sessions` records its `cwd`, read from its first 64 KB on this Mac only (the newest
@@ -1666,8 +1700,8 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     persona new chats start with. The model picks the account too (8.16). ⌘K's "Project
     settings: mangle" opens the chat's. The header's folder chip shows the project's name.
   - **What it sends:** its instructions and notes, in the system prompt after yours, as one
-    `<project name="…">` block (`projectText` in `core/ai/context/build-context.ts`). Not its
-    folder's path, as linking sends none. The folder's **CLAUDE.md and AGENTS.md** go too only
+    `<project name="…">` block (`projectText` in `core/ai/context/build-context.ts`). Its folder's
+    name, path and tree go on their own, as for any linked folder (Liam's list). The folder's **CLAUDE.md and AGENTS.md** go too only
     with the project's switch on, off by default but on for an agent folder made by itself: they
     were written for coding agents ("run pnpm test"), noise in most chats. They're read again at
     each send, and one that's a copy of the other goes once (`core/folders/projects.ts`).
@@ -1711,8 +1745,8 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     (the chats it holds, so a nested project keeps its own); a folder's are those linked to exactly
     it. Search searches within it ("Search mangle chats"), and × goes back to all.
   - **It lasts until you clear it,** across restarts (state.json `chatFilter`). Opening a chat
-    from elsewhere (⌘K, ⌃Tab) leaves it on. While it shows a project, "New chat in mangle" sits
-    under the search. ⌘1 to ⌘9 still go by the whole list, as a search doesn't change them either.
+    from elsewhere (⌘K, ⌃Tab) leaves it on. While it shows a project, "New chat in mangle" sat
+    under the search; since Liam's list, the sidebar's New starts one there. ⌘1 to ⌘9 still go by the whole list, as a search doesn't change them either.
   - **Rows say where a chat is:** its project's name, else its folder's, small and grey, in the
     sidebar and ⌘K's chat lists. Left off while the sidebar is filtered, where every row would say
     the same.
@@ -1738,6 +1772,65 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     status tracker stamps a busy status with `since` as a chat becomes busy and keeps it through
     summarising, retries and waiting for you (`formatClock` in `shared/format.ts`, `RunningTime`),
     ready for "Longer `!` commands" (Ongoing) to use too.
+- **The empty chat stays put** (Liam's list: closing the app's chip pushed the greeting down). It
+  was centred in the room above the composer, so anything that changed the composer's height (the
+  chip of the app you came from, attachments, a long draft) moved it by half as much. In an empty
+  chat the composer now lies over the bottom of the window, out of the layout (`ChatView`), and
+  the greeting keeps room for one of its usual height (`USUAL_COMPOSER`, about 84 px), so nothing
+  the composer holds can move it; with messages, the composer takes its room as before. A first
+  try moved the greeting by the composer's measured height (`--composer-height`): it still jumped
+  17 px for two frames, as the measurement comes a frame late, and settled 2 px off (Liam: "still
+  happens"); measured frame by frame, the greeting now doesn't move at all.
+- **Every `title` is the app's own tooltip** (Liam's list: "it's unclear what this icon is", the
+  composer's globe). macOS shows a `title` late or not at all in pockagent's floating window, so
+  237 of them across the app (icon buttons, chips, truncated names) said nothing when you
+  pointed. `TitleTips` (App.tsx, both the window and the answer view) shows any `title` as the
+  tooltip the header's buttons use, after the same 500 ms, above what it describes (below near
+  the top), kept inside the window. It takes the attribute off while you point, so the native one
+  can't show too, and puts it back as you leave, click, type or scroll. One place, rather than 237
+  edits; new `title`s get it for free. It isn't shown on keyboard focus, as Radix's are; VoiceOver
+  reads `aria-label`s, as before.
+- **A livelier sidebar** (Liam's list, 17 December 2026, Liam's choices, all as recommended: "left
+  chat list looks a bit boring"):
+  - **Search is a filled box** with no edge until it has the keyboard, then the text colour at 60%
+    (Increase Contrast keeps the usual 3:1 edge). It's 30 px tall; `/` waits at its end, and × in
+    its place clears what's typed. Esc clears the search, and Esc again goes back to the composer
+    rather than hiding the window.
+  - **⌥⌘F searches chats** from anywhere, as in Notes and Mail (`search-chats`): in the small
+    window it expands first, and it shows the sidebar if ⌘\ hid it. **`/` does too** when you
+    aren't typing in a box, as on GitHub. The composer nearly always has the keyboard, and `/`
+    there opens its own menu (slash commands), so `/` alone would seldom reach the search.
+  - **Rows are two lines** (Comfortable, the default): the title and how long ago, "5m", "2d",
+    "3w" (`shortAgo`, one timer moving them all on a minute at a time), then the chat's model with
+    its provider's logo, its tags and its folder. One line left a third of the row empty once the
+    title was short, as Liam saw, and cut long titles short. T3 Code's threads were the model; a
+    third line (model above the title, as T3's project is) fitted a quarter fewer chats. Mockups of
+    the second line also tried the last message (Messages and Mail do), with tags as a dot, and how
+    many messages: Liam picked model, tags and folder, which needs nothing new stored. A search's
+    match takes the second line's place.
+  - **Compact keeps one line** (Settings → Appearance → Density): the first tag and the folder in
+    the time's place, "+1" for more tags (all of them on hover).
+  - **Tags are pills,** each one's name beside a dot in its colour. A tag's colour is picked from
+    its name (`tagColor` in `shared/tags.ts`, `--tag-0` to `--tag-6`), so it's the same everywhere
+    with nothing to choose or store. A dot alone, as in Finder, was tidier, but you'd have to learn
+    which colour is which. A chat's folder is a folder icon and its name.
+  - **No room kept at a row's end:** Archive and ⋯ take the time's place while you point at the
+    row, have the keyboard in it or have its menu open, and no width otherwise (still there for
+    VoiceOver and Tab). The status dot and spinner sit beside the time. Archive says what it does
+    in the app's own tooltip (Liam): its `title` was slow and often didn't show. It waits 800 ms,
+    a little longer than the others' 500, so moving down the list doesn't flash it (Liam).
+  - **Titles in regular weight,** only the open chat's in medium, so it stands out; section
+    headings are semibold.
+  - **New** (Liam), at the end of the filter's row, where there was room: a chat as ⌘N starts
+    one, its tooltip "New chat (⌘N)". While the sidebar shows a project it starts one there, with
+    the project's defaults ("New chat in mangle"), so that line under the search went. The
+    header's New chat stays, for the small window, which has no sidebar.
+  - **No red bar on the open chat** (Liam: "looks a little odd"). On a two-line row with rounded
+    corners it ran down the row's very edge, outside the corners, like a stray outline. Shorter
+    or inset bars sat against the title, and a red dot read as unread; the grey and the medium
+    title are enough, as in T3 Code and Finder. Red is left for unread and Delete.
+  - **The ⋯ menu has icons,** and a line above Delete. Delete has no keys unless you give it some
+    (⌘⌫ from an empty composer deleted chats), so the menu shows them only then.
 - **Clicking an attachment opens the original,** in the composer, on a sent message and in a saved
   prompt (`renderer/src/lib/attachment-actions.ts`).
   - **Files go to Quick Look,** macOS's preview panel, over the window (Electron's `previewFile`):
@@ -2314,11 +2407,15 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     Responses `web_search`, Gemini's grounding with Google Search, OpenRouter's `web_search` (the
     model's own search, else Exa's). No new key. Local models, Claude Code and Apple Intelligence
     have none, and local-only mode turns it off.
-  - **On by default, the model decides** when a question needs it. The composer's Web toggle (a
-    globe beside Thinking, struck through when off, only where the provider has search; an icon so
-    the provider's and model's names keep their room) turns it off or on for a chat (`chats.web_search`,
-    null for the default), and Settings → Tools → Web search sets the default; ⌘K has "Turn web
-    search off for this chat". A new chat's toggle goes with it when it's created.
+  - **On by default, the model decides** when a question needs it. ⌘K's "Turn web search off for
+    this chat" turns it off or on for a chat (`chats.web_search`, null for the default), and
+    Settings → Tools → Web search sets the default. A new chat's choice goes with it when it's
+    created.
+  - **The composer shows a globe only when it's off** for the chat: struck through, beside
+    Thinking, and a click turns search back on (Liam's list). It was there on every chat, where
+    the provider has search, to turn it off; Liam asked whether it was needed at all, as search
+    is on by default and seldom turned off, and it said nothing until you pointed at it. Off by
+    default in Settings, no chat shows it: that was your choice everywhere.
   - **Shown as it happens:** each search is a quiet row, "Searched: otter facts", that opens to the
     results' titles; the pages the provider drew on are listed at the end of the reply as
     "Sources:", one chip per site with how many of its pages ("nodejs.org · 9"), opening its first
@@ -2706,7 +2803,8 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     exists while a chat has it. Names are case-insensitive ("Tax" is "tax", spelled as you first
     wrote it), lose a leading `#`, and stop at 40 characters.
   - **Rows show them** small and grey after the title, where the project name goes ("#tax"), in
-    the sidebar and ⌘K's chat lists, apart from the tag the list is filtered to.
+    the sidebar and ⌘K's chat lists, apart from the tag the list is filtered to. Since Liam's list
+    the sidebar shows the first as a pill in its colour (see "A livelier sidebar").
   - **The sidebar's filter** (8.7) lists your tags after projects and folders, each with its count,
     and shows one thing at a time. The Pinned section, ⌥⌘↑ and ⌥⌘↓ follow it as they do a folder.
     Open chat… and the sidebar's search find chats by a tag's name too, with or without the `#`.
@@ -3837,7 +3935,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   pin it names. Nothing of the chat reaches the disk, and quitting (or a crash) takes it with it.
   - **Starting one:** the "Temporary" switch in a new chat's header, before you send, or ⌘K "New
     temporary chat" (⇧⌘N). The header and the empty chat say it's temporary. ⌘N starts an
-    ordinary chat again.
+    ordinary chat again. Its mark is a ghost (Liam's list; a dashed speech bubble before), in the
+    header's chip and on ⌘K's row.
   - **It ends when you leave it,** one at a time: opening another chat, ⌘N or ⇧⌘N deletes it, and
     the toast's Undo opens it again. Main erases it for good 30 seconds later, once Undo has had
     its time. Quick answers open a chat of their own, so they count as leaving it too.
@@ -4011,8 +4110,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **Switches that are on** are the primary buttons' black in light and white in dark
     (`--switch-on`, with a dark knob in dark). Mangle keeps its teal.
   - **What's selected is grey,** between hovering and pressing, in the text colour: the open chat,
-    ⌘K's row, a menu's highlighted item, chats picked with ⌘-click. The open chat keeps a thin red
-    bar on its left edge, for the brand.
+    ⌘K's row, a menu's highlighted item, chats picked with ⌘-click. The open chat kept a thin red
+    bar on its left edge, for the brand, until the sidebar's rows became two lines (Liam's list).
   - **Edges of 3:1:** fields, outlined buttons and the composer have a border of 45% black in light
     and 40% white in dark (`--input`), 3.3 to 3.8:1 against cards, the page and menus. Cards and
     dividers keep their quiet line. Focused, a field's border is the text colour at 80%, firmer than

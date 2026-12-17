@@ -227,6 +227,25 @@ code (closing fences, ↩ and Tab inside a code block).
 - **How long a reply has run** (shipped, 12.19b). A running chat's row shows the time so far,
   beside the spinner, and so does ⌘K's Running chats.
 - **Each chat keeps its scroll position** (shipped, 12.19b), until pockagent quits.
+- **A livelier sidebar** (shipped, Liam's list). Rows of two lines: the title and how long ago,
+  then the model, tags as pills in their own colour and the folder (one line with Compact). A
+  filled search box, ⌥⌘F or `/` to search chats, the open chat in bold, icons in a row's ⋯ menu,
+  and New at the top, in the shown project when it shows one.
+- **The last message under a chat's title** (Liam's list, an option he saw and passed over). The
+  sidebar's second line could show it, as Messages does, if the chat list carried a preview.
+- **Link folder… browses** (shipped, Liam's list). Folders listed from `~/` or beside the chat's
+  folder: ↩ goes in, ⌘↩ links, ⌫ goes up; five recent folders first, without worktrees; what's
+  inside shows beside it in the expanded window.
+- **A folder for a new chat** (shipped, Liam's list). A "Folder" chip in a new chat's header links
+  one, and the model is told its name, where it is and its files near the top, so it knows what
+  the chat is about.
+- **Web search's globe only when it's off** (shipped, Liam's list). The composer shows a
+  struck-through globe in a chat where you turned search off (⌘K), and clicking it turns it back
+  on; with search on, as it is by default, there's no globe.
+- **Tooltips everywhere** (shipped, Liam's list). Pointing at any icon or chip that explains
+  itself shows it in the app's own tooltip, half a second in; macOS's own rarely showed.
+- **Tag pills in ⌘K** (Liam's list). ⌘K's chat lists still show "#tax" in grey; give them the
+  sidebar's pills.
 - **Replies across sleep** (shipped, 12.26). A reply running when the Mac sleeps stops cleanly and
   carries on by itself when it wakes, rather than failing with a network error.
   _Idea: a streamed reply is one long HTTP response. When the connection drops, the provider
@@ -571,8 +590,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   screen in ⌘K ("size 60%"), and ⌃⌘= and ⌃⌘− to grow and shrink it a step at a time.
 - **Clicking away and dragging in** (shipped, Liam's list). The small and the expanded window each
   stay on top, go behind or hide when you click another app (Settings → Appearance); stay on top
-  by default, so you can drag from Finder. Behind or hidden, a drag brings it back. Files drop
-  anywhere in it; ⌥⌘P pins it; when it doesn't hide by itself, × in the title bar closes it.
+  by default, so you can drag from Finder. Behind, or hidden by clicking away, a drag brings it
+  back; put away with Esc, the shortcut or ×, it stays away. Files drop anywhere in it; ⌥⌘P pins
+  it; when it doesn't hide by itself, × in the title bar closes it.
 - **Toasts as small pills** (shipped, Liam's list). As wide as their words and centred over the
   composer, white in light mode and raised grey in dark, one at a time, with Undo a word in them.
 - **Remember Pin window** (shipped). A pinned window stays pinned after you quit.
