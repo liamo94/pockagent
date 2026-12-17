@@ -397,7 +397,7 @@ something, and paste the answer back where you were.
     persona's at most: giving it to another takes it from the first (`updatePersona`). The chat's
     persona button shows it, so None or another is one pick away; open chats aren't changed. The
     came-from chip (10.1) has a persona menu too ("Always Reviewer" for new chats from that app),
-    inside the pill with its ×.
+    inside the pill with its ×, when it shows: a browser's tab or Finder's files.
     Which app it is goes to the UI whenever the window opens, even with the chip set to Never,
     which only stops the chip and reading the app's tab or files.
 - **Memory across chats** (6.4): short facts kept in Settings → Memory and sent with every chat.
@@ -3431,7 +3431,11 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     with nothing selected offers nothing.
   - **Any other app** as a line telling the model you're in it: an `app` attachment, sent as
     `[The user opened pockagent from Xcode.]`, pockagent's words rather than the app's, so not
-    fenced. Its chip opens to that line.
+    fenced. It has no chip, only ⌘K's "Tell the model you came from Xcode" (`tell-came-from`,
+    `appOnly`), until you send or open the window again. Liam saw little use in a chip naming the
+    app every time: a line with the app's name tells the model little, where a tab or files are
+    the thing you're asking about. A browser whose tab can't be read (a new tab, Firefox, turned
+    down) is the same. Its persona is set on the persona in Settings, as the chip's menu did.
 - **Which app:** `lsappinfo visibleProcessList` lists apps front to back, so the first that isn't
   pockagent (by pid) is the one you came from, whether or not the window has come forward yet. Read
   when the window opens (not back from a screenshot) and sent as its own event, so a busy app never

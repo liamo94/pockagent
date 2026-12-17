@@ -84,6 +84,8 @@ export interface CommandContext {
   pinCount: number
   /** Whether what you copy is kept (10.3). */
   clipboardHistory: boolean
+  /** The app you came from, when all it offers is its name (appOnly), else null. */
+  cameFromApp: string | null
   expanded: boolean
   pinned: boolean
   /** You hid the sidebar of the expanded window. */
@@ -914,6 +916,15 @@ export const COMMANDS = [
   },
   { id: 'attach-page', title: 'Attach page…', runsIn: 'window', aliases: ['url', 'website', 'link'] },
   { id: 'attach-folder', title: 'Attach folder…', runsIn: 'window' },
+  // An app with nothing to attach but its name has no chip, only this (Liam).
+  {
+    id: 'tell-came-from',
+    title: 'Tell the model which app you came from',
+    label: (ctx) => `Tell the model you came from ${ctx.cameFromApp}`,
+    runsIn: 'window',
+    when: (ctx) => ctx.cameFromApp !== null,
+    aliases: ['opened from', 'where from'],
+  },
   // Another chat into this one, as its summary or full text (8.4).
   {
     id: 'link-chat',

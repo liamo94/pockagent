@@ -42,6 +42,7 @@ const base: CommandContext = {
   personas: 0,
   pinCount: 0,
   clipboardHistory: false,
+  cameFromApp: null,
   expanded: false,
   pinned: false,
   sidebarHidden: false,

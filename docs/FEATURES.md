@@ -19,9 +19,9 @@ _Idea_ line says what it is.
 - **Cost by chat** (shipped, 11.5). A Chat table in the usage dashboard, the costliest ten first
   with Show all, each opening its chat, and ⌘K's Costliest chats… for this month. Temporary and
   deleted chats' spending count as a row each, "Temporary chats" and "Deleted chats".
-- **Per-app context** (shipped, 10.1 and 10.2). A chip offers the app you opened pockagent from: a
-  browser's tab, Finder's selection, or the app's name; and a persona can be for apps, so new chats
-  from Xcode start as your code reviewer.
+- **Per-app context** (shipped, 10.1 and 10.2). A chip offers what the app you opened pockagent
+  from has: a browser's tab or Finder's selection. Any other app's name is ⌘K's "Tell the model you
+  came from …". A persona can be for apps, so new chats from Xcode start as your code reviewer.
 - **Safari's private windows** (Ongoing, from 10.1). Offer nothing from one, as for Chrome and Arc.
 - **Projects** (shipped, 8.6). A folder with instructions, pinned notes and defaults for new
   chats, sent to every chat linked to it or a folder inside it; a folder Claude Code or Codex

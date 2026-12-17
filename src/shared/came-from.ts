@@ -33,5 +33,12 @@ export interface CameFrom {
   files?: string[] | 'ask'
 }
 
+/**
+ * The app's name when all it offers is itself: not a browser's tab or Finder's files. Its chip
+ * would only add a line naming it, so it's ⌘K's "Tell the model you came from …" instead (Liam).
+ */
+export const appOnly = (cameFrom: CameFrom | null | undefined): string | null =>
+  cameFrom && cameFrom.tab === undefined && cameFrom.files === undefined ? cameFrom.app.name : null
+
 /** How an app you came from goes to the model: a line in your message, from pockagent, not the app. */
 export const appText = (name: string): string => `[The user opened pockagent from ${name}.]`
