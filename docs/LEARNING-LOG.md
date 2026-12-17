@@ -8,6 +8,25 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-17: an agent's "may I?" carries its reason (Review of working in a folder)
+
+- **Allowing everything isn't one switch.** When Claude Code asks its host about a tool call, it
+  says why: the mode needs a yes, one of your own ask rules matched, or a safety check fired (a
+  write to its own settings, which would change what it may do next time, outside this chat). A
+  host that answers for you, as Full access does, should still pass the last two to you: they're
+  the cases where you, or the harness, said a person must decide.
+- **A question is a tool call that needs a person, not a permission.** Allowing AskUserQuestion as
+  you'd allow a command gives the model "the user did not answer", so no blanket allowance should
+  ever cover it. The same goes for a plan: an allowance that approves a plan nobody read defeats
+  plan mode.
+
+## 2026-12-17: agents in parallel need separate files, not separate models (working in a folder)
+
+- **Two agents, one folder, one mess.** Each reads files the other is half-way through editing, and
+  a test run sees both sets of changes. Nothing about the models conflicts; the shared folder does.
+  A git worktree gives each its own copy of the files on its own branch, sharing one history, so
+  their work meets only when merged, the way two people's would.
+
 ## 2026-12-17: plan mode is a prompt and a permission (working in a folder)
 
 - **Same model, fewer tools, different instructions.** Claude Code's plan mode adds a reminder that

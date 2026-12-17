@@ -303,6 +303,11 @@ export interface Chat extends Timestamps {
    */
   harnessMode: HarnessMode | null
   /**
+   * Its own worktree, where the harness works instead of the folder: made on its next working reply
+   * (`new`), then where it is. Null: it works in the folder itself.
+   */
+  worktree: ChatWorktree | 'new' | null
+  /**
    * Started as a background task (9.14): it ran without opening, and its reply pinged you. Its step
    * limit is higher (50), and the sidebar marks it.
    */
@@ -575,6 +580,27 @@ export interface NeedsHarnessPart {
  */
 export type HarnessMode = 'ask' | 'edits' | 'plan' | 'full'
 
+/**
+ * A chat's own worktree: a checkout of its folder's repo on a branch of its own (`pockagent/<id>`), in
+ * pockagent's data folder.
+ */
+export interface ChatWorktree {
+  /** Where the chat works: its folder, inside the worktree. */
+  path: string
+  /** The worktree's top. */
+  top: string
+  branch: string
+  /** The repo it's a worktree of: the top of the chat's folder's repo. */
+  repo: string
+}
+
+/** One of Claude Code's own `/` commands, for the menu of a chat it works in. */
+export interface HarnessCommand {
+  name: string
+  description: string
+  argumentHint?: string
+}
+
 /** A harness's session for a chat (9.12): its ID, and the last reply it was part of. */
 export interface HarnessSession {
   id: string
@@ -608,6 +634,19 @@ export interface UndoPlan {
   restore: string[]
   yours: string[]
   later: { id: string; files: string[] }[]
+}
+
+/** Where a repo stands, for the Changed row's buttons. */
+export interface RepoState {
+  branch: string | null
+  /** The branch new work usually merges into: the remote's default, else `main`. */
+  base: string
+  /** It has a remote to push to (`origin`, or the first). */
+  remote: string | null
+  /** Commits on this branch the remote doesn't have yet, or null when it isn't pushed at all. */
+  ahead: number | null
+  /** Of the files asked about, those with changes not committed. */
+  uncommitted: string[]
 }
 
 /** One file a turn changed (9.16), by path inside the repo or folder. */
@@ -775,7 +814,17 @@ export interface TokenUsage {
 
 /** What a model call was for, and the chat and reply it belongs to. */
 export interface RequestLabel {
-  kind: 'reply' | 'continue' | 'title' | 'summary' | 'recap' | 'replay' | 'transcription' | 'description' | 'speech'
+  kind:
+    | 'reply'
+    | 'continue'
+    | 'title'
+    | 'summary'
+    | 'recap'
+    | 'replay'
+    | 'transcription'
+    | 'description'
+    | 'speech'
+    | 'commit-message'
   chatId: string
   /** The reply it wrote, for 'reply' and 'continue'; the reply it was sent again for, for 'replay'. */
   messageId?: string

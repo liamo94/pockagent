@@ -107,6 +107,11 @@ const TRANSCRIPT_NOTE =
   'The conversation so far is in the latest message, as <user> and <assistant> turns, oldest first. ' +
   'Continue it naturally and reply to the last <user> turn.'
 
+/** Above the chat so far, when your message is one of Claude Code's `/` commands. */
+const EARLIER_NOTE =
+  'The conversation before the user’s command, as <user> and <assistant> turns, oldest first. The command is ' +
+  'their latest message.'
+
 /**
  * Claude Code takes one new message per run, not a whole conversation. So the chat goes as a
  * transcript inside that message, each turn wrapped in <user> or <assistant>, images included. Each
@@ -140,8 +145,19 @@ export function toWorkInput(
   const system = prompt.flatMap((m) => (m.role === 'system' ? [m.content] : [])).join('\n\n')
   const turns = prompt.filter((m) => m.role === 'user' || m.role === 'assistant')
   const last = turns.at(-1)
+  const blocks = last?.role === 'user' ? toBlocks(last.content) : []
+  // A `/command` runs only as the message's start, so what goes before it goes with the
+  // instructions instead: the note, and, starting a session, the chat so far (as text).
+  const first = blocks[0]
+  if (first?.type === 'text' && first.text.startsWith('/')) {
+    const earlier = resuming ? [] : toClaudeInput(turns.slice(0, -1)).content
+    const chat = earlier.length
+      ? `${EARLIER_NOTE}\n\n${earlier.map((b) => (b.type === 'text' ? b.text : '[an attachment]')).join('\n')}`
+      : ''
+    return { system: [system, chat, note].filter(Boolean).join('\n\n'), content: joinText(blocks) }
+  }
   if ((resuming || turns.length === 1) && last?.role === 'user') {
-    return { system, content: joinText([...(note ? [text(note)] : []), ...toBlocks(last.content)]) }
+    return { system, content: joinText([...(note ? [text(note)] : []), ...blocks]) }
   }
   // A new session reads the chat, with its replies saying what it changed: the note goes above it.
   const transcript = toClaudeInput(prompt)

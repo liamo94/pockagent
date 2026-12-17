@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { streamText } from 'ai'
 import { SignedOut } from '../../models/definition'
-import { claudeCodeModel, findClaude, listModels, OUTLIVES_REPLY, readAccount } from '../claude-code/cli'
+import { claudeCodeModel, findClaude, listCommands, listModels, OUTLIVES_REPLY, readAccount } from '../claude-code/cli'
 import { anthropicText, anthropicToolCall, isMessages } from './anthropic'
 import { fakeServer, type FakeServer, type NoNetwork, type Sent } from './fake-servers'
 import { hostsOf, isolate, scratch, steering, workIn, working } from './setup'
@@ -117,7 +117,8 @@ describe.skipIf(!path)('Claude Code', () => {
       anthropicToolCall('toolu_refused', 'Bash', { command: 'touch refused.txt', description: 'Make another' }),
       anthropicText('Done.'),
     ])
-    const harness = workIn(work, [true, 'Not that one.'])
+    // As in a chat's own worktree, so it's told where it is.
+    const harness = { ...workIn(work, [true, 'Not that one.']), worktreeBranch: 'pockagent/check' }
     const result = streamText({
       model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
       system: 'You are the harness check.',
@@ -137,6 +138,9 @@ describe.skipIf(!path)('Claude Code', () => {
     expect(tools).toContain('Bash')
     // The tools that need the session to outlive the reply aren't offered.
     expect(tools.filter((name) => OUTLIVES_REPLY.includes(name))).toEqual([])
+    expect(JSON.stringify(body(api.sent.filter(isMessages)[0]!).system)).toContain(
+      'own git worktree, on the branch pockagent/check',
+    )
   })
 
   it('asks its questions on pockagent’s card, and hears the answers', async () => {
@@ -230,7 +234,7 @@ describe.skipIf(!path)('Claude Code', () => {
     expect(early).toContain('nothing changes until the user agrees to your plan')
   })
 
-  it('asks nothing in Full access but what only you can answer', async () => {
+  it('asks nothing in Full access but what only you can answer, its safety checks and your ask rules', async () => {
     const work = scratch('claude-full')
     await serve([
       anthropicToolCall('toolu_run', 'Bash', { command: 'touch ran.txt', description: 'Make a file' }),
@@ -238,20 +242,51 @@ describe.skipIf(!path)('Claude Code', () => {
         file_path: join(work, '.claude', 'settings.local.json'),
         content: '{}',
       }),
+      anthropicToolCall('toolu_rule', 'Bash', { command: 'touch asked.txt', description: 'Make another' }),
       anthropicText('Done.'),
     ])
-    const harness = { ...workIn(work, []), mode: 'full' as const }
-    const result = streamText({
-      model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
-      system: 'You are the harness check.',
-      prompt: 'Make files.',
-    })
-    expect(await result.text).toBe('Done.')
-    expect(harness.asked.map((call) => [call.toolName, call.allowed])).toEqual([
-      ['Bash', 'full'],
-      ['Write', 'full'],
-    ])
-    expect(existsSync(join(work, 'ran.txt'))).toBe(true)
+    writeFileSync(join(folder, 'settings.json'), JSON.stringify({ permissions: { ask: ['Bash(touch asked.txt)'] } }))
+    try {
+      const harness = { ...workIn(work, [true, true, true]), mode: 'full' as const }
+      const result = streamText({
+        model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
+        system: 'You are the harness check.',
+        prompt: 'Make files.',
+      })
+      expect(await result.text).toBe('Done.')
+      expect(harness.asked.map((call) => [call.toolName, call.allowed])).toEqual([
+        ['Bash', 'full'],
+        // Its own settings, which would outlast the chat: a safety check.
+        ['Write', undefined],
+        ['Bash', undefined],
+      ])
+      expect(existsSync(join(work, 'ran.txt'))).toBe(true)
+    } finally {
+      rmSync(join(folder, 'settings.json'))
+    }
+  })
+
+  it('lists its own / commands, and runs one sent as typed', async () => {
+    const work = scratch('claude-commands')
+    mkdirSync(join(folder, 'commands'), { recursive: true })
+    writeFileSync(join(folder, 'commands', 'greet.md'), '---\ndescription: Say hello\n---\nSay hello to $ARGUMENTS.')
+    try {
+      const commands = await listCommands({ path: path!, folder }, work)
+      console.log(`Its / commands: ${commands.map((c) => c.name).join(', ')}`)
+      expect(commands.map((c) => c.name)).toEqual(expect.arrayContaining(['greet', 'init', 'code-review']))
+      // Its terminal's own (settings, screen, compacting) aren't offered.
+      expect(commands.map((c) => c.name)).not.toContain('compact')
+      const api = await serve([anthropicText('Hello, Liam.')])
+      const result = streamText({
+        model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), workIn(work, [])),
+        system: 'You are the harness check.',
+        prompt: '/greet Liam',
+      })
+      expect(await result.text).toBe('Hello, Liam.')
+      expect(JSON.stringify(body(api.sent.filter(isMessages).at(-1)!).messages)).toContain('Say hello to Liam.')
+    } finally {
+      rmSync(join(folder, 'commands'), { recursive: true, force: true })
+    }
   })
 
   it('lets edits go as Edits says, but asks about its own settings and commands', async () => {

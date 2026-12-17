@@ -77,13 +77,26 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
   command; one that chains others, or runs one through `env`, `xargs`, `timeout` or a shell, only as
   written) or Deny with a reason, which Claude Code hands its model. After a page or an MCP result
   it asks again, as for outside text (9.19).
+- **Its own / commands.** Claude Code's commands (built-in prompts like `/code-review`, and yours)
+  are prompts it expands before its model sees them. Sent as the start of a message, it runs them;
+  pockagent lists them in the / menu from the SDK (`supportedCommands`). Inside a transcript, a
+  command is just text, since only what starts a message is expanded: so starting a new session,
+  pockagent puts the chat so far with the instructions and sends the command as the message.
 - **A mode for each chat.** The chip by the hammer picks Ask, Edits, Plan or Full access for one
   chat, over Settings' Edits below. Plan is the interesting one: the same model, told it's planning
   and with its write tools refused, so it reads and proposes before anything changes. Claude Code's
   `plan` mode ends with `ExitPlanMode`, a tool call carrying the plan, which pockagent shows as a
   card: Go ahead lets it out of plan mode and it carries on in the same reply. Codex plans in a
   read-only sandbox. Full access lets everything go, as Claude Code's `bypassPermissions` and
-  Codex's full access do.
+  Codex's full access do, but what Claude Code says a person must decide: when it asks, it says
+  why (`decisionReasonType`), and an ask rule of yours or one of its safety checks (a write to its
+  own settings) still gets a card.
+- **A worktree of its own.** Turned on in the mode menu, the chat works in a second checkout of its
+  folder's repo, on its own branch (`git worktree`), so it can't trip over another chat working in
+  the same folder, or your own edits there. The harness neither knows nor cares: its folder is the
+  worktree. pockagent tells it so in its instructions, with the branch, since it can't turn the
+  worktree off itself. Its trust follows the folder it came from, and a fork of the chat gets a
+  worktree of its own with the same files.
 - **Permission modes, and edits that don't ask** (Liam's list). Claude Code has modes for how much
   it asks: `default` asks before an edit or a command, `acceptEdits` lets edits in the working
   folder go, `plan` only plans, `bypassPermissions` asks nothing, and `auto` has a second model judge
@@ -134,7 +147,8 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
   `canUseTool`, and the host has to put your answers into the call's input (`answers`), or Claude
   Code tells its model "The user did not answer the questions", which is what a plain Allow did
   before. pockagent shows a question card instead of Allow and Deny (`shared/questions.ts` reads
-  both shapes), and its plan in plan mode (`ExitPlanMode`) shows as the plan, with Go ahead.
+  both shapes), and its plan in plan mode (`ExitPlanMode`) shows as the plan, with Go ahead. No
+  allowance covers either: they need you each time.
 - **Its to-do list, as it goes.** Codex keeps a plan and sends it whole each time it changes; a
   command's output comes as it prints. pockagent shows the plan's latest state as a checklist and
   the output in the command's row while it runs. Claude Code's to-do tool (`TodoWrite`) shows the
@@ -154,6 +168,11 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
   model later: no other model has its tools, and Claude Code has them in its session.
 
 ## What it changed, and Undo (9.16)
+
+(Review, on the same row, shows every file's diff in one view, and a comment on a line goes into
+your message with where it is. Commit, on the same row, commits those files with a message a small model writes from the diff,
+then pushes them and opens a pull request with `gh`: see DECISIONS.)
+
 
 A harness that edits your files can also break them, and an agent's own "undo" is only as good as
 its memory of what it did. So pockagent takes its own snapshot of the folder before each reply

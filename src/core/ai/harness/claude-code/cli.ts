@@ -18,7 +18,8 @@ import type { ModelInfo } from '@shared/types'
 import { SignedOut, type SigningIn } from '../../models/definition'
 import { claudeAnswers, isQuestionTool } from '@shared/questions'
 import { claudeTrusts, folderInstructions } from '../trust'
-import { editableIn, type HarnessWeb, type HarnessWork } from '../work'
+import { editableIn, worktreeNote, type HarnessWeb, type HarnessWork } from '../work'
+import type { HarnessCommand } from '@shared/types'
 import { ClaudeCodeModel, SHOW_THINKING, THINKING_OFF, thinkingOf, type RunClaude } from './model'
 
 /** How to reach Claude Code: saved in state.json once you connect. */
@@ -245,7 +246,7 @@ function chatOptions({ path, folder }: Pick<ClaudeCodeConnection, 'path' | 'fold
  * first. Otherwise it works with your settings alone, and its CLAUDE.md comes from pockagent.
  */
 function workOptions(work: HarnessWork, trusted: boolean, canUseTool: CanUseTool, system: string): Partial<Options> {
-  const append = [system, trusted ? '' : folderInstructions(work.folder, 'CLAUDE.md'), WORK_NOTE]
+  const append = [system, trusted ? '' : folderInstructions(work.folder, 'CLAUDE.md'), WORK_NOTE, worktreeNote(work)]
     .filter(Boolean)
     .join('\n\n')
   return {
@@ -313,6 +314,17 @@ const WORK_NOTE =
   'You are running inside pockagent, which ends your session when this reply ends. A command you run in the ' +
   'background stops then, so run what you need to finish (tests, builds) in the foreground, and say so ' +
   'rather than leaving a server running.'
+
+/**
+ * A call Claude Code says a person must answer, which even Full access asks about: an ask rule of
+ * yours matched it, it's one of its safety checks (a write to its own settings, say, which would
+ * outlast the chat), or the ask mustn't be an easy yes (`defaultToNo`). `decisionReasonType` comes
+ * with the call though the SDK's types leave it out.
+ */
+export function mustAsk(asked: Pick<Parameters<CanUseTool>[2], 'matchedAskRule' | 'defaultToNo'>): boolean {
+  const reason = (asked as { decisionReasonType?: string }).decisionReasonType
+  return !!asked.matchedAskRule || !!asked.defaultToNo || reason === 'rule' || reason === 'safetyCheck'
+}
 
 /** Its edit tools, which Edits in Settings → Tools can let go without asking. */
 const EDIT_TOOLS = ['Edit', 'MultiEdit', 'Write', 'NotebookEdit']
@@ -425,6 +437,85 @@ export async function listModels(connection: Pick<ClaudeCodeConnection, 'path' |
 }
 
 /**
+ * Claude Code's built-in commands that work its terminal (its settings, its screen, its own session's
+ * bookkeeping) rather than ask the model something: through the SDK they'd do nothing you could see,
+ * or something pockagent does its own way (compacting, the model, MCP servers, usage).
+ */
+const TERMINAL_ONLY = [
+  'agents',
+  'auto-mode-setup',
+  'autocompact',
+  'clear',
+  'color',
+  'compact',
+  'config',
+  'context',
+  'doctor',
+  'effort',
+  'fast',
+  'focus',
+  'goal',
+  'insights',
+  'list-agents',
+  'loop',
+  'mcp',
+  'model',
+  'output-style',
+  'recap',
+  'reload-plugins',
+  'reload-skills',
+  'rename',
+  'usage',
+  'workflow-launch-exec',
+]
+
+/**
+ * Claude Code's own `/` commands for working in `folder` (its built-in ones, like /compact and /review,
+ * and yours and the folder's from their `commands` folders), from Claude Code itself. Starts `claude`
+ * there without sending anything, set up as working there would be.
+ */
+export async function listCommands(
+  connection: Pick<ClaudeCodeConnection, 'path' | 'folder'>,
+  folder: string,
+  trustFrom = folder,
+): Promise<HarnessCommand[]> {
+  const abortController = new AbortController()
+  const waitForever: AsyncIterable<SDKUserMessage> = {
+    [Symbol.asyncIterator]: () => ({
+      next: () =>
+        new Promise((resolve) =>
+          abortController.signal.addEventListener('abort', () => resolve({ done: true, value: undefined })),
+        ),
+    }),
+  }
+  const trusted = claudeTrusts(join(connection.folder ?? homedir(), '.claude.json'), trustFrom)
+  const session = query({
+    prompt: waitForever,
+    options: {
+      ...chatOptions(connection),
+      cwd: folder,
+      settingSources: trusted ? ['user', 'project', 'local'] : ['user'],
+      skills: 'all',
+      env: { ...claudeEnv(connection.path, connection.folder), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' },
+      abortController,
+    },
+  })
+  try {
+    const all = await session.supportedCommands()
+    return all
+      .filter((c) => !c.name.startsWith('_') && !(c.builtin && TERMINAL_ONLY.includes(c.name)))
+      .map((c) => ({
+        name: c.name,
+        description: c.description,
+        ...(c.argumentHint && { argumentHint: c.argumentHint }),
+      }))
+  } finally {
+    abortController.abort()
+    session.close()
+  }
+}
+
+/**
  * The effort Claude Code will send with the next message, after its model's levels and any limit
  * on it: the `get_settings` control request's `applied.effort`. The Agent SDK has the method but
  * not its type yet. Undefined if this CLI can't say within a few seconds, or the run is stopped
@@ -461,7 +552,8 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
     const denied = new Set<string>()
     // Its own `.claude.json` says which folders you trusted, and its settings say how it edits.
     const configDir = connection.folder ?? join(homedir(), '.claude')
-    const trusted = !!work && claudeTrusts(join(connection.folder ?? homedir(), '.claude.json'), work.folder)
+    const trusted =
+      !!work && claudeTrusts(join(connection.folder ?? homedir(), '.claude.json'), work.trustFrom ?? work.folder)
     const allowEdits = work ? editsGo(configDir, work, trusted).catch(() => false) : Promise.resolve(false)
     // In plan mode, until you agree to its plan: Claude Code asks the host about an edit there
     // rather than refusing it (seen in the harness check), so pockagent refuses it.
@@ -476,8 +568,9 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
       // An edit in the folder, with edits allowed, goes without its card (unless the reply has read
       // outside text since: the approver asks then, 9.19).
       const edit = !!work && (await allowEdits) && editGoes(toolName, input, asked, work.folder)
-      // Full access: everything goes but what only you can answer, its questions and plan.
-      const full = work?.mode === 'full' && !isQuestionTool(toolName) && toolName !== 'ExitPlanMode'
+      // Full access: everything goes but what only you can answer (its questions and plan), and what
+      // must ask a person (`mustAsk`).
+      const full = work?.mode === 'full' && !isQuestionTool(toolName) && toolName !== 'ExitPlanMode' && !mustAsk(asked)
       const allowed = full ? ('full' as const) : edit ? ('edits' as const) : undefined
       const answer = await approve({ toolCallId: toolUseID, toolName, input, ...(allowed && { allowed }) }, signal)
       // A question it asked (AskUserQuestion) goes on with what you picked: the SDK leaves asking to us.

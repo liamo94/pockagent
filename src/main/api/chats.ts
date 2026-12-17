@@ -5,6 +5,9 @@ import { app } from 'electron'
 import { chatAsMarkdown, writeMarkdownFiles } from '@core/chats/export'
 import { chatsOn, moveChats } from '@core/chats/move-chats'
 import type { ApiGroups } from '@shared/api'
+import { listCommands, type ClaudeCodeConnection } from '@core/ai/harness/claude-code/cli'
+import { providerKind } from '@shared/accounts'
+import type { HarnessCommand } from '@shared/types'
 import { readFilter } from '@shared/chat-filter'
 import { readChatPart } from '@shared/markdown'
 import { tagName } from '@shared/tags'
@@ -38,7 +41,22 @@ function checkedTag(typed: string): string {
   return name
 }
 
-export const chatsApi = ({ store, chats, providers, settings, chatWindow, state }: AppContext): ApiGroups['chats'] => ({
+/**
+ * Claude Code's commands by login and folder, for a few minutes: listing them starts `claude`, which
+ * takes a second, and the `/` menu asks each time it opens.
+ */
+const commandLists = new Map<string, { at: number; list: HarnessCommand[] }>()
+const COMMANDS_KEPT = 5 * 60_000
+
+export const chatsApi = ({
+  store,
+  chats,
+  providers,
+  settings,
+  chatWindow,
+  state,
+  worktrees,
+}: AppContext): ApiGroups['chats'] => ({
   list: () => store.listChats(),
   create: async (start) => {
     const chosen = start?.model ?? (await providers.defaultModel())
@@ -129,6 +147,30 @@ export const chatsApi = ({ store, chats, providers, settings, chatWindow, state 
   },
   setHarnessMode: async (chatId, harnessMode) => {
     await store.updateChat(chatId, { harnessMode })
+  },
+  harnessCommands: async (model, folder) => {
+    if (providerKind(model.providerId) !== 'claude-code') return []
+    const connection = state.connection<ClaudeCodeConnection>(model.providerId)
+    if (!connection) return []
+    const key = `${model.providerId}\n${folder}`
+    const known = commandLists.get(key)
+    if (known && Date.now() - known.at < COMMANDS_KEPT) return known.list
+    const list = await listCommands(connection, folder).catch(() => [])
+    commandLists.set(key, { at: Date.now(), list })
+    return list
+  },
+  setOwnWorktree: async (chatId, on, force) => {
+    const chat = await store.getChat(chatId)
+    if (!chat) return
+    if (on) {
+      if (!chat.folder || !worktrees.canHave(chat.folder))
+        throw new Error('Only a chat linked to a folder in a git repo can have its own worktree.')
+      if (!chat.worktree) await store.updateChat(chatId, { worktree: 'new' })
+      return
+    }
+    if (chat.worktree && chat.worktree !== 'new') await worktrees.remove(chat.worktree, force)
+    // Its session was in the worktree: the next reply starts one in the folder.
+    await store.updateChat(chatId, { worktree: null, harnessSession: null })
   },
   setTool: async (chatId, group, on) => {
     if (group === 'search') return void (await store.updateChat(chatId, { webSearch: on }))

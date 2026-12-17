@@ -7,6 +7,7 @@ import {
   ColumnsIcon,
   GlobeIcon,
   GlobeOffIcon,
+  GitBranchIcon,
   HammerIcon,
   ListChecksIcon,
   PencilIcon,
@@ -31,6 +32,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { api } from '@/lib/api'
 import { runCommand } from '@/lib/commands'
 import { billingNote, formatLimits, modelName, sameModel } from '@/lib/format'
 import {
@@ -55,7 +57,7 @@ import { isLocalAddress } from '@shared/local-only'
 import { HARNESSES } from '@shared/needs-harness'
 import { HARNESS_MODES, harnessModeName } from '@shared/harness-mode'
 import { HARNESS_EDITS_NAMES } from '@shared/settings'
-import type { HarnessMode, ModelInfo, Persona, ProviderId, ReasoningLevel } from '@shared/types'
+import type { Chat, HarnessMode, ModelInfo, Persona, ProviderId, ReasoningLevel } from '@shared/types'
 import { ProviderLogo, useProviderLogo } from './ProviderLogo'
 
 // The cheap end in green, as something good (Review 2): in pockagent's red it read like Very expensive.
@@ -406,6 +408,7 @@ export function ModeChip() {
       >
         <Icon className="size-3.5" />
         {mode && <span>{harnessModeName(mode)}</span>}
+        {chat?.worktree && <GitBranchIcon className="size-3.5" aria-label="in its own worktree" />}
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" className="w-72">
         <DropdownMenuLabel className="text-xs text-muted-foreground">
@@ -431,11 +434,42 @@ export function ModeChip() {
           ))}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
+        {chat && <WorktreeItem chatId={chat.id} worktree={chat.worktree} />}
         <DropdownMenuItem onSelect={() => showSetting('Edits in a chat’s folder')}>
           Default for new chats…
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+/**
+ * Its own worktree, in the mode menu: on, the next reply works in a checkout of the repo on a branch of
+ * its own; off, back in the folder, the worktree removed (asking first when it has changes).
+ */
+function WorktreeItem({ chatId, worktree }: { chatId: string; worktree: Chat['worktree'] }) {
+  const set = (on: boolean, force = false): void => {
+    api.chats.setOwnWorktree(chatId, on, force).catch((error: Error) => {
+      if (on || force) return toast.error(error.message)
+      toast.error(error.message, {
+        description: 'Commit them on its branch first, or remove it with them.',
+        action: { label: 'Remove anyway', onClick: () => set(false, true) },
+      })
+    })
+  }
+  return (
+    <DropdownMenuCheckboxItem checked={!!worktree} onCheckedChange={(on) => set(on)} className="items-start">
+      <div className="flex flex-col">
+        <span>Its own worktree</span>
+        <span className="text-xs text-muted-foreground">
+          {worktree && worktree !== 'new'
+            ? `On ${worktree.branch}, apart from the folder. Off removes it; the branch stays.`
+            : worktree
+              ? 'Made on its next reply, on a branch of its own.'
+              : 'Work on a branch of its own, so other chats in the folder don’t see its changes.'}
+        </span>
+      </div>
+    </DropdownMenuCheckboxItem>
   )
 }
 
