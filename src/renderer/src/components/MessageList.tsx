@@ -1334,16 +1334,26 @@ export function MessageList({ messages }: { messages: Message[] }) {
   // the bottom (Review 2).
   const followed = useRef({ height: 0, atBottom, toastRoom })
   const lastTop = useRef(0)
+  // What you've just opened or closed (a row of tool calls, a thought, the changes) and where it
+  // was on screen. For a moment it stays there, growing down, instead of the list following the
+  // bottom and pushing it off the top (Liam's list).
+  const toggled = useRef<{ el: Element; top: number; until: number } | null>(null)
   useLayoutEffect(() => {
     if (restore === null || !scroller.current) return
     scroller.current.scrollTop = restore
     setRestore(null)
   }, [restore])
+  // After every render on purpose. setAtBottom settles: a second pass sets the same value.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const el = scroller.current
     if (!el) return
     const last = followed.current
-    if (atBottom && (el.scrollHeight !== last.height || !last.atBottom)) {
+    const held = toggled.current
+    if (held && performance.now() < held.until) {
+      el.scrollTop += held.el.getBoundingClientRect().top - held.top
+      setAtBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 40)
+    } else if (atBottom && (el.scrollHeight !== last.height || !last.atBottom)) {
       // Making room for a toast glides the reply up, rather than jumping it.
       if (toastRoom > last.toastRoom && !reducedMotion()) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
       else el.scrollTop = el.scrollHeight
@@ -1496,7 +1506,12 @@ export function MessageList({ messages }: { messages: Message[] }) {
         // Scrolling up means you want to read: stop following at once, not only 40px up, or new
         // text pulls you back down mid-step.
         onWheel={(e) => {
+          toggled.current = null
           if (e.deltaY < 0) setAtBottom(false)
+        }}
+        onClickCapture={(e) => {
+          const el = (e.target as Element).closest('summary, [aria-expanded]')
+          toggled.current = el && { el, top: el.getBoundingClientRect().top, until: performance.now() + 500 }
         }}
       >
         <div
