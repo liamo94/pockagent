@@ -19,6 +19,8 @@ export function PaletteFooter({
 }) {
   const enter = inActions ? 'Run' : enterLabel(highlighted, page)
   const actions = !inActions && targetOf(highlighted) !== null
+  // A folder in Link folder…'s browser: ↩ goes into it, ⌘↩ links it (Liam's list).
+  const links = highlighted.startsWith('folder-into:')
   return (
     <div className="flex h-9 shrink-0 items-center gap-2 border-t px-3 text-xs text-muted-foreground">
       <Mascot className="w-4" />
@@ -29,6 +31,12 @@ export function PaletteFooter({
           <>
             <Divider />
             <Hint keys="⌘↩">Actions</Hint>
+          </>
+        )}
+        {links && (
+          <>
+            <Divider />
+            <Hint keys="⌘↩">Link</Hint>
           </>
         )}
         <Divider />

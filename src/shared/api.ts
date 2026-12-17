@@ -459,6 +459,11 @@ export interface PockagentApi {
      * as `cd` would go, or null if there's no folder there.
      */
     find(typed: string, from: string | null): Promise<string | null>
+    /**
+     * The folder `typed` names, as `find` goes, and the folders inside it, for browsing in Link
+     * folder… (Liam's list). Null when there's no folder there.
+     */
+    browse(typed: string, from: string | null): Promise<{ path: string; folders: string[] } | null>
     /** Asks for a folder to link with macOS's open dialog. Null if you cancel. */
     pick(): Promise<string | null>
     /** What the composer's `@` menu lists for what's typed after `@`, from the chat's folder (8.2). */
@@ -1025,6 +1030,7 @@ export const API_METHODS = {
     home: true,
     recent: true,
     find: true,
+    browse: true,
     pick: true,
     mentions: true,
     code: true,
