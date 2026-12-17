@@ -1766,7 +1766,8 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     which colour is which. A chat's folder is a folder icon and its name.
   - **No room kept at a row's end:** Archive and ⋯ take the time's place while you point at the
     row, have the keyboard in it or have its menu open, and no width otherwise (still there for
-    VoiceOver and Tab). The status dot and spinner sit beside the time.
+    VoiceOver and Tab). The status dot and spinner sit beside the time. Archive says what it does
+    in the app's own tooltip (Liam): its `title` was slow and often didn't show.
   - **Titles in regular weight,** only the open chat's in medium, so it stands out; section
     headings are semibold.
   - **The ⋯ menu has icons,** and a line above Delete. Delete has no keys unless you give it some

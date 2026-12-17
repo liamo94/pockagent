@@ -60,6 +60,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useInlineEdit } from '@/hooks/useInlineEdit'
 import { useSearch } from '@/hooks/useSearch'
 import { api, reportErrors } from '@/lib/api'
@@ -267,19 +268,24 @@ function ChatRow({
           )}
         >
           {!chat.temporary && !renaming && (
-            <button
-              type="button"
-              aria-label={`${chat.archivedAt ? 'Unarchive' : 'Archive'} “${chat.title}”`}
-              title={chat.archivedAt ? 'Unarchive' : 'Archive'}
-              onClick={(e) => {
-                e.stopPropagation()
-                if (chat.archivedAt) unarchive(chat)
-                else archive(chat)
-              }}
-              className="flex size-4.5 items-center justify-center rounded-sm text-muted-foreground hover:bg-background"
-            >
-              {chat.archivedAt ? <ArchiveRestoreIcon className="size-3.5" /> : <ArchiveIcon className="size-3.5" />}
-            </button>
+            // The app's own tooltip (Liam's list): a `title` was slow and often didn't show at all.
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={`${chat.archivedAt ? 'Unarchive' : 'Archive'} “${chat.title}”`}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    if (chat.archivedAt) unarchive(chat)
+                    else archive(chat)
+                  }}
+                  className="flex size-4.5 items-center justify-center rounded-sm text-muted-foreground hover:bg-background"
+                >
+                  {chat.archivedAt ? <ArchiveRestoreIcon className="size-3.5" /> : <ArchiveIcon className="size-3.5" />}
+                </button>
+              </TooltipTrigger>
+              <TooltipContent>{chat.archivedAt ? 'Unarchive' : 'Archive'}</TooltipContent>
+            </Tooltip>
           )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
