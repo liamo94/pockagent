@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { claudeAnswers, codexAnswers, questionsOf } from './questions'
+import { answersKept, claudeAnswers, codexAnswers, questionsOf } from './questions'
 
 describe('a harness’s questions', () => {
   it('reads Claude Code’s AskUserQuestion, named by their text, with Other always offered', () => {
@@ -61,5 +61,20 @@ describe('a harness’s questions', () => {
     const answers = { 'Which?': ['A', 'B'], q2: ['yes'] }
     expect(claudeAnswers(answers)).toEqual({ 'Which?': 'A, B', q2: 'yes' })
     expect(codexAnswers(answers)).toEqual({ answers: { 'Which?': { answers: ['A', 'B'] }, q2: { answers: ['yes'] } } })
+  })
+})
+
+describe('answers the reply keeps', () => {
+  it('keeps a secret answer as dots', () => {
+    const input = {
+      questions: [
+        { id: 'token', question: 'Your token?', isSecret: true },
+        { id: 'name', question: 'Your name?' },
+      ],
+    }
+    expect(answersKept('request_user_input', input, { token: ['abc123'], name: ['Liam'] })).toEqual({
+      token: ['••••••'],
+      name: ['Liam'],
+    })
   })
 })

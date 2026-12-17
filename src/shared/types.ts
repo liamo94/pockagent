@@ -594,6 +594,13 @@ export interface ChatWorktree {
   repo: string
 }
 
+/** One of Claude Code's own `/` commands, for the menu of a chat it works in. */
+export interface HarnessCommand {
+  name: string
+  description: string
+  argumentHint?: string
+}
+
 /** A harness's session for a chat (9.12): its ID, and the last reply it was part of. */
 export interface HarnessSession {
   id: string

@@ -11,7 +11,8 @@ export const HARNESS_MODES: { mode: HarnessMode; name: string; about: string }[]
   {
     mode: 'full',
     name: 'Full access',
-    about: 'Nothing asks, even after it reads a web page. Codex runs outside its sandbox.',
+    about:
+      'Nothing asks, even after it reads a web page, but your ask rules and safety checks. Codex runs outside its sandbox.',
   },
 ]
 

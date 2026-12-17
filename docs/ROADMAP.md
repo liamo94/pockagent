@@ -86,7 +86,8 @@ From the review of how pockagent works with Claude Code and Codex, against what 
 offer (Liam: "lets tackle these now"). In this order, each its own PR, stacked; questions and
 tools that outlive the reply went first, then what it's doing as it goes, talking to it while it
 works, a mode for each chat, a worktree for each chat, Commit, Push and Open a pull request, and
-reviewing the whole reply's diff (HISTORY.md). Concept page for each: harnesses.
+reviewing the whole reply's diff, and Claude Code's own / commands (HISTORY.md). What's left is
+below. Concept page for each: harnesses.
 
 - **The mode in ⌘K and on the keyboard** (from the mode chip). The chip by the hammer is the only
   way to change a chat's mode. Add "Mode: Plan" and the rest to ⌘K, and a key that steps through
@@ -98,9 +99,15 @@ reviewing the whole reply's diff (HISTORY.md). Concept page for each: harnesses.
 - **Undo after a commit** (from Commit on the Changed row). Undo puts the files back in the working
   tree, but a reply already committed keeps its commit, so the undo shows as a new change. Offer a
   revert commit instead once its files are committed, and say so.
-- **Their own / commands.** Claude Code's commands (yours in `~/.claude/commands`, the folder's in
-  `.claude/commands`) and its built-in ones (`/compact`, `/review`, `/init`) in the / menu of a
-  chat working in a folder, sent to it as typed.
+- **Codex's / commands** (from Claude Code's own / commands). Codex's aren't offered: its
+  app-server has no list of them. Watch for one.
+- **The question card's keys** (from the review). Its options are radio buttons and check boxes
+  for a screen reader, but ↑ and ↓ don't move between them as they do in a radio group: each is
+  its own Tab stop. Move with the arrows, one Tab stop per question.
+- **Full access for Codex's own rules** (from the review). Claude Code still asks in Full access
+  when one of your ask rules or its safety checks says so. Codex gets `approvalPolicy: never`, so
+  its own rules that would ask (`prompt` in its exec policy) can't: check what it does with them
+  and, if it runs them, say so in the mode's line.
 
 ## Ongoing: accessibility
 

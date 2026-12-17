@@ -38,7 +38,28 @@ export function ChangesRow({
   const [busy, setBusy] = useState(false)
   const [committing, setCommitting] = useState(false)
   const [reviewing, setReviewing] = useState(false)
+  // Its chat's own worktree removed since (or the folder gone): nothing left to undo or commit, but
+  // a worktree's changes can still be reviewed, from the repo it shared.
+  const [gone, setGone] = useState<'worktree' | 'folder' | null>(null)
+  useEffect(() => {
+    if (live || part.undone) return
+    let current = true
+    api.changes
+      .gone(chatId, messageId)
+      .then((where) => current && setGone(where))
+      .catch(() => {})
+    return () => {
+      current = false
+    }
+  }, [chatId, messageId, live, part.undone])
   const count = `${part.files.length} ${part.files.length === 1 ? 'file' : 'files'}`
+  const label = part.undone
+    ? `Changed ${count}, undone`
+    : gone === 'worktree'
+      ? `Changed ${count}, in a worktree since removed`
+      : gone === 'folder'
+        ? `Changed ${count}, in a folder that’s gone`
+        : `Changed ${count}`
   const undo = (plan: UndoPlan | null): void => {
     setBusy(true)
     reportErrors(
@@ -64,9 +85,9 @@ export function ChangesRow({
             className={cn('size-3.5 text-muted-foreground transition-transform', open && 'rotate-90')}
           />
           <FileDiffIcon className="size-3.5 text-muted-foreground" />
-          <span className="truncate">{part.undone ? `Changed ${count}, undone` : `Changed ${count}`}</span>
+          <span className="truncate">{label}</span>
         </button>
-        {!part.undone && !live && (
+        {!part.undone && !live && gone !== 'folder' && (
           <Button
             size="md"
             variant="ghost"
@@ -79,7 +100,7 @@ export function ChangesRow({
             Review
           </Button>
         )}
-        {!part.undone && !live && part.snapshot.kind === 'git' && (
+        {!part.undone && !live && !gone && part.snapshot.kind === 'git' && (
           <Button
             size="md"
             variant="ghost"
@@ -93,7 +114,7 @@ export function ChangesRow({
             Commit
           </Button>
         )}
-        {!part.undone && !live && (
+        {!part.undone && !live && !gone && (
           <Button
             size="md"
             variant="ghost"
@@ -152,7 +173,11 @@ export function ChangesRow({
               messageId={messageId}
               file={file}
               // A file the reply made, undone, isn't there to open.
-              gone={file.status === 'deleted' || (file.status === 'added' && !!part.undone?.files.includes(file.path))}
+              gone={
+                !!gone ||
+                file.status === 'deleted' ||
+                (file.status === 'added' && !!part.undone?.files.includes(file.path))
+              }
             />
           ))}
         </div>
@@ -171,14 +196,21 @@ function GitPanel({ chatId, messageId }: { chatId: string; messageId: string }) 
   const [writing, setWriting] = useState(true)
   const [doing, setDoing] = useState<string | null>(null)
   const [done, setDone] = useState<string | null>(null)
-  const refresh = (): Promise<void> => api.changes.repo(chatId, messageId).then(setRepo)
+  const refresh = (): Promise<RepoState | null> =>
+    api.changes.repo(chatId, messageId).then((state) => {
+      setRepo(state)
+      return state
+    })
   useEffect(() => {
-    void refresh()
-    api.changes
-      .commitMessage(chatId, messageId)
-      .then((text) => setMessage((now) => now || text))
-      .catch(() => {})
-      .finally(() => setWriting(false))
+    // A message is written only when there's something to commit: it costs a small model's call.
+    void refresh().then((state) => {
+      if (!state?.uncommitted.length) return setWriting(false)
+      api.changes
+        .commitMessage(chatId, messageId)
+        .then((text) => setMessage((now) => now || text))
+        .catch(() => {})
+        .finally(() => setWriting(false))
+    })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chatId, messageId])
   const step = (label: string, run: () => Promise<string>): void => {
@@ -240,7 +272,7 @@ function GitPanel({ chatId, messageId }: { chatId: string; messageId: string }) 
             Commit
           </Button>
         )}
-        {repo.remote && repo.branch && (
+        {repo.remote && repo.branch && !onBase && (
           <Button
             size="sm"
             variant="outline"
@@ -251,12 +283,16 @@ function GitPanel({ chatId, messageId }: { chatId: string; messageId: string }) 
             Push
           </Button>
         )}
-        {repo.remote && repo.branch && !onBase && (
+        {repo.remote && repo.branch && (
           <Button
             size="sm"
             variant="outline"
-            disabled={!!doing || toCommit > 0}
-            title={`Push ${repo.branch} and open a pull request into ${repo.base}, titled from the commit message`}
+            disabled={!!doing || toCommit > 0 || (onBase && !repo.ahead)}
+            title={
+              onBase
+                ? `Move ${repo.base}’s new commits to a branch of their own, push it and open a pull request into ${repo.base}`
+                : `Push ${repo.branch} and open a pull request into ${repo.base}, titled from the commit message`
+            }
             onClick={() =>
               step('Opening a pull request', () =>
                 api.changes.pullRequest(chatId, messageId, message).then((url) => `Opened ${url}.`),
@@ -272,7 +308,8 @@ function GitPanel({ chatId, messageId }: { chatId: string; messageId: string }) 
       </div>
       {repo.remote && onBase && (
         <p className="text-muted-foreground">
-          A pull request needs a branch: give the chat its own worktree (the mode menu by the hammer).
+          pockagent doesn’t push {repo.base} itself. A pull request moves {repo.base}’s commits that {repo.remote}{' '}
+          doesn’t have to a branch of their own, and the folder goes on there.
         </p>
       )}
     </div>
