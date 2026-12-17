@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clamp, EDGE_MARGIN, resized, screensKey, stepped } from './placement'
+import { clamp, EDGE_MARGIN, morphFrame, resized, screensKey, stepped } from './placement'
 
 const screen = { x: 0, y: 25, width: 1000, height: 700 }
 
@@ -77,5 +77,28 @@ describe('screensKey', () => {
     const b = { x: 1440, y: 0, width: 2560, height: 1440 }
     expect(screensKey([a, b])).toBe(screensKey([b, a]))
     expect(screensKey([a])).not.toBe(screensKey([a, b]))
+  })
+})
+
+describe('morphFrame', () => {
+  it('draws around both windows, with room for the shadow', () => {
+    const small = { x: 500, y: 200, width: 400, height: 500 }
+    const big = { x: 300, y: 100, width: 800, height: 700 }
+    expect(morphFrame(small, big, 40)).toEqual({
+      frame: { x: 260, y: 60, width: 880, height: 780 },
+      from: { x: 240, y: 140, width: 400, height: 500 },
+      to: { x: 40, y: 40, width: 800, height: 700 },
+    })
+  })
+
+  it('covers both when a screen edge kept them apart', () => {
+    const { frame, from, to } = morphFrame(
+      { x: 0, y: 0, width: 100, height: 100 },
+      { x: 50, y: 80, width: 100, height: 100 },
+      0,
+    )
+    expect(frame).toEqual({ x: 0, y: 0, width: 150, height: 180 })
+    expect(from).toEqual({ x: 0, y: 0, width: 100, height: 100 })
+    expect(to).toEqual({ x: 50, y: 80, width: 100, height: 100 })
   })
 })
