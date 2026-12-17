@@ -3,8 +3,9 @@ import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 /**
- * The one error box (12.5): what failed, in the app's card with a red icon, with what you can do about it on the
- * right. For something that failed, like a reply or a server; a form's mistake is a FieldError.
+ * The one error box (12.5): what failed, in the app's card with a red icon, with what you can do
+ * about it on the right. For something that failed, like a reply or a server; a form's mistake is
+ * a FieldError.
  * `live` reads it out as it appears, for an error you just caused rather than one in the history.
  */
 export function ErrorBox({
