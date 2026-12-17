@@ -48,8 +48,6 @@
   --spacing-control-lg: 2.25rem;
   /* The chat's column: replies, your messages and the composer (12.11), about 70 characters a line at 14px. */
   --container-reading: 30rem;
-  /* How wide tables and code can grow past it in a wide pane (12.23). */
-  --container-wide: 48rem;
 }
 
 /*
@@ -197,16 +195,18 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   /*
    * One set of states (12.4): hover is grey (bg-muted), pressed a step darker (bg-pressed), the
    * accent tint (bg-accent) only means selected or highlighted, disabled is half opacity, and focus
-   * from the keyboard is this 3px ring, the same as the shadcn components' own.
+   * from the keyboard is this ring, the same as the shadcn components' own: 2px of the brand's red,
+   * solid, just outside the control. It was 3px at 50%, about 2:1, short of WCAG's 3:1 for a focus
+   * indicator (the review of Liam's list); solid it's about 4.6:1 in light and 5:1 in dark.
    */
   :where(button, a, summary, [role='button'], [role='radio'], [role='tab'], [tabindex]):focus-visible {
-    outline: 3px solid color-mix(in oklab, var(--ring) 50%, transparent);
-    outline-offset: 0;
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
   }
   :where(button):disabled {
     opacity: 0.5;
@@ -296,10 +296,20 @@
   & td {
     @apply px-2.5 py-1.5 align-top;
     /* Each column at least as wide as its longest cell, up to a limit (rehypeTableColumns), plus
-       padding; past that, words and URLs break wherever they need to. */
+       padding. Words stay whole, so a column never narrows inside one ("document s"): a table
+       too wide for its words scrolls sideways instead; only a word longer than a line breaks. */
     min-width: calc(var(--min-ch, 6) * 1ch + 1.25rem);
     max-width: calc(40ch + 1.25rem);
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+  }
+  /* A link in a cell is cut with … rather than broken mid-word; hovering it shows where it goes. */
+  & td a {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
   }
   /* GFM's column alignment arrives as align="right" or "center". */
   & th:not([align]),
@@ -338,10 +348,9 @@
 }
 
 /*
- * Tables and code in a reply (12.23) grow past the reading column, up to --container-wide and 1rem
- * short of the pane's edges, centred on the text, so a wide one doesn't scroll sideways beside
- * empty space. Only in a pane wider than the small window, only in a reply's own text (not in a
- * list, a thought or your message), and not in replies side by side.
+ * Tables and code in a reply stay in the reading column and scroll sideways when they're wider.
+ * 12.23 grew them past it, up to 48rem and centred on the text, which gave a reply two
+ * left edges (Phase 12's closing review and both rounds of the review of Liam's list).
  */
 /*
  * In the small window (12.28) a column's minimum is capped at 8 characters and the cells are a
@@ -355,13 +364,6 @@
   }
 }
 
-@container chat (min-width: 34rem) {
-  [data-parts] > .markdown > .wide:not([data-compare] *) {
-    --wide: max(100%, min(var(--container-wide), 100cqw - 2rem));
-    width: var(--wide);
-    margin-inline: calc((100% - var(--wide)) / 2);
-  }
-}
 
 /* Code blocks (Markdown.tsx). Each line is a span.code-line with its indent (shared/code-lines.ts). */
 .markdown pre {

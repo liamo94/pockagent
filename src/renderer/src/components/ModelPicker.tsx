@@ -98,7 +98,7 @@ function ToolIcons({ model }: { model: ModelInfo }) {
 function InUse() {
   return (
     <>
-      <CheckIcon aria-hidden className="size-3.5 shrink-0 text-brand" />
+      <CheckIcon aria-hidden className="size-3.5 shrink-0 text-foreground" />
       <span className="sr-only">, in use</span>
     </>
   )

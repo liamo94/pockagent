@@ -67,7 +67,7 @@ export function ShapePage({ query, close }: PageProps) {
             <div className="truncate">{format.name}</div>
             <div className="truncate text-xs text-muted-foreground">{shapeFieldNames(format.schema)}</div>
           </div>
-          {sameShape(format, draftFormat) && <CheckIcon className="text-brand" />}
+          {sameShape(format, draftFormat) && <CheckIcon className="text-foreground" />}
         </CommandItem>
       ))}
     </CommandGroup>
@@ -157,7 +157,7 @@ export function AppearancePage({ query, close }: PageProps) {
         >
           {APPEARANCE_ICONS[appearance]}
           <span className="flex-1">{name}</span>
-          {appearance === current && <CheckIcon className="text-brand" />}
+          {appearance === current && <CheckIcon className="text-foreground" />}
         </CommandItem>
       ))}
     </CommandGroup>
@@ -179,7 +179,7 @@ export function ThemePage({ query, close }: PageProps) {
         >
           {THEME_ICONS[theme]}
           <span className="flex-1">{name}</span>
-          {theme === current && <CheckIcon className="text-brand" />}
+          {theme === current && <CheckIcon className="text-foreground" />}
         </CommandItem>
       ))}
     </CommandGroup>
@@ -214,7 +214,7 @@ export function WindowSizePage({ query, close }: PageProps) {
           <span className="text-xs text-muted-foreground">
             {'preset' in size ? presets[size.preset].join(' × ') : expanded ? 'Width and height' : 'Height'}
           </span>
-          {now(size) && <CheckIcon className="text-brand" />}
+          {now(size) && <CheckIcon className="text-foreground" />}
         </CommandItem>
       ))}
     </CommandGroup>
@@ -235,7 +235,7 @@ export function WindowOpensPage({ query, close }: PageProps) {
           onSelect={() => close(() => void api.settings.update({ windowOpens: opens }))}
         >
           <span className="flex-1">{name}</span>
-          {opens === current && <CheckIcon className="text-brand" />}
+          {opens === current && <CheckIcon className="text-foreground" />}
         </CommandItem>
       ))}
     </CommandGroup>
@@ -263,7 +263,7 @@ export function MessageFontPage({ query, close }: PageProps) {
           <span className="flex-1" style={{ fontFamily: MESSAGE_FONT_FAMILIES[font] }}>
             {name}
           </span>
-          {font === current && <CheckIcon className="text-brand" />}
+          {font === current && <CheckIcon className="text-foreground" />}
         </CommandItem>
       ))}
     </CommandGroup>
@@ -291,7 +291,7 @@ export function DensityPage({ query, close }: PageProps) {
           onSelect={() => close(() => void api.settings.update({ density }))}
         >
           <span className="flex-1">{name}</span>
-          {density === current && <CheckIcon className="text-brand" />}
+          {density === current && <CheckIcon className="text-foreground" />}
         </CommandItem>
       ))}
     </CommandGroup>

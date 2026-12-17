@@ -34,7 +34,9 @@ export function Preview({ value }: { value: string }) {
       <PersonaPreview id={id} />
     ) : kind === 'command' ? (
       <CommandPreview id={id} />
-    ) : kind === 'folder' || kind === 'folder-into' || kind === 'folder-recent' || kind === 'folder-here' ? (
+    ) : kind === 'folder-here' ? (
+      <LinkHerePreview path={id} />
+    ) : kind === 'folder' || kind === 'folder-into' || kind === 'folder-recent' ? (
       <FolderPreview path={id} />
     ) : null
   return (
@@ -215,6 +217,23 @@ function PersonaPreview({ id }: { id: string }) {
         {persona.model && <Fact label="Model">{modelName(models, persona.model)}</Fact>}
         {persona.reasoning && <Fact label="Thinking">{thinkingName(persona.reasoning)}</Fact>}
       </div>
+    </>
+  )
+}
+
+/**
+ * What linking the folder you're in does, rather than its folders again: they're the list beside it
+ * (the review of Liam's list).
+ */
+function LinkHerePreview({ path }: { path: string }) {
+  const home = useStore((s) => s.home)
+  return (
+    <>
+      <Title about={shortPath(path, home)}>Link {folderName(path)}</Title>
+      <p className="text-muted-foreground">
+        It becomes the chat's folder: @ paths and ! commands start here, and the model is told its
+        name and the names of the files near its top.
+      </p>
     </>
   )
 }

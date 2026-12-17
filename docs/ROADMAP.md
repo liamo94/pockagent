@@ -60,8 +60,20 @@ below are Liam's.
     hide the window. Try it with Liam's Flow, so ask first.
 - **No clipboard pill when it opens.** Turn Clipboard chip (Settings → General) off by default,
   for new installs and for Liam's own. The setting stays, so it can be turned back on.
-- **Tag pills in ⌘K.** The sidebar's tags became pills in their colour; ⌘K's chat lists (Open
-  chat…, Bookmarks, Running chats) still show "#tax" in grey. Give them the same pill.
+- **From 8 to 9** (the review of Liam's UI changes, 17 December 2026). Four blind rounds took the
+  chat, ⌘K and toasts to 8 on every criterion, and Liam merged there, to come back to. What the
+  fourth round said stands between them and 9 (`docs/scorecard/liams-ui-4.json`), then a fifth
+  round:
+  - **Small chat:** the title cuts off early, as the header's hidden token count keeps its width;
+    the came-from chip's × sits outside the pill and its edge turns red on hover; a toast, the
+    chip and the composer stack about 140px high in a 580pt window.
+  - **Expanded chat:** a wide table hides a column beside wide margins (tables stay in the 30rem
+    column now); pointing at a running chat's row hides its spinner with its time.
+  - **⌘K:** its height changes from page to page, so the footer moves as you type; a command's
+    preview is a line in a wide pane; nothing says what a model row's globe and wrench mean.
+  - **Dialogs and toasts:** a disabled Save is a heavy grey block, and its ⌘↩ tooltip can't show
+    on it; maths that can't be drawn is red text, where a diagram's error is grey with a red
+    icon; the light pill's edge is 1.1:1 (Liam chose white over black for it).
 
 ## Ongoing: accessibility
 

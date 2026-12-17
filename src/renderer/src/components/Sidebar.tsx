@@ -49,7 +49,7 @@ import { modelName, sameModel } from '@shared/model-ref'
 import { inOrder, NO_SELECTION, selectRun, toggleChat } from '@shared/chat-selection'
 import { movePinned, pinDrop, pinnedChats, sidebarOrder, type PinTarget } from '@shared/recent-chats'
 import { parseSearch, passesHere, searchIn } from '@shared/search-filters'
-import { sameTag, tagColor } from '@shared/tags'
+import { sameTag } from '@shared/tags'
 import type { Chat } from '@shared/types'
 import {
   DropdownMenu,
@@ -77,6 +77,7 @@ import { FilterChips, FilterMenu } from './SearchFilters'
 import { InlineEdit } from './InlineEdit'
 import { ProviderLogo, useProviderLogo } from './ProviderLogo'
 import { StatusDot } from './StatusDot'
+import { TagPill } from './TagPill'
 import { RunningTime } from './RunningTime'
 
 /** The time, a minute at a time, for the rows' "5m" and "2d": one timer however many rows there are. */
@@ -196,13 +197,14 @@ function ChatRow({
       className={cn(
         // A tint of the text colour, not --muted: the sidebar is itself a tint of the page, and
         // --muted on it was 242 against 241 in light (the blind review).
-        'group flex cursor-default flex-col gap-0.5 rounded-lg px-2 py-1.5 hover:bg-foreground/5 active:bg-foreground/10 compact:rounded-md compact:py-0.5',
+        'group flex cursor-default flex-col gap-0.5 rounded-lg px-2 py-1.5 hover:bg-foreground/4 active:bg-foreground/8 compact:rounded-md compact:py-0.5',
         // The row shows the focus of the title's button, which opens it from the keyboard (12.32).
-        'has-[[data-open-chat]:focus-visible]:outline-3 has-[[data-open-chat]:focus-visible]:outline-ring/50',
+        'has-[[data-open-chat]:focus-visible]:outline-2 has-[[data-open-chat]:focus-visible]:outline-ring',
         // The open chat: grey like any selection, its title in medium. Its red bar (12.27) went with
         // two-line rows, where it read as a stray edge (Liam).
-        current && 'bg-foreground/8 hover:bg-foreground/8',
-        picked && 'bg-foreground/8 hover:bg-foreground/10',
+        // Three times a hovered row's tint, so the open chat isn't mistaken for the one you point at.
+        current && 'bg-foreground/12 hover:bg-foreground/12',
+        picked && 'bg-foreground/12 hover:bg-foreground/14',
       )}
     >
       {/* Spaced by margins, not a gap, so Archive and ⋯ take no room at all until they show. */}
@@ -447,18 +449,6 @@ function ChatRow({
 const ROW_BUTTON =
   '-my-1 flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-pressed hover:text-foreground'
 
-/** A tag in its colour (Liam's list): a dot and its name, in a pill. */
-function TagPill({ tag, className }: { tag: string; className?: string }) {
-  return (
-    <span className={cn('flex items-center gap-1 rounded-full bg-foreground/6 py-px pr-1.5 pl-1', className)}>
-      <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: `var(--tag-${tagColor(tag)})` }} />
-      <span className="truncate">
-        <span className="sr-only">#</span>
-        {tag}
-      </span>
-    </span>
-  )
-}
 
 /**
  * The chat list shown when the window is expanded. Archived chats fold away at the bottom. It can
@@ -1063,7 +1053,8 @@ function NewChatButton({ filter }: { filter: ChatFilter | null }) {
           New
         </button>
       </TooltipTrigger>
-      <TooltipContent>
+      {/* Below, so it doesn't cover the chat's title in the header above. */}
+      <TooltipContent side="bottom">
         {name}
         {project ? '' : hint}
       </TooltipContent>

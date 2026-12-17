@@ -1,0 +1,129 @@
+{
+  "label": "Liam's UI changes, round 3",
+  "date": "17 Dec 2026",
+  "blind": [
+    {
+      "page": "Chat in the small window",
+      "professional": 8,
+      "easy": 8,
+      "accessible": 7,
+      "cool": 8,
+      "below9": [
+        "Keyboard focus fails WCAG 1.4.11: the ring is 3px of brand red at 50% (styles.css, `color-mix(... var(--ring) 50%, transparent)`), about 2.2:1 against the light page and 2.0:1 against the dark one, under the 3:1 a focus indicator needs. Only Increase Contrast makes it solid. Make the ring solid `--ring` by default (it's already 3px), or a 2px solid ring with a 1px page-coloured gap.",
+        "Two Copy/Paste rows stack under a reply: the small table's own hover toolbar (Copy ⌄ Paste ⌄) sits right above the reply's row (Copy ⌄ Regenerate Paste ⌄ ⋯) with nothing between them, so it's unclear which copies what (light-small--chat-tables). Float the table's toolbar inside the table's top-right corner, as code blocks do in their header, or leave it out of the last block's bottom edge.",
+        "The scroll-to-bottom button lands on content: it covers the code block's first line in dark-small--chat-long-top and the diagram's scrollbar in dark-small--chat-mermaid, and in light-small--toast-description it sits 7px from the toast pill, two floating things touching. Hide it while a toast shows, or move the toast/button so they share one row with a fixed gap.",
+        "Nothing in the reply shows it's still streaming: 'This reply takes its' just stops mid-sentence, and the only cue is the stop square in the composer (light-small--chat-streaming). Add a caret or a soft pulse at the end of the streaming text (static under Reduce Motion).",
+        "The error card says 'Wait a moment and retry.' beside a button that says 'Try again', two words for one action, and its ⋯ gives no hint what else is inside (light-small--chat-error, dark-small--chat-error). Say 'Wait a moment, then try again.' and give ⋯ a tooltip ('More: copy error, switch model…').",
+        "The 'app you came from' chip's × floats outside the pill, aligned with nothing, and a long tab title is cut without an ellipsis ('The Vault - GBA - G' in dark-small--chat-tables). Put × inside the pill's end, and truncate the title with …",
+        "Mermaid diagrams keep Mermaid's own look: square boxes with an offset drop shadow (and a glow in dark), unlike every other rounded, shadowless surface in the app (dark-small--chat-mermaid, light-expanded--chat-mermaid). Theme Mermaid: 8px radius, no shadow, the app's border and card colours. 'One too wide for the window, to enlarge:' also shows no enlarge control in the screenshot.",
+        "In the small window the header's '2K tokens' takes the title's room, so the chat's name is cut to 'Trip to Lisbon in s…' (dark-small--toast-plain); other shots of the same chat show no count at all (light-small--chat-tables shows '1K tokens' on the reply row instead). Show the count in one place, and drop it from the header before the title has to truncate."
+      ]
+    },
+    {
+      "page": "Chat in the expanded window, with the sidebar",
+      "professional": 7,
+      "easy": 8,
+      "accessible": 7,
+      "cool": 8,
+      "below9": [
+        "The reading column jumps 8px sideways depending on whether the chat scrolls: replies start at x≈780 when there's a scrollbar (dark-expanded--chat-long, dark-expanded--chat-maths) and x≈788–790 when there isn't (light-expanded--chat-tool, light-expanded--chat-error), while the composer stays put, so short chats and long ones don't line up with the composer the same way. Set `scrollbar-gutter: stable` on the message scroller.",
+        "The hovered row and the open chat look the same: 'Quarterly report summary' (hovered) and 'Rate limited request' (open) have near-identical grey fills, told apart only by medium weight (light-expanded--chat-error, light-expanded--chat-tool, dark-expanded--chat-maths). Both fills are about 1.1:1 against the sidebar. Give the open chat something hover never has: a firmer fill, or a 2px bar at its leading edge.",
+        "Two different 'Pin's share a name and an icon: the header's red pin keeps the window on top, and the row menu's Pin moves a chat into Pinned (light-expanded--sidebar-row-menu). Rename the header one to 'Keep on top' with a different glyph (e.g. a window-with-pin or a layers icon), so the menu's Pin means one thing.",
+        "New's tooltip opens over the header and covers the chat's title ('Trip to Lisbon in spring' in light-expanded--sidebar-new-tooltip): TitleTips only flips below at the window's edge, not under the title bar. Treat the header's bottom edge as the top, so tooltips for the sidebar's first row open below.",
+        "The streaming chat shows no spinner in the sidebar while it's hovered or open: in dark-expanded--chat-streaming the 'slow' row shows Archive and ⋯ where the time and spinner go, and the reply has no caret either, so nothing on screen says it's working. Keep the spinner visible beside the hover actions.",
+        "The scroll-to-bottom button sits at the window's far right edge (x≈1905) over the scrollbar track, 230px away from the reading column it scrolls (light-expanded--sidebar-new-tooltip, light-expanded--toast-plain). Anchor it to the column's right edge above the composer.",
+        "Keyboard focus ring is about 2.2:1 (light) and 2.0:1 (dark), under WCAG 1.4.11's 3:1 (styles.css): same fix as the small window, a solid ring by default.",
+        "Code blocks cut long lines hard at the edge ('return cach', dark-expanded--chat-code) while tables fade at theirs (dark-expanded--chat-tables). Use the same edge fade on both so 'there's more to scroll' reads the same way."
+      ]
+    },
+    {
+      "page": "⌘K and its pages",
+      "professional": 8,
+      "easy": 8,
+      "accessible": 8,
+      "cool": 8,
+      "below9": [
+        "The model page marks the current model with a red check (dark-small--palette-models, light-expanded--palette-models), beside a green 'Your plan', globe and wrench icons and a ⌘↩ hint: four colours and five marks on one row. DECISIONS (12.27) says what's selected is grey, not red. Make the check the text colour and show ⌘↩ only in the footer, which already says 'Actions ⌘↩'.",
+        "In the expanded window the preview pane is mostly empty for commands: 'Provider: Mock' gets one line, 'No shortcut: set one in Settings → Shortcuts.', in a 570px-wide pane (dark-expanded--palette). Say what the command does and what it will change (e.g. the provider list with the current one marked), or narrow the pane for commands.",
+        "Link folder's preview repeats the list: with 'Link this folder: ~/Documents' highlighted, the right pane lists the same folders as the left (dark-expanded--link-folder-inside). For that row, preview the folder itself (path, what's in it as a count, whether it's a project or a repo) rather than its children again.",
+        "⌘K opens on 'Provider: Mock' and 'Model: Mock' (light-small--palette), the two least likely things to run after opening a command bar, ahead of New chat and recent chats. Lead with recent chats or the most-used commands (it already ranks Link folder… by use).",
+        "'Choose in Finder…' sits inside the 'In your home folder' group as if it were a folder there (light-expanded--link-folder-typed). Give it its own group or a divider at the end.",
+        "The selected row is grey on white at about 1.2:1 (accent #e9e9ec on the popover), and focus inside the palette's buttons uses the same 2.2:1 ring as the rest of the app. Raise the selected row's fill a step (pressed, #e4e4e7) and make the ring solid."
+      ]
+    },
+    {
+      "page": "Dialogs and toasts",
+      "professional": 8,
+      "easy": 8,
+      "accessible": 8,
+      "cool": 8,
+      "below9": [
+        "In the small window the spending toast runs into the scroll-to-bottom button, 7px apart (light-small--toast-description, dark-small--toast-description). Hide the scroll button while a toast shows, or lift the toast above it.",
+        "A toast can land on top of reply text: 'Text size 110%' sits over the paragraph's faded lines (light-expanded--toast-plain), where the list only makes room while you're at the bottom. Keep the 64px of clearance whenever a toast shows, or give the pill a backdrop blur so the text under it doesn't read through.",
+        "The System prompt dialog's second sentence is hard to parse: 'Empty for now: write one for this chat only.' (light-small--dialog-system-prompt). It also doesn't say whether a default prompt applies when this one is empty. Write 'This chat has none yet. What you write here applies to this chat only; your default instructions still apply.' and link to where the default lives.",
+        "Save is enabled with an empty field and there's no ⌘↩ hint (light-small--dialog-system-prompt, dark-expanded--dialog-system-prompt). Disable Save until something changes, and show ⌘↩ on it as the palette does.",
+        "In the expanded window the dialog is 1020px wide for one line of help and a text box (dark-expanded--dialog-system-prompt). Cap it near 560px, as Raycast and Linear keep their dialogs narrow.",
+        "Plain and Undo toasts have no icon, while warnings and errors do (dark-expanded--toast-undo, dark-small--toast-plain vs light-small--toast-error), so the pills don't share a shape. Give success/info a quiet icon (archive glyph, text-size glyph) or drop icons from all of them.",
+        "The light pill's edge is about 1.26:1 against the page (`--toast-border` 12% black), so on white it's held up by shadow alone (light-small--toast-error). It's non-essential, but a 20% edge would look firmer without going heavy."
+      ]
+    }
+  ],
+  "claude": [
+    {
+      "page": "Chat in the small window",
+      "professional": 8,
+      "easy": 8,
+      "accessible": 8,
+      "cool": 8,
+      "below9": [
+        "A wide table in the small window still makes one-word-per-line columns before it scrolls (light-small--chat-tables).",
+        "The header crowds: title, '2K tokens' and five icons; the title truncates.",
+        "The newest reply's labelled row (Copy ⌄ Regenerate Paste ⌄ ⋯) is the heaviest thing under a short reply."
+      ]
+    },
+    {
+      "page": "Chat in the expanded window, with the sidebar",
+      "professional": 8,
+      "easy": 8,
+      "accessible": 8,
+      "cool": 8,
+      "below9": [
+        "Tables now stay in the 30rem column, so a wide table scrolls beside empty space in the expanded window (light-expanded--chat-tables).",
+        "Sidebar rows are one or two lines, so the list's rhythm is uneven.",
+        "Archive's tooltip on the left covers the end of its row's title."
+      ]
+    },
+    {
+      "page": "⌘K and its pages",
+      "professional": 8,
+      "easy": 8,
+      "accessible": 8,
+      "cool": 8,
+      "below9": [
+        "⌘K's top level opens on 'Provider: Mock'; its preview pane is mostly empty for commands.",
+        "Link folder…'s search box keeps the magnifier while it holds a path.",
+        "Model rows still mix a green 'Your plan', a red check and ⌘↩."
+      ]
+    },
+    {
+      "page": "Dialogs and toasts",
+      "professional": 8,
+      "easy": 9,
+      "accessible": 8,
+      "cool": 8,
+      "below9": [
+        "The light pill's edge is 1.1:1 without Increase Contrast; only its shadow sets it apart.",
+        "Plain toasts have no icon.",
+        "Tooltips have no arrow, so it's less clear which control a tooltip belongs to when controls sit close together."
+      ]
+    }
+  ],
+  "againstDocs": [
+    "12.27 'What's selected is grey' vs the model page's red check on the current model (dark-small--palette-models, light-expanded--palette-models).",
+    "'Every `title` is the app's own tooltip' says tips open above 'or below near the top'; TitleTips (Bubble) only flips at the window edge, so New's tip in the sidebar covers the header's title (light-expanded--sidebar-new-tooltip).",
+    "'An error card is the app's card, red only in its icon' (Phase 12's leftovers), but a diagram that doesn't parse shows its error as a full line of red text inside the block (light-expanded--chat-mermaid).",
+    "ErrorBox.tsx's doc comment still says 'in a red-tinted box', which the leftovers changed; the code is right and the comment is stale.",
+    "'Black and red' says red marks only the brand (send) and keyboard focus. The header's pinned-window icon is filled red in every screenshot, so red marks a state too, and shares the pin glyph with the row menu's 'Pin' (a chat into Pinned).",
+    "Black and red / 12.4 say keyboard focus is 'this 3px ring'; at 50% opacity it measures about 2.2:1 in light and 2.0:1 in dark, below the 3:1 that 'Accessible, checked for real' (12.32) aimed for everywhere else."
+  ]
+}

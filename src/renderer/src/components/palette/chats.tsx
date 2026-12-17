@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArchiveIcon, FunnelIcon, MessageSquareIcon, PinIcon } from 'lucide-react'
+import { ArchiveIcon, FolderIcon, FunnelIcon, MessageSquareIcon, PinIcon } from 'lucide-react'
 import { chatPlace, filterChoices, filterKey, filterName, inFilter, placeMatches } from '@shared/chat-filter'
 import { isBusy, statusLabel } from '@shared/chat-status'
 import { pickKey } from '@shared/frecency'
@@ -11,10 +11,11 @@ import { allTags, sameTag } from '@shared/tags'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { useSearch } from '@/hooks/useSearch'
 import { api } from '@/lib/api'
-import { timeAgo } from '@/lib/format'
+import { shortAgo, timeAgo } from '@/lib/format'
 import { linkChat } from '@/lib/link-chat'
 import { useChatStatus, useStore } from '@/lib/store'
 import { FilterIcon } from '../FilterIcon'
+import { TagPill } from '../TagPill'
 import { Highlight } from '../Highlight'
 import { StatusDot } from '../StatusDot'
 import { Matched } from './matched'
@@ -312,10 +313,17 @@ function ChatItem({ chat, query, onSelect }: { chat: ChatRow; query: string; onS
         )}
       </div>
       <ActionsHint />
-      {chat.place && <span className="max-w-24 truncate text-xs text-muted-foreground">{chat.place}</span>}
+      {/* As the sidebar shows them (Liam's list): its folder by an icon, its first tag as a pill. */}
+      {chat.place && (
+        <span className="flex max-w-24 items-center gap-1 text-xs text-muted-foreground">
+          <FolderIcon aria-hidden className="size-3 shrink-0" />
+          <span className="truncate">{chat.place}</span>
+        </span>
+      )}
       {chat.tags && chat.tags.length > 0 && (
-        <span className="max-w-24 truncate text-xs text-muted-foreground">
-          {chat.tags.map((t) => `#${t}`).join(' ')}
+        <span title={chat.tags.map((t) => `#${t}`).join(' ')} className="flex items-center gap-1 text-2xs text-muted-foreground">
+          <TagPill tag={chat.tags[0]!} className="max-w-24" />
+          {chat.tags.length > 1 && <span>+{chat.tags.length - 1}</span>}
         </span>
       )}
       {chat.archived ? (
@@ -325,8 +333,15 @@ function ChatItem({ chat, query, onSelect }: { chat: ChatRow; query: string; onS
       )}
       <StatusDot status={status ?? undefined} />
       {isBusy(status) && status.since !== undefined && <RunningTime since={status.since} className="text-xs" />}
-      <span className="text-xs text-muted-foreground">
-        {isBusy(status) ? statusLabel(status) : timeAgo(chat.lastActiveAt)}
+      <span className="text-xs text-muted-foreground tabular-nums">
+        {isBusy(status) ? (
+          statusLabel(status)
+        ) : (
+          <>
+            <span aria-hidden>{shortAgo(chat.lastActiveAt)}</span>
+            <span className="sr-only">{timeAgo(chat.lastActiveAt)}</span>
+          </>
+        )}
       </span>
     </CommandItem>
   )
