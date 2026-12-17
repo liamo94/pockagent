@@ -5,7 +5,7 @@ import { basename } from 'node:path'
 import { folderFileStamp, folderTree, readFolderFile, walkFolder } from '@core/ai/context/folder'
 import { readCode } from '@core/folders/linked-code'
 import { mentionSearch } from '@core/folders/mention-search'
-import { findFolder, folderPath, recentFolders } from '@core/folders/working-folder'
+import { findFolder, folderPath, listFolders, recentFolders } from '@core/folders/working-folder'
 import type { ApiGroups } from '@shared/api'
 import { audioType, MAX_AUDIO_BYTES, videoType } from '@shared/audio'
 import { MAX_FOLDER_FILES, type FolderListing } from '@shared/folders'
@@ -85,6 +85,11 @@ export const foldersApi = ({ chatWindow, store }: AppContext): ApiGroups['folder
     home: async () => homedir(),
     recent: async () => recentFolders(homedir(), await store.listChats()),
     find: (typed, from) => findFolder(typed, from, homedir()),
+    browse: async (typed, from) => {
+      const path = await findFolder(typed, from, homedir())
+      const folders = path && (await listFolders(path))
+      return path && folders ? { path, folders } : null
+    },
     mentions: (query, from) => mentions(query, from),
     code: (path, from) => readCode(path, from, homedir()),
     pick: async () => {

@@ -81,6 +81,8 @@ export async function buildContext(input: {
   pinned?: Pick<Pin, 'name' | 'text'>[]
   /** The project the chat is in (8.6), with its folder's agent files when it sends them (projectText). */
   project?: ProjectContext | null
+  /** The folder the chat is linked to (8.1), as its name, short path and tree (folderText). */
+  folder?: FolderContext | null
   /** The skills the model can load, as the system prompt lists them (skillsText, 9.8). */
   skills?: string
   /** The chat has a folder its model can't change: it marks replies that needed to (9.17). */
@@ -144,6 +146,7 @@ export async function buildContext(input: {
     input.needsHarness ? PROMPTS.needsHarness : '',
     input.systemPrompt.trim(),
     input.project ? projectText(input.project) : '',
+    input.folder ? folderText(input.folder) : '',
     input.skills ?? '',
     memoryText(input.memory ?? []),
     pinnedText(input.pinned ?? []),
@@ -176,8 +179,8 @@ export interface ProjectContext {
 
 /**
  * A chat's project, as it goes in the system prompt: a line saying what it is, then one `<project>`
- * block with its instructions, notes (as pins) and agent files. Its folder's path isn't sent, as
- * linking a folder sends none. Empty when there's nothing to say.
+ * block with its instructions, notes (as pins) and agent files. Its folder goes on its own, as any
+ * linked folder does (folderText). Empty when there's nothing to say.
  */
 export function projectText(project: ProjectContext): string {
   const instructions = project.instructions.trim()
@@ -190,6 +193,26 @@ export function projectText(project: ProjectContext): string {
   ].filter(Boolean)
   if (blocks.length === 0) return ''
   return `${PROMPTS.project}\n\n<project name="${attribute(project.name)}">\n${blocks.join('\n')}\n</project>`
+}
+
+/** A chat's folder, as the model gets it (Liam's list). */
+export interface FolderContext {
+  name: string
+  /** Shortened with `~` for the home folder, so the user's name stays out of it. */
+  path: string
+  /** Its files near the top (folderTree), or '' when it can't be read. */
+  tree: string
+}
+
+/**
+ * The chat's folder, as it goes in the system prompt: a line saying what it is, then one `<folder>`
+ * block with its name, where it is and the tree of files near its top. Sent so a model that can't
+ * read files still knows what the chat is about and what's there to ask for. After the project,
+ * which says what to do there; it changes as little.
+ */
+export function folderText(folder: FolderContext): string {
+  const tree = folder.tree.trim()
+  return `${PROMPTS.folder}\n\n<folder name="${attribute(folder.name)}" path="${attribute(folder.path)}">${tree ? `\n${tree}\n` : ''}</folder>`
 }
 
 /**
