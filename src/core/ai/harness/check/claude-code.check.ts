@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { streamText } from 'ai'
@@ -135,6 +135,55 @@ describe.skipIf(!path)('Claude Code', () => {
     const tools = (body(api.sent.filter(isMessages)[0]!).tools as { name: string }[]).map((t) => t.name)
     console.log(`In a folder it offers: ${tools.join(', ')}`)
     expect(tools).toContain('Bash')
+  })
+
+  it('lets edits go as Edits says, but asks about its own settings and commands', async () => {
+    const work = scratch('claude-edits')
+    const calls = (): Parameters<typeof serve>[0] => [
+      anthropicToolCall('toolu_edit', 'Write', { file_path: join(work, 'notes.md'), content: 'Hi' }),
+      anthropicToolCall('toolu_own', 'Write', { file_path: join(work, '.claude', 'settings.local.json'), content: '{}' }),
+      anthropicToolCall('toolu_run', 'Bash', { command: 'touch ran.txt', description: 'Make a file' }),
+      anthropicText('Done.'),
+    ]
+    const run = async (harness: ReturnType<typeof workIn>): Promise<void> => {
+      const result = streamText({
+        model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
+        system: 'You are the harness check.',
+        prompt: 'Make some files.',
+      })
+      expect(await result.text).toBe('Done.')
+    }
+    const said = (harness: ReturnType<typeof workIn>) => harness.asked.map((call) => [call.toolName, call.allowed])
+
+    // Allowed in Settings: the edit goes on its own say, the rest still ask (and are refused here).
+    await serve(calls())
+    const allowed = { ...workIn(work, [true, 'No.', 'No.']), edits: 'allow' as const }
+    await run(allowed)
+    expect(said(allowed)).toEqual([
+      ['Write', 'edits'],
+      ['Write', undefined],
+      ['Bash', undefined],
+    ])
+    expect(existsSync(join(work, 'notes.md'))).toBe(true)
+    expect(existsSync(join(work, '.claude', 'settings.local.json'))).toBe(false)
+    expect(existsSync(join(work, 'ran.txt'))).toBe(false)
+
+    // Left to Claude Code, its own acceptEdits lets the edit go, and doesn't stop a command asking.
+    rmSync(join(work, 'notes.md'))
+    writeFileSync(join(folder, 'settings.json'), JSON.stringify({ permissions: { defaultMode: 'acceptEdits' } }))
+    try {
+      await serve(calls())
+      const own = workIn(work, [true, 'No.', 'No.'])
+      await run(own)
+      expect(said(own)).toEqual([
+        ['Write', 'edits'],
+        ['Write', undefined],
+        ['Bash', undefined],
+      ])
+      expect(existsSync(join(work, 'notes.md'))).toBe(true)
+    } finally {
+      rmSync(join(folder, 'settings.json'))
+    }
   })
 
   it('reaches nowhere new on its own', () => {

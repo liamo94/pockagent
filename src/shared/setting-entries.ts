@@ -8,6 +8,8 @@ import {
   ARCHIVE_CHATS_NAMES,
   CACHE_TTL_NAMES,
   CACHE_TTLS,
+  HARNESS_EDITS,
+  HARNESS_EDITS_NAMES,
   KEEP_CHATS,
   KEEP_CHATS_NAMES,
   type Settings,
@@ -47,6 +49,7 @@ type ChoiceKey =
   | 'editor'
   | 'keepChats'
   | 'archiveChats'
+  | 'harnessEdits'
 
 interface Base {
   /** Its label in Settings, which its row is found by (`data-setting`). */
@@ -115,6 +118,14 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     label: 'Run pages’ JavaScript',
     section: 'Tools',
     words: ['javascript', 'scripts', 'links', 'fetch'],
+  },
+  {
+    kind: 'choice',
+    key: 'harnessEdits',
+    label: 'Edits in a chat’s folder',
+    section: 'Tools',
+    words: ['claude code', 'codex', 'accept edits', 'ask first', 'permissions', 'allow edits'],
+    options: options(HARNESS_EDITS, (e) => HARNESS_EDITS_NAMES[e]),
   },
   { kind: 'jump', label: 'Tool log', section: 'Tools', words: ['history', 'ran'] },
   // Opens their rows rather than flipping: turning one on asks macOS (9.10).

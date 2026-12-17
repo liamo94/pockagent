@@ -1,12 +1,20 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import type { Settings } from '@shared/settings'
+import { HARNESS_EDITS, HARNESS_EDITS_NAMES, type HarnessEdits, type Settings } from '@shared/settings'
 import type { EventKitKind, MacAccess, ToolInfo } from '@shared/types'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Switch } from '@/components/ui/switch'
 import { api, reportErrors } from '@/lib/api'
 import { runCommand } from '@/lib/commands'
 import { useStore } from '@/lib/store'
+import { MenuButton } from './MenuButton'
 import { Row, Section } from './SettingsParts'
 
 /**
@@ -36,6 +44,25 @@ export function ToolSettings({ settings, update }: { settings: Settings; update:
       </Row>
       <Row label="Run pages’ JavaScript" hint="An empty page loads again in a hidden, signed-out browser">
         <Switch checked={settings.pageScripts} onCheckedChange={(pageScripts) => update({ pageScripts })} />
+      </Row>
+      <Row label="Edits in a chat’s folder" hint={EDITS_HINTS[settings.harnessEdits]}>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <MenuButton>{HARNESS_EDITS_NAMES[settings.harnessEdits]}</MenuButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuRadioGroup
+              value={settings.harnessEdits}
+              onValueChange={(edits) => update({ harnessEdits: edits as HarnessEdits })}
+            >
+              {HARNESS_EDITS.map((edits) => (
+                <DropdownMenuRadioItem key={edits} value={edits}>
+                  {HARNESS_EDITS_NAMES[edits]}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </Row>
       <MacSwitch kind="events" on={settings.macCalendar} update={update} />
       <MacSwitch kind="reminders" on={settings.macReminders} update={update} />
@@ -113,6 +140,13 @@ const MAC = {
  * Calendar or Reminders (9.10): off until you turn it on, which is when macOS asks (in the helper's
  * name, "pockagent"). Only then do models get its tools. Turning it off leaves macOS's answer as it is.
  */
+/** What each choice of Edits does, under its row. */
+const EDITS_HINTS: Record<HarnessEdits, string> = {
+  'claude-code': 'When Claude Code or Codex works there: Claude Code’s own default mode decides, and Codex asks',
+  ask: 'When Claude Code or Codex works there, each edit asks first',
+  allow: 'When Claude Code or Codex works there, edits go without asking. Commands still ask, and Undo puts files back',
+}
+
 function MacSwitch({
   kind,
   on,

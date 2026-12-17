@@ -1,5 +1,5 @@
 import { execFile, spawn } from 'node:child_process'
-import { accessSync, constants, mkdtempSync } from 'node:fs'
+import { accessSync, constants, mkdtempSync, readFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { promisify } from 'node:util'
@@ -16,7 +16,7 @@ import type { LanguageModelV4 } from '@ai-sdk/provider'
 import type { ModelInfo } from '@shared/types'
 import { SignedOut, type SigningIn } from '../../models/definition'
 import { claudeTrusts, folderInstructions } from '../trust'
-import type { HarnessWeb, HarnessWork } from '../work'
+import { editableIn, type HarnessWeb, type HarnessWork } from '../work'
 import { ClaudeCodeModel, SHOW_THINKING, THINKING_OFF, thinkingOf, type RunClaude } from './model'
 
 /** How to reach Claude Code: saved in state.json once you connect. */
@@ -242,13 +242,7 @@ function chatOptions({ path, folder }: Pick<ClaudeCodeConnection, 'path' | 'fold
  * tools run without asking) only when you trusted the folder in Claude Code, as the terminal asks
  * first. Otherwise it works with your settings alone, and its CLAUDE.md comes from pockagent.
  */
-function workOptions(
-  connection: Pick<ClaudeCodeConnection, 'folder'>,
-  work: HarnessWork,
-  canUseTool: CanUseTool,
-  system: string,
-): Partial<Options> {
-  const trusted = claudeTrusts(join(connection.folder ?? homedir(), '.claude.json'), work.folder)
+function workOptions(work: HarnessWork, trusted: boolean, canUseTool: CanUseTool, system: string): Partial<Options> {
   const append = [system, trusted ? '' : folderInstructions(work.folder, 'CLAUDE.md')].filter(Boolean).join('\n\n')
   return {
     cwd: work.folder,
@@ -283,6 +277,46 @@ function workOptions(
       },
     }),
   }
+}
+
+/** Its edit tools, which Edits in Settings → Tools can let go without asking. */
+const EDIT_TOOLS = ['Edit', 'MultiEdit', 'Write', 'NotebookEdit']
+
+/** Settings an organisation sets for every Claude Code on the Mac, over everyone else's. */
+const MANAGED_SETTINGS = '/Library/Application Support/ClaudeCode/managed-settings.json'
+
+/**
+ * Whether Claude Code's edits in the folder go without asking: Edits in Settings → Tools, or with it
+ * left as Claude Code has it, the `defaultMode` its settings give (the folder's only once trusted),
+ * as it reads them: an organisation's first, then the folder's local and shared ones, then yours.
+ * pockagent always starts it in `default` mode, so the card asks for the rest; only the modes that
+ * let edits through (acceptEdits, bypassPermissions) count here, for edits alone.
+ */
+export function editsGo(
+  configDir: string,
+  work: Pick<HarnessWork, 'folder' | 'edits'>,
+  trusted: boolean,
+  managed = MANAGED_SETTINGS,
+): boolean {
+  if (work.edits) return work.edits === 'allow'
+  const files = [
+    managed,
+    ...(trusted
+      ? [join(work.folder, '.claude', 'settings.local.json'), join(work.folder, '.claude', 'settings.json')]
+      : []),
+    join(configDir, 'settings.json'),
+  ]
+  for (const file of files) {
+    let mode: unknown
+    try {
+      mode = (JSON.parse(readFileSync(file, 'utf8')) as { permissions?: { defaultMode?: unknown } }).permissions
+        ?.defaultMode
+    } catch {
+      continue
+    }
+    if (typeof mode === 'string') return mode === 'acceptEdits' || mode === 'bypassPermissions'
+  }
+  return false
 }
 
 /**
@@ -368,10 +402,21 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
     // A call its permissions would ask about asks you on its card; a no goes back as why. In plain
     // chat (12.22) a search goes, being the web toggle's yes, and a page asks per site.
     const denied = new Set<string>()
+    // Its own `.claude.json` says which folders you trusted, and its settings say how it edits.
+    const configDir = connection.folder ?? join(homedir(), '.claude')
+    const trusted = !!work && claudeTrusts(join(connection.folder ?? homedir(), '.claude.json'), work.folder)
+    const allowEdits = !!work && editsGo(configDir, work, trusted)
     const canUseTool: CanUseTool = async (toolName, input, { signal, toolUseID }) => {
       if (!work && toolName === 'WebSearch') return { behavior: 'allow', updatedInput: input }
       const approve = work?.approve ?? web!.approve
-      const answer = await approve({ toolCallId: toolUseID, toolName, input }, signal)
+      // An edit in the folder, with edits allowed, goes without its card; GUARDED files still ask.
+      const path = input.file_path ?? input.notebook_path
+      const edit =
+        allowEdits && EDIT_TOOLS.includes(toolName) && typeof path === 'string' && editableIn(work.folder, path)
+      const answer = await approve(
+        { toolCallId: toolUseID, toolName, input, ...(edit && { allowed: 'edits' }) },
+        signal,
+      )
       if (answer.allow) return { behavior: 'allow', updatedInput: input }
       denied.add(toolUseID)
       return {
@@ -396,7 +441,7 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         ...(thinkingOff ? { thinking: THINKING_OFF } : showThinking ? { thinking: SHOW_THINKING } : {}),
         includePartialMessages: true,
         abortController,
-        ...(work && workOptions(connection, work, canUseTool, system)),
+        ...(work && workOptions(work, trusted, canUseTool, system)),
         ...(!work && web && webOptions(web, canUseTool)),
       },
     })

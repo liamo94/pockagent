@@ -1,3 +1,5 @@
+import { realpathSync } from 'node:fs'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { LanguageModelV4 } from '@ai-sdk/provider'
 
 /**
@@ -19,6 +21,11 @@ export interface HarnessWork {
    * `signal` ends the wait, as no.
    */
   approve(call: HarnessCall, signal: AbortSignal): Promise<{ allow: true } | { allow: false; reason?: string }>
+  /**
+   * Whether its edits in the folder ask first (Settings → Tools, Liam's list): `allow` lets them go,
+   * `ask` asks. Left out, the harness's own setting decides: Claude Code's `defaultMode`.
+   */
+  edits?: 'ask' | 'allow'
   /** MCP servers to give it, in Claude Code's own config format, by name (9.24's folder consent). */
   mcpServers?: Record<string, unknown>
   /**
@@ -46,6 +53,41 @@ export interface HarnessCall {
   summary?: string
   /** What "Allow in this chat" covers, when not the whole tool: a command by its program. */
   scope?: string
+  /**
+   * The harness lets it go without asking: an edit in the folder, with edits allowed (`edits`, or
+   * its own setting). It's said so its row and the tool log show who let it.
+   */
+  allowed?: 'edits'
+}
+
+/**
+ * Folders an allowed edit still asks about: the harnesses' own settings (permissions, hooks, MCP
+ * servers) and git's (hooks run commands), as editing them could let more run without asking.
+ */
+const GUARDED = ['.git', '.claude', '.codex', '.mcp.json']
+
+/**
+ * Whether `path` is a file in `folder` that an allowed edit may change without asking: inside it once
+ * links are followed (so a link out of it doesn't count), and not in GUARDED.
+ */
+export function editableIn(folder: string, path: string): boolean {
+  const inside = relative(realPath(folder), realPath(resolve(folder, path)))
+  if (!inside || isAbsolute(inside)) return false
+  const [first] = inside.split(sep)
+  return first !== '..' && !GUARDED.includes(first!)
+}
+
+/** `path` with links followed, as far as it exists: a file not written yet takes its folder's. */
+function realPath(path: string): string {
+  const rest: string[] = []
+  for (let dir = path; ; dir = dirname(dir)) {
+    try {
+      return join(realpathSync(dir), ...rest)
+    } catch {
+      if (dirname(dir) === dir) return path
+      rest.unshift(basename(dir))
+    }
+  }
 }
 
 /**

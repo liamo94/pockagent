@@ -77,6 +77,21 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
   command; one that chains others, or runs one through `env`, `xargs`, `timeout` or a shell, only as
   written) or Deny with a reason, which Claude Code hands its model. After a page or an MCP result
   it asks again, as for outside text (9.19).
+- **Permission modes, and edits that don't ask** (Liam's list). Claude Code has modes for how much
+  it asks: `default` asks before an edit or a command, `acceptEdits` lets edits in the working
+  folder go, `plan` only plans, `bypassPermissions` asks nothing, and `auto` has a second model judge
+  each call. You set yours as `permissions.defaultMode` in its `settings.json`. pockagent always
+  starts it in `default`, so every call that could change something reaches `canUseTool`, and
+  pockagent decides there: Edits in Settings → Tools is "As in Claude Code" (an edit goes when
+  your own `defaultMode` is `acceptEdits` or `bypassPermissions`, read in Claude Code's order:
+  an organisation's managed settings, then the folder's local and shared ones once it's trusted,
+  then yours), "Ask first" or "Allow" (`editsGo` in `claude-code/cli.ts`). An edit that goes skips
+  the card and shows "Edits allowed" in the tool log. Commands ask whatever you pick: a mode like
+  `bypassPermissions` doesn't carry over to them. An allowed edit is one inside the folder once
+  links are followed, and not in `.git`, `.claude`, `.codex` or `.mcp.json` (`editableIn` in
+  `harness/work.ts`): those hold hooks and permissions, so an edit there could let more run
+  without asking, the way a prompt hidden in a page could try. Codex has no such setting pockagent
+  reads, so "As in Claude Code" asks there, and "Allow" lets its file changes in the folder go.
 - **Set up like your terminal:** your Claude Code settings, the folder's `CLAUDE.md`, skills and
   permissions (`settingSources`), Claude Code's own system prompt with pockagent's added after it.
   MCP servers are only the ones pockagent's folder answers allow (9.24), passed in.

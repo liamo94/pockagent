@@ -2083,6 +2083,19 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     "Allow this command in this chat"), Deny with a reason, which
     Claude Code's model is told. After a page, a search or an MCP result it asks again (9.19). Rules
     you made in Claude Code that allow a call still allow it here.
+  - **Edits, as Settings → Tools says** (Liam's list, 17 December 2026, Liam's choice: "lets do 1,
+    fall back to 2", a setting of pockagent's that falls back to Claude Code's own). "Edits in a
+    chat's folder" is As in Claude Code (the default), Ask first, or Allow. As in Claude Code goes
+    by `permissions.defaultMode` in its settings, read as it reads them (managed, then the folder's
+    local and shared once trusted, then yours): `acceptEdits` and `bypassPermissions` let edits go,
+    any other mode or none asks. pockagent still starts Claude Code in `default` mode and decides in
+    `canUseTool`, so commands always ask, whatever the mode, and plan mode doesn't stop it working.
+    An edit that goes is one by Edit, MultiEdit, Write or NotebookEdit to a file inside the folder
+    once links are followed, and not under `.git`, `.claude`, `.codex` or `.mcp.json`, which hold
+    hooks and permissions: those still ask. It shows "Edits allowed" in the tool log
+    (`allowedBy: 'edits'`), and the snapshot for Undo (9.16) is taken as before. Codex: Allow lets a file change
+    go when every file in it qualifies; As in Claude Code asks, as Codex has no setting pockagent
+    reads.
   - **Set up like your terminal:** your settings, the folder's CLAUDE.md, skills and permissions
     (`settingSources: user, project, local`), Claude Code's own system prompt with the chat's after
     it. The project's agent files aren't added by pockagent then (Claude Code reads them). Its MCP

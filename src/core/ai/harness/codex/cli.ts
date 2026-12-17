@@ -10,7 +10,7 @@ import { openCodex, type CodexConnection } from './app-server'
 import { CodexModel, codexModelInfo, type CodexEvent, type RunCodex } from './model'
 import { codexItemCall, unwrapCommand } from './tools'
 import { codexTrusts, folderInstructions, repoRootOf } from '../trust'
-import type { HarnessWeb, HarnessWork } from '../work'
+import { editableIn, type HarnessWeb, type HarnessWork } from '../work'
 
 /**
  * Codex (9.13): chat with your ChatGPT plan through the `codex` app you've installed and signed in
@@ -296,13 +296,24 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
           const item = items.get(p.itemId) ?? { type: 'fileChange', changes: [] }
           const call = codexItemCall(item, work.folder)!
           const input = { ...call.input, ...(p.reason && { why: p.reason }) }
+          const changes = (item.changes as { path: string }[] | undefined) ?? []
+          // With edits allowed (Edits in Settings → Tools; Codex has no setting of its own pockagent
+          // reads), a change to files in the folder goes without its card.
+          const allowed =
+            work.edits === 'allow' && changes.length > 0 && changes.every((c) => editableIn(work.folder, c.path))
           const answer = await work.approve(
-            { toolCallId: p.itemId, toolName: 'apply_patch', input, summary: call.summary },
+            {
+              toolCallId: p.itemId,
+              toolName: 'apply_patch',
+              input,
+              summary: call.summary,
+              ...(allowed && { allowed: 'edits' as const }),
+            },
             signal,
           )
           if (!answer.allow) return refused(p, call.summary, answer.reason)
           // Outside git, a copy of each file first (9.16).
-          for (const change of (item.changes as { path: string }[] | undefined) ?? []) {
+          for (const change of changes) {
             await work.beforeEdit?.(change.path).catch(() => {})
           }
           return { decision: 'accept' }
