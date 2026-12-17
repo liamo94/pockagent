@@ -1020,4 +1020,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   in a chat's own worktree, on which branch, and that the switch is in the mode menu.
   **Working in a folder done**; what's left of it is on ROADMAP. #337
 - **No clipboard pill when it opens:** Clipboard chip (Settings → General) is off until you turn it
-  on. Liam's own install already had it off. #PR
+  on. Liam's own install already had it off. #339
