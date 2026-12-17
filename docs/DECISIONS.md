@@ -3218,6 +3218,32 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     over its 2,330 updates, the window's main thread worked 4.1 s instead of 10.0 s, and was busy
     about 31% of the time at the end instead of 99%. Splitting did most of it (4.8 s on its own);
     batching on its own took it to 7.5 s.
+- **A change in one corner restyles only that corner** (the performance review, 17 December
+  2026). Two rules made Chromium restyle every element in the window, so the cost of a keystroke
+  or a streamed word grew with the sidebar. Measured in the built app on a scratch copy of 501
+  chats (13,400 elements with the sidebar open), using Chromium's style invalidation tracking:
+  - **The title bar's rule for open menus** (`body:has([role='menu'], [role='dialog'])
+    .drag-region`) asked about the whole page, so Chromium checked it again after any change
+    anywhere and restyled everything under `body`. Radix puts menus, popovers and dialogs straight
+    under `body` (a menu or popover in its positioning wrapper), so the rule now only looks there
+    (`body:has(> [role='dialog'], > [data-radix-popper-content-wrapper] > …)`). A click on the bar
+    still closes a menu or a dialog.
+  - **The composer's place for toasts** (`--composer-height`, `--composer-middle`) was set on the
+    page's root, and a variable there is inherited by every element. It's set on a box around the
+    toasts now (`#toasts`, `display: contents`), the only place that reads it. Toasts still sit
+    16 px above the composer and, in the expanded window, centred on it.
+  - **Before and after,** expanded window: a key typed in the composer 33.8 → 2.5 ms (style work
+    2.2 s → 3 ms for 80 keys), Mock's `huge` reply busy 76% → 45% of the time (style 5.5 s →
+    0.3 s), switching chats about 170 → 70 ms, opening a 400-message chat 304 → 134 ms, five new
+    lines in the composer 646 → 10 ms of style work. The small window: a key 5.1 → 1.3 ms, `huge`
+    busy 32% → 29%.
+  - **Rule for new CSS** (ARCHITECTURE.md): no `:has()` on `body` or a container high up with a
+    descendant after it, and no variable that changes often on the root.
+  - **Looked at and left:** the window keeps its page loaded while hidden, so the hotkey only
+    shows it; nothing heavy runs as it opens. A warm launch takes about 600 ms to a composer
+    (Electron itself about 190 ms). The UI's bundle isn't minified (4.3 MB), which costs a little
+    parsing once, at launch, while the window is still hidden. What's still worth doing is on
+    ROADMAP (Performance review).
 - **Code blocks can wrap long lines** instead of scrolling sideways. A Wrap button shows in a code
   block's header once one of its lines is too long for it (checked again as the window resizes or
   the block streams in). Off to start with: wrapped code makes indentation and long shell commands

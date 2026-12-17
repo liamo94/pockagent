@@ -95,8 +95,9 @@ and the AI pieces named after their concepts.
 
 ## Later
 
-- [ ] Markdown re-parses the whole reply on every token. Memoise per block (like `streamdown`)
+- [x] Markdown re-parses the whole reply on every token. Memoise per block (like `streamdown`)
       if long replies get slow.
+      _Done in 5.1 (#84): finished blocks render once, and only the last one is parsed again._
 - [ ] UI store tests: `handleEvent`, `send` for a new chat, `canCompact`. Needs the `@/` alias in
       `vitest.config.ts`.
 - [ ] Split `store.ts` (mirror of main's data, UI state, drafts) if it keeps growing.
