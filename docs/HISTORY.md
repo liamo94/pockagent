@@ -912,3 +912,5 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   project when the sidebar shows one. #314
 - **A ghost for temporary chats:** the Temporary chip and ⌘K's New temporary chat show a ghost in
   place of a dashed speech bubble. #315
+- **Tooltips everywhere:** every `title` in the app shows as its own tooltip (`TitleTips`), as
+  macOS's rarely showed in pockagent's window. #PR

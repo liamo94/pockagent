@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { Toaster } from '@/components/ui/sonner'
 import { EscStopsReading, ReadingPill } from '@/components/ReadingAloud'
+import { TitleTips } from '@/components/TitleTips'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useShortcuts } from '@/hooks/useShortcuts'
 import { formatShortcut } from '@/lib/format'
@@ -139,6 +140,7 @@ export function App() {
   if (quick) {
     return (
       <TooltipProvider delayDuration={500}>
+        <TitleTips />
         <QuickView />
         <ReplyAnnouncer />
         <EscStopsReading />
@@ -148,6 +150,8 @@ export function App() {
 
   return (
     <TooltipProvider delayDuration={500}>
+      {/* Every `title` as the app's own tooltip: macOS shows few of them in this window. */}
+      <TitleTips />
       {/* Grows in as the window opens and shrinks a little as it hides (12.12). */}
       <div className="flex h-full flex-col overflow-hidden rounded-xl bg-background" style={motion}>
         {/* ⌘⇧E fades this out, changes size in one step, and fades it in with the new layout (12.3). */}

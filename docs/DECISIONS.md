@@ -1744,6 +1744,15 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     status tracker stamps a busy status with `since` as a chat becomes busy and keeps it through
     summarising, retries and waiting for you (`formatClock` in `shared/format.ts`, `RunningTime`),
     ready for "Longer `!` commands" (Ongoing) to use too.
+- **Every `title` is the app's own tooltip** (Liam's list: "it's unclear what this icon is", the
+  composer's globe). macOS shows a `title` late or not at all in pockagent's floating window, so
+  237 of them across the app (icon buttons, chips, truncated names) said nothing when you
+  pointed. `TitleTips` (App.tsx, both the window and the answer view) shows any `title` as the
+  tooltip the header's buttons use, after the same 500 ms, above what it describes (below near
+  the top), kept inside the window. It takes the attribute off while you point, so the native one
+  can't show too, and puts it back as you leave, click, type or scroll. One place, rather than 237
+  edits; new `title`s get it for free. It isn't shown on keyboard focus, as Radix's are; VoiceOver
+  reads `aria-label`s, as before.
 - **A livelier sidebar** (Liam's list, 17 December 2026, Liam's choices, all as recommended: "left
   chat list looks a bit boring"):
   - **Search is a filled box** with no edge until it has the keyboard, then the text colour at 60%
