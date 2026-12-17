@@ -81,3 +81,16 @@ export const screensKey = (screens: Rect[]): string =>
     .map((s) => `${s.x},${s.y},${s.width}x${s.height}`)
     .sort()
     .join(';')
+
+/**
+ * Where ⌘⇧E's morph is drawn (Liam's list): one rectangle on screen around the window before and
+ * after, `margin` bigger all round for the shadow, with both in its own points.
+ */
+export function morphFrame(from: Rect, to: Rect, margin: number): { frame: Rect; from: Rect; to: Rect } {
+  const x = Math.min(from.x, to.x) - margin
+  const y = Math.min(from.y, to.y) - margin
+  const right = Math.max(from.x + from.width, to.x + to.width) + margin
+  const bottom = Math.max(from.y + from.height, to.y + to.height) + margin
+  const inside = (rect: Rect): Rect => ({ ...rect, x: rect.x - x, y: rect.y - y })
+  return { frame: { x, y, width: right - x, height: bottom - y }, from: inside(from), to: inside(to) }
+}

@@ -74,7 +74,8 @@ export async function launch(dataDir, extraArgs = []) {
   }
   if (!seen.length) throw new Error('The paste guard sees no calls; stopping before anything pastes.')
   await app.evaluate(({ BrowserWindow }) => {
-    const win = BrowserWindow.getAllWindows()[0]
+    // Not the see-through window ⌘⇧E's morph draws in (main/morph.ts), which never takes the keyboard.
+    const win = BrowserWindow.getAllWindows().find((w) => w.isFocusable())
     win.show()
     win.focus()
   })

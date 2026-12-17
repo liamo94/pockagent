@@ -1152,6 +1152,25 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
   - Before, macOS animated the window's frame while the page laid itself out again on every frame,
     so text rewrapped as the window grew and the sidebar popped in partway. With Reduce Motion it's
     the same fade, which doesn't move anything.
+  - **It grows rather than blinks** (Liam's list, his choice of four): with the fade alone, the
+    empty panel jumped from one size to the other, so it read as the window vanishing and coming
+    back bigger. Now, once the content has faded out (70 ms), the empty panel grows or shrinks to
+    its new size in 220 ms, settling at the end (`cubic-bezier(0.32, 0.72, 0, 1)`, `MORPH_MS` in
+    `shared/window-motion.ts`), and the new layout fades in once it lands (120 ms); about 450 ms in
+    all. Reduce Motion keeps the plain fade above.
+    - **It's drawn in a second window** (`main/morph.ts`): a see-through one, click-through and
+      never focused, over the chat window, with a stand-in panel in the page's colour (opaque) and
+      corners and a shadow like macOS's. The chat window hides under it (opacity 0) and changes size
+      in one step, laying out the new view unseen; at the end it comes back under the stand-in,
+      which goes a frame later. Growing the chat window itself would mean changing its size while
+      it shows, which can show a frame from before the change, and macOS's blur fills the whole
+      window whatever the page draws, so the page can't draw a smaller panel inside a bigger one.
+    - Only the blur and macOS's own shadow stand in for those 220 ms: the panel is a few percent
+      different in tint and its shadow is CSS.
+    - **Pressed again** as the content fades out, it stays as it was; during the morph, it goes
+      back once it lands, the content staying hidden in between. Hiding stops it where it is.
+    - The see-through window is made once the chat window's page has loaded, so the chat window is
+      the first one (Playwright's `firstWindow`); scripts that look for it take the focusable one.
 - **Settings** is a page inside the chat window, not a separate window. At its foot, a line
   points to Mangle on the App Store: "If you like pockagent, you'll like Mangle".
 - **No Dock icon.** Launch at login is off by default.

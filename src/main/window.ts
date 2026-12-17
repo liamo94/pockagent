@@ -5,6 +5,7 @@ import {
   dialog,
   screen,
   shell,
+  systemPreferences,
   type OpenDialogOptions,
   type Point,
   type Rectangle,
@@ -20,6 +21,7 @@ import { PREVIEW_SCHEME } from '@shared/html-preview'
 import type { ClickAwayChoice, WindowOpens } from '@shared/settings'
 import { WINDOW_PRESETS, WINDOW_STEP, type WindowSize } from '@shared/window-size'
 import { fadeOpacity, growOrigin, HIDE_MS, OPEN_MS } from '@shared/window-motion'
+import { Morph, type PanelLook } from './morph'
 import { platform } from './platform'
 
 type Mode = 'compact' | 'expanded'
@@ -35,6 +37,8 @@ const QUICK_MAX_SHARE = 0.6
 const FADE_OUT_MS = 70
 /** How often a fade sets the window's opacity: a frame on a 120 Hz screen. */
 const FRAME_MS = 8
+/** The chat window comes back under the morph's stand-in this long before it goes: one 60 Hz frame. */
+const OVERLAP_MS = 16
 
 /**
  * Where to open: next to the mouse (hotkey), under the menu bar icon (click), or where it was when
@@ -52,6 +56,10 @@ export class ChatWindow {
   /** Expanding or collapsing waits for the content to fade out; a second ⌘⇧E meanwhile undoes it. */
   private expandTo: boolean | undefined
   private expandTimer: NodeJS.Timeout | undefined
+  /** ⌘⇧E's morph (Liam's list), and whether one's under way: pressed again meanwhile, it goes back after. */
+  private morph = new Morph()
+  private morphing = false
+  private toggleAgain = false
   private pinned: boolean
   /** Shrunk to the compact answer view (quick answers, acting on selected text). */
   private quick = false
@@ -138,6 +146,7 @@ export class ChatWindow {
       return { action: 'deny' }
     })
     this.win.webContents.on('will-navigate', (event) => event.preventDefault())
+    this.win.webContents.once('did-finish-load', () => this.morph.create())
     // A preview of a reply's HTML (main/previews.ts) runs its scripts, but can't take its frame
     // anywhere else: not to a web page, and not to the app.
     this.win.webContents.on('will-frame-navigate', (event) => {
@@ -428,6 +437,7 @@ export class ChatWindow {
    */
   hide(returnFocus: boolean, { now = false, clickedAway = false } = {}): void {
     if (!this.win.isVisible()) return
+    this.morph.stop()
     if (this.hiding) {
       if (now) this.hiding()
       return
@@ -590,31 +600,91 @@ export class ChatWindow {
   }
 
   /**
-   * Fades the content out, changes size in one step, and lets the UI fade it back in with the new
-   * layout (12.3). Animating the window's frame made the page lay itself out on every frame, so text
-   * rewrapped as it grew and the sidebar popped in partway.
+   * Fades the content out, grows or shrinks the empty panel to its new size (Liam's list, `Morph`),
+   * and lets the UI fade the new layout in. With Reduce Motion it changes size in one step between
+   * the fades instead (12.3). Animating the window's frame made the page lay itself out on every
+   * frame, so text rewrapped as it grew and the sidebar popped in partway.
    */
   toggleExpanded(): void {
+    if (this.morphing) {
+      this.toggleAgain = !this.toggleAgain
+      return
+    }
     this.expandTo = !(this.expandTo ?? this.expanded)
     if (this.expandTimer) return
     if (!this.win.isVisible()) return this.applyExpanded()
+    if (!systemPreferences.getAnimationSettings().prefersReducedMotion) return void this.morphExpanded()
     this.send({ type: 'window-resizing' })
     this.expandTimer = setTimeout(() => this.applyExpanded(), FADE_OUT_MS)
   }
 
-  private applyExpanded(): void {
-    this.expandTimer = undefined
+  private async morphExpanded(): Promise<void> {
     const expanded = this.expandTo ?? this.expanded
     this.expandTo = undefined
+    this.morphing = true
+    this.toggleAgain = false
+    // The content stays hidden through the new mode, laid out unseen, until the panel lands.
+    this.send({ type: 'window-resizing', hold: true })
+    const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+    // Pressed again as the content faded out, it stays as it was; hiding meanwhile, it just goes.
+    const fadedOut = pause(FADE_OUT_MS).then(() => !this.toggleAgain && this.isVisible())
+    const look = await this.panelLook()
+    let resized = false
+    const resize = (): void => {
+      resized = true
+      this.win.setOpacity(0)
+      this.applyExpanded(expanded)
+    }
+    if (look) await this.morph.play(this.win.getBounds(), this.boundsFor(expanded), look, fadedOut, resize)
+    else await fadedOut
+    const undone = !resized && this.toggleAgain
+    if (undone) this.toggleAgain = false
+    // It couldn't draw, or the window started hiding: the size changes at once, as before.
+    if (!resized && !undone) this.applyExpanded(expanded)
+    if (this.isVisible()) this.win.setOpacity(1)
+    // A frame with both showing, so neither blinks; then the stand-in goes.
+    await pause(OVERLAP_MS)
+    this.morph.done()
+    this.morphing = false
+    // Pressed again during the morph: it goes back, the content staying hidden in between.
+    if (this.toggleAgain) {
+      this.toggleAgain = false
+      return this.toggleExpanded()
+    }
+    this.send({ type: 'window-resized' })
+  }
+
+  /** How the page's panel looks, for the morph's stand-in; null without one (the answer view). */
+  private async panelLook(): Promise<PanelLook | null> {
+    try {
+      return await this.win.webContents.executeJavaScript(`(() => {
+        const panel = document.querySelector('[data-window-panel]')
+        if (!panel) return null
+        const style = getComputedStyle(panel)
+        const dark = document.documentElement.classList.contains('dark')
+        return { background: style.backgroundColor, radius: style.borderTopLeftRadius, dark }
+      })()`)
+    } catch {
+      return null
+    }
+  }
+
+  /** The window small or expanded: that size around its centre now, kept on screen. */
+  private boundsFor(expanded: boolean): Rectangle {
+    const [width, height] = this.state.windowSize(expanded ? 'expanded' : 'compact')
+    const current = this.win.getBounds()
+    const x = Math.round(current.x + current.width / 2 - width / 2)
+    const y = Math.round(current.y + current.height / 2 - height / 2)
+    return clamp({ x, y, width, height }, screen.getDisplayMatching(current).workArea)
+  }
+
+  private applyExpanded(expanded = this.expandTo ?? this.expanded): void {
+    this.expandTimer = undefined
+    this.expandTo = undefined
     if (expanded !== this.expanded) {
+      const bounds = this.boundsFor(expanded)
       this.expanded = expanded
-      const [width, height] = this.state.windowSize(this.mode)
-      const current = this.win.getBounds()
-      const area = screen.getDisplayMatching(current).workArea
-      // Around the window's centre, then kept on screen.
-      const x = Math.round(current.x + current.width / 2 - width / 2)
-      const y = Math.round(current.y + current.height / 2 - height / 2)
-      this.win.setBounds(clamp({ x, y, width, height }, area))
+      this.win.setBounds(bounds)
     }
     this.sendMode()
   }

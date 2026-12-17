@@ -183,6 +183,8 @@ const EMPTY_DRAFT: Draft = { text: '', attachments: [] }
 let nextAttachmentKey = 0
 /** Brings the content back should a new size never come (12.3). */
 let resizingTimer: ReturnType<typeof setTimeout> | undefined
+/** ⌘⇧E's morph keeps the content hidden through window-mode, until window-resized. */
+let holdResizing = false
 /** When warmUp last asked main to open a connection. */
 let lastWarmUp = 0
 /** The providers have loaded once, so a first run's welcome is decided (12.16). */
@@ -1120,8 +1122,17 @@ export const useStore = create<StoreState>()((set, get) => {
         break
       case 'window-resizing':
         set({ resizing: true })
+        holdResizing = event.hold === true
         clearTimeout(resizingTimer)
-        resizingTimer = setTimeout(() => set({ resizing: false }), 1000)
+        resizingTimer = setTimeout(() => {
+          holdResizing = false
+          set({ resizing: false })
+        }, 1000)
+        break
+      case 'window-resized':
+        holdResizing = false
+        clearTimeout(resizingTimer)
+        set({ resizing: false })
         break
       case 'window-appearing': {
         clearTimeout(motionTimer)
@@ -1161,7 +1172,7 @@ export const useStore = create<StoreState>()((set, get) => {
         if (fadeIn) afterNextFrame(() => set({ resizing: false }))
         // The inspector and usage need the room, so collapsing the window goes back to the chat.
         set((s) => ({
-          resizing: fadeIn,
+          resizing: fadeIn || (holdResizing && s.resizing),
           expanded: event.expanded,
           pinned: event.pinned,
           quick: event.quick,
