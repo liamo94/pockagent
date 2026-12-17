@@ -1249,6 +1249,7 @@ const FADE_AT_BOTTOM = 'linear-gradient(to bottom, black calc(100% - 24px), tran
 const FADE_SCROLLED_UP = 'linear-gradient(to bottom, black calc(100% - 56px), rgb(0 0 0 / 0.2) calc(100% - 28px), transparent)'
 
 export function MessageList({ messages }: { messages: Message[] }) {
+  const { toasts } = useSonner()
   const scroller = useRef<HTMLDivElement>(null)
   /** Whether you're at the bottom, so new text should keep it in view. */
   const [atBottom, setAtBottom] = useState(true)
@@ -1284,7 +1285,7 @@ export function MessageList({ messages }: { messages: Message[] }) {
   const compact = useStore((s) => s.settings?.density === 'compact')
   // The Reading aloud pill (12.25) sits there too.
   const reading = useStore((s) => s.speakingId !== null)
-  const toastRoom = useSonner().toasts.length > 0 || reading ? TOAST_ROOM : 0
+  const toastRoom = toasts.length > 0 || reading ? TOAST_ROOM : 0
   // The React Compiler would skip this component, but the app doesn't use it; the virtualiser
   // re-renders the list itself when it scrolls or measures a row.
   // eslint-disable-next-line react-hooks/incompatible-library
@@ -1474,7 +1475,9 @@ export function MessageList({ messages }: { messages: Message[] }) {
         ref={scroller}
         // A container, so wide tables and code can size themselves by the pane (styles.css, 12.23).
         // Room below the last reply, so its row of actions sits above the fade, not in it.
-        className="@container/chat h-full overflow-y-auto pb-6"
+        // The scrollbar's room is kept either way, so the column doesn't move 8px as a chat grows
+        // long enough to scroll.
+        className="@container/chat h-full overflow-y-auto pb-6 [scrollbar-gutter:stable]"
         // Messages fade out above the composer instead of stopping at a hard edge; further while
         // scrolled up, so the jump button sits on faded text (12.11), at the right, clear of the
         // reading column (12.28). A mask, not a layer of the background over them: the window's
@@ -1514,7 +1517,9 @@ export function MessageList({ messages }: { messages: Message[] }) {
           ))}
         </div>
       </div>
-      {!atBottom && (
+      {/* Not while a toast shows: they'd sit side by side above the composer (the review of
+          Liam's list). */}
+      {!atBottom && toasts.length === 0 && (
         <button
           type="button"
           aria-label="Jump to the latest message"

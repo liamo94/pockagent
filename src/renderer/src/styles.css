@@ -195,16 +195,18 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   /*
    * One set of states (12.4): hover is grey (bg-muted), pressed a step darker (bg-pressed), the
    * accent tint (bg-accent) only means selected or highlighted, disabled is half opacity, and focus
-   * from the keyboard is this 3px ring, the same as the shadcn components' own.
+   * from the keyboard is this ring, the same as the shadcn components' own: 2px of the brand's red,
+   * solid, just outside the control. It was 3px at 50%, about 2:1, short of WCAG's 3:1 for a focus
+   * indicator (the review of Liam's list); solid it's about 4.6:1 in light and 5:1 in dark.
    */
   :where(button, a, summary, [role='button'], [role='radio'], [role='tab'], [tabindex]):focus-visible {
-    outline: 3px solid color-mix(in oklab, var(--ring) 50%, transparent);
-    outline-offset: 0;
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
   }
   :where(button):disabled {
     opacity: 0.5;

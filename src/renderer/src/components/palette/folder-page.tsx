@@ -141,7 +141,7 @@ export function FolderPage({ query, setQuery, close }: PageProps) {
                 {shortPath(path.replace(/\/[^/]+\/?$/, ''), home)}
               </span>
               {path === linked ? (
-                <CheckIcon className="text-brand" />
+                <CheckIcon className="text-foreground" />
               ) : (
                 <ChevronRightIcon className="text-muted-foreground" />
               )}
@@ -158,7 +158,7 @@ export function FolderPage({ query, setQuery, close }: PageProps) {
                 {here.path === linked ? 'Linked: ' : 'Link this folder: '}
                 {shortPath(here.path, home)}
               </span>
-              {here.path === linked && <CheckIcon className="text-brand" />}
+              {here.path === linked && <CheckIcon className="text-foreground" />}
             </CommandItem>
           )}
           {inside.map((name) => (

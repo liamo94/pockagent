@@ -42,7 +42,7 @@ function GroupItem({
           {why ?? `${group.about} · ${on ? 'on' : 'off'} ${from}`}
         </span>
       </span>
-      {on && !why && <CheckIcon className="text-brand" />}
+      {on && !why && <CheckIcon className="text-foreground" />}
     </CommandItem>
   )
 }
