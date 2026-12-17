@@ -108,9 +108,11 @@ instructions. The prompt goes first because it never changes, so the
 [prompt cache](prompt-caching.md) still matches when your instructions or a summary change after
 it. It goes away once a chat has tools (Phase 9 gave them). `outside-content.md` comes next, for the same
 reason, in every chat. In a chat linked to a folder whose model can't change files,
-`needs-harness.md` follows: it asks the model to end a reply that needed changes there with a
-marker, which pockagent takes out to offer Claude Code or Codex (9.17); not in local-only mode,
-where neither may run. Asking the model to say so in a fixed
+`needs-harness.md` carries on the folder's own line, straight after "name a file and the user can
+add it with @": it asks the model to end a reply that needed changes there with a marker, which
+pockagent takes out to offer Claude Code or Codex (9.17); not in local-only mode, where neither may
+run. The two are said together so they read as one rule (ask for a file to read it, mark the reply
+to change it) rather than two that compete. Asking the model to say so in a fixed
 form is more reliable than guessing from your wording or its code, and it's the model that knows
 whether it answered or only described.
 

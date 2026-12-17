@@ -24,6 +24,20 @@ and where to read more. Leave it out when a task only taught us about our own co
   run in view, so a word split across a pause can come out differently from the same audio sent
   whole. That's why a recording, sent at once, is cheaper and can be a little more accurate.
 
+## 2026-12-17: one miss isn't a measurement (the needs-harness note)
+
+- **Run the old prompt before the new one.** A reply once left out the `[[needs-harness]]` marker,
+  and the cause looked obvious: a nearby line told the model to ask for a file with @, and it did.
+  Run 18 times on Claude Code, the old prompt marked every reply, and so did the new one. A model's
+  reply is a sample: one bad one says it can happen, not how often or why. To show a prompt change
+  helps, it has to beat the old prompt on the same requests, several times each.
+- **Match what was really sent.** The miss most likely came from a chat with web search on (the default), so its
+  system prompt and tools weren't the ones the first runs copied. A prompt is only part of a request:
+  the tools offered and the earlier turns steer the reply as much.
+- **Keep instructions that touch together.** Ask for a file to read it, mark the reply to change it:
+  said in one place, the second reads as part of the first rather than an exception to it. It didn't
+  change these runs, but it's the cheaper way to write prompts that don't compete.
+
 ## 2026-12-17: an agent's "may I?" carries its reason (Review of working in a folder)
 
 - **Allowing everything isn't one switch.** When Claude Code asks its host about a tool call, it

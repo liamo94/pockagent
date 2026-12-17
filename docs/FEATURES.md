@@ -760,11 +760,13 @@ Follow-ups from code reviews. They're small, and would get lost otherwise.
   in Claude Code (its own `defaultMode`), Ask first, or Allow, for Claude Code and Codex. Commands
   always ask, and so do the files Claude Code's own acceptEdits protects (`.git`, `.claude`,
   `.zshrc`…), your ask rules, and edits after the reply read a page.
-- **The needs-harness note, beside the folder line** (from Liam's list, 17 December 2026). A Claude
-  Code chat with the hammer off asked to change a file replied "Type @pages/index.tsx" and never
-  wrote `[[needs-harness]]`, so no Continue in Claude Code note showed: folder.md's "name it, and
-  the user can add it with @" likely wins over needs-harness.md's marker. Word them as one, and try
-  it on that message several times.
+- **The needs-harness note, beside the folder line** (shipped, Liam's list). The marker is asked for
+  in the folder's own line, after "name it for @", and even when the reply asks for a file.
+- **Why a needs-harness note was missed** (from the note beside the folder line). A Claude Code
+  chat with the hammer off, asked to change a file, asked for `@pages/index.tsx` with no Continue in
+  Claude Code note. Tried live without web search, with and without the folder's project, the old
+  prompt marked 18 of 18; so did the new one. Untried: web search on (the default), which sends the
+  web-only prompt and gives Claude Code WebSearch and WebFetch, and a chat with earlier turns.
 - **Claude Code's calls waiting their turn** (from 9.12). A call behind another's card shows as queued,
   not running.
 - **Claude Code's subagents in the reply** (from 9.12; shown since Review 3 of Phase 9). A Task's own

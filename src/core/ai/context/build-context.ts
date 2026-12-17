@@ -85,8 +85,6 @@ export async function buildContext(input: {
   folder?: FolderContext | null
   /** The skills the model can load, as the system prompt lists them (skillsText, 9.8). */
   skills?: string
-  /** The chat has a folder its model can't change: it marks replies that needed to (9.17). */
-  needsHarness?: boolean
   /**
    * Long documents (9.18): one whose text is over `over` tokens goes as its outline (searchOver in
    * shared/retrieval.ts). With `tools`, the model searches it itself; without, the passages that
@@ -142,8 +140,6 @@ export async function buildContext(input: {
   const parts = [
     input.noTools ? PROMPTS.noTools : input.webOnly ? PROMPTS.webOnly : '',
     PROMPTS.outsideContent,
-    // Fixed for the chat while it keeps its folder and model, so the prompt cache holds.
-    input.needsHarness ? PROMPTS.needsHarness : '',
     input.systemPrompt.trim(),
     input.project ? projectText(input.project) : '',
     input.folder ? folderText(input.folder) : '',
@@ -202,6 +198,11 @@ export interface FolderContext {
   path: string
   /** Its files near the top (folderTree), or '' when it can't be read. */
   tree: string
+  /**
+   * Its model can't change its files: the line asks it to mark replies that needed to (9.17). On
+   * the folder, so it can't be asked for without one.
+   */
+  needsHarness?: boolean
 }
 
 /**
@@ -209,10 +210,17 @@ export interface FolderContext {
  * block with its name, where it is and the tree of files near its top. Sent so a model that can't
  * read files still knows what the chat is about and what's there to ask for. After the project,
  * which says what to do there; it changes as little.
+ *
+ * With `needsHarness`, the line goes on to ask for the 9.17 marker. It follows "name it for @" in
+ * the same paragraph: said apart, at the top of the prompt, a model asked for a change asked for the
+ * file with @ and left the marker out (Liam's list). It costs the cache a little: what's after your
+ * instructions and the project is sent again when either changes, about 100 tokens more than when
+ * it went first.
  */
 export function folderText(folder: FolderContext): string {
   const tree = folder.tree.trim()
-  return `${PROMPTS.folder}\n\n<folder name="${attribute(folder.name)}" path="${attribute(folder.path)}">${tree ? `\n${tree}\n` : ''}</folder>`
+  const line = folder.needsHarness ? `${PROMPTS.folder} ${PROMPTS.needsHarness}` : PROMPTS.folder
+  return `${line}\n\n<folder name="${attribute(folder.name)}" path="${attribute(folder.path)}">${tree ? `\n${tree}\n` : ''}</folder>`
 }
 
 /**
