@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { TranscriptionModelV4 } from '@ai-sdk/provider'
 import {
   elevenLabsRecogniser,
+  latinStops,
   listen,
   macRecogniser,
   openAIRecogniser,
@@ -159,6 +160,12 @@ describe('words as you speak (12.25)', () => {
         model: { providerId: 'elevenlabs', modelId: 'scribe_v2_realtime' },
         usage: { inputTokens: 0, outputTokens: 0, audioSeconds: 1, price: SCRIBE_LIVE_PRICE },
       })
+    })
+
+    it('ends English with a full stop, not the 。 Scribe sometimes picks (tried live)', () => {
+      expect(latinStops('Ice cream for everyone。 Thanks。')).toBe('Ice cream for everyone. Thanks.')
+      expect(latinStops('我想订一张桌子。')).toBe('我想订一张桌子。')
+      expect(latinStops('ありがとう。Thanks.')).toBe('ありがとう。Thanks.')
     })
 
     it('stops at once when everything has settled, without asking again', async () => {

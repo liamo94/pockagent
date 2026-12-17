@@ -463,8 +463,9 @@ Add a provider when it's worth it, each in its own small PR (`core/ai/models/pro
 Phase 12's 9.
 
 - **Checks Phase 12 left for Liam**, each needing his plan, a key or the Mac itself: Claude
-  Code's and Codex's web search tried live (12.22); OpenAI's voice played aloud, and ElevenLabs,
-  Deepgram and Groq transcribing with real keys (12.25); a real sleep with Claude Code and Codex
+  Code's and Codex's web search tried live (12.22); OpenAI's voice played aloud, and Deepgram,
+  Groq and ElevenLabs on an attached recording transcribing with real keys (12.25; ElevenLabs
+  live was tried with Liam's key, #347); a real sleep with Claude Code and Codex
   mid-reply (12.26: the test's `pmset sleepnow` didn't sleep the Mac, as a `caffeinate`
   assertion was held).
 - **Start Claude Code and Codex before you ask** (from 12.15). Their replies take about 1.5 s to

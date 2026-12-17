@@ -248,10 +248,10 @@ export function elevenLabsRecogniser(
             const type = message.message_type ?? ''
             if (type === 'session_started') pump().catch(fail)
             else if (type === 'partial_transcript') {
-              tentative = message.text ?? ''
+              tentative = latinStops(message.text ?? '')
               onHeard({ said, tentative })
             } else if (type === 'committed_transcript') {
-              said = join(said, message.text ?? '')
+              said = join(said, latinStops(message.text ?? ''))
               tentative = ''
               onHeard({ said, tentative })
               if (stopping) finish()
@@ -280,6 +280,14 @@ export function elevenLabsRecogniser(
     },
   }
 }
+
+/**
+ * Scribe, guessing the language, can end an English sentence with Chinese and Japanese's full stop
+ * (。): its tokens are shared across languages, so a stop is a stop to it. Tried live, every settled
+ * run ended so. Only in text with no Chinese or Japanese in it, where it can't be meant.
+ */
+export const latinStops = (text: string): string =>
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text) ? text : text.replace(/。\s?/g, '. ').trimEnd()
 
 /** A single-use token for one realtime connection, bought with the key. */
 async function scribeToken(key: string, fetch: typeof globalThis.fetch, signal: AbortSignal): Promise<string> {

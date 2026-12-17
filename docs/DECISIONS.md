@@ -4670,7 +4670,10 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     own WebSocket does. `commit_strategy=vad` settles a run at each pause; on stop, a `commit` when
     words are still tentative, waiting at most 3 seconds before taking what's shown. $0.22 an hour,
     logged by the second sent. Attached audio stays batch `scribe_v2`. Without a key, or in local-only
-    mode, it records and transcribes as before. The words
+    mode, it records and transcribes as before. Tried live with Liam's key in the built app (12 s of
+    `say` with two pauses): first words at about 2 s, a run settled at each pause, the final words
+    0.17 s after stop. Guessing the language, it ended every settled English run with `。`, so
+    `latinStops` turns that into `. ` in text with no Chinese or Japanese. The words
     go after what was in the composer when you started; Esc puts it back. Leaving the chat while
     you speak throws the listening away and puts that chat's draft back, as Esc does (the
     end-of-phase review found the mic kept writing into the chat you'd left, and Stop then put

@@ -16,6 +16,10 @@ and where to read more. Leave it out when a task only taught us about our own co
   ElevenLabs settles when it's told to commit. Voice activity detection (VAD), a small model of its
   own listening for speech against silence, commits at each pause, so the words firm up with your
   sentences instead of all at the end.
+- **A multilingual model's punctuation isn't tied to a language.** Tried live with the language left
+  to it, Scribe ended every settled English sentence with `。`, Chinese and Japanese's full stop.
+  One model covers 90-odd languages with one vocabulary, so "end of sentence" can come out in any
+  script's form; telling it the language, or fixing the form afterwards, keeps it in yours.
 - **Context costs the guess its speed.** A run settled at a pause is transcribed with only that
   run in view, so a word split across a pause can come out differently from the same audio sent
   whole. That's why a recording, sent at once, is cheaper and can be a little more accurate.
