@@ -33,6 +33,8 @@ import { Markdown } from './Markdown'
 import { useElapsed } from './Waiting'
 import { StructuredReply } from './StructuredReply'
 import { ChangesRow, Diff, editDiff } from './Changes'
+import { PlanCard, QuestionCard } from './HarnessCards'
+import { questionsOf } from '@shared/questions'
 import { NeedsHarnessNote } from './NeedsHarness'
 import { withoutMarker } from '@shared/needs-harness'
 import { REMEMBER_TOOL, rememberedOf } from '@shared/memory'
@@ -112,8 +114,15 @@ export function MessageParts({
               ) : null
             case 'tool':
               // A call waiting for you asks where it is, while the reply is still running (9.1).
+              // A harness's question or plan has a card of its own.
               return streaming && part.state === 'awaiting-approval' ? (
-                <ApprovalCard key={i} chatId={chatId} part={part} />
+                questionsOf(part.toolName, part.input) ? (
+                  <QuestionCard key={i} chatId={chatId} part={part} />
+                ) : part.harness && part.toolName === 'ExitPlanMode' ? (
+                  <PlanCard key={i} chatId={chatId} part={part} />
+                ) : (
+                  <ApprovalCard key={i} chatId={chatId} part={part} />
+                )
               ) : isRemembered(part) ? (
                 <RememberedChip key={i} fact={rememberedOf(part.output)!} />
               ) : part.provider ? (

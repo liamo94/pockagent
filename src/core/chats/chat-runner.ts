@@ -1050,7 +1050,11 @@ export class ChatRunner {
         return answer
       }
       onEvent({ type: 'tool-state', toolCallId, state: 'running', allowedBy: answer.by })
-      return { allow: true }
+      // Codex's question has no item of its own to finish it: your answers are its result.
+      if (answer.answers && toolName === 'request_user_input') {
+        onEvent({ type: 'tool-state', toolCallId, state: 'done', output: answer.answers })
+      }
+      return { allow: true, ...(answer.answers && { answers: answer.answers }) }
     }
   }
 

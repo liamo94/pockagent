@@ -35,9 +35,12 @@ export const hostsOf = (net: NoNetwork): string[] => [...new Set(net.tried.map((
 
 /**
  * Work in `folder` that answers each call in turn from `answers` (true allows it; a string says no,
- * with that reason), and keeps the calls it was asked about.
+ * with that reason; `{ answers }` answers its questions), and keeps the calls it was asked about.
  */
-export function workIn(folder: string, answers: (true | string)[]): HarnessWork & { asked: HarnessCall[] } {
+export function workIn(
+  folder: string,
+  answers: (true | string | { answers: Record<string, string[]> })[],
+): HarnessWork & { asked: HarnessCall[] } {
   const asked: HarnessCall[] = []
   return {
     folder,
@@ -47,7 +50,9 @@ export function workIn(folder: string, answers: (true | string)[]): HarnessWork 
     approve: async (call) => {
       asked.push(call)
       const answer = answers[asked.length - 1]
-      return answer === true ? { allow: true } : { allow: false, reason: answer ?? 'Not asked for.' }
+      if (answer === true) return { allow: true }
+      if (typeof answer === 'object') return { allow: true, answers: answer.answers }
+      return { allow: false, reason: answer ?? 'Not asked for.' }
     },
   }
 }

@@ -62,6 +62,15 @@ describe('Approvals (9.1)', () => {
     expect(await approvals.answer('chat', 'call-1', { allow: 'once' })).toBe(false)
   })
 
+  it('answers a harness’s question with what you picked, without allowing it in the chat', async () => {
+    const { approvals, waiting, inChat } = setup()
+    const asked = approvals.approve(request('ask-1', 'AskUserQuestion'), new AbortController().signal)
+    await vi.waitFor(() => expect(waiting).toHaveBeenCalledOnce())
+    expect(await approvals.answer('chat', 'ask-1', { answers: { 'Which?': ['Luxon'] } })).toBe(true)
+    expect(await asked).toEqual({ allow: true, by: 'asked', answers: { 'Which?': ['Luxon'] } })
+    expect(inChat.size).toBe(0)
+  })
+
   it('stops waiting when the reply is stopped', async () => {
     const { approvals, waiting, settled } = setup()
     const stop = new AbortController()

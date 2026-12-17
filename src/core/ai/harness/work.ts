@@ -21,7 +21,7 @@ export interface HarnessWork {
    * A tool call that needs your yes (an edit, a command, a page): asks you on its card in the reply.
    * `signal` ends the wait, as no.
    */
-  approve(call: HarnessCall, signal: AbortSignal): Promise<{ allow: true } | { allow: false; reason?: string }>
+  approve(call: HarnessCall, signal: AbortSignal): Promise<HarnessAnswer>
   /**
    * Whether its edits in the folder ask first (Settings → Tools, Liam's list): `allow` lets them go,
    * `ask` asks. Left out, the harness's own setting decides: Claude Code's `defaultMode`.
@@ -44,6 +44,12 @@ export interface HarnessWork {
   /** The session's running total once this run ends, to subtract next time. */
   onSpent?(total: number): void
 }
+
+/**
+ * Your answer to a harness's call: yes, or no with why. A question it asked (AskUserQuestion,
+ * Codex's request_user_input) comes back with what you picked for each, by question ID.
+ */
+export type HarnessAnswer = { allow: true; answers?: Record<string, string[]> } | { allow: false; reason?: string }
 
 /** One of the harness's tool calls, as it asks to run it. */
 export interface HarnessCall {

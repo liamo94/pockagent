@@ -27,7 +27,9 @@ export const allowanceOf = (toolName: string, scope?: string): string => (scope 
  * Your answer: run it, or don't, with why when you said. A yes says who gave it (9.3): you on its
  * card, or the chat's or Settings' allowance.
  */
-export type ApprovalAnswer = { allow: true; by: 'asked' | 'chat' | 'everywhere' } | { allow: false; reason?: string }
+export type ApprovalAnswer =
+  | { allow: true; by: 'asked' | 'chat' | 'everywhere'; answers?: Record<string, string[]> }
+  | { allow: false; reason?: string }
 
 /**
  * Resolves to your answer. `waiting` is called when it really has to ask you, so the call can say
@@ -102,6 +104,11 @@ export class Approvals {
     if (!found) return false
     if ('deny' in answer) {
       found.settle({ allow: false, ...(answer.reason?.trim() && { reason: answer.reason.trim() }) })
+      return true
+    }
+    // A question (a harness's AskUserQuestion): what you picked goes with the yes.
+    if ('answers' in answer) {
+      found.settle({ allow: true, by: 'asked', answers: answer.answers })
       return true
     }
     if (answer.allow === 'chat') {

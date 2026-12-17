@@ -459,6 +459,30 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   editor, and Undo, from pockagent's own snapshot taken before it ran.
   _Idea: don't trust an agent to undo itself. A snapshot taken outside the agent can put things back
   however it got there, edits and commands alike._
+- **Its questions on a card** (shipped, December 17). Claude Code's AskUserQuestion and Codex's
+  request_user_input ask in the reply with their options and a field for your own answer; its plan
+  (ExitPlanMode) shows with Go ahead and Keep planning.
+  _Idea: asking the person is a tool too. The model calls it like any other and waits for the
+  result, so the host has to supply the answer: a plain "allowed" gives it nothing to read._
+- **What it's doing, as it goes** (planned). Its to-do list or plan as a live checklist, and a
+  command's output as it prints.
+  _Idea: a to-do tool changes nothing outside; it's the model writing its plan into its own
+  context, where every later step reads it, which keeps a long task on track._
+- **Talk to it while it works** (planned). A message sent mid-task goes into the running task.
+  _Idea: a harness's loop runs inside one call, so pockagent can't add a message between its steps;
+  the harness has to take it (streamed input, Codex's turn/steer) and put it in before its next one._
+- **A mode for each chat** (planned). Ask, Edits, Plan or Full access, on a chip by the hammer.
+  _Idea: plan mode is the same model with its write tools refused, told to plan; reading first and
+  agreeing on a plan catches a wrong approach before any file changes._
+- **A worktree for each chat** (planned). A chat can work on its own branch in its own checkout.
+  _Idea: two agents in one folder see each other's half-done edits; a worktree gives each its own
+  copy of the files sharing one repository._
+- **Commit, push and open a pull request** (planned), from the Changed row, with a message written
+  from the reply's changes.
+- **The whole reply's diff, with comments** (planned). One diff for a reply; a comment on a line
+  goes back to the agent.
+- **Their own / commands** (planned). Claude Code's commands, yours and the folder's and its own
+  `/compact`, `/review` and `/init`, in the / menu when it works in a folder.
 - **Clear old snapshots** (from 9.16; after 30 days shipped in Review 3 of Phase 9). Snapshots older
   than 30 days are cleared as new ones are taken. Still to do: remove a chat's when it's erased.
 - **Notice when a chat needs a harness** (shipped, 9.17). Ask a chat model to change files in the

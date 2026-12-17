@@ -16,6 +16,7 @@ import {
 import type { LanguageModelV4 } from '@ai-sdk/provider'
 import type { ModelInfo } from '@shared/types'
 import { SignedOut, type SigningIn } from '../../models/definition'
+import { claudeAnswers } from '@shared/questions'
 import { claudeTrusts, folderInstructions } from '../trust'
 import { editableIn, type HarnessWeb, type HarnessWork } from '../work'
 import { ClaudeCodeModel, SHOW_THINKING, THINKING_OFF, thinkingOf, type RunClaude } from './model'
@@ -244,10 +245,13 @@ function chatOptions({ path, folder }: Pick<ClaudeCodeConnection, 'path' | 'fold
  * first. Otherwise it works with your settings alone, and its CLAUDE.md comes from pockagent.
  */
 function workOptions(work: HarnessWork, trusted: boolean, canUseTool: CanUseTool, system: string): Partial<Options> {
-  const append = [system, trusted ? '' : folderInstructions(work.folder, 'CLAUDE.md')].filter(Boolean).join('\n\n')
+  const append = [system, trusted ? '' : folderInstructions(work.folder, 'CLAUDE.md'), WORK_NOTE]
+    .filter(Boolean)
+    .join('\n\n')
   return {
     cwd: work.folder,
     tools: { type: 'preset', preset: 'claude_code' },
+    disallowedTools: OUTLIVES_REPLY,
     skills: 'all',
     // No limit on its turns: it carries on until the task is done, or you stop it.
     maxTurns: undefined,
@@ -279,6 +283,30 @@ function workOptions(work: HarnessWork, trusted: boolean, canUseTool: CanUseTool
     }),
   }
 }
+
+/**
+ * Its tools that need the session to outlive the reply, which it doesn't here: pockagent closes it
+ * when the reply ends. A wake-up or a cron job would never fire, a monitor would watch nothing, and
+ * a worktree it entered would be left behind with the chat still pointing at the folder. Each would
+ * also reach the card as "Use CronCreate", which says nothing you can judge.
+ */
+export const OUTLIVES_REPLY = [
+  'ScheduleWakeup',
+  'CronCreate',
+  'CronDelete',
+  'CronList',
+  'Monitor',
+  'RemoteTrigger',
+  'PushNotification',
+  'EnterWorktree',
+  'ExitWorktree',
+]
+
+/** Said to it at work: what runs in the background stops with the reply. */
+const WORK_NOTE =
+  'You are running inside pockagent, which ends your session when this reply ends. A command you run in the ' +
+  'background stops then, so run what you need to finish (tests, builds) in the foreground, and say so ' +
+  'rather than leaving a server running.'
 
 /** Its edit tools, which Edits in Settings → Tools can let go without asking. */
 const EDIT_TOOLS = ['Edit', 'MultiEdit', 'Write', 'NotebookEdit']
@@ -439,6 +467,10 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         { toolCallId: toolUseID, toolName, input, ...(edit && { allowed: 'edits' }) },
         signal,
       )
+      // A question it asked (AskUserQuestion) goes on with what you picked: the SDK leaves asking to us.
+      if (answer.allow && answer.answers) {
+        return { behavior: 'allow', updatedInput: { ...input, answers: claudeAnswers(answer.answers) } }
+      }
       if (answer.allow) return { behavior: 'allow', updatedInput: input }
       denied.add(toolUseID)
       return {

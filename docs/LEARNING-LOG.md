@@ -8,6 +8,18 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-17: asking you is a tool call (working in a folder)
+
+- **The model can't wait for you, so it calls a tool.** When Claude Code wants a choice from you
+  mid-task, it calls `AskUserQuestion` with the questions and options, and its turn stops there,
+  as for any tool. Whatever comes back as the result is what it reads as your answer.
+- **So the host decides what "answered" means.** pockagent used to treat the call as one more thing
+  to allow; the tool then ran with no answers and the model read "The user did not answer the
+  questions", and carried on guessing. Human-in-the-loop is the same plumbing as any tool: the
+  model only knows what the result says.
+
+See [harnesses](concepts/harnesses.md#letting-the-harness-work-912).
+
 ## 2026-12-17: a file tree is cheap context (Liam's list)
 
 - **Names tell a model a lot for little.** Telling the model about a chat's linked folder sends

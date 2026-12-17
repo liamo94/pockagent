@@ -2130,6 +2130,24 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **Its tool calls show, and stay with it:** each is a row in the reply saying what it does ("Edit
     src/app.ts"), in the tool log too; they aren't sent to another model later. A message sent while
     it works waits for the reply (it runs its loop in one call). What changed and Undo: 9.16, below.
+  - **Its questions and its plan on cards of their own** (17 December 2026, from the review of
+    working in a folder). Claude Code's AskUserQuestion reaches `canUseTool` like any call, and the
+    SDK leaves asking to the host: allowed as it came, Claude Code tells its model "The user did not
+    answer the questions" (seen in the harness check). So a call to it shows a question card in
+    the reply (`HarnessCards.tsx`): each question with its options (picked like radio buttons, or
+    check boxes for several), a field for your own answer (Claude Code always offers Other), Answer
+    and Skip. Your answers go back as its input's `answers`, by the question's text, several joined
+    with ", " (`shared/questions.ts`); Skip, or Esc, is a no it's told ("The user skipped the
+    question"). One question with one choice answers on the click. Codex's request_user_input is the
+    same card, answered by question ID, each a list; its secret questions hide what you type. Its
+    plan (ExitPlanMode, offered once it's in plan mode) shows as the plan with Go ahead (a yes) and
+    Keep planning, which says what to change. A question never offers Allow in this chat.
+  - **No tools that outlive the reply** (same review). pockagent closes Claude Code's session when the
+    reply ends, so its tools that wait past that can't work: ScheduleWakeup, CronCreate, CronDelete,
+    CronList, Monitor, RemoteTrigger and PushNotification never fire, and EnterWorktree would leave
+    the chat pointing at the old folder. They're off (`disallowedTools`, `OUTLIVES_REPLY` in
+    `claude-code/cli.ts`), and the system prompt says a background command stops with the reply, so
+    it runs tests in the foreground. Worktrees come back as pockagent's own (ROADMAP).
 - **Codex, as Claude Code is** (9.13, `core/ai/harness/codex/`, `providers/codex.ts`, Liam's
   choices, all as recommended). See [harnesses](concepts/harnesses.md#codex-913).
   - **A provider you Connect:** your ChatGPT plan through Codex's own sign-in, never seen by

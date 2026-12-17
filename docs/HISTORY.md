@@ -967,3 +967,10 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   Code and Codex. Commands still ask, and so do edits to the files Claude Code's own acceptEdits
   protects (`.git`, `.claude`, `.zshrc`…, ignoring case), ones your ask rules match, and ones after
   the reply read a page. #328
+- **A harness's questions on a card, and no tools that outlive the reply** (from the review of
+  working in a folder): Claude Code's AskUserQuestion and Codex's request_user_input ask on a card
+  of their own, with each option and a field for your own answer, and the answers reach the model.
+  Before, Allow sent the question back unanswered ("The user did not answer the questions"). Its
+  plan (ExitPlanMode) gets a card with Go ahead and Keep planning. Claude Code's tools that need its
+  session to last past the reply (ScheduleWakeup, Cron*, Monitor, worktrees…) are off, and it's
+  told background commands stop when the reply ends.

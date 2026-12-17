@@ -5,6 +5,7 @@ import { delimiter, dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 import type { LanguageModelV4 } from '@ai-sdk/provider'
 import type { ModelInfo } from '@shared/types'
+import { codexAnswers, questionsOf } from '@shared/questions'
 import { claudeToolScope } from '../claude-code/tools'
 import { openCodex, type CodexConnection } from './app-server'
 import { CodexModel, codexModelInfo, type CodexEvent, type RunCodex } from './model'
@@ -304,6 +305,24 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
             signal,
           )
           return answer.allow ? { decision: 'accept' } : refused(p, summary, answer.reason)
+        }
+        // Its questions (request_user_input) on a card of their own, answered with what you pick.
+        // A no, or a stopped reply, goes back as no answers, as it takes a skipped question.
+        if (work && method === 'item/tool/requestUserInput') {
+          const input = { questions: (params as { questions?: unknown }).questions }
+          const questions = questionsOf('request_user_input', input)
+          if (!questions) return refusal(method)
+          const answer = await work.approve(
+            {
+              toolCallId: p.itemId,
+              toolName: 'request_user_input',
+              input,
+              summary: `Ask you: ${questions[0]!.question}`,
+            },
+            signal,
+          )
+          if (!answer.allow) denied.add(p.itemId)
+          return answer.allow && answer.answers ? codexAnswers(answer.answers) : refusal(method)
         }
         if (work && method === 'item/fileChange/requestApproval') {
           const item = items.get(p.itemId) ?? { type: 'fileChange', changes: [] }

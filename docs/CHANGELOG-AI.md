@@ -4,6 +4,18 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-17: AskUserQuestion needs the host's answers (Claude Code 2.1.311, Agent SDK 0.3.317)
+
+Working in a folder, Claude Code's preset tools include `AskUserQuestion`, which reaches
+`canUseTool` like any call. Allowed with its input as it came, its result tells the model "The user
+did not answer the questions"; with `answers` added to the input (question text to answer), it
+says "Your questions have been answered: …". `pnpm harness:check` now checks this. The preset also
+offers tools that need the session to outlive the call (`ScheduleWakeup`, `CronCreate`, `Monitor`,
+`EnterWorktree`…), now listed in `disallowedTools`. In a folder it sends `Agent`, `AskUserQuestion`,
+`Bash`, `Edit`, `Read`, `Write`, `Skill`, `ToolSearch` and a few more in full, the rest by name only
+for `ToolSearch` to load. Codex's `item/tool/requestUserInput` (experimental in its protocol) takes
+`{ answers: { [questionId]: { answers: string[] } } }`.
+
 ## 2026-12-16: `gpt-live-transcribe`'s price (end of Phase 12)
 
 OpenAI's price page lists `gpt-live-transcribe` at $0.017 a minute of sound, nearly four times

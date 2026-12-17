@@ -693,8 +693,13 @@ export interface ToolRun {
   chat?: { title: string; deleted: boolean }
 }
 
-/** How you answered a tool's approval card (9.1): once, for the rest of the chat, or no, with why if you said. */
-export type ToolAnswer = { allow: 'once' | 'chat' } | { deny: true; reason?: string }
+/**
+ * How you answered a tool's approval card (9.1): once, for the rest of the chat, or no, with why if
+ * you said. A harness's question (its AskUserQuestion, Codex's request_user_input) is answered with
+ * what you picked or wrote for each question, by its ID (`shared/questions.ts`).
+ */
+export type ToolAnswer =
+  { allow: 'once' | 'chat' } | { deny: true; reason?: string } | { answers: Record<string, string[]> }
 
 /** A tool the model can be given, for Settings → Tools. */
 export interface ToolInfo {

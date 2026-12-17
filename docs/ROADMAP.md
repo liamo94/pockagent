@@ -80,6 +80,33 @@ below are Liam's.
     on it; maths that can't be drawn is red text, where a diagram's error is grey with a red
     icon; the light pill's edge is 1.1:1 (Liam chose white over black for it).
 
+## Working in a folder (17 December 2026)
+
+From the review of how pockagent works with Claude Code and Codex, against what they and T3 Code
+offer (Liam: "lets tackle these now"). In this order, each its own PR, stacked; questions and
+tools that outlive the reply went first (HISTORY.md). Concept page for each: harnesses.
+
+- **What it's doing, as it goes.** Claude Code's to-do list (TodoWrite) and Codex's plan
+  (`turn/plan/updated`) as a live checklist in the reply, and a command's output as it prints
+  (Codex's `item/commandExecution/outputDelta`), so a long test run doesn't look stuck.
+- **Talk to it while it works.** A message sent while Claude Code or Codex works in a folder goes
+  into the running task, as in their terminals: Codex's `turn/steer`, Claude Code's streamed input
+  (`priority: 'next'`). Replaces "Talk to Claude Code while it works" below.
+- **A mode for each chat.** A chip by the hammer: Ask (edits and commands ask), Edits (edits go),
+  Plan (it only reads and plans, then asks to go ahead on a card) and Full access (nothing asks).
+  Settings → Tools' Edits becomes the default for new chats. Plan is Claude Code's `plan` mode,
+  with its ExitPlanMode on a card of its own, and Codex's read-only sandbox.
+- **A worktree for each chat.** Optional: a chat linked to a git repo can work in its own
+  worktree on its own branch, so two chats in one repo don't touch each other's files (or each
+  other's Undo). Removed when you say, kept while it has changes.
+- **Commit, push and open a pull request.** From the Changed row: a commit message written from the
+  reply's changes, Commit, Push, and Open a pull request (`gh`), each asking first.
+- **The whole reply's diff, and comments on it.** One diff for everything a reply changed, file by
+  file, where a comment on a line goes back to the agent as your next message.
+- **Their own / commands.** Claude Code's commands (yours in `~/.claude/commands`, the folder's in
+  `.claude/commands`) and its built-in ones (`/compact`, `/review`, `/init`) in the / menu of a
+  chat working in a folder, sent to it as typed.
+
 ## Ongoing: accessibility
 
 Check these with every phase, not at the end.
@@ -294,10 +321,10 @@ or alongside a phase that changes the same screen.
   - **Keep Codex's allowed commands in its sandbox** (from Review 3 of Phase 9). Under `untrusted`, a
     command you allow runs outside the sandbox. Decide (Liam) between a policy that keeps it in
     (`on-request`, granular) and saying so on the card.
-  - **Codex's other questions on a card** (from Review 3 of Phase 9). `item/permissions/requestApproval`,
-    `mcpServer/elicitation/request` (which its own MCP servers' approvals use) and
-    `item/tool/requestUserInput` are declined (`refusal` in `codex/cli.ts`). Ask them in the reply.
-    Subcommand approvals that share one `itemId` (`approvalId`) need their own rows too.
+  - **Codex's other questions on a card** (from Review 3 of Phase 9). `item/permissions/requestApproval`
+    and `mcpServer/elicitation/request` (which its own MCP servers' approvals use) are declined
+    (`refusal` in `codex/cli.ts`); its `request_user_input` has its card since December 17. Ask them in
+    the reply. Subcommand approvals that share one `itemId` (`approvalId`) need their own rows too.
   - **Scheduled prompts while pockagent is closed** (from 9.15). The `Scheduler` only runs while the
     app is open; a missed run waits for it to open. A launch agent (`launchd`) could open it at the
     time. Also show each prompt's schedule in the Saved prompts list.

@@ -121,6 +121,18 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
   history the chat no longer does. A reply you stop keeps its session; one that fails while carrying
   on drops it. The session belongs to one harness and login: on Codex, or Claude Code's other login,
   the chat starts a new one.
+- **Its questions are tools too.** Claude Code can stop and ask you something with options
+  (`AskUserQuestion`), and Codex the same (`request_user_input`). To the model it's a tool call like
+  any other: it waits for the result, and the result is your answer. The SDK sends it to
+  `canUseTool`, and the host has to put your answers into the call's input (`answers`), or Claude
+  Code tells its model "The user did not answer the questions", which is what a plain Allow did
+  before. pockagent shows a question card instead of Allow and Deny (`shared/questions.ts` reads
+  both shapes), and its plan in plan mode (`ExitPlanMode`) shows as the plan, with Go ahead.
+- **Only tools that end with the reply.** pockagent closes the session when the reply ends, so the
+  tools that wait past it (`ScheduleWakeup`, the `Cron` ones, `Monitor`, `PushNotification`,
+  `RemoteTrigger`, `EnterWorktree`) are turned off with `disallowedTools`, and it's told a
+  background command stops then. Many of its other tools aren't sent at first: it lists them by
+  name and loads one when needed (`ToolSearch`), which keeps the request small.
 - **What it keeps, it keeps.** Its tool calls stay in the reply for you, but aren't sent to another
   model later: no other model has its tools, and Claude Code has them in its session.
 

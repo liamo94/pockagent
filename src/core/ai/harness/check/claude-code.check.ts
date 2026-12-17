@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { streamText } from 'ai'
 import { SignedOut } from '../../models/definition'
-import { claudeCodeModel, findClaude, listModels, readAccount } from '../claude-code/cli'
+import { claudeCodeModel, findClaude, listModels, OUTLIVES_REPLY, readAccount } from '../claude-code/cli'
 import { anthropicText, anthropicToolCall, isMessages } from './anthropic'
 import { fakeServer, type FakeServer, type NoNetwork, type Sent } from './fake-servers'
 import { hostsOf, isolate, scratch, workIn, working } from './setup'
@@ -135,6 +135,43 @@ describe.skipIf(!path)('Claude Code', () => {
     const tools = (body(api.sent.filter(isMessages)[0]!).tools as { name: string }[]).map((t) => t.name)
     console.log(`In a folder it offers: ${tools.join(', ')}`)
     expect(tools).toContain('Bash')
+    // The tools that need the session to outlive the reply aren't offered.
+    expect(tools.filter((name) => OUTLIVES_REPLY.includes(name))).toEqual([])
+  })
+
+  it('asks its questions on pockagent’s card, and hears the answers', async () => {
+    const work = scratch('claude-questions')
+    const question = 'Which library should we use?'
+    const api = await serve([
+      anthropicToolCall('toolu_ask', 'AskUserQuestion', {
+        questions: [
+          {
+            question,
+            header: 'Library',
+            multiSelect: false,
+            options: [
+              { label: 'date-fns', description: 'Small' },
+              { label: 'Luxon', description: 'Time zones' },
+            ],
+          },
+        ],
+      }),
+      anthropicText('Done.'),
+    ])
+    const harness = workIn(work, [{ answers: { [question]: ['Luxon'] } }])
+    const result = streamText({
+      model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
+      system: 'You are the harness check.',
+      prompt: 'Pick a date library.',
+    })
+    expect(await result.text).toBe('Done.')
+    expect(harness.asked.map((call) => call.toolName)).toEqual(['AskUserQuestion'])
+    // The answer reached the model as the question's result.
+    const messages = body(api.sent.filter(isMessages).at(-1)!).messages
+    const blocks = messages.flatMap((m) => (Array.isArray(m.content) ? (m.content as { tool_use_id?: string }[]) : []))
+    const answered = JSON.stringify(blocks.find((b) => b.tool_use_id === 'toolu_ask') ?? null)
+    console.log(`A question's answer reads: ${answered}`)
+    expect(answered).toContain('Luxon')
   })
 
   it('lets edits go as Edits says, but asks about its own settings and commands', async () => {
