@@ -1,10 +1,9 @@
 import { TriangleAlertIcon } from 'lucide-react'
 import { DONE_MS, isBusy, needsYou, STATUS_LABELS, statusLabel, type ChatStatus } from '@shared/chat-status'
-import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
 
 /**
- * A spinner while replying or summarising, then a green dot with a ring that pulses for unread, so a
+ * A turning ring while replying or summarising, then a green dot with a ring that pulses for unread, so a
  * finished reply catches your eye (Liam: "it needs to get my attention"), and a red warning sign
  * for failed. An amber dot while a tool waits for your answer (9.1), since nothing moves until you do.
  * A reply you watched finish shows the green dot too, fading out after a few seconds.
@@ -15,7 +14,14 @@ export function StatusDot({ status }: { status: ChatStatus | undefined }) {
     return <span title={statusLabel(status)} className="size-2 shrink-0 rounded-full bg-amber-500" />
   }
   if (isBusy(status)) {
-    return <Spinner label={STATUS_LABELS[status.type]} className="size-3 text-muted-foreground" />
+    // A thin ring turning smoothly, not the spokes (Liam: "i still don't like the spinner").
+    return (
+      <span
+        role="img"
+        aria-label={STATUS_LABELS[status.type]}
+        className="ring-spinner size-3 shrink-0 text-muted-foreground"
+      />
+    )
   }
   if (status.type !== 'unread' && status.type !== 'done') {
     return (

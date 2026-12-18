@@ -26,9 +26,7 @@ export type ChatStatus =
  * provider's own web search (9.4).
  */
 export type Activity =
-  | { type: 'thinking' }
-  | { type: 'writing' }
-  | { type: 'tool'; name: string; summary?: string; provider?: true }
+  { type: 'thinking' } | { type: 'writing' } | { type: 'tool'; name: string; summary?: string; provider?: true }
 
 /** Shown under a reply while it waits to retry, e.g. "Rate limited. Retrying in 4s". */
 export interface RetryNote {

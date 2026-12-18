@@ -1271,9 +1271,7 @@ describe('ChatService', () => {
       await service.send(chat.id, 'hi', [], { alongside: { providerId: 'anthropic', modelId: 'claude-other' } })
       await vi.waitFor(() => expect(calls).toBe(2))
       await vi.waitFor(async () => expect(await approvals.answer(chat.id, 'call-1', { allow: 'once' })).toBe(true))
-      await vi.waitFor(() =>
-        expect(service.getStatuses()[chat.id]).toMatchObject({ type: 'replying', needsYou: true }),
-      )
+      await vi.waitFor(() => expect(service.getStatuses()[chat.id]).toMatchObject({ type: 'replying', needsYou: true }))
       expect(approvals.waitingIn(chat.id)).toBe(true)
       await vi.waitFor(async () => expect(await approvals.answer(chat.id, 'call-2', { allow: 'once' })).toBe(true))
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))

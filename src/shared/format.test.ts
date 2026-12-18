@@ -7,7 +7,7 @@ import {
   listOf,
   oneLine,
   withArticle,
-  formatClock,
+  formatRunning,
   shortAgo,
 } from './format'
 
@@ -81,11 +81,14 @@ describe('formatSeconds', () => {
   })
 })
 
-describe('formatClock (12.19)', () => {
-  it('reads like a clock', () => {
-    expect(formatClock(42_000)).toBe('0:42')
-    expect(formatClock(72_000)).toBe('1:12')
-    expect(formatClock(3_725_000)).toBe('1:02:05')
+describe('formatRunning (12.19)', () => {
+  it('counts seconds for a minute, then minutes, then hours', () => {
+    expect(formatRunning(1_000)).toBe('1s')
+    expect(formatRunning(59_999)).toBe('59s')
+    expect(formatRunning(60_000)).toBe('1m')
+    expect(formatRunning(72_000)).toBe('1m')
+    expect(formatRunning(3_599_000)).toBe('59m')
+    expect(formatRunning(3_725_000)).toBe('1h')
   })
 })
 

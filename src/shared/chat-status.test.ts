@@ -25,7 +25,7 @@ describe('statusLabel', () => {
     expect(statusLabel({ type: 'replying', needsYou: true, activity: lookUp })).toBe('Needs you: allow look up')
   })
 
-  it("counts down a wait to retry, over what it was doing", () => {
+  it('counts down a wait to retry, over what it was doing', () => {
     const retry = { reason: 'Rate limited', attempt: 1, at: 10_000 }
     const status = { type: 'replying', retry, activity: { type: 'thinking' } } as const
     expect(statusLabel(status, 6_100)).toBe('Rate limited. Retrying in 4s')

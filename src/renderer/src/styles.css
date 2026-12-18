@@ -752,6 +752,22 @@ html [data-sonner-toast][data-styled='true'] :is([data-button], [data-cancel]):f
   animation: done-fade linear forwards;
 }
 
+/*
+ * A running chat in the chat list and ⌘K (StatusDot.tsx): a thin ring with a bright arc, turning
+ * smoothly. With Reduce Motion it pulses, as the spinner does.
+ */
+.ring-spinner {
+  border: 1.5px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-top-color: currentColor;
+  border-radius: 9999px;
+  animation: spinner-turn 0.8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ring-spinner {
+    animation: spinner-pulse 1.6s ease-in-out infinite;
+  }
+}
+
 /* Mermaid diagrams (Markdown.tsx, DiagramView.tsx). Mermaid sizes them to fit; enlarged, they're drawn at the zoom. */
 .diagram-zoom svg {
   width: 100%;

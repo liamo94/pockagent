@@ -1898,10 +1898,12 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **Archive in one click:** pointing at a row shows Archive beside ⋯ (Unarchive on an
     archived row). Its folder's name and tags make room while you point, so the title stays put;
     Tab reaches it too.
-  - **How long a reply has run,** "1:12" beside the spinner and on ⌘K's Running chats. The
-    status tracker stamps a busy status with `since` as a chat becomes busy and keeps it through
-    summarising, retries and waiting for you (`formatClock` in `shared/format.ts`, `RunningTime`),
-    ready for "Longer `!` commands" (Ongoing) to use too.
+  - **How long a reply has run,** "5s", "1m" beside the spinner and on ⌘K's Running chats
+    (Liam: "1s, 2s, 3s... 59s, 1m"; it was a clock, "1:12", until then): seconds for the first
+    minute, then whole minutes, then hours. The status tracker stamps a busy status with `since`
+    as a chat becomes busy and keeps it through summarising, retries and waiting for you
+    (`formatRunning` in `shared/format.ts`, `RunningTime`), ready for "Longer `!` commands"
+    (Ongoing) to use too.
 - **The empty chat stays put** (Liam's list: closing the app's chip pushed the greeting down). It
   was centred in the room above the composer, so anything that changed the composer's height (the
   chip of the app you came from, attachments, a long draft) moved it by half as much. In an empty
@@ -3538,6 +3540,9 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     "Needs you: Run rm -rf dist" in amber. It takes the model and folder's place until the reply
     ends; Compact rows have no second line, so there it's the row's tooltip. ⌘K and the menu
     bar's Active list show the same words. Replying… is the wait before anything arrives.
+  - **A running chat's spinner is a thin ring** turning smoothly (Liam: "i still don't like the
+    spinner", picked from a breathing dot, typing dots, the blinking mascot and the ring), in the
+    chat list and ⌘K. The macOS spokes stay everywhere else (12.5).
   - Running chats show a spinner in the sidebar and ⌘K. The small window has no sidebar, so its header
     shows "2 running" for replies in other chats, with a menu to jump to them.
   - You get a notification when a reply finishes while the window is hidden. Notifications are on by default.
