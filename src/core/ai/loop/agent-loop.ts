@@ -16,6 +16,8 @@ import { sentReasoning } from '@shared/reasoning'
 import type { AllowedBy, FinishReason, ReasoningLevel, ReplyFormat, TokenUsage, ToolState } from '@shared/types'
 import { deniedText, type Approver } from '../tools/approval'
 import type { Tool } from '../tools/tool'
+import type { ModelContext } from '../context/build-context'
+import type { CountedInput } from '../context/compaction'
 import { planRetry } from '../retry'
 import { HARNESS_METADATA, type HarnessCallMetadata } from '../harness/work'
 import { chargedPerCall, fromSdkUsage, NO_USAGE, sumUsage } from '../usage'
@@ -133,6 +135,13 @@ export interface AgentRun {
    * true once you have, and the tool tries again.
    */
   signIn?: (server: { id: string; name: string }) => Promise<boolean>
+  /**
+   * Before each step after the first: the conversation so far, and the last call's input as the
+   * provider counted it. Tools' results can fill the model's room partway through a reply, so this
+   * can make room (compaction): it returns the conversation to go on with, or null to send it as
+   * it is.
+   */
+  makeRoom?: (context: ModelContext, counted: CountedInput | null) => Promise<ModelContext | null>
   /** A provider whose searches come back only in its metadata (Gemini): the queries each call ran. */
   searchQueries?: (metadata: unknown) => string[]
   /**
@@ -153,7 +162,10 @@ export interface AgentResult {
 export const MAX_STEPS = 20
 
 export async function runAgent(run: AgentRun, onEvent: (event: AgentEvent) => void): Promise<AgentResult> {
-  const messages = [...run.messages]
+  let instructions = run.instructions
+  let messages = [...run.messages]
+  // The last call's input as the provider counted it, for makeRoom. Each call counts its own.
+  let counted: CountedInput | null = null
   const tools = toSdkTools(run.tools, run.providerTools)
   let maxSteps = run.maxSteps ?? MAX_STEPS
   let usage = NO_USAGE
@@ -168,9 +180,17 @@ export async function runAgent(run: AgentRun, onEvent: (event: AgentEvent) => vo
       messages.push({ role: 'user', content: steer })
       onEvent({ type: 'steer', text: steer })
     }
+    if (step > 1 && run.makeRoom) {
+      const smaller = await run.makeRoom({ instructions, messages }, counted)
+      if (run.signal.aborted) return { usage, steps: step - 1, finishReason: null }
+      if (smaller) {
+        instructions = smaller.instructions
+        messages = [...smaller.messages]
+      }
+    }
 
     // 1. One model call. Its reply streams in as parts.
-    const reply = await callModel(run, messages, tools, step, onEvent)
+    const reply = await callModel(run, { instructions, messages }, tools, step, onEvent)
     if (!reply) return { usage, steps: step, finishReason: null } // stopped
     // The provider's search results are outside text too (9.19): the model read them in this call.
     if (reply.searches > 0) read.outside = true
@@ -181,6 +201,7 @@ export async function runAgent(run: AgentRun, onEvent: (event: AgentEvent) => vo
       usage = sumUsage(usage, step)
       onEvent({ type: 'step-usage', usage: step })
     }
+    counted = reply.usage?.inputTokens ? { tokens: reply.usage.inputTokens, through: messages.length } : null
 
     // The reply goes into the conversation exactly as the provider sent it (including any
     // signatures on its thinking, which some providers need back while tools are in play).
@@ -229,7 +250,7 @@ interface ModelReply {
  */
 async function callModel(
   run: AgentRun,
-  messages: ModelMessage[],
+  context: ModelContext,
   tools: ReturnType<typeof toSdkTools>,
   step: number,
   onEvent: (event: AgentEvent) => void,
@@ -237,7 +258,7 @@ async function callModel(
   for (let retries = 0; ; retries++) {
     let heard = false
     try {
-      return await streamReply(run, messages, tools, step, (event) => {
+      return await streamReply(run, context, tools, step, (event) => {
         // The request going out says nothing yet, and nor does thinking starting.
         if (event.type !== 'sent' && !(event.type === 'reasoning' && !event.text)) heard = true
         onEvent(event)
@@ -254,14 +275,14 @@ async function callModel(
 
 async function streamReply(
   run: AgentRun,
-  messages: ModelMessage[],
+  { instructions, messages }: ModelContext,
   tools: ReturnType<typeof toSdkTools>,
   step: number,
   onEvent: (event: AgentEvent) => void,
 ): Promise<ModelReply | null> {
   const result = streamText({
     model: run.model,
-    instructions: run.instructions,
+    instructions,
     messages,
     tools,
     reasoning: run.reasoning,

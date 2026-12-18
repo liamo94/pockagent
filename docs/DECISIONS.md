@@ -551,9 +551,18 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
     search: they'd only repeat what's already there.
   - The summary goes in the system prompt, after your custom instructions, rather than as a
     message, so the conversation still starts with one of yours.
+  - It checks again before each step of a reply that uses tools, since their results can fill the
+    model partway through: past 90% the older messages are summarised then, and the reply goes on
+    (compaction review).
   - If the provider says the chat is too long anyway, it compacts and tries once more.
+  - Retry on a failed reply whose tools ran compacts first, as any request does (it didn't before,
+    for no reason anyone remembered).
   - If no summary can be written, that request leaves out the oldest messages instead, with a
-    toast. Nothing is saved, so the next request tries to summarise again.
+    toast. Nothing is saved, so the next request tries to summarise again. It never leaves out
+    your latest message or what follows it (a reply being continued, the reply's steps so far).
+  - Claude Code carrying on its session isn't compacted first: it's sent only your message and
+    makes its own room. If it says its session is too long, the chat is compacted and a new
+    session starts from it.
   - Stop works while it summarises. It leaves no summary, and a stopped reply with Regenerate, as
     Stop does anywhere else.
   - While it summarises, the last reply hides Regenerate, Continue and Retry, as it does while a

@@ -41,27 +41,47 @@ sent:                               summary  +  you (latest)
   size starts from the provider's count of the last reply, where there is one, and estimates the
   rest (see [tokens and cost](tokens-and-cost.md#starting-from-the-providers-count)). It's below
   100% because the estimate runs low for code, and a summary costs less than a failed request.
+- **Between the steps of a reply.** Each tool result is added to the conversation, so a reply that
+  started at 85% can pass the limit after a page or two fetched. Before each step after the first,
+  the [agent loop](agent-loop.md) asks `makeRoom` whether the conversation still fits: its size is
+  the last model call's input as the provider counted it, plus an estimate of what's been added
+  since (`sizeBetweenSteps`). Past 90%, the chat's older messages are summarised there and then,
+  and the loop goes on with the summary, your message and the reply's own steps so far. It
+  happens at most once a reply: after it, there's nothing older than your message left.
 - **After the provider refuses a chat as too long anyway.** If nothing has streamed yet,
   `ChatRunner` compacts and tries once more. This catches the estimate being wrong, and covers
   models whose limit we don't know. Claude Code's refusal arrives as plain text that
   `classifyError` reads too. (That's untested against the real Claude Code so far.)
+- **Before a Retry** that picks up after a failed reply's tools, as before any other request.
 - **When you choose Compact,** in the bar above the composer (which shows from 80%) or as Compact
   chat in ⌘K.
 
 If no summary can be written (the small model fails, say), the request leaves out the oldest
 messages until the rest fits (`dropOldest`), and a toast says so. Nothing is saved, so the next
-request tries to summarise again. It always keeps your latest message, and starts with one of
-yours, so a tool result is never sent without the call that asked for it.
+request tries to summarise again. It never leaves out your latest message or anything after it (a
+reply being continued, or the reply's own steps so far), and what's sent starts with one of yours,
+so a tool result is never sent without the call that asked for it. When even that's too long, it
+goes as it is and the provider says so. It measures each part by the estimate, scaled up to the
+size the request was measured at, since that can start from the provider's count and the
+estimate runs low for code.
+
+### Claude Code's own session
+
+Claude Code working in a folder keeps its own session, and carrying it on is sent only your new
+message (see [harnesses](harnesses.md)). It makes its own room in that session, so pockagent
+doesn't compact before such a reply: a summary there would cost a call and change nothing it's
+sent. If Claude Code says its session is too long, the chat is compacted and the retry starts a
+new session, which reads the chat (summary and all) rather than the session that was too long.
 
 ## Trade-offs
 
 - **A summary loses detail.** An exact error message or a line of code from early on may not
   survive. The prompt (`summary.md`) asks for exact names, numbers and code, but it's still a
   summary.
-- **The summary model may not read it all.** When the summary model has no more room than the
-  chat's own (a chat on Haiku, whose small model is Haiku too), the transcript is a little too
-  long, so some turns from the middle are left out. The first one stays, since it usually says
-  what the chat is for.
+- **The summary model may need several goes.** When the summary model has no more room than the
+  chat needs (a chat on Haiku, whose small model is Haiku too), it reads the chat in chunks, each
+  folding in the summary so far (see [context](context.md#summarising)). A single message too long
+  even for a chunk keeps its end.
 - **Attachments don't survive as themselves.** A file sent before the summary is only what the
   summary says about it. Pinned context (Phase 6) is meant to fix this. That's why a PDF sent as
   a file can take at most half the model's room (see [context](context.md#pdfs)): one bigger than
@@ -73,5 +93,6 @@ yours, so a tool result is never sent without the call that asked for it.
   cost low.
 
 The tests show each piece: `compaction.test.ts` for what's summarised and dropped,
-`build-context.test.ts` for what's sent, and the compaction tests in `chat-service.test.ts` for
-the whole flow, including Stop while it summarises.
+`build-context.test.ts` for what's sent, `agent-loop.test.ts` for making room between steps, and
+the compaction tests in `chat-service.test.ts` for the whole flow, including Stop while it
+summarises, a tool's result filling the model mid-reply, Retry, and Claude Code's session.

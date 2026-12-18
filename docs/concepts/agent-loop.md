@@ -72,6 +72,17 @@ finishes, so a message sent while the reply is only writing waits for the reply 
 message does, and one that arrives too late for another step is sent as a new message then. The
 reply keeps your message where the model read it, and later requests send it there, as yours.
 
+## Running out of room between steps
+
+The same fresh request each step means the conversation only grows: every tool result goes on the
+end and is sent again with every later step. A reply that started with room to spare can fill the
+model's [context window](context.md) a few fetched pages later, and the provider refuses the next
+step. So before each step after the first, the loop asks `makeRoom` (from `ChatRunner`) whether
+the conversation still fits. It measures from the last call's input as the provider counted it,
+plus an estimate of what's been added since, and past 90% it [compacts](compaction.md): the chat's
+older messages become a summary, and the step goes with that, your message and the reply's own
+steps so far. A model call is stateless, so the next step never knows the start changed.
+
 While it runs, a line under the reply says which step it's on and what it's doing ("Step 3 ·
 reading example.com…"); once it's done, its tool calls fold into one row, "Used 4 tools in 3
 steps". A step is one model call, and each tool call saves which one asked for it: a model often

@@ -457,6 +457,24 @@ describe('buildContext', () => {
     expect(context.messages).toEqual([{ role: 'user', content: 'New question' }])
   })
 
+  it('says where your latest message is, past a reply that split around your message between its steps', async () => {
+    const context = await build(
+      [
+        message('user', [{ type: 'text', text: 'First' }]),
+        message('assistant', [{ type: 'text', text: 'Answer' }]),
+        message('user', [{ type: 'text', text: 'Latest' }]),
+        message('assistant', [
+          { type: 'text', text: 'Looking.' },
+          { type: 'steer', text: 'Use the docs.' },
+          { type: 'text', text: 'Found it.' },
+        ]),
+      ],
+      '',
+    )
+    expect(context.messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user', 'assistant', 'user', 'assistant'])
+    expect(context.latest).toBe(2)
+  })
+
   it('sends the system prompt as instructions, after the note that outside content isn’t orders (9.19)', async () => {
     expect((await build([], '  Be brief. ')).instructions).toBe(`${PROMPTS.outsideContent}\n\nBe brief.`)
     // The note goes even with no system prompt of your own: it's what keeps a page from giving orders.

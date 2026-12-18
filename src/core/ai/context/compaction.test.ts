@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { textParts } from '@shared/message-parts'
 import type { Message } from '@shared/types'
 import type { ModelContext } from './build-context'
-import { dropOldest, planCompaction, shouldCompact } from './compaction'
+import { dropOldest, planCompaction, shouldCompact, sizeBetweenSteps } from './compaction'
 
 let nextId = 0
 const message = (role: Message['role'], text: string, extra: Partial<Message> = {}): Message => ({
@@ -87,13 +87,79 @@ describe('dropOldest', () => {
         { role: 'user', content: 'latest' },
       ],
     }
-    const { context: fitted, dropped } = dropOldest(context, limits)
+    const { context: fitted, dropped } = dropOldest(context, limits, { keep: 3 })
     expect(fitted.messages).toEqual([{ role: 'user', content: 'latest' }])
     expect(dropped).toBe(3)
   })
 
   it('always keeps your latest message', () => {
     const context: ModelContext = { instructions: undefined, messages: [{ role: 'user', content: long + long }] }
-    expect(dropOldest(context, limits)).toEqual({ context, dropped: 0 })
+    expect(dropOldest(context, limits, { keep: 0 })).toEqual({ context, dropped: 0 })
+  })
+
+  it('keeps what comes after your latest message: a reply being continued, or a Retry’s tools', () => {
+    const continuing: ModelContext = {
+      instructions: undefined,
+      messages: [
+        { role: 'user', content: long },
+        { role: 'assistant', content: 'ok' },
+        { role: 'user', content: 'latest' },
+        { role: 'assistant', content: long },
+        { role: 'user', content: 'Please continue.' },
+      ],
+    }
+    expect(dropOldest(continuing, limits, { keep: 2 }).context.messages.map((m) => m.content)).toEqual([
+      'latest',
+      long,
+      'Please continue.',
+    ])
+
+    const resuming: ModelContext = {
+      instructions: undefined,
+      messages: [
+        { role: 'user', content: long },
+        { role: 'assistant', content: [{ type: 'tool-call', toolCallId: 't', toolName: 'look', input: {} }] },
+        {
+          role: 'tool',
+          content: [{ type: 'tool-result', toolCallId: 't', toolName: 'look', output: { type: 'text', value: long } }],
+        },
+      ],
+    }
+    // Too long even so, but a tool result alone would be refused: it goes as it is.
+    expect(dropOldest(resuming, limits, { keep: 0 })).toEqual({ context: resuming, dropped: 0 })
+  })
+
+  it('scales the estimate up to the size measured, which can start from the provider’s count', () => {
+    const context: ModelContext = {
+      instructions: undefined,
+      messages: [
+        { role: 'user', content: 'x'.repeat(100) },
+        { role: 'assistant', content: 'ok' },
+        { role: 'user', content: 'latest' },
+      ],
+    }
+    // About 40 tokens by the estimate, which fits; the provider counted 400.
+    expect(dropOldest(context, limits, { keep: 2 }).dropped).toBe(0)
+    expect(dropOldest(context, limits, { keep: 2, tokens: 400 }).dropped).toBe(2)
+  })
+})
+
+describe('sizeBetweenSteps', () => {
+  const context: ModelContext = {
+    instructions: 'Be brief.',
+    messages: [
+      { role: 'user', content: 'x'.repeat(400) },
+      { role: 'assistant', content: 'y'.repeat(40) },
+    ],
+  }
+
+  it('starts from the last call’s count and estimates what’s been added since', () => {
+    const added = sizeBetweenSteps({ instructions: undefined, messages: context.messages.slice(1) }, null)
+    expect(sizeBetweenSteps(context, { tokens: 500, through: 1 })).toBe(500 + added)
+    expect(sizeBetweenSteps(context, { tokens: 500, through: 2 })).toBe(500)
+  })
+
+  it('estimates throughout without a count', () => {
+    expect(sizeBetweenSteps(context, null)).toBeGreaterThan(100)
   })
 })
