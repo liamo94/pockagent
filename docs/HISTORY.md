@@ -1095,3 +1095,6 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   corner or the centre. #363
 - **The mascot comes alive** (Liam: "add a bit of something?"): in an empty chat it pops in,
   blinks now and then, and looks down at the composer while you type. Still with Reduce Motion. #364
+- **File icons in the `@` menu** (Liam: "similar to t3code"): each file shows a coloured icon for
+  its kind, Pierre's file icons as T3 Code uses, and coloured Lucide icons for documents, video
+  and audio. #365
