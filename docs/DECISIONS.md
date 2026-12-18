@@ -3522,8 +3522,12 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
   Opening goes through main (`window.openLink`), which checks the scheme again. Middle-clicking a
   link does nothing, so nothing gets past the check.
 - **Background replies:** a reply keeps streaming while the window is hidden.
-  - The menu bar icon shows the state: idle, busy (its eyes blink), unread (a red dot), waiting
-    for you (amber) and error (a red warning sign) since 12.11; it was teal and red dots before.
+  - The menu bar icon shows the state: idle, busy (its eyes blink), unread (a green dot), waiting
+    for you (amber) and error (a red warning sign). It was teal and red dots before 12.11, then a
+    red unread dot until Liam asked for a finished reply to get his attention.
+  - **A finished reply is green** (Liam: "it needs to get my attention that it's done"): a green
+    dot in the sidebar and ⌘K with a ring that grows and fades every 2 s until you open the chat,
+    still with Reduce Motion. The theme's red read as an alert, not "done", and was easy to miss.
   - Running chats show a spinner in the sidebar and ⌘K. The small window has no sidebar, so its header
     shows "2 running" for replies in other chats, with a menu to jump to them.
   - You get a notification when a reply finishes while the window is hidden. Notifications are on by default.
@@ -4851,7 +4855,7 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     deeper shadow and in dark a faint edge, so it lifts off the page; and the expanded window's
     preview shows a command's name, keys (in pockagent and anywhere), the other words that find
     it and why it's dimmed, where it was empty for most rows. A model's preview has its logo.
-  - **The menu bar** draws unread in the cap's red, a tool waiting for you in amber, and a failed
+  - **The menu bar** draws unread in the cap's red (green since Liam's list), a tool waiting for you in amber, and a failed
     reply as a red warning sign, as the sidebar does (`make-icons.py`, `resources/tray`).
   - **Every icon button has a tooltip,** its VoiceOver name (44 had none), and the header's name
     their shortcut: Archive, Unarchive and Pin joined New chat and Expand. Send says ↩.

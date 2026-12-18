@@ -33,7 +33,9 @@ EYES = [(88, 103, 107, 153), (160, 103, 184, 159)]
 INCOGNITO_EYES = [(88, 103, 107, 144), (160, 103, 185, 144)]
 ART_BACKGROUND = 223  # the artwork sits on flat grey (#DFDFDF)
 ART_OUTLINE = 50  # and every shape has a dark grey (#323232) outline
-# The mascot cap's red (12.7) for unread, amber for a tool waiting for you, as the sidebar shows.
+# Green for unread, so a finished reply stands out; amber for a tool waiting for you, as the sidebar
+# shows; the mascot cap's red (12.7) for a failed reply's warning sign.
+GREEN = (16, 185, 129, 255)
 RED = (239, 61, 63, 255)
 AMBER = (245, 158, 11, 255)
 SUPER = 8  # draw large, then shrink, for smooth edges
@@ -196,10 +198,10 @@ def main():
     render("blinkHalfTemplate", 18, tray_icon(black, HALF_OPEN))
     render("blinkShutTemplate", 18, tray_icon(black, 0))
     for bar, colour in (("Light", black), ("Dark", white)):
-        render(f"unread{bar}", 18, tray_icon(colour, badge_colour=RED))
+        render(f"unread{bar}", 18, tray_icon(colour, badge_colour=GREEN))
         render(f"waiting{bar}", 18, tray_icon(colour, badge_colour=AMBER))
         render(f"error{bar}", 18, tray_icon(colour, failed=True))
-    render("dotRed", 16, menu_dot(RED))
+    render("dotGreen", 16, menu_dot(GREEN))
     render("dotAmber", 16, menu_dot(AMBER))
     render("warningRed", 16, menu_warning())
     render("dotGreyTemplate", 16, menu_dot((0, 0, 0, 140)))

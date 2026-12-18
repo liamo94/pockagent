@@ -3,9 +3,9 @@ import { isBusy, needsYou, STATUS_LABELS, statusLabel, type ChatStatus } from '@
 import { Spinner } from '@/components/ui/spinner'
 
 /**
- * A spinner while replying or summarising, then a dot in the theme's colour for unread and a red
- * warning sign for failed, told apart by shape now both can be red (12.7). An amber dot while a
- * tool waits for your answer (9.1), since nothing moves until you do.
+ * A spinner while replying or summarising, then a green dot with a ring that pulses for unread, so a
+ * finished reply catches your eye (Liam: "it needs to get my attention"), and a red warning sign
+ * for failed. An amber dot while a tool waits for your answer (9.1), since nothing moves until you do.
  */
 export function StatusDot({ status }: { status: ChatStatus | undefined }) {
   if (!status) return null
@@ -22,5 +22,10 @@ export function StatusDot({ status }: { status: ChatStatus | undefined }) {
       </span>
     )
   }
-  return <span title={STATUS_LABELS[status.type]} className="size-2 shrink-0 rounded-full bg-brand" />
+  return (
+    <span title={STATUS_LABELS[status.type]} className="relative flex size-2.5 shrink-0">
+      <span aria-hidden className="done-ping absolute inset-0 rounded-full bg-emerald-500" />
+      <span className="relative size-2.5 rounded-full bg-emerald-600 dark:bg-emerald-400" />
+    </span>
+  )
 }

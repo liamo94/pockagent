@@ -51,7 +51,7 @@ const BLINK = [
 const icon = (name: string): NativeImage => nativeImage.createFromPath(resource('tray', `${name}.png`))
 
 /**
- * The menu bar icon. It shows idle, busy (animated), unread (a red dot), waiting for you (amber)
+ * The menu bar icon. It shows idle, busy (animated), unread (a green dot), waiting for you (amber)
  * or error (a red warning sign), as the sidebar does (12.11).
  * Left click opens the chat; right click shows the menu: active and recent chats, the global
  * shortcuts' commands, Local Only and Settings.
@@ -134,12 +134,12 @@ export class TrayIcon {
         items.push({
           label: chat.title,
           sublabel: statusLabel(status),
-          // As the sidebar shows them (12.11): red for unread, amber waiting for you, a warning failed.
+          // As the sidebar shows them (12.11): green for unread, amber waiting for you, a warning failed.
           icon: icon(
             needsYou(status)
               ? 'dotAmber'
               : status.type === 'unread'
-                ? 'dotRed'
+                ? 'dotGreen'
                 : isBusy(status)
                   ? 'dotGreyTemplate'
                   : 'warningRed',
