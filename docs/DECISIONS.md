@@ -1238,8 +1238,9 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
       without it. Being made after the chat window keeps that one Playwright's `firstWindow`;
       scripts that look for it take the focusable one. Any step that takes too long, or a page
       that doesn't answer, falls back to changing size at once, and never leaves ⌘⇧E stuck.
-- **Settings** is a page inside the chat window, not a separate window. At its foot, a line
-  points to Mangle on the App Store: "If you like pockagent, you'll like Mangle".
+- **Settings** is a page inside the chat window, not a separate window. At its foot, a Mac
+  shows Mangle's card (its icon, "If you like pockagent, you'll love Mangle", the App
+  Store), which its × hides for good, then a liamo.co link.
 - **No Dock icon.** Launch at login is off by default.
 
 ## Chatting

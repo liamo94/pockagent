@@ -145,7 +145,7 @@ function MangleCard({ onDismiss }: { onDismiss: () => void }) {
         >
           Mangle
         </a>
-        <p className="text-xs text-muted-foreground">If you like pockagent, you’ll like Mangle</p>
+        <p className="text-xs text-muted-foreground">If you like pockagent, you’ll love Mangle</p>
       </div>
       <button
         type="button"
