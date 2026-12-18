@@ -9,6 +9,7 @@ import type { McpServerInfo, McpServerInput } from './mcp'
 import type { SkillInfo } from './skills'
 import type { PluginInfo } from './plugins'
 import type { CommandRun } from './shell-commands'
+import type { WindowPlace } from './window-move'
 import type { WindowSize } from './window-size'
 import type {
   BackupChoice,
@@ -579,6 +580,8 @@ export interface PockagentApi {
     linkApp(url: string): Promise<string>
     /** A size from ⌘K (12.17): Small, Medium or Large, or a share of the screen. */
     resize(size: WindowSize): void
+    /** ⌘K's "Move window…": an edge, a corner or the middle of the screen it's on. */
+    move(place: WindowPlace): void
     /** Whether pasting back can press ⌘V in another app (macOS: Accessibility access). */
     canPaste(): Promise<boolean>
     /** Shows macOS's prompt to allow pasting back, for the welcome's last step (12.16). */
@@ -1104,6 +1107,7 @@ export const API_METHODS = {
     openLink: true,
     linkApp: true,
     resize: true,
+    move: true,
     canPaste: true,
     allowPaste: true,
   },

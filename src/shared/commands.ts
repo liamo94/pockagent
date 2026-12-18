@@ -8,6 +8,7 @@ import { fuzzySort, startsWords } from './fuzzy'
 import { lastCodeBlock } from './markdown'
 import { messageActions } from './message-actions'
 import { sidebarOrder } from './recent-chats'
+import type { NudgeDirection } from './window-move'
 import { DENSITY_NAMES, MESSAGE_FONT_NAMES, type Density, type MessageFont } from './appearance'
 import type {
   Appearance,
@@ -154,7 +155,10 @@ export interface CommandDefinition {
   aliases?: readonly string[]
   /** False for commands ⌘K shouldn't list, like opening ⌘K. */
   inPalette?: false
-  /** Holding its shortcut runs it again and again, for commands that move through a list (⌃Tab, ⌥↑). */
+  /**
+   * Holding its shortcut runs it again and again, for commands that move through a list (⌃Tab,
+   * ⌥↑) or move the window (⌃⌘←).
+   */
   repeats?: true
   /**
    * False for commands that only make sense from outside the window, like showing it or reading
@@ -229,6 +233,31 @@ const goToChat = <N extends (typeof CHAT_NUMBERS)[number]>(n: N) =>
     when: (ctx: CommandContext) => !!listedChats(ctx)[n - 1],
     inPalette: false,
   }) as const
+
+const ARROW_KEYS = { left: 'Left', right: 'Right', up: 'Up', down: 'Down' } as const
+
+/**
+ * ⌃⌘ and an arrow move the window a little, held to keep it going; with ⇧, a bigger step (Liam).
+ * The small steps are in ⌘K too, beside "Move window…".
+ */
+const moveWindow = <D extends NudgeDirection>(direction: D) =>
+  [
+    {
+      id: `move-window-${direction}`,
+      title: `Move window ${direction}`,
+      runsIn: 'main',
+      shortcut: `Control+Command+${ARROW_KEYS[direction]}`,
+      repeats: true,
+    },
+    {
+      id: `move-window-${direction}-further`,
+      title: `Move window ${direction} further`,
+      runsIn: 'main',
+      shortcut: `Control+Shift+Command+${ARROW_KEYS[direction]}`,
+      inPalette: false,
+      repeats: true,
+    },
+  ] as const
 
 /**
  * Everything you can do, in the order ⌘K and Settings list it. Shortcuts, Settings and ⌘K read
@@ -420,6 +449,16 @@ export const COMMANDS = [
     runsIn: 'window',
     aliases: ['resize', 'small', 'medium', 'large'],
   },
+  {
+    id: 'choose-window-place',
+    title: 'Move window…',
+    runsIn: 'window',
+    aliases: ['snap', 'corner', 'edge', 'nudge'],
+  },
+  ...moveWindow('left'),
+  ...moveWindow('right'),
+  ...moveWindow('up'),
+  ...moveWindow('down'),
   {
     id: 'choose-window-opens',
     title: 'Window opens…',

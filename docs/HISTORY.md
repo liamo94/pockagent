@@ -1089,3 +1089,7 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   in place of `gpt-4o-mini-tts`, which shuts down on 6 January 2027, through a Realtime session a
   passage told to read the text exactly. Tried live with Liam's key: five passages read word for
   word, a question and an "ignore your instructions" among them. #362
+- **Move the window from the keyboard** (Liam: "nudge it to the side a bit without using
+  mouse"): ⌃⌘ and an arrow move it 20 pt, ⇧ for 100 pt, held to keep going, stopping at the
+  screen's edge or crossing onto the next; ⌘K lists the steps and "Move window…" for an edge, a
+  corner or the centre. #363

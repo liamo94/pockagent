@@ -8,6 +8,7 @@ import { fuzzyScore, fuzzySort } from '@shared/fuzzy'
 import { siteOf, typedUrl } from '@shared/pages'
 import { sameShape, shapeChoices, shapeFieldNames } from '@shared/structured'
 import type { Appearance, ReplyFormat, SavedPrompt, Theme, WindowOpens } from '@shared/types'
+import { WINDOW_PLACE_NAMES, type WindowPlace } from '@shared/window-move'
 import { PRESET_NAMES, WINDOW_PRESETS, WINDOW_SHARES, windowSizeName, type WindowSize } from '@shared/window-size'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { api, reportErrors } from '@/lib/api'
@@ -213,6 +214,24 @@ export function WindowSizePage({ query, close }: PageProps) {
             {'preset' in size ? presets[size.preset].join(' × ') : expanded ? 'Width and height' : 'Height'}
           </span>
           {now(size) && <CheckIcon className="text-foreground" />}
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  )
+}
+
+/**
+ * Move window… (Liam): an edge, a corner or the middle of the screen it's on. ⌃⌘ and the arrows
+ * nudge it a little instead.
+ */
+export function WindowPlacePage({ query, close }: PageProps) {
+  const places = fuzzySort(Object.entries(WINDOW_PLACE_NAMES) as [WindowPlace, string][], query, ([, name]) => name)
+  if (places.length === 0) return null
+  return (
+    <CommandGroup heading="Move window">
+      {places.map(([place, name]) => (
+        <CommandItem key={place} value={`window-place:${place}`} onSelect={() => close(() => api.window.move(place))}>
+          {name}
         </CommandItem>
       ))}
     </CommandGroup>

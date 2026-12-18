@@ -1016,6 +1016,20 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     the same size (`stepped` in `core/window/placement.ts`). Not ⌥⌘= and ⌥⌘−: macOS Zoom takes
     those when its keyboard shortcuts are on. Changes are at once, not animated, so a held key
     keeps up, and the size is kept for that mode as a drag's is.
+  - **Move it from the keyboard** (Liam: "nudge it to the side a bit without using mouse"). ⌃⌘
+    and an arrow move it 20 pt, ⇧⌃⌘ and an arrow 100 pt (`NUDGE`, `BIG_NUDGE` in
+    `shared/window-move.ts`), and holding the keys keeps it going (`repeats`), as ⌃⌘= resizes it.
+    Only inside the window, not global: two global keys is the rule (#357), and ⌃⌥F brings it
+    forward first. ⌃⌘ because it's the resize keys' pair; ⌃⌥ is the global keys' prefix and fn⌃
+    is macOS's own tiling. With ⌃ they aren't text keys, so they work while you type. It stops
+    flush against the edge of the usable screen, under the menu bar and clear of the Dock, and
+    crosses onto another screen where one carries on past that edge (`nudged` in
+    `core/window/placement.ts`). One you've dragged partly off a screen can come back on or slide
+    along the edge, but goes no further off; it doesn't jump back on, which could move it the
+    opposite way to the arrow (review of #363). ⌘K lists the four small steps, and "Move window…" sends it to an
+    edge, a corner or the middle of the screen it's on, 24 pt clear of the edges as when it opens
+    (`placedAt`), keeping its size. Hiding it keeps the place for "Where you left it", as after a
+    drag.
   - **Drag it by the header,** the chat's title included. The title can't be part of the drag
     area, since that would swallow the double-click that renames the chat, so it moves the window
     itself once the pointer has gone a few points (`useTitleDrag`): main follows the cursor from

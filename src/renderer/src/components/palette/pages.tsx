@@ -14,6 +14,7 @@ import {
   ShapePage,
   ThemePage,
   WindowOpensPage,
+  WindowPlacePage,
   WindowSizePage,
 } from './chat-pages'
 import { MessageActionsPage } from './actions'
@@ -95,6 +96,7 @@ export const PAGES: Record<PalettePage, Page> = {
   appearance: { placeholder: 'Choose an appearance…', Body: AppearancePage },
   theme: { placeholder: 'Choose a theme…', Body: ThemePage },
   'window-size': { placeholder: 'Choose a size…', Body: WindowSizePage },
+  'window-place': { placeholder: 'Move the window to…', Body: WindowPlacePage },
   'window-opens': { placeholder: 'Where should it open?', Body: WindowOpensPage },
   'message-font': { placeholder: 'Choose a font for messages…', Body: MessageFontPage },
   density: { placeholder: 'Choose a density…', Body: DensityPage },
