@@ -21,15 +21,14 @@ export function formatSeconds(ms: number): string {
 }
 
 /**
- * "0:42", "1:12", "1:02:05": how long something has been running, as a clock (12.19), for a
- * running reply in the sidebar and ⌘K.
+ * "5s", "59s", "1m", "12m", "2h": how long a reply has been running (12.19), for the sidebar and
+ * ⌘K (Liam: "1s, 2s, 3s... 59s, 1m"). Seconds for the first minute, then whole minutes, then hours.
  */
-export function formatClock(ms: number): string {
-  const total = Math.max(0, Math.floor(ms / 1000))
-  const hours = Math.floor(total / 3600)
-  const minutes = Math.floor((total % 3600) / 60)
-  const seconds = String(total % 60).padStart(2, '0')
-  return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}` : `${minutes}:${seconds}`
+export function formatRunning(ms: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000))
+  if (seconds < 60) return `${seconds}s`
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m`
+  return `${Math.floor(seconds / 3600)}h`
 }
 
 /** "5m ago", "3h ago", "Mar 4". */

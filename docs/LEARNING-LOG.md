@@ -8,6 +8,17 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-18: what a reply is doing, from its stream
+
+- **The stream says which phase a model is in.** Reasoning tokens, answer tokens and tool calls
+  arrive as different kinds of part, so "Thinking…", "Writing…" and "Read package.json" come
+  straight from what's arriving, not a guess.
+- **After a tool, nothing arrives for a while.** The results go back as a new request, and the
+  model reads the whole conversation again before its first new token. That gap is the model
+  working, which is why the list says Thinking… there rather than the tool's name.
+
+See [streaming](concepts/streaming.md#what-a-running-chat-is-doing).
+
 ## 2026-12-18: a talking model told to read (OpenAI's voice on the Realtime API)
 
 - **Text to speech is becoming a conversation model with instructions.** OpenAI retired its

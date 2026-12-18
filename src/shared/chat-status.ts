@@ -7,15 +7,29 @@ export type ChatStatus =
   /**
    * A reply is on its way. `retry` while a failed model call waits to try again; `needsYou` while
    * a tool waits for your answer (9.1). `since`: when the chat became busy (12.19), which the
-   * status tracker stamps, for the time it's been running.
+   * status tracker stamps, for the time it's been running. `activity`: what it's doing right now,
+   * for the chat list's second line (Liam: "any other states … than the spinner?").
    */
-  | { type: 'replying'; retry?: RetryNote; needsYou?: true; since?: number }
+  | { type: 'replying'; retry?: RetryNote; needsYou?: true; since?: number; activity?: Activity }
   /** Older messages are being summarised: before a reply, or on their own (Compact). */
   | { type: 'compacting'; since?: number }
   /** A reply finished while you weren't looking. */
   | { type: 'unread' }
+  /**
+   * A reply finished while you watched: shown for a few seconds, so you notice it's done. `at`:
+   * when, so a dot drawn later fades on the same clock.
+   */
+  | { type: 'done'; at: number }
   /** A reply failed while you weren't looking. */
   | { type: 'error' }
+
+/**
+ * What a running reply is doing: thinking, writing its answer, or running a tool. `summary` is the
+ * call in a few words, as its card says it ("Read example.com/docs"); `provider` marks the
+ * provider's own web search (9.4).
+ */
+export type Activity =
+  { type: 'thinking' } | { type: 'writing' } | { type: 'tool'; name: string; summary?: string; provider?: true }
 
 /** Shown under a reply while it waits to retry, e.g. "Rate limited. Retrying in 4s". */
 export interface RetryNote {
@@ -24,6 +38,9 @@ export interface RetryNote {
   at: number
   attempt: number
 }
+
+/** How long a reply you watched finish shows its green dot (Liam: "briefly appear for n seconds"). */
+export const DONE_MS = 4000
 
 /** Whether something is running in the chat, so sending, editing and Compact wait. */
 export const isBusy = (
@@ -40,8 +57,36 @@ export const STATUS_LABELS: Record<ChatStatus['type'], string> = {
   replying: 'Replying…',
   compacting: 'Summarising…',
   unread: 'New reply',
+  done: 'Finished',
   error: 'Failed',
 }
 
-/** A status in a few words: "Needs you" while a tool waits for your answer. */
-export const statusLabel = (status: ChatStatus): string => (needsYou(status) ? 'Needs you' : STATUS_LABELS[status.type])
+type ToolActivity = Extract<Activity, { type: 'tool' }>
+const toolName = (tool: ToolActivity): string => tool.name.replaceAll('_', ' ')
+
+/** A tool call in a few words: its card's summary, else its name. */
+const toolWords = (tool: ToolActivity): string =>
+  tool.summary ?? (tool.provider ? 'Searching the web' : `Using ${toolName(tool)}`)
+
+/**
+ * A status in a few words, for the chat list, ⌘K and the menu bar: what a running reply is doing
+ * ("Thinking…", "Read package.json"), "Needs you: Run rm -rf dist" (or "allow look up"), or a
+ * wait to retry. Given `now`, the wait says its seconds left, for a label that ticks; without it,
+ * just "Retrying…", for one drawn once (a tooltip, the menu bar's menu).
+ */
+export function statusLabel(status: ChatStatus, now?: number): string {
+  if (status.type !== 'replying') return STATUS_LABELS[status.type]
+  const { activity, retry } = status
+  if (status.needsYou) {
+    if (activity?.type !== 'tool') return 'Needs you'
+    return `Needs you: ${activity.summary ?? `allow ${toolName(activity)}`}`
+  }
+  if (retry) {
+    const seconds = now === undefined ? 0 : Math.ceil((retry.at - now) / 1000)
+    return seconds > 0 ? `${retry.reason}. Retrying in ${seconds}s` : `${retry.reason}. Retrying…`
+  }
+  if (activity?.type === 'thinking') return 'Thinking…'
+  if (activity?.type === 'writing') return 'Writing…'
+  if (activity) return toolWords(activity)
+  return STATUS_LABELS.replying
+}

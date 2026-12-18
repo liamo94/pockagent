@@ -713,6 +713,61 @@ html [data-sonner-toast][data-styled='true'] :is([data-button], [data-cancel]):f
   }
 }
 
+/*
+ * An unread chat's green dot (StatusDot.tsx): a ring grows out of it and fades, every two seconds,
+ * until you open the chat. With Reduce Motion the ring stays still around the dot.
+ */
+@keyframes done-ping {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  70%,
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+.done-ping {
+  animation: done-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .done-ping {
+    animation: none;
+    transform: scale(1.8);
+    opacity: 0.3;
+  }
+}
+/* A reply you watched finish: the dot stays most of its few seconds, then fades (its duration is set inline). */
+@keyframes done-fade {
+  0%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.done-fade {
+  animation: done-fade linear forwards;
+}
+
+/*
+ * The ring spinner (ui/spinner.tsx's `ring`, for a running chat in the chat list and ⌘K): a thin
+ * ring with a bright arc, turning smoothly. With Reduce Motion it pulses, as the spokes do.
+ */
+.ring-spinner {
+  border: 1.5px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-top-color: currentColor;
+  border-radius: 9999px;
+  animation: spinner-turn 0.8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ring-spinner {
+    animation: spinner-pulse 1.6s ease-in-out infinite;
+  }
+}
+
 /* Mermaid diagrams (Markdown.tsx, DiagramView.tsx). Mermaid sizes them to fit; enlarged, they're drawn at the zoom. */
 .diagram-zoom svg {
   width: 100%;
