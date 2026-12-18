@@ -1057,4 +1057,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   with its provider's logo where the preview shows its description; rows no longer repeat the
   footer's ⌘↩ and ⇥ (the footer says "Ask ⇥" on a model); a row's small icons (folder, pin,
   Done) are their own size again, not 20px; the preview's facts are two columns, context and
-  reply length a row each. #PR
+  reply length a row each. #352
