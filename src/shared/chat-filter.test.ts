@@ -40,9 +40,19 @@ describe('chats by folder', () => {
     ])
   })
 
+  it('colours a folder the same for every chat in it, and a project for every folder in it', () => {
+    const color = (c: Chat, projects = [mangle]): number | undefined => chatPlace(c, projects)?.color
+    expect(color(chats[2]!)).toBe(color(chats[4]!))
+    expect(color(chats[0]!)).toBe(color(chats[1]!))
+    // A renamed project keeps its colour.
+    expect(color(chats[1]!, [{ ...mangle, name: 'mangle 2' }])).toBe(color(chats[1]!))
+    const paths = ['/u/a', '/u/b', '/u/dev/x', '/u/dev/y', '/u/docs', '/u/notes', '/u/site', '/u/tax']
+    expect(new Set(paths.map((p) => color(chat('x', p)))).size).toBeGreaterThan(3)
+  })
+
   it('names where a chat is, and finds chats by it', () => {
-    expect(chatPlace(chats[1]!, [mangle])).toBe('mangle')
-    expect(chatPlace(chats[2]!, [mangle])).toBe('taxes')
+    expect(chatPlace(chats[1]!, [mangle])?.name).toBe('mangle')
+    expect(chatPlace(chats[2]!, [mangle])?.name).toBe('taxes')
     expect(chatPlace(chats[3]!, [mangle])).toBeNull()
     expect(placeMatches(chats[1]!, 'Mangle', [mangle])).toBe(true)
     expect(placeMatches(chats[2]!, 'docs tax', [mangle])).toBe(true)

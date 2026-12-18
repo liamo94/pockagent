@@ -114,7 +114,7 @@ function ChatPreview({ id }: { id: string }) {
   const place = chatPlace(chat, projects)
   return (
     <>
-      <Title about={[place, modelName(models, chat.model), timeAgo(chat.lastActiveAt)].filter(Boolean).join(' · ')}>
+      <Title about={[place?.name, modelName(models, chat.model), timeAgo(chat.lastActiveAt)].filter(Boolean).join(' · ')}>
         {chat.title}
       </Title>
       <div className="flex flex-col gap-2">

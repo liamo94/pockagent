@@ -43,6 +43,7 @@ import {
   inFilter,
   placeMatches,
   type ChatFilter,
+  type Place,
 } from '@shared/chat-filter'
 import { isBusy, statusLabel } from '@shared/chat-status'
 import { modelName, sameModel } from '@shared/model-ref'
@@ -127,7 +128,7 @@ function ChatRow({
   chat: Chat
   searching?: boolean
   snippet?: string | null
-  place?: string | null
+  place?: Place | null
   move?: { up: (() => void) | null; down: (() => void) | null }
   drag?: Drag
   pick: (chat: Chat, e: MouseEvent) => boolean
@@ -173,8 +174,8 @@ function ChatRow({
   const makesWay = 'group-focus-within:hidden group-hover:hidden group-has-[[data-state=open]]:hidden'
   const folder = place && (
     <span className="flex min-w-0 items-center gap-1">
-      <FolderIcon aria-hidden className="size-3 shrink-0" />
-      <span className="truncate">{place}</span>
+      <FolderIcon aria-hidden className="size-3 shrink-0" style={{ color: `var(--tag-${place.color})` }} />
+      <span className="truncate">{place.name}</span>
     </span>
   )
 
@@ -528,7 +529,7 @@ export function Sidebar() {
   useEffect(() => () => setChatSelection(NO_SELECTION), [query, filter, setChatSelection])
 
   const chats = allChats.filter((c) => inFilter(c, filter, projects))
-  const placeOf = (chat: Chat): string | null => (filter ? null : chatPlace(chat, projects))
+  const placeOf = (chat: Chat): Place | null => (filter ? null : chatPlace(chat, projects))
   const listed = sidebarOrder(chats)
   const pinned = pinnedChats(chats)
   const unpinned = listed.slice(pinned.length)
@@ -881,7 +882,7 @@ function PinnedChats({
   onDrop,
 }: {
   chats: Chat[]
-  placeOf: (chat: Chat) => string | null
+  placeOf: (chat: Chat) => Place | null
   pick: (chat: Chat, e: MouseEvent) => boolean
   drag: Drag
   dragged: Chat | null
