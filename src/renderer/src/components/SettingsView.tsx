@@ -127,6 +127,8 @@ import { ProviderLogo } from './ProviderLogo'
 
 /** Mangle, the menu bar app pockagent is modelled on, on the App Store. Links open in your browser (main/window.ts). */
 const MANGLE_URL = 'https://apps.apple.com/gb/app/mangle/id6760836195'
+/** Mangle is a Mac app, so only a Mac is told about it. Electron's user agent says Macintosh on every Mac. */
+const ON_MAC = navigator.userAgent.includes('Macintosh')
 const LIAMO_URL = 'https://liamo.co'
 
 /** Mangle on the App Store, with its icon, at the end of General until its × hides it for good. */
@@ -1099,7 +1101,9 @@ export function SettingsView() {
         </Row>
       </Section>
 
-      {page === 'general' && settings.mangleCard && <MangleCard onDismiss={() => update({ mangleCard: false })} />}
+      {page === 'general' && ON_MAC && settings.mangleCard && (
+        <MangleCard onDismiss={() => update({ mangleCard: false })} />
+      )}
       {page === 'general' && (
         <p className="pb-2 text-center text-xs text-muted-foreground">
           <a href={LIAMO_URL} target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">
