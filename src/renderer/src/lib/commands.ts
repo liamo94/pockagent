@@ -23,7 +23,7 @@ import type { TextSwitch } from '@shared/pdf'
 import type { AttachmentMeta, Message } from '@shared/types'
 import { api, reportErrors } from './api'
 import { attachClipboard, attachScreenshot, chooseFiles } from './attach'
-import { attachFromApp } from './came-from'
+import { attachFromApp, takeFromApp } from './came-from'
 import { chooseFolder } from './folders'
 import { formatShortcut, modelName } from './format'
 import { restoreSecrets } from './secrets'
@@ -270,6 +270,10 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'attach-screenshot': () => reportErrors(attachScreenshot()),
   'attach-page': () => useStore.getState().openPalette('link'),
   'attach-folder': () => reportErrors(chooseFolder()),
+  'attach-came-from': () => {
+    const { cameFrom, currentChatId } = useStore.getState()
+    if (cameFrom) reportErrors(takeFromApp(cameFrom, currentChatId))
+  },
   'tell-came-from': () => {
     const { cameFrom, currentChatId, setCameFrom, focusComposer } = useStore.getState()
     if (!cameFrom) return

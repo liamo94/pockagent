@@ -1,6 +1,8 @@
+import { siteOf } from './pages'
+
 /**
- * Where you came from (10.1): the app in front when you opened pockagent, and what it can offer the
- * composer: a browser's tab as its page, Finder's selected files, or else the app's name, which tells
+ * Where you came from (10.1): the app in front when you opened pockagent, and what ⌘K can attach
+ * from it: a browser's tab as its page, Finder's selected files, or else the app's name, which tells
  * the model what you're working in. See docs/concepts/context.md.
  */
 
@@ -42,3 +44,23 @@ export const appOnly = (cameFrom: CameFrom | null | undefined): string | null =>
 
 /** How an app you came from goes to the model: a line in your message, from pockagent, not the app. */
 export const appText = (name: string): string => `[The user opened pockagent from ${name}.]`
+
+/** What ⌘K offers to attach from the app you came from: a tab or Finder's files, and its row's words. */
+export interface AttachOffer {
+  kind: 'tab' | 'files'
+  label: string
+}
+
+/**
+ * What ⌘K offers to attach from the app you came from, or null when all it offers is its name
+ * (Liam: no chip over the composer every time). Before macOS lets pockagent read the app, it
+ * offers to, and macOS asks.
+ */
+export function attachOffer({ app, tab, files }: CameFrom): AttachOffer | null {
+  if (tab === 'ask') return { kind: 'tab', label: `Let pockagent read ${app.name}’s tab` }
+  if (tab) return { kind: 'tab', label: `Attach ${app.name}’s tab: ${tab.title || siteOf(tab.url)}` }
+  if (files === 'ask') return { kind: 'files', label: 'Let pockagent read Finder’s selection' }
+  if (!files) return null
+  if (files.length > 1) return { kind: 'files', label: `Attach ${files.length} items selected in Finder` }
+  return { kind: 'files', label: `Attach ${files[0]!.split('/').pop() || files[0]} from Finder` }
+}

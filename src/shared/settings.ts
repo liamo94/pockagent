@@ -300,8 +300,9 @@ export const settingsSchema = z
      */
     clipboardChip: z.enum(CLIPBOARD_CHIP_IDS).default('off').catch('off'),
     /**
-     * Whether the composer offers what the app you opened pockagent from has (10.1): a browser's
-     * tab, Finder's selection, or the app's name. Off, the app isn't looked at.
+     * Whether ⌘K and the suggestions offer what the app you opened pockagent from has (10.1): a
+     * browser's tab, Finder's selection, or the app's name. Off, the app isn't looked at. Named for
+     * the chip it was until 18 December 2026, so settings.json keeps its key.
      */
     cameFromChip: z.enum(['show', 'off']).default('show').catch('show'),
     /**

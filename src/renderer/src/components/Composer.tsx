@@ -102,7 +102,6 @@ import {
 import { chipMotion, useListMotion } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { AttachmentChip, FolderChip, type PdfSending } from './AttachmentChip'
-import { CameFromChip } from './CameFromChip'
 import { MicButton } from './MicButton'
 import { ColdCacheNote } from './ColdCacheNote'
 import { ContextWarning } from './ContextWarning'
@@ -868,7 +867,6 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
           }}
         />
       )}
-      <CameFromChip chatId={chatId} />
       {clipboardOffer && (
         <div className="mx-auto mb-2 flex max-w-reading items-center gap-1.5">
           <button
