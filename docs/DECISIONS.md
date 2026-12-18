@@ -929,8 +929,8 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
 ## Opening and the window
 
 - **Opening it:**
-  - **Hotkeys:** only two work from any app until you add more (Liam, 18 December 2026): ⌃⌥Space
-    shows or hides it and ⌃⌥Q asks a quick question. New chat, Act on selected text and Ask about
+  - **Hotkeys:** only three work from any app until you add more (Liam, 18 December 2026): ⌃⌥Space
+    shows or hides it, ⌃⌥F focuses it and ⌃⌥Q asks a quick question. New chat, Act on selected text and Ask about
     a screenshot have none by default (they were ⌃⌥N, ⌃⌥A and ⌃⌥S). New chat is ⌃⌥Space then
     ⌘N, and the window's Attach screenshot does much of ⌃⌥S. ⌘C then ⌃⌥Space and ⌘V gets selected
     text into a chat, but not Act on selected text's actions or its reply pasted back over the
@@ -972,6 +972,10 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
       bar icon) hides the window whether or not it has the keyboard, since staying on top after a
       click away it's still in front of you. It only hid a focused window, so the first press
       after clicking Finder just focused it. Gone behind other windows, it comes forward instead.
+    - **⌃⌥F focuses it and never hides it** (Liam: "jump back to it with just my keyboard"),
+      for the window left on top after a click away, which ⌃⌥Space would put away. In view, it
+      stays where it is (the answer view too); hidden or behind, it comes as ⌃⌥Space brings it.
+      ⌘Tab can't, since pockagent is a menu bar app with no place in the app switcher.
     - **A close button** (Liam). When nothing hides the window by itself (its size is set to Stay
       on top or Go behind, or it's pinned), the title bar ends in × (Close, ⌘W), which hides it as
       Esc does. Set to Hide, there's no ×: clicking away closes it.

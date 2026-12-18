@@ -244,6 +244,15 @@ export const COMMANDS = [
     // Inside the window it could only hide it, which ⌘W already does.
     inWindow: false,
   },
+  {
+    id: 'focus-window',
+    title: 'Focus pockagent',
+    runsIn: 'main',
+    // Back to the window from another app without hiding it, as ⌃⌥Space would once it's in view.
+    globalShortcut: 'Control+Alt+F',
+    inPalette: false,
+    inWindow: false,
+  },
   { id: 'open-palette', title: 'Command palette', runsIn: 'window', shortcut: 'Command+K', inPalette: false },
   {
     id: 'choose-provider',

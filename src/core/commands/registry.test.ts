@@ -27,6 +27,7 @@ describe('CommandRegistry', () => {
     const handlers = new CommandRegistry(mainHandlers(), forward, vi.fn()).globalHandlers()
     expect(Object.keys(handlers)).toEqual([
       'toggle-window',
+      'focus-window',
       'new-chat',
       'quick-answer',
       'act-on-selection',

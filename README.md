@@ -25,6 +25,7 @@ If Electron starts as plain Node ("does not provide an export named 'BrowserWind
 |                         |                                                                                          |
 | ----------------------- | ---------------------------------------------------------------------------------------- |
 | ⌃⌥Space                 | Show or hide (changeable in Settings)                                                    |
+| ⌃⌥F                     | Back to the window after clicking another app, without hiding it                         |
 | ⌃⌥Q                     | A quick answer from anywhere                                                             |
 | Click the menu bar icon | Open the chat                                                                            |
 | Right-click it          | Active and recent chats, new chat, screenshot, selected text, settings                   |

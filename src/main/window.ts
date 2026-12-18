@@ -606,6 +606,16 @@ export class ChatWindow {
   }
 
   /**
+   * ⌃⌥F: back to the window with the keyboard, and never away (Liam: after clicking another app,
+   * it stays on top, and ⌃⌥Space would hide it). In view, it stays where it is; the answer view
+   * stays the answer view.
+   */
+  bringForward(): void {
+    if (this.isQuick()) this.reveal()
+    else this.show()
+  }
+
+  /**
    * Fades the content out, grows or shrinks the empty panel to its new size (Liam's list, `Morph`),
    * and lets the UI fade the new layout in. With Reduce Motion it changes size in one step between
    * the fades instead (12.3). Animating the window's frame made the page lay itself out on every

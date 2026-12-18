@@ -214,6 +214,7 @@ async function start(): Promise<void> {
   const commands = new CommandRegistry(
     {
       'toggle-window': () => chatWindow.toggle(),
+      'focus-window': () => chatWindow.bringForward(),
       'toggle-expanded': () => chatWindow.toggleExpanded(),
       'toggle-pinned': () => chatWindow.togglePinned(),
       'grow-window': () => chatWindow.step(1),
