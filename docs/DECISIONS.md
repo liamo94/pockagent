@@ -4736,10 +4736,16 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
 - **Voice, again** (12.25, Liam's choices, all as recommended, and his additions: bring your own
   dictation, and another reader). In two parts: 12.25a reads and stops, 12.25b listens.
   - **Readers:** this Mac's voices, any installed one by name with System voice first, or OpenAI's
-    `gpt-4o-mini-tts` on your key, in one of its voices. A speed (0.8× to 1.5×) for both, and Try
-    it. Not ElevenLabs or a local TTS server for now. OpenAI's go in pieces, each asked for while
+    voice on your key, in one of its voices, which Settings calls an AI voice (OpenAI's usage
+    policies). A speed (0.8× to 1.5×) for both, and Try it. Not ElevenLabs or a local TTS server for now. OpenAI's go in pieces, each asked for while
     the one before plays (`speechChunks`), and are logged as "Read aloud" by an estimate of their
     minutes. Mock stands in with silence in development, so it can be tried without a key.
+  - **OpenAI's voice is on the Realtime API** (from the provider terms check): `gpt-4o-mini-tts`
+    shuts down on 6 January 2027, and its replacement, `gpt-realtime-2.1-mini`, only speaks there
+    (`providers/openai-realtime-speech.ts`). Each passage is a WebSocket session: the voice and speed,
+    then one response outside any conversation, told to say the text word for word, its PCM
+    returned as a WAV. About 2.5 cents a minute, an estimate. Fable, Nova and Onyx went with the
+    old model; a setting on one falls back to Coral. Marin and Cedar are new.
   - **Stop from anywhere:** a "Reading aloud · Stop" pill over the composer, at the column's right
     clear of the jump button, with room left under the last reply while it shows; Esc stops it,
     first, unless ⌘K, a menu or a dialog is open. The reply's own Stop reading (12.23) went.

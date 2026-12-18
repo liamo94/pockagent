@@ -4,6 +4,18 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-18: OpenAI's voice on the Realtime API
+
+Reading aloud with OpenAI moved from `gpt-4o-mini-tts` on `/v1/audio/speech` to
+`gpt-realtime-2.1-mini` on the Realtime API (`providers/openai-realtime-speech.ts`), ahead of the
+old model's shutdown on 6 January 2027. The AI SDK (`@ai-sdk/openai` up to 4.0.140) has no Realtime
+speech model, so this is ours: one WebSocket session a passage, a `session.update` with the voice,
+speed and 24 kHz PCM, then a `response.create` with `conversation: "none"`, no input and
+instructions to say the text exactly, as OpenAI's "Say exactly the following" example does. Node's
+own WebSocket in Electron's main sends the key as an `Authorization` header. Fable, Nova and Onyx
+aren't Realtime voices; Marin and Cedar are new. Its price is per token ($20 per million audio
+tokens out), logged as about 2.4 cents a minute until a live run says otherwise.
+
 ## 2026-12-18: provider terms, and OpenAI's voice shutting down
 
 A check of every provider's terms against how pockagent uses it, in

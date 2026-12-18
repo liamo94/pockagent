@@ -7,16 +7,18 @@ export type Reader = 'mac' | 'openai'
 
 export const READERS: Record<Reader, string> = { mac: 'This Mac', openai: 'OpenAI' }
 
-/** gpt-4o-mini-tts's voices. */
+/**
+ * The Realtime API's voices (gpt-realtime-2.1-mini). gpt-4o-mini-tts's Fable, Nova and Onyx went with
+ * it: a setting still on one falls back to Coral (shared/settings.ts).
+ */
 export const OPENAI_VOICES = [
   'alloy',
   'ash',
   'ballad',
+  'cedar',
   'coral',
   'echo',
-  'fable',
-  'nova',
-  'onyx',
+  'marin',
   'sage',
   'shimmer',
   'verse',
