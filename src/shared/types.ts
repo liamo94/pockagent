@@ -1324,6 +1324,8 @@ export type AppEvent =
   /** Every chat's status (shared/chat-status.ts), sent whenever one changes. */
   | { type: 'statuses'; statuses: Record<string, ChatStatus> }
   | { type: 'settings-changed'; settings: Settings }
+  /** The Mac's accent colour changed (System Settings → Appearance), as `#rrggbb`. */
+  | { type: 'mac-accent'; colour: string }
   | { type: 'providers-changed' }
   /**
    * `back`: it came back after getting out of the way for a screenshot, so you never left

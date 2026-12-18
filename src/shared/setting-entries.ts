@@ -160,6 +160,7 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     words: ['colours', 'colors', ...THEMES.filter((t) => t.id !== 'pockagent').map((t) => t.id)],
     options: options(THEME_IDS, (t) => THEME_NAMES[t]),
   },
+  { kind: 'jump', label: 'Accent colour', section: 'Appearance', words: ['accent', 'highlight', 'tint'] },
   { kind: 'jump', label: 'Text size', section: 'Appearance', words: ['zoom', 'font size', 'bigger', 'smaller'] },
   {
     kind: 'choice',

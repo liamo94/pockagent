@@ -320,6 +320,8 @@ export interface PockagentApi {
   settings: {
     get(): Promise<Settings>
     update(patch: Partial<Settings>): Promise<Settings>
+    /** The Mac's accent colour (System Settings → Appearance), as `#rrggbb`. `mac-accent` says when it changes. */
+    macAccent(): Promise<string>
   }
   attachments: {
     /**
@@ -1035,7 +1037,7 @@ export const API_METHODS = {
     models: true,
     showModels: true,
   },
-  settings: { get: true, update: true },
+  settings: { get: true, update: true, macAccent: true },
   attachments: {
     describePdf: true,
     readScan: true,

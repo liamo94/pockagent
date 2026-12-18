@@ -121,7 +121,7 @@ import { MenuButton } from './MenuButton'
 import { ReaderSettings } from './ReaderSettings'
 import { Segmented } from './Segmented'
 import { ConfirmButton, ConnectedBadge, Row, Section } from './SettingsParts'
-import { ThemePicker } from './ThemePicker'
+import { AccentRow, ThemePicker } from './ThemePicker'
 import { ShortcutRecorder } from './ShortcutRecorder'
 import { SpendingLimitRow } from './SpendingLimitRow'
 import { ProviderLogo } from './ProviderLogo'
@@ -893,6 +893,7 @@ export function SettingsView() {
         <Row label="Theme" hint={THEMES.find((t) => t.id === settings.theme)?.about} below>
           <ThemePicker value={settings.theme} onChange={(theme) => update({ theme })} />
         </Row>
+        <AccentRow theme={settings.theme} value={settings.accent} onChange={(accent) => update({ accent })} />
         <Row label="Text size" hint="⌘+ and ⌘− anywhere in the window, ⌘0 back to 100%">
           <TextSizeStepper value={settings.textSize} onChange={(textSize) => update({ textSize })} />
         </Row>

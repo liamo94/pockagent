@@ -645,8 +645,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Themes** (shipped, 12.7). pockagent's black and red by default, in light and dark (Settings
   → Appearance, "Theme: …" in ⌘K). eqipd, ChannelLoop and drawzilla themes, from those apps'
   colours, as cards drawn in each theme; Mangle's teal went, too like eqipd's (shipped, #368).
-- **Your own accent colour** (building). Any colour, or your Mac's accent colour, on top of a
-  theme; the colours that depend on it are worked out so text on them still passes.
+- **Your own accent colour** (shipped, #369). Any colour, or your Mac's accent colour, on top of
+  a theme; the colours that depend on it are worked out so text on them still passes.
 - **Your own themes from a file** (Later). Every colour of a theme, light and dark, as a file you
   can import and share.
 - **Settings, themes, fonts and window options** (Phase 12 in part, the rest Ongoing).

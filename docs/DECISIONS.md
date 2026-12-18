@@ -4507,6 +4507,22 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **Mangle's theme went** (Liam: "Mangle and eqipd seem too similar?"): both were teal on grey.
     Nothing was released, so a saved "mangle" isn't moved; it falls back to pockagent. Mangle's
     card in Settings → General stays.
+- **Your own accent colour** (18 December 2026, Liam: "add to default/mangle"), under Theme in
+  Settings → Appearance: Theme (its own), Mac (System Settings → Appearance's accent, followed
+  live), or Custom, from the Mac's colour picker. Saved as `accent`: "theme", "mac" or `#rrggbb`.
+  - **Worked out, not picked colour by colour** (`shared/accent.ts`): the send button's icon is
+    white, or near-black on a light accent. Buttons with words on them, and the accent as text,
+    links and focus, are moved toward black (light) or white (dark) until they're 4.5:1 on the
+    theme's card and page, as the themes' own colours were darkened by hand. A test runs it over
+    a spread of colours, the Mac's accents among them, in light and dark.
+  - **pockagent keeps its black buttons and grey selection**, so there only the send button,
+    focus, the open chat's bar and links change. The other themes' buttons, switches, selection
+    and your messages' bubbles take the accent too, since theirs were their brand colour
+    (`fills` in `shared/themes.ts`).
+  - **Applied over the theme** as variables on the page, read against the theme's own surfaces,
+    so it follows a change of theme or light and dark. The theme cards in Settings keep their
+    own colours, so you can see each one as it is.
+  - **Not on the lock screen**, which shows before settings open; it keeps the theme's colours.
 
 - **Toasts are small pills** (Liam's list, 17 December 2026, Liam's choices, both as recommended:
   a pill, and white). The toast was a card as wide as the small window and about 100 px tall for
