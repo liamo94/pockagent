@@ -1092,4 +1092,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **Move the window from the keyboard** (Liam: "nudge it to the side a bit without using
   mouse"): ⌃⌘ and an arrow move it 20 pt, ⇧ for 100 pt, held to keep going, stopping at the
   screen's edge or crossing onto the next; ⌘K lists the steps and "Move window…" for an edge, a
-  corner or the centre.
+  corner or the centre. #363
