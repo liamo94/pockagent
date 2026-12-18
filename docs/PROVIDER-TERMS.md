@@ -34,7 +34,7 @@ needs Anthropic's approval. pockagent, MIT and free, sits with Zed, T3 Code and 
 | Claude Code                        | Your installed `claude`, your Claude plan, through the Agent SDK | Fine                                      | Low: as T3 Code, Happy and Zed do; ask Anthropic |
 | Codex                              | Your installed `codex app-server`, your ChatGPT plan             | Fine                                      | Fine while pockagent is free and open source     |
 | Anthropic, OpenAI, xAI, OpenRouter | Your own API key                                                 | Fine, but check OpenAI's inline citations | Same, and read xAI's terms                       |
-| Gemini                             | Your own API key                                                 | Gap: search suggestions                   | Gap, plus 18+ and UK/EEA notes                   |
+| Gemini                             | Your own API key                                                 | Fine (Search Suggestions shown)           | 18+ and UK/EEA notes (README)                    |
 | OpenAI's voice                     | Your own key                                                     | Fixed here: says it's an AI voice         | Model shuts down 6 January 2027                  |
 | ElevenLabs, Deepgram, Groq         | Your own key, transcription                                      | Fine                                      | Fine                                             |
 | Apple Intelligence                 | On-device, Apple's guardrails on                                 | Fine                                      | Fine                                             |
@@ -163,10 +163,10 @@ effective 23 March 2026):
   minimum time necessary to comply with applicable law"; the grounded text may stay in your chat
   history. No tracking of clicks on them.
 
-**Where we stand.** We show Gemini's searches and sources but not its Search Suggestions (the
-`searchEntryPoint.renderedContent` chip Google sends with each grounded reply). That's a gap now,
-not just at release: in the roadmap. Settings now says that the UK, EEA and Switzerland need a key
-on a billed project. The age limit goes in the README and any website.
+**Where we stand.** A reply that searched shows Google's Search Suggestions under its sources,
+unchanged, in a frame of their own; they're never saved, so an older reply has only its text and
+sources, which the terms allow. Settings says that the UK, EEA and Switzerland need a key on a
+billed project, and the README gives the age limit.
 
 ## OpenAI's voice
 

@@ -163,6 +163,10 @@ Two things follow from server tools living at the provider:
   models can't use a server tool and a client tool in the same request, so with search on they
   can't fetch. And they aren't sent back later: the reply's text is what the model said about the
   results.
+- **Their terms come with them.** The provider decides how its search results may be shown. Google
+  wants Gemini's Search Suggestions (chips that search Google) under every reply that searched,
+  unchanged and not stored; Anthropic and OpenAI want the sources cited. See
+  [PROVIDER-TERMS.md](../PROVIDER-TERMS.md).
 
 ## What exists today
 

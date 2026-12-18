@@ -430,6 +430,33 @@ describe('runAgent', () => {
       expect(usages[0]).toMatchObject({ searches: 2 })
     })
 
+    it('passes on the provider’s search suggestions, for the window only (provider terms)', async () => {
+      const model = new MockLanguageModelV4({
+        doStream: [
+          {
+            stream: new ReadableStream<LanguageModelV4StreamPart>({
+              start(controller) {
+                for (const part of say('Found.')) controller.enqueue(part)
+                controller.enqueue({
+                  type: 'finish',
+                  usage,
+                  finishReason: { unified: 'stop', raw: 'stop' },
+                  providerMetadata: { google: { html: '<div>chips</div>' } } as never,
+                })
+                controller.close()
+              },
+            }),
+          },
+        ],
+      })
+      const { result, events } = run(model, [], {
+        providerTools: search,
+        searchSuggestions: (m) => (m as { google: { html: string } }).google.html,
+      })
+      await result
+      expect(events).toContainEqual({ type: 'search-suggestions', html: '<div>chips</div>' })
+    })
+
     it('counts searches the way the provider charges them (Review 1)', async () => {
       const model = new MockLanguageModelV4({
         doStream: [

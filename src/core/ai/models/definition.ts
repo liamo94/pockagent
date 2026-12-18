@@ -96,6 +96,11 @@ export interface WebSearch {
    */
   queries?(metadata: unknown): string[]
   /**
+   * The search suggestions a call's metadata carries, as the provider's own HTML, for a provider
+   * whose terms say they must show with the reply (Gemini's Search Suggestions). Never saved.
+   */
+  suggestions?(metadata: unknown): string | undefined
+  /**
    * How many searches one model call is charged for, from the inputs of the searches it ran as
    * calls and the queries its metadata lists. Missing: one a call. Gemini 3 charges each query, and
    * one call can run several; older Gemini charges each request that searched, however many.

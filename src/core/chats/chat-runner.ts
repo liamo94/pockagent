@@ -982,6 +982,7 @@ export class ChatRunner {
           // The provider's own web search (9.4), which it runs itself.
           ...(search ? { providerTools: search.tools } : {}),
           ...(search?.searchQueries ? { searchQueries: search.searchQueries } : {}),
+          ...(search?.searchSuggestions ? { searchSuggestions: search.searchSuggestions } : {}),
           ...(search?.searchesCharged ? { searchesCharged: search.searchesCharged } : {}),
           ...(askToKeepGoing ? { askToKeepGoing } : {}),
           ...(makeRoom ? { makeRoom } : {}),
@@ -1291,6 +1292,9 @@ export class ChatRunner {
         if (event.state === 'done' || event.state === 'error')
           this.logTool(reply, this.toolPart(reply, event.toolCallId))
       } else if (event.type === 'source') send(parts.addSource(event.url, event.title))
+      // Google's terms keep them out of chats.sqlite: they go to the window, not into the parts.
+      else if (event.type === 'search-suggestions')
+        emit({ type: 'search-suggestions', chatId, messageId, html: event.html })
       else if (event.type === 'steer') {
         // It shows in the reply where the model read it, and the chip above the composer goes.
         send(parts.add({ type: 'steer', text: event.text }))

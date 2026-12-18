@@ -71,3 +71,21 @@ describe('Gemini’s web search fees (Review 1)', () => {
     expect(charged('gemini-2.5-flash', [], [])).toBe(0)
   })
 })
+
+describe('Gemini’s Search Suggestions (provider terms)', () => {
+  const suggestions = gemini.webSearch!.suggestions!
+
+  it('reads Google’s HTML from the grounding metadata, unchanged', () => {
+    const html =
+      '<style>.chip{}</style><div class="container"><a class="chip" href="https://www.google.com/search?q=otters">otters</a></div>'
+    expect(suggestions({ google: { groundingMetadata: { searchEntryPoint: { renderedContent: html } } } })).toBe(html)
+  })
+
+  it('has none for a reply that didn’t search', () => {
+    expect(suggestions(undefined)).toBeUndefined()
+    expect(suggestions({ google: { groundingMetadata: { webSearchQueries: ['otters'] } } })).toBeUndefined()
+    expect(
+      suggestions({ google: { groundingMetadata: { searchEntryPoint: { renderedContent: ' ' } } } }),
+    ).toBeUndefined()
+  })
+})

@@ -487,11 +487,6 @@ Phase 12's 9.
   live was tried with Liam's key, #347); a real sleep with Claude Code and Codex
   mid-reply (12.26: the test's `pmset sleepnow` didn't sleep the Mac, as a `caffeinate`
   assertion was held).
-- **Gemini's Search Suggestions** (from the provider terms check). Google's terms say a grounded
-  reply must be shown with its Search Suggestions, unchanged: the `searchEntryPoint.renderedContent`
-  HTML in `groundingMetadata`, in a sandboxed frame under the reply. Not kept in chats.sqlite
-  (they may only be stored as long as the law needs) and no click tracking. Until then, we're
-  outside Google's terms whenever Gemini searches.
 - **OpenAI's inline citations** (same check). OpenAI wants sources from its web search shown
   inline, as prominent clickable links, not only in the Sources row at the end. Its model usually
   writes the links into the text; check a few replies, and if they don't, turn its `url_citation`

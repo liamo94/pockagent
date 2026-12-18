@@ -2802,6 +2802,12 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     charges each request that searched, however many queries. Both used to count one a call, or
     one a query from the metadata. Gemini before 3 says what it searched only in its metadata
     (`groundingMetadata.webSearchQueries`), which is read for the rows and the count.
+  - **Gemini's Search Suggestions** (Google's terms, [PROVIDER-TERMS.md](PROVIDER-TERMS.md#gemini)):
+    a reply that searched shows Google's chips under its sources, its own HTML from the metadata's
+    `searchEntryPoint.renderedContent`, unchanged, in a frame that runs no scripts and sizes to
+    them. A chip opens Google in your browser. They go to the window as an event and are never
+    saved, as the terms ask, so they're gone once the window reloads and an older reply has none;
+    its text and sources stay, which the terms allow. Mock's search sends chips like them.
   - **Gemini before 3 can't mix:** its search and our tools can't go in one request, and the AI SDK
     then sends only the search, so those models can't fetch while search is on.
   - **Fetch is ours,** `fetch_page` (`core/ai/tools/fetch-page.ts`), since a fetch goes wherever the

@@ -59,6 +59,8 @@ export type AgentEvent =
     }
   /** A page the provider's search drew on (9.4). */
   | { type: 'source'; url: string; title?: string }
+  /** The provider's search suggestions for this call, as its own HTML (Gemini's): shown, never saved. */
+  | { type: 'search-suggestions'; html: string }
   /** Your message from between steps went to the model, before this step (9.5). */
   | { type: 'steer'; text: string }
   | {
@@ -144,6 +146,8 @@ export interface AgentRun {
   makeRoom?: (context: ModelContext, counted: CountedInput | null) => Promise<ModelContext | null>
   /** A provider whose searches come back only in its metadata (Gemini): the queries each call ran. */
   searchQueries?: (metadata: unknown) => string[]
+  /** A provider whose terms want its search suggestions shown with the reply (Gemini): them as HTML. */
+  searchSuggestions?: (metadata: unknown) => string | undefined
   /**
    * How many searches one model call is charged for, from its search calls' inputs and its
    * metadata's queries (WebSearch.charged). Without it, one a call.
@@ -386,6 +390,8 @@ async function streamReply(
           })
         })
       }
+      const suggestions = run.searchSuggestions?.(part.providerMetadata)
+      if (suggestions) onEvent({ type: 'search-suggestions', html: suggestions })
       reply.searches = (run.searchesCharged ?? chargedPerCall)(searchCalls, queries)
       reply.usage = part.usage
       reply.metadata = part.providerMetadata
