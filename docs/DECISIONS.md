@@ -1639,7 +1639,9 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     - **Typed,** it attaches on a space or when you send, like any `@path`. A bare file name
       counts with its lines, `@README.md:41-44`, though a bare name doesn't on its own: the `@`
       menu writes a file in the folder's top level as `@README.md` once it attaches, and you add
-      the lines after it. That swaps the whole file for the lines. A range past the end
+      the lines after it. That swaps the whole file for the lines, read from where the file was
+      picked (`docs/ROADMAP.md`, not the folder's top), and the text then names them by that
+      path: `@docs/ROADMAP.md:41-43`. A range past the end
       stops there; one that starts past it says how long the file is. With no file before the
       `:`, the whole is tried as a name (`@notes:2`). Up to 2,000 lines, and text files only (up
       to 20 MB, since only the lines are sent). The `@` menu steps aside once you type the `:`.

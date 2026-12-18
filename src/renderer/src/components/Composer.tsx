@@ -225,6 +225,11 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const leftAsText = useRef(new Map<string, Set<string>>())
   /** `@path`s that came in pasted text, per draft, which sending stops to show once it attaches them. */
   const pastedMentions = useRef(new Map<string, Set<string>>())
+  /**
+   * The path each `@name` was typed as, per draft, so lines added after a file's name
+   * (`@ROADMAP.md:41-43`) are read from where it was (`docs/ROADMAP.md`), not the folder's top.
+   */
+  const mentionPaths = useRef(new Map<string, Map<string, string>>())
   /** The files sending last said were gone, per draft, so the next ↩ sends without them (8.12). */
   const goneShown = useRef(new Map<string, string>())
   /** Drafts whose leading `!` you typed, so ↩ runs their first line as a command (8.5). */
@@ -357,7 +362,10 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       // `@src/app.ts:30-40`: those lines of it (Link code, 8.3), named by its path and range.
       // With no file before the `:`, it may be part of the name (`notes:2`), so the whole is tried.
       const withLines = pathAndLines(path)
-      const lines = withLines && (await attachLines(withLines.path, withLines.range, to))
+      // Lines added after a file's `@name` are read from where it was typed (mentionPaths).
+      const typedAs =
+        withLines && inDraft(mentionPaths.current, to, () => new Map<string, string>()).get(withLines.path)
+      const lines = withLines && (await attachLines(typedAs ?? withLines.path, withLines.range, to))
       if (lines) {
         renameMention(path, lines.name, to)
         return true
@@ -378,6 +386,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const renameMention = (path: string, name: string, to: string | null): void => {
     // A quoted name is a mention too, of a path from your home folder; it's not one to look up.
     triedIn(to).set(name, Promise.resolve(true))
+    inDraft(mentionPaths.current, to, () => new Map<string, string>()).set(name, path)
     // The text box shows this draft only if you're still in the chat it's for.
     const input = useStore.getState().currentChatId === to ? composerElement() : null
     let caret: number | null = null
@@ -629,6 +638,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     triedMentions.current.delete(chatId ?? '')
     leftAsText.current.delete(chatId ?? '')
     pastedMentions.current.delete(chatId ?? '')
+    mentionPaths.current.delete(chatId ?? '')
     goneShown.current.delete(chatId ?? '')
     markBang(chatId ?? '', false)
     // ⌥↩: a background task (9.14), in a new chat that runs without opening. The draft clears once
