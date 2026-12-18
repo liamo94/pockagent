@@ -37,7 +37,16 @@ import { pinsLevel, seesImages } from '@shared/capabilities'
 import { chipLabel, chipOffer } from '@shared/clipboard-chip'
 import { enterEdit, hasMarkdown, indentEdit, type ComposerEdit } from '@shared/composer-code'
 import { isBrowsing, stepHistory, takesArrow, type HistoryBrowse, type HistoryStep } from '@shared/message-history'
-import { findMentions, folderName, mayHoldSecrets, mentionBefore, renameMentions, shortPath } from '@shared/folders'
+import {
+  findMentions,
+  folderName,
+  mayHoldSecrets,
+  mentionBefore,
+  mentionsWith,
+  renameMentions,
+  shortPath,
+  splitMentions,
+} from '@shared/folders'
 import { linkedLines, pathAndLines, pastedLines, rangeLabel } from '@shared/linked-lines'
 import { commandLine } from '@shared/shell-commands'
 import { namedTranscript } from '@shared/audio'
@@ -52,7 +61,7 @@ import { pdfPageLimit, pdfsGoing } from '@shared/pdf'
 import { pluginCommands, slashItems, slashQuery, type SlashCommand, type SlashItem } from '@shared/slash-commands'
 import { searchOver } from '@shared/retrieval'
 import { composerCount, estimateDraft } from '@shared/token-estimate'
-import type { ChatLink, HarnessCommand, PdfInfo, ToolAnswer, ToolPart } from '@shared/types'
+import type { AttachmentKind, ChatLink, HarnessCommand, PdfInfo, ToolAnswer, ToolPart } from '@shared/types'
 import { questionsOf } from '@shared/questions'
 import { Button } from '@/components/ui/button'
 import {
@@ -76,9 +85,10 @@ import {
   readDraftWithApp,
   stopWaiting,
 } from '@/lib/attach'
-import { attachLines, attachPath, dropAttachments, freshenDraft } from '@/lib/folders'
+import { attachLines, attachPath, dropAttachments, freshenDraft, sentAttachments } from '@/lib/folders'
 import { linkChat, relinkChat } from '@/lib/link-chat'
 import { runInShell } from '@/lib/shell'
+import { MentionLinks, type MentionLink } from './MentionLinks'
 import { MentionMenu, mentionOptionId, useMentionMenu } from './MentionMenu'
 import { replaceSelection, runCommand, useShortcutHint } from '@/lib/commands'
 import { maskDraft, secretsIn, sendSignature, useSecretsStop } from '@/lib/secrets'
@@ -216,6 +226,11 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const leftAsText = useRef(new Map<string, Set<string>>())
   /** `@path`s that came in pasted text, per draft, which sending stops to show once it attaches them. */
   const pastedMentions = useRef(new Map<string, Set<string>>())
+  /**
+   * The path each `@name` was typed as, per draft, so lines added after a file's name
+   * (`@ROADMAP.md:41-43`) are read from where it was (`docs/ROADMAP.md`), not the folder's top.
+   */
+  const mentionPaths = useRef(new Map<string, Map<string, string>>())
   /** The files sending last said were gone, per draft, so the next ↩ sends without them (8.12). */
   const goneShown = useRef(new Map<string, string>())
   /** Drafts whose leading `!` you typed, so ↩ runs their first line as a command (8.5). */
@@ -242,7 +257,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const inBackground = useRef(false)
   const checkSecrets = useStore((s) => s.settings?.checkSecrets ?? true)
   const secretsStop = useSecretsStop()
-  const secretsShown = secretsStop.shownFor(sendSignature(text.trim(), pending))
+  const secretsShown = secretsStop.shownFor(sendSignature(text.trim(), sentAttachments({ text, attachments: pending })))
   // The `/` menu (shared/slash-commands.ts): the one picked with ↑ and ↓, and whether Esc closed it.
   const [slashIndex, setSlashIndex] = useState(0)
   const [slashClosed, setSlashClosed] = useState(false)
@@ -307,7 +322,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     setSlashClosed(false)
     // A space or new line typed after `@path` attaches what's there.
     if (caret && value.length === text.length + 1 && /\s/.test(value[caret - 1]!) && !inCommand(value, caret - 1)) {
-      const mention = mentionBefore(value, caret - 1)
+      const mention = mentionBefore(value, caret - 1, pathsIn(chatId).keys())
       if (mention) void attachMention(mention.path)
     }
   }
@@ -323,6 +338,9 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   /** The `@path`s looked up in a chat's draft. */
   const triedIn = (to: string | null): Map<string, Promise<boolean>> =>
     inDraft(triedMentions.current, to, () => new Map<string, Promise<boolean>>())
+  /** The path each `@name` in a chat's draft was typed as. */
+  const pathsIn = (to: string | null): Map<string, string> =>
+    inDraft(mentionPaths.current, to, () => new Map<string, string>())
 
   /**
    * Attaches the folder, file or page at an `@path` you typed, once per draft, and writes it as
@@ -333,7 +351,15 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
    */
   const attachMention = (path: string, to = chatId): Promise<boolean> => {
     const tried = triedIn(to)
-    const lookup = tried.get(path) ?? lookUpMention(path, to)
+    const earlier = tried.get(path)
+    if (earlier) {
+      // Typed again after its link was deleted: it's still in the draft, so writing its name again
+      // makes it a link that goes with the message.
+      const name = [...pathsIn(to)].find(([, typed]) => typed === path)?.[0]
+      if (name) void earlier.then((found) => found && renameMention(path, name, to))
+      return earlier
+    }
+    const lookup = lookUpMention(path, to)
     tried.set(path, lookup)
     return lookup
   }
@@ -348,16 +374,20 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       // `@src/app.ts:30-40`: those lines of it (Link code, 8.3), named by its path and range.
       // With no file before the `:`, it may be part of the name (`notes:2`), so the whole is tried.
       const withLines = pathAndLines(path)
-      const lines = withLines && (await attachLines(withLines.path, withLines.range, to))
+      // Only what this attaches becomes its link, not another attachment of the same name.
+      const before = new Set((useStore.getState().drafts[to ?? '']?.attachments ?? []).map((a) => a.key))
+      // Lines added after a file's `@name` are read from where it was typed (mentionPaths).
+      const typedAs = withLines && pathsIn(to).get(withLines.path)
+      const lines = withLines && (await attachLines(typedAs ?? withLines.path, withLines.range, to))
       if (lines) {
-        renameMention(path, lines.name, to)
+        renameMention(path, lines.name, to, before)
         return true
       }
       const found = await attachPath(path, to)
       if (found && 'audio' in found) void addAudio(found.audio, to).then((a) => a && renameMention(path, a.name, to))
       else if (found && 'video' in found)
         void addVideo(found.video, to).then((a) => a && renameMention(path, a.name, to))
-      else if (found) renameMention(path, found.name, to)
+      else if (found) renameMention(path, found.name, to, before)
       return !!found
     } catch (error) {
       toast.error((error as Error).message)
@@ -365,10 +395,15 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     }
   }
 
-  /** Writes `@path` as `@name` in a chat's draft, keeping the caret where it was. */
-  const renameMention = (path: string, name: string, to: string | null): void => {
+  /**
+   * Writes `@path` as `@name` in a chat's draft, keeping the caret where it was. A file or folder
+   * that wasn't in the draft `before` shows as a link from now on, not a chip (MentionLinks.tsx).
+   */
+  const renameMention = (path: string, name: string, to: string | null, before?: Set<number>): void => {
     // A quoted name is a mention too, of a path from your home folder; it's not one to look up.
     triedIn(to).set(name, Promise.resolve(true))
+    const paths = pathsIn(to)
+    if (before) paths.set(name, path)
     // The text box shows this draft only if you're still in the chat it's for.
     const input = useStore.getState().currentChatId === to ? composerElement() : null
     let caret: number | null = null
@@ -376,9 +411,15 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     // place at once: put back a frame later, the caret would land behind what you typed meanwhile.
     flushSync(() =>
       updateDraft(to, (draft) => {
-        const renamed = renameMentions(draft.text, path, name, input?.selectionStart ?? null)
+        const mentions = mentionsWith(draft.text, paths.keys())
+        const renamed = renameMentions(draft.text, path, name, input?.selectionStart ?? null, mentions)
         caret = renamed.caret
-        return { ...draft, text: renamed.text }
+        const attachments = draft.attachments.map((a) =>
+          before && !before.has(a.key) && a.input.name === name && LINKED_KINDS.has(a.input.kind) && !a.inFolder
+            ? { ...a, mentioned: name }
+            : a,
+        )
+        return { ...draft, text: renamed.text, attachments }
       }),
     )
     if (input && caret !== null) input.setSelectionRange(caret, caret)
@@ -457,6 +498,31 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     return actions
   }
 
+  // Each mentioned file or folder, drawn as a link in the text (MentionLinks.tsx). One whose
+  // `@name` you've deleted stays in the draft, unseen and not sent, so ⌘Z or typing it again
+  // brings it back.
+  const links = new Map<string, MentionLink>()
+  for (const p of pending) {
+    if (!p.mentioned) continue
+    if (p.input.kind === 'folder') {
+      const pick = p.folder ? () => setFolderPicker({ draft: chatId ?? '', key: p.key }) : undefined
+      links.set(p.mentioned, { folder: true, onOpen: pick, label: 'pick its files' })
+    } else {
+      links.set(p.mentioned, { folder: false, onOpen: actionsOf(p).open, label: 'Quick Look it' })
+    }
+  }
+  const pieces = links.size > 0 ? splitMentions(text, links.keys()) : []
+  const linkedNames = pieces.flatMap((piece) => (piece.mention ? [piece.mention] : []))
+  const chipCount = pending.filter((p) => p.inFolder === undefined && !p.mentioned).length
+  /** ⌘-click on a link opens it, as in an editor; a plain click puts the caret there. */
+  const openLinkAt = (at: number): void => {
+    let end = 0
+    for (const piece of pieces) {
+      end += piece.text.length
+      if (at < end) return void (piece.mention && links.get(piece.mention)?.onOpen?.())
+    }
+  }
+
   const takeClipboard = async (): Promise<void> => {
     await attachClipboard(chatId)
     focusComposer()
@@ -506,7 +572,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     const tried = triedIn(chatId)
     const warned = inDraft(leftAsText.current, chatId, () => new Set<string>())
     const pasted = inDraft(pastedMentions.current, chatId, () => new Set<string>())
-    const mentions = findMentions(text)
+    const mentions = mentionsWith(text, pathsIn(chatId).keys())
     const secrets = new Set(
       mentions.filter((m) => !tried.has(m.path) && !isWebUrl(m.path) && mayHoldSecrets(m.path)).map((m) => m.path),
     )
@@ -551,7 +617,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     const typed = typedCommand(message)
     const command = typed && commands.find((c) => c.slash === typed.name)
     if (command) message = fillCommand(command, typed.rest)
-    let pending = draft.attachments
+    let pending = sentAttachments(draft)
     // After acting on selected text, ↩ in an empty composer puts the reply in its place.
     if (!message && pending.length === 0 && replacing) return replaceSelection()
     if (!message && pending.length === 0) return
@@ -583,6 +649,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     triedMentions.current.delete(chatId ?? '')
     leftAsText.current.delete(chatId ?? '')
     pastedMentions.current.delete(chatId ?? '')
+    mentionPaths.current.delete(chatId ?? '')
     goneShown.current.delete(chatId ?? '')
     markBang(chatId ?? '', false)
     // ⌥↩: a background task (9.14), in a new chat that runs without opening. The draft clears once
@@ -929,10 +996,10 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
             </div>
           )}
           {/* Always there, so the last chip can fade out too; chips come and go like menus (12.14). */}
-          <div ref={chips} className={cn('flex flex-wrap gap-1.5 px-2.5', pending.length > 0 && 'pt-2.5')}>
+          <div ref={chips} className={cn('flex flex-wrap gap-1.5 px-2.5', chipCount > 0 && 'pt-2.5')}>
             {pending.map((p) =>
-              // A file ticked in a folder shows in the folder's chip.
-              p.inFolder !== undefined ? null : p.input.kind === 'folder' ? (
+              // A file ticked in a folder shows in the folder's chip, and a mentioned one as a link.
+              p.inFolder !== undefined || p.mentioned ? null : p.input.kind === 'folder' ? (
                 <FolderChip
                   key={p.key}
                   name={p.input.name}
@@ -1004,97 +1071,116 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
               <Markdown text={text} />
             </div>
           )}
-          <textarea
-            ref={composerRef}
-            hidden={previewing}
-            autoFocus
-            rows={1}
-            value={text}
-            placeholder={
-              dragging
-                ? 'Drop to attach'
-                : busy
-                  ? waitingCard
-                    ? waitingCard.toolName === 'ExitPlanMode'
-                      ? 'Or say what to change in its plan…'
-                      : 'Or write your answer…'
-                    : betweenSteps
-                      ? 'Add to its next step…'
-                      : 'Queue a message…'
-                  : 'Ask anything…'
-            }
-            onChange={(e) => typed(e.target.value, e.target.selectionStart)}
-            onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
-            onPaste={onPaste}
-            role="combobox"
-            aria-expanded={mention.open || slashMenu.length > 0}
-            aria-controls={mention.open ? 'mention-menu' : slashMenu.length > 0 ? 'slash-menu' : undefined}
-            aria-activedescendant={
-              mention.open && mention.picked
-                ? mentionOptionId(mention.items.indexOf(mention.picked))
-                : slashPicked
-                  ? slashOptionId(slashPicked)
-                  : undefined
-            }
-            onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing) return
-              // The `@` menu has the arrows, ↩, Tab and Esc while it's open.
-              if (mention.onKey(e)) return
-              // The `/` menu has the arrows, ↩, Tab and Esc while it's open.
-              if (slashMenu.length > 0 && !e.metaKey && !e.altKey && !e.ctrlKey) {
-                const move = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
-                if (move) {
-                  e.preventDefault()
-                  setSlashIndex((slashMenu.indexOf(slashPicked!) + move + slashMenu.length) % slashMenu.length)
-                  return
+          <div className="relative">
+            <textarea
+              ref={composerRef}
+              hidden={previewing}
+              autoFocus
+              rows={1}
+              value={text}
+              placeholder={
+                dragging
+                  ? 'Drop to attach'
+                  : busy
+                    ? waitingCard
+                      ? waitingCard.toolName === 'ExitPlanMode'
+                        ? 'Or say what to change in its plan…'
+                        : 'Or write your answer…'
+                      : betweenSteps
+                        ? 'Add to its next step…'
+                        : 'Queue a message…'
+                    : 'Ask anything…'
+              }
+              onChange={(e) => typed(e.target.value, e.target.selectionStart)}
+              onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
+              onPaste={onPaste}
+              role="combobox"
+              aria-expanded={mention.open || slashMenu.length > 0}
+              aria-controls={mention.open ? 'mention-menu' : slashMenu.length > 0 ? 'slash-menu' : undefined}
+              aria-activedescendant={
+                mention.open && mention.picked
+                  ? mentionOptionId(mention.items.indexOf(mention.picked))
+                  : slashPicked
+                    ? slashOptionId(slashPicked)
+                    : undefined
+              }
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing) return
+                // The `@` menu has the arrows, ↩, Tab and Esc while it's open.
+                if (mention.onKey(e)) return
+                // The `/` menu has the arrows, ↩, Tab and Esc while it's open.
+                if (slashMenu.length > 0 && !e.metaKey && !e.altKey && !e.ctrlKey) {
+                  const move = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
+                  if (move) {
+                    e.preventDefault()
+                    setSlashIndex((slashMenu.indexOf(slashPicked!) + move + slashMenu.length) % slashMenu.length)
+                    return
+                  }
+                  if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') {
+                    e.preventDefault()
+                    pickSlash(slashPicked!)
+                    return
+                  }
+                  if (e.key === 'Escape') {
+                    e.preventDefault()
+                    setSlashClosed(true)
+                    return
+                  }
                 }
-                if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') {
-                  e.preventDefault()
-                  pickSlash(slashPicked!)
-                  return
-                }
-                if (e.key === 'Escape') {
-                  e.preventDefault()
-                  setSlashClosed(true)
-                  return
-                }
-              }
-              // In a code block, ↩ adds a line (closing a fence you've just opened) and Tab indents.
-              const plain = !e.metaKey && !e.altKey && !e.ctrlKey
-              const input = e.currentTarget
-              const change =
-                e.key === 'Enter' && !e.shiftKey && plain
-                  ? enterEdit(text, input.selectionStart, input.selectionEnd)
-                  : e.key === 'Tab' && plain
-                    ? indentEdit(text, input.selectionStart, input.selectionEnd, e.shiftKey)
-                    : null
-              if (change) {
-                e.preventDefault()
-                applyEdit(input, change)
-                return
-              }
-              if (e.key === 'Enter' && e.altKey && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
-                e.preventDefault()
-                void submit(false, true).catch((error: Error) => toast.error(error.message))
-                return
-              }
-              if (e.key === 'Enter' && !e.shiftKey && !e.metaKey) {
-                e.preventDefault()
-                void submit(false, false)
-              }
-              const step = e.key === 'ArrowUp' ? 'older' : e.key === 'ArrowDown' ? 'newer' : null
-              if (step && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey) {
+                // In a code block, ↩ adds a line (closing a fence you've just opened) and Tab indents.
+                const plain = !e.metaKey && !e.altKey && !e.ctrlKey
                 const input = e.currentTarget
-                const selection = { start: input.selectionStart, end: input.selectionEnd }
-                if (takesArrow(step, text, selection, history.current)) {
+                const change =
+                  e.key === 'Enter' && !e.shiftKey && plain
+                    ? enterEdit(text, input.selectionStart, input.selectionEnd)
+                    : e.key === 'Tab' && plain
+                      ? indentEdit(text, input.selectionStart, input.selectionEnd, e.shiftKey)
+                      : null
+                if (change) {
                   e.preventDefault()
-                  void moveInHistory(input, step)
+                  applyEdit(input, change)
+                  return
                 }
-              }
-            }}
-            // Grows with the text (field-sizing), up to max-h.
-            className="message-font block field-sizing-content max-h-[200px] w-full resize-none bg-transparent text-md px-3.5 pt-3 pb-1 outline-none placeholder:text-muted-foreground"
-          />
+                if (e.key === 'Enter' && e.altKey && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
+                  e.preventDefault()
+                  void submit(false, true).catch((error: Error) => toast.error(error.message))
+                  return
+                }
+                if (e.key === 'Enter' && !e.shiftKey && !e.metaKey) {
+                  e.preventDefault()
+                  void submit(false, false)
+                }
+                const step = e.key === 'ArrowUp' ? 'older' : e.key === 'ArrowDown' ? 'newer' : null
+                if (step && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey) {
+                  const input = e.currentTarget
+                  const selection = { start: input.selectionStart, end: input.selectionEnd }
+                  if (takesArrow(step, text, selection, history.current)) {
+                    e.preventDefault()
+                    void moveInHistory(input, step)
+                  }
+                }
+              }}
+              // Grows with the text (field-sizing), up to max-h.
+              className={cn(
+                'message-font block field-sizing-content max-h-[200px] w-full resize-none bg-transparent text-md px-3.5 pt-3 pb-1 outline-none placeholder:text-muted-foreground',
+                // MentionLinks draws the text instead.
+                linkedNames.length > 0 && 'text-transparent caret-foreground',
+              )}
+              onClick={(e) => {
+                if (e.metaKey && linkedNames.length > 0) openLinkAt(e.currentTarget.selectionStart)
+              }}
+              aria-describedby={linkedNames.length > 0 ? 'mention-links' : undefined}
+            />
+            {linkedNames.length > 0 && !previewing && (
+              <MentionLinks pieces={pieces} links={links} input={composerElement} />
+            )}
+            {linkedNames.length > 0 && (
+              // What the links show, for VoiceOver: the text box reads only `@ROADMAP.md`.
+              <span id="mention-links" className="sr-only">
+                {`Attached: ${linkedNames.map((name) => `${name}, ⌘-click to ${links.get(name)!.label}`).join('; ')}`}
+              </span>
+            )}
+          </div>
         </SmoothHeight>
 
         <div className="flex items-center justify-between px-2 pb-2">
@@ -1183,6 +1269,12 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     </div>
   )
 }
+
+/**
+ * What an `@` mention attaches as a link in the text rather than a chip: text and code files, and
+ * folders. A PDF or Office file keeps its chip, for its pages, a scan being read and Send as text.
+ */
+const LINKED_KINDS = new Set<AttachmentKind>(['text', 'folder'])
 
 const slashOptionId = (item: SlashItem): string =>
   item.kind === 'prompt'
@@ -1525,7 +1617,9 @@ function AttachMenu() {
  * typing, against what the model can read. An estimate, counted as you type; nothing is sent.
  */
 function TokenCounter({ chatId }: { chatId: string | null }) {
-  const { text, attachments } = useDraft(chatId)
+  const draft = useDraft(chatId)
+  const { text } = draft
+  const attachments = sentAttachments(draft)
   const chat = useCurrentChat()
   const models = useStore((s) => s.models)
   const size = useStore((s) => (s.contextSize && s.contextSize.chatId === chatId ? s.contextSize.size : null))

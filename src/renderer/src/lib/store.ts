@@ -168,6 +168,12 @@ export interface DraftAttachment {
   waiting?: string
   /** A PDF's text once its scanned pages are read (8.9, lib/scans.ts), for What the model reads. */
   pdfText?: string
+  /**
+   * A file or folder an `@` mention attached: the name it's written as in the text, where it shows
+   * as a link in place of a chip (MentionLinks.tsx). It goes only while that name is in the text
+   * (lib/folders.ts, sentAttachments).
+   */
+  mentioned?: string
 }
 
 export interface Draft {

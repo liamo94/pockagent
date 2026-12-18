@@ -1613,20 +1613,44 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     - **Without a linked folder,** a word searches the recent folders Link folder… lists, then
       your home folder's top level; `~/` steps through your home folder.
     - **↩ attaches the one picked,** as a space after a typed `@path` does, so it becomes `@name`
-      with a chip. **Tab writes its path in**: a folder's with a `/`, so the menu goes into it and
+      as a link. **Tab writes its path in**: a folder's with a `/`, so the menu goes into it and
       you keep typing. A file in the folder's top level is written `@./README.md`, so it still
       reads as a path rather than a name. While the list for what you just typed is on its way,
       ↩ and Tab wait rather than pick from the one before.
+    - **A text file, code file or folder it attached is a link in the text, not a chip** (Liam's
+      list, as T3 Code has; `MentionLinks.tsx`): its icon where the `@` is, then its name, in blue
+      (`--mention`). Not the app's links' red underline: beside spelling's red squiggle it read
+      as a mistake (Liam's list).
+      - **A plain click puts the caret there; ⌘-click opens it**, as in an editor: Quick Look for
+        a file, its file picker for a folder. Clicking into the name to add `:41-44` is what you
+        do most, so it can't open something.
+      - **It goes only while its `@name` is in the text** (`sentAttachments`, lib/folders.ts).
+        Delete or edit the name and it isn't sent; ⌘Z or typing it back brings the link back, as
+        does picking it again. It stays in the draft meanwhile, unseen, rather than going: one
+        keystroke inside a name shouldn't throw a file away for good.
+      - **A PDF or Office file keeps its chip**, as images, audio, video and pages do: it shows
+        pages, a scan being read, Send as text or a page limit, which a link can't.
+      - **VoiceOver** hears the text box's `@ROADMAP.md` and a description listing what the links
+        attached and what ⌘-click does.
+      - **How it's drawn:** a text box can't hold an icon, so its own text goes see-through and the
+        same text is drawn on top, as wide as the text box's text (less its scrollbar while it
+        scrolls) and scrolled with it. The icon fits in the `@`'s width so every letter stays where
+        the text box has it; typing, selecting and ⌘Z stay the text box's.
   - **Link code: a few lines of a file** (8.3, `shared/linked-lines.ts`,
     `core/folders/linked-code.ts`). `@src/app.ts:30` is one line and `@src/app.ts:30-40` a range:
     a dash, since editors read `file:30:40` as line 30, column 40.
     - **Sent like a file:** a text attachment named `src/app.ts:30-40` (its path in the chat's
       folder, or its own name outside it), so the model gets `<file name="src/app.ts:30-40">` with
       each line after its number (` 9 | …`), and can say "line 34" and mean the file's line 34.
-      The chip shows the file's name and "Lines 30–40". Exactly the lines, nothing either side:
+      In the composer it's a link like any `@` file. Exactly the lines, nothing either side:
       widen the range if the model needs more. The lines are copied when they attach, so the
       chat still makes sense after the file changes.
-    - **Typed,** it attaches on a space or when you send, like any `@path`. A range past the end
+    - **Typed,** it attaches on a space or when you send, like any `@path`. A bare file name
+      counts with its lines, `@README.md:41-44`, though a bare name doesn't on its own: the `@`
+      menu writes a file in the folder's top level as `@README.md` once it attaches, and you add
+      the lines after it. That swaps the whole file for the lines, read from where the file was
+      picked (`docs/ROADMAP.md`, not the folder's top), and the text then names them by that
+      path: `@docs/ROADMAP.md:41-43`. A range past the end
       stops there; one that starts past it says how long the file is. With no file before the
       `:`, the whole is tried as a name (`@notes:2`). Up to 2,000 lines, and text files only (up
       to 20 MB, since only the lines are sent). The `@` menu steps aside once you type the `:`.

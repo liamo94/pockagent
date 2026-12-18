@@ -16,9 +16,11 @@ import {
   mentionFor,
   mayHoldSecrets,
   mentionBefore,
+  mentionsWith,
   renameMentions,
   replaceMention,
   shortPath,
+  splitMentions,
   ticksWithFolder,
 } from './folders'
 
@@ -82,6 +84,15 @@ describe('findMentions', () => {
     expect(findMentions('ask @liam or mail me@example.com/x')).toEqual([])
   })
 
+  it("finds a bare file name's lines, as the @ menu writes the file and you add the lines", () => {
+    expect(findMentions('see @README.md:41-44 and @app.ts:7.').map((m) => m.path)).toEqual([
+      'README.md:41-44',
+      'app.ts:7',
+    ])
+    // Not a name, a time or a file without lines.
+    expect(findMentions('@liam:30 @README.md @10:30 @README.md:4x')).toEqual([])
+  })
+
   it('writes an attached @path as the name it attached as, keeping the caret in place', () => {
     const text = 'see @~/dev/app and @~/dev/app, then more'
     expect(renameMentions(text, '~/dev/app', 'app', text.length)).toEqual({
@@ -93,6 +104,57 @@ describe('findMentions', () => {
     expect(renameMentions('see @~/dev/app', '~/dev/app', 'app', 2).caret).toBe(2)
     expect(renameMentions('@"~/My Folder" ok', '~/My Folder', 'My Folder').text).toBe('@"My Folder" ok')
     expect(renameMentions('@~/a/b', '~/other', 'b').text).toBe('@~/a/b')
+  })
+
+  it('splits out the @names that attached, for the composer to draw as links', () => {
+    const names = new Set(['ROADMAP.md', 'My Folder', 'src/app.ts:30-40'])
+    expect(splitMentions('look at @ROADMAP.md, then @"My Folder" and @src/app.ts:30-40', names)).toEqual([
+      { text: 'look at ' },
+      { text: '@ROADMAP.md', mention: 'ROADMAP.md' },
+      { text: ', then ' },
+      { text: '@"My Folder"', mention: 'My Folder' },
+      { text: ' and ' },
+      { text: '@src/app.ts:30-40', mention: 'src/app.ts:30-40' },
+    ])
+    // Only whole mentions: not inside a longer one, an email address or a name that didn't attach.
+    expect(splitMentions('@ROADMAP.mdx me@ROADMAP.md @liam', names)).toEqual([
+      { text: '@ROADMAP.mdx me@ROADMAP.md @liam' },
+    ])
+    // A file's mention with lines after it is the lines, not the file.
+    expect(splitMentions('@ROADMAP.md:41-44 and @ROADMAP.md: why', names)).toEqual([
+      { text: '@ROADMAP.md:41-44 and ' },
+      { text: '@ROADMAP.md', mention: 'ROADMAP.md' },
+      { text: ': why' },
+    ])
+    expect(splitMentions('', names)).toEqual([])
+    expect(splitMentions('plain', [])).toEqual([{ text: 'plain' }])
+  })
+
+  it('finds lines added after a name that attached, bare or quoted', () => {
+    const names = ['Makefile', 'My Notes.md', '.eslintrc.json']
+    const text = 'see @Makefile:10 and @"My Notes.md":3-5, @.eslintrc.json:2 and @~/a/b.ts:4 but @Makefile'
+    expect(mentionsWith(text, names).map((m) => text.slice(m.start, m.end))).toEqual([
+      '@Makefile:10',
+      '@"My Notes.md":3-5',
+      '@.eslintrc.json:2',
+      '@~/a/b.ts:4',
+    ])
+    expect(mentionsWith(text, names).map((m) => m.path)).toEqual([
+      'Makefile:10',
+      'My Notes.md:3-5',
+      '.eslintrc.json:2',
+      '~/a/b.ts:4',
+    ])
+    expect(mentionBefore('see @Makefile:10', 16, names)?.path).toBe('Makefile:10')
+    expect(
+      renameMentions(
+        'see @Makefile:10 ok',
+        'Makefile:10',
+        'tools/Makefile:10',
+        null,
+        mentionsWith('see @Makefile:10 ok', names),
+      ).text,
+    ).toBe('see @tools/Makefile:10 ok')
   })
 
   it('finds the @path you just finished typing', () => {

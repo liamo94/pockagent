@@ -1095,3 +1095,9 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   corner or the centre. #363
 - **The mascot comes alive** (Liam: "add a bit of something?"): in an empty chat it pops in,
   blinks now and then, and looks down at the composer while you type. Still with Reduce Motion. #364
+- **File icons in the `@` menu** (Liam: "similar to t3code"): each file shows a coloured icon for
+  its kind, Pierre's file icons as T3 Code uses, and coloured Lucide icons for documents, video
+  and audio. A file or folder it attaches is then a link in the text with its icon, not a chip
+  (Liam: "just make it a hyperlink"): blue, ⌘-click opens it, and it goes only while its name is
+  in the text. Adding lines to a picked file (`@README.md:41-44`) attaches those lines. PDFs and
+  Office files keep their chips. #365

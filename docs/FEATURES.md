@@ -108,8 +108,9 @@ code (closing fences, ↩ and Tab inside a code block).
   folder itself. Asking with macOS's own alert from main would make that check hold whatever the
   window does.
 - **`@` mentions** (shipped). `@src/core/chats` attaches a file or folder, with path autocomplete
-  from a project folder or your home folder. Later the same menu can mention chats and MCP
-  resources. Exact context beats the model guessing.
+  from a project folder or your home folder, each file with a coloured icon for its kind, as T3
+  Code has. A text file, code file or folder it attaches shows as a link in the text, with that icon, not a chip. Later the same menu can mention chats and MCP resources. Exact context beats the model
+  guessing.
 - **Link code** (shipped). Point at a few lines of a file, not the whole thing. Type
   `@path/to/file:30` for one line or `@path/to/file:30-40` for a range, or paste a path in that form
   and it's recognised. (A dash, not `30:40`, because editors and compilers read `file:30:40` as line
