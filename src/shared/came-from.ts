@@ -1,8 +1,8 @@
 import { siteOf } from './pages'
 
 /**
- * Where you came from (10.1): the app in front when you opened pockagent, and what it can offer the
- * composer: a browser's tab as its page, Finder's selected files, or else the app's name, which tells
+ * Where you came from (10.1): the app in front when you opened pockagent, and what ⌘K can attach
+ * from it: a browser's tab as its page, Finder's selected files, or else the app's name, which tells
  * the model what you're working in. See docs/concepts/context.md.
  */
 
