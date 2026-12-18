@@ -1073,4 +1073,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   in the menu bar menu. #357
 - **⌃⌥F focuses the window** (Liam): back to pockagent from another app with the keyboard,
   without hiding it as ⌃⌥Space does once it's in view after a click away. A third global
-  shortcut by default, changeable in Settings → Shortcuts.
+  shortcut by default, changeable in Settings → Shortcuts. #358
