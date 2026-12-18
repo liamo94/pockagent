@@ -1063,3 +1063,5 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   the default, pinning did nothing. #353
 - **Quieter text size toast** (Liam): ⌘+, ⌘− and ⌘0 say the size in a small pill in the top-right
   corner, under the header, for 1.2 seconds, not the big pill over the composer for six. #354
+- **⌘L goes back to the composer** (Liam: "a shortcut to jump back to the text field if I click
+  off"), as in a browser's address bar, from any view; ⌘K's "Go to message box" too. #355
