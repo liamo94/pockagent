@@ -491,10 +491,6 @@ Phase 12's 9.
   inline, as prominent clickable links, not only in the Sources row at the end. Its model usually
   writes the links into the text; check a few replies, and if they don't, turn its `url_citation`
   annotations into links where they point.
-- **OpenAI's Realtime voice tried live** (from the provider terms check, #362). Built and tested
-  against a fake socket, not yet with a real key: check it reads replies word for word (including
-  one that asks a question), how fast the first audio comes, and the minutes it logs against
-  `response.done`'s audio tokens. Needs Liam's OpenAI key, so ask first. Before 6 January 2027.
 - **Start Claude Code and Codex before you ask** (from 12.15). Their replies take about 1.5 s to
   start, yet `pnpm harness:check` times the programs themselves at 45 to 170 ms against a fake
   API. First find where the rest goes, with a real login (the CLI's own requests, checking its

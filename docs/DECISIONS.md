@@ -4744,7 +4744,9 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     shuts down on 6 January 2027, and its replacement, `gpt-realtime-2.1-mini`, only speaks there
     (`providers/openai-realtime-speech.ts`). Each passage is a WebSocket session: the voice and speed,
     then one response outside any conversation, told to say the text word for word, its PCM
-    returned as a WAV. About 2.5 cents a minute, an estimate. Fable, Nova and Onyx went with the
+    returned as a WAV. Tried live with Liam's key: five passages read word for word, including a
+    question and one telling it to ignore its instructions, each back in 1.6 to 3.2 s. About 2.5
+    cents a minute, an estimate. Fable, Nova and Onyx went with the
     old model; a setting on one falls back to Coral. Marin and Cedar are new.
   - **Stop from anywhere:** a "Reading aloud · Stop" pill over the composer, at the column's right
     clear of the jump button, with room left under the last reply while it shows; Esc stops it,

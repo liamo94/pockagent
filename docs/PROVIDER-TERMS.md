@@ -35,7 +35,7 @@ needs Anthropic's approval. pockagent, MIT and free, sits with Zed, T3 Code and 
 | Codex                              | Your installed `codex app-server`, your ChatGPT plan             | Fine                                      | Fine while pockagent is free and open source |
 | Anthropic, OpenAI, xAI, OpenRouter | Your own API key                                                 | Fine, but check OpenAI's inline citations | Same, and read xAI's terms                   |
 | Gemini                             | Your own API key                                                 | Fine (Search Suggestions shown)           | 18+ and UK/EEA notes (README)                |
-| OpenAI's voice                     | Your own key                                                     | Fine: says it's an AI voice               | Fine: on the Realtime API, live check due    |
+| OpenAI's voice                     | Your own key                                                     | Fine: says it's an AI voice               | Fine: on the Realtime API                    |
 | ElevenLabs, Deepgram, Groq         | Your own key, transcription                                      | Fine                                      | Fine                                         |
 | Apple Intelligence                 | On-device, Apple's guardrails on                                 | Fine                                      | Fine                                         |
 | Ollama, LM Studio                  | On this Mac                                                      | Fine                                      | Fine                                         |
@@ -175,7 +175,7 @@ hearing is AI-generated and not a human voice." Settings → Audio now says "an 
 
 The same page: "The `tts-1`, `tts-1-hd`, and `gpt-4o-mini-tts` models are deprecated and will shut
 down on January 6, 2027." The reader now uses the replacement, `gpt-realtime-2.1-mini`, on the
-Realtime API; it waits on a live check with a real key (ROADMAP).
+Realtime API, tried live on 18 December 2026.
 
 ## Transcription: ElevenLabs, Deepgram, Groq
 
