@@ -4,6 +4,23 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-18: provider terms, and OpenAI's voice shutting down
+
+A check of every provider's terms against how pockagent uses it, in
+[PROVIDER-TERMS.md](PROVIDER-TERMS.md). Claude Code on your plan is allowed for your own use
+(Anthropic's compliance page lets you sign in to the unmodified `claude` yourself) but its line on
+apps that "offer Claude.ai login" needs asking about before a public release; the separate Agent
+SDK credit announced in May was paused on 15 June, so plan usage through pockagent still counts
+against your plan's limits. OpenAI allows `codex app-server` sign-in for local and open-source
+apps, never commercial ones. Gemini's terms want Search Suggestions shown with grounded replies,
+which we don't yet (ROADMAP). Settings now says OpenAI's reader is an AI voice, as OpenAI's usage
+policies ask, and that Gemini in the UK, EEA and Switzerland needs a billed key.
+
+OpenAI deprecated `gpt-4o-mini-tts` (all its snapshots), `tts-1` and `tts-1-hd`: they shut down on
+6 January 2027. The replacement, `gpt-realtime-2.1-mini`, is Realtime API only and drops the
+`fable`, `nova` and `onyx` voices. Reading aloud with OpenAI (`providers/openai.ts`) needs moving
+before then (ROADMAP).
+
 ## 2026-12-17: ElevenLabs' realtime Scribe
 
 ElevenLabs transcribes as you speak with `scribe_v2_realtime` (and `scribe_v3_live`, the same

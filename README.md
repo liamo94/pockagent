@@ -43,6 +43,25 @@ chats show a spinner, and the small window's header shows how many replies are r
 Archive a chat (from its menu, the header or ⌘K) to move it out of the list without deleting it. Archived chats
 stay in search and fold away at the bottom of the sidebar.
 
+## Your providers and their terms
+
+pockagent has no account or server of its own. It talks from your Mac to the providers you
+connect, and each provider's own terms apply to how you use it:
+
+- **API keys** (Anthropic, OpenAI, Gemini, xAI, OpenRouter, ElevenLabs, Deepgram, Groq): you're
+  the provider's customer, and you pay it directly. Keys are encrypted with the macOS Keychain.
+- **Your Claude or ChatGPT plan:** pockagent runs the Claude Code or Codex you installed and signed
+  in to, and they use your plan. It never sees, copies or stores those logins, and never signs in
+  to Claude or ChatGPT itself. Usage counts against your plan's limits.
+- **On your Mac** (Apple Intelligence, Ollama, LM Studio): nothing leaves it.
+- Gemini and OpenRouter are for people 18 or over. In the UK, EEA and Switzerland, Google's terms
+  want a Gemini key on a project with billing on.
+
+pockagent isn't made or endorsed by, or affiliated with, Anthropic, OpenAI, Google, xAI, Apple or
+any other provider. Their names and logos are their trademarks; the logos are drawn from
+[Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT). What each provider's terms say about
+how pockagent uses it is in [docs/PROVIDER-TERMS.md](docs/PROVIDER-TERMS.md).
+
 ## v1 scope
 
 The full list of product decisions, and the reasons behind them, is in [docs/DECISIONS.md](docs/DECISIONS.md). What comes next is in [docs/ROADMAP.md](docs/ROADMAP.md), and every idea we have is in [docs/FEATURES.md](docs/FEATURES.md).
