@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArchiveIcon, FolderIcon, FunnelIcon, MessageSquareIcon, PinIcon } from 'lucide-react'
-import { chatPlace, filterChoices, filterKey, filterName, inFilter, placeMatches } from '@shared/chat-filter'
+import { chatPlace, filterChoices, filterKey, filterName, inFilter, placeMatches, type Place } from '@shared/chat-filter'
 import { isBusy, statusLabel } from '@shared/chat-status'
 import { pickKey } from '@shared/frecency'
 import { fuzzySort } from '@shared/fuzzy'
@@ -43,7 +43,7 @@ interface ChatRow {
   archived?: boolean
   pinned?: boolean
   /** Its project's or folder's name (8.7). */
-  place?: string | null
+  place?: Place | null
   /** Its tags (11.2), apart from the one the list is filtered to. */
   tags?: string[]
 }
@@ -98,7 +98,7 @@ export function ChatList({
   const [openedAt] = useState(Date.now)
   const parsed = parseSearch(query, openedAt)
   const chats = allChats.filter((c) => inFilter(c, filter, projects))
-  const placeOf = (id: string): string | null => {
+  const placeOf = (id: string): Place | null => {
     const chat = !filter && chats.find((c) => c.id === id)
     return chat ? chatPlace(chat, projects) : null
   }
@@ -316,8 +316,8 @@ function ChatItem({ chat, query, onSelect }: { chat: ChatRow; query: string; onS
       {/* As the sidebar shows them (Liam's list): its folder by an icon, its first tag as a pill. */}
       {chat.place && (
         <span className="flex max-w-24 items-center gap-1 text-xs text-muted-foreground">
-          <FolderIcon aria-hidden className="size-3 shrink-0" />
-          <span className="truncate">{chat.place}</span>
+          <FolderIcon aria-hidden className="size-3 shrink-0" style={{ color: `var(--tag-${chat.place.color})` }} />
+          <span className="truncate">{chat.place.name}</span>
         </span>
       )}
       {chat.tags && chat.tags.length > 0 && (

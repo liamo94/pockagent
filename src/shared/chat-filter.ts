@@ -1,6 +1,6 @@
 import { folderName, shortPath } from './folders'
 import { projectOf } from './projects'
-import { allTags, hasTag } from './tags'
+import { allTags, colorOf, hasTag } from './tags'
 import type { Chat, Project } from './types'
 
 /**
@@ -123,10 +123,23 @@ export function filterName(filter: ChatFilter, projects: Project[]): string | nu
   return projects.find((p) => p.id === filter.id)?.name ?? null
 }
 
-/** Where a chat is, for its row: its project's name, else its folder's, else null. */
-export function chatPlace(chat: Pick<Chat, 'folder'>, projects: Project[]): string | null {
+/** Where a chat is, for its row: a name, and a colour for its folder icon (`--tag-<color>`). */
+export interface Place {
+  name: string
+  color: number
+}
+
+/**
+ * Where a chat is: its project's name, else its folder's, else null. Its colour (Liam's list) is
+ * picked from the project, else the folder's path, so every chat there has the same one, and a
+ * project's keeps it when you rename the project.
+ */
+export function chatPlace(chat: Pick<Chat, 'folder'>, projects: Project[]): Place | null {
   if (!chat.folder) return null
-  return projectOf(chat.folder, projects)?.name ?? folderName(chat.folder)
+  const project = projectOf(chat.folder, projects)
+  return project
+    ? { name: project.name, color: colorOf(project.id) }
+    : { name: folderName(chat.folder), color: colorOf(chat.folder) }
 }
 
 /**
