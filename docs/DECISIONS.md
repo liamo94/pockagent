@@ -1918,6 +1918,11 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     window it expands first, and it shows the sidebar if ⌘\ hid it. **`/` does too** when you
     aren't typing in a box, as on GitHub. The composer nearly always has the keyboard, and `/`
     there opens its own menu (slash commands), so `/` alone would seldom reach the search.
+- **⌘L goes back to the composer** (Liam, 18 December 2026: "a shortcut to jump back to the text
+  field if I click off"), as ⌘L goes to a browser's address bar (`focus-composer`, "Go to message
+  box" in ⌘K). From Settings or another view it goes back to the chat first, and it turns the
+  composer's preview off, since that hides the text box. Typing anywhere to reach the composer was
+  offered as well and not picked.
   - **Rows are two lines** (Comfortable, the default): the title and how long ago, "5m", "2d",
     "3w" (`shortAgo`, one timer moving them all on a minute at a time), then the chat's model with
     its provider's logo, its tags and its folder. The model only where it isn't your default (the

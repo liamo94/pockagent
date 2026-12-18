@@ -373,6 +373,13 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
     if (!useStore.getState().expanded) runCommand('toggle-expanded')
     useStore.getState().searchChats()
   },
+  // From Settings and the other views too; the preview hides the text box, so it goes.
+  'focus-composer': (ctx) => {
+    const state = useStore.getState()
+    if (ctx.view !== 'chat') state.setView('chat')
+    state.setComposerPreview(false)
+    requestAnimationFrame(() => useStore.getState().focusComposer())
+  },
   'rename-chat': () => useStore.getState().openPalette('rename'),
   'archive-chat': (ctx) => useStore.getState().archive(ctx.chat!),
   'new-temporary-chat': () => useStore.getState().newTemporaryChat(),
