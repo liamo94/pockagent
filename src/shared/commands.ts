@@ -1,4 +1,5 @@
 import { providerKind } from './accounts'
+import type { AttachOffer } from './came-from'
 import { canCompact } from './compaction'
 import { EDITORS, type EditorId } from './editors'
 import { folderName } from './folders'
@@ -87,6 +88,8 @@ export interface CommandContext {
   clipboardHistory: boolean
   /** The app you came from, when all it offers is its name (appOnly), else null. */
   cameFromApp: string | null
+  /** What ⌘K can attach from the app you came from, its tab or Finder's files, else null. */
+  cameFromOffer: AttachOffer | null
   /** The chat on screen is temporary (7.2), sent yet or not. */
   temporary: boolean
   expanded: boolean
@@ -958,7 +961,15 @@ export const COMMANDS = [
   },
   { id: 'attach-page', title: 'Attach page…', runsIn: 'window', aliases: ['url', 'website', 'link'] },
   { id: 'attach-folder', title: 'Attach folder…', runsIn: 'window' },
-  // An app with nothing to attach but its name has no chip, only this (Liam).
+  // What the app you came from offers, here rather than as a chip over the composer (Liam).
+  {
+    id: 'attach-came-from',
+    title: 'Attach from the app you came from',
+    label: (ctx) => ctx.cameFromOffer?.label ?? 'Attach from the app you came from',
+    runsIn: 'window',
+    when: (ctx) => ctx.cameFromOffer !== null,
+    aliases: ['current tab', 'browser tab', 'finder selection'],
+  },
   {
     id: 'tell-came-from',
     title: 'Tell the model which app you came from',

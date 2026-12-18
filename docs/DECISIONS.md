@@ -402,10 +402,9 @@ something, and paste the answer back where you were.
     quick answers and acting on selected text (`personaForApp` in `newChatStart`). An app is one
     persona's at most: giving it to another takes it from the first (`updatePersona`). The chat's
     persona button shows it, so None or another is one pick away; open chats aren't changed. The
-    came-from chip (10.1) has a persona menu too ("Always Reviewer" for new chats from that app),
-    inside the pill with its ×, when it shows: a browser's tab or Finder's files.
-    Which app it is goes to the UI whenever the window opens, even with the chip set to Never,
-    which only stops the chip and reading the app's tab or files.
+    came-from chip (10.1) had a persona menu too, until the chip went (Liam, 18 December 2026).
+    Which app it is goes to the UI whenever the window opens, even with Settings → General → App
+    you came from off, which only stops reading the app's tab or files and ⌘K offering them.
 - **Memory across chats** (6.4): short facts kept in Settings → Memory and sent with every chat.
   `shared/memory.ts`, `docs/concepts/memory.md`.
   - You add them: Settings → Memory and ⌘K → Remember…; Remember on a message, which opens its
@@ -3537,8 +3536,12 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
 ## Where you came from
 
 - **The app you opened pockagent from offers itself** (10.1, `core/came-from.ts`,
-  `shared/came-from.ts`, `components/CameFromChip.tsx`; Liam's answers, all as recommended). A chip
-  beside the clipboard's, one click to attach:
+  `shared/came-from.ts`; Liam's answers, all as recommended), in ⌘K, one pick to attach
+  (`attach-came-from`, `attachOffer`): "Attach Chrome’s tab: …", "Attach 3 items selected in
+  Finder". It was a chip over the composer until 18 December 2026, when Liam closed it, opened the
+  window again and it was back: a chip every time you open pockagent was more than it was worth,
+  so ⌘K has it, with the other Attach commands. The empty chat's suggestions still offer the tab
+  or files ("Summarise this page"):
   - **A browser's tab** (Safari, Chrome, Arc, Edge, Brave, Vivaldi) as its page, fetched signed out
     as Attach page does (`addLink`), so a page behind your sign-in comes back as its sign-in page.
     Firefox has no AppleScript, so it offers its name only. ⌘K → Attach page… starts from the tab's
@@ -3547,9 +3550,9 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     with nothing selected offers nothing.
   - **Any other app** as a line telling the model you're in it: an `app` attachment, sent as
     `[The user opened pockagent from Xcode.]`, pockagent's words rather than the app's, so not
-    fenced. It has no chip, only ⌘K's "Tell the model you came from Xcode" (`tell-came-from`,
+    fenced. ⌘K's "Tell the model you came from Xcode" adds it (`tell-came-from`,
     `appOnly`), until you send or open the window again. Liam saw little use in a chip naming the
-    app every time: a line with the app's name tells the model little, where a tab or files are
+    app every time (the first to leave for ⌘K): a line with the app's name tells the model little, where a tab or files are
     the thing you're asking about. A browser whose tab can't be read (a new tab, Firefox, turned
     down) is the same. Its persona is set on the persona in Settings, as the chip's menu did.
 - **Which app:** `lsappinfo visibleProcessList` lists apps front to back, so the first that isn't
@@ -3559,14 +3562,15 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
 - **macOS asks once per app,** and never by surprise: tabs and Finder's selection are read with
   AppleScript (JXA through `osascript`), which macOS's Automation permission covers. The helper's
   `automation` command asks macOS whether pockagent may, without asking you
-  (`AEDeterminePermissionToAutomateTarget`); until it may, the chip offers "Show its tab" or "Show
-  selected files", and only clicking sends the Apple event that makes macOS ask. Turned down, a
+  (`AEDeterminePermissionToAutomateTarget`); until it may, ⌘K offers "Let pockagent read Chrome’s
+  tab" or "Let pockagent read Finder’s selection", and only picking it sends the Apple event that
+  makes macOS ask; allowed, what the app has is attached at once (`takeFromApp`). Turned down, a
   browser offers its name, and the toast says where to allow it. A read gives up after 5 seconds,
   or 2 minutes while macOS may be asking you.
 - **A private window offers nothing,** not even that you were in a browser: Chromium browsers say a
   window is incognito (`mode`), Arc too (`incognito`). Safari's dictionary doesn't say, so a Safari
   private window's tab can still be offered (a follow-up).
-- **Settings → General → App you came from:** Show, or Never, when the app isn't looked at.
+- **Settings → General → App you came from:** on, or off, when the app's tab and files aren't read.
 - Checked live with Liam: Chrome's prompt and tab, Finder's selection, and another app's chip.
 - **Suggestions in an empty chat** (10.6, `shared/suggestions.ts`, `components/Suggestions.tsx`;
   Liam's answers, all as recommended): up to four things to ask about what's on offer, under the
@@ -3610,7 +3614,7 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     packaged app's Info.plist says why (`NSMicrophoneUsageDescription`). The window stays open
     behind the prompt (`ChatWindow.whileAsking`), as it does for a file dialog: the prompt takes
     the keyboard, and until 15 December 2026 the window hid as if you'd clicked away. Calendar and
-    Reminders (Settings → Tools) and Allow on the came-from chip ask the same way.
+    Reminders (Settings → Tools) and ⌘K's Let pockagent read Chrome’s tab ask the same way.
 - **Replies read aloud** in the Mac's voice, through the browser's speech synthesis, which on
   macOS is the system's text-to-speech: free and offline, the voice set in System Settings →
   Accessibility → Spoken Content (`lib/speech.ts`).
@@ -5028,7 +5032,7 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     It scrolls only Settings' list now (`container: 'nearest'`).
   - **Safe to run:** `app.mjs` wraps `pockagent:invoke` by name and drops paste back, clipboard
     writes and opening links or files, and checks the wrapper sees a call before anything else
-    runs. The clipboard and came-from chips are turned off, so nothing from your Mac shows. It uses
+    runs. The clipboard chip and App you came from are turned off, so nothing from your Mac shows. It uses
     `playwright-core` (a dev dependency, no browsers) and the main checkout's Electron when a
     worktree has none (`POCKAGENT_ELECTRON` overrides).
   - **A hidden VoiceOver line needs a positioned scroller.** A `sr-only` span is positioned

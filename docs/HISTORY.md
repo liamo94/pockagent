@@ -1071,6 +1071,9 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **Two global shortcuts, not five** (Liam): ⌃⌥Space and ⌃⌥Q stay; New chat (⌃⌥N), Act on
   selected text (⌃⌥A) and Ask about a screenshot (⌃⌥S) have no keys unless you set them, and are
   in the menu bar menu. #357
+- **The app you came from in ⌘K only** (Liam: closed, the chip came back each time the window
+  opened): no chip over the composer. ⌘K's "Attach Chrome’s tab: …" or "Attach 3 items selected
+  in Finder" attaches it, and "Let pockagent read Chrome’s tab" lets macOS ask first. #359
 - **⌃⌥F focuses the window** (Liam): back to pockagent from another app with the keyboard,
   without hiding it as ⌃⌥Space does once it's in view after a click away. A third global
   shortcut by default, changeable in Settings → Shortcuts. #358
