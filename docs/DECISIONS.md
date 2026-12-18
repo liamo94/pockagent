@@ -4864,6 +4864,18 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   is the same face in colour, from `resources/app-icon.png`, and a smaller version
   (`resources/mascot.png`, with its background cut away) greets you on the welcome screen and in an
   empty chat.
+  - **The empty chat's mascot is alive** (Liam, 2 + 4 of four ideas): it pops in as each empty chat
+    opens (200 ms, a slight overshoot; only a fade with Reduce Motion), blinks every 3 to 7 s and
+    now and then twice (130 ms; not while the window is hidden), and drops its eyes to the composer
+    while you type, back a second after you stop (`useTyping` in `App.tsx`). Only keys count:
+    dictation, a suggestion or a draft put back change the text without anyone typing.
+    `make-icons.py` splits each mascot into its face and its eyes (`mascot-face.png`,
+    `mascot-eyes.png`, and the masked pair, whose eyes stop at the mask), so only the eyes move, and
+    stops if an eye box cuts through anything but white face. Both pairs stay drawn and inlined, so
+    turning temporary never puts one face's eyes on the other for a frame. With Reduce Motion it
+    doesn't blink or look. The other mascots (QuickView, ⌘K, unlock, welcome) stay still: one lively
+    one is enough. Eyes that follow the pointer were the other idea, but at 48 px they'd move 2 px
+    and it watches the mouse everywhere.
 - **One set of sizes** (12.4a, Liam's choices, all as recommended). Every size comes from a scale
   written at the top of `styles.css`, so pages match:
   - **Type:** `text-2xs` (11px: hints, counts, badges), `text-xs` (12px), `text-sm` (14px: the

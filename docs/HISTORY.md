@@ -1093,3 +1093,5 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   mouse"): ⌃⌘ and an arrow move it 20 pt, ⇧ for 100 pt, held to keep going, stopping at the
   screen's edge or crossing onto the next; ⌘K lists the steps and "Move window…" for an edge, a
   corner or the centre. #363
+- **The mascot comes alive** (Liam: "add a bit of something?"): in an empty chat it pops in,
+  blinks now and then, and looks down at the composer while you type. Still with Reduce Motion. #364

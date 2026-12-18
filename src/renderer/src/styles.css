@@ -597,6 +597,19 @@ html [data-sonner-toast][data-styled='true'] :is([data-button], [data-cancel]):f
   }
 }
 
+/* The empty chat's mascot looks down at the composer while you type (Mascot.tsx). */
+.mascot-eyes {
+  transition: translate 260ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+[data-looking] .mascot-eyes {
+  translate: -1.5% 3.5%;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-looking] .mascot-eyes {
+    translate: none;
+  }
+}
+
 /*
  * Waiting for a reply's first words and "Thinking…" (12.13): muted text with a band of the text
  * colour sweeping across it, so it never drops below the muted colour's contrast. With Reduce
