@@ -6,13 +6,12 @@ import { MAX_TRANSCRIBE_BYTES, TRANSCRIPTION_MODEL, TRANSCRIPTION_PRICE } from '
 /** OpenAI's model that transcribes as you speak (12.25). */
 const LIVE_TRANSCRIPTION_MODEL = 'gpt-live-transcribe'
 
-/** OpenAI's model for reading aloud (12.25). */
-const SPEECH_MODEL = 'gpt-4o-mini-tts'
 import { strictSchema } from '@shared/structured'
 import type { ProviderLogo } from '@shared/types'
 import { withProviderOptions } from '../../show-thinking'
 import type { ApiKeyProvider } from '../definition'
 import { chatModels } from '../model-lists'
+import { openAIRealtimeSpeech, REALTIME_SPEECH_MODEL } from './openai-realtime-speech'
 import { getJson } from './http'
 
 /** OpenAI's blossom, from Lobe Icons (MIT), drawn in the text colour (12.8). */
@@ -76,11 +75,13 @@ export const openai: ApiKeyProvider = {
     price: { input: 0, output: 0, audioMinute: 0.017 },
     model: (key) => createOpenAI({ apiKey: key }).transcription(LIVE_TRANSCRIPTION_MODEL),
   },
-  // Reading replies aloud (12.25): about 1.5 cents a minute of speech, OpenAI says.
+  // Reading replies aloud (12.25), on the Realtime API since gpt-4o-mini-tts shuts down on 6 January
+  // 2027. Its audio is $20 per million tokens; at the 1,200 tokens a minute OpenAI's Realtime models
+  // have spoken, about 2.4 cents a minute, plus a little for the text (an estimate: it isn't stated).
   speech: {
-    modelId: SPEECH_MODEL,
-    price: { input: 0, output: 0, audioMinute: 0.015 },
-    model: (key) => createOpenAI({ apiKey: key }).speech(SPEECH_MODEL),
+    modelId: REALTIME_SPEECH_MODEL,
+    price: { input: 0, output: 0, audioMinute: 0.024 },
+    model: (key) => openAIRealtimeSpeech(key),
   },
   transcription: {
     modelId: TRANSCRIPTION_MODEL,

@@ -7,8 +7,8 @@ import type { LogUsage } from './usage-meter'
 /**
  * Text to speech (12.25): text in, audio out, from a model made only for that, the opposite of
  * transcription. pockagent reads replies with one of this Mac's voices (in the window, through the
- * system's speech synthesis), or with OpenAI's speech model on your key, which sounds more like a
- * person and costs about 1.5 cents a minute. A reply goes a few lines at a time, so the first
+ * system's speech synthesis), or with OpenAI's Realtime voice on your key, which sounds more like a
+ * person and costs about 2.5 cents a minute. A reply goes a few lines at a time, so the first
  * audio is back in a second or two and the next piece is made while it plays. See
  * docs/concepts/speech.md.
  */
@@ -22,7 +22,7 @@ export interface SpeechChoice {
 
 export interface SpokenAudio {
   audio: Uint8Array
-  /** `audio/mpeg`. */
+  /** `audio/wav` from OpenAI's Realtime voice. */
   mediaType: string
 }
 
@@ -50,7 +50,7 @@ export class Reader {
       text,
       voice: options.voice,
       speed: options.speed,
-      outputFormat: 'mp3',
+      outputFormat: 'wav',
       ...(options.signal && { abortSignal: options.signal }),
     })
     this.deps.log({
@@ -66,6 +66,6 @@ export class Reader {
         estimated: true,
       },
     })
-    return { audio: audio.uint8Array, mediaType: audio.mediaType || 'audio/mpeg' }
+    return { audio: audio.uint8Array, mediaType: audio.mediaType || 'audio/wav' }
   }
 }

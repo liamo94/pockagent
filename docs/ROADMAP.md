@@ -491,10 +491,6 @@ Phase 12's 9.
   inline, as prominent clickable links, not only in the Sources row at the end. Its model usually
   writes the links into the text; check a few replies, and if they don't, turn its `url_citation`
   annotations into links where they point.
-- **OpenAI's voice moves to the Realtime API by 6 January 2027.** `gpt-4o-mini-tts` shuts down
-  then; its replacement, `gpt-realtime-2.1-mini`, isn't on `/v1/audio/speech`, and `fable`, `nova`
-  and `onyx` go (move anyone on them to `marin` or `cedar`). Reading aloud with OpenAI stops
-  working on that day until this is done.
 - **Start Claude Code and Codex before you ask** (from 12.15). Their replies take about 1.5 s to
   start, yet `pnpm harness:check` times the programs themselves at 45 to 170 ms against a fake
   API. First find where the rest goes, with a real login (the CLI's own requests, checking its

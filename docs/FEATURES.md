@@ -722,8 +722,6 @@ Follow-ups from code reviews. They're small, and would get lost otherwise.
 - **The question card's arrow keys** (from the review of working in a folder). Its options are a radio group without ↑ and ↓.
 - **OpenAI's inline citations** (Ongoing, same check). OpenAI wants web sources as links in the
   text, not only at the end.
-- **OpenAI's voice on the Realtime API** (Ongoing, same check). `gpt-4o-mini-tts` shuts down on
-  6 January 2027.
 - **Codex's own rules in Full access** (same review). Check what `approvalPolicy: never` does with
   a rule of Codex's that would ask.
 

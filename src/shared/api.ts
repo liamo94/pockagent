@@ -540,7 +540,7 @@ export interface PockagentApi {
   }
   /** Reading aloud with OpenAI's voice (12.25); this Mac's voices are read in the window. */
   speech: {
-    /** `text` as speech (an MP3), in the voice and speed Settings → Audio has, logged under `chatId`. */
+    /** `text` as speech (a WAV), in the voice and speed Settings → Audio has, logged under `chatId`. */
     say(text: string, chatId?: string): Promise<{ audio: Uint8Array; mediaType: string }>
   }
   /** What the app you opened pockagent from offers (10.1). */
