@@ -1065,3 +1065,6 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   corner, under the header, for 1.2 seconds, not the big pill over the composer for six. #354
 - **⌘L goes back to the composer** (Liam: "a shortcut to jump back to the text field if I click
   off"), as in a browser's address bar, from any view; ⌘K's "Go to message box" too. #355
+- **The menu bar menu reviewed** (Liam): Open pockagent first, New Temporary Chat, pinned chats
+  first in Recent Chats with Search Chats… at its end, the three global-only commands (Quick
+  Answer, Ask About a Screenshot, Act on Selected Text) with their keys, and About pockagent.

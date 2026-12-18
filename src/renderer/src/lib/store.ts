@@ -634,8 +634,10 @@ interface Actions {
   /**
    * Opens a new temporary chat (⇧⌘N), leaving the one on screen. In a temporary chat it takes you
    * back out: an unsent one turns ordinary, and one with messages is left for an ordinary new chat.
+   * With `leave: false` (the menu bar's) it never does: an unsent one stays, and one with messages
+   * is left for a new temporary one.
    */
-  newTemporaryChat(): void
+  newTemporaryChat(options?: { leave?: boolean }): void
   /** Makes the new chat temporary or not: the header's toggle. */
   setDraftTemporary(temporary: boolean): void
   /** Saves a temporary chat for good, so it's an ordinary chat from now on. */
@@ -1977,11 +1979,11 @@ export const useStore = create<StoreState>()((set, get) => {
       })
     },
 
-    newTemporaryChat() {
+    newTemporaryChat({ leave = true } = {}) {
       const s = get()
       // A second ⇧⌘N takes you back out (Liam), keeping what you've typed in a new one.
-      if (!s.currentChatId && s.draftTemporary) return set({ draftTemporary: false })
-      const leaving = !!currentChat(s)?.temporary
+      if (!s.currentChatId && s.draftTemporary) return leave ? set({ draftTemporary: false }) : undefined
+      const leaving = leave && !!currentChat(s)?.temporary
       void get().openChat(null)
       if (!leaving) set({ draftTemporary: true })
     },
