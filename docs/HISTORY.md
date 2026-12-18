@@ -1073,4 +1073,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   in the menu bar menu. #357
 - **The app you came from in ⌘K only** (Liam: closed, the chip came back each time the window
   opened): no chip over the composer. ⌘K's "Attach Chrome’s tab: …" or "Attach 3 items selected
-  in Finder" attaches it, and "Let pockagent read Chrome’s tab" lets macOS ask first.
+  in Finder" attaches it, and "Let pockagent read Chrome’s tab" lets macOS ask first. #359
