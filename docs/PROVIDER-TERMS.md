@@ -4,12 +4,28 @@ What each provider's terms say about how pockagent uses it, checked on 18 Decemb
 legal advice: it's what the providers' own pages say, where we stand against them, and what's left
 to do. Check again before a public release, and whenever a provider or the way we use one changes.
 
-Two open-source apps were the reference: [T3 Code](https://github.com/pingdotgg/t3code), which
-drives Claude Code and Codex on your plan as we do, and [OpenCode](https://opencode.ai), which
-removed its Claude Pro/Max login in v1.3.0 (March 2026) after Anthropic objected. The difference
-between them is the line Anthropic draws: T3 Code and pockagent run the `claude` you installed and
-signed in to; OpenCode signed in to Claude itself and sent the plan's tokens to the API as if it
-were Claude Code.
+Open-source apps that use Claude and ChatGPT plans were the reference, checked in their code on
+18 December 2026. They split on one line, the one Anthropic draws: running the `claude` the user
+installed and signed in to is fine; signing in to Claude yourself and sending the plan's tokens to
+the API is not.
+
+| App                                                                                         | How it reaches your Claude plan                                                                                                        | Like pockagent?       |
+| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| [T3 Code](https://github.com/pingdotgg/t3code) (MIT)                                        | Agent SDK on your installed `claude`; installs it and starts its sign-in from the app; titles on Haiku                                 | Yes, and goes further |
+| [Happy](https://github.com/slopus/happy) (MIT)                                              | Agent SDK on your installed `claude`; "reuses the subscriptions you already pay for"                                                   | Yes                   |
+| [Vibe Kanban](https://github.com/BloopAI/vibe-kanban)                                       | Runs Claude Code's CLI; warns when an API key would bill instead of your plan                                                          | Yes                   |
+| [CloudCLI](https://github.com/siteboon/claudecodeui)                                        | Agent SDK on Claude Code, even hosted (its Cloud), with your own plan                                                                  | Yes, and goes further |
+| [opcode](https://github.com/winfunc/opcode)                                                 | A GUI over your installed `claude`                                                                                                     | Yes                   |
+| [OpenClaw](https://github.com/openclaw/openclaw)                                            | Was blocked in early 2026; now an API key, or "Claude CLI": your installed `claude` with its own login                                 | Yes, since it changed |
+| [OpenCode](https://opencode.ai)                                                             | Signed in to Claude itself and called the API as if it were Claude Code; removed in v1.3.0 (March 2026) after Anthropic's legal demand | No                    |
+| [claude-agent-acp](https://github.com/agentclientprotocol/claude-agent-acp) (Zed's adapter) | Agent SDK on Claude Code with your plan, by default                                                                                    | Yes                   |
+
+claude-agent-acp also shows where the line moves for a company's product: with
+`--hide-claude-auth`, which JetBrains' AIR uses, it refuses Free, Pro, Max and Team plans ("this
+integration must never bill a claude.ai subscription") and takes only Enterprise plans, API keys
+and setup tokens. Zed, an open-source editor, doesn't pass it. That matches Anthropic's wording:
+an end user's own plan in the unmodified binary is fine, a commercial product offering plan login
+needs Anthropic's approval. pockagent, MIT and free, sits with Zed, T3 Code and Happy.
 
 ## Where we stand
 
