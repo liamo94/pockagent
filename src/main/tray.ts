@@ -126,7 +126,8 @@ export class TrayIcon {
       { type: 'separator' },
     ]
 
-    const active = chats.filter((c) => this.statuses[c.id])
+    // A reply you just watched finish isn't active: its dot is only there for a few seconds.
+    const active = chats.filter((c) => this.statuses[c.id] && this.statuses[c.id]!.type !== 'done')
     if (active.length > 0) {
       items.push({ label: 'Active', enabled: false })
       for (const chat of active) {

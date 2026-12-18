@@ -14,6 +14,8 @@ export type ChatStatus =
   | { type: 'compacting'; since?: number }
   /** A reply finished while you weren't looking. */
   | { type: 'unread' }
+  /** A reply finished while you watched: shown for a few seconds, so you notice it's done. */
+  | { type: 'done' }
   /** A reply failed while you weren't looking. */
   | { type: 'error' }
 
@@ -24,6 +26,9 @@ export interface RetryNote {
   at: number
   attempt: number
 }
+
+/** How long a reply you watched finish shows its green dot (Liam: "briefly appear for n seconds"). */
+export const DONE_MS = 4000
 
 /** Whether something is running in the chat, so sending, editing and Compact wait. */
 export const isBusy = (
@@ -40,6 +45,7 @@ export const STATUS_LABELS: Record<ChatStatus['type'], string> = {
   replying: 'Replying…',
   compacting: 'Summarising…',
   unread: 'New reply',
+  done: 'Finished',
   error: 'Failed',
 }
 

@@ -3528,6 +3528,10 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
   - **A finished reply is green** (Liam: "it needs to get my attention that it's done"): a green
     dot in the sidebar and ⌘K with a ring that grows and fades every 2 s until you open the chat,
     still with Reduce Motion. The theme's red read as an alert, not "done", and was easy to miss.
+  - **A reply you watched finish** shows the same green dot for 4 s, then it fades (Liam: "maybe
+    briefly appear for n seconds"); before, the spinner just went. It's a `done` status the
+    tracker clears itself (`DONE_MS`), so it never reaches the menu bar or its Active list. A
+    reply you stopped, or one that failed in front of you, shows nothing: the chat says so.
   - Running chats show a spinner in the sidebar and ⌘K. The small window has no sidebar, so its header
     shows "2 running" for replies in other chats, with a menu to jump to them.
   - You get a notification when a reply finishes while the window is hidden. Notifications are on by default.

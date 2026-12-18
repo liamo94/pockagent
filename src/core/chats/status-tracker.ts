@@ -1,4 +1,4 @@
-import { isBusy, type ChatStatus } from '@shared/chat-status'
+import { DONE_MS, isBusy, type ChatStatus } from '@shared/chat-status'
 
 /**
  * Each chat's status (shared/chat-status.ts): replying, compacting, an unread reply or a failed
@@ -42,18 +42,29 @@ export class StatusTracker {
     this.markSeen()
   }
 
-  /** Call when the window appears. */
+  /** Call when the window appears. A done chat keeps its dot until its few seconds are up. */
   markSeen(): void {
     const id = this.viewing
-    if (id && this.isWindowVisible() && !isBusy(this.get(id))) this.set(id, null)
+    const status = this.get(id ?? '')
+    if (id && this.isWindowVisible() && !isBusy(status) && status?.type !== 'done') this.set(id, null)
   }
 
   isSeen(chatId: string): boolean {
     return this.viewing === chatId && this.isWindowVisible()
   }
 
-  /** A reply ended. Returns true when you weren't looking, so you should be told. */
+  /**
+   * A reply ended. Returns true when you weren't looking, so you should be told. One you watched
+   * finish shows done for a few seconds; a stopped one, or a failure you can see, shows nothing.
+   */
   finished(chatId: string, outcome: 'complete' | 'stopped' | 'error'): boolean {
+    if (this.isSeen(chatId) && outcome === 'complete') {
+      this.set(chatId, { type: 'done' })
+      setTimeout(() => {
+        if (this.get(chatId)?.type === 'done') this.set(chatId, null)
+      }, DONE_MS)
+      return false
+    }
     if (this.isSeen(chatId) || outcome === 'stopped') {
       this.set(chatId, null)
       return false

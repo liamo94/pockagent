@@ -725,14 +725,15 @@ describe('ChatService', () => {
     expect((await store.getChat(chat.id))!.reasoning).toBe('high')
   })
 
-  it('clears unread when you are looking at the chat', async () => {
+  it('shows done, not unread, when you are looking at the chat', async () => {
     const { store, service, unseen } = setup(new MockLanguageModelV4({ doStream: streamOf(['ok']) }), { visible: true })
     const chat = await store.createChat(model)
     service.setViewing(chat.id)
     await service.send(chat.id, 'hi', [])
     await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
     expect((await lastMessage(store, chat.id)).status).toBe('complete')
-    expect(service.getStatuses()).toEqual({})
+    // Its green dot shows for a few seconds (status-tracker.test.ts has the clearing).
+    expect(service.getStatuses()).toEqual({ [chat.id]: { type: 'done' } })
     expect(unseen).not.toHaveBeenCalled()
   })
 

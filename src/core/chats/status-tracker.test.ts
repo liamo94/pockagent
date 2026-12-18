@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { DONE_MS } from '@shared/chat-status'
 import { StatusTracker } from './status-tracker'
 
 describe('StatusTracker', () => {
@@ -19,5 +20,48 @@ describe('StatusTracker', () => {
     now = 300
     tracker.set('a', { type: 'replying' })
     expect(tracker.get('a')).toEqual({ type: 'replying', since: 300 })
+  })
+
+  it('shows done for a few seconds when you watched a reply finish', () => {
+    vi.useFakeTimers()
+    const tracker = new StatusTracker(
+      () => true,
+      () => {},
+    )
+    tracker.setViewing('a')
+    expect(tracker.finished('a', 'complete')).toBe(false)
+    expect(tracker.get('a')).toEqual({ type: 'done' })
+    // Looking again doesn't cut it short.
+    tracker.markSeen()
+    expect(tracker.get('a')).toEqual({ type: 'done' })
+    vi.advanceTimersByTime(DONE_MS)
+    expect(tracker.get('a')).toBeNull()
+    vi.useRealTimers()
+  })
+
+  it('leaves a newer status alone when done runs out', () => {
+    vi.useFakeTimers()
+    const tracker = new StatusTracker(
+      () => true,
+      () => {},
+    )
+    tracker.setViewing('a')
+    tracker.finished('a', 'complete')
+    tracker.set('a', { type: 'replying' })
+    vi.advanceTimersByTime(DONE_MS)
+    expect(tracker.get('a')).toMatchObject({ type: 'replying' })
+    vi.useRealTimers()
+  })
+
+  it('shows nothing for a reply you stopped or watched fail', () => {
+    const tracker = new StatusTracker(
+      () => true,
+      () => {},
+    )
+    tracker.setViewing('a')
+    tracker.finished('a', 'stopped')
+    expect(tracker.get('a')).toBeNull()
+    tracker.finished('a', 'error')
+    expect(tracker.get('a')).toBeNull()
   })
 })

@@ -738,6 +738,19 @@ html [data-sonner-toast][data-styled='true'] :is([data-button], [data-cancel]):f
     opacity: 0.3;
   }
 }
+/* A reply you watched finish: the dot stays most of its few seconds, then fades (its duration is set inline). */
+@keyframes done-fade {
+  0%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.done-fade {
+  animation: done-fade linear forwards;
+}
 
 /* Mermaid diagrams (Markdown.tsx, DiagramView.tsx). Mermaid sizes them to fit; enlarged, they're drawn at the zoom. */
 .diagram-zoom svg {
