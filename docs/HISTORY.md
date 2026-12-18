@@ -1051,4 +1051,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **Compaction review:** a reply's tools can no longer overflow the model mid-reply (it compacts
   between steps), Retry after a failed reply's tools compacts first, leaving out old messages never
   drops the reply being continued or sends a tool result alone, and a Claude Code session that's
-  too long starts afresh from the compacted chat. #PR
+  too long starts afresh from the compacted chat. #348
