@@ -442,9 +442,13 @@ export const listenForCommands = (): (() => void) =>
       })
   })
 
+/** The small toaster in the top-right corner that says the text size (App.tsx). */
+export const TEXT_SIZE_TOASTER = 'text-size'
+
 /**
  * ⌘+, ⌘− and ⌘0 (12.18): a step up or down through the text sizes, or back to 100%, saying the
- * size it's at. At either end it says so rather than doing nothing.
+ * size it's at in a small pill in the corner, gone after a moment (Liam, 18 December). At either
+ * end it says so rather than doing nothing.
  */
 function stepTextSize(direction: 1 | -1 | 0): void {
   const current = useStore.getState().settings?.textSize ?? 100
@@ -452,9 +456,10 @@ function stepTextSize(direction: 1 | -1 | 0): void {
   if (next === null) {
     toast(direction > 0 ? `Text size ${current}% is the largest.` : `Text size ${current}% is the smallest.`, {
       id: 'text-size',
+      toasterId: TEXT_SIZE_TOASTER,
     })
     return
   }
   reportErrors(api.settings.update({ textSize: next }))
-  toast(`Text size ${next}%`, { id: 'text-size' })
+  toast(`Text size ${next}%`, { id: 'text-size', toasterId: TEXT_SIZE_TOASTER })
 }

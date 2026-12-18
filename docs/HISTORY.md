@@ -1061,3 +1061,5 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **Pin only when it helps** (Liam): the pin button, ⌥⌘P and ⌘K's Pin window show only when
   clicking away would send the window behind or hide it, or while it's pinned. Under Stay on top,
   the default, pinning did nothing. #353
+- **Quieter text size toast** (Liam): ⌘+, ⌘− and ⌘0 say the size in a small pill in the top-right
+  corner, under the header, for 1.2 seconds, not the big pill over the composer for six. #354
