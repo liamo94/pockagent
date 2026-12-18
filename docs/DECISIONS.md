@@ -560,9 +560,11 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
   - If no summary can be written, that request leaves out the oldest messages instead, with a
     toast. Nothing is saved, so the next request tries to summarise again. It never leaves out
     your latest message or what follows it (a reply being continued, the reply's steps so far).
-  - Claude Code carrying on its session isn't compacted first: it's sent only your message and
-    makes its own room. If it says its session is too long, the chat is compacted and a new
-    session starts from it.
+  - Claude Code or Codex carrying on its session isn't compacted first, and the bar doesn't warn:
+    it's sent only your message and makes its own room. If it says its session is too long, the
+    chat is compacted and a new session starts from it.
+  - Leaving messages out partway through a reply says so in one toast, however many steps it
+    takes.
   - Stop works while it summarises. It leaves no summary, and a stopped reply with Regenerate, as
     Stop does anywhere else.
   - While it summarises, the last reply hides Regenerate, Continue and Retry, as it does while a

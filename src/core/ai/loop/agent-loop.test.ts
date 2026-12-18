@@ -505,7 +505,10 @@ describe('runAgent', () => {
     const makeRoom = vi.fn(async (context: ModelContext, counted: CountedInput | null) =>
       counted === null
         ? null
-        : { instructions: 'Summary.', messages: [{ role: 'user' as const, content: 'Short.' }, ...context.messages.slice(1)] },
+        : {
+            instructions: 'Summary.',
+            messages: [{ role: 'user' as const, content: 'Short.' }, ...context.messages.slice(1)],
+          },
     )
     const { result } = run(model, [addTool], { makeRoom })
     await result

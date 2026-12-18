@@ -64,8 +64,7 @@ export function dropOldest(
   const room = roomToSend(limits) * COMPACT_AT
   const estimate = estimateTokens(context)
   const scale = tokens && estimate > 0 ? Math.max(1, tokens / estimate) : 1
-  const size = (from: number): number =>
-    estimateTokens({ ...context, messages: context.messages.slice(from) }) * scale
+  const size = (from: number): number => estimateTokens({ ...context, messages: context.messages.slice(from) }) * scale
   let from = 0
   while (from < keep && size(from) > room) {
     from++

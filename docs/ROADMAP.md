@@ -130,6 +130,17 @@ shows with hundreds of chats, so it waits for a history that big.
   can be measured against the same numbers. Playwright keeps the page "visible" while the window
   is hidden, so anything about the hidden window needs plain CDP instead.
 
+## Compaction review (18 December 2026)
+
+Liam asked for a review of compaction; its fixes are #348. One gap stays.
+
+- **A reply whose own steps outgrow the model.** Between steps, compaction summarises what's
+  older than your message, and failing that leaves it out. A reply whose own tool results fill
+  the window (a dozen long pages fetched in one go) has nothing older left to give, so its next
+  step is refused. Claude Code clears old tool results inside a task; here a long result from an
+  early step could shrink to its first lines and a note that it was cut, once later steps have
+  read it.
+
 ## Ongoing: accessibility
 
 Check these with every phase, not at the end.

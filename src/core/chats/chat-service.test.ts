@@ -169,7 +169,14 @@ function setup(
       },
       { providerId: 'anthropic', modelId: 'claude-haiku', name: 'Haiku' },
       ...(options.claudeCode
-        ? [{ providerId: 'claude-code', modelId: 'sonnet', name: 'Sonnet', limits: { context: 1000 + NO_TOOLS, output: 200 } }]
+        ? [
+            {
+              providerId: 'claude-code',
+              modelId: 'sonnet',
+              name: 'Sonnet',
+              limits: { context: 1000 + NO_TOOLS, output: 200 },
+            },
+          ]
         : []),
     ],
     // The pickers list them all here.
@@ -2983,6 +2990,50 @@ describe('ChatService', () => {
       expect(messages.at(-1)).toMatchObject({ status: 'complete', parts: [{ type: 'tool' }, { type: 'text' }] })
     })
 
+    it('leaves out older messages between steps when it can’t summarise, saying so once', async () => {
+      const outputs = ['z'.repeat(800), 'z'.repeat(1400)]
+      const fetchLong = defineTool({
+        name: 'fetch_long',
+        description: 'Fetches a long page.',
+        inputSchema: z.object({}),
+        needsApproval: false,
+        execute: async () => outputs.shift()!,
+      })
+      const tools = new ToolRegistry()
+      tools.register(fetchLong)
+      const callsIt = (id: string) => async () => ({
+        stream: new ReadableStream<LanguageModelV4StreamPart>({
+          start(controller) {
+            controller.enqueue({ type: 'tool-call', toolCallId: id, toolName: 'fetch_long', input: '{}' })
+            controller.enqueue({ type: 'finish', usage, finishReason: { unified: 'tool-calls', raw: 'tool_use' } })
+            controller.close()
+          },
+        }),
+      })
+      const replies = [streamOf(['ok']), streamOf(['ok']), callsIt('call-1'), callsIt('call-2'), streamOf(['done'])]
+      const chatModel = new MockLanguageModelV4({ doStream: (options) => replies.shift()!(options) })
+      const { store, service, events, titler } = setup(chatModel, { tools })
+      const chat = await store.createChat(model)
+      await exchange(service, chat.id, 'x'.repeat(1200))
+      await exchange(service, chat.id, 'w'.repeat(1200))
+      titler.doGenerate = async () => {
+        throw new Error('The small model is down.')
+      }
+      events.length = 0
+      await exchange(service, chat.id, 'Read the pages')
+
+      // Each tool's result left out an older exchange, your message and the reply's steps stayed.
+      const second = JSON.stringify(chatModel.doStreamCalls[3]!.prompt)
+      expect(second).not.toContain('xxxx')
+      expect(second).toContain('wwww')
+      const third = chatModel.doStreamCalls[4]!.prompt
+      expect(JSON.stringify(third)).not.toContain('wwww')
+      expect(third.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'tool', 'assistant', 'tool'])
+      const toasts = events.filter((e) => e.type === 'toast' && e.message.includes('oldest messages were left out'))
+      expect(toasts).toHaveLength(1)
+      expect(await lastMessage(store, chat.id)).toMatchObject({ status: 'complete' })
+    })
+
     it('compacts before a Retry that picks up after a failed reply’s tools', async () => {
       const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Found it.']) })
       const { store, service } = setup(chatModel)
@@ -3057,6 +3108,8 @@ describe('ChatService', () => {
       await exchange(service, chat.id, 'y'.repeat(400))
       expect((await store.listMessages(chat.id)).map((m) => m.role)).not.toContain('summary')
       expect(sessions).toEqual([null, 'session-1'])
+      // Nor does the bar above the composer warn that it will be.
+      expect(await service.contextSize(chat.id)).toMatchObject({ level: 'ok' })
 
       // Its session is too long: the chat is compacted and a new session starts from it.
       refuse = true
@@ -3064,7 +3117,15 @@ describe('ChatService', () => {
       expect(sessions).toEqual([null, 'session-1', 'session-1', null])
       expect(JSON.stringify(contents.at(-1))).not.toContain('xxxx')
       const messages = await store.listMessages(chat.id)
-      expect(messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user', 'assistant', 'summary', 'user', 'assistant'])
+      expect(messages.map((m) => m.role)).toEqual([
+        'user',
+        'assistant',
+        'user',
+        'assistant',
+        'summary',
+        'user',
+        'assistant',
+      ])
       expect(messages.at(-1)).toMatchObject({ status: 'complete', error: null })
       expect((await store.getChat(chat.id))!.harnessSession).toMatchObject({ id: 'session-2' })
     })

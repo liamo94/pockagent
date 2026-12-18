@@ -29,6 +29,10 @@ _Idea_ line says what it is.
 - **CLAUDE.md files further down** (Ongoing). A chat in a project's subfolder could get that
   folder's CLAUDE.md too, as Claude Code does.
 - **A project's notes in the pin strip** (Ongoing), beside the chat's own pins.
+- **Compacting between a reply's steps** (shipped, compaction review). A reply whose tools' results
+  fill the model partway through summarises the chat's older messages before its next step.
+- **A reply whose own steps outgrow the model** (ROADMAP, Compaction review): trim its earlier tool
+  results once later steps have read them, as Claude Code does within a task.
 - **Remember a project you deleted** (Ongoing, from Review 3 of Phase 8). A folder Claude Code or
   Codex works in becomes a project again the next time you link it, even after you deleted it.
   _Idea: a project changes the system prompt of every chat inside its folder, so one you didn't

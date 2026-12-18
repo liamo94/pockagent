@@ -65,13 +65,20 @@ goes as it is and the provider says so. It measures each part by the estimate, s
 size the request was measured at, since that can start from the provider's count and the
 estimate runs low for code.
 
-### Claude Code's own session
+### A harness's own session
 
-Claude Code working in a folder keeps its own session, and carrying it on is sent only your new
-message (see [harnesses](harnesses.md)). It makes its own room in that session, so pockagent
-doesn't compact before such a reply: a summary there would cost a call and change nothing it's
-sent. If Claude Code says its session is too long, the chat is compacted and the retry starts a
-new session, which reads the chat (summary and all) rather than the session that was too long.
+Claude Code or Codex working in a folder keeps its own session, and carrying it on is sent only
+your new message (see [harnesses](harnesses.md)). It makes its own room in that session, so
+pockagent doesn't compact before such a reply: a summary there would cost a call and change
+nothing it's sent. The bar above the composer doesn't warn then either. If the harness says its
+session is too long, the chat is compacted and the retry starts a new session, which reads the
+chat (summary and all) rather than the session that was too long.
+
+### What's left
+
+A reply whose own tool results fill the window has nothing older left to summarise or leave out,
+so its next step is refused. Claude Code clears old tool results within a task; that's on
+ROADMAP (Compaction review).
 
 ## Trade-offs
 
