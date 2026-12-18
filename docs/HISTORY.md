@@ -1048,3 +1048,7 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **ElevenLabs as you speak:** with ElevenLabs as the transcriber, the words come into the composer
   while you talk, through its realtime Scribe (`scribe_v2_realtime`), settling at each pause.
   Attached audio still goes to batch Scribe. #347
+- **Compaction review:** a reply's tools can no longer overflow the model mid-reply (it compacts
+  between steps), Retry after a failed reply's tools compacts first, leaving out old messages never
+  drops the reply being continued or sends a tool result alone, and a Claude Code session that's
+  too long starts afresh from the compacted chat. #348

@@ -8,6 +8,20 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-18: an agent's context grows inside one reply (compaction review)
+
+- **The window fills between steps, not just between messages.** Every step of the agent loop is
+  a fresh request carrying the whole conversation plus each tool result so far, so one reply can
+  double its request's size without you typing a word. A check before the reply isn't enough;
+  agents check before each model call, which is why Claude Code compacts mid-task.
+- **The provider's count goes stale the moment you add to it.** The best size is the last call's
+  input as counted, plus an estimate of only what's been added since: the estimate's error then
+  covers a few tool results, not the whole chat.
+- **A tool result can't go alone.** Providers refuse a `tool` message without the assistant's call
+  before it, so trimming a conversation has to cut at one of your messages, never mid-exchange.
+
+See [compaction](concepts/compaction.md) and [the agent loop](concepts/agent-loop.md#running-out-of-room-between-steps).
+
 ## 2026-12-17: when a streaming recogniser settles its words (ElevenLabs live)
 
 - **Something has to say "that's final".** A streaming recogniser keeps revising the newest words,

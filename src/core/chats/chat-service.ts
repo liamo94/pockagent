@@ -581,7 +581,9 @@ export class ChatService {
   async contextSize(chatId: string): Promise<ContextSize | null> {
     const next = await this.nextRequest(chatId)
     if (!next?.limits) return null
-    const size = measureContext((await this.sizeOf(next)).tokens, next.limits)
+    const measured = measureContext((await this.sizeOf(next)).tokens, next.limits)
+    // A harness carrying on its session makes its own room (compaction.md): no bar warns of it.
+    const size = this.runner.carriesOnNext(next.chat, next.messages) ? { ...measured, level: 'ok' as const } : measured
     const pins = await this.deps.store.listPins(chatId)
     if (pins.length === 0) return size
     const instructions = estimateTextTokens(next.context.instructions ?? '')

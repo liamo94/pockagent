@@ -49,15 +49,43 @@ export function planCompaction(messages: Message[]): CompactionPlan | null {
 
 /**
  * The fallback when no summary can be written: leave out the oldest messages until the rest fits.
- * The context always keeps your latest message, and starts with one of yours, so a tool result is
- * never sent without the call it answers.
+ * `keep` is where your latest message is in `context.messages`: it and everything after (a reply
+ * being continued, or this reply's steps so far) always stay. What's sent starts with one of yours,
+ * so a tool result is never sent without the call it answers.
+ *
+ * `tokens` is the context's size as it was measured, which can start from the provider's count:
+ * the estimate runs low for code, so each part's estimate is scaled up by as much.
  */
-export function dropOldest(context: ModelContext, limits: ModelLimits): { context: ModelContext; dropped: number } {
+export function dropOldest(
+  context: ModelContext,
+  limits: ModelLimits,
+  { keep, tokens }: { keep: number; tokens?: number },
+): { context: ModelContext; dropped: number } {
   const room = roomToSend(limits) * COMPACT_AT
-  const messages = [...context.messages]
-  while (messages.length > 1 && estimateTokens({ ...context, messages }) > room) {
-    messages.shift()
-    while (messages.length > 1 && messages[0]!.role !== 'user') messages.shift()
+  const estimate = estimateTokens(context)
+  const scale = tokens && estimate > 0 ? Math.max(1, tokens / estimate) : 1
+  const size = (from: number): number => estimateTokens({ ...context, messages: context.messages.slice(from) }) * scale
+  let from = 0
+  while (from < keep && size(from) > room) {
+    from++
+    while (from < keep && context.messages[from]!.role !== 'user') from++
   }
-  return { context: { ...context, messages }, dropped: context.messages.length - messages.length }
+  return { context: { ...context, messages: context.messages.slice(from) }, dropped: from }
+}
+
+/**
+ * The size of a conversation partway through a reply, before its next step: the last model call's
+ * input as the provider counted it, plus an estimate of what's been added since (that call's reply,
+ * its tools' results, your messages between steps). An estimate throughout when there's no count.
+ */
+export function sizeBetweenSteps(context: ModelContext, counted: CountedInput | null): number {
+  if (!counted) return estimateTokens(context)
+  const added = context.messages.slice(counted.through)
+  return counted.tokens + (added.length > 0 ? estimateTokens({ instructions: undefined, messages: added }) : 0)
+}
+
+/** A model call's input as the provider counted it, and how many of the conversation's messages it was sent. */
+export interface CountedInput {
+  tokens: number
+  through: number
 }

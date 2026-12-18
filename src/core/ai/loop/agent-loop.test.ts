@@ -3,6 +3,8 @@ import { APICallError, jsonSchema } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
 import { z } from 'zod'
+import type { ModelContext } from '../context/build-context'
+import type { CountedInput } from '../context/compaction'
 import type { Approver } from '../tools/approval'
 import { defineTool, type Tool } from '../tools/tool'
 import type { ReasoningLevel, TokenUsage } from '@shared/types'
@@ -490,6 +492,56 @@ describe('runAgent', () => {
       content: [{ type: 'text', text: 'Use the docs site instead.' }],
     })
     expect(events).toContainEqual({ type: 'steer', text: 'Use the docs site instead.' })
+  })
+
+  it('makes room before each later step, from the last call’s count, and goes on with what it gets', async () => {
+    const model = new MockLanguageModelV4({
+      doStream: [
+        reply([callTool('add', { a: 1, b: 1 })], 'tool-calls'),
+        reply([callTool('add', { a: 2, b: 2 }, 'call-2')], 'tool-calls'),
+        reply(say('Done.')),
+      ],
+    })
+    const makeRoom = vi.fn(async (context: ModelContext, counted: CountedInput | null) =>
+      counted === null
+        ? null
+        : {
+            instructions: 'Summary.',
+            messages: [{ role: 'user' as const, content: 'Short.' }, ...context.messages.slice(1)],
+          },
+    )
+    const { result } = run(model, [addTool], { makeRoom })
+    await result
+
+    // Not before the first step. Before the second: the first call's count (10) and what it was sent.
+    expect(makeRoom).toHaveBeenCalledTimes(2)
+    expect(makeRoom.mock.calls[0]![1]).toEqual({ tokens: 10, through: 1 })
+    expect(model.doStreamCalls[1]!.prompt[0]).toEqual({ role: 'system', content: 'Summary.' })
+    expect(model.doStreamCalls[1]!.prompt[1]).toMatchObject({ role: 'user', content: [{ text: 'Short.' }] })
+    // The reply's own steps stay.
+    expect(model.doStreamCalls[1]!.prompt.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'tool'])
+    expect(model.doStreamCalls[2]!.prompt.map((m) => m.role)).toEqual([
+      'system',
+      'user',
+      'assistant',
+      'tool',
+      'assistant',
+      'tool',
+    ])
+  })
+
+  it('stops when you stop it while it makes room', async () => {
+    const model = new MockLanguageModelV4({
+      doStream: [reply([callTool('add', { a: 1, b: 1 })], 'tool-calls'), reply(say('Never.'))],
+    })
+    const controller = new AbortController()
+    const makeRoom = async () => {
+      controller.abort()
+      return null
+    }
+    const { result } = run(model, [addTool], { makeRoom, signal: controller.signal })
+    expect(await result).toMatchObject({ finishReason: null })
+    expect(model.doStreamCalls).toHaveLength(1)
   })
 
   it('asks before going past its step limit, and stops there with what it has when told to (9.5)', async () => {

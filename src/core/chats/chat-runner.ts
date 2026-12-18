@@ -17,6 +17,7 @@ import { pdfPageLimit, pdfsAsFiles, sentPdfs } from '@shared/pdf'
 import { projectOf } from '@shared/projects'
 import { isSearched, passagesPerMessage, searchOver } from '@shared/retrieval'
 import { levelToSend } from '@shared/reasoning'
+import type { ModelMessage } from 'ai'
 import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import type {
@@ -28,6 +29,7 @@ import type {
   Message,
   MessagePart,
   ModelInfo,
+  ModelLimits,
   ModelPrice,
   ModelRef,
   ReasoningLevel,
@@ -56,7 +58,13 @@ import {
 import { folderOutline } from '../ai/context/folder'
 import { askForFormat, checked } from '../ai/loop/structured'
 import { chatSize, type ChatSize } from '../ai/context/chat-size'
-import { dropOldest, planCompaction, shouldCompact } from '../ai/context/compaction'
+import {
+  dropOldest,
+  planCompaction,
+  shouldCompact,
+  sizeBetweenSteps,
+  type CountedInput,
+} from '../ai/context/compaction'
 import { classifyError, describeError, errorAction, type ErrorKind } from '../ai/errors'
 import { runAgent, type AgentEvent } from '../ai/loop/agent-loop'
 import { PROMPTS } from '../ai/prompts'
@@ -232,6 +240,12 @@ interface Ended {
   question: string
 }
 
+/** The reply before your message (the one `parentId` names, or the latest): the one a new reply follows. */
+function previousReply(branch: Message[], parentId: string | null | undefined): Message | undefined {
+  const at = parentId ? branch.findIndex((m) => m.id === parentId) : branch.length - 1
+  return branch.slice(0, Math.max(0, at)).findLast((m) => m.role === 'assistant')
+}
+
 /**
  * A reply's usage and its Continue's, added up. The Continue's call was sent the reply's first
  * part, which the chat's size would then count again (core/ai/context/chat-size.ts), so the total
@@ -389,7 +403,7 @@ export class ChatRunner {
     run.model = model
     const replying = alongside
       ? this.sideBySide(chatId, run, alongside)
-      : this.reply(chatId, run, { continuing, ...(resuming && { resuming, mayCompact: false }) })
+      : this.reply(chatId, run, { continuing, ...(resuming && { resuming }) })
     void replying
       .catch(async (error) => {
         // Something failed outside the model call (e.g. the database). Say so, and don't leave the chat stuck.
@@ -507,7 +521,13 @@ export class ChatRunner {
     // The shape your latest message asks its reply to fit, if any. Continuing keeps the reply's own.
     const format = continuing ? continuing.format : (branch.findLast((m) => m.role === 'user')?.format ?? null)
     const model = chat.model
-    const context = await this.fitContext(chat, model, run, continuing, mayCompact)
+    // A harness carrying on its session is sent only your new message (9.12): it has the rest, and
+    // makes its own room. Only a new session reads the chat, which may need compacting first.
+    const working = this.worksIn(chat, model)
+    const carriesOn = working && this.followsSession(chat, previousReply(branch, parentId), !!(continuing || resuming))
+    const context = carriesOn
+      ? await this.contextFor(chat, run, continuing)
+      : await this.fitContext(chat, model, run, continuing, mayCompact)
     if (!context) {
       // Stopped while the older messages were being summarised. Saved as a stopped reply, as Stop
       // anywhere else is, so Regenerate is there. A cut-off reply being continued stays as it was.
@@ -649,7 +669,6 @@ export class ChatRunner {
       })
 
     // Claude Code working in the folder (9.12) gets the folder's .mcp.json servers too: asked first.
-    const working = this.worksIn(chat, model)
     if (working) {
       const pending = this.deps.folderServers?.(chat)
       if (pending) await askFolderServers(pending)
@@ -755,8 +774,40 @@ export class ChatRunner {
     // A harness's plain chat with its own search and page reading (12.22), asking per site on the card.
     const plainWeb = working ? null : this.harnessWeb(chat, model)
     const web: HarnessWeb | null = plainWeb && { ...plainWeb, approve: this.harnessApprover(chat, live, onEvent, '') }
+    // Tools' results can fill the model's room partway through the reply: before each later step
+    // (makeRoom, in the agent loop), the chat's older messages are summarised then, or the oldest
+    // left out. `chatPart` is what the
+    // loop's conversation starts with from the chat; the rest is this reply's own steps.
+    let chatPart = context
+    let summarise = mayCompact
+    // One toast a reply for leaving messages out, though later steps may leave out more.
+    let dropped = false
+    const limits = (await this.infoOf(model))?.limits
+    const counts = this.deps.providers.counting(model.providerId).chatSize
+    const makeRoom =
+      limits &&
+      (async (now: ModelContext, counted: CountedInput | null): Promise<ModelContext | null> => {
+        const tokens = counts ? sizeBetweenSteps(now, counted) : estimateTokens(now)
+        if (!shouldCompact(tokens, limits)) return null
+        const steps = now.messages.slice(chatPart.messages.length)
+        const made = await this.fitRequest(chat, run, continuing, {
+          context: chatPart,
+          steps,
+          tokens,
+          limits,
+          summarise,
+          quiet: dropped,
+        })
+        // Once is enough: what's older than your message is summarised by then, or can't be.
+        summarise = false
+        if (!made) return null
+        dropped ||= made.dropped > 0
+        chatPart = made.context
+        return { instructions: shaped(chatPart).instructions, messages: [...chatPart.messages, ...steps] }
+      })
     const how = {
       ...(work && { work }),
+      ...(makeRoom && { makeRoom }),
       ...(web && { web }),
       // A background task gets more steps before it asks (9.14).
       ...(saved.task && { maxSteps: TASK_STEPS }),
@@ -783,8 +834,17 @@ export class ChatRunner {
       parts.parts.length === partsBefore
     ) {
       const smaller = await this.compacted(chat, run, continuing).catch(() => null)
-      if (smaller) {
-        sent = shaped(smaller)
+      // The harness's own session was what was too long: a new one starts from the chat, which it
+      // reads whole, so that's made to fit as any request is.
+      const stale = !!work?.sessionId
+      if (work && stale) {
+        work.sessionId = null
+        delete work.spentBefore
+      }
+      const retry = stale ? await this.fitContext(chat, model, run, continuing, false) : smaller
+      if (retry && !signal.aborted) {
+        chatPart = retry
+        sent = shaped(retry)
         attempt = await this.attempt(chatId, how, label, sent, run, onEvent)
       }
     }
@@ -878,9 +938,12 @@ export class ChatRunner {
       work,
       web,
       maxSteps,
+      makeRoom,
     }: {
       model: ModelRef
       tools: Tool[]
+      /** Makes room between steps when tools' results nearly fill the model (compaction). */
+      makeRoom?: (context: ModelContext, counted: CountedInput | null) => Promise<ModelContext | null>
       /** Steps before it asks whether to go on: a background task's 50 (9.14). */
       maxSteps?: number
       /** Claude Code working in the chat's folder (9.12). */
@@ -921,6 +984,7 @@ export class ChatRunner {
           ...(search?.searchQueries ? { searchQueries: search.searchQueries } : {}),
           ...(search?.searchesCharged ? { searchesCharged: search.searchesCharged } : {}),
           ...(askToKeepGoing ? { askToKeepGoing } : {}),
+          ...(makeRoom ? { makeRoom } : {}),
           ...(maxSteps ? { maxSteps } : {}),
           ...(takeSteers ? { takeSteers } : {}),
           ...(askSignIn ? { signIn: askSignIn } : {}),
@@ -941,6 +1005,30 @@ export class ChatRunner {
   /** Whether Claude Code works in `chat`'s folder with its tools on (9.12), for `model`. */
   worksIn(chat: Pick<Chat, 'worksInFolder' | 'folder'>, model: ModelRef): boolean {
     return chat.worksInFolder && !!chat.folder && HARNESSES.includes(providerKind(model.providerId))
+  }
+
+  /**
+   * Whether a reply after `previous` is the harness's next in its session, on its model's provider,
+   * so it carries the session on (9.12), as long as it's in the same folder (workFor). Not `fresh`.
+   */
+  private followsSession(chat: Chat, previous: Message | undefined, fresh: boolean): boolean {
+    const saved = chat.harnessSession
+    return !fresh && !!saved && saved.provider === chat.model.providerId && saved.through === previous?.id
+  }
+
+  /**
+   * Whether the next message you send carries on the harness's session: then it's sent only that
+   * message, so the chat's size here isn't what the model reads.
+   */
+  carriesOnNext(chat: Chat, messages: Message[]): boolean {
+    return (
+      this.worksIn(chat, chat.model) &&
+      this.followsSession(
+        chat,
+        messages.findLast((m) => m.role === 'assistant'),
+        false,
+      )
+    )
   }
 
   /**
@@ -965,12 +1053,10 @@ export class ChatRunner {
     // failing, say) it still works, without Undo.
     const snapshots = this.deps.snapshots
     const snapshot = snapshots ? await snapshots.take(folder, live.messageId).catch(() => null) : null
-    const at = parentId ? branch.findIndex((m) => m.id === parentId) : branch.length - 1
-    const before = branch.slice(0, Math.max(0, at)).findLast((m) => m.role === 'assistant')
     const saved = chat.harnessSession
     const provider = chat.model.providerId
     const carriesOn =
-      !fresh && !!saved && saved.folder === folder && saved.provider === provider && saved.through === before?.id
+      !!saved && saved.folder === folder && this.followsSession(chat, previousReply(branch, parentId), fresh)
     // Starting a new session from the chat, it reads its own replies saying it made those changes:
     // the note goes then too.
     const undone = saved?.folder === folder ? (saved.undone ?? []) : []
@@ -1283,18 +1369,20 @@ export class ChatRunner {
    * What the model is sent for this run: the saved chat, plus a request to go on when continuing,
    * and a request to keep it short for a quick answer.
    */
-  private async contextFor(chat: Chat, run: Run, continuing?: Message): Promise<ModelContext> {
+  private async contextFor(chat: Chat, run: Run, continuing?: Message): Promise<BuiltContext> {
     let messages = await this.deps.store.listMessages(chat.id)
     const scans = await this.readOldScans(chat, messages)
     const documents = await this.readOldDocuments(messages)
     if (scans || documents) messages = await this.deps.store.listMessages(chat.id)
     const context = await this.contextOf(chat, messages)
     // The model sees its cut-off reply, then a request to go on that you never see.
-    if (continuing)
+    if (continuing) {
       context.messages.push({
         role: 'user',
         content: continuing.finishReason === 'slept' ? PROMPTS.carryOn : PROMPTS.continue,
       })
+      context.messageIds.push(continuing.id)
+    }
     // Last, so the rest of the system prompt is the same as the chat's later requests.
     if (run.quick) context.instructions = [context.instructions, PROMPTS.quickAnswer].filter(Boolean).join('\n\n')
     return context
@@ -1568,9 +1656,8 @@ export class ChatRunner {
   }
 
   /**
-   * The context, made to fit the model when it nearly doesn't: first by summarising the older
-   * messages, then, if that fails or isn't enough, by leaving out the oldest. Null if you stopped
-   * the run while it was summarising.
+   * The context, made to fit the model when it nearly doesn't (fitRequest). Null if you stopped the
+   * run while it was summarising.
    */
   private async fitContext(
     chat: Chat,
@@ -1578,23 +1665,59 @@ export class ChatRunner {
     run: Run,
     continuing: Message | undefined,
     mayCompact: boolean,
-  ): Promise<ModelContext | null> {
-    let context = await this.contextFor(chat, run, continuing)
-    const info = (await this.deps.providers.models()).find((m) => sameModel(m, model))
-    const limits = info?.limits
-    if (!limits || !shouldCompact(await this.tokensIn(chat, model, context), limits)) return context
+  ): Promise<BuiltContext | null> {
+    const context = await this.contextFor(chat, run, continuing)
+    const limits = (await this.infoOf(model))?.limits
+    if (!limits) return context
+    const tokens = await this.tokensIn(chat, model, context)
+    if (!shouldCompact(tokens, limits)) return context
+    const made = await this.fitRequest(chat, run, continuing, { context, tokens, limits, summarise: mayCompact })
+    return made && made.context
+  }
 
+  /**
+   * Makes room in a request `tokens` long, which nearly doesn't fit `limits`: first by summarising
+   * the chat's older messages, then, if that fails or isn't enough, by leaving out the oldest.
+   * `context` is the chat's part of the request; `steps`, this reply's own so far, go after it and
+   * always stay. The chat's part as it is now, with how many of its messages were left out, or null
+   * if you stopped the run while it summarised. A toast says when some were, unless `quiet`.
+   */
+  private async fitRequest(
+    chat: Chat,
+    run: Run,
+    continuing: Message | undefined,
+    input: {
+      context: BuiltContext
+      steps?: ModelMessage[]
+      tokens: number
+      limits: ModelLimits
+      summarise: boolean
+      quiet?: boolean
+    },
+  ): Promise<{ context: BuiltContext; dropped: number } | null> {
+    const { limits, steps = [] } = input
+    let { context, tokens } = input
+    const whole = (): ModelContext => ({
+      instructions: context.instructions,
+      messages: [...context.messages, ...steps],
+    })
     let failure: unknown = null
     try {
-      if (mayCompact) context = (await this.compacted(chat, run, continuing)) ?? context
+      const smaller = input.summarise ? await this.compacted(chat, run, continuing) : null
+      if (smaller) {
+        context = smaller
+        // There's no count of the request since: it changed.
+        tokens = estimateTokens(whole())
+      }
     } catch (error) {
       if (run.controller.signal.aborted) return null
       failure = error
     }
-    if (!shouldCompact(await this.tokensIn(chat, model, context), limits)) return context
+    if (!shouldCompact(tokens, limits)) return { context, dropped: 0 }
 
-    const fitted = dropOldest(context, limits)
-    if (fitted.dropped > 0) {
+    const { dropped } = dropOldest(whole(), limits, { keep: context.latest, tokens })
+    if (dropped === 0) return { context, dropped }
+    if (!input.quiet)
       this.deps.emit({
         type: 'toast',
         kind: 'info',
@@ -1602,12 +1725,17 @@ export class ChatRunner {
           ? `Couldn’t summarise the older messages (${describeError(failure)}), so the oldest messages were left out of this request.`
           : 'The oldest messages were left out of this request to make it fit.',
       })
+    const fitted = {
+      ...context,
+      messages: context.messages.slice(dropped),
+      messageIds: context.messageIds.slice(dropped),
+      latest: context.latest - dropped,
     }
-    return fitted.context
+    return { context: fitted, dropped }
   }
 
   /** Summarises the older messages: the context with the summary in, or null if there was nothing to summarise. */
-  private async compacted(chat: Chat, run: Run, continuing?: Message): Promise<ModelContext | null> {
+  private async compacted(chat: Chat, run: Run, continuing?: Message): Promise<BuiltContext | null> {
     const summary = await this.summariseOlder(chat, run, { type: 'replying' })
     return summary ? this.contextFor(chat, run, continuing) : null
   }

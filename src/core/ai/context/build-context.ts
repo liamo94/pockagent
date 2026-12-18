@@ -29,6 +29,11 @@ export interface ModelContext {
  */
 export interface BuiltContext extends ModelContext {
   messageIds: string[]
+  /**
+   * Where your latest message is in `messages`, or the last index when there's none: what's left
+   * out to make room never reaches it (dropOldest).
+   */
+  latest: number
 }
 
 /** An attachment's contents, and a PDF's text (shared/pdf.ts). */
@@ -124,13 +129,15 @@ export async function buildContext(input: {
     messages.push(...some)
     messageIds.push(...some.map(() => id))
   }
+  let latest = -1
   for (const message of sent) {
-    if (message.role === 'user')
+    if (message.role === 'user') {
+      latest = messages.length
       add(
         message.id,
         await userMessage(message, input.loadAttachment, pdfFiles, seesImages, pictures, documents, input.imageTokens),
       )
-    else if (message.role === 'assistant') add(message.id, ...assistantMessages(message))
+    } else if (message.role === 'assistant') add(message.id, ...assistantMessages(message))
   }
   // It goes in the system prompt rather than as a message, so the conversation still starts with
   // one of yours and takes turns, which some providers require.
@@ -148,7 +155,12 @@ export async function buildContext(input: {
     pinnedText(input.pinned ?? []),
     summary ? `${PROMPTS.compacted}\n\n<summary>\n${messageText(summary)}\n</summary>` : '',
   ]
-  return { instructions: parts.filter(Boolean).join('\n\n') || undefined, messages, messageIds }
+  return {
+    instructions: parts.filter(Boolean).join('\n\n') || undefined,
+    messages,
+    messageIds,
+    latest: latest < 0 ? messages.length - 1 : latest,
+  }
 }
 
 /** A name or link inside `"…"`, so one with a quote in it can't end it early. */
