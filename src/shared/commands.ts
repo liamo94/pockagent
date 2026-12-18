@@ -11,6 +11,7 @@ import { DENSITY_NAMES, MESSAGE_FONT_NAMES, type Density, type MessageFont } fro
 import type {
   Appearance,
   Chat,
+  ClickAwayChoice,
   Message,
   ModelInfo,
   Project,
@@ -90,6 +91,8 @@ export interface CommandContext {
   temporary: boolean
   expanded: boolean
   pinned: boolean
+  /** What clicking away does to the window at its size now: stay on top, go behind or hide. */
+  clickAway: ClickAwayChoice
   /** You hid the sidebar of the expanded window. */
   sidebarHidden: boolean
   /** Every chat, archived ones too, most recently active first. */
@@ -168,6 +171,14 @@ export const WINDOW_OPENS_NAMES: Record<WindowOpens, string> = {
   centre: 'Centred',
   tray: 'Under the menu bar icon',
 }
+
+/**
+ * Pinning only changes something when clicking away would send the window behind or hide it. Set
+ * to Stay on top it already stays, so there's no pin to offer (Liam), unless it's pinned and can be
+ * unpinned.
+ */
+export const pinHelps = (ctx: Pick<CommandContext, 'pinned' | 'clickAway'>): boolean =>
+  ctx.pinned || ctx.clickAway !== 'keep'
 
 const hasMessages = (ctx: CommandContext): boolean => ctx.messages.some((m) => m.role !== 'summary')
 /** A chat on screen with something in it to copy, export or find. */
@@ -421,6 +432,8 @@ export const COMMANDS = [
     // Liam's list: pinning keeps it on top while you work elsewhere, so a key for it.
     shortcut: 'Alt+Command+P',
     aliases: ['always on top', 'keep open'],
+    when: pinHelps,
+    why: () => 'the window already stays on top when you click away',
   },
   {
     id: 'hide-window',

@@ -1058,3 +1058,6 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   footer's ⌘↩ and ⇥ (the footer says "Ask ⇥" on a model); a row's small icons (folder, pin,
   Done) are their own size again, not 20px; the preview's facts are two columns, context and
   reply length a row each. #352
+- **Pin only when it helps** (Liam): the pin button, ⌥⌘P and ⌘K's Pin window show only when
+  clicking away would send the window behind or hide it, or while it's pinned. Under Stay on top,
+  the default, pinning did nothing. #353

@@ -46,6 +46,7 @@ const base: CommandContext = {
   temporary: false,
   expanded: false,
   pinned: false,
+  clickAway: 'keep',
   sidebarHidden: false,
   chats: [],
   backTo: null,
@@ -98,7 +99,6 @@ describe('COMMANDS', () => {
       'Make window smaller',
       'Window size…',
       'Window opens: At the cursor',
-      'Pin window',
       'Hide window',
       'Settings…',
       'Keyboard shortcuts…',
@@ -171,7 +171,6 @@ describe('COMMANDS', () => {
       'Window size…',
       'Window opens: At the cursor',
       'Hide sidebar',
-      'Pin window',
       'Hide window',
       'Settings…',
       'Keyboard shortcuts…',
@@ -370,6 +369,11 @@ describe('COMMANDS', () => {
     expect(applies('select-next-message', withMessages)).toBe(false)
     expect(applies('select-next-message', { ...withMessages, messageSelected: true })).toBe(true)
     expect(applies('toggle-sidebar', base)).toBe(false)
+    // Pinning only matters when clicking away would send it behind or hide it, or to unpin.
+    expect(applies('toggle-pinned', base)).toBe(false)
+    expect(applies('toggle-pinned', { ...base, clickAway: 'behind' })).toBe(true)
+    expect(applies('toggle-pinned', { ...base, clickAway: 'hide' })).toBe(true)
+    expect(applies('toggle-pinned', { ...base, pinned: true })).toBe(true)
     expect(applies('paste-last-reply', withMessages)).toBe(false)
     expect(applies('copy-last-reply', { ...withMessages, lastReply: 'hi' })).toBe(true)
   })
