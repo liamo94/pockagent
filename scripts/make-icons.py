@@ -7,7 +7,8 @@ templates, so they come in a light-bar and dark-bar version.
 The menu bar icon is drawn from resources/logo.svg, rendered with rsvg-convert
 (`brew install librsvg`). The app icon and the mascot shown in the window come from the
 artwork in resources/app-icon.png and resources/mascot.png; the masked one a temporary chat shows,
-from resources/mascot-incognito.png.
+from resources/mascot-incognito.png. Each mascot is also split into its face and its eyes, so the
+empty chat's can blink and look down.
 """
 
 import io
@@ -25,6 +26,10 @@ MASCOT_ART = ROOT / "resources" / "mascot.png"
 MASCOT = ROOT / "src" / "renderer" / "src" / "assets" / "mascot.png"
 INCOGNITO_ART = ROOT / "resources" / "mascot-incognito.png"
 INCOGNITO = ROOT / "src" / "renderer" / "src" / "assets" / "mascot-incognito.png"
+# Each eye's box in the trimmed mascots (left, top, right, bottom). The masked one's eyes run into
+# the mask's edge, so its boxes stop just above it.
+EYES = [(91, 106, 104, 159), (163, 106, 181, 159)]
+INCOGNITO_EYES = [(91, 106, 104, 143), (163, 106, 182, 143)]
 ART_BACKGROUND = 223  # the artwork sits on flat grey (#DFDFDF)
 ART_OUTLINE = 50  # and every shape has a dark grey (#323232) outline
 # The mascot cap's red (12.7) for unread, amber for a tool waiting for you, as the sidebar shows.
@@ -160,6 +165,23 @@ def incognito_mascot():
     img.crop(img.getbbox()).save(INCOGNITO)
 
 
+def split_eyes(path, boxes):
+    """Writes the mascot at `path` as two layers the same size: its face with the eyes painted out
+    (-face.png) and the eyes alone (-eyes.png). The eyes sit on flat white, so how dark a pixel is
+    says how much of it is eye."""
+    img = Image.open(path).convert("RGBA")
+    face, eyes = img.copy(), Image.new("RGBA", img.size, (0, 0, 0, 0))
+    px, fp, ep = img.load(), face.load(), eyes.load()
+    for left, top, right, bottom in boxes:
+        for y in range(top - 3, bottom + 1):
+            for x in range(left - 3, right + 4):
+                ink = 255 - min(px[x, y][:3])
+                ep[x, y] = (ART_OUTLINE, ART_OUTLINE, ART_OUTLINE, min(255, round(ink * 255 / (255 - ART_OUTLINE))))
+                fp[x, y] = (255, 255, 255, 255)
+    face.save(path.with_name(f"{path.stem}-face.png"))
+    eyes.save(path.with_name(f"{path.stem}-eyes.png"))
+
+
 def main():
     TRAY.mkdir(parents=True, exist_ok=True)
     black, white = (0, 0, 0, 255), (255, 255, 255, 255)
@@ -178,6 +200,8 @@ def main():
     app_icon()
     mascot()
     incognito_mascot()
+    split_eyes(MASCOT, EYES)
+    split_eyes(INCOGNITO, INCOGNITO_EYES)
 
 
 if __name__ == "__main__":

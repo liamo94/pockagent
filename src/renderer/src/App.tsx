@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Toaster } from '@/components/ui/sonner'
 import { EscStopsReading, ReadingPill } from '@/components/ReadingAloud'
 import { TitleTips } from '@/components/TitleTips'
@@ -57,6 +57,7 @@ function EmptyChat() {
   const paletteKeys = useStore((s) => s.settings?.windowShortcuts['open-palette'])
   const temporary = useStore((s) => s.draftTemporary && !s.currentChatId)
   const chatId = useStore((s) => s.currentChatId)
+  const typing = useTyping(chatId)
   return (
     <div
       className="flex flex-1 flex-col items-center justify-center gap-1 p-6 text-center text-muted-foreground"
@@ -67,7 +68,13 @@ function EmptyChat() {
       {/* The mascot and greeting stay where a usual new chat has them (Liam): the block is centred,
           so the temporary line's height is matched by an unseen copy above. */}
       {temporary && <TemporaryNote hidden />}
-      <Mascot className="mb-3 w-12" incognito={temporary} />
+      {/* It pops in as the empty chat opens, blinks now and then, and watches you type (Liam). */}
+      <Mascot
+        className="mb-3 w-12 animate-in duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] fade-in-0 zoom-in-80"
+        incognito={temporary}
+        lively
+        looking={typing}
+      />
       <p className="font-medium text-foreground">What can I help with?</p>
       {temporary && <TemporaryNote />}
       {/* Two short lines, not one across the expanded window. */}
@@ -78,6 +85,22 @@ function EmptyChat() {
       <Suggestions chatId={chatId} />
     </div>
   )
+}
+
+/** True while the chat's draft is changing, and for a second after. Not when you switch chats. */
+function useTyping(chatId: string | null): boolean {
+  const text = useStore((s) => s.drafts[chatId ?? '']?.text ?? '')
+  const last = useRef({ chatId, text })
+  const [typing, setTyping] = useState(false)
+  useEffect(() => {
+    const changed = last.current.chatId === chatId && last.current.text !== text
+    last.current = { chatId, text }
+    setTyping(changed)
+    if (!changed) return
+    const timer = setTimeout(() => setTyping(false), 1000)
+    return () => clearTimeout(timer)
+  }, [chatId, text])
+  return typing
 }
 
 function TemporaryNote({ hidden }: { hidden?: boolean }) {
