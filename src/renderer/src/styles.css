@@ -601,11 +601,11 @@ html [data-sonner-toast][data-styled='true'] :is([data-button], [data-cancel]):f
 .mascot-eyes {
   transition: translate 260ms cubic-bezier(0.32, 0.72, 0, 1);
 }
-[data-looking] > .mascot-eyes {
+[data-looking] .mascot-eyes {
   translate: -1.5% 3.5%;
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-looking] > .mascot-eyes {
+  [data-looking] .mascot-eyes {
     translate: none;
   }
 }

@@ -26,10 +26,11 @@ MASCOT_ART = ROOT / "resources" / "mascot.png"
 MASCOT = ROOT / "src" / "renderer" / "src" / "assets" / "mascot.png"
 INCOGNITO_ART = ROOT / "resources" / "mascot-incognito.png"
 INCOGNITO = ROOT / "src" / "renderer" / "src" / "assets" / "mascot-incognito.png"
-# Each eye's box in the trimmed mascots (left, top, right, bottom). The masked one's eyes run into
-# the mask's edge, so its boxes stop just above it.
-EYES = [(91, 106, 104, 159), (163, 106, 181, 159)]
-INCOGNITO_EYES = [(91, 106, 104, 143), (163, 106, 182, 143)]
+# Each eye's box in the trimmed mascots (left, top, right, bottom), a few pixels clear of it; the
+# masked one's eyes run into the mask's edge, so its boxes stop on the row above. split_eyes checks
+# the boxes only cut through white face, so new artwork that moves the eyes fails loudly.
+EYES = [(88, 103, 107, 153), (160, 103, 184, 159)]
+INCOGNITO_EYES = [(88, 103, 107, 144), (160, 103, 185, 144)]
 ART_BACKGROUND = 223  # the artwork sits on flat grey (#DFDFDF)
 ART_OUTLINE = 50  # and every shape has a dark grey (#323232) outline
 # The mascot cap's red (12.7) for unread, amber for a tool waiting for you, as the sidebar shows.
@@ -165,16 +166,21 @@ def incognito_mascot():
     img.crop(img.getbbox()).save(INCOGNITO)
 
 
-def split_eyes(path, boxes):
+def split_eyes(path, boxes, open_bottom=False):
     """Writes the mascot at `path` as two layers the same size: its face with the eyes painted out
     (-face.png) and the eyes alone (-eyes.png). The eyes sit on flat white, so how dark a pixel is
-    says how much of it is eye."""
+    says how much of it is eye. `open_bottom`: the eyes run on past their boxes' bottom edge."""
     img = Image.open(path).convert("RGBA")
     face, eyes = img.copy(), Image.new("RGBA", img.size, (0, 0, 0, 0))
     px, fp, ep = img.load(), face.load(), eyes.load()
     for left, top, right, bottom in boxes:
-        for y in range(top - 3, bottom + 1):
-            for x in range(left - 3, right + 4):
+        edge = [(x, top) for x in range(left, right + 1)] + [(x, y) for y in range(top, bottom + 1) for x in (left, right)]
+        if not open_bottom:
+            edge += [(x, bottom) for x in range(left, right + 1)]
+        if any(min(px[x, y][:3]) < 250 for x, y in edge):
+            raise SystemExit(f"{path.name}: the eye box {left, top, right, bottom} cuts through more than white face")
+        for y in range(top, bottom + 1):
+            for x in range(left, right + 1):
                 ink = 255 - min(px[x, y][:3])
                 ep[x, y] = (ART_OUTLINE, ART_OUTLINE, ART_OUTLINE, min(255, round(ink * 255 / (255 - ART_OUTLINE))))
                 fp[x, y] = (255, 255, 255, 255)
@@ -201,7 +207,7 @@ def main():
     mascot()
     incognito_mascot()
     split_eyes(MASCOT, EYES)
-    split_eyes(INCOGNITO, INCOGNITO_EYES)
+    split_eyes(INCOGNITO, INCOGNITO_EYES, open_bottom=True)
 
 
 if __name__ == "__main__":
