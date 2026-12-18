@@ -121,7 +121,7 @@ export function ReaderSettings({
           settings.reader === 'mac'
             ? 'Free and offline, in any voice on this Mac'
             : hasOpenAI
-              ? 'OpenAI’s gpt-4o-mini-tts, about 1.5 cents a minute, on your key'
+              ? 'An AI voice, OpenAI’s gpt-4o-mini-tts, about 1.5 cents a minute, on your key'
               : 'Needs an OpenAI key, in Settings → Providers'
         }
       >

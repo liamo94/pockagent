@@ -12,7 +12,9 @@ the reply. pockagent has two (12.25), picked in Settings → Audio → Read alou
 - **OpenAI's voices** (`core/ai/speech.ts`). `gpt-4o-mini-tts` on your OpenAI key, through the AI
   SDK's `experimental_generateSpeech`, in one of its voices (Coral, Alloy, Ash…), each of which
   speaks every language. It's a neural model that sounds much more like a person, and costs about
-  1.5 cents a minute.
+  1.5 cents a minute. OpenAI's usage policies ask apps to say a voice like this is AI-generated,
+  so Settings does. It shuts down on 6 January 2027: its replacement only speaks through the
+  Realtime API, a WebSocket session rather than one request per passage (ROADMAP).
 
 ## Why a cloud voice goes in pieces
 

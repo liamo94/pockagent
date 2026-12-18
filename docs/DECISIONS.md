@@ -296,8 +296,12 @@ something, and paste the answer back where you were.
     it also stops the CLI fetching its newest model list.
   - We use your installed `claude`, not the copy bundled with the SDK (about 300 MB), which is left out of
     the app.
-  - **For personal use.** Anthropic's Agent SDK docs say third-party apps shouldn't offer Claude.ai login
-    unless Anthropic has approved them. Check their terms, or ask, before a public release ships this.
+  - **For personal use.** Anthropic allows you to sign in to the unmodified `claude` with your own
+    plan, and says third-party developers mustn't offer Claude.ai login in their apps or route
+    requests through plan credentials for their users. Checked 18 December 2026
+    ([PROVIDER-TERMS.md](PROVIDER-TERMS.md#claude-code-your-claude-plan)): fine for Liam's own use;
+    ask Anthropic before a public release ships it. Never sign in to Claude ourselves, read Claude
+    Code's credentials, or call the API with its token.
 - **Later:** Codex (your ChatGPT subscription) the same way, and turning tools on for agent work.
 - **Provider and model pickers:** two dropdowns in the composer, next to the attach button, as
   `Provider / Model`. They used to sit in the header, which squeezed the chat title in the small window.
@@ -2372,6 +2376,9 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     as and which plan. Its models come from Codex's list, with the thinking levels pockagent has
     names for (its `ultra` isn't offered).
   - **The program:** a `codex` on your login shell's PATH (Homebrew, npm), else Codex.app's own.
+  - **Allowed while pockagent is local and open source:** OpenAI permits app-server sign-in for
+    local or open-source apps, never for commercial or hosted ones, which need Sign in with ChatGPT
+    ([PROVIDER-TERMS.md](PROVIDER-TERMS.md#codex-your-chatgpt-plan)).
   - **Through `codex app-server`**, one per reply, as its VS Code extension does: threads, turns,
     streamed items, and approval requests answered on pockagent's card.
   - **Plain chat by default:** an empty folder, a read-only sandbox, never asks, your prompt as its

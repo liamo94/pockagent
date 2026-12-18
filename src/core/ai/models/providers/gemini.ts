@@ -90,7 +90,7 @@ export const gemini: ApiKeyProvider = {
   billingUrl: 'https://aistudio.google.com/usage',
   keyPlaceholder: 'AIza…',
   keyNote:
-    'On the free tier, Google may use your prompts and replies to improve its products. A key on a billed project isn’t used that way.',
+    'On the free tier, Google may use your prompts and replies to improve its products. A key on a billed project isn’t used that way, and in the UK, EEA and Switzerland Google’s terms ask for one.',
   catalogueId: 'google',
   readsPdf: true,
   // Grounding with Google Search: Gemini 3 charges $14 per 1,000 searches after 5,000 free a month,

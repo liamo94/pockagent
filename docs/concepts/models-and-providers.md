@@ -111,7 +111,8 @@ Three things work differently (`core/ai/models/providers/openrouter.ts`):
 
 Gemini (`providers/gemini.ts`) is an ordinary provider, but its list has no dates, so the version
 in each name sorts it, and its free tier lets Google use what you send to improve its products,
-which the key form says.
+which the key form says, along with Google's rule that the UK, EEA and Switzerland use a billed
+key. What each provider's terms allow is in [PROVIDER-TERMS.md](../PROVIDER-TERMS.md).
 
 A provider's list isn't always what your key can use. Gemini still lists its 2.5 models after
 retiring them for new keys, and a free-tier key can't use every model listed. The only way to

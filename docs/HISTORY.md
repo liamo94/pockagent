@@ -1077,3 +1077,8 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **⌃⌥F focuses the window** (Liam): back to pockagent from another app with the keyboard,
   without hiding it as ⌃⌥Space does once it's in view after a click away. A third global
   shortcut by default, changeable in Settings → Shortcuts. #358
+- **Provider terms checked** (Liam, from Before a public release): every provider's terms against
+  how pockagent uses it, in PROVIDER-TERMS.md, with T3 Code and OpenCode as references. Settings
+  now says OpenAI's reader is an AI voice and that Gemini in the UK, EEA and Switzerland needs a
+  billed key; the rest went to the roadmap (Gemini's Search Suggestions, OpenAI's inline
+  citations and voice shutdown, and asking Anthropic before a public release). #360

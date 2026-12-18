@@ -487,6 +487,19 @@ Phase 12's 9.
   live was tried with Liam's key, #347); a real sleep with Claude Code and Codex
   mid-reply (12.26: the test's `pmset sleepnow` didn't sleep the Mac, as a `caffeinate`
   assertion was held).
+- **Gemini's Search Suggestions** (from the provider terms check). Google's terms say a grounded
+  reply must be shown with its Search Suggestions, unchanged: the `searchEntryPoint.renderedContent`
+  HTML in `groundingMetadata`, in a sandboxed frame under the reply. Not kept in chats.sqlite
+  (they may only be stored as long as the law needs) and no click tracking. Until then, we're
+  outside Google's terms whenever Gemini searches.
+- **OpenAI's inline citations** (same check). OpenAI wants sources from its web search shown
+  inline, as prominent clickable links, not only in the Sources row at the end. Its model usually
+  writes the links into the text; check a few replies, and if they don't, turn its `url_citation`
+  annotations into links where they point.
+- **OpenAI's voice moves to the Realtime API by 6 January 2027.** `gpt-4o-mini-tts` shuts down
+  then; its replacement, `gpt-realtime-2.1-mini`, isn't on `/v1/audio/speech`, and `fable`, `nova`
+  and `onyx` go (move anyone on them to `marin` or `cedar`). Reading aloud with OpenAI stops
+  working on that day until this is done.
 - **Start Claude Code and Codex before you ask** (from 12.15). Their replies take about 1.5 s to
   start, yet `pnpm harness:check` times the programs themselves at 45 to 170 ms against a fake
   API. First find where the rest goes, with a real login (the CLI's own requests, checking its
@@ -518,8 +531,19 @@ The repo is also how we keep up with AI. See [concepts/](concepts/README.md) and
   conduct.
 - `SECURITY.md`, saying how to report a vulnerability, and a privacy note saying what leaves your
   Mac and where it goes.
-- Check Anthropic's terms on Claude.ai login in third-party apps (see DECISIONS.md) before shipping Claude
-  Code support publicly.
+- **Provider terms** (checked 18 December 2026, [PROVIDER-TERMS.md](PROVIDER-TERMS.md)); check the
+  page again first, as these change:
+  - **Claude Code:** ask Anthropic (sales, as its compliance page says) whether a public
+    pockagent may keep Connect, plain chat and side jobs on your Claude plan. Until it answers,
+    decide whether a public build keeps Claude Code as it is, keeps it only for working in a
+    folder, or sends side jobs to another model.
+  - **Codex:** stays on `codex app-server` only while pockagent is free and open source. Selling it
+    means applying for Sign in with ChatGPT.
+  - **xAI:** read its API terms and acceptable use policy in a browser (its site refuses fetches).
+  - **The README and website:** 18 or over (Gemini, OpenRouter), and that keys and plans are your
+    own, under each provider's terms.
+  - **Logos:** check each provider's brand guidelines for the logos we show (12.8) in the text
+    colour, and drop any we can't use.
 - Crash reporting (opt-in) and a feedback link.
 - A website and a download page.
 

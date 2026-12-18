@@ -1,0 +1,182 @@
+# Provider terms
+
+What each provider's terms say about how pockagent uses it, checked on 18 December 2026. This isn't
+legal advice: it's what the providers' own pages say, where we stand against them, and what's left
+to do. Check again before a public release, and whenever a provider or the way we use one changes.
+
+Two open-source apps were the reference: [T3 Code](https://github.com/pingdotgg/t3code), which
+drives Claude Code and Codex on your plan as we do, and [OpenCode](https://opencode.ai), which
+removed its Claude Pro/Max login in v1.3.0 (March 2026) after Anthropic objected. The difference
+between them is the line Anthropic draws: T3 Code and pockagent run the `claude` you installed and
+signed in to; OpenCode signed in to Claude itself and sent the plan's tokens to the API as if it
+were Claude Code.
+
+## Where we stand
+
+| Provider                           | How we use it                                                    | For Liam's own use                        | For a public release                         |
+| ---------------------------------- | ---------------------------------------------------------------- | ----------------------------------------- | -------------------------------------------- |
+| Claude Code                        | Your installed `claude`, your Claude plan, through the Agent SDK | Fine                                      | Risk: needs a decision                       |
+| Codex                              | Your installed `codex app-server`, your ChatGPT plan             | Fine                                      | Fine while pockagent is free and open source |
+| Anthropic, OpenAI, xAI, OpenRouter | Your own API key                                                 | Fine, but check OpenAI's inline citations | Same, and read xAI's terms                   |
+| Gemini                             | Your own API key                                                 | Gap: search suggestions                   | Gap, plus 18+ and UK/EEA notes               |
+| OpenAI's voice                     | Your own key                                                     | Fixed here: says it's an AI voice         | Model shuts down 6 January 2027              |
+| ElevenLabs, Deepgram, Groq         | Your own key, transcription                                      | Fine                                      | Fine                                         |
+| Apple Intelligence                 | On-device, Apple's guardrails on                                 | Fine                                      | Fine                                         |
+| Ollama, LM Studio                  | On this Mac                                                      | Fine                                      | Fine                                         |
+
+## Claude Code (your Claude plan)
+
+**What we do.** pockagent runs the `claude` you installed, unmodified, through the Agent SDK, with
+`CLAUDE_AGENT_SDK_CLIENT_APP=pockagent` so Anthropic can see which app it is. We never read, copy or
+store the login: you sign in with `claude` in Terminal, or Settings starts Claude Code's own
+browser flow for a second login (`claude auth login --claudeai`), and Claude Code keeps it in the
+Keychain. API key variables are taken out of
+its environment. A second login (a work plan) is allowed, but we never switch between logins on
+our own to get round a limit. Plain chat uses it too, with its tools off, and so do side jobs
+(titles, summaries, recaps, image descriptions) for a chat on it.
+
+**What the terms say.** Claude Code's
+[legal and compliance page](https://code.claude.com/docs/en/legal-and-compliance):
+
+- "OAuth authentication is intended exclusively for purchasers of Claude Free, Pro, Max, Ultra,
+  Team, and Enterprise subscription plans and is designed to support ordinary use of Claude Code
+  and other native Anthropic applications."
+- "Developers building products or services that interact with Claude's capabilities, including
+  those using the Agent SDK, should use API key authentication … Anthropic does not permit
+  third-party developers to offer Claude.ai login into their own applications, or to route
+  requests through Free, Pro, Max, or Ultra plan credentials on behalf of their users. Moreover,
+  developers may not collect, store, or intermediate Claude.ai credentials or session tokens —
+  sign-in to a Claude account must complete through Anthropic's own flow."
+- It doesn't "prevent an end user from signing in to the unmodified Claude Code binary with their
+  own Claude subscription".
+- "Advertised usage limits for Pro, Max, and Ultra plans assume ordinary, individual usage of
+  Claude Code and the Agent SDK."
+
+The [Agent SDK overview](https://code.claude.com/docs/en/agent-sdk/overview): "Unless previously
+approved, Anthropic does not allow third party developers to offer claude.ai login or rate limits
+for their products, including agents built on the Claude Agent SDK."
+
+Anthropic's help article
+[Use the Claude Agent SDK with your Claude plan](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan)
+(30 October 2026): the separate Agent SDK credit announced in May was paused on 15 June, and
+"Claude Agent SDK, `claude -p`, and third-party app usage still draw from your subscription
+limits."
+
+**Where we stand.** For Liam on his own Mac, this is the case Anthropic allows: his own plan, in
+the unmodified binary, signed in through Anthropic's flow. The help article also treats
+third-party app usage on a plan as something that happens and is counted, not something banned.
+
+A public release is less clear, for three reasons:
+
+1. **Connect offers Claude login inside pockagent.** It's Claude Code's own flow in your browser,
+   and we never see the token, but "offer Claude.ai login into their own applications" can be read
+   to cover a Connect button. T3 Code does the same and says it stays within the terms; Anthropic
+   hasn't said so.
+2. **Plain chat isn't "ordinary use of Claude Code".** Using Claude Code, tools off, as a chat
+   backend for everything is further from what the plan is for than letting it work in a folder.
+3. **Side jobs spend your plan without you asking.** A title or summary on a Claude Code chat goes
+   to Claude Code too.
+
+**What to do** (in the roadmap, before a public release): ask Anthropic (the compliance page says
+to contact sales), and decide meanwhile whether a public build keeps Claude Code as it is, keeps it
+only for working in a folder, or sends side jobs elsewhere. Never sign in to Claude ourselves, read
+Claude Code's credentials, or call the API with its token: that's what got OpenCode stopped.
+
+**Names.** "Claude Code" is fine as a provider's name in our UI. It mustn't be in pockagent's own
+name or logo, or suggest Anthropic endorses it.
+
+## Codex (your ChatGPT plan)
+
+**What we do.** pockagent runs `codex app-server`, the protocol Codex's VS Code extension uses,
+introducing itself as `pockagent`. You sign in with `codex login` in Terminal; pockagent only reads
+who you are (`account/read`) and never starts a login or handles tokens. API key variables are
+taken out of its environment.
+
+**What the terms say.** Codex's [app-server page](https://developers.openai.com/codex/app-server):
+"If you've built a local or open-source application using Codex app-server authentication, you can
+continue using it, though we recommend migrating to Sign in with ChatGPT so users have greater
+control over and visibility into their usage. App-server authentication has never been permitted
+for commercial or hosted services. We launched Sign in with ChatGPT to support these use cases."
+[Sign in with ChatGPT](https://help.openai.com/en/articles/20001542-using-your-chatgpt-plan-in-other-apps-and-sites)
+is a partner programme for commercial apps, by application.
+
+**Where we stand.** A local app, so fine now. It stays fine for a public release while pockagent is
+free and open source (the licence is still to pick). If it's ever sold, or runs Codex on a server,
+it would need Sign in with ChatGPT instead.
+
+## API keys: Anthropic, OpenAI, xAI, OpenRouter
+
+Each person brings their own key, and requests go from their Mac straight to the provider, so
+they're the provider's customer under its terms, not us. Nothing in these terms stops a desktop
+app doing that. Two display rules apply to web search:
+
+- **Anthropic:** "When displaying API outputs directly to end users, citations must be included to
+  the original source"
+  ([web search tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool)).
+  The Sources row does this.
+- **OpenAI:** "When your interface displays web results or information from them, you must show
+  inline citations as prominent, clickable links"
+  ([web search](https://developers.openai.com/api/docs/guides/tools-web-search)). Our Sources row
+  is at the end, not inline, and hides sites past six behind "+3 more". The model usually writes
+  links into its reply as well, but we don't make sure of it. In the roadmap.
+- **xAI:** its legal pages refuse automated fetches, so its terms weren't read for this check;
+  read them in a browser before a public release. Its search docs have no display rule.
+- **OpenRouter** ([terms](https://openrouter.ai/terms), 31 August 2026): 18 or over, and each
+  model's own terms apply through it.
+
+## Gemini
+
+**What the terms say** ([Gemini API Additional Terms](https://ai.google.dev/gemini-api/terms),
+effective 23 March 2026):
+
+- "You must be 18 years of age or older to use the APIs", and not in an app "directed towards or is
+  likely to be accessed by individuals under the age of 18".
+- "You may use only Paid Services when making API Clients available to users in the European
+  Economic Area, Switzerland, or the United Kingdom." A key is a Paid Service only on a Cloud
+  project with billing on.
+- On the free tier Google uses prompts and replies to improve its products, and people may read
+  them. Settings already says so beside the key.
+- "Use of Google AI Studio and Gemini API is for developers building with Google AI models for
+  professional or business purposes, not for consumer use." Someone who makes their own key is a
+  developer using it themselves, but a public release shouldn't present Gemini as a consumer
+  service.
+- **Grounding with Google Search:** "you … will only display the Grounded Results with the
+  associated Search Suggestion(s) to the end user who submitted the prompt", without changing them
+  or putting anything between them and their links. Search Suggestions may only be kept for "the
+  minimum time necessary to comply with applicable law"; the grounded text may stay in your chat
+  history. No tracking of clicks on them.
+
+**Where we stand.** We show Gemini's searches and sources but not its Search Suggestions (the
+`searchEntryPoint.renderedContent` chip Google sends with each grounded reply). That's a gap now,
+not just at release: in the roadmap. Settings now says that the UK, EEA and Switzerland need a key
+on a billed project. The age limit goes in the README and any website.
+
+## OpenAI's voice
+
+OpenAI's [text to speech guide](https://developers.openai.com/api/docs/guides/text-to-speech): "Our
+usage policies require you to provide a clear disclosure to end users that the TTS voice they are
+hearing is AI-generated and not a human voice." Settings → Audio now says "an AI voice" beside it.
+
+The same page: "The `tts-1`, `tts-1-hd`, and `gpt-4o-mini-tts` models are deprecated and will shut
+down on January 6, 2027." The replacement, `gpt-realtime-2.1-mini`, is on the Realtime API, not
+`/v1/audio/speech`, and drops the `fable`, `nova` and `onyx` voices. In the roadmap.
+
+## Transcription: ElevenLabs, Deepgram, Groq
+
+Your own key, one request per recording or ElevenLabs' live stream. Nothing in their terms limits an
+app doing that. ElevenLabs' free accounts are for non-commercial use, which is the user's to keep.
+
+## Apple Intelligence
+
+Apple's
+[acceptable use requirements for the Foundation Models framework](https://developer.apple.com/apple-intelligence/acceptable-use-requirements-for-the-foundation-models-framework)
+list what you may not "use, prompt, or expose" the model for, including "circumventing the
+framework's safety policies or guardrails". Our helper keeps Apple's guardrails on and reports a
+guardrail refusal as one. Nothing to disclose.
+
+## Logos
+
+Settings and the pickers show each provider's logo beside its name, in the text colour (12.8).
+Naming a provider to say which one you're using is fine; a logo is a mark, and some brands want
+theirs only in their own colours. Before a public release, check each brand's guidelines (T3 Code
+keeps third-party marks in their exact colours) and drop any we can't use.
