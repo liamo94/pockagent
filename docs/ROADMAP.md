@@ -530,9 +530,9 @@ The repo is also how we keep up with AI. See [concepts/](concepts/README.md) and
 - **Provider terms** (checked 18 December 2026, [PROVIDER-TERMS.md](PROVIDER-TERMS.md)); check the
   page again first, as these change:
   - **Claude Code:** ask Anthropic (sales, as its compliance page says) whether a public
-    pockagent may keep Connect, plain chat and side jobs on your Claude plan. Until it answers,
-    decide whether a public build keeps Claude Code as it is, keeps it only for working in a
-    folder, or sends side jobs to another model.
+    pockagent may keep Connect, plain chat and side jobs on your Claude plan. It stays as it is
+    meanwhile, as T3 Code, Happy and Zed's adapter do; if Anthropic objects, plain chat on Claude
+    Code goes and working in a folder stays.
   - **Codex:** stays on `codex app-server` only while pockagent is free and open source. Selling it
     means applying for Sign in with ChatGPT.
   - **xAI:** read its API terms and acceptable use policy in a browser (its site refuses fetches).

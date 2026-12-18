@@ -29,16 +29,16 @@ needs Anthropic's approval. pockagent, MIT and free, sits with Zed, T3 Code and 
 
 ## Where we stand
 
-| Provider                           | How we use it                                                    | For Liam's own use                        | For a public release                         |
-| ---------------------------------- | ---------------------------------------------------------------- | ----------------------------------------- | -------------------------------------------- |
-| Claude Code                        | Your installed `claude`, your Claude plan, through the Agent SDK | Fine                                      | Risk: needs a decision                       |
-| Codex                              | Your installed `codex app-server`, your ChatGPT plan             | Fine                                      | Fine while pockagent is free and open source |
-| Anthropic, OpenAI, xAI, OpenRouter | Your own API key                                                 | Fine, but check OpenAI's inline citations | Same, and read xAI's terms                   |
-| Gemini                             | Your own API key                                                 | Fine (Search Suggestions shown)           | 18+ and UK/EEA notes (README)                |
-| OpenAI's voice                     | Your own key                                                     | Fixed here: says it's an AI voice         | Model shuts down 6 January 2027              |
-| ElevenLabs, Deepgram, Groq         | Your own key, transcription                                      | Fine                                      | Fine                                         |
-| Apple Intelligence                 | On-device, Apple's guardrails on                                 | Fine                                      | Fine                                         |
-| Ollama, LM Studio                  | On this Mac                                                      | Fine                                      | Fine                                         |
+| Provider                           | How we use it                                                    | For Liam's own use                        | For a public release                             |
+| ---------------------------------- | ---------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------ |
+| Claude Code                        | Your installed `claude`, your Claude plan, through the Agent SDK | Fine                                      | Low: as T3 Code, Happy and Zed do; ask Anthropic |
+| Codex                              | Your installed `codex app-server`, your ChatGPT plan             | Fine                                      | Fine while pockagent is free and open source     |
+| Anthropic, OpenAI, xAI, OpenRouter | Your own API key                                                 | Fine, but check OpenAI's inline citations | Same, and read xAI's terms                       |
+| Gemini                             | Your own API key                                                 | Fine (Search Suggestions shown)           | 18+ and UK/EEA notes (README)                    |
+| OpenAI's voice                     | Your own key                                                     | Fixed here: says it's an AI voice         | Model shuts down 6 January 2027                  |
+| ElevenLabs, Deepgram, Groq         | Your own key, transcription                                      | Fine                                      | Fine                                             |
+| Apple Intelligence                 | On-device, Apple's guardrails on                                 | Fine                                      | Fine                                             |
+| Ollama, LM Studio                  | On this Mac                                                      | Fine                                      | Fine                                             |
 
 ## Claude Code (your Claude plan)
 
@@ -46,8 +46,7 @@ needs Anthropic's approval. pockagent, MIT and free, sits with Zed, T3 Code and 
 `CLAUDE_AGENT_SDK_CLIENT_APP=pockagent` so Anthropic can see which app it is. We never read, copy or
 store the login: you sign in with `claude` in Terminal, or Settings starts Claude Code's own
 browser flow for a second login (`claude auth login --claudeai`), and Claude Code keeps it in the
-Keychain. API key variables are taken out of
-its environment. A second login (a work plan) is allowed, but we never switch between logins on
+Keychain. API key variables are taken out of its environment. A second login (a work plan) is allowed, but we never switch between logins on
 our own to get round a limit. Plain chat uses it too, with its tools off, and so do side jobs
 (titles, summaries, recaps, image descriptions) for a chat on it.
 
@@ -93,10 +92,12 @@ A public release is less clear, for three reasons:
 3. **Side jobs spend your plan without you asking.** A title or summary on a Claude Code chat goes
    to Claude Code too.
 
-**What to do** (in the roadmap, before a public release): ask Anthropic (the compliance page says
-to contact sales), and decide meanwhile whether a public build keeps Claude Code as it is, keeps it
-only for working in a folder, or sends side jobs elsewhere. Never sign in to Claude ourselves, read
-Claude Code's credentials, or call the API with its token: that's what got OpenCode stopped.
+**What to do.** Keep Claude Code as it is (Liam, 18 December 2026): it's what T3 Code, Happy and
+Zed's adapter do too, and the second-login button and side jobs are no further than T3 Code goes.
+Before a public release, ask Anthropic anyway (the compliance page says to contact sales); if it
+objects, plain chat on Claude Code goes, and it stays for working in a folder. Never sign in to
+Claude ourselves, read Claude Code's credentials, or call the API with its token: that's what got
+OpenCode stopped.
 
 **Names.** "Claude Code" is fine as a provider's name in our UI. It mustn't be in pockagent's own
 name or logo, or suggest Anthropic endorses it.
