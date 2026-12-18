@@ -8,6 +8,7 @@ import { formatShortcut } from '@/lib/format'
 import { hasAnyProvider, useBusy, useCurrentMessages, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { addMessageFont } from '@/lib/fonts'
+import { TEXT_SIZE_TOASTER } from '@/lib/commands'
 import { useWindowMotion } from '@/lib/window-motion'
 import { AttachmentTextDialog } from './components/AttachmentTextDialog'
 import { NameSpeakersDialog } from './components/NameSpeakersDialog'
@@ -113,6 +114,8 @@ function ChatView() {
 
 // Toasts come up from the bottom, just above the composer (12.5), or the window's edge without one.
 const TOAST_BOTTOM = 'calc(var(--composer-height, 8px) + 16px)'
+// The header is 44px (h-11).
+const TEXT_SIZE_TOP = 52
 
 export function App() {
   const ready = useStore((s) => s.ready)
@@ -226,6 +229,17 @@ export function App() {
           // seconds, not Sonner's four, so Undo and Try again can be reached; pointing holds it.
           visibleToasts={1}
           duration={6000}
+        />
+        {/* The text size says itself quietly, top right under the header, for just over a second. */}
+        <Toaster
+          id={TEXT_SIZE_TOASTER}
+          theme={dark ? 'dark' : 'light'}
+          position="top-right"
+          offset={{ top: TEXT_SIZE_TOP, right: 12 }}
+          mobileOffset={{ top: TEXT_SIZE_TOP, right: 12 }}
+          visibleToasts={1}
+          duration={1200}
+          toastOptions={{ className: 'toast-quiet' }}
         />
       </div>
     </TooltipProvider>

@@ -527,6 +527,15 @@ html [data-sonner-toaster] [data-sonner-toast][data-styled='true'] {
 html [data-sonner-toast][data-styled='true'] [data-title] {
   line-height: 1.4;
 }
+/* The text size's pill (App.tsx) is smaller and quieter, and keeps to the right edge. */
+html [data-sonner-toaster] [data-sonner-toast][data-styled='true'].toast-quiet {
+  margin-inline: auto 0;
+  min-height: 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: var(--text-xs);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.1);
+}
 /* Sonner's description is a fixed grey; this follows the pill's own text colour. */
 html [data-sonner-toast][data-styled='true'] [data-description] {
   color: color-mix(in srgb, var(--toast-foreground) 75%, transparent);
