@@ -13,6 +13,7 @@ import {
   Settings2Icon,
   TriangleAlertIcon,
   WrenchIcon,
+  XIcon,
 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
@@ -65,6 +66,7 @@ import type {
 } from '@shared/types'
 import { formatCost } from '@shared/usage-display'
 import { rangeStart, usageReport } from '@shared/usage-report'
+import mangleIcon from '@/assets/mangle.png'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -125,6 +127,36 @@ import { ProviderLogo } from './ProviderLogo'
 
 /** Mangle, the menu bar app pockagent is modelled on, on the App Store. Links open in your browser (main/window.ts). */
 const MANGLE_URL = 'https://apps.apple.com/gb/app/mangle/id6760836195'
+const LIAMO_URL = 'https://liamo.co'
+
+/** Mangle on the App Store, with its icon, at the end of General until its × hides it for good. */
+function MangleCard({ onDismiss }: { onDismiss: () => void }) {
+  return (
+    <div className="relative flex items-center gap-3 rounded-xl border bg-card p-3 pr-9">
+      <img src={mangleIcon} alt="" className="size-9 shrink-0 rounded-[22%]" />
+      <div className="min-w-0 text-sm">
+        <a
+          href={MANGLE_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="font-medium underline-offset-2 after:absolute after:inset-0 after:rounded-xl hover:underline"
+        >
+          Mangle
+        </a>
+        <p className="text-xs text-muted-foreground">If you like pockagent, you’ll like Mangle</p>
+      </div>
+      <button
+        type="button"
+        aria-label="Hide Mangle"
+        title="Hide"
+        className="absolute top-2 right-2 z-10 rounded-full p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+        onClick={onDismiss}
+      >
+        <XIcon className="size-3" />
+      </button>
+    </div>
+  )
+}
 
 /** This month's spend, from the usage log, with the way to the dashboard. */
 function MonthUsage() {
@@ -1067,18 +1099,12 @@ export function SettingsView() {
         </Row>
       </Section>
 
+      {page === 'general' && settings.mangleCard && <MangleCard onDismiss={() => update({ mangleCard: false })} />}
       {page === 'general' && (
         <p className="pb-2 text-center text-xs text-muted-foreground">
-          If you like pockagent, you’ll like{' '}
-          <a
-            href={MANGLE_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="text-foreground underline-offset-2 hover:underline"
-          >
-            Mangle
+          <a href={LIAMO_URL} target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">
+            liamo.co
           </a>
-          .
         </p>
       )}
     </SettingsPages>

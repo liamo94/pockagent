@@ -335,6 +335,8 @@ export const settingsSchema = z
      * choose, which means on in dev builds and off in the installed app.
      */
     recordRequests: z.boolean().nullable().default(null).catch(null),
+    /** Whether Settings → General ends with Mangle's card. Its × turns it off for good. */
+    mangleCard: z.boolean().default(true).catch(true),
     /** A daily or monthly amount to be warned about as you near it (shared/spending.ts). Null for none. */
     spendingLimit: spendingLimit.nullable().default(null).catch(null),
     /**

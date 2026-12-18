@@ -1106,3 +1106,6 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   reply you watched finish shows it for 4 s, then it fades. A running chat's second line says what
   it's doing: thinking, writing, which tool, a retry's countdown or what needs you. Its spinner is
   a smooth ring and its time reads 5s, 1m, 2h. #366
+- **Mangle's card and liamo.co** (Liam: "have a dismiss button so people don't have to see it
+  again"): Settings → General ends with Mangle's icon and name in a card that opens it on the App
+  Store, with an × that hides it for good, and then a liamo.co link. #367
