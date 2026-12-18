@@ -11,8 +11,8 @@ import {
   useSyncExternalStore,
 } from 'react'
 import {
-  ArchiveIcon,
-  ArchiveRestoreIcon,
+  CircleCheckIcon,
+  CircleIcon,
   ArrowDownIcon,
   ArrowUpIcon,
   ArrowUpRightIcon,
@@ -68,7 +68,7 @@ import { api, reportErrors } from '@/lib/api'
 import { exportChats } from '@/lib/data'
 import { runCommand, useShortcutHint } from '@/lib/commands'
 import { formatShortcut, groupByDate, shortAgo, timeAgo } from '@/lib/format'
-import { rowMotion, useListMotion } from '@/lib/motion'
+import { reducedMotion, rowMotion, useListMotion } from '@/lib/motion'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { EmptyState, quoted } from './EmptyState'
@@ -161,7 +161,7 @@ function ChatRow({
   const renaming = rename.draft !== null
   // The time always ends the row, in one column; in one line (Compact) a tag and a folder come before it.
   const showsTime = !busy && !renaming
-  // ⋯'s menu is open: Archive's tooltip gives way to it, and doesn't come back as it closes.
+  // ⋯'s menu is open: Mark done's tooltip gives way to it, and doesn't come back as it closes.
   const [menuOpen, setMenuOpen] = useState(false)
   const [tipOpen, setTipOpen] = useState(false)
   const row = useRef<HTMLDivElement>(null)
@@ -170,7 +170,7 @@ function ChatRow({
   useEffect(() => {
     if (current) row.current?.scrollIntoView({ block: 'nearest' })
   }, [current])
-  // While you point at the row, its end makes way for Archive and ⋯ (12.19), and while ⋯'s menu is open.
+  // While you point at the row, its end makes way for Mark done and ⋯ (12.19), and while ⋯'s menu is open.
   const makesWay = 'group-focus-within:hidden group-hover:hidden group-has-[[data-state=open]]:hidden'
   // Claude Code or Codex changed files in it (12.19). It leads the second line (Liam), with the folder.
   const changed = chat.changedFiles && (
@@ -210,7 +210,7 @@ function ChatRow({
         picked && 'bg-foreground/12 hover:bg-foreground/14',
       )}
     >
-      {/* Spaced by margins, not a gap, so Archive and ⋯ take no room at all until they show. */}
+      {/* Spaced by margins, not a gap, so Mark done and ⋯ take no room at all until they show. */}
       <div className="flex min-h-5 items-center compact:min-h-0">
         {renaming ? (
           <InlineEdit
@@ -261,9 +261,9 @@ function ChatRow({
             )}
           </span>
         )}
-        {/* A search's result says it's archived or pinned before the time, which keeps its column. */}
+        {/* A search's result says it's done or pinned before the time, which keeps its column. */}
         {searching && chat.archivedAt && (
-          <ArchiveIcon aria-label="Archived" className={cn('ml-2 size-3 shrink-0 text-muted-foreground', makesWay)} />
+          <CircleCheckIcon aria-label="Done" className={cn('ml-2 size-3 shrink-0 text-muted-foreground', makesWay)} />
         )}
         {searching && !chat.archivedAt && chat.pinned !== null && (
           <PinIcon aria-label="Pinned" className={cn('ml-2 size-3 shrink-0 text-muted-foreground', makesWay)} />
@@ -284,7 +284,7 @@ function ChatRow({
             <span className="sr-only">{timeAgo(chat.lastActiveAt, now)}</span>
           </span>
         )}
-        {/* Archive in one click (12.19), Unarchive on an archived row, and ⋯: there while you point
+        {/* Mark done in one click (12.19), Mark not done on a done row, and ⋯: there while you point
             at the row or reach it with Tab, in the time's place. No width otherwise, but still there
             for VoiceOver and Tab. */}
         <span
@@ -304,7 +304,7 @@ function ChatRow({
               <TooltipTrigger asChild>
                 <button
                   type="button"
-                  aria-label={`${chat.archivedAt ? 'Unarchive' : 'Archive'} “${chat.title}”`}
+                  aria-label={`${chat.archivedAt ? 'Mark not done' : 'Mark done'}: “${chat.title}”`}
                   onClick={(e) => {
                     e.stopPropagation()
                     if (chat.archivedAt) unarchive(chat)
@@ -312,10 +312,10 @@ function ChatRow({
                   }}
                   className={ROW_BUTTON}
                 >
-                  {chat.archivedAt ? <ArchiveRestoreIcon className="size-3.5" /> : <ArchiveIcon className="size-3.5" />}
+                  {chat.archivedAt ? <CircleIcon className="size-3.5" /> : <CircleCheckIcon className="size-3.5" />}
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="left">{chat.archivedAt ? 'Unarchive' : 'Archive'}</TooltipContent>
+              <TooltipContent side="left">{chat.archivedAt ? 'Mark not done' : 'Mark done'}</TooltipContent>
             </Tooltip>
           )}
           <DropdownMenu
@@ -394,13 +394,13 @@ function ChatRow({
               )}
               {chat.archivedAt ? (
                 <DropdownMenuItem onSelect={() => unarchive(chat)}>
-                  <ArchiveRestoreIcon />
-                  Unarchive
+                  <CircleIcon />
+                  Mark not done
                 </DropdownMenuItem>
               ) : (
                 <DropdownMenuItem onSelect={() => archive(chat)}>
-                  <ArchiveIcon />
-                  Archive
+                  <CircleCheckIcon />
+                  Mark done
                 </DropdownMenuItem>
               )}
               <DropdownMenuSeparator />
@@ -446,15 +446,15 @@ function ChatRow({
 }
 
 /**
- * Archive and ⋯ at a row's end: 24 px to hit (WCAG 2.2), without making the line taller, and the
+ * Mark done and ⋯ at a row's end: 24 px to hit (WCAG 2.2), without making the line taller, and the
  * hover of the app's other icon buttons.
  */
 const ROW_BUTTON =
   '-my-1 flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-pressed hover:text-foreground'
 
 /**
- * The chat list shown when the window is expanded. Archived chats fold away at the bottom. It can
- * show one project's or folder's chats (8.7), until you clear it.
+ * The chat list shown when the window is expanded. Archived chats fold away at the bottom, under
+ * Done (Liam). It can show one project's or folder's chats (8.7), until you clear it.
  */
 export function Sidebar() {
   const allChats = useStore((s) => s.chats)
@@ -496,6 +496,12 @@ export function Sidebar() {
     searchBox.current?.focus()
   }
   const [showArchived, setShowArchived] = useState(false)
+  // Opened, Done goes to the list's top, so its chats show rather than open out of sight (Liam).
+  const archivedHeading = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (showArchived)
+      archivedHeading.current?.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' })
+  }, [showArchived])
   const selection = useStore((s) => s.chatSelection)
   const setChatSelection = useStore((s) => s.setChatSelection)
   const list = useRef<HTMLDivElement>(null)
@@ -734,12 +740,20 @@ export function Sidebar() {
             {archived.length > 0 && (
               <>
                 <button
+                  ref={archivedHeading}
                   type="button"
+                  aria-expanded={showArchived}
+                  // Its text alone reads "Done3".
+                  aria-label={`Done, ${archived.length} ${archived.length === 1 ? 'chat' : 'chats'}`}
                   onClick={() => setShowArchived(!showArchived)}
-                  className="flex w-full items-center gap-1 px-2 pt-3 pb-1 text-2xs font-medium text-muted-foreground hover:text-foreground"
+                  className="flex w-full items-center justify-between px-2 pt-3 pb-1 text-2xs font-medium text-muted-foreground hover:text-foreground"
                 >
-                  <ChevronRightIcon className={cn('size-3 transition-transform', showArchived && 'rotate-90')} />
-                  Archived ({archived.length})
+                  Done
+                  {/* Its count and chevron at the end (Liam), under the rows' times. */}
+                  <span className="flex items-center gap-1 tabular-nums">
+                    {archived.length}
+                    <ChevronRightIcon className={cn('size-3 transition-transform', showArchived && 'rotate-90')} />
+                  </span>
                 </button>
                 {showArchived &&
                   archived.map((chat) => <ChatRow key={chat.id} chat={chat} place={placeOf(chat)} pick={pick} />)}
@@ -801,8 +815,8 @@ function SelectionBar({ picked, all }: { picked: Chat[]; all: (() => void) | nul
       </div>
       <div className="flex items-center gap-0.5">
         {archived
-          ? action('Unarchive', <ArchiveRestoreIcon />, () => archiveChats(picked, false))
-          : action('Archive', <ArchiveIcon />, () => archiveChats(picked, true))}
+          ? action('Mark not done', <CircleIcon />, () => archiveChats(picked, false))
+          : action('Mark done', <CircleCheckIcon />, () => archiveChats(picked, true))}
         {pinned
           ? action('Unpin', <PinOffIcon />, () => pinChats(picked, false))
           : !archived && action('Pin', <PinIcon />, () => pinChats(picked, true))}

@@ -32,7 +32,7 @@ describe('archiving by itself (11.13)', () => {
   })
 
   it('says how many went', () => {
-    expect(archivedMessage(1, 7)).toBe('Archived 1 chat with no message for 7 days.')
-    expect(archivedMessage(12, 30)).toBe('Archived 12 chats with no message for 30 days.')
+    expect(archivedMessage(1, 7)).toBe('Moved 1 chat with no message for 7 days to Done.')
+    expect(archivedMessage(12, 30)).toBe('Moved 12 chats with no message for 30 days to Done.')
   })
 })

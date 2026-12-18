@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArchiveIcon, FolderIcon, FunnelIcon, MessageSquareIcon, PinIcon } from 'lucide-react'
+import { CircleCheckIcon, FolderIcon, FunnelIcon, MessageSquareIcon, PinIcon } from 'lucide-react'
 import { chatPlace, filterChoices, filterKey, filterName, inFilter, placeMatches, type Place } from '@shared/chat-filter'
 import { isBusy, statusLabel } from '@shared/chat-status'
 import { pickKey } from '@shared/frecency'
@@ -327,7 +327,7 @@ function ChatItem({ chat, query, onSelect }: { chat: ChatRow; query: string; onS
         </span>
       )}
       {chat.archived ? (
-        <ArchiveIcon aria-label="Archived" className="size-3 text-muted-foreground" />
+        <CircleCheckIcon aria-label="Done" className="size-3 text-muted-foreground" />
       ) : (
         chat.pinned && <PinIcon aria-label="Pinned" className="size-3 text-muted-foreground" />
       )}

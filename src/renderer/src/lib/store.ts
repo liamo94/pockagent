@@ -591,7 +591,7 @@ interface Actions {
   setImporting(importing: ImportSummary | null): void
   setRestoring(restoring: BackupChoice[] | null): void
   setChatSelection(selection: ChatSelection): void
-  /** Archives several chats, or takes them out of Archived (11.8), with one Undo. */
+  /** Archives several chats, or takes them out of Done (11.8), with one Undo. */
   archiveChats(chats: Chat[], archived: boolean): void
   /** Pins several chats, after the pinned ones in the order given, or unpins them, with one Undo. */
   pinChats(chats: Chat[], pinned: boolean): void
@@ -1553,7 +1553,7 @@ export const useStore = create<StoreState>()((set, get) => {
       const moving = api.chats.moveToNewChat(chatId)
       toast.promise(moving, {
         loading: 'Summarising the chat for a new one…',
-        success: 'Moved to a new chat that starts from a summary. The old one is archived.',
+        success: 'Moved to a new chat that starts from a summary. The old one is under Done.',
         error: (error: Error) => error.message,
       })
       const moved = await moving
@@ -1744,7 +1744,7 @@ export const useStore = create<StoreState>()((set, get) => {
       if (ids.length === 0) return
       reportErrors(api.chats.setArchived(ids, archived))
       if (archived && ids.includes(get().currentChatId ?? '')) void get().openChat(null)
-      toast(`${archived ? 'Archived' : 'Unarchived'} ${countOf(ids.length, 'chat')}.`, {
+      toast(`Marked ${countOf(ids.length, 'chat')} ${archived ? 'done' : 'not done'}.`, {
         action: { label: 'Undo', onClick: () => reportErrors(api.chats.setArchived(ids, !archived)) },
       })
     },
@@ -1911,14 +1911,14 @@ export const useStore = create<StoreState>()((set, get) => {
     archive(chat) {
       reportErrors(api.chats.archive(chat.id))
       if (chat.id === get().currentChatId) void get().openChat(null)
-      toast(`Archived “${chat.title}”.`, {
+      toast(`Marked “${chat.title}” done.`, {
         action: { label: 'Undo', onClick: () => reportErrors(api.chats.unarchive(chat.id)) },
       })
     },
 
     unarchive(chat) {
       reportErrors(api.chats.unarchive(chat.id))
-      toast(`Unarchived “${chat.title}”.`, {
+      toast(`Marked “${chat.title}” not done.`, {
         action: { label: 'Undo', onClick: () => reportErrors(api.chats.archive(chat.id)) },
       })
     },

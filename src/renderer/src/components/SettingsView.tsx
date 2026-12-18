@@ -471,7 +471,7 @@ function DeleteAllRow() {
   const chats = useStore((s) => s.chats).filter((c) => !c.temporary && !c.deletedAt)
   if (chats.length === 0) return null
   return (
-    <Row label="Delete all chats" hint="Archived and pinned too, with Undo. Prompts and personas stay">
+    <Row label="Delete all chats" hint="Done and pinned ones too, with Undo. Prompts and personas stay">
       <ConfirmButton
         label="Delete all…"
         confirm={`Delete all ${chats.length} chat${chats.length === 1 ? '' : 's'}?`}
@@ -739,7 +739,7 @@ export function SettingsView() {
             none="Same as new chats"
           />
         </Row>
-        <Row label="Archive chats" hint="Chats with no message for this long leave the list. Pinned ones stay">
+        <Row label="Move old chats to Done" hint="Chats with no message for this long move to Done. Pinned ones stay">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <MenuButton>{ARCHIVE_CHATS_NAMES[settings.archiveChats]}</MenuButton>

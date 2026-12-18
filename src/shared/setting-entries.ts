@@ -96,9 +96,9 @@ export const SETTING_ENTRIES: SettingEntry[] = [
   {
     kind: 'choice',
     key: 'archiveChats',
-    label: 'Archive chats',
+    label: 'Move old chats to Done',
     section: 'Chat',
-    words: ['auto archive', 'old chats', 'tidy'],
+    words: ['archive chats', 'auto archive', 'old chats', 'tidy'],
     options: options(ARCHIVE_CHATS, (a) => ARCHIVE_CHATS_NAMES[a]),
   },
   { kind: 'jump', label: 'Translate into', section: 'Chat', words: ['language'] },
