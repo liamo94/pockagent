@@ -20,7 +20,7 @@ export function chatsToArchive(chats: Chat[], now: number, after: number, busy: 
   )
 }
 
-/** The toast after: "Archived 12 chats with no message for 30 days." */
+/** The toast after: "Moved 12 chats with no message for 30 days to Done." */
 export function archivedMessage(count: number, days: number): string {
-  return `Archived ${count} ${count === 1 ? 'chat' : 'chats'} with no message for ${days} days.`
+  return `Moved ${count} ${count === 1 ? 'chat' : 'chats'} with no message for ${days} days to Done.`
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArchiveIcon, BookmarkIcon } from 'lucide-react'
+import { CircleCheckIcon, BookmarkIcon } from 'lucide-react'
 import { fuzzySort } from '@shared/fuzzy'
 import type { Bookmark } from '@shared/types'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
@@ -55,7 +55,7 @@ export function BookmarksPage({ query, close }: PageProps) {
               {b.chatTitle}
             </div>
           </div>
-          {b.archived && <ArchiveIcon aria-label="Archived" className="size-3 text-muted-foreground" />}
+          {b.archived && <CircleCheckIcon aria-label="Done" className="size-3 text-muted-foreground" />}
           <span className="shrink-0 text-xs text-muted-foreground">{timeAgo(b.bookmarkedAt)}</span>
         </CommandItem>
       ))}

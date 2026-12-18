@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type HTMLAttributes } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import {
-  ArchiveIcon,
-  ArchiveRestoreIcon,
+  CircleCheckIcon,
+  CircleIcon,
   ArrowLeftIcon,
   HardDriveDownloadIcon,
   ChevronLeftIcon,
@@ -406,15 +406,15 @@ export function Header() {
         chat &&
         !chat.temporary &&
         (chat.archivedAt ? (
-          <IconButton label={`Unarchive${unarchiveHint}`} onClick={() => runCommand('unarchive-chat')}>
-            <ArchiveRestoreIcon className="size-4" />
+          <IconButton label={`Mark not done${unarchiveHint}`} onClick={() => runCommand('unarchive-chat')}>
+            <CircleIcon className="size-4" />
           </IconButton>
         ) : (
           <IconButton
-            label={`Archive: move out of the chat list${archiveHint}`}
+            label={`Mark done: move it under Done in the chat list${archiveHint}`}
             onClick={() => runCommand('archive-chat')}
           >
-            <ArchiveIcon className="size-4" />
+            <CircleCheckIcon className="size-4" />
           </IconButton>
         ))}
       {/* The sidebar's New stands in for it while the sidebar shows (Liam's list): one, not two. */}

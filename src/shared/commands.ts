@@ -1023,12 +1023,19 @@ export const COMMANDS = [
   { id: 'rename-chat', title: 'Rename chat…', runsIn: 'window', when: (ctx) => !!ctx.chat, aliases: ['title'] },
   {
     id: 'archive-chat',
-    title: 'Archive chat',
+    title: 'Mark chat done',
     runsIn: 'window',
     when: (ctx) => !!ctx.chat && !ctx.chat.archivedAt && !ctx.chat.temporary,
-    aliases: ['put away', 'hide chat'],
+    // Its name until Liam called the section Done, so it was clear you can come back to them.
+    aliases: ['archive', 'finished', 'put away', 'hide chat'],
   },
-  { id: 'unarchive-chat', title: 'Unarchive chat', runsIn: 'window', when: (ctx) => !!ctx.chat?.archivedAt },
+  {
+    id: 'unarchive-chat',
+    title: 'Mark chat not done',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.chat?.archivedAt,
+    aliases: ['unarchive', 'reopen'],
+  },
   {
     id: 'pin-chat',
     title: 'Pin chat',

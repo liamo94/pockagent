@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import { toast } from 'sonner'
 import {
-  ArchiveIcon,
-  ArchiveRestoreIcon,
+  CircleCheckIcon,
+  CircleIcon,
   BookTextIcon,
   BrainIcon,
   ClipboardPasteIcon,
@@ -127,8 +127,8 @@ function useActions(target: ActionTarget, close: PageProps['close']): { title: s
             ? []
             : [act('pin', 'Pin', <PinIcon />, () => s.pinChat(chat))]),
         chat.archivedAt
-          ? act('unarchive', 'Unarchive', <ArchiveRestoreIcon />, () => s.unarchive(chat))
-          : act('archive', 'Archive', <ArchiveIcon />, () => s.archive(chat)),
+          ? act('unarchive', 'Mark not done', <CircleIcon />, () => s.unarchive(chat))
+          : act('archive', 'Mark done', <CircleCheckIcon />, () => s.archive(chat)),
         act('fork', 'Fork it', <GitForkIcon />, () =>
           reportErrors(
             api.messages.list(chat.id).then((list) => {

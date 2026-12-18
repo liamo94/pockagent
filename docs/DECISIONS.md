@@ -3036,13 +3036,20 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
   back in the chat's draft, so Undo brings it back too. The queue lives in the UI's memory, like
   drafts.
 - **No alternate reply branches** yet, though storage is ready for them.
-- **Archive:** a chat's menu in the sidebar, the header and ⌘K can move it out of the list without
-  deleting it, with Undo. Unarchiving has Undo too. Archived chats fold away under "Archived" at the bottom of the sidebar, stay in
-  search, and are never purged. Sending a message in one brings it back to the list.
-- **Archive chats by themselves** (11.13, Settings → Chat → Archive chats; Liam's choices, all as
+- **Done (was Archive):** a chat's menu in the sidebar, the header and ⌘K can mark it done, which
+  moves it out of the list without deleting it, with Undo. Mark not done has Undo too. Done chats
+  fold away under "Done" at the bottom of the sidebar, stay in search, and are never purged.
+  Sending a message in one brings it back to the list. Opening Done scrolls the list to it, so
+  its chats come into view.
+  - **Why "Done", not "Archived"** (Liam, 18 Dec): "Archived" felt like the chats were lost, and he
+    wants people to come back and search them. "Done" reads like finished tasks in Reminders: put
+    away, and easy to reopen. The marks are a check (Mark done) and an empty circle (Mark not
+    done). ⌘K still finds the commands by "archive" and "unarchive". In the code it's still
+    `archive`, `archivedAt` and `archive-chat`, so stored chats, settings and shortcuts carry on.
+- **Move old chats to Done** (11.13, Settings → Chat; was Archive chats; Liam's choices, all as
   recommended): Never (the default), or after 7, 30 or 90 days without a message.
   - **It runs when you open the window,** at most once every 24 hours, so the toast is in
-    front of you: "Archived 12 chats with no message for 30 days.", with Undo. pockagent sits
+    front of you: "Moved 12 chats with no message for 30 days to Done.", with Undo. pockagent sits
     hidden most of the time, and a toast shown to a hidden window would time out unseen.
   - **In the window, not main's purge:** drafts and queued messages live only in the window's
     memory, so it's the one that knows which chats to leave: pinned ones, the chat on screen,

@@ -237,7 +237,7 @@ describe('COMMANDS', () => {
       'Continue on…',
       'Reply shape…',
       'Rename chat…',
-      'Archive chat',
+      'Mark chat done',
       'Pin chat',
       'Tag chat…',
       'Delete chat',
@@ -249,7 +249,7 @@ describe('COMMANDS', () => {
   it('offer Keep, and not Archive, in a temporary chat', () => {
     const ctx: CommandContext = { ...base, chat: { ...chat, temporary: true }, messages: [message('user')] }
     expect(shown(ctx)).toContain('Keep this chat')
-    expect(shown(ctx)).not.toContain('Archive chat')
+    expect(shown(ctx)).not.toContain('Mark chat done')
     expect(shown({ ...ctx, chat })).not.toContain('Keep this chat')
     // Its summary would be saved in the new chat.
     expect(shown(ctx)).not.toContain('New chat linked to this one')
@@ -268,7 +268,7 @@ describe('COMMANDS', () => {
     ).toEqual([{ ...chat, id: 'c2' }])
   })
 
-  it('swap Compact for Stop while a reply runs, and Archive for Unarchive', () => {
+  it('swap Compact for Stop while a reply runs, and Mark done for Mark not done', () => {
     const ctx: CommandContext = {
       ...base,
       chat: { ...chat, archivedAt: 1 },
@@ -277,9 +277,9 @@ describe('COMMANDS', () => {
     }
     const titles = shown(ctx)
     expect(titles).toContain('Stop reply')
-    expect(titles).toContain('Unarchive chat')
+    expect(titles).toContain('Mark chat not done')
     expect(titles).not.toContain('Compact chat')
-    expect(titles).not.toContain('Archive chat')
+    expect(titles).not.toContain('Mark chat done')
     // Nothing to rerun or edit while it's busy.
     expect(titles).not.toContain('Regenerate reply')
     expect(titles).not.toContain('Edit last message')
