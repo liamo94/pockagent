@@ -1067,4 +1067,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   off"), as in a browser's address bar, from any view; ⌘K's "Go to message box" too. #355
 - **The menu bar menu reviewed** (Liam): Open pockagent first, New Temporary Chat, pinned chats
   first in Recent Chats with Search Chats… at its end, the three global-only commands (Quick
-  Answer, Ask About a Screenshot, Act on Selected Text) with their keys, and About pockagent.
+  Answer, Ask About a Screenshot, Act on Selected Text) with their keys, and About pockagent. #356
