@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { FileIcon, FolderIcon, MessagesSquareIcon } from 'lucide-react'
+import { FolderIcon, MessagesSquareIcon } from 'lucide-react'
 import { mentionAt, mentionFor, replaceMention } from '@shared/folders'
 import type { MentionItem } from '@shared/types'
+import { FileIcon } from './FileIcon'
 import { api } from '@/lib/api'
 import { folderOf } from '@/lib/folders'
 import { cn } from '@/lib/utils'
@@ -151,11 +152,11 @@ export function MentionMenu({
           )}
         >
           {item.chat ? (
-            <MessagesSquareIcon className="size-3.5 shrink-0 text-muted-foreground" />
+            <MessagesSquareIcon className="size-4 shrink-0 text-muted-foreground" />
           ) : item.dir ? (
-            <FolderIcon className="size-3.5 shrink-0 text-muted-foreground" />
+            <FolderIcon className="size-4 shrink-0 text-muted-foreground" />
           ) : (
-            <FileIcon className="size-3.5 shrink-0 text-muted-foreground" />
+            <FileIcon path={item.path} />
           )}
           <span className="shrink-0 font-medium">{item.name}</span>
           <span className="truncate text-xs text-muted-foreground">{item.where}</span>
