@@ -65,6 +65,9 @@ below are Liam's.
     column now); pointing at a running chat's row hides its spinner with its time.
   - **⌘K:** its height changes from page to page, so the footer moves as you type; a command's
     preview is a line in a wide pane; nothing says what a model row's globe and wrench mean.
+  - **⌘K, after the tidy** (18 December): OpenRouter's model names repeat the maker ("Mistral:
+    Mistral Large 4"); a setting's preview pane is empty; a model's name doesn't bold the letters
+    your search matched, as commands and chats do.
   - **Dialogs and toasts:** a disabled Save is a heavy grey block, and its ⌘↩ tooltip can't show
     on it; maths that can't be drawn is red text, where a diagram's error is grey with a red
     icon; the light pill's edge is 1.1:1 (Liam chose white over black for it).

@@ -22,7 +22,6 @@ import { addLink } from '@/lib/attach'
 import { askInNewChat, linkTypedFolder, pinText, rememberText, startInBackground } from '@/lib/ask'
 import { useCommandContext } from '@/lib/commands'
 import { useCurrentChat, useStore } from '@/lib/store'
-import { ActionsHint } from './actions'
 import type { PageProps } from './pages'
 import { usePickRank } from './picks'
 
@@ -30,11 +29,6 @@ import { usePickRank } from './picks'
  * Typed arguments in ⌘K (8.15e): pages for commands that take what you type, and the rows that
  * run one straight from the search ("rename Tax notes") or ask what you typed ("Ask: …").
  */
-
-/** On the highlighted row of a command that takes text: Tab makes it a chip to type into. */
-export function TabHint() {
-  return <span className="hidden shrink-0 text-xs text-muted-foreground [[data-selected=true]_&]:inline">⇥</span>
-}
 
 /** One row that runs `run` with what's typed, or nothing while there's nothing to run it with. */
 function Run({ value, icon, children, run }: { value: string; icon: ReactNode; children: ReactNode; run: () => void }) {
@@ -202,7 +196,6 @@ export function AskRow({ query, close }: PageProps) {
       <CommandItem value={`ask:${text}`} onSelect={() => close(() => reportErrors(askInNewChat(text)))}>
         <MessageSquarePlusIcon />
         <span className="min-w-0 flex-1 truncate">Ask: {text}</span>
-        <ActionsHint />
       </CommandItem>
     </CommandGroup>
   )

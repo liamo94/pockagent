@@ -1,17 +1,17 @@
 import { CpuIcon } from 'lucide-react'
-import { isArgumentCommand } from '@shared/command-args'
-import { fuzzySort } from '@shared/fuzzy'
+import { fuzzySort, matchesWords } from '@shared/fuzzy'
 import { commandLabel, findCommand, paletteCommands, suggestedCommands, type PaletteCommandId } from '@shared/commands'
 import { pickKey } from '@shared/frecency'
 import { modelValue } from '@shared/palette-targets'
+import type { ModelInfo } from '@shared/types'
 import { CommandGroup, CommandItem, CommandShortcut } from '@/components/ui/command'
 import { runCommand, useCommandContext } from '@/lib/commands'
 import { formatShortcut, sameModel } from '@/lib/format'
 import { useCurrentModel, useStore } from '@/lib/store'
 import { ModelRow, useModelFit } from '../ModelPicker'
+import { ProviderLogo } from '../ProviderLogo'
 import { PromptList } from './chat-pages'
-import { ActionsHint } from './actions'
-import { ArgumentRow, AskRow, TabHint } from './argument-pages'
+import { ArgumentRow, AskRow } from './argument-pages'
 import { SettingsResults } from './settings-page'
 import { ChatList } from './chats'
 import { commandIcon } from './icons'
@@ -79,7 +79,6 @@ function Commands({ query, close, suggest = false }: PageProps & { suggest?: boo
     >
       {commandIcon(id, ctx)}
       <Matched text={label} query={query} />
-      {isArgumentCommand(id) && <TabHint />}
       {shortcuts?.[id] && <CommandShortcut>{formatShortcut(shortcuts[id]!)}</CommandShortcut>}
     </CommandItem>
   )
@@ -114,7 +113,9 @@ function Commands({ query, close, suggest = false }: PageProps & { suggest?: boo
 
 /**
  * Models from every connected provider: the best five once you've typed enough to narrow them
- * down, or `all` of them, narrowed to models with #.
+ * down, or `all` of them, narrowed to models with #. Mixed in with chats and commands, a model
+ * has to match on words, not letters picked out of its name and ID. One line each where the
+ * preview beside the list shows its description.
  */
 function Models({ query, close, all = false }: PageProps & { all?: boolean }) {
   const providers = useStore((s) => s.providers)
@@ -123,11 +124,15 @@ function Models({ query, close, all = false }: PageProps & { all?: boolean }) {
   const addPick = useStore((s) => s.addPick)
   const currentModel = useCurrentModel()
   const fit = useModelFit()
+  const expanded = useStore((s) => s.expanded)
   const connected = providers.filter((p) => p.connected)
+  const text = ({ model }: { model: ModelInfo }) => `${model.name} ${model.modelId}`
   const shown = fuzzySort(
-    connected.flatMap((p) => p.models.map((model) => ({ model, provider: p }))),
+    connected
+      .flatMap((p) => p.models.map((model) => ({ model, provider: p })))
+      .filter((m) => all || matchesWords(query, text(m))),
     query,
-    ({ model }) => `${model.name} ${model.modelId}`,
+    text,
     ({ model }) => rank(pickKey.model(model)),
   ).slice(0, all ? undefined : TOP_LEVEL_MODELS)
   if (shown.length === 0) return null
@@ -144,11 +149,9 @@ function Models({ query, close, all = false }: PageProps & { all?: boolean }) {
             })
           }
         >
-          <CpuIcon />
-          <ModelRow model={model} selected={sameModel(model, currentModel)} note={fit(model)} />
+          {provider.logo?.d ? <ProviderLogo logo={provider.logo} className="size-4" /> : <CpuIcon />}
+          <ModelRow model={model} selected={sameModel(model, currentModel)} note={fit(model)} brief={expanded} />
           {connected.length > 1 && <span className="shrink-0 text-xs text-muted-foreground">{provider.name}</span>}
-          <TabHint />
-          <ActionsHint />
         </CommandItem>
       ))}
     </CommandGroup>

@@ -1,5 +1,5 @@
 import { CheckIcon, SettingsIcon } from 'lucide-react'
-import { fuzzySort } from '@shared/fuzzy'
+import { fuzzySort, matchesWords } from '@shared/fuzzy'
 import {
   SETTING_ENTRIES,
   settingEntry,
@@ -14,7 +14,6 @@ import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { reportErrors } from '@/lib/api'
 import { chooseSetting, flipSetting } from '@/lib/setting-actions'
 import { useStore } from '@/lib/store'
-import { ActionsHint } from './actions'
 import type { PageProps } from './pages'
 import { Matched } from './matched'
 
@@ -31,7 +30,8 @@ export function pickSetting(entry: SettingEntry): void {
 
 /**
  * Settings in ⌘K (8.15f): the ones the search finds, a few at the top level, or `all` of them
- * with `,` first. Each says what it's set to, and which section it's in.
+ * with `,` first. Each says what it's set to, and which section it's in. At the top level a
+ * setting has to match on words, not letters picked out in order ("trip" in "transcription").
  */
 export function SettingsResults({ query, close, all = false }: PageProps & { all?: boolean }) {
   const settings = useStore((s) => s.settings)
@@ -39,7 +39,9 @@ export function SettingsResults({ query, close, all = false }: PageProps & { all
   // "shortcut for new chat" finds that command's shortcut (12.19); otherwise shortcuts stay out.
   const asked = shortcutQuery(query) || null
   const search = asked ?? query
-  const entries = SETTING_ENTRIES.filter((e) => (e.kind === 'shortcut') === (asked !== null))
+  const entries = SETTING_ENTRIES.filter(
+    (e) => (e.kind === 'shortcut') === (asked !== null) && (all || matchesWords(search, settingWords(e))),
+  )
   const shown = fuzzySort(entries, search, settingWords).slice(0, all ? undefined : TOP_LEVEL_SETTINGS)
   if (shown.length === 0) return null
   return (
@@ -58,7 +60,6 @@ export function SettingsResults({ query, close, all = false }: PageProps & { all
               <Matched text={entry.label} query={search} />{' '}
               <span className="text-xs text-muted-foreground">· {entry.section}</span>
             </span>
-            {entry.kind === 'switch' && <ActionsHint />}
             {value && (
               <span className="shrink-0 text-xs text-muted-foreground">
                 {entry.kind === 'shortcut' && value !== 'None' ? formatShortcut(value) : value}

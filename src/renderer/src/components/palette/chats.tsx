@@ -19,7 +19,6 @@ import { TagPill } from '../TagPill'
 import { Highlight } from '../Highlight'
 import { StatusDot } from '../StatusDot'
 import { Matched } from './matched'
-import { ActionsHint } from './actions'
 import type { PageProps } from './pages'
 import { usePickRank } from './picks'
 import { RunningTime } from '../RunningTime'
@@ -312,7 +311,6 @@ function ChatItem({ chat, query, onSelect }: { chat: ChatRow; query: string; onS
           </div>
         )}
       </div>
-      <ActionsHint />
       {/* As the sidebar shows them (Liam's list): its folder by an icon, its first tag as a pill. */}
       {chat.place && (
         <span className="flex max-w-24 items-center gap-1 text-xs text-muted-foreground">
