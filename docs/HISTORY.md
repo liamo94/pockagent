@@ -1109,3 +1109,7 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **Mangle's card and liamo.co** (Liam: "have a dismiss button so people don't have to see it
   again"): Settings → General ends with Mangle's icon and name in a card that opens it on the App
   Store, with an × that hides it for good, and only on a Mac; then a liamo.co link. #367
+- **Themes from Liam's apps** (Liam: "can we make an eqipd, channelloop, drawzilla and other
+  themes?"): eqipd, ChannelLoop and drawzilla themes, from those apps' own colours, in light and
+  dark. Settings → Appearance shows each theme as a card drawn in its colours. Themes live in one
+  list, and a test checks every theme's text and controls against WCAG AA. #368

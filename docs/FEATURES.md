@@ -643,7 +643,12 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Provider logos** (shipped, 12.8) beside each provider's name: pickers, Settings, ⌘K, the
   add-key form, the welcome screen and replies that name their model.
 - **Themes** (shipped, 12.7). pockagent's black and red by default, or Mangle's teal, in light
-  and dark (Settings → Appearance, "Theme: …" in ⌘K).
+  and dark (Settings → Appearance, "Theme: …" in ⌘K). eqipd, ChannelLoop and drawzilla themes,
+  from those apps' colours, as cards drawn in each theme (shipped, #368).
+- **Your own accent colour** (building). Any colour, or your Mac's accent colour, on top of a
+  theme; the colours that depend on it are worked out so text on them still passes.
+- **Your own themes from a file** (Later). Every colour of a theme, light and dark, as a file you
+  can import and share.
 - **Settings, themes, fonts and window options** (Phase 12 in part, the rest Ongoing).
 - **⌘+ and ⌘− for text size** (shipped, 12.18). 90–140% in smooth steps, ⌘0 back, a toast with
   the size, and remembered. With it, a Message font (System, Rounded, Serif) and Density

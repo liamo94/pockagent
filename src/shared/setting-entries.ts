@@ -3,6 +3,7 @@ import { CLIPBOARD_CHIP, CLIPBOARD_CHIP_IDS } from './clipboard-chip'
 import { COMMANDS, GLOBAL_COMMANDS, WINDOW_OPENS_NAMES } from './commands'
 import { EDITOR_IDS, EDITORS } from './editors'
 import { THINKING_LEVELS, thinkingName } from './reasoning'
+import { THEME_IDS, THEME_NAMES, THEMES } from './themes'
 import {
   ARCHIVE_CHATS,
   ARCHIVE_CHATS_NAMES,
@@ -156,8 +157,8 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     key: 'theme',
     label: 'Theme',
     section: 'Appearance',
-    words: ['colours', 'colors', 'mangle'],
-    options: options(['pockagent', 'mangle'] as const, (t) => (t === 'mangle' ? 'Mangle' : t)),
+    words: ['colours', 'colors', ...THEMES.filter((t) => t.id !== 'pockagent').map((t) => t.id)],
+    options: options(THEME_IDS, (t) => THEME_NAMES[t]),
   },
   { kind: 'jump', label: 'Text size', section: 'Appearance', words: ['zoom', 'font size', 'bigger', 'smaller'] },
   {

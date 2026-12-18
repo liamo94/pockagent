@@ -546,6 +546,10 @@ The repo is also how we keep up with AI. See [concepts/](concepts/README.md) and
   (6.21), Windows has the Windows AI APIs on Copilot+ PCs. Linux has nothing built in, so local
   models (6.13) fill that gap.
 - An iPhone companion that shares chats.
+- **Your own themes from a file** (from the themes PR, #368). Every colour of a theme, light and
+  dark, as a file you import, based on a theme with your changes on top. Left for later: a full
+  set of colours makes unreadable mixes easy, every new colour would need a fallback, and the lock
+  screen would need it before settings open. The accent colour covers most of what people want.
 - **Lock with Touch ID** (was 7.5), optional and off by default, locking chat history but not
   quick answers. Moved here at the start of Phase 7's first review: locking the Mac covers most of
   what it guards against (someone at your unlocked Mac), a prompt in the hotkey loop costs more

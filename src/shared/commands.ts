@@ -8,6 +8,7 @@ import { fuzzySort, startsWords } from './fuzzy'
 import { lastCodeBlock } from './markdown'
 import { messageActions } from './message-actions'
 import { sidebarOrder } from './recent-chats'
+import { THEMES, THEME_NAMES } from './themes'
 import type { NudgeDirection } from './window-move'
 import { DENSITY_NAMES, MESSAGE_FONT_NAMES, type Density, type MessageFont } from './appearance'
 import type {
@@ -169,7 +170,6 @@ export interface CommandDefinition {
 }
 
 export const APPEARANCE_NAMES: Record<Appearance, string> = { system: 'System', light: 'Light', dark: 'Dark' }
-export const THEME_NAMES: Record<Theme, string> = { pockagent: 'pockagent', mangle: 'Mangle' }
 
 /** Where the window opens from a hotkey (12.17), as Settings and ⌘K say it. */
 export const WINDOW_OPENS_NAMES: Record<WindowOpens, string> = {
@@ -587,7 +587,8 @@ export const COMMANDS = [
     title: 'Theme…',
     label: (ctx) => `Theme: ${THEME_NAMES[ctx.theme]}`,
     runsIn: 'window',
-    aliases: ['colours', 'colors', 'mangle'],
+    // Every theme's name but pockagent's own, which would find everything.
+    aliases: ['colours', 'colors', ...THEMES.filter((t) => t.id !== 'pockagent').map((t) => t.id)],
   },
   {
     id: 'add-api-key',

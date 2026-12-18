@@ -1,0 +1,92 @@
+/*
+ * The "ChannelLoop" theme, from ChannelLoop's own colours (television/): the logo's yellow on
+ * near-black, with neutral greys and warm dark menus. ChannelLoop is dark only, so light mode is
+ * ours: warm white, yellow buttons with black text, and a dark gold for yellow text and focus.
+ */
+
+[data-theme='channelloop'] {
+  --radius: 0.625rem;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+
+  /* The logo's yellow. */
+  --brand: #f6c73b;
+  --on-brand: #171717;
+  /* Yellow can't be text on white, so text, focus and switches take a dark gold (5:1). */
+  --brand-text: #8a6200;
+  --success: #18764a;
+  --link: var(--brand-text);
+
+  --background: rgb(250 250 248 / 0.92);
+  --foreground: #171717;
+  --card: #ffffff;
+  --card-foreground: #171717;
+  --popover: #ffffff;
+  --popover-foreground: #171717;
+  --primary: var(--brand);
+  --primary-foreground: var(--on-brand);
+  --secondary: #f2f2ef;
+  --secondary-foreground: #171717;
+  --muted: #f2f2ef;
+  --muted-foreground: #62625d;
+  --pressed: #e5e5e1;
+  --accent: #fbf0cc;
+  --accent-foreground: #3d2e00;
+  --destructive: #c93838;
+  --border: rgb(0 0 0 / 0.09);
+  --input: rgb(0 0 0 / 0.45);
+  --ring: var(--brand-text);
+  --switch-off: #8a8a85;
+  --switch-on: var(--brand-text);
+  --switch-thumb-on: #ffffff;
+
+  --user-bubble: #fcf3d4;
+  --sidebar: rgb(0 0 0 / 0.03);
+  --code-bg: #f5f5f2;
+
+  --code-keyword: #a1268d;
+  --code-string: #1a7f4b;
+  --code-number: #a35300;
+  --code-comment: #686862;
+  --code-function: #2a62c9;
+  --code-type: #8a5a00;
+  --code-attr: #b23d2c;
+}
+
+/* ChannelLoop as it is: #0a0a0a, Tailwind's neutral greys, white at 10% for edges. */
+[data-theme='channelloop'].dark {
+  --brand-text: var(--brand);
+  --success: #4ade80;
+  --background: rgb(10 10 10 / 0.94);
+  --foreground: #f5f5f5;
+  --card: #131313;
+  --card-foreground: #f5f5f5;
+  --popover: #171512;
+  --popover-foreground: #f5f5f5;
+  --secondary: #1f1f1f;
+  --secondary-foreground: #f5f5f5;
+  --muted: #1f1f1f;
+  --muted-foreground: #a3a3a3;
+  --pressed: #2a2a2a;
+  --accent: #29261d;
+  --accent-foreground: #fbe7a6;
+  --destructive: #f87171;
+  --border: rgb(255 255 255 / 0.1);
+  --input: rgb(255 255 255 / 0.4);
+  --ring: var(--brand);
+  --switch-off: #6b6b6b;
+  --switch-on: var(--brand);
+  --switch-thumb-on: #171717;
+
+  --user-bubble: #24211a;
+  --sidebar: rgb(255 255 255 / 0.025);
+  --code-bg: #0d0d0d;
+
+  --code-keyword: #e48ad6;
+  --code-string: #7fd9a8;
+  --code-number: #f9d760;
+  --code-comment: #8a8a8a;
+  --code-function: #82aaff;
+  --code-type: #e8c27a;
+  --code-attr: #f28b7b;
+}

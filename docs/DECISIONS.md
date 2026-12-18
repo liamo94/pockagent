@@ -4483,6 +4483,29 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   clickable rows (a sidebar chat, an attachment) show the hand; disabled ones keep the arrow. One
   rule in `styles.css` covers them by element and role, and the few places that set the arrow
   themselves now set the hand.
+
+- **Themes from Liam's apps** (18 December 2026, Liam: "can we make an eqipd, channelloop,
+  drawzilla and other themes?"). Three more themes beside pockagent and Mangle, each from that
+  app's own colours:
+  - **eqipd:** its teal buttons on a cool grey with navy text and coral links in light; its mint
+    on true black with near-black cards in dark. The teal is a step darker than eqipd's #0f9d8c,
+    so white text on it passes.
+  - **ChannelLoop:** its logo's yellow (#f6c73b) with black text on buttons, Tailwind's neutral
+    greys, white at 10% for edges, on #0a0a0a. ChannelLoop is dark only, so light mode is ours:
+    warm white, yellow buttons, and a dark gold for yellow text, focus and switches.
+  - **drawzilla:** its blue (#2563eb in light, so white text passes) on the canvas's paper,
+    the logo's pink for links, and its midnight navy in dark, where buttons are light blue with
+    navy text.
+  - **One list of themes,** `shared/themes.ts` (id, name, colour, a line about it). Settings, ⌘K,
+    the settings search and the saved setting all read it, so a new theme is a CSS file, its
+    import and one line there.
+  - **Settings shows a card per theme,** a small chat drawn in that theme's own colours (each card
+    sets `data-theme` itself), light or dark as the window is. The hint under Theme says what the
+    chosen one is. Two names fit the old side-by-side choice; five didn't.
+  - **A test checks every theme** against WCAG AA (`core/themes.test.ts`): text 4.5:1 on what it
+    sits on, edges, switches and focus 3:1, worked out from the CSS files. Mangle's teal switches
+    and focus ring are the only exceptions, kept since 12.27.
+
 - **Toasts are small pills** (Liam's list, 17 December 2026, Liam's choices, both as recommended:
   a pill, and white). The toast was a card as wide as the small window and about 100 px tall for
   one line, and a second one left the first's edge showing above it. Liam found it too big and

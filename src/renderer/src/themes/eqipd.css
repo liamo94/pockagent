@@ -1,0 +1,92 @@
+/*
+ * The "eqipd" theme, from eqipd's own colours (eqipd/src/theme): its mint and teal on a cool grey,
+ * navy text, coral links, and true black in dark mode with its near-black cards.
+ * Teal buttons in light mode, as eqipd's are (the mint is too faint on white); mint in dark.
+ */
+
+[data-theme='eqipd'] {
+  --radius: 0.625rem;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+
+  /* eqipd's teal (#0f9d8c), a step darker so white text on it passes (4.6:1). */
+  --brand: #0b8576;
+  --on-brand: #ffffff;
+  --brand-text: #0a7a6c;
+  --success: #0a7a6c;
+  /* eqipd's coral links (#e27580), darker so they read on white. */
+  --link: #b8424f;
+
+  --background: rgb(237 242 241 / 0.92);
+  --foreground: #1f2833;
+  --card: #ffffff;
+  --card-foreground: #1f2833;
+  --popover: #ffffff;
+  --popover-foreground: #1f2833;
+  --primary: var(--brand);
+  --primary-foreground: var(--on-brand);
+  --secondary: #e9efed;
+  --secondary-foreground: #1f2833;
+  --muted: #e9efed;
+  --muted-foreground: #56616b;
+  --pressed: #dbe3e1;
+  --accent: #dcf3e8;
+  --accent-foreground: #0d3b33;
+  --destructive: #c93838;
+  --border: rgb(31 40 51 / 0.1);
+  --input: rgb(31 40 51 / 0.52);
+  --ring: var(--brand);
+  --switch-off: #858f96;
+  --switch-on: var(--brand);
+  --switch-thumb-on: #ffffff;
+
+  --user-bubble: #e1f5eb;
+  --sidebar: rgb(31 40 51 / 0.03);
+  --code-bg: #f2f6f5;
+
+  --code-keyword: #a1268d;
+  --code-string: #1a7f4b;
+  --code-number: #a35300;
+  --code-comment: #5f6a72;
+  --code-function: #2a62c9;
+  --code-type: #8a5a00;
+  --code-attr: #b23d2c;
+}
+
+[data-theme='eqipd'].dark {
+  --brand: #85dcb0;
+  --on-brand: #000000;
+  --brand-text: #85dcb0;
+  --success: #85dcb0;
+  --link: #e98993;
+  --background: rgb(6 6 6 / 0.94);
+  --foreground: #f2f2f2;
+  --card: #131316;
+  --card-foreground: #f2f2f2;
+  --popover: #18171b;
+  --popover-foreground: #f2f2f2;
+  --secondary: #1f1f25;
+  --secondary-foreground: #f2f2f2;
+  --muted: #1f1f25;
+  --muted-foreground: #9c9ca6;
+  --pressed: #2a2a32;
+  --accent: #1a2b24;
+  --accent-foreground: #c4f0da;
+  --destructive: #f06663;
+  --border: rgb(255 255 255 / 0.08);
+  --input: rgb(255 255 255 / 0.4);
+  --switch-off: #6c6c75;
+  --switch-thumb-on: #000000;
+
+  --user-bubble: #1b2a23;
+  --sidebar: rgb(255 255 255 / 0.025);
+  --code-bg: #0d0d0f;
+
+  --code-keyword: #e48ad6;
+  --code-string: #85dcb0;
+  --code-number: #f2b36b;
+  --code-comment: #8a8a94;
+  --code-function: #82aaff;
+  --code-type: #e8c27a;
+  --code-attr: #e98993;
+}

@@ -2,7 +2,7 @@
  * The "Mangle" theme: Mangle's teal on neutral greys. The default was this until 12.7 made it
  * pockagent's black and red; it stays as a choice (Settings → Appearance, "Theme: …" in ⌘K).
  * A theme is just this set of variables under [data-theme="<name>"], plus a .dark block.
- * To add one, copy this file, rename the selector, change the values, and import it in styles.css.
+ * To add one, see shared/themes.ts.
  */
 
 [data-theme='mangle'] {
