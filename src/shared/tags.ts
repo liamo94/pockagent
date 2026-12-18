@@ -21,14 +21,17 @@ export function tagName(typed: string): string | null {
 export const TAG_COLORS = 7
 
 /**
- * A tag's colour, picked from its name (Liam's list), so it's the same in every list and on every
- * Mac without being chosen or stored; "Tax" and "tax" match. 0 to 6, for `--tag-0` and on.
+ * A colour picked from some text, 0 to 6 for `--tag-0` and on: the same text always gets the same
+ * one, in every list and on every Mac, without being chosen or stored. Tags and folders use it.
  */
-export function tagColor(tag: string): number {
+export function colorOf(text: string): number {
   let hash = 0
-  for (const char of tag.toLowerCase()) hash = (hash * 31 + char.codePointAt(0)!) >>> 0
+  for (const char of text) hash = (hash * 31 + char.codePointAt(0)!) >>> 0
   return hash % TAG_COLORS
 }
+
+/** A tag's colour, picked from its name (Liam's list); "Tax" and "tax" match. */
+export const tagColor = (tag: string): number => colorOf(tag.toLowerCase())
 
 /** Tags are the same whatever their case: "Tax" is "tax". */
 export const sameTag = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase()

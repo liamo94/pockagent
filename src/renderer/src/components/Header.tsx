@@ -23,6 +23,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useInlineEdit } from '@/hooks/useInlineEdit'
 import { api } from '@/lib/api'
 import { runCommand, useShortcutHint } from '@/lib/commands'
+import { chatPlace } from '@shared/chat-filter'
 import { isBusy } from '@shared/chat-status'
 import { currentFolder, historySteps } from '@shared/command-context'
 import { folderName, shortPath } from '@shared/folders'
@@ -205,6 +206,8 @@ function FolderChip() {
   const isNew = useStore((s) => !s.currentChatId)
   // A folder in a project shows the project's name (8.6).
   const project = useStore((s) => projectOf(folder, s.projects))
+  // Its icon in the folder's colour, as in the sidebar and ⌘K (Liam's list).
+  const color = useStore((s) => chatPlace({ folder }, s.projects)?.color)
   const missing = useMissingFolder(folder)
   if (!folder) {
     if (!isNew) return null
@@ -221,6 +224,7 @@ function FolderChip() {
     )
   }
   const path = shortPath(folder, home)
+  const Icon = project ? FolderOpenIcon : FolderIcon
   const where = project ? `Project ${project.name}, in ${path}` : path
   return (
     <button
@@ -235,7 +239,7 @@ function FolderChip() {
           : 'text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground',
       )}
     >
-      {project ? <FolderOpenIcon className="size-3 shrink-0" /> : <FolderIcon className="size-3 shrink-0" />}
+      <Icon className="size-3 shrink-0" style={missing ? undefined : { color: `var(--tag-${color})` }} />
       <span className="max-w-32 truncate">{project?.name ?? folderName(folder)}</span>
     </button>
   )

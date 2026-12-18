@@ -1923,7 +1923,11 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **Tags are pills,** each one's name beside a dot in its colour. A tag's colour is picked from
     its name (`tagColor` in `shared/tags.ts`, `--tag-0` to `--tag-6`), so it's the same everywhere
     with nothing to choose or store. A dot alone, as in Finder, was tidier, but you'd have to learn
-    which colour is which. A chat's folder is a folder icon and its name.
+    which colour is which. A chat's folder is a folder icon and its name. The icon takes a colour
+    the same way (Liam's list, `colorOf`), from the folder's path, or from its project's id if it's in
+    one. So every chat in that folder or project shows the same colour, in the sidebar, ⌘K and the
+    header's chip, and a project keeps its colour when it's renamed. Nothing is stored, and two
+    folders can end up with the same one of the seven colours.
   - **No room kept at a row's end:** Archive and ⋯ take the time's place while you point at the
     row, have the keyboard in it or have its menu open, and no width otherwise (still there for
     VoiceOver and Tab). The status dot and spinner sit beside the time. Archive says what it does

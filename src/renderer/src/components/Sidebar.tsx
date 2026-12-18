@@ -43,6 +43,7 @@ import {
   inFilter,
   placeMatches,
   type ChatFilter,
+  type Place,
 } from '@shared/chat-filter'
 import { isBusy, statusLabel } from '@shared/chat-status'
 import { modelName, sameModel } from '@shared/model-ref'
@@ -127,7 +128,7 @@ function ChatRow({
   chat: Chat
   searching?: boolean
   snippet?: string | null
-  place?: string | null
+  place?: Place | null
   move?: { up: (() => void) | null; down: (() => void) | null }
   drag?: Drag
   pick: (chat: Chat, e: MouseEvent) => boolean
@@ -171,10 +172,14 @@ function ChatRow({
   }, [current])
   // While you point at the row, its end makes way for Mark done and ⋯ (12.19), and while ⋯'s menu is open.
   const makesWay = 'group-focus-within:hidden group-hover:hidden group-has-[[data-state=open]]:hidden'
+  // Claude Code or Codex changed files in it (12.19). It leads the second line (Liam), with the folder.
+  const changed = chat.changedFiles && (
+    <CodeXmlIcon aria-label="Changed files" className="size-3 shrink-0 text-muted-foreground" />
+  )
   const folder = place && (
     <span className="flex min-w-0 items-center gap-1">
-      <FolderIcon aria-hidden className="size-3 shrink-0" />
-      <span className="truncate">{place}</span>
+      <FolderIcon aria-hidden className="size-3 shrink-0" style={{ color: `var(--tag-${place.color})` }} />
+      <span className="truncate">{place.name}</span>
     </span>
   )
 
@@ -221,7 +226,7 @@ function ChatRow({
             type="button"
             data-open-chat
             aria-current={current ? 'page' : undefined}
-            // VoiceOver reads the rest of the row with its title: how long ago, then the model,
+            // VoiceOver reads the rest of the row with its title: how long ago, then changed files, the model,
             // tags and folder, which sit outside the button.
             aria-describedby={`${rowId}-time ${rowId}-more`}
             className={cn(
@@ -232,10 +237,8 @@ function ChatRow({
           >
             {/* Started as a background task (9.14). */}
             {chat.task && <TimerIcon aria-label="Background task" className="size-3 shrink-0 text-muted-foreground" />}
-            {/* Claude Code or Codex changed files in it (12.19). */}
-            {chat.changedFiles && (
-              <CodeXmlIcon aria-label="Changed files" className="size-3 shrink-0 text-muted-foreground" />
-            )}
+            {/* Without a second line (Compact, or a search's match), it says so beside the title. */}
+            {(compact || snippet) && changed}
             <span className="truncate">{chat.title}</span>
             {picked && <span className="sr-only">(selected)</span>}
           </button>
@@ -411,7 +414,7 @@ function ChatRow({
           </DropdownMenu>
         </span>
       </div>
-      {/* The second line (Liam's list): what it matched in a search, or its model, tags and folder.
+      {/* The second line (Liam's list): what it matched in a search, or changed files, its model, tags and folder.
           Compact leaves it off but for a search's match. */}
       {snippet ? (
         <div className="truncate text-2xs text-muted-foreground">
@@ -419,11 +422,12 @@ function ChatRow({
         </div>
       ) : (
         !compact &&
-        (showsModel || tags.length > 0 || folder) && (
+        (changed || showsModel || tags.length > 0 || folder) && (
           <div
             id={`${rowId}-more`}
             className="flex min-w-0 items-center gap-2 overflow-hidden text-2xs text-muted-foreground"
           >
+            {changed}
             {showsModel && (
               <span className="flex shrink-0 items-center gap-1">
                 <ProviderLogo logo={logo} className="size-3" />
@@ -534,7 +538,7 @@ export function Sidebar() {
   useEffect(() => () => setChatSelection(NO_SELECTION), [query, filter, setChatSelection])
 
   const chats = allChats.filter((c) => inFilter(c, filter, projects))
-  const placeOf = (chat: Chat): string | null => (filter ? null : chatPlace(chat, projects))
+  const placeOf = (chat: Chat): Place | null => (filter ? null : chatPlace(chat, projects))
   const listed = sidebarOrder(chats)
   const pinned = pinnedChats(chats)
   const unpinned = listed.slice(pinned.length)
@@ -895,7 +899,7 @@ function PinnedChats({
   onDrop,
 }: {
   chats: Chat[]
-  placeOf: (chat: Chat) => string | null
+  placeOf: (chat: Chat) => Place | null
   pick: (chat: Chat, e: MouseEvent) => boolean
   drag: Drag
   dragged: Chat | null
