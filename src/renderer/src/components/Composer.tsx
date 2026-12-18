@@ -42,6 +42,7 @@ import {
   folderName,
   mayHoldSecrets,
   mentionBefore,
+  mentionsWith,
   renameMentions,
   shortPath,
   splitMentions,
@@ -84,7 +85,7 @@ import {
   readDraftWithApp,
   stopWaiting,
 } from '@/lib/attach'
-import { attachLines, attachPath, dropAttachments, freshenDraft } from '@/lib/folders'
+import { attachLines, attachPath, dropAttachments, freshenDraft, sentAttachments } from '@/lib/folders'
 import { linkChat, relinkChat } from '@/lib/link-chat'
 import { runInShell } from '@/lib/shell'
 import { MentionLinks, type MentionLink } from './MentionLinks'
@@ -256,7 +257,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const inBackground = useRef(false)
   const checkSecrets = useStore((s) => s.settings?.checkSecrets ?? true)
   const secretsStop = useSecretsStop()
-  const secretsShown = secretsStop.shownFor(sendSignature(text.trim(), pending))
+  const secretsShown = secretsStop.shownFor(sendSignature(text.trim(), sentAttachments({ text, attachments: pending })))
   // The `/` menu (shared/slash-commands.ts): the one picked with ↑ and ↓, and whether Esc closed it.
   const [slashIndex, setSlashIndex] = useState(0)
   const [slashClosed, setSlashClosed] = useState(false)
@@ -321,7 +322,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     setSlashClosed(false)
     // A space or new line typed after `@path` attaches what's there.
     if (caret && value.length === text.length + 1 && /\s/.test(value[caret - 1]!) && !inCommand(value, caret - 1)) {
-      const mention = mentionBefore(value, caret - 1)
+      const mention = mentionBefore(value, caret - 1, pathsIn(chatId).keys())
       if (mention) void attachMention(mention.path)
     }
   }
@@ -337,6 +338,9 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   /** The `@path`s looked up in a chat's draft. */
   const triedIn = (to: string | null): Map<string, Promise<boolean>> =>
     inDraft(triedMentions.current, to, () => new Map<string, Promise<boolean>>())
+  /** The path each `@name` in a chat's draft was typed as. */
+  const pathsIn = (to: string | null): Map<string, string> =>
+    inDraft(mentionPaths.current, to, () => new Map<string, string>())
 
   /**
    * Attaches the folder, file or page at an `@path` you typed, once per draft, and writes it as
@@ -347,7 +351,15 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
    */
   const attachMention = (path: string, to = chatId): Promise<boolean> => {
     const tried = triedIn(to)
-    const lookup = tried.get(path) ?? lookUpMention(path, to)
+    const earlier = tried.get(path)
+    if (earlier) {
+      // Typed again after its link was deleted: it's still in the draft, so writing its name again
+      // makes it a link that goes with the message.
+      const name = [...pathsIn(to)].find(([, typed]) => typed === path)?.[0]
+      if (name) void earlier.then((found) => found && renameMention(path, name, to))
+      return earlier
+    }
+    const lookup = lookUpMention(path, to)
     tried.set(path, lookup)
     return lookup
   }
@@ -362,19 +374,20 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       // `@src/app.ts:30-40`: those lines of it (Link code, 8.3), named by its path and range.
       // With no file before the `:`, it may be part of the name (`notes:2`), so the whole is tried.
       const withLines = pathAndLines(path)
+      // Only what this attaches becomes its link, not another attachment of the same name.
+      const before = new Set((useStore.getState().drafts[to ?? '']?.attachments ?? []).map((a) => a.key))
       // Lines added after a file's `@name` are read from where it was typed (mentionPaths).
-      const typedAs =
-        withLines && inDraft(mentionPaths.current, to, () => new Map<string, string>()).get(withLines.path)
+      const typedAs = withLines && pathsIn(to).get(withLines.path)
       const lines = withLines && (await attachLines(typedAs ?? withLines.path, withLines.range, to))
       if (lines) {
-        renameMention(path, lines.name, to)
+        renameMention(path, lines.name, to, before)
         return true
       }
       const found = await attachPath(path, to)
       if (found && 'audio' in found) void addAudio(found.audio, to).then((a) => a && renameMention(path, a.name, to))
       else if (found && 'video' in found)
         void addVideo(found.video, to).then((a) => a && renameMention(path, a.name, to))
-      else if (found) renameMention(path, found.name, to)
+      else if (found) renameMention(path, found.name, to, before)
       return !!found
     } catch (error) {
       toast.error((error as Error).message)
@@ -382,11 +395,15 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     }
   }
 
-  /** Writes `@path` as `@name` in a chat's draft, keeping the caret where it was. */
-  const renameMention = (path: string, name: string, to: string | null): void => {
+  /**
+   * Writes `@path` as `@name` in a chat's draft, keeping the caret where it was. A file or folder
+   * that wasn't in the draft `before` shows as a link from now on, not a chip (MentionLinks.tsx).
+   */
+  const renameMention = (path: string, name: string, to: string | null, before?: Set<number>): void => {
     // A quoted name is a mention too, of a path from your home folder; it's not one to look up.
     triedIn(to).set(name, Promise.resolve(true))
-    inDraft(mentionPaths.current, to, () => new Map<string, string>()).set(name, path)
+    const paths = pathsIn(to)
+    if (before) paths.set(name, path)
     // The text box shows this draft only if you're still in the chat it's for.
     const input = useStore.getState().currentChatId === to ? composerElement() : null
     let caret: number | null = null
@@ -394,12 +411,12 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     // place at once: put back a frame later, the caret would land behind what you typed meanwhile.
     flushSync(() =>
       updateDraft(to, (draft) => {
-        const renamed = renameMentions(draft.text, path, name, input?.selectionStart ?? null)
+        const mentions = mentionsWith(draft.text, paths.keys())
+        const renamed = renameMentions(draft.text, path, name, input?.selectionStart ?? null, mentions)
         caret = renamed.caret
-        // A file or folder shows as a link in the text from now on, not a chip (MentionLinks.tsx).
         const attachments = draft.attachments.map((a) =>
-          a.input.name === name && LINKED_KINDS.has(a.input.kind) && a.inFolder === undefined && !a.mentioned
-            ? { ...a, mentioned: { name, path } }
+          before && !before.has(a.key) && a.input.name === name && LINKED_KINDS.has(a.input.kind) && !a.inFolder
+            ? { ...a, mentioned: name }
             : a,
         )
         return { ...draft, text: renamed.text, attachments }
@@ -427,23 +444,6 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       stopWaiting(draft.attachments.filter(gone).map((p) => p.key))
       return { ...draft, attachments: draft.attachments.filter((p) => !gone(p)) }
     })
-
-  // Deleting a link's `@name` from the text removes what it attached, as × does a chip.
-  // Typing it again attaches it again.
-  const mentionedNames = pending.flatMap((p) => (p.mentioned ? [p.mentioned.name] : []))
-  const inText = new Set(splitMentions(text, mentionedNames).flatMap((piece) => piece.mention ?? []))
-  const unmentioned = pending.filter((p) => p.mentioned && !inText.has(p.mentioned.name))
-  const unmentionedKeys = unmentioned.map((p) => p.key).join()
-  const removeUnmentioned = useEffectEvent(() => {
-    for (const p of unmentioned) {
-      triedIn(chatId).delete(p.mentioned!.path)
-      triedIn(chatId).delete(p.mentioned!.name)
-      remove(p.key)
-    }
-  })
-  useEffect(() => {
-    if (unmentionedKeys) removeUnmentioned()
-  }, [unmentionedKeys])
 
   /** Opening a file in the composer, and its ⋯ menu, with the text the model will read where it's known already. */
   const actionsOf = ({ input, key, pdfText }: DraftAttachment): AttachmentActions => {
@@ -498,19 +498,30 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     return actions
   }
 
-  // Each mentioned file or folder, drawn as a link in the text (MentionLinks.tsx).
+  // Each mentioned file or folder, drawn as a link in the text (MentionLinks.tsx). One whose
+  // `@name` you've deleted stays in the draft, unseen and not sent, so ⌘Z or typing it again
+  // brings it back.
   const links = new Map<string, MentionLink>()
   for (const p of pending) {
     if (!p.mentioned) continue
     if (p.input.kind === 'folder') {
       const pick = p.folder ? () => setFolderPicker({ draft: chatId ?? '', key: p.key }) : undefined
-      links.set(p.mentioned.name, { folder: true, onOpen: pick, label: pick && 'Pick the files to send with it' })
+      links.set(p.mentioned, { folder: true, onOpen: pick, label: 'pick its files' })
     } else {
-      const { open, openLabel } = actionsOf(p)
-      links.set(p.mentioned.name, { folder: false, onOpen: open, label: openLabel })
+      links.set(p.mentioned, { folder: false, onOpen: actionsOf(p).open, label: 'Quick Look it' })
     }
   }
+  const pieces = links.size > 0 ? splitMentions(text, links.keys()) : []
+  const linkedNames = pieces.flatMap((piece) => (piece.mention ? [piece.mention] : []))
   const chipCount = pending.filter((p) => p.inFolder === undefined && !p.mentioned).length
+  /** ⌘-click on a link opens it, as in an editor; a plain click puts the caret there. */
+  const openLinkAt = (at: number): void => {
+    let end = 0
+    for (const piece of pieces) {
+      end += piece.text.length
+      if (at < end) return void (piece.mention && links.get(piece.mention)?.onOpen?.())
+    }
+  }
 
   const takeClipboard = async (): Promise<void> => {
     await attachClipboard(chatId)
@@ -561,7 +572,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     const tried = triedIn(chatId)
     const warned = inDraft(leftAsText.current, chatId, () => new Set<string>())
     const pasted = inDraft(pastedMentions.current, chatId, () => new Set<string>())
-    const mentions = findMentions(text)
+    const mentions = mentionsWith(text, pathsIn(chatId).keys())
     const secrets = new Set(
       mentions.filter((m) => !tried.has(m.path) && !isWebUrl(m.path) && mayHoldSecrets(m.path)).map((m) => m.path),
     )
@@ -606,7 +617,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     const typed = typedCommand(message)
     const command = typed && commands.find((c) => c.slash === typed.name)
     if (command) message = fillCommand(command, typed.rest)
-    let pending = draft.attachments
+    let pending = sentAttachments(draft)
     // After acting on selected text, ↩ in an empty composer puts the reply in its place.
     if (!message && pending.length === 0 && replacing) return replaceSelection()
     if (!message && pending.length === 0) return
@@ -1153,10 +1164,22 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
               className={cn(
                 'message-font block field-sizing-content max-h-[200px] w-full resize-none bg-transparent text-md px-3.5 pt-3 pb-1 outline-none placeholder:text-muted-foreground',
                 // MentionLinks draws the text instead.
-                links.size > 0 && 'text-transparent caret-foreground',
+                linkedNames.length > 0 && 'text-transparent caret-foreground',
               )}
+              onClick={(e) => {
+                if (e.metaKey && linkedNames.length > 0) openLinkAt(e.currentTarget.selectionStart)
+              }}
+              aria-describedby={linkedNames.length > 0 ? 'mention-links' : undefined}
             />
-            {links.size > 0 && !previewing && <MentionLinks text={text} links={links} input={composerElement} />}
+            {linkedNames.length > 0 && !previewing && (
+              <MentionLinks pieces={pieces} links={links} input={composerElement} />
+            )}
+            {linkedNames.length > 0 && (
+              // What the links show, for VoiceOver: the text box reads only `@ROADMAP.md`.
+              <span id="mention-links" className="sr-only">
+                {`Attached: ${linkedNames.map((name) => `${name}, ⌘-click to ${links.get(name)!.label}`).join('; ')}`}
+              </span>
+            )}
           </div>
         </SmoothHeight>
 
@@ -1247,8 +1270,11 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   )
 }
 
-/** What an `@` mention attaches as a link in the text rather than a chip: files and folders. */
-const LINKED_KINDS = new Set<AttachmentKind>(['text', 'pdf', 'document', 'folder'])
+/**
+ * What an `@` mention attaches as a link in the text rather than a chip: text and code files, and
+ * folders. A PDF or Office file keeps its chip, for its pages, a scan being read and Send as text.
+ */
+const LINKED_KINDS = new Set<AttachmentKind>(['text', 'folder'])
 
 const slashOptionId = (item: SlashItem): string =>
   item.kind === 'prompt'
@@ -1591,7 +1617,9 @@ function AttachMenu() {
  * typing, against what the model can read. An estimate, counted as you type; nothing is sent.
  */
 function TokenCounter({ chatId }: { chatId: string | null }) {
-  const { text, attachments } = useDraft(chatId)
+  const draft = useDraft(chatId)
+  const { text } = draft
+  const attachments = sentAttachments(draft)
   const chat = useCurrentChat()
   const models = useStore((s) => s.models)
   const size = useStore((s) => (s.contextSize && s.contextSize.chatId === chatId ? s.contextSize.size : null))

@@ -109,7 +109,7 @@ code (closing fences, ↩ and Tab inside a code block).
   window does.
 - **`@` mentions** (shipped). `@src/core/chats` attaches a file or folder, with path autocomplete
   from a project folder or your home folder, each file with a coloured icon for its kind, as T3
-  Code has. What it attaches shows as a link in the text, with that icon, not a chip. Later the same menu can mention chats and MCP resources. Exact context beats the model
+  Code has. A text file, code file or folder it attaches shows as a link in the text, with that icon, not a chip. Later the same menu can mention chats and MCP resources. Exact context beats the model
   guessing.
 - **Link code** (shipped). Point at a few lines of a file, not the whole thing. Type
   `@path/to/file:30` for one line or `@path/to/file:30-40` for a range, or paste a path in that form

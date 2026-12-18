@@ -161,51 +161,82 @@ export function findMentions(text: string): Mention[] {
 /** How an attached `@path` is written once renamed: `@name`, or `@"name"` with a space in it. */
 export const writtenMention = (name: string): string => (/\s/.test(name) ? `@"${name}"` : `@${name}`)
 
+/** A pattern for the `@name` written for each of `names` (writtenMention), at a word's start, then `after`. */
+function namesPattern(
+  names: Iterable<string>,
+  after: string,
+): { pattern: RegExp; written: Map<string, string> } | null {
+  const written = new Map([...names].map((name) => [writtenMention(name), name]))
+  if (written.size === 0) return null
+  const forms = [...written.keys()]
+    .sort((a, b) => b.length - a.length)
+    .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  return { pattern: new RegExp(`(^|[\\s\`(])(${forms.join('|')})${after}`, 'g'), written }
+}
+
 /**
  * The text in pieces, each `@name` written for one of `names` (writtenMention) a piece of its own
  * with `mention` set, so the composer can draw what a mention attached as a link in place of a
  * chip. A bare name counts here, `@ROADMAP.md`, since it's one that attached.
  */
 export function splitMentions(text: string, names: Iterable<string>): { text: string; mention?: string }[] {
-  const written = new Map([...names].map((name) => [writtenMention(name), name]))
-  if (written.size === 0) return text ? [{ text }] : []
-  const forms = [...written.keys()]
-    .sort((a, b) => b.length - a.length)
-    .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
   // Not followed by a line number: `@README.md:41` is the lines, not the file.
-  const pattern = new RegExp(`(^|[\\s\`(])(${forms.join('|')})(?=$|[\\s\`.,;!?)'\\]]|:(?!\\d))`, 'g')
+  const found = namesPattern(names, `(?=$|[\\s\`.,;!?)'\\]]|:(?!\\d))`)
+  if (!found) return text ? [{ text }] : []
   const pieces: { text: string; mention?: string }[] = []
   let from = 0
-  for (const match of text.matchAll(pattern)) {
+  for (const match of text.matchAll(found.pattern)) {
     const start = match.index + match[1]!.length
     if (start > from) pieces.push({ text: text.slice(from, start) })
-    pieces.push({ text: match[2]!, mention: written.get(match[2]!)! })
+    pieces.push({ text: match[2]!, mention: found.written.get(match[2]!)! })
     from = start + match[2]!.length
   }
   if (from < text.length) pieces.push({ text: text.slice(from) })
   return pieces
 }
 
+/**
+ * Every `@path` in the text, as findMentions finds them, and lines added after one of `names`
+ * that attached (`@Makefile:10`, `@"My Notes.md":3-5`), which it misses for a bare or quoted name.
+ */
+export function mentionsWith(text: string, names: Iterable<string>): Mention[] {
+  const found = findMentions(text)
+  const lines = namesPattern(names, `:(\\d+(?:-\\d+)?)(?![\\w:-])`)
+  if (!lines) return found
+  for (const match of text.matchAll(lines.pattern)) {
+    const start = match.index + match[1]!.length
+    const end = start + match[2]!.length + 1 + match[3]!.length
+    // A quoted name is found without its lines, `@"My Notes.md"`: these take its place.
+    const at = found.findIndex((m) => m.start === start)
+    if (at !== -1 && found[at]!.end >= end) continue
+    if (at !== -1) found.splice(at, 1)
+    found.push({ path: `${lines.written.get(match[2]!)!}:${match[3]!}`, start, end })
+  }
+  return found.sort((a, b) => a.start - b.start)
+}
+
 /** The `@path` that ends right before `at`, as when you've just typed a space after it. */
-export const mentionBefore = (text: string, at: number): Mention | null =>
-  findMentions(text.slice(0, at)).find((m) => m.end === at) ?? null
+export const mentionBefore = (text: string, at: number, names: Iterable<string> = []): Mention | null =>
+  mentionsWith(text.slice(0, at), names).find((m) => m.end === at) ?? null
 
 /**
  * Writes each `@path` for `path` as `@name`, once what's there has attached, so the model sees the
  * name the attachment has rather than a full path with your username in it. A caret at `caret`
- * stays where it was in the text around it; one inside the mention goes after it.
+ * stays where it was in the text around it; one inside the mention goes after it. `mentions`: the
+ * text's, when there are more than findMentions sees (mentionsWith).
  */
 export function renameMentions(
   text: string,
   path: string,
   name: string,
   caret: number | null = null,
+  mentions: Mention[] = findMentions(text),
 ): { text: string; caret: number | null } {
   const written = writtenMention(name)
   let renamed = ''
   let from = 0
   let moved = caret
-  for (const m of findMentions(text)) {
+  for (const m of mentions) {
     if (m.path !== path) continue
     renamed += text.slice(from, m.start) + written
     if (caret !== null && moved !== null && caret >= m.end) moved += written.length - (m.end - m.start)

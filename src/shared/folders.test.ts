@@ -16,6 +16,7 @@ import {
   mentionFor,
   mayHoldSecrets,
   mentionBefore,
+  mentionsWith,
   renameMentions,
   replaceMention,
   shortPath,
@@ -127,6 +128,33 @@ describe('findMentions', () => {
     ])
     expect(splitMentions('', names)).toEqual([])
     expect(splitMentions('plain', [])).toEqual([{ text: 'plain' }])
+  })
+
+  it('finds lines added after a name that attached, bare or quoted', () => {
+    const names = ['Makefile', 'My Notes.md', '.eslintrc.json']
+    const text = 'see @Makefile:10 and @"My Notes.md":3-5, @.eslintrc.json:2 and @~/a/b.ts:4 but @Makefile'
+    expect(mentionsWith(text, names).map((m) => text.slice(m.start, m.end))).toEqual([
+      '@Makefile:10',
+      '@"My Notes.md":3-5',
+      '@.eslintrc.json:2',
+      '@~/a/b.ts:4',
+    ])
+    expect(mentionsWith(text, names).map((m) => m.path)).toEqual([
+      'Makefile:10',
+      'My Notes.md:3-5',
+      '.eslintrc.json:2',
+      '~/a/b.ts:4',
+    ])
+    expect(mentionBefore('see @Makefile:10', 16, names)?.path).toBe('Makefile:10')
+    expect(
+      renameMentions(
+        'see @Makefile:10 ok',
+        'Makefile:10',
+        'tools/Makefile:10',
+        null,
+        mentionsWith('see @Makefile:10 ok', names),
+      ).text,
+    ).toBe('see @tools/Makefile:10 ok')
   })
 
   it('finds the @path you just finished typing', () => {
