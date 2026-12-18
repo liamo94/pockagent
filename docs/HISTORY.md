@@ -1068,3 +1068,6 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **The menu bar menu reviewed** (Liam): Open pockagent first, New Temporary Chat, pinned chats
   first in Recent Chats with Search Chats… at its end, the three global-only commands (Quick
   Answer, Ask About a Screenshot, Act on Selected Text) with their keys, and About pockagent. #356
+- **Two global shortcuts, not five** (Liam): ⌃⌥Space and ⌃⌥Q stay; New chat (⌃⌥N), Act on
+  selected text (⌃⌥A) and Ask about a screenshot (⌃⌥S) have no keys unless you set them, and are
+  in the menu bar menu. #357

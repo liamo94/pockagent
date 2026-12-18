@@ -7,9 +7,9 @@ import type { ChatWindow } from './window'
 type Handler = () => Promise<void>
 
 /**
- * The global shortcuts for quick questions: a quick answer (⌃⌥Q), and the two that reach into
- * other apps, act on selected text (⌃⌥A) and ask about a screenshot (⌃⌥S). Those two share the
- * clipboard and the screen, so a press while one is still running is skipped (exclusive.ts). The window comes
+ * The commands for quick questions, from a global shortcut or the menu bar menu: a quick answer
+ * (⌃⌥Q), and the two that reach into other apps, act on selected text and ask about a screenshot
+ * (no keys unless you set them). Those two share the clipboard and the screen, so a press while one is still running is skipped (exclusive.ts). The window comes
  * forward with a toast when either can't go on, since the toast would go unseen behind another app.
  */
 export function quickActions(
@@ -46,7 +46,7 @@ export function quickActions(
       }
       // Read before the window shows: the app you're in has to be in front.
       const text = await platform.selectedText()
-      if (!text?.trim()) return say('Select some text in another app first, then press the shortcut.')
+      if (!text?.trim()) return say('Select some text in another app first, then try again.')
       // First, so the answer view opens on what to do with it.
       emit({ type: 'selection', text })
       chatWindow.showQuick()

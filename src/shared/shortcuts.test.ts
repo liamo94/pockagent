@@ -118,7 +118,7 @@ describe('shortcutClash', () => {
 
   it('checks global and in-window shortcuts against each other', () => {
     expect(shortcutClash('Command+N', 'open-settings', DEFAULT_SETTINGS)).toBe('“New chat”')
-    expect(shortcutClash('Control+Alt+N', 'open-settings', DEFAULT_SETTINGS)).toBe('“New chat”')
+    expect(shortcutClash('Control+Alt+Q', 'open-settings', DEFAULT_SETTINGS)).toBe('“Quick answer”')
   })
 
   it('lets a command keep its own keys, in either kind, and allows none', () => {

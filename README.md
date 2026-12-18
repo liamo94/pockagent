@@ -25,9 +25,9 @@ If Electron starts as plain Node ("does not provide an export named 'BrowserWind
 |                         |                                                                                          |
 | ----------------------- | ---------------------------------------------------------------------------------------- |
 | ⌃⌥Space                 | Show or hide (changeable in Settings)                                                    |
-| ⌃⌥N                     | New chat from anywhere                                                                   |
+| ⌃⌥Q                     | A quick answer from anywhere                                                             |
 | Click the menu bar icon | Open the chat                                                                            |
-| Right-click it          | Active chats, recent chats, settings, quit                                               |
+| Right-click it          | Active and recent chats, new chat, screenshot, selected text, settings                   |
 | ⌘K                      | Command palette: jump to a chat, search messages, switch provider or model, run commands |
 | ⌘⇧E                     | Expand to a big window with a chat sidebar                                               |
 | ⌘↩                      | Paste the last reply into the app you came from                                          |

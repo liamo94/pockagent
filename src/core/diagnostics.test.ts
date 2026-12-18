@@ -56,7 +56,7 @@ describe('formatDiagnostics', () => {
     expect(text).toContain('  Anthropic: connected, 2 models')
     expect(text).toContain('  OpenAI: not connected')
     expect(text).toContain('System prompt: set')
-    expect(text).toContain('Global shortcuts: toggle-window=Control+Alt+Space, new-chat=Control+Alt+N')
+    expect(text).toContain('Global shortcuts: toggle-window=Control+Alt+Space, quick-answer=Control+Alt+Q')
     // The name you gave a key isn't in it (8.16a).
     expect(text).toContain('  Anthropic, another key: connected, 1 models')
     expect(text).toContain('Default model: anthropic/claude-sonnet-5, another key')

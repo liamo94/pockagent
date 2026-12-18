@@ -31,9 +31,9 @@ describe('settings schema', () => {
     const settings = parseSettings({ shortcuts: { toggle: 'Command+Shift+Space' } })
     expect(settings.shortcuts).toEqual({
       'toggle-window': 'Command+Shift+Space',
-      'act-on-selection': 'Control+Alt+A',
-      'ask-about-screenshot': 'Control+Alt+S',
-      'new-chat': 'Control+Alt+N',
+      'act-on-selection': '',
+      'ask-about-screenshot': '',
+      'new-chat': '',
       'quick-answer': 'Control+Alt+Q',
     })
   })
@@ -106,6 +106,25 @@ describe('SettingsStore', () => {
   })
 
   const saved = (path: string): Record<string, unknown> => JSON.parse(readFileSync(path, 'utf8'))
+
+  it('drops ⌃⌥N, ⌃⌥A and ⌃⌥S older versions saved as defaults, but keeps them once you set one', () => {
+    const path = join(tempDir(), 'settings.json')
+    // v1's names, and the IDs that versions before saving only your own wrote every default under.
+    writeFileSync(
+      path,
+      JSON.stringify({
+        shortcuts: { toggle: 'Control+Alt+Space', newChat: 'Control+Alt+N', 'act-on-selection': 'Control+Alt+A' },
+      }),
+    )
+    const store = new SettingsStore(path)
+    expect(store.settings.shortcuts['new-chat']).toBe('')
+    expect(store.settings.shortcuts['act-on-selection']).toBe('')
+    expect(store.settings.shortcuts['toggle-window']).toBe('Control+Alt+Space')
+    expect(saved(path)).toEqual({ shortcuts: { toggle: 'Control+Alt+Space' } })
+
+    store.update({ shortcuts: { ...store.settings.shortcuts, 'new-chat': 'Control+Alt+N' } })
+    expect(new SettingsStore(path).settings.shortcuts['new-chat']).toBe('Control+Alt+N')
+  })
 
   it('saves patches', () => {
     const path = join(tempDir(), 'settings.json')

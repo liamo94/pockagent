@@ -298,7 +298,8 @@ export const COMMANDS = [
     title: 'New chat',
     runsIn: 'window',
     shortcut: 'Command+N',
-    globalShortcut: 'Control+Alt+N',
+    // Only two keys work from any app unless you add more (Liam): ⌃⌥Space then ⌘N is a new chat.
+    globalShortcut: '',
     aliases: ['blank', 'fresh', 'start over'],
   },
   // Kept in memory and gone once you leave it (7.2). In one, it takes you back out (Liam).
@@ -581,7 +582,9 @@ export const COMMANDS = [
     id: 'act-on-selection',
     title: 'Act on selected text',
     runsIn: 'main',
-    globalShortcut: 'Control+Alt+A',
+    // None until you set one (Liam); the menu bar menu has it. ⌘C, then ⌃⌥Space and ⌘V, gets the
+    // text into a chat, but not the actions or the reply pasted back over the selection.
+    globalShortcut: '',
     // It reads the selection in the app you're in, so it only makes sense from outside pockagent.
     inPalette: false,
     inWindow: false,
@@ -590,7 +593,8 @@ export const COMMANDS = [
     id: 'ask-about-screenshot',
     title: 'Ask about a screenshot',
     runsIn: 'main',
-    globalShortcut: 'Control+Alt+S',
+    // None until you set one, as ⌃⌥A: the window's Attach screenshot does it too, and the menu bar has it.
+    globalShortcut: '',
     // The window gets out of the way while you pick, so ⌘K would only be a slower shortcut.
     inPalette: false,
     inWindow: false,
