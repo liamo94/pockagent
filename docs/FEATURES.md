@@ -369,6 +369,9 @@ pages, and Backspace goes back.
 - **More places to continue on** (Ongoing): Cursor, Terminal and iTerm.
 - **More commands that take what you type** (Ongoing): System prompt ›, Find in chat ›.
 - **Each shortcut as a setting in ⌘K** (shipped, 12.19a): "shortcut for new chat" jumps to its row.
+- **⌘K's loose ends after the tidy** (Liam's list). OpenRouter's model names repeat the
+  maker ("Mistral: Mistral Large 4"), a setting's preview pane is empty, and a model's name
+  doesn't bold what your search matched.
 - **Usage** (shipped). Spend and tokens by day, model and kind of call, from a log of every model
   call.
 - **Settings** (shipped).

@@ -123,11 +123,14 @@ export function ModelRow({
   selected,
   note,
   unlisted = false,
+  brief = false,
 }: {
   model: ModelInfo
   selected: boolean
   note?: string | null
   unlisted?: boolean
+  /** Leave out its description: ⌘K's preview beside the list shows it. */
+  brief?: boolean
 }) {
   const tier =
     model.billing === 'plan'
@@ -158,7 +161,7 @@ export function ModelRow({
         {selected && <InUse />}
       </div>
       {unlisted && <span className="text-2xs text-muted-foreground">Not in your list</span>}
-      {model.about && <span className="line-clamp-2 text-2xs text-muted-foreground">{model.about}</span>}
+      {model.about && !brief && <span className="line-clamp-2 text-2xs text-muted-foreground">{model.about}</span>}
     </div>
   )
 }

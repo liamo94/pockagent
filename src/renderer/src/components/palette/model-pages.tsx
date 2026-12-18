@@ -20,7 +20,6 @@ import {
 } from '@/lib/store'
 import { ModelRow, PersonaRow, ThinkingRow, useModelFit } from '../ModelPicker'
 import { ProviderLogo } from '../ProviderLogo'
-import { ActionsHint } from './actions'
 import type { PageProps } from './pages'
 import { usePickRank } from './picks'
 
@@ -59,6 +58,7 @@ export function ModelPage({ query, close }: PageProps) {
   const currentModel = useCurrentModel()
   const providers = useStore((s) => s.providers)
   const fit = useModelFit()
+  const expanded = useStore((s) => s.expanded)
   // A chat on a key you've removed (8.16a) switches to another provider's models: the other keys
   // of the same provider first, with the same model at the top.
   const groups = currentProvider
@@ -89,8 +89,7 @@ export function ModelPage({ query, close }: PageProps) {
         query.trim() ? (m) => rank(pickKey.model(m)) : undefined,
       ).map((m) => (
         <CommandItem key={`${m.providerId}/${m.modelId}`} value={modelValue(m)} onSelect={() => pick(m)}>
-          <ModelRow model={m} selected={sameModel(m, currentModel)} note={fit(m)} />
-          <ActionsHint />
+          <ModelRow model={m} selected={sameModel(m, currentModel)} note={fit(m)} brief={expanded} />
         </CommandItem>
       ))}
     </CommandGroup>

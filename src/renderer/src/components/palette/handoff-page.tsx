@@ -5,7 +5,6 @@ import { handoffApp, type HandoffAppId } from '@shared/handoff'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { api, reportErrors } from '@/lib/api'
 import { continueOn } from '@/lib/handoff'
-import { ActionsHint } from './actions'
 import type { PageProps } from './pages'
 
 const ICONS: Record<HandoffAppId, typeof BotIcon> = {
@@ -45,7 +44,6 @@ export function HandoffPage({ query, close }: PageProps) {
           >
             <Icon />
             <span className="flex-1 truncate">{app.name}</span>
-            <ActionsHint />
             <span className="text-xs text-muted-foreground">{app.takesFolder ? 'in its folder' : 'summary'}</span>
           </CommandItem>
         )

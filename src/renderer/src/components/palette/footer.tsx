@@ -4,8 +4,8 @@ import { Mascot } from '../Mascot'
 
 /**
  * ⌘K's footer, like Raycast's (12.19): the mascot on the left, and on the right what ↩ does on
- * the highlighted row ("Open chat", "Switch model", "Run"), ⌘↩ when it has actions, and esc.
- * ↑↓ isn't said: everyone knows it.
+ * the highlighted row ("Open chat", "Switch model", "Run"), ⇥ when it asks a model, ⌘↩ when it
+ * has actions, and esc. The rows don't repeat these keys. ↑↓ isn't said: everyone knows it.
  */
 export function PaletteFooter({
   highlighted,
@@ -18,15 +18,25 @@ export function PaletteFooter({
   inActions: boolean
 }) {
   const enter = inActions ? 'Run' : enterLabel(highlighted, page)
-  const actions = !inActions && targetOf(highlighted) !== null
+  const target = inActions ? null : targetOf(highlighted)
+  const actions = target !== null
+  // Tab on a model at the top level asks it something (8.15e).
+  const asks = page === null && target?.kind === 'model'
   // A folder in Link folder…'s browser: ↩ goes into it, ⌘↩ links it (Liam's list).
   const links = /^folder-(into|recent):/.test(highlighted)
   return (
     <div className="flex h-9 shrink-0 items-center gap-2 border-t px-3 text-xs text-muted-foreground">
       <Mascot className="w-4" />
-      <span className="font-medium">pockagent</span>
+      {/* The small window needs the room for the keys. */}
+      <span className="hidden font-medium sm:inline">pockagent</span>
       <div className="ml-auto flex items-center gap-2.5">
         {enter && <Hint keys="↩">{enter}</Hint>}
+        {asks && (
+          <>
+            <Divider />
+            <Hint keys="⇥">Ask</Hint>
+          </>
+        )}
         {actions && (
           <>
             <Divider />
@@ -49,7 +59,7 @@ export function PaletteFooter({
 function Hint({ keys, children }: { keys: string; children?: ReactNode }) {
   return (
     <span className="flex items-center gap-1.5">
-      {children && <span className="text-foreground">{children}</span>}
+      {children && <span className="whitespace-nowrap text-foreground">{children}</span>}
       <kbd className="rounded-sm border bg-muted px-1 font-sans text-2xs">{keys}</kbd>
     </span>
   )

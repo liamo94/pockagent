@@ -51,6 +51,16 @@ export function fuzzyScore(query: string, text: string): number | null {
   return total
 }
 
+/**
+ * Whether each word of `query` matches `text` as a word does: at a word's start, inside one or
+ * with a typo, but not as letters picked out in order. Across a long text, like a model's name and
+ * ID, those find what nobody meant: "liam" in "Mistral Large 4 mistralai/mistral-large".
+ */
+export function matchesWords(query: string, text: string): boolean {
+  const words = query.split(/\s+/).filter(Boolean)
+  return words.length > 0 && words.every((word) => matchText(text, word) !== null)
+}
+
 /** nearmatch's score for a word found inside another word, rather than at its start or with a typo. */
 const INSIDE = 2
 

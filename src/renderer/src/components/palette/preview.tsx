@@ -9,7 +9,7 @@ import type { Message, ModelInfo } from '@shared/types'
 import { commandLabel, findCommand } from '@shared/commands'
 import { api } from '@/lib/api'
 import { useCommandContext } from '@/lib/commands'
-import { formatLimits, formatShortcut, modelName, timeAgo } from '@/lib/format'
+import { formatShortcut, formatTokens, modelName, timeAgo } from '@/lib/format'
 import { useStore } from '@/lib/store'
 import { ProviderLogo } from '../ProviderLogo'
 
@@ -58,11 +58,12 @@ function Title({ children, about }: { children: ReactNode; about?: ReactNode }) 
   )
 }
 
+/** A label and its value in two columns, the value from the left so a long one wraps under itself. */
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex justify-between gap-3 py-0.5">
+    <div className="grid grid-cols-[6.5rem_1fr] gap-2 py-0.5">
       <span className="text-muted-foreground">{label}</span>
-      <span className="text-right">{children}</span>
+      <span>{children}</span>
     </div>
   )
 }
@@ -167,7 +168,12 @@ function ModelPreview({ value }: { value: string }) {
         {model.name}
       </Title>
       <Fact label="Costs">{billing(model)}</Fact>
-      {model.limits && <Fact label="Limits">{formatLimits(model.limits)}</Fact>}
+      {model.limits && (
+        <Fact label={model.limits.input ? 'Reads' : 'Context'}>
+          {formatTokens(model.limits.input ?? model.limits.context)} tokens
+        </Fact>
+      )}
+      {model.limits?.output && <Fact label="Replies">Up to {formatTokens(model.limits.output)} tokens</Fact>}
       <Fact label="Thinks">{can(model.capabilities?.reasoning)}</Fact>
       <Fact label="Sees images">{can(model.capabilities?.vision)}</Fact>
       <Fact label="Reads PDFs">{can(model.capabilities?.pdf)}</Fact>

@@ -1052,3 +1052,9 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   between steps), Retry after a failed reply's tools compacts first, leaving out old messages never
   drops the reply being continued or sends a tool result alone, and a Claude Code session that's
   too long starts afresh from the compacted chat. #348
+- **⌘K tidied** (Liam: "a bit messy"): models and settings mixed in with chats match on words, not
+  letters picked out in order ("liam" no longer lists Mistral Large 4); a model's row is one line
+  with its provider's logo where the preview shows its description; rows no longer repeat the
+  footer's ⌘↩ and ⇥ (the footer says "Ask ⇥" on a model); a row's small icons (folder, pin,
+  Done) are their own size again, not 20px; the preview's facts are two columns, context and
+  reply length a row each. #PR

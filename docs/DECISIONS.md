@@ -316,7 +316,13 @@ something, and paste the answer back where you were.
     but pockagent has no Window menu, so nothing else had it.
   - Typing two letters or more in ⌘K also lists matching models from every connected provider, up to
     five, named with their provider when more than one is connected. Picking one switches the
-    chat's provider and model together.
+    chat's provider and model together. Mixed in with chats and commands, a model has to match on
+    words (at a word's start, inside one, or with a typo), not letters picked out of its name and
+    ID: "liam" found Mistral Large 4 and Llama 4 Maverick through `mistralai/mistral-large`
+    (`matchesWords` in `shared/fuzzy.ts`; Liam's list, 18 December). `#` still lists them all.
+  - **A model's row in ⌘K** is its provider's logo, its name, the globe and wrench, its price tier
+    and the provider, on one line where the preview beside the list (the expanded window) shows
+    its description; the small window keeps the description under the name.
 - **Each chat has a thinking level** (6.1): a picker in the composer after the model's (a lightbulb
   and the level since 12.10, only the lightbulb at Default), and a ⌘K page ("Thinking: …", or
   Choose thinking level…). It offers Default, Off, Low, Medium, High and Max, each with a line on what it's for; Minimal and Extra high are left out,
@@ -3801,7 +3807,8 @@ all.
   `shared/commands.ts`).
 - **A result in ⌘K has actions** (8.15d), like Raycast's action panel: ↩ does the main thing, and
   ⌘↩ (or →, when the cursor is at the end of the search) lists what else you can do with it. The
-  highlighted row shows "⌘↩". Backspace in an empty search goes back to the list, with what you'd
+  footer says so (12.19a); the highlighted row said "⌘↩" too until that was one key too many on
+  the row (Liam's list, 18 December). Backspace in an empty search goes back to the list, with what you'd
   typed.
   - **A chat:** open, rename (opens it first), archive or unarchive, fork the whole chat, export,
     open in your editor, delete (with Undo).
@@ -3823,8 +3830,10 @@ all.
     marked, and the one after it (its row's value names the message: `chat:<id>@<message>`).
     A chat you've opened shows the messages it has loaded; another's are fetched once its row has
     been highlighted for a tenth of a second, so arrowing past rows fetches nothing (Review 3).
-  - **A model:** its price (or "Your plan", "Free, on this Mac"), limits, whether it thinks, sees
-    images and reads PDFs, and its description.
+  - **A model:** its price (or "Your plan", "Free, on this Mac"), its context and longest reply
+    (a row each), whether it thinks, sees images and reads PDFs, and its description. Labels and
+    values are two columns, the values from the left, so a long one wraps under itself rather than
+    ragged against the right edge.
   - **A saved prompt:** its text, model, own system prompt, reply shape and files. **A persona:**
     its system prompt, model and thinking.
   - Not settings or commands: their rows say enough.
@@ -3856,7 +3865,9 @@ all.
   choices, all as recommended:
   - **Typing a setting's name or a word about it** ("cache", "wrap", "dark") lists it under
     Settings, after the commands, a few at a time; `,` first lists every one (on the cheat sheet
-    too). Each row says what it's set to ("On", "1 hour") and its section, greyed.
+    too). Each row says what it's set to ("On", "1 hour") and its section, greyed. Without `,` a
+    setting has to match on words, as models do: "trip" put Transcribe audio with (by
+    "transcription") above the chat called Trip to Lisbon (Liam's list, 18 December).
   - **Picking one:** a switch flips in place, with a toast and Undo; a choice with a few options
     (Thinking for new chats, Prompt cache, Appearance, Keep chats, Clipboard chip, Editor) lists
     them in ⌘K, the current one ticked; anything else opens Settings scrolled to its row (or its
@@ -3870,8 +3881,10 @@ all.
 - **⌘K like Raycast** (12.19a, Liam's choices, all as recommended).
   - **A footer:** the mascot and "pockagent" on the left; on the right what ↩ does on the
     highlighted row ("Open chat", "Switch model", "Run", "Show in Settings": `enterLabel` in
-    `shared/palette-targets.ts`), "⌘↩ Actions" when the row has some, and esc. ↑↓ isn't said.
-    On every list, small and expanded (`palette/footer.tsx`).
+    `shared/palette-targets.ts`), "Ask ⇥" on a model at the top level, "⌘↩ Actions" when the row
+    has some, and esc. ↑↓ isn't said. The rows don't repeat these keys. On every list, small and
+    expanded (`palette/footer.tsx`); the small window leaves out the word "pockagent", which
+    pushed "Switch model" onto two lines.
   - **What matched is bold:** the letters your search matched, in commands, settings and chat
     titles, are semibold in the row's own colour, as Raycast and Linear show them
     (`matchRanges` in `shared/fuzzy.ts`, from nearmatch's ranges or the letters picked in order;
@@ -3888,10 +3901,11 @@ all.
 - **Commands that take what you type, and asking from ⌘K** (8.15e, `shared/command-args.ts`,
   `palette/argument-pages.tsx`). Liam's choices, all as recommended:
   - **Tab makes a command a chip.** On Rename chat, Remember, Pin note, Attach page or Link
-    folder (the highlighted row shows ⇥), Tab puts "Rename chat ›" in the search box, with the
+    folder, Tab puts "Rename chat ›" in the search box, with the
     current value where there is one (the chat's title), and what you type is its input; ↩ runs
     it. Tab on a model makes "Ask Claude Haiku 5.5 ›": what you type goes as a new chat on it.
-    Backspace on an empty box takes the chip off, as it does a scope.
+    Backspace on an empty box takes the chip off, as it does a scope. The footer says "Ask ⇥" on a
+    model; on a command ↩ opens the same chip, so nothing says Tab there.
   - **Or type its name and a space:** "rename Tax notes", "remember I use pnpm", "pin Postgres
     16", "attach example.com/post", "cd ~/dev/mangle" and "ask haiku what's a monad?" put a row at
     the top that runs it ("Rename chat to “Tax notes”"); Tab on that row carries the text into

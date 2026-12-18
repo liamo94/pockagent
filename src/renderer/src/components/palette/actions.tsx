@@ -50,11 +50,6 @@ import { rerunWith } from './model-pages'
 import type { ActionTarget } from '@shared/palette-targets'
 import type { PageProps } from './pages'
 
-/** On the highlighted row of a result with actions: the key that opens them. */
-export function ActionsHint() {
-  return <span className="hidden shrink-0 text-xs text-muted-foreground [[data-selected=true]_&]:inline">⌘↩</span>
-}
-
 interface Action {
   id: string
   label: string

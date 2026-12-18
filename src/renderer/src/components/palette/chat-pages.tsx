@@ -14,7 +14,6 @@ import { api, reportErrors } from '@/lib/api'
 import { addLink } from '@/lib/attach'
 import { addMessageFont } from '@/lib/fonts'
 import { useCurrentChat, useStore } from '@/lib/store'
-import { ActionsHint } from './actions'
 import { APPEARANCE_ICONS, THEME_ICONS } from './icons'
 import type { PageProps } from './pages'
 import { usePickRank } from './picks'
@@ -105,7 +104,6 @@ export function PromptList({ query, close, limit }: PageProps & { limit?: number
             <div className="truncate">{p.name}</div>
             <div className="truncate text-xs text-muted-foreground">{oneLine(p.text)}</div>
           </div>
-          <ActionsHint />
         </CommandItem>
       ))}
     </CommandGroup>

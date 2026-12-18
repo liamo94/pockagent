@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fuzzyScore, fuzzySort, startsWords, matchRanges } from './fuzzy'
+import { fuzzyScore, fuzzySort, matchesWords, startsWords, matchRanges } from './fuzzy'
 
 describe('fuzzyScore', () => {
   it('matches words in any order', () => {
@@ -85,5 +85,16 @@ describe('matchRanges (12.19)', () => {
   it('marks nothing for nothing', () => {
     expect(matchRanges('', 'New chat')).toEqual([])
     expect(matchRanges('xyz', 'New chat')).toEqual([])
+  })
+})
+
+describe('matchesWords', () => {
+  it('matches words, inside words and typos, not letters picked across the text', () => {
+    expect(matchesWords('large', 'Mistral: Mistral Large 4 mistralai/mistral-large-2512')).toBe(true)
+    expect(matchesWords('son 5', 'Sonnet 5.5 claude-sonnet-5-5')).toBe(true)
+    expect(matchesWords('sonet', 'Sonnet 5.5 claude-sonnet-5-5')).toBe(true)
+    expect(matchesWords('liam', 'Mistral: Mistral Large 4 mistralai/mistral-large-2512')).toBe(false)
+    expect(matchesWords('liam', 'Meta: Llama 4 Maverick meta-llama/llama-4-maverick')).toBe(false)
+    expect(matchesWords('', 'Sonnet 5.5')).toBe(false)
   })
 })
