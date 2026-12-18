@@ -1,6 +1,6 @@
 import { providerKind } from '@shared/accounts'
 import { seesImages } from '@shared/capabilities'
-import { needsYou, type ChatStatus } from '@shared/chat-status'
+import { needsYou, type Activity, type ChatStatus } from '@shared/chat-status'
 import { documentFormat, documentType, type DocumentFormat } from '@shared/documents'
 import { folderName, shortPath } from '@shared/folders'
 import { answersKept } from '@shared/questions'
@@ -1254,6 +1254,9 @@ export class ChatRunner {
       if (update) emit({ type: 'message-delta', chatId, messageId, seq: ++reply.seq, update })
     }
     let retrying = false
+    // The tools running now, for what the chat list says it's doing: the last one still going, or
+    // thinking again once they're all back.
+    const running = new Map<string, Activity>()
     return (event) => {
       if (event.type === 'sent') {
         reply.sent = event.reasoning
@@ -1274,6 +1277,20 @@ export class ChatRunner {
         // Something arrived, so the wait is over.
         retrying = false
         statuses.set(chatId, { type: 'replying' })
+      }
+      if (event.type === 'reasoning') statuses.doing(chatId, { type: 'thinking' })
+      else if (event.type === 'text') statuses.doing(chatId, { type: 'writing' })
+      else if (event.type === 'tool-call') {
+        const { toolName: name, summary, provider } = event
+        const tool: Activity = { type: 'tool', name, ...(summary && { summary }), ...(provider && { provider }) }
+        if (event.state !== 'done' && event.state !== 'error') running.set(event.toolCallId, tool)
+        statuses.doing(chatId, tool)
+      } else if (
+        event.type === 'tool-state' &&
+        (event.state === 'done' || event.state === 'error' || event.state === 'denied') &&
+        running.delete(event.toolCallId)
+      ) {
+        statuses.doing(chatId, [...running.values()].at(-1) ?? { type: 'thinking' })
       }
       // Anything else arriving ends a thought, which says how long it took (12.13).
       if (event.type !== 'reasoning') send(parts.endThought())

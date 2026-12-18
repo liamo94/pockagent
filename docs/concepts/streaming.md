@@ -55,6 +55,17 @@ updates it includes. The UI skips an update whose number it already has. A numbe
 than the next one means some went missing, and the UI fetches the chat again. It's the same idea
 as TCP's sequence numbers, on a much smaller scale.
 
+## What a running chat is doing
+
+The same stream parts say what a reply is doing, so a chat you aren't looking at can say more than
+a spinner. `ChatRunner` turns them into the chat's status (`activity` in
+`shared/chat-status.ts`): reasoning is **Thinking…**, text is **Writing…**, a tool call is what
+its card says ("Read package.json", "Searching the web"), and once every tool is back it's
+Thinking again while the next model call reads the results. A wait to retry and a tool waiting for
+you come first ("Needs you: Run rm -rf dist"). The chat list shows it as the row's second line,
+⌘K and the menu bar's Active list as its label. Each change is sent only when the activity
+changes, not with every token.
+
 ## Stopping
 
 Every run gets an `AbortController`. Pressing ⌘. aborts it, the AI SDK closes the HTTP stream, and

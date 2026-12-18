@@ -331,7 +331,8 @@ function ChatItem({ chat, query, onSelect }: { chat: ChatRow; query: string; onS
       )}
       <StatusDot status={status ?? undefined} />
       {isBusy(status) && status.since !== undefined && <RunningTime since={status.since} className="text-xs" />}
-      <span className="text-xs text-muted-foreground tabular-nums">
+      {/* What a running reply is doing can be long ("Read src/renderer/…"): it gives way to the title. */}
+      <span className="max-w-48 truncate text-xs text-muted-foreground tabular-nums">
         {isBusy(status) ? (
           statusLabel(status)
         ) : (

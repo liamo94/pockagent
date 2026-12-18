@@ -1,9 +1,9 @@
-import { DONE_MS, isBusy, type ChatStatus } from '@shared/chat-status'
+import { DONE_MS, isBusy, type Activity, type ChatStatus } from '@shared/chat-status'
 
 /**
- * Each chat's status (shared/chat-status.ts): replying, compacting, an unread reply or a failed
- * one. Drives the menu bar icon, the dots in the chat list and whether a chat is busy. A chat
- * only counts as seen while it's open and the window is showing.
+ * Each chat's status (shared/chat-status.ts): replying (and what it's doing), compacting, an unread
+ * reply or a failed one. Drives the menu bar icon, the dots in the chat list and whether a chat is
+ * busy. A chat only counts as seen while it's open and the window is showing.
  */
 export class StatusTracker {
   private statuses = new Map<string, ChatStatus>()
@@ -29,11 +29,21 @@ export class StatusTracker {
    */
   set(chatId: string, given: ChatStatus | null): void {
     const was = this.get(chatId)
-    const status = isBusy(given) ? { ...given, since: (isBusy(was) && was.since) || this.now() } : given
+    let status = isBusy(given) ? { ...given, since: (isBusy(was) && was.since) || this.now() } : given
+    // What it's doing outlasts a wait for you or a retry, so a tool you allow says it's running again.
+    if (status?.type === 'replying' && !status.activity && was?.type === 'replying' && was.activity) {
+      status = { ...status, activity: was.activity }
+    }
     if (JSON.stringify(was) === JSON.stringify(status)) return
     if (status) this.statuses.set(chatId, status)
     else this.statuses.delete(chatId)
     this.onChange(this.all())
+  }
+
+  /** What a running reply is doing now (its second line in the chat list). Ignored once it isn't replying. */
+  doing(chatId: string, activity: Activity): void {
+    const was = this.get(chatId)
+    if (was?.type === 'replying') this.set(chatId, { ...was, activity })
   }
 
   /** The UI reports which chat is open; seeing a chat clears its unread or error dot. */

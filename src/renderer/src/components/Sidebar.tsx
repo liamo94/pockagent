@@ -77,6 +77,7 @@ import { Highlight } from './Highlight'
 import { FilterChips, FilterMenu } from './SearchFilters'
 import { InlineEdit } from './InlineEdit'
 import { ProviderLogo, useProviderLogo } from './ProviderLogo'
+import { ChatActivity } from './ChatActivity'
 import { StatusDot } from './StatusDot'
 import { TagPill } from './TagPill'
 import { RunningTime } from './RunningTime'
@@ -414,12 +415,14 @@ function ChatRow({
           </DropdownMenu>
         </span>
       </div>
-      {/* The second line (Liam's list): what it matched in a search, or changed files, its model, tags and folder.
-          Compact leaves it off but for a search's match. */}
+      {/* The second line (Liam's list): what it matched in a search, what a running reply is doing, or
+          changed files, its model, tags and folder. Compact leaves it off but for a search's match. */}
       {snippet ? (
         <div className="truncate text-2xs text-muted-foreground">
           <Highlight snippet={snippet} />
         </div>
+      ) : busy ? (
+        !compact && <ChatActivity id={`${rowId}-more`} status={status} />
       ) : (
         !compact &&
         (changed || showsModel || tags.length > 0 || folder) && (

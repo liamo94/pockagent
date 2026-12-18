@@ -64,4 +64,34 @@ describe('StatusTracker', () => {
     tracker.finished('a', 'error')
     expect(tracker.get('a')).toBeNull()
   })
+
+  it('keeps what a reply is doing through a wait for you or a retry', () => {
+    const tracker = new StatusTracker(
+      () => false,
+      () => {},
+    )
+    const tool = { type: 'tool', name: 'bash', summary: 'Run pnpm test' } as const
+    tracker.set('a', { type: 'replying' })
+    tracker.doing('a', tool)
+    tracker.set('a', { type: 'replying', needsYou: true })
+    expect(tracker.get('a')).toMatchObject({ needsYou: true, activity: tool })
+    // Allowed: it says it's running again.
+    tracker.set('a', { type: 'replying' })
+    expect(tracker.get('a')).toMatchObject({ activity: tool })
+    tracker.doing('a', { type: 'writing' })
+    expect(tracker.get('a')).toMatchObject({ activity: { type: 'writing' } })
+  })
+
+  it("ignores what a reply is doing once it isn't replying", () => {
+    const tracker = new StatusTracker(
+      () => false,
+      () => {},
+    )
+    tracker.doing('a', { type: 'writing' })
+    expect(tracker.get('a')).toBeNull()
+    tracker.set('a', { type: 'compacting' })
+    tracker.doing('a', { type: 'writing' })
+    expect(tracker.get('a')).toMatchObject({ type: 'compacting' })
+    expect(tracker.get('a')).not.toHaveProperty('activity')
+  })
 })

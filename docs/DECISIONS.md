@@ -3532,6 +3532,12 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     briefly appear for n seconds"); before, the spinner just went. It's a `done` status the
     tracker clears itself (`DONE_MS`), so it never reaches the menu bar or its Active list. A
     reply you stopped, or one that failed in front of you, shows nothing: the chat says so.
+  - **A running chat says what it's doing** (Liam: "any other states … than the spinner?", all
+    of them, on the second line): Thinking…, Writing…, the tool in its card's words ("Read
+    package.json", "Searching the web"), Summarising…, "Provider overloaded. Retrying in 4s" and
+    "Needs you: Run rm -rf dist" in amber. It takes the model and folder's place until the reply
+    ends; Compact rows have no second line, so there it's the row's tooltip. ⌘K and the menu
+    bar's Active list show the same words. Replying… is the wait before anything arrives.
   - Running chats show a spinner in the sidebar and ⌘K. The small window has no sidebar, so its header
     shows "2 running" for replies in other chats, with a menu to jump to them.
   - You get a notification when a reply finishes while the window is hidden. Notifications are on by default.

@@ -788,6 +788,8 @@ describe('ChatService', () => {
         since: expect.any(Number),
       },
       { type: 'replying', since: expect.any(Number) },
+      // What it's doing, for the chat list's second line.
+      { type: 'replying', activity: { type: 'writing' }, since: expect.any(Number) },
       { type: 'unread' },
     ])
     expect(messageText(await lastMessage(store, chat.id))).toBe('ok')
@@ -1109,6 +1111,24 @@ describe('ChatService', () => {
       return setup(new MockLanguageModelV4({ doStream: (options) => replies.shift()!(options) }), { tools })
     }
 
+    it('says in its status what it is doing: writing, the tool, then thinking again once it is back', async () => {
+      const { store, service, events } = withTools(streamOf(['done']))
+      const chat = await store.createChat(model)
+      await service.send(chat.id, 'hi', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      const doing = events.flatMap((e) => {
+        const status = e.type === 'statuses' ? e.statuses[chat.id] : undefined
+        return status?.type === 'replying' ? [status.activity ?? null] : []
+      })
+      expect(doing).toEqual([
+        null,
+        { type: 'writing' },
+        { type: 'tool', name: 'lookup' },
+        { type: 'thinking' },
+        { type: 'writing' },
+      ])
+    })
+
     it('leaves out the no-tools prompt once the chat has tools', async () => {
       const { store, service } = withTools(streamOf(['done']))
       const chat = await store.createChat(model)
@@ -1153,7 +1173,12 @@ describe('ChatService', () => {
       const chat = await store.createChat(model)
       await service.send(chat.id, 'hi', [])
       await vi.waitFor(() => expect(approvals.waitingIn(chat.id)).toBe(true))
-      expect(service.getStatuses()[chat.id]).toEqual({ type: 'replying', needsYou: true, since: expect.any(Number) })
+      expect(service.getStatuses()[chat.id]).toEqual({
+        type: 'replying',
+        needsYou: true,
+        activity: { type: 'tool', name: 'lookup' },
+        since: expect.any(Number),
+      })
       // You weren't looking, so you're told.
       expect(onNeedsYou).toHaveBeenCalledWith(chat.id, 'lookup')
       const waiting = (await service.listMessages(chat.id)).at(-1)!.parts.find((p) => p.type === 'tool')
@@ -1247,7 +1272,7 @@ describe('ChatService', () => {
       await vi.waitFor(() => expect(calls).toBe(2))
       await vi.waitFor(async () => expect(await approvals.answer(chat.id, 'call-1', { allow: 'once' })).toBe(true))
       await vi.waitFor(() =>
-        expect(service.getStatuses()[chat.id]).toEqual({ type: 'replying', needsYou: true, since: expect.any(Number) }),
+        expect(service.getStatuses()[chat.id]).toMatchObject({ type: 'replying', needsYou: true }),
       )
       expect(approvals.waitingIn(chat.id)).toBe(true)
       await vi.waitFor(async () => expect(await approvals.answer(chat.id, 'call-2', { allow: 'once' })).toBe(true))
@@ -3227,7 +3252,7 @@ describe('ChatRunner', () => {
     await vi.waitFor(() => expect(runner.isRunning(chat.id)).toBe(false))
     expect(whileSaving).toEqual({
       running: true,
-      status: { type: 'replying', since: expect.any(Number) },
+      status: { type: 'replying', activity: { type: 'writing' }, since: expect.any(Number) },
       second: expect.any(Error),
     })
     // Released and settled together, never one without the other.

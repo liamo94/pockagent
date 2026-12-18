@@ -1103,4 +1103,5 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   Office files keep their chips. #365
 - **A finished reply stands out** (Liam: "not be a red dot? Maybe green"): an unread chat's dot
   is green with a pulsing ring in the sidebar and ⌘K, and the menu bar's unread dot is green. A
-  reply you watched finish shows it for 4 s, then it fades. #366
+  reply you watched finish shows it for 4 s, then it fades. A running chat's second line says what
+  it's doing: thinking, writing, which tool, a retry's countdown or what needs you. #366
