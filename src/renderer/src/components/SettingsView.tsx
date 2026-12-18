@@ -1026,7 +1026,7 @@ export function SettingsView() {
         </Row>
         <Row
           label="App you came from"
-          hint="What the composer offers from the app you opened pockagent from: its tab, Finder's selection, or its name"
+          hint="What ⌘K and the suggestions offer from the app you opened pockagent from: its tab, Finder's selection, or its name"
         >
           <Switch
             checked={settings.cameFromChip === 'show'}

@@ -1,5 +1,5 @@
 import { providerLabel } from './accounts'
-import { appOnly, type CameFrom } from './came-from'
+import { appOnly, attachOffer, type AttachOffer, type CameFrom } from './came-from'
 import { seesImages } from './capabilities'
 import { structuredCopies } from './structured'
 import { inFilter, type ChatFilter } from './chat-filter'
@@ -100,6 +100,13 @@ export interface CommandState {
 }
 
 const NO_MESSAGES: Message[] = []
+
+/** ⌘K's offer for each came-from, so its shallow comparison sees the same one until the app changes. */
+const offers = new WeakMap<CameFrom, AttachOffer | null>()
+function offerFor(cameFrom: CameFrom): AttachOffer | null {
+  if (!offers.has(cameFrom)) offers.set(cameFrom, attachOffer(cameFrom))
+  return offers.get(cameFrom)!
+}
 
 /**
  * Whether the chat on screen (or the new one) may search the web with its provider's own search
@@ -339,6 +346,7 @@ export function commandContext(s: CommandState): CommandContext {
     pinCount: onScreen && s.currentChatId ? (s.pins[s.currentChatId]?.length ?? 0) : 0,
     clipboardHistory: !!s.settings?.clipboardHistory,
     cameFromApp: onScreen && s.settings?.cameFromChip !== 'off' ? appOnly(s.cameFrom) : null,
+    cameFromOffer: onScreen && s.settings?.cameFromChip !== 'off' && s.cameFrom ? offerFor(s.cameFrom) : null,
     temporary: onScreen && (s.currentChatId ? !!currentChat(s)?.temporary : !!s.draftTemporary),
     expanded: s.expanded,
     pinned: s.pinned,

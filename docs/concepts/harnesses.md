@@ -162,7 +162,7 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
 - **You can add to it while it works.** Its loop runs inside one call, so pockagent's own
   between-steps message (see [agent loop](agent-loop.md)) can't reach it. The harness takes it
   instead: Claude Code's SDK keeps its input open (streaming input) and a message with `priority:
-  'next'` goes in at its next step; Codex has `turn/steer`. In the harness check, one sent while a
+'next'` goes in at its next step; Codex has `turn/steer`. In the harness check, one sent while a
   command ran reached the model beside that command's result.
 - **What it keeps, it keeps.** Its tool calls stay in the reply for you, but aren't sent to another
   model later: no other model has its tools, and Claude Code has them in its session.
@@ -172,7 +172,6 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
 (Review, on the same row, shows every file's diff in one view, and a comment on a line goes into
 your message with where it is. Commit, on the same row, commits those files with a message a small model writes from the diff,
 then pushes them and opens a pull request with `gh`: see DECISIONS.)
-
 
 A harness that edits your files can also break them, and an agent's own "undo" is only as good as
 its memory of what it did. So pockagent takes its own snapshot of the folder before each reply
@@ -254,7 +253,7 @@ linked into the binary (`native/helper/Info.plist`). macOS knows a program by it
 in development a rebuilt helper is a new program and may ask again.
 
 Two smaller jobs came with Phase 10: it asks macOS whether pockagent may send an app Apple events
-without asking you (`automation`, for the came-from chip, 10.1), and it watches the clipboard's
+without asking you (`automation`, for the app you came from, 10.1), and it watches the clipboard's
 change count while clipboard history is on (`clipboard-watch`, 10.3), one long-running process
 that prints a line after each copy.
 

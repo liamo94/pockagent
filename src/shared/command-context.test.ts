@@ -160,13 +160,39 @@ describe('commandContext', () => {
     const from = (cameFrom: CommandState['cameFrom'], more: Partial<CommandState> = {}): string | null =>
       commandContext({ ...base, cameFrom, ...more }).cameFromApp
     expect(from({ app })).toBe('T3 Code')
-    // A tab or Finder's files have their chip, even before macOS lets pockagent read them.
+    // A tab or Finder's files are ⌘K's Attach from the app you came from, even before macOS lets pockagent read them.
     expect(from({ app, tab: { url: 'https://example.com', title: 'Example' } })).toBeNull()
     expect(from({ app, tab: 'ask' })).toBeNull()
     expect(from({ app, files: ['/tmp/a.txt'] })).toBeNull()
     expect(from(null)).toBeNull()
     expect(from({ app }, { settings: { ...DEFAULT_SETTINGS, cameFromChip: 'off' } })).toBeNull()
     expect(from({ app }, { view: 'settings' })).toBeNull()
+  })
+
+  it('offers what the app you came from has in ⌘K, as there is no chip for it', () => {
+    const chrome = { name: 'Chrome', bundleId: 'com.google.Chrome' }
+    const finder = { name: 'Finder', bundleId: 'com.apple.finder' }
+    const offer = (cameFrom: CommandState['cameFrom'], more: Partial<CommandState> = {}) =>
+      commandContext({ ...base, cameFrom, ...more }).cameFromOffer
+    expect(offer({ app: chrome, tab: { url: 'https://example.com/a', title: 'Example' } })).toEqual({
+      kind: 'tab',
+      label: 'Attach Chrome’s tab: Example',
+    })
+    expect(offer({ app: chrome, tab: { url: 'https://example.com/a', title: '' } })?.label).toBe(
+      'Attach Chrome’s tab: example.com',
+    )
+    expect(offer({ app: chrome, tab: 'ask' })?.label).toBe('Let pockagent read Chrome’s tab')
+    expect(offer({ app: finder, files: ['/tmp/a.txt'] })).toEqual({ kind: 'files', label: 'Attach a.txt from Finder' })
+    expect(offer({ app: finder, files: ['/tmp/a.txt', '/tmp/b'] })?.label).toBe('Attach 2 items selected in Finder')
+    expect(offer({ app: finder, files: 'ask' })?.label).toBe('Let pockagent read Finder’s selection')
+    // Only its name: that's Tell the model you came from instead.
+    expect(offer({ app: chrome })).toBeNull()
+    expect(offer({ app: chrome, tab: 'ask' }, { settings: { ...DEFAULT_SETTINGS, cameFromChip: 'off' } })).toBeNull()
+    expect(offer({ app: chrome, tab: 'ask' }, { view: 'settings' })).toBeNull()
+    // The same offer while the app is the same: ⌘K compares its context shallowly, and a new
+    // object each time re-renders it forever.
+    const cameFrom = { app: chrome, tab: 'ask' } as const
+    expect(offer(cameFrom)).toBe(offer(cameFrom))
   })
 
   it('says when the chat on screen is temporary, sent yet or not', () => {
