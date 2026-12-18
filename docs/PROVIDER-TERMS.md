@@ -180,3 +180,12 @@ Settings and the pickers show each provider's logo beside its name, in the text 
 Naming a provider to say which one you're using is fine; a logo is a mark, and some brands want
 theirs only in their own colours. Before a public release, check each brand's guidelines (T3 Code
 keeps third-party marks in their exact colours) and drop any we can't use.
+
+## pockagent's own terms
+
+pockagent will be released under MIT, free. It needs no terms of service of its own: it has no
+accounts, servers or payments, so there's nothing for anyone to agree to, and MIT's licence already
+says it comes "as is", without warranty. What people need to know instead is in the README's "Your
+providers and their terms": that each provider's terms apply, that their keys and plans are their
+own, the age and region limits, and that pockagent isn't affiliated with any provider. If pockagent
+ever runs a service (sync, accounts, a hosted model), it will need terms and a privacy policy then.

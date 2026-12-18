@@ -522,8 +522,9 @@ The repo is also how we keep up with AI. See [concepts/](concepts/README.md) and
 
 - Builds and releases: a CI job that builds, signs and notarizes the app, a version number and
   release notes for each release, and releases on GitHub, which auto-update reads.
-- A licence: pick one (MIT, Apache 2.0 or another), add `LICENSE`, and check what we bundle (fonts,
-  icons, libraries) allows it.
+- A licence: MIT (Liam, 18 December 2026). Add `LICENSE`, check what we bundle (fonts, icons,
+  libraries) allows it, and ship the notices MIT asks for, Lobe Icons' among them (our provider
+  logos).
 - A README for people installing it, not only for us: what it is, screenshots, how to install,
   the main shortcuts, providers and keys, and how to build it.
 - A contributing guide (`CONTRIBUTING.md`): setup, the checks to run, the rules in CLAUDE.md
