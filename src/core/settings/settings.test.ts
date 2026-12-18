@@ -31,6 +31,7 @@ describe('settings schema', () => {
     const settings = parseSettings({ shortcuts: { toggle: 'Command+Shift+Space' } })
     expect(settings.shortcuts).toEqual({
       'toggle-window': 'Command+Shift+Space',
+      'focus-window': 'Control+Alt+F',
       'act-on-selection': '',
       'ask-about-screenshot': '',
       'new-chat': '',

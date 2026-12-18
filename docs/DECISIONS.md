@@ -930,8 +930,8 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
 ## Opening and the window
 
 - **Opening it:**
-  - **Hotkeys:** only two work from any app until you add more (Liam, 18 December 2026): ⌃⌥Space
-    shows or hides it and ⌃⌥Q asks a quick question. New chat, Act on selected text and Ask about
+  - **Hotkeys:** only three work from any app until you add more (Liam, 18 December 2026): ⌃⌥Space
+    shows or hides it, ⌃⌥F focuses it and ⌃⌥Q asks a quick question. New chat, Act on selected text and Ask about
     a screenshot have none by default (they were ⌃⌥N, ⌃⌥A and ⌃⌥S). New chat is ⌃⌥Space then
     ⌘N, and the window's Attach screenshot does much of ⌃⌥S. ⌘C then ⌃⌥Space and ⌘V gets selected
     text into a chat, but not Act on selected text's actions or its reply pasted back over the
@@ -973,6 +973,10 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
       bar icon) hides the window whether or not it has the keyboard, since staying on top after a
       click away it's still in front of you. It only hid a focused window, so the first press
       after clicking Finder just focused it. Gone behind other windows, it comes forward instead.
+    - **⌃⌥F focuses it and never hides it** (Liam: "jump back to it with just my keyboard"),
+      for the window left on top after a click away, which ⌃⌥Space would put away. In view, it
+      stays where it is (the answer view too); hidden or behind, it comes as ⌃⌥Space brings it.
+      ⌘Tab can't, since pockagent is a menu bar app with no place in the app switcher.
     - **A close button** (Liam). When nothing hides the window by itself (its size is set to Stay
       on top or Go behind, or it's pinned), the title bar ends in × (Close, ⌘W), which hides it as
       Esc does. Set to Hide, there's no ×: clicking away closes it.
@@ -2257,7 +2261,7 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
       (a write to its own `.claude/settings`, which would outlast the chat), or an ask marked
       `defaultToNo`. Those get the usual card. The tool log says "Full access". Claude Code still starts in `default` and pockagent
       allows each call in `canUseTool` (its deny rules still hold); Codex gets `approvalPolicy:
-      never` and `danger-full-access`, its own full access, so its commands reach the network and
+never` and `danger-full-access`, its own full access, so its commands reach the network and
       outside the folder. The chip turns red. Undo's snapshots are taken as before.
   - **A worktree for each chat** (same review). The mode menu has "Its own worktree" for a chat linked to
     a folder in a git repo (`chats.worktree`: `new` until made, then where it is). The chat's next
@@ -2337,7 +2341,7 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
       not), pushing first, into the remote's default branch, titled and described from the commit
       message (or the branch's last commit's), then opened in your browser. On the base branch,
       its commits the remote doesn't have move to a new branch first (`moveToBranch`): `git switch
-      -c pockagent/<chat's id>` (`-2`… if taken), which carries what you haven't committed along,
+-c pockagent/<chat's id>` (`-2`… if taken), which carries what you haven't committed along,
       then the base branch goes back to where its remote has it. The folder carries on on the new
       branch, and the panel says so before you click. You merge the pull request on GitHub.
     - **Each is a click of yours**, never the model's: these reach outside the Mac, so they don't run
@@ -3286,7 +3290,7 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
   or a streamed word grew with the sidebar. Measured in the built app on a scratch copy of 501
   chats (13,400 elements with the sidebar open), using Chromium's style invalidation tracking:
   - **The title bar's rule for open menus** (`body:has([role='menu'], [role='dialog'])
-    .drag-region`) asked about the whole page, so Chromium checked it again after any change
+.drag-region`) asked about the whole page, so Chromium checked it again after any change
     anywhere and restyled everything under `body`. Radix puts menus, popovers and dialogs straight
     under `body` (a menu or popover in its positioning wrapper), so the rule now only looks there
     (`body:has(> [role='dialog'], > [data-radix-popper-content-wrapper] > …)`). A click on the bar

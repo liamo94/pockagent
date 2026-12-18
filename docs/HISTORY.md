@@ -979,7 +979,7 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   state, and a Codex command's output shows as it prints, its last 4,000 characters. #330
 - **Talk to it while it works:** a message sent while Claude Code or Codex works in a folder goes
   into the running task, as in their terminals (Claude Code's streamed input with `priority:
-  'next'`, Codex's `turn/steer`), and shows in the reply where it went in. Before, it waited for the
+'next'`, Codex's `turn/steer`), and shows in the reply where it went in. Before, it waited for the
   reply to end. #331
 - **A mode for each chat:** a chip by the hammer picks Ask, Edits, Plan or Full access while Claude
   Code or Codex works in the folder; Default follows Settings → Tools. Plan only reads and plans:
@@ -1071,3 +1071,6 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **Two global shortcuts, not five** (Liam): ⌃⌥Space and ⌃⌥Q stay; New chat (⌃⌥N), Act on
   selected text (⌃⌥A) and Ask about a screenshot (⌃⌥S) have no keys unless you set them, and are
   in the menu bar menu. #357
+- **⌃⌥F focuses the window** (Liam): back to pockagent from another app with the keyboard,
+  without hiding it as ⌃⌥Space does once it's in view after a click away. A third global
+  shortcut by default, changeable in Settings → Shortcuts.

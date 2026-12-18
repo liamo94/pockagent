@@ -24,7 +24,7 @@ export const DEFAULT_WINDOW_SHORTCUTS = defaultShortcuts('shortcut')
 /** v1 saved shortcuts under these names. */
 const LEGACY_SHORTCUT_IDS: Record<string, string> = { toggle: 'toggle-window', newChat: 'new-chat' }
 
-/** Global shortcuts that were defaults and aren't now (Liam, 18 December 2026: only ⌃⌥Space and ⌃⌥Q). */
+/** Global shortcuts that were defaults and aren't now (Liam, 18 December 2026: only ⌃⌥Space and ⌃⌥Q, and ⌃⌥F since). */
 const RETIRED_SHORTCUTS: Record<string, string> = {
   'new-chat': 'Control+Alt+N',
   'act-on-selection': 'Control+Alt+A',
