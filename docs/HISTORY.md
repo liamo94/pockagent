@@ -1098,4 +1098,5 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **File icons in the `@` menu** (Liam: "similar to t3code"): each file shows a coloured icon for
   its kind, Pierre's file icons as T3 Code uses, and coloured Lucide icons for documents, video
   and audio. A file or folder it attaches is then a link in the text with its icon, not a chip
-  (Liam: "just make it a hyperlink"): clicking opens it, deleting it removes the attachment. #365
+  (Liam: "just make it a hyperlink"): blue, clicking opens it, deleting it removes the
+  attachment. Adding lines to a picked file (`@README.md:41-44`) now attaches those lines. #365

@@ -1618,8 +1618,9 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
       reads as a path rather than a name. While the list for what you just typed is on its way,
       ↩ and Tab wait rather than pick from the one before.
     - **A file or folder it attached is a link in the text, not a chip** (Liam's list, as T3 Code
-      has; `MentionLinks.tsx`): its icon where the `@` is, then its name, underlined as the app's
-      links are. Clicking a file opens Quick Look and a folder its file picker. Deleting the
+      has; `MentionLinks.tsx`): its icon where the `@` is, then its name, in blue (`--mention`),
+      underlined only under the pointer. Not the app's links' red underline: beside spelling's red
+      squiggle it read as a mistake (Liam's list). Clicking a file opens Quick Look and a folder its file picker. Deleting the
       `@name` removes what it attached, so nothing goes that the text doesn't show; typing it
       again attaches it again. Images, audio, video and pages keep their chips, which show a
       picture, a transcript on its way, or a choice to make. A text box can't hold an icon, so its
@@ -1635,7 +1636,10 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
       In the composer it's a link like any `@` file. Exactly the lines, nothing either side:
       widen the range if the model needs more. The lines are copied when they attach, so the
       chat still makes sense after the file changes.
-    - **Typed,** it attaches on a space or when you send, like any `@path`. A range past the end
+    - **Typed,** it attaches on a space or when you send, like any `@path`. A bare file name
+      counts with its lines, `@README.md:41-44`, though a bare name doesn't on its own: the `@`
+      menu writes a file in the folder's top level as `@README.md` once it attaches, and you add
+      the lines after it. That swaps the whole file for the lines. A range past the end
       stops there; one that starts past it says how long the file is. With no file before the
       `:`, the whole is tried as a name (`@notes:2`). Up to 2,000 lines, and text files only (up
       to 20 MB, since only the lines are sent). The `@` menu steps aside once you type the `:`.

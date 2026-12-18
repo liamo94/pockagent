@@ -83,6 +83,15 @@ describe('findMentions', () => {
     expect(findMentions('ask @liam or mail me@example.com/x')).toEqual([])
   })
 
+  it("finds a bare file name's lines, as the @ menu writes the file and you add the lines", () => {
+    expect(findMentions('see @README.md:41-44 and @app.ts:7.').map((m) => m.path)).toEqual([
+      'README.md:41-44',
+      'app.ts:7',
+    ])
+    // Not a name, a time or a file without lines.
+    expect(findMentions('@liam:30 @README.md @10:30 @README.md:4x')).toEqual([])
+  })
+
   it('writes an attached @path as the name it attached as, keeping the caret in place', () => {
     const text = 'see @~/dev/app and @~/dev/app, then more'
     expect(renameMentions(text, '~/dev/app', 'app', text.length)).toEqual({
@@ -109,6 +118,12 @@ describe('findMentions', () => {
     // Only whole mentions: not inside a longer one, an email address or a name that didn't attach.
     expect(splitMentions('@ROADMAP.mdx me@ROADMAP.md @liam', names)).toEqual([
       { text: '@ROADMAP.mdx me@ROADMAP.md @liam' },
+    ])
+    // A file's mention with lines after it is the lines, not the file.
+    expect(splitMentions('@ROADMAP.md:41-44 and @ROADMAP.md: why', names)).toEqual([
+      { text: '@ROADMAP.md:41-44 and ' },
+      { text: '@ROADMAP.md', mention: 'ROADMAP.md' },
+      { text: ': why' },
     ])
     expect(splitMentions('', names)).toEqual([])
     expect(splitMentions('plain', [])).toEqual([{ text: 'plain' }])

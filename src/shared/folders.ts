@@ -128,10 +128,12 @@ export function folderFileTokens(entry: FolderEntry, folderName: string): number
 /**
  * `@path` in a message, to attach a folder or file: `@~/dev/app`, `@/tmp/notes.txt`,
  * `@Documents/report.pdf` (from your home folder), or `@"~/My Folder"` for a path with spaces. A
- * bare `@name` needs a `/` to count, so `@liam` stays a name. `@https://…` attaches a page
- * (shared/pages.ts).
+ * bare `@name` needs a `/` to count, so `@liam` stays a name, unless it's a file's lines:
+ * `@README.md:41-44` (Link code, 8.3), as the `@` menu writes a file and you add the lines after.
+ * `@https://…` attaches a page (shared/pages.ts).
  */
-const MENTION = /(^|[\s`(])@(?:"([^"\n]+)"|((?:https?:\/\/|~|\/|[\w.-]+\/)[^\s`"]*))/g
+const MENTION =
+  /(^|[\s`(])@(?:"([^"\n]+)"|((?:https?:\/\/|~|\/|[\w.-]+\/)[^\s`"]*|[\w-][\w.-]*\.\w+:\d+(?:-\d+)?(?![\w:-])))/g
 
 export interface Mention {
   /** The path as typed, without `@` or quotes. */
@@ -170,7 +172,8 @@ export function splitMentions(text: string, names: Iterable<string>): { text: st
   const forms = [...written.keys()]
     .sort((a, b) => b.length - a.length)
     .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-  const pattern = new RegExp(`(^|[\\s\`(])(${forms.join('|')})(?=$|[\\s\`.,;:!?)'\\]])`, 'g')
+  // Not followed by a line number: `@README.md:41` is the lines, not the file.
+  const pattern = new RegExp(`(^|[\\s\`(])(${forms.join('|')})(?=$|[\\s\`.,;!?)'\\]]|:(?!\\d))`, 'g')
   const pieces: { text: string; mention?: string }[] = []
   let from = 0
   for (const match of text.matchAll(pattern)) {

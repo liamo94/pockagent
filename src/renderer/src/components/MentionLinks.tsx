@@ -14,8 +14,9 @@ export interface MentionLink {
  * The composer's text drawn over the text box, with each file or folder an `@` mention attached as
  * a link with its icon, as T3 Code has, in place of a chip (Liam's list). A text box can't hold an
  * icon, so its own text goes see-through and this draws the same text, wrapped the same, on top;
- * typing, the caret and ⌘Z stay the text box's. The icon sits where the `@` is, at its width, so
- * every letter stays where the text box has it.
+ * typing, the caret and ⌘Z stay the text box's. The icon sits where the `@` is, so every letter
+ * stays where the text box has it: an `@` is about 0.9em wide, so a 0.8em icon at its right, 0.17em
+ * in, leaves a gap before the name and reaches a little into the space before it.
  */
 export function MentionLinks({
   text,
@@ -60,24 +61,22 @@ export function MentionLinks({
             // The text box keeps the keyboard.
             onMouseDown={(e) => e.preventDefault()}
             onClick={link.onOpen}
-            // The app's links: its link colour, underlined in its brand colour (styles.css).
-            className="group pointer-events-auto cursor-pointer text-link"
+            // Blue, as T3 Code's are: a red underline read as spelling's (Liam's list).
+            className="pointer-events-auto cursor-pointer text-mention decoration-mention/60 underline-offset-2 hover:underline"
           >
             <span className="relative">
               <span className="invisible">@</span>
               {link.folder ? (
-                <FolderIcon className="absolute top-1/2 left-1/2 size-[0.85em] -translate-x-1/2 -translate-y-1/2 text-muted-foreground" />
+                <FolderIcon className="absolute top-1/2 right-[0.17em] size-[0.8em] -translate-y-1/2 text-muted-foreground" />
               ) : (
                 <FileIcon
                   // Lines of a file (`@src/app.ts:30-40`) take the file's icon.
                   path={piece.mention!.replace(/:\d+(-\d+)?$/, '')}
-                  className="absolute top-1/2 left-1/2 size-[0.85em] -translate-x-1/2 -translate-y-1/2"
+                  className="absolute top-1/2 right-[0.17em] size-[0.8em] -translate-y-1/2"
                 />
               )}
             </span>
-            <span className="underline decoration-brand/70 underline-offset-2 group-hover:decoration-brand">
-              {piece.text.slice(1)}
-            </span>
+            {piece.text.slice(1)}
           </span>
         )
       })}
