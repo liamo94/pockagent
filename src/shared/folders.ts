@@ -156,6 +156,33 @@ export function findMentions(text: string): Mention[] {
   return found
 }
 
+/** How an attached `@path` is written once renamed: `@name`, or `@"name"` with a space in it. */
+export const writtenMention = (name: string): string => (/\s/.test(name) ? `@"${name}"` : `@${name}`)
+
+/**
+ * The text in pieces, each `@name` written for one of `names` (writtenMention) a piece of its own
+ * with `mention` set, so the composer can draw what a mention attached as a link in place of a
+ * chip. A bare name counts here, `@ROADMAP.md`, since it's one that attached.
+ */
+export function splitMentions(text: string, names: Iterable<string>): { text: string; mention?: string }[] {
+  const written = new Map([...names].map((name) => [writtenMention(name), name]))
+  if (written.size === 0) return text ? [{ text }] : []
+  const forms = [...written.keys()]
+    .sort((a, b) => b.length - a.length)
+    .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  const pattern = new RegExp(`(^|[\\s\`(])(${forms.join('|')})(?=$|[\\s\`.,;:!?)'\\]])`, 'g')
+  const pieces: { text: string; mention?: string }[] = []
+  let from = 0
+  for (const match of text.matchAll(pattern)) {
+    const start = match.index + match[1]!.length
+    if (start > from) pieces.push({ text: text.slice(from, start) })
+    pieces.push({ text: match[2]!, mention: written.get(match[2]!)! })
+    from = start + match[2]!.length
+  }
+  if (from < text.length) pieces.push({ text: text.slice(from) })
+  return pieces
+}
+
 /** The `@path` that ends right before `at`, as when you've just typed a space after it. */
 export const mentionBefore = (text: string, at: number): Mention | null =>
   findMentions(text.slice(0, at)).find((m) => m.end === at) ?? null
@@ -171,7 +198,7 @@ export function renameMentions(
   name: string,
   caret: number | null = null,
 ): { text: string; caret: number | null } {
-  const written = /\s/.test(name) ? `@"${name}"` : `@${name}`
+  const written = writtenMention(name)
   let renamed = ''
   let from = 0
   let moved = caret

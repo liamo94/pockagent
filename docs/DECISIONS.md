@@ -1613,17 +1613,26 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     - **Without a linked folder,** a word searches the recent folders Link folder… lists, then
       your home folder's top level; `~/` steps through your home folder.
     - **↩ attaches the one picked,** as a space after a typed `@path` does, so it becomes `@name`
-      with a chip. **Tab writes its path in**: a folder's with a `/`, so the menu goes into it and
+      as a link. **Tab writes its path in**: a folder's with a `/`, so the menu goes into it and
       you keep typing. A file in the folder's top level is written `@./README.md`, so it still
       reads as a path rather than a name. While the list for what you just typed is on its way,
       ↩ and Tab wait rather than pick from the one before.
+    - **A file or folder it attached is a link in the text, not a chip** (Liam's list, as T3 Code
+      has; `MentionLinks.tsx`): its icon where the `@` is, then its name, underlined as the app's
+      links are. Clicking a file opens Quick Look and a folder its file picker. Deleting the
+      `@name` removes what it attached, so nothing goes that the text doesn't show; typing it
+      again attaches it again. Images, audio, video and pages keep their chips, which show a
+      picture, a transcript on its way, or a choice to make. A text box can't hold an icon, so its
+      own text goes see-through and the same text is drawn on top, with the icon at the `@`'s
+      width so every letter stays where the text box has it; typing, the caret and ⌘Z stay the
+      text box's.
   - **Link code: a few lines of a file** (8.3, `shared/linked-lines.ts`,
     `core/folders/linked-code.ts`). `@src/app.ts:30` is one line and `@src/app.ts:30-40` a range:
     a dash, since editors read `file:30:40` as line 30, column 40.
     - **Sent like a file:** a text attachment named `src/app.ts:30-40` (its path in the chat's
       folder, or its own name outside it), so the model gets `<file name="src/app.ts:30-40">` with
       each line after its number (` 9 | …`), and can say "line 34" and mean the file's line 34.
-      The chip shows the file's name and "Lines 30–40". Exactly the lines, nothing either side:
+      In the composer it's a link like any `@` file. Exactly the lines, nothing either side:
       widen the range if the model needs more. The lines are copied when they attach, so the
       chat still makes sense after the file changes.
     - **Typed,** it attaches on a space or when you send, like any `@path`. A range past the end

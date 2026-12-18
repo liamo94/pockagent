@@ -19,6 +19,7 @@ import {
   renameMentions,
   replaceMention,
   shortPath,
+  splitMentions,
   ticksWithFolder,
 } from './folders'
 
@@ -93,6 +94,24 @@ describe('findMentions', () => {
     expect(renameMentions('see @~/dev/app', '~/dev/app', 'app', 2).caret).toBe(2)
     expect(renameMentions('@"~/My Folder" ok', '~/My Folder', 'My Folder').text).toBe('@"My Folder" ok')
     expect(renameMentions('@~/a/b', '~/other', 'b').text).toBe('@~/a/b')
+  })
+
+  it('splits out the @names that attached, for the composer to draw as links', () => {
+    const names = new Set(['ROADMAP.md', 'My Folder', 'src/app.ts:30-40'])
+    expect(splitMentions('look at @ROADMAP.md, then @"My Folder" and @src/app.ts:30-40', names)).toEqual([
+      { text: 'look at ' },
+      { text: '@ROADMAP.md', mention: 'ROADMAP.md' },
+      { text: ', then ' },
+      { text: '@"My Folder"', mention: 'My Folder' },
+      { text: ' and ' },
+      { text: '@src/app.ts:30-40', mention: 'src/app.ts:30-40' },
+    ])
+    // Only whole mentions: not inside a longer one, an email address or a name that didn't attach.
+    expect(splitMentions('@ROADMAP.mdx me@ROADMAP.md @liam', names)).toEqual([
+      { text: '@ROADMAP.mdx me@ROADMAP.md @liam' },
+    ])
+    expect(splitMentions('', names)).toEqual([])
+    expect(splitMentions('plain', [])).toEqual([{ text: 'plain' }])
   })
 
   it('finds the @path you just finished typing', () => {
