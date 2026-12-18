@@ -441,7 +441,11 @@ export function inspect(messageId?: string): void {
  */
 export const listenForCommands = (): (() => void) =>
   api.onEvent((event) => {
-    if (event.type === 'run-command') runCommand(event.id)
+    // From the menu bar, where you can't see the window, New temporary chat always starts one
+    // rather than taking you out of the one you're in, as ⇧⌘N does.
+    if (event.type === 'run-command' && event.id === 'new-temporary-chat')
+      useStore.getState().newTemporaryChat({ leave: false })
+    else if (event.type === 'run-command') runCommand(event.id)
     else if (event.type === 'spending-warning')
       // One line, a pill like the rest (Liam's list); Usage says the limit only warns.
       toast.warning(spendingToast(event.spending), {

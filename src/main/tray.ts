@@ -11,19 +11,22 @@ import {
 } from 'electron'
 import { isBusy, needsYou, statusLabel, type ChatStatus } from '@shared/chat-status'
 import { timeAgo } from '@shared/format'
+import { sidebarOrder } from '@shared/recent-chats'
 import type { CommandId } from '@shared/commands'
 import type { Chat } from '@shared/types'
 
 interface Actions {
   /** Left click. */
   toggleWindow: (bounds: Electron.Rectangle) => void
+  /** Open pockagent: shows the window under the icon, and never hides it as a click would. */
+  showWindow: (bounds: Electron.Rectangle) => void
   openChat: (chatId: string) => void
   /** Runs a command (shared/commands.ts), like New chat or Settings. */
   runCommand: (id: CommandId) => void
   recentChats: () => Promise<Chat[]>
-  newChatShortcut: () => string
-  /** Settings' shortcut in the window, shown beside it in the menu. */
-  settingsShortcut: () => string
+  /** A command's keys, shown beside it in the menu: its global shortcut, else the window's. */
+  shortcut: (id: CommandId) => string
+  showAbout: () => void
   /** Local-only mode (7.6), which the menu shows and switches. */
   localOnly: () => boolean
   setLocalOnly: (on: boolean) => void
@@ -50,7 +53,8 @@ const icon = (name: string): NativeImage => nativeImage.createFromPath(resource(
 /**
  * The menu bar icon. It shows idle, busy (animated), unread (a red dot), waiting for you (amber)
  * or error (a red warning sign), as the sidebar does (12.11).
- * Left click opens the chat; right click shows active and recent chats.
+ * Left click opens the chat; right click shows the menu: active and recent chats, the global
+ * shortcuts' commands, Local Only and Settings.
  */
 export class TrayIcon {
   private tray: Tray
@@ -113,7 +117,14 @@ export class TrayIcon {
 
   private async showMenu(): Promise<void> {
     const chats = await this.actions.recentChats()
-    const items: MenuItemConstructorOptions[] = []
+    const items: MenuItemConstructorOptions[] = [
+      {
+        label: 'Open pockagent',
+        accelerator: this.actions.shortcut('toggle-window'),
+        click: () => this.actions.showWindow(this.tray.getBounds()),
+      },
+      { type: 'separator' },
+    ]
 
     const active = chats.filter((c) => this.statuses[c.id])
     if (active.length > 0) {
@@ -139,25 +150,48 @@ export class TrayIcon {
       items.push({ type: 'separator' })
     }
 
-    const recent = chats.filter((c) => !c.archivedAt).slice(0, 9)
-    items.push({
-      label: 'Recent Chats',
-      submenu:
-        recent.length === 0
-          ? [{ label: 'No Chats Yet', enabled: false }]
-          : recent.map((chat, i) => ({
-              label: chat.title,
-              sublabel: timeAgo(chat.lastActiveAt),
-              accelerator: String(i + 1),
-              click: () => this.actions.openChat(chat.id),
-            })),
+    // As the sidebar lists them, pinned first, so 1–9 here are the window's ⌘1–⌘9.
+    const recent = sidebarOrder(chats).slice(0, 9)
+    const rows = recent.map(
+      (chat, i): MenuItemConstructorOptions => ({
+        label: chat.title,
+        sublabel: timeAgo(chat.lastActiveAt),
+        accelerator: String(i + 1),
+        click: () => this.actions.openChat(chat.id),
+      }),
+    )
+    const pinned = recent.filter((c) => c.pinned !== null).length
+    const chatRows: MenuItemConstructorOptions[] =
+      pinned === 0
+        ? rows
+        : [
+            { label: 'Pinned', enabled: false },
+            ...rows.slice(0, pinned),
+            ...(pinned < rows.length ? [{ type: 'separator' as const }, ...rows.slice(pinned)] : []),
+          ]
+    const command = (label: string, id: CommandId): MenuItemConstructorOptions => ({
+      label,
+      accelerator: this.actions.shortcut(id),
+      click: () => this.actions.runCommand(id),
     })
+
     items.push(
+      command('New Chat', 'new-chat'),
+      command('New Temporary Chat', 'new-temporary-chat'),
       {
-        label: 'New Chat',
-        accelerator: this.actions.newChatShortcut(),
-        click: () => this.actions.runCommand('new-chat'),
+        label: 'Recent Chats',
+        submenu: [
+          ...(recent.length === 0 ? [{ label: 'No Chats Yet', enabled: false }] : chatRows),
+          { type: 'separator' },
+          // ⌘K's chat list, which searches them all.
+          command('Search Chats…', 'open-chat'),
+        ],
       },
+      { type: 'separator' },
+      // The global shortcuts that work from other apps, here so you can find them.
+      command('Quick Answer', 'quick-answer'),
+      command('Ask About a Screenshot', 'ask-about-screenshot'),
+      command('Act on Selected Text', 'act-on-selection'),
       { type: 'separator' },
       {
         label: 'Local Only',
@@ -166,12 +200,9 @@ export class TrayIcon {
         checked: this.actions.localOnly(),
         click: () => this.actions.setLocalOnly(!this.actions.localOnly()),
       },
-      {
-        label: 'Settings…',
-        accelerator: this.actions.settingsShortcut(),
-        click: () => this.actions.runCommand('open-settings'),
-      },
+      command('Settings…', 'open-settings'),
       { type: 'separator' },
+      { label: 'About pockagent', click: () => this.actions.showAbout() },
       { label: 'Quit pockagent', accelerator: 'Command+Q', click: () => app.quit() },
     )
     this.tray.popUpContextMenu(Menu.buildFromTemplate(items))

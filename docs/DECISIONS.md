@@ -932,8 +932,20 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
 - **Opening it:**
   - **Hotkeys:** ⌃⌥Space shows or hides it, ⌃⌥N starts a new chat, ⌃⌥Q asks a quick question, ⌃⌥A
     acts on selected text and ⌃⌥S asks about a screenshot. All can be changed in Settings.
-  - **Menu bar icon:** left-click opens the chat. Right-click shows a menu of active chats, Recent Chats ▸,
-    New Chat, Settings and Quit.
+  - **Menu bar icon:** left-click opens the chat. Right-click shows a menu (`main/tray.ts`; Liam's
+    review, 18 December 2026), each item with its keys:
+    - **Open pockagent** (⌃⌥Space), which only opens, where a left-click on an open window hides it.
+    - **Active chats**, only while one is running, unread, waiting for you or failed.
+    - **New Chat, New Temporary Chat and Recent Chats ▸.** From the menu, New Temporary Chat always
+      starts one: in a temporary chat ⇧⌘N takes you back out, but the menu can't show you're in
+      one. Recent Chats lists them as the sidebar does, pinned first under a Pinned heading, so
+      its 1–9 are the window's ⌘1–⌘9, and ends with Search Chats… (⌘K's chat list).
+    - **Quick Answer, Ask About a Screenshot and Act on Selected Text,** the global shortcuts that
+      work from other apps and nowhere else, so you can find them. Opening the menu doesn't bring
+      pockagent to the front, so Act on Selected Text still reads the app you were in.
+    - **Local Only** (ticked), **Settings…**, **About pockagent** (the version) and **Quit**.
+    - **Left out on purpose:** appearance, text size, the model, recording and the window's
+      behaviour. They're in Settings and ⌘K, and a menu bar menu gets worse the more it copies.
   - **Launching it yourself** (Finder, Spotlight, the app icon) opens the window on top. Starting at login
     stays quietly in the menu bar.
 - **Window behaviour (like Mangle):**

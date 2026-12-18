@@ -333,11 +333,16 @@ async function start(): Promise<void> {
 
   const tray = new TrayIcon({
     toggleWindow: (bounds) => chatWindow.toggle({ type: 'tray', bounds }),
+    showWindow: (bounds) => chatWindow.show({ type: 'tray', bounds }),
     openChat: (chatId) => openChat(chatId),
     runCommand: (id) => commands.runAndReport(id),
     recentChats: () => store.listChats(),
-    newChatShortcut: () => settings.settings.shortcuts['new-chat'] ?? '',
-    settingsShortcut: () => settings.settings.windowShortcuts['open-settings'] ?? '',
+    shortcut: (id) => settings.settings.shortcuts[id] ?? settings.settings.windowShortcuts[id] ?? '',
+    showAbout: () => {
+      // There's no Dock icon, so pockagent comes forward first or the panel opens behind the app you're in.
+      app.focus({ steal: true })
+      app.showAboutPanel()
+    },
     localOnly: () => settings.settings.localOnly,
     setLocalOnly: (localOnly) => {
       const next = settings.update({ localOnly })
