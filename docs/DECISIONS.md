@@ -1015,6 +1015,11 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     Spotlight. (Recent macOS won't let an app force itself to the front, so a normal window opened behind.)
   - A pin button (or ⌥⌘P) keeps it open and on top when you click elsewhere. It stays pinned until
     you unpin it, across quitting: it's saved in `state.json` with the window sizes.
+    - **Only where it changes something** (Liam): the pin button, ⌥⌘P and ⌘K's Pin window show only
+      while the window's size is set to Go behind or Hide when you click away. Set to Stay on top
+      (the default) it already stays, so a pin did nothing. A pinned window keeps the button so it
+      can be unpinned. The two sizes have their own settings, so the button can come and go as you
+      expand (`pinHelps` in `shared/commands.ts`).
   - **It opens like Spotlight** (12.12, Liam's choices, all as recommended). Opening, it fades in
     while its content grows from 96% in 150 ms, easing out; hiding, it fades out while the content
     shrinks to 98% in 100 ms. Electron can't scale a window, so main fades the window itself, its

@@ -25,7 +25,8 @@ import { api } from '@/lib/api'
 import { runCommand, useShortcutHint } from '@/lib/commands'
 import { chatPlace } from '@shared/chat-filter'
 import { isBusy } from '@shared/chat-status'
-import { currentFolder, historySteps } from '@shared/command-context'
+import { clickAwayNow, currentFolder, historySteps } from '@shared/command-context'
+import { pinHelps } from '@shared/commands'
 import { folderName, shortPath } from '@shared/folders'
 import { projectOf } from '@shared/projects'
 import { describeTotal, totalLabel, totalUsage } from '@shared/usage-display'
@@ -385,9 +386,8 @@ export function Header() {
   const hideHint = useShortcutHint('hide-window')
   // Kept on screen when you click away (Settings → Appearance) or pinned, nothing hides it by
   // itself, so it gets a close button (Liam). Esc and ⌘W still work.
-  const staysUp = useStore(
-    (s) => s.pinned || (s.expanded ? s.settings?.clickAwayExpanded : s.settings?.clickAwaySmall) !== 'hide',
-  )
+  const clickAway = useStore(clickAwayNow)
+  const staysUp = pinned || clickAway !== 'hide'
 
   return (
     <header className="group/header drag-region flex h-11 shrink-0 items-center gap-1 border-b px-3">
@@ -427,13 +427,15 @@ export function Header() {
           <SquarePenIcon className="size-4" />
         </IconButton>
       )}
-      <IconButton
-        label={`${pinned ? 'Unpin: go away when you click away' : 'Pin: stay on top when you click away'}${pinHint}`}
-        active={pinned}
-        onClick={() => runCommand('toggle-pinned')}
-      >
-        <PinIcon className={cn('size-4', pinned && 'fill-current')} />
-      </IconButton>
+      {pinHelps({ pinned, clickAway }) && (
+        <IconButton
+          label={`${pinned ? 'Unpin: go away when you click away' : 'Pin: stay on top when you click away'}${pinHint}`}
+          active={pinned}
+          onClick={() => runCommand('toggle-pinned')}
+        >
+          <PinIcon className={cn('size-4', pinned && 'fill-current')} />
+        </IconButton>
+      )}
       <IconButton
         label={`${expanded ? 'Collapse' : 'Expand'}${expandHint}`}
         onClick={() => runCommand('toggle-expanded')}

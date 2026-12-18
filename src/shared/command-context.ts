@@ -16,6 +16,7 @@ import type {
   AppRef,
   Chat,
   ChatStatus,
+  ClickAwayChoice,
   Message,
   ModelInfo,
   ModelRef,
@@ -213,6 +214,10 @@ export function quickModelFor(
 type CurrentState = Pick<CommandState, 'chats' | 'currentChatId' | 'defaultModel' | 'models'> & DraftState
 
 /** The model the header shows: the chat's, the one picked for a new chat, or the default. */
+/** What clicking away does to the window at its size now (Settings → Appearance); Stay on top until settings load. */
+export const clickAwayNow = (s: Pick<CommandState, 'expanded' | 'settings'>): ClickAwayChoice =>
+  (s.expanded ? s.settings?.clickAwayExpanded : s.settings?.clickAwaySmall) ?? 'keep'
+
 export const currentModel = (s: CurrentState): ModelRef | null =>
   currentChat(s)?.model ?? newChatStart(s).model ?? s.defaultModel
 
@@ -337,6 +342,7 @@ export function commandContext(s: CommandState): CommandContext {
     temporary: onScreen && (s.currentChatId ? !!currentChat(s)?.temporary : !!s.draftTemporary),
     expanded: s.expanded,
     pinned: s.pinned,
+    clickAway: clickAwayNow(s),
     sidebarHidden: s.sidebarHidden,
     chats: s.chats,
     ...sidebarSteps(s),
