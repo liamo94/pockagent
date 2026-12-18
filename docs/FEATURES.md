@@ -238,6 +238,8 @@ code (closing fences, ↩ and Tab inside a code block).
   then the model, tags as pills in their own colour and the folder (one line with Compact). A
   filled search box, ⌥⌘F or `/` to search chats, the open chat in bold, icons in a row's ⋯ menu,
   and New at the top, in the shown project when it shows one.
+- **⌘L goes back to the composer** (shipped, Liam). After a click took the keyboard, from any
+  view; ⌘K's "Go to message box" does the same.
 - **The last message under a chat's title** (Liam's list, an option he saw and passed over). The
   sidebar's second line could show it, as Messages does, if the chat list carried a preview.
 - **Link folder… browses** (shipped, Liam's list). Folders listed from `~/` or beside the chat's

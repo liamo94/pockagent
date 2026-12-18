@@ -815,6 +815,14 @@ export const COMMANDS = [
     shortcut: 'Alt+Command+F',
     aliases: ['find chats', 'search sidebar'],
   },
+  {
+    id: 'focus-composer',
+    title: 'Go to message box',
+    runsIn: 'window',
+    // ⌘L, as a browser's address bar: back to typing after a click took the keyboard (Liam).
+    shortcut: 'Command+L',
+    aliases: ['focus composer', 'text box', 'type a message'],
+  },
   { id: 'chat-info', title: 'Chat info…', runsIn: 'window', when: (ctx) => !!ctx.chat },
   {
     id: 'edit-system-prompt',
