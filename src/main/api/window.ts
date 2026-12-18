@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { app, shell } from 'electron'
 import type { ApiGroups } from '@shared/api'
 import { linkKind } from '@shared/links'
+import { isWindowPlace } from '@shared/window-move'
 import type { AppContext } from '../app-context'
 import { platform } from '../platform'
 
@@ -40,6 +41,9 @@ export const windowApi = ({ chatWindow, clipboard, emit }: AppContext): ApiGroup
   },
   linkApp: async (url) => (typeof url === 'string' ? app.getApplicationNameForProtocol(url) : ''),
   resize: (size) => chatWindow.resizeTo(size),
+  move: (place) => {
+    if (isWindowPlace(place)) chatWindow.moveTo(place)
+  },
   canPaste: async () => platform.canPaste(),
   allowPaste: async () => platform.requestPastePermission(),
 })

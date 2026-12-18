@@ -88,12 +88,14 @@ describe('commandForKeys', () => {
     expect(commandForKeys('Command+W', shortcuts, asking)).toBe('hide-window')
   })
 
-  it('only repeats a held key for commands that move through a list', () => {
+  it('only repeats a held key for commands that move through a list or move the window', () => {
     const held = { ...plain, repeat: true }
     expect(commandForKeys('Shift+Command+C', shortcuts, held)).toBeNull()
     expect(commandForKeys('Control+Tab', shortcuts, held)).toBe('cycle-chats')
     expect(commandForKeys('Alt+Up', shortcuts, held)).toBe('select-previous-message')
     expect(commandForKeys('Alt+Command+Down', shortcuts, held)).toBe('next-chat')
+    expect(commandForKeys('Control+Command+Left', shortcuts, held)).toBe('move-window-left')
+    expect(commandForKeys('Control+Shift+Command+Down', shortcuts, held)).toBe('move-window-down-further')
   })
 })
 
@@ -104,6 +106,8 @@ describe('editsText', () => {
     expect(editsText('Shift+Command+Down')).toBe(true)
     expect(editsText('Command+R')).toBe(false)
     expect(editsText('Control+Left')).toBe(false)
+    // So ⌃⌘ and an arrow move the window while you type.
+    expect(editsText('Control+Command+Left')).toBe(false)
     // Next and previous chat (11.6) work while you type.
     expect(editsText('Alt+Command+Down')).toBe(false)
     expect(editsText('Alt+Command+Up')).toBe(false)

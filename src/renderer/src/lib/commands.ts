@@ -304,6 +304,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'choose-chat-tools': () => useStore.getState().openPalette('chat-tools'),
   'choose-model-tools': () => useStore.getState().openPalette('model-tools'),
   'choose-window-size': () => useStore.getState().openPalette('window-size'),
+  'choose-window-place': () => useStore.getState().openPalette('window-place'),
   'choose-window-opens': () => useStore.getState().openPalette('window-opens'),
   'add-api-key': () => useStore.getState().openSettings(true),
   'connect-claude-code': () =>

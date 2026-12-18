@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clamp, EDGE_MARGIN, morphFrame, resized, screensKey, stepped } from './placement'
+import { clamp, EDGE_MARGIN, morphFrame, nudged, placedAt, resized, screensKey, stepped } from './placement'
 
 const screen = { x: 0, y: 25, width: 1000, height: 700 }
 
@@ -100,5 +100,54 @@ describe('morphFrame', () => {
     expect(frame).toEqual({ x: 0, y: 0, width: 150, height: 180 })
     expect(from).toEqual({ x: 0, y: 0, width: 100, height: 100 })
     expect(to).toEqual({ x: 50, y: 80, width: 100, height: 100 })
+  })
+})
+
+describe('nudged', () => {
+  // A laptop, with a shorter monitor to its right, its top level with the laptop's.
+  const laptop = { x: 0, y: 25, width: 1440, height: 875 }
+  const monitor = { x: 1440, y: 25, width: 1920, height: 600 }
+  const window = { x: 500, y: 200, width: 440, height: 580 }
+
+  it('moves it the whole step when there’s room', () => {
+    expect(nudged(window, 20, 0, [laptop])).toEqual({ ...window, x: 520 })
+    expect(nudged(window, 0, -100, [laptop])).toEqual({ ...window, y: 100 })
+  })
+
+  it('stops flush against the edge of the usable screen', () => {
+    expect(nudged({ ...window, x: 10 }, -20, 0, [laptop])).toEqual({ ...window, x: 0 })
+    expect(nudged({ ...window, y: 30 }, 0, -20, [laptop])).toEqual({ ...window, y: 25 })
+    // Already there, it stays.
+    expect(nudged({ ...window, x: 0 }, -20, 0, [laptop])).toEqual({ ...window, x: 0 })
+  })
+
+  it('crosses onto a screen that carries on past the edge', () => {
+    const atEdge = { ...window, x: 1000, y: 25 }
+    expect(nudged(atEdge, 100, 0, [laptop, monitor])).toEqual({ ...atEdge, x: 1100 })
+    // Too low to fit on the shorter monitor, it stops at the laptop's edge.
+    const low = { ...window, x: 990, y: 300 }
+    expect(nudged(low, 20, 0, [laptop, monitor])).toEqual({ ...low, x: 1000 })
+  })
+
+  it('brings one partly off every screen back onto the one it’s most on', () => {
+    expect(nudged({ ...window, x: -100 }, 20, 0, [laptop])).toEqual({ ...window, x: 0 })
+  })
+})
+
+describe('placedAt', () => {
+  const area = { x: 0, y: 25, width: 1440, height: 875 }
+  const window = { x: 500, y: 200, width: 440, height: 580 }
+
+  it('takes an edge, staying where it is along it', () => {
+    expect(placedAt(window, 'left', area)).toEqual({ ...window, x: EDGE_MARGIN })
+    expect(placedAt(window, 'right', area)).toEqual({ ...window, x: 1440 - EDGE_MARGIN - 440 })
+    expect(placedAt(window, 'top', area)).toEqual({ ...window, y: 25 + EDGE_MARGIN })
+    expect(placedAt(window, 'bottom', area)).toEqual({ ...window, y: 900 - EDGE_MARGIN - 580 })
+  })
+
+  it('takes a corner or the middle', () => {
+    expect(placedAt(window, 'bottom-right', area)).toEqual({ ...window, x: 976, y: 296 })
+    expect(placedAt(window, 'top-left', area)).toEqual({ ...window, x: EDGE_MARGIN, y: 25 + EDGE_MARGIN })
+    expect(placedAt(window, 'centre', area)).toEqual({ ...window, x: 500, y: 173 })
   })
 })

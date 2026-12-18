@@ -15,11 +15,12 @@ import {
 import { IPC } from '@shared/api'
 import type { AppEvent } from '@shared/types'
 import type { AppState } from '@core/settings/app-state'
-import { clamp, resized, screensKey, stepped } from '@core/window/placement'
+import { clamp, nudged, placedAt, resized, screensKey, stepped } from '@core/window/placement'
 import { ClickAway } from '@core/window/click-away'
 import type { RunHelper } from '@core/ai/harness/helper/helper'
 import { PREVIEW_SCHEME } from '@shared/html-preview'
 import type { ClickAwayChoice, WindowOpens } from '@shared/settings'
+import { nudgeStep, type NudgeDirection, type WindowPlace } from '@shared/window-move'
 import { WINDOW_PRESETS, WINDOW_STEP, type WindowSize } from '@shared/window-size'
 import { fadeOpacity, growOrigin, HIDE_MS, OPEN_MS } from '@shared/window-motion'
 import { Morph, type PanelLook } from './morph'
@@ -375,6 +376,23 @@ export class ChatWindow {
   step(direction: 1 | -1): void {
     if (this.quick) return
     this.resizeWith((current, area) => stepped(current, direction, WINDOW_STEP, area, [...MIN_SIZE]))
+  }
+
+  /**
+   * ⌃⌘ and an arrow, ⇧ for further (Liam): along a little, stopping at a screen's edge or crossing
+   * onto the next. Hiding it remembers the place, for "Where you left it", as after a drag.
+   */
+  nudge(direction: NudgeDirection, further: boolean): void {
+    if (this.quick) return
+    const [dx, dy] = nudgeStep(direction, further)
+    const areas = screen.getAllDisplays().map((d) => d.workArea)
+    this.win.setBounds(nudged(this.win.getBounds(), dx, dy, areas))
+  }
+
+  /** ⌘K's "Move window…": an edge, a corner or the middle of the screen it's on. */
+  moveTo(place: WindowPlace): void {
+    if (this.quick) return
+    this.resizeWith((current, area) => placedAt(current, place, area))
   }
 
   /** At once, not animated, so a held key keeps up; the resize listener keeps the size for this mode. */

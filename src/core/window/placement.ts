@@ -1,3 +1,5 @@
+import type { WindowPlace } from '@shared/window-move'
+
 /** Where the window goes on screen. Pure, so it can be tested; main/window.ts does the moving. */
 
 export interface Rect {
@@ -69,6 +71,63 @@ export function stepped(current: Rect, direction: 1 | -1, step: number, area: Re
   const factor = direction > 0 ? 1 + step : 1 / (1 + step)
   const size = { width: Math.round(current.width * factor), height: Math.round(current.height * factor) }
   return resized(current, size, area, min)
+}
+
+/** How much of `rect` lies on `area`, in square points. */
+const overlap = (rect: Rect, area: Rect): number =>
+  Math.max(0, Math.min(rect.x + rect.width, area.x + area.width) - Math.max(rect.x, area.x)) *
+  Math.max(0, Math.min(rect.y + rect.height, area.y + area.height) - Math.max(rect.y, area.y))
+
+/** All of `rect` is on some screen's usable area. Screens don't overlap, so their shares add up. */
+const onScreen = (rect: Rect, areas: Rect[]): boolean =>
+  areas.reduce((sum, area) => sum + overlap(rect, area), 0) >= rect.width * rect.height
+
+/**
+ * The window `dx` and `dy` points along, as ⌃⌘ and an arrow move it (Liam). It goes as far as it
+ * can and stops at a screen's edge, right up to it: no margin, so it can sit flush. Where another
+ * screen carries on past that edge, it crosses onto it. A window already partly off every screen
+ * (one went) comes back onto the one it's most on.
+ */
+export function nudged(current: Rect, dx: number, dy: number, areas: Rect[]): Rect {
+  const at = (step: number, steps: number): Rect => ({
+    ...current,
+    x: current.x + Math.round((dx * step) / steps),
+    y: current.y + Math.round((dy * step) / steps),
+  })
+  if (!onScreen(current, areas) && areas.length > 0) {
+    const moved = at(1, 1)
+    const area = areas.reduce((best, area) => (overlap(moved, area) > overlap(moved, best) ? area : best))
+    return clamp(moved, area, 0)
+  }
+  // A point at a time back from the whole step, to the furthest it can go.
+  const steps = Math.max(Math.abs(dx), Math.abs(dy))
+  for (let step = steps; step > 0; step--) {
+    const moved = at(step, steps)
+    if (onScreen(moved, areas)) return moved
+  }
+  return current
+}
+
+/**
+ * The window at `place` on its screen (⌘K's "Move window…"), keeping its size, `margin` clear of
+ * the edges as when it opens. An edge keeps it where it is along that edge; Centre is the middle.
+ */
+export function placedAt(current: Rect, place: WindowPlace, area: Rect, margin = EDGE_MARGIN): Rect {
+  const x = place.endsWith('left')
+    ? area.x + margin
+    : place.endsWith('right')
+      ? area.x + area.width - margin - current.width
+      : place === 'centre'
+        ? Math.round(area.x + (area.width - current.width) / 2)
+        : current.x
+  const y = place.startsWith('top')
+    ? area.y + margin
+    : place.startsWith('bottom')
+      ? area.y + area.height - margin - current.height
+      : place === 'centre'
+        ? Math.round(area.y + (area.height - current.height) / 2)
+        : current.y
+  return clamp({ ...current, x, y }, area, margin)
 }
 
 /**

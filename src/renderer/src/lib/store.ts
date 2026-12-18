@@ -113,6 +113,7 @@ export type PalettePage =
   | 'appearance'
   | 'theme'
   | 'window-size'
+  | 'window-place'
   | 'window-opens'
   | 'message-font'
   | 'density'
