@@ -808,8 +808,23 @@ async function* play(
     : scenario.toolCall
       ? { unified: 'tool-calls', raw: 'tool_use' }
       : { unified: 'stop', raw: 'end_turn' }
-  yield { type: 'finish', usage: usageOf(inputTokens, output), finishReason }
+  yield {
+    type: 'finish',
+    usage: usageOf(inputTokens, output),
+    finishReason,
+    // Search suggestions as Gemini sends them, for its card under the reply (providers/mock.ts).
+    ...(scenario.search && { providerMetadata: { mock: { searchSuggestions: searchSuggestions(scenario.search) } } }),
+  }
 }
+
+/** Suggestion chips shaped like Gemini's `searchEntryPoint.renderedContent`: styles, then links to Google. */
+const searchSuggestions = (query: string): string =>
+  '<style>.container{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:8px;' +
+  'font:14px/20px sans-serif}.chip{display:inline-block;border:1px solid;border-radius:16px;padding:5px 16px;' +
+  'text-decoration:none}@media (prefers-color-scheme:light){.container{background:#fafafa}.chip{background:#fff;' +
+  'border-color:#d2d2d2;color:#5e5e5e}}@media (prefers-color-scheme:dark){.container{background:#1f1f1f}' +
+  '.chip{background:#2c2c2c;border-color:#3c4043;color:#fff}}</style><div class="container"><span>Google</span>' +
+  `<a class="chip" href="https://www.google.com/search?q=${encodeURIComponent(query)}">${query.replace(/[<>&"]/g, '')}</a></div>`
 
 /**
  * The thinking level Mock reports sending, as a provider's request body would. Like a real model

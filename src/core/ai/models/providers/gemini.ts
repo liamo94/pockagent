@@ -104,6 +104,14 @@ export const gemini: ApiKeyProvider = {
         ?.groundingMetadata?.webSearchQueries
       return Array.isArray(queries) ? queries.filter((q): q is string => typeof q === 'string') : []
     },
+    // Google's terms: a grounded reply shows with its Search Suggestions, unchanged, and they're
+    // kept no longer than the law needs (docs/PROVIDER-TERMS.md#gemini).
+    suggestions: (metadata) => {
+      const html = (
+        metadata as { google?: { groundingMetadata?: { searchEntryPoint?: { renderedContent?: unknown } } } }
+      )?.google?.groundingMetadata?.searchEntryPoint?.renderedContent
+      return typeof html === 'string' && html.trim() ? html : undefined
+    },
     charged: (modelId, calls, queries) => {
       if (!/^gemini-[3-9]/.test(modelId)) return calls.length > 0 || queries.length > 0 ? 1 : 0
       // Gemini 3's search call carries its queries ({ queries: […] }).

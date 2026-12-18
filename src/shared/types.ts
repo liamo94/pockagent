@@ -1385,6 +1385,11 @@ export type AppEvent =
   /** The model read what you sent between steps (9.5), so its chip goes. */
   | { type: 'steer-taken'; chatId: string }
   /**
+   * Gemini's Search Suggestions for a reply that searched, as Google's own HTML. Google's terms say
+   * they show with the reply and aren't stored, so they live in the window until it reloads.
+   */
+  | { type: 'search-suggestions'; chatId: string; messageId: string; html: string }
+  /**
    * The reply ended before the model read what you sent between steps (9.5): `send` it now (the
    * reply finished), or put it back in the composer (stopped or failed).
    */

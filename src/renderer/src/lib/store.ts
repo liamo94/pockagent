@@ -308,6 +308,11 @@ interface State {
   queued: Record<string, QueuedMessage>
   /** What you sent between steps that the model hasn't read yet, by chat (9.5): the chip says it. */
   steering: Record<string, string>
+  /**
+   * Gemini's Search Suggestions, by reply: Google's own HTML, shown under the reply. Kept only here,
+   * never saved, as Google's terms ask, so they're gone once the window reloads.
+   */
+  searchSuggestions: Record<string, string>
   /** Chats you opened this session, latest first, for ⌃Tab. */
   recentChatIds: string[]
   /** A ⌃Tab in progress (shared/recent-chats.ts). */
@@ -1072,6 +1077,9 @@ export const useStore = create<StoreState>()((set, get) => {
       case 'steer-taken':
         set((s) => ({ steering: withoutKey(s.steering, event.chatId) }))
         break
+      case 'search-suggestions':
+        set((s) => ({ searchSuggestions: { ...s.searchSuggestions, [event.messageId]: event.html } }))
+        break
       case 'steer-returned':
         // The reply ended before reading it: it goes now as a message of its own, or back to the
         // composer after a reply that stopped or failed, as a queued message does (9.5).
@@ -1323,6 +1331,7 @@ export const useStore = create<StoreState>()((set, get) => {
     drafts: {},
     queued: {},
     steering: {},
+    searchSuggestions: {},
 
     async init() {
       api.onEvent(handleEvent)

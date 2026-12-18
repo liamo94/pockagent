@@ -822,17 +822,21 @@ export class ProviderRegistry {
 
   /**
    * The provider's own web search for `ref` (9.4): its tool, and for Gemini how to read the
-   * queries from a call's metadata. Null where it has none, or in local-only mode.
+   * queries and Search Suggestions from a call's metadata. Null where it has none, or in local-only mode.
    */
   webSearch(ref: ModelRef): {
     tools: Record<string, unknown>
     searchQueries?: (metadata: unknown) => string[]
+    searchSuggestions?: (metadata: unknown) => string | undefined
     searchesCharged?: (calls: unknown[], queries: string[]) => number
   } | null {
     const provider = this.lookup(ref.providerId)
     if (!provider?.webSearch || this.settings.settings.localOnly || !this.allowed(provider)) return null
     const tools = provider.webSearch.tools(ref.modelId)
-    return tools ? { tools, ...this.searchCounting(provider, ref) } : null
+    const { suggestions } = provider.webSearch
+    return tools
+      ? { tools, ...this.searchCounting(provider, ref), ...(suggestions && { searchSuggestions: suggestions }) }
+      : null
   }
 
   /** How `ref`'s searches are read from its metadata and counted as charged, where its provider says. */

@@ -157,10 +157,46 @@ export function MessageParts({
         })}
         {streaming && tools.length > 0 && <StepLine parts={parts} />}
         <Sources parts={parts} />
+        <SearchSuggestions messageId={messageId} />
       </div>
     </Ended>
   )
 }
+
+/** About one row of chips, before the frame has measured itself. */
+const SUGGESTIONS_HEIGHT = 52
+
+/**
+ * Gemini's Search Suggestions, under a reply that searched: Google's own HTML, unchanged, as its
+ * terms ask (docs/PROVIDER-TERMS.md#gemini), in a frame that runs no scripts. A suggestion opens
+ * Google in your browser. Only in memory: they aren't saved, so an older reply has none.
+ */
+function SearchSuggestions({ messageId }: { messageId: string }) {
+  const html = useStore((s) => s.searchSuggestions[messageId])
+  const frame = useRef<HTMLIFrameElement>(null)
+  const [height, setHeight] = useState(SUGGESTIONS_HEIGHT)
+  if (!html) return null
+  return (
+    <iframe
+      ref={frame}
+      title="Google Search suggestions"
+      // Same origin so it can be measured, which is safe without scripts; links open as popups,
+      // which the window sends to your browser.
+      sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+      srcDoc={suggestionsPage(html)}
+      // The body, not the page, which is never shorter than the frame.
+      onLoad={() => setHeight(frame.current?.contentDocument?.body.scrollHeight || SUGGESTIONS_HEIGHT)}
+      className="block w-full border-0"
+      style={{ height }}
+    />
+  )
+}
+
+/** Google's HTML as a page of its own, its links opening outside the frame. */
+const suggestionsPage = (html: string): string =>
+  '<!doctype html><html><head><meta charset="utf-8"><meta name="color-scheme" content="light dark">' +
+  '<base target="_blank"><style>body{margin:0;background:transparent}</style></head>' +
+  `<body>${html}</body></html>`
 
 /** How many sites the Sources row shows before "+3 more". */
 const SITES_SHOWN = 6

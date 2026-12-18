@@ -16,7 +16,8 @@ const LOGO: ProviderLogo = {
 
 /**
  * Mock's own web search (9.4): a server tool, like Anthropic's, that Mock "runs" on its side when a
- * message starts with "search", returning made-up results. Priced like Anthropic's, $0.01 a search.
+ * message starts with "search", returning made-up results and suggestion chips like Gemini's. Priced
+ * like Anthropic's, $0.01 a search.
  */
 const mockSearch: WebSearch = {
   tools: () => ({
@@ -29,6 +30,9 @@ const mockSearch: WebSearch = {
     },
   }),
   price: () => 0.01,
+  // Chips like Gemini's Search Suggestions (core/ai/models/mock-model.ts), to see their card.
+  suggestions: (metadata) =>
+    (metadata as { mock?: { searchSuggestions?: string } } | undefined)?.mock?.searchSuggestions,
 }
 
 export const mock: CliProvider<{ connectedAt: number }> = {

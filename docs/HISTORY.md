@@ -1082,3 +1082,6 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   now says OpenAI's reader is an AI voice and that Gemini in the UK, EEA and Switzerland needs a
   billed key; the rest went to the roadmap (Gemini's Search Suggestions, OpenAI's inline
   citations and voice shutdown, and asking Anthropic before a public release). #360
+- **Gemini's Search Suggestions** (from the provider terms check): Google's chips under a reply
+  that searched, its own HTML unchanged in a frame that runs no scripts, never saved, as Google's
+  terms ask. #361
