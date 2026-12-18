@@ -78,32 +78,26 @@ const overlap = (rect: Rect, area: Rect): number =>
   Math.max(0, Math.min(rect.x + rect.width, area.x + area.width) - Math.max(rect.x, area.x)) *
   Math.max(0, Math.min(rect.y + rect.height, area.y + area.height) - Math.max(rect.y, area.y))
 
-/** All of `rect` is on some screen's usable area. Screens don't overlap, so their shares add up. */
-const onScreen = (rect: Rect, areas: Rect[]): boolean =>
-  areas.reduce((sum, area) => sum + overlap(rect, area), 0) >= rect.width * rect.height
+/** How much of `rect` is on the screens' usable areas. Screens don't overlap, so their shares add up. */
+const shown = (rect: Rect, areas: Rect[]): number => areas.reduce((sum, area) => sum + overlap(rect, area), 0)
 
 /**
  * The window `dx` and `dy` points along, as ⌃⌘ and an arrow move it (Liam). It goes as far as it
  * can and stops at a screen's edge, right up to it: no margin, so it can sit flush. Where another
- * screen carries on past that edge, it crosses onto it. A window already partly off every screen
- * (one went) comes back onto the one it's most on.
+ * screen carries on past that edge, it crosses onto it. One you've dragged partly off a screen can
+ * come back on or slide along the edge, but goes no further off.
  */
 export function nudged(current: Rect, dx: number, dy: number, areas: Rect[]): Rect {
-  const at = (step: number, steps: number): Rect => ({
-    ...current,
-    x: current.x + Math.round((dx * step) / steps),
-    y: current.y + Math.round((dy * step) / steps),
-  })
-  if (!onScreen(current, areas) && areas.length > 0) {
-    const moved = at(1, 1)
-    const area = areas.reduce((best, area) => (overlap(moved, area) > overlap(moved, best) ? area : best))
-    return clamp(moved, area, 0)
-  }
+  const needed = Math.min(current.width * current.height, shown(current, areas))
   // A point at a time back from the whole step, to the furthest it can go.
   const steps = Math.max(Math.abs(dx), Math.abs(dy))
   for (let step = steps; step > 0; step--) {
-    const moved = at(step, steps)
-    if (onScreen(moved, areas)) return moved
+    const moved = {
+      ...current,
+      x: current.x + Math.round((dx * step) / steps),
+      y: current.y + Math.round((dy * step) / steps),
+    }
+    if (shown(moved, areas) >= needed) return moved
   }
   return current
 }

@@ -1024,7 +1024,9 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     is macOS's own tiling. With ⌃ they aren't text keys, so they work while you type. It stops
     flush against the edge of the usable screen, under the menu bar and clear of the Dock, and
     crosses onto another screen where one carries on past that edge (`nudged` in
-    `core/window/placement.ts`). ⌘K lists the four small steps, and "Move window…" sends it to an
+    `core/window/placement.ts`). One you've dragged partly off a screen can come back on or slide
+    along the edge, but goes no further off; it doesn't jump back on, which could move it the
+    opposite way to the arrow (review of #363). ⌘K lists the four small steps, and "Move window…" sends it to an
     edge, a corner or the middle of the screen it's on, 24 pt clear of the edges as when it opens
     (`placedAt`), keeping its size. Hiding it keeps the place for "Where you left it", as after a
     drag.

@@ -129,8 +129,13 @@ describe('nudged', () => {
     expect(nudged(low, 20, 0, [laptop, monitor])).toEqual({ ...low, x: 1000 })
   })
 
-  it('brings one partly off every screen back onto the one it’s most on', () => {
-    expect(nudged({ ...window, x: -100 }, 20, 0, [laptop])).toEqual({ ...window, x: 0 })
+  it('moves one you’ve dragged partly off back on, or along the edge, but no further off', () => {
+    const off = { ...window, x: 1300 }
+    expect(nudged(off, 20, 0, [laptop])).toEqual(off)
+    expect(nudged(off, -20, 0, [laptop])).toEqual({ ...off, x: 1280 })
+    expect(nudged(off, 0, 100, [laptop])).toEqual({ ...off, y: 300 })
+    // Along the edge, it still stops at the bottom.
+    expect(nudged({ ...off, y: 310 }, 0, 20, [laptop])).toEqual({ ...off, y: 320 })
   })
 })
 
