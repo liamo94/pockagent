@@ -337,7 +337,7 @@ async function start(): Promise<void> {
     openChat: (chatId) => openChat(chatId),
     runCommand: (id) => commands.runAndReport(id),
     recentChats: () => store.listChats(),
-    shortcut: (id) => settings.settings.shortcuts[id] ?? settings.settings.windowShortcuts[id] ?? '',
+    shortcut: (id) => settings.settings.shortcuts[id] || settings.settings.windowShortcuts[id] || '',
     showAbout: () => {
       // There's no Dock icon, so pockagent comes forward first or the panel opens behind the app you're in.
       app.focus({ steal: true })

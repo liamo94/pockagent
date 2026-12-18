@@ -31,11 +31,18 @@ describe('settings schema', () => {
     const settings = parseSettings({ shortcuts: { toggle: 'Command+Shift+Space' } })
     expect(settings.shortcuts).toEqual({
       'toggle-window': 'Command+Shift+Space',
-      'act-on-selection': 'Control+Alt+A',
-      'ask-about-screenshot': 'Control+Alt+S',
-      'new-chat': 'Control+Alt+N',
+      'act-on-selection': '',
+      'ask-about-screenshot': '',
+      'new-chat': '',
       'quick-answer': 'Control+Alt+Q',
     })
+  })
+
+  it('drops a v1 shortcut still at its v1 default, which v1 saved without your choosing it', () => {
+    const settings = parseSettings({ shortcuts: { toggle: 'Control+Alt+Space', newChat: 'Control+Alt+N' } })
+    expect(settings.shortcuts['new-chat']).toBe('')
+    expect(settings.shortcuts['toggle-window']).toBe('Control+Alt+Space')
+    expect(parseSettings({ shortcuts: { newChat: 'Control+Alt+K' } }).shortcuts['new-chat']).toBe('Control+Alt+K')
   })
 })
 

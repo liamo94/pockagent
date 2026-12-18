@@ -930,8 +930,12 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
 ## Opening and the window
 
 - **Opening it:**
-  - **Hotkeys:** ⌃⌥Space shows or hides it, ⌃⌥N starts a new chat, ⌃⌥Q asks a quick question, ⌃⌥A
-    acts on selected text and ⌃⌥S asks about a screenshot. All can be changed in Settings.
+  - **Hotkeys:** only two work from any app until you add more (Liam, 18 December 2026): ⌃⌥Space
+    shows or hides it and ⌃⌥Q asks a quick question. New chat, Act on selected text and Ask about
+    a screenshot have none by default (they were ⌃⌥N, ⌃⌥A and ⌃⌥S), since each is a step away:
+    ⌃⌥Space then ⌘N; ⌘C, then ⌃⌥Space and ⌘V; the window's Attach screenshot. The menu bar menu
+    has all three, and Settings → Shortcuts anywhere gives any of them keys. A v1 settings file
+    that saved ⌃⌥N, as v1 did whenever you changed ⌃⌥Space, loses it.
   - **Menu bar icon:** left-click opens the chat. Right-click shows a menu (`main/tray.ts`; Liam's
     review, 18 December 2026), each item with its keys:
     - **Open pockagent** (⌃⌥Space), which only opens, where a left-click on an open window hides it.
@@ -940,8 +944,8 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
       starts one: in a temporary chat ⇧⌘N takes you back out, but the menu can't show you're in
       one. Recent Chats lists them as the sidebar does, pinned first under a Pinned heading, so
       its 1–9 are the window's ⌘1–⌘9, and ends with Search Chats… (⌘K's chat list).
-    - **Quick Answer, Ask About a Screenshot and Act on Selected Text,** the global shortcuts that
-      work from other apps and nowhere else, so you can find them. Opening the menu doesn't bring
+    - **Quick Answer, Ask About a Screenshot and Act on Selected Text,** the commands that work
+      from other apps and not from ⌘K, so you can find them (the last two have no keys by default). Opening the menu doesn't bring
       pockagent to the front, so Act on Selected Text still reads the app you were in.
     - **Local Only** (ticked), **Settings…**, **About pockagent** (the version) and **Quit**.
     - **Left out on purpose:** appearance, text size, the model, recording and the window's

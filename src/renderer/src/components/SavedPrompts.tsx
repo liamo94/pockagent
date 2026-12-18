@@ -207,7 +207,7 @@ function PromptEditor({ prompt, close }: { prompt: SavedPrompt; close: () => voi
         className="min-h-24 text-sm"
       />
       <p className="-mt-1.5 text-xs text-muted-foreground">
-        {'{{selection}}'} is where selected text goes (⌃⌥A; it goes at the end without one). {'{{clipboard}}'} and{' '}
+        {'{{selection}}'} is where selected text goes (Act on selected text; it goes at the end without one). {'{{clipboard}}'} and{' '}
         {'{{date}}'} are filled in when it runs.
       </p>
 

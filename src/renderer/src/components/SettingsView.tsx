@@ -516,7 +516,7 @@ export function SettingsView() {
   const models = useStore((s) => s.models)
   if (!settings) return null
   const screenshotSwap = swap.insteadOf
-    ? ` ${modelName(models, swap.insteadOf)} can’t see images, so ⌃⌥S uses ${modelName(models, swap.model)}.`
+    ? ` ${modelName(models, swap.insteadOf)} can’t see images, so screenshots go to ${modelName(models, swap.model)}.`
     : ''
 
   const update = (patch: Partial<Settings>): void => void api.settings.update(patch)
@@ -725,7 +725,10 @@ export function SettingsView() {
           </DropdownMenu>
         </Row>
         {/* A row each, so each menu says what it's for (12.20). */}
-        <Row label="Quick answers" hint={`The model for ⌃⌥Q, ⌃⌥S and ⌃⌥A.${screenshotSwap}`}>
+        <Row
+          label="Quick answers"
+          hint={`The model for Quick answer, Ask about a screenshot and Act on selected text.${screenshotSwap}`}
+        >
           <PromptModel
             value={settings.quickModel}
             onChange={(quickModel) => update({ quickModel })}

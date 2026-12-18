@@ -21,8 +21,9 @@ export const DEFAULT_SHORTCUTS = defaultShortcuts('globalShortcut')
 /** Shortcuts inside the window per command ID. An empty string turns one off. */
 export const DEFAULT_WINDOW_SHORTCUTS = defaultShortcuts('shortcut')
 
-/** v1 saved shortcuts under these names. */
+/** v1 saved shortcuts under these names, and their v1 defaults. */
 const LEGACY_SHORTCUT_IDS: Record<string, string> = { toggle: 'toggle-window', newChat: 'new-chat' }
+const LEGACY_DEFAULTS: Record<string, string> = { toggle: 'Control+Alt+Space', newChat: 'Control+Alt+N' }
 
 type ShortcutKind = 'shortcuts' | 'windowShortcuts'
 const DEFAULTS: Record<ShortcutKind, Record<string, string>> = {
@@ -60,8 +61,16 @@ const savedShortcuts = z.record(z.string(), z.string())
 
 const spendingLimit = z.object({ amount: z.number().positive(), per: z.enum(['day', 'month']) })
 
+/**
+ * v1 saved both its shortcuts whenever you changed either, so one still at its v1 default wasn't
+ * your choice: it's left to today's default, which for New chat is none.
+ */
 const renameLegacy = (saved: Record<string, string>): Record<string, string> =>
-  Object.fromEntries(Object.entries(saved).map(([id, keys]) => [LEGACY_SHORTCUT_IDS[id] ?? id, keys]))
+  Object.fromEntries(
+    Object.entries(saved)
+      .filter(([id, keys]) => LEGACY_DEFAULTS[id] !== keys)
+      .map(([id, keys]) => [LEGACY_SHORTCUT_IDS[id] ?? id, keys]),
+  )
 
 /**
  * Only what can be a shortcut inside the window: nothing for a command Settings doesn't offer one

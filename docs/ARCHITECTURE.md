@@ -287,8 +287,9 @@ implement it in the matching `main/api/` file. Typecheck fails until both sides 
 **Something OS-specific.** Add it to the `Platform` interface in `main/platform/index.ts`, with
 a fallback, and implement it in `mac.ts`. Logic that doesn't need the OS, like
 `core/selection/copy-selection.ts`, goes in `core/` with the OS bits passed in, so it can be
-tested. `frontmostApp` is already there as a placeholder for a roadmap feature. The global
-shortcuts that use these, ⌃⌥A and ⌃⌥S, are in `main/quick-actions.ts`, with ⌃⌥Q. All three
+tested. `frontmostApp` is already there as a placeholder for a roadmap feature. The commands
+that use these, Act on selected text and Ask about a screenshot, are in `main/quick-actions.ts`,
+with Quick answer (⌃⌥Q). All three
 open the compact answer view: `ChatWindow.showQuick` in main, `components/QuickView.tsx` in the UI.
 
 **A way to attach something.** Add it to `renderer/src/lib/attach.ts`, which the composer and

@@ -416,7 +416,7 @@ How the palette itself works:
 - **Scopes** (shipped). `>`, `@`, `/` or `#` first narrows ⌘K to commands, chats, saved prompts or
   models, shown as a chip that Backspace takes away.
 - **Suggested first** (shipped). Before you type, up to three commands that fit the moment: Stop,
-  Retry, Continue, Paste after ⌃⌥A, the selected message's actions.
+  Retry, Continue, Paste after Act on selected text, the selected message's actions.
 - **Often and lately used first.** What you pick most in ⌘K sits at the top before you type, and
   wins ties once you do (shipped).
 - **Search models and chats from the top level.** Typing "sonnet" lists Sonnet models directly,
