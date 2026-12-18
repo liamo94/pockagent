@@ -1102,4 +1102,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   in the text. Adding lines to a picked file (`@README.md:41-44`) attaches those lines. PDFs and
   Office files keep their chips. #365
 - **A finished reply stands out** (Liam: "not be a red dot? Maybe green"): an unread chat's dot
-  is green with a pulsing ring in the sidebar and ⌘K, and the menu bar's unread dot is green. #PR
+  is green with a pulsing ring in the sidebar and ⌘K, and the menu bar's unread dot is green. #366
