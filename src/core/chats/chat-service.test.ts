@@ -733,7 +733,7 @@ describe('ChatService', () => {
     await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
     expect((await lastMessage(store, chat.id)).status).toBe('complete')
     // Its green dot shows for a few seconds (status-tracker.test.ts has the clearing).
-    expect(service.getStatuses()).toEqual({ [chat.id]: { type: 'done' } })
+    expect(service.getStatuses()).toEqual({ [chat.id]: { type: 'done', at: expect.any(Number) } })
     expect(unseen).not.toHaveBeenCalled()
   })
 
@@ -1127,6 +1127,33 @@ describe('ChatService', () => {
         { type: 'thinking' },
         { type: 'writing' },
       ])
+    })
+
+    it("doesn't say it's running a call that failed as it arrived", async () => {
+      const tools = new ToolRegistry()
+      tools.register(
+        defineTool({
+          name: 'lookup',
+          description: 'Looks something up.',
+          inputSchema: z.object({ word: z.string() }),
+          needsApproval: false,
+          execute: async () => ({ found: true }),
+        }),
+      )
+      // looksItUp sends `{}`, which has no word.
+      const replies = [looksItUp, streamOf(['done'])]
+      const { store, service, events } = setup(
+        new MockLanguageModelV4({ doStream: (options) => replies.shift()!(options) }),
+        { tools },
+      )
+      const chat = await store.createChat(model)
+      await service.send(chat.id, 'hi', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      const doing = events.flatMap((e) => {
+        const status = e.type === 'statuses' ? e.statuses[chat.id] : undefined
+        return status?.type === 'replying' ? [status.activity ?? null] : []
+      })
+      expect(doing).toEqual([null, { type: 'writing' }, { type: 'thinking' }, { type: 'writing' }])
     })
 
     it('leaves out the no-tools prompt once the chat has tools', async () => {

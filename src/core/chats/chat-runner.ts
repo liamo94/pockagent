@@ -277,8 +277,19 @@ export class ChatRunner {
    * composer's size bar as you type, not only to send, and listing a folder each time would be slow.
    */
   private outlines = new Map<string, { at: number; tree: Promise<string | null> }>()
+  /**
+   * The tools running in each chat, for what the chat list says it's doing: the last one still
+   * going, or thinking again once they're all back. By chat, not by reply, as side by side's two
+   * replies share the chat's status.
+   */
+  private tools = new Map<string, Map<string, Activity>>()
 
   constructor(private deps: RunnerDeps) {}
+
+  /** A tool call that's running or waiting, in the chat list's words: what's asking, for "Needs you". */
+  tool(chatId: string, toolCallId: string): Activity | undefined {
+    return this.tools.get(chatId)?.get(toolCallId)
+  }
 
   isRunning(chatId: string): boolean {
     return this.runs.has(chatId)
@@ -899,6 +910,7 @@ export class ChatRunner {
   /** Ends a reply's run: sets the chat's status, tells you if you weren't looking, names a new chat. */
   private async finish(chatId: string, ended: Ended | null, run?: Run): Promise<void> {
     this.runs.delete(chatId)
+    this.tools.delete(chatId)
     if (run?.task) this.deps.onTasksChanged?.()
     // What you sent between steps that the model never read: sent now after a finished reply, or
     // back in the composer after a stopped or failed one, as a queued message is (9.5).
@@ -1254,9 +1266,17 @@ export class ChatRunner {
       if (update) emit({ type: 'message-delta', chatId, messageId, seq: ++reply.seq, update })
     }
     let retrying = false
-    // The tools running now, for what the chat list says it's doing: the last one still going, or
-    // thinking again once they're all back.
-    const running = new Map<string, Activity>()
+    const running = this.tools.get(chatId) ?? new Map<string, Activity>()
+    this.tools.set(chatId, running)
+    // What this reply last said it was doing: every word would say "Writing…" again otherwise.
+    let said = ''
+    const doing = (activity: Activity): void => {
+      const key = JSON.stringify(activity)
+      if (key === said) return
+      said = key
+      statuses.doing(chatId, activity)
+    }
+    const thinkingOrTool = (): Activity => [...running.values()].at(-1) ?? { type: 'thinking' }
     return (event) => {
       if (event.type === 'sent') {
         reply.sent = event.reasoning
@@ -1278,19 +1298,20 @@ export class ChatRunner {
         retrying = false
         statuses.set(chatId, { type: 'replying' })
       }
-      if (event.type === 'reasoning') statuses.doing(chatId, { type: 'thinking' })
-      else if (event.type === 'text') statuses.doing(chatId, { type: 'writing' })
+      if (event.type === 'reasoning') doing({ type: 'thinking' })
+      else if (event.type === 'text') doing({ type: 'writing' })
       else if (event.type === 'tool-call') {
         const { toolName: name, summary, provider } = event
         const tool: Activity = { type: 'tool', name, ...(summary && { summary }), ...(provider && { provider }) }
+        // One that's over already (a search the provider ran, input that didn't fit) isn't running.
         if (event.state !== 'done' && event.state !== 'error') running.set(event.toolCallId, tool)
-        statuses.doing(chatId, tool)
+        doing(thinkingOrTool())
       } else if (
         event.type === 'tool-state' &&
         (event.state === 'done' || event.state === 'error' || event.state === 'denied') &&
         running.delete(event.toolCallId)
       ) {
-        statuses.doing(chatId, [...running.values()].at(-1) ?? { type: 'thinking' })
+        doing(thinkingOrTool())
       }
       // Anything else arriving ends a thought, which says how long it took (12.13).
       if (event.type !== 'reasoning') send(parts.endThought())

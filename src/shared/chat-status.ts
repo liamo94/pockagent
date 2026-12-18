@@ -15,8 +15,11 @@ export type ChatStatus =
   | { type: 'compacting'; since?: number }
   /** A reply finished while you weren't looking. */
   | { type: 'unread' }
-  /** A reply finished while you watched: shown for a few seconds, so you notice it's done. */
-  | { type: 'done' }
+  /**
+   * A reply finished while you watched: shown for a few seconds, so you notice it's done. `at`:
+   * when, so a dot drawn later fades on the same clock.
+   */
+  | { type: 'done'; at: number }
   /** A reply failed while you weren't looking. */
   | { type: 'error' }
 
@@ -68,9 +71,10 @@ const toolWords = (tool: ToolActivity): string =>
 /**
  * A status in a few words, for the chat list, ⌘K and the menu bar: what a running reply is doing
  * ("Thinking…", "Read package.json"), "Needs you: Run rm -rf dist" (or "allow look up"), or a
- * wait to retry with its seconds left at `now`.
+ * wait to retry. Given `now`, the wait says its seconds left, for a label that ticks; without it,
+ * just "Retrying…", for one drawn once (a tooltip, the menu bar's menu).
  */
-export function statusLabel(status: ChatStatus, now = Date.now()): string {
+export function statusLabel(status: ChatStatus, now?: number): string {
   if (status.type !== 'replying') return STATUS_LABELS[status.type]
   const { activity, retry } = status
   if (status.needsYou) {
@@ -78,7 +82,7 @@ export function statusLabel(status: ChatStatus, now = Date.now()): string {
     return `Needs you: ${activity.summary ?? `allow ${toolName(activity)}`}`
   }
   if (retry) {
-    const seconds = Math.ceil((retry.at - now) / 1000)
+    const seconds = now === undefined ? 0 : Math.ceil((retry.at - now) / 1000)
     return seconds > 0 ? `${retry.reason}. Retrying in ${seconds}s` : `${retry.reason}. Retrying…`
   }
   if (activity?.type === 'thinking') return 'Thinking…'

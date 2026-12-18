@@ -30,5 +30,7 @@ describe('statusLabel', () => {
     const status = { type: 'replying', retry, activity: { type: 'thinking' } } as const
     expect(statusLabel(status, 6_100)).toBe('Rate limited. Retrying in 4s')
     expect(statusLabel(status, 10_000)).toBe('Rate limited. Retrying…')
+    // Drawn once, it doesn't count.
+    expect(statusLabel(status)).toBe('Rate limited. Retrying…')
   })
 })

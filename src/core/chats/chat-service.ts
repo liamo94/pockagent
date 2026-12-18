@@ -202,7 +202,9 @@ export class ChatService {
           asked = true
           waitingIn.set(chatId, (waitingIn.get(chatId) ?? 0) + 1)
           waiting?.(again)
-          this.statuses.set(chatId, { type: 'replying', needsYou: true })
+          // What's asking, in its card's words: a harness can ask before its call's row arrives.
+          const activity = this.runner.tool(chatId, request.toolCallId) ?? { type: 'tool', name: request.toolName }
+          this.statuses.set(chatId, { type: 'replying', needsYou: true, activity })
           if (!this.statuses.isSeen(chatId)) this.deps.onNeedsYou?.(chatId, request.toolName)
         })
       } finally {

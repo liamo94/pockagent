@@ -4,9 +4,29 @@ import { cn } from '@/lib/utils'
 /**
  * The one spinner (12.5): macOS's eight spokes, in the text colour. It's hidden from VoiceOver
  * unless it has a label, since the text beside it ("Testing…") usually says what's happening.
- * Under Reduce Motion it pulses instead of turning (styles.css).
+ * Under Reduce Motion it pulses instead of turning (styles.css). `ring`: a thin ring turning
+ * smoothly instead, for a running chat in the chat list and ⌘K (Liam: "i still don't like the
+ * spinner").
  */
-export function Spinner({ label, className }: { label?: string; className?: string }) {
+export function Spinner({
+  label,
+  variant = 'spokes',
+  className,
+}: {
+  label?: string
+  variant?: 'spokes' | 'ring'
+  className?: string
+}) {
+  if (variant === 'ring') {
+    return (
+      <span
+        role={label ? 'img' : undefined}
+        aria-label={label}
+        aria-hidden={label ? undefined : true}
+        className={cn('ring-spinner size-4 shrink-0', className)}
+      />
+    )
+  }
   return (
     <svg
       viewBox="0 0 16 16"

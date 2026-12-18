@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { CircleCheckIcon, FolderIcon, FunnelIcon, MessageSquareIcon, PinIcon } from 'lucide-react'
 import { chatPlace, filterChoices, filterKey, filterName, inFilter, placeMatches, type Place } from '@shared/chat-filter'
-import { isBusy, statusLabel } from '@shared/chat-status'
+import { isBusy } from '@shared/chat-status'
 import { pickKey } from '@shared/frecency'
 import { fuzzySort } from '@shared/fuzzy'
 import type { SearchResult } from '@shared/types'
@@ -17,6 +17,7 @@ import { useChatStatus, useStore } from '@/lib/store'
 import { FilterIcon } from '../FilterIcon'
 import { TagPill } from '../TagPill'
 import { Highlight } from '../Highlight'
+import { StatusLabel } from '../ChatActivity'
 import { StatusDot } from '../StatusDot'
 import { Matched } from './matched'
 import type { PageProps } from './pages'
@@ -334,7 +335,7 @@ function ChatItem({ chat, query, onSelect }: { chat: ChatRow; query: string; onS
       {/* What a running reply is doing can be long ("Read src/renderer/…"): it gives way to the title. */}
       <span className="max-w-48 truncate text-xs text-muted-foreground tabular-nums">
         {isBusy(status) ? (
-          statusLabel(status)
+          <StatusLabel status={status} />
         ) : (
           <>
             <span aria-hidden>{shortAgo(chat.lastActiveAt)}</span>

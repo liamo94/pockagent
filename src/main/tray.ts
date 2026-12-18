@@ -75,8 +75,9 @@ export class TrayIcon {
     return this.tray.getBounds()
   }
 
+  /** A reply you just watched finish (done) isn't the menu bar's business: its dot is only there a moment. */
   setStatuses(statuses: Record<string, ChatStatus>): void {
-    this.statuses = statuses
+    this.statuses = Object.fromEntries(Object.entries(statuses).filter(([, status]) => status.type !== 'done'))
     this.render()
   }
 
@@ -126,8 +127,7 @@ export class TrayIcon {
       { type: 'separator' },
     ]
 
-    // A reply you just watched finish isn't active: its dot is only there for a few seconds.
-    const active = chats.filter((c) => this.statuses[c.id] && this.statuses[c.id]!.type !== 'done')
+    const active = chats.filter((c) => this.statuses[c.id])
     if (active.length > 0) {
       items.push({ label: 'Active', enabled: false })
       for (const chat of active) {

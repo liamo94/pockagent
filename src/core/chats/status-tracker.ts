@@ -8,6 +8,8 @@ import { DONE_MS, isBusy, type Activity, type ChatStatus } from '@shared/chat-st
 export class StatusTracker {
   private statuses = new Map<string, ChatStatus>()
   private viewing: string | null = null
+  /** Each chat's timer that clears done: a newer finish replaces it, so an old one never cuts it short. */
+  private doneTimers = new Map<string, ReturnType<typeof setTimeout>>()
 
   constructor(
     private isWindowVisible: () => boolean,
@@ -30,8 +32,15 @@ export class StatusTracker {
   set(chatId: string, given: ChatStatus | null): void {
     const was = this.get(chatId)
     let status = isBusy(given) ? { ...given, since: (isBusy(was) && was.since) || this.now() } : given
-    // What it's doing outlasts a wait for you or a retry, so a tool you allow says it's running again.
-    if (status?.type === 'replying' && !status.activity && was?.type === 'replying' && was.activity) {
+    // What it's doing outlasts a retry, and a wait for you, so a tool you allow says it's running
+    // again. A wait brings its own (the tool that asks), or has none (Keep going?, a sign-in).
+    if (
+      status?.type === 'replying' &&
+      !status.activity &&
+      !status.needsYou &&
+      was?.type === 'replying' &&
+      was.activity
+    ) {
       status = { ...status, activity: was.activity }
     }
     if (JSON.stringify(was) === JSON.stringify(status)) return
@@ -69,10 +78,15 @@ export class StatusTracker {
    */
   finished(chatId: string, outcome: 'complete' | 'stopped' | 'error'): boolean {
     if (this.isSeen(chatId) && outcome === 'complete') {
-      this.set(chatId, { type: 'done' })
-      setTimeout(() => {
-        if (this.get(chatId)?.type === 'done') this.set(chatId, null)
-      }, DONE_MS)
+      this.set(chatId, { type: 'done', at: this.now() })
+      clearTimeout(this.doneTimers.get(chatId))
+      this.doneTimers.set(
+        chatId,
+        setTimeout(() => {
+          this.doneTimers.delete(chatId)
+          if (this.get(chatId)?.type === 'done') this.set(chatId, null)
+        }, DONE_MS),
+      )
       return false
     }
     if (this.isSeen(chatId) || outcome === 'stopped') {
