@@ -21,9 +21,15 @@ export const DEFAULT_SHORTCUTS = defaultShortcuts('globalShortcut')
 /** Shortcuts inside the window per command ID. An empty string turns one off. */
 export const DEFAULT_WINDOW_SHORTCUTS = defaultShortcuts('shortcut')
 
-/** v1 saved shortcuts under these names, and their v1 defaults. */
+/** v1 saved shortcuts under these names. */
 const LEGACY_SHORTCUT_IDS: Record<string, string> = { toggle: 'toggle-window', newChat: 'new-chat' }
-const LEGACY_DEFAULTS: Record<string, string> = { toggle: 'Control+Alt+Space', newChat: 'Control+Alt+N' }
+
+/** Global shortcuts that were defaults and aren't now (Liam, 18 December 2026: only ⌃⌥Space and ⌃⌥Q). */
+const RETIRED_SHORTCUTS: Record<string, string> = {
+  'new-chat': 'Control+Alt+N',
+  'act-on-selection': 'Control+Alt+A',
+  'ask-about-screenshot': 'Control+Alt+S',
+}
 
 type ShortcutKind = 'shortcuts' | 'windowShortcuts'
 const DEFAULTS: Record<ShortcutKind, Record<string, string>> = {
@@ -61,16 +67,21 @@ const savedShortcuts = z.record(z.string(), z.string())
 
 const spendingLimit = z.object({ amount: z.number().positive(), per: z.enum(['day', 'month']) })
 
-/**
- * v1 saved both its shortcuts whenever you changed either, so one still at its v1 default wasn't
- * your choice: it's left to today's default, which for New chat is none.
- */
 const renameLegacy = (saved: Record<string, string>): Record<string, string> =>
-  Object.fromEntries(
-    Object.entries(saved)
-      .filter(([id, keys]) => LEGACY_DEFAULTS[id] !== keys)
-      .map(([id, keys]) => [LEGACY_SHORTCUT_IDS[id] ?? id, keys]),
+  Object.fromEntries(Object.entries(saved).map(([id, keys]) => [LEGACY_SHORTCUT_IDS[id] ?? id, keys]))
+
+/**
+ * Saved global shortcuts without the retired defaults, under v1's names too, or null when there
+ * were none. Older versions saved every default, so one of those there wasn't your choice.
+ */
+export function withoutRetiredShortcuts(saved: unknown): Record<string, string> | null {
+  const parsed = savedShortcuts.safeParse(saved)
+  if (!parsed.success) return null
+  const kept = Object.entries(parsed.data).filter(
+    ([id, keys]) => RETIRED_SHORTCUTS[LEGACY_SHORTCUT_IDS[id] ?? id] !== keys,
   )
+  return kept.length < Object.keys(parsed.data).length ? Object.fromEntries(kept) : null
+}
 
 /**
  * Only what can be a shortcut inside the window: nothing for a command Settings doesn't offer one

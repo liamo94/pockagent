@@ -421,7 +421,7 @@ function PasteStep({ onBack, onNext }: { onBack: () => void; onNext: () => void 
   )
 }
 
-/** The end: three things worth knowing, and into the chat. */
+/** The end: the keys worth knowing, where the rest is, and into the chat. */
 function AllSet({ onStart }: { onStart: () => void }) {
   const settings = useStore((s) => s.settings)
   // Your own keys, and only the ones you have: a shortcut you cleared isn't one to remember.
@@ -444,6 +444,10 @@ function AllSet({ onStart }: { onStart: () => void }) {
             </Tip>
           ))}
         </ul>
+        {/* Selected text and screenshots have no keys unless you set them (Liam), so say where they are. */}
+        <p className="mt-4 text-muted-foreground">
+          Right-click the menu bar icon to act on selected text, ask about a screenshot or open a recent chat.
+        </p>
       </StepBody>
       <footer className="mt-8 flex justify-end">
         <Button size="md" autoFocus onClick={onStart}>

@@ -582,7 +582,8 @@ export const COMMANDS = [
     id: 'act-on-selection',
     title: 'Act on selected text',
     runsIn: 'main',
-    // None until you set one (Liam): ⌘C, then ⌃⌥Space and ⌘V, does much the same. The menu bar has it.
+    // None until you set one (Liam); the menu bar menu has it. ⌘C, then ⌃⌥Space and ⌘V, gets the
+    // text into a chat, but not the actions or the reply pasted back over the selection.
     globalShortcut: '',
     // It reads the selection in the app you're in, so it only makes sense from outside pockagent.
     inPalette: false,

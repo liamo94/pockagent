@@ -932,10 +932,12 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
 - **Opening it:**
   - **Hotkeys:** only two work from any app until you add more (Liam, 18 December 2026): ⌃⌥Space
     shows or hides it and ⌃⌥Q asks a quick question. New chat, Act on selected text and Ask about
-    a screenshot have none by default (they were ⌃⌥N, ⌃⌥A and ⌃⌥S), since each is a step away:
-    ⌃⌥Space then ⌘N; ⌘C, then ⌃⌥Space and ⌘V; the window's Attach screenshot. The menu bar menu
-    has all three, and Settings → Shortcuts anywhere gives any of them keys. A v1 settings file
-    that saved ⌃⌥N, as v1 did whenever you changed ⌃⌥Space, loses it.
+    a screenshot have none by default (they were ⌃⌥N, ⌃⌥A and ⌃⌥S). New chat is ⌃⌥Space then
+    ⌘N, and the window's Attach screenshot does much of ⌃⌥S. ⌘C then ⌃⌥Space and ⌘V gets selected
+    text into a chat, but not Act on selected text's actions or its reply pasted back over the
+    selection. The menu bar menu has all three, and Settings → Shortcuts anywhere gives any of
+    them keys. Older versions saved every default, so a saved ⌃⌥N, ⌃⌥A or ⌃⌥S from before you set
+    a shortcut yourself is dropped once (`withoutRetiredShortcuts`, `shortcutsPicked`).
   - **Menu bar icon:** left-click opens the chat. Right-click shows a menu (`main/tray.ts`; Liam's
     review, 18 December 2026), each item with its keys:
     - **Open pockagent** (⌃⌥Space), which only opens, where a left-click on an open window hides it.
@@ -1103,8 +1105,9 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     system prompt for that reply only, saying it's for a small view that fades: answer directly,
     with no preamble. Opened as a chat, later replies don't get it. Last, so everything before it
     matches the chat's later requests.
-- **Act on selected text (⌃⌥A):** select text in any app, press the shortcut, and pick what to do
-  with it in the compact answer view: Rewrite, Fix spelling and grammar, Translate (into the
+- **Act on selected text** (⌃⌥A until 18 December 2026; now no keys unless you set them, and in
+  the menu bar menu; "⌃⌥A" below means this command): select text in any app, run it, and pick
+  what to do with it in the compact answer view: Rewrite, Fix spelling and grammar, Translate (into the
   language in Settings, English to start), Explain, or a saved prompt.
   - **Reading the selection** needs Accessibility access, the same as paste back; the first press
     asks for it. Main asks the Accessibility API for the focused text's selection first, which
@@ -1124,7 +1127,7 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
   - **Not over a password.** When the clipboard holds something a password manager marked
     concealed, it doesn't press ⌘C, and a toast says why: putting the password back would count as
     a new copy, so the password manager would never clear it.
-  - **One at a time.** A second press of ⌃⌥A or ⌃⌥S while either is still working is ignored, so
+  - **One at a time.** Running either again while one is still working is ignored, so
     two copies can't trip over the clipboard. Anything that stops it (no access, nothing selected,
     an error) brings the window forward with a toast, since a toast behind another app goes unseen.
   - **What's sent:** a new chat gets the action's instruction, then the text in `<text>` tags, as
@@ -1148,7 +1151,8 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     reply is still in the chat to copy or paste back from ⌘K.
   - The new chat starts with the model and system prompt you'd set for a new chat, if any; a
     saved prompt's own replace them.
-- **Ask about a screenshot (⌃⌥S):** the window gets out of the way, you pick part of the screen,
+- **Ask about a screenshot** (⌃⌥S until 18 December 2026; now no keys unless you set them, and in
+  the menu bar menu; "⌃⌥S" below means this command): the window gets out of the way, you pick part of the screen,
   and the window comes back as the compact answer view, like ⌃⌥Q, with the shot's thumbnail
   beside a one-line box ("Ask about your screenshot…"). ↩ asks in a new chat, with the shot, and
   the reply is kept short as a quick answer's is. Nothing is sent until you type a question.

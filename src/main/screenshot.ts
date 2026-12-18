@@ -3,7 +3,7 @@ import { platform } from './platform'
 import type { ChatWindow } from './window'
 
 /**
- * A screenshot of a region or window you pick with macOS's own picker, for ⌃⌥S and ⌘K → Attach
+ * A screenshot of a region or window you pick with macOS's own picker, for Ask about a screenshot and ⌘K → Attach
  * screenshot. The window hides meanwhile, so you can pick what's under it, then comes back: where
  * it was, or with the shot if it was hidden. `quick` (⌃⌥S): with a shot, the caller brings it back
  * as the answer view instead. Null if you cancel. Throws a sentence to show you without Screen
