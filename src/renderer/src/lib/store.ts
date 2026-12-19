@@ -67,7 +67,7 @@ import { availableModel, sameModel } from '@shared/model-ref'
 import { fillInComposer, placeholdersIn, today } from '@shared/placeholders'
 import { SELECTION_ACTIONS, type SelectionChoice } from '@shared/selection-actions'
 import { setFold, type OpenFolds } from '@shared/open-folds'
-import { archivedMessage, AUTO_ARCHIVE_EVERY, chatsToArchive } from '@shared/auto-archive'
+import { archivedMessage, AUTO_ARCHIVE_LOOK, autoArchiveEvery, chatsToArchive } from '@shared/auto-archive'
 import { NO_SELECTION, type ChatSelection } from '@shared/chat-selection'
 import { archiveChatsAfter } from '@shared/settings'
 import { chatCreated, NO_HISTORY, stepHistory, visit, type ChatHistory } from '@shared/chat-history'
@@ -1371,6 +1371,10 @@ export const useStore = create<StoreState>()((set, get) => {
       set({ settings, picks, home, chatFilter, macAccent, ready: true })
       // The window may have shown before everything loaded.
       if (!document.hidden) get().autoArchive()
+      // A window left open (Go behind, or Stay on top) still tidies up. Hidden, the toast would go unseen.
+      setInterval(() => {
+        if (!document.hidden) get().autoArchive()
+      }, AUTO_ARCHIVE_LOOK)
     },
 
     async openChat(chatId, how) {
@@ -1412,7 +1416,7 @@ export const useStore = create<StoreState>()((set, get) => {
       const s = get()
       const after = s.settings ? archiveChatsAfter(s.settings.archiveChats) : null
       // Not before the chats have loaded, which would count as today's run with nothing to go.
-      if (!s.ready || after === null || (!now && Date.now() - s.autoArchivedAt < AUTO_ARCHIVE_EVERY)) return
+      if (!s.ready || after === null || (!now && Date.now() - s.autoArchivedAt < autoArchiveEvery(after))) return
       set({ autoArchivedAt: Date.now() })
       // The window still has something for these, which only it knows: drafts and the queue live here.
       const busy = new Set([

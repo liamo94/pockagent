@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { archivedMessage, chatsToArchive } from './auto-archive'
+import { archivedMessage, autoArchiveEvery, chatsToArchive } from './auto-archive'
 import type { Chat } from './types'
 
 const day = 24 * 60 * 60 * 1000
@@ -33,6 +33,14 @@ describe('archiving by itself (11.13)', () => {
 
   it('says how many went', () => {
     expect(archivedMessage(1, 7)).toBe('Moved 1 chat with no message for 7 days to Done.')
-    expect(archivedMessage(12, 30)).toBe('Moved 12 chats with no message for 30 days to Done.')
+    expect(archivedMessage(12, 3)).toBe('Moved 12 chats with no message for 3 days to Done.')
+    expect(archivedMessage(2, 1)).toBe('Moved 2 chats with no message for 1 day to Done.')
+  })
+
+  it('looks more often the shorter the time, at most once a day', () => {
+    expect(autoArchiveEvery(day)).toBe(3 * 60 * 60 * 1000)
+    expect(autoArchiveEvery(3 * day)).toBe(9 * 60 * 60 * 1000)
+    expect(autoArchiveEvery(7 * day)).toBe(21 * 60 * 60 * 1000)
+    expect(autoArchiveEvery(30 * day)).toBe(day)
   })
 })
