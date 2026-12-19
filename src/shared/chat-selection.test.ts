@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { inOrder, NO_SELECTION, selectRun, toggleChat } from './chat-selection'
+import { highlightedRow, inOrder, NO_SELECTION, selectRun, stepRow, toggleChat } from './chat-selection'
 
 const shown = ['a', 'b', 'c', 'd', 'e']
 
@@ -22,5 +22,29 @@ describe('picking several chats (11.8)', () => {
 
   it('keeps only what the list still shows, in its order', () => {
     expect(inOrder(['e', 'x', 'a'], shown)).toEqual(['a', 'e'])
+  })
+})
+
+describe('↑ and ↓ in the small window\'s chat list', () => {
+  const shown = ['a', 'b', 'c']
+
+  it('start at the open chat, or a search\'s first result', () => {
+    expect(highlightedRow(shown, null, false, 'b')).toBe('b')
+    expect(highlightedRow(shown, null, true, 'b')).toBe('a')
+    expect(highlightedRow(shown, null, false, 'gone')).toBe('a')
+    expect(highlightedRow(shown, 'c', false, 'b')).toBe('c')
+    // The row moved to went out of the list (a new search, a deleted chat).
+    expect(highlightedRow(shown, 'x', false, 'b')).toBe('b')
+    expect(highlightedRow([], null, false, null)).toBeNull()
+  })
+
+  it('move a row at a time and stop at the ends', () => {
+    expect(stepRow(shown, 'a', 1)).toBe('b')
+    expect(stepRow(shown, 'b', -1)).toBe('a')
+    expect(stepRow(shown, 'c', 1)).toBe('c')
+    expect(stepRow(shown, 'a', -1)).toBe('a')
+    expect(stepRow(shown, null, 1)).toBe('a')
+    expect(stepRow(shown, null, -1)).toBe('c')
+    expect(stepRow([], null, 1)).toBeNull()
   })
 })

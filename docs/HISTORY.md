@@ -1127,3 +1127,6 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   the left panel (chat list) on the compact view?", then "i want it shown as a modal"): ⌘\\ or
   ⌘K's Show sidebar opens the chat list as a modal over the small window, search first. Picking a
   chat, Esc, ⌘\\ or a click outside closes it. #375
+- **↑, ↓ and Return in the small window's chat list** (Liam: "can arrows up/down move the chat
+  up/down?", "then enter to open"): from ⌘\\'s modal, the arrows go through the chats from the
+  open one (a search's first result while searching) and Return opens the one marked. #PR

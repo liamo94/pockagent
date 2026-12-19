@@ -1,10 +1,13 @@
 import {
+  createContext,
   Fragment,
   useCallback,
   useEffect,
+  useContext,
   useRef,
   useState,
   type DragEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent,
   type ReactNode,
   type RefObject,
@@ -47,7 +50,7 @@ import {
 } from '@shared/chat-filter'
 import { isBusy, statusLabel } from '@shared/chat-status'
 import { modelName, sameModel } from '@shared/model-ref'
-import { inOrder, NO_SELECTION, selectRun, toggleChat } from '@shared/chat-selection'
+import { highlightedRow, inOrder, NO_SELECTION, selectRun, stepRow, toggleChat } from '@shared/chat-selection'
 import { movePinned, pinDrop, pinnedChats, sidebarOrder, type PinTarget } from '@shared/recent-chats'
 import { parseSearch, passesHere, searchIn } from '@shared/search-filters'
 import { toAccelerator } from '@shared/shortcuts'
@@ -107,6 +110,9 @@ function useMinute(): number {
   )
 }
 
+/** The row ↑ and ↓ have reached in the small window's chat list (ChatListDialog), if any. */
+const HighlightedRow = createContext<string | null>(null)
+
 /**
  * One chat in the list. Search results pass the matching text (if it wasn't the title) as
  * `snippet`. `place` is its project's or folder's name (8.7), left off while the list is filtered,
@@ -141,6 +147,7 @@ function ChatRow({
   const picking = useStore((s) => s.chatSelection.ids.length > 0)
   const picked = useStore((s) => s.chatSelection.ids.includes(chat.id))
   const current = useStore((s) => s.currentChatId === chat.id) && !picking
+  const highlighted = useContext(HighlightedRow) === chat.id
   const openChat = useStore((s) => s.openChat)
   const archive = useStore((s) => s.archive)
   const unarchive = useStore((s) => s.unarchive)
@@ -173,6 +180,10 @@ function ChatRow({
   useEffect(() => {
     if (current) row.current?.scrollIntoView({ block: 'nearest' })
   }, [current])
+  // And so is the row ↑ and ↓ move to.
+  useEffect(() => {
+    if (highlighted) row.current?.scrollIntoView({ block: 'nearest' })
+  }, [highlighted])
   // While you point at the row, its end makes way for Mark done and ⋯ (12.19), and while ⋯'s menu is open.
   const makesWay = 'group-focus-within:hidden group-hover:hidden group-has-[[data-state=open]]:hidden'
   // Claude Code or Codex changed files in it (12.19). It leads the second line (Liam), with the folder.
@@ -189,6 +200,7 @@ function ChatRow({
   return (
     <div
       ref={row}
+      id={rowId}
       title={busy ? statusLabel(status) : undefined}
       draggable={!!drag && !renaming}
       onDragStart={(e) => {
@@ -211,6 +223,8 @@ function ChatRow({
         // Three times a hovered row's tint, so the open chat isn't mistaken for the one you point at.
         current && 'bg-foreground/12 hover:bg-foreground/12',
         picked && 'bg-foreground/12 hover:bg-foreground/14',
+        // ↑ and ↓'s row, as ⌘K marks its own.
+        highlighted && 'bg-accent text-accent-foreground hover:bg-accent',
       )}
     >
       {/* Spaced by margins, not a gap, so Mark done and ⋯ take no room at all until they show. */}
@@ -514,9 +528,16 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
   // When you last changed the search, for its date filters' "today" (11.3).
   const [search, setSearch] = useState({ query: '', at: 0 })
   const query = search.query
-  const setQuery = (next: string): void => setSearch({ query: next, at: Date.now() })
+  // The row ↑ and ↓ moved to in the small window's list; a new search starts again at its first result.
+  const [moved, setMoved] = useState<string | null>(null)
+  const setQuery = (next: string): void => {
+    setSearch({ query: next, at: Date.now() })
+    setMoved(null)
+  }
   const results = useSearch(searchIn(query, filter))
   const searchBox = useRef<HTMLInputElement>(null)
+  const currentChatId = useStore((s) => s.currentChatId)
+  const openChat = useStore((s) => s.openChat)
   // ⌥⌘F (search-chats) asked for the search box, maybe before the window had grown to show it.
   const searchWanted = useStore((s) => s.chatSearchWanted)
   useEffect(() => {
@@ -632,6 +653,22 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
     (c) => c.id,
   )
   const picked = inOrder(selection.ids, shown).flatMap((id) => chats.find((c) => c.id === id) ?? [])
+  // In the small window's list, ↑ and ↓ go through the rows from the search box and Return opens
+  // one (Liam), as in ⌘K. Not in the sidebar, where the search box is beside the chat.
+  const highlighted = inDialog ? highlightedRow(shown, moved, results !== null, currentChatId) : null
+  const highlightedTitle = highlighted ? chats.find((c) => c.id === highlighted)?.title : undefined
+  const stepKeys = (e: ReactKeyboardEvent<HTMLElement>): void => {
+    if (!inDialog || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
+    // Only from the search box and the list itself, not a row's buttons, menus or rename box.
+    if (e.target !== searchBox.current && e.target !== list.current) return
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      setMoved(stepRow(shown, highlighted, e.key === 'ArrowDown' ? 1 : -1))
+    } else if (e.key === 'Enter' && !e.nativeEvent.isComposing && highlighted) {
+      e.preventDefault()
+      void openChat(highlighted)
+    }
+  }
   /** ⌘-click adds a chat or takes it out, ⇧-click picks a run, as in Finder; a plain click lets go. */
   const pick = (chat: Chat, e: MouseEvent): boolean => {
     if (!e.metaKey && !e.shiftKey) {
@@ -649,189 +686,195 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
 
   return (
     <aside
-      className={cn(
-        'flex flex-col',
-        inDialog ? 'min-h-0 flex-1' : 'w-64 shrink-0 border-r bg-sidebar',
-      )}
+      onKeyDown={stepKeys}
+      className={cn('flex flex-col', inDialog ? 'min-h-0 flex-1' : 'w-64 shrink-0 border-r bg-sidebar')}
     >
-      {/* In line with the header beside it, and like it drags the window. */}
-      <div className="drag-region flex h-11 shrink-0 items-center gap-1 px-2">
-        <FilterChip filter={filter} />
-        <div className="flex-1" />
-        <NewChatButton filter={filter} />
-      </div>
-      <div className="flex flex-col gap-1.5 px-2 pb-2">
-        {/* A filled box with no edge until it has the keyboard (Liam's list); Increase Contrast
-            gives it one. `/` waits in it, and × clears what's typed. */}
-        <div className="group/search flex items-center gap-1.5 rounded-lg border border-transparent bg-foreground/6 px-2 focus-within:border-foreground/60 contrast-more:border-input">
-          <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" />
-          <input
-            ref={searchBox}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key !== 'Escape') return
-              // Esc clears the search, then goes back to the composer, rather than hiding the window.
-              e.preventDefault()
-              if (query) setQuery('')
-              else useStore.getState().focusComposer()
-            }}
-            aria-keyshortcuts={searchKeys ? `/ ${searchKeys.replace(/Command/g, 'Meta')}` : '/'}
-            placeholder={filter ? `Search ${filterName(filter, projects) ?? 'these'} chats` : 'Search chats'}
-            className="h-7.5 w-full min-w-0 bg-transparent text-xs outline-none placeholder:text-muted-foreground"
-          />
-          {query ? (
-            <button
-              type="button"
-              aria-label="Clear the search"
-              title="Clear the search (Esc)"
-              onClick={() => changeSearch('')}
-              className="rounded-sm p-0.5 text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground"
-            >
-              <XIcon className="size-3" />
-            </button>
-          ) : (
-            <kbd
-              aria-hidden
-              title={searchKeys ? `Search chats (/ or ${formatShortcut(searchKeys)})` : 'Search chats (/)'}
-              className="rounded border px-1 font-sans text-2xs leading-4 text-muted-foreground group-focus-within/search:hidden"
-            >
-              /
-            </kbd>
-          )}
-          <FilterMenu query={query} onChange={setQuery} input={searchBox} />
+      <HighlightedRow.Provider value={highlighted}>
+        {/* VoiceOver hears the chat ↑ and ↓ reach, as it would a ⌘K row. */}
+        {inDialog && moved !== null && highlightedTitle && (
+          <div aria-live="polite" className="sr-only">
+            {highlightedTitle}
+          </div>
+        )}
+        {/* In line with the header beside it, and like it drags the window. */}
+        <div className="drag-region flex h-11 shrink-0 items-center gap-1 px-2">
+          <FilterChip filter={filter} />
+          <div className="flex-1" />
+          <NewChatButton filter={filter} />
         </div>
-        <FilterChips query={query} at={search.at} onChange={changeSearch} />
-      </div>
-      <div
-        ref={listRef}
-        tabIndex={-1}
-        onDragOver={(e) => {
-          if (draggedRef.current?.pinned == null) return
-          e.preventDefault()
-          if (target !== 'list') setTarget('list')
-        }}
-        onDragLeave={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setTarget(null)
-        }}
-        onDrop={(e) => {
-          e.preventDefault()
-          dropOn('list')
-        }}
-        onKeyDown={(e) => {
-          if (e.metaKey && e.key === 'a') setChatSelection({ ids: shown, anchor: shown[0] ?? null })
-          else if (e.key === 'Escape' && picked.length > 0) setChatSelection(NO_SELECTION)
-          else if (e.metaKey && e.key === 'Backspace' && picked.length > 0) useStore.getState().deleteChats(picked)
-          else return
-          e.preventDefault()
-        }}
-        className="flex-1 overflow-y-auto px-2 pb-2 outline-none"
-      >
-        {results ? (
-          <>
-            {/* How many it found, for VoiceOver, as the list changes under the search box. */}
-            <div aria-live="polite" className="sr-only">
-              {found.length === 1 ? '1 chat found' : `${found.length} chats found`}
-            </div>
-            {found.length === 0 && (
-              <EmptyState
-                icon={SearchXIcon}
-                title={`No chats match ${quoted(query)}`}
-                action={
-                  <Button size="sm" variant="outline" onClick={() => changeSearch('')}>
-                    Clear search
-                  </Button>
-                }
-              />
+        <div className="flex flex-col gap-1.5 px-2 pb-2">
+          {/* A filled box with no edge until it has the keyboard (Liam's list); Increase Contrast
+            gives it one. `/` waits in it, and × clears what's typed. */}
+          <div className="group/search flex items-center gap-1.5 rounded-lg border border-transparent bg-foreground/6 px-2 focus-within:border-foreground/60 contrast-more:border-input">
+            <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" />
+            <input
+              ref={searchBox}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== 'Escape') return
+                // Esc clears the search, then goes back to the composer, rather than hiding the window.
+                e.preventDefault()
+                if (query) setQuery('')
+                else useStore.getState().focusComposer()
+              }}
+              aria-keyshortcuts={searchKeys ? `/ ${searchKeys.replace(/Command/g, 'Meta')}` : '/'}
+              placeholder={filter ? `Search ${filterName(filter, projects) ?? 'these'} chats` : 'Search chats'}
+              className="h-7.5 w-full min-w-0 bg-transparent text-xs outline-none placeholder:text-muted-foreground"
+            />
+            {query ? (
+              <button
+                type="button"
+                aria-label="Clear the search"
+                title="Clear the search (Esc)"
+                onClick={() => changeSearch('')}
+                className="rounded-sm p-0.5 text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground"
+              >
+                <XIcon className="size-3" />
+              </button>
+            ) : (
+              <kbd
+                aria-hidden
+                title={searchKeys ? `Search chats (/ or ${formatShortcut(searchKeys)})` : 'Search chats (/)'}
+                className="rounded border px-1 font-sans text-2xs leading-4 text-muted-foreground group-focus-within/search:hidden"
+              >
+                /
+              </kbd>
             )}
-            {found.map(({ chat, snippet }) => (
-              <ChatRow key={chat.id} chat={chat} searching snippet={snippet} place={placeOf(chat)} pick={pick} />
-            ))}
-          </>
-        ) : (
-          <>
-            {listed.length === 0 &&
-              (filter ? (
+            <FilterMenu query={query} onChange={setQuery} input={searchBox} />
+          </div>
+          <FilterChips query={query} at={search.at} onChange={changeSearch} />
+        </div>
+        <div
+          ref={listRef}
+          tabIndex={-1}
+          onDragOver={(e) => {
+            if (draggedRef.current?.pinned == null) return
+            e.preventDefault()
+            if (target !== 'list') setTarget('list')
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setTarget(null)
+          }}
+          onDrop={(e) => {
+            e.preventDefault()
+            dropOn('list')
+          }}
+          onKeyDown={(e) => {
+            if (e.metaKey && e.key === 'a') setChatSelection({ ids: shown, anchor: shown[0] ?? null })
+            else if (e.key === 'Escape' && picked.length > 0) setChatSelection(NO_SELECTION)
+            else if (e.metaKey && e.key === 'Backspace' && picked.length > 0) useStore.getState().deleteChats(picked)
+            else return
+            e.preventDefault()
+          }}
+          className="flex-1 overflow-y-auto px-2 pb-2 outline-none"
+        >
+          {results ? (
+            <>
+              {/* How many it found, for VoiceOver, as the list changes under the search box. */}
+              <div aria-live="polite" className="sr-only">
+                {found.length === 1 ? '1 chat found' : `${found.length} chats found`}
+              </div>
+              {found.length === 0 && (
                 <EmptyState
-                  title="No chats here yet"
+                  icon={SearchXIcon}
+                  title={`No chats match ${quoted(query)}`}
                   action={
-                    <Button size="sm" variant="outline" onClick={() => setChatFilter(null)}>
-                      Show every chat
+                    <Button size="sm" variant="outline" onClick={() => changeSearch('')}>
+                      Clear search
                     </Button>
                   }
                 />
-              ) : (
-                <EmptyState
-                  icon={MessageSquareIcon}
-                  title="No chats yet"
-                  hint={newChatKeys && `${formatShortcut(newChatKeys)} starts one.`}
-                />
+              )}
+              {found.map(({ chat, snippet }) => (
+                <ChatRow key={chat.id} chat={chat} searching snippet={snippet} place={placeOf(chat)} pick={pick} />
               ))}
-            {pinned.length === 0 && dragged && (
-              <PinHere over={target === 'start'} onTarget={setTarget} onDrop={dropOn} />
-            )}
-            {pinned.length > 0 && (
-              <PinnedChats
-                chats={pinned}
-                placeOf={placeOf}
-                pick={pick}
-                drag={drag}
-                dragged={dragged}
-                dragging={draggedRef}
-                target={target}
-                unpinning={unpinning}
-                onTarget={setTarget}
-                onDrop={dropOn}
-              />
-            )}
-            {unpinned.map((chat) => (
-              <Fragment key={chat.id}>
-                {headings.get(chat.id) && (
-                  <div className="px-2 pt-3 pb-1 text-2xs font-semibold text-muted-foreground first:pt-1">
-                    {headings.get(chat.id)}
-                  </div>
-                )}
-                <ChatRow chat={chat} place={placeOf(chat)} pick={pick} drag={drag} />
-              </Fragment>
-            ))}
-            {archived.length > 0 && (
-              <>
-                <button
-                  ref={archivedHeading}
-                  type="button"
-                  aria-expanded={showArchived}
-                  // Its text alone reads "Done3".
-                  aria-label={`Done, ${archived.length} ${archived.length === 1 ? 'chat' : 'chats'}`}
-                  onClick={() => setShowArchived(!showArchived)}
-                  className="flex w-full items-center justify-between px-2 pt-3 pb-1 text-2xs font-medium text-muted-foreground hover:text-foreground"
-                >
-                  Done
-                  {/* Its count and chevron at the end (Liam), under the rows' times. */}
-                  <span className="flex items-center gap-1 tabular-nums">
-                    {archived.length}
-                    <ChevronRightIcon className={cn('size-3 transition-transform', showArchived && 'rotate-90')} />
-                  </span>
-                </button>
-                {showArchived &&
-                  archived.map((chat) => <ChatRow key={chat.id} chat={chat} place={placeOf(chat)} pick={pick} />)}
-              </>
-            )}
-          </>
+            </>
+          ) : (
+            <>
+              {listed.length === 0 &&
+                (filter ? (
+                  <EmptyState
+                    title="No chats here yet"
+                    action={
+                      <Button size="sm" variant="outline" onClick={() => setChatFilter(null)}>
+                        Show every chat
+                      </Button>
+                    }
+                  />
+                ) : (
+                  <EmptyState
+                    icon={MessageSquareIcon}
+                    title="No chats yet"
+                    hint={newChatKeys && `${formatShortcut(newChatKeys)} starts one.`}
+                  />
+                ))}
+              {pinned.length === 0 && dragged && (
+                <PinHere over={target === 'start'} onTarget={setTarget} onDrop={dropOn} />
+              )}
+              {pinned.length > 0 && (
+                <PinnedChats
+                  chats={pinned}
+                  placeOf={placeOf}
+                  pick={pick}
+                  drag={drag}
+                  dragged={dragged}
+                  dragging={draggedRef}
+                  target={target}
+                  unpinning={unpinning}
+                  onTarget={setTarget}
+                  onDrop={dropOn}
+                />
+              )}
+              {unpinned.map((chat) => (
+                <Fragment key={chat.id}>
+                  {headings.get(chat.id) && (
+                    <div className="px-2 pt-3 pb-1 text-2xs font-semibold text-muted-foreground first:pt-1">
+                      {headings.get(chat.id)}
+                    </div>
+                  )}
+                  <ChatRow chat={chat} place={placeOf(chat)} pick={pick} drag={drag} />
+                </Fragment>
+              ))}
+              {archived.length > 0 && (
+                <>
+                  <button
+                    ref={archivedHeading}
+                    type="button"
+                    aria-expanded={showArchived}
+                    // Its text alone reads "Done3".
+                    aria-label={`Done, ${archived.length} ${archived.length === 1 ? 'chat' : 'chats'}`}
+                    onClick={() => setShowArchived(!showArchived)}
+                    className="flex w-full items-center justify-between px-2 pt-3 pb-1 text-2xs font-medium text-muted-foreground hover:text-foreground"
+                  >
+                    Done
+                    {/* Its count and chevron at the end (Liam), under the rows' times. */}
+                    <span className="flex items-center gap-1 tabular-nums">
+                      {archived.length}
+                      <ChevronRightIcon className={cn('size-3 transition-transform', showArchived && 'rotate-90')} />
+                    </span>
+                  </button>
+                  {showArchived &&
+                    archived.map((chat) => <ChatRow key={chat.id} chat={chat} place={placeOf(chat)} pick={pick} />)}
+                </>
+              )}
+            </>
+          )}
+        </div>
+        {picked.length > 0 && (
+          <SelectionBar
+            picked={picked}
+            all={picked.length < shown.length ? () => setChatSelection({ ids: shown, anchor: shown[0] ?? null }) : null}
+          />
         )}
-      </div>
-      {picked.length > 0 && (
-        <SelectionBar
-          picked={picked}
-          all={picked.length < shown.length ? () => setChatSelection({ ids: shown, anchor: shown[0] ?? null }) : null}
-        />
-      )}
-      <button
-        type="button"
-        onClick={() => runCommand('open-settings')}
-        className="flex items-center gap-2 border-t px-4 py-2.5 text-xs text-muted-foreground hover:text-foreground"
-      >
-        <SettingsIcon className="size-3.5" /> Settings
-      </button>
+        <button
+          type="button"
+          onClick={() => runCommand('open-settings')}
+          className="flex items-center gap-2 border-t px-4 py-2.5 text-xs text-muted-foreground hover:text-foreground"
+        >
+          <SettingsIcon className="size-3.5" /> Settings
+        </button>
+      </HighlightedRow.Provider>
     </aside>
   )
 }

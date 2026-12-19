@@ -3858,7 +3858,11 @@ all.
   chat list as a modal instead (Liam, 19 December 2026: "i want it shown as a modal on compact
   view"; a panel sliding in from the left was the first try). Its search has the keyboard. Picking
   a chat or New, Esc (once more after clearing a search), ⌘\\ again or a click outside closes it,
-  and so does leaving the chat for Settings or expanding the window.
+  and so does leaving the chat for Settings or expanding the window. **↑ and ↓ go through its
+  rows and Return opens one** (Liam: "can arrows up/down move the chat up/down?", "then enter to
+  open"), as in ⌘K: it starts on the open chat, or a search's first result, stops at the ends,
+  and the row it's on is marked as ⌘K marks its own. The expanded sidebar's search box keeps
+  its arrows for the text.
 - **Shortcuts follow the key's position, not its letter** (`KeyboardEvent.code`), the same as the
   recorder. On a layout like Dvorak, ⌘K is the key where K is on a US keyboard.
 
