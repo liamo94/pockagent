@@ -360,10 +360,14 @@ body:has(> [role='dialog'], > [data-radix-popper-content-wrapper] > :is([role='m
   & li + li {
     margin-top: 0.25em;
   }
-  /* Links take the theme's --link, with an underline in its brand colour: red text read as an error (12.7). */
+  /* Links take the theme's --link, underlined in their own colour, solid on hover. Red text read
+     as an error (12.7), and so did a red underline, beside spelling's red squiggle (Liam's list). */
   & a {
     color: var(--link);
-    @apply underline decoration-brand/70 underline-offset-2;
+    @apply underline decoration-current/40 underline-offset-2;
+  }
+  & a:hover {
+    @apply decoration-current;
   }
   & blockquote {
     @apply border-l-2 pl-3 text-muted-foreground;

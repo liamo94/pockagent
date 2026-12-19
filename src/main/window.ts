@@ -281,6 +281,14 @@ export class ChatWindow {
     return this.quick ? 'hide' : this.onClickAway(this.expanded)
   }
 
+  /**
+   * A link opened in your browser or another app: the window goes, unless it's pinned, so the page
+   * isn't under it (Liam's list). As after a click away, a drag brings it back.
+   */
+  hideForLink(): void {
+    if (!this.pinned) this.hide(false, { clickedAway: true })
+  }
+
   /** Stops floating, so the app you clicked comes in front, as with a normal window. */
   private goBehind(): void {
     this.behind = true

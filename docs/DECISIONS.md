@@ -1620,8 +1620,8 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
       ↩ and Tab wait rather than pick from the one before.
     - **A text file, code file or folder it attached is a link in the text, not a chip** (Liam's
       list, as T3 Code has; `MentionLinks.tsx`): its icon where the `@` is, then its name, in blue
-      (`--mention`). Not the app's links' red underline: beside spelling's red squiggle it read
-      as a mistake (Liam's list).
+      (`--mention`). Not the red underline the app's links had then: beside spelling's red
+      squiggle it read as a mistake (Liam's list).
       - **A plain click puts the caret there; ⌘-click opens it**, as in an editor: Quick Look for
         a file, its file picker for a folder. Clicking into the name to add `:41-44` is what you
         do most, so it can't open something.
@@ -3525,6 +3525,11 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
   only shows the file in Finder: opening it could run it. Script and data links never open.
   Opening goes through main (`window.openLink`), which checks the scheme again. Middle-clicking a
   link does nothing, so nothing gets past the check.
+- **Opening a link hides pockagent** (Liam's list, 19 December 2026: "maybe clicking a link auto
+  hides pockagent?"). Clicking away keeps the window on top by default, so the page opened
+  under it. Now a link that opens your browser, mail or another app puts the window away first,
+  as clicking away does, so a drag still brings it back. Not when it's pinned (⌥⌘P), and not for
+  a file link: Finder shows the file, and the window stays so you can drag it in.
 - **A web address in inline code is a link too** (Liam's list, 19 December 2026: "can you make
   links in the response clickable?"). Models often write an address as `` `https://…` ``, and
   Markdown never links code, so it showed as plain text. Inline code that holds only an http(s)
@@ -4580,8 +4585,10 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     button (Button's `brand` variant) and keyboard focus. It marked what was selected too (the open
     chat, ⌘K's current row) and a switch that's on, until 12.27 calmed it (below). Removing is red
     too, always outlined (12.4), so a red
-    button never means "go". Links in replies are the text colour with a red underline (and
-    Settings' links too since Review 2, as `text-link`), fields focus in grey, the composer's
+    button never means "go". Links in replies are the link colour (the text colour in pockagent's
+    own theme), underlined in that colour at 40% and solid on hover (and Settings' links too since
+    Review 2, as `text-link`). The underline was red until Liam's list of 19 December 2026: under
+    white text it looked like a spelling mistake. Also, fields focus in grey, the composer's
     border turns grey rather than red when focused, and the usage chart is black or white: red on
     any of those read as an error. Cheap models and "Your plan" are green (`success`) since
     Review 2: the rename from teal had made them the red of "Very expensive".
