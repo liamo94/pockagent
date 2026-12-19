@@ -1,4 +1,5 @@
-node_modules/
+# No slash: a worktree's node_modules symlink is ignored too, not just the folder.
+node_modules
 out/
 dist/
 *.log
