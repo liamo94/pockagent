@@ -423,7 +423,7 @@ function ServerForm({ server, onDone }: { server?: McpServerConfig; onDone: () =
         <>
           <div className="flex gap-3 text-xs" role="radiogroup" aria-label="Where it runs">
             {(['stdio', 'http'] as const).map((kind) => (
-              <label key={kind} className="flex items-center gap-1.5">
+              <label key={kind} className="flex cursor-pointer items-center gap-1.5">
                 <input type="radio" name="where" checked={type === kind} onChange={() => setType(kind)} />
                 {kind === 'stdio' ? 'On this Mac' : 'On the web'}
               </label>
