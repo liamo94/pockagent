@@ -61,6 +61,7 @@ const base: CommandState = {
   expanded: false,
   pinned: false,
   sidebarHidden: false,
+  sidebarModal: false,
   deletedChat: null,
   prompts: [],
   drafts: {},

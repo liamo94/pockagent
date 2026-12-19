@@ -97,7 +97,7 @@ export interface CommandContext {
   pinned: boolean
   /** What clicking away does to the window at its size now: stay on top, go behind or hide. */
   clickAway: ClickAwayChoice
-  /** You hid the sidebar of the expanded window. */
+  /** No chat list shows: you hid the expanded window's, or the small window's isn't open. */
   sidebarHidden: boolean
   /** Every chat, archived ones too, most recently active first. */
   chats: Chat[]
@@ -472,9 +472,8 @@ export const COMMANDS = [
     label: (ctx) => (ctx.sidebarHidden ? 'Show sidebar' : 'Hide sidebar'),
     runsIn: 'window',
     shortcut: 'Command+\\',
-    // The small window has no sidebar.
-    when: (ctx) => ctx.expanded,
-    why: () => 'only in the expanded window',
+    // In the small window it shows the chat list as a modal (Liam).
+    aliases: ['chat list', 'chats panel', 'left panel'],
   },
   {
     id: 'toggle-pinned',

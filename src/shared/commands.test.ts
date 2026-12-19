@@ -48,7 +48,8 @@ const base: CommandContext = {
   expanded: false,
   pinned: false,
   clickAway: 'keep',
-  sidebarHidden: false,
+  // The small window's chat list is shut until ⌘\ opens it.
+  sidebarHidden: true,
   chats: [],
   backTo: null,
   forwardTo: null,
@@ -105,6 +106,8 @@ describe('COMMANDS', () => {
       'Move window up',
       'Move window down',
       'Window opens: At the cursor',
+      // The small window's chat list, as a modal (Liam).
+      'Show sidebar',
       'Hide window',
       'Settings…',
       'Keyboard shortcuts…',
@@ -164,6 +167,7 @@ describe('COMMANDS', () => {
       providerName: 'Anthropic',
       modelName: 'Claude Opus 5.5',
       expanded: true,
+      sidebarHidden: false,
     }
     expect(shown(ctx)).toEqual([
       'Provider: Anthropic',
@@ -381,7 +385,9 @@ describe('COMMANDS', () => {
     expect(applies('select-previous-message', withMessages)).toBe(true)
     expect(applies('select-next-message', withMessages)).toBe(false)
     expect(applies('select-next-message', { ...withMessages, messageSelected: true })).toBe(true)
-    expect(applies('toggle-sidebar', base)).toBe(false)
+    // The small window shows the chat list as a modal (Liam), so ⌘\ works in both.
+    expect(applies('toggle-sidebar', base)).toBe(true)
+    expect(findCommand('toggle-sidebar')!.label!({ ...base, sidebarHidden: false })).toBe('Hide sidebar')
     // Pinning only matters when clicking away would send it behind or hide it, or to unpin.
     expect(applies('toggle-pinned', base)).toBe(false)
     expect(applies('toggle-pinned', { ...base, clickAway: 'behind' })).toBe(true)

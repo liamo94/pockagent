@@ -88,6 +88,8 @@ export interface CommandState {
   expanded: boolean
   pinned: boolean
   sidebarHidden: boolean
+  /** The small window's chat list, open as a modal (⌘\): it has no room for the sidebar. */
+  sidebarModal: boolean
   deletedChat: Chat | null
   prompts: SavedPrompt[]
   /** What's typed in each chat's composer, by chat ID ('' for a new chat). */
@@ -352,7 +354,8 @@ export function commandContext(s: CommandState): CommandContext {
     expanded: s.expanded,
     pinned: s.pinned,
     clickAway: clickAwayNow(s),
-    sidebarHidden: s.sidebarHidden,
+    // The small window's list is hidden until ⌘\ opens it as a modal.
+    sidebarHidden: s.expanded ? s.sidebarHidden : !s.sidebarModal,
     chats: s.chats,
     ...sidebarSteps(s),
     ...historySteps(s),
