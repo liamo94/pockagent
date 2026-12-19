@@ -257,6 +257,11 @@ code (closing fences, ↩ and Tab inside a code block).
 - **Tooltips everywhere** (shipped, Liam's list). Pointing at any icon or chip that explains
   itself, or reaching it with Tab, shows it in the app's own tooltip, half a second in; macOS's
   own rarely showed.
+- **A pointing hand on what you can click** (shipped, Liam's list). Buttons, links, menu and ⌘K
+  items, tabs, switches, folds and chat rows show the hand; disabled ones keep the arrow. Mark
+  done's tooltip sits above it, as the others do.
+- **Addresses in code are links** (shipped, Liam's list). A reply that writes a web address as
+  inline code (`` `https://…` ``) links it, and it opens like any other link in a reply.
 - **Tag pills in ⌘K** (shipped, Liam's list). ⌘K's chat rows show the first tag as the sidebar's
   pill, the folder by its icon and "2m" for how long ago.
 - **Replies across sleep** (shipped, 12.26). A reply running when the Mac sleeps stops cleanly and
