@@ -813,9 +813,10 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
   ("12K tokens"). An estimate starts with "~". Hovering breaks it down: tokens in (read from and
   written to the cache), tokens out (thinking), and the price it was charged at. For Claude Code,
   the hover adds what it would have cost at API prices, which Claude Code reports; that never
-  goes into a total. The chat's total says every reply sends the whole chat again, which is why
-  tokens in grow so fast, how many replies aren't in its cost (on a plan, or with no known price),
-  and that replies you regenerated or edited away aren't counted. A reply that cost nothing
+  goes into a total. The chat's total is a few short lines: tokens in and out, how many came from
+  the cache, the cost (and how many replies have no price), or what a plan would have cost at API
+  prices. The why (every reply sends the whole chat again; replies regenerated away aren't counted)
+  is in the concepts page, not the tooltip (Liam: "a mess and hard to read"). A reply that cost nothing
   (failed or stopped before a word) shows nothing.
 - **Providers are data.** Each one is a definition file (`core/ai/models/providers/`) with its sign-in type:
   API key or command-line app. Nothing else in the app checks which provider it's talking to.
