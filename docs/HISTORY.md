@@ -1144,4 +1144,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **Tidier tooltips** (Liam: "can we fix the look and feel of the tooltips?"): each is as wide as
   its words, where balanced lines left a gap on the right; shortcuts show as keys, without their
   brackets; a little tighter, with rounder corners and a gap from what they describe. The Folder
-  chip's tooltip says it's like a Claude Code project. #TBD
+  chip's tooltip says it's like a Claude Code project. #381
