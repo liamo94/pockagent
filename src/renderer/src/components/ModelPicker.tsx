@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import {
   CheckIcon,
@@ -377,10 +377,13 @@ const MODE_ICONS: Record<HarnessMode, typeof HammerIcon> = {
 
 /**
  * The chat's mode while Claude Code or Codex works in its folder, beside the hammer: Ask, Edits, Plan
- * or Full access, as their own modes are; Default is Settings → Tools' Edits. Shown while it works.
+ * or Full access, as their own modes are. A chat without its own (Default) shows the one it works in,
+ * Ask or Edits, as Settings → Tools' Edits gives it there (`harnessDefaultMode`), muted so a mode
+ * you picked stands out. Shown while it works.
  */
 export function ModeChip() {
   const provider = useCurrentProvider()
+  const model = useCurrentModel()
   const chat = useCurrentChat()
   const draftOn = useStore((s) => s.draftWorksInFolder)
   const draftFolder = useStore((s) => s.draftFolder)
@@ -390,19 +393,36 @@ export function ModeChip() {
   const showSetting = useStore((s) => s.showSetting)
   const folder = chat ? chat.folder : draftFolder
   const on = chat ? chat.worksInFolder : draftOn
-  if (!provider || !HARNESSES.includes(providerKind(provider.id)) || !folder || !on) return null
+  const shown = !!provider && HARNESSES.includes(providerKind(provider.id)) && !!folder && on
+  // Kept with the chat, folder and worktree it's for, so another chat's never shows; Ask until known.
+  const key = `${chat?.id}\n${model?.providerId}\n${folder}\n${chat?.worktree && chat.worktree !== 'new' ? chat.worktree.path : ''}`
+  const [known, setKnown] = useState<{ key: string; mode: 'ask' | 'edits' } | null>(null)
+  const fallback = known?.key === key ? known.mode : 'ask'
+  // Asked again when the menu opens, so a change to Claude Code's own settings shows.
+  const [asked, setAsked] = useState(0)
+  useEffect(() => {
+    if (!shown || !model || !folder) return
+    let current = true
+    api.chats
+      .harnessDefaultMode(model, folder, chat?.id ?? null)
+      .catch(() => 'ask' as const)
+      .then((mode) => current && setKnown({ key, mode }))
+    return () => {
+      current = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown, key, settings?.harnessEdits, asked])
+  if (!shown) return null
   const mode = chat ? chat.harnessMode : draftMode
-  const Icon = mode ? MODE_ICONS[mode] : ShieldQuestionIcon
-  const fallback = settings ? HARNESS_EDITS_NAMES[settings.harnessEdits] : 'Settings'
+  const working = mode ?? fallback
+  const Icon = MODE_ICONS[working]
+  const about = HARNESS_MODES.find((m) => m.mode === working)!.about
+  const from = settings ? HARNESS_EDITS_NAMES[settings.harnessEdits] : 'Settings'
   return (
-    <DropdownMenu>
+    <DropdownMenu onOpenChange={(open) => open && setAsked((n) => n + 1)}>
       <DropdownMenuTrigger
-        aria-label={`Mode: ${harnessModeName(mode)}`}
-        title={
-          mode
-            ? `${harnessModeName(mode)}: ${HARNESS_MODES.find((m) => m.mode === mode)!.about}`
-            : `Default: edits as Settings → Tools says (${fallback}); commands ask.`
-        }
+        aria-label={`Mode: ${harnessModeName(working)}${mode ? '' : ' (Default)'}`}
+        title={`${harnessModeName(working)}: ${about} Click to change.`}
         className={cn(
           'flex h-control-xs shrink-0 items-center gap-1 rounded-md px-1.5 text-xs hover:bg-muted active:bg-pressed hover:text-foreground',
           mode ? 'text-foreground' : 'text-muted-foreground',
@@ -410,7 +430,7 @@ export function ModeChip() {
         )}
       >
         <Icon className="size-3.5" />
-        {mode && <span>{harnessModeName(mode)}</span>}
+        <span>{harnessModeName(working)}</span>
         {chat?.worktree && <GitBranchIcon className="size-3.5" aria-label="in its own worktree" />}
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" className="w-72">
@@ -424,7 +444,9 @@ export function ModeChip() {
           <DropdownMenuRadioItem value="" className="items-start">
             <div className="flex flex-col">
               <span>Default</span>
-              <span className="text-xs text-muted-foreground">Edits as Settings says: {fallback}.</span>
+              <span className="text-xs text-muted-foreground">
+                Follows Settings → Tools ({from}): {harnessModeName(fallback)} here.
+              </span>
             </div>
           </DropdownMenuRadioItem>
           {HARNESS_MODES.map((m) => (

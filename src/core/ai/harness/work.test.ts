@@ -2,7 +2,19 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { editableIn, searchLinks } from './work'
+import { defaultMode, editableIn, searchLinks } from './work'
+
+describe('defaultMode (the mode button’s Default)', () => {
+  it('is Settings’ Edits, and left to the harness, what Claude Code’s settings say (Codex asks)', async () => {
+    const yes = () => Promise.resolve(true)
+    expect(await defaultMode('allow', null)).toBe('edits')
+    expect(await defaultMode('ask', yes)).toBe('ask')
+    expect(await defaultMode('claude-code', yes)).toBe('edits')
+    expect(await defaultMode('claude-code', () => Promise.resolve(false))).toBe('ask')
+    expect(await defaultMode('claude-code', () => Promise.reject(new Error('no')))).toBe('ask')
+    expect(await defaultMode('claude-code', null)).toBe('ask')
+  })
+})
 
 describe('searchLinks (12.22)', () => {
   it('reads the pages Claude Code’s WebSearch found', () => {

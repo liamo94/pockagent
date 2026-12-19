@@ -83,7 +83,9 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
   command is just text, since only what starts a message is expanded: so starting a new session,
   pockagent puts the chat so far with the instructions and sends the command as the message.
 - **A mode for each chat.** The chip by the hammer picks Ask, Edits, Plan or Full access for one
-  chat, over Settings' Edits below. Plan is the interesting one: the same model, told it's planning
+  chat, over Settings' Edits below. A chat that hasn't picked one shows the mode it works in, Ask or
+  Edits: with Edits left as Claude Code has it, pockagent reads Claude Code's own `defaultMode` for
+  the folder (`claudeEditsGo`), so the chip never just says "Default". Plan is the interesting one: the same model, told it's planning
   and with its write tools refused, so it reads and proposes before anything changes. Claude Code's
   `plan` mode ends with `ExitPlanMode`, a tool call carrying the plan, which pockagent shows as a
   card: Go ahead lets it out of plan mode and it carries on in the same reply. Codex plans in a

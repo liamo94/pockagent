@@ -372,6 +372,19 @@ export async function editsGo(
 }
 
 /**
+ * Whether Claude Code's own settings let edits in `folder` go without asking, for the mode button's
+ * Default ("As in Claude Code" in Settings → Tools): the folder's settings count once you trusted it.
+ */
+export function claudeEditsGo(
+  connection: Pick<ClaudeCodeConnection, 'folder'>,
+  folder: string,
+  trustFrom = folder,
+): Promise<boolean> {
+  const trusted = claudeTrusts(join(connection.folder ?? homedir(), '.claude.json'), trustFrom)
+  return editsGo(connection.folder ?? join(homedir(), '.claude'), { folder }, trusted).catch(() => false)
+}
+
+/**
  * Whether a call Claude Code asks about is an edit that goes without its card, edits being allowed:
  * by one of its edit tools, to a file the folder lets go (`editableIn`), and not one it says must
  * ask a person: an ask rule of yours matched it (`permissions.ask`), or the ask mustn't be easy to

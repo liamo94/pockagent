@@ -2289,6 +2289,11 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     shown while it works, picks the chat's mode (`chats.harness_mode`, `HarnessMode`), as Claude
     Code's Shift-Tab and Codex's `/approvals` do. Default (none picked) is Settings → Tools' Edits,
     as before; it's kept by forks, Move to a new chat and background tasks.
+    - **The chip names the mode it works in** (19 Dec; Liam: "I don't really understand this
+      button or the tooltip"). Default shows as Ask or Edits, as Settings gives it there (for "As in
+      Claude Code", Claude Code's own `defaultMode` for the folder; Codex asks), muted so a picked
+      mode stands out. The tooltip says what the mode does in plain words; where Default comes from
+      is said only in the menu, on its row.
     - **Ask:** edits and commands ask (Edits "Ask first"). **Edits:** edits in the folder go,
       commands ask (Edits "Allow"), with the same guarded files.
     - **Plan:** it reads and plans and changes nothing until you agree. Claude Code runs in its

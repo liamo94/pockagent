@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { claudeEnv, editGoes, editsGo, signInUrl } from './cli'
+import { claudeEditsGo, claudeEnv, editGoes, editsGo, signInUrl } from './cli'
 
 describe('signInUrl', () => {
   it('finds the sign-in page in what `claude auth login` prints', () => {
@@ -102,6 +102,30 @@ describe('editsGo (Liam’s list)', () => {
     expect(await goes(true, 'ask')).toBe(false)
     set(managed, { defaultMode: 'default' })
     expect(await goes(true, 'allow')).toBe(true)
+  })
+})
+
+describe('claudeEditsGo (the mode button’s Default)', () => {
+  let config: string
+  let folder: string
+  beforeEach(() => {
+    config = mkdtempSync(join(tmpdir(), 'pockagent-default-mode-'))
+    folder = join(config, 'app')
+    mkdirSync(join(folder, '.claude'), { recursive: true })
+  })
+  afterEach(() => rmSync(config, { recursive: true, force: true }))
+
+  it('goes as your settings say, and the folder’s once you trusted it in Claude Code', async () => {
+    expect(await claudeEditsGo({ folder: config }, folder)).toBe(false)
+    writeFileSync(join(config, 'settings.json'), JSON.stringify({ permissions: { defaultMode: 'acceptEdits' } }))
+    expect(await claudeEditsGo({ folder: config }, folder)).toBe(true)
+    writeFileSync(join(folder, '.claude', 'settings.json'), JSON.stringify({ permissions: { defaultMode: 'default' } }))
+    expect(await claudeEditsGo({ folder: config }, folder)).toBe(true)
+    writeFileSync(
+      join(config, '.claude.json'),
+      JSON.stringify({ projects: { [folder]: { hasTrustDialogAccepted: true } } }),
+    )
+    expect(await claudeEditsGo({ folder: config }, folder)).toBe(false)
   })
 })
 
