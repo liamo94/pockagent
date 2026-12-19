@@ -268,7 +268,9 @@ function useMissingFolder(folder: string | null): boolean {
 /**
  * What the open chat has cost so far, or its tokens on a plan, while you hover the title, the
  * buttons or where it is (the rest of the header is for dragging, which gets no hover). The
- * tooltip breaks it down.
+ * tooltip breaks it down. It takes no room until then, so the title and the folder get the whole
+ * bar (Liam: the folder was cut off beside an invisible "105K tokens"); on hover the title gives
+ * way to it.
  */
 function ChatCost() {
   const messages = useCurrentMessages()
@@ -278,7 +280,7 @@ function ChatCost() {
   return (
     <span
       title={describeTotal(total)}
-      className="ml-2 shrink-0 text-2xs text-muted-foreground tabular-nums opacity-0 transition-opacity [app-region:no-drag] group-hover/header:opacity-100"
+      className="ml-2 hidden shrink-0 text-2xs text-muted-foreground tabular-nums [app-region:no-drag] group-hover/header:inline"
     >
       {label}
     </span>
