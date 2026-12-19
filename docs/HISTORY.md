@@ -1136,4 +1136,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   say each mode in plain words. #378
 - **The folder chip shows its whole name** (Liam: "i dont like how the folder on the top bar is
   cut off"): the chat's title gives way instead, so the chip only ends in an ellipsis for a name
-  longer than it can ever fit. #PR
+  longer than it can ever fit. #379
