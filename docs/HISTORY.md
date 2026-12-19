@@ -1130,3 +1130,7 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **↑, ↓ and Return in the small window's chat list** (Liam: "can arrows up/down move the chat
   up/down?", "then enter to open"): from ⌘\\'s modal, the arrows go through the chats from the
   open one (a search's first result while searching) and Return opens the one marked. #377
+- **The mode button says what it does** (Liam: "I don't really understand this button or the
+  tooltip"): a chat on Default shows the mode it works in (Ask or Edits, from Settings → Tools and,
+  left as Claude Code has it, Claude Code's own settings for the folder), and the tooltip and menu
+  say each mode in plain words. #PR

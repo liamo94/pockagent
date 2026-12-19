@@ -137,6 +137,12 @@ export interface PockagentApi {
      * /init and /code-review, and yours and the folder's); none for another provider.
      */
     harnessCommands(model: ModelRef, folder: string): Promise<HarnessCommand[]>
+    /**
+     * The mode a chat without its own works in, with `model` in `folder`: Ask or Edits, as Settings →
+     * Tools' Edits says, and with that left as Claude Code has it, as Claude Code's settings say there
+     * (Codex asks). For the mode button, which shows it rather than "Default".
+     */
+    harnessDefaultMode(model: ModelRef, folder: string): Promise<'ask' | 'edits'>
     /** The Claude Code model a chat would continue in (9.17), or null when it isn't connected. */
     harnessModel(): Promise<Pick<ModelInfo, 'providerId' | 'modelId' | 'name'> | null>
     /** Moves the chat to Claude Code working in its folder and sends your last message again (9.17). */
@@ -967,6 +973,7 @@ export const API_METHODS = {
     setHarnessMode: true,
     setOwnWorktree: true,
     harnessCommands: true,
+    harnessDefaultMode: true,
     harnessModel: true,
     continueInClaudeCode: true,
     setMcpOff: true,

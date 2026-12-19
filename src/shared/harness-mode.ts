@@ -2,17 +2,17 @@ import type { HarnessMode } from './types'
 
 /**
  * A chat's mode while Claude Code or Codex works in its folder (the chip by the hammer): its name and
- * what it means, for the chip and ⌘K. Null is Settings → Tools' Edits.
+ * what it means, for the chip. Null is Settings → Tools' Edits, shown as the Ask or Edits it gives.
  */
 export const HARNESS_MODES: { mode: HarnessMode; name: string; about: string }[] = [
-  { mode: 'ask', name: 'Ask', about: 'Edits and commands ask first.' },
-  { mode: 'edits', name: 'Edits', about: 'Edits in the folder go; commands still ask.' },
-  { mode: 'plan', name: 'Plan', about: 'It reads and plans, changing nothing until you say go ahead.' },
+  { mode: 'ask', name: 'Ask', about: 'Asks before it edits a file or runs a command.' },
+  { mode: 'edits', name: 'Edits', about: 'Edits files in the folder without asking; asks before running a command.' },
+  { mode: 'plan', name: 'Plan', about: 'Reads and makes a plan; changes nothing until you say go ahead.' },
   {
     mode: 'full',
     name: 'Full access',
     about:
-      'Nothing asks, even after it reads a web page, but your ask rules and safety checks. Codex runs outside its sandbox.',
+      'Doesn’t ask before anything, even after reading a web page, except where your ask rules or safety checks say to. Codex runs outside its sandbox.',
   },
 ]
 
