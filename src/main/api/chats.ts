@@ -6,6 +6,7 @@ import { chatAsMarkdown, writeMarkdownFiles } from '@core/chats/export'
 import { chatsOn, moveChats } from '@core/chats/move-chats'
 import type { ApiGroups } from '@shared/api'
 import { claudeEditsGo, listCommands, type ClaudeCodeConnection } from '@core/ai/harness/claude-code/cli'
+import { defaultMode } from '@core/ai/harness/work'
 import { providerKind } from '@shared/accounts'
 import type { HarnessCommand } from '@shared/types'
 import { readFilter } from '@shared/chat-filter'
@@ -159,12 +160,16 @@ export const chatsApi = ({
     commandLists.set(key, { at: Date.now(), list })
     return list
   },
-  harnessDefaultMode: async (model, folder) => {
-    const edits = settings.settings.harnessEdits
-    if (edits !== 'claude-code') return edits === 'allow' ? 'edits' : 'ask'
+  harnessDefaultMode: async (model, folder, chatId) => {
     const connection =
-      providerKind(model.providerId) === 'claude-code' && state.connection<ClaudeCodeConnection>(model.providerId)
-    return connection && (await claudeEditsGo(connection, folder)) ? 'edits' : 'ask'
+      providerKind(model.providerId) === 'claude-code' ? state.connection<ClaudeCodeConnection>(model.providerId) : null
+    // In its own worktree it reads the settings there, trusted as the folder is, as the runner does.
+    const tree = chatId ? (await store.getChat(chatId))?.worktree : null
+    const workIn = tree && tree !== 'new' ? tree.path : folder
+    return defaultMode(
+      settings.settings.harnessEdits,
+      connection ? () => claudeEditsGo(connection, workIn, folder) : null,
+    )
   },
   setOwnWorktree: async (chatId, on, force) => {
     const chat = await store.getChat(chatId)

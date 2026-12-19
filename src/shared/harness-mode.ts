@@ -6,7 +6,11 @@ import type { HarnessMode } from './types'
  */
 export const HARNESS_MODES: { mode: HarnessMode; name: string; about: string }[] = [
   { mode: 'ask', name: 'Ask', about: 'Asks before it edits a file or runs a command.' },
-  { mode: 'edits', name: 'Edits', about: 'Edits files in the folder without asking; asks before running a command.' },
+  {
+    mode: 'edits',
+    name: 'Edits',
+    about: 'Edits most files in the folder without asking; asks before running a command.',
+  },
   { mode: 'plan', name: 'Plan', about: 'Reads and makes a plan; changes nothing until you say go ahead.' },
   {
     mode: 'full',

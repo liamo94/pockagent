@@ -61,6 +61,20 @@ export interface HarnessWork {
  * turns it off in pockagent, since it can't itself (its own worktree tools are off). Without it, it
  * can't say why your folder doesn't have its changes, or which branch a push goes to.
  */
+/**
+ * The mode a chat that picked none works in, for the mode button (it shows this, not "Default"):
+ * Settings → Tools' Edits, `allow` being Edits and `ask` Ask; left as the harness has it, Edits only
+ * when Claude Code's own settings let edits go there (`claudeGoes`; null for Codex, which asks).
+ * The runner gets the same answer by passing `edits`, or leaving it to the CLI (`editsGo`).
+ */
+export async function defaultMode(
+  edits: 'claude-code' | 'ask' | 'allow',
+  claudeGoes: (() => Promise<boolean>) | null,
+): Promise<'ask' | 'edits'> {
+  if (edits !== 'claude-code') return edits === 'allow' ? 'edits' : 'ask'
+  return claudeGoes && (await claudeGoes().catch(() => false)) ? 'edits' : 'ask'
+}
+
 export function worktreeNote(work: Pick<HarnessWork, 'worktreeBranch' | 'trustFrom'>): string {
   if (!work.worktreeBranch) return ''
   return (

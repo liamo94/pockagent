@@ -394,21 +394,24 @@ export function ModeChip() {
   const folder = chat ? chat.folder : draftFolder
   const on = chat ? chat.worksInFolder : draftOn
   const shown = !!provider && HARNESSES.includes(providerKind(provider.id)) && !!folder && on
-  const [fallback, setFallback] = useState<'ask' | 'edits'>('ask')
+  // Kept with the chat, folder and worktree it's for, so another chat's never shows; Ask until known.
+  const key = `${chat?.id}\n${model?.providerId}\n${folder}\n${chat?.worktree && chat.worktree !== 'new' ? chat.worktree.path : ''}`
+  const [known, setKnown] = useState<{ key: string; mode: 'ask' | 'edits' } | null>(null)
+  const fallback = known?.key === key ? known.mode : 'ask'
   // Asked again when the menu opens, so a change to Claude Code's own settings shows.
   const [asked, setAsked] = useState(0)
   useEffect(() => {
     if (!shown || !model || !folder) return
     let current = true
     api.chats
-      .harnessDefaultMode(model, folder)
-      .then((mode) => current && setFallback(mode))
-      .catch(() => {})
+      .harnessDefaultMode(model, folder, chat?.id ?? null)
+      .catch(() => 'ask' as const)
+      .then((mode) => current && setKnown({ key, mode }))
     return () => {
       current = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shown, model?.providerId, folder, settings?.harnessEdits, asked])
+  }, [shown, key, settings?.harnessEdits, asked])
   if (!shown) return null
   const mode = chat ? chat.harnessMode : draftMode
   const working = mode ?? fallback
@@ -418,7 +421,7 @@ export function ModeChip() {
   return (
     <DropdownMenu onOpenChange={(open) => open && setAsked((n) => n + 1)}>
       <DropdownMenuTrigger
-        aria-label={`Mode: ${harnessModeName(working)}`}
+        aria-label={`Mode: ${harnessModeName(working)}${mode ? '' : ' (Default)'}`}
         title={`${harnessModeName(working)}: ${about} Click to change.`}
         className={cn(
           'flex h-control-xs shrink-0 items-center gap-1 rounded-md px-1.5 text-xs hover:bg-muted active:bg-pressed hover:text-foreground',
