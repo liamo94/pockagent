@@ -62,7 +62,7 @@ const base: CommandContext = {
   localOnly: false,
   webSearch: null,
   appearance: 'system',
-  theme: 'pockagent',
+  themeName: 'pockagent',
   windowOpens: 'cursor',
   providerLogo: null,
   textSize: 100,

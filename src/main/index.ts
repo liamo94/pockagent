@@ -20,6 +20,7 @@ import { allowanceOf, Approvals } from '@core/ai/tools/approval'
 import { fetchPage } from '@core/ai/tools/fetch-page'
 import { automationAccess, cameFrom } from '@core/came-from'
 import type { CameFrom } from '@shared/came-from'
+import { lookOf } from '@shared/custom-themes'
 import { parseDeepLink, SCHEME } from '@shared/deep-link'
 import { socketPath } from '@core/cli/socket'
 import { isWebUrl } from '@shared/pages'
@@ -159,7 +160,8 @@ async function start(): Promise<void> {
           locked: error,
           dataDir,
           keychain: keys,
-          theme: settings.settings.theme,
+          // A theme of yours is drawn from the theme it starts from; its own colours need settings open.
+          theme: lookOf(settings.settings.theme, 'theme', settings.settings.customThemes).base,
           // The code came from somewhere you keep it; a fresh start has a new key, not yet saved.
           onUnlocked: (withCode) => state.setRecoveryCodeSaved(withCode),
         })

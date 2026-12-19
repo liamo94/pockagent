@@ -118,8 +118,7 @@ import {
   WrenchIcon,
 } from 'lucide-react'
 import type { CommandContext, PaletteCommandId } from '@shared/commands'
-import type { Appearance, Theme } from '@shared/types'
-import { THEMES } from '@shared/themes'
+import type { Appearance } from '@shared/types'
 import { ProviderLogo } from '../ProviderLogo'
 
 /** Each ⌘K command's icon. A toggle shows what it will do, the way its label does. */
@@ -264,13 +263,10 @@ export const commandIcon = (id: PaletteCommandId, ctx: CommandContext): ReactNod
   return typeof icon === 'function' ? icon(ctx) : icon
 }
 
-/** Each theme's own colour, as a dot beside its name on the Theme page. */
-export const THEME_ICONS = Object.fromEntries(
-  THEMES.map((t) => [
-    t.id,
-    <span key={t.id} aria-hidden className="m-0.5 size-3 rounded-full" style={{ backgroundColor: t.colour }} />,
-  ]),
-) as Record<Theme, ReactNode>
+/** A theme's own colour, as a dot beside its name on the Theme page. */
+export const themeDot = (colour: string): ReactNode => (
+  <span aria-hidden className="m-0.5 size-3 rounded-full" style={{ backgroundColor: colour }} />
+)
 
 export const APPEARANCE_ICONS: Record<Appearance, ReactNode> = {
   system: <MonitorIcon />,

@@ -3,6 +3,7 @@ import { CLIPBOARD_CHIP, CLIPBOARD_CHIP_IDS } from './clipboard-chip'
 import { COMMANDS, GLOBAL_COMMANDS, WINDOW_OPENS_NAMES } from './commands'
 import { EDITOR_IDS, EDITORS } from './editors'
 import { THINKING_LEVELS, thinkingName } from './reasoning'
+import { themeName } from './custom-themes'
 import { THEME_IDS, THEME_NAMES, THEMES } from './themes'
 import {
   ARCHIVE_CHATS,
@@ -327,6 +328,7 @@ export function settingValue(entry: SettingEntry, settings: Settings): string | 
   // Its keys as an accelerator ("Command+N"), which the UI shows as ⌘N; "None" when unset.
   if (entry.kind === 'shortcut') return settings[entry.scope][entry.command] || 'None'
   if (entry.kind === 'choice') {
+    if (entry.key === 'theme') return themeName(settings.theme, settings.customThemes)
     const value = String(settings[entry.key])
     return entry.options.find((o) => o.value === value)?.name ?? value
   }

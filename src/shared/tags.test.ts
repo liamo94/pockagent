@@ -39,7 +39,7 @@ describe('tags (11.2)', () => {
   })
 })
 
-describe('tag colours (Liam\'s list)', () => {
+describe("tag colours (Liam's list)", () => {
   it('gives a tag the same colour every time, whatever its case', () => {
     expect(tagColor('Tax')).toBe(tagColor('tax'))
     expect(tagColor('work')).toBe(tagColor('work'))

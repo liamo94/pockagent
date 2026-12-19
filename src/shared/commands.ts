@@ -8,7 +8,7 @@ import { fuzzySort, startsWords } from './fuzzy'
 import { lastCodeBlock } from './markdown'
 import { messageActions } from './message-actions'
 import { sidebarOrder } from './recent-chats'
-import { THEMES, THEME_NAMES } from './themes'
+import { THEMES } from './themes'
 import type { NudgeDirection } from './window-move'
 import { DENSITY_NAMES, MESSAGE_FONT_NAMES, type Density, type MessageFont } from './appearance'
 import type {
@@ -20,7 +20,6 @@ import type {
   Project,
   ProviderInfo,
   ProviderLogo,
-  Theme,
   WindowOpens,
 } from './types'
 
@@ -122,7 +121,8 @@ export interface CommandContext {
   /** Whether the chat may search the web (9.4), or null where its provider has no search or Local only is on. */
   webSearch: boolean | null
   appearance: Appearance
-  theme: Theme
+  /** The chosen theme's name, a built-in one or one of yours. */
+  themeName: string
   windowOpens: WindowOpens
   textSize: number
   messageFont: MessageFont
@@ -585,7 +585,7 @@ export const COMMANDS = [
   {
     id: 'choose-theme',
     title: 'Theme…',
-    label: (ctx) => `Theme: ${THEME_NAMES[ctx.theme]}`,
+    label: (ctx) => `Theme: ${ctx.themeName}`,
     runsIn: 'window',
     // Every theme's name but pockagent's own, which would find everything.
     aliases: ['colours', 'colors', ...THEMES.filter((t) => t.id !== 'pockagent').map((t) => t.id)],

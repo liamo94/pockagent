@@ -46,7 +46,21 @@ export function hex([r, g, b]: Rgba): string {
   return `#${[r, g, b].map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`
 }
 
-/** `a` with `amount` (0 to 1) of `b` mixed in. */
+/** As `css` writes it, so a colour checked for contrast is the one the page gets. */
+export const round = ([r, g, b, a]: Rgba): Rgba => [
+  Math.round(r),
+  Math.round(g),
+  Math.round(b),
+  Math.round(a * 100) / 100,
+]
+
+/** `#rrggbb` for a solid colour, `rgb(r g b / a)` for a see-through one, as the themes write them. */
+export function css(colour: Rgba): string {
+  const [r, g, b, a] = round(colour)
+  return a === 1 ? hex(colour) : `rgb(${r} ${g} ${b} / ${a})`
+}
+
+/** `a` with `amount` (0 to 1) of `b` mixed in; `a`'s own alpha. */
 export function mix(a: Rgba, b: Rgba, amount: number): Rgba {
-  return [0, 1, 2].map((i) => a[i]! + (b[i]! - a[i]!) * amount).concat(1) as Rgba
+  return [0, 1, 2].map((i) => a[i]! + (b[i]! - a[i]!) * amount).concat(a[3]) as Rgba
 }

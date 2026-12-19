@@ -8,8 +8,8 @@ import { TOOL_GROUP_IDS } from './model-tools'
 import { OPENAI_VOICES } from './speech'
 import { TRANSCRIBER_IDS } from './dictation'
 import { typesText } from './shortcuts'
-import { THEME_IDS } from './themes'
 import { ACCENT_PATTERN, type Accent } from './accent'
+import { customThemesSchema, isBuiltIn } from './custom-themes'
 import type { ProviderId } from './types'
 
 /**
@@ -25,13 +25,6 @@ export const DEFAULT_WINDOW_SHORTCUTS = defaultShortcuts('shortcut')
 
 /** v1 saved shortcuts under these names. */
 const LEGACY_SHORTCUT_IDS: Record<string, string> = { toggle: 'toggle-window', newChat: 'new-chat' }
-
-/** Global shortcuts that were defaults and aren't now (Liam, 18 December 2026: only ⌃⌥Space and ⌃⌥Q, and ⌃⌥F since). */
-const RETIRED_SHORTCUTS: Record<string, string> = {
-  'new-chat': 'Control+Alt+N',
-  'act-on-selection': 'Control+Alt+A',
-  'ask-about-screenshot': 'Control+Alt+S',
-}
 
 type ShortcutKind = 'shortcuts' | 'windowShortcuts'
 const DEFAULTS: Record<ShortcutKind, Record<string, string>> = {
@@ -71,19 +64,6 @@ const spendingLimit = z.object({ amount: z.number().positive(), per: z.enum(['da
 
 const renameLegacy = (saved: Record<string, string>): Record<string, string> =>
   Object.fromEntries(Object.entries(saved).map(([id, keys]) => [LEGACY_SHORTCUT_IDS[id] ?? id, keys]))
-
-/**
- * Saved global shortcuts without the retired defaults, under v1's names too, or null when there
- * were none. Older versions saved every default, so one of those there wasn't your choice.
- */
-export function withoutRetiredShortcuts(saved: unknown): Record<string, string> | null {
-  const parsed = savedShortcuts.safeParse(saved)
-  if (!parsed.success) return null
-  const kept = Object.entries(parsed.data).filter(
-    ([id, keys]) => RETIRED_SHORTCUTS[LEGACY_SHORTCUT_IDS[id] ?? id] !== keys,
-  )
-  return kept.length < Object.keys(parsed.data).length ? Object.fromEntries(kept) : null
-}
 
 /**
  * Only what can be a shortcut inside the window: nothing for a command Settings doesn't offer one
@@ -174,8 +154,10 @@ export const settingsSchema = z
     appearance: z.enum(['system', 'light', 'dark']).default('system').catch('system'),
     /** The language "Translate" turns selected text into (shared/selection-actions.ts). */
     translateTo: z.string().trim().min(1).default('English').catch('English'),
-    /** The colours (12.7): one of shared/themes.ts. */
-    theme: z.enum(THEME_IDS).default('pockagent').catch('pockagent'),
+    /** The colours (12.7): one of shared/themes.ts, or the id of one of `customThemes`. */
+    theme: z.string().default('pockagent').catch('pockagent'),
+    /** Your own themes (shared/custom-themes.ts), after the built-in ones. */
+    customThemes: customThemesSchema.default([]).catch([]),
     /** The accent colour on top of the theme (shared/accent.ts): the theme's own, the Mac's, or any. */
     accent: z
       .string()
@@ -368,6 +350,12 @@ export const settingsSchema = z
   })
   // The two kinds of shortcut are filled in together, so each can see what the other has taken.
   .transform((settings) => ({ ...settings, ...withDefaults(settings) }))
+  // A theme of yours that's been deleted is pockagent's again.
+  .transform((settings) =>
+    isBuiltIn(settings.theme) || settings.customThemes.some((t) => t.id === settings.theme)
+      ? settings
+      : { ...settings, theme: 'pockagent' },
+  )
 
 export type Settings = z.output<typeof settingsSchema>
 export type Appearance = Settings['appearance']

@@ -14,7 +14,7 @@ export type Drawn = { svg: string } | { error: string }
 let loaded: Promise<Mermaid> | null = null
 const load = (): Promise<Mermaid> => (loaded ??= import('mermaid').then((module) => module.default))
 
-/** The theme a diagram was drawn for: the app's theme, light or dark, and the accent colour. */
+/** The theme a diagram was drawn for: the app's theme, light or dark, and what's laid over it. */
 const themeOf = (): string => {
   const root = document.documentElement
   return `${root.dataset.theme ?? ''}:${root.classList.contains('dark')}:${root.dataset.accent ?? ''}`
@@ -24,7 +24,10 @@ const themeOf = (): string => {
 export function useDiagramTheme(): string {
   return useSyncExternalStore((changed) => {
     const observer = new MutationObserver(changed)
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'data-accent'] })
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class', 'data-theme', 'data-accent'],
+    })
     return () => observer.disconnect()
   }, themeOf)
 }
@@ -101,7 +104,7 @@ async function draw(source: string, theme: string): Promise<Drawn> {
       htmlLabels: false,
       suppressErrorRendering: true,
       theme: 'base',
-      themeVariables: mermaidThemeVariables(colors(), themeOf().endsWith(':true')),
+      themeVariables: mermaidThemeVariables(colors(), document.documentElement.classList.contains('dark')),
     })
   }
   const id = `pockagent-diagram-${++count}`

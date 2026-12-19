@@ -1,4 +1,4 @@
-import { contrast, hex, mix, over, parseColour, type Rgba } from './colour'
+import { contrast, hex, mix, over, parseColour, round, type Rgba } from './colour'
 
 /**
  * Your own accent colour on top of a theme (Settings → Appearance): the theme's own, your Mac's,
@@ -23,8 +23,8 @@ export const ACCENT_VARIABLES = [
   '--user-bubble',
 ]
 
-const WHITE: Rgba = [255, 255, 255, 1]
-const BLACK: Rgba = [0, 0, 0, 1]
+export const WHITE: Rgba = [255, 255, 255, 1]
+export const BLACK: Rgba = [0, 0, 0, 1]
 /** Dark text on a light accent: the themes' near-black. */
 const INK: Rgba = [23, 23, 23, 1]
 
@@ -56,7 +56,7 @@ export function accentVariables(colour: string, surfaces: AccentSurfaces): Recor
   const page = over(background, surfaces.dark ? BLACK : WHITE)
   const solidCard = over(card, page)
   const onBrand = contrast(WHITE, brand) >= 3 ? WHITE : INK
-  const text = until(brand, surfaces.dark ? WHITE : BLACK, (c) => Math.min(contrast(c, solidCard), contrast(c, page)))
+  const text = readableOn(brand, [solidCard, page], surfaces.dark)
   const vars: Record<string, string> = {
     '--brand': hex(brand),
     '--on-brand': hex(onBrand),
@@ -79,9 +79,14 @@ export function accentVariables(colour: string, surfaces: AccentSurfaces): Recor
   }
 }
 
+/** `colour` as text: moved toward black (light) or white (dark) until it's 4.5:1 on each of `on`. */
+export function readableOn(colour: Rgba, on: Rgba[], dark: boolean): Rgba {
+  return until(colour, dark ? WHITE : BLACK, (c) => Math.min(...on.map((s) => contrast(c, s))))
+}
+
 /** `colour` moved toward `toward` in small steps until `score` reaches 4.5:1. */
 function until(colour: Rgba, toward: Rgba, score: (c: Rgba) => number): Rgba {
   let moved = colour
-  for (let step = 1; score(moved) < 4.5 && step <= 20; step++) moved = mix(colour, toward, step / 20)
+  for (let step = 1; score(moved) < 4.5 && step <= 20; step++) moved = round(mix(colour, toward, step / 20))
   return moved
 }

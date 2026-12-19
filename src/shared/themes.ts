@@ -6,9 +6,21 @@
  * brand colour, so an accent colour (shared/accent.ts) changes them too.
  */
 export const THEMES = [
-  { id: 'pockagent', name: 'pockagent', colour: '#ef3d3f', about: 'Black and white with the red of the cap', fills: false },
+  {
+    id: 'pockagent',
+    name: 'pockagent',
+    colour: '#ef3d3f',
+    about: 'Black and white with the red of the cap',
+    fills: false,
+  },
   { id: 'eqipd', name: 'eqipd', colour: '#85dcb0', about: "eqipd's mint and teal, coral links", fills: true },
-  { id: 'channelloop', name: 'ChannelLoop', colour: '#f6c73b', about: "ChannelLoop's yellow and neutral greys", fills: true },
+  {
+    id: 'channelloop',
+    name: 'ChannelLoop',
+    colour: '#f6c73b',
+    about: "ChannelLoop's yellow and neutral greys",
+    fills: true,
+  },
   { id: 'drawzilla', name: 'drawzilla', colour: '#3b82f6', about: "drawzilla's blue, pink links", fills: true },
 ] as const
 
