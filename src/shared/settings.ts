@@ -9,6 +9,7 @@ import { OPENAI_VOICES } from './speech'
 import { TRANSCRIBER_IDS } from './dictation'
 import { typesText } from './shortcuts'
 import { THEME_IDS } from './themes'
+import { ACCENT_PATTERN, type Accent } from './accent'
 import type { ProviderId } from './types'
 
 /**
@@ -175,6 +176,13 @@ export const settingsSchema = z
     translateTo: z.string().trim().min(1).default('English').catch('English'),
     /** The colours (12.7): one of shared/themes.ts. */
     theme: z.enum(THEME_IDS).default('pockagent').catch('pockagent'),
+    /** The accent colour on top of the theme (shared/accent.ts): the theme's own, the Mac's, or any. */
+    accent: z
+      .string()
+      .regex(ACCENT_PATTERN)
+      .transform((a) => a.toLowerCase() as Accent)
+      .default('theme')
+      .catch('theme'),
     /**
      * Where the window opens from a hotkey (12.17): at the cursor, where you left it, centred on
      * the screen you're on, or under the menu bar icon. Clicking the icon always opens under it.

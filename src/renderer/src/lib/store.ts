@@ -242,6 +242,8 @@ export type WelcomeStep = (typeof WELCOME_STEPS)[number]
 interface State {
   ready: boolean
   settings: Settings | null
+  /** The Mac's accent colour, for Settings → Appearance → Accent colour: Mac. */
+  macAccent: string | null
   providers: ProviderInfo[]
   /** Every model the connected providers have, unticked ones too (7.24). Look models up here. */
   models: ModelInfo[]
@@ -1104,6 +1106,9 @@ export const useStore = create<StoreState>()((set, get) => {
           if (!isBusy(event.statuses[chatId])) releaseQueued(chatId)
         }
         break
+      case 'mac-accent':
+        set({ macAccent: event.colour })
+        break
       case 'settings-changed': {
         const archiving = get().settings?.archiveChats
         set({ settings: event.settings })
@@ -1245,6 +1250,7 @@ export const useStore = create<StoreState>()((set, get) => {
   return {
     ready: false,
     settings: null,
+    macAccent: null,
     providers: [],
     models: [],
     defaultModel: null,
@@ -1343,11 +1349,12 @@ export const useStore = create<StoreState>()((set, get) => {
     async init() {
       api.onEvent(handleEvent)
       api.window.ready()
-      const [settings, picks, home, chatFilter] = await Promise.all([
+      const [settings, picks, home, chatFilter, macAccent] = await Promise.all([
         api.settings.get(),
         api.commands.picks(),
         api.folders.home(),
         api.chats.filter(),
+        api.settings.macAccent(),
         loadChats(),
         loadProviders(),
         loadPrompts(),
@@ -1356,7 +1363,7 @@ export const useStore = create<StoreState>()((set, get) => {
         loadMemories(),
         loadMcpServers(),
       ])
-      set({ settings, picks, home, chatFilter, ready: true })
+      set({ settings, picks, home, chatFilter, macAccent, ready: true })
       // The window may have shown before everything loaded.
       if (!document.hidden) get().autoArchive()
     },

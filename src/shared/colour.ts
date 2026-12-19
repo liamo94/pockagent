@@ -3,13 +3,18 @@
 /** Red, green and blue from 0 to 255, and alpha from 0 to 1. */
 export type Rgba = [number, number, number, number]
 
-/** `#rgb`, `#rrggbb` or `rgb(r g b / a)`; null for anything else. */
+/**
+ * `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa` or `rgb(r g b / a)`; null for anything else. The built
+ * app's CSS is minified, so the page reads back `#fafafaeb` for `rgb(250 250 250 / 0.92)`.
+ */
 export function parseColour(text: string): Rgba | null {
   const s = text.trim()
-  let m = /^#([0-9a-f]{6})$/i.exec(s)
-  if (m) return [0, 2, 4].map((i) => parseInt(m![1]!.slice(i, i + 2), 16)).concat(1) as Rgba
-  m = /^#([0-9a-f]{3})$/i.exec(s)
-  if (m) return [0, 1, 2].map((i) => parseInt(m![1]![i]!.repeat(2), 16)).concat(1) as Rgba
+  let m = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(s)
+  if (m) {
+    const digits = m[1]!.length <= 4 ? [...m[1]!].map((d) => d + d).join('') : m[1]!
+    const [r, g, b, a = 255] = digits.match(/../g)!.map((pair) => parseInt(pair, 16))
+    return [r!, g!, b!, a / 255]
+  }
   m = /^rgb\((\d+) (\d+) (\d+)(?: \/ ([\d.]+))?\)$/.exec(s)
   if (m) return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])]
   return null
@@ -34,4 +39,14 @@ export function luminance([r, g, b]: Rgba): number {
 export function contrast(a: Rgba, b: Rgba): number {
   const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x)
   return (light! + 0.05) / (dark! + 0.05)
+}
+
+/** `#rrggbb` for a solid colour. */
+export function hex([r, g, b]: Rgba): string {
+  return `#${[r, g, b].map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`
+}
+
+/** `a` with `amount` (0 to 1) of `b` mixed in. */
+export function mix(a: Rgba, b: Rgba, amount: number): Rgba {
+  return [0, 1, 2].map((i) => a[i]! + (b[i]! - a[i]!) * amount).concat(1) as Rgba
 }

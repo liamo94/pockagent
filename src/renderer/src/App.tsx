@@ -11,6 +11,8 @@ import { addMessageFont } from '@/lib/fonts'
 import { TEXT_SIZE_TOASTER } from '@/lib/commands'
 import { useWindowMotion } from '@/lib/window-motion'
 import { useDarkMode } from '@/lib/dark-mode'
+import { ACCENT_VARIABLES, accentVariables } from '@shared/accent'
+import { THEMES } from '@shared/themes'
 import { AttachmentTextDialog } from './components/AttachmentTextDialog'
 import { NameSpeakersDialog } from './components/NameSpeakersDialog'
 import { ImportDialog } from './components/ImportDialog'
@@ -143,6 +145,8 @@ export function App() {
   const resizing = useStore((s) => s.resizing)
   const sidebarHidden = useStore((s) => s.sidebarHidden)
   const theme = useStore((s) => s.settings?.theme ?? 'pockagent')
+  const accent = useStore((s) => s.settings?.accent ?? 'theme')
+  const macAccent = useStore((s) => s.macAccent)
   const textSize = useStore((s) => s.settings?.textSize ?? 100)
   const messageFont = useStore((s) => s.settings?.messageFont ?? 'system')
   const density = useStore((s) => s.settings?.density ?? 'comfortable')
@@ -157,6 +161,25 @@ export function App() {
     document.documentElement.dataset.theme = theme
     document.documentElement.classList.toggle('dark', dark)
   }, [theme, dark])
+  // An accent colour (shared/accent.ts) on top of the theme, worked out against its surfaces.
+  useEffect(() => {
+    const root = document.documentElement
+    for (const name of ACCENT_VARIABLES) root.style.removeProperty(name)
+    const colour = accent === 'theme' ? null : accent === 'mac' ? macAccent : accent
+    const style = getComputedStyle(root)
+    const vars =
+      colour &&
+      accentVariables(colour, {
+        card: style.getPropertyValue('--card'),
+        background: style.getPropertyValue('--background'),
+        foreground: style.getPropertyValue('--foreground'),
+        dark,
+        fills: THEMES.find((t) => t.id === theme)?.fills ?? false,
+      })
+    for (const [name, value] of Object.entries(vars ?? {})) root.style.setProperty(name, value)
+    if (vars) root.dataset.accent = colour
+    else delete root.dataset.accent
+  }, [accent, macAccent, theme, dark])
   // Settings → Appearance (12.18): styles.css scales the type, sets messages' font and tightens rows.
   useEffect(() => {
     const root = document.documentElement

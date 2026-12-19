@@ -1,7 +1,7 @@
 import { unwatchFile, watchFile } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { app, dialog, nativeTheme, net, powerMonitor, shell } from 'electron'
+import { app, dialog, nativeTheme, net, powerMonitor, shell, systemPreferences } from 'electron'
 import { keepConnectionsOpen } from '@core/ai/latency'
 import { ModelCatalogue } from '@core/ai/models/catalogue'
 import { RequestRecorder } from '@core/ai/recorder'
@@ -64,6 +64,7 @@ import { chipOffer } from '@shared/clipboard-chip'
 import type { AppEvent, Settings, UsageEntry } from '@shared/types'
 import { createApi } from './api'
 import { clearEditorCopies } from './api/chats'
+import { macAccent } from './api/settings'
 import type { AppContext } from './app-context'
 import { clearCopies } from './attachment-copies'
 import { registerSchemes, serveAttachments } from './attachments'
@@ -710,6 +711,10 @@ async function start(): Promise<void> {
   // connection drops, and carries on by itself once the Mac is awake and back online.
   powerMonitor.on('suspend', () => void chats.sleep())
   powerMonitor.on('resume', () => void whenOnline().then(() => chats.wake()))
+  // Settings → Appearance → Accent colour: Mac follows a change in System Settings at once.
+  systemPreferences.subscribeNotification('AppleColorPreferencesChangedNotification', () =>
+    emit({ type: 'mac-accent', colour: macAccent() }),
+  )
   setTimeout(() => void scheduler.check(), 5_000)
 
   const ctx: AppContext = {

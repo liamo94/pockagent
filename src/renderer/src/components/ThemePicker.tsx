@@ -1,7 +1,11 @@
-import { useRef, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import type { Accent } from '@shared/accent'
 import { THEMES, type ThemeId } from '@shared/themes'
 import { useDarkMode } from '@/lib/dark-mode'
+import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { Segmented } from './Segmented'
+import { Row } from './SettingsParts'
 
 /**
  * Settings → Appearance → Theme: a card for each theme, drawn in its own colours, light or dark as
@@ -61,5 +65,70 @@ export function ThemePicker({ value, onChange }: { value: ThemeId; onChange: (th
         )
       })}
     </div>
+  )
+}
+
+const ACCENT_HINTS = {
+  theme: "The theme's own colour",
+  mac: "Your Mac's, from System Settings → Appearance",
+  custom: 'Any colour; buttons and text on it are kept readable',
+}
+
+/**
+ * Settings → Appearance → Accent colour (shared/accent.ts): the theme's own, the Mac's, or any
+ * colour from the Mac's colour picker. Dragging in the picker shows each colour at once and saves
+ * once it settles.
+ */
+export function AccentRow({
+  theme,
+  value,
+  onChange,
+}: {
+  theme: ThemeId
+  value: Accent
+  onChange: (accent: Accent) => void
+}) {
+  const macAccent = useStore((s) => s.macAccent)
+  const themeColour = THEMES.find((t) => t.id === theme)!.colour
+  const kind = value === 'theme' || value === 'mac' ? value : 'custom'
+  const [picking, setPicking] = useState<Accent | null>(null)
+  const saving = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(saving.current), [])
+  const custom = kind === 'custom' ? (picking ?? value) : themeColour
+  const pick = (colour: string): void => {
+    setPicking(colour as Accent)
+    clearTimeout(saving.current)
+    saving.current = setTimeout(() => {
+      onChange(colour as Accent)
+      setPicking(null)
+    }, 150)
+  }
+  const dot = (colour: string | null) => (
+    <span aria-hidden className="size-2.5 rounded-full" style={{ backgroundColor: colour ?? 'transparent' }} />
+  )
+  return (
+    <Row label="Accent colour" hint={ACCENT_HINTS[kind]}>
+      <div className="flex items-center gap-2">
+        <Segmented<'theme' | 'mac' | 'custom'>
+          label="Accent colour"
+          options={[
+            { value: 'theme', label: 'Theme', icon: dot(themeColour) },
+            { value: 'mac', label: 'Mac', icon: dot(macAccent) },
+            { value: 'custom', label: 'Custom', icon: dot(custom) },
+          ]}
+          value={kind}
+          onChange={(next) => onChange(next === 'custom' ? (custom as Accent) : next)}
+        />
+        {kind === 'custom' && (
+          <input
+            type="color"
+            aria-label="Pick a colour"
+            value={custom}
+            onChange={(e) => pick(e.target.value)}
+            className="size-control-md cursor-pointer rounded-md border border-input bg-transparent p-1 [&::-webkit-color-swatch]:rounded-sm [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0"
+          />
+        )}
+      </div>
+    </Row>
   )
 }

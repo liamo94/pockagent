@@ -1114,3 +1114,6 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   dark. Settings → Appearance shows each theme as a card drawn in its colours. Themes live in one
   list, and a test checks every theme's text and controls against WCAG AA. Mangle's theme went,
   too like eqipd's ("Mangle and eqipd seem too similar?"). #368
+- **Your own accent colour** (Liam: "add to default/mangle"): Settings → Appearance → Accent
+  colour is the theme's own, your Mac's (followed live), or any colour from the Mac's colour
+  picker, on top of any theme. Buttons and text on it are worked out to stay readable. #369
