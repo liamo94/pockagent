@@ -39,3 +39,21 @@ export function selectRun(
 
 /** The picked chats that are still in `shown`, in its order. */
 export const inOrder = (ids: string[], shown: string[]): string[] => shown.filter((c) => ids.includes(c))
+
+/**
+ * The row the small window's chat list has highlighted for ↑, ↓ and Return (Liam): the one you
+ * moved to while it's still shown, else a search's first result, else the open chat, else the top.
+ */
+export function highlightedRow(shown: string[], moved: string | null, searching: boolean, current: string | null) {
+  if (moved && shown.includes(moved)) return moved
+  if (!searching && current && shown.includes(current)) return current
+  return shown[0] ?? null
+}
+
+/** ↑ (-1) or ↓ (1) from the highlighted row, stopping at the ends as ⌘K does. */
+export function stepRow(shown: string[], from: string | null, step: 1 | -1): string | null {
+  if (shown.length === 0) return null
+  const at = from ? shown.indexOf(from) : -1
+  if (at === -1) return step === 1 ? shown[0]! : shown.at(-1)!
+  return shown[Math.min(shown.length - 1, Math.max(0, at + step))]!
+}
