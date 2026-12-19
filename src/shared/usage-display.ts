@@ -145,24 +145,23 @@ export function totalUsage(usages: (TokenUsage | null)[]): UsageTotal {
 export const totalLabel = (total: UsageTotal): string | null =>
   label(total.inputTokens + total.outputTokens, total.cost, total.estimated)
 
-/** The lines of a chat total's tooltip. */
+/**
+ * The lines of a chat total's tooltip, short enough to read at a glance (Liam: the long version
+ * was "a mess and hard to read"). Why tokens in add up fast is in docs/concepts/tokens-and-cost.md.
+ */
 export function describeTotal(total: UsageTotal): string {
-  const lines = ['This chat so far', `${count(total.inputTokens)} tokens in, ${count(total.outputTokens)} out`]
-  if (total.cachedInputTokens)
-    lines.push(`${count(total.cachedInputTokens)} of the tokens in read from the cache, for less`)
+  const lines = [
+    'This chat so far',
+    `${formatTokens(total.inputTokens)} tokens in · ${formatTokens(total.outputTokens)} out`,
+  ]
+  if (total.cachedInputTokens) lines.push(`${formatTokens(total.cachedInputTokens)} of them from the cache`)
   if (total.cost !== null) {
     lines.push(`${formatCost(total.cost)}${total.estimated ? ', partly estimated' : ''}`)
     // Only worth saying when some replies have a cost: otherwise none do, and the tokens are the total.
-    if (total.unpriced) {
-      const replies = total.unpriced === 1 ? '1 reply isn’t' : `${total.unpriced} replies aren’t`
-      lines.push(`${replies} in the cost: on your plan, or at a price nobody knows.`)
-    }
+    if (total.unpriced)
+      lines.push(`Not counting ${total.unpriced === 1 ? '1 reply' : `${total.unpriced} replies`} with no price`)
   }
-  if (total.apiCost) lines.push(`Your plan covers it. About ${formatCost(total.apiCost)} at API prices.`)
-  lines.push(
-    'Every reply sends the whole chat again, so tokens in add up fast.',
-    'Replies you regenerated or edited away aren’t counted, though they were charged.',
-  )
+  if (total.apiCost) lines.push(`On your plan, about ${formatCost(total.apiCost)} at API prices`)
   return lines.join('\n')
 }
 

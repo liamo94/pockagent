@@ -805,16 +805,18 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
     kept.
   - The chat's total in the header still adds up only the replies and summaries in the chat, so
     it can be less than the dashboard: titles and replies you regenerated away aren't in it.
-- **Each reply shows what it cost,** in the notes beside its buttons ("$0.017"), and the header
-  shows the chat's total next to its title. Both only while you hover (the reply, or the title
-  and the header's buttons), so they stay out of the way; notes that say something is different
+- **Each reply shows what it cost,** in the notes beside its buttons ("$0.017"), only while you
+  hover the reply, so it stays out of the way. The chat's total is in the title's tooltip: shown
+  beside the title on hover, its room squeezed the folder chip, or moved it when it appeared (Liam,
+  #379); notes that say something is different
   about a reply (stopped, cut off, another model) always show. A reply on your plan shows its tokens instead
   ("12K tokens"). An estimate starts with "~". Hovering breaks it down: tokens in (read from and
   written to the cache), tokens out (thinking), and the price it was charged at. For Claude Code,
   the hover adds what it would have cost at API prices, which Claude Code reports; that never
-  goes into a total. The chat's total says every reply sends the whole chat again, which is why
-  tokens in grow so fast, how many replies aren't in its cost (on a plan, or with no known price),
-  and that replies you regenerated or edited away aren't counted. A reply that cost nothing
+  goes into a total. The chat's total is a few short lines: tokens in and out, how many came from
+  the cache, the cost (and how many replies have no price), or what a plan would have cost at API
+  prices. The why (every reply sends the whole chat again; replies regenerated away aren't counted)
+  is in the concepts page, not the tooltip (Liam: "a mess and hard to read"). A reply that cost nothing
   (failed or stopped before a word) shows nothing.
 - **Providers are data.** Each one is a definition file (`core/ai/models/providers/`) with its sign-in type:
   API key or command-line app. Nothing else in the app checks which provider it's talking to.

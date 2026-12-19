@@ -90,8 +90,8 @@ describe('usage display', () => {
     ])
     expect(total.cachedInputTokens).toBe(11_000)
     expect(describeTotal(total).split('\n').slice(1, 3)).toEqual([
-      '23,000 tokens in, 800 out',
-      '11,000 of the tokens in read from the cache, for less',
+      '23K tokens in · 800 out',
+      '11K of them from the cache',
     ])
   })
 
@@ -117,18 +117,16 @@ describe('usage display', () => {
     expect(describeTotal(total)).toBe(
       [
         'This chat so far',
-        '2,000,500 tokens in, 100 out',
+        '2M tokens in · 100 out',
         '$4.00, partly estimated',
-        '1 reply isn’t in the cost: on your plan, or at a price nobody knows.',
-        'Your plan covers it. About $0.50 at API prices.',
-        'Every reply sends the whole chat again, so tokens in add up fast.',
-        'Replies you regenerated or edited away aren’t counted, though they were charged.',
+        'Not counting 1 reply with no price',
+        'On your plan, about $0.50 at API prices',
       ].join('\n'),
     )
     // All on a plan: the tokens are the total, so there's no cost to leave anything out of.
     const plan = totalUsage([{ inputTokens: 900, outputTokens: 100 }])
     expect(totalLabel(plan)).toBe('1K tokens')
-    expect(describeTotal(plan)).not.toContain('in the cost')
+    expect(describeTotal(plan)).not.toContain('Not counting')
     // A reply stopped before a word has nothing to price.
     expect(totalUsage([{ inputTokens: 0, outputTokens: 0 }]).unpriced).toBe(0)
     expect(totalLabel(totalUsage([]))).toBeNull()
