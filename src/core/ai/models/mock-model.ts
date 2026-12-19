@@ -110,6 +110,7 @@ And a small one that fits:
 const LINKS_REPLY = `Links of every kind, to hover and click:
 
 - A plain one: [the docs](https://example.com/docs/getting-started), and one written out: https://example.com/a/very/long/path/that/goes/on/and/on?with=a&query=string
+- In inline code, as models often write one: \`https://pockagent.com/\`
 - Text that names another site: [paypal.com](https://paypa1-login.example/verify)
 - A user name before an @: [Google](https://google.com@evil.example/login)
 - Look-alike letters: [Apple ID](https://\u0430pple.com/id)

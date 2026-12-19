@@ -62,7 +62,7 @@ import { previewUrl, previewUrlNow } from '@/lib/previews'
 import { useFold, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { rehypeCodeLines } from '@shared/code-lines'
-import { checkLink, linkKind, type LinkCheck } from '@shared/links'
+import { checkLink, linkKind, rehypeCodeLinks, type LinkCheck } from '@shared/links'
 import { crossesBlocks, MarkdownBlocks } from '@shared/markdown-blocks'
 import { normalizeMath, rehypeMathBlocks, remarkSettleMath } from '@shared/maths'
 import {
@@ -924,7 +924,9 @@ const remarkPlugins: Options['remarkPlugins'] = [remarkGfm, remarkMath, remarkSe
 // several copies of it KaTeX writes.
 // Guessing a code block's language means trying every grammar, too slow to redo on each streamed
 // token, so a block still streaming only highlights code that names its language.
+// Inline code that's only a web address becomes a link first (rehypeCodeLinks).
 const rehypeStreaming: Options['rehypePlugins'] = [
+  rehypeCodeLinks,
   rehypeTableColumns,
   [rehypeKatex, { errorColor: 'var(--muted-foreground)' }],
   rehypeMathBlocks,
@@ -932,6 +934,7 @@ const rehypeStreaming: Options['rehypePlugins'] = [
   rehypeCodeLines,
 ]
 const rehypeDone: Options['rehypePlugins'] = [
+  rehypeCodeLinks,
   rehypeTableColumns,
   [rehypeKatex, { errorColor: 'var(--destructive)' }],
   rehypeMathBlocks,

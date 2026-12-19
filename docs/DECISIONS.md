@@ -3524,6 +3524,13 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
   only shows the file in Finder: opening it could run it. Script and data links never open.
   Opening goes through main (`window.openLink`), which checks the scheme again. Middle-clicking a
   link does nothing, so nothing gets past the check.
+- **A web address in inline code is a link too** (Liam's list, 19 December 2026: "can you make
+  links in the response clickable?"). Models often write an address as `` `https://…` ``, and
+  Markdown never links code, so it showed as plain text. Inline code that holds only an http(s)
+  address, or one starting `www.`, now links to it and keeps its code look in the link's colour
+  (`rehypeCodeLinks` in `shared/links.ts`). It opens like any other link in a reply. Code that
+  also holds anything else (`curl https://…`), other schemes and code blocks stay as they are.
+  Bare addresses in text were already links (GitHub-flavoured Markdown).
 - **Background replies:** a reply keeps streaming while the window is hidden.
   - The menu bar icon shows the state: idle, busy (its eyes blink), unread (a green dot), waiting
     for you (amber) and error (a red warning sign). It was teal and red dots before 12.11, then a
