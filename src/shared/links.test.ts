@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { checkLink, linkKind } from './links'
+import type { Element, ElementContent, Root } from 'hast'
+import { checkLink, linkKind, rehypeCodeLinks } from './links'
 
 const warning = (href: string, text: string) => checkLink(href, text).warning
 
@@ -113,5 +114,67 @@ describe('checkLink', () => {
 
   it('gives nothing to open for blocked links', () => {
     expect(checkLink('javascript:alert(1)', 'click').kind).toBe('blocked')
+  })
+})
+
+describe('rehypeCodeLinks', () => {
+  const code = (value: string): Element => ({
+    type: 'element',
+    tagName: 'code',
+    properties: {},
+    children: [{ type: 'text', value }],
+  })
+  const el = (tagName: string, ...children: ElementContent[]): Element => ({
+    type: 'element',
+    tagName,
+    properties: {},
+    children,
+  })
+  const run = (...children: ElementContent[]): Root => {
+    const tree: Root = { type: 'root', children: [el('p', ...children)] }
+    rehypeCodeLinks()(tree)
+    return tree
+  }
+  const link = (href: string, inner: Element): Element => ({
+    type: 'element',
+    tagName: 'a',
+    properties: { href },
+    children: [inner],
+  })
+
+  it('links inline code that is only a web address', () => {
+    expect(run(code('https://pockagent.com/'))).toEqual({
+      type: 'root',
+      children: [el('p', link('https://pockagent.com/', code('https://pockagent.com/')))],
+    })
+    expect(run(code('http://localhost:5173'))).toEqual({
+      type: 'root',
+      children: [el('p', link('http://localhost:5173', code('http://localhost:5173')))],
+    })
+    expect(run(code('www.example.com/a?b=1'))).toEqual({
+      type: 'root',
+      children: [el('p', link('https://www.example.com/a?b=1', code('www.example.com/a?b=1')))],
+    })
+  })
+
+  it('leaves other code alone', () => {
+    for (const value of [
+      'pages/index.tsx',
+      'curl https://x.com',
+      'javascript:alert(1)',
+      'mailto:a@b.co',
+      'https://',
+      'example.com',
+    ]) {
+      expect(run(code(value))).toEqual({ type: 'root', children: [el('p', code(value))] })
+    }
+  })
+
+  it("leaves a code block's code, and code already in a link, alone", () => {
+    const block: Root = { type: 'root', children: [el('pre', code('https://a.com'))] }
+    rehypeCodeLinks()(block)
+    expect(block.children[0]).toEqual(el('pre', code('https://a.com')))
+    const linked = run(link('https://b.com', code('https://a.com')))
+    expect(linked.children[0]).toEqual(el('p', link('https://b.com', code('https://a.com'))))
   })
 })

@@ -1,3 +1,5 @@
+import type { Element, Root } from 'hast'
+
 /**
  * Links in replies: where one really goes, and whether to warn before opening it. A model can be
  * talked into writing a link that says one thing and goes somewhere else, by a page or a file it
@@ -159,4 +161,36 @@ function parse(href: string): URL | null {
   } catch {
     return null
   }
+}
+
+/**
+ * A rehype plugin that makes inline code holding only a web address (`https://example.com/`,
+ * `www.example.com`) a link, as Markdown never links code (Liam's list). The link then says where
+ * it goes and opens like any other in a reply. A code block's code is left alone.
+ */
+export function rehypeCodeLinks() {
+  const visit = (node: Root | Element): void => {
+    for (const child of node.children) {
+      if (child.type !== 'element' || child.tagName === 'pre' || child.tagName === 'a') continue
+      const href = child.tagName === 'code' ? webAddressIn(child) : null
+      if (!href) {
+        visit(child)
+        continue
+      }
+      // The code becomes a link with a copy of itself inside.
+      const code = { ...child }
+      Object.assign(child, { tagName: 'a', properties: { href }, children: [code] })
+    }
+  }
+  return (tree: Root): void => visit(tree)
+}
+
+/** The address a code element holds when that's all it holds, with `https://` before a bare `www.`. */
+function webAddressIn(code: Element): string | null {
+  const [only] = code.children
+  if (code.children.length !== 1 || only?.type !== 'text') return null
+  const said = only.value.trim()
+  if (/\s/.test(said) || !/^(https?:\/\/|www\.)/i.test(said)) return null
+  const href = said.toLowerCase().startsWith('www.') ? `https://${said}` : said
+  return linkKind(href) === 'web' ? href : null
 }
