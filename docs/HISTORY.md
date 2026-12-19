@@ -1148,4 +1148,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **Shorter times for Move old chats to Done** (Liam: "lets do 1 day, 3 days, 7 days and
   never?"): Settings → Chat → Move old chats to Done is Never, 1, 3 or 7 days, where it was 7, 30
   or 90. It looks every 10 minutes while the window shows, as well as when it opens, and acts every
-  eighth of the time set, where it was once a day. #PR
+  eighth of the time set, where it was once a day. #382
