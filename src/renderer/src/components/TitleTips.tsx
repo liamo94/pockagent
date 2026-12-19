@@ -1,9 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { cn } from '@/lib/utils'
+import { snugWidth, TIP_CLASS, TipText } from './Tip'
 
 /** As long as the app's other tooltips wait (App.tsx's TooltipProvider). */
 const DELAY_MS = 500
 /** Room kept between a tip and the window's edges. */
 const EDGE = 8
+/** Between a tip and what it describes, as ui/tooltip.tsx's sideOffset. */
+const GAP = 4
 
 interface Tip {
   text: string
@@ -93,8 +97,9 @@ export function TitleTips() {
 
 /**
  * Above what it describes, or below near the top of the window, kept inside it. It looks like
- * ui/tooltip.tsx's, and the mouse passes through it. A title's line breaks stay: a reply's usage
- * and the chat's total are a few short lines, run together they were one hard block (Liam).
+ * ui/tooltip.tsx's (Tip.tsx), shortcuts as keys, and the mouse passes through it. A title's line
+ * breaks stay: a reply's usage and the chat's total are a few short lines, run together they were
+ * one hard block (Liam).
  */
 function Bubble({ tip }: { tip: Tip }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -104,11 +109,12 @@ function Bubble({ tip }: { tip: Tip }) {
     const el = ref.current
     if (!el) return
     const { box } = tip
+    snugWidth(el)
     const { width, height } = el.getBoundingClientRect()
     const centre = box.left + box.width / 2
     const left = Math.min(Math.max(centre - width / 2, EDGE), window.innerWidth - width - EDGE)
     const below = box.top - height - EDGE < 0
-    const top = below ? box.bottom + 6 : box.top - height - 6
+    const top = below ? box.bottom + GAP : box.top - height - GAP
     setPlace({ left, top })
   }, [tip])
 
@@ -117,9 +123,9 @@ function Bubble({ tip }: { tip: Tip }) {
       ref={ref}
       aria-hidden
       style={place ? { left: place.left, top: place.top } : { left: 0, top: 0, visibility: 'hidden' }}
-      className="pointer-events-none fixed z-[60] w-fit max-w-64 animate-in rounded-md border border-(--toast-border) bg-(--toast) px-3 py-1.5 text-xs text-balance whitespace-pre-line text-(--toast-foreground) shadow-md fade-in-0 zoom-in-95"
+      className={cn(TIP_CLASS, 'pointer-events-none fixed z-[60] animate-in whitespace-pre-line fade-in-0 zoom-in-95')}
     >
-      {tip.text}
+      <TipText text={tip.text} />
     </div>
   )
 }

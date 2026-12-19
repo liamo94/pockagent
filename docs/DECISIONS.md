@@ -1767,6 +1767,8 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     that's gone. Name only, or nothing as before, were the other choices.
   - **A new chat offers it:** a "Folder" chip in its header, beside Temporary, opens Link
     folder…; once linked it shows the folder's name, as for any chat. Before, only ⌘K found it.
+    Its tooltip says it the way Claude Code users know it (Liam): "Work in a folder, like a Claude
+    Code project: the model knows its files, and @ finds them".
   - **New chats start with none,** rather than the folder of the chat you were in or a default:
     each chat links its own, and Projects (8.6) will cover "every chat in this repo". A new chat
     keeps the folder you link before its first message, like its model.
@@ -1932,6 +1934,14 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     white with an edge in light, raised grey in dark, as macOS's own are. The inverse bubble was
     the brightest thing on a dark page, and the two kinds of floating surface disagreed. No arrow,
     as it can't carry the edge.
+  - **A tooltip is as wide as its words** (Liam's list, 19 December 2026: "too much padding on
+    right"). Lines wrap balanced inside a max-width (18rem), which left the box at that width with
+    a gap on the right. `snugWidth` (`components/Tip.tsx`) halves its way to the narrowest width
+    that takes no more lines, so the padding is the same on both sides. Both kinds share one look
+    (`TIP_CLASS`): Radix's and `TitleTips`'.
+  - **Shortcuts in a tooltip are keys** (Liam: "code blocks for shortcuts"): "⇧⌘N" shows as a small
+    keycap, as ⌘K's footer has them (`splitShortcuts`, `lib/shortcut-text.ts`), and one alone in
+    brackets, "(⇧⌘N)", loses them. Every `title` and plain-text tooltip gets it, none edited.
   - **⌘K's chat rows look like the sidebar's:** the first tag as a pill (`TagPill`), the folder by
     its icon, and "2m" for how long ago (the full "2m ago" for VoiceOver). A search's matches in
     snippets are bold, as in titles, not a pink fill.
