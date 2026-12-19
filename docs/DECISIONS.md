@@ -805,9 +805,10 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
     kept.
   - The chat's total in the header still adds up only the replies and summaries in the chat, so
     it can be less than the dashboard: titles and replies you regenerated away aren't in it.
-- **Each reply shows what it cost,** in the notes beside its buttons ("$0.017"), and the header
-  shows the chat's total next to its title. Both only while you hover (the reply, or the title
-  and the header's buttons), so they stay out of the way; notes that say something is different
+- **Each reply shows what it cost,** in the notes beside its buttons ("$0.017"), only while you
+  hover the reply, so it stays out of the way. The chat's total is in the title's tooltip: shown
+  beside the title on hover, its room squeezed the folder chip, or moved it when it appeared (Liam,
+  #379); notes that say something is different
   about a reply (stopped, cut off, another model) always show. A reply on your plan shows its tokens instead
   ("12K tokens"). An estimate starts with "~". Hovering breaks it down: tokens in (read from and
   written to the cache), tokens out (thinking), and the price it was charged at. For Claude Code,

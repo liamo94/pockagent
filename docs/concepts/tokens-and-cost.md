@@ -167,7 +167,7 @@ free allowance is left, so its cost can read a little high while you're inside i
 
 Every reply saves its `usage` (`shared/types.ts`, `TokenUsage`), added up over every step of the
 [agent loop](agent-loop.md) by `core/ai/usage.ts`. Each reply shows its cost on hover, and the
-header the chat's total (`shared/usage-display.ts` words them). Claude Code replies record usage too, though
+title's tooltip the chat's total (`shared/usage-display.ts` words them). Claude Code replies record usage too, though
 your plan covers the cost.
 
 - **Input tokens include the cache.** `cachedInputTokens` were read from the prompt cache and

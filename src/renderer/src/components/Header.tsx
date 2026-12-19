@@ -104,6 +104,7 @@ function useTitleDrag(): HTMLAttributes<HTMLElement> {
 /** The chat's name (double-click to rename, drag to move the window), plus new chat, pin and expand. The model is picked in the composer. */
 function Title() {
   const chat = useCurrentChat()
+  const messages = useCurrentMessages()
   const temporary = useStore((s) => s.draftTemporary)
   const drag = useTitleDrag()
   const rename = useInlineEdit(chat?.title ?? '', (title) => {
@@ -118,6 +119,10 @@ function Title() {
         {temporary ? 'Temporary chat' : 'New chat'}
       </span>
     )
+  // What the chat has cost so far, or its tokens on a plan, is in the title's tooltip. It was beside
+  // the title while you hovered, but its room squeezed the folder chip, or moved it on hover (Liam).
+  const total = totalUsage(messages.map((m) => m.usage))
+  const tooltip = totalLabel(total) ? `Double-click to rename\n\n${describeTotal(total)}` : 'Double-click to rename'
   if (rename.draft !== null) {
     return <InlineEdit edit={rename} autoFocus className="min-w-0 flex-1 px-1.5 py-0.5 font-medium" />
   }
@@ -125,7 +130,7 @@ function Title() {
     <span
       role="heading"
       aria-level={1}
-      title="Double-click to rename"
+      title={tooltip}
       className="truncate font-medium"
       onDoubleClick={rename.start}
       {...drag}
@@ -265,28 +270,6 @@ function useMissingFolder(folder: string | null): boolean {
   return checked?.folder === folder && checked.missing
 }
 
-/**
- * What the open chat has cost so far, or its tokens on a plan, while you hover the title, the
- * buttons or where it is (the rest of the header is for dragging, which gets no hover). The
- * tooltip breaks it down. It takes no room until then, so the title and the folder get the whole
- * bar (Liam: the folder was cut off beside an invisible "105K tokens"); on hover the title gives
- * way to it.
- */
-function ChatCost() {
-  const messages = useCurrentMessages()
-  const total = totalUsage(messages.map((m) => m.usage))
-  const label = totalLabel(total)
-  if (!label) return null
-  return (
-    <span
-      title={describeTotal(total)}
-      className="ml-2 hidden shrink-0 text-2xs text-muted-foreground tabular-nums [app-region:no-drag] group-hover/header:inline"
-    >
-      {label}
-    </span>
-  )
-}
-
 /** The small window has no chat list, so replies running in other chats show here, one click away. */
 function RunningChats() {
   const chats = useStore((s) => s.chats)
@@ -394,7 +377,7 @@ export function Header() {
   const staysUp = pinned || clickAway !== 'hide'
 
   return (
-    <header className="group/header drag-region flex h-11 shrink-0 items-center gap-1 border-b px-3">
+    <header className="drag-region flex h-11 shrink-0 items-center gap-1 border-b px-3">
       <div className="flex min-w-0 flex-1 items-center">
         {view !== 'chat' ? (
           <PageTitle title={PAGE_TITLES[view]} />
@@ -405,7 +388,6 @@ export function Header() {
             {showChatControls && <FolderChip />}
             {showChatControls && <TemporaryChip />}
             <LocalOnlyChip />
-            <ChatCost />
           </>
         )}
       </div>
