@@ -3,10 +3,10 @@ import { splitShortcuts } from '@/lib/shortcut-text'
 /**
  * The look every tooltip shares: ui/tooltip.tsx's and TitleTips' (a `title`). The toast's colours
  * (styles.css), as macOS's own tooltips are light in light mode and dark in dark. Short lines,
- * balanced, and as wide as they are (snugWidth).
+ * balanced, and as wide as they are (snugWidth). Line heights are ratios, so they follow ⌘+.
  */
 export const TIP_CLASS =
-  'w-fit max-w-72 rounded-lg border border-(--toast-border) bg-(--toast) px-2 py-1 text-xs leading-[1.125rem] text-balance text-(--toast-foreground) shadow-lg'
+  'w-fit max-w-72 rounded-lg border border-(--toast-border) bg-(--toast) px-2 py-1 text-xs leading-normal text-balance text-(--toast-foreground) shadow-lg'
 
 /** A tooltip's words, with each shortcut as a key ("code blocks for shortcuts", Liam). */
 export function TipText({ text }: { text: string }) {
@@ -14,7 +14,7 @@ export function TipText({ text }: { text: string }) {
     'keys' in part ? (
       <kbd
         key={i}
-        className="mx-px inline-block rounded-[0.3rem] border border-(--toast-border) bg-(--toast-foreground)/8 px-1 align-[0.0625rem] font-sans text-2xs leading-[0.875rem] whitespace-nowrap"
+        className="mx-px inline-block rounded-[0.3rem] border border-(--toast-border) bg-(--toast-foreground)/8 px-1 align-[0.0625rem] font-sans text-2xs leading-tight whitespace-nowrap"
       >
         {part.keys}
       </kbd>

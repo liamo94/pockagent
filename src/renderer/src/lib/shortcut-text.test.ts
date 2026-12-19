@@ -12,6 +12,8 @@ describe('splitShortcuts', () => {
     expect(show('Kept in memory only (⇧⌘N)')).toBe('Kept in memory only [⇧⌘N]')
     expect(show('Save (⌘↩)')).toBe('Save [⌘↩]')
     expect(show('Smaller text (⌘−)')).toBe('Smaller text [⌘−]')
+    expect(show('Settings (⌘,)')).toBe('Settings [⌘,]')
+    expect(show('Stop (⌘.)')).toBe('Stop [⌘.]')
   })
 
   it('finds shortcuts mid-sentence, named keys too', () => {
@@ -23,6 +25,7 @@ describe('splitShortcuts', () => {
 
   it('leaves words alone', () => {
     expect(show('app.ts, ⌘-click to open')).toBe('app.ts, ⌘-click to open')
+    expect(show('An arrow with ⌘, ⌥ or ⇧')).toBe('An arrow with ⌘, ⌥ or ⇧')
     expect(show('No shortcut here')).toBe('No shortcut here')
     expect(splitShortcuts('')).toEqual([])
   })

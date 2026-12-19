@@ -3,9 +3,10 @@ export type TipPart = { text: string } | { keys: string }
 
 /**
  * A shortcut as formatShortcut writes one: modifiers, then a key. A named key (Space, F5) or one
- * character, but not "⌘-click", where the "-" joins a word.
+ * character, but not "⌘-click", where the "-" joins a word. A comma or full stop is a key only at
+ * a bracket or the end, "Settings (⌘,)", so "with ⌘, ⌥ or ⇧" stays words.
  */
-const SHORTCUT = /[⌃⌥⇧⌘]+(?:Space|Tab|Esc|Return|Delete|F\d{1,2}|[^\s,.;:()](?![A-Za-z]))/gu
+const SHORTCUT = /[⌃⌥⇧⌘]+(?:Space|Tab|Esc|Return|Delete|F\d{1,2}|[,.;:](?=\)|$)|[^\s,.;:()](?![A-Za-z]))/gu
 
 /**
  * Splits a tooltip into words and shortcuts, so the shortcuts can show as keys (Liam's list:
