@@ -28,13 +28,16 @@ export function TipText({ text }: { text: string }) {
  * Narrows a tooltip to its words. Wrapped text keeps a box at its max-width, so balanced lines
  * left a wide gap on the right (Liam: "too much padding on right"), and CSS can't shrink a box to
  * wrapped text. So: the narrowest width that takes no more lines than the full one, found by
- * halving. Narrowing to the longest line measured instead could wrap a line again.
+ * halving, and never under min-content (its longest word or key): too narrow for one, a box
+ * overflows rather than growing taller, and "Attach" shrank to nothing. Narrowing to the longest
+ * line measured instead could wrap a line again.
  */
 export function snugWidth(el: HTMLElement): void {
+  el.style.width = 'min-content'
+  let narrow = el.offsetWidth - 1
   el.style.width = ''
   const full = el.offsetWidth
   const height = el.offsetHeight
-  let narrow = 0
   let wide = full
   while (wide - narrow > 1) {
     const mid = Math.floor((narrow + wide) / 2)
