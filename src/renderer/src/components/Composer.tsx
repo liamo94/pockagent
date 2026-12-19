@@ -1326,7 +1326,7 @@ function SlashMenu({
           }}
           onMouseMove={() => onHover(index)}
           className={cn(
-            'flex cursor-default items-baseline gap-2 rounded-lg px-2.5 py-1.5 text-sm',
+            'flex cursor-pointer items-baseline gap-2 rounded-lg px-2.5 py-1.5 text-sm',
             item === picked && 'bg-accent',
           )}
         >

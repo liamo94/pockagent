@@ -191,7 +191,7 @@ export function AttachmentChip({
               ? 'max-w-60'
               : 'max-w-40',
             'relative flex items-center gap-1.5 rounded-lg border bg-muted px-2 text-left text-xs',
-            open && 'cursor-default hover:border-brand',
+            open && 'cursor-pointer hover:border-brand',
           )}
         >
           {open && (

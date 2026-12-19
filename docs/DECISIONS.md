@@ -2019,8 +2019,9 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     a little longer than the others' 500, so moving down the list doesn't flash it (Liam). Since
     the blind review: both are 24 px to hit (WCAG 2.2; they were 18) without making the row
     taller, hover as the app's other icon buttons do (they hovered with the page's colour, a
-    black square in dark), Archive's tooltip sits on the left so it covers neither the row above
-    nor the menu, and closes as the menu opens; the menu, opened with the mouse, leaves no focus
+    black square in dark), Archive's tooltip sits above it as the app's others do (it was on the
+    left, so it covered neither the row above nor the menu, until Liam didn't like it there), and
+    closes as the menu opens; the menu, opened with the mouse, leaves no focus
     ring on ⋯ as it closes. The open chat scrolls into view, so one opened from ⌘K isn't under
     the Settings bar. The second round: a row's hover and the open chat are tints of the text
     colour (5% and 8%), as `--muted` on the sidebar's own tint measured 242 against 241 in light;
@@ -4469,6 +4470,12 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
 
 ## Look and feel
 
+- **Anything you can click shows the pointing hand** (Liam's list, 19 December 2026: "can hovering
+  over clickable items make cursor: pointer?"). The app had kept macOS's arrow everywhere, as
+  native apps do. Now buttons, links, menu and ⌘K items, tabs, switches, disclosure triangles and
+  clickable rows (a sidebar chat, an attachment) show the hand; disabled ones keep the arrow. One
+  rule in `styles.css` covers them by element and role, and the few places that set the arrow
+  themselves now set the hand.
 - **Toasts are small pills** (Liam's list, 17 December 2026, Liam's choices, both as recommended:
   a pill, and white). The toast was a card as wide as the small window and about 100 px tall for
   one line, and a second one left the first's edge showing above it. Liam found it too big and

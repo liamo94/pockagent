@@ -268,6 +268,28 @@
     user-select: text;
     cursor: auto;
   }
+  /* Anything you can click shows the pointing hand (Liam's list), unless it's disabled. */
+  :where(
+      button,
+      a[href],
+      summary,
+      select,
+      [role='button'],
+      [role='tab'],
+      [role='radio'],
+      [role='checkbox'],
+      [role='switch'],
+      [role='option'],
+      [role^='menuitem']
+    ),
+  input:is([type='checkbox'], [type='radio'], [type='color']) {
+    cursor: pointer;
+  }
+  /* ⌘K's items carry data-disabled="false" when they aren't. */
+  :where(button:disabled, select:disabled, [aria-disabled='true'], [data-disabled]:not([data-disabled='false'])),
+  input:disabled {
+    cursor: default;
+  }
   ::-webkit-scrollbar {
     width: 8px;
     height: 8px;

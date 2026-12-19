@@ -266,7 +266,7 @@ function SentTab({ request }: { request: RecordedRequest }) {
         {tools.length === 0 && <p className="text-muted-foreground">None. The model can only write.</p>}
         {tools.map((tool) => (
           <details key={tool.name} className="rounded-lg border px-3 py-2">
-            <summary className="cursor-default">
+            <summary className="cursor-pointer">
               <span className="font-mono">{tool.name}</span>
               {tool.description && <span className="text-muted-foreground"> · {tool.description}</span>}
             </summary>
@@ -472,7 +472,7 @@ function DiffTab({ request }: { request: RecordedRequest }) {
               open={row.change === 'added'}
               className={cn('rounded-lg border border-l-2 px-3 py-1.5', CHANGES[row.change])}
             >
-              <summary className="flex cursor-default items-center gap-1.5">
+              <summary className="flex cursor-pointer items-center gap-1.5">
                 <span className="text-xs font-semibold text-muted-foreground">{row.role}</span>
                 {row.change !== 'same' && <span className="text-2xs text-muted-foreground">{row.change}</span>}
                 {row.breakpoint && <Breakpoint />}

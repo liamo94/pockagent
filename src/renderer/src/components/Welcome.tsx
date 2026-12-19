@@ -275,7 +275,7 @@ function OtherWays({ keyProviders, others }: { keyProviders: KeyProviderInfo[]; 
   if (rows.length === 0) return null
   return (
     <details className="group/other">
-      <summary className="flex cursor-default items-center justify-center gap-1 py-1 text-xs text-muted-foreground select-none hover:text-foreground">
+      <summary className="flex cursor-pointer items-center justify-center gap-1 py-1 text-xs text-muted-foreground select-none hover:text-foreground">
         Other ways
         <ChevronRightIcon className="size-3.5 transition-transform group-open/other:rotate-90" />
       </summary>

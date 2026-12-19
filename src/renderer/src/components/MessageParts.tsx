@@ -268,7 +268,7 @@ function SearchRow({ fold, part, live }: { fold: string; part: ToolPart; live: b
     : []
   return (
     <Fold fold={fold}>
-      <summary className="flex cursor-default items-center gap-1.5 px-2.5 py-1.5 text-muted-foreground select-none">
+      <summary className="flex cursor-pointer items-center gap-1.5 px-2.5 py-1.5 text-muted-foreground select-none">
         <ChevronRightIcon className="size-3.5 transition-transform group-open/fold:rotate-90" />
         {searching ? <Spinner className="size-3.5" /> : <GlobeIcon className="size-3.5" />}
         <span className="truncate">
@@ -352,7 +352,7 @@ function ToolsSummary({ messageId, parts, tools }: { messageId: string; parts: M
   }).length
   return (
     <Fold fold={foldKey(messageId, tools[0]!)}>
-      <summary className="flex cursor-default items-center gap-1.5 px-2.5 py-1.5 text-muted-foreground select-none">
+      <summary className="flex cursor-pointer items-center gap-1.5 px-2.5 py-1.5 text-muted-foreground select-none">
         <ChevronRightIcon className="size-3.5 transition-transform group-open/fold:rotate-90" />
         <WrenchIcon className="size-3.5" />
         Used {tools.length} tools in {steps} {steps === 1 ? 'step' : 'steps'}
@@ -547,7 +547,7 @@ function Reasoning({ fold, part, active }: { fold: string; part: ReasoningPart; 
   }
   return (
     <Fold fold={fold}>
-      <summary className="flex cursor-default flex-col gap-0.5 px-2.5 py-1.5 text-muted-foreground select-none">
+      <summary className="flex cursor-pointer flex-col gap-0.5 px-2.5 py-1.5 text-muted-foreground select-none">
         <span className="flex items-center gap-1.5">
           <ChevronRightIcon className="size-3.5 shrink-0 transition-transform group-open/fold:rotate-90" />
           {heading}
@@ -596,7 +596,7 @@ function ToolCall({ fold, part, live }: { fold: string; part: ToolPart; live: bo
   const why = live ? null : whyNotRun(part.state, ending)
   const call = (
     <Fold fold={fold}>
-      <summary className="flex cursor-default items-center gap-1.5 px-2.5 py-1.5 select-none">
+      <summary className="flex cursor-pointer items-center gap-1.5 px-2.5 py-1.5 select-none">
         <ChevronRightIcon className="size-3.5 text-muted-foreground transition-transform group-open/fold:rotate-90" />
         {part.state === 'running' && live ? (
           <Spinner className="size-3.5 text-muted-foreground" />
