@@ -49,12 +49,6 @@ const PAIRS: [string, string, number][] = [
   ['switch-thumb-on', 'switch-on', 3],
 ]
 
-/** Mangle keeps its teal switches and focus ring (12.27), fainter than 3:1 on white. */
-const KEPT: Record<string, string[]> = {
-  'mangle light': ['switch-on/card', 'ring/card', 'switch-thumb-on/switch-on'],
-  'mangle dark': ['switch-thumb-on/switch-on'],
-}
-
 describe('themes', () => {
   const styles = readFileSync(join(dir, 'styles.css'), 'utf8')
 
@@ -76,7 +70,7 @@ describe('themes', () => {
           const ratio = contrast(solid(text, under), under)
           return ratio < min ? [`${text}/${on}`] : []
         })
-        expect(failing).toEqual(KEPT[`${id} ${mode}`] ?? [])
+        expect(failing).toEqual([])
       })
     }
   }

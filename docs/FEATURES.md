@@ -642,9 +642,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   when they're signed in on this Mac), try the hotkey, allow paste back. Show welcome in ⌘K.
 - **Provider logos** (shipped, 12.8) beside each provider's name: pickers, Settings, ⌘K, the
   add-key form, the welcome screen and replies that name their model.
-- **Themes** (shipped, 12.7). pockagent's black and red by default, or Mangle's teal, in light
-  and dark (Settings → Appearance, "Theme: …" in ⌘K). eqipd, ChannelLoop and drawzilla themes,
-  from those apps' colours, as cards drawn in each theme (shipped, #368).
+- **Themes** (shipped, 12.7). pockagent's black and red by default, in light and dark (Settings
+  → Appearance, "Theme: …" in ⌘K). eqipd, ChannelLoop and drawzilla themes, from those apps'
+  colours, as cards drawn in each theme; Mangle's teal went, too like eqipd's (shipped, #368).
 - **Your own accent colour** (building). Any colour, or your Mac's accent colour, on top of a
   theme; the colours that depend on it are worked out so text on them still passes.
 - **Your own themes from a file** (Later). Every colour of a theme, light and dark, as a file you

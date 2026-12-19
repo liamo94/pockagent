@@ -1112,4 +1112,5 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **Themes from Liam's apps** (Liam: "can we make an eqipd, channelloop, drawzilla and other
   themes?"): eqipd, ChannelLoop and drawzilla themes, from those apps' own colours, in light and
   dark. Settings → Appearance shows each theme as a card drawn in its colours. Themes live in one
-  list, and a test checks every theme's text and controls against WCAG AA. #368
+  list, and a test checks every theme's text and controls against WCAG AA. Mangle's theme went,
+  too like eqipd's ("Mangle and eqipd seem too similar?"). #368

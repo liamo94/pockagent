@@ -10,15 +10,9 @@ export class SettingsStore {
   constructor(private path: string | null) {
     const raw: unknown = path ? readJson(path, {}) : {}
     this.saved = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {}
-    // Before 12.7 Mangle was the only theme, and older versions saved every default, so a saved
-    // "mangle" without `themePicked` wasn't a choice: drop it, so the new default reaches you.
+    // ⌃⌥N, ⌃⌥A and ⌃⌥S are defaults no longer (Liam), and older versions saved every default: drop
+    // them until you've set a shortcut yourself. After that, one of them is yours.
     let dropped = false
-    if (this.saved.theme === 'mangle' && this.saved.themePicked !== true) {
-      delete this.saved.theme
-      dropped = true
-    }
-    // Likewise ⌃⌥N, ⌃⌥A and ⌃⌥S, defaults no longer (Liam), until you've set a shortcut yourself:
-    // after that, one of them is yours.
     const shortcuts = this.saved.shortcutsPicked === true ? null : withoutRetiredShortcuts(this.saved.shortcuts)
     if (shortcuts) {
       this.saved.shortcuts = shortcuts
@@ -34,7 +28,6 @@ export class SettingsStore {
 
   update(patch: Partial<Settings>): Settings {
     this.saved = settingsToSave(this.saved, patch)
-    if (patch.theme) this.saved.themePicked = true
     if (patch.shortcuts) this.saved.shortcutsPicked = true
     this.current = parseSettings(this.saved)
     if (this.path) writeJson(this.path, this.saved)

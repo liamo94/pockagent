@@ -6,7 +6,6 @@
  */
 export const THEMES = [
   { id: 'pockagent', name: 'pockagent', colour: '#ef3d3f', about: 'Black and white with the red of the cap' },
-  { id: 'mangle', name: 'Mangle', colour: '#33c799', about: "Mangle's teal on neutral greys" },
   { id: 'eqipd', name: 'eqipd', colour: '#85dcb0', about: "eqipd's mint and teal, coral links" },
   { id: 'channelloop', name: 'ChannelLoop', colour: '#f6c73b', about: "ChannelLoop's yellow and neutral greys" },
   { id: 'drawzilla', name: 'drawzilla', colour: '#3b82f6', about: "drawzilla's blue, pink links" },

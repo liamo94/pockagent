@@ -4485,8 +4485,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   themselves now set the hand.
 
 - **Themes from Liam's apps** (18 December 2026, Liam: "can we make an eqipd, channelloop,
-  drawzilla and other themes?"). Three more themes beside pockagent and Mangle, each from that
-  app's own colours:
+  drawzilla and other themes?"). Three more themes beside pockagent, each from that app's own
+  colours:
   - **eqipd:** its teal buttons on a cool grey with navy text and coral links in light; its mint
     on true black with near-black cards in dark. The teal is a step darker than eqipd's #0f9d8c,
     so white text on it passes.
@@ -4503,8 +4503,10 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     sets `data-theme` itself), light or dark as the window is. The hint under Theme says what the
     chosen one is. Two names fit the old side-by-side choice; five didn't.
   - **A test checks every theme** against WCAG AA (`core/themes.test.ts`): text 4.5:1 on what it
-    sits on, edges, switches and focus 3:1, worked out from the CSS files. Mangle's teal switches
-    and focus ring are the only exceptions, kept since 12.27.
+    sits on, edges, switches and focus 3:1, worked out from the CSS files, with no exceptions.
+  - **Mangle's theme went** (Liam: "Mangle and eqipd seem too similar?"): both were teal on grey.
+    Nothing was released, so a saved "mangle" isn't moved; it falls back to pockagent. Mangle's
+    card in Settings → General stays.
 
 - **Toasts are small pills** (Liam's list, 17 December 2026, Liam's choices, both as recommended:
   a pill, and white). The toast was a card as wide as the small window and about 100 px tall for
@@ -4555,8 +4557,7 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     among them. Mangle's text colours were darkened to pass too; its teal fills keep their look.
     Code's comments and numbers didn't (comments 3.4:1 in light) until Review 2 darkened them.
   - **Mangle stays** as a second theme: Theme in Settings → Appearance and "Theme: …" in ⌘K, with
-    each theme's colour beside its name. Older versions saved every default, so a saved "mangle"
-    from before 12.7 is dropped once (`SettingsStore`); picking a theme saves `themePicked`.
+    each theme's colour beside its name. (It went in #368, too like eqipd's.)
   - **13px UI, 14px messages:** `text-sm` is 13px, as in Mac apps; replies, your own messages and
     the composer are `text-md` (14px), their size before. Inputs are 13px at every width, not
     shadcn's 16px below 768px.
