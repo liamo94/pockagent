@@ -233,8 +233,10 @@ function FolderChip() {
       aria-label={`${project ? '' : 'Folder: '}${where}${missing ? ', missing' : ''}`}
       title={missing ? `${path} is missing: moved or deleted. Click to link another.` : `${where}. Click to change.`}
       onClick={() => runCommand('link-folder')}
+      // It keeps its whole name and the chat's title gives way instead (Liam: "i dont like how the
+      // folder on the top bar is cut off"). Only a name past max-w-32 ends in an ellipsis.
       className={cn(
-        'ml-2 flex min-w-0 shrink items-center gap-1 rounded-full border border-foreground/20 px-2 py-0.5 text-2xs [app-region:no-drag]',
+        'ml-2 flex shrink-0 items-center gap-1 rounded-full border border-foreground/20 px-2 py-0.5 text-2xs [app-region:no-drag]',
         missing
           ? 'border-dashed border-destructive/60 text-destructive'
           : 'text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground',

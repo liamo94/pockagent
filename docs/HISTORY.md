@@ -1134,3 +1134,6 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   tooltip"): a chat on Default shows the mode it works in (Ask or Edits, from Settings → Tools and,
   left as Claude Code has it, Claude Code's own settings for the folder), and the tooltip and menu
   say each mode in plain words. #378
+- **The folder chip shows its whole name** (Liam: "i dont like how the folder on the top bar is
+  cut off"): the chat's title gives way instead, so the chip only ends in an ellipsis for a name
+  longer than it can ever fit. #PR
