@@ -131,7 +131,10 @@ function Title() {
       role="heading"
       aria-level={1}
       title={tooltip}
-      className="truncate font-medium"
+      // Out of the bar's drag area, which keeps the mouse for macOS: there it got no hover (so no
+      // tooltip) and no double-click. Since it stopped being a button (12.32) only this says so.
+      // useTitleDrag moves the window instead.
+      className="truncate font-medium [app-region:no-drag]"
       onDoubleClick={rename.start}
       {...drag}
     >
