@@ -1,0 +1,97 @@
+/*
+ * The "drawzilla" theme, from drawzilla's own colours (blackboard/apps/drawtool): its blue on the
+ * canvas's warm paper, the logo's pink for links, and its midnight navy in dark mode.
+ */
+
+[data-theme='drawzilla'] {
+  --radius: 0.625rem;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+
+  /* drawzilla's blue (#3b82f6), a step darker so white text on it passes (5.2:1). */
+  --brand: #2563eb;
+  --on-brand: #ffffff;
+  --brand-text: var(--brand);
+  --success: #18764a;
+  /* The logo's pink (#ec4999), darker so it reads on white. */
+  --link: #c0216f;
+
+  /* The canvas's paper (#f5f5f0). */
+  --background: rgb(245 245 240 / 0.92);
+  --foreground: #16161d;
+  --card: #ffffff;
+  --card-foreground: #16161d;
+  --popover: #ffffff;
+  --popover-foreground: #16161d;
+  --primary: var(--brand);
+  --primary-foreground: var(--on-brand);
+  --secondary: #eeeee9;
+  --secondary-foreground: #16161d;
+  --muted: #eeeee9;
+  --muted-foreground: #5d5d66;
+  --pressed: #e2e2dc;
+  --accent: #e3ebfc;
+  --accent-foreground: #142a5c;
+  --destructive: #c93838;
+  --border: rgb(0 0 0 / 0.09);
+  --input: rgb(0 0 0 / 0.45);
+  --ring: var(--brand);
+  --switch-off: #898990;
+  --switch-on: var(--brand);
+  --switch-thumb-on: #ffffff;
+
+  --user-bubble: #e6eefc;
+  --sidebar: rgb(0 0 0 / 0.03);
+  --code-bg: #f4f4ef;
+
+  --code-keyword: #a1268d;
+  --code-string: #1a7f4b;
+  --code-number: #a35300;
+  --code-comment: #696970;
+  --code-function: #2a62c9;
+  --code-type: #8a5a00;
+  --code-attr: #b23d2c;
+}
+
+/* drawzilla's dark canvas (#06060e) and midnight menus (#15152a). */
+[data-theme='drawzilla'].dark {
+  --brand: #3b82f6;
+  --brand-text: #93c5fd;
+  --success: #5fd08f;
+  --link: #f472b6;
+  --background: rgb(6 6 14 / 0.94);
+  --foreground: #ececf4;
+  --card: #0f0f1c;
+  --card-foreground: #ececf4;
+  --popover: #15152a;
+  --popover-foreground: #ececf4;
+  /* Light blue buttons with navy text, since white on drawzilla's blue is too faint for words. */
+  --primary: #93c5fd;
+  --primary-foreground: #0a1330;
+  --secondary: #1b1b30;
+  --secondary-foreground: #ececf4;
+  --muted: #1b1b30;
+  --muted-foreground: #9e9eb8;
+  --pressed: #26263f;
+  --accent: #1c2346;
+  --accent-foreground: #dbe7ff;
+  --destructive: #f87171;
+  --border: rgb(255 255 255 / 0.09);
+  --input: rgb(255 255 255 / 0.4);
+  --ring: #93c5fd;
+  --switch-off: #6d6d85;
+  --switch-on: var(--brand);
+  --switch-thumb-on: #ffffff;
+
+  --user-bubble: #1a2144;
+  --sidebar: rgb(255 255 255 / 0.025);
+  --code-bg: #0a0a14;
+
+  --code-keyword: #e48ad6;
+  --code-string: #7fd9a8;
+  --code-number: #f2b36b;
+  --code-comment: #8a8aa2;
+  --code-function: #93c5fd;
+  --code-type: #e8c27a;
+  --code-attr: #f472b6;
+}

@@ -1,7 +1,9 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import './themes/pockagent.css';
-@import './themes/mangle.css';
+@import './themes/eqipd.css';
+@import './themes/channelloop.css';
+@import './themes/drawzilla.css';
 
 @custom-variant dark (&:is(.dark *));
 /* Settings → Appearance → Density: Compact (12.18), as compact:py-1 and so on. */

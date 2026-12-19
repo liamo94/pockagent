@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState } from 'react'
 import { Toaster } from '@/components/ui/sonner'
 import { EscStopsReading, ReadingPill } from '@/components/ReadingAloud'
 import { TitleTips } from '@/components/TitleTips'
@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import { addMessageFont } from '@/lib/fonts'
 import { TEXT_SIZE_TOASTER } from '@/lib/commands'
 import { useWindowMotion } from '@/lib/window-motion'
+import { useDarkMode } from '@/lib/dark-mode'
 import { AttachmentTextDialog } from './components/AttachmentTextDialog'
 import { NameSpeakersDialog } from './components/NameSpeakersDialog'
 import { ImportDialog } from './components/ImportDialog'
@@ -36,19 +37,6 @@ import { RecoveryCodeDialog } from './components/RecoveryCode'
 import { PinDialog } from './components/Pins'
 import { SystemPromptDialog } from './components/SystemPromptDialog'
 import { Welcome } from './components/Welcome'
-
-const darkQuery = window.matchMedia('(prefers-color-scheme: dark)')
-
-/** Follows the OS, or the appearance picked in Settings (main sets nativeTheme to match). */
-function useDarkMode(): boolean {
-  return useSyncExternalStore(
-    (onChange) => {
-      darkQuery.addEventListener('change', onChange)
-      return () => darkQuery.removeEventListener('change', onChange)
-    },
-    () => darkQuery.matches,
-  )
-}
 
 /** The composer's height with nothing above it, in either window (about 84 px). */
 const USUAL_COMPOSER = '5.25rem'

@@ -8,6 +8,7 @@ import { TOOL_GROUP_IDS } from './model-tools'
 import { OPENAI_VOICES } from './speech'
 import { TRANSCRIBER_IDS } from './dictation'
 import { typesText } from './shortcuts'
+import { THEME_IDS } from './themes'
 import type { ProviderId } from './types'
 
 /**
@@ -172,8 +173,8 @@ export const settingsSchema = z
     appearance: z.enum(['system', 'light', 'dark']).default('system').catch('system'),
     /** The language "Translate" turns selected text into (shared/selection-actions.ts). */
     translateTo: z.string().trim().min(1).default('English').catch('English'),
-    /** The colours (12.7): pockagent's black and red, or Mangle's teal. */
-    theme: z.enum(['pockagent', 'mangle']).default('pockagent').catch('pockagent'),
+    /** The colours (12.7): one of shared/themes.ts. */
+    theme: z.enum(THEME_IDS).default('pockagent').catch('pockagent'),
     /**
      * Where the window opens from a hotkey (12.17): at the cursor, where you left it, centred on
      * the screen you're on, or under the menu bar icon. Clicking the icon always opens under it.

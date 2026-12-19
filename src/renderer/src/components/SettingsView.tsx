@@ -48,6 +48,7 @@ import {
 import { settingEntry } from '@shared/setting-entries'
 import { SETTINGS_PAGES, type SettingsPageId } from '@shared/settings-pages'
 import { THINKING_LEVELS, thinkingName } from '@shared/reasoning'
+import { THEMES } from '@shared/themes'
 import { chatNumberPrefix, chatNumberShortcuts, shortcutClash } from '@shared/shortcuts'
 import type {
   Appearance,
@@ -58,7 +59,6 @@ import type {
   ReasoningLevel,
   Settings,
   TranscriptionLanguages,
-  Theme,
   WindowOpens,
   ClickAwayChoice,
   UsageEntry,
@@ -121,6 +121,7 @@ import { MenuButton } from './MenuButton'
 import { ReaderSettings } from './ReaderSettings'
 import { Segmented } from './Segmented'
 import { ConfirmButton, ConnectedBadge, Row, Section } from './SettingsParts'
+import { ThemePicker } from './ThemePicker'
 import { ShortcutRecorder } from './ShortcutRecorder'
 import { SpendingLimitRow } from './SpendingLimitRow'
 import { ProviderLogo } from './ProviderLogo'
@@ -889,16 +890,8 @@ export function SettingsView() {
             onChange={(appearance) => update({ appearance })}
           />
         </Row>
-        <Row label="Theme" hint="pockagent's black and red, or Mangle's teal">
-          <Segmented<Theme>
-            label="Theme"
-            options={[
-              { value: 'pockagent', label: 'pockagent' },
-              { value: 'mangle', label: 'Mangle' },
-            ]}
-            value={settings.theme}
-            onChange={(theme) => update({ theme })}
-          />
+        <Row label="Theme" hint={THEMES.find((t) => t.id === settings.theme)?.about} below>
+          <ThemePicker value={settings.theme} onChange={(theme) => update({ theme })} />
         </Row>
         <Row label="Text size" hint="⌘+ and ⌘− anywhere in the window, ⌘0 back to 100%">
           <TextSizeStepper value={settings.textSize} onChange={(textSize) => update({ textSize })} />
