@@ -200,7 +200,6 @@ function ChatRow({
   return (
     <div
       ref={row}
-      id={rowId}
       title={busy ? statusLabel(status) : undefined}
       draggable={!!drag && !renaming}
       onDragStart={(e) => {
@@ -690,10 +689,11 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
       className={cn('flex flex-col', inDialog ? 'min-h-0 flex-1' : 'w-64 shrink-0 border-r bg-sidebar')}
     >
       <HighlightedRow.Provider value={highlighted}>
-        {/* VoiceOver hears the chat ↑ and ↓ reach, as it would a ⌘K row. */}
-        {inDialog && moved !== null && highlightedTitle && (
+        {/* VoiceOver hears the chat ↑ and ↓ reach, as it would a ⌘K row. The region is there from the
+            start: one that appears with its text is often not read. */}
+        {inDialog && (
           <div aria-live="polite" className="sr-only">
-            {highlightedTitle}
+            {moved !== null && highlightedTitle}
           </div>
         )}
         {/* In line with the header beside it, and like it drags the window. */}
