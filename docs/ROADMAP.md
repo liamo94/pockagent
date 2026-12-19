@@ -143,6 +143,66 @@ Liam asked for a review of compaction; its fixes are #348. One gap stays.
   early step could shrink to its first lines and a note that it was cut, once later steps have
   read it.
 
+## Missing features (19 December 2026)
+
+Liam asked what pockagent is missing, after a look through this file, FEATURES.md and DECISIONS.md
+for what's built or planned already. Each is its own PR, in an order Liam chooses. Computer use
+(the model clicking around the Mac) was left out: it sits badly with how carefully everything else
+asks first, so it waits for a reason.
+
+- **Make images.** pockagent reads pictures but can't make or edit one, the biggest gap beside
+  ChatGPT's and Gemini's apps. OpenAI's, Gemini's and xAI's image models all go through the AI
+  SDK's `generateImage`: the reply holds the picture with Save, Copy and Edit this, which sends it
+  back with what to change. The usage log prices it by picture, not by token. Concept page: models
+  and providers.
+- **Deep research.** A mode, run as a background task (9.14), that plans the questions, searches
+  and reads many sources at once (the provider's search and `fetch_page`, a few workers on a
+  cheaper model, each in its own context) and writes a report that cites each source, with a
+  notification when it's done. Concept page: agent loop.
+- **Sampling controls and token probabilities.** Nothing sets temperature, top-p or a seed. Add
+  them to the inspector's replay, so Compare shows one request at 0 and at 1. Where the provider
+  returns log probabilities (OpenAI, many OpenRouter models, Ollama), colour each word by how sure
+  the model was and show the words it nearly picked on hover. Reasoning models ignore
+  temperature: say so where it's greyed out. Concept page: how a model works.
+- **A token view.** Every count is an estimate (about four characters a token). Show in the
+  inspector how a message splits into tokens where the tokenizer is public (OpenAI's, open
+  models'), and the provider's own count where only a counting endpoint is (Anthropic, Gemini),
+  so you can see why code, other languages and emoji cost more. Concept page: tokens and cost.
+- **Batch pricing for what can wait.** Anthropic's, OpenAI's and Gemini's batch APIs answer within
+  a day for about half the price. Offer No rush on a background task and a scheduled prompt: sent
+  as a batch, checked now and then, and the notification comes when it's back. A reply with
+  tools needs a request per step, so either each step goes as its own batch or No rush is for
+  replies without tools. Concept page: tokens and cost.
+- **Ask from the Services and Share menus.** "Ask pockagent" in any app's Services menu
+  (right-click on selected text), which needs no Accessibility access, unlike ⌃⌥A; and Share →
+  pockagent from Finder, Safari or Photos, attaching what's shared. Services are declared in the
+  app's Info.plist (`NSServices`) with a small native handler; the Share extension needs release
+  signing, as the App Intents do.
+- **Photos and scans from your iPhone.** Take photo and Scan documents in the attach menu, through
+  Continuity Camera, landing in the composer as a picture or as a PDF that 8.9 reads. Electron's
+  menus can't offer it, so it needs native code.
+- **Search your Mac as a tool.** A `search_files` tool through Spotlight (`mdfind`) that returns
+  names, paths and dates, and reads a file only on your yes, as `fetch_page` asks per site.
+  Read-only Notes and Mail tools follow, off until you turn them on in Settings → Tools, like
+  Calendar and Reminders (9.10). Concept page: tools.
+- **Record a meeting.** The Mac's own sound (ScreenCaptureKit, in the helper) with your mic,
+  transcribed as it goes, then a chat about it; "Who said what" and Name speakers (8.14) label it.
+  It needs the Screen Recording permission, so ask Liam first. Concept page: transcription.
+- **A chat in its own window.** Pop a chat out, so two sit side by side. There's one window today,
+  and the store, the hotkey and clicking away all assume it: decide first which window the hotkey
+  and ⌘K act on.
+- **pockagent as an MCP server.** pockagent uses MCP servers but isn't one. Serve search over your
+  chats, memory and vault, read-only and off until you turn it on (through the command-line tool's
+  socket, 10.8, which already reaches the running app), so Claude Code can ask "what did I decide
+  about X last week?". Concept page: MCP, from the server's side.
+- **Canvas.** A pane beside the chat holding one document or file, which the model changes with
+  small edits (find and replace) rather than writing it all out again each reply, every version
+  kept with a diff between them. Concept page: tools (edit formats).
+- **Tests for saved prompts and personas.** A few example inputs kept with a saved prompt or
+  persona, run on the models you pick, each answer graded by a model against what you said a good
+  one has, so a change to the prompt or a new model can be checked before you rely on it. Concept
+  page: prompts (evals).
+
 ## Ongoing: accessibility
 
 Check these with every phase, not at the end.
