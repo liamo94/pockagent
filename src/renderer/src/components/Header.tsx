@@ -224,7 +224,8 @@ function FolderChip() {
       <button
         type="button"
         aria-label="Link a folder"
-        title="Link a folder this chat is about: the model gets its name and the names of its files"
+        // Said the way Claude Code users know it (Liam): it's the chat's project folder.
+        title={'Work in a folder, like a Claude Code project:\nthe model knows its files, and @ finds them'}
         onClick={() => runCommand('link-folder')}
         className="ml-2 flex shrink-0 items-center gap-1 rounded-full border border-foreground/20 px-2 py-0.5 text-2xs text-muted-foreground [app-region:no-drag] hover:bg-muted active:bg-pressed hover:text-foreground"
       >

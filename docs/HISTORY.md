@@ -1141,3 +1141,7 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   had been in the bar's drag area since it stopped being a button (12.32), so it got no hover and
   no double-click; it's out of it again, so the tooltip shows and double-click renames. Tooltips keep their line
   breaks now, and the chat's total is four short lines rather than a paragraph. #379
+- **Tidier tooltips** (Liam: "can we fix the look and feel of the tooltips?"): each is as wide as
+  its words, where balanced lines left a gap on the right; shortcuts show as keys, without their
+  brackets; a little tighter, with rounder corners and a gap from what they describe. The Folder
+  chip's tooltip says it's like a Claude Code project. #381
