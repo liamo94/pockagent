@@ -79,9 +79,14 @@ export function SettingChoicePage({ query, close }: PageProps) {
   const entry = label ? settingEntry(label) : undefined
   if (entry?.kind !== 'choice' || !settings) return null
   const current = String(settings[entry.key])
+  // Theme's choices are the built-in ones and yours, which only settings know.
+  const choices =
+    entry.key === 'theme'
+      ? [...entry.options, ...settings.customThemes.map((t) => ({ value: t.id, name: t.name }))]
+      : entry.options
   return (
     <CommandGroup heading={entry.label}>
-      {fuzzySort(entry.options, query, (o) => o.name).map((option) => (
+      {fuzzySort(choices, query, (o) => o.name).map((option) => (
         <CommandItem
           key={option.value}
           value={`setting-choice:${option.value}`}

@@ -67,12 +67,14 @@ export function themeColour(look: Look, macAccent: string | null): string {
   return look.accent === 'theme' ? own : look.accent
 }
 
-/** "My theme", or "My theme 2" when that's taken. */
-export function newThemeName(customs: readonly CustomTheme[]): string {
+/** `name`, or "name 2" when that's taken, kept to 40 characters. */
+export function freeThemeName(customs: readonly CustomTheme[], name = 'My theme'): string {
   const names = new Set(customs.map((t) => t.name))
-  let n = 1
-  while (names.has(n === 1 ? 'My theme' : `My theme ${n}`)) n++
-  return n === 1 ? 'My theme' : `My theme ${n}`
+  for (let n = 1; ; n++) {
+    const suffix = n === 1 ? '' : ` ${n}`
+    const candidate = name.slice(0, 40 - suffix.length).trimEnd() + suffix
+    if (!names.has(candidate)) return candidate
+  }
 }
 
 /**
@@ -126,8 +128,9 @@ export function lookVariables(
   const tint = look.tint === 'none' ? null : parseColour(look.tint)
   if (tint) Object.assign(vars, tintVariables(tint, read, dark))
   const value = (name: string): string => vars[`--${name}`] ?? read(`--${name}`)
-  const colour =
-    look.accent === 'mac' ? macAccent : look.accent !== 'theme' ? look.accent : tint ? value('brand') : null
+  // The base's own colour when there's no other: on a tint, its text was darkened for the untinted card.
+  const own = tint ? value('brand') : null
+  const colour = look.accent === 'mac' ? (macAccent ?? own) : look.accent !== 'theme' ? look.accent : own
   if (colour) {
     const fills = THEMES.find((t) => t.id === look.base)!.fills
     const surfaces = {

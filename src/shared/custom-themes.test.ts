@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lookOf, newThemeName, themeColour, themeName, type CustomTheme } from './custom-themes'
+import { freeThemeName, lookOf, lookVariables, themeColour, themeName, type CustomTheme } from './custom-themes'
 import { parseSettings } from './settings'
 
 const mine: CustomTheme = {
@@ -46,13 +46,29 @@ describe('your own themes', () => {
   })
 
   it('start as “My theme”, numbered once that’s taken', () => {
-    expect(newThemeName([])).toBe('My theme')
-    expect(newThemeName([{ ...mine, name: 'My theme' }])).toBe('My theme 2')
+    expect(freeThemeName([])).toBe('My theme')
+    expect(freeThemeName([{ ...mine, name: 'My theme' }])).toBe('My theme 2')
     expect(
-      newThemeName([
+      freeThemeName([
         { ...mine, name: 'My theme' },
         { ...mine, name: 'My theme 2' },
       ]),
     ).toBe('My theme 3')
+    const long = 'x'.repeat(40)
+    expect(freeThemeName([{ ...mine, name: long }], long)).toBe(`${'x'.repeat(38)} 2`)
+    expect(freeThemeName([], 'Work copy')).toBe('Work copy')
+  })
+
+  it('on a tint, work out the theme’s own colour again until the Mac’s accent arrives', () => {
+    const read = (name: string): string =>
+      ({
+        '--card': '#ffffff',
+        '--background': 'rgb(237 242 241 / 0.92)',
+        '--foreground': '#1f2833',
+        '--brand': '#0b8576',
+      })[name] ?? ''
+    const look = { base: 'eqipd' as const, accent: 'mac' as const, tint: '#f0a040', link: 'theme' }
+    expect(lookVariables(look, read, false, null)['--brand']).toBe('#0b8576')
+    expect(lookVariables({ ...look, tint: 'none' }, read, false, null)).toEqual({})
   })
 })

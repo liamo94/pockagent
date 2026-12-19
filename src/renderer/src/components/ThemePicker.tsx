@@ -15,13 +15,14 @@ import {
   TINTS,
   lookOf,
   lookVariables,
-  newThemeName,
+  freeThemeName,
   themeColour,
   type CustomTheme,
   type Look,
 } from '@shared/custom-themes'
 import type { Settings } from '@shared/settings'
 import { THEMES, type ThemeId } from '@shared/themes'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu'
 import {
@@ -61,7 +62,7 @@ export function ThemeRows({ settings, update }: { settings: Settings; update: Up
 
   const add = (): void => {
     const look = lookOf(settings.theme, settings.accent, customs)
-    const theme = { ...look, id: newId(), name: newThemeName(customs) }
+    const theme = { ...look, id: newId(), name: freeThemeName(customs) }
     setEditing({ theme, adding: true })
   }
   const save = (theme: CustomTheme): void => {
@@ -73,16 +74,19 @@ export function ThemeRows({ settings, update }: { settings: Settings; update: Up
     setEditing(null)
   }
   const duplicate = (theme: CustomTheme): void => {
-    const copy = { ...theme, id: newId(), name: `${theme.name} copy`.slice(0, 40) }
+    const copy = { ...theme, id: newId(), name: freeThemeName(customs, `${theme.name} copy`) }
     update({ customThemes: [...customs, copy], theme: copy.id })
   }
-  // Yours goes; if it was the chosen one, the theme it started from takes its place.
+  // Yours goes, with Undo to bring it back; if it was the chosen one, the theme it started from
+  // takes its place.
   const remove = (theme: CustomTheme): void => {
+    const before = { customThemes: customs, theme: settings.theme }
     update({
       customThemes: customs.filter((t) => t.id !== theme.id),
       ...(settings.theme === theme.id && { theme: theme.base }),
     })
     setEditing(null)
+    toast(`Deleted ${theme.name}`, { action: { label: 'Undo', onClick: () => update(before) } })
   }
 
   return (
@@ -246,7 +250,10 @@ function ThemeCard({
     <>
       <span
         aria-hidden
-        className={cn('flex flex-col justify-end gap-1 bg-background p-1.5 [&>span]:shrink-0', large ? 'h-[4.5rem] gap-1.5 p-2.5' : 'h-12')}
+        className={cn(
+          'flex flex-col justify-end gap-1 bg-background p-1.5 [&>span]:shrink-0',
+          large ? 'h-[4.5rem] gap-1.5 p-2.5' : 'h-12',
+        )}
       >
         <span className={cn('ml-auto w-2/5 rounded-full bg-user-bubble', large ? 'h-3.5' : 'h-2.5')} />
         <span className="flex gap-1">
@@ -293,14 +300,16 @@ function ThemeCard({
 /** A theme of yours laid over its base on one element, as App lays the chosen one over the page. */
 function useLook(ref: RefObject<HTMLElement | null>, look: Look | null, dark: boolean): void {
   const macAccent = useStore((s) => s.macAccent)
+  // Its fields, not the object: settings make a new one on every change.
+  const { base, accent, tint, link } = look ?? {}
   useLayoutEffect(() => {
     const el = ref.current
-    if (!el || !look) return
+    if (!el || !base || !accent || !tint || !link) return
     for (const name of LOOK_VARIABLES) el.style.removeProperty(name)
     const style = getComputedStyle(el)
-    const vars = lookVariables(look, (name) => style.getPropertyValue(name), dark, macAccent)
+    const vars = lookVariables({ base, accent, tint, link }, (name) => style.getPropertyValue(name), dark, macAccent)
     for (const [name, value] of Object.entries(vars)) el.style.setProperty(name, value)
-  }, [ref, look, dark, macAccent])
+  }, [ref, base, accent, tint, link, dark, macAccent])
 }
 
 /**
@@ -470,7 +479,9 @@ function ColourChoice({
   value: string
   onChange: (value: string) => void
 }) {
-  const custom = options.some((o) => o.value === value) ? null : value
+  // Custom stays chosen while you pick, even through a colour that's one of the options.
+  const [picking, setPicking] = useState(false)
+  const custom = picking || !options.some((o) => o.value === value) ? value : null
   return (
     <div className="flex items-center gap-2">
       <Segmented<string>
@@ -480,7 +491,10 @@ function ColourChoice({
           { value: 'custom', label: 'Custom', icon: dot(custom ?? fallback) },
         ]}
         value={custom ? 'custom' : value}
-        onChange={(next) => onChange(next === 'custom' ? fallback : next)}
+        onChange={(next) => {
+          setPicking(next === 'custom')
+          onChange(next === 'custom' ? fallback : next)
+        }}
       />
       {custom && (
         <input
@@ -508,7 +522,7 @@ const ACCENT_HINTS = {
  */
 function AccentRow({ theme, value, onChange }: { theme: string; value: Accent; onChange: (accent: Accent) => void }) {
   const macAccent = useStore((s) => s.macAccent)
-  const themeColour = (THEMES.find((t) => t.id === theme) ?? THEMES[0]).colour
+  const own = (THEMES.find((t) => t.id === theme) ?? THEMES[0]).colour
   const [picking, setPicking] = useState<Accent | null>(null)
   const saving = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(saving.current), [])
@@ -531,10 +545,10 @@ function AccentRow({ theme, value, onChange }: { theme: string; value: Accent; o
       <ColourChoice
         label="Accent colour"
         options={[
-          { value: 'theme', label: 'Theme', colour: themeColour },
+          { value: 'theme', label: 'Theme', colour: own },
           { value: 'mac', label: 'Mac', colour: macAccent },
         ]}
-        fallback={themeColour}
+        fallback={own}
         value={shown}
         onChange={change}
       />

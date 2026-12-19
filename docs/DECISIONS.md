@@ -4537,7 +4537,10 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     pairs as the built-in themes. Setting every colour yourself stays theme files (Later).
   - **A theme of yours has its own accent,** so the Accent colour row gives way to "Your theme"
     with Edit… and Delete while one is chosen. Right-click its card for Edit…, Duplicate and
-    Delete. Deleting the chosen one goes back to the theme it started from.
+    Delete. Deleting the chosen one goes back to the theme it started from, and a toast offers
+    Undo, so no Delete needs asking first. Settings search's Theme choices list yours too.
+  - **The lock screen** draws a theme of yours as the theme it starts from: its own colours are
+    in settings, which it shows before.
   - **Starts from is a menu,** since four names side by side don't fit the small window. The
     editor starts from what you have now: the chosen theme, with your accent colour.
   - **In ⌘K** too: "Theme: …" names yours, and its page lists them after the built-in ones, each

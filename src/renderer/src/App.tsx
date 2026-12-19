@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Toaster } from '@/components/ui/sonner'
 import { EscStopsReading, ReadingPill } from '@/components/ReadingAloud'
 import { TitleTips } from '@/components/TitleTips'
@@ -154,26 +154,28 @@ export function App() {
   const quick = useStore((s) => s.quick)
   const welcome = useStore((s) => s.welcome)
   const dark = useDarkMode()
-  const look = useMemo(() => lookOf(theme, accent, customThemes ?? []), [theme, accent, customThemes])
+  // Its fields, not the object: settings make a new one on every change.
+  const { base, accent: lookAccent, tint, link } = lookOf(theme, accent, customThemes ?? [])
   const motion = useWindowMotion()
   useShortcuts()
 
   useEffect(() => {
-    document.documentElement.dataset.theme = look.base
+    document.documentElement.dataset.theme = base
     document.documentElement.classList.toggle('dark', dark)
-  }, [look.base, dark])
+  }, [base, dark])
   // An accent colour, or your own theme's tint and links (shared/custom-themes.ts), over the theme.
   useEffect(() => {
     const root = document.documentElement
     for (const name of LOOK_VARIABLES) root.style.removeProperty(name)
     const style = getComputedStyle(root)
+    const look = { base, accent: lookAccent, tint, link }
     const vars = lookVariables(look, (name) => style.getPropertyValue(name), dark, macAccent)
     for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value)
     // For Mermaid, which redraws its diagrams when this changes.
     const key = Object.values(vars).join(' ')
     if (key) root.dataset.accent = key
     else delete root.dataset.accent
-  }, [look, macAccent, dark])
+  }, [base, lookAccent, tint, link, macAccent, dark])
   // Settings → Appearance (12.18): styles.css scales the type, sets messages' font and tightens rows.
   useEffect(() => {
     const root = document.documentElement
