@@ -35,9 +35,13 @@ export const windowApi = ({ chatWindow, clipboard, emit }: AppContext): ApiGroup
   openLink: async (url) => {
     if (typeof url !== 'string') return
     const kind = linkKind(url)
-    // Opening a file could run it, so it's only shown.
+    // Opening a file could run it, so it's only shown. The window stays for that, so you can drag
+    // the file in; for anything else it goes, so the page isn't under it.
     if (kind === 'file') shell.showItemInFolder(fileURLToPath(url))
-    else if (kind !== 'blocked') await shell.openExternal(url)
+    else if (kind !== 'blocked') {
+      chatWindow.hideForLink()
+      await shell.openExternal(url)
+    }
   },
   linkApp: async (url) => (typeof url === 'string' ? app.getApplicationNameForProtocol(url) : ''),
   resize: (size) => chatWindow.resizeTo(size),
