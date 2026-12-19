@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Toaster } from '@/components/ui/sonner'
 import { EscStopsReading, ReadingPill } from '@/components/ReadingAloud'
 import { TitleTips } from '@/components/TitleTips'
@@ -11,8 +11,7 @@ import { addMessageFont } from '@/lib/fonts'
 import { TEXT_SIZE_TOASTER } from '@/lib/commands'
 import { useWindowMotion } from '@/lib/window-motion'
 import { useDarkMode } from '@/lib/dark-mode'
-import { ACCENT_VARIABLES, accentVariables } from '@shared/accent'
-import { THEMES } from '@shared/themes'
+import { LOOK_VARIABLES, lookOf, lookVariables } from '@shared/custom-themes'
 import { AttachmentTextDialog } from './components/AttachmentTextDialog'
 import { NameSpeakersDialog } from './components/NameSpeakersDialog'
 import { ImportDialog } from './components/ImportDialog'
@@ -146,6 +145,7 @@ export function App() {
   const sidebarHidden = useStore((s) => s.sidebarHidden)
   const theme = useStore((s) => s.settings?.theme ?? 'pockagent')
   const accent = useStore((s) => s.settings?.accent ?? 'theme')
+  const customThemes = useStore((s) => s.settings?.customThemes)
   const macAccent = useStore((s) => s.macAccent)
   const textSize = useStore((s) => s.settings?.textSize ?? 100)
   const messageFont = useStore((s) => s.settings?.messageFont ?? 'system')
@@ -154,32 +154,26 @@ export function App() {
   const quick = useStore((s) => s.quick)
   const welcome = useStore((s) => s.welcome)
   const dark = useDarkMode()
+  const look = useMemo(() => lookOf(theme, accent, customThemes ?? []), [theme, accent, customThemes])
   const motion = useWindowMotion()
   useShortcuts()
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme
+    document.documentElement.dataset.theme = look.base
     document.documentElement.classList.toggle('dark', dark)
-  }, [theme, dark])
-  // An accent colour (shared/accent.ts) on top of the theme, worked out against its surfaces.
+  }, [look.base, dark])
+  // An accent colour, or your own theme's tint and links (shared/custom-themes.ts), over the theme.
   useEffect(() => {
     const root = document.documentElement
-    for (const name of ACCENT_VARIABLES) root.style.removeProperty(name)
-    const colour = accent === 'theme' ? null : accent === 'mac' ? macAccent : accent
+    for (const name of LOOK_VARIABLES) root.style.removeProperty(name)
     const style = getComputedStyle(root)
-    const vars =
-      colour &&
-      accentVariables(colour, {
-        card: style.getPropertyValue('--card'),
-        background: style.getPropertyValue('--background'),
-        foreground: style.getPropertyValue('--foreground'),
-        dark,
-        fills: THEMES.find((t) => t.id === theme)?.fills ?? false,
-      })
-    for (const [name, value] of Object.entries(vars ?? {})) root.style.setProperty(name, value)
-    if (vars) root.dataset.accent = colour
+    const vars = lookVariables(look, (name) => style.getPropertyValue(name), dark, macAccent)
+    for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value)
+    // For Mermaid, which redraws its diagrams when this changes.
+    const key = Object.values(vars).join(' ')
+    if (key) root.dataset.accent = key
     else delete root.dataset.accent
-  }, [accent, macAccent, theme, dark])
+  }, [look, macAccent, dark])
   // Settings → Appearance (12.18): styles.css scales the type, sets messages' font and tightens rows.
   useEffect(() => {
     const root = document.documentElement

@@ -20,8 +20,24 @@ const c = (text: string): Rgba => parseColour(text)!
 
 /** A spread of colours: greys, the Mac's accents, and the brightest and darkest of each hue. */
 const COLOURS = [
-  '#000000', '#ffffff', '#808080', '#007aff', '#a550a7', '#f74f9e', '#ff5257', '#f7821b', '#ffc600',
-  '#62ba46', '#8c8c8c', '#ffff00', '#00ffff', '#00ff00', '#0000ff', '#ff00ff', '#330000', '#f6c73b',
+  '#000000',
+  '#ffffff',
+  '#808080',
+  '#007aff',
+  '#a550a7',
+  '#f74f9e',
+  '#ff5257',
+  '#f7821b',
+  '#ffc600',
+  '#62ba46',
+  '#8c8c8c',
+  '#ffff00',
+  '#00ffff',
+  '#00ff00',
+  '#0000ff',
+  '#ff00ff',
+  '#330000',
+  '#f6c73b',
 ]
 
 describe('accentVariables', () => {

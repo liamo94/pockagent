@@ -2,13 +2,14 @@ import { useEffect } from 'react'
 import { BookTextIcon, BracesIcon, CheckIcon, GlobeIcon, PencilIcon, PinIcon, XIcon } from 'lucide-react'
 import { DENSITY_NAMES, MESSAGE_FONT_NAMES, type Density, type MessageFont } from '@shared/appearance'
 import { APPEARANCE_NAMES, WINDOW_OPENS_NAMES } from '@shared/commands'
-import { THEME_NAMES } from '@shared/themes'
+import { themeColour } from '@shared/custom-themes'
+import { THEMES } from '@shared/themes'
 import { oneLine } from '@shared/format'
 import { pickKey } from '@shared/frecency'
 import { fuzzyScore, fuzzySort } from '@shared/fuzzy'
 import { siteOf, typedUrl } from '@shared/pages'
 import { sameShape, shapeChoices, shapeFieldNames } from '@shared/structured'
-import type { Appearance, ReplyFormat, SavedPrompt, Theme, WindowOpens } from '@shared/types'
+import type { Appearance, ReplyFormat, SavedPrompt, WindowOpens } from '@shared/types'
 import { WINDOW_PLACE_NAMES, type WindowPlace } from '@shared/window-move'
 import { PRESET_NAMES, WINDOW_PRESETS, WINDOW_SHARES, windowSizeName, type WindowSize } from '@shared/window-size'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
@@ -16,7 +17,7 @@ import { api, reportErrors } from '@/lib/api'
 import { addLink } from '@/lib/attach'
 import { addMessageFont } from '@/lib/fonts'
 import { useCurrentChat, useStore } from '@/lib/store'
-import { APPEARANCE_ICONS, THEME_ICONS } from './icons'
+import { APPEARANCE_ICONS, themeDot } from './icons'
 import type { PageProps } from './pages'
 import { usePickRank } from './picks'
 
@@ -164,22 +165,28 @@ export function AppearancePage({ query, close }: PageProps) {
   )
 }
 
-/** The theme's colours (12.7), next to Appearance's light and dark. */
+/** The theme's colours (12.7), next to Appearance's light and dark, then your own themes. */
 export function ThemePage({ query, close }: PageProps) {
   const current = useStore((s) => s.settings?.theme ?? 'pockagent')
-  const themes = fuzzySort(Object.entries(THEME_NAMES) as [Theme, string][], query, ([, name]) => name)
+  const customs = useStore((s) => s.settings?.customThemes)
+  const macAccent = useStore((s) => s.macAccent)
+  const all = [
+    ...THEMES.map((t) => ({ id: t.id as string, name: t.name, colour: t.colour })),
+    ...(customs ?? []).map((t) => ({ id: t.id, name: t.name, colour: themeColour(t, macAccent) })),
+  ]
+  const themes = fuzzySort(all, query, (t) => t.name)
   if (themes.length === 0) return null
   return (
     <CommandGroup heading="Theme">
-      {themes.map(([theme, name]) => (
+      {themes.map((t) => (
         <CommandItem
-          key={theme}
-          value={`theme:${theme}`}
-          onSelect={() => close(() => void api.settings.update({ theme }))}
+          key={t.id}
+          value={`theme:${t.id}`}
+          onSelect={() => close(() => void api.settings.update({ theme: t.id }))}
         >
-          {THEME_ICONS[theme]}
-          <span className="flex-1">{name}</span>
-          {theme === current && <CheckIcon className="text-foreground" />}
+          {themeDot(t.colour)}
+          <span className="flex-1">{t.name}</span>
+          {t.id === current && <CheckIcon className="text-foreground" />}
         </CommandItem>
       ))}
     </CommandGroup>

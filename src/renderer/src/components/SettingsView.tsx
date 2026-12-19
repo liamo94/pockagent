@@ -48,7 +48,6 @@ import {
 import { settingEntry } from '@shared/setting-entries'
 import { SETTINGS_PAGES, type SettingsPageId } from '@shared/settings-pages'
 import { THINKING_LEVELS, thinkingName } from '@shared/reasoning'
-import { THEMES } from '@shared/themes'
 import { chatNumberPrefix, chatNumberShortcuts, shortcutClash } from '@shared/shortcuts'
 import type {
   Appearance,
@@ -121,7 +120,7 @@ import { MenuButton } from './MenuButton'
 import { ReaderSettings } from './ReaderSettings'
 import { Segmented } from './Segmented'
 import { ConfirmButton, ConnectedBadge, Row, Section } from './SettingsParts'
-import { AccentRow, ThemePicker } from './ThemePicker'
+import { ThemeRows } from './ThemePicker'
 import { ShortcutRecorder } from './ShortcutRecorder'
 import { SpendingLimitRow } from './SpendingLimitRow'
 import { ProviderLogo } from './ProviderLogo'
@@ -890,10 +889,7 @@ export function SettingsView() {
             onChange={(appearance) => update({ appearance })}
           />
         </Row>
-        <Row label="Theme" hint={THEMES.find((t) => t.id === settings.theme)?.about} below>
-          <ThemePicker value={settings.theme} onChange={(theme) => update({ theme })} />
-        </Row>
-        <AccentRow theme={settings.theme} value={settings.accent} onChange={(accent) => update({ accent })} />
+        <ThemeRows settings={settings} update={update} />
         <Row label="Text size" hint="⌘+ and ⌘− anywhere in the window, ⌘0 back to 100%">
           <TextSizeStepper value={settings.textSize} onChange={(textSize) => update({ textSize })} />
         </Row>

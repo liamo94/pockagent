@@ -1,4 +1,4 @@
-import { parseSettings, settingsToSave, withoutRetiredShortcuts, type Settings } from '@shared/settings'
+import { parseSettings, settingsToSave, type Settings } from '@shared/settings'
 import { readJson, writeJson } from '../lib/json-file'
 
 /** Your preferences, saved as settings.json. The schema in shared/settings.ts fills in defaults. */
@@ -10,15 +10,6 @@ export class SettingsStore {
   constructor(private path: string | null) {
     const raw: unknown = path ? readJson(path, {}) : {}
     this.saved = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {}
-    // ⌃⌥N, ⌃⌥A and ⌃⌥S are defaults no longer (Liam), and older versions saved every default: drop
-    // them until you've set a shortcut yourself. After that, one of them is yours.
-    let dropped = false
-    const shortcuts = this.saved.shortcutsPicked === true ? null : withoutRetiredShortcuts(this.saved.shortcuts)
-    if (shortcuts) {
-      this.saved.shortcuts = shortcuts
-      dropped = true
-    }
-    if (dropped && this.path) writeJson(this.path, this.saved)
     this.current = parseSettings(this.saved)
   }
 
@@ -28,7 +19,6 @@ export class SettingsStore {
 
   update(patch: Partial<Settings>): Settings {
     this.saved = settingsToSave(this.saved, patch)
-    if (patch.shortcuts) this.saved.shortcutsPicked = true
     this.current = parseSettings(this.saved)
     if (this.path) writeJson(this.path, this.saved)
     return this.current

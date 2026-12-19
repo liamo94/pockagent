@@ -939,8 +939,8 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     ⌘N, and the window's Attach screenshot does much of ⌃⌥S. ⌘C then ⌃⌥Space and ⌘V gets selected
     text into a chat, but not Act on selected text's actions or its reply pasted back over the
     selection. The menu bar menu has all three, and Settings → Shortcuts anywhere gives any of
-    them keys. Older versions saved every default, so a saved ⌃⌥N, ⌃⌥A or ⌃⌥S from before you set
-    a shortcut yourself is dropped once (`withoutRetiredShortcuts`, `shortcutsPicked`).
+    them keys. Nothing was released, so a saved ⌃⌥N, ⌃⌥A or ⌃⌥S isn't dropped (Liam, 19 December
+    2026: no migrations before the first release).
   - **Menu bar icon:** left-click opens the chat. Right-click shows a menu (`main/tray.ts`; Liam's
     review, 18 December 2026), each item with its keys:
     - **Open pockagent** (⌃⌥Space), which only opens, where a left-click on an open window hides it.
@@ -4523,6 +4523,25 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     so it follows a change of theme or light and dark. The theme cards in Settings keep their
     own colours, so you can see each one as it is.
   - **Not on the lock screen**, which shows before settings open; it keeps the theme's colours.
+- **Your own themes** (19 December 2026, Liam: "Should we ship with an 'Add' button to create
+  your own and name it?"). A "New theme" card after the themes in Settings → Appearance opens an
+  editor: a name, the theme it starts from, an accent (Theme, Mac or Custom), a background tint
+  (None, Warm, Cool or Custom) and links (Theme or Custom), with a card at the top drawn as it will
+  look. Saved in settings as `customThemes`; `theme` is a built-in id or one of theirs.
+  - **A few choices, worked out, not every colour.** Each theme has about 30 colours in light and
+    30 in dark; setting each makes unreadable themes easy and Settings long. The tint leans the
+    window (8%) and cards and fields (4 to 10%) toward its colour, halved until the base theme's
+    text, field edges and off switches still pass; the accent and links are then worked out
+    against the tinted surfaces as Accent colour is (`shared/custom-themes.ts`). A test runs every
+    base, light and dark, through a spread of tints, accents and links against the same WCAG
+    pairs as the built-in themes. Setting every colour yourself stays theme files (Later).
+  - **A theme of yours has its own accent,** so the Accent colour row gives way to "Your theme"
+    with Edit… and Delete while one is chosen. Right-click its card for Edit…, Duplicate and
+    Delete. Deleting the chosen one goes back to the theme it started from.
+  - **Starts from is a menu,** since four names side by side don't fit the small window. The
+    editor starts from what you have now: the chosen theme, with your accent colour.
+  - **In ⌘K** too: "Theme: …" names yours, and its page lists them after the built-in ones, each
+    with its accent's dot.
 
 - **Toasts are small pills** (Liam's list, 17 December 2026, Liam's choices, both as recommended:
   a pill, and white). The toast was a card as wide as the small window and about 100 px tall for

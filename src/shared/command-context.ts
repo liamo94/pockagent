@@ -6,6 +6,7 @@ import { inFilter, type ChatFilter } from './chat-filter'
 import { stepHistory, type ChatHistory } from './chat-history'
 import { isBusy } from './chat-status'
 import type { CommandContext } from './commands'
+import { themeName } from './custom-themes'
 import { messageText } from './message-parts'
 import { availableModel, modelName, sameModel } from './model-ref'
 import { findPersona, personaForApp, personaSettings } from './personas'
@@ -364,7 +365,7 @@ export function commandContext(s: CommandState): CommandContext {
     localOnly: s.settings?.localOnly ?? false,
     webSearch: onScreen ? webSearchOn(s) : null,
     appearance: s.settings?.appearance ?? 'system',
-    theme: s.settings?.theme ?? 'pockagent',
+    themeName: themeName(s.settings?.theme ?? 'pockagent', s.settings?.customThemes ?? []),
     windowOpens: s.settings?.windowOpens ?? 'cursor',
     textSize: s.settings?.textSize ?? 100,
     messageFont: s.settings?.messageFont ?? 'system',

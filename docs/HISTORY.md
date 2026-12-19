@@ -1117,3 +1117,9 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **Your own accent colour** (Liam: "add to default/mangle"): Settings → Appearance → Accent
   colour is the theme's own, your Mac's (followed live), or any colour from the Mac's colour
   picker, on top of any theme. Buttons and text on it are worked out to stay readable. #369
+- **Your own themes** (Liam: "Should we ship with an 'Add' button to create your own and name
+  it?"): a New theme card in Settings → Appearance opens an editor for a name, the theme it starts
+  from, an accent, a background tint and a link colour, all worked out to stay readable. Right-
+  click a theme of yours to edit, duplicate or delete it; ⌘K lists them too. Also: the retired
+  ⌃⌥N/⌃⌥A/⌃⌥S migration went, as nothing was released, and Mermaid's dark check, broken by the
+  accent, was fixed. #371

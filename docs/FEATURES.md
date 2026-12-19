@@ -647,6 +647,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   colours, as cards drawn in each theme; Mangle's teal went, too like eqipd's (shipped, #368).
 - **Your own accent colour** (shipped, #369). Any colour, or your Mac's accent colour, on top of
   a theme; the colours that depend on it are worked out so text on them still passes.
+- **Your own themes** (shipped, #371). Name a theme, pick the one it starts from, and give it an
+  accent, a background tint and a link colour; text on them is kept readable. Edit, duplicate or
+  delete it from its card.
 - **Your own themes from a file** (Later). Every colour of a theme, light and dark, as a file you
   can import and share.
 - **Settings, themes, fonts and window options** (Phase 12 in part, the rest Ongoing).

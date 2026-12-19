@@ -92,7 +92,7 @@ describe('formatRunning (12.19)', () => {
   })
 })
 
-describe('shortAgo (Liam\'s list)', () => {
+describe("shortAgo (Liam's list)", () => {
   const ago = (ms: number): string => shortAgo(now - ms, now)
   const minute = 60_000
   const day = 24 * 60 * minute
