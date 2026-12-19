@@ -109,7 +109,7 @@ export function ColdCacheNote() {
       {leftOff &&
         (summary ? (
           <details>
-            <summary className="cursor-default">Where you left off</summary>
+            <summary className="cursor-pointer">Where you left off</summary>
             <p className="mt-1 whitespace-pre-wrap text-foreground/80">{leftOff}</p>
           </details>
         ) : (

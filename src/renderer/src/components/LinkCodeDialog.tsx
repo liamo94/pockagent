@@ -127,7 +127,7 @@ function Picker({ close }: { close: () => void }) {
               }}
               onMouseMove={() => setPicked(index)}
               className={cn(
-                'flex cursor-default items-center gap-2 rounded-md px-2 py-1 text-sm',
+                'flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-sm',
                 index === picked && 'bg-accent',
               )}
             >
@@ -270,7 +270,7 @@ function Preview({
             data-line={line}
             onClick={(e) => onClick(line, e.shiftKey)}
             className={cn(
-              'flex cursor-default px-2 whitespace-pre hover:bg-muted active:bg-pressed',
+              'flex cursor-pointer px-2 whitespace-pre hover:bg-muted active:bg-pressed',
               inRange && 'bg-brand/15',
             )}
           >

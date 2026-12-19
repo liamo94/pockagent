@@ -201,7 +201,7 @@ function ChatRow({
       className={cn(
         // A tint of the text colour, not --muted: the sidebar is itself a tint of the page, and
         // --muted on it was 242 against 241 in light (the blind review).
-        'group flex cursor-default flex-col gap-0.5 rounded-lg px-2 py-1.5 hover:bg-foreground/4 active:bg-foreground/8 compact:rounded-md compact:py-0.5',
+        'group flex cursor-pointer flex-col gap-0.5 rounded-lg px-2 py-1.5 hover:bg-foreground/4 active:bg-foreground/8 compact:rounded-md compact:py-0.5',
         // The row shows the focus of the title's button, which opens it from the keyboard (12.32).
         'has-[[data-open-chat]:focus-visible]:outline-2 has-[[data-open-chat]:focus-visible]:outline-ring',
         // The open chat: grey like any selection, its title in medium. Its red bar (12.27) went with
@@ -231,7 +231,7 @@ function ChatRow({
             // tags and folder, which sit outside the button.
             aria-describedby={`${rowId}-time ${rowId}-more`}
             className={cn(
-              'flex min-w-0 flex-1 cursor-default items-center gap-1 text-left text-xs text-foreground/90 outline-none',
+              'flex min-w-0 flex-1 cursor-pointer items-center gap-1 text-left text-xs text-foreground/90 outline-none',
               // Only the open chat's title is bold (Liam's list), so it stands out from the rest.
               current && 'font-medium text-foreground',
             )}
@@ -300,7 +300,7 @@ function ChatRow({
           {!chat.temporary && !renaming && (
             // The app's own tooltip (Liam's list): a `title` was slow and often didn't show at all.
             // It waits a little longer than others (800 ms, not 500), so passing over rows doesn't flash it.
-            // On the left, so it covers neither the row above nor the menu.
+            // Above, as the app's other tooltips are (Liam: not on the left).
             <Tooltip delayDuration={800} open={tipOpen && !menuOpen} onOpenChange={setTipOpen}>
               <TooltipTrigger asChild>
                 <button
@@ -316,7 +316,7 @@ function ChatRow({
                   {chat.archivedAt ? <CircleIcon className="size-3.5" /> : <CircleCheckIcon className="size-3.5" />}
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="left">{chat.archivedAt ? 'Mark not done' : 'Mark done'}</TooltipContent>
+              <TooltipContent>{chat.archivedAt ? 'Mark not done' : 'Mark done'}</TooltipContent>
             </Tooltip>
           )}
           <DropdownMenu
