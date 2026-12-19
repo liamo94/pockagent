@@ -1145,3 +1145,7 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   its words, where balanced lines left a gap on the right; shortcuts show as keys, without their
   brackets; a little tighter, with rounder corners and a gap from what they describe. The Folder
   chip's tooltip says it's like a Claude Code project. #381
+- **Shorter times for Move old chats to Done** (Liam: "lets do 1 day, 3 days, 7 days and
+  never?"): Settings → Chat → Move old chats to Done is Never, 1, 3 or 7 days, where it was 7, 30
+  or 90. It looks every 10 minutes while the window shows, as well as when it opens, and acts every
+  eighth of the time set, where it was once a day. #382

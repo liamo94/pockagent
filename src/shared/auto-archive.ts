@@ -1,8 +1,16 @@
 import { isListed } from './recent-chats'
 import type { Chat } from './types'
 
-/** Archiving by itself (11.13) runs at most this often, the first time the window shows. */
-export const AUTO_ARCHIVE_EVERY = 24 * 60 * 60 * 1000
+const HOUR = 60 * 60 * 1000
+
+/**
+ * How often archiving by itself (11.13) runs while the window shows: an eighth of the time set, so
+ * a chat goes at most an eighth late (3 hours on 1 day), and never more than once a day.
+ */
+export const autoArchiveEvery = (after: number): number => Math.min(24 * HOUR, after / 8)
+
+/** How often a window left showing checks whether it's time; autoArchiveEvery decides if it is. */
+export const AUTO_ARCHIVE_LOOK = 10 * 60 * 1000
 
 /**
  * The chats to archive by themselves (11.13): in the list, not pinned, and without a message for
@@ -20,7 +28,8 @@ export function chatsToArchive(chats: Chat[], now: number, after: number, busy: 
   )
 }
 
-/** The toast after: "Moved 12 chats with no message for 30 days to Done." */
+/** The toast after: "Moved 12 chats with no message for 3 days to Done." */
 export function archivedMessage(count: number, days: number): string {
-  return `Moved ${count} ${count === 1 ? 'chat' : 'chats'} with no message for ${days} days to Done.`
+  const chats = `${count} ${count === 1 ? 'chat' : 'chats'}`
+  return `Moved ${chats} with no message for ${days} ${days === 1 ? 'day' : 'days'} to Done.`
 }

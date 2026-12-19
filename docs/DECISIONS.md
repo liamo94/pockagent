@@ -3162,10 +3162,14 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     done). ⌘K still finds the commands by "archive" and "unarchive". In the code it's still
     `archive`, `archivedAt` and `archive-chat`, so stored chats, settings and shortcuts carry on.
 - **Move old chats to Done** (11.13, Settings → Chat; was Archive chats; Liam's choices, all as
-  recommended): Never (the default), or after 7, 30 or 90 days without a message.
-  - **It runs when you open the window,** at most once every 24 hours, so the toast is in
-    front of you: "Moved 12 chats with no message for 30 days to Done.", with Undo. pockagent sits
-    hidden most of the time, and a toast shown to a hidden window would time out unseen.
+  recommended): Never (the default), or after 1, 3 or 7 days without a message. It was 7, 30 or
+  90 days until Liam asked for "much shorter" (19 Dec); anyone on 30 or 90 went back to Never.
+  - **It runs while the window shows,** so the toast is in front of you: "Moved 12 chats with no
+    message for 3 days to Done.", with Undo. pockagent sits hidden most of the time, and a toast
+    shown to a hidden window would time out unseen. It looks when the window opens, and every 10
+    minutes while it stays showing (Go behind, Stay on top), but only acts once an eighth of the
+    time set has passed since it last did (3 hours on 1 day, at most once a day): so a chat goes
+    at most an eighth late, and a run of chats doesn't toast one at a time.
   - **In the window, not main's purge:** drafts and queued messages live only in the window's
     memory, so it's the one that knows which chats to leave: pinned ones, the chat on screen,
     and any with a draft, a queued message or a reply running (`shared/auto-archive.ts`).
