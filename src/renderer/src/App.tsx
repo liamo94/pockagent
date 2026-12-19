@@ -31,7 +31,7 @@ import { Mascot } from './components/Mascot'
 import { MessageList } from './components/MessageList'
 import { QuickView } from './components/QuickView'
 import { SettingsView } from './components/SettingsView'
-import { Sidebar } from './components/Sidebar'
+import { ChatListDialog, Sidebar } from './components/Sidebar'
 import { Suggestions } from './components/Suggestions'
 import { RememberDialog } from './components/Memory'
 import { RecoveryCodeDialog } from './components/RecoveryCode'
@@ -243,6 +243,8 @@ export function App() {
         </div>
       </div>
       <CommandPalette />
+      {/* The small window has no room for the sidebar, so ⌘\ shows the chat list as a modal (Liam). */}
+      <ChatListDialog available={!expanded && !welcoming && view === 'chat'} />
       <SystemPromptDialog />
       <LinkCodeDialog />
       <CommandConfirm />

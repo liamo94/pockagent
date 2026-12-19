@@ -437,7 +437,7 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 - **A shortcut cheat sheet** (shipped), on ⌘/, as a page in ⌘K.
 - **More shortcuts** (shipped): copy the last reply (⌘⇧C), regenerate (⌘R) and show or hide the
-  sidebar (⌘\\). Copy last code block, Edit last message and Delete chat have none by default;
+  sidebar (⌘\\; in the small window it shows the chat list as a modal). Copy last code block, Edit last message and Delete chat have none by default;
   Settings can give them one.
 - **Back to the chat from Settings** (shipped). Esc, ⌘[, or ⌘, again from Settings, also from
   Usage and the inspector; the Back to chat button names the keys.

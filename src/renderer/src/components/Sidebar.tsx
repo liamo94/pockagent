@@ -50,6 +50,7 @@ import { modelName, sameModel } from '@shared/model-ref'
 import { inOrder, NO_SELECTION, selectRun, toggleChat } from '@shared/chat-selection'
 import { movePinned, pinDrop, pinnedChats, sidebarOrder, type PinTarget } from '@shared/recent-chats'
 import { parseSearch, passesHere, searchIn } from '@shared/search-filters'
+import { toAccelerator } from '@shared/shortcuts'
 import { sameTag } from '@shared/tags'
 import type { Chat } from '@shared/types'
 import {
@@ -61,6 +62,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useInlineEdit } from '@/hooks/useInlineEdit'
 import { useSearch } from '@/hooks/useSearch'
@@ -456,10 +458,54 @@ const ROW_BUTTON =
   '-my-1 flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-pressed hover:text-foreground'
 
 /**
- * The chat list shown when the window is expanded. Archived chats fold away at the bottom, under
- * Done (Liam). It can show one project's or folder's chats (8.7), until you clear it.
+ * The small window's chat list (Liam): ⌘\ or ⌘K's Show sidebar opens it as a modal, with its
+ * search ready to type in. Picking a chat (the store's openChat), Esc, ⌘\ again or a click beside
+ * it puts it away. Esc clears a search first, as in the sidebar.
  */
-export function Sidebar() {
+export function ChatListDialog({ available }: { available: boolean }) {
+  const wanted = useStore((s) => s.sidebarModal)
+  const open = wanted && available
+  const close = (): void => useStore.setState({ sidebarModal: false })
+  // Its Settings, or anything else that leaves the chat, closes it for good, not until you're back.
+  useEffect(() => {
+    if (wanted && !available) close()
+  }, [wanted, available])
+  const toggleKeys = useStore((s) => s.settings?.windowShortcuts['toggle-sidebar'])
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && close()}>
+      <DialogContent
+        showCloseButton={false}
+        aria-describedby={undefined}
+        // The search box takes the keyboard (Sidebar), not the first button.
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        onCloseAutoFocus={(e) => {
+          e.preventDefault()
+          useStore.getState().focusComposer()
+        }}
+        onEscapeKeyDown={(e) => {
+          const box = document.activeElement
+          if (box instanceof HTMLInputElement && box.value) e.preventDefault()
+        }}
+        onKeyDown={(e) => {
+          if (!toggleKeys || toAccelerator(e.nativeEvent) !== toggleKeys) return
+          e.preventDefault()
+          close()
+        }}
+        className="flex h-[min(34rem,calc(100%-3rem))] w-[min(20rem,calc(100%-2rem))] flex-col gap-0 overflow-hidden rounded-xl bg-popover p-0"
+      >
+        <DialogTitle className="sr-only">Chats</DialogTitle>
+        <Sidebar inDialog />
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/**
+ * The chat list: the expanded window's sidebar, or inside ChatListDialog in the small window.
+ * Archived chats fold away at the bottom, under Done (Liam). It can show one project's or folder's
+ * chats (8.7), until you clear it.
+ */
+export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
   const allChats = useStore((s) => s.chats)
   const projects = useStore((s) => s.projects)
   const filter = useStore((s) => s.chatFilter)
@@ -473,6 +519,9 @@ export function Sidebar() {
   const searchBox = useRef<HTMLInputElement>(null)
   // ⌥⌘F (search-chats) asked for the search box, maybe before the window had grown to show it.
   const searchWanted = useStore((s) => s.chatSearchWanted)
+  useEffect(() => {
+    if (inDialog) searchBox.current?.focus()
+  }, [inDialog])
   useEffect(() => {
     if (!searchWanted) return
     searchBox.current?.focus()
@@ -599,7 +648,12 @@ export function Sidebar() {
   }
 
   return (
-    <aside className="flex w-64 shrink-0 flex-col border-r bg-sidebar">
+    <aside
+      className={cn(
+        'flex flex-col',
+        inDialog ? 'min-h-0 flex-1' : 'w-64 shrink-0 border-r bg-sidebar',
+      )}
+    >
       {/* In line with the header beside it, and like it drags the window. */}
       <div className="drag-region flex h-11 shrink-0 items-center gap-1 px-2">
         <FilterChip filter={filter} />

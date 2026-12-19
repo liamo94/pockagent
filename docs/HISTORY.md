@@ -1123,3 +1123,7 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   click a theme of yours to edit, duplicate or delete it; ⌘K lists them too. Also: the retired
   ⌃⌥N/⌃⌥A/⌃⌥S migration went, as nothing was released, and Mermaid's dark check, broken by the
   accent, was fixed. #371
+- **The chat list in the small window** (Liam: "can we have a cmd + k or keyboard shortcut to show
+  the left panel (chat list) on the compact view?", then "i want it shown as a modal"): ⌘\\ or
+  ⌘K's Show sidebar opens the chat list as a modal over the small window, search first. Picking a
+  chat, Esc, ⌘\\ or a click outside closes it. #375

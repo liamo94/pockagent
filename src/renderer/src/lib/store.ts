@@ -361,6 +361,8 @@ interface State {
   pinned: boolean
   /** You hid the expanded window's sidebar with ⌘\. Kept until the app quits. */
   sidebarHidden: boolean
+  /** The small window's chat list, open as a modal (⌘\): it has no room for the sidebar. */
+  sidebarModal: boolean
   /** ⌥⌘F asked for the sidebar's search box; the sidebar focuses it once it's there, and says so. */
   chatSearchWanted: boolean
   clipboardOffer: ClipboardOffer | null
@@ -1196,6 +1198,8 @@ export const useStore = create<StoreState>()((set, get) => {
         set((s) => ({
           resizing: fadeIn || (holdResizing && s.resizing),
           expanded: event.expanded,
+          // The expanded window has its own sidebar; collapsing doesn't bring the small one's modal back.
+          sidebarModal: false,
           pinned: event.pinned,
           quick: event.quick,
           ...(!event.expanded && (s.view === 'inspector' || s.view === 'usage') ? { view: 'chat' as const } : {}),
@@ -1300,6 +1304,7 @@ export const useStore = create<StoreState>()((set, get) => {
     windowMotion: null,
     pinned: false,
     sidebarHidden: false,
+    sidebarModal: false,
     chatSearchWanted: false,
     clipboardOffer: null,
     cameFrom: null,
@@ -1385,6 +1390,8 @@ export const useStore = create<StoreState>()((set, get) => {
         findOpen: false,
         foundMessageId: null,
         composerPreview: false,
+        // Picking a chat from the small window's chat list closes it.
+        sidebarModal: false,
         recentChatIds: chatId ? touchRecent(s.recentChatIds, chatId) : s.recentChatIds,
       }))
       api.chats.viewing(chatId)
@@ -1533,7 +1540,11 @@ export const useStore = create<StoreState>()((set, get) => {
     },
     forgetRequests: () =>
       set({ requests: [], inspectedRequestId: null, inspectedRequest: null, unrecordedReply: false }),
-    toggleSidebar: () => set((s) => ({ sidebarHidden: !s.sidebarHidden })),
+    // The small window has no room for the sidebar, so ⌘\ opens the list as a modal there.
+    toggleSidebar: () =>
+      set((s) =>
+        s.expanded ? { sidebarHidden: !s.sidebarHidden } : { sidebarModal: !s.sidebarModal, view: 'chat' },
+      ),
     searchChats: () => set({ sidebarHidden: false, view: 'chat', chatSearchWanted: true }),
     openPalette: (page = null, query, messageId) =>
       set({ palette: { page, ...(query ? { query } : {}), ...(messageId ? { messageId } : {}) } }),

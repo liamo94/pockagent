@@ -3854,7 +3854,11 @@ all.
   none of them. In development, Reload moved
   to ⇧⌘R, since ⌘R regenerates.
 - **⌘\\ hides the expanded window's sidebar** until you press it again or quit. The small window
-  has no sidebar, so there it does nothing.
+  has no room for one, so there ⌘\\ (or ⌘K's Show sidebar, also found as "chat list") shows the
+  chat list as a modal instead (Liam, 19 December 2026: "i want it shown as a modal on compact
+  view"; a panel sliding in from the left was the first try). Its search has the keyboard. Picking
+  a chat or New, Esc (once more after clearing a search), ⌘\\ again or a click outside closes it,
+  and so does leaving the chat for Settings or expanding the window.
 - **Shortcuts follow the key's position, not its letter** (`KeyboardEvent.code`), the same as the
   recorder. On a layout like Dvorak, ⌘K is the key where K is on a US keyboard.
 
