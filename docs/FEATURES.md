@@ -758,7 +758,10 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   the unlock window, Settings' hard sentences, the tool log's two ways back, and the rest under
   Phase 12 in HISTORY.
 - **Release work** (Phase 13): builds and releases, signing, auto-update, crash
-  reports, a licence, a README for people installing it, and a guide for contributors.
+  reports, a licence, and a guide for contributors.
+- **A README for people installing it** (shipped, 13.6). What pockagent is, two screenshots in
+  light and dark, how to install it, what it does, the main shortcuts, your providers and their
+  terms, and how to build it.
 - **A smaller download** (shipped, 13.11). The dmg went from 195 MB to 135 MB and the installed
   app from 530 MB to 308 MB, most of what's left being Electron itself.
 - **Versions and What's new** (shipped, 13.2). pockagent is 0.9.0, Settings → About shows the

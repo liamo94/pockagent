@@ -1,52 +1,84 @@
 # pockagent
 
-A menu bar chat app for macOS. Press a hotkey, ask Claude or GPT something with your own API key,
-paste the answer back where you were.
+A chat app that lives in your Mac's menu bar. Press a key from any app, ask a model, and paste the
+answer back where you were. It has no account or server of its own: it talks straight from your
+Mac to the providers you connect, and your chats stay on your Mac.
 
-## Running it
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/small-dark.png">
+    <img alt="pockagent's small window: a message asking for a friendlier way to say &quot;I can't do Thursday&quot;, and Claude Haiku's two suggestions, with Copy, Regenerate and Paste under them" src="docs/images/small-light.png" width="420">
+  </picture>
+</p>
 
-```sh
-pnpm install
-pnpm dev          # run with hot reload (the window opens on launch in dev)
-pnpm test         # storage, model picking and chat logic
-pnpm typecheck && pnpm lint
-pnpm package      # builds dist/mac-arm64/pockagent.app (unsigned)
-pnpm release      # a signed, notarized dmg in dist/ (needs a Developer ID; see scripts/release.mjs)
-pnpm changelog release 0.9.1   # CHANGELOG.md's Unreleased notes become 0.9.1, and package.json's version
-pnpm icons        # redraws the menu bar and app icons (needs Python + Pillow)
-```
+## Install
 
-Releases come from a `v*` tag, which builds, signs and notarizes the app on GitHub Actions and
-drafts a release: see [docs/RELEASING.md](docs/RELEASING.md).
+pockagent needs macOS 15 or later on Apple silicon (M1 or later). Apple Intelligence needs
+macOS 26.
 
-`pnpm dev` and `pnpm build` also build pockagent's Swift helper (`native/helper`, for Apple
-Intelligence), which needs the Xcode command line tools: `xcode-select --install`.
+1. Download the dmg from the [latest release](https://github.com/liamo94/pockagent/releases/latest).
+2. Open it and drag pockagent to Applications. It's signed and notarized, so it opens like any other
+   app.
+3. Open pockagent. It lives in the menu bar, with no Dock icon.
 
-If Electron starts as plain Node ("does not provide an export named 'BrowserWindow'"), your shell has
-`ELECTRON_RUN_AS_NODE` set, which some editors and agent tools do. Run `env -u ELECTRON_RUN_AS_NODE pnpm dev`.
+The welcome walks you through the rest: connect a model, try the hotkey, and allow paste back
+(macOS asks for Accessibility access, which pasting into another app needs).
 
-## Using it
+pockagent is a beta (0.9). What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
-|                         |                                                                                          |
-| ----------------------- | ---------------------------------------------------------------------------------------- |
-| ⌃⌥Space                 | Show or hide (changeable in Settings)                                                    |
-| ⌃⌥F                     | Back to the window after clicking another app, without hiding it                         |
-| ⌃⌥Q                     | A quick answer from anywhere                                                             |
-| Click the menu bar icon | Open the chat                                                                            |
-| Right-click it          | Active and recent chats, new chat, screenshot, selected text, settings                   |
-| ⌘K                      | Command palette: jump to a chat, search messages, switch provider or model, run commands |
-| ⌘⇧E                     | Expand to a big window with a chat sidebar                                               |
-| ⌘↩                      | Paste the last reply into the app you came from                                          |
-| ⌘.                      | Stop the reply                                                                           |
-| Esc / ⌘W                | Hide and return to the previous app                                                      |
+## What it does
 
-The window hides when you click into another app unless it's pinned. Replies keep streaming while it's hidden.
-The menu bar icon animates while a reply is streaming and shows a teal dot for unread replies and a red dot for
-failures. You also get a notification when a reply finishes while the window is hidden. In the window, running
-chats show a spinner, and the small window's header shows how many replies are running in other chats.
+- **From anywhere.** ⌃⌥Space shows or hides the chat, and ⌃⌥Q asks a quick question. ⌘↩ pastes the
+  reply into the app you came from. Bring a screenshot, the text you selected, files or pictures
+  with you.
+- **The models you already have.** Your Claude or ChatGPT plan, through the Claude Code or Codex
+  you've signed in to. Your own keys for Anthropic, OpenAI, Gemini, xAI and OpenRouter. Or models on
+  your Mac: Apple Intelligence, Ollama and LM Studio. Switch model mid-chat.
+- **Any file.** PDFs, Word, Excel and PowerPoint files, audio and video (as their transcript), web
+  pages from a link, and whole folders.
+- **Tools.** Models can search the web, read pages, run code, look at your calendar and reminders,
+  and use MCP servers and skills. You choose which tools each model gets, and anything that changes
+  something asks first.
+- **Work in a folder.** Point a chat at a project, and Claude Code or Codex reads and edits it. You
+  see what changed, with Undo.
+- **Voice.** Speak your messages, and hear replies read aloud.
+- **Find anything.** ⌘K jumps to a chat, a setting or a command. Search every message, sort chats
+  into folders and tags, and move finished ones to Done.
+- **See what it does.** The exact request sent to the model, what each reply cost, and what the
+  prompt cache saved.
+- **Private.** Chats are encrypted on your Mac and keys are kept in the macOS Keychain. Temporary
+  chats aren't saved at all. Export everything, or delete it, whenever you like.
+- **Yours to style.** Light or dark, themes and your own accent colour, text size and density.
 
-Archive a chat (from its menu, the header or ⌘K) to move it out of the list without deleting it. Archived chats
-stay in search and fold away at the bottom of the sidebar.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/expanded-dark.png">
+    <img alt="pockagent's expanded window: the chat list on the left, with pinned and today's chats, and a chat comparing TCP and UDP in a table" src="docs/images/expanded-light.png" width="840">
+  </picture>
+</p>
+
+## Shortcuts
+
+|                         |                                                                     |
+| ----------------------- | ------------------------------------------------------------------- |
+| ⌃⌥Space                 | Show or hide pockagent, from any app                                |
+| ⌃⌥Q                     | A quick answer, from any app                                        |
+| ⌃⌥F                     | Back to pockagent after clicking another app, without hiding it     |
+| ⌘K                      | Jump to a chat, a model, a setting or a command                     |
+| ⌘↩                      | Paste the last reply into the app you came from                     |
+| ⌘N / ⇧⌘N                | A new chat / a temporary one, which isn't saved                     |
+| ⇧⌘E                     | The expanded window, with the chat list                             |
+| ⌘.                      | Stop the reply                                                      |
+| ⌘W                      | Hide pockagent and go back to the app you were in                   |
+| ⌘/                      | Every shortcut                                                      |
+| Click the menu bar icon | Open the chat; right-click it for running and recent chats and more |
+
+Every shortcut can be changed in Settings → Shortcuts.
+
+The window hides when you click into another app, unless you pin it, and replies keep going while
+it's hidden. The menu bar icon blinks while a reply runs, and shows a green dot for an unread
+reply, amber when one is waiting for you, and a red sign when one failed. A reply that finishes
+while the window is hidden sends a notification.
 
 ## Your providers and their terms
 
@@ -67,25 +99,34 @@ any other provider. Their names and logos are their trademarks; the logos are dr
 [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT). What each provider's terms say about
 how pockagent uses it is in [docs/PROVIDER-TERMS.md](docs/PROVIDER-TERMS.md).
 
-## v1 scope
+## Building it
 
-The full list of product decisions, and the reasons behind them, is in [docs/DECISIONS.md](docs/DECISIONS.md). What comes next is in [docs/ROADMAP.md](docs/ROADMAP.md), and every idea we have is in [docs/FEATURES.md](docs/FEATURES.md).
+You need Node 26, pnpm 12, and the Xcode command line tools (`xcode-select --install`) for
+pockagent's Swift helper.
 
-In: API-key chat with Anthropic and OpenAI, Claude Code chat on your Claude plan, streaming Markdown replies, image and text attachments, the
-clipboard chip, paste-back, regenerate / edit last / stop, auto titles, full-text search, archive, light and
-dark themes.
+```sh
+pnpm install
+pnpm dev          # run with hot reload (the window opens on launch in dev)
+pnpm test         # the tests
+pnpm typecheck && pnpm lint
+pnpm package      # builds dist/mac-arm64/pockagent.app (unsigned)
+pnpm release      # a signed, notarized dmg in dist/ (needs a Developer ID; see docs/RELEASING.md)
+```
 
-Not yet: tools and agents (Claude Code with tools on, Codex), Windows, signing and notarization, auto-update,
-accounts and sync, per-chat system prompts, alternate reply branches, per-message token and cost counts.
+Your data lives in `~/Library/Application Support/pockagent/`. Set `POCKAGENT_DATA_DIR` to run
+against another folder, so you never try something risky on your own chats.
 
-## How it's built
+If Electron starts as plain Node ("does not provide an export named 'BrowserWindow'"), your shell
+has `ELECTRON_RUN_AS_NODE` set, which some editors and agent tools do. Run
+`env -u ELECTRON_RUN_AS_NODE pnpm dev`.
 
-Electron + electron-vite, React + TypeScript, Tailwind v4 + shadcn/ui, the Vercel AI SDK, SQLite (better-sqlite3-multiple-ciphers, encrypted).
+pockagent is Electron, React and TypeScript, with Tailwind and shadcn/ui, the Vercel AI SDK, and
+SQLite, encrypted. [docs/README.md](docs/README.md) maps the docs: how the code is laid out, what
+we decided and why, and what's next. The rules for a change are in [CLAUDE.md](CLAUDE.md).
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the code is laid out, what happens when you send a message,
-  and where to add a provider, tool, command or setting.
-- [docs/concepts/](docs/concepts/README.md): short explainers for the AI ideas behind the app (context, streaming,
-  reasoning, tools, the agent loop, MCP, harnesses), each linked to the code that does it.
-- [docs/CHANGELOG-AI.md](docs/CHANGELOG-AI.md): SDK and provider changes that affected us, and what we did.
+## Learning how AI apps work
 
-Data lives in `~/Library/Application Support/pockagent/`. Set `POCKAGENT_DATA_DIR` to run against another folder.
+pockagent is also how its maker learns how AI apps work, so the ideas behind it are written up as
+it's built. [docs/concepts/](docs/concepts/README.md) has short explainers for each one (tokens,
+context, streaming, reasoning, tools, the agent loop, MCP, harnesses), each tied to the code that
+does it.

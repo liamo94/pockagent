@@ -5527,6 +5527,17 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     the zlib dmg from before `scripts/compress-dmg.mjs`.
   - **Actions are pinned to commits**, not tags, so a moved tag can't change what runs with the
     signing secrets.
+- **The README is for people installing it** (13.6, Liam's choices): what it is, two screenshots,
+  how to install, what it does (in the words of CHANGELOG.md's first notes), the main shortcuts,
+  your providers and their terms, then how to build it and where the docs are.
+  - **The screenshots are real chats**, not Mock's: six short questions to Claude Haiku 5.5 in a
+    scratch data folder with a copy of `keys.json`, a few cents
+    (`scripts/screenshots/readme.mjs`), with thinking, skills and MCP servers off so no tool row
+    shows. Mock's would say "Mock" on the model button.
+  - **The small window and the expanded one, light and dark**, chosen by the reader's own theme
+    (`<picture>`). `scripts/screenshots/frame.py` makes the window opaque (its background is a
+    little see-through, for macOS's vibrancy), adds a shadow and runs pngquant: about 40 KB for a
+    small window, 95 KB for an expanded one, in `docs/images/`.
 - **Going public** (13.16, Liam). Making the repo public publishes its whole history and every
   pull request, not only main, so it was checked first (20 December 2026): gitleaks over every
   commit, then searches of the history, docs/, the pull requests, issues and Actions logs for keys,
