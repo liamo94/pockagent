@@ -1180,7 +1180,7 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **13.3 CI**: pull requests run typecheck, lint, tests and the changelog check (Linux only while
   the repo is private; macOS and Windows daily, and on every pull request once it's public); a
   `v*` tag runs `pnpm release` on GitHub's Xcode 27 runner and makes a draft release with the dmg,
-  the zip (new) and its blockmap; `docs/RELEASING.md`. #PR
+  the zip (new) and its blockmap; `docs/RELEASING.md`. #392
 - **A thicker-lined app icon** (Liam: "can we use the thicker lined icon for any app icon?"): the
   Finder, Dock, notification and installer icon is the face with heavier outlines, traced up from
   its 275px artwork to a crisp 1024px. The menu bar icon and the in-app mascot are unchanged. #384
