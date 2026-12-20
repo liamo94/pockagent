@@ -73,6 +73,9 @@ describe('recentFolders', () => {
 
     expect(await recentFolders(home, chats, () => false)).toEqual([both, linked, codex, claude])
     expect(await recentFolders(home, chats, (path) => path === both)).toEqual([linked, codex, claude])
+    // Forgotten (Liam's list), until it's used again after that.
+    expect(await recentFolders(home, chats, () => false, { [both!]: 5000_000 })).toEqual([linked, codex, claude])
+    expect(await recentFolders(home, chats, () => false, { [both!]: 4999_000 })).toEqual([both, linked, codex, claude])
   })
 
   it('lists nothing without chats or session files', async () => {

@@ -8,7 +8,9 @@ import {
   FolderSearchIcon,
   FolderXIcon,
   LinkIcon,
+  XIcon,
 } from 'lucide-react'
+import { toast } from 'sonner'
 import { chatPlace } from '@shared/chat-filter'
 import { currentFolder } from '@shared/command-context'
 import { browsePath, folderAbove, folderName, inHiddenFolder, looksLikePath, shortPath } from '@shared/folders'
@@ -42,7 +44,7 @@ const ROW = 'py-1.5!'
  * there, so there's nothing to browse (Liam's list), though → still goes in. Without a path, what's
  * typed searches them.
  */
-export function FolderPage({ query, setQuery, close }: PageProps) {
+export function FolderPage({ query, setQuery, close, select }: PageProps) {
   const home = useStore((s) => s.home)
   const expanded = useStore((s) => s.expanded)
   const linked = useStore(currentFolder)
@@ -79,11 +81,43 @@ export function FolderPage({ query, setQuery, close }: PageProps) {
     })
   // From the folder whose rows you see: while the next folder's are on their way, the last ones stay.
   const into = (path: string): void => setQuery(`${shortPath(path, home)}/`)
+  // Out of Recent until it's used again (Liam's list: a folder linked by mistake), with an Undo.
+  const forget = (path: string): void => {
+    // The highlight stays in Recent, on the folder that takes its place.
+    const rows = (): string[] =>
+      [...document.querySelectorAll('[cmdk-item][data-value^="folder-recent:"]')].map(
+        (row) => row.getAttribute('data-value') ?? '',
+      )
+    const at = rows().indexOf(`folder-recent:${path}`)
+    setRecent((all) => all && all.filter((p) => p !== path))
+    requestAnimationFrame(() => {
+      const now = rows()
+      const next = at < 0 ? undefined : now[Math.min(at, now.length - 1)]
+      if (next) select?.(next)
+    })
+    reportErrors(
+      api.folders.forget(path).then(() =>
+        toast(`Forgot ${folderName(path)}`, {
+          description: 'It comes back in Recent when you use it again.',
+          action: {
+            label: 'Undo',
+            onClick: () =>
+              reportErrors(
+                api.folders
+                  .forget(path, false)
+                  .then(() => api.folders.recent())
+                  .then((all) => setRecent(all.filter((p) => !inHiddenFolder(p)))),
+              ),
+          },
+        }),
+      ),
+    )
+  }
   const choose = (): void =>
     close(() => reportErrors(api.folders.pick().then((path) => (path ? setFolder(path) : undefined))))
 
   // ⌘↩ links the highlighted folder rather than going into it, → at the end of the search goes into
-  // it (a recent one too), and ⌫ at a `/` goes up a folder.
+  // it (a recent one too), ⌘⌫ forgets a recent one, and ⌫ at a `/` goes up a folder.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
       const highlighted = document.querySelector('[cmdk-item][data-selected="true"]')?.getAttribute('data-value')
@@ -94,6 +128,10 @@ export function FolderPage({ query, setQuery, close }: PageProps) {
         e.preventDefault()
         e.stopPropagation()
         link(folder)
+      } else if (e.key === 'Backspace' && e.metaKey && kind === 'recent' && folder) {
+        e.preventDefault()
+        e.stopPropagation()
+        forget(folder)
       } else if (e.key === 'ArrowRight' && folder && atEnd && !e.metaKey && !e.altKey && !e.shiftKey) {
         e.preventDefault()
         e.stopPropagation()
@@ -146,13 +184,31 @@ export function FolderPage({ query, setQuery, close }: PageProps) {
       {showRecent && recentShown.length > 0 && (
         <CommandGroup heading="Recent">
           {recentShown.map((path) => (
-            <CommandItem key={path} value={`folder-recent:${path}`} onSelect={() => link(path)} className={ROW}>
+            <CommandItem
+              key={path}
+              value={`folder-recent:${path}`}
+              onSelect={() => link(path)}
+              className={`group ${ROW}`}
+            >
               <FolderIcon style={colored(path)} />
               <span className="shrink-0">{folderName(path)}</span>
               <span className="ml-auto min-w-0 truncate pl-3 text-xs text-muted-foreground">
                 {shortPath(path.replace(/\/[^/]+\/?$/, ''), home)}
               </span>
               {path === linked && <CheckIcon className="text-foreground" />}
+              {/* ⌘⌫ from the keyboard; this for the pointer, on the row it's over or the highlighted one. */}
+              <button
+                type="button"
+                aria-label={`Forget ${folderName(path)}`}
+                title="Forget, till you use it again (⌘⌫)"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  forget(path)
+                }}
+                className="-mr-1 flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground opacity-0 group-hover:opacity-100 group-data-[selected=true]:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100"
+              >
+                <XIcon className="size-3.5" />
+              </button>
             </CommandItem>
           ))}
         </CommandGroup>

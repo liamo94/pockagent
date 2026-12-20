@@ -46,6 +46,11 @@ interface State {
    * pickers and side jobs leave them out until the key changes.
    */
   refusedModels: Partial<Record<ProviderId, string[]>>
+  /**
+   * Recent folders you forgot in Link folder… (Liam's list), by path, with when (ms): they're left
+   * out until used again after that (core/folders/working-folder.ts recentFolders).
+   */
+  forgottenFolders: Record<string, number>
 }
 
 const DEFAULT_STATE: State = {
@@ -62,6 +67,7 @@ const DEFAULT_STATE: State = {
   keySpendingWarned: {},
   recoveryCodeSaved: false,
   refusedModels: {},
+  forgottenFolders: {},
 }
 
 export class AppState {
@@ -202,6 +208,23 @@ export class AppState {
   setRefusedModels(providerId: ProviderId, modelIds: string[] | null): void {
     if (modelIds) this.state.refusedModels[providerId] = modelIds
     else delete this.state.refusedModels[providerId]
+    this.save()
+  }
+
+  /** The recent folders you forgot. state.json could hold anything, so only paths with a time count. */
+  forgottenFolders(): Record<string, number> {
+    const saved: unknown = this.state.forgottenFolders
+    if (!saved || typeof saved !== 'object') return {}
+    return Object.fromEntries(
+      Object.entries(saved).filter((entry): entry is [string, number] => typeof entry[1] === 'number'),
+    )
+  }
+
+  /** Leaves `path` out of the recent folders from now, or (`forget` false) takes that back. */
+  forgetFolder(path: string, forget = true): void {
+    const rest = this.forgottenFolders()
+    delete rest[path]
+    this.state.forgottenFolders = forget ? { ...rest, [path]: this.now() } : rest
     this.save()
   }
 

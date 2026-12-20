@@ -43,6 +43,8 @@ export interface PageProps {
    * where Backspace on an empty search goes back to. Null on the first step.
    */
   setStep?: (step: PageStep | null) => void
+  /** Highlights the row with this value, as after one is removed from under the highlight. */
+  select?: (value: string) => void
 }
 
 export interface PageStep {
