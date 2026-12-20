@@ -5287,6 +5287,16 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     on the right, on a grey drawn by `scripts/make-dmg-background.py`. Liam asked for dark, but
     Finder writes the icons' names in black in light mode and white in dark mode, and a dmg can't
     change that, so the grey sits where both read (4:1 for black, 5.2:1 for white).
+  - **Only what main loads goes in the app** (13.11). electron-builder packs every package in
+    `dependencies` with everything it depends on, while Vite bundles what the renderer imports, so
+    renderer-only libraries (Mermaid, Pierre's trees, auto-animate) are `devDependencies`, like
+    React. Mermaid's raw copy alone was 123 MB. `src/main/packaging.test.ts` fails when a package
+    in `dependencies` isn't imported by main, core, preload, shared or the command-line tool.
+    `files` also leaves out better-sqlite3's C sources and its prebuilt binaries for other
+    platforms (the app loads `prebuilds/darwin-arm64.node`), and libraries' source maps and
+    TypeScript files. The dmg went from 195 MB to 135 MB, the installed app from 530 MB to
+    308 MB, and `app.asar` from 237 MB to 47 MB; Electron's own framework is 252 MB of what's
+    left.
 - **Guiding rule:** keep the code easy to maintain and understand. Use libraries where they fit; write it
   ourselves when that's simpler.
 - **Layers:** `core/` holds the logic and never imports Electron; `main/` wires it to Electron; the UI only
