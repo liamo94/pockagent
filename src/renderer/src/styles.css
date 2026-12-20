@@ -249,6 +249,13 @@
     outline: 2px solid var(--ring);
     outline-offset: 1px;
   }
+  /*
+   * ⌘K's list takes focus when you click its blank space or scroll bar. The highlighted row shows
+   * where you are, and the ring, clipped by the dialog, was two red lines across it.
+   */
+  [cmdk-list]:focus-visible {
+    outline: none;
+  }
   :where(button):disabled {
     opacity: 0.5;
   }

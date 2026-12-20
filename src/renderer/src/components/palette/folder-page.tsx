@@ -35,10 +35,11 @@ const ROW = 'py-1.5!'
 /**
  * Link folder… (8.1), as a folder browser (Liam's list, after T3 Code's). The search holds a path,
  * from the chat's folder's parent or `~/`, and lists the folders in it, picked by what's typed
- * after the last `/`. ↩ goes into one, ⌘↩ links it, ⌫ at a `/` goes up, and the top row links the
- * folder you're in. Before you type, your recent folders come first, leaving out those in hidden
- * folders (Claude Code's and T3 Code's worktrees), and one click or ↩ links one: you've been
- * there, so there's nothing to browse (Liam's list). Without a path, what's typed searches them.
+ * after the last `/`. ↩ or → goes into one, ⌘↩ links it, ⌫ at a `/` goes up, and the top row
+ * links the folder you're in. Before you type, your recent folders come first, leaving out those in
+ * hidden folders (Claude Code's and T3 Code's worktrees), and one click or ↩ links one: you've been
+ * there, so there's nothing to browse (Liam's list), though → still goes in. Without a path, what's
+ * typed searches them.
  */
 export function FolderPage({ query, setQuery, close }: PageProps) {
   const home = useStore((s) => s.home)
@@ -74,22 +75,29 @@ export function FolderPage({ query, setQuery, close }: PageProps) {
       addPick(pickKey.folder(path))
       reportErrors(setFolder(path))
     })
-  const into = (name: string): void => setQuery(`${dir}${name}/`)
+  // From the folder whose rows you see: while the next folder's are on their way, the last ones stay.
+  const into = (path: string): void => setQuery(`${shortPath(path, home)}/`)
   const choose = (): void =>
     close(() => reportErrors(api.folders.pick().then((path) => (path ? setFolder(path) : undefined))))
 
-  // ⌘↩ links the highlighted folder rather than going into it; ⌫ at a `/` goes up a folder.
+  // ⌘↩ links the highlighted folder rather than going into it, → at the end of the search goes into
+  // it (a recent one too), and ⌫ at a `/` goes up a folder.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
       const highlighted = document.querySelector('[cmdk-item][data-selected="true"]')?.getAttribute('data-value')
-      const folder = highlighted?.match(/^folder-into:(.*)$/)?.[1]
-      if (e.key === 'Enter' && e.metaKey && folder) {
+      const [, kind, folder] = highlighted?.match(/^folder-(into|recent):(.*)$/) ?? []
+      const field = e.target instanceof HTMLInputElement ? e.target : null
+      const atEnd = !field || (field.selectionStart === field.value.length && field.selectionEnd === field.value.length)
+      if (e.key === 'Enter' && e.metaKey && kind === 'into' && folder) {
         e.preventDefault()
         e.stopPropagation()
         link(folder)
+      } else if (e.key === 'ArrowRight' && folder && atEnd && !e.metaKey && !e.altKey && !e.shiftKey) {
+        e.preventDefault()
+        e.stopPropagation()
+        into(folder)
       } else if (e.key === 'Backspace' && browsing && !filter && query !== '/' && !e.metaKey && !e.altKey) {
-        const field = e.target instanceof HTMLInputElement ? e.target : null
-        if (!field || field.selectionStart !== field.value.length || field.selectionEnd !== field.value.length) return
+        if (!field || !atEnd) return
         e.preventDefault()
         e.stopPropagation()
         setQuery(folderAbove(dir, home))
@@ -129,12 +137,7 @@ export function FolderPage({ query, setQuery, close }: PageProps) {
       {showRecent && recentShown.length > 0 && (
         <CommandGroup heading="Recent">
           {recentShown.map((path) => (
-            <CommandItem
-              key={path}
-              value={`folder-recent:${path}`}
-              onSelect={() => link(path)}
-              className={ROW}
-            >
+            <CommandItem key={path} value={`folder-recent:${path}`} onSelect={() => link(path)} className={ROW}>
               <FolderIcon />
               <span className="shrink-0">{folderName(path)}</span>
               <span className="ml-auto min-w-0 truncate pl-3 text-xs text-muted-foreground">
@@ -157,18 +160,29 @@ export function FolderPage({ query, setQuery, close }: PageProps) {
               {here.path === linked && <CheckIcon className="text-foreground" />}
             </CommandItem>
           )}
-          {inside.map((name) => (
-            <CommandItem
-              key={name}
-              value={`folder-into:${joinPath(here.path, name)}`}
-              onSelect={() => into(name)}
-              className={ROW}
-            >
-              <FolderIcon />
-              <span className="truncate">{name}</span>
-              <ChevronRightIcon className="ml-auto text-muted-foreground" />
+          {inside.map((name) => {
+            const path = joinPath(here.path, name)
+            return (
+              <CommandItem key={name} value={`folder-into:${path}`} onSelect={() => into(path)} className={ROW}>
+                <FolderIcon />
+                <span className="truncate">{name}</span>
+                {/* The chat's folder, as in Recent, so you can see where you are on the way back to it. */}
+                {path === linked && <CheckIcon className="ml-auto text-foreground" />}
+                <ChevronRightIcon
+                  className={path === linked ? 'text-muted-foreground' : 'ml-auto text-muted-foreground'}
+                />
+              </CommandItem>
+            )
+          })}
+          {/* Not just the heading over nothing, when what's typed matches none of its folders. */}
+          {filter && inside.length === 0 && (
+            <CommandItem value="folder-typed:no-match" disabled className={ROW}>
+              <FolderXIcon />
+              <span className="truncate">
+                No folder in {folderName(here.path)} matches “{filter}”
+              </span>
             </CommandItem>
-          ))}
+          )}
         </CommandGroup>
       )}
       {browsing && here === null && (
@@ -188,12 +202,14 @@ export function FolderPage({ query, setQuery, close }: PageProps) {
         )}
         {untouched || !browsing ? (
           <>
-            {linked && project?.folder !== linked && fuzzyScore(browsing ? '' : query, 'Make folder a project') !== null && (
-              <CommandItem value="folder-project" onSelect={() => close(() => reportErrors(makeProject(linked)))}>
-                <FolderPlusIcon />
-                Make {folderName(linked)} a project…
-              </CommandItem>
-            )}
+            {linked &&
+              project?.folder !== linked &&
+              fuzzyScore(browsing ? '' : query, 'Make folder a project') !== null && (
+                <CommandItem value="folder-project" onSelect={() => close(() => reportErrors(makeProject(linked)))}>
+                  <FolderPlusIcon />
+                  Make {folderName(linked)} a project…
+                </CommandItem>
+              )}
             {project && fuzzyScore(browsing ? '' : query, 'Project settings') !== null && (
               <CommandItem value="folder-project-settings" onSelect={() => close(() => editProject(project.id))}>
                 <FolderCogIcon />
@@ -220,10 +236,7 @@ const joinPath = (dir: string, name: string): string => `${dir.replace(/\/+$/, '
  * main has looked, null when there's no folder there. The last answer stays while the next comes,
  * so the list doesn't flicker as you type.
  */
-function useBrowse(
-  dir: string | null,
-  from: string | null,
-): { path: string; folders: string[] } | null | undefined {
+function useBrowse(dir: string | null, from: string | null): { path: string; folders: string[] } | null | undefined {
   const [found, setFound] = useState<{ dir: string; at: { path: string; folders: string[] } | null } | null>(null)
   useEffect(() => {
     if (dir === null) return
