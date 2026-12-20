@@ -268,7 +268,7 @@ function PaletteBody({
         </CommandList>
         {preview !== null && <Preview value={preview} />}
       </div>
-      <PaletteFooter highlighted={highlighted} page={page} inActions={actions !== null} />
+      <PaletteFooter highlighted={highlighted} page={page} query={query} inActions={actions !== null} />
     </>
   )
 }

@@ -17,6 +17,17 @@ describe('forgotten folders (Liam’s list)', () => {
     expect(new AppState(path).forgottenFolders()).toEqual({ '/dev/b': 2000 })
   })
 
+  it('keeps the newest 200', () => {
+    let now = 0
+    const state = new AppState(null, () => ++now)
+    for (let i = 0; i < 205; i++) state.forgetFolder(`/dev/${i}`)
+    const kept = state.forgottenFolders()
+    expect(Object.keys(kept)).toHaveLength(200)
+    expect(kept['/dev/4']).toBeUndefined()
+    expect(kept['/dev/5']).toBeDefined()
+    expect(kept['/dev/204']).toBeDefined()
+  })
+
   it('ignores what isn’t a path with a time in state.json', () => {
     const path = join(mkdtempSync(join(tmpdir(), 'pockagent-test-')), 'state.json')
     writeFileSync(path, JSON.stringify({ forgottenFolders: { '/dev/a': 5, '/dev/b': 'x' } }))

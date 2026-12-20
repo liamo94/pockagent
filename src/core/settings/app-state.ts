@@ -70,6 +70,9 @@ const DEFAULT_STATE: State = {
   forgottenFolders: {},
 }
 
+/** The most forgotten folders state.json keeps (`forgetFolder`). */
+const MAX_FORGOTTEN = 200
+
 export class AppState {
   private state: State
 
@@ -220,11 +223,19 @@ export class AppState {
     )
   }
 
-  /** Leaves `path` out of the recent folders from now, or (`forget` false) takes that back. */
+  /**
+   * Leaves `path` out of the recent folders from now, or (`forget` false) takes that back, as Undo
+   * and linking it do. Only the newest MAX_FORGOTTEN are kept: an older one has long been pushed
+   * out of Recent by newer folders anyway.
+   */
   forgetFolder(path: string, forget = true): void {
     const rest = this.forgottenFolders()
+    if (!forget && !(path in rest)) return
     delete rest[path]
-    this.state.forgottenFolders = forget ? { ...rest, [path]: this.now() } : rest
+    const kept = Object.entries(rest)
+      .sort(([, a], [, b]) => b - a)
+      .slice(0, forget ? MAX_FORGOTTEN - 1 : MAX_FORGOTTEN)
+    this.state.forgottenFolders = Object.fromEntries(forget ? [[path, this.now()], ...kept] : kept)
     this.save()
   }
 

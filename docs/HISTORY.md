@@ -1184,3 +1184,9 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **A thicker-lined app icon** (Liam: "can we use the thicker lined icon for any app icon?"): the
   Finder, Dock, notification and installer icon is the face with heavier outlines, traced up from
   its 275px artwork to a crisp 1024px. The menu bar icon and the in-app mascot are unchanged. #384
+- **Link folder…, tidied** (Liam: "I expect the first click to open it"): one click or ↩ on a
+  recent folder links it, → goes into one; ⌘⌫ or the row's × forgets a recent folder until it's
+  used again, with Undo; folders you've used have their colour; a click keeps focus in the search
+  (it went to the list, drawing red lines across ⌘K); a quick click no longer opens the wrong
+  folder; the linked folder's ✓ shows when browsing. With ⌘K or a menu open, the top bar drags
+  the window. #400

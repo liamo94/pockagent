@@ -1577,6 +1577,9 @@ export const useStore = create<StoreState>()((set, get) => {
       const chatId = get().currentChatId
       if (chatId) await api.chats.setFolder(chatId, folder)
       else set({ draftFolder: folder })
+      // Linking is using it: one you forgot in Link folder… is back in Recent, a new chat's too,
+      // which isn't saved till its first message (Liam's list).
+      if (folder) await api.folders.forget(folder, false)
       // A folder an agent works in becomes a project here (8.6); a new chat takes its project's defaults.
       const project = folder ? await api.projects.linked(folder) : null
       if (project && !chatId && !get().currentChatId) draftInProject(project)

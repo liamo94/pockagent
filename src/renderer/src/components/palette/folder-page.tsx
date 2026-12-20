@@ -13,7 +13,15 @@ import {
 import { toast } from 'sonner'
 import { chatPlace } from '@shared/chat-filter'
 import { currentFolder } from '@shared/command-context'
-import { browsePath, folderAbove, folderName, inHiddenFolder, looksLikePath, shortPath } from '@shared/folders'
+import {
+  browsePath,
+  folderAbove,
+  folderName,
+  forgetsWithKeys,
+  inHiddenFolder,
+  looksLikePath,
+  shortPath,
+} from '@shared/folders'
 import { pickKey } from '@shared/frecency'
 import { fuzzyScore, fuzzySort } from '@shared/fuzzy'
 import { projectOf } from '@shared/projects'
@@ -72,7 +80,20 @@ export function FolderPage({ query, setQuery, close, select }: PageProps) {
 
   const browsing = looksLikePath(query)
   const { dir, filter } = browsePath(query)
-  const here = useBrowse(browsing ? dir : null, linked)
+  const { here, loading } = useBrowse(browsing ? dir : null, linked)
+  // Once a folder you've gone to has come, its first row is highlighted. While it was coming, the
+  // last folder's rows, filtered by what's typed, were often none, so the highlight fell to Choose
+  // in Finder… and stayed there: a path typed and ↩ opened Finder.
+  const settled = browsing && !loading && here !== undefined ? (here?.path ?? null) : undefined
+  useEffect(() => {
+    if (settled === undefined) return
+    const frame = requestAnimationFrame(() => {
+      const first = document.querySelector('[cmdk-list] [cmdk-item]:not([data-disabled="true"])')
+      const value = first?.getAttribute('data-value')
+      if (value) select?.(value)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [settled, select])
 
   const link = (path: string): void =>
     close(() => {
@@ -128,7 +149,7 @@ export function FolderPage({ query, setQuery, close, select }: PageProps) {
         e.preventDefault()
         e.stopPropagation()
         link(folder)
-      } else if (e.key === 'Backspace' && e.metaKey && kind === 'recent' && folder) {
+      } else if (e.key === 'Backspace' && e.metaKey && kind === 'recent' && folder && forgetsWithKeys(query)) {
         e.preventDefault()
         e.stopPropagation()
         forget(folder)
@@ -199,8 +220,10 @@ export function FolderPage({ query, setQuery, close, select }: PageProps) {
               {/* ⌘⌫ from the keyboard; this for the pointer, on the row it's over or the highlighted one. */}
               <button
                 type="button"
+                // Return here would link the row (cmdk takes it), so Tab skips it: ⌘⌫ is the keyboard's way.
+                tabIndex={-1}
                 aria-label={`Forget ${folderName(path)}`}
-                title="Forget, till you use it again (⌘⌫)"
+                title="Forget, until you use it again (⌘⌫)"
                 onClick={(e) => {
                   e.stopPropagation()
                   forget(path)
@@ -240,7 +263,7 @@ export function FolderPage({ query, setQuery, close, select }: PageProps) {
             )
           })}
           {/* Not just the heading over nothing, when what's typed matches none of its folders. */}
-          {filter && inside.length === 0 && (
+          {filter && !loading && inside.length === 0 && (
             <CommandItem value="folder-typed:no-match" disabled className={ROW}>
               <FolderXIcon />
               <span className="truncate">
@@ -301,7 +324,14 @@ const joinPath = (dir: string, name: string): string => `${dir.replace(/\/+$/, '
  * main has looked, null when there's no folder there. The last answer stays while the next comes,
  * so the list doesn't flicker as you type.
  */
-function useBrowse(dir: string | null, from: string | null): { path: string; folders: string[] } | null | undefined {
+function useBrowse(
+  dir: string | null,
+  from: string | null,
+): {
+  here: { path: string; folders: string[] } | null | undefined
+  /** The answer shown is for another folder than `dir`: the next one is on its way. */
+  loading: boolean
+} {
   const [found, setFound] = useState<{ dir: string; at: { path: string; folders: string[] } | null } | null>(null)
   useEffect(() => {
     if (dir === null) return
@@ -314,6 +344,6 @@ function useBrowse(dir: string | null, from: string | null): { path: string; fol
       current = false
     }
   }, [dir, from])
-  if (dir === null || !found) return undefined
-  return found.at
+  if (dir === null || !found) return { here: undefined, loading: dir !== null }
+  return { here: found.at, loading: found.dir !== dir }
 }

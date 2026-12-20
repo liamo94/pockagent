@@ -92,7 +92,8 @@ export function TitleTips() {
     }
   }, [])
 
-  return tip && <Bubble tip={tip} />
+  // A new bubble for each tip, measured at the left edge, not where the last one was put (Bubble).
+  return tip && <Bubble key={`${tip.text}|${tip.box.left}|${tip.box.top}`} tip={tip} />
 }
 
 /**
@@ -110,7 +111,12 @@ function Bubble({ tip }: { tip: Tip }) {
     if (!el) return
     const { box } = tip
     snugWidth(el)
-    const { width, height } = el.getBoundingClientRect()
+    // Its layout size, not getBoundingClientRect's: that's scaled by the zoom it opens with, 95% at
+    // first. Held at that width: a fixed box that fits its text only has the room right of where
+    // it's put, so one moved near the right edge wrapped (Liam's list). A pixel over, as offsetWidth
+    // rounds.
+    const [width, height] = [el.offsetWidth + 1, el.offsetHeight]
+    el.style.width = `${width}px`
     const centre = box.left + box.width / 2
     const left = Math.min(Math.max(centre - width / 2, EDGE), window.innerWidth - width - EDGE)
     const below = box.top - height - EDGE < 0
