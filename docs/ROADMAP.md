@@ -38,8 +38,8 @@ to each other. "Concept page" means the change adds or updates a page in
 5. **Phase 12, done, polished what's there before more people see it:** one look (black and
    red), the same sizes, states and components everywhere, motion, onboarding and faster first
    words. It aimed for 9 out of 10 on every page and closed with most pages at 7 and 8; what keeps
-   each below 9 is in [HISTORY.md](HISTORY.md). Getting ready for a public release (below) comes
-   next, as Phase 13, so the first public build is the polished one.
+   each below 9 is in [HISTORY.md](HISTORY.md). Phase 13 (below) gets it ready for a public
+   release, so the first public build is the polished one.
 
 The core loop (hotkey in, ask, paste the answer back) stays the priority. If a quick-loop feature
 in a later phase turns out to be cheap, pull it forward.
@@ -568,42 +568,105 @@ The repo is also how we keep up with AI. See [concepts/](concepts/README.md) and
   Run `pnpm harness:check` before upgrading Claude Code, Codex or the Agent SDK (12.6).
   Phase 12's 6 checks the harnesses' release notes every week.
 
-## Before a public release
+## Phase 13: Release
 
-- Builds and releases: a CI job that builds, signs and notarizes the app, a version number and
-  release notes for each release, and releases on GitHub, which auto-update reads.
-- A licence: MIT (Liam, 18 December 2026). Add `LICENSE`, check what we bundle (fonts, icons,
-  libraries) allows it, and ship the notices MIT asks for, Lobe Icons' among them (our provider
-  logos).
-- A README for people installing it, not only for us: what it is, screenshots, how to install,
-  the main shortcuts, providers and keys, and how to build it.
-- A contributing guide (`CONTRIBUTING.md`): setup, the checks to run, the rules in CLAUDE.md
-  (core/main/UI, which docs to update), plus issue and pull request templates and a code of
-  conduct.
-- `SECURITY.md`, saying how to report a vulnerability, and a privacy note saying what leaves your
-  Mac and where it goes.
-- **Provider terms** (checked 18 December 2026, [PROVIDER-TERMS.md](PROVIDER-TERMS.md)); check the
-  page again first, as these change:
-  - **Claude Code:** ask Anthropic (sales, as its compliance page says) whether a public
-    pockagent may keep Connect, plain chat and side jobs on your Claude plan. It stays as it is
-    meanwhile, as T3 Code, Happy and Zed's adapter do; if Anthropic objects, plain chat on Claude
-    Code goes and working in a folder stays.
+Getting ready for the first public build, agreed with Liam on 20 December 2026. One task per PR,
+a review after each group and at the end. Liam's answers:
+
+- **Builds and updates come from GitHub releases.** The repo stays private until close to release,
+  then Liam makes it public. electron-updater reads releases without a token only once it's
+  public, so updates are tested on a public repo or with a token until then.
+- **Apple silicon only** (arm64). The download is smaller, and Apple Intelligence (6.21) needs
+  Apple silicon anyway.
+- **Public betas first:** 0.9.x while early users find what breaks, then 1.0.0.
+- **Crash reports go through no service.** A crash is kept on your Mac, and Report a problem
+  opens a GitHub issue with the version and the log filled in, which you read before you send.
+  Nothing goes to a third party.
+- **The 8 to 9 list (above) doesn't hold up the release.**
+- **Mac only until 1.0.** Windows and Linux get their own phase after it (Phase 14, below).
+  Meanwhile CI runs the tests on all three, so `core/` stays portable.
+
+**A. Builds that run on any Mac**
+
+- **13.1 Sign and notarize.** Hardened runtime with the entitlements we use (microphone, Apple
+  Events, the JIT Electron needs); sign the Swift helper and every `.node` file with the Developer
+  ID in Liam's Keychain; notarize with `notarytool` and staple. A `pnpm release` script that does
+  it on Liam's Mac. Check a signed build opens on a fresh macOS user without a Gatekeeper warning.
+  A new signature makes macOS ask for permissions again (Accessibility, microphone, Apple Events),
+  so ask Liam before the check that triggers them.
+- **13.2 Versions and release notes.** Semver from 0.9.0, a `CHANGELOG.md` written for people
+  using the app (not HISTORY.md, which is for us), and the version in Settings → About.
+- **13.3 CI.** A GitHub Action runs typecheck, lint and test on every pull request, the tests
+  on macOS, Windows and Linux (Mac-only tests skip elsewhere, as Numbers' does). Pushing a tag
+  `v*` builds, signs and notarizes the app and puts the dmg and zip on a draft GitHub release with
+  that version's notes. Liam adds the secrets: the Developer ID as a `.p12` with its password, and
+  an App Store Connect API key for notarizing.
+- **13.4 Auto-update.** electron-updater reads the GitHub releases (a zip beside the dmg, which
+  Squirrel.Mac needs). It checks at launch and once a day, downloads quietly, and offers Restart
+  to update in the menu bar menu and Settings. It never restarts while a reply, a background task
+  or a recording is running. Betas go to people who turn on Get betas.
+- **Review 1.**
+
+**B. Open source**
+
+- **13.5 Licences.** `LICENSE` (MIT, Liam, 18 December 2026). Check every bundled library, font
+  and icon allows it, and ship the notices they ask for (Lobe Icons', for the provider logos, among
+  them) in Settings → About → Licences.
+- **13.6 A README for people installing it.** What it is, screenshots (from
+  `scripts/screenshots`), how to install, the main shortcuts, providers and keys, 18 or over
+  (Gemini, OpenRouter), keys and plans are your own under each provider's terms, and how to build
+  it. The notes for us move to `CONTRIBUTING.md`.
+- **13.7 Community files.** `CONTRIBUTING.md` (setup, the checks to run, the rules in CLAUDE.md:
+  core/main/UI, which docs to update), issue and pull request templates, a code of conduct,
+  `SECURITY.md` (how to report a vulnerability), and a privacy note saying what leaves your Mac
+  and where it goes.
+- **13.8 Provider terms, again** (checked 18 December 2026, [PROVIDER-TERMS.md](PROVIDER-TERMS.md);
+  they change, so read the pages again first):
+  - **Claude Code:** draft the question for Anthropic (sales, as its compliance page says), which
+    Liam sends: may a public pockagent keep Connect, plain chat and side jobs on your Claude plan?
+    It stays as it is meanwhile, as T3 Code, Happy and Zed's adapter do; if Anthropic objects,
+    plain chat on Claude Code goes and working in a folder stays.
   - **Codex:** stays on `codex app-server` only while pockagent is free and open source. Selling it
     means applying for Sign in with ChatGPT.
   - **xAI:** read its API terms and acceptable use policy in a browser (its site refuses fetches).
-  - **The README and website:** 18 or over (Gemini, OpenRouter), and that keys and plans are your
-    own, under each provider's terms.
   - **Logos:** check each provider's brand guidelines for the logos we show (12.8) in the text
     colour, and drop any we can't use.
-- Crash reporting (opt-in) and a feedback link.
-- A website and a download page.
+- **Review 2.**
+
+**C. Out in the world**
+
+- **13.9 Crash reports and feedback.** Electron's crash reporter keeps crashes on your Mac, not
+  uploaded. After one, and from the menu bar menu and Settings, Report a problem opens a GitHub
+  issue filled in with the version, macOS and the last log lines, for you to read and send. Ask
+  Liam whether a feedback email goes beside it.
+- **13.10 A website and a download page.** Where it lives (liamo.co, its own domain, GitHub
+  Pages) is Liam's call, so ask first. The download button points at the latest release.
+- **End-of-phase review.** Liam makes the repo public and tags v0.9.0.
+
+## Phase 14: Windows and Linux (after 1.0)
+
+Liam, 20 December 2026: a phase of its own once 1.0 is out on the Mac, Windows first, then Linux.
+Chats, providers, tools, MCP, harnesses and the database work on both already (Electron and
+`core/`); what's Mac-only goes through `src/main/platform/`, whose fallback says "only works on
+macOS so far". To plan when it starts:
+
+- **Something to test on.** Liam has no Windows or Linux machine yet; paste back and the global
+  shortcuts need real hardware or a VM (Windows 11 ARM and Ubuntu in UTM or Parallels).
+- **The quick loop first:** paste back, selected text and the app you came from (Windows:
+  `SendInput` and UI Automation; Linux: X11 tools, and Wayland mostly refuses), then
+  screenshots, the browser tab and the file manager's selection.
+- **The window:** a tray app with no taskbar button on Windows; on Linux the tray depends on the
+  desktop (GNOME hides it), so a normal window may be the fallback. Ctrl+Alt in place of ⌃⌥, and
+  no vibrancy.
+- **What the Swift helper does** needs another way or goes: an on-device model (Windows AI APIs on
+  Copilot+ PCs; local models through Ollama, 6.13, on Linux), text in scans, audio shrinking
+  (ffmpeg), calendar and reminders.
+- **Shipping:** a Windows installer signed with a certificate or Azure Trusted Signing (about $10
+  a month; unsigned, SmartScreen warns people off), a Linux AppImage, and auto-update for both.
 
 ## Later
 
 - Accounts and sync across Macs, through the `ChatStore` interface.
-- Windows and Linux, through `src/main/platform/`. For an on-device model like Apple Intelligence
-  (6.21), Windows has the Windows AI APIs on Copilot+ PCs. Linux has nothing built in, so local
-  models (6.13) fill that gap.
 - An iPhone companion that shares chats.
 - **Your own themes from a file** (from the themes PR, #368). Every colour of a theme, light and
   dark, as a file you import, based on a theme with your changes on top. Left for later: a full
