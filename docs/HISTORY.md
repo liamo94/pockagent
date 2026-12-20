@@ -1300,3 +1300,7 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   DECISIONS says who Liam is and what pockagent is for and isn't (from the unmerged
   docs-positioning branch, brought up to date); `docs/README.md` maps the docs,
   `docs/scorecard/README.md` explains the scores, and `AGENTS.md` points Codex at CLAUDE.md. #395
+- **DECISIONS and ARCHITECTURE easier to find your way in**: DECISIONS has a contents list, and
+  its long sections (Providers and models, Chatting, Keyboard, Look and feel) are split under
+  subheadings, every entry kept word for word; two entries that said tools and Codex were still to
+  come now say they shipped. ARCHITECTURE maps `main/` and `renderer/` as it did `core/`. #397
