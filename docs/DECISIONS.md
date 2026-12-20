@@ -5019,7 +5019,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
 - **The menu bar icon is a face in a backwards cap,** drawn from `resources/logo.svg` by
   `scripts/make-icons.py`. While a reply runs its eyes blink; a glance (eyes left and right) is
   drawn too, and `main/tray.ts` can switch to it in one line. The app icon (Finder, notifications)
-  is the same face in colour, from `resources/app-icon.png`, and a smaller version
+  is the same face in colour with thicker lines (Liam, 20 December 2026), from
+  `resources/app-icon.png`, and a smaller version
   (`resources/mascot.png`, with its background cut away) greets you on the welcome screen and in an
   empty chat.
   - **The empty chat's mascot is alive** (Liam, 2 + 4 of four ideas): it pops in as each empty chat

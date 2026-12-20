@@ -7,7 +7,10 @@ templates, so they come in a light-bar and dark-bar version.
 The menu bar icon is drawn from resources/logo.svg, rendered with rsvg-convert
 (`brew install librsvg`). The app icon and the mascot shown in the window come from the
 artwork in resources/app-icon.png and resources/mascot.png; the masked one a temporary chat shows,
-from resources/mascot-incognito.png. Each mascot is also split into its face and its eyes, so the
+from resources/mascot-incognito.png. The app icon's artwork is the thicker-lined face (Liam,
+20 December 2026), traced up from its 275px export to 1024px: each colour's share of every pixel,
+enlarged and blurred, then the strongest colour wins, so its edges are smooth rather than soft.
+Each mascot is also split into its face and its eyes, so the
 empty chat's can blink and look down.
 """
 
