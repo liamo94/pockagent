@@ -480,6 +480,11 @@ export interface PockagentApi {
     /** Folders to link, most recently used first: your chats', and Claude Code's and Codex's. */
     recent(): Promise<string[]>
     /**
+     * Leaves a folder out of `recent` until it's used again (Liam's list: one linked by mistake), or
+     * (`forget` false) puts it back, for Undo.
+     */
+    forget(path: string, forget?: boolean): Promise<void>
+    /**
      * The full path of the folder you typed, from the chat's folder `from` (or your home folder)
      * as `cd` would go, or null if there's no folder there.
      */
@@ -1077,6 +1082,7 @@ export const API_METHODS = {
     read: true,
     home: true,
     recent: true,
+    forget: true,
     find: true,
     browse: true,
     pick: true,

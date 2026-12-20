@@ -261,14 +261,14 @@ function PaletteBody({
           {actions ? (
             <ActionsPage target={actions.target} query={query} close={close} setQuery={search} />
           ) : shown ? (
-            <shown.Body query={query} close={close} setQuery={search} setStep={setStep} />
+            <shown.Body query={query} close={close} setQuery={search} setStep={setStep} select={select} />
           ) : (
             <TopLevel query={query} close={close} setQuery={search} scope={scope?.scope ?? null} />
           )}
         </CommandList>
         {preview !== null && <Preview value={preview} />}
       </div>
-      <PaletteFooter highlighted={highlighted} page={page} inActions={actions !== null} />
+      <PaletteFooter highlighted={highlighted} page={page} query={query} inActions={actions !== null} />
     </>
   )
 }

@@ -46,6 +46,11 @@ interface State {
    * pickers and side jobs leave them out until the key changes.
    */
   refusedModels: Partial<Record<ProviderId, string[]>>
+  /**
+   * Recent folders you forgot in Link folder… (Liam's list), by path, with when (ms): they're left
+   * out until used again after that (core/folders/working-folder.ts recentFolders).
+   */
+  forgottenFolders: Record<string, number>
 }
 
 const DEFAULT_STATE: State = {
@@ -62,7 +67,11 @@ const DEFAULT_STATE: State = {
   keySpendingWarned: {},
   recoveryCodeSaved: false,
   refusedModels: {},
+  forgottenFolders: {},
 }
+
+/** The most forgotten folders state.json keeps (`forgetFolder`). */
+const MAX_FORGOTTEN = 200
 
 export class AppState {
   private state: State
@@ -202,6 +211,31 @@ export class AppState {
   setRefusedModels(providerId: ProviderId, modelIds: string[] | null): void {
     if (modelIds) this.state.refusedModels[providerId] = modelIds
     else delete this.state.refusedModels[providerId]
+    this.save()
+  }
+
+  /** The recent folders you forgot. state.json could hold anything, so only paths with a time count. */
+  forgottenFolders(): Record<string, number> {
+    const saved: unknown = this.state.forgottenFolders
+    if (!saved || typeof saved !== 'object') return {}
+    return Object.fromEntries(
+      Object.entries(saved).filter((entry): entry is [string, number] => typeof entry[1] === 'number'),
+    )
+  }
+
+  /**
+   * Leaves `path` out of the recent folders from now, or (`forget` false) takes that back, as Undo
+   * and linking it do. Only the newest MAX_FORGOTTEN are kept: an older one has long been pushed
+   * out of Recent by newer folders anyway.
+   */
+  forgetFolder(path: string, forget = true): void {
+    const rest = this.forgottenFolders()
+    if (!forget && !(path in rest)) return
+    delete rest[path]
+    const kept = Object.entries(rest)
+      .sort(([, a], [, b]) => b - a)
+      .slice(0, forget ? MAX_FORGOTTEN - 1 : MAX_FORGOTTEN)
+    this.state.forgottenFolders = Object.fromEntries(forget ? [[path, this.now()], ...kept] : kept)
     this.save()
   }
 

@@ -279,6 +279,12 @@ export function folderAbove(dir: string, home: string): string {
   return at < 0 ? dir : trimmed.slice(0, at + 1)
 }
 
+/**
+ * In Link folder…, whether ⌘⌫ forgets the highlighted recent folder (Liam's list): with nothing typed after the path, where ⌫
+ * goes up a folder rather than deleting. Otherwise it deletes the line, as in any text field.
+ */
+export const forgetsWithKeys = (query: string): boolean => query === '' || query.endsWith('/')
+
 /** Whether a path is in, or is, a hidden folder (a name starting with `.`), like `~/.t3/worktrees/x`. */
 export const inHiddenFolder = (path: string): boolean => /(^|\/)\.[^/.]/.test(path)
 

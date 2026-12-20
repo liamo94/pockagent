@@ -158,10 +158,17 @@ function CommandSeparator({
 
 function CommandItem({
   className,
+  onMouseDown,
   ...props
 }: React.ComponentProps<typeof CommandPrimitive.Item>) {
   return (
     <CommandPrimitive.Item
+      // A click leaves focus in the search, so typing and ⌫ still work after it. Otherwise it went to
+      // the list, which drew the focus ring across ⌘K's width (Liam's list).
+      onMouseDown={(e) => {
+        onMouseDown?.(e)
+        if (!e.defaultPrevented) e.preventDefault()
+      }}
       data-slot="command-item"
       className={cn(
         "relative flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 compact:py-1 text-sm outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground",

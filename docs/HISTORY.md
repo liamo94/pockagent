@@ -1316,3 +1316,9 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   its icon and mascot can't be used without Liam's permission; a fork needs its own), with a
   Licence section in the README. The rest of 13.5, other people's licences in Settings → About,
   is 13.5b. #399
+- **Link folder…, tidied** (Liam: "I expect the first click to open it"): one click or ↩ on a
+  recent folder links it, → goes into one; ⌘⌫ or the row's × forgets a recent folder until it's
+  used again, with Undo; folders you've used have their colour; a click keeps focus in the search
+  (it went to the list, drawing red lines across ⌘K); a quick click no longer opens the wrong
+  folder; the linked folder's ✓ shows when browsing. With ⌘K or a menu open, the top bar drags
+  the window. #400

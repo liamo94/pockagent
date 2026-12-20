@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import {
   CheckIcon,
   ChevronRightIcon,
@@ -8,9 +8,20 @@ import {
   FolderSearchIcon,
   FolderXIcon,
   LinkIcon,
+  XIcon,
 } from 'lucide-react'
+import { toast } from 'sonner'
+import { chatPlace } from '@shared/chat-filter'
 import { currentFolder } from '@shared/command-context'
-import { browsePath, folderAbove, folderName, inHiddenFolder, looksLikePath, shortPath } from '@shared/folders'
+import {
+  browsePath,
+  folderAbove,
+  folderName,
+  forgetsWithKeys,
+  inHiddenFolder,
+  looksLikePath,
+  shortPath,
+} from '@shared/folders'
 import { pickKey } from '@shared/frecency'
 import { fuzzyScore, fuzzySort } from '@shared/fuzzy'
 import { projectOf } from '@shared/projects'
@@ -35,15 +46,18 @@ const ROW = 'py-1.5!'
 /**
  * Link folder… (8.1), as a folder browser (Liam's list, after T3 Code's). The search holds a path,
  * from the chat's folder's parent or `~/`, and lists the folders in it, picked by what's typed
- * after the last `/`. ↩ goes into one, ⌘↩ links it, ⌫ at a `/` goes up, and the top row links the
- * folder you're in. Before you type, your recent folders come first, leaving out those in hidden
- * folders (Claude Code's and T3 Code's worktrees). Without a path, what's typed searches them.
+ * after the last `/`. ↩ or → goes into one, ⌘↩ links it, ⌫ at a `/` goes up, and the top row
+ * links the folder you're in. Before you type, your recent folders come first, leaving out those in
+ * hidden folders (Claude Code's and T3 Code's worktrees), and one click or ↩ links one: you've been
+ * there, so there's nothing to browse (Liam's list), though → still goes in. Without a path, what's
+ * typed searches them.
  */
-export function FolderPage({ query, setQuery, close }: PageProps) {
+export function FolderPage({ query, setQuery, close, select }: PageProps) {
   const home = useStore((s) => s.home)
   const expanded = useStore((s) => s.expanded)
   const linked = useStore(currentFolder)
-  const project = useStore((s) => projectOf(linked, s.projects))
+  const projects = useStore((s) => s.projects)
+  const project = projectOf(linked, projects)
   const editProject = useStore((s) => s.editProject)
   const setFolder = useStore((s) => s.setFolder)
   const addPick = useStore((s) => s.addPick)
@@ -66,29 +80,85 @@ export function FolderPage({ query, setQuery, close }: PageProps) {
 
   const browsing = looksLikePath(query)
   const { dir, filter } = browsePath(query)
-  const here = useBrowse(browsing ? dir : null, linked)
+  const { here, loading } = useBrowse(browsing ? dir : null, linked)
+  // Once a folder you've gone to has come, its first row is highlighted. While it was coming, the
+  // last folder's rows, filtered by what's typed, were often none, so the highlight fell to Choose
+  // in Finder… and stayed there: a path typed and ↩ opened Finder.
+  const settled = browsing && !loading && here !== undefined ? (here?.path ?? null) : undefined
+  useEffect(() => {
+    if (settled === undefined) return
+    const frame = requestAnimationFrame(() => {
+      const first = document.querySelector('[cmdk-list] [cmdk-item]:not([data-disabled="true"])')
+      const value = first?.getAttribute('data-value')
+      if (value) select?.(value)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [settled, select])
 
   const link = (path: string): void =>
     close(() => {
       addPick(pickKey.folder(path))
       reportErrors(setFolder(path))
     })
-  const into = (name: string): void => setQuery(`${dir}${name}/`)
+  // From the folder whose rows you see: while the next folder's are on their way, the last ones stay.
+  const into = (path: string): void => setQuery(`${shortPath(path, home)}/`)
+  // Out of Recent until it's used again (Liam's list: a folder linked by mistake), with an Undo.
+  const forget = (path: string): void => {
+    // The highlight stays in Recent, on the folder that takes its place.
+    const rows = (): string[] =>
+      [...document.querySelectorAll('[cmdk-item][data-value^="folder-recent:"]')].map(
+        (row) => row.getAttribute('data-value') ?? '',
+      )
+    const at = rows().indexOf(`folder-recent:${path}`)
+    setRecent((all) => all && all.filter((p) => p !== path))
+    requestAnimationFrame(() => {
+      const now = rows()
+      const next = at < 0 ? undefined : now[Math.min(at, now.length - 1)]
+      if (next) select?.(next)
+    })
+    reportErrors(
+      api.folders.forget(path).then(() =>
+        toast(`Forgot ${folderName(path)}`, {
+          description: 'It comes back in Recent when you use it again.',
+          action: {
+            label: 'Undo',
+            onClick: () =>
+              reportErrors(
+                api.folders
+                  .forget(path, false)
+                  .then(() => api.folders.recent())
+                  .then((all) => setRecent(all.filter((p) => !inHiddenFolder(p)))),
+              ),
+          },
+        }),
+      ),
+    )
+  }
   const choose = (): void =>
     close(() => reportErrors(api.folders.pick().then((path) => (path ? setFolder(path) : undefined))))
 
-  // ⌘↩ links the highlighted folder rather than going into it; ⌫ at a `/` goes up a folder.
+  // ⌘↩ links the highlighted folder rather than going into it, → at the end of the search goes into
+  // it (a recent one too), ⌘⌫ forgets a recent one, and ⌫ at a `/` goes up a folder.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
       const highlighted = document.querySelector('[cmdk-item][data-selected="true"]')?.getAttribute('data-value')
-      const folder = highlighted?.match(/^folder-(?:into|recent):(.*)$/)?.[1]
-      if (e.key === 'Enter' && e.metaKey && folder) {
+      const [, kind, folder] = highlighted?.match(/^folder-(into|recent):(.*)$/) ?? []
+      const field = e.target instanceof HTMLInputElement ? e.target : null
+      const atEnd = !field || (field.selectionStart === field.value.length && field.selectionEnd === field.value.length)
+      if (e.key === 'Enter' && e.metaKey && kind === 'into' && folder) {
         e.preventDefault()
         e.stopPropagation()
         link(folder)
+      } else if (e.key === 'Backspace' && e.metaKey && kind === 'recent' && folder && forgetsWithKeys(query)) {
+        e.preventDefault()
+        e.stopPropagation()
+        forget(folder)
+      } else if (e.key === 'ArrowRight' && folder && atEnd && !e.metaKey && !e.altKey && !e.shiftKey) {
+        e.preventDefault()
+        e.stopPropagation()
+        into(folder)
       } else if (e.key === 'Backspace' && browsing && !filter && query !== '/' && !e.metaKey && !e.altKey) {
-        const field = e.target instanceof HTMLInputElement ? e.target : null
-        if (!field || field.selectionStart !== field.value.length || field.selectionEnd !== field.value.length) return
+        if (!field || !atEnd) return
         e.preventDefault()
         e.stopPropagation()
         setQuery(folderAbove(dir, home))
@@ -118,6 +188,13 @@ export function FolderPage({ query, setQuery, close }: PageProps) {
     : []
   const untouched = browsing && !filter
   const where = here && (here.path === home ? 'In your home folder' : `In ${folderName(here.path)}`)
+  // A folder you've used has its colour, as in the sidebar, ⌘K's chats and the header (Liam's list);
+  // one you haven't stays grey.
+  const used = new Set(recent)
+  const colored = (path: string): CSSProperties | undefined => {
+    const color = used.has(path) || path === linked ? chatPlace({ folder: path }, projects)?.color : undefined
+    return color === undefined ? undefined : { color: `var(--tag-${color})` }
+  }
 
   return (
     <>
@@ -127,24 +204,34 @@ export function FolderPage({ query, setQuery, close }: PageProps) {
       </div>
       {showRecent && recentShown.length > 0 && (
         <CommandGroup heading="Recent">
-          {/* ↩ goes into a recent folder too, and ⌘↩ links it, as everywhere on the page. */}
           {recentShown.map((path) => (
             <CommandItem
               key={path}
               value={`folder-recent:${path}`}
-              onSelect={() => setQuery(`${shortPath(path, home)}/`)}
-              className={ROW}
+              onSelect={() => link(path)}
+              className={`group ${ROW}`}
             >
-              <FolderIcon />
+              <FolderIcon style={colored(path)} />
               <span className="shrink-0">{folderName(path)}</span>
               <span className="ml-auto min-w-0 truncate pl-3 text-xs text-muted-foreground">
                 {shortPath(path.replace(/\/[^/]+\/?$/, ''), home)}
               </span>
-              {path === linked ? (
-                <CheckIcon className="text-foreground" />
-              ) : (
-                <ChevronRightIcon className="text-muted-foreground" />
-              )}
+              {path === linked && <CheckIcon className="text-foreground" />}
+              {/* ⌘⌫ from the keyboard; this for the pointer, on the row it's over or the highlighted one. */}
+              <button
+                type="button"
+                // Return here would link the row (cmdk takes it), so Tab skips it: ⌘⌫ is the keyboard's way.
+                tabIndex={-1}
+                aria-label={`Forget ${folderName(path)}`}
+                title="Forget, until you use it again (⌘⌫)"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  forget(path)
+                }}
+                className="-mr-1 flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground opacity-0 group-hover:opacity-100 group-data-[selected=true]:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100"
+              >
+                <XIcon className="size-3.5" />
+              </button>
             </CommandItem>
           ))}
         </CommandGroup>
@@ -161,18 +248,29 @@ export function FolderPage({ query, setQuery, close }: PageProps) {
               {here.path === linked && <CheckIcon className="text-foreground" />}
             </CommandItem>
           )}
-          {inside.map((name) => (
-            <CommandItem
-              key={name}
-              value={`folder-into:${joinPath(here.path, name)}`}
-              onSelect={() => into(name)}
-              className={ROW}
-            >
-              <FolderIcon />
-              <span className="truncate">{name}</span>
-              <ChevronRightIcon className="ml-auto text-muted-foreground" />
+          {inside.map((name) => {
+            const path = joinPath(here.path, name)
+            return (
+              <CommandItem key={name} value={`folder-into:${path}`} onSelect={() => into(path)} className={ROW}>
+                <FolderIcon style={colored(path)} />
+                <span className="truncate">{name}</span>
+                {/* The chat's folder, as in Recent, so you can see where you are on the way back to it. */}
+                {path === linked && <CheckIcon className="ml-auto text-foreground" />}
+                <ChevronRightIcon
+                  className={path === linked ? 'text-muted-foreground' : 'ml-auto text-muted-foreground'}
+                />
+              </CommandItem>
+            )
+          })}
+          {/* Not just the heading over nothing, when what's typed matches none of its folders. */}
+          {filter && !loading && inside.length === 0 && (
+            <CommandItem value="folder-typed:no-match" disabled className={ROW}>
+              <FolderXIcon />
+              <span className="truncate">
+                No folder in {folderName(here.path)} matches “{filter}”
+              </span>
             </CommandItem>
-          ))}
+          )}
         </CommandGroup>
       )}
       {browsing && here === null && (
@@ -192,12 +290,14 @@ export function FolderPage({ query, setQuery, close }: PageProps) {
         )}
         {untouched || !browsing ? (
           <>
-            {linked && project?.folder !== linked && fuzzyScore(browsing ? '' : query, 'Make folder a project') !== null && (
-              <CommandItem value="folder-project" onSelect={() => close(() => reportErrors(makeProject(linked)))}>
-                <FolderPlusIcon />
-                Make {folderName(linked)} a project…
-              </CommandItem>
-            )}
+            {linked &&
+              project?.folder !== linked &&
+              fuzzyScore(browsing ? '' : query, 'Make folder a project') !== null && (
+                <CommandItem value="folder-project" onSelect={() => close(() => reportErrors(makeProject(linked)))}>
+                  <FolderPlusIcon />
+                  Make {folderName(linked)} a project…
+                </CommandItem>
+              )}
             {project && fuzzyScore(browsing ? '' : query, 'Project settings') !== null && (
               <CommandItem value="folder-project-settings" onSelect={() => close(() => editProject(project.id))}>
                 <FolderCogIcon />
@@ -227,7 +327,11 @@ const joinPath = (dir: string, name: string): string => `${dir.replace(/\/+$/, '
 function useBrowse(
   dir: string | null,
   from: string | null,
-): { path: string; folders: string[] } | null | undefined {
+): {
+  here: { path: string; folders: string[] } | null | undefined
+  /** The answer shown is for another folder than `dir`: the next one is on its way. */
+  loading: boolean
+} {
   const [found, setFound] = useState<{ dir: string; at: { path: string; folders: string[] } | null } | null>(null)
   useEffect(() => {
     if (dir === null) return
@@ -240,6 +344,6 @@ function useBrowse(
       current = false
     }
   }, [dir, from])
-  if (dir === null || !found) return undefined
-  return found.at
+  if (dir === null || !found) return { here: undefined, loading: dir !== null }
+  return { here: found.at, loading: found.dir !== dir }
 }

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { enterLabel, targetOf } from '@shared/palette-targets'
 import { Mascot } from '../Mascot'
+import { forgetsWithKeys } from '@shared/folders'
 
 /**
  * ⌘K's footer, like Raycast's (12.19): the mascot on the left, and on the right what ↩ does on
@@ -10,10 +11,13 @@ import { Mascot } from '../Mascot'
 export function PaletteFooter({
   highlighted,
   page,
+  query,
   inActions,
 }: {
   highlighted: string
   page: string | null
+  /** What's typed: ⌘⌫ forgets a recent folder only with nothing typed after the path. */
+  query: string
   /** A result's own actions are showing, which have none of their own. */
   inActions: boolean
 }) {
@@ -22,8 +26,10 @@ export function PaletteFooter({
   const actions = target !== null
   // Tab on a model at the top level asks it something (8.15e).
   const asks = page === null && target?.kind === 'model'
-  // A folder in Link folder…'s browser: ↩ goes into it, ⌘↩ links it (Liam's list).
-  const links = /^folder-(into|recent):/.test(highlighted)
+  // A folder in Link folder…'s browser: ↩ goes into it, ⌘↩ links it (Liam's list). A recent one links on ↩.
+  const links = highlighted.startsWith('folder-into:')
+  // A recent one: ↩ links it, ⌘⌫ forgets it (Liam's list).
+  const forgets = highlighted.startsWith('folder-recent:') && forgetsWithKeys(query)
   return (
     <div className="flex h-9 shrink-0 items-center gap-2 border-t px-3 text-xs text-muted-foreground">
       <Mascot className="w-4" />
@@ -47,6 +53,12 @@ export function PaletteFooter({
           <>
             <Divider />
             <Hint keys="⌘↩">Link</Hint>
+          </>
+        )}
+        {forgets && (
+          <>
+            <Divider />
+            <Hint keys="⌘⌫">Forget</Hint>
           </>
         )}
         <Divider />

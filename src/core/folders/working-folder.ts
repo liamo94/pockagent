@@ -72,9 +72,16 @@ interface Used {
 /**
  * Folders to link, most recently used first: those your chats are linked to, and those Claude Code
  * and Codex have worked in (each session file records its `cwd`), so linking the repo you're in
- * takes a few keys. Read on this machine only. Folders that no longer exist are left out.
+ * takes a few keys. Read on this machine only. Folders that no longer exist are left out, and so
+ * are those you forgot in Link folder… (`forgotten`, path to when, Liam's list) until they're used
+ * again after that.
  */
-export async function recentFolders(home: string, chats: Chat[], leaveOut = passing): Promise<string[]> {
+export async function recentFolders(
+  home: string,
+  chats: Chat[],
+  leaveOut = passing,
+  forgotten: Record<string, number> = {},
+): Promise<string[]> {
   const used: Used[] = [
     ...chats.flatMap((chat) => (chat.folder ? [{ path: chat.folder, at: chat.lastActiveAt }] : [])),
     ...(await claudeCodeFolders(home)),
@@ -85,7 +92,10 @@ export async function recentFolders(home: string, chats: Chat[], leaveOut = pass
     if (!isAbsolute(path) || leaveOut(path)) continue
     latest.set(path, Math.max(at, latest.get(path) ?? 0))
   }
-  const newest = [...latest].sort(([, a], [, b]) => b - a).map(([path]) => path)
+  const newest = [...latest]
+    .filter(([path, at]) => !(at <= (forgotten[path] ?? -Infinity)))
+    .sort(([, a], [, b]) => b - a)
+    .map(([path]) => path)
   const exist = await Promise.all(newest.map(isFolder))
   return newest.filter((_, i) => exist[i]).slice(0, MAX_RECENT)
 }

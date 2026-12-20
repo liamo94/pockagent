@@ -15,7 +15,9 @@ import { MAX_PDF_BYTES } from '../attachments'
 /** How many folder handles main keeps. */
 const MAX_OPENED = 100
 
-export const foldersApi = ({ chatWindow, store }: AppContext): ApiGroups['folders'] => {
+export const foldersApi = ({ chatWindow, store, state }: AppContext): ApiGroups['folders'] => {
+  const recent = async (): Promise<string[]> =>
+    recentFolders(homedir(), await store.listChats(), undefined, state.forgottenFolders())
   /**
    * Folders you picked, dropped or typed, by their handle: the only places `read` reads from. The
    * oldest are forgotten past MAX_OPENED; a chip that old says to attach its folder again.
@@ -23,7 +25,7 @@ export const foldersApi = ({ chatWindow, store }: AppContext): ApiGroups['folder
   const opened = new Map<string, string>()
   const mentions = mentionSearch({
     home: homedir(),
-    recent: async () => recentFolders(homedir(), await store.listChats()),
+    recent,
     chats: async () => (await store.listChats()).filter((c) => !c.temporary),
   })
 
@@ -83,7 +85,8 @@ export const foldersApi = ({ chatWindow, store }: AppContext): ApiGroups['folder
         }),
       ),
     home: async () => homedir(),
-    recent: async () => recentFolders(homedir(), await store.listChats()),
+    recent,
+    forget: async (path, forget = true) => state.forgetFolder(path, forget),
     find: (typed, from) => findFolder(typed, from, homedir()),
     browse: async (typed, from) => {
       const path = await findFolder(typed, from, homedir())
