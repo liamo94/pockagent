@@ -5335,6 +5335,23 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     converts the dmg with `scripts/compress-dmg.mjs` and signs it again before notarizing it. The
     others save less: lzfse (ULFO) 2 MB, bzip2 (UDBZ) 12 MB. The dmg has no blockmap, since
     updates (13.4) download the zip.
+- **Versions and release notes** (13.2, Liam). pockagent starts at 0.9.0. The 0.9.x releases go to
+  everyone; a test build before one gets a beta version (0.9.1-beta.1) and goes only to people
+  who turn on Get betas (13.4). [CHANGELOG.md](../CHANGELOG.md) is for people using the app and
+  HISTORY.md stays ours.
+  - **The notes are written as the work lands**, not at release time: a pull request that changes
+    what you see or do adds a line under `## Unreleased`. `pnpm changelog pr` fails a branch that
+    changes `src/`, `native/` or `resources/` (tests aside) without one, and CI runs it on pull
+    requests (13.3); one that changes nothing people notice is labelled "no changelog".
+  - **Releasing** is `pnpm changelog release 0.9.1`: Unreleased's notes move under `## 0.9.1`
+    with the day's date and package.json's version follows. `pnpm changelog notes 0.9.1` prints
+    them for the GitHub release. The test suite checks CHANGELOG.md's shape (newest first, a date
+    on each, package.json not behind it).
+  - **0.9.0's notes say what pockagent is** and list the main things it does, since it's the
+    first anyone sees; later versions list only what changed.
+  - **Settings → About** shows the version (from package.json, put in the window's code at
+    build time) and opens What's new. A dev build adds "(development)". Licences (13.5) and
+    Check for updates (13.4) go there too.
 - **Guiding rule:** keep the code easy to maintain and understand. Use libraries where they fit; write it
   ourselves when that's simpler.
 - **Layers:** `core/` holds the logic and never imports Electron; `main/` wires it to Electron; the UI only

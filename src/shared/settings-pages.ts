@@ -66,6 +66,12 @@ export const SETTINGS_PAGES = [
     about: 'Notifications, what the composer offers, starting at login, and developer settings.',
     sections: ['General', 'Developer'],
   },
+  {
+    id: 'about',
+    title: 'About',
+    about: 'Which version of pockagent this is, and what’s new in it.',
+    sections: ['About'],
+  },
 ] as const
 
 export type SettingsPageId = (typeof SETTINGS_PAGES)[number]['id']

@@ -3,6 +3,7 @@ import {
   ChartColumnIcon,
   ChevronDownIcon,
   FolderKanbanIcon,
+  InfoIcon,
   KeyboardIcon,
   KeyRoundIcon,
   LockIcon,
@@ -123,6 +124,7 @@ import { ConfirmButton, ConnectedBadge, Row, Section } from './SettingsParts'
 import { ThemeRows } from './ThemePicker'
 import { ShortcutRecorder } from './ShortcutRecorder'
 import { SpendingLimitRow } from './SpendingLimitRow'
+import { Mascot } from './Mascot'
 import { ProviderLogo } from './ProviderLogo'
 
 /** Mangle, the menu bar app pockagent is modelled on, on the App Store. Links open in your browser (main/window.ts). */
@@ -130,6 +132,8 @@ const MANGLE_URL = 'https://apps.apple.com/gb/app/mangle/id6760836195'
 /** Mangle is a Mac app, so only a Mac is told about it. Electron's user agent says Macintosh on every Mac. */
 const ON_MAC = navigator.userAgent.includes('Macintosh')
 const LIAMO_URL = 'https://liamo.co'
+/** What's new in each version (13.2), CHANGELOG.md on GitHub. It opens once the repo is public. */
+const CHANGELOG_URL = 'https://github.com/liamo94/pockagent/blob/main/CHANGELOG.md'
 
 /** Mangle on the App Store, with its icon, at the end of General until its × hides it for good. */
 function MangleCard({ onDismiss }: { onDismiss: () => void }) {
@@ -1091,6 +1095,25 @@ export function SettingsView() {
         </Row>
       </Section>
 
+      <Section title="About">
+        <div className="flex flex-col items-center gap-1 px-4 py-5 text-center">
+          <Mascot className="mb-2 w-14" />
+          <p className="text-sm font-semibold">pockagent</p>
+          {/* A dev build says so: its version is the next release's, not out yet. */}
+          <p className="text-xs text-muted-foreground tabular-nums">
+            Version {__APP_VERSION__}
+            {import.meta.env.DEV && ' (development)'}
+          </p>
+        </div>
+        <Row label="What’s new" hint="Every version’s changes, newest first">
+          <Button variant="outline" size="sm" asChild>
+            <a href={CHANGELOG_URL} target="_blank" rel="noreferrer">
+              Open
+            </a>
+          </Button>
+        </Row>
+      </Section>
+
       {page === 'general' && ON_MAC && settings.mangleCard && (
         <MangleCard onDismiss={() => update({ mangleCard: false })} />
       )}
@@ -1116,6 +1139,7 @@ const PAGE_ICONS: Record<SettingsPageId, ReactNode> = {
   usage: <ChartColumnIcon />,
   privacy: <LockIcon />,
   general: <Settings2Icon />,
+  about: <InfoIcon />,
 }
 
 /**
