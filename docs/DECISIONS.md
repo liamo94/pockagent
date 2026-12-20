@@ -5313,6 +5313,16 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     app doesn't carry. `files` also leaves out libraries' docs, tests and headers. `app.asar` went
     from 49 MB to 17 MB, the installed app from 309 MB to 278 MB and the dmg from 102 MB to 97 MB; an update
     that changes only our code downloads about 5 MB where it was about 13 MB (13.4).
+  - **Chromium's strings in English only** (13.15): `electronLanguages` keeps `en` and `en_GB`
+    and drops Chromium's other translations, 8.6 MB of its own menus and messages in a UI that's
+    English anyway. Without its translation, Chromium's locale falls back to English, and with it
+    `navigator.language` and every Intl default, so a French Mac would see "12/20/2026" and
+    "2:30 PM" (tried on Electron with only English kept and the language set to French and
+    German). So main reads your Mac's first language with `app.getPreferredSystemLanguages()`,
+    which doesn't depend on Chromium's files, and hands it to the window as a switch the preload
+    script reads (`shared/locale.ts`); the UI and shared code pass `locale()` wherever they write a
+    date, a time or a number, and `src/main/packaging.test.ts` fails on one that leaves it out.
+    The read-aloud voices still sort by your language. Words for a model stay in English.
   - **The dmg is LZMA-compressed** (13.13): 102 MB where electron-builder's zlib made 135 MB, for
     the same app. macOS has opened LZMA dmgs (ULMO) since 10.15. It takes about 3 s longer to open
     and copy to Applications (4.2 s where zlib took 0.9 s), which a download 32 MB smaller pays

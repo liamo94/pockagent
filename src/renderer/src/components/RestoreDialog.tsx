@@ -16,9 +16,10 @@ import { chooseBackup } from '@/lib/data'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { FieldError } from './ErrorBox'
+import { locale } from '@shared/locale'
 
 const when = (at: number): string =>
-  new Date(at).toLocaleString(undefined, {
+  new Date(at).toLocaleString(locale(), {
     weekday: 'short',
     day: 'numeric',
     month: 'short',

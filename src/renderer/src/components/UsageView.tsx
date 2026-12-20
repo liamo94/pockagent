@@ -22,6 +22,7 @@ import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { EmptyState } from './EmptyState'
 import { Segmented } from './Segmented'
+import { locale } from '@shared/locale'
 
 /**
  * The usage dashboard: every model call's tokens and cost (the usage log, core/ai/usage-meter.ts),
@@ -123,7 +124,7 @@ function Bars({
   // Only within the bars' scale: stretched to a limit far above them, they'd all be slivers.
   const line = limit !== null && max > 0 && limit <= max ? limit : null
   const date = (time: number): string =>
-    new Date(time).toLocaleDateString(undefined, monthly ? { month: 'long' } : { month: 'short', day: 'numeric' })
+    new Date(time).toLocaleDateString(locale(), monthly ? { month: 'long' } : { month: 'short', day: 'numeric' })
   const amount = (n: number): string => (measure === 'cost' ? formatCost(n) : formatTokens(n))
   const used = buckets.filter((b) => b.calls > 0).length
   const unit = monthly ? 'month' : 'day'

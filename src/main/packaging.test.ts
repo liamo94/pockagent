@@ -46,3 +46,59 @@ describe('what the app carries', () => {
     expect(unused).toEqual([])
   })
 })
+
+// electron-builder.yml keeps only Chromium's English strings (13.15), so Intl's default is English
+// whatever your Mac's language: the UI and shared code pass locale() (shared/locale.ts) wherever
+// they write a date, a time or a number for you. Words for a model (core/) stay in English on
+// purpose.
+const FOR_YOU = ['src/renderer/src', 'src/shared']
+
+function formatting(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name)
+    if (statSync(path).isDirectory()) return formatting(path)
+    return /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) && !path.endsWith('shared/locale.ts') ? [path] : []
+  })
+}
+
+/** Calls of `name(` whose first argument is missing or `undefined`. */
+function defaulted(code: string, name: RegExp): number {
+  let found = 0
+  for (const match of code.matchAll(name)) {
+    const rest = code.slice(match.index + match[0].length).trimStart()
+    if (rest.startsWith(')') || /^undefined\b/.test(rest)) found++
+  }
+  return found
+}
+
+/** `a.localeCompare(b)` with no locale: one argument, counting brackets. */
+function oneArgumentCompares(code: string): number {
+  let found = 0
+  for (const match of code.matchAll(/\.localeCompare\(/g)) {
+    let depth = 1
+    let commas = 0
+    for (let i = match.index + match[0].length; i < code.length && depth > 0; i++) {
+      const c = code[i]
+      if (c === '(' || c === '[' || c === '{') depth++
+      else if (c === ')' || c === ']' || c === '}') depth--
+      else if (c === ',' && depth === 1) commas++
+    }
+    if (commas === 0) found++
+  }
+  return found
+}
+
+describe('dates and numbers for you', () => {
+  it('are written in your locale, not Intl’s English default', () => {
+    const offenders = FOR_YOU.flatMap(formatting).flatMap((path) => {
+      const code = readFileSync(path, 'utf8')
+      const count =
+        defaulted(code, /\.toLocale(?:Date|Time)?String\(/g) +
+        defaulted(code, /new Intl\.\w+\(/g) +
+        oneArgumentCompares(code) +
+        (code.match(/navigator\.languages?\b/g)?.length ?? 0)
+      return count > 0 ? [`${path} (${count})`] : []
+    })
+    expect(offenders, 'pass locale() from @shared/locale').toEqual([])
+  })
+})

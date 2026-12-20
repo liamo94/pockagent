@@ -34,6 +34,7 @@ import { ErrorBox, FieldError } from './ErrorBox'
 import { CopyButton } from './Markdown'
 import { ProviderLogo, useProviderLogo } from './ProviderLogo'
 import { ReplayForm } from './ReplayForm'
+import { locale } from '@shared/locale'
 
 /**
  * The inspector: every model request recorded this session (core/ai/recorder.ts), and for one of
@@ -67,7 +68,7 @@ const json = (value: unknown): string => JSON.stringify(value, null, 2)
 const count = (n: number): string => n.toLocaleString('en-US')
 const ms = (n: number): string => (n < 1000 ? `${n} ms` : `${(n / 1000).toFixed(1)} s`)
 const clock = (time: number): string =>
-  new Date(time).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' })
+  new Date(time).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit', second: '2-digit' })
 
 function Code({ children }: { children: string }) {
   return (

@@ -1,3 +1,5 @@
+import { locale } from './locale'
+
 /** Text on one line, for a preview: each run of spaces and line breaks becomes one space. */
 export const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim()
 
@@ -40,7 +42,7 @@ export function timeAgo(time: number, now = Date.now()): string {
   if (hours < 24) return `${hours}h ago`
   const days = Math.floor(hours / 24)
   if (days < 7) return `${days}d ago`
-  return new Date(time).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  return new Date(time).toLocaleDateString(locale(), { month: 'short', day: 'numeric' })
 }
 
 /** "now", "5m", "3h", "2d", "3w", "4mo", "2y": how long ago, short enough for the end of a sidebar row. */
@@ -69,7 +71,7 @@ export function dateGroup(time: number, now = Date.now()): string {
   if (days < 30) return 'Previous 30 days'
   const date = new Date(time)
   const thisYear = date.getFullYear() === new Date(now).getFullYear()
-  return date.toLocaleDateString(undefined, thisYear ? { month: 'long' } : { month: 'long', year: 'numeric' })
+  return date.toLocaleDateString(locale(), thisYear ? { month: 'long' } : { month: 'long', year: 'numeric' })
 }
 
 /** Splits items that are already newest first into date groups, in the same order. */

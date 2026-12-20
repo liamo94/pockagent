@@ -1,3 +1,5 @@
+import { locale } from './locale'
+
 /**
  * Link code (8.3): a few lines of a file rather than all of it. `@src/app.ts:30` is one line and
  * `@src/app.ts:30-40` a range (a dash, since editors read `file:30:40` as line 30, column 40).
@@ -53,7 +55,7 @@ export function fitRange(range: LineRange, count: number, name: string): LineRan
   if (range.from > count) return { error: `${name} has ${count} line${count === 1 ? '' : 's'}.` }
   const fitted = { from: range.from, to: Math.min(range.to, count) }
   if (fitted.to - fitted.from + 1 > MAX_LINKED_LINES)
-    return { error: `Link up to ${MAX_LINKED_LINES.toLocaleString()} lines, or attach the whole file.` }
+    return { error: `Link up to ${MAX_LINKED_LINES.toLocaleString(locale())} lines, or attach the whole file.` }
   return fitted
 }
 

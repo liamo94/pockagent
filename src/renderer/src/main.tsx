@@ -7,7 +7,11 @@ import { trackLastPress } from './lib/last-press'
 import { watchScans } from './lib/scans'
 import { showScrollbarsWhileScrolling } from './lib/scrollbars'
 import { useStore } from './lib/store'
+import { setLocale } from '@shared/locale'
 import './styles.css'
+
+// Dates and numbers in your Mac's language, before anything is drawn (13.15).
+setLocale(window.pockagent.locale)
 
 // The window main opens when it can't unlock the chats (7.17), before there's an app to talk to.
 const unlocking = location.hash === '#unlock'

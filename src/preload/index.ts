@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { API_METHODS, IPC, type PockagentApi } from '@shared/api'
+import { localeFrom } from '@shared/locale'
 import type { AppEvent } from '@shared/types'
 
 // Builds `window.pockagent` from the method list: every call becomes one IPC invoke.
@@ -26,5 +27,8 @@ api.onEvent = ((listener) => {
 }) satisfies PockagentApi['onEvent']
 
 api.pathForFile = ((file) => webUtils.getPathForFile(file)) satisfies PockagentApi['pathForFile']
+
+// Your Mac's language, which main passes as a switch (13.15).
+api.locale = localeFrom(process.argv) satisfies PockagentApi['locale']
 
 contextBridge.exposeInMainWorld('pockagent', api)

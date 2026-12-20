@@ -3,6 +3,7 @@ import { documentType } from '@shared/documents'
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_IMAGE_EDGE } from '@shared/images'
 import type { AttachmentInput } from '@shared/types'
 import { api } from './api'
+import { locale } from '@shared/locale'
 
 /**
  * Scales an image down to what models actually use, keeping its format (so screenshots stay PNG
@@ -104,7 +105,7 @@ export interface ChipWork {
 
 /** A language's name in yours, from an identifier like `fr_FR`: "French". */
 const languageName = (language: string): string =>
-  new Intl.DisplayNames([navigator.language], { type: 'language' }).of(language.split(/[_-]/)[0]!) ?? language
+  new Intl.DisplayNames(locale(), { type: 'language' }).of(language.split(/[_-]/)[0]!) ?? language
 
 /**
  * Turns an audio file into an attachment by transcribing it (core/ai/transcription.ts), which
