@@ -1176,4 +1176,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **13.2 Versions and release notes**: version 0.9.0; CHANGELOG.md for people using the app, its
   first notes saying what pockagent is; `pnpm changelog` checks it, fails a pull request that
   changes the app without a line under Unreleased, releases a version and prints its notes;
-  Settings → About with the version and What's new. #PR
+  Settings → About with the version and What’s new. #391
