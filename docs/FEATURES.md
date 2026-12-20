@@ -753,6 +753,10 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   Phase 12 in HISTORY.
 - **Release work** (Phase 13): builds and releases, signing, auto-update, crash
   reports, a licence, a README for people installing it, and a guide for contributors.
+- **A smaller download** (13.11, from 13.1). The dmg carries libraries main never loads, Mermaid's
+  123 MB copy above all; leaving them out should take it from 192 MB towards half that.
+- **Quit on SIGTERM** (13.12, from 13.1). `kill` leaves pockagent running after it tidies up,
+  though the Quit menu and Restart to update exit normally.
 
 ## Developer and learning
 

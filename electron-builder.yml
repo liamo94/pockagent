@@ -17,11 +17,27 @@ extraResources:
     to: helper
 asarUnpack:
   - '**/*.node'
+# Signs the Swift helper under its own name and entitlements before the app is signed (13.1).
+afterPack: scripts/after-pack.mjs
 mac:
   category: public.app-category.productivity
   # Don't sign local builds (it would pick up any Developer ID in your Keychain and prompt for it).
+  # `pnpm release` (scripts/release.mjs) signs with your Developer ID and notarizes (13.1).
   identity: null
-  target: dmg
+  target:
+    - target: dmg
+      arch: arm64
+  # Apple silicon on macOS 15 and later (13.1): the Swift helper is built for the same.
+  minimumSystemVersion: '15.0'
+  # The hardened runtime, which notarizing needs, with only the entitlements we use.
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.inherit.plist
+  # scripts/after-pack.mjs signs it, under its own name and entitlements.
+  signIgnore:
+    - /Contents/Resources/helper/
+  # Notarized only when scripts/release.mjs turns it on and has your Apple credentials.
+  notarize: false
   # pockagent:// links (10.5): they fill in a new chat or the quick box, or open a chat.
   protocols:
     - name: pockagent
@@ -36,4 +52,20 @@ mac:
     # Voice input (10.4) records a message to transcribe.
     NSMicrophoneUsageDescription: pockagent records what you say when you press its microphone button, to write it into your message.
     NSAppleEventsUsageDescription: pockagent presses ⌘C and ⌘V in the app you were using, to read selected text and paste replies back, reads your browser's tab or Finder's selection when you ask it to attach them, and has Pages, Numbers or Keynote export a copy of a file you asked it to read.
-# Signing, notarization and auto-update come with the public release.
+# The installer window (13.1): the app on the left, an arrow, Applications on the right, on
+# build/background.tiff (scripts/make-dmg-background.py).
+dmg:
+  title: pockagent
+  # Signed with the app's identity when there is one, so the dmg can be notarized too.
+  sign: true
+  iconSize: 96
+  window:
+    width: 540
+    height: 380
+  contents:
+    - x: 140
+      y: 180
+    - x: 400
+      y: 180
+      type: link
+      path: /Applications

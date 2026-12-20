@@ -5,6 +5,8 @@ import CoreMedia
 import Foundation
 import Speech
 
+/// Needs macOS 26 (SpeechAnalyzer): main.swift answers for older Macs.
+@available(macOS 26.0, *)
 enum Transcription {
   /// An audio file to transcribe, and the language it's in: an identifier like `en_GB`, or none for the Mac's.
   struct Request: Decodable {
@@ -84,6 +86,7 @@ enum Transcription {
 /// SpeechAnalyzer, which says its rough words as it goes and settles them. The request is the first
 /// line on stdin; 16 kHz, 16-bit mono PCM follows until stdin closes. Emits `listening`, then
 /// `partial`s (the newest words, each replacing the last) and `final`s (settled), then `done`.
+@available(macOS 26.0, *)
 enum Listening {
   struct Request: Decodable {
     let language: String?

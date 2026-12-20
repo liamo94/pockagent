@@ -588,12 +588,6 @@ a review after each group and at the end. Liam's answers:
 
 **A. Builds that run on any Mac**
 
-- **13.1 Sign and notarize.** Hardened runtime with the entitlements we use (microphone, Apple
-  Events, the JIT Electron needs); sign the Swift helper and every `.node` file with the Developer
-  ID in Liam's Keychain; notarize with `notarytool` and staple. A `pnpm release` script that does
-  it on Liam's Mac. Check a signed build opens on a fresh macOS user without a Gatekeeper warning.
-  A new signature makes macOS ask for permissions again (Accessibility, microphone, Apple Events),
-  so ask Liam before the check that triggers them.
 - **13.2 Versions and release notes.** Semver from 0.9.0, a `CHANGELOG.md` written for people
   using the app (not HISTORY.md, which is for us), and the version in Settings → About.
 - **13.3 CI.** A GitHub Action runs typecheck, lint and test on every pull request, the tests
@@ -605,6 +599,16 @@ a review after each group and at the end. Liam's answers:
   Squirrel.Mac needs). It checks at launch and once a day, downloads quietly, and offers Restart
   to update in the menu bar menu and Settings. It never restarts while a reply, a background task
   or a recording is running. Betas go to people who turn on Get betas.
+- **13.11 A smaller download** (from 13.1). The signed dmg is 192 MB (the app 529 MB). Mermaid's
+  own copy in `node_modules` is 123 MB of it, though the renderer bundles what it uses and main
+  never loads it, and better-sqlite3 ships its C sources and prebuilt binaries for seven other
+  platforms (34 MB unpacked). Leave out what main never requires (`files` in
+  electron-builder.yml), check every feature still works in the built app, and measure again.
+- **13.12 Quit on SIGTERM** (from 13.1). `kill` (SIGTERM) leaves pockagent running: `before-quit`
+  holds the quit while MCP servers, replies and LM Studio's model stop, then calls `app.quit()`
+  again, and `before-quit` runs but `will-quit` never does. `app.quit()` from code (the Quit menu,
+  Restart to update) exits normally, so it's only the signal. Find why Electron drops the second
+  quit after a signal, quit on SIGTERM, and test it with `kill`.
 - **Review 1.**
 
 **B. Open source**

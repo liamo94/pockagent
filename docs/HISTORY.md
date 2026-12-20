@@ -1149,3 +1149,9 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   never?"): Settings → Chat → Move old chats to Done is Never, 1, 3 or 7 days, where it was 7, 30
   or 90. It looks every 10 minutes while the window shows, as well as when it opens, and acts every
   eighth of the time set, where it was once a day. #382
+- **13.1 Sign and notarize** (Phase 13): `pnpm release` makes a signed, notarized and stapled dmg
+  that Gatekeeper accepts ("Notarized Developer ID"); the hardened runtime with only the
+  entitlements we use; the Swift helper signed under its own name, built for macOS 15 with Apple
+  Intelligence and on-device transcription behind macOS 26; macOS 15 and Apple silicon only; a
+  styled installer window. Found a 192 MB dmg (13.11 makes it smaller) and that SIGTERM
+  doesn't quit (13.12). #385

@@ -20,7 +20,8 @@ native/
   helper/    pockagent's Swift helper, for the macOS frameworks JavaScript can't reach (Apple
              Intelligence, transcription, reading scanned pages, shrinking pictures, your calendar
              and reminders). scripts/build-helper.mjs builds it into out/helper, with its
-             Info.plist inside; core runs it.
+             Info.plist inside, for macOS 15 and later; core runs it. In a release,
+             scripts/after-pack.mjs signs it with entitlements.plist.
 ```
 
 ESLint enforces three rules (see `eslint.config.js`):

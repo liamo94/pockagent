@@ -5,6 +5,8 @@ import Foundation
 import FoundationModels
 import ImageIO
 
+/// Needs macOS 26: main.swift answers for older Macs.
+@available(macOS 26.0, *)
 enum AppleModel {
   /// A chat to answer: its instructions, the turns so far, and how to answer the last one.
   struct Request: Decodable {
