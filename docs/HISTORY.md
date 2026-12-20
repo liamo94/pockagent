@@ -1158,4 +1158,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **13.11 A smaller download** (Liam: "123Mb for a lib is insane"): renderer-only libraries moved
   to devDependencies (Mermaid's raw copy was 123 MB), with a test that keeps them there;
   better-sqlite3's sources and other platforms' binaries, and libraries' source maps and
-  TypeScript files, left out. dmg 195 → 135 MB, installed 530 → 308 MB. #PR
+  TypeScript files, left out. dmg 195 → 135 MB, installed 530 → 308 MB. #386
