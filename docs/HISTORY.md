@@ -1177,3 +1177,6 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   first notes saying what pockagent is; `pnpm changelog` checks it, fails a pull request that
   changes the app without a line under Unreleased, releases a version and prints its notes;
   Settings → About with the version and What’s new. #391
+- **A thicker-lined app icon** (Liam: "can we use the thicker lined icon for any app icon?"): the
+  Finder, Dock, notification and installer icon is the face with heavier outlines, traced up from
+  its 275px artwork to a crisp 1024px. The menu bar icon and the in-app mascot are unchanged. #384
