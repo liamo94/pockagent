@@ -39,17 +39,27 @@ export function restartWaitsFor(running: { replies: number; tasks: number; recor
   return parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`
 }
 
-/** The notes CHANGELOG.md has for `version` (its section's body, Markdown), or null when it has none. */
-export function versionNotes(changelog: string, version: string): string | null {
-  const lines = changelog.split('\n')
-  const start = lines.findIndex((line) => line.startsWith(`## ${version} (`) || line === `## ${version}`)
-  if (start === -1) return null
-  const end = lines.findIndex((line, i) => i > start && line.startsWith('## '))
-  const body = lines
-    .slice(start + 1, end === -1 ? undefined : end)
-    .join('\n')
-    .trim()
-  return body || null
+/**
+ * What's new since `from`, up to and including `to`: each version's section of CHANGELOG.md
+ * (Markdown), newest first, so an update that skipped versions, or came after a beta, shows the
+ * notes of all of them. Unreleased and versions without notes are left out.
+ */
+export function notesSince(changelog: string, from: string, to: string): { version: string; notes: string }[] {
+  const sections: { version: string; notes: string }[] = []
+  let current: { version: string; lines: string[] } | null = null
+  const close = (): void => {
+    const notes = current?.lines.join('\n').trim()
+    if (current && notes) sections.push({ version: current.version, notes })
+  }
+  for (const line of changelog.split('\n')) {
+    if (line.startsWith('## ')) {
+      close()
+      const version = line.slice(3).split(' (')[0]!.trim()
+      current = /^\d+\.\d+\.\d+(-beta\.\d+)?$/.test(version) ? { version, lines: [] } : null
+    } else current?.lines.push(line)
+  }
+  close()
+  return sections.filter(({ version }) => compareVersions(version, from) > 0 && compareVersions(version, to) <= 0)
 }
 
 /**

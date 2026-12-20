@@ -145,8 +145,9 @@ describe('Updates', () => {
     updates.stop()
   })
 
-  it('reports a failed download', async () => {
-    const { updates, fail } = setup()
+  it('reports a failed download, and tries again within the hour', async () => {
+    const { updates, feed, fail, checkedAt } = setup({ checkedAt: Date.now() - 2 * DAY })
+    const before = checkedAt()
     const checked = updates.check()
     await vi.waitFor(() => expect(updates.current().kind).toBe('downloading'))
     fail(new Error('Cannot update while running on a read-only volume'))
@@ -154,6 +155,17 @@ describe('Updates', () => {
       kind: 'failed',
       message: 'Move pockagent to your Applications folder to update it.',
     })
+    // Finding a version isn't a check that worked until it's downloaded.
+    expect(checkedAt()).toBe(before)
+    // The check at launch fails its download too; the next hour's tries again.
+    updates.start()
+    await vi.advanceTimersByTimeAsync(LAUNCH_DELAY_MS)
+    expect(feed.check).toHaveBeenCalledTimes(2)
+    fail(new Error('net::ERR_NETWORK_CHANGED'))
+    await vi.waitFor(() => expect(updates.current()).toMatchObject({ kind: 'failed', message: 'You’re offline.' }))
+    await vi.advanceTimersByTimeAsync(60 * 60 * 1000)
+    expect(feed.check).toHaveBeenCalledTimes(3)
+    updates.stop()
   })
 
   it('looks for a beta at once when you turn Get betas on', async () => {
@@ -179,10 +191,17 @@ describe('Updates', () => {
       return s
     }
 
-    it('installs at once when nothing is running', async () => {
-      const { updates, feed } = await ready()
+    it('installs at once when nothing is running, and only then', async () => {
+      const { updates, feed, setRunning } = await ready()
       updates.restart()
       expect(feed.install).toHaveBeenCalledTimes(1)
+      // Should installing not quit, a reply that starts and ends later doesn't set it off again.
+      setRunning('the reply')
+      updates.runningChanged()
+      setRunning(null)
+      updates.runningChanged()
+      expect(feed.install).toHaveBeenCalledTimes(1)
+      expect(updates.current()).toMatchObject({ kind: 'ready', waitingFor: null })
     })
 
     it('waits for a reply to finish, saying so, then installs', async () => {
@@ -221,6 +240,12 @@ describe('updateError', () => {
   it('says what went wrong in a sentence', () => {
     const coded = (code: string) => Object.assign(new Error('x'), { code })
     expect(updateError(coded('ERR_UPDATER_NO_PUBLISHED_VERSIONS'))).toBe('There are no releases on GitHub yet.')
+    const latest = (message: string) =>
+      Object.assign(new Error(message), { code: 'ERR_UPDATER_LATEST_VERSION_NOT_FOUND' })
+    expect(updateError(latest('Unable to find latest version on GitHub: HttpError: 404 "Not Found"'))).toBe(
+      'There are no releases on GitHub yet.',
+    )
+    expect(updateError(latest('Unable to find latest version on GitHub: HttpError: 503'))).toBe('GitHub didn’t answer.')
     expect(updateError(coded('ERR_UPDATER_CHANNEL_FILE_NOT_FOUND'))).toBe(
       'The newest release on GitHub is missing its update files.',
     )

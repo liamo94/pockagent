@@ -1330,5 +1330,7 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   day and downloading quietly; Restart to Update in the menu bar menu and Settings → About, never
   in the middle of a reply, task or recording (it waits, and Don't restart calls it off); Check
   for updates automatically and Get betas in About; "Updated to …" with What's new on the first
-  launch of a new version. Releases now carry latest-mac.yml. Tried end to end on the packaged app
-  against a local feed (`POCKAGENT_UPDATE_URL`). #403
+  launch of a new version (with the notes of every version since). Releases now carry
+  latest-mac.yml. Tried end to end with two signed builds against a local feed
+  (`POCKAGENT_UPDATE_URL`): found, downloaded, installed by Squirrel, reopened. A review then had
+  ready wait for Squirrel itself and a failed download retry within the hour. #403

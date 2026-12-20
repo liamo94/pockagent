@@ -75,7 +75,9 @@ electron-updater needs even then), make a newer zip (a copy of the app with a hi
 (version, `url`, `sha512` as base64, `size`), serve the folder with `python3 -m http.server`, and
 start the app with `POCKAGENT_DATA_DIR` set to a scratch folder too. Its log goes to the
 terminal. An unsigned app gets as far as "ready"; installing needs both builds signed with the
-same Developer ID (`pnpm release --no-notarize`).
+same Developer ID (`pnpm release --no-notarize`). After installing, Squirrel opens the app again
+without your environment, so it would open your real data: keep another copy of pockagent (the dev
+app) running, whose single-instance lock makes that one quit at once.
 
 ## When the build fails
 

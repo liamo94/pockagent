@@ -24,7 +24,10 @@ export interface UpdatesOptions {
   prefs: () => { auto: boolean; betas: boolean; localOnly: boolean }
   /** What a restart would stop right now ("the reply"), or null (shared/updates.ts restartWaitsFor). */
   running: () => string | null
-  /** When the last check succeeded (ms), kept in state.json so a relaunch doesn't check again at once. */
+  /**
+   * When the last check that worked ended (ms): nothing newer, or a newer version downloaded. Kept
+   * in state.json, so the daily check keeps its rhythm across relaunches.
+   */
   checkedAt: { get(): number | null; set(at: number): void }
   onChange: (status: UpdateStatus) => void
   now?: () => number
@@ -111,12 +114,14 @@ export class Updates {
    */
   restart(): UpdateStatus {
     if (this.status.kind !== 'ready') return this.current()
-    this.restartWanted = true
     const waitingFor = this.options.running()
     if (!waitingFor) {
+      // Not wanted any more, should installing not quit: a later reply mustn't set it off.
+      this.restartWanted = false
       this.options.feed.install()
       return this.status
     }
+    this.restartWanted = true
     this.set({ ...this.status, waitingFor })
     return this.status
   }
@@ -142,7 +147,10 @@ export class Updates {
     return auto && !localOnly
   }
 
-  /** A day since the last check that worked, or none yet: a failed one tries again within the hour. */
+  /**
+   * A day since the last check that worked, or none yet. A failed check or download leaves that
+   * time as it was, so it's tried again within the hour.
+   */
   private due(): boolean {
     const checkedAt = this.options.checkedAt.get()
     return checkedAt === null || this.now() - checkedAt >= CHECK_EVERY_MS
@@ -152,14 +160,15 @@ export class Updates {
     this.set({ kind: 'checking' })
     try {
       const found = await this.options.feed.check(this.options.prefs().betas)
-      const at = this.now()
-      this.options.checkedAt.set(at)
       if (!found) {
+        const at = this.now()
+        this.options.checkedAt.set(at)
         this.set({ kind: 'idle', checkedAt: at })
         return this.status
       }
       this.set({ kind: 'downloading', version: found.version, percent: 0 })
       await found.downloaded
+      this.options.checkedAt.set(this.now())
       this.set({ kind: 'ready', version: found.version, waitingFor: null })
     } catch (error) {
       this.set({ kind: 'failed', message: updateError(error), at: this.now() })
@@ -179,8 +188,10 @@ export function updateError(error: unknown): string {
   const code = (error as { code?: unknown } | null)?.code
   if (/ERR_INTERNET_DISCONNECTED|ERR_NETWORK_CHANGED|ERR_NAME_NOT_RESOLVED|ENOTFOUND/.test(text))
     return 'You’re offline.'
-  if (code === 'ERR_UPDATER_NO_PUBLISHED_VERSIONS' || code === 'ERR_UPDATER_LATEST_VERSION_NOT_FOUND')
-    return 'There are no releases on GitHub yet.'
+  if (code === 'ERR_UPDATER_NO_PUBLISHED_VERSIONS') return 'There are no releases on GitHub yet.'
+  // electron-updater says this for any failed answer from GitHub's latest release, not only a 404.
+  if (code === 'ERR_UPDATER_LATEST_VERSION_NOT_FOUND')
+    return /HttpError: 404\b/.test(text) ? 'There are no releases on GitHub yet.' : 'GitHub didn’t answer.'
   if (code === 'ERR_UPDATER_CHANNEL_FILE_NOT_FOUND') return 'The newest release on GitHub is missing its update files.'
   // Squirrel can't replace an app on the dmg, or one macOS runs from a temporary copy because it was
   // never moved out of Downloads.

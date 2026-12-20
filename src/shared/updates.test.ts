@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compareVersions, justUpdated, restartWaitsFor, versionNotes } from './updates'
+import { compareVersions, justUpdated, notesSince, restartWaitsFor } from './updates'
 
 describe('restartWaitsFor', () => {
   it('names what a restart would stop', () => {
@@ -12,27 +12,39 @@ describe('restartWaitsFor', () => {
   })
 })
 
-describe('versionNotes', () => {
+describe('notesSince', () => {
   const changelog = `# Changelog
 
 ## Unreleased
 
 - Coming.
 
+## 0.9.2 (22 December 2026)
+
 ## 0.9.1 (21 December 2026)
 
-- Fixed a thing.
-- Added another.
+- One more line.
 
-## 0.9.0 (20 December 2026)
+## 0.9.1-beta.1 (20 December 2026)
+
+- Most of it.
+- And this.
+
+## 0.9.0 (19 December 2026)
 
 The first one.
 `
-  it('takes one version’s section', () => {
-    expect(versionNotes(changelog, '0.9.1')).toBe('- Fixed a thing.\n- Added another.')
-    expect(versionNotes(changelog, '0.9.0')).toBe('The first one.')
-    expect(versionNotes(changelog, '0.9.2')).toBeNull()
-    expect(versionNotes(changelog, '0.9')).toBeNull()
+  it('takes every version’s notes since the last one, newest first', () => {
+    expect(notesSince(changelog, '0.9.0', '0.9.1')).toEqual([
+      { version: '0.9.1', notes: '- One more line.' },
+      { version: '0.9.1-beta.1', notes: '- Most of it.\n- And this.' },
+    ])
+    expect(notesSince(changelog, '0.9.1-beta.1', '0.9.1')).toEqual([{ version: '0.9.1', notes: '- One more line.' }])
+  })
+
+  it('leaves out Unreleased and versions without notes', () => {
+    expect(notesSince(changelog, '0.9.1', '0.9.2')).toEqual([])
+    expect(notesSince(changelog, '0.8.0', '0.9.0')).toEqual([{ version: '0.9.0', notes: 'The first one.' }])
   })
 })
 

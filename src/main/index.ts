@@ -589,16 +589,8 @@ async function start(): Promise<void> {
   // Auto-update (13.4): GitHub's releases, checked at launch and once a day, downloaded quietly,
   // and installed by Restart to update or by quitting. A development build never updates.
   const recordings = new Set<string>()
-  const feed = app.isPackaged ? githubReleases() : noUpdates
   const updates = new Updates({
-    feed: {
-      ...feed,
-      // Installing closes every window first, and the chat window only hides unless it's quitting.
-      install: () => {
-        chatWindow.prepareToQuit()
-        feed.install()
-      },
-    },
+    feed: app.isPackaged ? githubReleases(() => chatWindow.prepareToQuit()) : noUpdates,
     installed: app.isPackaged,
     prefs: () => updatePrefsOf(settings.settings),
     running: () =>
@@ -610,6 +602,14 @@ async function start(): Promise<void> {
     },
   })
   onRunningChanged = () => updates.runningChanged()
+  // A window that reloads or crashes mid-recording never says it stopped: its recordings go with it.
+  const dropRecordings = (): void => {
+    if (recordings.size === 0) return
+    recordings.clear()
+    updates.runningChanged()
+  }
+  chatWindow.win.webContents.on('did-navigate', dropRecordings)
+  chatWindow.win.webContents.on('render-process-gone', dropRecordings)
 
   chatWindow.onShown((back) => {
     chats.markSeen()
@@ -865,7 +865,9 @@ async function start(): Promise<void> {
   tray.setUpdate(updates.current())
   updates.start()
   // The first launch on a newer version says so (13.4). The event waits until the window's UI is listening.
-  if (justUpdated(state.lastVersion(), app.getVersion())) emit({ type: 'updated', version: app.getVersion() })
+  const lastVersion = state.lastVersion()
+  if (lastVersion && justUpdated(lastVersion, app.getVersion()))
+    emit({ type: 'updated', version: app.getVersion(), from: lastVersion })
   state.setLastVersion(app.getVersion())
 
   // Opening the app yourself shows the window; starting at login stays quietly in the menu bar.

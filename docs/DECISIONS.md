@@ -5534,27 +5534,38 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   electron-updater reads the GitHub releases: `publish` in electron-builder.yml puts
   `app-update.yml` (where to look) in the app, and each release carries `latest-mac.yml`
   (`beta-mac.yml` for a beta) beside the zip, which Squirrel.Mac installs.
-  - **It checks at launch and once a day**, 10 s after starting and then on the first hourly tick
-    a day after the last check that worked (so within the hour after one fails, offline say). The
-    time is kept in state.json, so a relaunch doesn't check again at once. Check for updates
+  - **It checks at launch and once a day**: 10 s after every start, then on the first hourly tick
+    a day after the last check that worked. A check works when it finds nothing newer or the newer
+    version has downloaded, so a failed check or download (offline, say) is tried again within
+    the hour. The time is kept in state.json, so the daily rhythm carries across relaunches and
+    About can say when it last checked. Check for updates
     automatically (Settings → About, on) turns that off; Check now still works. Local Only turns
     it all off, and a development build never updates (Squirrel only replaces a signed app).
   - **It downloads quietly and says so in two places only**: Restart to Update at the top of the
     menu bar menu, and Settings → About. Nothing pops up. Quitting installs it too, so the
     restart is only a way to have it now.
+  - **Ready means Squirrel has it.** electron-updater's download ends once it has handed the zip
+    to Squirrel.Mac, before Squirrel has unpacked it and checked its signature, so the status
+    waits for Squirrel's own `update-downloaded` (or its error, which shows as failed). Otherwise
+    a zip Squirrel refused would still say ready, and Restart would do nothing.
   - **A restart never stops a reply, a background task or a recording.** Asked for while one
     runs, it waits, saying what for ("0.9.1 installs once the reply finishes"), and goes when the
     last one ends. Don't restart calls it off. The window says when a microphone button records
-    or writes out what was said (`updates.recording`), since main can't see that.
+    or writes out what was said (`updates.recording`), since main can't see that; a window that
+    reloads or crashes drops its recordings, as it can't say they stopped.
   - **Get betas** (off) lets electron-updater take prereleases. Turning it on looks at once;
     turning it off on a beta waits for the next release rather than going back a version.
   - **"Updated to 0.9.1"**, with What's new, the first time a newer version starts (the last one
-    is in state.json), held until the window shows when it starts at login. What's new shows that
-    version's section of CHANGELOG.md, which the app carries, since tagging names it.
+    is in state.json), held until the window shows when it starts at login. What's new shows
+    CHANGELOG.md's notes for every version since the last one you ran, each under its own
+    heading, so a skipped version or a beta before its release misses nothing. The app carries
+    CHANGELOG.md, whose sections tagging names.
   - **Installing closes every window first**, and the chat window only hides unless it's quitting,
-    so the restart tells it it is (`prepareToQuit`) before electron-updater's `quitAndInstall`.
-  - **Tried without GitHub** with `POCKAGENT_UPDATE_URL` (a folder with latest-mac.yml and a zip,
-    over HTTP): the packaged app found, downloaded and readied a fake 0.9.1. See RELEASING.md.
+    so it's told it is on Electron's `before-quit-for-update`.
+  - **Tried end to end** with `POCKAGENT_UPDATE_URL` (a folder with latest-mac.yml and a zip,
+    over HTTP; see RELEASING.md): two builds signed with the Developer ID, 0.9.0 installed in a
+    scratch folder, found and downloaded 0.9.1, Restart to Update quit it, Squirrel put 0.9.1 in
+    its place within two seconds and opened it, and 0.9.1 said "Updated to 0.9.1".
 - **The licence covers the code, not the name or the icon** (13.5a, Liam: "licence is only for the
   code"). `LICENSE` is MIT, copyright Liam O'Donnell, word for word, so GitHub shows it as MIT.
   `TRADEMARKS.md` says the name pockagent, and the icon and mascot (the face in a backwards cap,

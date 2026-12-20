@@ -1,4 +1,4 @@
-import { app } from 'electron'
+import { app, autoUpdater as squirrel } from 'electron'
 import electronUpdater from 'electron-updater'
 import type { UpdateFeed } from '@core/updates/updates'
 
@@ -9,7 +9,7 @@ import type { UpdateFeed } from '@core/updates/updates'
  * Squirrel.Mac installs the zip, and only over an app signed with the same Developer ID, so a
  * development build never updates.
  */
-export function githubReleases(): UpdateFeed {
+export function githubReleases(onQuitting: () => void): UpdateFeed {
   // electron-updater is CommonJS: its named export lives on the default one once bundled.
   const { autoUpdater } = electronUpdater
   autoUpdater.autoDownload = true
@@ -23,12 +23,14 @@ export function githubReleases(): UpdateFeed {
   // Trying updates without GitHub: a folder of latest-mac.yml and a zip, served over HTTP.
   if (process.env.POCKAGENT_UPDATE_URL)
     autoUpdater.setFeedURL({ provider: 'generic', url: process.env.POCKAGENT_UPDATE_URL })
+  // Installing closes every window before it quits, and the chat window only hides unless it's quitting.
+  squirrel.on('before-quit-for-update', onQuitting)
   return {
     check: async (betas) => {
       autoUpdater.allowPrerelease = betas
       const result = await autoUpdater.checkForUpdates()
       if (!result?.isUpdateAvailable || !result.downloadPromise) return null
-      return { version: result.updateInfo.version, downloaded: result.downloadPromise }
+      return { version: result.updateInfo.version, downloaded: staged(result.downloadPromise) }
     },
     onProgress: (listener) => autoUpdater.on('download-progress', (progress) => listener(progress.percent)),
     install: () => autoUpdater.quitAndInstall(),
@@ -40,4 +42,30 @@ export const noUpdates: UpdateFeed = {
   check: async () => null,
   onProgress: () => {},
   install: () => {},
+}
+
+/**
+ * Settles once Squirrel.Mac has the update ready to install. electron-updater's download finishes
+ * when it has handed the zip to Squirrel, before Squirrel has unpacked it and checked its
+ * signature, and a zip Squirrel refuses would otherwise still read as ready, with Restart doing
+ * nothing.
+ */
+function staged(download: Promise<unknown>): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const stop = (): void => {
+      squirrel.off('update-downloaded', ready)
+      squirrel.off('error', failed)
+    }
+    const ready = (): void => {
+      stop()
+      resolve()
+    }
+    const failed = (error: Error): void => {
+      stop()
+      reject(error)
+    }
+    squirrel.on('update-downloaded', ready)
+    squirrel.on('error', failed)
+    download.catch(failed)
+  })
 }

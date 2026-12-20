@@ -51,7 +51,7 @@ interface State {
    * out until used again after that (core/folders/working-folder.ts recentFolders).
    */
   forgottenFolders: Record<string, number>
-  /** When the last update check worked (13.4), so a relaunch doesn't check again at once. */
+  /** When the last update check worked (13.4), so the daily check keeps its rhythm across relaunches. */
   updatesCheckedAt: number | null
   /**
    * The version that last launched (13.4): a newer one this time shows "Updated to …". Deleting

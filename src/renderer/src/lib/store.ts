@@ -306,8 +306,8 @@ interface State {
   attachmentText: AttachmentText | null
   /** Auto-update's status (13.4), for Settings → About; null until asked for. */
   updateStatus: UpdateStatus | null
-  /** The version whose notes the What's new dialog shows (13.4), or null while it's closed. */
-  whatsNew: string | null
+  /** The update whose notes the What's new dialog shows (13.4): to `version`, up `from` the last, or null while it's closed. */
+  whatsNew: { version: string; from: string } | null
   /** Audio in a chat's draft whose speakers are being named (8.14): the draft (null for a new chat) and its key. */
   namingSpeakers: { to: string | null; key: number } | null
   /** An export picked to import (11.4), whose dialog says what it adds before you import it. */
@@ -607,8 +607,8 @@ interface Actions {
   setFolderPicker(picker: { draft: string; key: number } | null): void
   /** Shows what the model reads of an attachment, or closes it (null). */
   showAttachmentText(shown: AttachmentText | null): void
-  /** Opens What's new for a version (13.4), or closes it. */
-  showWhatsNew(version: string | null): void
+  /** Opens What's new for an update (13.4), or closes it. */
+  showWhatsNew(update: { version: string; from: string } | null): void
   /** Opens the form that names a draft recording's speakers (8.14), or closes it (null). */
   nameSpeakers(naming: { to: string | null; key: number } | null): void
   setImporting(importing: ImportSummary | null): void

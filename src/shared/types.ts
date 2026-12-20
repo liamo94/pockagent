@@ -1415,8 +1415,8 @@ export type AppEvent =
   | { type: 'screenshot'; image: AttachmentInput }
   /** Auto-update moved on (13.4): checking, downloading, ready to restart. */
   | { type: 'update-status'; status: UpdateStatus }
-  /** This launch is the first on a newer version (13.4), for the "Updated to …" toast. */
-  | { type: 'updated'; version: string }
+  /** This launch is the first on a newer version (13.4), up `from` the last one, for "Updated to …". */
+  | { type: 'updated'; version: string; from: string }
 
 /** One entry in the composer's `@` menu (8.2): a file or folder to mention. */
 export interface MentionItem {
