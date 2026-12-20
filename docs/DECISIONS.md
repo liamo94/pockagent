@@ -5553,7 +5553,11 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   pull request, not only main, so it was checked first (20 December 2026): gitleaks over every
   commit, then searches of the history, docs/, the pull requests, issues and Actions logs for keys,
   personal paths, emails and files that shouldn't be there. Nothing was found but the commit
-  author emails, which Liam decides on separately.
+  author emails.
+  - **The old commit emails stay** (Liam, 20 December 2026). About 1,100 commits made before
+    going public carry Liam's own addresses. Rewriting the history into a new repo would remove
+    them but lose every pull request and issue, which are much of what the repo teaches. New
+    commits use GitHub's noreply address, and GitHub refuses pushes that show the private one.
   - **Merged branches are deleted.** 378 branches already in main were deleted before going
     public, and GitHub now deletes a pull request's branch when it merges. A deleted branch can be
     restored from its pull request.

@@ -1322,3 +1322,7 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   (it went to the list, drawing red lines across ⌘K); a quick click no longer opens the wrong
   folder; the linked folder's ✓ shows when browsing. With ⌘K or a menu open, the top bar drags
   the window. #400
+- **13.16 Going public**: the old commit author emails go public with the history (Liam);
+  commits since use GitHub's noreply address. The repo went public the same day, and
+  `pnpm repo:protect` ran straight after: three rulesets, approval for every outside pull
+  request, secret scanning with push protection. #401
