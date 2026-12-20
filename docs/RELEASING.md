@@ -76,9 +76,9 @@ git tag -d v0.9.1
 ## Pull requests and CI
 
 `.github/workflows/ci.yml` runs typecheck, lint, the tests and `pnpm changelog pr` on every pull
-request. While the repo is private it runs them on Linux only, because macOS minutes cost 10× and
-Windows' 2×, and runs the tests on macOS and Windows once a day and from Actions → CI → Run
-workflow. Once the repo is public, every pull request runs all three.
+request. While the repo is private it runs them on Linux only, because macOS minutes cost 10×, and
+runs the tests on macOS once a day and from Actions → CI → Run workflow. Once the repo is public,
+every pull request runs both. Windows joins in Phase 14.
 
 A pull request that changes nothing people using the app would notice (tests, docs, a refactor)
 gets the **no changelog** label, which skips the changelog check.

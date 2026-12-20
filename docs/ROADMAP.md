@@ -584,7 +584,8 @@ a review after each group and at the end. Liam's answers:
   Nothing goes to a third party.
 - **The 8 to 9 list (above) doesn't hold up the release.**
 - **Mac only until 1.0.** Windows and Linux get their own phase after it (Phase 14, below).
-  Meanwhile CI runs the tests on all three, so `core/` stays portable.
+  Meanwhile CI runs the tests on Linux and macOS, so `core/` stays portable. Windows waits for
+  Phase 14 (Liam, 20 December 2026): 38 tests fail there.
 
 **A. Builds that run on any Mac**
 
@@ -652,6 +653,22 @@ Chats, providers, tools, MCP, harnesses and the database work on both already (E
 `core/`); what's Mac-only goes through `src/main/platform/`, whose fallback says "only works on
 macOS so far". To plan when it starts:
 
+- **The tests pass on Windows, and CI runs them there again** (from 13.3; Liam chose to leave
+  Windows out of CI until then). The first run, 20 December 2026, failed 38 of 1,797 in 21 files,
+  none of them Mac-only code:
+  - **Commands go through `/bin/zsh` and `/bin/sh`:** `core/shell/shell-command.ts` (7 tests),
+    MCP servers' login-shell environment (`core/ai/mcp/servers.ts`, 7), Claude Code's
+    environment, and the tests' fake helper, MCP servers and Codex, which are shell scripts.
+    Windows needs `cmd.exe` or PowerShell, and fakes written in Node.
+  - **Paths shown with `\`:** what Claude Code's and Codex's tools say they touched, skills' and
+    plugins' file lists, snapshots, `@` mentions, linked code and the folder browser. Paths
+    shown to people and models should use `/` everywhere.
+  - **Unix permissions:** files written readable only by you (0600: voice recordings, backups,
+    the database key's write-ahead log) and tests that make a folder unwritable with `chmod`
+    (the vault, backups).
+  - **The command line's socket** (10.8) is a Unix socket; Windows wants a named pipe.
+  - Also `src/main/packaging.test.ts`'s locale check and Mac documents' export test, which
+    should skip off a Mac.
 - **Something to test on.** Liam has no Windows or Linux machine yet; paste back and the global
   shortcuts need real hardware or a VM (Windows 11 ARM and Ubuntu in UTM or Parallels).
 - **The quick loop first:** paste back, selected text and the app you came from (Windows:
