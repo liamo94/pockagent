@@ -113,7 +113,7 @@ const NOT_USER_FACING = /(\.test\.tsx?|\/__tests__\/.*)$/
 
 /** Whether this branch changes the app without a line under Unreleased. */
 function missingNotes(base, file) {
-  const git = (...args) => execFileSync('git', args, { encoding: 'utf8' })
+  const git = (...args) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
   const changed = git('diff', '--name-only', `${base}...HEAD`).split('\n').filter(Boolean)
   const app = changed.filter((f) => USER_FACING.test(f) && !NOT_USER_FACING.test(f))
   if (!app.length) return null
