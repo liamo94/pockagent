@@ -22,8 +22,8 @@ export function PaletteFooter({
   const actions = target !== null
   // Tab on a model at the top level asks it something (8.15e).
   const asks = page === null && target?.kind === 'model'
-  // A folder in Link folder…'s browser: ↩ goes into it, ⌘↩ links it (Liam's list).
-  const links = /^folder-(into|recent):/.test(highlighted)
+  // A folder in Link folder…'s browser: ↩ goes into it, ⌘↩ links it (Liam's list). A recent one links on ↩.
+  const links = highlighted.startsWith('folder-into:')
   return (
     <div className="flex h-9 shrink-0 items-center gap-2 border-t px-3 text-xs text-muted-foreground">
       <Mascot className="w-4" />

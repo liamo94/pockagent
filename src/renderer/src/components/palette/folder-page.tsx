@@ -37,7 +37,8 @@ const ROW = 'py-1.5!'
  * from the chat's folder's parent or `~/`, and lists the folders in it, picked by what's typed
  * after the last `/`. ↩ goes into one, ⌘↩ links it, ⌫ at a `/` goes up, and the top row links the
  * folder you're in. Before you type, your recent folders come first, leaving out those in hidden
- * folders (Claude Code's and T3 Code's worktrees). Without a path, what's typed searches them.
+ * folders (Claude Code's and T3 Code's worktrees), and one click or ↩ links one: you've been
+ * there, so there's nothing to browse (Liam's list). Without a path, what's typed searches them.
  */
 export function FolderPage({ query, setQuery, close }: PageProps) {
   const home = useStore((s) => s.home)
@@ -81,7 +82,7 @@ export function FolderPage({ query, setQuery, close }: PageProps) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
       const highlighted = document.querySelector('[cmdk-item][data-selected="true"]')?.getAttribute('data-value')
-      const folder = highlighted?.match(/^folder-(?:into|recent):(.*)$/)?.[1]
+      const folder = highlighted?.match(/^folder-into:(.*)$/)?.[1]
       if (e.key === 'Enter' && e.metaKey && folder) {
         e.preventDefault()
         e.stopPropagation()
@@ -127,12 +128,11 @@ export function FolderPage({ query, setQuery, close }: PageProps) {
       </div>
       {showRecent && recentShown.length > 0 && (
         <CommandGroup heading="Recent">
-          {/* ↩ goes into a recent folder too, and ⌘↩ links it, as everywhere on the page. */}
           {recentShown.map((path) => (
             <CommandItem
               key={path}
               value={`folder-recent:${path}`}
-              onSelect={() => setQuery(`${shortPath(path, home)}/`)}
+              onSelect={() => link(path)}
               className={ROW}
             >
               <FolderIcon />
@@ -140,11 +140,7 @@ export function FolderPage({ query, setQuery, close }: PageProps) {
               <span className="ml-auto min-w-0 truncate pl-3 text-xs text-muted-foreground">
                 {shortPath(path.replace(/\/[^/]+\/?$/, ''), home)}
               </span>
-              {path === linked ? (
-                <CheckIcon className="text-foreground" />
-              ) : (
-                <ChevronRightIcon className="text-muted-foreground" />
-              )}
+              {path === linked && <CheckIcon className="text-foreground" />}
             </CommandItem>
           ))}
         </CommandGroup>

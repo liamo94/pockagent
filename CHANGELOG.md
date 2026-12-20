@@ -19,7 +19,8 @@ It needs macOS 15 or later on Apple silicon. Apple Intelligence needs macOS 26.
   on your Mac: Apple Intelligence, Ollama and LM Studio. Switch model mid-chat.
 - **Tools.** Models can search the web, read pages, run code, look at your calendar and
   reminders, and use MCP servers and skills. You choose which tools each model gets.
-- **Work in a folder.** Point a chat at a project, and Claude Code or Codex reads and edits it.
+- **Work in a folder.** Point a chat at a project, or one you've used before in a click, and Claude
+  Code or Codex reads and edits it.
 - **Voice.** Speak your messages, hear replies read aloud, or talk back and forth.
 - **Find anything.** ⌘K jumps to a chat, a setting or a command. Search every message, sort chats
   into folders and tags, and move finished ones to Done.
