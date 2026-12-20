@@ -1299,4 +1299,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   features as well as missing ones, as it had come to; REFACTOR_LOG.md moved into HISTORY;
   DECISIONS says who Liam is and what pockagent is for and isn't (from the unmerged
   docs-positioning branch, brought up to date); `docs/README.md` maps the docs,
-  `docs/scorecard/README.md` explains the scores, and `AGENTS.md` points Codex at CLAUDE.md. #PR
+  `docs/scorecard/README.md` explains the scores, and `AGENTS.md` points Codex at CLAUDE.md. #395
