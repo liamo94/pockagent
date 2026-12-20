@@ -526,6 +526,7 @@ a review after each group and at the end. Liam's answers:
   From 13.3: the tag build already puts the zip and its blockmap on the release. electron-updater
   also needs `latest-mac.yml` beside them, which electron-builder writes only with a `publish`
   setting (GitHub), so add one and upload that file too, keeping `--publish never`.
+  The README's Install (13.6) says new versions are on the Releases page: say it updates itself.
 - **13.12 Quit on SIGTERM** (from 13.1). `kill` (SIGTERM) leaves pockagent running: `before-quit`
   holds the quit while MCP servers, replies and LM Studio's model stop, then calls `app.quit()`
   again, and `before-quit` runs but `will-quit` never does. `app.quit()` from code (the Quit menu,
@@ -539,13 +540,11 @@ a review after each group and at the end. Liam's answers:
   and icon allows it, and ship the notices they ask for (Lobe Icons', for the provider logos, among
   them) in Settings → About → Licences. Vite bundles the renderer's libraries and, since 13.14,
   main's, so their LICENSE files aren't in the app: the notices come from the bundle (a plugin
-  that collects them, or a script over the packages it includes).
-- **13.6 A README for people installing it.** What it is, screenshots (from
-  `scripts/screenshots`), how to install, the main shortcuts, providers and keys, 18 or over
-  (Gemini, OpenRouter), keys and plans are your own under each provider's terms, and how to build
-  it. The notes for us move to `CONTRIBUTING.md`.
+  that collects them, or a script over the packages it includes). Add a Licence line to the
+  README (13.6).
 - **13.7 Community files.** `CONTRIBUTING.md` (setup, the checks to run, the rules in CLAUDE.md:
-  core/main/UI, which docs to update), issue and pull request templates, a code of conduct,
+  core/main/UI, which docs to update; the README's Building it (13.6) points to it, and keeps
+  only the commands), issue and pull request templates, a code of conduct,
   `SECURITY.md` (how to report a vulnerability), and a privacy note saying what leaves your Mac
   and where it goes. Turn on GitHub's private vulnerability reporting, so SECURITY.md can point at
   it instead of an email address.
@@ -586,7 +585,7 @@ a review after each group and at the end. Liam's answers:
     now on (GitHub's "Keep my email addresses private", and the noreply address in git); or
     rewrite the history into a new repo, which loses the pull requests and issues.
 - **End-of-phase review.** Liam makes the repo public, runs `pnpm repo:protect` and checks what it
-  prints, and tags v0.9.0.
+  prints, and tags v0.9.0. The README's "latest release" link works once v0.9.0 is published.
 
 ## Phase 14: Windows and Linux (after 1.0)
 

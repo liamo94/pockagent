@@ -1304,3 +1304,6 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   its long sections (Providers and models, Chatting, Keyboard, Look and feel) are split under
   subheadings, every entry kept word for word; two entries that said tools and Codex were still to
   come now say they shipped. ARCHITECTURE maps `main/` and `renderer/` as it did `core/`. #397
+- **13.6 A README for people installing it**: what pockagent is, install, what it does, shortcuts,
+  providers and their terms, building it; two screenshots of real chats (Haiku 5.5, a scratch
+  data folder) in light and dark, from `scripts/screenshots/readme.mjs` and `frame.py`. #398
