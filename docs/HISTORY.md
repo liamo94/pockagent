@@ -1326,6 +1326,9 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   commits since use GitHub's noreply address. The repo went public the same day, and
   `pnpm repo:protect` ran straight after: three rulesets, approval for every outside pull
   request, secret scanning with push protection. #401
+- **A test too slow for a CI Mac**: once the repo went public, every pull request ran the macOS
+  tests, and the transcription test that shrinks a 25 MB file timed out there (over 5 s) because
+  `toHaveBeenCalledWith` compared the 25 MB array byte by byte. It checks it by reference now. #402
 - **13.4 Auto-update**: electron-updater over the GitHub releases, checking at launch and once a
   day and downloading quietly; Restart to Update in the menu bar menu and Settings → About, never
   in the middle of a reply, task or recording (it waits, and Don't restart calls it off); Check
