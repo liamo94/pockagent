@@ -581,10 +581,10 @@ a review after each group and at the end. Liam's answers:
     can make a `v*` tag; outside pull requests wait for his approval before Actions runs them;
     secret scanning with push protection. GitHub allows these only on a public repo, so it runs
     right after the switch and is untried until then.
-  - [ ] The commit author emails (`lleeum@gmail.com` on 724 commits, `liam094@hotmail.com` on 385
-    merges made on GitHub) go public with the history. Liam decides: leave them; hide them from
-    now on (GitHub's "Keep my email addresses private", and the noreply address in git); or
-    rewrite the history into a new repo, which loses the pull requests and issues.
+  - [x] The commit author emails (`lleeum@gmail.com` on 724 commits, `liam094@hotmail.com` on 385
+    merges made on GitHub) go public with the history: Liam leaves them (20 December 2026).
+    Commits since then use GitHub's noreply address, and GitHub refuses pushes that show the
+    private one.
 - **End-of-phase review.** Liam makes the repo public, runs `pnpm repo:protect` and checks what it
   prints, and tags v0.9.0. The README's "latest release" link works once v0.9.0 is published.
 
