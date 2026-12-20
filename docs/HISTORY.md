@@ -1331,4 +1331,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   in the middle of a reply, task or recording (it waits, and Don't restart calls it off); Check
   for updates automatically and Get betas in About; "Updated to …" with What's new on the first
   launch of a new version. Releases now carry latest-mac.yml. Tried end to end on the packaged app
-  against a local feed (`POCKAGENT_UPDATE_URL`). #PR
+  against a local feed (`POCKAGENT_UPDATE_URL`). #403
