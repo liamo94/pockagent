@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import {
   CheckIcon,
   ChevronRightIcon,
@@ -9,6 +9,7 @@ import {
   FolderXIcon,
   LinkIcon,
 } from 'lucide-react'
+import { chatPlace } from '@shared/chat-filter'
 import { currentFolder } from '@shared/command-context'
 import { browsePath, folderAbove, folderName, inHiddenFolder, looksLikePath, shortPath } from '@shared/folders'
 import { pickKey } from '@shared/frecency'
@@ -45,7 +46,8 @@ export function FolderPage({ query, setQuery, close }: PageProps) {
   const home = useStore((s) => s.home)
   const expanded = useStore((s) => s.expanded)
   const linked = useStore(currentFolder)
-  const project = useStore((s) => projectOf(linked, s.projects))
+  const projects = useStore((s) => s.projects)
+  const project = projectOf(linked, projects)
   const editProject = useStore((s) => s.editProject)
   const setFolder = useStore((s) => s.setFolder)
   const addPick = useStore((s) => s.addPick)
@@ -127,6 +129,13 @@ export function FolderPage({ query, setQuery, close }: PageProps) {
     : []
   const untouched = browsing && !filter
   const where = here && (here.path === home ? 'In your home folder' : `In ${folderName(here.path)}`)
+  // A folder you've used has its colour, as in the sidebar, ⌘K's chats and the header (Liam's list);
+  // one you haven't stays grey.
+  const used = new Set(recent)
+  const colored = (path: string): CSSProperties | undefined => {
+    const color = used.has(path) || path === linked ? chatPlace({ folder: path }, projects)?.color : undefined
+    return color === undefined ? undefined : { color: `var(--tag-${color})` }
+  }
 
   return (
     <>
@@ -138,7 +147,7 @@ export function FolderPage({ query, setQuery, close }: PageProps) {
         <CommandGroup heading="Recent">
           {recentShown.map((path) => (
             <CommandItem key={path} value={`folder-recent:${path}`} onSelect={() => link(path)} className={ROW}>
-              <FolderIcon />
+              <FolderIcon style={colored(path)} />
               <span className="shrink-0">{folderName(path)}</span>
               <span className="ml-auto min-w-0 truncate pl-3 text-xs text-muted-foreground">
                 {shortPath(path.replace(/\/[^/]+\/?$/, ''), home)}
@@ -164,7 +173,7 @@ export function FolderPage({ query, setQuery, close }: PageProps) {
             const path = joinPath(here.path, name)
             return (
               <CommandItem key={name} value={`folder-into:${path}`} onSelect={() => into(path)} className={ROW}>
-                <FolderIcon />
+                <FolderIcon style={colored(path)} />
                 <span className="truncate">{name}</span>
                 {/* The chat's folder, as in Recent, so you can see where you are on the way back to it. */}
                 {path === linked && <CheckIcon className="ml-auto text-foreground" />}

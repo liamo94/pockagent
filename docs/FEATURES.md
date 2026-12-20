@@ -261,8 +261,10 @@ code (closing fences, ↩ and Tab inside a code block).
   sidebar's second line could show it, as Messages does, if the chat list carried a preview.
 - **Link folder… browses** (shipped, Liam's list). Folders listed from `~/` or beside the chat's
   folder: ↩ or → goes in, ⌘↩ links, ⌫ goes up; five recent folders first, without worktrees, and a
-  click or ↩ on one links it (→ goes in); the linked folder has a ✓ wherever it's listed; what's
-  inside shows beside it in the expanded window.
+  click or ↩ on one links it (→ goes in); the linked folder has a ✓ wherever it's listed, and
+  folders you've used have their colour; what's inside shows beside it in the expanded window.
+- **Drag the window with a dialog open** (shipped, Liam's list). With ⌘K or a menu open, dragging
+  the top bar moves the window; a click on it still closes what's open.
 - **A folder for a new chat** (shipped, Liam's list). A "Folder" chip in a new chat's header links
   one, and the model is told its name, where it is and its files near the top, so it knows what
   the chat is about.

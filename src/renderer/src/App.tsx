@@ -11,6 +11,7 @@ import { addMessageFont } from '@/lib/fonts'
 import { TEXT_SIZE_TOASTER } from '@/lib/commands'
 import { useWindowMotion } from '@/lib/window-motion'
 import { useDarkMode } from '@/lib/dark-mode'
+import { useDragUnderDialogs } from '@/lib/drag-under-dialogs'
 import { LOOK_VARIABLES, lookOf, lookVariables } from '@shared/custom-themes'
 import { AttachmentTextDialog } from './components/AttachmentTextDialog'
 import { NameSpeakersDialog } from './components/NameSpeakersDialog'
@@ -158,6 +159,7 @@ export function App() {
   const { base, accent: lookAccent, tint, link } = lookOf(theme, accent, customThemes ?? [])
   const motion = useWindowMotion()
   useShortcuts()
+  useDragUnderDialogs()
 
   useEffect(() => {
     document.documentElement.dataset.theme = base
