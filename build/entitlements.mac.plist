@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  What the signed app may do under the hardened runtime (13.1). Only what we use: anything else is
+  refused, which is the point of the hardened runtime.
+-->
+<plist version="1.0">
+<dict>
+  <!-- V8 compiles JavaScript (and QuickJS's WebAssembly, 9.21) to machine code as it runs. -->
+  <key>com.apple.security.cs.allow-jit</key>
+  <true/>
+  <!-- Voice input (10.4) and live words (12.25) record from the microphone. -->
+  <key>com.apple.security.device.audio-input</key>
+  <true/>
+  <!-- Paste back, selected text, the browser's tab, Finder's selection and Pages exports (10.1, 8.11). -->
+  <key>com.apple.security.automation.apple-events</key>
+  <true/>
+</dict>
+</plist>

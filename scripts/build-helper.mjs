@@ -19,11 +19,12 @@ if (existsSync(OUT) && statSync(OUT).mtimeMs > newest) process.exit(0)
 
 mkdirSync('out/helper', { recursive: true })
 process.stdout.write('Building the Swift helper…\n')
-// Apple Intelligence needs Apple silicon and macOS 26, so that's all it's built for. Its Info.plist
+// Built for Apple silicon on macOS 15 and later (13.1); Apple Intelligence and SpeechAnalyzer need
+// macOS 26, so the helper checks for them when it runs. Its Info.plist
 // goes inside the binary, so macOS can name it when it asks about your calendar (9.10). Each rebuild
 // is a new program to macOS, so in development it may ask again after one.
 const plist = ['-Xlinker', '-sectcreate', '-Xlinker', '__TEXT', '-Xlinker', '__info_plist', '-Xlinker', PLIST]
-execFileSync('xcrun', ['swiftc', '-O', '-target', 'arm64-apple-macos26.0', ...sources, ...plist, '-o', OUT], {
+execFileSync('xcrun', ['swiftc', '-O', '-target', 'arm64-apple-macos15.0', ...sources, ...plist, '-o', OUT], {
   stdio: 'inherit',
 })
 // Signed again (ad hoc) under its bundle ID, so the signature covers the Info.plist and macOS knows

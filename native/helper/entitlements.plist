@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The helper's entitlements in a signed release (scripts/after-pack.mjs, 13.1). It runs calendar
+  commands on its own (main.swift), so it asks for your calendar and reminders itself, and it checks
+  whether pockagent may send an app Apple events (automation.swift).
+-->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.personal-information.calendars</key>
+  <true/>
+  <key>com.apple.security.automation.apple-events</key>
+  <true/>
+</dict>
+</plist>

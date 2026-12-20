@@ -8,8 +8,10 @@ update it here rather than adding a new entry below.
 A menu bar chat app for macOS, modeled on Mangle. You bring your own API key, open it with a hotkey, ask
 something, and paste the answer back where you were.
 
-- **Who it's for:** Liam first, then a public release. v1 has no signing, notarization or auto-update.
-- **Platforms:** macOS first. Cross-platform later, so OS-specific code lives in `src/main/platform/`.
+- **Who it's for:** Liam first, then a public release (Phase 13). Release builds are signed and
+  notarized (13.1); auto-update comes with 13.4.
+- **Platforms:** macOS 15 Sequoia or later, on Apple silicon (13.1). Windows and Linux come after
+  1.0 (Phase 14), so OS-specific code lives in `src/main/platform/`.
 - **Name:** pockagent.
 
 ## Providers and models
@@ -5255,7 +5257,36 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   `@formkit/auto-animate` (lists that move, 12.14; pinned to an exact version while it's 0.x),
   undici (Node's HTTP client, for keeping connections open, 12.15; pinned to the version
   Electron's Node bundles).
-- **Tooling:** git, ESLint, Prettier, Vitest, and electron-builder for a local `.app`.
+- **Tooling:** git, ESLint, Prettier, Vitest, and electron-builder for a local `.app` and the
+  release dmg.
+- **Release builds** (13.1). `pnpm release` (`scripts/release.mjs`) builds the app, signs it with
+  the first Developer ID Application certificate in the Keychain, notarizes it with Apple, staples
+  the ticket, does the same for the dmg, then checks every signature and that Gatekeeper accepts
+  both. `pnpm release --no-notarize` signs without waiting for Apple. `pnpm package` stays
+  unsigned, so a local build never asks for the Keychain.
+  - **Notarizing signs in with an App Store Connect API key** (Liam), kept as a notarytool profile
+    in the Keychain (`pockagent-notary`) or, in CI (13.3), as `APPLE_API_KEY`, `APPLE_API_KEY_ID`
+    and `APPLE_API_ISSUER`. A key isn't tied to an Apple ID's password, and the same one serves
+    both.
+  - **The hardened runtime, with only what we use:** JIT (V8 and QuickJS's WebAssembly), the
+    microphone (voice input, live words) and Apple Events (paste back, selected text, the
+    browser's tab, Finder's selection, Pages exports) for the app (`build/entitlements.mac.plist`);
+    JIT and the microphone for Electron's own helpers. No library-validation exception: every
+    native module is signed with our certificate.
+  - **The Swift helper is signed on its own** (`scripts/after-pack.mjs`, before electron-builder
+    signs the app around it), as `co.liamo.pockagent.helper` with its own entitlements
+    (`native/helper/entitlements.plist`): your calendar and reminders, since it asks for them
+    itself, and Apple Events, to check whether pockagent may send an app one. electron-builder
+    would have signed it under its file name with Electron's entitlements.
+  - **macOS 15 or later, Apple silicon only** (Liam). The helper is built for macOS 15; Apple
+    Intelligence and on-device transcription (SpeechAnalyzer) need macOS 26, so on 15 the helper
+    says "needs macOS 26 or later" for those, in the shapes main already reads (Apple Intelligence
+    unavailable, no languages to transcribe) and everything else works. The app's Info.plist asks
+    for 15.0, so an older Mac won't open it.
+  - **The installer window** (Liam: styled): the app's icon on the left, a red arrow, Applications
+    on the right, on a grey drawn by `scripts/make-dmg-background.py`. Liam asked for dark, but
+    Finder writes the icons' names in black in light mode and white in dark mode, and a dmg can't
+    change that, so the grey sits where both read (4:1 for black, 5.2:1 for white).
 - **Guiding rule:** keep the code easy to maintain and understand. Use libraries where they fit; write it
   ourselves when that's simpler.
 - **Layers:** `core/` holds the logic and never imports Electron; `main/` wires it to Electron; the UI only
@@ -5270,6 +5301,6 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
 
 - Tools and agents (Claude Code with tools on, and Codex).
 - Windows and Linux.
-- Signing and notarization, and auto-update.
+- Auto-update (13.4).
 - Accounts and sync.
 - Alternate reply branches.

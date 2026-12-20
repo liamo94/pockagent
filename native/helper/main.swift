@@ -71,17 +71,40 @@ let command = CommandLine.arguments.dropFirst().first ?? ""
 if command.hasPrefix("calendar-") && ProcessInfo.processInfo.environment["POCKAGENT_HELPER_ON_ITS_OWN"] == nil {
   runOnItsOwn()
 }
+// Apple Intelligence and SpeechAnalyzer need macOS 26; the rest runs on 15 (13.1). On an older Mac
+// these say so, in the shapes main already reads.
+let needsTahoe = "needs macOS 26 or later"
 switch command {
 case "status":
-  await AppleModel.status()
+  if #available(macOS 26.0, *) {
+    await AppleModel.status()
+  } else {
+    emit(["available": false, "reason": "Apple Intelligence \(needsTahoe)."])
+  }
 case "respond":
-  await AppleModel.respond(readRequest(AppleModel.Request.self))
+  if #available(macOS 26.0, *) {
+    await AppleModel.respond(readRequest(AppleModel.Request.self))
+  } else {
+    fail("model-unavailable", "Apple Intelligence \(needsTahoe).")
+  }
 case "languages":
-  await Transcription.languages()
+  if #available(macOS 26.0, *) {
+    await Transcription.languages()
+  } else {
+    emit(["type": "languages", "current": NSNull(), "languages": [] as [Any]])
+  }
 case "transcribe":
-  await Transcription.transcribe(readRequest(Transcription.Request.self))
+  if #available(macOS 26.0, *) {
+    await Transcription.transcribe(readRequest(Transcription.Request.self))
+  } else {
+    fail("model-unavailable", "Transcribing on this Mac \(needsTahoe). Pick another way in Settings → Audio.")
+  }
 case "listen":
-  await Listening.listen()
+  if #available(macOS 26.0, *) {
+    await Listening.listen()
+  } else {
+    fail("model-unavailable", "Live words on this Mac \(needsTahoe). Pick another way in Settings → Audio.")
+  }
 case "recognize":
   await Scans.recognize(readRequest(Scans.Request.self))
 case "shrink":

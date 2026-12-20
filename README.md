@@ -11,6 +11,7 @@ pnpm dev          # run with hot reload (the window opens on launch in dev)
 pnpm test         # storage, model picking and chat logic
 pnpm typecheck && pnpm lint
 pnpm package      # builds dist/mac-arm64/pockagent.app (unsigned)
+pnpm release      # a signed, notarized dmg in dist/ (needs a Developer ID; see scripts/release.mjs)
 pnpm icons        # redraws the menu bar and app icons (needs Python + Pillow)
 ```
 

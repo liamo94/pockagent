@@ -16,7 +16,8 @@
     "harness:check": "vitest run -c vitest.harness.config.ts",
     "postinstall": "electron-builder install-app-deps",
     "icons": "python3 scripts/make-icons.py",
-    "package": "pnpm build && electron-builder --mac --dir"
+    "package": "pnpm build && electron-builder --mac --dir",
+    "release": "node scripts/release.mjs"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.95",
