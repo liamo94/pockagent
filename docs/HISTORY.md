@@ -1168,4 +1168,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   check:package` runs a self-check inside the built app (PDF, web page, Word, JavaScript, an
   encrypted copy, every provider's request, a picture download) and fails on any package the
   bundle loads by name that the app lacks, which caught the AI SDK requiring undici.
-  app.asar 49 → 17 MB, installed 309 → 278 MB, dmg 102 → 97 MB.
+  app.asar 49 → 17 MB, installed 309 → 278 MB, dmg 102 → 97 MB. #389
