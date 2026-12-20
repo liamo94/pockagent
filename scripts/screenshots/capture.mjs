@@ -40,6 +40,7 @@ const SETTINGS_SECTIONS = [
   ['Data', 'privacy'],
   ['General', 'general'],
   ['Developer', 'general'],
+  ['About', 'about'],
 ]
 
 let tag = ''

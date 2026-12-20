@@ -755,6 +755,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   reports, a licence, a README for people installing it, and a guide for contributors.
 - **A smaller download** (shipped, 13.11). The dmg went from 195 MB to 135 MB and the installed
   app from 530 MB to 308 MB, most of what's left being Electron itself.
+- **Versions and What's new** (shipped, 13.2). pockagent is 0.9.0, Settings → About shows the
+  version, and CHANGELOG.md says what's new in each one.
 - **Quit on SIGTERM** (13.12, from 13.1). `kill` leaves pockagent running after it tidies up,
   though the Quit menu and Restart to update exit normally.
 

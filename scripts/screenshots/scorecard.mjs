@@ -24,6 +24,7 @@ const PAGES = [
   ['Settings → Audio, Usage, Shortcuts and Appearance', /--settings-(0[89]|1[012])-/],
   ['Settings → Tools, MCP servers, skills and plugins', /--settings-1[3-7]-/],
   ['Settings → Privacy, Data, General and Developer', /--settings-(1[89]|2[01])-/],
+  ['Settings → About', /--settings-22-/],
   ['The usage dashboard', /-expanded--usage$/],
   ['The inspector', /-expanded--inspector/],
   ['The tool log', /--tool-log/],

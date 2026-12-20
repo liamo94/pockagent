@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { defineConfig } from 'electron-vite'
 import react from '@vitejs/plugin-react'
@@ -5,6 +6,8 @@ import tailwindcss from '@tailwindcss/vite'
 
 const shared = { '@shared': resolve('src/shared') }
 const core = { '@core': resolve('src/core') }
+// The version Settings → About shows (13.2), the one package.json and the built app have.
+const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }
 
 // Minified for builds only: `pnpm dev` keeps main readable, line numbers and all.
 export default defineConfig(({ command }) => ({
@@ -36,6 +39,7 @@ export default defineConfig(({ command }) => ({
   renderer: {
     resolve: { alias: { ...shared, '@': resolve('src/renderer/src') } },
     plugins: [react(), tailwindcss()],
+    define: { __APP_VERSION__: JSON.stringify(version) },
     // electron-vite leaves it unminified: 15 MB where minified it's 8.5 MB (13.14).
     build: { minify: command === 'build' },
   },
