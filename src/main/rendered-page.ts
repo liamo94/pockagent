@@ -1,4 +1,4 @@
-import { BrowserWindow, session, type Event, type Session, type WebContents } from 'electron'
+import { app, BrowserWindow, session, type Event, type Session, type WebContents } from 'electron'
 import type { RenderPage } from '@core/ai/context/web-page'
 import { USER_AGENT } from '@core/lib/web-fetch'
 import type { SettingsStore } from '@core/settings/settings-store'
@@ -44,7 +44,8 @@ export const pageRenderer =
 function pagesSession(): Session {
   if (pages) return pages
   pages = session.fromPartition(PARTITION, { cache: false })
-  pages.setUserAgent(USER_AGENT)
+  // Your Mac's languages, as before 13.15: Chromium would say English, the only strings it has.
+  pages.setUserAgent(USER_AGENT, app.getPreferredSystemLanguages().join(',') || undefined)
   pages.setPermissionRequestHandler((_contents, _permission, done) => done(false))
   pages.setPermissionCheckHandler(() => false)
   pages.on('will-download', (event) => event.preventDefault())
