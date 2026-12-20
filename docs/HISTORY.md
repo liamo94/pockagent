@@ -1172,4 +1172,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **13.15 Chromium in English only** (from the size review): its other translations left out,
   with dates, times, numbers and the read-aloud voices' order following your Mac's first language
   through `shared/locale.ts`, and a test that fails on a date or number written without it.
-  Installed 278 → 269 MB, dmg 97 → 96 MB.
+  Installed 278 → 269 MB, dmg 97 → 96 MB. #390
