@@ -29,18 +29,12 @@ importers:
       '@anthropic-ai/claude-agent-sdk':
         specifier: ^0.3.317
         version: 0.3.317(@anthropic-ai/sdk@1.4.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(supports-color@7.2.0)(zod@4.6.7))(zod@4.6.7)
-      '@formkit/auto-animate':
-        specifier: 0.11.0
-        version: 0.11.0
       '@mozilla/readability':
         specifier: ^0.6.0
         version: 0.6.0
       '@openrouter/ai-sdk-provider':
         specifier: ^3.1.0
         version: 3.1.0(ai@7.0.161(zod@4.6.7))(zod@4.6.7)
-      '@pierre/trees':
-        specifier: 1.4.0
-        version: 1.4.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       ai:
         specifier: ^7.0.161
         version: 7.0.161(zod@4.6.7)
@@ -56,9 +50,6 @@ importers:
       linkedom:
         specifier: ^0.18.15
         version: 0.18.15
-      mermaid:
-        specifier: ^12.3.0
-        version: 12.3.0
       nearmatch:
         specifier: 0.1.0
         version: 0.1.0
@@ -87,6 +78,12 @@ importers:
       '@eslint/js':
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.14.0(jiti@2.7.0)(supports-color@7.2.0))
+      '@formkit/auto-animate':
+        specifier: 0.11.0
+        version: 0.11.0
+      '@pierre/trees':
+        specifier: 1.4.0
+        version: 1.4.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tailwindcss/vite':
         specifier: ^4.3.3
         version: 4.3.3(vite@8.3.5(@types/node@26.6.6)(jiti@2.7.0))
@@ -156,6 +153,9 @@ importers:
       mdast-util-math:
         specifier: ^3.0.0
         version: 3.0.0(supports-color@7.2.0)
+      mermaid:
+        specifier: ^12.3.0
+        version: 12.3.0
       micromark-extension-gfm:
         specifier: ^3.0.0
         version: 3.0.0

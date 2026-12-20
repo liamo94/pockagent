@@ -1155,3 +1155,7 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   Intelligence and on-device transcription behind macOS 26; macOS 15 and Apple silicon only; a
   styled installer window. Found a 192 MB dmg (13.11 makes it smaller) and that SIGTERM
   doesn't quit (13.12). #385
+- **13.11 A smaller download** (Liam: "123Mb for a lib is insane"): renderer-only libraries moved
+  to devDependencies (Mermaid's raw copy was 123 MB), with a test that keeps them there;
+  better-sqlite3's sources and other platforms' binaries, and libraries' source maps and
+  TypeScript files, left out. dmg 195 → 135 MB, installed 530 → 308 MB. #PR

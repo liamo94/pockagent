@@ -9,6 +9,13 @@ files:
   - package.json
   # The Agent SDK ships its own copy of Claude Code (~300 MB). We run the one you've installed instead.
   - '!**/node_modules/@anthropic-ai/claude-agent-sdk-*/**'
+  # better-sqlite3 ships its C sources and prebuilt binaries for eight platforms (13.11). A packaged
+  # app has no build/ folder, so it loads prebuilds/darwin-arm64.node: keep that, drop the rest.
+  - '!**/node_modules/better-sqlite3-multiple-ciphers/{deps,src}/**'
+  - '!**/node_modules/better-sqlite3-multiple-ciphers/prebuilds/{darwin-x64,linux-*,linuxmusl-*,win32-*}.node'
+  - '!**/node_modules/better-sqlite3-multiple-ciphers/binding.gyp'
+  # Libraries' source maps and TypeScript sources and types: nothing loads them at run time (13.11).
+  - '!**/node_modules/**/*.{map,ts,mts,cts}'
 extraResources:
   - from: resources/tray
     to: tray
