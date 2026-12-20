@@ -1,6 +1,7 @@
 # pockagent
 
-A macOS menu bar chat app (Electron + React + Vercel AI SDK). Start with `docs/ARCHITECTURE.md`.
+A macOS menu bar chat app (Electron + React + Vercel AI SDK). Start with `docs/ARCHITECTURE.md`;
+`docs/README.md` says what the other docs are for. `AGENTS.md` is this file, for Codex and other agents.
 
 ## Rules
 

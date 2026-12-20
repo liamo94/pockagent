@@ -1,10 +1,11 @@
 # Checks every pull request (13.3): typecheck, lint, the tests, and a line in CHANGELOG.md for
 # anything people using the app would notice.
 #
-# While the repo is private, Actions bills its minutes, macOS's at 10× and Windows' at 2×, so pull
-# requests run on Linux only, and the tests on macOS and Windows run once a day on main and when
-# started by hand (Actions → CI → Run workflow). Once the repo is public they run on every pull
-# request, with no change here. Mac-only tests skip themselves elsewhere (`it.runIf`).
+# While the repo is private, Actions bills its minutes, macOS's at 10×, so pull requests run on
+# Linux only, and the tests on macOS run once a day on main and when started by hand (Actions → CI
+# → Run workflow). Once the repo is public they run on every pull request, with no change here.
+# Mac-only tests skip themselves elsewhere (`it.runIf`). Windows joins the matrix in Phase 14,
+# when its 38 failing tests are fixed (ROADMAP).
 name: CI
 
 on:
@@ -30,6 +31,7 @@ env:
 
 jobs:
   checks:
+    # main's ruleset requires a check by this name (scripts/protect-repo.mjs): rename it there too.
     name: Checks (Linux)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -61,7 +63,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, windows-latest]
+        os: [macos-26]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:

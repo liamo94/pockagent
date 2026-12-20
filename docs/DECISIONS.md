@@ -1,20 +1,99 @@
 # Decisions
 
 What we decided pockagent is, and why. Settled while planning v1 (November 2026). When a decision changes,
-update it here rather than adding a new entry below.
+update it here rather than adding a new entry below. "Liam" is Liam O'Donnell, who made pockagent and
+decides what goes in it; "(Liam)" after a decision means it was his call.
+
+## Contents
+
+- [What it is](#what-it-is)
+  - [What it's for, and what it isn't](#what-its-for-and-what-it-isnt)
+- [Providers and models](#providers-and-models)
+  - [Providers and keys](#providers-and-keys)
+  - [Picking a model and how it answers](#picking-a-model-and-how-it-answers)
+  - [Context and compaction](#context-and-compaction)
+  - [Tokens, cost and the prompt cache](#tokens-cost-and-the-prompt-cache)
+  - [The inspector](#the-inspector)
+- [Keys and privacy](#keys-and-privacy)
+- [Opening and the window](#opening-and-the-window)
+- [Chatting](#chatting)
+  - [What a message can carry](#what-a-message-can-carry)
+  - [Folders, projects and handing off](#folders-projects-and-handing-off)
+  - [The chat window and the sidebar](#the-chat-window-and-the-sidebar)
+  - [Recording requests](#recording-requests)
+  - [Tools and the agent loop](#tools-and-the-agent-loop)
+  - [Harnesses: Claude Code and Codex](#harnesses-claude-code-and-codex)
+  - [Mac tools and running on its own](#mac-tools-and-running-on-its-own)
+  - [MCP, skills and plugins](#mcp-skills-and-plugins)
+  - [Messages, branches and prompts](#messages-branches-and-prompts)
+  - [Errors and retries](#errors-and-retries)
+  - [The composer](#the-composer)
+  - [Organising chats](#organising-chats)
+  - [Staying fast](#staying-fast)
+  - [Rendering replies](#rendering-replies)
+  - [Background replies](#background-replies)
+- [Clipboard](#clipboard)
+- [Where you came from](#where-you-came-from)
+- [Voice](#voice)
+- [From elsewhere](#from-elsewhere)
+- [Keyboard](#keyboard)
+  - [Shortcuts](#shortcuts)
+  - [⌘K and Settings](#k-and-settings)
+  - [Export, bookmarks and the vault](#export-bookmarks-and-the-vault)
+  - [Moving around](#moving-around)
+- [Storage](#storage)
+- [Settings](#settings)
+- [Look and feel](#look-and-feel)
+  - [Themes and colour](#themes-and-colour)
+  - [Components and consistency](#components-and-consistency)
+  - [Phase 12's passes, page by page](#phase-12s-passes-page-by-page)
+  - [Checking it](#checking-it)
+- [Tech](#tech)
+- [Not yet](#not-yet)
 
 ## What it is
 
-A menu bar chat app for macOS, modeled on Mangle. You bring your own API key, open it with a hotkey, ask
-something, and paste the answer back where you were.
+A menu bar chat app for macOS, modeled on [Mangle](https://apps.apple.com/gb/app/mangle/id6760836195), a menu bar app for the Mac. You bring your
+own API key or a plan you already pay for, open it with a hotkey, ask something, and paste the answer
+back where you were.
 
 - **Who it's for:** Liam first, then a public release (Phase 13). Release builds are signed and
   notarized (13.1); auto-update comes with 13.4.
+- **Free and open source** (Liam). No paid tier: you pay your provider, or use a plan you already
+  have. The code is MIT; the name and icon aren't (13.5a, Release builds).
 - **Platforms:** macOS 15 Sequoia or later, on Apple silicon (13.1). Windows and Linux come after
   1.0 (Phase 14), so OS-specific code lives in `src/main/platform/`.
 - **Name:** pockagent.
 
+### What it's for, and what it isn't
+
+- **Small tasks, fast.** Open it from anywhere, ask about what you're looking at (selected text, a
+  screenshot, a file, the app you came from), and paste the answer back. Bigger tasks work too,
+  but the hotkey loop comes first: anything that makes opening, asking or pasting back slower
+  needs a good reason.
+- **Not a coding agent of its own.** It doesn't compete with Claude Code, Codex or Cursor on long
+  or many-file work, and has no file-editing tools of its own. When a chat turns into that work,
+  Claude Code or Codex does it in the chat's folder (9.12, 9.13), with pockagent showing what
+  changed and offering Undo, or Continue on… hands the chat to one of them (8.8).
+- **Not a full ChatGPT or Claude.ai replacement.** It keeps enough history and organising (pins,
+  tags, search, the vault) to find a chat again, not a filing system.
+- **What sets it apart** from Raycast AI, the ChatGPT and Claude desktop apps, BoltAI and Apple's
+  Writing Tools:
+  - Paste back is the product, not an extra.
+  - Any model you already pay for: API keys, your Claude plan through Claude Code, your ChatGPT
+    plan through Codex, local models (Ollama, LM Studio) and Apple Intelligence on your Mac. Cheap
+    models for quick questions, better ones when it matters.
+  - You can see what it does: the exact request, what it cost, and what the cache saved.
+  - A way into the bigger tools: start a question here, then let a coding agent take it on.
+  - Free and open source, where most of the others are paid or tied to one provider.
+- **Checking a feature against this:** does it make the quick loop faster or smarter, or pass
+  bigger work to something better at it? If neither, it should be cheap and stay out of the way,
+  or wait. One pitch to test it with: a fast, open, keyboard-first way into every model and coding
+  agent you already pay for, which shows you what it's doing.
+
 ## Providers and models
+
+### Providers and keys
 
 - **API-key chat** with Anthropic, OpenAI, Gemini and OpenRouter, through the Vercel AI SDK.
 - **Several keys for one provider** (8.16a): a work and a personal Anthropic key, two OpenRouter
@@ -304,7 +383,21 @@ something, and paste the answer back where you were.
     ([PROVIDER-TERMS.md](PROVIDER-TERMS.md#claude-code-your-claude-plan)): fine for Liam's own use;
     ask Anthropic before a public release ships it. Never sign in to Claude ourselves, read Claude
     Code's credentials, or call the API with its token.
-- **Later:** Codex (your ChatGPT subscription) the same way, and turning tools on for agent work.
+- **Codex (your ChatGPT subscription)** works the same way through `codex app-server` (9.13), and
+  both can work in a chat's folder with their own tools (9.12): Chatting, Harnesses.
+- **Providers are data.** Each one is a definition file (`core/ai/models/providers/`) with its sign-in type:
+  API key or command-line app. Nothing else in the app checks which provider it's talking to.
+- **A Mock API provider in dev builds** too (8.16a): Mock's replies behind an API key, priced like
+  Sonnet, so several keys, each key's usage and its limit can be tried for free. Any key works
+  but "bad".
+- **A Mock provider in dev builds** (`pnpm dev`, never a packaged app) for trying the app for free. Connect
+  it in Settings. The first word of your message picks what happens: `slow`, `long`, `tables`, `links`, `maths`, `huge`, `code`, `mermaid`, `html`, `images`, `think`, `think-slow` (6 s before anything, then a slow thought, 12.13), `think-hidden` (2 s of thinking it doesn't show, as OpenAI's, Review 3), `cut-off`,
+  `cut-off-drop`, `drop`, `flaky`, `401`, `429`, `529`, `too-long` or `no-credit`. Anything else gets a reply that lists them. Errors copy
+  Anthropic's status codes, headers and bodies, so error handling can be tried before it meets the real thing.
+  It uses the command-line sign-in shape because that's a Connect button with nothing to paste.
+
+### Picking a model and how it answers
+
 - **Provider and model pickers:** two dropdowns in the composer, next to the attach button, as
   `Provider / Model`. They used to sit in the header, which squeezed the chat title in the small window.
   A reply only names its model when that differs from the chat's current one. Provider lists what
@@ -502,6 +595,9 @@ something, and paste the answer back where you were.
   each model is good for. Hovering shows the exact price. Prices and descriptions come from models.dev
   (no provider API returns them), refreshed daily. Labels go by output price, which dominates a chat bill.
   Claude Code models show "Your plan" instead, with descriptions from Claude Code itself.
+
+### Context and compaction
+
 - **Each model's context limit comes from models.dev too** (`ModelInfo.limits`: the window, what it
   reads when that's less, and the longest reply). The hover in the model picker shows it, e.g.
   "1M-token context, replies up to 128K". Claude Code's models take only their limits from it,
@@ -580,6 +676,25 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
     Stop does anywhere else.
   - While it summarises, the last reply hides Regenerate, Continue and Retry, as it does while a
     reply streams.
+- **The chat's size starts from the provider's count of the last reply,** and only what's been
+  added since is estimated. The bar, the composer's counter, Chat info and compaction all use
+  it. Only a reply written after the latest summary (not just below it, where Compact can leave
+  an older one) and from the chat's model counts, and never Claude
+  Code's: its count includes its own prompt. Its chats are estimated throughout.
+- **The composer counts the next request as you type,** left of Send, from 80% of what the model
+  can read: the chat's size plus an estimate of your message and attachments, against that limit
+  ("113K / 136K"), amber, and red past it. Below 80% it's hidden, as noise you don't need; ⌘K →
+  Chat info has the numbers any time. Drafts are never sent to be counted. A Word or PowerPoint
+  file's pictures count for a model that sees, up to a file's 20, unless you turned them off
+  (end-of-phase review of Phase 8: only its text counted).
+- **Counting exactly is a choice in Chat info, not automatic.** It's free, but it's a network
+  call, and the provider's count already arrives with every reply. Not in the inspector, as
+  planned: a sent request already has the provider's count there, as tokens in. It counts by
+  having the AI SDK build a reply's request and sending its body to the counting endpoint
+  (`core/ai/count-tokens.ts`), so it covers exactly what a reply sends.
+
+### Tokens, cost and the prompt cache
+
 - **Token usage is saved on every reply,** with the model's price at the time (cache reads and
   writes included), so a reply's cost doesn't change when prices do. Prices are in USD. A reply
   that was stopped or broke off after words arrived saves an estimate, marked as one, because the
@@ -674,15 +789,6 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
   naming the two sides, in none. Claude Code isn't
   followed: your plan pays and it caches for an hour itself. Chat info has a Prompt cache row,
   "Warm for 42 more minutes" or "Cold".
-- **The inspector shows each request's tokens in, prompt cache and tokens out** as facts above the
-  tabs ("10,000 read · 1,500 written", or "None"), and the list says how much each request read
-  from the cache. While recording, Anthropic replies opt in to cache diagnostics, so Prompt cache
-  also says what changed since the chat's last reply ("None · The system prompt changed", "Matched
-  the last request") (6.15). Only while recording: everyday requests carry no beta flag, and
-  neither do a reply's later calls once you turn recording off. A replay is compared with the
-  chat's last reply, but the next reply isn't compared with a replay. A reply's hover and the
-  chat's total say what was read from it too. Our estimate of the same request sits beside tokens in, with how far off it was, to show where
-  four characters a token holds and where it doesn't.
 - **Faster first words** (12.15, Liam's choices, all as recommended). A request needs a
   connection to the provider first (DNS, TCP and TLS), and main's `fetch` (undici) closed an idle
   one after 4 s, so most messages paid for a new one. Now (`core/ai/latency.ts`,
@@ -704,6 +810,66 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
   - **Harnesses aren't started early yet.** `pnpm harness:check` times their own start at 45 to
     170 ms against a fake API, far less than Claude Code's everyday 1.5 s, so what takes the time
     is measured first (ROADMAP, Ongoing: providers and models).
+- **Every model call's usage is logged for good,** titles, summaries, replays and each step of a
+  reply included, in a `usage_log` table in the chat database (`core/ai/usage-meter.ts`, middleware
+  on every model). Only numbers: the chat, what the call was for, the model, its tokens and the
+  price at the time. Entries outlive their chat, since what was spent stays spent. A call stopped
+  after words arrived logs an estimate, as a reply does. The first run fills the log from the
+  usage replies and summaries already saved, so history shows straight away.
+  - **⌘K → Usage** opens the dashboard, which takes the expanded window like the inspector. It
+    shows this month, the last 30 days or the last 12 months: what was spent (and what plan calls
+    would have cost at API prices), tokens in and out, calls, a bar for each day (each month over
+    12 months) and tables by model and by what each call was for. Bars show money when anything
+    was priced, and tokens when everything was on a plan.
+  - Settings shows this month's spend under Usage, with a button to the dashboard.
+  - **Cost by chat** (11.5, Liam's choices, all as recommended): a Chat table after Model, in the
+    same columns, for the range picked: the costliest ten first (money, or tokens when everything
+    was on a plan, as the bars), then Show all. A chat's name opens it. ⌘K's "Costliest chats…"
+    lists this month's the same way, for the small window, which has no room for the dashboard.
+    - **Chats that are gone** have nothing to open, so each kind is one row: "Temporary chats" and
+      "Deleted chats" (deleted, or erased by Keep chats). The log only had the chat's ID, which
+      can't tell a temporary chat from a deleted one, so it now notes a temporary chat's calls
+      (`usage_log.temporary`, set by `WithTemporaryChats`); those from before count as deleted.
+      A temporary chat you kept is a chat like any other, with the calls from before you kept it.
+      Archived chats open as any other.
+  - **A spending limit** (6.18): one amount, per day or per month in local time, in Settings →
+    Usage. Off by default. Each key can have its own beside it (8.16a, under Providers above). Only money actually charged counts: priced calls, OpenRouter's billed
+    cost and transcriptions, not calls on a plan or local models. It warns once at 80% and once
+    past it, each period (`SpendingWatcher`, the last warning kept in state.json; a new amount
+    starts over): a toast with Open usage when the window shows, a macOS notification when it's
+    hidden. It never blocks a call. Settings says "$3.20 of $10.00 this month", amber from 80%
+    and red past it, and the dashboard has a Limit stat and draws a daily limit on the daily bars
+    (a monthly one on the 12 months' bars) when it's within their scale. Nothing in the chat.
+    The amount field takes "10", "$10", "1,000" or "12.50"; anything else goes back to the limit
+    you had rather than turning it off, and empty is none. "A day" picked before an amount is
+    kept.
+  - The chat's total in the header still adds up only the replies and summaries in the chat, so
+    it can be less than the dashboard: titles and replies you regenerated away aren't in it.
+- **Each reply shows what it cost,** in the notes beside its buttons ("$0.017"), only while you
+  hover the reply, so it stays out of the way. The chat's total is in the title's tooltip: shown
+  beside the title on hover, its room squeezed the folder chip, or moved it when it appeared (Liam,
+  #379); notes that say something is different
+  about a reply (stopped, cut off, another model) always show. A reply on your plan shows its tokens instead
+  ("12K tokens"). An estimate starts with "~". Hovering breaks it down: tokens in (read from and
+  written to the cache), tokens out (thinking), and the price it was charged at. For Claude Code,
+  the hover adds what it would have cost at API prices, which Claude Code reports; that never
+  goes into a total. The chat's total is a few short lines: tokens in and out, how many came from
+  the cache, the cost (and how many replies have no price), or what a plan would have cost at API
+  prices. The why (every reply sends the whole chat again; replies regenerated away aren't counted)
+  is in the concepts page, not the tooltip (Liam: "a mess and hard to read"). A reply that cost nothing
+  (failed or stopped before a word) shows nothing.
+
+### The inspector
+
+- **The inspector shows each request's tokens in, prompt cache and tokens out** as facts above the
+  tabs ("10,000 read · 1,500 written", or "None"), and the list says how much each request read
+  from the cache. While recording, Anthropic replies opt in to cache diagnostics, so Prompt cache
+  also says what changed since the chat's last reply ("None · The system prompt changed", "Matched
+  the last request") (6.15). Only while recording: everyday requests carry no beta flag, and
+  neither do a reply's later calls once you turn recording off. A replay is compared with the
+  chat's last reply, but the next reply isn't compared with a replay. A reply's hover and the
+  chat's total say what was read from it too. Our estimate of the same request sits beside tokens in, with how far off it was, to show where
+  four characters a token holds and where it doesn't.
 - **The inspector's Diff tab compares a request with the last one in the same chat** that sent the
   whole chat (a reply or Continue, not a title or summary). It lists both requests' messages lined
   up by their longest shared run: the same ones folded, new ones open, removed ones struck
@@ -756,80 +922,6 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
   - **Spent so far:** the chat's total, as the header adds it up, with cache reads and writes and
     thinking as their share of tokens in and out. Thinking only shows here, since it isn't sent
     again.
-- **The chat's size starts from the provider's count of the last reply,** and only what's been
-  added since is estimated. The bar, the composer's counter, Chat info and compaction all use
-  it. Only a reply written after the latest summary (not just below it, where Compact can leave
-  an older one) and from the chat's model counts, and never Claude
-  Code's: its count includes its own prompt. Its chats are estimated throughout.
-- **The composer counts the next request as you type,** left of Send, from 80% of what the model
-  can read: the chat's size plus an estimate of your message and attachments, against that limit
-  ("113K / 136K"), amber, and red past it. Below 80% it's hidden, as noise you don't need; ⌘K →
-  Chat info has the numbers any time. Drafts are never sent to be counted. A Word or PowerPoint
-  file's pictures count for a model that sees, up to a file's 20, unless you turned them off
-  (end-of-phase review of Phase 8: only its text counted).
-- **Counting exactly is a choice in Chat info, not automatic.** It's free, but it's a network
-  call, and the provider's count already arrives with every reply. Not in the inspector, as
-  planned: a sent request already has the provider's count there, as tokens in. It counts by
-  having the AI SDK build a reply's request and sending its body to the counting endpoint
-  (`core/ai/count-tokens.ts`), so it covers exactly what a reply sends.
-- **Every model call's usage is logged for good,** titles, summaries, replays and each step of a
-  reply included, in a `usage_log` table in the chat database (`core/ai/usage-meter.ts`, middleware
-  on every model). Only numbers: the chat, what the call was for, the model, its tokens and the
-  price at the time. Entries outlive their chat, since what was spent stays spent. A call stopped
-  after words arrived logs an estimate, as a reply does. The first run fills the log from the
-  usage replies and summaries already saved, so history shows straight away.
-  - **⌘K → Usage** opens the dashboard, which takes the expanded window like the inspector. It
-    shows this month, the last 30 days or the last 12 months: what was spent (and what plan calls
-    would have cost at API prices), tokens in and out, calls, a bar for each day (each month over
-    12 months) and tables by model and by what each call was for. Bars show money when anything
-    was priced, and tokens when everything was on a plan.
-  - Settings shows this month's spend under Usage, with a button to the dashboard.
-  - **Cost by chat** (11.5, Liam's choices, all as recommended): a Chat table after Model, in the
-    same columns, for the range picked: the costliest ten first (money, or tokens when everything
-    was on a plan, as the bars), then Show all. A chat's name opens it. ⌘K's "Costliest chats…"
-    lists this month's the same way, for the small window, which has no room for the dashboard.
-    - **Chats that are gone** have nothing to open, so each kind is one row: "Temporary chats" and
-      "Deleted chats" (deleted, or erased by Keep chats). The log only had the chat's ID, which
-      can't tell a temporary chat from a deleted one, so it now notes a temporary chat's calls
-      (`usage_log.temporary`, set by `WithTemporaryChats`); those from before count as deleted.
-      A temporary chat you kept is a chat like any other, with the calls from before you kept it.
-      Archived chats open as any other.
-  - **A spending limit** (6.18): one amount, per day or per month in local time, in Settings →
-    Usage. Off by default. Each key can have its own beside it (8.16a, under Providers above). Only money actually charged counts: priced calls, OpenRouter's billed
-    cost and transcriptions, not calls on a plan or local models. It warns once at 80% and once
-    past it, each period (`SpendingWatcher`, the last warning kept in state.json; a new amount
-    starts over): a toast with Open usage when the window shows, a macOS notification when it's
-    hidden. It never blocks a call. Settings says "$3.20 of $10.00 this month", amber from 80%
-    and red past it, and the dashboard has a Limit stat and draws a daily limit on the daily bars
-    (a monthly one on the 12 months' bars) when it's within their scale. Nothing in the chat.
-    The amount field takes "10", "$10", "1,000" or "12.50"; anything else goes back to the limit
-    you had rather than turning it off, and empty is none. "A day" picked before an amount is
-    kept.
-  - The chat's total in the header still adds up only the replies and summaries in the chat, so
-    it can be less than the dashboard: titles and replies you regenerated away aren't in it.
-- **Each reply shows what it cost,** in the notes beside its buttons ("$0.017"), only while you
-  hover the reply, so it stays out of the way. The chat's total is in the title's tooltip: shown
-  beside the title on hover, its room squeezed the folder chip, or moved it when it appeared (Liam,
-  #379); notes that say something is different
-  about a reply (stopped, cut off, another model) always show. A reply on your plan shows its tokens instead
-  ("12K tokens"). An estimate starts with "~". Hovering breaks it down: tokens in (read from and
-  written to the cache), tokens out (thinking), and the price it was charged at. For Claude Code,
-  the hover adds what it would have cost at API prices, which Claude Code reports; that never
-  goes into a total. The chat's total is a few short lines: tokens in and out, how many came from
-  the cache, the cost (and how many replies have no price), or what a plan would have cost at API
-  prices. The why (every reply sends the whole chat again; replies regenerated away aren't counted)
-  is in the concepts page, not the tooltip (Liam: "a mess and hard to read"). A reply that cost nothing
-  (failed or stopped before a word) shows nothing.
-- **Providers are data.** Each one is a definition file (`core/ai/models/providers/`) with its sign-in type:
-  API key or command-line app. Nothing else in the app checks which provider it's talking to.
-- **A Mock API provider in dev builds** too (8.16a): Mock's replies behind an API key, priced like
-  Sonnet, so several keys, each key's usage and its limit can be tried for free. Any key works
-  but "bad".
-- **A Mock provider in dev builds** (`pnpm dev`, never a packaged app) for trying the app for free. Connect
-  it in Settings. The first word of your message picks what happens: `slow`, `long`, `tables`, `links`, `maths`, `huge`, `code`, `mermaid`, `html`, `images`, `think`, `think-slow` (6 s before anything, then a slow thought, 12.13), `think-hidden` (2 s of thinking it doesn't show, as OpenAI's, Review 3), `cut-off`,
-  `cut-off-drop`, `drop`, `flaky`, `401`, `429`, `529`, `too-long` or `no-credit`. Anything else gets a reply that lists them. Errors copy
-  Anthropic's status codes, headers and bodies, so error handling can be tried before it meets the real thing.
-  It uses the command-line sign-in shape because that's a Connect button with nothing to paste.
 
 ## Keys and privacy
 
@@ -1249,7 +1341,9 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
 
 ## Chatting
 
-- **Plain chat only for now.** Attachments are images, PDFs, documents (Office, OpenDocument, RTF, iWork), audio, text files, folders and pages from links. More capabilities come later.
+### What a message can carry
+
+- **What a message can carry:** images, PDFs, documents (Office, OpenDocument, RTF, iWork), audio and video, text files, folders and pages from links, each below. Tools are under Tools and the agent loop.
 - **PDFs go as the file to models that read them, and as their text to the rest,** the way
   Claude.ai does it (`shared/pdf.ts`, `core/ai/context/pdf.ts`). See
   [concepts/context.md](concepts/context.md#pdfs).
@@ -1666,6 +1760,62 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     - **The "Link code…" dialog** (⌘K, and Code lines… in the attach menu): find the file as the
       `@` menu does, then click a line in the preview to start there and ⇧-click to end, or type
       the numbers. It shows the first 10,000 lines; later ones take typed numbers.
+- **Clicking an attachment opens the original,** in the composer, on a sent message and in a saved
+  prompt (`renderer/src/lib/attachment-actions.ts`).
+  - **Files go to Quick Look,** macOS's preview panel, over the window (Electron's `previewFile`):
+    images zoom, PDFs and Office files page through, audio plays. A page from a link opens in your
+    browser, and a sent folder shows its tree. A folder in the composer still opens its picker.
+  - **⋯ on hover, or a right-click,** has the rest: Quick Look (or Open the page), **What the model
+    reads** (a transcript, a PDF's or Office file's text, a page's Markdown), **Open in its app**
+    (the app macOS opens that kind with) and **Save as…**. For something still in the composer,
+    What the model reads is there once the text is known: audio and pages.
+  - **Keyboard:** Tab reaches each chip; Space or ↩ opens it, and Esc closes Quick Look.
+  - **The window stays open while Quick Look shows,** though the panel takes focus. macOS doesn't
+    say when the panel closes, so the window keeps itself until it has focus again. Clicking into
+    another app only drops the panel behind it, so when pockagent stops being the active app,
+    the panel closes and the window hides, as it would have without Quick Look, unless pinned.
+  - **Copies on disk:** Quick Look and other apps need a file, so opening one writes a copy to
+    `pockagent-attachments` in the temp folder, one folder each. It's emptied at quit and again at
+    launch, so nothing you attached lingers there.
+  - **A copy's name can't make it run** (`core/lib/file-name.ts`). A name comes from a page's
+    title, a link or a file you dropped, and Open in its app hands it to macOS, which runs a
+    `.command` in Terminal and opens what a `.webloc` points at. So a page is always written as
+    `.md`, and a name ending in an extension macOS runs, installs or follows (`.command`, `.tool`,
+    `.terminal`, `.webloc`, `.app`, `.pkg`, `.dmg`, `.jar` and the like) gets `.txt` after it, for
+    every copy and Save as…. A linked file is named that way from the start. A list can miss one,
+    so a copy opened in its app and a file saved with Save as… also get the quarantine flag a
+    browser puts on a download (`com.apple.quarantine`), and Gatekeeper asks before anything in
+    it runs. Characters that flip
+    text direction are dropped, so a name can't pass for something it isn't.
+- **⌘K has every way to attach,** to the chat on screen: Attach clipboard, Attach file…, Attach
+  screenshot, Attach page… and Attach folder…. Separate commands rather than one "Attach…" page,
+  side by side, so typing "att" lists all five, recents remember the one you use, and each can have
+  a shortcut in Settings (none by default). The composer and ⌘K share the code
+  (`renderer/src/lib/attach.ts`), and each way adds to the draft of the chat it started in, even if
+  you switch chats while it works.
+  - **Attach clipboard** attaches what the clipboard chip would, text as `Clipboard.txt` or the
+    image, even after you've dismissed the chip. It's always listed, since ⌘K would have to read
+    the clipboard every time it opens to know; with nothing there, or a password manager's private
+    copy, a toast says so.
+  - **Attach file…** opens macOS's open dialog for one file or several, and attaches each through
+    the same code as a paste or a drop (audio gets "Transcribing…").
+  - **Attach screenshot** hides the window while you pick, the same picker as ⌃⌥S, and brings it
+    back where it was with the shot in the chat's draft. ⌃⌥S still starts a new chat with it.
+  - **Attach page…** is a ⌘K page with a field for the link, filled in and selected when the
+    clipboard holds one, so ↩ attaches it and typing replaces it. A link typed without a scheme
+    (`example.com/post`) gets `https://` (`typedUrl` in `shared/pages.ts`). ↩ closes ⌘K and the
+    composer shows the page's "Fetching…" chip, as the paste offer does.
+- **The attach button is a menu of the same five:** File…, Clipboard, Screenshot, Page… and
+  Folder…, each running its ⌘K command and showing its shortcut if you gave it one. Clicking it
+  no longer opens the file dialog straight away, so the other ways show where you look with the
+  mouse, as ChatGPT's and Claude's + buttons do. File… is first: one more click, or ↩ ↩ from Tab. The
+  keyboard goes back to the composer afterwards, apart from Page…, which opens ⌘K for the link.
+- **Picking several files at once attaches them all.** The attach button's file input was cleared
+  while its files were still being read, so only the first used to arrive. The button now uses
+  Attach file…'s open dialog instead.
+
+### Folders, projects and handing off
+
 - **A message can link another chat** (8.4, `renderer/src/lib/link-chat.ts`, `ChatService.summarise`).
   - **On the message, like a file:** a chip in the composer that goes with that message and stays
     in its history, so it's clear what the model got when. Not on the chat, sent every time.
@@ -1891,6 +2041,9 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     ("mangle" finds the chats in `~/dev/mangle`), after the title and message matches. "Chats in
     folder…" lists your projects and folders; picking one sets the sidebar's filter and lists its
     chats.
+
+### The chat window and the sidebar
+
 - **Sidebar loose ends** (12.19b, Liam's choices, all as recommended):
   - **Each chat keeps its scroll position** for the session: back on a chat you'd scrolled up
     in, it's where you left it (`scrollPlaces` in `MessageList.tsx`); one you'd left at the
@@ -2056,59 +2209,9 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     title are enough, as in T3 Code and Finder. Red is left for unread and Delete.
   - **The ⋯ menu has icons,** and a line above Delete. Delete has no keys unless you give it some
     (⌘⌫ from an empty composer deleted chats), so the menu shows them only then.
-- **Clicking an attachment opens the original,** in the composer, on a sent message and in a saved
-  prompt (`renderer/src/lib/attachment-actions.ts`).
-  - **Files go to Quick Look,** macOS's preview panel, over the window (Electron's `previewFile`):
-    images zoom, PDFs and Office files page through, audio plays. A page from a link opens in your
-    browser, and a sent folder shows its tree. A folder in the composer still opens its picker.
-  - **⋯ on hover, or a right-click,** has the rest: Quick Look (or Open the page), **What the model
-    reads** (a transcript, a PDF's or Office file's text, a page's Markdown), **Open in its app**
-    (the app macOS opens that kind with) and **Save as…**. For something still in the composer,
-    What the model reads is there once the text is known: audio and pages.
-  - **Keyboard:** Tab reaches each chip; Space or ↩ opens it, and Esc closes Quick Look.
-  - **The window stays open while Quick Look shows,** though the panel takes focus. macOS doesn't
-    say when the panel closes, so the window keeps itself until it has focus again. Clicking into
-    another app only drops the panel behind it, so when pockagent stops being the active app,
-    the panel closes and the window hides, as it would have without Quick Look, unless pinned.
-  - **Copies on disk:** Quick Look and other apps need a file, so opening one writes a copy to
-    `pockagent-attachments` in the temp folder, one folder each. It's emptied at quit and again at
-    launch, so nothing you attached lingers there.
-  - **A copy's name can't make it run** (`core/lib/file-name.ts`). A name comes from a page's
-    title, a link or a file you dropped, and Open in its app hands it to macOS, which runs a
-    `.command` in Terminal and opens what a `.webloc` points at. So a page is always written as
-    `.md`, and a name ending in an extension macOS runs, installs or follows (`.command`, `.tool`,
-    `.terminal`, `.webloc`, `.app`, `.pkg`, `.dmg`, `.jar` and the like) gets `.txt` after it, for
-    every copy and Save as…. A linked file is named that way from the start. A list can miss one,
-    so a copy opened in its app and a file saved with Save as… also get the quarantine flag a
-    browser puts on a download (`com.apple.quarantine`), and Gatekeeper asks before anything in
-    it runs. Characters that flip
-    text direction are dropped, so a name can't pass for something it isn't.
-- **⌘K has every way to attach,** to the chat on screen: Attach clipboard, Attach file…, Attach
-  screenshot, Attach page… and Attach folder…. Separate commands rather than one "Attach…" page,
-  side by side, so typing "att" lists all five, recents remember the one you use, and each can have
-  a shortcut in Settings (none by default). The composer and ⌘K share the code
-  (`renderer/src/lib/attach.ts`), and each way adds to the draft of the chat it started in, even if
-  you switch chats while it works.
-  - **Attach clipboard** attaches what the clipboard chip would, text as `Clipboard.txt` or the
-    image, even after you've dismissed the chip. It's always listed, since ⌘K would have to read
-    the clipboard every time it opens to know; with nothing there, or a password manager's private
-    copy, a toast says so.
-  - **Attach file…** opens macOS's open dialog for one file or several, and attaches each through
-    the same code as a paste or a drop (audio gets "Transcribing…").
-  - **Attach screenshot** hides the window while you pick, the same picker as ⌃⌥S, and brings it
-    back where it was with the shot in the chat's draft. ⌃⌥S still starts a new chat with it.
-  - **Attach page…** is a ⌘K page with a field for the link, filled in and selected when the
-    clipboard holds one, so ↩ attaches it and typing replaces it. A link typed without a scheme
-    (`example.com/post`) gets `https://` (`typedUrl` in `shared/pages.ts`). ↩ closes ⌘K and the
-    composer shows the page's "Fetching…" chip, as the paste offer does.
-- **The attach button is a menu of the same five:** File…, Clipboard, Screenshot, Page… and
-  Folder…, each running its ⌘K command and showing its shortcut if you gave it one. Clicking it
-  no longer opens the file dialog straight away, so the other ways show where you look with the
-  mouse, as ChatGPT's and Claude's + buttons do. File… is first: one more click, or ↩ ↩ from Tab. The
-  keyboard goes back to the composer afterwards, apart from Page…, which opens ⌘K for the link.
-- **Picking several files at once attaches them all.** The attach button's file input was cleared
-  while its files were still being read, so only the first used to arrive. The button now uses
-  Attach file…'s open dialog instead.
+
+### Recording requests
+
 - **Requests can be recorded,** to see exactly what goes to the model (Settings → Developer → Record
   requests). On by default in dev builds and off in the installed app until you choose; main decides
   which and sends the UI the answer (`resolveSettings`). The last 50 model calls stay in memory:
@@ -2131,6 +2234,9 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   chose: opened from ⌘K it starts at the newest, and the title that follows a reply doesn't take
   over. Inspect on a reply that wasn't recorded says so rather than showing another request. With
   recording off, it says so and offers the switch.
+
+### Tools and the agent loop
+
 - **A chat with no tools is told so.** Its system prompt starts with `core/ai/prompts/no-tools.md`:
   the model can only reply with text, and gives you the commands to run instead. It's first,
   before your custom instructions, because it never changes, so the prompt cache isn't broken.
@@ -2201,6 +2307,221 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     first, filtered by chat and tool; each row says what it did ("Read example.com", "Searched:
     otters"), how it ended and when, and opens to who let it run, the model, how long it ran, the
     input and the output. It works in the small window.
+- **Search long documents** (9.18, `core/ai/context/retrieval.ts`, `core/ai/tools/documents.ts`,
+  `shared/retrieval.ts`; Liam's choices, all as recommended). See [retrieval](concepts/retrieval.md).
+  - **Long is a quarter of the model's room:** a document whose text is over `roomToSend × 0.25`
+    tokens (34K for a 200K Claude model, 8K for a 32K local one) isn't sent whole. It scales with
+    the model, so a small local model is helped most. Counted from what's saved about the file (its
+    characters, or words for pages and transcripts), so the chip and the request agree.
+  - **Any long text:** PDFs going as text, Office and iWork files, text files, pages, transcripts.
+    Not a folder's tree, a linked chat or a skill. A PDF going as the file isn't (it fits by then).
+  - **What goes in its place:** its outline (headings with the passage each starts in, and its first
+    passage) in its `<file>` tag, then pockagent's note after the tag saying how long it is and how
+    to read the rest. An Office file's pictures don't go with the outline.
+  - **With tools, the model searches** (`search_document`: 8 best passages; `read_document`: up to
+    20 passages by number). Given only when the chat has a long document and the model gets our
+    tools. They don't ask: they read what you attached, on the Mac. Not counted as outside text, as
+    an attached file sent whole isn't (a page you attached already counts, 9.19).
+  - **Without tools, retrieval (RAG):** each message brings the passages of the long documents
+    before it that best match its own words: up to 6, shared between the documents, and at most an
+    eighth of the model's room (`passagesPerMessage`, since the end-of-phase review: 6 for a 200K
+    model, 1 for Apple's on-device model, where 6 would have taken 40% of its room). Picked by that message's words, so the same message
+    always brings the same ones and the prompt cache holds. For Apple Intelligence, Claude Code
+    working in the folder (its own tools only) and models that can't take ours.
+  - **Keyword search (BM25) for now,** on the Mac, instant and free: lower case, no accents,
+    plurals made singular. Search by meaning (embeddings) is a follow-up with memory by relevance.
+  - **Passages of about 1,600 characters** (400 tokens), cut at paragraph breaks and at headings,
+    each with the PDF page it starts on and its heading. Indexes are kept for the last 8 documents
+    used, so each request doesn't index again.
+  - **Send all of it** (chip menu in the chat, `attachments.sendWhole`, saved as `send_whole`): sends
+    it whole from now on, with Undo; "Search it from now on" goes back. The chip says "searched" or
+    "all of it". The composer's counter counts a long document at about 3,000 tokens
+    (`SEARCHED_TOKENS`), not all of it.
+  - **Mock** reads your own words (a message's last text) to pick what to do, so its scenarios work
+    with a file attached; `search-document …` and `read-document 3 5` call the tools.
+- **Run code in a sandbox** (9.11, `core/ai/tools/run-code.ts`, Liam's choices, all as recommended).
+  See [tools](concepts/tools.md#running-code-911).
+  - **Two languages:** JavaScript in QuickJS (`quickjs-emscripten`, a new dependency: WebAssembly in
+    a worker thread of pockagent's (Review 4), 128 MB memory limit), and Python with Homebrew's or the Command Line Tools'
+    `python3` (never `/usr/bin`'s stub, which offers to install them) under `sandbox-exec`, run
+    isolated (`-I`) with a bare environment. No Python: JavaScript only.
+  - **Reaches nothing:** no network; Python can't read under /Users, /Volumes or the temporary
+    folders (but its scratch folder), write anywhere else, start other programs or ask the Mac's
+    services for anything (Review 4); JavaScript has no files or modules at all.
+    Copies of the chat's attached files (up to 20 MB) go in the scratch folder, `readFile(name)` in
+    JavaScript.
+  - **Doesn't ask:** it can't touch anything. 30 seconds, or Stop. It returns what it printed (and
+    the error), cut at 20,000 characters; the row shows the code. Images later (FEATURES).
+- **The remember tool** (9.21, `core/ai/tools/remember.ts`, Liam's choices, all as recommended).
+  See [memory](concepts/memory.md).
+  - **It saves on its own, with Undo:** a short fact (under 300 characters, first letter capital,
+    not one memory has already) when you say something lasting; the reply shows "Remembered: …"
+    with Undo (a chip, kept out of the folded tool row), and Settings → Memory updates.
+  - **Except after outside text:** memory goes into every chat, so once the reply has read outside
+    text (9.19), a save asks on the card, which says why and has no Allow in this chat
+    (`Tool.asksAfterOutside`: doesn't ask, unless after outside text). Earlier replies' outside text,
+    and an attached page, count too (Review 4).
+  - **Which chats:** those that use memory, except temporary ones (they keep nothing); only where
+    the model takes tools.
+  - **Relevance later:** sending only the closest facts (embeddings) is its own task, with its own
+    questions, once memory passes a few dozen facts.
+  - **Checked on Haiku 5.5** (Liam's key, read-only copy): "I'm vegetarian" saved without a card,
+    small talk saved nothing, and after reading a page, "I always want metric units" asked first.
+- **Act on a structured reply** (9.22, `core/ai/reply-actions.ts`, `shared/structured.ts`, Liam's
+  choices, all as recommended). See [structured output](concepts/structured-output.md#acting-on-it-922).
+  - **What a card can do:** Add to Calendar, Add to Contacts, or Run "a shortcut" with the reply's
+    JSON as its input (`ShapeAction` on the shape, carried on the message's `format`). Add to
+    Reminders (built in with the Reminder shape, 9.10's sitting) opens no file, so it adds at once
+    through EventKit, the toast has Undo (removes just that reminder), and it needs Reminders on in
+    Settings → Tools.
+  - **Through each app's own import:** an `.ics` opened in Calendar (`open -a Calendar`), a `.vcf` in
+    Contacts, each showing its own Add dialog. No permission to your calendar or contacts, nothing
+    added unseen. The files go in the temporary folder's `pockagent-actions` and are cleared after a
+    day. A local time goes floating (your Mac's time zone); a date alone is all day; no end is an
+    hour (or the day).
+  - **Which shapes:** built-in Event, Contact and Reminder shapes come with their action, in the
+    shape menu after your saved prompts' (`BUILT_IN_SHAPES`, `shapeChoices`); a shape of your own
+    picks one in the editor ("Card button"), its fields found by name (title, start, end, location,
+    notes; name, phone, email, company, jobTitle, address, birthday, notes; title, due, notes, list).
+  - **Only you:** the button shows once the reply is whole and fits, and pressing it is the yes; the
+    model can't start one. Checked for real (Liam, 2026-12-13): Calendar and Contacts each showed their
+    Add dialog ("Are you sure you want to add 1 card?"). A toast says what happened, or why not ("Calendar can't read …").
+- **The first tools: the provider's web search and our own fetch** (9.4, Liam's choices, all as
+  recommended). See [tools](concepts/tools.md#server-tools-and-client-tools).
+  - **Search is the provider's own,** a server tool it runs inside the request (`webSearch` on the
+    provider): Anthropic's `web_search` (version 20250305, five searches a call at most), OpenAI's
+    Responses `web_search`, Gemini's grounding with Google Search, OpenRouter's `web_search` (the
+    model's own search, else Exa's). No new key. Local models, Claude Code and Apple Intelligence
+    have none, and local-only mode turns it off.
+  - **On by default, the model decides** when a question needs it. ⌘K's "Turn web search off for
+    this chat" turns it off or on for a chat (`chats.web_search`, null for the default), and
+    Settings → Tools → Web search sets the default. A new chat's choice goes with it when it's
+    created.
+  - **The composer shows a globe only when it's off** for the chat: struck through, beside
+    Thinking, and a click turns search back on (Liam's list). It was there on every chat, where
+    the provider has search, to turn it off; Liam asked whether it was needed at all, as search
+    is on by default and seldom turned off, and it said nothing until you pointed at it. Off by
+    default in Settings, no chat shows it: that was your choice everywhere. It's lucide's globe
+    with a slash (`GlobeOffIcon`): a line drawn over the globe merged with its meridians and read
+    as a plain globe. As the click makes it go, a toast says "Web search is on for this chat."
+  - **Shown as it happens:** each search is a quiet row, "Searched: otter facts", that opens to the
+    results' titles; the pages the provider drew on are listed at the end of the reply as
+    "Sources:", one chip per site with how many of its pages ("nodejs.org · 9"), opening its first
+    page, its pages on hover, and past six sites "+4 more" (a real OpenAI search cited 17 pages,
+    most of them one site's). Citations the provider marks become those
+    sources. The searches and sources aren't sent back in later requests: the provider ran them,
+    and the reply says what they found.
+  - **Each search's fee counts:** about a cent (Anthropic and OpenAI $0.01, Gemini 3 $0.014 and older
+    Gemini $0.035; OpenRouter's is in its own reported cost), on the model's price as `search` and
+    counted per call as `searches`, by the usage meter and the reply, so the reply's cost, Usage and
+    the spending limit include it. Counted the way each charges (`WebSearch.charged`, Review 1):
+    Gemini 3 charges each query, and one of its search calls can carry several; older Gemini
+    charges each request that searched, however many queries. Both used to count one a call, or
+    one a query from the metadata. Gemini before 3 says what it searched only in its metadata
+    (`groundingMetadata.webSearchQueries`), which is read for the rows and the count.
+  - **Gemini's Search Suggestions** (Google's terms, [PROVIDER-TERMS.md](PROVIDER-TERMS.md#gemini)):
+    a reply that searched shows Google's chips under its sources, its own HTML from the metadata's
+    `searchEntryPoint.renderedContent`, unchanged, in a frame that runs no scripts and sizes to
+    them. A chip opens Google in your browser. They go to the window as an event and are never
+    saved, as the terms ask, so they're gone once the window reloads and an older reply has none;
+    its text and sources stay, which the terms allow. Mock's search sends chips like them.
+  - **Gemini before 3 can't mix:** its search and our tools can't go in one request, and the AI SDK
+    then sends only the search, so those models can't fetch while search is on.
+  - **Fetch is ours,** `fetch_page` (`core/ai/tools/fetch-page.ts`), since a fetch goes wherever the
+    model points it: Anthropic's and Gemini's fetch tools run at the provider, where nothing could
+    ask you. It reads a link as attaching one does (`web-page.ts`): a page's article as Markdown, a
+    PDF's text, or a text file; an image is refused. About 40,000 characters (10,000 tokens) a
+    part, saying how many are left, and the model asks for the next part; a page read in the last
+    ten minutes isn't fetched again for its next part. Fenced (9.19) and marked as outside text.
+  - **Fetch asks per site:** the card says "The model wants to read example.com/docs" and offers
+    "Allow example.com in this chat" (saved as `fetch_page:example.com`); another site asks again.
+    Settings → Tools can allow it everywhere, all sites. Local-only mode only reads pages on your
+    own network.
+  - **Pages that need JavaScript (9.20, Liam's answers):** a page whose plain fetch comes back with
+    under 50 words is loaded again in a hidden window that runs its scripts (`main/rendered-page.ts`),
+    and whichever reading has more words is kept. Automatic, since most pages never need it and
+    the plain fetch stays fast (Wikipedia: 0.4 s); a page that does takes 2 to 6 seconds. For links
+    you attach and for `fetch_page`, which still asks per site first.
+    - **A fresh, signed-out visitor every time:** a session in memory only, cleared after each page,
+      so no cookie or login reaches it and nothing it stores stays. Pages behind a sign-in come back
+      as their sign-in page, and the chip says "hardly any text" rather than "may need JavaScript".
+    - **What the window can't do:** print, open windows, download, show dialogs, ask for any
+      permission, play sound or load images. Since the end-of-phase review every page and frame in
+      it is sandboxed by a `Content-Security-Policy: sandbox allow-scripts allow-same-origin
+allow-forms` header the session adds: a page's `window.print()` had shown the Mac's print
+      panel, which `disableDialogs` doesn't cover, and Chromium enforces a sandbox in every frame
+      the page makes, where swapping `print` out from a script wouldn't reach them all. For `fetch_page` the page can't leave its
+      site, by redirect or by script, as a plain fetch can't (Review 1); frames inside it may load
+      other sites but never a link that isn't the web's. Local-only mode's guard covers its session,
+      as every session.
+    - **When it's read:** once the page's text has stopped changing for a second, at most 8 seconds
+      after it loads (15 for the load), read from a script world of pockagent's own, so the page's
+      scripts can't change what reading sees. One page at a time, since they share the session.
+    - **On by default, with a switch** (Settings → Tools → Run pages' JavaScript) for anyone who'd
+      rather a page's scripts never ran. Off, a thin page's chip says "may need JavaScript" as before.
+    - **The model is told when a page came back nearly empty**, after the page's tag, so it doesn't
+      take an empty page for what the page says.
+  - Since Review 1:
+    - **A redirect to another site stops there** (`sameSite` in `core/lib/web-fetch.ts`): fetch
+      follows redirects only within the site you allowed, and tells the model where the other goes
+      ("example.com redirects to https://…, another site. Fetch that link to read it."), so reading
+      it asks for that site. An open redirect on a site you allowed can't carry the chat elsewhere.
+      Links you attach still follow redirects anywhere: you chose them.
+    - **Something that isn't a full http or https link fails before asking.** Its card used to
+      offer "Allow in this chat", which with no site to allow saved the whole tool, every site.
+    - **Stop ends a fetch at once:** the tool passes Stop on to the request, rather than waiting
+      out the site's 15 seconds, and the call reads "Interrupted" (stopped, in the tool log).
+  - **Tools go only where they can:** a provider marked `clientTools: false` (Claude Code, Apple
+    Intelligence) or a model models.dev says calls no tools gets none of ours, and keeps the
+    no-tools note; a model with search or fetch doesn't get it. Count exactly (Chat info) now sends
+    the chat's tools, so their definitions count, and the estimate of a reply that broke off adds
+    them, as the usage log's guess already did.
+  - Mock searches on its side when a message starts with "search", and calls `fetch_page` for
+    "fetch https://…". Mock API's searches are priced, to see the fee.
+  - **Checked live, paid, with Liam's own keys** (a read-only copy of `keys.json` in a scratch
+    folder, about $0.04): Claude Haiku 5.5 searched once (10 sources, $0.0118 with the $0.01 fee)
+    and fetched example.com after Allow once; GPT-5.4 mini searched once (17 sources, $0.017) and
+    fetched. Gemini, on a new free-tier key: chat works (Gemini 3.8 Flash, 3.5 Flash Lite), but
+    with search on Google refuses at once, "You exceeded your current quota", so **its free tier
+    has no web search**; it needs billing on the key's project. That refusal used to read "out of
+    credit", wrong for a free key with no credit to add: it now says the free tier lacks web search
+    and to turn Web off for the chat (or set up billing). Gemini 2.5 is "no longer available to new
+    users", so the before-3 limit only touches older keys. With funds on the key: Gemini 3.8 Flash
+    searched once ($0.0153 with its $0.014 fee) and, with search on, still fetched example.com after
+    Allow once, so Gemini 3 takes its search and our tools together. Its search comes back as a
+    tool call named `server:GOOGLE_SEARCH_WEB` with its `queries`, and its sources as Google redirect
+    links whose titles are the sites, so the row lists the queries and Sources names the title's site.
+- **A tool that needs approval asks in the reply** (9.1, `Approvals` in `core/ai/tools/approval.ts`).
+  Liam's choices, all as recommended:
+  - **A card where the call is:** "The model wants to use look_up", its input, then Allow once,
+    Allow in this chat and Deny. Allow once has focus when it appears, unless you're typing a
+    message, so ↩ allows it and Esc says no. The reply waits there for as long as it takes; Stop
+    ends it, and a call stopped while waiting never ran ("Didn't run"; stopped in the tool log,
+    9.3), rather than being denied as it first was.
+  - **Deny tells the model, with your reason if you give one:** "Deny with a reason…" (or ⌥-click
+    Deny) opens a field, and the model gets a tool result, `execution-denied`, saying "The user said
+    no, and why: …", so it can try another way. The reason is saved with the call and shown in it.
+    Denying doesn't end the reply.
+  - **What runs without asking:** Allow in this chat saves the tool with the chat
+    (`chats.allowed_tools`), and Settings → Tools lets a tool run in every chat
+    (`alwaysAllowedTools`); nothing does by default. Settings → Tools lists the chats with tools
+    allowed, each with Remove. A fork or a new chat starts asking again. A tool that's allowed
+    never shows a card.
+  - **When you aren't looking:** the chat's status says "Needs you" (an amber dot in the chat list,
+    "Needs you" in the menu bar's Active list, until every card in it is answered: side by side can
+    show two, Review 1), the menu bar icon shows the steady dot rather than
+    the busy blink, and a notification (with Notifications on) names the chat and the tool, not
+    its input, which can be private. Clicking it opens the chat.
+  - **A call is "Waiting to run" until its turn** (`queued`): tools run one at a time once the reply
+    finishes, so a second call doesn't show a card before the first is answered, and a tool that's
+    allowed already never shows one. A card is answered by its chat and call ID together, since a
+    local model's server can number its calls the same in every chat (`call_0`; Review 1).
+  - **No real tool asks yet.** In development Mock has one, `look_up` (`core/ai/tools/mock-tool.ts`),
+    given only to Mock's models (`onlyFor`), so real models' requests don't change; start a message
+    with "tool".
+
+### Harnesses: Claude Code and Codex
+
 - **Claude Code works in the chat's folder** (9.12, `core/ai/harness/claude-code/`, `harness/work.ts`,
   Liam's choices, all as recommended). See [harnesses](concepts/harnesses.md#letting-the-harness-work-912).
   - **A switch per chat:** the hammer by the composer, shown for Claude Code models in a chat linked
@@ -2491,6 +2812,34 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
   - **Kept 30 days** (Review 3, `KEPT_DAYS`): older refs and copies are cleared as new snapshots
     are taken; Undo on a reply that old says it can't. Submodules and ignored files aren't in a
     snapshot.
+- **Review 3 of Phase 9: harnesses** (group C). See [harnesses](concepts/harnesses.md).
+  - **A folder's own harness settings need your trust, as in the terminal.** A cloned repo's
+    `.claude/settings.json` (hooks, permissions) or `.codex/config.toml` (MCP servers, hooks) ran
+    with no card once the hammer was on: Claude Code's SDK never asks the terminal's trust question,
+    and Codex marks a folder trusted when a thread starts there. Now each uses a folder's settings only
+    if you trusted it in that harness (Claude Code's `hasTrustDialogAccepted`, Codex's
+    `trust_level`, for the folder or one above). Otherwise Claude Code runs with your user settings
+    only (`settingSources: ['user']`) and Codex with the folder set `untrusted` for the thread
+    (nothing written to your config), and pockagent sends the folder's CLAUDE.md or AGENTS.md itself. A card to trust a folder
+    from pockagent is a follow-up.
+  - **Codex's plain chat has no tools:** it had a shell that reads any file, web search, subagents
+    and your Codex MCP servers, all running without asking or showing. They're turned off per thread
+    (`config`: `features.*`, `web_search`, each MCP server's `enabled`, `skills.include_instructions`).
+  - **Codex's allowed commands run outside its sandbox** (its `untrusted` policy treats your yes as
+    leave to); the docs say so, and the card shows Codex's reason when it gives one (`why`). Keeping
+    them sandboxed would need another policy: a follow-up for Liam to decide.
+  - **Codex's usage** is the turn's (what `total` grew by), not its last model call's.
+  - **Claude Code's subagent calls show** as rows of their own, and ask the same way (one you allowed
+    used to stay "Interrupted": its row came from the card, and its result was never read).
+  - **9.17's marker:** a structured reply is checked without it, and a reply cut partway into it
+    loses that part.
+  - **Quitting stops running replies** (`ChatService.stopAll`, before-quit), so Claude Code and
+    Codex stop with the app, and the reply is saved as stopped.
+  - **Snapshots:** NUL-separated git output (names like `café.txt`), submodules left out, links and
+    runnable files put back as they were, files read through the repo's filters, kept 30 days.
+
+### Mac tools and running on its own
+
 - **Calendar and Reminders** (9.10's second part, `core/ai/tools/mac-calendar.ts`,
   `harness/helper/event-kit.ts`, `native/helper/calendar.swift`, Liam's choices, all as
   recommended). See [tools](concepts/tools.md#calendar-and-reminders-910).
@@ -2550,51 +2899,6 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     clipboard when it runs.
   - **Follow-ups** (FEATURES, ROADMAP): choosing which tools a chat or model gets, asking before
     quitting with tasks running, only the task counting as a task, Shortcuts in local-only mode.
-- **Search long documents** (9.18, `core/ai/context/retrieval.ts`, `core/ai/tools/documents.ts`,
-  `shared/retrieval.ts`; Liam's choices, all as recommended). See [retrieval](concepts/retrieval.md).
-  - **Long is a quarter of the model's room:** a document whose text is over `roomToSend × 0.25`
-    tokens (34K for a 200K Claude model, 8K for a 32K local one) isn't sent whole. It scales with
-    the model, so a small local model is helped most. Counted from what's saved about the file (its
-    characters, or words for pages and transcripts), so the chip and the request agree.
-  - **Any long text:** PDFs going as text, Office and iWork files, text files, pages, transcripts.
-    Not a folder's tree, a linked chat or a skill. A PDF going as the file isn't (it fits by then).
-  - **What goes in its place:** its outline (headings with the passage each starts in, and its first
-    passage) in its `<file>` tag, then pockagent's note after the tag saying how long it is and how
-    to read the rest. An Office file's pictures don't go with the outline.
-  - **With tools, the model searches** (`search_document`: 8 best passages; `read_document`: up to
-    20 passages by number). Given only when the chat has a long document and the model gets our
-    tools. They don't ask: they read what you attached, on the Mac. Not counted as outside text, as
-    an attached file sent whole isn't (a page you attached already counts, 9.19).
-  - **Without tools, retrieval (RAG):** each message brings the passages of the long documents
-    before it that best match its own words: up to 6, shared between the documents, and at most an
-    eighth of the model's room (`passagesPerMessage`, since the end-of-phase review: 6 for a 200K
-    model, 1 for Apple's on-device model, where 6 would have taken 40% of its room). Picked by that message's words, so the same message
-    always brings the same ones and the prompt cache holds. For Apple Intelligence, Claude Code
-    working in the folder (its own tools only) and models that can't take ours.
-  - **Keyword search (BM25) for now,** on the Mac, instant and free: lower case, no accents,
-    plurals made singular. Search by meaning (embeddings) is a follow-up with memory by relevance.
-  - **Passages of about 1,600 characters** (400 tokens), cut at paragraph breaks and at headings,
-    each with the PDF page it starts on and its heading. Indexes are kept for the last 8 documents
-    used, so each request doesn't index again.
-  - **Send all of it** (chip menu in the chat, `attachments.sendWhole`, saved as `send_whole`): sends
-    it whole from now on, with Undo; "Search it from now on" goes back. The chip says "searched" or
-    "all of it". The composer's counter counts a long document at about 3,000 tokens
-    (`SEARCHED_TOKENS`), not all of it.
-  - **Mock** reads your own words (a message's last text) to pick what to do, so its scenarios work
-    with a file attached; `search-document …` and `read-document 3 5` call the tools.
-- **Run code in a sandbox** (9.11, `core/ai/tools/run-code.ts`, Liam's choices, all as recommended).
-  See [tools](concepts/tools.md#running-code-911).
-  - **Two languages:** JavaScript in QuickJS (`quickjs-emscripten`, a new dependency: WebAssembly in
-    a worker thread of pockagent's (Review 4), 128 MB memory limit), and Python with Homebrew's or the Command Line Tools'
-    `python3` (never `/usr/bin`'s stub, which offers to install them) under `sandbox-exec`, run
-    isolated (`-I`) with a bare environment. No Python: JavaScript only.
-  - **Reaches nothing:** no network; Python can't read under /Users, /Volumes or the temporary
-    folders (but its scratch folder), write anywhere else, start other programs or ask the Mac's
-    services for anything (Review 4); JavaScript has no files or modules at all.
-    Copies of the chat's attached files (up to 20 MB) go in the scratch folder, `readFile(name)` in
-    JavaScript.
-  - **Doesn't ask:** it can't touch anything. 30 seconds, or Stop. It returns what it printed (and
-    the error), cut at 20,000 characters; the row shows the code. Images later (FEATURES).
 - **Scheduled prompts** (9.15, `shared/schedule.ts`, `core/chats/scheduler.ts`, `QuickChats.scheduled`,
   Liam's choices, all as recommended). See [agent loop](concepts/agent-loop.md).
   - **On a saved prompt:** Settings → Saved prompts → Schedule: Off, Every day, Weekdays, On days… (tick
@@ -2622,40 +2926,6 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
   - **Finished:** the usual reply notification, titled with the task's text (its title until a model
     writes one), and an unread chat in the sidebar with a timer mark. The menu bar shows how many
     tasks are running beside its icon.
-- **The remember tool** (9.21, `core/ai/tools/remember.ts`, Liam's choices, all as recommended).
-  See [memory](concepts/memory.md).
-  - **It saves on its own, with Undo:** a short fact (under 300 characters, first letter capital,
-    not one memory has already) when you say something lasting; the reply shows "Remembered: …"
-    with Undo (a chip, kept out of the folded tool row), and Settings → Memory updates.
-  - **Except after outside text:** memory goes into every chat, so once the reply has read outside
-    text (9.19), a save asks on the card, which says why and has no Allow in this chat
-    (`Tool.asksAfterOutside`: doesn't ask, unless after outside text). Earlier replies' outside text,
-    and an attached page, count too (Review 4).
-  - **Which chats:** those that use memory, except temporary ones (they keep nothing); only where
-    the model takes tools.
-  - **Relevance later:** sending only the closest facts (embeddings) is its own task, with its own
-    questions, once memory passes a few dozen facts.
-  - **Checked on Haiku 5.5** (Liam's key, read-only copy): "I'm vegetarian" saved without a card,
-    small talk saved nothing, and after reading a page, "I always want metric units" asked first.
-- **Act on a structured reply** (9.22, `core/ai/reply-actions.ts`, `shared/structured.ts`, Liam's
-  choices, all as recommended). See [structured output](concepts/structured-output.md#acting-on-it-922).
-  - **What a card can do:** Add to Calendar, Add to Contacts, or Run "a shortcut" with the reply's
-    JSON as its input (`ShapeAction` on the shape, carried on the message's `format`). Add to
-    Reminders (built in with the Reminder shape, 9.10's sitting) opens no file, so it adds at once
-    through EventKit, the toast has Undo (removes just that reminder), and it needs Reminders on in
-    Settings → Tools.
-  - **Through each app's own import:** an `.ics` opened in Calendar (`open -a Calendar`), a `.vcf` in
-    Contacts, each showing its own Add dialog. No permission to your calendar or contacts, nothing
-    added unseen. The files go in the temporary folder's `pockagent-actions` and are cleared after a
-    day. A local time goes floating (your Mac's time zone); a date alone is all day; no end is an
-    hour (or the day).
-  - **Which shapes:** built-in Event, Contact and Reminder shapes come with their action, in the
-    shape menu after your saved prompts' (`BUILT_IN_SHAPES`, `shapeChoices`); a shape of your own
-    picks one in the editor ("Card button"), its fields found by name (title, start, end, location,
-    notes; name, phone, email, company, jobTitle, address, birthday, notes; title, due, notes, list).
-  - **Only you:** the button shows once the reply is whole and fits, and pressing it is the yes; the
-    model can't start one. Checked for real (Liam, 2026-12-13): Calendar and Contacts each showed their
-    Add dialog ("Are you sure you want to add 1 card?"). A toast says what happened, or why not ("Calendar can't read …").
 - **Mac tools, first part** (9.10, `core/ai/tools/shortcuts.ts`, `open-on-mac.ts`, Liam's choices,
   all as recommended). See [tools](concepts/tools.md#a-tool-that-lists-and-one-that-acts-910).
   - **Shortcuts:** every shortcut is offered. `list_shortcuts` reads their names and doesn't ask;
@@ -2668,31 +2938,9 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     app by name (`open -a`, a name, never a path or flags), asking per app. Both tell the model only
     that it opened.
   - **Calendar and Reminders** followed in their own sitting: see "Calendar and Reminders" above.
-- **Review 3 of Phase 9: harnesses** (group C). See [harnesses](concepts/harnesses.md).
-  - **A folder's own harness settings need your trust, as in the terminal.** A cloned repo's
-    `.claude/settings.json` (hooks, permissions) or `.codex/config.toml` (MCP servers, hooks) ran
-    with no card once the hammer was on: Claude Code's SDK never asks the terminal's trust question,
-    and Codex marks a folder trusted when a thread starts there. Now each uses a folder's settings only
-    if you trusted it in that harness (Claude Code's `hasTrustDialogAccepted`, Codex's
-    `trust_level`, for the folder or one above). Otherwise Claude Code runs with your user settings
-    only (`settingSources: ['user']`) and Codex with the folder set `untrusted` for the thread
-    (nothing written to your config), and pockagent sends the folder's CLAUDE.md or AGENTS.md itself. A card to trust a folder
-    from pockagent is a follow-up.
-  - **Codex's plain chat has no tools:** it had a shell that reads any file, web search, subagents
-    and your Codex MCP servers, all running without asking or showing. They're turned off per thread
-    (`config`: `features.*`, `web_search`, each MCP server's `enabled`, `skills.include_instructions`).
-  - **Codex's allowed commands run outside its sandbox** (its `untrusted` policy treats your yes as
-    leave to); the docs say so, and the card shows Codex's reason when it gives one (`why`). Keeping
-    them sandboxed would need another policy: a follow-up for Liam to decide.
-  - **Codex's usage** is the turn's (what `total` grew by), not its last model call's.
-  - **Claude Code's subagent calls show** as rows of their own, and ask the same way (one you allowed
-    used to stay "Interrupted": its row came from the card, and its result was never read).
-  - **9.17's marker:** a structured reply is checked without it, and a reply cut partway into it
-    loses that part.
-  - **Quitting stops running replies** (`ChatService.stopAll`, before-quit), so Claude Code and
-    Codex stop with the app, and the reply is saved as stopped.
-  - **Snapshots:** NUL-separated git output (names like `café.txt`), submodules left out, links and
-    runnable files put back as they were, files read through the repo's filters, kept 30 days.
+
+### MCP, skills and plugins
+
 - **Plugins in Claude Code's format** (9.9, `core/ai/plugins/`, Liam's choices, all as recommended).
   See [skills](concepts/skills.md#plugins).
   - **From a folder, a git address, or Claude Code:** Settings → Plugins → From a folder… (copied into
@@ -2830,139 +3078,9 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     marked `isError` shows as failed and the model is told why; past 50,000 characters it's cut.
   - In development, Mock calls an MCP tool for "mcp echo {"text":"hi"}", and
     `core/ai/mcp/fixtures/demo-server.mjs` is a small server to add (`node` and its path).
-- **The first tools: the provider's web search and our own fetch** (9.4, Liam's choices, all as
-  recommended). See [tools](concepts/tools.md#server-tools-and-client-tools).
-  - **Search is the provider's own,** a server tool it runs inside the request (`webSearch` on the
-    provider): Anthropic's `web_search` (version 20250305, five searches a call at most), OpenAI's
-    Responses `web_search`, Gemini's grounding with Google Search, OpenRouter's `web_search` (the
-    model's own search, else Exa's). No new key. Local models, Claude Code and Apple Intelligence
-    have none, and local-only mode turns it off.
-  - **On by default, the model decides** when a question needs it. ⌘K's "Turn web search off for
-    this chat" turns it off or on for a chat (`chats.web_search`, null for the default), and
-    Settings → Tools → Web search sets the default. A new chat's choice goes with it when it's
-    created.
-  - **The composer shows a globe only when it's off** for the chat: struck through, beside
-    Thinking, and a click turns search back on (Liam's list). It was there on every chat, where
-    the provider has search, to turn it off; Liam asked whether it was needed at all, as search
-    is on by default and seldom turned off, and it said nothing until you pointed at it. Off by
-    default in Settings, no chat shows it: that was your choice everywhere. It's lucide's globe
-    with a slash (`GlobeOffIcon`): a line drawn over the globe merged with its meridians and read
-    as a plain globe. As the click makes it go, a toast says "Web search is on for this chat."
-  - **Shown as it happens:** each search is a quiet row, "Searched: otter facts", that opens to the
-    results' titles; the pages the provider drew on are listed at the end of the reply as
-    "Sources:", one chip per site with how many of its pages ("nodejs.org · 9"), opening its first
-    page, its pages on hover, and past six sites "+4 more" (a real OpenAI search cited 17 pages,
-    most of them one site's). Citations the provider marks become those
-    sources. The searches and sources aren't sent back in later requests: the provider ran them,
-    and the reply says what they found.
-  - **Each search's fee counts:** about a cent (Anthropic and OpenAI $0.01, Gemini 3 $0.014 and older
-    Gemini $0.035; OpenRouter's is in its own reported cost), on the model's price as `search` and
-    counted per call as `searches`, by the usage meter and the reply, so the reply's cost, Usage and
-    the spending limit include it. Counted the way each charges (`WebSearch.charged`, Review 1):
-    Gemini 3 charges each query, and one of its search calls can carry several; older Gemini
-    charges each request that searched, however many queries. Both used to count one a call, or
-    one a query from the metadata. Gemini before 3 says what it searched only in its metadata
-    (`groundingMetadata.webSearchQueries`), which is read for the rows and the count.
-  - **Gemini's Search Suggestions** (Google's terms, [PROVIDER-TERMS.md](PROVIDER-TERMS.md#gemini)):
-    a reply that searched shows Google's chips under its sources, its own HTML from the metadata's
-    `searchEntryPoint.renderedContent`, unchanged, in a frame that runs no scripts and sizes to
-    them. A chip opens Google in your browser. They go to the window as an event and are never
-    saved, as the terms ask, so they're gone once the window reloads and an older reply has none;
-    its text and sources stay, which the terms allow. Mock's search sends chips like them.
-  - **Gemini before 3 can't mix:** its search and our tools can't go in one request, and the AI SDK
-    then sends only the search, so those models can't fetch while search is on.
-  - **Fetch is ours,** `fetch_page` (`core/ai/tools/fetch-page.ts`), since a fetch goes wherever the
-    model points it: Anthropic's and Gemini's fetch tools run at the provider, where nothing could
-    ask you. It reads a link as attaching one does (`web-page.ts`): a page's article as Markdown, a
-    PDF's text, or a text file; an image is refused. About 40,000 characters (10,000 tokens) a
-    part, saying how many are left, and the model asks for the next part; a page read in the last
-    ten minutes isn't fetched again for its next part. Fenced (9.19) and marked as outside text.
-  - **Fetch asks per site:** the card says "The model wants to read example.com/docs" and offers
-    "Allow example.com in this chat" (saved as `fetch_page:example.com`); another site asks again.
-    Settings → Tools can allow it everywhere, all sites. Local-only mode only reads pages on your
-    own network.
-  - **Pages that need JavaScript (9.20, Liam's answers):** a page whose plain fetch comes back with
-    under 50 words is loaded again in a hidden window that runs its scripts (`main/rendered-page.ts`),
-    and whichever reading has more words is kept. Automatic, since most pages never need it and
-    the plain fetch stays fast (Wikipedia: 0.4 s); a page that does takes 2 to 6 seconds. For links
-    you attach and for `fetch_page`, which still asks per site first.
-    - **A fresh, signed-out visitor every time:** a session in memory only, cleared after each page,
-      so no cookie or login reaches it and nothing it stores stays. Pages behind a sign-in come back
-      as their sign-in page, and the chip says "hardly any text" rather than "may need JavaScript".
-    - **What the window can't do:** print, open windows, download, show dialogs, ask for any
-      permission, play sound or load images. Since the end-of-phase review every page and frame in
-      it is sandboxed by a `Content-Security-Policy: sandbox allow-scripts allow-same-origin
-allow-forms` header the session adds: a page's `window.print()` had shown the Mac's print
-      panel, which `disableDialogs` doesn't cover, and Chromium enforces a sandbox in every frame
-      the page makes, where swapping `print` out from a script wouldn't reach them all. For `fetch_page` the page can't leave its
-      site, by redirect or by script, as a plain fetch can't (Review 1); frames inside it may load
-      other sites but never a link that isn't the web's. Local-only mode's guard covers its session,
-      as every session.
-    - **When it's read:** once the page's text has stopped changing for a second, at most 8 seconds
-      after it loads (15 for the load), read from a script world of pockagent's own, so the page's
-      scripts can't change what reading sees. One page at a time, since they share the session.
-    - **On by default, with a switch** (Settings → Tools → Run pages' JavaScript) for anyone who'd
-      rather a page's scripts never ran. Off, a thin page's chip says "may need JavaScript" as before.
-    - **The model is told when a page came back nearly empty**, after the page's tag, so it doesn't
-      take an empty page for what the page says.
-  - Since Review 1:
-    - **A redirect to another site stops there** (`sameSite` in `core/lib/web-fetch.ts`): fetch
-      follows redirects only within the site you allowed, and tells the model where the other goes
-      ("example.com redirects to https://…, another site. Fetch that link to read it."), so reading
-      it asks for that site. An open redirect on a site you allowed can't carry the chat elsewhere.
-      Links you attach still follow redirects anywhere: you chose them.
-    - **Something that isn't a full http or https link fails before asking.** Its card used to
-      offer "Allow in this chat", which with no site to allow saved the whole tool, every site.
-    - **Stop ends a fetch at once:** the tool passes Stop on to the request, rather than waiting
-      out the site's 15 seconds, and the call reads "Interrupted" (stopped, in the tool log).
-  - **Tools go only where they can:** a provider marked `clientTools: false` (Claude Code, Apple
-    Intelligence) or a model models.dev says calls no tools gets none of ours, and keeps the
-    no-tools note; a model with search or fetch doesn't get it. Count exactly (Chat info) now sends
-    the chat's tools, so their definitions count, and the estimate of a reply that broke off adds
-    them, as the usage log's guess already did.
-  - Mock searches on its side when a message starts with "search", and calls `fetch_page` for
-    "fetch https://…". Mock API's searches are priced, to see the fee.
-  - **Checked live, paid, with Liam's own keys** (a read-only copy of `keys.json` in a scratch
-    folder, about $0.04): Claude Haiku 5.5 searched once (10 sources, $0.0118 with the $0.01 fee)
-    and fetched example.com after Allow once; GPT-5.4 mini searched once (17 sources, $0.017) and
-    fetched. Gemini, on a new free-tier key: chat works (Gemini 3.8 Flash, 3.5 Flash Lite), but
-    with search on Google refuses at once, "You exceeded your current quota", so **its free tier
-    has no web search**; it needs billing on the key's project. That refusal used to read "out of
-    credit", wrong for a free key with no credit to add: it now says the free tier lacks web search
-    and to turn Web off for the chat (or set up billing). Gemini 2.5 is "no longer available to new
-    users", so the before-3 limit only touches older keys. With funds on the key: Gemini 3.8 Flash
-    searched once ($0.0153 with its $0.014 fee) and, with search on, still fetched example.com after
-    Allow once, so Gemini 3 takes its search and our tools together. Its search comes back as a
-    tool call named `server:GOOGLE_SEARCH_WEB` with its `queries`, and its sources as Google redirect
-    links whose titles are the sites, so the row lists the queries and Sources names the title's site.
-- **A tool that needs approval asks in the reply** (9.1, `Approvals` in `core/ai/tools/approval.ts`).
-  Liam's choices, all as recommended:
-  - **A card where the call is:** "The model wants to use look_up", its input, then Allow once,
-    Allow in this chat and Deny. Allow once has focus when it appears, unless you're typing a
-    message, so ↩ allows it and Esc says no. The reply waits there for as long as it takes; Stop
-    ends it, and a call stopped while waiting never ran ("Didn't run"; stopped in the tool log,
-    9.3), rather than being denied as it first was.
-  - **Deny tells the model, with your reason if you give one:** "Deny with a reason…" (or ⌥-click
-    Deny) opens a field, and the model gets a tool result, `execution-denied`, saying "The user said
-    no, and why: …", so it can try another way. The reason is saved with the call and shown in it.
-    Denying doesn't end the reply.
-  - **What runs without asking:** Allow in this chat saves the tool with the chat
-    (`chats.allowed_tools`), and Settings → Tools lets a tool run in every chat
-    (`alwaysAllowedTools`); nothing does by default. Settings → Tools lists the chats with tools
-    allowed, each with Remove. A fork or a new chat starts asking again. A tool that's allowed
-    never shows a card.
-  - **When you aren't looking:** the chat's status says "Needs you" (an amber dot in the chat list,
-    "Needs you" in the menu bar's Active list, until every card in it is answered: side by side can
-    show two, Review 1), the menu bar icon shows the steady dot rather than
-    the busy blink, and a notification (with Notifications on) names the chat and the tool, not
-    its input, which can be private. Clicking it opens the chat.
-  - **A call is "Waiting to run" until its turn** (`queued`): tools run one at a time once the reply
-    finishes, so a second call doesn't show a card before the first is answered, and a tool that's
-    allowed already never shows one. A card is answered by its chat and call ID together, since a
-    local model's server can number its calls the same in every chat (`call_0`; Review 1).
-  - **No real tool asks yet.** In development Mock has one, `look_up` (`core/ai/tools/mock-tool.ts`),
-    given only to Mock's models (`onlyFor`), so real models' requests don't change; start a message
-    with "tool".
+
+### Messages, branches and prompts
+
 - **Replies are stored as parts:** text, reasoning and tool calls, in order. Each message records the one
   before it (`parentId`), which is how chats branch.
 - **Chats branch** (6.5). Editing any of your messages, not just the last, adds the edit beside it
@@ -3101,6 +3219,10 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     finds it from the top level.
 - **Controls:** Stop (⌘.), Regenerate, Edit (any of your messages), Copy, Retry on errors, and
   Continue on a cut-off reply. Pin to chat, Remember… and Fork from here are under each message's ⋯.
+- **No alternate reply branches** yet, though storage is ready for them.
+
+### Errors and retries
+
 - **Errors say what happened in one sentence, and offer the likeliest fix as a button** next to Retry:
   Open Settings for a rejected key, the provider's billing page when you're out of credit, New chat
   when a chat is too long for the model, and Switch model when the model is unavailable or overloaded.
@@ -3122,6 +3244,9 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
   usage limit isn't retried, since it lasts hours. Checked against the real CLI (6.14): it refuses
   a chat too long for its model before sending anything, in about a second ("Prompt is too long ·
   the request is ~389271 tokens (limit 200000) …"), and that reads as too long.
+
+### The composer
+
 - **Drafts are kept per chat.** What you've typed and attached stays with that chat when you switch
   to another one or hide the window. They live in memory, so quitting the app clears them.
 - **↑ recalls what you've sent,** like a shell. ↑ in an empty composer brings back your last
@@ -3152,7 +3277,9 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
   one on screen (`shared/message-queue.ts`). Deleting the chat puts it
   back in the chat's draft, so Undo brings it back too. The queue lives in the UI's memory, like
   drafts.
-- **No alternate reply branches** yet, though storage is ready for them.
+
+### Organising chats
+
 - **Done (was Archive):** a chat's menu in the sidebar, the header and ⌘K can mark it done, which
   moves it out of the list without deleting it, with Undo. Mark not done has Undo too. Done chats
   fold away under "Done" at the bottom of the sidebar, stay in search, and are never purged.
@@ -3293,6 +3420,9 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     matches first), in the sidebar and ⌘K, with an Archived icon on those rows. Archived chats
     are put last inside each query too, before its limit (20 title matches, 50 message matches),
     so a pile of old archived matches can't push the chat you use out of the results.
+
+### Staying fast
+
 - **Long chats stay fast.** Only the messages on screen, and three either side, are on the page
   (`MessageList`, with `@tanstack/react-virtual`). The rest are placeholders of their measured
   height, or a guess from their length until they've been shown. In a chat of 1,000 messages,
@@ -3387,7 +3517,10 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     shows it; nothing heavy runs as it opens. A warm launch takes about 600 ms to a composer
     (Electron itself about 190 ms). The UI's bundle isn't minified (4.3 MB), which costs a little
     parsing once, at launch, while the window is still hidden. What's still worth doing is on
-    ROADMAP (Performance review).
+    ROADMAP (Ongoing: performance).
+
+### Rendering replies
+
 - **Code blocks can wrap long lines** instead of scrolling sideways. A Wrap button shows in a code
   block's header once one of its lines is too long for it (checked again as the window resizes or
   the block streams in). Off to start with: wrapped code makes indentation and long shell commands
@@ -3560,6 +3693,9 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
   (`rehypeCodeLinks` in `shared/links.ts`). It opens like any other link in a reply. Code that
   also holds anything else (`curl https://…`), other schemes and code blocks stay as they are.
   Bare addresses in text were already links (GitHub-flavoured Markdown).
+
+### Background replies
+
 - **Background replies:** a reply keeps streaming while the window is hidden.
   - The menu bar icon shows the state: idle, busy (its eyes blink), unread (a green dot), waiting
     for you (amber) and error (a red warning sign). It was teal and red dots before 12.11, then a
@@ -3810,6 +3946,8 @@ Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘
 as plain text, ⌘R regenerates it, ⌘\\ shows or hides the sidebar, ⌘M chooses the model and ⌃⌘M swaps back to the previous one, ⌥↑ and ⌥↓ select a message, ⌥⌘↑ and ⌥⌘↓ go up and down the sidebar, ⌘F finds in the chat, ⌘[ and ⌘] go back and forward (closing Settings first), ⌘/ lists them
 all.
 
+### Shortcuts
+
 - **Every command can have a shortcut in the window,** changed in Settings under "Shortcuts in
   pockagent", apart from "Show or hide pockagent": inside the window it could only hide it, which ⌘W
   does. The defaults live on each command in `shared/commands.ts`, and are saved by command
@@ -3888,6 +4026,8 @@ all.
   its arrows for the text.
 - **Shortcuts follow the key's position, not its letter** (`KeyboardEvent.code`), the same as the
   recorder. On a layout like Dvorak, ⌘K is the key where K is on a US keyboard.
+
+### ⌘K and Settings
 
 - **Every command is in one list,** `shared/commands.ts`, and ⌘K reads it. Each says where it runs
   (`main` or `window`), whether it applies right now (`when`), and its in-window shortcut. The list
@@ -4097,6 +4237,40 @@ all.
   - Copy last code block takes the last fenced block of the last reply, without its fences.
   - Copy chat as Markdown (`shared/markdown.ts`) writes the title, then each message under "You"
     or the model's name, with attachments listed by name. Summaries and thinking are left out.
+- **The shortcut cheat sheet is a page in ⌘K,** "Keyboard shortcuts…", on ⌘/. Being a ⌘K page means
+  you can search it, and Enter runs the command (if it applies right now, and makes sense from
+  inside the window: not Show or hide pockagent, ⌃⌥A or ⌃⌥S, which work on other apps). It reads each command's
+  keys from Settings, so a changed shortcut shows as changed (`shortcutRows` in
+  `shared/shortcuts.ts`).
+  - Five groups: Anywhere (the global shortcuts), In pockagent, then the keys that aren't
+    commands: Selected message (C, E, R, P, ⎋), Find in chat (↩, ⇧↩, ⌘G, ⇧⌘G, ⎋) and Typing (↩ sends,
+    ⇧↩ new line, ⎋, ⌫ in ⌘K). Only commands with a shortcut are listed.
+  - ⌘1 to ⌘9 show as one row while their keys follow on from each other; change one and all nine
+    are listed.
+  - The last row opens Settings to change them.
+- **Getting around in ⌘K:** Next unread chat opens the newest chat with a reply you haven't seen.
+  Running chats lists the chats with a reply or summary running. Reopen deleted chat brings back the
+  last chat you deleted, for as long as the app stays open. Undo on the toast also reopens the chat
+  if it was open when you deleted it.
+- **App actions in ⌘K:** "Appearance: …" is a page with System, Light and Dark. Add API key opens
+  Settings with the add-key form showing; the key is typed there, never into ⌘K, so it stays a
+  password field. Connect Claude Code and Refresh models show their progress as a toast.
+  - There's no "Theme: …" yet, since Mangle is the only theme.
+  - Open data folder shows the data folder in Finder. Copy diagnostics copies the app and OS
+    versions, which providers are connected and how many models each has, and the settings that
+    matter for a bug report, with the data folder written with ~ for your home folder. It leaves
+    out keys, accounts, the system prompt and chat content (`core/diagnostics.ts`).
+- **⌘K has Compact chat and Copy summary of chat.** Compact only shows when there's something older
+  than your latest message to summarise, and not while a reply is running. Copy summary works on
+  any chat with messages, shows "Summarising the chat…" while it waits, and copies from main, so
+  the summary isn't offered back as a clipboard attachment the next time the window opens. In a
+  compacted chat it folds in the latest summary, so it still covers the whole chat.
+
+We set our own app menu: only Quit and the Edit menu (which ⌘C, ⌘V and ⌘Z need in text fields), plus
+Reload (⇧⌘R) and DevTools in development. Electron's default menu was active before, and its ⌘R reloaded the window.
+
+### Export, bookmarks and the vault
+
 - **Export chat and Open in editor** use the same Markdown, built in main from the saved chat
   (`core/chats/export.ts`), so the UI only sends the chat's ID. The file is named after the chat.
   - Export asks where to save it, starting in Downloads. The window stays open behind the dialog.
@@ -4168,6 +4342,9 @@ all.
     matter's link goes back to the chat.
   - The window names a note only by its file name, and main opens nothing outside the folder,
     nor a link in it to a file outside.
+
+### Moving around
+
 - **⌃Tab switches chats in the order you used them,** like ⌘Tab for apps. One ⌃Tab flips to the
   chat you had open before; keep holding ⌃ and each Tab goes one further back, and ⌃⇧Tab goes the
   other way. The order holds still until you let go, and only the chat you stop on counts as
@@ -4237,37 +4414,6 @@ all.
   - Opening another chat closes it.
 - **Buttons hidden until you hover also show when you tab to them:** a message's actions (and when
   it's selected with ⌥↑), and a sidebar row's ⋯ button.
-- **The shortcut cheat sheet is a page in ⌘K,** "Keyboard shortcuts…", on ⌘/. Being a ⌘K page means
-  you can search it, and Enter runs the command (if it applies right now, and makes sense from
-  inside the window: not Show or hide pockagent, ⌃⌥A or ⌃⌥S, which work on other apps). It reads each command's
-  keys from Settings, so a changed shortcut shows as changed (`shortcutRows` in
-  `shared/shortcuts.ts`).
-  - Five groups: Anywhere (the global shortcuts), In pockagent, then the keys that aren't
-    commands: Selected message (C, E, R, P, ⎋), Find in chat (↩, ⇧↩, ⌘G, ⇧⌘G, ⎋) and Typing (↩ sends,
-    ⇧↩ new line, ⎋, ⌫ in ⌘K). Only commands with a shortcut are listed.
-  - ⌘1 to ⌘9 show as one row while their keys follow on from each other; change one and all nine
-    are listed.
-  - The last row opens Settings to change them.
-- **Getting around in ⌘K:** Next unread chat opens the newest chat with a reply you haven't seen.
-  Running chats lists the chats with a reply or summary running. Reopen deleted chat brings back the
-  last chat you deleted, for as long as the app stays open. Undo on the toast also reopens the chat
-  if it was open when you deleted it.
-- **App actions in ⌘K:** "Appearance: …" is a page with System, Light and Dark. Add API key opens
-  Settings with the add-key form showing; the key is typed there, never into ⌘K, so it stays a
-  password field. Connect Claude Code and Refresh models show their progress as a toast.
-  - There's no "Theme: …" yet, since Mangle is the only theme.
-  - Open data folder shows the data folder in Finder. Copy diagnostics copies the app and OS
-    versions, which providers are connected and how many models each has, and the settings that
-    matter for a bug report, with the data folder written with ~ for your home folder. It leaves
-    out keys, accounts, the system prompt and chat content (`core/diagnostics.ts`).
-- **⌘K has Compact chat and Copy summary of chat.** Compact only shows when there's something older
-  than your latest message to summarise, and not while a reply is running. Copy summary works on
-  any chat with messages, shows "Summarising the chat…" while it waits, and copies from main, so
-  the summary isn't offered back as a clipboard attachment the next time the window opens. In a
-  compacted chat it folds in the latest summary, so it still covers the whole chat.
-
-We set our own app menu: only Quit and the Edit menu (which ⌘C, ⌘V and ⌘Z need in text fields), plus
-Reload (⇧⌘R) and DevTools in development. Electron's default menu was active before, and its ⌘R reloaded the window.
 
 ## Storage
 
@@ -4513,12 +4659,7 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
 
 ## Look and feel
 
-- **Anything you can click shows the pointing hand** (Liam's list, 19 December 2026: "can hovering
-  over clickable items make cursor: pointer?"). The app had kept macOS's arrow everywhere, as
-  native apps do. Now buttons, links, menu and ⌘K items, tabs, switches, disclosure triangles and
-  clickable rows (a sidebar chat, an attachment) show the hand; disabled ones keep the arrow. One
-  rule in `styles.css` covers them by element and role, and the few places that set the arrow
-  themselves now set the hand.
+### Themes and colour
 
 - **Themes from Liam's apps** (18 December 2026, Liam: "can we make an eqipd, channelloop,
   drawzilla and other themes?"). Three more themes beside pockagent, each from that app's own
@@ -4581,34 +4722,6 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     editor starts from what you have now: the chosen theme, with your accent colour.
   - **In ⌘K** too: "Theme: …" names yours, and its page lists them after the built-in ones, each
     with its accent's dot.
-
-- **Toasts are small pills** (Liam's list, 17 December 2026, Liam's choices, both as recommended:
-  a pill, and white). The toast was a card as wide as the small window and about 100 px tall for
-  one line, and a second one left the first's edge showing above it. Liam found it too big and
-  ugly.
-  - **A pill as wide as its words,** at most 440 px, centred over the composer, 34 px tall for a
-    line. Two lines (a description, or a long message) keep the rounded ends.
-  - **White in light mode,** like the composer and the menus, with a soft shadow and a faint edge;
-    dark mode keeps its raised grey with a 3:1 edge. 12.32 had made it dark in light mode, because
-    the white card read as part of the composer under it (1.1:1). The pill's shape and shadow set
-    it apart now, and the dark one was the heaviest thing on a light page. Its edge is still about
-    1.1:1, which the scorers may mark down.
-  - **Undo is a word in the pill,** underlined, not a button; so are Open usage and the others. An
-    error's icon is red.
-  - **One at a time:** a new toast takes the last one's place (`visibleToasts={1}`) instead of
-    stacking.
-  - A toast's second line was Sonner's fixed dark grey, unreadable on the dark toast; it takes the
-    pill's text colour at 75%.
-  - **After the blind review** (Liam's list, all as recommended): the pill's text and its action
-    follow Text size (`--text-sm`; Sonner's were a fixed 13 px); Increase Contrast gives its edge
-    45% (`--toast-border`), as every other border; a warning's icon is amber (amber 700 on the
-    white pill, 400 on the grey), as an error's is red; it sits 16 px above the composer, not 8.
-    The spending warning is one line, "84% of your $10.00 monthly limit · Open usage"
-    (`spendingToast`), where it was a four-line card; the limit's row in Settings says it only
-    warns, and the notification keeps the full sentence (`spendingWarning`). A copy that fails
-    offers Try again, so the error says what to do next. The second round: toasts stay six
-    seconds, not Sonner's four, so Undo and Try again can be reached (pointing holds them), and a
-    failed reply's card says Try again, as the rest of the app does, where it said Retry.
 - **Black and red** (12.7, Liam's choices, all as recommended). The default theme, `pockagent`
   (`themes/pockagent.css`), is black and white with the red of the mascot's cap (`#ef3d3f`; a
   step darker, `#d63335`, in light so it reads as text on white).
@@ -4681,6 +4794,73 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     (`core/chats/move-chats.ts`), each on the same model; a moved chat's next message starts
     cold, as the prompt cache belongs to the old account. With no other key, Remove asks again
     as before.
+- **Calmer red, firmer edges** (12.27, Liam's choices, all as recommended; from Review 3, where the
+  blind scorer read an enabled setting as a warning and measured control edges at 1.2 to 1.7:1).
+  - **Switches that are on** are the primary buttons' black in light and white in dark
+    (`--switch-on`, with a dark knob in dark). Mangle keeps its teal.
+  - **What's selected is grey,** between hovering and pressing, in the text colour: the open chat,
+    ⌘K's row, a menu's highlighted item, chats picked with ⌘-click. The open chat kept a thin red
+    bar on its left edge, for the brand, until the sidebar's rows became two lines (Liam's list).
+  - **Edges of 3:1:** fields, outlined buttons and the composer have a border of 45% black in light
+    and 40% white in dark (`--input`), 3.3 to 3.8:1 against cards, the page and menus. Cards and
+    dividers keep their quiet line. Focused, a field's border is the text colour at 80%, firmer than
+    at rest; Increase Contrast goes to 65% and 60%. Fields' dark fill stays a faint 5% white.
+- Themes are CSS-variable files, so more themes are easy to add later.
+- **The menu bar icon is a face in a backwards cap,** drawn from `resources/logo.svg` by
+  `scripts/make-icons.py`. While a reply runs its eyes blink; a glance (eyes left and right) is
+  drawn too, and `main/tray.ts` can switch to it in one line. The app icon (Finder, notifications)
+  is the same face in colour with thicker lines (Liam, 20 December 2026), from
+  `resources/app-icon.png`, and a smaller version
+  (`resources/mascot.png`, with its background cut away) greets you on the welcome screen and in an
+  empty chat.
+  - **The empty chat's mascot is alive** (Liam, 2 + 4 of four ideas): it pops in as each empty chat
+    opens (200 ms, a slight overshoot; only a fade with Reduce Motion), blinks every 3 to 7 s and
+    now and then twice (130 ms; not while the window is hidden), and drops its eyes to the composer
+    while you type, back a second after you stop (`useTyping` in `App.tsx`). Only keys count:
+    dictation, a suggestion or a draft put back change the text without anyone typing.
+    `make-icons.py` splits each mascot into its face and its eyes (`mascot-face.png`,
+    `mascot-eyes.png`, and the masked pair, whose eyes stop at the mask), so only the eyes move, and
+    stops if an eye box cuts through anything but white face. Both pairs stay drawn and inlined, so
+    turning temporary never puts one face's eyes on the other for a frame. With Reduce Motion it
+    doesn't blink or look. The other mascots (QuickView, ⌘K, unlock, welcome) stay still: one lively
+    one is enough. Eyes that follow the pointer were the other idea, but at 48 px they'd move 2 px
+    and it watches the mouse everywhere.
+
+### Components and consistency
+
+- **Anything you can click shows the pointing hand** (Liam's list, 19 December 2026: "can hovering
+  over clickable items make cursor: pointer?"). The app had kept macOS's arrow everywhere, as
+  native apps do. Now buttons, links, menu and ⌘K items, tabs, switches, disclosure triangles and
+  clickable rows (a sidebar chat, an attachment) show the hand; disabled ones keep the arrow. One
+  rule in `styles.css` covers them by element and role, and the few places that set the arrow
+  themselves now set the hand.
+- **Toasts are small pills** (Liam's list, 17 December 2026, Liam's choices, both as recommended:
+  a pill, and white). The toast was a card as wide as the small window and about 100 px tall for
+  one line, and a second one left the first's edge showing above it. Liam found it too big and
+  ugly.
+  - **A pill as wide as its words,** at most 440 px, centred over the composer, 34 px tall for a
+    line. Two lines (a description, or a long message) keep the rounded ends.
+  - **White in light mode,** like the composer and the menus, with a soft shadow and a faint edge;
+    dark mode keeps its raised grey with a 3:1 edge. 12.32 had made it dark in light mode, because
+    the white card read as part of the composer under it (1.1:1). The pill's shape and shadow set
+    it apart now, and the dark one was the heaviest thing on a light page. Its edge is still about
+    1.1:1, which the scorers may mark down.
+  - **Undo is a word in the pill,** underlined, not a button; so are Open usage and the others. An
+    error's icon is red.
+  - **One at a time:** a new toast takes the last one's place (`visibleToasts={1}`) instead of
+    stacking.
+  - A toast's second line was Sonner's fixed dark grey, unreadable on the dark toast; it takes the
+    pill's text colour at 75%.
+  - **After the blind review** (Liam's list, all as recommended): the pill's text and its action
+    follow Text size (`--text-sm`; Sonner's were a fixed 13 px); Increase Contrast gives its edge
+    45% (`--toast-border`), as every other border; a warning's icon is amber (amber 700 on the
+    white pill, 400 on the grey), as an error's is red; it sits 16 px above the composer, not 8.
+    The spending warning is one line, "84% of your $10.00 monthly limit · Open usage"
+    (`spendingToast`), where it was a four-line card; the limit's row in Settings says it only
+    warns, and the notification keeps the full sentence (`spendingWarning`). A copy that fails
+    offers Try again, so the error says what to do next. The second round: toasts stay six
+    seconds, not Sonner's four, so Undo and Try again can be reached (pointing holds them), and a
+    failed reply's card says Try again, as the rest of the app does, where it said Retry.
 - **The composer's row** (12.10, Liam's choices, all as recommended). It was persona, provider,
   "/", model and "Thinking: …", which squeezed the small window.
   - **One model button:** the provider's logo and the model's name ("Sonnet 5.5", with a named
@@ -4694,6 +4874,105 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     only when a connected model sees (`useCanDescribe`, asking the same `pickDescriber` as main,
     now in `shared/model-picks.ts` with `pickSmallModel`). A saved prompt's new image is saved
     as it is when none can, rather than trying and toasting for each.
+- **One set of sizes** (12.4a, Liam's choices, all as recommended). Every size comes from a scale
+  written at the top of `styles.css`, so pages match:
+  - **Type:** `text-2xs` (11px: hints, counts, badges), `text-xs` (12px), `text-sm` (14px: the
+    UI), `text-base` (16px: replies), `text-lg` (18px). These are today's sizes, named; the
+    one-offs folded in (10px tags and 12.5px code went to 11 and 12). `text-2xs` takes its
+    parent's line height, as the `text-[11px]` it replaced did. Mac-sized type (13px body) waits
+    for the new look (12.7) or the font size setting (12.18).
+  - **Corners:** `rounded-sm` (6px: chips, small icon buttons, badges), `-md` (8px: buttons,
+    inputs, menu items), `-lg` (10px: cards, code blocks, groups of rows), `-xl` (14px: menus,
+    dialogs, the composer, the window) and `-full` (pills, switches, round buttons). The 4px
+    `rounded`, `rounded-xs` and 16px `rounded-2xl` went onto them.
+  - **Control heights:** `control-xs` 24, `control-sm` 28, `control-md` 32 and `control-lg`
+    36px (`h-control-sm`, `size-control-md`…). Button's sizes xs, sm, md and default match them,
+    and icon-xs to icon likewise; `size="sm"` with `h-7` (26 buttons) is now plain sm, and the
+    old 32px sm is md. Inputs, selects and small round buttons use the same tokens.
+  - **Checked by pixel:** the same seeded data captured on main and on 12.4a: 90 of 168
+    screenshots identical, the rest only the folded sizes (code a half pixel smaller, so long
+    replies scroll differently) and the corners.
+- **One set of states** (12.4b, Liam's choices, all as recommended). Hover is grey (`bg-muted`)
+  and pressing a step darker (`bg-pressed`, a theme colour); the teal tint (`bg-accent`) only
+  means selected or highlighted: the open chat, ⌘K's current row, a menu's keyboard choice.
+  Keyboard focus is one 3px ring, the shadcn components' own and, for everything else, a base
+  `:focus-visible` outline that looks the same. Disabled is half opacity.
+  - **One look per kind of control:** a value that opens a menu is a `MenuButton` (the value
+    and the composer pickers' ⌄); a setting that's on or off is a switch ("App you came from"
+    was a Show/Never menu); removing (Delete, Remove, Disconnect, Delete all) is Button's
+    `destructive-outline`, bordered with red text, and filled red only when `ConfirmButton`
+    asks; a few options side by side are `Segmented` (Appearance, the spending limit's day or
+    month, the add-key form's providers), a radio group moved through with the arrow keys and as
+    tall as the controls beside it. Skill and plugin rows centre their switches like every row.
+    A dialog's Cancel (and Back, Copy) is `outline`, as Connect and Rename are; it was grey
+    filled in six dialogs and plain in one (Review 1).
+  - **`ConfirmButton` says its question to VoiceOver** through a polite live region (Review 1):
+    a focused button whose name changes from "Delete" to "Delete persona?" isn't read again.
+  - **Settings rows are groups** named by their label and described by their hint, so VoiceOver
+    says "Prompt cache, 1 hour, pop-up button" rather than a bare "switch, off".
+- **One spinner, one empty state, one error box** (12.5, Liam's choices, all as recommended).
+  - **The spinner** (`ui/spinner.tsx`) is macOS's eight spokes in the text colour, turning a
+    spoke at a time; under Reduce Motion it pulses instead. It replaces lucide's two circles in
+    17 places, Sonner's loading toast among them. `Loading` adds "Loading…" to a list that's on
+    its way, but only after 300 ms, so one read from disk in a moment doesn't flash it: the
+    usage page, the tool log and OpenRouter's model chooser.
+  - **The empty state** (`EmptyState.tsx`) is a line saying what's missing, a hint and one
+    button when there's one thing to do. A search that finds nothing (the sidebar, ⌘K, the quick
+    answer's actions, the model chooser) says "Nothing matches “…”" and offers Clear search; a
+    sidebar filter with no chats offers Show every chat. ⌘K's pages keep their own hint for an
+    empty search. No providers already went straight to adding one (Welcome, and Settings opens
+    the add-key form), so that stays.
+  - **The error box** (`ErrorBox.tsx`) is the red-tinted box with what you can do on its right,
+    for something that failed: a reply, the quick answer, a request in the inspector, an MCP
+    server. A reply that failed before writing anything keeps its ⋯ and Inspect in the box
+    rather than alone on a row under it. A form's mistake is a `FieldError`: red text with the
+    same icon, read out as it appears.
+  - **Waiting with a reason:** Claude Code takes about 1.5 s to start, so its typing dots say
+    "Starting Claude Code…" until the first words, in chats and the quick answer.
+  - **Waiting for the first words** (12.13, Liam's choices, all as recommended). The typing dots
+    are gone. One line of muted text, with a band of the text colour sweeping across it
+    (`.shimmer`), says what the reply waits for: "Waiting for Sonnet 5.5…", "Starting Claude Code…" on a
+    harness, and after 5 seconds how long it's been ("… 7s"), so a stuck reply doesn't look calm
+    (`Waiting.tsx`). The seconds aren't read out, or VoiceOver would count along. With Reduce
+    Motion it pulses gently in place instead of sweeping. The quick answer uses the same line, and
+    says "Thinking…" while its model thinks, where it showed only dots.
+  - **While it thinks,** the thought's row shimmers "Thinking…", counts the seconds after 3, and
+    shows its newest line under it, without Markdown's marks (`latestLine`), so you can see it's
+    getting somewhere without opening it. Opened, the whole thought shows instead.
+  - **"Thought for 12s" after.** Each thought is timed from its start until anything else
+    arrives, or the reply ends (`PartsBuilder.endThought`), and saved with it (`ms` on the
+    reasoning part). Replies from before this say "Thought". A thought the provider kept to
+    itself (OpenAI's) is saved now too when it took a second or more, as a plain row with nothing
+    to open: the time is the one thing you can know about it.
+  - **Toasts come up from the bottom,** just above the composer as it grows (it sets
+    `--composer-height`), and in the expanded window centred on the chat rather than the window.
+    At the top they covered the small window's title and buttons.
+- **Motion** (12.2, Liam's choices, all as recommended). `tw-animate-css` gives the shadcn
+  components the animations their classes already name. Menus and the composer's pickers, dialogs
+  and ⌘K (with a fading backdrop), tooltips, and the composer's / and @ menus fade in with a
+  slight scale (from 95%) and a 2px slide from the side they open on, in 150 ms; all but the / and
+  @ menus close the same way in reverse. Tooltips wait 500 ms before the first and none between
+  neighbours. Toasts move in 180 ms rather than Sonner's 400 to 500. Nothing takes longer than
+  200 ms.
+  - **Reduce Motion fades** rather than cutting everything, as Apple suggests: in
+    `styles.css` the scale and slide variables are pinned to nothing, so the same animations
+    only change opacity, and toasts fade in place. A message easing in (`.message-in`) still
+    stops altogether.
+  - **Lists move** (12.14, Liam's choices, all as recommended). The sidebar's rows slide to their
+    new places as a chat is added, archived, restored, deleted, pinned or reordered; one that
+    comes fades in as the rows below make room, and one that goes fades while the gap closes, in
+    150 ms. The composer's attachment chips do the same, growing from 95% as menus do. This is
+    `@formkit/auto-animate` (MIT, about 3 KB): it watches a list's children, measures each before
+    and after a change, and plays the difference back (FLIP). Our own plugin for it
+    (`listMotion` in `lib/motion.ts`) sets the movement, since its own options turn everything off
+    with Reduce Motion, where we fade. A search or a new filter swaps every row, so the list stays
+    still while you search and as the filter changes (`useListMotion`).
+  - **The composer grows smoothly,** easing to its new height in 120 ms as you type a line, paste
+    or add an attachment (`SmoothHeight`, with `overflow: clip`, which the caret can't scroll); a
+    long chat stays at its bottom as it grows. With Reduce Motion it changes at once.
+
+### Phase 12's passes, page by page
+
 - **The chat, swept** (12.11a, Liam's choices, all as recommended; 12.11b does the rest).
   - **A reading width:** replies, your messages and the composer share one column,
     `max-w-reading` (30rem, `styles.css`), about 70 characters a line at 14px, measured in the
@@ -4720,17 +4999,6 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     "Starting Claude Code…") and "Thinking" when the model starts to reason, each once, in the
     quick answer too. The waiting line on screen stopped being a live region of its own: one that
     appears with its words already in it often isn't read.
-- **Calmer red, firmer edges** (12.27, Liam's choices, all as recommended; from Review 3, where the
-  blind scorer read an enabled setting as a warning and measured control edges at 1.2 to 1.7:1).
-  - **Switches that are on** are the primary buttons' black in light and white in dark
-    (`--switch-on`, with a dark knob in dark). Mangle keeps its teal.
-  - **What's selected is grey,** between hovering and pressing, in the text colour: the open chat,
-    ⌘K's row, a menu's highlighted item, chats picked with ⌘-click. The open chat kept a thin red
-    bar on its left edge, for the brand, until the sidebar's rows became two lines (Liam's list).
-  - **Edges of 3:1:** fields, outlined buttons and the composer have a border of 45% black in light
-    and 40% white in dark (`--input`), 3.3 to 3.8:1 against cards, the page and menus. Cards and
-    dividers keep their quiet line. Focused, a field's border is the text colour at 80%, firmer than
-    at rest; Increase Contrast goes to 65% and 60%. Fields' dark fill stays a faint 5% white.
 - **The reply's row and wide content** (12.23, Liam's choices, all as recommended; from Review 2).
   - **Tables and code widen** past the 30rem reading column, up to 48rem (`--container-wide`) and
     1rem short of the pane's edges, centred on the text, so a wide one doesn't scroll sideways
@@ -5015,62 +5283,9 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     logo and the model's id in mono, not "mock / mock"; its tabs look like the app's other
     choices; section labels are in normal case; Copy as JSON is bordered like Replay…; and its
     empty pages use the one empty state.
-- Themes are CSS-variable files, so more themes are easy to add later.
-- **The menu bar icon is a face in a backwards cap,** drawn from `resources/logo.svg` by
-  `scripts/make-icons.py`. While a reply runs its eyes blink; a glance (eyes left and right) is
-  drawn too, and `main/tray.ts` can switch to it in one line. The app icon (Finder, notifications)
-  is the same face in colour with thicker lines (Liam, 20 December 2026), from
-  `resources/app-icon.png`, and a smaller version
-  (`resources/mascot.png`, with its background cut away) greets you on the welcome screen and in an
-  empty chat.
-  - **The empty chat's mascot is alive** (Liam, 2 + 4 of four ideas): it pops in as each empty chat
-    opens (200 ms, a slight overshoot; only a fade with Reduce Motion), blinks every 3 to 7 s and
-    now and then twice (130 ms; not while the window is hidden), and drops its eyes to the composer
-    while you type, back a second after you stop (`useTyping` in `App.tsx`). Only keys count:
-    dictation, a suggestion or a draft put back change the text without anyone typing.
-    `make-icons.py` splits each mascot into its face and its eyes (`mascot-face.png`,
-    `mascot-eyes.png`, and the masked pair, whose eyes stop at the mask), so only the eyes move, and
-    stops if an eye box cuts through anything but white face. Both pairs stay drawn and inlined, so
-    turning temporary never puts one face's eyes on the other for a frame. With Reduce Motion it
-    doesn't blink or look. The other mascots (QuickView, ⌘K, unlock, welcome) stay still: one lively
-    one is enough. Eyes that follow the pointer were the other idea, but at 48 px they'd move 2 px
-    and it watches the mouse everywhere.
-- **One set of sizes** (12.4a, Liam's choices, all as recommended). Every size comes from a scale
-  written at the top of `styles.css`, so pages match:
-  - **Type:** `text-2xs` (11px: hints, counts, badges), `text-xs` (12px), `text-sm` (14px: the
-    UI), `text-base` (16px: replies), `text-lg` (18px). These are today's sizes, named; the
-    one-offs folded in (10px tags and 12.5px code went to 11 and 12). `text-2xs` takes its
-    parent's line height, as the `text-[11px]` it replaced did. Mac-sized type (13px body) waits
-    for the new look (12.7) or the font size setting (12.18).
-  - **Corners:** `rounded-sm` (6px: chips, small icon buttons, badges), `-md` (8px: buttons,
-    inputs, menu items), `-lg` (10px: cards, code blocks, groups of rows), `-xl` (14px: menus,
-    dialogs, the composer, the window) and `-full` (pills, switches, round buttons). The 4px
-    `rounded`, `rounded-xs` and 16px `rounded-2xl` went onto them.
-  - **Control heights:** `control-xs` 24, `control-sm` 28, `control-md` 32 and `control-lg`
-    36px (`h-control-sm`, `size-control-md`…). Button's sizes xs, sm, md and default match them,
-    and icon-xs to icon likewise; `size="sm"` with `h-7` (26 buttons) is now plain sm, and the
-    old 32px sm is md. Inputs, selects and small round buttons use the same tokens.
-  - **Checked by pixel:** the same seeded data captured on main and on 12.4a: 90 of 168
-    screenshots identical, the rest only the folded sizes (code a half pixel smaller, so long
-    replies scroll differently) and the corners.
-- **One set of states** (12.4b, Liam's choices, all as recommended). Hover is grey (`bg-muted`)
-  and pressing a step darker (`bg-pressed`, a theme colour); the teal tint (`bg-accent`) only
-  means selected or highlighted: the open chat, ⌘K's current row, a menu's keyboard choice.
-  Keyboard focus is one 3px ring, the shadcn components' own and, for everything else, a base
-  `:focus-visible` outline that looks the same. Disabled is half opacity.
-  - **One look per kind of control:** a value that opens a menu is a `MenuButton` (the value
-    and the composer pickers' ⌄); a setting that's on or off is a switch ("App you came from"
-    was a Show/Never menu); removing (Delete, Remove, Disconnect, Delete all) is Button's
-    `destructive-outline`, bordered with red text, and filled red only when `ConfirmButton`
-    asks; a few options side by side are `Segmented` (Appearance, the spending limit's day or
-    month, the add-key form's providers), a radio group moved through with the arrow keys and as
-    tall as the controls beside it. Skill and plugin rows centre their switches like every row.
-    A dialog's Cancel (and Back, Copy) is `outline`, as Connect and Rename are; it was grey
-    filled in six dialogs and plain in one (Review 1).
-  - **`ConfirmButton` says its question to VoiceOver** through a polite live region (Review 1):
-    a focused button whose name changes from "Delete" to "Delete persona?" isn't read again.
-  - **Settings rows are groups** named by their label and described by their hint, so VoiceOver
-    says "Prompt cache, 1 hour, pop-up button" rather than a bare "switch, off".
+
+### Checking it
+
 - **Keeping up with the harnesses** (12.6, `docs/harness-check.md`, `core/ai/harness/check/`,
   Liam's choices, all as recommended). See [harnesses](concepts/harnesses.md#keeping-up-with-them-126).
   - **A Claude Code routine, not a GitHub Action:** it runs on Liam's plan, with no API key stored
@@ -5086,66 +5301,6 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **`claude` no longer inherits the Claude Code session pockagent was started from** (found by
     the check): started from a terminal inside Claude Code, as `pnpm dev` can be, it was billed as
     that session's entrypoint and given its messaging socket. `claudeEnv` drops those variables.
-- **One spinner, one empty state, one error box** (12.5, Liam's choices, all as recommended).
-  - **The spinner** (`ui/spinner.tsx`) is macOS's eight spokes in the text colour, turning a
-    spoke at a time; under Reduce Motion it pulses instead. It replaces lucide's two circles in
-    17 places, Sonner's loading toast among them. `Loading` adds "Loading…" to a list that's on
-    its way, but only after 300 ms, so one read from disk in a moment doesn't flash it: the
-    usage page, the tool log and OpenRouter's model chooser.
-  - **The empty state** (`EmptyState.tsx`) is a line saying what's missing, a hint and one
-    button when there's one thing to do. A search that finds nothing (the sidebar, ⌘K, the quick
-    answer's actions, the model chooser) says "Nothing matches “…”" and offers Clear search; a
-    sidebar filter with no chats offers Show every chat. ⌘K's pages keep their own hint for an
-    empty search. No providers already went straight to adding one (Welcome, and Settings opens
-    the add-key form), so that stays.
-  - **The error box** (`ErrorBox.tsx`) is the red-tinted box with what you can do on its right,
-    for something that failed: a reply, the quick answer, a request in the inspector, an MCP
-    server. A reply that failed before writing anything keeps its ⋯ and Inspect in the box
-    rather than alone on a row under it. A form's mistake is a `FieldError`: red text with the
-    same icon, read out as it appears.
-  - **Waiting with a reason:** Claude Code takes about 1.5 s to start, so its typing dots say
-    "Starting Claude Code…" until the first words, in chats and the quick answer.
-  - **Waiting for the first words** (12.13, Liam's choices, all as recommended). The typing dots
-    are gone. One line of muted text, with a band of the text colour sweeping across it
-    (`.shimmer`), says what the reply waits for: "Waiting for Sonnet 5.5…", "Starting Claude Code…" on a
-    harness, and after 5 seconds how long it's been ("… 7s"), so a stuck reply doesn't look calm
-    (`Waiting.tsx`). The seconds aren't read out, or VoiceOver would count along. With Reduce
-    Motion it pulses gently in place instead of sweeping. The quick answer uses the same line, and
-    says "Thinking…" while its model thinks, where it showed only dots.
-  - **While it thinks,** the thought's row shimmers "Thinking…", counts the seconds after 3, and
-    shows its newest line under it, without Markdown's marks (`latestLine`), so you can see it's
-    getting somewhere without opening it. Opened, the whole thought shows instead.
-  - **"Thought for 12s" after.** Each thought is timed from its start until anything else
-    arrives, or the reply ends (`PartsBuilder.endThought`), and saved with it (`ms` on the
-    reasoning part). Replies from before this say "Thought". A thought the provider kept to
-    itself (OpenAI's) is saved now too when it took a second or more, as a plain row with nothing
-    to open: the time is the one thing you can know about it.
-  - **Toasts come up from the bottom,** just above the composer as it grows (it sets
-    `--composer-height`), and in the expanded window centred on the chat rather than the window.
-    At the top they covered the small window's title and buttons.
-- **Motion** (12.2, Liam's choices, all as recommended). `tw-animate-css` gives the shadcn
-  components the animations their classes already name. Menus and the composer's pickers, dialogs
-  and ⌘K (with a fading backdrop), tooltips, and the composer's / and @ menus fade in with a
-  slight scale (from 95%) and a 2px slide from the side they open on, in 150 ms; all but the / and
-  @ menus close the same way in reverse. Tooltips wait 500 ms before the first and none between
-  neighbours. Toasts move in 180 ms rather than Sonner's 400 to 500. Nothing takes longer than
-  200 ms.
-  - **Reduce Motion fades** rather than cutting everything, as Apple suggests: in
-    `styles.css` the scale and slide variables are pinned to nothing, so the same animations
-    only change opacity, and toasts fade in place. A message easing in (`.message-in`) still
-    stops altogether.
-  - **Lists move** (12.14, Liam's choices, all as recommended). The sidebar's rows slide to their
-    new places as a chat is added, archived, restored, deleted, pinned or reordered; one that
-    comes fades in as the rows below make room, and one that goes fades while the gap closes, in
-    150 ms. The composer's attachment chips do the same, growing from 95% as menus do. This is
-    `@formkit/auto-animate` (MIT, about 3 KB): it watches a list's children, measures each before
-    and after a change, and plays the difference back (FLIP). Our own plugin for it
-    (`listMotion` in `lib/motion.ts`) sets the movement, since its own options turn everything off
-    with Reduce Motion, where we fade. A search or a new filter swaps every row, so the list stays
-    still while you search and as the filter changes (`useListMotion`).
-  - **The composer grows smoothly,** easing to its new height in 120 ms as you type a line, paste
-    or add an attachment (`SmoothHeight`, with `overflow: clip`, which the caret can't scroll); a
-    long chat stays at its bottom as it grows. With Reduce Motion it changes at once.
 - **Polish checkpoints** (12.1, Liam's choices). Phase 12 ends when every page scores at least 9
   out of 10 on looking professional, ease, accessibility and cool (HISTORY, Phase 12). The bar for a
   9 is Raycast, Linear and Things 3.
@@ -5351,16 +5506,19 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **0.9.0's notes say what pockagent is** and list the main things it does, since it's the
     first anyone sees; later versions list only what changed.
   - **Settings → About** shows the version (from package.json, put in the window's code at
-    build time) and opens What's new. A dev build adds "(development)". Licences (13.5) and
+    build time) and opens What's new. A dev build adds "(development)". Licences (13.5b) and
     Check for updates (13.4) go there too.
 - **CI** (13.3, GitHub Actions; the steps for a release are in [RELEASING.md](RELEASING.md)).
   - **Pull requests run on Linux only while the repo is private** (Liam): Actions bills a private
     repo's minutes, macOS's at 10× and Windows' at 2×, and all three on every pull request would
     use the free 2,000 a month in about 40. Typecheck, lint, the tests and `pnpm changelog pr` run
-    on Linux; the tests run on macOS and Windows daily on main and by hand. The workflow checks
-    whether the repo is private, so once it's public every pull request runs all three with no
-    change. Windows and Linux keep `core/` honest for Phase 14; tests that need macOS skip
-    themselves there.
+    on Linux; the tests run on macOS daily on main and by hand. The workflow checks whether the
+    repo is private, so once it's public every pull request runs both with no change. Linux keeps
+    `core/` honest for Phase 14; tests that need macOS skip themselves there.
+  - **Not Windows yet** (Liam): its first run failed 38 tests, from commands run through
+    `/bin/zsh`, paths shown with `\`, Unix permissions and the command line's Unix socket. That's
+    Phase 14's work, so Windows joins CI when Phase 14 fixes them, rather than failing every day
+    until then.
   - **A tag builds the release.** Pushing `v0.9.1` runs `pnpm release` on GitHub's Xcode 27 runner
     (the helper uses the macOS 27 SDK) and makes a draft release with the dmg, the zip (which
     auto-update needs) and the zip's blockmap, its notes from CHANGELOG.md, marked a prerelease
@@ -5372,6 +5530,42 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     the zlib dmg from before `scripts/compress-dmg.mjs`.
   - **Actions are pinned to commits**, not tags, so a moved tag can't change what runs with the
     signing secrets.
+- **The licence covers the code, not the name or the icon** (13.5a, Liam: "licence is only for the
+  code"). `LICENSE` is MIT, copyright Liam O'Donnell, word for word, so GitHub shows it as MIT.
+  `TRADEMARKS.md` says the name pockagent, and the icon and mascot (the face in a backwards cap,
+  listed by file), belong to Liam and can't be used without his permission. Anyone may name
+  pockagent to talk about it, and build and run the code for themselves, icon and all; releasing
+  a fork, or anything built from the code, needs its own name and icon. The README's Licence
+  section says the same in short, and package.json says MIT. The providers' logos and Mangle's
+  icon belong to their owners.
+- **The README is for people installing it** (13.6, Liam's choices): what it is, two screenshots,
+  how to install, what it does (in the words of CHANGELOG.md's first notes), the main shortcuts,
+  your providers and their terms, then how to build it and where the docs are.
+  - **The screenshots are real chats**, not Mock's: six short questions to Claude Haiku 5.5 in a
+    scratch data folder with a copy of `keys.json`, a few cents
+    (`scripts/screenshots/readme.mjs`), with thinking, skills and MCP servers off so no tool row
+    shows. Mock's would say "Mock" on the model button.
+  - **The small window and the expanded one, light and dark**, chosen by the reader's own theme
+    (`<picture>`). `scripts/screenshots/frame.py` makes the window opaque (its background is a
+    little see-through, for macOS's vibrancy), adds a shadow and runs pngquant: about 40 KB for a
+    small window, 95 KB for an expanded one, in `docs/images/`.
+- **Going public** (13.16, Liam). Making the repo public publishes its whole history and every
+  pull request, not only main, so it was checked first (20 December 2026): gitleaks over every
+  commit, then searches of the history, docs/, the pull requests, issues and Actions logs for keys,
+  personal paths, emails and files that shouldn't be there. Nothing was found but the commit
+  author emails, which Liam decides on separately.
+  - **Merged branches are deleted.** 378 branches already in main were deleted before going
+    public, and GitHub now deletes a pull request's branch when it merges. A deleted branch can be
+    restored from its pull request.
+  - **`pnpm repo:protect` locks the repo down once it's public**, because GitHub allows rulesets
+    and approval for outside pull requests only on a public repo (or a paid plan):
+    - main can't be force-pushed or deleted, by anyone, Liam included;
+    - changes reach main by pull request with Checks (Linux) green, which Liam, as admin, can
+      bypass, so pushing to main himself still works;
+    - only Liam can make, move or delete a `v*` tag, because a tag starts a signed release;
+    - Actions waits for Liam's approval before running a pull request from outside the repo
+      (forks never get the secrets, but they could still use the minutes or try the workflow);
+    - secret scanning with push protection, so GitHub refuses a push with a key it recognises.
 - **Guiding rule:** keep the code easy to maintain and understand. Use libraries where they fit; write it
   ourselves when that's simpler.
 - **Layers:** `core/` holds the logic and never imports Electron; `main/` wires it to Electron; the UI only
@@ -5384,8 +5578,7 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
 
 ## Not yet
 
-- Tools and agents (Claude Code with tools on, and Codex).
-- Windows and Linux.
+- Windows and Linux (Phase 14, after 1.0).
 - Auto-update (13.4).
-- Accounts and sync.
-- Alternate reply branches.
+- Accounts and sync across Macs (ROADMAP, Later).
+- Alternate reply branches: Regenerate replaces a reply rather than keeping both.
