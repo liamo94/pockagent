@@ -269,7 +269,9 @@ It runs without asking, because it can't reach anything:
   of pockagent's (`code-worker.ts`). It has no network, no files and no modules, only `console.log`,
   and `readFile(name)` for the chat's attached files. QuickJS runs a program to its end without
   letting go, so in pockagent's main process `while (true) {}` would freeze every chat, and Stop,
-  for 30 seconds; in a worker, Stop simply ends the thread (Review 4).
+  for 30 seconds; in a worker, Stop simply ends the thread (Review 4). The app carries one build of
+  QuickJS, the release one that runs synchronously, not the four (debug and async ones too) that
+  the `quickjs-emscripten` package brings (13.14).
 - **Python** runs with the Mac's own `python3` under macOS's sandbox (`sandbox-exec`, the mechanism
   Codex's sandbox uses): no network, nothing under your home folder, your disks (`/Volumes`) or the
   temporary folders other programs use, and writes only to a scratch folder where copies of the

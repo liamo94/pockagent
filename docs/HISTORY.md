@@ -1162,3 +1162,10 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **13.13 An LZMA dmg** (from the size review): `pnpm release` compresses the dmg with LZMA
   (ULMO) instead of electron-builder's zlib and signs it again, with a test that converts a small
   dmg and checks its format, signature and files. dmg 135 → 102 MB; the app inside is the same. #387
+- **13.14 A smaller app.asar** (from the size review): main's libraries bundled and minified into
+  out/main, the renderer minified, one QuickJS build where there were four, and libraries' docs
+  and tests left out; four packages stay in app.asar, for reasons a test lists. `pnpm
+  check:package` runs a self-check inside the built app (PDF, web page, Word, JavaScript, an
+  encrypted copy, every provider's request, a picture download) and fails on any package the
+  bundle loads by name that the app lacks, which caught the AI SDK requiring undici.
+  app.asar 49 → 17 MB, installed 309 → 278 MB, dmg 102 → 97 MB.

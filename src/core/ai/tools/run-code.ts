@@ -3,7 +3,8 @@ import { existsSync, realpathSync } from 'node:fs'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
-import { getQuickJS, shouldInterruptAfterDeadline } from 'quickjs-emscripten'
+import releaseSync from '@jitl/quickjs-wasmfile-release-sync'
+import { newQuickJSWASMModuleFromVariant, shouldInterruptAfterDeadline } from 'quickjs-emscripten-core'
 import { z } from 'zod'
 import { defineTool, type Tool } from './tool'
 
@@ -204,6 +205,12 @@ export interface JavaScriptJob {
 export type RunJavaScript = (job: JavaScriptJob, signal: AbortSignal) => Promise<Ran>
 
 /**
+ * QuickJS built as a separate .wasm file, synchronous, without debug checks: the one variant we run.
+ * `quickjs-emscripten` would bring all four of its builds into the app, 5 MB of them unused (13.14).
+ */
+const quickJS = () => newQuickJSWASMModuleFromVariant(releaseSync)
+
+/**
  * Runs JavaScript in QuickJS. `readFile(name)` gives one of the chat's files as text. It runs to the
  * end without letting go, so the app runs it in a worker thread (code-worker.ts); `signal` is only
  * seen here when it ran in the same thread.
@@ -212,7 +219,7 @@ export async function runJavaScript(
   { code, files, limit }: JavaScriptJob,
   signal: AbortSignal = new AbortController().signal,
 ): Promise<Ran> {
-  const QuickJS = await getQuickJS()
+  const QuickJS = await quickJS()
   const runtime = QuickJS.newRuntime()
   runtime.setMemoryLimit(128 * 1024 * 1024)
   const deadline = Date.now() + limit
