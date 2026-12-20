@@ -3,7 +3,8 @@
   "version": "0.9.0",
   "description": "A menu bar chat app for talking to AI models with your own keys.",
   "main": "./out/main/index.js",
-  "author": "Liam",
+  "author": "Liam O'Donnell",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "scripts": {

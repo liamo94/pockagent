@@ -124,9 +124,9 @@ pockagent is Electron, React and TypeScript, with Tailwind and shadcn/ui, the Ve
 SQLite, encrypted. [docs/README.md](docs/README.md) maps the docs: how the code is laid out, what
 we decided and why, and what's next. The rules for a change are in [CLAUDE.md](CLAUDE.md).
 
-## Learning how AI apps work
+## Licence
 
-pockagent is also how its maker learns how AI apps work, so the ideas behind it are written up as
-it's built. [docs/concepts/](docs/concepts/README.md) has short explainers for each one (tokens,
-context, streaming, reasoning, tools, the agent loop, MCP, harnesses), each tied to the code that
-does it.
+The code is open source under the [MIT licence](LICENSE). The licence covers the code only: the
+name pockagent and its icon and mascot aren't included, and can't be used without permission. To
+release your own build, give it a name and icon of your own. [TRADEMARKS.md](TRADEMARKS.md) says
+what you can do without asking.

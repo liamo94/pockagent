@@ -758,7 +758,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   the unlock window, Settings' hard sentences, the tool log's two ways back, and the rest under
   Phase 12 in HISTORY.
 - **Release work** (Phase 13): builds and releases, signing, auto-update, crash
-  reports, a licence, and a guide for contributors.
+  reports, other people's licences in Settings → About, and a guide for contributors.
+- **A licence** (shipped, 13.5a). The code is MIT; the name pockagent and its icon aren't, and
+  TRADEMARKS.md says what you can do with them.
 - **A README for people installing it** (shipped, 13.6). What pockagent is, two screenshots in
   light and dark, how to install it, what it does, the main shortcuts, your providers and their
   terms, and how to build it.

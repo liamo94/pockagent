@@ -60,7 +60,7 @@ back where you were.
 - **Who it's for:** Liam first, then a public release (Phase 13). Release builds are signed and
   notarized (13.1); auto-update comes with 13.4.
 - **Free and open source** (Liam). No paid tier: you pay your provider, or use a plan you already
-  have. The licence is MIT (13.5).
+  have. The code is MIT; the name and icon aren't (13.5a, Release builds).
 - **Platforms:** macOS 15 Sequoia or later, on Apple silicon (13.1). Windows and Linux come after
   1.0 (Phase 14), so OS-specific code lives in `src/main/platform/`.
 - **Name:** pockagent.
@@ -5506,7 +5506,7 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **0.9.0's notes say what pockagent is** and list the main things it does, since it's the
     first anyone sees; later versions list only what changed.
   - **Settings → About** shows the version (from package.json, put in the window's code at
-    build time) and opens What's new. A dev build adds "(development)". Licences (13.5) and
+    build time) and opens What's new. A dev build adds "(development)". Licences (13.5b) and
     Check for updates (13.4) go there too.
 - **CI** (13.3, GitHub Actions; the steps for a release are in [RELEASING.md](RELEASING.md)).
   - **Pull requests run on Linux only while the repo is private** (Liam): Actions bills a private
@@ -5527,6 +5527,14 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     the zlib dmg from before `scripts/compress-dmg.mjs`.
   - **Actions are pinned to commits**, not tags, so a moved tag can't change what runs with the
     signing secrets.
+- **The licence covers the code, not the name or the icon** (13.5a, Liam: "licence is only for the
+  code"). `LICENSE` is MIT, copyright Liam O'Donnell, word for word, so GitHub shows it as MIT.
+  `TRADEMARKS.md` says the name pockagent, and the icon and mascot (the face in a backwards cap,
+  listed by file), belong to Liam and can't be used without his permission. Anyone may name
+  pockagent to talk about it, and build and run the code for themselves, icon and all; releasing
+  a fork, or anything built from the code, needs its own name and icon. The README's Licence
+  section says the same in short, and package.json says MIT. The providers' logos and Mangle's
+  icon belong to their owners.
 - **The README is for people installing it** (13.6, Liam's choices): what it is, two screenshots,
   how to install, what it does (in the words of CHANGELOG.md's first notes), the main shortcuts,
   your providers and their terms, then how to build it and where the docs are.
