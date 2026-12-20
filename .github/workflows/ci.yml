@@ -31,6 +31,7 @@ env:
 
 jobs:
   checks:
+    # main's ruleset requires a check by this name (scripts/protect-repo.mjs): rename it there too.
     name: Checks (Linux)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
