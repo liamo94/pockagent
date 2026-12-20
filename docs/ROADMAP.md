@@ -44,165 +44,6 @@ to each other. "Concept page" means the change adds or updates a page in
 The core loop (hotkey in, ask, paste the answer back) stays the priority. If a quick-loop feature
 in a later phase turns out to be cheap, pull it forward.
 
-## Liam's list (16 December 2026)
-
-Captured after Phase 12, before Liam has tried the build for himself; more will come from that.
-They get planned into a phase, with their order, along with the rest of his list. The choices
-below are Liam's.
-
-- **The best speech to text.**
-  - **Wispr Flow.** Make sure the dictation app works with pockagent: with "Use your own
-    dictation app" on, Flow's key puts its words in the composer, and Flow's pill showing doesn't
-    hide the window. Try it with Liam's Flow, so ask first.
-- **From 8 to 9** (the review of Liam's UI changes, 17 December 2026). Four blind rounds took the
-  chat, ⌘K and toasts to 8 on every criterion, and Liam merged there, to come back to. What the
-  fourth round said stands between them and 9 (`docs/scorecard/liams-ui-4.json`), then a fifth
-  round:
-  - **Small chat:** a toast, the chip and the composer stack about 140px high in a 580pt window. (The came-from
-    chip's × outside its pill and red hover edge went in #325.)
-  - **Expanded chat:** a wide table hides a column beside wide margins (tables stay in the 30rem
-    column now); pointing at a running chat's row hides its spinner with its time.
-  - **⌘K:** its height changes from page to page, so the footer moves as you type; a command's
-    preview is a line in a wide pane; nothing says what a model row's globe and wrench mean.
-  - **⌘K, after the tidy** (18 December): OpenRouter's model names repeat the maker ("Mistral:
-    Mistral Large 4"); a setting's preview pane is empty; a model's name doesn't bold the letters
-    your search matched, as commands and chats do.
-  - **Dialogs and toasts:** a disabled Save is a heavy grey block, and its ⌘↩ tooltip can't show
-    on it; maths that can't be drawn is red text, where a diagram's error is grey with a red
-    icon; the light pill's edge is 1.1:1 (Liam chose white over black for it).
-
-## Working in a folder (17 December 2026)
-
-From the review of how pockagent works with Claude Code and Codex, against what they and T3 Code
-offer (Liam: "lets tackle these now"). In this order, each its own PR, stacked; questions and
-tools that outlive the reply went first, then what it's doing as it goes, talking to it while it
-works, a mode for each chat, a worktree for each chat, Commit, Push and Open a pull request, and
-reviewing the whole reply's diff, and Claude Code's own / commands (HISTORY.md). What's left is
-below. Concept page for each: harnesses.
-
-- **The mode in ⌘K and on the keyboard** (from the mode chip). The chip by the hammer is the only
-  way to change a chat's mode. Add "Mode: Plan" and the rest to ⌘K, and a key that steps through
-  them as Shift-Tab does in Claude Code's terminal (not Shift-Tab itself, which moves focus).
-- **The rest of a chat's worktree** (from its own worktree). `!` commands, the `@` menu and Link
-  code still read the folder, not the worktree; a new chat can't ask for one before its first
-  message; erasing a chat leaves its worktree. Point them at the worktree, offer it on the new
-  chat's chip, and remove a clean one when its chat is erased (asking when it has changes).
-- **Undo after a commit** (from Commit on the Changed row). Undo puts the files back in the working
-  tree, but a reply already committed keeps its commit, so the undo shows as a new change. Offer a
-  revert commit instead once its files are committed, and say so.
-- **Codex's / commands** (from Claude Code's own / commands). Codex's aren't offered: its
-  app-server has no list of them. Watch for one.
-- **The question card's keys** (from the review). Its options are radio buttons and check boxes
-  for a screen reader, but ↑ and ↓ don't move between them as they do in a radio group: each is
-  its own Tab stop. Move with the arrows, one Tab stop per question.
-- **Full access for Codex's own rules** (from the review). Claude Code still asks in Full access
-  when one of your ask rules or its safety checks says so. Codex gets `approvalPolicy: never`, so
-  its own rules that would ask (`prompt` in its exec policy) can't: check what it does with them
-  and, if it runs them, say so in the mode's line.
-- **Why a needs-harness note was missed** (from the note beside the folder line). The miss that
-  moved the marker beside "name it for @" didn't come back in 36 live runs on Claude Code (Sonnet,
-  no tools, with and without liamo.co's project and AGENTS.md; old and new prompt alike). Try it
-  with web search on, the default (`web-only.md`, WebSearch and WebFetch, more than one turn), and
-  as a later message in a chat, on Liam's plan (ask first). If it still never misses, drop this.
-
-## Performance review (17 December 2026)
-
-Liam asked for a look for anything that would make the app snappier, though nothing felt slow.
-Measured in the built app on a scratch copy of 501 chats; the two rules that restyled the whole
-window are fixed (DECISIONS: A change in one corner restyles only that corner). What's left only
-shows with hundreds of chats, so it waits for a history that big.
-
-- **A sidebar that draws only what's on screen.** Every chat has its row on the page: with 500
-  that's about 13,400 elements. Opening ⌘K or a dialog has to restyle them all (Radix changes
-  `body`'s style, which every element inherits), so ⌘K opens in 86 ms in the expanded window
-  against 53 in the small one. Draw the rows near the screen, as the message list does
-  (`@tanstack/react-virtual`), keeping Pinned, the drag into and out of it, search results and
-  the open chat's row kept in view.
-- **Fewer store subscriptions in each row.** A row reads 14 things from the store (its status,
-  the selection, the filter, the models, your default model, the actions…), and every store
-  update runs them all: with 500 rows, about 7,000 a frame while a reply streams, some 300 ms
-  over Mock's `huge` reply (2% of it). Read the shared ones once in `Sidebar` and hand them down.
-  Drawing only the rows on screen does most of this too.
-- **The window before the clean-up at launch.** Launch waits for interrupted replies and deleted
-  chats to be cleared before it makes the window: about 60 ms with 7,400 messages. Purging what
-  was deleted can wait until the window is made.
-- **A repeatable performance check.** This review's scripts (Mock chats exported, copied to 501
-  chats and imported into a scratch folder, then timed through Chromium's own metrics and
-  profiler) were one-off. Keep them under `scripts/`, beside the screenshot ones, so a change
-  can be measured against the same numbers. Playwright keeps the page "visible" while the window
-  is hidden, so anything about the hidden window needs plain CDP instead.
-
-## Compaction review (18 December 2026)
-
-Liam asked for a review of compaction; its fixes are #348. One gap stays.
-
-- **A reply whose own steps outgrow the model.** Between steps, compaction summarises what's
-  older than your message, and failing that leaves it out. A reply whose own tool results fill
-  the window (a dozen long pages fetched in one go) has nothing older left to give, so its next
-  step is refused. Claude Code clears old tool results inside a task; here a long result from an
-  early step could shrink to its first lines and a note that it was cut, once later steps have
-  read it.
-
-## Missing features (19 December 2026)
-
-Liam asked what pockagent is missing, after a look through this file, FEATURES.md and DECISIONS.md
-for what's built or planned already. Each is its own PR, in an order Liam chooses. Computer use
-(the model clicking around the Mac) was left out: it sits badly with how carefully everything else
-asks first, so it waits for a reason.
-
-- **Make images.** pockagent reads pictures but can't make or edit one, the biggest gap beside
-  ChatGPT's and Gemini's apps. OpenAI's, Gemini's and xAI's image models all go through the AI
-  SDK's `generateImage`: the reply holds the picture with Save, Copy and Edit this, which sends it
-  back with what to change. The usage log prices it by picture, not by token. Concept page: models
-  and providers.
-- **Deep research.** A mode, run as a background task (9.14), that plans the questions, searches
-  and reads many sources at once (the provider's search and `fetch_page`, a few workers on a
-  cheaper model, each in its own context) and writes a report that cites each source, with a
-  notification when it's done. Concept page: agent loop.
-- **Sampling controls and token probabilities.** Nothing sets temperature, top-p or a seed. Add
-  them to the inspector's replay, so Compare shows one request at 0 and at 1. Where the provider
-  returns log probabilities (OpenAI, many OpenRouter models, Ollama), colour each word by how sure
-  the model was and show the words it nearly picked on hover. Reasoning models ignore
-  temperature: say so where it's greyed out. Concept page: how a model works.
-- **A token view.** Every count is an estimate (about four characters a token). Show in the
-  inspector how a message splits into tokens where the tokenizer is public (OpenAI's, open
-  models'), and the provider's own count where only a counting endpoint is (Anthropic, Gemini),
-  so you can see why code, other languages and emoji cost more. Concept page: tokens and cost.
-- **Batch pricing for what can wait.** Anthropic's, OpenAI's and Gemini's batch APIs answer within
-  a day for about half the price. Offer No rush on a background task and a scheduled prompt: sent
-  as a batch, checked now and then, and the notification comes when it's back. A reply with
-  tools needs a request per step, so either each step goes as its own batch or No rush is for
-  replies without tools. Concept page: tokens and cost.
-- **Ask from the Services and Share menus.** "Ask pockagent" in any app's Services menu
-  (right-click on selected text), which needs no Accessibility access, unlike ⌃⌥A; and Share →
-  pockagent from Finder, Safari or Photos, attaching what's shared. Services are declared in the
-  app's Info.plist (`NSServices`) with a small native handler; the Share extension needs release
-  signing, as the App Intents do.
-- **Photos and scans from your iPhone.** Take photo and Scan documents in the attach menu, through
-  Continuity Camera, landing in the composer as a picture or as a PDF that 8.9 reads. Electron's
-  menus can't offer it, so it needs native code.
-- **Search your Mac as a tool.** A `search_files` tool through Spotlight (`mdfind`) that returns
-  names, paths and dates, and reads a file only on your yes, as `fetch_page` asks per site.
-  Read-only Notes and Mail tools follow, off until you turn them on in Settings → Tools, like
-  Calendar and Reminders (9.10). Concept page: tools.
-- **Record a meeting.** The Mac's own sound (ScreenCaptureKit, in the helper) with your mic,
-  transcribed as it goes, then a chat about it; "Who said what" and Name speakers (8.14) label it.
-  It needs the Screen Recording permission, so ask Liam first. Concept page: transcription.
-- **A chat in its own window.** Pop a chat out, so two sit side by side. There's one window today,
-  and the store, the hotkey and clicking away all assume it: decide first which window the hotkey
-  and ⌘K act on.
-- **pockagent as an MCP server.** pockagent uses MCP servers but isn't one. Serve search over your
-  chats, memory and vault, read-only and off until you turn it on (through the command-line tool's
-  socket, 10.8, which already reaches the running app), so Claude Code can ask "what did I decide
-  about X last week?". Concept page: MCP, from the server's side.
-- **Canvas.** A pane beside the chat holding one document or file, which the model changes with
-  small edits (find and replace) rather than writing it all out again each reply, every version
-  kept with a diff between them. Concept page: tools (edit formats).
-- **Tests for saved prompts and personas.** A few example inputs kept with a saved prompt or
-  persona, run on the models you pick, each answer graded by a model against what you said a good
-  one has, so a change to the prompt or a new model can be checked before you rely on it. Concept
-  page: prompts (evals).
-
 ## Ongoing: accessibility
 
 Check these with every phase, not at the end.
@@ -226,6 +67,23 @@ or alongside a phase that changes the same screen.
   and code break out of the reading column; the unlock window looks like another app; Settings'
   hard sentences and unclear names (Clipboard chip, Folders that can run ! commands); the tool
   log's two ways back in the small window.
+
+- **From 8 to 9** (the review of Liam's UI changes, 17 December 2026; Liam's list). Four blind rounds took the
+  chat, ⌘K and toasts to 8 on every criterion, and Liam merged there, to come back to. What the
+  fourth round said stands between them and 9 (`docs/scorecard/liams-ui-4.json`), then a fifth
+  round:
+  - **Small chat:** a toast, the chip and the composer stack about 140px high in a 580pt window. (The came-from
+    chip's × outside its pill and red hover edge went in #325.)
+  - **Expanded chat:** a wide table hides a column beside wide margins (tables stay in the 30rem
+    column now); pointing at a running chat's row hides its spinner with its time.
+  - **⌘K:** its height changes from page to page, so the footer moves as you type; a command's
+    preview is a line in a wide pane; nothing says what a model row's globe and wrench mean.
+  - **⌘K, after the tidy** (18 December): OpenRouter's model names repeat the maker ("Mistral:
+    Mistral Large 4"); a setting's preview pane is empty; a model's name doesn't bold the letters
+    your search matched, as commands and chats do.
+  - **Dialogs and toasts:** a disabled Save is a heavy grey block, and its ⌘↩ tooltip can't show
+    on it; maths that can't be drawn is red text, where a diagram's error is grey with a red
+    icon; the light pill's edge is 1.1:1 (Liam chose white over black for it).
 
 - **Checking it:**
   - A dev-only gallery page that shows each component in each state (streaming, error, empty, long
@@ -555,6 +413,74 @@ Phase 12's 9.
   API. First find where the rest goes, with a real login (the CLI's own requests, checking its
   login, the API's own wait), then start the CLI when the window opens on a harness chat, if
   that's where it is. What a process kept waiting costs (memory, a stale login) is part of it.
+- **Wispr Flow** (Liam's list, 16 December 2026). Make sure the dictation app works with
+  pockagent: with "Use your own dictation app" on, Flow's key puts its words in the composer, and
+  Flow's pill showing doesn't hide the window. Try it with Liam's Flow, so ask first.
+
+## Ongoing: working in a folder
+
+Follow-ups from the review of how pockagent works with Claude Code and Codex (17 December 2026),
+whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
+
+- **The mode in ⌘K and on the keyboard** (from the mode chip). The chip by the hammer is the only
+  way to change a chat's mode. Add "Mode: Plan" and the rest to ⌘K, and a key that steps through
+  them as Shift-Tab does in Claude Code's terminal (not Shift-Tab itself, which moves focus).
+- **The rest of a chat's worktree** (from its own worktree). `!` commands, the `@` menu and Link
+  code still read the folder, not the worktree; a new chat can't ask for one before its first
+  message; erasing a chat leaves its worktree. Point them at the worktree, offer it on the new
+  chat's chip, and remove a clean one when its chat is erased (asking when it has changes).
+- **Undo after a commit** (from Commit on the Changed row). Undo puts the files back in the working
+  tree, but a reply already committed keeps its commit, so the undo shows as a new change. Offer a
+  revert commit instead once its files are committed, and say so.
+- **Codex's / commands** (from Claude Code's own / commands). Codex's aren't offered: its
+  app-server has no list of them. Watch for one.
+- **The question card's keys** (from the review). Its options are radio buttons and check boxes
+  for a screen reader, but ↑ and ↓ don't move between them as they do in a radio group: each is
+  its own Tab stop. Move with the arrows, one Tab stop per question.
+- **Full access for Codex's own rules** (from the review). Claude Code still asks in Full access
+  when one of your ask rules or its safety checks says so. Codex gets `approvalPolicy: never`, so
+  its own rules that would ask (`prompt` in its exec policy) can't: check what it does with them
+  and, if it runs them, say so in the mode's line.
+- **Why a needs-harness note was missed** (from the note beside the folder line). The miss that
+  moved the marker beside "name it for @" didn't come back in 36 live runs on Claude Code (Sonnet,
+  no tools, with and without liamo.co's project and AGENTS.md; old and new prompt alike). Try it
+  with web search on, the default (`web-only.md`, WebSearch and WebFetch, more than one turn), and
+  as a later message in a chat, on Liam's plan (ask first). If it still never misses, drop this.
+
+## Ongoing: performance
+
+From the performance review (17 December 2026), measured in the built app on a scratch copy of 501
+chats; the two rules that restyled the whole window are fixed (DECISIONS: A change in one corner
+restyles only that corner). What's left only shows with hundreds of chats, so it waits for a
+history that big.
+
+- **A sidebar that draws only what's on screen.** Every chat has its row on the page: with 500
+  that's about 13,400 elements. Opening ⌘K or a dialog has to restyle them all (Radix changes
+  `body`'s style, which every element inherits), so ⌘K opens in 86 ms in the expanded window
+  against 53 in the small one. Draw the rows near the screen, as the message list does
+  (`@tanstack/react-virtual`), keeping Pinned, the drag into and out of it, search results and
+  the open chat's row kept in view.
+- **Fewer store subscriptions in each row.** A row reads 14 things from the store (its status,
+  the selection, the filter, the models, your default model, the actions…), and every store
+  update runs them all: with 500 rows, about 7,000 a frame while a reply streams, some 300 ms
+  over Mock's `huge` reply (2% of it). Read the shared ones once in `Sidebar` and hand them down.
+  Drawing only the rows on screen does most of this too.
+- **The window before the clean-up at launch.** Launch waits for interrupted replies and deleted
+  chats to be cleared before it makes the window: about 60 ms with 7,400 messages. Purging what
+  was deleted can wait until the window is made.
+- **A repeatable performance check.** This review's scripts (Mock chats exported, copied to 501
+  chats and imported into a scratch folder, then timed through Chromium's own metrics and
+  profiler) were one-off. Keep them under `scripts/`, beside the screenshot ones, so a change
+  can be measured against the same numbers. Playwright keeps the page "visible" while the window
+  is hidden, so anything about the hidden window needs plain CDP instead.
+
+## Ongoing: code health
+
+Left from the architecture review of 4 December 2026 (HISTORY.md, The architecture review).
+
+- **Tests for the UI's store:** `handleEvent`, `send` for a new chat, `canCompact`. Needs the `@/`
+  alias in `vitest.config.ts`.
+- **Split `store.ts`** (the mirror of main's data, UI state, drafts) if it keeps growing.
 
 ## Ongoing: learning
 
@@ -582,7 +508,7 @@ a review after each group and at the end. Liam's answers:
 - **Crash reports go through no service.** A crash is kept on your Mac, and Report a problem
   opens a GitHub issue with the version and the log filled in, which you read before you send.
   Nothing goes to a third party.
-- **The 8 to 9 list (above) doesn't hold up the release.**
+- **The 8 to 9 lists (Ongoing: UX and UI polish) don't hold up the release.**
 - **Mac only until 1.0.** Windows and Linux get their own phase after it (Phase 14, below).
   Meanwhile CI runs the tests on all three, so `core/` stays portable.
 
@@ -725,3 +651,67 @@ macOS so far". To plan when it starts:
   keys and decrypted chats, so they'd need a sandboxed process, a narrow API and a way to decide
   which to trust. Wait until MCP, skills, saved prompts and the URL scheme show what's still
   missing.
+- **A reply whose own steps outgrow the model** (from the compaction review, #348). Between steps, compaction summarises what's
+  older than your message, and failing that leaves it out. A reply whose own tool results fill
+  the window (a dozen long pages fetched in one go) has nothing older left to give, so its next
+  step is refused. Claude Code clears old tool results inside a task; here a long result from an
+  early step could shrink to its first lines and a note that it was cut, once later steps have
+  read it.
+
+**What pockagent is missing** (Liam asked, 19 December 2026, after a look through this file,
+FEATURES.md and DECISIONS.md). Each is its own PR, in an order Liam chooses. Computer use (the
+model clicking around the Mac) was left out: it sits badly with how carefully everything else asks
+first, so it waits for a reason.
+
+- **Make images.** pockagent reads pictures but can't make or edit one, the biggest gap beside
+  ChatGPT's and Gemini's apps. OpenAI's, Gemini's and xAI's image models all go through the AI
+  SDK's `generateImage`: the reply holds the picture with Save, Copy and Edit this, which sends it
+  back with what to change. The usage log prices it by picture, not by token. Concept page: models
+  and providers.
+- **Deep research.** A mode, run as a background task (9.14), that plans the questions, searches
+  and reads many sources at once (the provider's search and `fetch_page`, a few workers on a
+  cheaper model, each in its own context) and writes a report that cites each source, with a
+  notification when it's done. Concept page: agent loop.
+- **Sampling controls and token probabilities.** Nothing sets temperature, top-p or a seed. Add
+  them to the inspector's replay, so Compare shows one request at 0 and at 1. Where the provider
+  returns log probabilities (OpenAI, many OpenRouter models, Ollama), colour each word by how sure
+  the model was and show the words it nearly picked on hover. Reasoning models ignore
+  temperature: say so where it's greyed out. Concept page: how a model works.
+- **A token view.** Every count is an estimate (about four characters a token). Show in the
+  inspector how a message splits into tokens where the tokenizer is public (OpenAI's, open
+  models'), and the provider's own count where only a counting endpoint is (Anthropic, Gemini),
+  so you can see why code, other languages and emoji cost more. Concept page: tokens and cost.
+- **Batch pricing for what can wait.** Anthropic's, OpenAI's and Gemini's batch APIs answer within
+  a day for about half the price. Offer No rush on a background task and a scheduled prompt: sent
+  as a batch, checked now and then, and the notification comes when it's back. A reply with
+  tools needs a request per step, so either each step goes as its own batch or No rush is for
+  replies without tools. Concept page: tokens and cost.
+- **Ask from the Services and Share menus.** "Ask pockagent" in any app's Services menu
+  (right-click on selected text), which needs no Accessibility access, unlike ⌃⌥A; and Share →
+  pockagent from Finder, Safari or Photos, attaching what's shared. Services are declared in the
+  app's Info.plist (`NSServices`) with a small native handler; the Share extension needs release
+  signing, as the App Intents do.
+- **Photos and scans from your iPhone.** Take photo and Scan documents in the attach menu, through
+  Continuity Camera, landing in the composer as a picture or as a PDF that 8.9 reads. Electron's
+  menus can't offer it, so it needs native code.
+- **Search your Mac as a tool.** A `search_files` tool through Spotlight (`mdfind`) that returns
+  names, paths and dates, and reads a file only on your yes, as `fetch_page` asks per site.
+  Read-only Notes and Mail tools follow, off until you turn them on in Settings → Tools, like
+  Calendar and Reminders (9.10). Concept page: tools.
+- **Record a meeting.** The Mac's own sound (ScreenCaptureKit, in the helper) with your mic,
+  transcribed as it goes, then a chat about it; "Who said what" and Name speakers (8.14) label it.
+  It needs the Screen Recording permission, so ask Liam first. Concept page: transcription.
+- **A chat in its own window.** Pop a chat out, so two sit side by side. There's one window today,
+  and the store, the hotkey and clicking away all assume it: decide first which window the hotkey
+  and ⌘K act on.
+- **pockagent as an MCP server.** pockagent uses MCP servers but isn't one. Serve search over your
+  chats, memory and vault, read-only and off until you turn it on (through the command-line tool's
+  socket, 10.8, which already reaches the running app), so Claude Code can ask "what did I decide
+  about X last week?". Concept page: MCP, from the server's side.
+- **Canvas.** A pane beside the chat holding one document or file, which the model changes with
+  small edits (find and replace) rather than writing it all out again each reply, every version
+  kept with a diff between them. Concept page: tools (edit formats).
+- **Tests for saved prompts and personas.** A few example inputs kept with a saved prompt or
+  persona, run on the models you pick, each answer graded by a model against what you said a good
+  one has, so a change to the prompt or a new model can be checked before you rely on it. Concept
+  page: prompts (evals).

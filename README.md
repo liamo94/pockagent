@@ -1,6 +1,6 @@
 # pockagent
 
-A menu bar chat app for macOS, modeled on [Mangle](../Pastedit). Press a hotkey, ask Claude or GPT something
+A menu bar chat app for macOS, modeled on [Mangle](https://apps.apple.com/gb/app/mangle/id6760836195). Press a hotkey, ask Claude or GPT something
 with your own API key, paste the answer back where you were.
 
 ## Running it
