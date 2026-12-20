@@ -1,18 +1,48 @@
 # Decisions
 
 What we decided pockagent is, and why. Settled while planning v1 (November 2026). When a decision changes,
-update it here rather than adding a new entry below.
+update it here rather than adding a new entry below. "Liam" is Liam O'Donnell, who made pockagent and
+decides what goes in it; "(Liam)" after a decision means it was his call.
 
 ## What it is
 
-A menu bar chat app for macOS, modeled on Mangle. You bring your own API key, open it with a hotkey, ask
-something, and paste the answer back where you were.
+A menu bar chat app for macOS, modeled on [Mangle](https://apps.apple.com/gb/app/mangle/id6760836195), a menu bar app for the Mac. You bring your
+own API key or a plan you already pay for, open it with a hotkey, ask something, and paste the answer
+back where you were.
 
 - **Who it's for:** Liam first, then a public release (Phase 13). Release builds are signed and
   notarized (13.1); auto-update comes with 13.4.
+- **Free and open source** (Liam). No paid tier: you pay your provider, or use a plan you already
+  have. The licence is MIT (13.5).
 - **Platforms:** macOS 15 Sequoia or later, on Apple silicon (13.1). Windows and Linux come after
   1.0 (Phase 14), so OS-specific code lives in `src/main/platform/`.
 - **Name:** pockagent.
+
+### What it's for, and what it isn't
+
+- **Small tasks, fast.** Open it from anywhere, ask about what you're looking at (selected text, a
+  screenshot, a file, the app you came from), and paste the answer back. Bigger tasks work too,
+  but the hotkey loop comes first: anything that makes opening, asking or pasting back slower
+  needs a good reason.
+- **Not a coding agent of its own.** It doesn't compete with Claude Code, Codex or Cursor on long
+  or many-file work, and has no file-editing tools of its own. When a chat turns into that work,
+  Claude Code or Codex does it in the chat's folder (9.12, 9.13), with pockagent showing what
+  changed and offering Undo, or Continue on… hands the chat to one of them (8.8).
+- **Not a full ChatGPT or Claude.ai replacement.** It keeps enough history and organising (pins,
+  tags, search, the vault) to find a chat again, not a filing system.
+- **What sets it apart** from Raycast AI, the ChatGPT and Claude desktop apps, BoltAI and Apple's
+  Writing Tools:
+  - Paste back is the product, not an extra.
+  - Any model you already pay for: API keys, your Claude plan through Claude Code, your ChatGPT
+    plan through Codex, local models (Ollama, LM Studio) and Apple Intelligence on your Mac. Cheap
+    models for quick questions, better ones when it matters.
+  - You can see what it does: the exact request, what it cost, and what the cache saved.
+  - A way into the bigger tools: start a question here, then let a coding agent take it on.
+  - Free and open source, where most of the others are paid or tied to one provider.
+- **Checking a feature against this:** does it make the quick loop faster or smarter, or pass
+  bigger work to something better at it? If neither, it should be cheap and stay out of the way,
+  or wait. One pitch to test it with: a fast, open, keyboard-first way into every model and coding
+  agent you already pay for, which shows you what it's doing.
 
 ## Providers and models
 
@@ -3387,7 +3417,7 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     shows it; nothing heavy runs as it opens. A warm launch takes about 600 ms to a composer
     (Electron itself about 190 ms). The UI's bundle isn't minified (4.3 MB), which costs a little
     parsing once, at launch, while the window is still hidden. What's still worth doing is on
-    ROADMAP (Performance review).
+    ROADMAP (Ongoing: performance).
 - **Code blocks can wrap long lines** instead of scrolling sideways. A Wrap button shows in a code
   block's header once one of its lines is too long for it (checked again as the window resizes or
   the block streams in). Off to start with: wrapped code makes indentation and long shell commands
@@ -5401,8 +5431,7 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
 
 ## Not yet
 
-- Tools and agents (Claude Code with tools on, and Codex).
-- Windows and Linux.
+- Windows and Linux (Phase 14, after 1.0).
 - Auto-update (13.4).
-- Accounts and sync.
-- Alternate reply branches.
+- Accounts and sync across Macs (ROADMAP, Later).
+- Alternate reply branches: Regenerate replaces a reply rather than keeping both.

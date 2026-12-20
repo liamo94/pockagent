@@ -1,18 +1,24 @@
 # Features
 
-Everything pockagent is missing, grouped by area, so ideas don't get lost. This file says what
-each feature is and why it matters. [ROADMAP.md](ROADMAP.md) is the plan: the order we build them
-in, split into small tasks. [DECISIONS.md](DECISIONS.md) describes what has shipped.
+What pockagent does and what it's still missing, grouped by area, so ideas don't get lost. This
+file says what each feature is and why it matters. [ROADMAP.md](ROADMAP.md) is the plan: the order
+we build the missing ones in, split into small tasks. [DECISIONS.md](DECISIONS.md) is the full
+record of what has shipped and how it works.
 
 Each item has a tag:
 
+- **shipped:** built, with the task or PR it came in where there is one, and described in
+  DECISIONS.md. Some of the earliest features (before Phase 8) aren't listed here; DECISIONS.md
+  has them all.
 - **Phase N:** planned in that phase of the roadmap, where the tasks live.
-- **Ongoing:** in one of the roadmap's ongoing sections (accessibility, or UX and UI polish).
-- **New:** not planned yet.
+- **Ongoing:** in one of the roadmap's ongoing sections (accessibility, UX and UI polish,
+  providers and models, working in a folder, performance, code health, learning).
+- **Later:** in the roadmap's Later list, wanted but not planned into a phase.
+- **New:** not on the roadmap yet.
 
-When an item ships, delete it here and describe it in DECISIONS.md. Add new ideas here as New,
-then give them a task in ROADMAP.md and change the tag. Where an item rests on an AI idea, the
-_Idea_ line says what it is.
+When an item ships, tag it shipped with its task, describe it in DECISIONS.md, and say in the item
+what's still left, if anything. Add new ideas here as New, then give them a task in ROADMAP.md and
+change the tag. Where an item rests on an AI idea, the _Idea_ line says what it is.
 
 ## Context and cost
 
@@ -31,13 +37,13 @@ _Idea_ line says what it is.
 - **A project's notes in the pin strip** (Ongoing), beside the chat's own pins.
 - **Compacting between a reply's steps** (shipped, compaction review). A reply whose tools' results
   fill the model partway through summarises the chat's older messages before its next step.
-- **A reply whose own steps outgrow the model** (ROADMAP, Compaction review): trim its earlier tool
+- **A reply whose own steps outgrow the model** (Later): trim its earlier tool
   results once later steps have read them, as Claude Code does within a task.
 - **Remember a project you deleted** (Ongoing, from Review 3 of Phase 8). A folder Claude Code or
   Codex works in becomes a project again the next time you link it, even after you deleted it.
   _Idea: a project changes the system prompt of every chat inside its folder, so one you didn't
   want quietly changes what those chats send._
-- **Batch pricing for what can wait** (ROADMAP, Missing features). No rush on a background task or a scheduled prompt
+- **Batch pricing for what can wait** (Later). No rush on a background task or a scheduled prompt
   sends it as a batch, about half the price, back within a day.
   _Idea: a provider sells its quiet hours cheaply. The same model costs less when the answer can
   wait, because the request runs whenever the servers have room._
@@ -85,7 +91,7 @@ _Idea_ line says what it is.
   with "Run a shortcut": a structured reply is data, so a button can hand it to an app.
   _Idea: structured output is how a model's reply becomes something a program can use, the step
   between chatting and an agent doing things._
-- **Make images** (ROADMAP, Missing features). Ask for a picture, or for one changed, and the reply holds it, with
+- **Make images** (Later). Ask for a picture, or for one changed, and the reply holds it, with
   Save, Copy and Edit this.
   _Idea: an image model isn't a chat model that draws. Some build the picture by taking noise away
   step by step (diffusion), others write it as tokens, as a chat model writes words; either way,
@@ -154,7 +160,7 @@ code (closing fences, ↩ and Tab inside a code block).
   _Idea: streaming speech recognition. The recogniser guesses words from the sound so far and
   revises them as more arrives, so early words can change; a model that only sees the finished
   recording gets one go at it, with all the context._
-- **Ask from the Services and Share menus** (ROADMAP, Missing features). "Ask pockagent" on selected text in any
+- **Ask from the Services and Share menus** (Later). "Ask pockagent" on selected text in any
   app's Services menu, without Accessibility access, and Share → pockagent from Finder, Safari or
   Photos.
 
@@ -231,9 +237,9 @@ code (closing fences, ↩ and Tab inside a code block).
 - **Pages behind a sign-in** (Ongoing, from 9.20). The window is signed out every time, so a page
   you can read signed in comes back as its sign-in page. A kept session you sign in to on purpose,
   per site, would reach them, with the trade-off that those sites then know it's you.
-- **Photos and scans from your iPhone** (ROADMAP, Missing features). Take photo and Scan documents in the attach
+- **Photos and scans from your iPhone** (Later). Take photo and Scan documents in the attach
   menu, through Continuity Camera.
-- **Record a meeting** (ROADMAP, Missing features). The Mac's sound with your mic, transcribed as it goes and labelled
+- **Record a meeting** (Later). The Mac's sound with your mic, transcribed as it goes and labelled
   by speaker, then a chat about it.
 
 ## Chats
@@ -265,7 +271,7 @@ code (closing fences, ↩ and Tab inside a code block).
 - **A folder for a new chat** (shipped, Liam's list). A "Folder" chip in a new chat's header links
   one, and the model is told its name, where it is and its files near the top, so it knows what
   the chat is about.
-- **From 8 to 9** (Liam's list). The chat, ⌘K and toasts are at 8 on every criterion after four
+- **From 8 to 9** (Ongoing, Liam's list). The chat, ⌘K and toasts are at 8 on every criterion after four
   blind rounds; what the fourth said stands between them and 9 is on ROADMAP.
 - **Web search's globe only when it's off** (shipped, Liam's list). The composer shows a
   struck-through globe in a chat where you turned search off (⌘K), and clicking it turns it back
@@ -347,7 +353,7 @@ code (closing fences, ↩ and Tab inside a code block).
   all chats, in Settings → Data, behind a confirmation.
 - **Back and forward** (shipped, 11.9). ⌘[ and ⌘] through the chats you've opened, like a
   browser, for hopping to a linked chat and back.
-- **A chat in its own window** (ROADMAP, Missing features). Pop a chat out, so two sit side by side.
+- **A chat in its own window** (Later). Pop a chat out, so two sit side by side.
 
 ## Command palette (⌘K)
 
@@ -604,23 +610,23 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Plugins for pockagent itself** (Later). Plugins that add commands, renderers or panels to the
   app, beyond Claude Code's plugins (Phase 9). They'd run inside an app holding your keys and
   chats, so they wait until MCP and skills show what's missing.
-- **Deep research** (ROADMAP, Missing features). A background task that plans the questions, reads many sources at
+- **Deep research** (Later). A background task that plans the questions, reads many sources at
   once and writes a report citing each, with a notification when it's done.
   _Idea: orchestrator and workers. One model plans and splits the question, cheaper ones each
   search and read a part in a context of their own, and the first writes the report from their
   notes, so no single context has to hold every page._
-- **Search your Mac** (ROADMAP, Missing features). A tool that finds files through Spotlight and reads one only on
+- **Search your Mac** (Later). A tool that finds files through Spotlight and reads one only on
   your yes, then read-only Notes and Mail.
-- **pockagent as an MCP server** (ROADMAP, Missing features). Your chats, memory and vault searchable from Claude Code
+- **pockagent as an MCP server** (Later). Your chats, memory and vault searchable from Claude Code
   or any other MCP client, read-only and off until you turn it on.
   _Idea: MCP has two sides. pockagent is a client already; as a server it offers tools of its own,
   which any client lists and calls the same way._
-- **Canvas** (ROADMAP, Missing features). A pane holding one document or file, which the model changes with small
+- **Canvas** (Later). A pane holding one document or file, which the model changes with small
   edits rather than writing it all out again, every version kept.
   _Idea: edit formats. Asking for the whole file again costs every token of it and invites changes
   you didn't ask for; a find-and-replace edit costs only what changes, but the model has to quote
   the old text exactly._
-- **Tests for saved prompts and personas** (ROADMAP, Missing features). Example inputs kept with a prompt or persona,
+- **Tests for saved prompts and personas** (Later). Example inputs kept with a prompt or persona,
   run on the models you pick and graded by a model, so a change can be checked.
   _Idea: evals. A prompt change that helps one case can hurt another, so you check it against a
   fixed set. A model can grade the answers against a description of a good one ("LLM as judge"):
@@ -667,9 +673,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Faster first words** (Phase 12): warm up connections when the window opens.
 - **Typing and streaming that don't slow with the chat list** (shipped, performance review): a
   keystroke or a streamed word restyles only what it changes, not the whole window.
-- **A sidebar that draws only what's on screen** (ROADMAP, Performance review). With hundreds of
+- **A sidebar that draws only what's on screen** (Ongoing: performance). With hundreds of
   chats it holds thousands of elements, which opening ⌘K or a menu restyles.
-- **A repeatable performance check** (ROADMAP, Performance review): the same chats, the same
+- **A repeatable performance check** (Ongoing: performance): the same chats, the same
   steps and the same numbers, so a change can be measured against the last one.
 
 ## Polish
@@ -780,13 +786,13 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Copy diagnostics** (shipped without the log). A debug log and a button that copies versions,
   settings (without keys) and recent errors, for bug reports. The button copies versions,
   providers and settings today; the log and recent errors are still to do.
-- **Sampling controls and token probabilities** (ROADMAP, Missing features). Temperature, top-p and a seed in the
+- **Sampling controls and token probabilities** (Later). Temperature, top-p and a seed in the
   inspector's replay, and each word coloured by how sure the model was, with the words it nearly
   picked.
   _Idea: a model doesn't pick a word, it scores every token, and sampling picks one. Temperature
   sharpens or flattens the scores, top-p cuts off the unlikely tail and a seed makes the draw
   repeatable. Log probabilities are those scores, so they show where the model was unsure._
-- **A token view** (ROADMAP, Missing features). How a message splits into tokens, and why code, other languages and
+- **A token view** (Later). How a message splits into tokens, and why code, other languages and
   emoji cost more.
   _Idea: models read tokens, not letters: pieces of words from a vocabulary learned mostly on
   English, so English prose takes fewer tokens than code, other languages or emoji, and each

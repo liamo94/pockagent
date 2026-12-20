@@ -78,7 +78,7 @@ chat (summary and all) rather than the session that was too long.
 
 A reply whose own tool results fill the window has nothing older left to summarise or leave out,
 so its next step is refused. Claude Code clears old tool results within a task; that's on
-ROADMAP (Compaction review).
+ROADMAP (Later).
 
 ## Trade-offs
 
