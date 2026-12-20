@@ -621,7 +621,8 @@ a review after each group and at the end. Liam's answers:
 - **13.7 Community files.** `CONTRIBUTING.md` (setup, the checks to run, the rules in CLAUDE.md:
   core/main/UI, which docs to update), issue and pull request templates, a code of conduct,
   `SECURITY.md` (how to report a vulnerability), and a privacy note saying what leaves your Mac
-  and where it goes.
+  and where it goes. Turn on GitHub's private vulnerability reporting, so SECURITY.md can point at
+  it instead of an email address.
 - **13.8 Provider terms, again** (checked 18 December 2026, [PROVIDER-TERMS.md](PROVIDER-TERMS.md);
   they change, so read the pages again first):
   - **Claude Code:** draft the question for Anthropic (sales, as its compliance page says), which
@@ -643,7 +644,23 @@ a review after each group and at the end. Liam's answers:
   Liam whether a feedback email goes beside it.
 - **13.10 A website and a download page.** Where it lives (liamo.co, its own domain, GitHub
   Pages) is Liam's call, so ask first. The download button points at the latest release.
-- **End-of-phase review.** Liam makes the repo public and tags v0.9.0.
+- **13.16 Before and after going public** (Liam, 20 December 2026). Making the repo public
+  publishes its whole history and every pull request, not just main.
+  - [x] Check the history, docs/, pull requests, issues and Actions logs for anything private: none
+    but the commit author emails (below).
+  - [x] Delete the 378 branches already in main, and have GitHub delete a branch when its pull
+    request merges.
+  - [x] `pnpm repo:protect` (`scripts/protect-repo.mjs`): main can't be force-pushed or deleted;
+    changes reach it by pull request with Checks (Linux) green, which Liam can bypass; only Liam
+    can make a `v*` tag; outside pull requests wait for his approval before Actions runs them;
+    secret scanning with push protection. GitHub allows these only on a public repo, so it runs
+    right after the switch and is untried until then.
+  - [ ] The commit author emails (`lleeum@gmail.com` on 724 commits, `liam094@hotmail.com` on 385
+    merges made on GitHub) go public with the history. Liam decides: leave them; hide them from
+    now on (GitHub's "Keep my email addresses private", and the noreply address in git); or
+    rewrite the history into a new repo, which loses the pull requests and issues.
+- **End-of-phase review.** Liam makes the repo public, runs `pnpm repo:protect` and checks what it
+  prints, and tags v0.9.0.
 
 ## Phase 14: Windows and Linux (after 1.0)
 

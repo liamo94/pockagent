@@ -759,6 +759,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   version, and CHANGELOG.md says what's new in each one.
 - **Releases from GitHub** (shipped, 13.3). Each version is a GitHub release with a signed,
   notarized dmg and the notes for it.
+- **A repo that's safe to make public** (13.16). The history was checked for anything private,
+  merged branches are gone, and `pnpm repo:protect` locks main and the release tags once it's
+  public.
 - **Quit on SIGTERM** (13.12, from 13.1). `kill` leaves pockagent running after it tidies up,
   though the Quit menu and Restart to update exit normally.
 
