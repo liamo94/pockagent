@@ -603,6 +603,11 @@ a review after each group and at the end. Liam's answers:
   Squirrel.Mac needs). It checks at launch and once a day, downloads quietly, and offers Restart
   to update in the menu bar menu and Settings. It never restarts while a reply, a background task
   or a recording is running. Betas go to people who turn on Get betas.
+  How much an update downloads (from 13.14): electron-updater fetches only the blocks of the zip
+  that changed, against a copy of the last zip it keeps, so the first update after installing
+  from the dmg downloads the whole zip (about 125 MB) and later ones only what changed. A release
+  that changes only our code changes all of app.asar's compressed bytes, about 5 MB; one with a
+  new Electron, most of the zip.
 - **13.12 Quit on SIGTERM** (from 13.1). `kill` (SIGTERM) leaves pockagent running: `before-quit`
   holds the quit while MCP servers, replies and LM Studio's model stop, then calls `app.quit()`
   again, and `before-quit` runs but `will-quit` never does. `app.quit()` from code (the Quit menu,
@@ -614,7 +619,9 @@ a review after each group and at the end. Liam's answers:
 
 - **13.5 Licences.** `LICENSE` (MIT, Liam, 18 December 2026). Check every bundled library, font
   and icon allows it, and ship the notices they ask for (Lobe Icons', for the provider logos, among
-  them) in Settings → About → Licences.
+  them) in Settings → About → Licences. Vite bundles the renderer's libraries and, since 13.14,
+  main's, so their LICENSE files aren't in the app: the notices come from the bundle (a plugin
+  that collects them, or a script over the packages it includes).
 - **13.6 A README for people installing it.** What it is, screenshots (from
   `scripts/screenshots`), how to install, the main shortcuts, providers and keys, 18 or over
   (Gemini, OpenRouter), keys and plans are your own under each provider's terms, and how to build

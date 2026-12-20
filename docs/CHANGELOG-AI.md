@@ -4,6 +4,15 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-20: the AI SDK requires undici when it downloads a picture
+
+When a model can't fetch a picture's URL itself, the AI SDK (`@ai-sdk/provider-utils` 5.0.73)
+downloads it first, through undici with a DNS lookup that refuses private addresses, so a URL in a
+message can't reach your local network. It loads undici with `createRequire(…)("undici")` at run
+time, not an import, so a bundler can't see it. Since main's libraries are bundled (13.14), undici
+stays a package in the app for this, and `src/main/self-check.ts` downloads a picture from a name
+that never resolves to check the require works in the built app.
+
 ## 2026-12-18: OpenAI's voice on the Realtime API
 
 Reading aloud with OpenAI moved from `gpt-4o-mini-tts` on `/v1/audio/speech` to

@@ -7,8 +7,6 @@ files:
   - out/**
   - '!out/helper/**'
   - package.json
-  # The Agent SDK ships its own copy of Claude Code (~300 MB). We run the one you've installed instead.
-  - '!**/node_modules/@anthropic-ai/claude-agent-sdk-*/**'
   # better-sqlite3 ships its C sources and prebuilt binaries for eight platforms (13.11). A packaged
   # app has no build/ folder, so it loads prebuilds/darwin-arm64.node: keep that, drop the rest.
   - '!**/node_modules/better-sqlite3-multiple-ciphers/{deps,src}/**'
@@ -16,6 +14,17 @@ files:
   - '!**/node_modules/better-sqlite3-multiple-ciphers/binding.gyp'
   # Libraries' source maps and TypeScript sources and types: nothing loads them at run time (13.11).
   - '!**/node_modules/**/*.{map,ts,mts,cts}'
+  # Their docs, tests, examples and C headers too, but not their licences (13.14).
+  - '!**/node_modules/**/{docs,test,tests,__tests__,example,examples}/**'
+  - '!**/node_modules/**/*.{md,mdx,markdown,h,cc,c,gyp,gypi}'
+  - '**/node_modules/**/LICENSE*'
+  # better-sqlite3 needs it only to compile, and the app loads its prebuilt binary.
+  - '!**/node_modules/node-addon-api/**'
+  # The Agent SDK's build for browsers and its bridge: main imports neither.
+  - '!**/node_modules/@anthropic-ai/claude-agent-sdk/{browser-sdk.js,bridge.mjs}'
+  # The Agent SDK ships its own copy of Claude Code (~300 MB). We run the one you've installed
+  # instead. After the LICENSE line above, which would bring its folder back with only a licence.
+  - '!**/node_modules/@anthropic-ai/claude-agent-sdk-*/**'
 extraResources:
   - from: resources/tray
     to: tray

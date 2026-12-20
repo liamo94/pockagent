@@ -5297,6 +5297,22 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     TypeScript files. The dmg went from 195 MB to 135 MB, the installed app from 530 MB to
     308 MB, and `app.asar` from 237 MB to 47 MB; Electron's own framework is 252 MB of what's
     left.
+  - **Main's libraries are bundled too** (13.14). Vite bundles what main, the command-line tool
+    and the workers import into out/main, minified with function names kept (so stack traces in
+    the log still read), and the renderer minified, which electron-vite doesn't do by default.
+    Only four packages stay folders of their own in app.asar, each listed in
+    `src/main/packaging.test.ts` with why: better-sqlite3 (a native binary), QuickJS's
+    release-sync build (it loads its .wasm from beside itself; we depend on that one build, not
+    `quickjs-emscripten`, which brings all four), the Agent SDK (it finds Claude Code relative to
+    its own folder) and undici (the AI SDK requires it by name to download a picture). The trap
+    with bundling is a library that loads a package or a file by name at run time, which works in
+    tests and breaks only in the built app, so `pnpm check:package` (and `pnpm release`) runs
+    `out/main/self-check.js` inside the built app as its own Node: it reads a PDF, a web page and a
+    Word file, runs JavaScript, copies an encrypted database, has each provider send a request and
+    downloads a picture, all offline, and it fails on any package the bundled code loads that the
+    app doesn't carry. `files` also leaves out libraries' docs, tests and headers. `app.asar` went
+    from 49 MB to 17 MB, the installed app from 309 MB to 278 MB and the dmg from 102 MB to 97 MB; an update
+    that changes only our code downloads about 5 MB where it was about 13 MB (13.4).
   - **The dmg is LZMA-compressed** (13.13): 102 MB where electron-builder's zlib made 135 MB, for
     the same app. macOS has opened LZMA dmgs (ULMO) since 10.15. It takes about 3 s longer to open
     and copy to Applications (4.2 s where zlib took 0.9 s), which a download 32 MB smaller pays

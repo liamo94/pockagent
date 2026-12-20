@@ -98,6 +98,9 @@ const dmg = readdirSync('dist')
   .at(-1)
 if (!existsSync(app) || !dmg) fail('electron-builder finished without an app and a dmg in dist/.')
 
+// The bundled code runs from inside the signed app, offline (13.14), before the dmg goes to Apple.
+run('node', ['scripts/check-package.mjs', app])
+
 // LZMA where electron-builder used zlib: 102 MB where it was 135 MB (13.13). Converting drops the
 // signature electron-builder gave the dmg, so it's signed again.
 run('node', ['scripts/compress-dmg.mjs', dmg, identity])
