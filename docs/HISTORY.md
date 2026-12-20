@@ -1153,4 +1153,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   that Gatekeeper accepts ("Notarized Developer ID"); the hardened runtime with only the
   entitlements we use; the Swift helper signed under its own name, built for macOS 15 with Apple
   Intelligence and on-device transcription behind macOS 26; macOS 15 and Apple silicon only; a
-  styled installer window. Found a 192 MB dmg, so 13.11 makes it smaller. #PR
+  styled installer window. Found a 192 MB dmg, so 13.11 makes it smaller. #385
