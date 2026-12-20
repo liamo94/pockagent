@@ -1307,3 +1307,7 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **13.6 A README for people installing it**: what pockagent is, install, what it does, shortcuts,
   providers and their terms, building it; two screenshots of real chats (Haiku 5.5, a scratch
   data folder) in light and dark, from `scripts/screenshots/readme.mjs` and `frame.py`. #398
+- **13.5a Our licence**: `LICENSE` (MIT, the code only) and `TRADEMARKS.md` (the name pockagent and
+  its icon and mascot can't be used without Liam's permission; a fork needs its own), with a
+  Licence section in the README. The rest of 13.5, other people's licences in Settings → About,
+  is 13.5b. #PR
