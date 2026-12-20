@@ -16,6 +16,9 @@ pnpm changelog release 0.9.1   # CHANGELOG.md's Unreleased notes become 0.9.1, a
 pnpm icons        # redraws the menu bar and app icons (needs Python + Pillow)
 ```
 
+Releases come from a `v*` tag, which builds, signs and notarizes the app on GitHub Actions and
+drafts a release: see [docs/RELEASING.md](docs/RELEASING.md).
+
 `pnpm dev` and `pnpm build` also build pockagent's Swift helper (`native/helper`, for Apple
 Intelligence), which needs the Xcode command line tools: `xcode-select --install`.
 

@@ -13,7 +13,8 @@
 //   - or that key itself, APPLE_API_KEY (the .p8's path), APPLE_API_KEY_ID and APPLE_API_ISSUER,
 //     as CI does (13.3).
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import console from 'node:console'
 import process from 'node:process'
@@ -91,12 +92,12 @@ run(
 )
 
 const app = join('dist', 'mac-arm64', 'pockagent.app')
-const dmg = readdirSync('dist')
-  .filter((name) => name.endsWith('.dmg'))
-  .map((name) => join('dist', name))
-  .sort()
-  .at(-1)
-if (!existsSync(app) || !dmg) fail('electron-builder finished without an app and a dmg in dist/.')
+// This version's, as dist/ can hold older builds.
+const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
+const dmg = join('dist', `pockagent-${version}-arm64.dmg`)
+// The zip auto-update downloads (13.4), made around the app after it was notarized and stapled.
+const zip = join('dist', `pockagent-${version}-arm64-mac.zip`)
+if (![app, dmg, zip].every(existsSync)) fail(`electron-builder finished without ${app}, ${dmg} and ${zip}.`)
 
 // The bundled code runs from inside the signed app, offline (13.14), before the dmg goes to Apple.
 run('node', ['scripts/check-package.mjs', app])
@@ -121,9 +122,19 @@ const helper = spawnSync('codesign', ['-dv', join(app, 'Contents', 'Resources', 
 }).stderr
 if (!helper.includes('Identifier=co.liamo.pockagent.helper') || !helper.includes('(runtime)'))
   fail(`The helper isn't signed as co.liamo.pockagent.helper with the hardened runtime:\n${helper}`)
+// The app in the zip, as auto-update unpacks it: still signed, and stapled.
+const unzipped = mkdtempSync(join(tmpdir(), 'pockagent-zip-'))
+try {
+  run('ditto', ['-x', '-k', zip, unzipped])
+  const zipped = join(unzipped, 'pockagent.app')
+  run('codesign', ['--verify', '--deep', '--strict', '--verbose=2', zipped])
+  if (notarize) run('xcrun', ['stapler', 'validate', zipped])
+} finally {
+  rmSync(unzipped, { recursive: true, force: true })
+}
 if (notarize) {
   run('xcrun', ['stapler', 'validate', app])
   run('xcrun', ['stapler', 'validate', dmg])
   run('spctl', ['--assess', '--type', 'execute', '--verbose=2', app])
 }
-console.log(`\n✓ ${notarize ? 'Signed and notarized' : 'Signed (not notarized)'}: ${dmg}`)
+console.log(`\n✓ ${notarize ? 'Signed and notarized' : 'Signed (not notarized)'}: ${dmg} and ${zip}`)

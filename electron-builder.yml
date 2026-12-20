@@ -46,8 +46,12 @@ mac:
   # Don't sign local builds (it would pick up any Developer ID in your Keychain and prompt for it).
   # `pnpm release` (scripts/release.mjs) signs with your Developer ID and notarizes (13.1).
   identity: null
+  # The dmg to install from, and the zip auto-update (13.4) downloads: Squirrel.Mac only takes a
+  # zip. CI puts both on the GitHub release (13.3).
   target:
     - target: dmg
+      arch: arm64
+    - target: zip
       arch: arm64
   # Apple silicon on macOS 15 and later (13.1): the Swift helper is built for the same.
   minimumSystemVersion: '15.0'
