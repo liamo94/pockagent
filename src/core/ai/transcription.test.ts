@@ -23,7 +23,7 @@ const model = (text?: string, duration?: number): TranscriptionModelV4 => ({
 
 const setup = (options: { connected?: boolean; text?: string; duration?: number; recorder?: RequestRecorder } = {}) => {
   const logged: UsageEntry[] = []
-  const shrink = vi.fn(async () => new Uint8Array(1000))
+  const shrink = vi.fn<(data: Uint8Array, name: string) => Promise<Uint8Array>>(async () => new Uint8Array(1000))
   const measure = vi.fn(async (): Promise<number | null> => 42)
   const transcriber = new Transcriber({
     model: async () =>
@@ -134,7 +134,9 @@ describe('Transcriber', () => {
     const { transcriber, shrink } = setup()
     const big = new Uint8Array(MAX_TRANSCRIBE_BYTES + 1)
     const done = await transcriber.transcribe({ name: 'talk.wav', data: big, seconds: 3600, chatId: 'c' })
-    expect(shrink).toHaveBeenCalledWith(big, 'talk.wav')
+    // By reference: toHaveBeenCalledWith compares 25 MB byte by byte, over 5 s on a CI Mac.
+    expect(shrink.mock.calls[0]?.[0]).toBe(big)
+    expect(shrink.mock.calls[0]?.[1]).toBe('talk.wav')
     expect(done).toMatchObject({ name: 'talk.m4a', mediaType: 'audio/mp4', text: 'heard 1000 bytes' })
   })
 
