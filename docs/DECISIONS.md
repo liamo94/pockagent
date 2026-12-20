@@ -5297,6 +5297,13 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     TypeScript files. The dmg went from 195 MB to 135 MB, the installed app from 530 MB to
     308 MB, and `app.asar` from 237 MB to 47 MB; Electron's own framework is 252 MB of what's
     left.
+  - **The dmg is LZMA-compressed** (13.13): 102 MB where electron-builder's zlib made 135 MB, for
+    the same app. macOS has opened LZMA dmgs (ULMO) since 10.15. It takes about 3 s longer to open
+    and copy to Applications (4.2 s where zlib took 0.9 s), which a download 32 MB smaller pays
+    back on most connections. electron-builder's settings won't take ULMO, so `pnpm release`
+    converts the dmg with `scripts/compress-dmg.mjs` and signs it again before notarizing it. The
+    others save less: lzfse (ULFO) 2 MB, bzip2 (UDBZ) 12 MB. The dmg has no blockmap, since
+    updates (13.4) download the zip.
 - **Guiding rule:** keep the code easy to maintain and understand. Use libraries where they fit; write it
   ourselves when that's simpler.
 - **Layers:** `core/` holds the logic and never imports Electron; `main/` wires it to Electron; the UI only
