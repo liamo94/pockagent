@@ -21,6 +21,7 @@ import { fetchPage } from '@core/ai/tools/fetch-page'
 import { automationAccess, cameFrom } from '@core/came-from'
 import type { CameFrom } from '@shared/came-from'
 import { lookOf } from '@shared/custom-themes'
+import { setLocale } from '@shared/locale'
 import { parseDeepLink, SCHEME } from '@shared/deep-link'
 import { socketPath } from '@core/cli/socket'
 import { isWebUrl } from '@shared/pages'
@@ -123,6 +124,9 @@ else void app.whenReady().then(start)
 
 async function start(): Promise<void> {
   app.dock?.hide() // menu bar only, like Mangle
+  // Dates and numbers in your Mac's first language. Chromium's own locale is always English: the
+  // app carries only its English strings (13.15).
+  setLocale(app.getPreferredSystemLanguages()[0])
   setAppMenu()
 
   const dataDir = app.getPath('userData')

@@ -17,6 +17,7 @@ import { addLines, folderOf } from '@/lib/folders'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { FieldError } from './ErrorBox'
+import { locale } from '@shared/locale'
 
 /**
  * "Link code…" (8.3): a few lines of a file without typing `@path:30-40`. Find the file as the
@@ -161,7 +162,7 @@ function Picker({ close }: { close: () => void }) {
               onChange={(e) => setEnd(e.target.value.replace(/\D/g, ''))}
               onKeyDown={(e) => e.key === 'Enter' && attach()}
             />
-            <span className="text-xs text-muted-foreground">of {lines.length.toLocaleString()}</span>
+            <span className="text-xs text-muted-foreground">of {lines.length.toLocaleString(locale())}</span>
           </div>
           <Preview
             lines={lines}
@@ -286,7 +287,7 @@ function Preview({
       })}
       {lines.length > PREVIEW_LINES && (
         <div className="px-2 py-1 font-sans text-muted-foreground">
-          Showing the first {PREVIEW_LINES.toLocaleString()} lines. Type the numbers for later ones.
+          Showing the first {PREVIEW_LINES.toLocaleString(locale())} lines. Type the numbers for later ones.
         </div>
       )}
     </div>

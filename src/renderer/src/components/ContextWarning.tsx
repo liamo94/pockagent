@@ -5,6 +5,7 @@ import { runCommand } from '@/lib/commands'
 import { modelName } from '@/lib/format'
 import { useBusy, useCurrentChat, useCurrentMessages, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { locale } from '@shared/locale'
 
 /**
  * The open chat's size when it's nearly too long for its model (from 80%), or already is, and the
@@ -53,7 +54,7 @@ export function ContextWarning() {
       <TriangleAlertIcon className="size-3.5 shrink-0" />
       <span
         className="min-w-48 flex-1"
-        title={`About ${size.tokens.toLocaleString()} of the ${size.limit.toLocaleString()} tokens ${name} can read (an estimate)`}
+        title={`About ${size.tokens.toLocaleString(locale())} of the ${size.limit.toLocaleString(locale())} tokens ${name} can read (an estimate)`}
       >
         {over
           ? compactable

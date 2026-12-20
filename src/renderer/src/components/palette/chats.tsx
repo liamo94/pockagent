@@ -1,6 +1,14 @@
 import { useState } from 'react'
 import { CircleCheckIcon, FolderIcon, FunnelIcon, MessageSquareIcon, PinIcon } from 'lucide-react'
-import { chatPlace, filterChoices, filterKey, filterName, inFilter, placeMatches, type Place } from '@shared/chat-filter'
+import {
+  chatPlace,
+  filterChoices,
+  filterKey,
+  filterName,
+  inFilter,
+  placeMatches,
+  type Place,
+} from '@shared/chat-filter'
 import { isBusy } from '@shared/chat-status'
 import { pickKey } from '@shared/frecency'
 import { fuzzySort } from '@shared/fuzzy'
@@ -23,6 +31,7 @@ import { Matched } from './matched'
 import type { PageProps } from './pages'
 import { usePickRank } from './picks'
 import { RunningTime } from '../RunningTime'
+import { locale } from '@shared/locale'
 
 /** How many chats the top level shows. */
 const TOP_LEVEL_CHATS = 5
@@ -164,7 +173,7 @@ export function ChatList({
       ))}
       {more > 0 && (
         <CommandItem value="chat:more" disabled>
-          Type to search {more.toLocaleString()} older chats
+          Type to search {more.toLocaleString(locale())} older chats
         </CommandItem>
       )}
     </CommandGroup>
@@ -320,7 +329,10 @@ function ChatItem({ chat, query, onSelect }: { chat: ChatRow; query: string; onS
         </span>
       )}
       {chat.tags && chat.tags.length > 0 && (
-        <span title={chat.tags.map((t) => `#${t}`).join(' ')} className="flex items-center gap-1 text-2xs text-muted-foreground">
+        <span
+          title={chat.tags.map((t) => `#${t}`).join(' ')}
+          className="flex items-center gap-1 text-2xs text-muted-foreground"
+        >
           <TagPill tag={chat.tags[0]!} className="max-w-24" />
           {chat.tags.length > 1 && <span>+{chat.tags.length - 1}</span>}
         </span>

@@ -13,6 +13,7 @@ import {
   type SaveDialogOptions,
 } from 'electron'
 import { IPC } from '@shared/api'
+import { localeSwitch } from '@shared/locale'
 import type { AppEvent } from '@shared/types'
 import type { AppState } from '@core/settings/app-state'
 import { clamp, nudged, placedAt, resized, screensKey, stepped } from '@core/window/placement'
@@ -133,6 +134,8 @@ export class ChatWindow {
         preload: join(import.meta.dirname, '../preload/index.cjs'),
         sandbox: true,
         contextIsolation: true,
+        // Your Mac's language, for dates and numbers (13.15).
+        additionalArguments: localeSwitch(),
       },
     })
     this.win.setAlwaysOnTop(true, 'floating')

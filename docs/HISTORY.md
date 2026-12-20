@@ -1169,3 +1169,7 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   encrypted copy, every provider's request, a picture download) and fails on any package the
   bundle loads by name that the app lacks, which caught the AI SDK requiring undici.
   app.asar 49 → 17 MB, installed 309 → 278 MB, dmg 102 → 97 MB. #389
+- **13.15 Chromium in English only** (from the size review): its other translations left out,
+  with dates, times, numbers and the read-aloud voices' order following your Mac's first language
+  through `shared/locale.ts`, and a test that fails on a date or number written without it.
+  Installed 278 → 269 MB, dmg 97 → 96 MB. #390

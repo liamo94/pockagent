@@ -35,6 +35,12 @@ asarUnpack:
   - '**/*.node'
 # Signs the Swift helper under its own name and entitlements before the app is signed (13.1).
 afterPack: scripts/after-pack.mjs
+# Chromium's strings in English only (13.15): its translations were 8.6 MB, for menus and messages
+# of its own in a UI that's English anyway. British English stays for "colour". Dates and numbers
+# still follow your Mac's language: see src/shared/locale.ts.
+electronLanguages:
+  - en
+  - en_GB
 mac:
   category: public.app-category.productivity
   # Don't sign local builds (it would pick up any Developer ID in your Keychain and prompt for it).

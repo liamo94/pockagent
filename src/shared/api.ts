@@ -930,6 +930,8 @@ export interface PockagentApi {
   onEvent(listener: (event: AppEvent) => void): () => void
   /** Where a file or folder you dropped is on disk. Runs in the preload script, without main. */
   pathForFile(file: File): string
+  /** Your Mac's first language, for dates and numbers (13.15): see shared/locale.ts. */
+  locale: string | undefined
 }
 
 /** Why the chats couldn't be unlocked, for the unlock window. */
@@ -943,7 +945,7 @@ export interface LockedProblem {
 }
 
 /** What the app's window can call. */
-export type ApiGroups = Omit<PockagentApi, 'onEvent' | 'pathForFile' | 'unlock'>
+export type ApiGroups = Omit<PockagentApi, 'onEvent' | 'pathForFile' | 'locale' | 'unlock'>
 /** What the unlock window can call. */
 export type UnlockApi = PockagentApi['unlock']
 

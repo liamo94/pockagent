@@ -2,6 +2,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { app, BrowserWindow, nativeTheme, shell } from 'electron'
 import { recoverKey, setAside, type ChatsLocked, type Keychain } from '@core/storage/database-key'
+import { localeSwitch } from '@shared/locale'
 import { serveApi } from './ipc'
 
 interface Unlocking {
@@ -38,6 +39,8 @@ export function askToUnlock({ locked, dataDir, keychain, theme, onUnlocked }: Un
         preload: join(import.meta.dirname, '../preload/index.cjs'),
         sandbox: true,
         contextIsolation: true,
+        // Your Mac's language, for dates and numbers (13.15).
+        additionalArguments: localeSwitch(),
       },
     })
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))

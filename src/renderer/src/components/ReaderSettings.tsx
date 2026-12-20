@@ -15,6 +15,7 @@ import { useMacVoices } from '@/lib/speech'
 import { readAloud, useStore } from '@/lib/store'
 import { MenuButton } from './MenuButton'
 import { Row } from './SettingsParts'
+import { locale } from '@shared/locale'
 
 /** What Try it reads as, so its button knows it's the one reading. */
 const TRY_ID = 'settings-try-reader'
@@ -87,7 +88,7 @@ const NOVELTY = new Set([
 const shortName = (name: string): string => name.replace(/\s*\(.*\)\s*$/, '')
 
 /** A Mac voice's language, named in yours: "English (United Kingdom)". */
-const languageName = (lang: string): string => new Intl.DisplayNames(undefined, { type: 'language' }).of(lang) ?? lang
+const languageName = (lang: string): string => new Intl.DisplayNames(locale(), { type: 'language' }).of(lang) ?? lang
 
 /**
  * Settings → Audio's reader (12.25): this Mac's voices, any one installed and free, or OpenAI's on
@@ -106,10 +107,10 @@ export function ReaderSettings({
   const hasMock = useStore((s) => s.providers.some((p) => p.id === 'mock' && p.connected))
   const trying = useStore((s) => s.speakingId === TRY_ID)
   // Your Mac's language first, then the rest by name; each language's voices together.
-  const mine = navigator.language
+  const mine = locale() ?? 'en'
   const closeness = (lang: string): number => (lang === mine ? 0 : lang.split('-')[0] === mine.split('-')[0] ? 1 : 2)
   const languages = [...new Set(voices.map((v) => v.lang))].sort(
-    (a, b) => closeness(a) - closeness(b) || languageName(a).localeCompare(languageName(b)),
+    (a, b) => closeness(a) - closeness(b) || languageName(a).localeCompare(languageName(b), locale()),
   )
   const SYSTEM = ''
   const macVoices = [SYSTEM, ...voices.map((v) => v.name)]

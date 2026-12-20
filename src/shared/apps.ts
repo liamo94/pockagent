@@ -1,4 +1,5 @@
 import type { AppRef } from './types'
+import { locale } from './locale'
 
 /**
  * The apps on this Mac (10.2), from Spotlight's `mdfind -attr kMDItemCFBundleIdentifier -attr
@@ -17,5 +18,5 @@ export function parseInstalledApps(listing: string): AppRef[] {
     if (!bundleId || bundleId === '(null)' || !name || /\.app\/.+\.app$/.test(path)) continue
     if (!apps.has(bundleId)) apps.set(bundleId, { bundleId, name })
   }
-  return [...apps.values()].sort((a, b) => a.name.localeCompare(b.name))
+  return [...apps.values()].sort((a, b) => a.name.localeCompare(b.name, locale()))
 }

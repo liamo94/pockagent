@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { MenuButton } from './MenuButton'
 import { EmptyState } from './EmptyState'
+import { locale } from '@shared/locale'
 
 /**
  * The tool log (9.3): every tool call, newest first, in this chat or all of them, one tool or all.
@@ -168,7 +169,8 @@ function byDay(runs: ToolRun[]): { label: string; runs: ToolRun[] }[] {
 }
 
 const pretty = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value, null, 2))
-const clock = (time: number): string => new Date(time).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+const clock = (time: number): string =>
+  new Date(time).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' })
 
 /** Its chat's name, as the log read it (12.30): a deleted one keeps its title. */
 const chatName = (run: ToolRun): string =>
@@ -215,7 +217,10 @@ function RunRow({
     >
       <span className="flex w-full items-baseline gap-1.5">
         <span className="min-w-0 flex-1 truncate font-medium">{runSummary(run)}</span>
-        <span className="shrink-0 text-muted-foreground tabular-nums" title={new Date(run.startedAt).toLocaleString()}>
+        <span
+          className="shrink-0 text-muted-foreground tabular-nums"
+          title={new Date(run.startedAt).toLocaleString(locale())}
+        >
           {clock(run.startedAt)}
         </span>
       </span>
@@ -256,7 +261,7 @@ function RunDetail({ run, onlyThisChat }: { run: ToolRun; onlyThisChat: (() => v
             {/* The tool's name, unless what it did is just that. */}
             {runSummary(run) !== run.toolName && <span className="font-mono">{run.toolName} · </span>}
             {chatName(run)} ·{' '}
-            <span title={new Date(run.startedAt).toLocaleString()}>{timeAgo(run.startedAt)}</span>
+            <span title={new Date(run.startedAt).toLocaleString(locale())}>{timeAgo(run.startedAt)}</span>
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-1">
@@ -326,7 +331,8 @@ function RunDetail({ run, onlyThisChat }: { run: ToolRun; onlyThisChat: (() => v
 
 /** Why a run returned nothing: it never ran, didn't finish, failed, or had nothing to say. */
 function nothingBack(run: ToolRun): string {
-  if (run.outcome === 'denied' || (run.outcome === 'stopped' && run.allowedBy === null)) return 'Nothing: it didn’t run.'
+  if (run.outcome === 'denied' || (run.outcome === 'stopped' && run.allowedBy === null))
+    return 'Nothing: it didn’t run.'
   if (run.outcome === 'stopped') return 'Nothing: it didn’t finish.'
   if (run.outcome === 'error') return 'Nothing: it failed.'
   return 'Nothing: it returned no output.'
