@@ -1326,3 +1326,9 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   commits since use GitHub's noreply address. The repo went public the same day, and
   `pnpm repo:protect` ran straight after: three rulesets, approval for every outside pull
   request, secret scanning with push protection. #401
+- **13.4 Auto-update**: electron-updater over the GitHub releases, checking at launch and once a
+  day and downloading quietly; Restart to Update in the menu bar menu and Settings → About, never
+  in the middle of a reply, task or recording (it waits, and Don't restart calls it off); Check
+  for updates automatically and Get betas in About; "Updated to …" with What's new on the first
+  launch of a new version. Releases now carry latest-mac.yml. Tried end to end on the packaged app
+  against a local feed (`POCKAGENT_UPDATE_URL`). #PR

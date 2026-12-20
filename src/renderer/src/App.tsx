@@ -14,6 +14,7 @@ import { useDarkMode } from '@/lib/dark-mode'
 import { useDragUnderDialogs } from '@/lib/drag-under-dialogs'
 import { LOOK_VARIABLES, lookOf, lookVariables } from '@shared/custom-themes'
 import { AttachmentTextDialog } from './components/AttachmentTextDialog'
+import { WhatsNewDialog } from './components/WhatsNewDialog'
 import { NameSpeakersDialog } from './components/NameSpeakersDialog'
 import { ImportDialog } from './components/ImportDialog'
 import { ReplyAnnouncer } from './components/ReplyAnnouncer'
@@ -255,6 +256,7 @@ export function App() {
       <RememberDialog />
       <FolderPicker />
       <AttachmentTextDialog />
+      <WhatsNewDialog />
       <NameSpeakersDialog />
       <ImportDialog />
       <RestoreDialog />

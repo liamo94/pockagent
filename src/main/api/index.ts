@@ -34,6 +34,7 @@ import { bookmarksApi } from './bookmarks'
 import { changesApi } from './changes'
 import { pluginsApi } from './plugins'
 import { usageApi } from './usage'
+import { updatesApi } from './updates'
 import { windowApi } from './window'
 
 /**
@@ -76,4 +77,5 @@ export const createApi = (ctx: AppContext): ApiGroups => ({
   bookmarks: bookmarksApi(ctx),
   changes: changesApi(ctx),
   plugins: pluginsApi(ctx),
+  updates: updatesApi(ctx),
 })

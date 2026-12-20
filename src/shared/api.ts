@@ -70,6 +70,7 @@ import type { PreviewKind } from './html-preview'
 import type { SelectionChoice } from './selection-actions'
 import type { SpendingLimit } from './spending'
 import type { KeepChats } from './settings'
+import type { UpdateStatus } from './updates'
 
 /**
  * Everything the UI can ask of the main process. The preload script exposes this as
@@ -918,6 +919,18 @@ export interface PockagentApi {
      */
     chatsSize(): Promise<number>
   }
+  /** Auto-update (13.4, core/updates/updates.ts). Changes come as `update-status` events. */
+  updates: {
+    status(): Promise<UpdateStatus>
+    /** Check for updates now, downloading a newer version if there's one. */
+    check(): Promise<UpdateStatus>
+    /** Restart to update: at once, or once what's running has finished (its `waitingFor`). */
+    restart(): Promise<UpdateStatus>
+    /** Calls off a restart that's waiting: the update installs when you quit instead. */
+    cancelRestart(): Promise<void>
+    /** A microphone button (`id`) is recording or writing out what was said, so a restart waits for it. */
+    recording(id: string, on: boolean): void
+  }
   /**
    * The window that opens instead of the app when the chats can't be unlocked at launch
    * (main/unlock-window.ts). Only that window has it, and the app's window doesn't.
@@ -1211,6 +1224,7 @@ export const API_METHODS = {
     newRecoveryCode: true,
     chatsSize: true,
   },
+  updates: { status: true, check: true, restart: true, cancelRestart: true, recording: true },
   unlock: { problem: true, recover: true, startFresh: true, quit: true, reveal: true },
 } satisfies { [G in keyof ApiGroups | 'unlock']: Record<keyof PockagentApi[G], true> }
 

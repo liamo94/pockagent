@@ -99,7 +99,7 @@ jobs:
           case "$VERSION" in *-beta.*) prerelease="--prerelease" ;; esac
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag $prerelease \
             --title "pockagent $VERSION" --notes-file "$RUNNER_TEMP/notes.md" \
-            dist/pockagent-*.dmg dist/pockagent-*.zip dist/pockagent-*.zip.blockmap
+            dist/pockagent-*.dmg dist/pockagent-*.zip dist/pockagent-*.zip.blockmap dist/*-mac.yml
 
       - name: Remove the keychain and key
         if: always()

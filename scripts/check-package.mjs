@@ -52,6 +52,9 @@ const LOADS = [
   /\)\(\s*["'`]([^"'`./][^"'`]*)["'`]\s*\)/g,
 ]
 const builtin = new Set([...builtinModules, ...builtinModules.map((name) => `node:${name}`), 'electron'])
+// Names the `)("name")` pattern catches that aren't packages being loaded: electron-updater (13.4)
+// names its logger `debug("electron-builder")`.
+const NOT_LOADED = new Set(['electron-builder'])
 const packageOf = (name) =>
   name
     .split('/')
@@ -68,7 +71,7 @@ for (const file of files(join(asar, 'out', 'main'))) {
   const code = readFileSync(file, 'utf8')
   for (const pattern of LOADS)
     for (const [, name] of code.matchAll(pattern)) {
-      if (builtin.has(name) || builtin.has(name.split('/')[0])) continue
+      if (builtin.has(name) || builtin.has(name.split('/')[0]) || NOT_LOADED.has(name)) continue
       if (isPackage(packageOf(name))) loaded.add(packageOf(name))
     }
 }

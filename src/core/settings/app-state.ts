@@ -51,6 +51,13 @@ interface State {
    * out until used again after that (core/folders/working-folder.ts recentFolders).
    */
   forgottenFolders: Record<string, number>
+  /** When the last update check worked (13.4), so a relaunch doesn't check again at once. */
+  updatesCheckedAt: number | null
+  /**
+   * The version that last launched (13.4): a newer one this time shows "Updated to …". Deleting
+   * state.json only skips that once.
+   */
+  lastVersion: string | null
 }
 
 const DEFAULT_STATE: State = {
@@ -68,6 +75,8 @@ const DEFAULT_STATE: State = {
   recoveryCodeSaved: false,
   refusedModels: {},
   forgottenFolders: {},
+  updatesCheckedAt: null,
+  lastVersion: null,
 }
 
 /** The most forgotten folders state.json keeps (`forgetFolder`). */
@@ -127,6 +136,25 @@ export class AppState {
 
   setWindowPlace(mode: WindowMode, screens: string, place: [number, number]): void {
     this.state.windowPlaces[mode] = { ...this.state.windowPlaces[mode], [screens]: place }
+    this.save()
+  }
+
+  updatesCheckedAt(): number | null {
+    return this.state.updatesCheckedAt
+  }
+
+  setUpdatesCheckedAt(at: number): void {
+    this.state.updatesCheckedAt = at
+    this.save()
+  }
+
+  lastVersion(): string | null {
+    return this.state.lastVersion
+  }
+
+  setLastVersion(version: string): void {
+    if (this.state.lastVersion === version) return
+    this.state.lastVersion = version
     this.save()
   }
 

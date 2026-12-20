@@ -78,6 +78,13 @@ mac:
     # Voice input (10.4) records a message to transcribe.
     NSMicrophoneUsageDescription: pockagent records what you say when you press its microphone button, to write it into your message.
     NSAppleEventsUsageDescription: pockagent presses ⌘C and ⌘V in the app you were using, to read selected text and paste replies back, reads your browser's tab or Finder's selection when you ask it to attach them, and has Pages, Numbers or Keynote export a copy of a file you asked it to read.
+# Where auto-update (13.4) looks: electron-builder writes this into the app as app-update.yml, and
+# writes latest-mac.yml (beta-mac.yml for a -beta.N version) beside the zip, which electron-updater
+# reads on each release. pnpm release builds with --publish never: CI uploads them itself (13.3).
+publish:
+  provider: github
+  owner: liamo94
+  repo: pockagent
 # The installer window (13.1): the app on the left, an arrow, Applications on the right, on
 # build/background.tiff (scripts/make-dmg-background.py).
 dmg:

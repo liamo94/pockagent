@@ -21,6 +21,9 @@ macOS 26.
    app.
 3. Open pockagent. It lives in the menu bar, with no Dock icon.
 
+It updates itself: new versions download in the background and install when you quit or choose
+Restart to Update in the menu bar menu.
+
 The welcome walks you through the rest: connect a model, try the hotkey, and allow paste back
 (macOS asks for Accessibility access, which pasting into another app needs).
 

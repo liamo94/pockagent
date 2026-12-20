@@ -117,6 +117,7 @@ import { VaultSettings } from './VaultSettings'
 import { useRecoveryCodeSaved } from './RecoveryCode'
 import { SaveSecretsBar } from './SecretsBar'
 import { DictationSettings } from './DictationSettings'
+import { UpdateSettings } from './UpdateSettings'
 import { MenuButton } from './MenuButton'
 import { ReaderSettings } from './ReaderSettings'
 import { Segmented } from './Segmented'
@@ -132,7 +133,7 @@ const MANGLE_URL = 'https://apps.apple.com/gb/app/mangle/id6760836195'
 /** Mangle is a Mac app, so only a Mac is told about it. Electron's user agent says Macintosh on every Mac. */
 const ON_MAC = navigator.userAgent.includes('Macintosh')
 const LIAMO_URL = 'https://liamo.co'
-/** What's new in each version (13.2), CHANGELOG.md on GitHub. It opens once the repo is public. */
+/** What's new in each version (13.2), CHANGELOG.md on GitHub. */
 const CHANGELOG_URL = 'https://github.com/liamo94/pockagent/blob/main/CHANGELOG.md'
 
 /** Mangle on the App Store, with its icon, at the end of General until its × hides it for good. */
@@ -1105,6 +1106,7 @@ export function SettingsView() {
             {import.meta.env.DEV && ' (development)'}
           </p>
         </div>
+        <UpdateSettings settings={settings} update={update} />
         <Row label="What’s new" hint="Every version’s changes, newest first">
           <Button variant="outline" size="sm" asChild>
             <a href={CHANGELOG_URL} target="_blank" rel="noreferrer">

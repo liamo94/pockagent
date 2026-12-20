@@ -26,4 +26,7 @@ It needs macOS 15 or later on Apple silicon. Apple Intelligence needs macOS 26.
   into folders and tags, and move finished ones to Done.
 - **Private.** Chats are encrypted on your Mac and keys are kept in the macOS Keychain. Temporary
   chats aren't saved at all. Export everything, or delete it, whenever you like.
+- **Keeps itself up to date.** New versions download in the background and install when you quit,
+  or when you choose Restart to Update in the menu bar menu. Turn on Get betas in Settings → About
+  to try them early.
 - **Yours to style.** Light or dark, themes and your own accent colour, text size and density.

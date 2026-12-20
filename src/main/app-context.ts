@@ -1,3 +1,4 @@
+import type { Updates } from '@core/updates/updates'
 import type { StreamHelper } from '@core/ai/dictation'
 import type { Reader } from '@core/ai/speech'
 import type { Backups } from './backups'
@@ -107,4 +108,8 @@ export interface AppContext {
   emit: (event: AppEvent) => void
   /** Applies settings that live outside the UI: theme, login item, global shortcuts. */
   applySettings: (settings: Settings) => void
+  /** Auto-update (13.4). */
+  updates: Updates
+  /** The microphone buttons recording right now, by id: a restart to update waits for them. */
+  recordings: Set<string>
 }

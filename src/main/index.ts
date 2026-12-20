@@ -64,6 +64,8 @@ import { keepChatsFor, resolveSettings } from '@shared/settings'
 import { guardNetwork } from './local-only'
 import { chipOffer } from '@shared/clipboard-chip'
 import type { AppEvent, Settings, UsageEntry } from '@shared/types'
+import { justUpdated, restartWaitsFor } from '@shared/updates'
+import { Updates } from '@core/updates/updates'
 import { createApi } from './api'
 import { clearEditorCopies } from './api/chats'
 import { macAccent } from './api/settings'
@@ -91,6 +93,7 @@ import { ClipboardHistory } from './clipboard-history'
 import { CommandLine } from './cli-server'
 import { askToUnlock } from './unlock-window'
 import { ChatWindow } from './window'
+import { githubReleases, noUpdates } from './updates'
 
 /**
  * Starts the app: builds each piece, connects them, and hands the result to the UI. The logic
@@ -190,6 +193,10 @@ async function start(): Promise<void> {
   const purge = (): Promise<void> => store.purgeDeleted(keepChatsFor(settings.settings.keepChats), inUse())
   let keeping = settings.settings.keepChats
   let localOnly = settings.settings.localOnly
+  // What auto-update (13.4) last heard of the settings that steer it, so a change can say what changed.
+  let updatePrefs = updatePrefsOf(settings.settings)
+  // A reply, task or recording started or ended: a restart to update waiting for them looks again.
+  let onRunningChanged = (): void => {}
   await purge()
   const purgeTimer = setInterval(() => void purge(), PURGE_INTERVAL)
   const clipboard = new ClipboardOffers()
@@ -354,6 +361,7 @@ async function start(): Promise<void> {
     runCommand: (id) => commands.runAndReport(id),
     recentChats: () => store.listChats(),
     shortcut: (id) => settings.settings.shortcuts[id] || settings.settings.windowShortcuts[id] || '',
+    restartToUpdate: () => updates.restart(),
     showAbout: () => {
       // There's no Dock icon, so pockagent comes forward first or the panel opens behind the app you're in.
       app.focus({ steal: true })
@@ -559,9 +567,15 @@ async function start(): Promise<void> {
     readDocument: (name, format, data) => documents.read(name, format, data),
     readPdf: (name, data) => scans.read(name, data),
     loadPictures: (id, data, paths) => pictures.read(id, data, paths),
-    onStatusesChanged: (statuses) => tray.setStatuses(statuses),
+    onStatusesChanged: (statuses) => {
+      tray.setStatuses(statuses)
+      onRunningChanged()
+    },
     // How many background tasks are running, beside the menu bar icon (9.14).
-    onTasksChanged: () => tray.setRunningTasks(chats.runningTasks()),
+    onTasksChanged: () => {
+      tray.setRunningTasks(chats.runningTasks())
+      onRunningChanged()
+    },
     onStepLimit: (chatId, steps) => {
       if (!settings.settings.notifications) return
       void store.getChat(chatId).then((chat) => chat && notifyStepLimit(chat, steps, () => openChat(chat.id)))
@@ -571,6 +585,31 @@ async function start(): Promise<void> {
     },
   })
   inUse = () => chats.inUse()
+
+  // Auto-update (13.4): GitHub's releases, checked at launch and once a day, downloaded quietly,
+  // and installed by Restart to update or by quitting. A development build never updates.
+  const recordings = new Set<string>()
+  const feed = app.isPackaged ? githubReleases() : noUpdates
+  const updates = new Updates({
+    feed: {
+      ...feed,
+      // Installing closes every window first, and the chat window only hides unless it's quitting.
+      install: () => {
+        chatWindow.prepareToQuit()
+        feed.install()
+      },
+    },
+    installed: app.isPackaged,
+    prefs: () => updatePrefsOf(settings.settings),
+    running: () =>
+      restartWaitsFor({ replies: chats.runningReplies(), tasks: chats.runningTasks(), recordings: recordings.size }),
+    checkedAt: { get: () => state.updatesCheckedAt(), set: (at) => state.setUpdatesCheckedAt(at) },
+    onChange: (status) => {
+      emit({ type: 'update-status', status })
+      tray.setUpdate(status)
+    },
+  })
+  onRunningChanged = () => updates.runningChanged()
 
   chatWindow.onShown((back) => {
     chats.markSeen()
@@ -646,6 +685,9 @@ async function start(): Promise<void> {
       keeping = next.keepChats
       void purge()
     }
+    const before = updatePrefs
+    updatePrefs = updatePrefsOf(next)
+    if (JSON.stringify(before) !== JSON.stringify(updatePrefs)) updates.settingsChanged(before)
     // Local-only mode changes which models the pickers list, so they hear at once.
     if (next.localOnly !== localOnly) {
       localOnly = next.localOnly
@@ -805,6 +847,8 @@ async function start(): Promise<void> {
     dev,
     emit,
     applySettings,
+    updates,
+    recordings,
   }
   serveAttachments(store)
   serveSystemFonts()
@@ -818,6 +862,11 @@ async function start(): Promise<void> {
 
   applySettings(settings.settings)
   void providers.refreshModels()
+  tray.setUpdate(updates.current())
+  updates.start()
+  // The first launch on a newer version says so (13.4). The event waits until the window's UI is listening.
+  if (justUpdated(state.lastVersion(), app.getVersion())) emit({ type: 'updated', version: app.getVersion() })
+  state.setLastVersion(app.getVersion())
 
   // Opening the app yourself shows the window; starting at login stays quietly in the menu bar.
   if (!app.getLoginItemSettings().wasOpenedAtLogin) {
@@ -859,6 +908,7 @@ async function start(): Promise<void> {
     })
   })
   app.on('will-quit', () => {
+    updates.stop()
     clipboardHistory.stop()
     void commandLine.close()
     for (const file of watchedMcpFiles) unwatchFile(file)
@@ -880,4 +930,9 @@ async function whenOnline(most = 60_000): Promise<void> {
   while (!net.isOnline() && Date.now() < until) await new Promise((done) => setTimeout(done, 1000))
   // Online isn't always reachable at once: a moment more.
   await new Promise((done) => setTimeout(done, 1500))
+}
+
+/** The settings auto-update (13.4) follows. */
+function updatePrefsOf(settings: Settings): { auto: boolean; betas: boolean; localOnly: boolean } {
+  return { auto: settings.checkForUpdates, betas: settings.getBetas, localOnly: settings.localOnly }
 }

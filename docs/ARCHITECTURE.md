@@ -124,6 +124,9 @@ core/
   commands/       Runs commands in main: main's handler for each 'main' command, and hands
                   'window' ones to the UI. The list itself is shared/commands.ts.
   settings/       SettingsStore (your preferences) and AppState (things the app remembers).
+  updates/        Auto-update (13.4): Updates decides when to check, follows the download, and
+                  holds Restart to update until no reply, task or recording is running. The
+                  feed it asks is main/updates.ts.
   storage/        ChatStore, the interface, and SqliteChatStore, the version we use. The store
                   reports every write, so ChatService can tell the UI the chat list changed.
                   WithTemporaryChats puts a second, in-memory SqliteChatStore for temporary
@@ -202,6 +205,7 @@ main/
   clipboard.ts      Offers what's on the clipboard as an attachment when the window opens.
   clipboard-history.ts  Clipboard history (10.3), watched through the helper, kept encrypted.
   notifications.ts  "Your reply is ready" for a reply that finishes while the window is hidden.
+  updates.ts        GitHub's releases as auto-update's feed (13.4), through electron-updater.
 
   keys.ts           API keys, encrypted with safeStorage (the Keychain). Only main reads them; the
                     UI sees the last four characters.
@@ -297,7 +301,7 @@ All in `~/Library/Application Support/pockagent/`:
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `chats.sqlite`     | Chats, messages with their parts, attachments, saved prompts, a full-text search index. Encrypted; temporary chats stay in memory  |
 | `settings.json`    | Your preferences: only what you changed. `shared/settings.ts` fills in defaults                                                    |
-| `state.json`       | Model lists, window sizes and pinning, how to reach Claude Code, what you pick in ⌘K. Safe to delete                               |
+| `state.json`       | Model lists, window sizes and pinning, how to reach Claude Code, what you pick in ⌘K, the last update check. Safe to delete        |
 | `keys.json`        | API keys, encrypted with the macOS Keychain                                                                                        |
 | `mcp-secrets.json` | MCP servers' secret environment values (tokens, keys), encrypted with the macOS Keychain; the rest of a server is in settings.json |
 | `database.key`     | The key chats.sqlite is encrypted with, itself encrypted with the Keychain. Settings → Privacy shows it as the recovery code       |
