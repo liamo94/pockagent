@@ -98,8 +98,11 @@ const dmg = readdirSync('dist')
   .at(-1)
 if (!existsSync(app) || !dmg) fail('electron-builder finished without an app and a dmg in dist/.')
 
-// The dmg is signed by electron-builder; notarize and staple it too, so a downloaded dmg opens
-// without a network check.
+// LZMA where electron-builder used zlib: 102 MB where it was 135 MB (13.13). Converting drops the
+// signature electron-builder gave the dmg, so it's signed again.
+run('node', ['scripts/compress-dmg.mjs', dmg, identity])
+
+// Notarize and staple the dmg too, so a downloaded dmg opens without a network check.
 if (notarize) {
   run('xcrun', ['notarytool', 'submit', dmg, ...notaryAuth, '--wait'])
   run('xcrun', ['stapler', 'staple', dmg])
@@ -107,6 +110,8 @@ if (notarize) {
 
 // Checks: every signature holds, the helper kept its name, and Gatekeeper accepts the app.
 run('codesign', ['--verify', '--deep', '--strict', '--verbose=2', app])
+run('codesign', ['--verify', '--strict', '--verbose=2', dmg])
+if (!output('hdiutil', ['imageinfo', dmg]).includes('Format: ULMO')) fail(`${dmg} isn't LZMA-compressed (ULMO).`)
 // codesign describes a signature on stderr.
 const helper = spawnSync('codesign', ['-dv', join(app, 'Contents', 'Resources', 'helper', 'pockagent-helper')], {
   encoding: 'utf8',

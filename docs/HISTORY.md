@@ -1159,3 +1159,6 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   to devDependencies (Mermaid's raw copy was 123 MB), with a test that keeps them there;
   better-sqlite3's sources and other platforms' binaries, and libraries' source maps and
   TypeScript files, left out. dmg 195 → 135 MB, installed 530 → 308 MB. #386
+- **13.13 An LZMA dmg** (from the size review): `pnpm release` compresses the dmg with LZMA
+  (ULMO) instead of electron-builder's zlib and signs it again, with a test that converts a small
+  dmg and checks its format, signature and files. dmg 135 → 102 MB; the app inside is the same. #387

@@ -65,6 +65,9 @@ dmg:
   title: pockagent
   # Signed with the app's identity when there is one, so the dmg can be notarized too.
   sign: true
+  # No blockmap: updates download the zip (13.4), not the dmg, and scripts/compress-dmg.mjs
+  # rewrites the dmg after electron-builder, so one would be out of date.
+  writeUpdateInfo: false
   iconSize: 96
   window:
     width: 540
