@@ -595,6 +595,10 @@ a review after each group and at the end. Liam's answers:
   `v*` builds, signs and notarizes the app and puts the dmg and zip on a draft GitHub release with
   that version's notes. Liam adds the secrets: the Developer ID as a `.p12` with its password, and
   an App Store Connect API key for notarizing.
+  From 13.13: upload the dmg `pnpm release` leaves in dist/, which it has LZMA-compressed and
+  signed again after electron-builder, never electron-builder's own publish (that would upload the
+  zlib one). Its `codesign` calls, and `scripts/after-pack.mjs`'s, find the Developer ID by name,
+  so the temporary keychain CI imports the `.p12` into must be in the keychain search list.
 - **13.4 Auto-update.** electron-updater reads the GitHub releases (a zip beside the dmg, which
   Squirrel.Mac needs). It checks at launch and once a day, downloads quietly, and offers Restart
   to update in the menu bar menu and Settings. It never restarts while a reply, a background task
