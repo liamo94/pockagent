@@ -73,6 +73,25 @@ git push --delete origin v0.9.1
 git tag -d v0.9.1
 ```
 
+## Going public
+
+GitHub allows rulesets and approval for outside pull requests only on a public repo, so these go
+on right after the switch (Settings → General → Danger Zone → Change visibility):
+
+```sh
+pnpm repo:protect --dry-run   # what it will send
+pnpm repo:protect
+```
+
+It refuses while the repo is private, and it's safe to run again. What it turns on, and why, is
+in [DECISIONS.md](DECISIONS.md) under Going public: main can't be force-pushed or deleted, changes
+reach main by pull request with Checks (Linux) green (you can bypass it), only you can make a `v*`
+tag, outside pull requests wait for your approval before Actions runs them, and GitHub refuses a
+push that contains a key. It ends by printing each setting, so check that's what you expected.
+
+If the CI job is ever renamed, change `Checks (Linux)` in `scripts/protect-repo.mjs` too, or pull
+requests wait for a check that never comes.
+
 ## Pull requests and CI
 
 `.github/workflows/ci.yml` runs typecheck, lint, the tests and `pnpm changelog pr` on every pull

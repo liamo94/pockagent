@@ -5372,6 +5372,23 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     the zlib dmg from before `scripts/compress-dmg.mjs`.
   - **Actions are pinned to commits**, not tags, so a moved tag can't change what runs with the
     signing secrets.
+- **Going public** (13.16, Liam). Making the repo public publishes its whole history and every
+  pull request, not only main, so it was checked first (20 December 2026): gitleaks over every
+  commit, then searches of the history, docs/, the pull requests, issues and Actions logs for keys,
+  personal paths, emails and files that shouldn't be there. Nothing was found but the commit
+  author emails, which Liam decides on separately.
+  - **Merged branches are deleted.** 378 branches already in main were deleted before going
+    public, and GitHub now deletes a pull request's branch when it merges. A deleted branch can be
+    restored from its pull request.
+  - **`pnpm repo:protect` locks the repo down once it's public**, because GitHub allows rulesets
+    and approval for outside pull requests only on a public repo (or a paid plan):
+    - main can't be force-pushed or deleted, by anyone, Liam included;
+    - changes reach main by pull request with Checks (Linux) green, which Liam, as admin, can
+      bypass, so pushing to main himself still works;
+    - only Liam can make, move or delete a `v*` tag, because a tag starts a signed release;
+    - Actions waits for Liam's approval before running a pull request from outside the repo
+      (forks never get the secrets, but they could still use the minutes or try the workflow);
+    - secret scanning with push protection, so GitHub refuses a push with a key it recognises.
 - **Guiding rule:** keep the code easy to maintain and understand. Use libraries where they fit; write it
   ourselves when that's simpler.
 - **Layers:** `core/` holds the logic and never imports Electron; `main/` wires it to Electron; the UI only
