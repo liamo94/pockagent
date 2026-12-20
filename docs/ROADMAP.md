@@ -588,19 +588,6 @@ a review after each group and at the end. Liam's answers:
 
 **A. Builds that run on any Mac**
 
-- **13.3 CI.** A GitHub Action runs typecheck, lint and test on every pull request, the tests
-  on macOS, Windows and Linux (Mac-only tests skip elsewhere, as Numbers' does). Pushing a tag
-  `v*` builds, signs and notarizes the app and puts the dmg and zip on a draft GitHub release with
-  that version's notes. Liam adds the secrets: the Developer ID as a `.p12` with its password, and
-  an App Store Connect API key for notarizing.
-  From 13.13: upload the dmg `pnpm release` leaves in dist/, which it has LZMA-compressed and
-  signed again after electron-builder, never electron-builder's own publish (that would upload the
-  zlib one). Its `codesign` calls, and `scripts/after-pack.mjs`'s, find the Developer ID by name,
-  so the temporary keychain CI imports the `.p12` into must be in the keychain search list.
-  From 13.2: pull requests also run `pnpm changelog pr`, with `CHANGELOG_SKIP=1` when the pull
-  request is labelled "no changelog". A tag fails unless it matches package.json's version, takes
-  its release's notes from `pnpm changelog notes <version>`, and a `-beta.N` tag makes a
-  prerelease (for Get betas, 13.4).
 - **13.4 Auto-update.** electron-updater reads the GitHub releases (a zip beside the dmg, which
   Squirrel.Mac needs). It checks at launch and once a day, downloads quietly, and offers Restart
   to update in the menu bar menu and Settings. It never restarts while a reply, a background task
@@ -610,6 +597,9 @@ a review after each group and at the end. Liam's answers:
   from the dmg downloads the whole zip (about 125 MB) and later ones only what changed. A release
   that changes only our code changes all of app.asar's compressed bytes, about 5 MB; one with a
   new Electron, most of the zip.
+  From 13.3: the tag build already puts the zip and its blockmap on the release. electron-updater
+  also needs `latest-mac.yml` beside them, which electron-builder writes only with a `publish`
+  setting (GitHub), so add one and upload that file too, keeping `--publish never`.
 - **13.12 Quit on SIGTERM** (from 13.1). `kill` (SIGTERM) leaves pockagent running: `before-quit`
   holds the quit while MCP servers, replies and LM Studio's model stop, then calls `app.quit()`
   again, and `before-quit` runs but `will-quit` never does. `app.quit()` from code (the Quit menu,

@@ -1,0 +1,80 @@
+# Checks every pull request (13.3): typecheck, lint, the tests, and a line in CHANGELOG.md for
+# anything people using the app would notice.
+#
+# While the repo is private, Actions bills its minutes, macOS's at 10× and Windows' at 2×, so pull
+# requests run on Linux only, and the tests on macOS and Windows run once a day on main and when
+# started by hand (Actions → CI → Run workflow). Once the repo is public they run on every pull
+# request, with no change here. Mac-only tests skip themselves elsewhere (`it.runIf`).
+name: CI
+
+on:
+  pull_request:
+    # Labelled and unlabelled too, so adding "no changelog" runs the checks again.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PNPM_VERSION: 12.18.0
+  NODE_VERSION: 26
+  # The tests run in Node, not Electron, so its 100 MB download isn't needed.
+  ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+
+jobs:
+  checks:
+    name: Checks (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The changelog check compares the branch with where it left main.
+          fetch-depth: 0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - name: Notes for people using the app
+        if: github.event_name == 'pull_request'
+        env:
+          CHANGELOG_SKIP: ${{ contains(github.event.pull_request.labels.*.name, 'no changelog') && '1' || '' }}
+        run: pnpm changelog pr origin/${{ github.base_ref }}
+
+  tests:
+    name: Tests (${{ matrix.os }})
+    if: github.event_name != 'pull_request' || !github.event.repository.private
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      # Windows' git would check files out with CRLF line endings, which tests that read our own
+      # files don't expect.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test

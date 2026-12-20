@@ -5353,6 +5353,25 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **Settings → About** shows the version (from package.json, put in the window's code at
     build time) and opens What's new. A dev build adds "(development)". Licences (13.5) and
     Check for updates (13.4) go there too.
+- **CI** (13.3, GitHub Actions; the steps for a release are in [RELEASING.md](RELEASING.md)).
+  - **Pull requests run on Linux only while the repo is private** (Liam): Actions bills a private
+    repo's minutes, macOS's at 10× and Windows' at 2×, and all three on every pull request would
+    use the free 2,000 a month in about 40. Typecheck, lint, the tests and `pnpm changelog pr` run
+    on Linux; the tests run on macOS and Windows daily on main and by hand. The workflow checks
+    whether the repo is private, so once it's public every pull request runs all three with no
+    change. Windows and Linux keep `core/` honest for Phase 14; tests that need macOS skip
+    themselves there.
+  - **A tag builds the release.** Pushing `v0.9.1` runs `pnpm release` on GitHub's Xcode 27 runner
+    (the helper uses the macOS 27 SDK) and makes a draft release with the dmg, the zip (which
+    auto-update needs) and the zip's blockmap, its notes from CHANGELOG.md, marked a prerelease
+    for a beta. The tag must match package.json. The draft is for Liam to try and publish, so a
+    tag never ships anything by itself.
+  - **The certificate lives in a keychain of its own** for the build, in the search list
+    because `codesign` finds the Developer ID by name, and deleted afterwards; the .p8 is written
+    to the runner's temp folder and removed. electron-builder never publishes: it would upload
+    the zlib dmg from before `scripts/compress-dmg.mjs`.
+  - **Actions are pinned to commits**, not tags, so a moved tag can't change what runs with the
+    signing secrets.
 - **Guiding rule:** keep the code easy to maintain and understand. Use libraries where they fit; write it
   ourselves when that's simpler.
 - **Layers:** `core/` holds the logic and never imports Electron; `main/` wires it to Electron; the UI only
