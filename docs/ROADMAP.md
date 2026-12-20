@@ -583,6 +583,8 @@ a review after each group and at the end. Liam's answers:
   opens a GitHub issue with the version and the log filled in, which you read before you send.
   Nothing goes to a third party.
 - **The 8 to 9 list (above) doesn't hold up the release.**
+- **Mac only until 1.0.** Windows and Linux get their own phase after it (Phase 14, below).
+  Meanwhile CI runs the tests on all three, so `core/` stays portable.
 
 **A. Builds that run on any Mac**
 
@@ -594,7 +596,8 @@ a review after each group and at the end. Liam's answers:
   so ask Liam before the check that triggers them.
 - **13.2 Versions and release notes.** Semver from 0.9.0, a `CHANGELOG.md` written for people
   using the app (not HISTORY.md, which is for us), and the version in Settings → About.
-- **13.3 CI.** A GitHub Action runs typecheck, lint and test on every pull request. Pushing a tag
+- **13.3 CI.** A GitHub Action runs typecheck, lint and test on every pull request, the tests
+  on macOS, Windows and Linux (Mac-only tests skip elsewhere, as Numbers' does). Pushing a tag
   `v*` builds, signs and notarizes the app and puts the dmg and zip on a draft GitHub release with
   that version's notes. Liam adds the secrets: the Developer ID as a `.p12` with its password, and
   an App Store Connect API key for notarizing.
@@ -640,12 +643,30 @@ a review after each group and at the end. Liam's answers:
   Pages) is Liam's call, so ask first. The download button points at the latest release.
 - **End-of-phase review.** Liam makes the repo public and tags v0.9.0.
 
+## Phase 14: Windows and Linux (after 1.0)
+
+Liam, 20 December 2026: a phase of its own once 1.0 is out on the Mac, Windows first, then Linux.
+Chats, providers, tools, MCP, harnesses and the database work on both already (Electron and
+`core/`); what's Mac-only goes through `src/main/platform/`, whose fallback says "only works on
+macOS so far". To plan when it starts:
+
+- **Something to test on.** Liam has no Windows or Linux machine yet; paste back and the global
+  shortcuts need real hardware or a VM (Windows 11 ARM and Ubuntu in UTM or Parallels).
+- **The quick loop first:** paste back, selected text and the app you came from (Windows:
+  `SendInput` and UI Automation; Linux: X11 tools, and Wayland mostly refuses), then
+  screenshots, the browser tab and the file manager's selection.
+- **The window:** a tray app with no taskbar button on Windows; on Linux the tray depends on the
+  desktop (GNOME hides it), so a normal window may be the fallback. Ctrl+Alt in place of ⌃⌥, and
+  no vibrancy.
+- **What the Swift helper does** needs another way or goes: an on-device model (Windows AI APIs on
+  Copilot+ PCs; local models through Ollama, 6.13, on Linux), text in scans, audio shrinking
+  (ffmpeg), calendar and reminders.
+- **Shipping:** a Windows installer signed with a certificate or Azure Trusted Signing (about $10
+  a month; unsigned, SmartScreen warns people off), a Linux AppImage, and auto-update for both.
+
 ## Later
 
 - Accounts and sync across Macs, through the `ChatStore` interface.
-- Windows and Linux, through `src/main/platform/`. For an on-device model like Apple Intelligence
-  (6.21), Windows has the Windows AI APIs on Copilot+ PCs. Linux has nothing built in, so local
-  models (6.13) fill that gap.
 - An iPhone companion that shares chats.
 - **Your own themes from a file** (from the themes PR, #368). Every colour of a theme, light and
   dark, as a file you import, based on a theme with your changes on top. Left for later: a full
