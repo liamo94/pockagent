@@ -130,10 +130,3 @@ The code is open source under the [MIT licence](LICENSE). The licence covers the
 name pockagent and its icon and mascot aren't included, and can't be used without permission. To
 release your own build, give it a name and icon of your own. [TRADEMARKS.md](TRADEMARKS.md) says
 what you can do without asking.
-
-## Learning how AI apps work
-
-pockagent is also how its maker learns how AI apps work, so the ideas behind it are written up as
-it's built. [docs/concepts/](docs/concepts/README.md) has short explainers for each one (tokens,
-context, streaming, reasoning, tools, the agent loop, MCP, harnesses), each tied to the code that
-does it.
