@@ -1184,3 +1184,8 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **A thicker-lined app icon** (Liam: "can we use the thicker lined icon for any app icon?"): the
   Finder, Dock, notification and installer icon is the face with heavier outlines, traced up from
   its 275px artwork to a crisp 1024px. The menu bar icon and the in-app mascot are unchanged. #384
+- **13.16 Before and after going public**: the history, docs/, pull requests, issues and Actions
+  logs checked for anything private (only the commit author emails, which Liam decides on); the
+  378 branches already in main deleted, and merged pull requests' branches now deleted by GitHub;
+  `pnpm repo:protect` for the rulesets, outside pull request approval and secret scanning GitHub
+  allows only once the repo is public. #394
