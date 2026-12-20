@@ -6,7 +6,8 @@ import tailwindcss from '@tailwindcss/vite'
 const shared = { '@shared': resolve('src/shared') }
 const core = { '@core': resolve('src/core') }
 
-export default defineConfig({
+// Minified for builds only: `pnpm dev` keeps main readable, line numbers and all.
+export default defineConfig(({ command }) => ({
   main: {
     resolve: { alias: { ...shared, ...core } },
     // Main's libraries are bundled into out/main, minified, so the app doesn't carry them raw in
@@ -14,7 +15,7 @@ export default defineConfig({
     // its own folder at run time (src/main/packaging.test.ts says why). Function names are kept, so
     // stack traces in the log still read.
     build: {
-      minify: true,
+      minify: command === 'build',
       rollupOptions: {
         input: {
           index: resolve('src/main/index.ts'),
@@ -36,6 +37,6 @@ export default defineConfig({
     resolve: { alias: { ...shared, '@': resolve('src/renderer/src') } },
     plugins: [react(), tailwindcss()],
     // electron-vite leaves it unminified: 15 MB where minified it's 8.5 MB (13.14).
-    build: { minify: true },
+    build: { minify: command === 'build' },
   },
-})
+}))
