@@ -79,6 +79,30 @@ if (missing.length > 0) {
   process.exit(1)
 }
 
+// A folder in the app's node_modules without its package.json is left over from a `files` rule
+// that let part of an excluded package back in (a licence, say).
+const folders = readdirSync(join(asar, 'node_modules')).flatMap((name) =>
+  name.startsWith('@') ? readdirSync(join(asar, 'node_modules', name)).map((inner) => `${name}/${inner}`) : [name],
+)
+const partial = folders.filter((name) => !existsSync(join(asar, 'node_modules', name, 'package.json')))
+if (partial.length > 0) {
+  console.error(`✗ Part of a package in the app: ${partial.join(', ')}. Check electron-builder.yml's files.`)
+  process.exit(1)
+}
+
+// Main finds the preload script and the page from where its code sits (`../preload/index.cjs`).
+// Code that moves into out/main/chunks/ (shared with another entry) would look in the wrong place.
+const besides = files(join(asar, 'out', 'main')).flatMap((file) =>
+  [...readFileSync(file, 'utf8').matchAll(/import\.meta\.dirname\s*,\s*["'`](\.\.\/[^"'`]+)["'`]/g)].map(([, path]) =>
+    join(file, '..', path),
+  ),
+)
+const lost = besides.filter((path) => !existsSync(path))
+if (besides.length === 0 || lost.length > 0) {
+  console.error(`✗ Main looks for files that aren't there: ${lost.join(', ') || 'found no paths to check'}`)
+  process.exit(1)
+}
+
 try {
   execFileSync(process.execPath, [join(asar, 'out', 'main', 'self-check.js')], { stdio: 'inherit' })
 } catch {
