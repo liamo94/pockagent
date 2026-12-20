@@ -166,6 +166,95 @@ core/
   diagnostics.ts  What "Copy diagnostics" copies, with nothing private in it.
 ```
 
+## main/
+
+Electron's side. It builds core's pieces, connects them to the windows and macOS, and answers the
+UI. Logic that can live without Electron goes in `core/` instead.
+
+```
+main/
+  index.ts          Starts the app: builds each piece, connects them, and hands the result to the
+                    UI. Only wiring; the logic is in core/ and api/.
+  app-context.ts    Everything the app is made of, built once in index.ts and handed to api/.
+  ipc.ts            Answers the UI's calls ("group.method" and its arguments), only from the chat
+                    window, or the unlock window before it.
+  api/              Everything the UI can ask for (shared/api.ts), one file per group: chats.ts,
+                    messages.ts, providers.ts, settings.ts, mcp.ts and the rest. Handlers stay
+                    thin: they check what the UI sent and call into core/.
+  platform/         The OS-specific bits behind one interface (index.ts): mac.ts for macOS, and
+                    not-yet.ts, the fallback for other platforms until Phase 14.
+
+  window.ts         ChatWindow, the chat window: its sizes and place, showing and hiding it (and
+                    clicking away), the quick answer's size, expanding, pinning, moving it from
+                    the keyboard, and the Open and Save panels.
+  morph.ts          ⌘⇧E's morph: a see-through window draws a panel growing or shrinking between
+                    the two sizes while the chat window, under it, changes size in one step.
+  unlock-window.ts  What opens instead when the chats can't be unlocked at launch (7.17): your
+                    recovery code, starting fresh, or quitting.
+  tray.ts           The menu bar icon (its face shows what's running or unread) and its menu.
+  menu.ts           The app menu. It never shows (no Dock icon), but its shortcuts work, and its
+                    Edit menu is what makes ⌘C, ⌘V, ⌘Z and ⌘A work in text fields.
+  hotkeys.ts        Registers global shortcuts and says which another app already owns.
+  quick-actions.ts  The quick answer (⌃⌥Q), act on selected text and ask about a screenshot, from
+                    a global shortcut or the menu bar menu.
+  exclusive.ts      Lets only one of those that use the clipboard and the screen run at a time.
+  screenshot.ts     A region or window picked with macOS's own picker, with the window hidden.
+  clipboard.ts      Offers what's on the clipboard as an attachment when the window opens.
+  clipboard-history.ts  Clipboard history (10.3), watched through the helper, kept encrypted.
+  notifications.ts  "Your reply is ready" for a reply that finishes while the window is hidden.
+
+  keys.ts           API keys, encrypted with safeStorage (the Keychain). Only main reads them; the
+                    UI sees the last four characters.
+  database-key.ts   Encrypts database.key the same way; core/storage/database-key.ts does the rest.
+  local-only.ts     Local-only mode's catch-all (7.6): refuses any request to an address that isn't
+                    on this Mac or your network.
+  backups.ts        Runs the daily backup (11.7) when it's due, and lists and makes backups.
+
+  attachments.ts    Serves attachment images to the UI as pockagent-attachment://<id>.
+  attachment-copies.ts  Attachments copied to disk for Quick Look and other apps, emptied at
+                    launch and quit.
+  previews.ts       Serves HTML and SVG code blocks' previews as pockagent-preview://, each its own
+                    page with a Content-Security-Policy.
+  rendered-page.ts  Pages that need JavaScript (9.20), loaded in a hidden window as a signed-out
+                    visitor.
+  fonts.ts          Apple's fonts for messages (12.18), served as pockagent-font://.
+  editor.ts         Opens a file in the editor picked in Settings.
+  cli-server.ts     The command-line tool (10.8): its socket, and the `pockagent` command in
+                    ~/.local/bin.
+  self-check.ts     Checks the packaged app's code runs (13.14), for `pnpm check:package`.
+```
+
+## renderer/
+
+The React UI. It knows main only through `window.pockagent` (`lib/api.ts`), and the events main
+sends.
+
+```
+renderer/src/
+  main.tsx          Starts the UI: listens for commands, runs the store's init once (outside
+                    React, so StrictMode can't subscribe twice), then renders App, or the unlock
+                    window's page for #unlock.
+  App.tsx           What the window shows: the chat (MessageList and Composer), Settings, the
+                    inspector, usage, the tool log, the quick answer or the welcome, with the
+                    sidebar and header in the expanded window.
+  lib/store.ts      The UI's state (Zustand): a mirror of main's data, kept up by its events,
+                    plus the UI's own state and drafts.
+  lib/              The UI's other logic, a file per job: commands.ts (what each command does in
+                    the UI), attach.ts (every way to attach something), attachment-actions.ts,
+                    voice.ts and speech.ts, motion.ts, format.ts and the rest.
+  components/       One file per piece: Composer, MessageList and MessageParts, Markdown,
+                    Sidebar, Header, SettingsView, InspectorView, UsageView, ToolLogView,
+                    QuickView, Welcome, UnlockView, and the smaller parts they're made of.
+    palette/        ⌘K: pages.tsx lists its pages, top-level.tsx what it shows before you type,
+                    and a file for each page (chats, models, settings, export, bookmarks…).
+    ui/             shadcn/ui components on Radix (button, dialog, menus, tooltip, input),
+                    styled with the theme's variables.
+  hooks/            useShortcuts (the in-window shortcuts), useSearch, useInlineEdit,
+                    useSpending.
+  themes/           A CSS file of variables per theme: pockagent, eqipd, ChannelLoop, drawzilla.
+  styles.css        Tailwind, the theme, and the app's own styles.
+```
+
 ## What happens when you send a message
 
 1. The composer looks for keys and passwords in your message and its text attachments
@@ -336,3 +425,6 @@ This repo is also how we keep up with how AI apps work. When you change somethin
 update the matching page in `docs/concepts/`. When an SDK, provider or model changes something we
 rely on, add an entry to [CHANGELOG-AI.md](CHANGELOG-AI.md). When a task teaches something about
 how models work, add it to [LEARNING-LOG.md](LEARNING-LOG.md).
+
+When you add, move or remove a file in `core/`, `main/` or `renderer/src/`, update its line in the
+maps above. [docs/README.md](README.md) says which doc covers what.
