@@ -1,7 +1,7 @@
 # pockagent
 
-A menu bar chat app for macOS, modeled on [Mangle](https://apps.apple.com/gb/app/mangle/id6760836195). Press a hotkey, ask Claude or GPT something
-with your own API key, paste the answer back where you were.
+A menu bar chat app for macOS. Press a hotkey, ask Claude or GPT something with your own API key,
+paste the answer back where you were.
 
 ## Running it
 
@@ -72,8 +72,8 @@ how pockagent uses it is in [docs/PROVIDER-TERMS.md](docs/PROVIDER-TERMS.md).
 The full list of product decisions, and the reasons behind them, is in [docs/DECISIONS.md](docs/DECISIONS.md). What comes next is in [docs/ROADMAP.md](docs/ROADMAP.md), and every idea we have is in [docs/FEATURES.md](docs/FEATURES.md).
 
 In: API-key chat with Anthropic and OpenAI, Claude Code chat on your Claude plan, streaming Markdown replies, image and text attachments, the
-clipboard chip, paste-back, regenerate / edit last / stop, auto titles, full-text search, archive, the Mangle theme in
-light and dark.
+clipboard chip, paste-back, regenerate / edit last / stop, auto titles, full-text search, archive, light and
+dark themes.
 
 Not yet: tools and agents (Claude Code with tools on, Codex), Windows, signing and notarization, auto-update,
 accounts and sync, per-chat system prompts, alternate reply branches, per-message token and cost counts.
