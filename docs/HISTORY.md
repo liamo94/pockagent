@@ -1394,4 +1394,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   name. #412
 - **pockagent.com in place of liamo.co** (Liam): the link at the foot of Settings → General now
   goes to pockagent.com, pockagent's website. 13.10 (the website) is Liam's, on Cloudflare, and
-  13.9 sends bugs and feedback to GitHub issues, with no email (Liam, 21 December 2026). #PR
+  13.9 sends bugs and feedback to GitHub issues, with no email (Liam, 21 December 2026). #413
