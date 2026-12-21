@@ -763,7 +763,10 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   the unlock window, Settings' hard sentences, the tool log's two ways back, and the rest under
   Phase 12 in HISTORY.
 - **Release work** (Phase 13): builds and releases, signing, auto-update, crash
-  reports, other people's licences in Settings → About, and a guide for contributors.
+  reports, and a guide for contributors.
+- **Other people's licences** (shipped, 13.5b). Settings → About → Licences lists every library
+  the app carries, with its licence, notices and source, and opens Chromium's. The build fails on
+  a licence an MIT app can't carry.
 - **A licence** (shipped, 13.5a). The code is MIT; the name pockagent and its icon aren't, and
   TRADEMARKS.md says what you can do with them.
 - **A README for people installing it** (shipped, 13.6). What pockagent is, two screenshots in

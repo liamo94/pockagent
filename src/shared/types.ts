@@ -186,6 +186,18 @@ export interface BrandMark {
   dark?: string
 }
 
+/** A library the app carries, with its licence (13.5b, core/licences/collect.ts). */
+export interface Licence {
+  name: string
+  version: string
+  /** Its SPDX expression from package.json ("MIT", "(MIT OR Apache-2.0)"), or "SEE LICENSE". */
+  licence: string
+  /** Its LICENSE and NOTICE files, as they are. Empty when the package has none. */
+  text: string
+  /** Where its source is: its repository, or its page on npm. */
+  source: string
+}
+
 interface ProviderBase {
   id: ProviderId
   name: string

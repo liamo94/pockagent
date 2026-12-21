@@ -110,6 +110,7 @@ import { ModelRow } from './ModelPicker'
 import { PromptModel, SavedPrompts } from './SavedPrompts'
 import { exportEverything, pickImport, restoreBackup } from '@/lib/data'
 import { MemorySettings } from './Memory'
+import { LicencesDialog } from './LicencesDialog'
 import { newPersona, Personas, ThinkingChoice } from './Personas'
 import { Projects } from './Projects'
 import { TagsSettings } from './TagsSettings'
@@ -1114,6 +1115,7 @@ export function SettingsView() {
             </a>
           </Button>
         </Row>
+        <LicencesRow />
       </Section>
 
       {page === 'general' && ON_MAC && settings.mangleCard && (
@@ -1127,6 +1129,19 @@ export function SettingsView() {
         </p>
       )}
     </SettingsPages>
+  )
+}
+
+/** Settings → About → Licences (13.5b): ours, and the libraries'. */
+function LicencesRow() {
+  const [open, setOpen] = useState(false)
+  return (
+    <Row label="Licences" hint="pockagent’s code is MIT. The libraries it’s built on have their own">
+      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+        Show
+      </Button>
+      <LicencesDialog open={open} onOpenChange={setOpen} />
+    </Row>
   )
 }
 

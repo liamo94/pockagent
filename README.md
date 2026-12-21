@@ -132,4 +132,5 @@ we decided and why, and what's next. The rules for a change are in [CLAUDE.md](C
 The code is open source under the [MIT licence](LICENSE). The licence covers the code only: the
 name pockagent and its icon and mascot aren't included, and can't be used without permission. To
 release your own build, give it a name and icon of your own. [TRADEMARKS.md](TRADEMARKS.md) says
-what you can do without asking.
+what you can do without asking. The libraries pockagent is built on keep their own licences: Settings →
+About → Licences lists them.

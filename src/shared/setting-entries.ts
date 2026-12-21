@@ -282,6 +282,7 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     section: 'About',
     words: ['update', 'version', 'upgrade'],
   },
+  { kind: 'jump', label: 'Licences', section: 'About', words: ['license', 'open source', 'credits', 'notices'] },
   // Each command's shortcut, labelled as its row in Settings is (12.19). Listed only when you ask
   // for a shortcut (`shortcutQuery`), or every command would show up twice.
   ...GLOBAL_COMMANDS.map((c): SettingEntry => ({

@@ -134,6 +134,10 @@ core/
   updates/        Auto-update (13.4): Updates decides when to check, follows the download, and
                   holds Restart to update until no reply, task or recording is running. The
                   feed it asks is main/updates.ts.
+  licences/       Other people's licences (13.5b): collect.ts finds the packages the build
+                  bundled and the ones the app carries raw, reads their licences and notices,
+                  and fails the build on one an MIT app can't carry. electron.vite.config.ts
+                  writes the list; Settings → About → Licences shows it.
   storage/        ChatStore, the interface, and SqliteChatStore, the version we use. The store
                   reports every write, so ChatService can tell the UI the chat list changed.
                   WithTemporaryChats puts a second, in-memory SqliteChatStore for temporary
