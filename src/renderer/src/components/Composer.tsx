@@ -787,10 +787,15 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     }
     const pasted = e.clipboardData.getData('text/plain')
     // A chat's link (its menu → Copy link) links that chat in, as @ does: the model can't open the link.
+    // Only the chats @ offers: a temporary one is kept nowhere, so its summary mustn't be either.
     const linked = pastedChatId(pasted)
-    if (linked && linked !== chatId && useStore.getState().chats.some((c) => c.id === linked)) {
+    const state = useStore.getState()
+    const target = linked && linked !== chatId ? state.chats.find((c) => c.id === linked && !c.temporary) : undefined
+    if (target) {
       e.preventDefault()
-      linkChat(linked, chatId)
+      const draft = state.drafts[chatId ?? '']?.attachments ?? []
+      if (draft.some((a) => a.input.chat?.chatId === target.id)) toast(`“${target.title}” is linked already.`)
+      else linkChat(target.id, chatId)
       return
     }
     // A link on its own goes in as text, as you pasted it, with an offer to attach its page.

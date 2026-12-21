@@ -61,6 +61,9 @@ The goal is for pockagent to feel like one native Mac app. Phase 12 took the loo
 motion, onboarding and the loose ends on the same screens; pick the rest from here between phases,
 or alongside a phase that changes the same screen.
 
+- **Right-click acts on the picked chats** (from right-clicking a chat, 21 December 2026). Today a
+  right-click lets go of picked chats and acts on the one row, as its items only do one. In Finder
+  it acts on all of them: Mark done, Tags…, Delete for the selection, with its count in the menu.
 - **What Phase 12 left below 9** (closing review). Each page's reasons are under Phase 12 in
   [HISTORY.md](HISTORY.md) and in `docs/scorecard/closing.json`. The ones that cost most: a segmented control's
   picked chip is 1.1:1 against its track (measured, both themes); in the expanded window tables

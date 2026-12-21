@@ -319,7 +319,13 @@ function ChatRow({
 
   return (
     // Right-click (or ⌃-click) opens the same menu as ⋯, where you point (Liam's list).
-    <ContextMenu onOpenChange={menuOpened}>
+    <ContextMenu
+      onOpenChange={(open) => {
+        menuOpened(open)
+        // Its items act on this chat alone, so picked chats let go, rather than look included.
+        if (open && picking) useStore.getState().setChatSelection(NO_SELECTION)
+      }}
+    >
       <ContextMenuTrigger asChild disabled={renaming}>
         <div
           ref={row}
@@ -337,12 +343,14 @@ function ChatRow({
           className={cn(
             // A tint of the text colour, not --muted: the sidebar is itself a tint of the page, and
             // --muted on it was 242 against 241 in light (the blind review).
-            'group flex cursor-pointer flex-col gap-0.5 rounded-lg px-2 py-1.5 hover:bg-foreground/4 active:bg-foreground/8 data-[state=open]:bg-foreground/4 compact:rounded-md compact:py-0.5',
+            'group flex cursor-pointer flex-col gap-0.5 rounded-lg px-2 py-1.5 hover:bg-foreground/4 active:bg-foreground/8 compact:rounded-md compact:py-0.5',
             // The row shows the focus of the title's button, which opens it from the keyboard (12.32).
             'has-[[data-open-chat]:focus-visible]:outline-2 has-[[data-open-chat]:focus-visible]:outline-ring',
             // The open chat: grey like any selection, its title in medium. Its red bar (12.27) went with
             // two-line rows, where it read as a stray edge (Liam).
             // Three times a hovered row's tint, so the open chat isn't mistaken for the one you point at.
+            // While its right-click menu is open, as if pointed at; a marked row keeps its own tint.
+            !current && !picked && !highlighted && 'data-[state=open]:bg-foreground/4',
             current && 'bg-foreground/12 hover:bg-foreground/12',
             picked && 'bg-foreground/12 hover:bg-foreground/14',
             // ↑ and ↓'s row, as ⌘K marks its own.
