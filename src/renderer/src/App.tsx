@@ -36,7 +36,7 @@ import { SettingsView } from './components/SettingsView'
 import { ChatListDialog, Sidebar } from './components/Sidebar'
 import { Suggestions } from './components/Suggestions'
 import { RememberDialog } from './components/Memory'
-import { RecoveryCodeDialog } from './components/RecoveryCode'
+import { RecoveryCodeDialog, RecoveryNudge } from './components/RecoveryCode'
 import { PinDialog } from './components/Pins'
 import { SystemPromptDialog } from './components/SystemPromptDialog'
 import { Welcome } from './components/Welcome'
@@ -75,6 +75,14 @@ function EmptyChat() {
         {paletteKeys && ` ${formatShortcut(paletteKeys)} finds old chats.`}
       </p>
       <Suggestions chatId={chatId} />
+      {/* Over the top, so the greeting stays where it always is. Not in a temporary chat. */}
+      {!temporary && (
+        <div className="absolute inset-x-0 top-3 flex justify-center px-4">
+          <div className="w-full max-w-lg">
+            <RecoveryNudge />
+          </div>
+        </div>
+      )}
     </div>
   )
 }

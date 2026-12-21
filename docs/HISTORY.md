@@ -1432,4 +1432,7 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **Pre-release review: chats that won't open**: when a code can't help (no Keychain, a locked or
   badly damaged file), a message box offers Try Again, Show in Finder and Start Fresh…, where it
   was an error box and Quit at every launch. The unlock window gained Try again, and says to
-  choose Always Allow after telling the Keychain no.
+  choose Always Allow after telling the Keychain no. #425
+- **Pre-release review: save your recovery code**: without it a reset Keychain or a new Mac
+  loses every chat, backups too, and only Settings → Privacy said so. Once you have 3 chats, a new
+  chat shows a card with Show code… and Later (a week).

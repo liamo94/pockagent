@@ -567,9 +567,10 @@ xAI's new name (Ongoing: providers and models).
   - [x] Electron’s fuses: no `--inspect` or `NODE_OPTIONS`, app.asar checked against its hash. #420
   - [x] A release ignores `ELECTRON_RENDERER_URL`, which loaded any page with `window.pockagent`. #421
   - [x] Crash dumps, copies of memory that can hold chats and keys, are deleted after a week. #423
-  - [x] Chats that won't open offer Try Again, Show in Finder and Start Fresh…, not only Quit; the
-    unlock window has Try again, and says what to do after telling the Keychain no.
-  - [x] Vite 8.3.8: 8.3.5's dev server let a page that could reach it run code (development only).
+  - [x] Chats that won’t open offer Try Again, Show in Finder and Start Fresh…, not only Quit; the
+    unlock window has Try again, and says what to do after telling the Keychain no. #425
+  - [x] A new chat asks you to save the recovery code once you have 3 chats (Later: a week).
+  - [x] Vite 8.3.8: 8.3.5's dev server let a page that could reach it run code (development only). #424
 - **End-of-phase review.** Liam tags v0.9.0. The README's "latest release" link works once
   v0.9.0 is published. Then an update through GitHub itself, which nothing has tried yet (13.4
   was tried against a local feed, before 13.12 changed how the app quits): v0.9.0 installed from

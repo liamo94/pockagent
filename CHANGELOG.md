@@ -31,7 +31,8 @@ It needs macOS 15 or later on Apple silicon. Apple Intelligence needs macOS 26.
 - **Your chats stay reachable.** If the file your chats are in is damaged, pockagent still opens and
   says so, so you can restore a backup. If it can't open them at all, you can try again or set
   them aside and start fresh, and your recovery code still opens them later. If another app has
-  the file locked, it says that, rather than asking for your recovery code.
+  the file locked, it says that, rather than asking for your recovery code. Once you have a few
+  chats, a new chat asks you to save that recovery code, until you do.
 - **Keeps itself up to date.** New versions download in the background and install when you quit,
   or when you choose Restart to Update in the menu bar menu.
 - **Yours to style.** Light or dark, themes and your own accent colour, text size and density.

@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { AppState } from './app-state'
+import { AppState, RECOVERY_NUDGE_AGAIN_MS } from './app-state'
 
 describe('forgotten folders (Liam’s list)', () => {
   it('remembers when each was forgotten, across a restart, and takes one back for Undo', () => {
@@ -34,5 +34,21 @@ describe('forgotten folders (Liam’s list)', () => {
     expect(new AppState(path).forgottenFolders()).toEqual({ '/dev/a': 5 })
     writeFileSync(path, JSON.stringify({ forgottenFolders: 'nonsense' }))
     expect(new AppState(path).forgottenFolders()).toEqual({})
+  })
+})
+
+describe('the recovery code nudge (pre-release review)', () => {
+  it('asks once there are 3 chats, a week after Later, and never once the code is saved', () => {
+    let now = 1000
+    const state = new AppState(null, () => now)
+    expect(state.recoveryNudge(2)).toBe(false)
+    expect(state.recoveryNudge(3)).toBe(true)
+    state.recoveryNudgeLater()
+    now += RECOVERY_NUDGE_AGAIN_MS - 1
+    expect(state.recoveryNudge(3)).toBe(false)
+    now += 1
+    expect(state.recoveryNudge(3)).toBe(true)
+    state.setRecoveryCodeSaved(true)
+    expect(state.recoveryNudge(10)).toBe(false)
   })
 })
