@@ -5,7 +5,7 @@ import { pickKey } from '@shared/frecency'
 import { modelValue } from '@shared/palette-targets'
 import type { ModelInfo } from '@shared/types'
 import { CommandGroup, CommandItem, CommandShortcut } from '@/components/ui/command'
-import { runCommand, useCommandContext } from '@/lib/commands'
+import { runFromPalette, useCommandContext } from '@/lib/commands'
 import { formatShortcut, sameModel } from '@/lib/format'
 import { useCurrentModel, useStore } from '@/lib/store'
 import { ModelRow, useModelFit } from '../ModelPicker'
@@ -73,9 +73,7 @@ function Commands({ query, close, suggest = false }: PageProps & { suggest?: boo
       onSelect={() =>
         close(() => {
           addPick(pickKey.command(id))
-          // ⌘K's Model: … opens ⌘K's searchable list, not the composer's menu ⇧⌘M opens.
-          if (id === 'choose-model') useStore.getState().openPalette('model')
-          else runCommand(id)
+          runFromPalette(id)
         })
       }
     >

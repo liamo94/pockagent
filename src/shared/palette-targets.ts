@@ -95,6 +95,7 @@ const LIST_WORDS: Record<string, 'choose-model' | 'choose-thinking'> = {
  */
 export function listWord(typed: string): { command: 'choose-model' | 'choose-thinking'; rest: string } | null {
   const match = /^\s*([a-z]+)\s*:\s*(.*)$/is.exec(typed)
-  const command = match && LIST_WORDS[match[1]!.toLowerCase()]
-  return command ? { command, rest: match[2]! } : null
+  const word = match?.[1]!.toLowerCase()
+  if (!match || !word || !Object.hasOwn(LIST_WORDS, word)) return null
+  return { command: LIST_WORDS[word]!, rest: match[2]! }
 }

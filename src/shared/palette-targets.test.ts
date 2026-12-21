@@ -57,5 +57,6 @@ describe('listWord', () => {
     expect(listWord('model')).toBeNull()
     expect(listWord('note: buy milk')).toBeNull()
     expect(listWord('what is a model: explain')).toBeNull()
+    expect(listWord('constructor: x')).toBeNull()
   })
 })

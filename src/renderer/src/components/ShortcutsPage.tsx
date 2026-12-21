@@ -3,7 +3,7 @@ import { COMMANDS, GLOBAL_COMMANDS, isCommandId } from '@shared/commands'
 import { fuzzySort } from '@shared/fuzzy'
 import { shortcutRows, type ShortcutRow } from '@shared/shortcuts'
 import { CommandGroup, CommandItem, CommandShortcut } from '@/components/ui/command'
-import { runCommand } from '@/lib/commands'
+import { runCommand, runFromPalette } from '@/lib/commands'
 import { formatShortcut } from '@/lib/format'
 import { useStore } from '@/lib/store'
 
@@ -90,7 +90,7 @@ export function ShortcutsPage({ query, close }: { query: string; close: (then: (
                 <CommandItem
                   key={row.id}
                   value={`${heading}:${row.id}`}
-                  onSelect={() => close(() => runs && isCommandId(row.id) && runCommand(row.id))}
+                  onSelect={() => close(() => runs && isCommandId(row.id) && runFromPalette(row.id))}
                 >
                   <span className="flex-1">{row.title}</span>
                   <CommandShortcut>

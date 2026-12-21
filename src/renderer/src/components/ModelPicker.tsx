@@ -677,6 +677,8 @@ export function ModelPicker() {
   // go from there; a click leaves the keyboard on the menu, as Radix does.
   const [open, setOpen] = useState(false)
   const fromKeys = useRef(false)
+  // Where the keyboard was when ⇧⌘M opened it, to go back to.
+  const returnTo = useRef<Element | null>(null)
   const inUse = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const toggle = (): void => {
@@ -684,6 +686,7 @@ export function ModelPicker() {
       setOpened(null)
       setOpen((was) => {
         fromKeys.current = !was
+        if (!was) returnTo.current = document.activeElement
         return !was
       })
     }
@@ -724,16 +727,21 @@ export function ModelPicker() {
         side="top"
         align="start"
         className="max-h-[60vh] w-80 overflow-y-auto"
-        // Opened from ⇧⌘M, you were typing: back to the composer after, not the button.
+        // Opened from ⇧⌘M: back to where the keyboard was (the composer, if nowhere), not the button.
+        // Not when an item opened ⌘K (Side by side with…), which has the keyboard now.
         onCloseAutoFocus={(e) => {
           if (!fromKeys.current) return
           e.preventDefault()
-          useStore.getState().focusComposer()
+          if (useStore.getState().palette) return
+          const back = returnTo.current
+          if (back instanceof HTMLElement && back !== document.body && back.isConnected) back.focus()
+          else useStore.getState().focusComposer()
         }}
         // ⇧⌘M again closes it: the window's shortcuts stand aside while a menu is open (useShortcuts).
         onKeyDown={(e) => {
           if (keys && toAccelerator(e) === keys) {
             e.preventDefault()
+            setOpened(null)
             setOpen(false)
           }
         }}
@@ -791,12 +799,7 @@ export function ModelPicker() {
               p.models.map((model) => (
                 <DropdownMenuItem key={model.modelId} className="pl-8" onSelect={() => void setModel(model)}>
                   {/* Its billing is on the provider's row above, so not on each model's. */}
-                  <ModelRow
-                    model={model}
-                    selected={false}
-                    note={fit(model)}
-                    tier={!sharedInGroup(p.models, p, settings).billing}
-                  />
+                  <ModelRow model={model} selected={false} note={fit(model)} tier={p.billing === 'per-token'} />
                 </DropdownMenuItem>
               ))}
           </div>

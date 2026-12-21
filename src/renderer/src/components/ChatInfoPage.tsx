@@ -17,7 +17,7 @@ import { pdfPageLimit } from '@shared/pdf'
 import type { ChatInfo } from '@shared/types'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { api, reportErrors } from '@/lib/api'
-import { runCommand, sendPdfAsText, useCommandContext } from '@/lib/commands'
+import { runFromPalette, sendPdfAsText, useCommandContext } from '@/lib/commands'
 import { useCurrentMessages, useCurrentModelInfo, useStore } from '@/lib/store'
 
 /** Things to do about what Chat info shows. */
@@ -159,7 +159,7 @@ export function ChatInfoPage({ query, close }: { query: string; close: (then: ()
             </CommandItem>
           )}
           {actions.map((a) => (
-            <CommandItem key={a.id} value={`action:${a.id}`} onSelect={() => close(() => runCommand(a.id))}>
+            <CommandItem key={a.id} value={`action:${a.id}`} onSelect={() => close(() => runFromPalette(a.id))}>
               {a.icon}
               {findCommand(a.id)?.label?.(ctx) ?? a.title}
             </CommandItem>

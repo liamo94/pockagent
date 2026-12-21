@@ -5,7 +5,7 @@ import { pickKey } from '@shared/frecency'
 import { fuzzyScore, fuzzySort } from '@shared/fuzzy'
 import { rerunTarget } from '@shared/message-actions'
 import { levelToSend, thinkingLevels, thinkingName } from '@shared/reasoning'
-import type { ModelRef, ProviderInfo } from '@shared/types'
+import type { ModelRef } from '@shared/types'
 import { modelValue } from '@shared/palette-targets'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { api, reportErrors } from '@/lib/api'
@@ -68,42 +68,47 @@ export function ModelPage({ query, close }: PageProps) {
         .filter((p) => p.connected)
         .sort((a, b) => Number(sameKind(b, currentModel)) - Number(sameKind(a, currentModel)))
   const settings = useStore((s) => s.settings)
-  const shared = (p: ProviderInfo) => sharedInGroup(p.models, p, settings)
   const pick = (m: ModelRef): void =>
     close(() => {
       addPick(pickKey.model(m))
       void setModel(m)
     })
-  return groups.map((p) => (
-    <CommandGroup key={p.id} heading={<GroupHeading provider={p} models={p.models} suffix=" models" />}>
-      {/* In the provider's order before you type, so the list doesn't move about; picks break ties after. */}
-      {fuzzySort(
-        currentProvider ? p.models : sameFirst(p.models, currentModel),
-        query,
-        (m) => `${m.name} ${m.modelId}`,
-        query.trim() ? (m) => rank(pickKey.model(m)) : undefined,
-      ).map((m) => {
-        const selected = sameModel(m, currentModel)
-        return (
-          <CommandItem
-            key={`${m.providerId}/${m.modelId}`}
-            value={modelValue(m)}
-            onSelect={() => pick(m)}
-            className={cn(selected && IN_USE_ROW)}
-          >
-            <ModelRow
-              model={m}
-              selected={selected}
-              note={fit(m)}
-              brief={expanded}
-              tier={!shared(p).billing}
-              tools={!shared(p).tools}
-            />
-          </CommandItem>
-        )
-      })}
-    </CommandGroup>
-  ))
+  return groups.map((p) => {
+    // In the provider's order before you type, so the list doesn't move about; picks break ties after.
+    const found = fuzzySort(
+      currentProvider ? p.models : sameFirst(p.models, currentModel),
+      query,
+      (m) => `${m.name} ${m.modelId}`,
+      query.trim() ? (m) => rank(pickKey.model(m)) : undefined,
+    )
+    // A provider with none matching leaves no heading behind: ⌘K doesn't filter rows itself.
+    if (found.length === 0) return null
+    const shared = sharedInGroup(p.models, p, settings)
+    return (
+      <CommandGroup key={p.id} heading={<GroupHeading provider={p} models={p.models} suffix=" models" />}>
+        {found.map((m) => {
+          const selected = sameModel(m, currentModel)
+          return (
+            <CommandItem
+              key={`${m.providerId}/${m.modelId}`}
+              value={modelValue(m)}
+              onSelect={() => pick(m)}
+              className={cn(selected && IN_USE_ROW)}
+            >
+              <ModelRow
+                model={m}
+                selected={selected}
+                note={fit(m)}
+                brief={expanded}
+                tier={!shared.billing}
+                tools={!shared.tools}
+              />
+            </CommandItem>
+          )
+        })}
+      </CommandGroup>
+    )
+  })
 }
 
 const sameKind = (p: { id: string }, model: ModelRef | null): boolean =>

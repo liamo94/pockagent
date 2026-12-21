@@ -433,6 +433,16 @@ export function runCommand(id: CommandId): boolean {
   return true
 }
 
+/**
+ * Runs a command picked in ⌘K. Choose model stays in ⌘K, on its Model list, rather than opening the
+ * composer's menu as ⇧⌘M does.
+ */
+export function runFromPalette(id: CommandId): boolean {
+  if (id !== 'choose-model') return runCommand(id)
+  useStore.getState().openPalette('model')
+  return true
+}
+
 /** Pastes the reply over the text selected in the other app, once: after that, the selection is gone. */
 export function replaceSelection(): void {
   if (runCommand('paste-last-reply')) useStore.getState().forgetSelection()
