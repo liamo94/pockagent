@@ -2834,7 +2834,10 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
   - **9.17's marker:** a structured reply is checked without it, and a reply cut partway into it
     loses that part.
   - **Quitting stops running replies** (`ChatService.stopAll`, before-quit), so Claude Code and
-    Codex stop with the app, and the reply is saved as stopped.
+    Codex stop with the app, and the reply is saved as stopped. Once that's done, the app quits
+    again on a later turn (`setImmediate`, 13.12): a quit macOS starts (`kill`, logging out,
+    Squirrel installing an update) reaches before-quit from native code, and quitting inside it
+    was cancelled by the first quit's own "stopped", so the window closed and the app ran on.
   - **Snapshots:** NUL-separated git output (names like `café.txt`), submodules left out, links and
     runnable files put back as they were, files read through the repo's filters, kept 30 days.
 
@@ -5417,8 +5420,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   release dmg.
 - **Release builds** (13.1). `pnpm release` (`scripts/release.mjs`) builds the app, signs it with
   the first Developer ID Application certificate in the Keychain, notarizes it with Apple, staples
-  the ticket, does the same for the dmg, then checks every signature and that Gatekeeper accepts
-  both. `pnpm release --no-notarize` signs without waiting for Apple. `pnpm package` stays
+  the ticket, does the same for the dmg, then checks every signature, that both carry their
+  ticket, and that Gatekeeper accepts the app. `pnpm release --no-notarize` signs without waiting for Apple. `pnpm package` stays
   unsigned, so a local build never asks for the Keychain.
   - **Notarizing signs in with an App Store Connect API key** (Liam), kept as a notarytool profile
     in the Keychain (`pockagent-notary`) or, in CI (13.3), as `APPLE_API_KEY`, `APPLE_API_KEY_ID`
@@ -5468,7 +5471,10 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     downloads a picture, all offline, and it fails on any package the bundled code loads that the
     app doesn't carry. `files` also leaves out libraries' docs, tests and headers. `app.asar` went
     from 49 MB to 17 MB, the installed app from 309 MB to 278 MB and the dmg from 102 MB to 97 MB; an update
-    that changes only our code downloads about 5 MB where it was about 13 MB (13.4).
+    that changes only our code should download about 5 MB where it was about 13 MB (13.4). Not the
+    first update, though: electron-updater compares against the zip it last downloaded, which an
+    app installed from the dmg doesn't have, so that one downloads the whole zip (about 120 MB) and
+    keeps it in `~/Library/Caches/pockagent-updater` for the next.
   - **Chromium's strings in English only** (13.15): `electronLanguages` keeps `en` and `en_GB`
     and drops Chromium's other translations, 8.6 MB of its own menus and messages in a UI that's
     English anyway. Without its translation, Chromium's locale falls back to English, and with it
@@ -5509,12 +5515,14 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     build time) and opens What's new. A dev build adds "(development)". Updates (13.4) are
     there too, and Licences (13.5b) will be.
 - **CI** (13.3, GitHub Actions; the steps for a release are in [RELEASING.md](RELEASING.md)).
-  - **Pull requests run on Linux only while the repo is private** (Liam): Actions bills a private
-    repo's minutes, macOS's at 10× and Windows' at 2×, and all three on every pull request would
-    use the free 2,000 a month in about 40. Typecheck, lint, the tests and `pnpm changelog pr` run
-    on Linux; the tests run on macOS daily on main and by hand. The workflow checks whether the
-    repo is private, so once it's public every pull request runs both with no change. Linux keeps
-    `core/` honest for Phase 14; tests that need macOS skip themselves there.
+  - **Every pull request runs on Linux and macOS**, now the repo is public: typecheck, lint, the
+    tests and `pnpm changelog pr` on Linux, the tests on macOS, and the macOS tests on main daily
+    and by hand. Only Checks (Linux) must pass before a merge (`pnpm repo:protect`). While the
+    repo was private, pull requests ran on Linux only (Liam): Actions bills a private repo's
+    minutes, macOS's at 10× and Windows' at 2×, and all three on every pull request would have
+    used the free 2,000 a month in about 40. The workflow still checks, so it would go back to
+    that by itself. Linux keeps `core/` honest for Phase 14; tests that need macOS skip themselves
+    there.
   - **Not Windows yet** (Liam): its first run failed 38 tests, from commands run through
     `/bin/zsh`, paths shown with `\`, Unix permissions and the command line's Unix socket. That's
     Phase 14's work, so Windows joins CI when Phase 14 fixes them, rather than failing every day
@@ -5532,8 +5540,11 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     signing secrets.
 - **Auto-update** (13.4, Liam's choices; `core/updates/updates.ts`, `main/updates.ts`).
   electron-updater reads the GitHub releases: `publish` in electron-builder.yml puts
-  `app-update.yml` (where to look) in the app, and each release carries `latest-mac.yml`
-  (`beta-mac.yml` for a beta) beside the zip, which Squirrel.Mac installs.
+  `app-update.yml` (where to look) in the app, and each release carries `latest-mac.yml` beside
+  the zip, which Squirrel.Mac installs. A beta's is `latest-mac.yml` too: electron-builder names
+  the file by the version's channel for other providers but not GitHub's, and electron-updater,
+  asking a beta release for `beta-mac.yml`, falls back to it. (`pnpm release` looked for
+  `beta-mac.yml` on a beta, and would have failed every beta, until Review 1.)
   - **It checks at launch and once a day**: 10 s after every start, then on the first hourly tick
     a day after the last check that worked. A check works when it finds nothing newer or the newer
     version has downloaded, so a failed check or download (offline, say) is tried again within

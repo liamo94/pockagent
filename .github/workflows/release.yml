@@ -1,7 +1,8 @@
 # Pushing a tag like v0.9.1 (13.3) builds pockagent, signs and notarizes it with `pnpm release`,
-# and puts the dmg, the zip and its blockmap (which lets auto-update, 13.4, download only what
-# changed) on a draft GitHub release with that version's notes from
-# CHANGELOG.md. You read the draft and publish it. docs/RELEASING.md has the steps.
+# and puts the dmg, the zip, its blockmap (which lets auto-update, 13.4, download only what
+# changed) and latest-mac.yml (what auto-update reads, a beta's too) on a draft GitHub release
+# with that version's notes from CHANGELOG.md. You read the draft and publish it.
+# docs/RELEASING.md has the steps.
 #
 # Secrets (Settings → Secrets and variables → Actions):
 #   MAC_CERTIFICATE_P12       the Developer ID Application certificate and its key, as a base64 .p12

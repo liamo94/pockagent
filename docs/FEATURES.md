@@ -769,8 +769,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **A README for people installing it** (shipped, 13.6). What pockagent is, two screenshots in
   light and dark, how to install it, what it does, the main shortcuts, your providers and their
   terms, and how to build it.
-- **A smaller download** (shipped, 13.11). The dmg went from 195 MB to 135 MB and the installed
-  app from 530 MB to 308 MB, most of what's left being Electron itself.
+- **A smaller download** (shipped, 13.11, 13.13 to 13.15). The dmg went from 195 MB to 96 MB and
+  the installed app from 530 MB to 269 MB, most of what's left being Electron itself.
 - **Versions and What's new** (shipped, 13.2). pockagent is 0.9.0, Settings → About shows the
   version, and CHANGELOG.md says what's new in each one.
 - **Releases from GitHub** (shipped, 13.3). Each version is a GitHub release with a signed,
@@ -778,9 +778,12 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Updates itself** (shipped, 13.4). It checks at launch and once a day, downloads quietly, and
   installs when you quit or choose Restart to Update, never in the middle of a reply. Betas if
   you want them, and What's new after an update.
-- **A repo that's safe to make public** (13.16). The history was checked for anything private,
-  merged branches are gone, and `pnpm repo:protect` locks main and the release tags once it's
-  public.
+- **Betas that keep coming** (13.17). A beta installed from its dmg hears of the next beta, a
+  full release's notes on GitHub include its betas', and turning betas off says what happens to one
+  already downloaded.
+- **A repo that's safe to make public** (shipped, 13.16). The history was checked for anything
+  private, merged branches are gone, and since it went public `pnpm repo:protect` locks main and
+  the release tags.
 - **Quits when macOS asks** (shipped, 13.12). `kill` from Terminal quits it after it has tidied
   up, as the Quit menu does, instead of closing the window and running on.
 

@@ -481,6 +481,11 @@ Left from the architecture review of 4 December 2026 (HISTORY.md, The architectu
 - **Tests for the UI's store:** `handleEvent`, `send` for a new chat, `canCompact`. Needs the `@/`
   alias in `vitest.config.ts`.
 - **Split `store.ts`** (the mirror of main's data, UI state, drafts) if it keeps growing.
+- **CI's daily macOS run hasn't run yet** (Phase 13 Review 1, 21 December 2026). `ci.yml`
+  schedules the macOS tests on main at 06:00 UTC, but Actions shows only pull request and manual
+  runs since #392. GitHub delays or drops scheduled runs when busy, so look again after a few
+  days; if there's still none, save the workflow again or drop the schedule, since every pull
+  request runs the macOS tests now.
 - **hdiutil to `diskutil image`** (found fixing the flaky dmg test, #405). On macOS 27, `hdiutil
   convert` and `attach -mountpoint` warn they're deprecated and point to `diskutil image`.
   compress-dmg.mjs, its test and release.mjs use hdiutil, and electron-builder makes the dmg with
@@ -503,9 +508,8 @@ The repo is also how we keep up with AI. See [concepts/](concepts/README.md) and
 Getting ready for the first public build, agreed with Liam on 20 December 2026. One task per PR,
 a review after each group and at the end. Liam's answers:
 
-- **Builds and updates come from GitHub releases.** The repo stays private until close to release,
-  then Liam makes it public. electron-updater reads releases without a token only once it's
-  public, so updates are tested on a public repo or with a token until then.
+- **Builds and updates come from GitHub releases.** The repo went public on 20 December 2026
+  (13.16), so electron-updater reads its releases without a token.
 - **Apple silicon only** (arm64). The download is smaller, and Apple Intelligence (6.21) needs
   Apple silicon anyway.
 - **Public betas first:** 0.9.x while early users find what breaks, then 1.0.0.
@@ -517,9 +521,7 @@ a review after each group and at the end. Liam's answers:
   Meanwhile CI runs the tests on Linux and macOS, so `core/` stays portable. Windows waits for
   Phase 14 (Liam, 20 December 2026): 38 tests fail there.
 
-**A. Builds that run on any Mac**
-
-- **Review 1.**
+**A. Builds that run on any Mac**: done, with its Review 1 ([HISTORY.md](HISTORY.md)).
 
 **B. Open source**
 
@@ -550,6 +552,20 @@ a review after each group and at the end. Liam's answers:
 
 **C. Out in the world**
 
+- **13.17 Betas, from Review 1.** Two gaps found reading 13.2 and 13.4 together:
+  - **A beta installed from its dmg never hears of the next beta.** Get betas starts off, so a
+    beta's update check asks only for the latest full release, which is older, and it stays where
+    it is until the next one. Someone who downloads a beta wants betas: ask Liam whether Get betas
+    should start on when the version is a beta (only when it was never set, so turning it off
+    sticks).
+  - **A release after betas has only its own notes on GitHub.** `pnpm changelog notes 0.9.1`
+    prints 0.9.1's section, so its release page says what changed since the last beta, not since
+    0.9.0 (RELEASING.md says to add the betas' lines by hand meanwhile). Have it add each of its
+    betas' notes, as the app's What's new does (`notesSince`).
+  - **Turning Get betas off after a beta has downloaded still installs it** when you quit, since
+    Squirrel has it ready. Either say so beside the switch, or stop offering Restart to Update and
+    let the next full release replace it.
+
 - **13.9 Crash reports and feedback.** Electron's crash reporter keeps crashes on your Mac, not
   uploaded. After one, and from the menu bar menu and Settings, Report a problem opens a GitHub
   issue filled in with the version, macOS and the last log lines, for you to read and send. Ask
@@ -575,7 +591,13 @@ a review after each group and at the end. Liam's answers:
   all three rulesets active, every outside pull request waits for approval, secret scanning and
   push protection on.
 - **End-of-phase review.** Liam tags v0.9.0. The README's "latest release" link works once
-  v0.9.0 is published.
+  v0.9.0 is published. Then an update through GitHub itself, which nothing has tried yet (13.4
+  was tried against a local feed, before 13.12 changed how the app quits): v0.9.0 installed from
+  its dmg on a scratch data folder, then a v0.9.1-beta.0 tag with Get betas on. Check that the
+  draft has latest-mac.yml and the beta's release passes `pnpm release` (Review 1 fixed it
+  looking for beta-mac.yml), that 0.9.0 finds and downloads it, that Restart to Update quits,
+  installs and reopens it, and how much a second update downloads (about 5 MB is the guess, 13.14).
+  Logging out with pockagent open should quit it too (13.12 tried `kill`, not a log out).
 
 ## Phase 14: Windows and Linux (after 1.0)
 

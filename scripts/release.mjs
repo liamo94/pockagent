@@ -99,8 +99,10 @@ const dmg = join('dist', `pockagent-${version}-arm64.dmg`)
 const zip = join('dist', `pockagent-${version}-arm64-mac.zip`)
 if (![app, dmg, zip].every(existsSync)) fail(`electron-builder finished without ${app}, ${dmg} and ${zip}.`)
 // Auto-update (13.4): where to look, inside the app, and the release's description of the zip, beside
-// it (beta-mac.yml for a beta). Without either, nobody on this version would hear of the next.
-const feed = join('dist', version.includes('-beta.') ? 'beta-mac.yml' : 'latest-mac.yml')
+// it. Without either, nobody on this version would hear of the next. It's latest-mac.yml for a beta
+// too: electron-builder names it by the version's channel for other providers, but not for GitHub's,
+// and electron-updater, asking a beta release for beta-mac.yml, falls back to it.
+const feed = join('dist', 'latest-mac.yml')
 const appUpdate = join(app, 'Contents', 'Resources', 'app-update.yml')
 if (!existsSync(feed) || !existsSync(appUpdate)) fail(`electron-builder finished without ${feed} and ${appUpdate}.`)
 if (!readFileSync(feed, 'utf8').includes(`pockagent-${version}-arm64-mac.zip`))

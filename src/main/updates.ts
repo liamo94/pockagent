@@ -5,7 +5,8 @@ import type { UpdateFeed } from '@core/updates/updates'
 /**
  * GitHub's releases as core's UpdateFeed (13.4), through electron-updater. It reads where to look
  * from app-update.yml, which electron-builder writes into the app from electron-builder.yml's
- * `publish`, and each release's latest-mac.yml (beta-mac.yml for a beta), which CI uploads.
+ * `publish`, and each release's latest-mac.yml (a beta's too: asked for beta-mac.yml, which no
+ * release has, electron-updater falls back to it), which CI uploads.
  * Squirrel.Mac installs the zip, and only over an app signed with the same Developer ID, so a
  * development build never updates.
  */
