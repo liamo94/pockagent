@@ -323,13 +323,11 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
       // What the chat's mode lets go without its card, as the mode is now: picked since it started,
       // Full access lets the rest of its asks go (its sandbox stays as the reply started it), and
       // Edits its file changes in the folder.
-      const lets =
-        (files: string[] | null) =>
-        async (): Promise<'edits' | 'full' | undefined> => {
-          const now = (await work!.now?.().catch(() => undefined)) ?? work!
-          if (now.mode === 'full') return 'full'
-          return files && now.edits === 'allow' && changeGoes(files, work!.folder) ? 'edits' : undefined
-        }
+      const lets = (files: string[] | null) => async (): Promise<'edits' | 'full' | undefined> => {
+        const now = (await work!.now?.().catch(() => undefined)) ?? work!
+        if (now.mode === 'full') return 'full'
+        return files && now.edits === 'allow' && changeGoes(files, work!.folder) ? 'edits' : undefined
+      }
       codex.onRequest(async (method, params) => {
         const p = params as {
           itemId: string

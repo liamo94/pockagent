@@ -6,6 +6,7 @@ export class SettingsStore {
   /** What settings.json has: what you changed, with only your own shortcuts (settingsToSave). */
   private saved: Record<string, unknown>
   private current: Settings
+  private listeners = new Set<() => void>()
 
   constructor(private path: string | null) {
     const raw: unknown = path ? readJson(path, {}) : {}
@@ -21,6 +22,13 @@ export class SettingsStore {
     this.saved = settingsToSave(this.saved, patch)
     this.current = parseSettings(this.saved)
     if (this.path) writeJson(this.path, this.saved)
+    for (const listener of this.listeners) listener()
     return this.current
+  }
+
+  /** Calls `listener` after each change. Returns a function that stops it. */
+  onChange(listener: () => void): () => void {
+    this.listeners.add(listener)
+    return () => this.listeners.delete(listener)
   }
 }

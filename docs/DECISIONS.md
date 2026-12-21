@@ -2669,7 +2669,8 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     - **A mode picked while it works counts from its next call** (21 Dec; Liam switched to Full
       access mid-reply and was still asked). The harness asks pockagent about each call, so the
       runner reads the chat's mode then (`HarnessWork.now`), and a call waiting on its card goes
-      when the new mode lets it (`HarnessCall.lets`, rechecked on each change to the chat). Not
+      when the new mode lets it (`HarnessCall.lets`, asked again when the chat's mode or Settings'
+      Edits changes). Agreeing to a plan leaves a mode you picked while it planned. Not
       Plan (Claude Code started its session in `plan` or not) or Codex's sandbox and approval
       policy, which are set when the reply starts.
   - **A worktree for each chat** (same review). The mode menu has "Its own worktree" for a chat linked to

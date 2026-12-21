@@ -283,15 +283,32 @@ export class ChatRunner {
    * replies share the chat's status.
    */
   private tools = new Map<string, Map<string, Activity>>()
-  /** By chat: harness calls waiting on their card, to ask again when the chat changes (its mode). */
-  private modeWatchers = new Map<string, Set<() => void>>()
+  /**
+   * By chat: harness calls waiting on their card, to ask again when its mode changes, and the mode
+   * they were last asked with.
+   */
+  private modeWatchers = new Map<string, { seen?: string; calls: Set<() => void> }>()
 
   constructor(private deps: RunnerDeps) {
-    // You may pick another mode while a harness works: a call waiting on its card goes if the new
-    // mode lets it (Full access, say). Its next calls read the mode themselves (`work.now`).
-    deps.store.onChange((chatId) => {
-      for (const recheck of this.modeWatchers.get(chatId) ?? []) recheck()
+    // You may pick another mode while a harness works (or Settings' Edits, for a chat on Default):
+    // a call waiting on its card goes if the new mode lets it (Full access, say). Its next calls
+    // read the mode themselves (`work.now`).
+    deps.store.onChange((chatId) => void this.modeMayHaveChanged(chatId))
+    deps.settings.onChange(() => {
+      for (const chatId of this.modeWatchers.keys()) void this.modeMayHaveChanged(chatId)
     })
+  }
+
+  /** Asks the calls waiting in `chatId` again, if its mode changed: most changes to a chat are other things. */
+  private async modeMayHaveChanged(chatId: string): Promise<void> {
+    const watching = this.modeWatchers.get(chatId)
+    if (!watching) return
+    const chat = await this.deps.store.getChat(chatId).catch(() => null)
+    if (!chat) return
+    const mode = JSON.stringify(this.modeOf(chat))
+    if (mode === watching.seen) return
+    watching.seen = mode
+    for (const recheck of watching.calls) recheck()
   }
 
   /** A tool call that's running or waiting, in the chat list's words: what's asking, for "Needs you". */
@@ -1187,12 +1204,15 @@ export class ChatRunner {
         return { allow: true }
       }
       const scope = said.scope ?? claudeToolScope(toolName, input)
+      // Stopped on its way here: no card.
+      if (signal.aborted) return { allow: false }
       // While it waits on its card, picking a mode that lets it go answers for you.
       const asking = new AbortController()
       const stopAsking = (): void => asking.abort()
       signal.addEventListener('abort', stopAsking, { once: true })
-      const watchers = this.modeWatchers.get(chat.id) ?? new Set<() => void>()
-      this.modeWatchers.set(chat.id, watchers)
+      const watching = this.modeWatchers.get(chat.id) ?? { calls: new Set<() => void>() }
+      this.modeWatchers.set(chat.id, watching)
+      const watchers = watching.calls
       let recheck: (() => void) | undefined
       const modeLets = new Promise<{ allow: true; by: 'edits' | 'full'; answers?: undefined }>((resolve) => {
         const { lets } = said
@@ -1204,6 +1224,8 @@ export class ChatRunner {
             })
             .catch(() => {})
         watchers.add(recheck)
+        // Once now too: the mode may have changed since the harness asked it.
+        recheck()
       })
       const answer: ApprovalAnswer | Awaited<typeof modeLets> = await Promise.race([
         (this.deps.approve ?? refuseAll)(
@@ -1240,8 +1262,14 @@ export class ChatRunner {
       }
       onEvent({ type: 'tool-state', toolCallId, state: 'running', allowedBy: answer.by })
       // Its plan agreed, it works as the chat's default from here, the next message too.
+      // Not when you picked another mode while it planned.
       if (toolName === 'ExitPlanMode' && chat.harnessMode === 'plan') {
-        void this.deps.store.updateChat(chat.id, { harnessMode: null }).catch(() => {})
+        void this.deps.store
+          .getChat(chat.id)
+          .then((now) =>
+            now?.harnessMode === 'plan' ? this.deps.store.updateChat(chat.id, { harnessMode: null }) : undefined,
+          )
+          .catch(() => {})
       }
       // Codex's question has no item of its own to finish it: your answers are its result, a
       // secret one kept as dots.
