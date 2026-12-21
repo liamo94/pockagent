@@ -1342,4 +1342,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   promise settled there, and its `app.quit()` finished inside the first quit before Electron
   stored that the first was stopped. That stored "stopped" won, so the window closed and the app
   ran on. Quitting again on a later turn (`setImmediate`) fixes it. Tried with `kill` (TERM, INT,
-  HUP): exits in under a second, code 0.
+  HUP): exits in under a second, code 0. #404
