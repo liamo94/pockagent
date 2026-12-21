@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { availableModel, MAX_STARRED, starNumber, toggleStarred } from './model-ref'
-import type { ModelInfo } from './types'
+import { availableModel, MAX_STARRED, modelNameWithProvider, starNumber, toggleStarred } from './model-ref'
+import type { ModelInfo, ProviderInfo } from './types'
 
 const model = (providerId: string, modelId: string): ModelInfo => ({ providerId, modelId, name: modelId }) as ModelInfo
 
@@ -36,5 +36,44 @@ describe('starred models', () => {
     const full = Array.from({ length: MAX_STARRED }, (_, i) => ref(`m${i}`))
     expect(toggleStarred(full, ref('x'))).toBeNull()
     expect(toggleStarred(full, ref('m0'))).toHaveLength(8)
+  })
+})
+
+describe('modelNameWithProvider', () => {
+  const named = (providerId: string, modelId: string, name: string): ModelInfo =>
+    ({ providerId, modelId, name }) as ModelInfo
+  const providers = [
+    { id: 'anthropic', name: 'Anthropic' },
+    { id: 'claude-code', name: 'Claude Code' },
+    { id: 'openai', name: 'OpenAI' },
+  ] as ProviderInfo[]
+  const models = [
+    named('anthropic', 'claude-opus-5-5', 'Opus 5.5'),
+    named('anthropic', 'claude-sonnet-5-5', 'Sonnet 5.5'),
+    named('claude-code', 'opus', 'Opus 5.5'),
+    named('openai', 'gpt-6.1-terra', 'GPT-6.1 Terra'),
+  ]
+
+  it('adds the provider when another provider has a model of the same name', () => {
+    expect(modelNameWithProvider(models, { providerId: 'claude-code', modelId: 'opus' }, providers, {})).toBe(
+      'Opus 5.5 · Claude Code',
+    )
+    expect(modelNameWithProvider(models, { providerId: 'anthropic', modelId: 'claude-opus-5-5' }, providers, {})).toBe(
+      'Opus 5.5 · Anthropic',
+    )
+  })
+
+  it('is just the name when no other provider shares it', () => {
+    expect(
+      modelNameWithProvider(models, { providerId: 'anthropic', modelId: 'claude-sonnet-5-5' }, providers, {}),
+    ).toBe('Sonnet 5.5')
+    expect(modelNameWithProvider(models, { providerId: 'openai', modelId: 'gpt-6.1-terra' }, providers, {})).toBe(
+      'GPT-6.1 Terra',
+    )
+    // Only Claude Code connected: nothing to tell it apart from.
+    expect(modelNameWithProvider(models.slice(2), { providerId: 'claude-code', modelId: 'opus' }, providers, {})).toBe(
+      'Opus 5.5',
+    )
+    expect(modelNameWithProvider(models, null, providers, {})).toBe('No model')
   })
 })

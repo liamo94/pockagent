@@ -4,6 +4,9 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- When two of your providers have a model of the same name, the chat list says which one a chat
+  uses: "Opus 5.5 · Claude Code" rather than just "Opus 5.5".
+
 ## 0.9.0 (21 December 2026)
 
 The first public beta. pockagent is a chat app that lives in your Mac's menu bar: press a key

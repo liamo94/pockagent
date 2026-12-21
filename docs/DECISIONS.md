@@ -2178,7 +2178,9 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     "3w" (`shortAgo`, one timer moving them all on a minute at a time), then the chat's model with
     its provider's logo, its tags and its folder. The model only where it isn't your default (the
     blind review: "Mock" on every row told rows apart by nothing), so a chat on your default with
-    no tag or folder is one line. One line left a third of the row empty once the
+    no tag or folder is one line. When another provider you have offers a model of the same name,
+    the provider follows it, "Opus 5.5 · Claude Code" (`modelNameWithProvider`): Liam made Opus
+    his default and chats on Claude Code's Opus still said "Opus 5.5", with the same logo. One line left a third of the row empty once the
     title was short, as Liam saw, and cut long titles short. T3 Code's threads were the model; a
     third line (model above the title, as T3's project is) fitted a quarter fewer chats. Mockups of
     the second line also tried the last message (Messages and Mail do), with tags as a dot, and how
