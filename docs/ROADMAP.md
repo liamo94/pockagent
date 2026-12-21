@@ -534,12 +534,6 @@ a review after each group and at the end. Liam's answers:
 
 **B. Open source**
 
-- **13.5b Other people's licences.** (13.5a, our own `LICENSE` and TRADEMARKS.md, shipped.) Check
-  every bundled library, font and icon allows MIT, and ship the notices they ask for (Lobe Icons',
-  for the provider logos, among them) in Settings → About → Licences, beside a line saying the
-  code is MIT and the name and icon aren't. Vite bundles the renderer's libraries and, since
-  13.14, main's, so their LICENSE files aren't in the app: the notices come from the bundle (a
-  plugin that collects them, or a script over the packages it includes).
 - **13.7 Community files.** `CONTRIBUTING.md` (setup, the checks to run, the rules in CLAUDE.md:
   core/main/UI, which docs to update; the README's Building it (13.6) points to it, and keeps
   only the commands), issue and pull request templates, a code of conduct,

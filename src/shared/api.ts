@@ -13,6 +13,7 @@ import type { WindowPlace } from './window-move'
 import type { WindowSize } from './window-size'
 import type {
   BackupChoice,
+  Licence,
   ImportSummary,
   Bookmark,
   BookmarkTarget,
@@ -931,6 +932,13 @@ export interface PockagentApi {
     /** A microphone button (`id`) is recording or writing out what was said, so a restart waits for it. */
     recording(id: string, on: boolean): void
   }
+  /** Other people's licences (13.5b, core/licences/collect.ts), for Settings → About → Licences. */
+  licences: {
+    /** Every library the app carries, one per name and version, sorted by name. */
+    list(): Promise<Licence[]>
+    /** Opens Chromium's licences, the page Electron ships beside the app, in your browser. False when there's none (a dev build). */
+    openChromium(): Promise<boolean>
+  }
   /**
    * The window that opens instead of the app when the chats can't be unlocked at launch
    * (main/unlock-window.ts). Only that window has it, and the app's window doesn't.
@@ -1225,6 +1233,7 @@ export const API_METHODS = {
     chatsSize: true,
   },
   updates: { status: true, check: true, restart: true, cancelRestart: true, recording: true },
+  licences: { list: true, openChromium: true },
   unlock: { problem: true, recover: true, startFresh: true, quit: true, reveal: true },
 } satisfies { [G in keyof ApiGroups | 'unlock']: Record<keyof PockagentApi[G], true> }
 

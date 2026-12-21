@@ -93,6 +93,15 @@ if (partial.length > 0) {
   process.exit(1)
 }
 
+// Settings → About → Licences (13.5b) lists what the build bundled and what the app carries raw:
+// every package in the app's node_modules must be on it.
+const listed = new Set(JSON.parse(readFileSync(join(asar, 'out', 'main', 'licences.json'), 'utf8')).map((l) => l.name))
+const unlisted = folders.filter((name) => !listed.has(name))
+if (unlisted.length > 0) {
+  console.error(`✗ In the app but not in its licences: ${unlisted.join(', ')}. See src/core/licences/collect.ts.`)
+  process.exit(1)
+}
+
 // Main finds the preload script and the page from where its code sits (`../preload/index.cjs`).
 // Code that moves into out/main/chunks/ (shared with another entry) would look in the wrong place.
 const besides = files(join(asar, 'out', 'main')).flatMap((file) =>

@@ -1372,3 +1372,9 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   business use by adults (roadmap: its new name). The question for Anthropic is drafted for Liam
   to send. Every brand guideline forbids recolouring a mark, so each provider's logo is now drawn
   in its own colours, not the text colour (Liam). #409
+- **13.5b Other people's licences**: Settings → About → Licences, our MIT licence and trademarks
+  first, then every library the app carries (about 300) with its licence, notices and source,
+  and Chromium's licences. The build collects them from the packages it bundled and fails on a
+  licence an MIT app can't carry; `pnpm check:package` checks the app lists all it carries.
+  Everything was MIT, ISC, BSD, Apache or similar, bar elkjs (EPL-2.0 or GPL-3.0, through
+  mermaid; fine unmodified) and the Claude Agent SDK (Anthropic's own terms). #PR

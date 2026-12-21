@@ -35,6 +35,7 @@ import { changesApi } from './changes'
 import { pluginsApi } from './plugins'
 import { usageApi } from './usage'
 import { updatesApi } from './updates'
+import { licencesApi } from './licences'
 import { windowApi } from './window'
 
 /**
@@ -78,4 +79,5 @@ export const createApi = (ctx: AppContext): ApiGroups => ({
   changes: changesApi(ctx),
   plugins: pluginsApi(ctx),
   updates: updatesApi(ctx),
+  licences: licencesApi(),
 })

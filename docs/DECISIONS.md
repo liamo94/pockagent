@@ -5520,7 +5520,7 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     first anyone sees; later versions list only what changed.
   - **Settings → About** shows the version (from package.json, put in the window's code at
     build time) and opens What's new. A dev build adds "(development)". Updates (13.4) are
-    there too, and Licences (13.5b) will be.
+    there too, and so are Licences (13.5b).
 - **CI** (13.3, GitHub Actions; the steps for a release are in [RELEASING.md](RELEASING.md)).
   - **Every pull request runs on Linux and macOS**, now the repo is public: typecheck, lint and
     the tests on Linux, the tests on macOS, and `pnpm changelog pr`; main runs them after each
@@ -5597,6 +5597,25 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   a fork, or anything built from the code, needs its own name and icon. The README's Licence
   section says the same in short, and package.json says MIT. The providers' logos and Mangle's
   icon belong to their owners.
+- **Other people's licences ship with the app** (13.5b), in Settings → About → Licences: our MIT
+  licence and trademarks first, then every library with its version, licence, source and the
+  LICENSE and NOTICE files it ships, which MIT, BSD and Apache ask to go with a copy. A filter
+  finds one, and Chromium's licences opens the page Electron ships in the app's Resources.
+  - **The build collects them** (`core/licences/collect.ts`, a plugin in
+    `electron.vite.config.ts`): Vite bundles the libraries, so their LICENSE files aren't in the
+    app. Each build lists the packages its modules came from into a `licences.json` beside its
+    code; main's adds Electron, the packages left outside the bundle (`dependencies`, with all of
+    theirs) and what isn't a package: Lobe Icons, whose logos we copied. Main merges the two
+    lists when you open it. About 300 libraries, 0.5 MB.
+  - **A licence an MIT app can't carry fails the build**, naming the package. Allowed: MIT, ISC,
+    BSD, Apache-2.0, 0BSD, BlueOak, CC0, CC-BY-4.0, Zlib and the like, and EPL-2.0 and MPL-2.0,
+    which cover only the library's own files and ship unmodified with their licence and source
+    (elkjs, mermaid's layout engine, is EPL-2.0 or GPL-3.0). An OR needs one allowed side, an
+    AND all. The one exception is the Claude Agent SDK, "© Anthropic PBC. All rights reserved",
+    used under Anthropic's terms as a package of its own; it shows as "Its own terms".
+  - **`pnpm check:package` checks the built app** lists every package in its node_modules.
+  - **A dev build** lists main's libraries and the renderer's from its last `pnpm build`, if any,
+    as `pnpm dev` serves the renderer without building it.
 - **The README is for people installing it** (13.6, Liam's choices): what it is, two screenshots,
   how to install, what it does (in the words of CHANGELOG.md's first notes), the main shortcuts,
   your providers and their terms, then how to build it and where the docs are.
