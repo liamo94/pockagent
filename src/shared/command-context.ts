@@ -103,6 +103,7 @@ export interface CommandState {
 }
 
 const NO_MESSAGES: Message[] = []
+const NO_STARS: ModelRef[] = []
 
 /** ⌘K's offer for each came-from, so its shallow comparison sees the same one until the app changes. */
 const offers = new WeakMap<CameFrom, AttachOffer | null>()
@@ -325,6 +326,8 @@ export function commandContext(s: CommandState): CommandContext {
     providerLogo: providerName ? (currentProvider(s)?.logo ?? null) : null,
     modelName: providerName ? modelName(s.models, currentModel(s)) : null,
     previousModel: onScreen ? previousModel(s) : null,
+    starred: s.settings?.starredModels ?? NO_STARS,
+    models: s.models,
     folder: onScreen ? currentFolder(s) : null,
     project: onScreen ? projectOf(currentFolder(s), s.projects) : null,
     projects: s.projects.length,

@@ -80,8 +80,9 @@ change the tag. Where an item rests on an AI idea, the _Idea_ line says what it 
   the chat back and forth between two, the way ⌃Tab does for chats. The composer's model menu and ⌘K's list
   mark the model in use as the sidebar marks the open chat, and say a plan, or tools every model
   shares, once in the heading.
-- **Starred models on keys** (Ongoing). Star a few models and ⌘⌥1 to ⌘⌥9 switch the chat to
-  them, for when you move between more than two.
+- **Starred models on keys** (shipped). Star up to nine models in the model menu or ⌘K's model list
+  (or ⌘↩ on one in ⌘K), and ⌥⌘1 to ⌥⌘9 switch the chat to them, in the order starred, for when you
+  move between more than two.
 - **xAI (Grok)** (shipped, 12.9). Grok with your own xAI key, with its web search, its thinking
   levels and its prompt cache kept on one server.
 - **Codex** on your ChatGPT plan (shipped, 9.13): chat through it, and let it work in a chat's

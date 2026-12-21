@@ -1409,3 +1409,7 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   and opens the composer's menu on the model in use; the button's tooltip names it. In ⌘K, `model:`
   opens the model list, now every connected provider's, and `thinking:` or `reasoning:` the
   thinking levels. #416
+- **Starred models** (Liam: "Starred models", from the roadmap's Starred models on keys): a star on
+  each row of the model menu and ⌘K's model list, and Star in ⌘K's actions (⌘↩) on a model. Up to
+  nine, numbered in the order starred, and ⌥⌘1 to ⌥⌘9 switch the chat to them. Settings and the
+  cheat sheet show the nine keys as one row, like ⌘1 to ⌘9. #417

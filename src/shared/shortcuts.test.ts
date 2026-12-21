@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { COMMANDS } from './commands'
 import { DEFAULT_SETTINGS, parseSettings } from './settings'
 import {
-  chatNumberPrefix,
-  chatNumberShortcuts,
+  numberPrefix,
+  numberShortcuts,
+  numberedFamily,
   commandForKeys,
   editsText,
   shortcutClash,
@@ -196,6 +197,9 @@ describe('shortcutRows', () => {
     expect(rows.filter((r) => r.id.startsWith('go-to-chat-'))).toEqual([
       { id: 'go-to-chat-1', title: 'Go to chat 1–9', keys: 'Command+1', to: 'Command+9' },
     ])
+    expect(rows.filter((r) => r.id.startsWith('starred-model-'))).toEqual([
+      { id: 'starred-model-1', title: 'Starred model 1–9', keys: 'Alt+Command+1', to: 'Alt+Command+9' },
+    ])
   })
 
   it('lists the chat shortcuts one by one once they stop following on', () => {
@@ -217,19 +221,48 @@ describe('shortcutRows', () => {
 
 describe('the nine "Go to chat" shortcuts', () => {
   it('share keys while they follow on from each other', () => {
-    expect(chatNumberPrefix(DEFAULT_SETTINGS.windowShortcuts)).toBe('Command+')
-    expect(chatNumberPrefix({ ...DEFAULT_SETTINGS.windowShortcuts, 'go-to-chat-3': 'Alt+Command+3' })).toBeNull()
-    expect(chatNumberPrefix({ ...DEFAULT_SETTINGS.windowShortcuts, ...chatNumberShortcuts('') })).toBe('')
+    expect(numberPrefix(DEFAULT_SETTINGS.windowShortcuts, 'go-to-chat')).toBe('Command+')
+    expect(
+      numberPrefix({ ...DEFAULT_SETTINGS.windowShortcuts, 'go-to-chat-3': 'Alt+Command+3' }, 'go-to-chat'),
+    ).toBeNull()
+    expect(
+      numberPrefix({ ...DEFAULT_SETTINGS.windowShortcuts, ...numberShortcuts('', 'go-to-chat') }, 'go-to-chat'),
+    ).toBe('')
     // ⌘F1 to ⌘F9 follow on too, but Settings couldn't set them from one row, so they're nine.
     const fKeys = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [`go-to-chat-${n}`, `Command+F${n}`]))
-    expect(chatNumberPrefix(fKeys)).toBeNull()
+    expect(numberPrefix(fKeys, 'go-to-chat')).toBeNull()
   })
 
   it('are all set from the keys pressed for chat 1', () => {
-    const all = chatNumberShortcuts('Control+1')!
+    const all = numberShortcuts('Control+1', 'go-to-chat')!
     expect(all['go-to-chat-1']).toBe('Control+1')
     expect(all['go-to-chat-9']).toBe('Control+9')
-    expect(Object.values(chatNumberShortcuts('')!)).toEqual(Array(9).fill(''))
-    expect(chatNumberShortcuts('Control+K')).toBeNull()
+    expect(Object.values(numberShortcuts('', 'go-to-chat')!)).toEqual(Array(9).fill(''))
+    expect(numberShortcuts('Control+K', 'go-to-chat')).toBeNull()
+  })
+})
+
+describe('the nine "Starred model" shortcuts', () => {
+  it('are set together, like the chats', () => {
+    expect(numberPrefix(DEFAULT_SETTINGS.windowShortcuts, 'starred-model')).toBe('Alt+Command+')
+    expect(numberShortcuts('Control+Alt+1', 'starred-model')!['starred-model-9']).toBe('Control+Alt+9')
+  })
+
+  it('know their set and number', () => {
+    expect(numberedFamily('starred-model-4')).toEqual({ family: 'starred-model', n: 4 })
+    expect(numberedFamily('go-to-chat-1')).toEqual({ family: 'go-to-chat', n: 1 })
+    expect(numberedFamily('new-chat')).toBeNull()
+  })
+})
+
+describe('starredModels in settings.json', () => {
+  it('keeps the entries that read, nine at most', () => {
+    const ref = (modelId: string) => ({ providerId: 'anthropic', modelId })
+    const saved = [ref('a'), { providerId: 'anthropic' }, 'junk', ...Array.from({ length: 10 }, (_, i) => ref(`m${i}`))]
+    const starred = parseSettings({ starredModels: saved }).starredModels
+    expect(starred).toHaveLength(9)
+    expect(starred[0]).toEqual(ref('a'))
+    expect(starred[1]).toEqual(ref('m0'))
+    expect(parseSettings({ starredModels: 'nope' }).starredModels).toEqual([])
   })
 })

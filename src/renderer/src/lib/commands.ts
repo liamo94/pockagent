@@ -2,15 +2,17 @@ import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import { messageText } from '@shared/message-parts'
 import { chatLink } from '@shared/deep-link'
-import { commandContext } from '@shared/command-context'
+import { commandContext, currentModel } from '@shared/command-context'
 import {
   CHAT_NUMBERS,
   commandApplies,
   findCommand,
   listedChats,
+  starredModel,
   type CommandContext,
   type CommandId,
   type GoToChatId,
+  type StarredModelId,
   type WindowCommandId,
 } from '@shared/commands'
 import { chatToMarkdown, lastCodeBlock } from '@shared/markdown'
@@ -20,13 +22,14 @@ import { nextTextSize } from '@shared/appearance'
 import { formatTokens, listOf } from '@shared/format'
 import { spendingToast } from '@shared/spending'
 import type { TextSwitch } from '@shared/pdf'
-import type { AttachmentMeta, Message } from '@shared/types'
+import type { AttachmentMeta, Message, ModelInfo } from '@shared/types'
 import { api, reportErrors } from './api'
 import { attachClipboard, attachScreenshot, chooseFiles } from './attach'
 import { attachFromApp, takeFromApp } from './came-from'
 import { chooseFolder } from './folders'
-import { formatShortcut, modelName } from './format'
+import { formatShortcut, modelName, sameModel } from './format'
 import { restoreSecrets } from './secrets'
+import { setStarred, toggleStar } from './starred'
 import { composerModelMenu, readAloud, useStore } from './store'
 import { VOICE_EVENT } from './voice'
 import { newLinkedChat } from './link-chat'
@@ -174,6 +177,34 @@ export function useShortcutHint(id: CommandId): string {
   return keys ? ` (${formatShortcut(keys)})` : ''
 }
 
+/** Switches the chat to `model` with a toast naming it, as ⌃⌘M and ⌥⌘1 to ⌥⌘9 do. */
+function switchModel(model: ModelInfo | null): void {
+  if (!model) return
+  const ref = { providerId: model.providerId, modelId: model.modelId }
+  reportErrors(
+    useStore
+      .getState()
+      .setModel(ref)
+      .then(() => void toast(`Switched to ${model.name}.`)),
+  )
+}
+
+/**
+ * ⌥⌘n: the chat to the `n`th starred model. One whose key or app isn't connected says so and offers
+ * to unstar it, the one place you can once its rows are gone from the pickers.
+ */
+function switchToStarred(ctx: CommandContext, n: number): void {
+  const ref = ctx.starred[n - 1]
+  const model = starredModel(ctx, n)
+  if (!ref) return
+  if (!model)
+    return void toast(`${modelName(ctx.models, ref)} isn’t connected now.`, {
+      action: { label: 'Unstar', onClick: () => toggleStar(ref) },
+    })
+  if (sameModel(model, currentModel(useStore.getState()))) return void toast(`Already on ${model.name}.`)
+  switchModel(model)
+}
+
 /** How the UI runs each 'window' command. Typecheck fails if one is missing. */
 const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'open-palette': () => useStore.getState().togglePalette(),
@@ -192,16 +223,10 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   },
   'jump-to-latest': () => useStore.getState().jumpToLatest(),
   'message-actions': () => useStore.getState().openPalette('message'),
-  'previous-model': ({ previousModel: model }) => {
-    if (!model) return
-    const ref = { providerId: model.providerId, modelId: model.modelId }
-    reportErrors(
-      useStore
-        .getState()
-        .setModel(ref)
-        .then(() => void toast(`Switched to ${model.name}.`)),
-    )
-  },
+  'previous-model': ({ previousModel }) => switchModel(previousModel),
+  ...(Object.fromEntries(
+    CHAT_NUMBERS.map((n) => [`starred-model-${n}`, (ctx: CommandContext) => switchToStarred(ctx, n)]),
+  ) as Record<StarredModelId, (ctx: CommandContext) => void>),
   'choose-thinking': () => useStore.getState().openPalette('thinking'),
   'choose-persona': () => useStore.getState().openPalette('persona'),
   remember: () => useStore.getState().setRemembering(''),
@@ -319,6 +344,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
       }),
       { loading: 'Connecting Claude Code…', success: 'Claude Code connected.', error: (error: Error) => error.message },
     ),
+  'clear-starred-models': () => setStarred([], 'Starred models cleared.'),
   'refresh-models': () =>
     void toast.promise(api.providers.refreshModels(), {
       loading: 'Refreshing models…',

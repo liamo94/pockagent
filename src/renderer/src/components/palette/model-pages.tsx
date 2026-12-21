@@ -102,6 +102,7 @@ export function ModelPage({ query, close }: PageProps) {
                 brief={expanded}
                 tier={!shared.billing}
                 tools={!shared.tools}
+                star
               />
             </CommandItem>
           )

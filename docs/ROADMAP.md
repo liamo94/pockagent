@@ -213,9 +213,6 @@ or alongside a phase that changes the same screen.
     Code (signing in on another device), Claude's page shows a code that `claude auth login`
     reads on stdin. Add a field for it beside the sign-in page link (`signIn` in
     `harness/claude-code/cli.ts` keeps stdin open already).
-  - **Starred models on keys** (from switching models by key, Phase 8). Star models in the
-    picker and give them ⌘⌥1 to ⌘⌥9, for moving between more than the two ⌃⌘M swaps. Check the
-    keys against macOS and our menu first.
   - **Outside text from earlier replies** (from Review 1 of Phase 9). An allowed tool asks again
     after outside text only within the reply that read it (9.19), but the page stays in the chat:
     the next reply can call fetch on a site you allowed in the chat without asking, with whatever

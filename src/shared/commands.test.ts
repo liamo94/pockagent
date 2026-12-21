@@ -5,11 +5,12 @@ import {
   findCommand,
   listedChats,
   paletteCommands,
+  starredModel,
   suggestedCommands,
   type CommandContext,
   type CommandDefinition,
 } from './commands'
-import type { Chat, Message } from './types'
+import type { Chat, Message, ModelInfo, ProviderInfo } from './types'
 
 const chat = { id: 'c1', title: 'Chat', archivedAt: null, pinned: null, tags: [] as string[] } as Chat
 const message = (role: Message['role']): Message =>
@@ -26,6 +27,8 @@ const base: CommandContext = {
   providerName: null,
   modelName: null,
   previousModel: null,
+  starred: [],
+  models: [],
   folder: null,
   project: null,
   projects: 0,
@@ -332,6 +335,20 @@ describe('COMMANDS', () => {
     expect(applies('go-to-chat-2', { ...base, chats: two })).toBe(true)
     expect(applies('go-to-chat-3', { ...base, chats: two })).toBe(false)
     expect(applies('go-to-chat-2', { ...base, chats: [chat, { ...chat, id: 'c2', archivedAt: 1 }] })).toBe(false)
+  })
+
+  it('switch to starred models from any connected provider, listed or not', () => {
+    const sonnet = { providerId: 'anthropic', modelId: 'sonnet', name: 'Sonnet' } as ModelInfo
+    const unlisted = { providerId: 'anthropic', modelId: 'old', name: 'Old' } as ModelInfo
+    const anthropic = { id: 'anthropic', connected: true, models: [sonnet] } as unknown as ProviderInfo
+    const ctx = { ...base, providerName: 'Anthropic', providers: [anthropic], models: [sonnet, unlisted] }
+    const starred = [sonnet, unlisted, { providerId: 'openai', modelId: 'gpt' }]
+    expect(starredModel({ ...ctx, starred }, 1)).toBe(sonnet)
+    expect(starredModel({ ...ctx, starred }, 2)).toBe(unlisted)
+    // Its key isn't connected: no model, but ⌥⌘3 still applies, to say so and offer Unstar.
+    expect(starredModel({ ...ctx, starred }, 3)).toBeNull()
+    const applies = (n: number): boolean => commandApplies(findCommand(`starred-model-${n}`)!, { ...ctx, starred })
+    expect([1, 2, 3, 4].map(applies)).toEqual([true, true, true, false])
   })
 
   it('go to pinned chats first, then the newest (11.1)', () => {

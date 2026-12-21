@@ -1,4 +1,11 @@
-import { CHAT_NUMBERS, COMMANDS, findCommand, type CommandDefinition, type GoToChatId } from './commands'
+import {
+  CHAT_NUMBERS,
+  COMMANDS,
+  findCommand,
+  NUMBERED_COMMANDS,
+  type CommandDefinition,
+  type NumberedFamily,
+} from './commands'
 import type { Settings } from './settings'
 
 /**
@@ -160,39 +167,57 @@ export interface ShortcutRow {
 }
 
 /**
- * The commands that have a shortcut, in list order, with their keys from `shortcuts`. The nine "Go
- * to chat" commands make one row when their keys follow on from each other (⌘1 to ⌘9).
+ * The commands that have a shortcut, in list order, with their keys from `shortcuts`. Each set of
+ * nine (NUMBERED_COMMANDS: "Go to chat", "Starred model") makes one row when their keys follow on
+ * from each other (⌘1 to ⌘9).
  */
 export function shortcutRows(commands: readonly CommandDefinition[], shortcuts: Record<string, string>): ShortcutRow[] {
-  const rows = commands.flatMap((c) => (shortcuts[c.id] ? [{ id: c.id, title: c.title, keys: shortcuts[c.id]! }] : []))
-  const prefix = chatNumberPrefix(shortcuts)
-  if (!prefix) return rows
-  const range: ShortcutRow = { id: 'go-to-chat-1', title: 'Go to chat 1–9', keys: `${prefix}1`, to: `${prefix}9` }
-  return rows.flatMap((row) => (row.id === range.id ? [range] : row.id.startsWith('go-to-chat-') ? [] : [row]))
+  let rows = commands.flatMap((c) => (shortcuts[c.id] ? [{ id: c.id, title: c.title, keys: shortcuts[c.id]! }] : []))
+  for (const family of NUMBERED_FAMILIES) {
+    const prefix = numberPrefix(shortcuts, family)
+    if (!prefix) continue
+    const range: ShortcutRow = {
+      id: numberedId(family, 1),
+      title: numberedTitle(family),
+      keys: `${prefix}1`,
+      to: `${prefix}9`,
+    }
+    rows = rows.flatMap((row) => (row.id === range.id ? [range] : row.id.startsWith(`${family}-`) ? [] : [row]))
+  }
+  return rows
 }
 
-const chatNumberId = (n: number): GoToChatId => `go-to-chat-${n}` as GoToChatId
+export const NUMBERED_FAMILIES = Object.keys(NUMBERED_COMMANDS) as NumberedFamily[]
+
+/** The `n`th command of a set of nine, like "go-to-chat-3". */
+export const numberedId = (family: NumberedFamily, n: number): string => `${family}-${n}`
+
+/** A set of nine's name as one row: "Go to chat 1–9". */
+export const numberedTitle = (family: NumberedFamily): string => `${NUMBERED_COMMANDS[family]} 1–9`
+
+/** The set of nine a command is in, with its number, or null. */
+export function numberedFamily(commandId: string): { family: NumberedFamily; n: number } | null {
+  const family = NUMBERED_FAMILIES.find((f) => new RegExp(`^${f}-[1-9]$`).test(commandId))
+  return family ? { family, n: Number(commandId.slice(-1)) } : null
+}
 
 /**
- * What ⌘1 to ⌘9 have in common when their keys follow on from each other: "Command+" for ⌘1 to
- * ⌘9. '' when all nine are off, null when they don't follow on (one was changed in settings.json).
+ * What a set of nine's keys have in common when they follow on from each other: "Command+" for ⌘1
+ * to ⌘9. '' when all nine are off, null when they don't follow on (one was changed in settings.json).
  */
-export function chatNumberPrefix(shortcuts: Record<string, string>): string | null {
-  const keys = CHAT_NUMBERS.map((n) => shortcuts[chatNumberId(n)] ?? '')
+export function numberPrefix(shortcuts: Record<string, string>, family: NumberedFamily): string | null {
+  const keys = CHAT_NUMBERS.map((n) => shortcuts[numberedId(family, n)] ?? '')
   if (keys.every((k) => !k)) return ''
   const prefix = keys[0]!.slice(0, -1)
   return keys[0]!.endsWith('+1') && keys.every((k, i) => k === `${prefix}${i + 1}`) ? prefix : null
 }
 
 /**
- * Keys for all nine "Go to chat" commands from the keys pressed for the first: "Control+1" gives
- * ⌃1 to ⌃9, and '' turns them all off. Null unless the keys end in 1, so Settings can show them as one row.
+ * Keys for all nine of a set from the keys pressed for the first: "Control+1" gives ⌃1 to ⌃9, and ''
+ * turns them all off. Null unless the keys end in 1, so Settings can show them as one row.
  */
-export function chatNumberShortcuts(keys: string): Record<GoToChatId, string> | null {
+export function numberShortcuts(keys: string, family: NumberedFamily): Record<string, string> | null {
   if (keys && !keys.endsWith('+1')) return null
   const prefix = keys.slice(0, -1)
-  return Object.fromEntries(CHAT_NUMBERS.map((n) => [chatNumberId(n), keys && `${prefix}${n}`])) as Record<
-    GoToChatId,
-    string
-  >
+  return Object.fromEntries(CHAT_NUMBERS.map((n) => [numberedId(family, n), keys && `${prefix}${n}`]))
 }
