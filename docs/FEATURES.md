@@ -776,11 +776,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Releases from GitHub** (shipped, 13.3). Each version is a GitHub release with a signed,
   notarized dmg and the notes for it.
 - **Updates itself** (shipped, 13.4). It checks at launch and once a day, downloads quietly, and
-  installs when you quit or choose Restart to Update, never in the middle of a reply. Betas if
-  you want them, and What's new after an update.
-- **Betas that keep coming** (13.17). A beta installed from its dmg hears of the next beta, a
-  full release's notes on GitHub include its betas', and turning betas off says what happens to one
-  already downloaded.
+  installs when you quit or choose Restart to Update, never in the middle of a reply, and What's
+  new after an update. No beta builds: 0.9 is "beta" in name only.
 - **A repo that's safe to make public** (shipped, 13.16). The history was checked for anything
   private, merged branches are gone, and since it went public `pnpm repo:protect` locks main and
   the release tags.

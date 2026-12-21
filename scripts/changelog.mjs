@@ -31,10 +31,10 @@ const MONTHS = [
   'November',
   'December',
 ]
-// 0.9.1, or a beta for people who turn on Get betas: 0.9.1-beta.1.
-const VERSION = /^\d+\.\d+\.\d+(-beta\.\d+)?$/
+// 0.9.1. No beta versions: 0.9 is "beta" in name only (Liam, 21 December 2026).
+const VERSION = /^\d+\.\d+\.\d+$/
 // `## 0.9.1 (20 December 2026)`
-const RELEASED = /^(\d+\.\d+\.\d+(?:-beta\.\d+)?) \((\d{1,2} [A-Z][a-z]+ \d{4})\)$/
+const RELEASED = /^(\d+\.\d+\.\d+) \((\d{1,2} [A-Z][a-z]+ \d{4})\)$/
 
 /** The `## ` sections, in order, each with its heading and the text under it. */
 function sections(text) {
@@ -47,17 +47,12 @@ function sections(text) {
   })
 }
 
-/** Orders versions: -1, 0 or 1. A beta comes before its release. */
+/** Orders versions: -1, 0 or 1. */
 function compare(a, b) {
-  const [coreA, betaA] = a.split('-beta.')
-  const [coreB, betaB] = b.split('-beta.')
-  const numsA = coreA.split('.').map(Number)
-  const numsB = coreB.split('.').map(Number)
+  const numsA = a.split('.').map(Number)
+  const numsB = b.split('.').map(Number)
   for (let i = 0; i < 3; i++) if (numsA[i] !== numsB[i]) return numsA[i] < numsB[i] ? -1 : 1
-  if (betaA === betaB) return 0
-  if (betaA === undefined) return 1
-  if (betaB === undefined) return -1
-  return Number(betaA) < Number(betaB) ? -1 : 1
+  return 0
 }
 
 /** What's wrong with the changelog, or nothing. */
@@ -94,7 +89,7 @@ function today() {
 
 /** The changelog with Unreleased's notes moved under `version`, and an empty Unreleased above. */
 function release(text, version) {
-  if (!VERSION.test(version)) throw new Error(`${version} isn't a version like 0.9.1 or 0.9.1-beta.1.`)
+  if (!VERSION.test(version)) throw new Error(`${version} isn't a version like 0.9.1.`)
   const all = sections(text)
   if (all.some((s) => RELEASED.exec(s.heading)?.[1] === version)) throw new Error(`${version} is out already.`)
   if (!all[0]?.body) throw new Error(`There's nothing under "## ${UNRELEASED}" to release.`)

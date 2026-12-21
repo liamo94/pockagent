@@ -687,7 +687,7 @@ async function start(): Promise<void> {
     }
     const before = updatePrefs
     updatePrefs = updatePrefsOf(next)
-    if (JSON.stringify(before) !== JSON.stringify(updatePrefs)) updates.settingsChanged(before)
+    if (JSON.stringify(before) !== JSON.stringify(updatePrefs)) updates.settingsChanged()
     // Local-only mode changes which models the pickers list, so they hear at once.
     if (next.localOnly !== localOnly) {
       localOnly = next.localOnly
@@ -940,6 +940,6 @@ async function whenOnline(most = 60_000): Promise<void> {
 }
 
 /** The settings auto-update (13.4) follows. */
-function updatePrefsOf(settings: Settings): { auto: boolean; betas: boolean; localOnly: boolean } {
-  return { auto: settings.checkForUpdates, betas: settings.getBetas, localOnly: settings.localOnly }
+function updatePrefsOf(settings: Settings): { auto: boolean; localOnly: boolean } {
+  return { auto: settings.checkForUpdates, localOnly: settings.localOnly }
 }

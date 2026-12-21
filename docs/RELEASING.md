@@ -54,21 +54,18 @@ Delete the .p12 afterwards. The certificate stays in your Keychain.
    Only the repo's admin (Liam) can push a `v*` tag (`pnpm repo:protect`), because a tag starts a
    signed release. The Release workflow checks the tag matches package.json, builds, signs and
    notarizes the app (`pnpm release`), and makes a **draft** release with the dmg, the zip, its
-   blockmap, `latest-mac.yml` (what auto-update reads: the version and the zip's checksum, for a
-   beta too) and the notes. It takes about 5 minutes.
+   blockmap, `latest-mac.yml` (what auto-update reads: the version and the zip's checksum) and the
+   notes. It takes about 5 minutes.
 
 4. **Try it and publish.** Open the draft under Releases, download the dmg, open it, and run the
    app. If it's right, Publish. Nobody sees a draft, and auto-update (13.4) only offers
    published releases: once you publish, everyone on an older version gets it within a day.
 
-## Betas
+## No betas
 
-A version like `0.9.1-beta.1` is released the same way. Its GitHub release is marked a
-prerelease, which only people who turn on Get betas (13.4) are offered.
-
-A release's notes are only its own section of CHANGELOG.md, so 0.9.1's GitHub release lists what
-changed since its last beta, not since 0.9.0. Add the betas' lines to the draft's notes before
-publishing. The app's What's new already shows every version since the one you had.
+Every release goes to everyone: 0.9.x is "beta" in name only (Liam, 21 December 2026).
+`pnpm changelog` won't take a version like `0.9.1-beta.1`, and the app never takes a release
+marked a prerelease on GitHub, so don't mark one.
 
 ## Trying auto-update without GitHub
 
@@ -109,18 +106,19 @@ pnpm repo:protect
 
 It refuses while the repo is private, and it's safe to run again. What it turns on, and why, is
 in [DECISIONS.md](DECISIONS.md) under Going public: main can't be force-pushed or deleted, changes
-reach main by pull request with Checks (Linux) green (you can bypass it), only you can make a `v*`
+reach main by pull request with Checks (Linux) and Tests (macOS) green (you can bypass it), only you can make a `v*`
 tag, outside pull requests wait for your approval before Actions runs them, and GitHub refuses a
 push that contains a key. It ends by printing each setting, so check that's what you expected.
 
-If the CI job is ever renamed, change `Checks (Linux)` in `scripts/protect-repo.mjs` too, or pull
-requests wait for a check that never comes.
+If a CI job is ever renamed, change `Checks (Linux)` or `Tests (macOS)` in
+`scripts/protect-repo.mjs` too, and run it again, or pull requests wait for a check that never
+comes.
 
 ## Pull requests and CI
 
 `.github/workflows/ci.yml` runs typecheck, lint, the tests and `pnpm changelog pr` on Linux, and
 the tests on macOS, for every pull request; on main once a day too, and from Actions → CI → Run
-workflow. Only Checks (Linux) has to pass before a merge. (While the repo was private, pull
+workflow. Both Checks (Linux) and Tests (macOS) have to pass before a merge. (While the repo was private, pull
 requests ran on Linux only, because macOS minutes cost 10×; the workflow still checks.) Windows
 joins in Phase 14.
 

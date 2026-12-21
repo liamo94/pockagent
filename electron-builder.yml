@@ -79,9 +79,8 @@ mac:
     NSMicrophoneUsageDescription: pockagent records what you say when you press its microphone button, to write it into your message.
     NSAppleEventsUsageDescription: pockagent presses ⌘C and ⌘V in the app you were using, to read selected text and paste replies back, reads your browser's tab or Finder's selection when you ask it to attach them, and has Pages, Numbers or Keynote export a copy of a file you asked it to read.
 # Where auto-update (13.4) looks: electron-builder writes this into the app as app-update.yml, and
-# writes latest-mac.yml beside the zip, which electron-updater reads on each release. A -beta.N
-# version gets latest-mac.yml too: GitHub's provider ignores the version's channel, and
-# electron-updater, after asking a beta release for beta-mac.yml, falls back to it. pnpm release builds with --publish never: CI uploads them itself (13.3).
+# writes latest-mac.yml beside the zip, which electron-updater reads on each release. pnpm release
+# builds with --publish never: CI uploads them itself (13.3).
 publish:
   provider: github
   owner: liamo94

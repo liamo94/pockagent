@@ -1,6 +1,6 @@
 # Pushing a tag like v0.9.1 (13.3) builds pockagent, signs and notarizes it with `pnpm release`,
 # and puts the dmg, the zip, its blockmap (which lets auto-update, 13.4, download only what
-# changed) and latest-mac.yml (what auto-update reads, a beta's too) on a draft GitHub release
+# changed) and latest-mac.yml (what auto-update reads) on a draft GitHub release
 # with that version's notes from CHANGELOG.md. You read the draft and publish it.
 # docs/RELEASING.md has the steps.
 #
@@ -91,14 +91,11 @@ jobs:
         run: pnpm release
 
       # A draft: nobody sees it, and auto-update (13.4) doesn't offer it, until you publish it.
-      # A -beta.N version is a prerelease, for people who turn on Get betas.
       - name: Draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          prerelease=""
-          case "$VERSION" in *-beta.*) prerelease="--prerelease" ;; esac
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag $prerelease \
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
             --title "pockagent $VERSION" --notes-file "$RUNNER_TEMP/notes.md" \
             dist/pockagent-*.dmg dist/pockagent-*.zip dist/pockagent-*.zip.blockmap dist/*-mac.yml
 

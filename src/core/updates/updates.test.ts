@@ -31,13 +31,13 @@ function fakeFeed(next: string | null = '0.9.1') {
 function setup(
   options: {
     next?: string | null
-    prefs?: Partial<{ auto: boolean; betas: boolean; localOnly: boolean }>
+    prefs?: Partial<{ auto: boolean; localOnly: boolean }>
     installed?: boolean
     checkedAt?: number | null
   } = {},
 ) {
   const fake = fakeFeed(options.next === undefined ? '0.9.1' : options.next)
-  const prefs = { auto: true, betas: false, localOnly: false, ...options.prefs }
+  const prefs = { auto: true, localOnly: false, ...options.prefs }
   let checkedAt = options.checkedAt ?? null
   let running: string | null = null
   const changes: UpdateStatus[] = []
@@ -83,14 +83,6 @@ describe('Updates', () => {
     const { updates, checkedAt } = setup({ next: null })
     expect(await updates.check()).toEqual({ kind: 'idle', checkedAt: Date.now() })
     expect(checkedAt()).toBe(Date.now())
-  })
-
-  it('asks for betas only when Get betas is on', async () => {
-    const { updates, feed, prefs } = setup({ next: null })
-    await updates.check()
-    prefs.betas = true
-    await updates.check()
-    expect(feed.check.mock.calls.map(([betas]) => betas)).toEqual([false, true])
   })
 
   it('stays off in a development build and in Local Only, but keeps a downloaded version', async () => {
@@ -168,11 +160,15 @@ describe('Updates', () => {
     updates.stop()
   })
 
-  it('looks for a beta at once when you turn Get betas on', async () => {
-    const { updates, feed, prefs } = setup({ next: null, checkedAt: Date.now() })
-    prefs.betas = true
-    updates.settingsChanged({ auto: true, betas: false, localOnly: false })
-    await vi.waitFor(() => expect(feed.check).toHaveBeenCalledWith(true))
+  it('checks when automatic checks come back on and one is due, not before', async () => {
+    const recent = setup({ next: null, checkedAt: Date.now(), prefs: { auto: false } })
+    recent.prefs.auto = true
+    recent.updates.settingsChanged()
+    const due = setup({ next: null, checkedAt: Date.now() - 2 * 24 * 60 * 60 * 1000, prefs: { auto: false } })
+    due.prefs.auto = true
+    due.updates.settingsChanged()
+    await vi.waitFor(() => expect(due.feed.check).toHaveBeenCalledTimes(1))
+    expect(recent.feed.check).not.toHaveBeenCalled()
   })
 
   it('checks one thing at a time', async () => {

@@ -37,7 +37,6 @@ type SwitchKey =
   | 'commandLine'
   | 'pageScripts'
   | 'checkForUpdates'
-  | 'getBetas'
 type ChoiceKey =
   | 'appearance'
   | 'theme'
@@ -283,7 +282,6 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     section: 'About',
     words: ['update', 'version', 'upgrade'],
   },
-  { kind: 'switch', key: 'getBetas', label: 'Get betas', section: 'About', words: ['update', 'beta', 'prerelease'] },
   // Each command's shortcut, labelled as its row in Settings is (12.19). Listed only when you ask
   // for a shortcut (`shortcutQuery`), or every command would show up twice.
   ...GLOBAL_COMMANDS.map((c): SettingEntry => ({

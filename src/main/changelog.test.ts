@@ -60,11 +60,10 @@ describe('CHANGELOG.md (13.2)', () => {
     expect(err).toContain("package.json's version, 0.8.0, is older than the newest notes, 0.9.0")
   })
 
-  it('puts a beta before its release', () => {
-    const beta = RELEASED.replace('## 0.9.1 (3', '## 0.9.1-beta.2 (2 January 2027)\n\n- b\n\n## 0.9.1-beta.1 (3')
-    expect(run(files(beta, '0.9.1-beta.2').cwd, 'check').ok).toBe(true)
-    const wrong = RELEASED.replace('## 0.9.1 (3', '## 0.9.1-beta.1 (4 January 2027)\n\n- b\n\n## 0.9.1 (3')
-    expect(run(files(wrong, '0.9.1').cwd, 'check').err).toContain('0.9.1 should come before 0.9.1-beta.1')
+  it('has no beta versions', () => {
+    const beta = RELEASED.replace('## 0.9.1 (3', '## 0.9.2-beta.1 (4 January 2027)\n\n- b\n\n## 0.9.1 (3')
+    expect(run(files(beta, '0.9.1').cwd, 'check').err).toContain('"## 0.9.2-beta.1 (4 January 2027)" should read')
+    expect(run(files(RELEASED, '0.9.1').cwd, 'release', '0.9.2-beta.1').err).toContain("isn't a version like 0.9.1")
   })
 
   it('releases: Unreleased moves under the version, and package.json follows', () => {

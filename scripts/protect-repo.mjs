@@ -7,7 +7,8 @@
 // It's safe to run again: each ruleset is found by its name and replaced.
 //
 // - "main: no force-push or delete": nobody, you included, can rewrite or delete main.
-// - "main: through a pull request": changes reach main by pull request with Checks (Linux) green.
+// - "main: through a pull request": changes reach main by pull request with Checks (Linux) and
+//   Tests (macOS) green.
 //   You (an admin) can bypass it, so pushing to main yourself still works.
 // - "release tags": only you can make, move or delete a v* tag, which starts a signed release.
 // - Actions waits for your approval before running a pull request from anyone outside the repo.
@@ -52,8 +53,9 @@ const RULESETS = [
         type: 'required_status_checks',
         parameters: {
           strict_required_status_checks_policy: false,
-          // The job's name in .github/workflows/ci.yml.
-          required_status_checks: [{ context: 'Checks (Linux)' }],
+          // The jobs' names in .github/workflows/ci.yml. Required checks can't be skipped, so CI's
+          // macOS job runs on every pull request, which it does while the repo is public.
+          required_status_checks: [{ context: 'Checks (Linux)' }, { context: 'Tests (macOS)' }],
         },
       },
     ],

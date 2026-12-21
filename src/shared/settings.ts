@@ -328,8 +328,6 @@ export const settingsSchema = z
     recordRequests: z.boolean().nullable().default(null).catch(null),
     /** Look for a new version at launch and once a day (13.4, core/updates/updates.ts). */
     checkForUpdates: z.boolean().default(true).catch(true),
-    /** Betas count as new versions too (13.4): GitHub releases marked as a prerelease. */
-    getBetas: z.boolean().default(false).catch(false),
     /** Whether Settings → General ends with Mangle's card. Its × turns it off for good. */
     mangleCard: z.boolean().default(true).catch(true),
     /** A daily or monthly amount to be warned about as you near it (shared/spending.ts). Null for none. */

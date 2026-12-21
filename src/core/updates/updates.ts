@@ -6,10 +6,10 @@ import { CHECK_EVERY_MS, type UpdateStatus } from '@shared/updates'
  */
 export interface UpdateFeed {
   /**
-   * Asks for a version newer than this one, betas included or not. Null when there's none;
-   * otherwise its version, and `downloaded`, which settles once it's ready to install.
+   * Asks for a version newer than this one. Null when there's none; otherwise its version, and
+   * `downloaded`, which settles once it's ready to install.
    */
-  check(betas: boolean): Promise<{ version: string; downloaded: Promise<unknown> } | null>
+  check(): Promise<{ version: string; downloaded: Promise<unknown> } | null>
   /** How far a download has got, 0 to 100. */
   onProgress(listener: (percent: number) => void): void
   /** Quits, installs the downloaded version and opens pockagent again. */
@@ -20,8 +20,8 @@ export interface UpdatesOptions {
   feed: UpdateFeed
   /** False for a development build, which Squirrel can't update: updates stay off. */
   installed: boolean
-  /** The settings that steer it: automatic checks, betas, and Local Only, which stops them. */
-  prefs: () => { auto: boolean; betas: boolean; localOnly: boolean }
+  /** The settings that steer it: automatic checks, and Local Only, which stops them. */
+  prefs: () => { auto: boolean; localOnly: boolean }
   /** What a restart would stop right now ("the reply"), or null (shared/updates.ts restartWaitsFor). */
   running: () => string | null
   /**
@@ -97,15 +97,13 @@ export class Updates {
   }
 
   /**
-   * After a settings change. Turning betas on looks for one at once; turning off Local Only or
-   * turning on automatic checks starts the daily rhythm where it left off.
+   * After a settings change. Turning off Local Only or turning on automatic checks starts the daily
+   * rhythm where it left off.
    */
-  settingsChanged(before: { auto: boolean; betas: boolean; localOnly: boolean }): void {
-    const now = this.options.prefs()
+  settingsChanged(): void {
     this.options.onChange(this.current())
-    if (!this.options.installed || now.localOnly) return
-    if (now.betas && !before.betas) void this.check()
-    else if (this.automatic() && this.due()) void this.check()
+    if (!this.options.installed || this.options.prefs().localOnly) return
+    if (this.automatic() && this.due()) void this.check()
   }
 
   /**
@@ -159,7 +157,7 @@ export class Updates {
   private async run(): Promise<UpdateStatus> {
     this.set({ kind: 'checking' })
     try {
-      const found = await this.options.feed.check(this.options.prefs().betas)
+      const found = await this.options.feed.check()
       if (!found) {
         const at = this.now()
         this.options.checkedAt.set(at)

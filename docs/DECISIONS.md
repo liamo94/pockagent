@@ -5497,10 +5497,11 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     converts the dmg with `scripts/compress-dmg.mjs` and signs it again before notarizing it. The
     others save less: lzfse (ULFO) 2 MB, bzip2 (UDBZ) 12 MB. The dmg has no blockmap, since
     updates (13.4) download the zip.
-- **Versions and release notes** (13.2, Liam). pockagent starts at 0.9.0. The 0.9.x releases go to
-  everyone; a test build before one gets a beta version (0.9.1-beta.1) and goes only to people
-  who turn on Get betas (13.4). [CHANGELOG.md](../CHANGELOG.md) is for people using the app and
-  HISTORY.md stays ours.
+- **Versions and release notes** (13.2, Liam). pockagent starts at 0.9.0, and every release goes
+  to everyone. **No beta builds** (Liam, 21 December 2026, at Phase 13's Review 1): 0.9.x is
+  "beta" only in name, for an app that's early, not a separate channel. So there are no
+  `-beta.N` versions (`pnpm changelog` refuses them) and no Get betas setting, which 13.4 had
+  added. [CHANGELOG.md](../CHANGELOG.md) is for people using the app and HISTORY.md stays ours.
   - **The notes are written as the work lands**, not at release time: a pull request that changes
     what you see or do adds a line under `## Unreleased`. `pnpm changelog pr` fails a branch that
     changes `src/`, `native/` or `resources/` (tests aside) without one, and CI runs it on pull
@@ -5517,7 +5518,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
 - **CI** (13.3, GitHub Actions; the steps for a release are in [RELEASING.md](RELEASING.md)).
   - **Every pull request runs on Linux and macOS**, now the repo is public: typecheck, lint, the
     tests and `pnpm changelog pr` on Linux, the tests on macOS, and the macOS tests on main daily
-    and by hand. Only Checks (Linux) must pass before a merge (`pnpm repo:protect`). While the
+    and by hand. Both must pass before a merge (`pnpm repo:protect`; macOS since Review 1, Liam),
+    since a test that fails only on a Mac is as real as one that fails everywhere. While the
     repo was private, pull requests ran on Linux only (Liam): Actions bills a private repo's
     minutes, macOS's at 10× and Windows' at 2×, and all three on every pull request would have
     used the free 2,000 a month in about 40. The workflow still checks, so it would go back to
@@ -5529,8 +5531,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     until then.
   - **A tag builds the release.** Pushing `v0.9.1` runs `pnpm release` on GitHub's Xcode 27 runner
     (the helper uses the macOS 27 SDK) and makes a draft release with the dmg, the zip (which
-    auto-update needs) and the zip's blockmap, its notes from CHANGELOG.md, marked a prerelease
-    for a beta. The tag must match package.json. The draft is for Liam to try and publish, so a
+    auto-update needs), the zip's blockmap and `latest-mac.yml`, and its notes from
+    CHANGELOG.md. The tag must match package.json. The draft is for Liam to try and publish, so a
     tag never ships anything by itself.
   - **The certificate lives in a keychain of its own** for the build, in the search list
     because `codesign` finds the Developer ID by name, and deleted afterwards; the .p8 is written
@@ -5541,10 +5543,7 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
 - **Auto-update** (13.4, Liam's choices; `core/updates/updates.ts`, `main/updates.ts`).
   electron-updater reads the GitHub releases: `publish` in electron-builder.yml puts
   `app-update.yml` (where to look) in the app, and each release carries `latest-mac.yml` beside
-  the zip, which Squirrel.Mac installs. A beta's is `latest-mac.yml` too: electron-builder names
-  the file by the version's channel for other providers but not GitHub's, and electron-updater,
-  asking a beta release for `beta-mac.yml`, falls back to it. (`pnpm release` looked for
-  `beta-mac.yml` on a beta, and would have failed every beta, until Review 1.)
+  the zip, which Squirrel.Mac installs.
   - **It checks at launch and once a day**: 10 s after every start, then on the first hourly tick
     a day after the last check that worked. A check works when it finds nothing newer or the newer
     version has downloaded, so a failed check or download (offline, say) is tried again within
@@ -5564,12 +5563,12 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     last one ends. Don't restart calls it off. The window says when a microphone button records
     or writes out what was said (`updates.recording`), since main can't see that; a window that
     reloads or crashes drops its recordings, as it can't say they stopped.
-  - **Get betas** (off) lets electron-updater take prereleases. Turning it on looks at once;
-    turning it off on a beta waits for the next release rather than going back a version.
+  - **Only full releases, never an older one:** electron-updater's `allowPrerelease` and
+    `allowDowngrade` are off, so a release marked a prerelease on GitHub is never offered.
   - **"Updated to 0.9.1"**, with What's new, the first time a newer version starts (the last one
     is in state.json), held until the window shows when it starts at login. What's new shows
     CHANGELOG.md's notes for every version since the last one you ran, each under its own
-    heading, so a skipped version or a beta before its release misses nothing. The app carries
+    heading, so a skipped version misses nothing. The app carries
     CHANGELOG.md, whose sections tagging names.
   - **Installing closes every window first**, and the chat window only hides unless it's quitting,
     so it's told it is on Electron's `before-quit-for-update`.
@@ -5611,8 +5610,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **`pnpm repo:protect` locks the repo down once it's public**, because GitHub allows rulesets
     and approval for outside pull requests only on a public repo (or a paid plan):
     - main can't be force-pushed or deleted, by anyone, Liam included;
-    - changes reach main by pull request with Checks (Linux) green, which Liam, as admin, can
-      bypass, so pushing to main himself still works;
+    - changes reach main by pull request with Checks (Linux) and Tests (macOS) green, which Liam,
+      as admin, can bypass, so pushing to main himself still works;
     - only Liam can make, move or delete a `v*` tag, because a tag starts a signed release;
     - Actions waits for Liam's approval before running a pull request from outside the repo
       (forks never get the secrets, but they could still use the minutes or try the workflow);

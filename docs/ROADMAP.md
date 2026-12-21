@@ -512,7 +512,8 @@ a review after each group and at the end. Liam's answers:
   (13.16), so electron-updater reads its releases without a token.
 - **Apple silicon only** (arm64). The download is smaller, and Apple Intelligence (6.21) needs
   Apple silicon anyway.
-- **Public betas first:** 0.9.x while early users find what breaks, then 1.0.0.
+- **0.9.x first, while early users find what breaks, then 1.0.0.** "Beta" is only what 0.9 is
+  called: no beta builds or Get betas (Liam, at Review 1).
 - **Crash reports go through no service.** A crash is kept on your Mac, and Report a problem
   opens a GitHub issue with the version and the log filled in, which you read before you send.
   Nothing goes to a third party.
@@ -552,20 +553,6 @@ a review after each group and at the end. Liam's answers:
 
 **C. Out in the world**
 
-- **13.17 Betas, from Review 1.** Two gaps found reading 13.2 and 13.4 together:
-  - **A beta installed from its dmg never hears of the next beta.** Get betas starts off, so a
-    beta's update check asks only for the latest full release, which is older, and it stays where
-    it is until the next one. Someone who downloads a beta wants betas: ask Liam whether Get betas
-    should start on when the version is a beta (only when it was never set, so turning it off
-    sticks).
-  - **A release after betas has only its own notes on GitHub.** `pnpm changelog notes 0.9.1`
-    prints 0.9.1's section, so its release page says what changed since the last beta, not since
-    0.9.0 (RELEASING.md says to add the betas' lines by hand meanwhile). Have it add each of its
-    betas' notes, as the app's What's new does (`notesSince`).
-  - **Turning Get betas off after a beta has downloaded still installs it** when you quit, since
-    Squirrel has it ready. Either say so beside the switch, or stop offering Restart to Update and
-    let the next full release replace it.
-
 - **13.9 Crash reports and feedback.** Electron's crash reporter keeps crashes on your Mac, not
   uploaded. After one, and from the menu bar menu and Settings, Report a problem opens a GitHub
   issue filled in with the version, macOS and the last log lines, for you to read and send. Ask
@@ -593,11 +580,10 @@ a review after each group and at the end. Liam's answers:
 - **End-of-phase review.** Liam tags v0.9.0. The README's "latest release" link works once
   v0.9.0 is published. Then an update through GitHub itself, which nothing has tried yet (13.4
   was tried against a local feed, before 13.12 changed how the app quits): v0.9.0 installed from
-  its dmg on a scratch data folder, then a v0.9.1-beta.0 tag with Get betas on. Check that the
-  draft has latest-mac.yml and the beta's release passes `pnpm release` (Review 1 fixed it
-  looking for beta-mac.yml), that 0.9.0 finds and downloads it, that Restart to Update quits,
-  installs and reopens it, and how much a second update downloads (about 5 MB is the guess, 13.14).
-  Logging out with pockagent open should quit it too (13.12 tried `kill`, not a log out).
+  its dmg on a scratch data folder, then v0.9.1 released. Check that 0.9.0 finds and downloads it,
+  that Restart to Update quits, installs and reopens it, and how much a second update downloads
+  (about 5 MB is the guess, 13.14). Logging out with pockagent open should quit it too (13.12
+  tried `kill`, not a log out).
 
 ## Phase 14: Windows and Linux (after 1.0)
 

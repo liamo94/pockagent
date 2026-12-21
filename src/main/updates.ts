@@ -5,8 +5,7 @@ import type { UpdateFeed } from '@core/updates/updates'
 /**
  * GitHub's releases as core's UpdateFeed (13.4), through electron-updater. It reads where to look
  * from app-update.yml, which electron-builder writes into the app from electron-builder.yml's
- * `publish`, and each release's latest-mac.yml (a beta's too: asked for beta-mac.yml, which no
- * release has, electron-updater falls back to it), which CI uploads.
+ * `publish`, and each release's latest-mac.yml, which CI uploads.
  * Squirrel.Mac installs the zip, and only over an app signed with the same Developer ID, so a
  * development build never updates.
  */
@@ -17,7 +16,9 @@ export function githubReleases(onQuitting: () => void): UpdateFeed {
   // Quitting installs a downloaded version, so Restart to update is only ever a shortcut.
   autoUpdater.autoInstallOnAppQuit = true
   autoUpdater.autoRunAppAfterInstall = true
-  // Turning betas off on a beta waits for the next release rather than going back a version.
+  // Only full releases, and never back to an older one: there are no beta builds (Liam, 21
+  // December 2026), so a release marked a prerelease on GitHub is never offered.
+  autoUpdater.allowPrerelease = false
   autoUpdater.allowDowngrade = false
   // Its log goes to the terminal in development only; the status says what went wrong.
   autoUpdater.logger = app.isPackaged && !process.env.POCKAGENT_UPDATE_URL ? null : console
@@ -27,8 +28,7 @@ export function githubReleases(onQuitting: () => void): UpdateFeed {
   // Installing closes every window before it quits, and the chat window only hides unless it's quitting.
   squirrel.on('before-quit-for-update', onQuitting)
   return {
-    check: async (betas) => {
-      autoUpdater.allowPrerelease = betas
+    check: async () => {
       const result = await autoUpdater.checkForUpdates()
       if (!result?.isUpdateAvailable || !result.downloadPromise) return null
       return { version: result.updateInfo.version, downloaded: staged(result.downloadPromise) }
