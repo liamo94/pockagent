@@ -540,13 +540,14 @@ xAI's new name (Ongoing: providers and models).
 
 - **13.9 Crash reports and feedback.** Electron's crash reporter keeps crashes on your Mac, not
   uploaded. After one, and from the menu bar menu and Settings, Report a problem opens a GitHub
-  issue filled in with the version, macOS and the last log lines, for you to read and send. Ask
-  Liam whether a feedback email goes beside it. From Review 2: pockagent keeps no log file yet,
+  issue filled in with the version, macOS and the last log lines, for you to read and send.
+  Bugs and feedback both go to GitHub issues, with no email (Liam, 21 December 2026). From Review 2: pockagent keeps no log file yet,
   so this adds one (in the data folder, and PRIVACY.md says so) or leaves the lines out; and the
   bug form (`.github/ISSUE_TEMPLATE/bug.yml`, 13.7) fills in from the link, by its fields' ids
   (`?template=bug.yml&version=…&macos=…`).
-- **13.10 A website and a download page.** Where it lives (liamo.co, its own domain, GitHub
-  Pages) is Liam's call, so ask first. The download button points at the latest release.
+- **13.10 A website and a download page** at pockagent.com, on Cloudflare, which Liam builds
+  himself (21 December 2026). Settings → General already links to it. Once it's up, the README
+  links to it too, and its download button points at the latest release.
 - **13.16 Before and after going public** (Liam, 20 December 2026). Making the repo public
   publishes its whole history and every pull request, not just main.
   - [x] Check the history, docs/, pull requests, issues and Actions logs for anything private: none

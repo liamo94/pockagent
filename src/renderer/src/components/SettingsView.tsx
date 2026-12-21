@@ -133,7 +133,8 @@ import { ProviderLogo } from './ProviderLogo'
 const MANGLE_URL = 'https://apps.apple.com/gb/app/mangle/id6760836195'
 /** Mangle is a Mac app, so only a Mac is told about it. Electron's user agent says Macintosh on every Mac. */
 const ON_MAC = navigator.userAgent.includes('Macintosh')
-const LIAMO_URL = 'https://liamo.co'
+/** pockagent's website (13.10), linked at the foot of General. */
+const WEBSITE_URL = 'https://pockagent.com'
 /** What's new in each version (13.2), CHANGELOG.md on GitHub. */
 const CHANGELOG_URL = 'https://github.com/liamo94/pockagent/blob/main/CHANGELOG.md'
 
@@ -1123,8 +1124,8 @@ export function SettingsView() {
       )}
       {page === 'general' && (
         <p className="pb-2 text-center text-xs text-muted-foreground">
-          <a href={LIAMO_URL} target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">
-            liamo.co
+          <a href={WEBSITE_URL} target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">
+            pockagent.com
           </a>
         </p>
       )}

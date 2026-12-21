@@ -1336,7 +1336,8 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
       that doesn't answer, falls back to changing size at once, and never leaves ⌘⇧E stuck.
 - **Settings** is a page inside the chat window, not a separate window. At its foot, a Mac
   shows Mangle's card (its icon, "If you like pockagent, you'll love Mangle", the App
-  Store), which its × hides for good, then a liamo.co link.
+  Store), which its × hides for good, then a link to pockagent.com, its website (Liam, 21
+  December 2026: it was liamo.co).
 - **No Dock icon.** Launch at login is off by default.
 
 ## Chatting
