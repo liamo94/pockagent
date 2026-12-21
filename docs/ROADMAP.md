@@ -599,7 +599,7 @@ xAI's new name (Ongoing: providers and models).
   - [x] v0.9.0 tagged and published (21 December 2026), after Liam tried its dmg. The README's
     download links work, and `releases/latest` is v0.9.0.
   - [x] `pnpm changelog release 0.9.1` in a pull request: #430–#434's changes, and the release
-    the update check below needs. #PR
+    the update check below needs. #436
   - [ ] An update through GitHub itself, which nothing has tried yet (13.4 was tried against a
     local feed, before 13.12 changed how the app quits): v0.9.0 installed from its dmg on a
     scratch data folder, then v0.9.1 released. Check that 0.9.0 finds and downloads it, that
