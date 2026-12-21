@@ -320,6 +320,14 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
         })
         return { decision: 'decline' }
       }
+      // What the chat's mode lets go without its card, as the mode is now: picked since it started,
+      // Full access lets the rest of its asks go (its sandbox stays as the reply started it), and
+      // Edits its file changes in the folder.
+      const lets = (files: string[] | null) => async (): Promise<'edits' | 'full' | undefined> => {
+        const now = (await work!.now?.().catch(() => undefined)) ?? work!
+        if (now.mode === 'full') return 'full'
+        return files && now.edits === 'allow' && changeGoes(files, work!.folder) ? 'edits' : undefined
+      }
       codex.onRequest(async (method, params) => {
         const p = params as {
           itemId: string
@@ -334,8 +342,17 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
           const { summary } = codexItemCall({ type: 'commandExecution', command }, work.folder)!
           // Why it asks, when it says: it wants the network, or to run outside its sandbox.
           const input = { command, ...(p.reason && { why: p.reason }) }
+          const allowed = await lets(null)()
           const answer = await work.approve(
-            { toolCallId: p.itemId, toolName: 'shell', input, summary, ...(scope && { scope }) },
+            {
+              toolCallId: p.itemId,
+              toolName: 'shell',
+              input,
+              summary,
+              ...(scope && { scope }),
+              ...(allowed && { allowed }),
+              ...(work.now && { lets: lets(null) }),
+            },
             signal,
           )
           return answer.allow ? { decision: 'accept' } : refused(p, summary, answer.reason)
@@ -363,14 +380,15 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
           const call = codexItemCall(item, work.folder)!
           const input = { ...call.input, ...(p.reason && { why: p.reason }) }
           const touched = filesChanged(item)
-          const allowed = work.edits === 'allow' && changeGoes(touched, work.folder)
+          const allowed = await lets(touched)()
           const answer = await work.approve(
             {
               toolCallId: p.itemId,
               toolName: 'apply_patch',
               input,
               summary: call.summary,
-              ...(allowed && { allowed: 'edits' as const }),
+              ...(allowed && { allowed }),
+              ...(work.now && { lets: lets(touched) }),
             },
             signal,
           )

@@ -4,10 +4,16 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- Picking a mode while Claude Code or Codex is working now counts straight away. Switch to Full
+  access while it's waiting on you, and the call it was asking about goes ahead.
+- Full access is no longer red.
 - When two of your providers have a model of the same name, the chat list says which one a chat
   uses: "Opus 5.5 · Claude Code" rather than just "Opus 5.5".
 - Right-click a chat in the sidebar for its menu. The menu can now copy the chat's link or ID:
   paste the link into another chat's message box to link the chat in.
+- Keyboard shortcuts… (⌘K) is easier to read: each key sits on its own keycap, every shortcut and
+  section has an icon, the section names stay in view as you scroll, and the list runs down to
+  the bottom of the window.
 
 ## 0.9.0 (21 December 2026)
 

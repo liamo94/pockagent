@@ -93,6 +93,12 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
   Codex's full access do, but what Claude Code says a person must decide: when it asks, it says
   why (`decisionReasonType`), and an ask rule of yours or one of its safety checks (a write to its
   own settings) still gets a card.
+  - **Picking a mode while it works** counts from its next tool call, not its next message. The
+    harness's loop runs inside one call to it, but it asks the host about each tool call as it
+    comes (Claude Code's `canUseTool`, Codex's approval requests), so pockagent reads the chat's
+    mode then (`work.now`). A call already waiting on its card goes as soon as you pick a mode that
+    lets it. What the harness was started with stays: Codex's sandbox is fixed for the turn, and
+    started in Full access it never asks, so picking Ask there counts from the next message.
 - **A worktree of its own.** Turned on in the mode menu, the chat works in a second checkout of its
   folder's repo, on its own branch (`git worktree`), so it can't trip over another chat working in
   the same folder, or your own edits there. The harness neither knows nor cares: its folder is the

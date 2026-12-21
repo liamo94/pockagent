@@ -2665,7 +2665,16 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
       `defaultToNo`. Those get the usual card. The tool log says "Full access". Claude Code still starts in `default` and pockagent
       allows each call in `canUseTool` (its deny rules still hold); Codex gets `approvalPolicy:
 never` and `danger-full-access`, its own full access, so its commands reach the network and
-      outside the folder. The chip turns red. Undo's snapshots are taken as before.
+      outside the folder. Undo's snapshots are taken as before.
+    - **Full access isn't red** (21 Dec; Liam: "I don't like how full access is red", as T3 Code
+      and others ship it by default). It looks like any other picked mode, with its lightning icon.
+    - **A mode picked while it works counts from its next call** (21 Dec; Liam switched to Full
+      access mid-reply and was still asked). The harness asks pockagent about each call, so the
+      runner reads the chat's mode then (`HarnessWork.now`), and a call waiting on its card goes
+      when the new mode lets it (`HarnessCall.lets`, asked again when the chat's mode or Settings'
+      Edits changes). Agreeing to a plan leaves a mode you picked while it planned. Not
+      Plan (Claude Code started its session in `plan` or not) or Codex's sandbox and approval
+      policy, which are set when the reply starts.
   - **A worktree for each chat** (same review). The mode menu has "Its own worktree" for a chat linked to
     a folder in a git repo (`chats.worktree`: `new` until made, then where it is). The chat's next
     working reply runs `git worktree add -b pockagent/<first 8 of the chat's ID>` from the repo's
@@ -5621,8 +5630,13 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
 - **CI** (13.3, GitHub Actions; the steps for a release are in [RELEASING.md](RELEASING.md)).
   - **Every pull request runs on Linux and macOS**, now the repo is public: typecheck, lint and
     the tests on Linux, the tests on macOS, and `pnpm changelog pr`; main runs them after each
-    merge. All must pass before a merge (`pnpm repo:protect`; macOS since Review 1, Liam), since a
-    test that fails only on a Mac is as real as one that fails everywhere.
+    merge. Linux and the changelog must pass before a merge (`pnpm repo:protect`). macOS was
+    required too from Review 1 (Liam: a test that fails only on a Mac is as real as one that fails
+    everywhere), until GitHub's free macOS runners stopped turning up: on 21 Dec 2026 four pull
+    requests waited over 30 minutes and GitHub cancelled each macOS job that found no runner in 15.
+    So it now reports without blocking (Liam), runs on macos-15 (the oldest macOS we support,
+    whose runners are less sought after than macos-26's), and still runs on main after each merge;
+    `pnpm test` runs on a Mac before every commit anyway, and a failure on main gets fixed next.
   - **macOS kept quick** (Liam: "the CI for mac takes ages"). The macOS job itself takes about two
     minutes (cache 36 s, install 8 s, tests 58 s); the wait is for a free macOS runner, which has
     taken 10 minutes. So a pull request of only docs (`docs/`, Markdown) skips it, Linux still
@@ -5790,8 +5804,9 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **`pnpm repo:protect` locks the repo down once it's public**, because GitHub allows rulesets
     and approval for outside pull requests only on a public repo (or a paid plan):
     - main can't be force-pushed or deleted, by anyone, Liam included;
-    - changes reach main by pull request with Checks (Linux), Tests (macOS) and Changelog green, which Liam,
-      as admin, can bypass, so pushing to main himself still works;
+    - changes reach main by pull request with Checks (Linux) and Changelog green (Tests (macOS)
+      too until 21 Dec 2026, CI above), which Liam, as admin, can bypass, so pushing to main
+      himself still works;
     - only Liam can make, move or delete a `v*` tag, because a tag starts a signed release;
     - Actions waits for Liam's approval before running a pull request from outside the repo
       (forks never get the secrets, but they could still use the minutes or try the workflow);

@@ -118,6 +118,16 @@ import {
   CornerLeftUpIcon,
   WrenchIcon,
   StarOffIcon,
+  StarIcon,
+  HashIcon,
+  ZapIcon,
+  CommandIcon,
+  LocateFixedIcon,
+  ArrowDownUpIcon,
+  ChevronUpIcon,
+  ChevronDownIcon,
+  ArrowUpIcon,
+  ArrowDownIcon,
 } from 'lucide-react'
 import type { CommandContext, PaletteCommandId } from '@shared/commands'
 import type { Appearance } from '@shared/types'
@@ -265,6 +275,32 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
 export const commandIcon = (id: PaletteCommandId, ctx: CommandContext): ReactNode => {
   const icon = ICONS[id]
   return typeof icon === 'function' ? icon(ctx) : icon
+}
+
+/** Icons for the commands ⌘K doesn't list, which only the shortcuts page shows. */
+const UNLISTED_ICONS: Record<string, ReactNode> = {
+  'toggle-window': <AppWindowIcon />,
+  'focus-window': <LocateFixedIcon />,
+  'open-palette': <CommandIcon />,
+  'cycle-chats': <ArrowDownUpIcon />,
+  'cycle-chats-back': <ArrowDownUpIcon />,
+  'next-chat': <ChevronDownIcon />,
+  'previous-chat': <ChevronUpIcon />,
+  'quick-answer': <ZapIcon />,
+  'act-on-selection': <TextSelectIcon />,
+  'ask-about-screenshot': <CameraIcon />,
+  'select-previous-message': <ArrowUpIcon />,
+  'select-next-message': <ArrowDownIcon />,
+  'go-to-chat-1': <HashIcon />,
+  'starred-model-1': <StarIcon />,
+}
+
+/** Any command's icon, by id: a listed one's, or one for the shortcuts page. */
+export function anyCommandIcon(id: string, ctx: CommandContext): ReactNode {
+  // "Move window up further" looks like "Move window up".
+  const base = id.replace(/-further$/, '')
+  if (base in ICONS) return commandIcon(base as PaletteCommandId, ctx)
+  return UNLISTED_ICONS[id] ?? <KeyboardIcon />
 }
 
 /** A theme's own colour, as a dot beside its name on the Theme page. */

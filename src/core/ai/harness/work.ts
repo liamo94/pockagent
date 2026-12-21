@@ -36,6 +36,11 @@ export interface HarnessWork {
    * Code's plan mode, Codex's read-only sandbox); `full`, nothing asks but its questions and plan.
    */
   mode?: 'plan' | 'full'
+  /**
+   * `mode` and `edits` as the chat has them now, read at each call it asks about: a mode you pick
+   * while it works counts from its next call, not its next message. Left out, they hold for the run.
+   */
+  now?(): Promise<Pick<HarnessWork, 'mode' | 'edits'>>
   /** MCP servers to give it, in Claude Code's own config format, by name (9.24's folder consent). */
   mcpServers?: Record<string, unknown>
   /**
@@ -121,6 +126,11 @@ export interface HarnessCall {
    * its own setting). It's said so its row and the tool log show who let it.
    */
   allowed?: 'edits' | 'full'
+  /**
+   * Asks again whether the chat's mode lets it go (`allowed`), for when you pick another mode while
+   * it waits on its card: Full access, say, lets it go without your answer.
+   */
+  lets?(): Promise<'edits' | 'full' | undefined>
 }
 
 /**
