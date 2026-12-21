@@ -10,7 +10,8 @@ const darkQuery = window.matchMedia('(prefers-color-scheme: dark)')
 
 /**
  * What opens instead of the app when the chats can't be unlocked at launch (7.17,
- * main/unlock-window.ts): enter the recovery code, start fresh with the chats moved aside, or quit.
+ * main/unlock-window.ts): enter the recovery code, start fresh with the chats moved aside, try
+ * again, or quit.
  * The chats stay as they are until you pick.
  */
 export function UnlockView() {
@@ -81,7 +82,8 @@ export function UnlockView() {
         <form onSubmit={unlock} className="flex flex-1 flex-col gap-4">
           <p>
             {problem.message}{' '}
-            {problem.reason === 'unreadable' && 'That happens on a new Mac, or after a Keychain reset. '}
+            {problem.reason === 'unreadable' &&
+              'That happens on a new Mac, after a Keychain reset, or when macOS asked about pockagent’s Keychain entry and was told no. For that, try again and choose Always Allow. '}
             Your chats are still there, encrypted, in <span className="font-mono text-xs">chats.sqlite</span> ({reveal}
             ).
           </p>
@@ -109,6 +111,10 @@ export function UnlockView() {
             {/* Start fresh sets the chats aside, so it reads as removing something (12.16). */}
             <Button type="button" variant="outline" disabled={busy} onClick={() => void run(() => api.unlock.quit())}>
               Quit
+            </Button>
+            {/* After a Keychain question answered no, or a database.key put back (pre-release review). */}
+            <Button type="button" variant="outline" disabled={busy} onClick={() => void run(() => api.unlock.retry())}>
+              Try again
             </Button>
             <Button type="button" variant="destructive-outline" disabled={busy} onClick={() => setFreshening(true)}>
               Start fresh…

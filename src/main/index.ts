@@ -1,4 +1,4 @@
-import { unwatchFile, watchFile } from 'node:fs'
+import { existsSync, unwatchFile, watchFile } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { app, crashReporter, dialog, nativeTheme, net, powerMonitor, shell, systemPreferences } from 'electron'
@@ -55,7 +55,7 @@ import { CrashNotices, dumpTimes, removeOldDumps, windowCrashed } from '@core/pr
 import { reportUrl } from '@core/problems/report'
 import { AppState, splitLegacySettings } from '@core/settings/app-state'
 import { SettingsStore } from '@core/settings/settings-store'
-import { ChatsLocked, replaceKey, unlockChats } from '@core/storage/database-key'
+import { ChatsLocked, replaceKey, setAside, unlockChats, type Keychain } from '@core/storage/database-key'
 import { finishRestore } from '@core/storage/backups'
 import { SqliteChatStore } from '@core/storage/sqlite-chat-store'
 import { WithTemporaryChats } from '@core/storage/with-temporary-chats'
@@ -93,7 +93,7 @@ import { quickActions } from './quick-actions'
 import { pageRenderer } from './rendered-page'
 import { ClipboardHistory } from './clipboard-history'
 import { CommandLine } from './cli-server'
-import { askToUnlock } from './unlock-window'
+import { askToUnlock, askWhenChatsWontOpen } from './unlock-window'
 import { ChatWindow } from './window'
 import { githubReleases, noUpdates } from './updates'
 import { devServerUrl } from './dev-server'
@@ -177,8 +177,9 @@ async function start(): Promise<void> {
   // A menu bar app: closing a window never quits it. Only the unlock window could be the last one.
   app.on('window-all-closed', () => {})
   while (!saved) {
+    let keys: Keychain | null = null
     try {
-      const keys = await keychain()
+      keys = await keychain()
       try {
         databaseKey = await unlockChats(dataDir, keys)
       } catch (error) {
@@ -198,9 +199,18 @@ async function start(): Promise<void> {
       }
       saved = new SqliteChatStore(chatsPath, Date.now, { key: databaseKey })
     } catch (error) {
-      dialog.showErrorBox('pockagent can’t open your chats', (error as Error).message)
-      app.quit()
-      return
+      // A code can't fix these: the Keychain isn't there, the file is locked or damaged.
+      const choice = await askWhenChatsWontOpen({
+        message: error instanceof Error ? error.message : String(error),
+        chatsPath,
+        canStartFresh: keys !== null && existsSync(chatsPath),
+      })
+      if (choice === 'quit') return app.quit()
+      if (choice === 'fresh') {
+        setAside(dataDir)
+        // A new key, whose code you haven't seen.
+        state.setRecoveryCodeSaved(false)
+      }
     }
   }
   // For New recovery code (7.20), which rekeys it in place.
