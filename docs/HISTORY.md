@@ -1460,3 +1460,6 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   the tag; the dmg and the app inside pass Gatekeeper as notarized, with #420's fuses set. Liam
   tried the dmg and published the draft, so `releases/latest/download/pockagent-arm64.dmg` now
   serves it. pockagent.com doesn't resolve yet (Liam's, 13.10). #429
+- **Release 0.9.1 named**: `pnpm changelog release 0.9.1` moved the Unreleased notes (#430–#434)
+  under `## 0.9.1 (21 December 2026)` and set package.json to 0.9.1. Liam tags v0.9.1 next; it's
+  also the release the GitHub update check tries from 0.9.0. #PR
