@@ -24,6 +24,8 @@ export function ProviderLogo({ logo, className }: { logo: Logo | undefined; clas
   const id = `logo${useId().replace(/[^a-zA-Z0-9]/g, '')}`
   const classes = cn('size-3.5 shrink-0', className)
   if (logo?.brand) {
+    // The markup is ours, from the provider definitions in core (logo.test.ts checks it's only
+    // shapes and gradients): nothing from a plugin, a server or a chat reaches it.
     const { viewBox, light, dark } = logo.brand
     const markup = (svg: string, theme: string): { __html: string } => ({ __html: svg.replaceAll('{id}', id + theme) })
     return (

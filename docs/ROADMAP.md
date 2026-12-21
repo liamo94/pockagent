@@ -532,16 +532,19 @@ a review after each group and at the end. Liam's answers:
 
 **A. Builds that run on any Mac**: done, with its Review 1 ([HISTORY.md](HISTORY.md)).
 
-**B. Open source**
-
-- **Review 2.**
+**B. Open source**: done, with its Review 2 ([HISTORY.md](HISTORY.md)). Waiting on Liam: sending the
+question for Anthropic ([PROVIDER-TERMS.md](PROVIDER-TERMS.md#the-question-for-anthropic)), and
+xAI's new name (Ongoing: providers and models).
 
 **C. Out in the world**
 
 - **13.9 Crash reports and feedback.** Electron's crash reporter keeps crashes on your Mac, not
   uploaded. After one, and from the menu bar menu and Settings, Report a problem opens a GitHub
   issue filled in with the version, macOS and the last log lines, for you to read and send. Ask
-  Liam whether a feedback email goes beside it.
+  Liam whether a feedback email goes beside it. From Review 2: pockagent keeps no log file yet,
+  so this adds one (in the data folder, and PRIVACY.md says so) or leaves the lines out; and the
+  bug form (`.github/ISSUE_TEMPLATE/bug.yml`, 13.7) fills in from the link, by its fields' ids
+  (`?template=bug.yml&version=…&macos=…`).
 - **13.10 A website and a download page.** Where it lives (liamo.co, its own domain, GitHub
   Pages) is Liam's call, so ask first. The download button points at the latest release.
 - **13.16 Before and after going public** (Liam, 20 December 2026). Making the repo public
@@ -551,9 +554,10 @@ a review after each group and at the end. Liam's answers:
   - [x] Delete the 378 branches already in main, and have GitHub delete a branch when its pull
     request merges.
   - [x] `pnpm repo:protect` (`scripts/protect-repo.mjs`): main can't be force-pushed or deleted;
-    changes reach it by pull request with Checks (Linux) green, which Liam can bypass; only Liam
-    can make a `v*` tag; outside pull requests wait for his approval before Actions runs them;
-    secret scanning with push protection. GitHub allows these only on a public repo, so it ran
+    changes reach it by pull request with Checks (Linux), Tests (macOS) and Changelog green,
+    which Liam can bypass; only Liam can make a `v*` tag; outside pull requests wait for his
+    approval before Actions runs them; secret scanning with push protection; private
+    vulnerability reporting (13.7). GitHub allows these only on a public repo, so it ran
     right after the switch.
   - [x] The commit author emails (`lleeum@gmail.com` on 724 commits, `liam094@hotmail.com` on 385
     merges made on GitHub) go public with the history: Liam leaves them (20 December 2026).

@@ -1269,8 +1269,8 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   dmg and checks its format, signature and files. dmg 135 → 102 MB; the app inside is the same. #387
 - **13.14 A smaller app.asar** (from the size review): main's libraries bundled and minified into
   out/main, the renderer minified, one QuickJS build where there were four, and libraries' docs
-  and tests left out; four packages stay in app.asar, for reasons a test lists. `pnpm
-  check:package` runs a self-check inside the built app (PDF, web page, Word, JavaScript, an
+  and tests left out; four packages stay in app.asar, for reasons a test lists.
+  `pnpm check:package` runs a self-check inside the built app (PDF, web page, Word, JavaScript, an
   encrypted copy, every provider's request, a picture download) and fails on any package the
   bundle loads by name that the app lacks, which caught the AI SDK requiring undici.
   app.asar 49 → 17 MB, installed 309 → 278 MB, dmg 102 → 97 MB. #389
@@ -1343,8 +1343,8 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   stored that the first was stopped. That stored "stopped" won, so the window closed and the app
   ran on. Quitting again on a later turn (`setImmediate`) fixes it. Tried with `kill` (TERM, INT,
   HUP): exits in under a second, code 0. #404
-- **A flaky dmg test**: the LZMA dmg test failed on a CI Mac (#404's second run), with `hdiutil
-  convert` giving no reason, since `-quiet` hid it. Shown, it was "Resource temporarily
+- **A flaky dmg test**: the LZMA dmg test failed on a CI Mac (#404's second run), with
+  `hdiutil convert` giving no reason, since `-quiet` hid it. Shown, it was "Resource temporarily
   unavailable", and it lasted past four tries over 12 s: macOS's XProtect holding the dmg it had
   just seen made (actions/runner-images#7522). compress-dmg.mjs, which `pnpm release` runs too,
   now tries each hdiutil step again for about a minute and a half and shows hdiutil's own error;
@@ -1379,6 +1379,16 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   Everything was MIT, ISC, BSD, Apache or similar, bar elkjs (EPL-2.0 or GPL-3.0, through
   mermaid; fine unmodified) and the Claude Agent SDK (Anthropic's own terms). #410
 - **13.7 Community files** (Liam: outside pull requests welcome, GitHub-only contact, no code of
-  conduct): CONTRIBUTING.md, SECURITY.md (private vulnerability reporting, turned on by `pnpm
-  repo:protect`), PRIVACY.md (what leaves your Mac and where it goes), bug and idea issue forms
+  conduct): CONTRIBUTING.md, SECURITY.md (private vulnerability reporting, turned on by
+  `pnpm repo:protect`), PRIVACY.md (what leaves your Mac and where it goes), bug and idea issue forms
   and a pull request template. The README's Building it now points to CONTRIBUTING.md. #411
+- **Review 2** of Phase 13's group B (13.5a, 13.5b, 13.6, 13.7, 13.8): checked on the live repo
+  and the built app. GitHub reads the issue forms' config (the security link shows) and the
+  security policy, and private vulnerability reporting is on. The provider logos were seen in
+  the built app, light and dark: before, only in a page of their own. Their markup goes into the
+  page as it is, so a test now holds it to shapes and gradients, with no script, event handler
+  or link; only our provider definitions supply it. Docs brought up to date: the three required
+  checks and private vulnerability reporting in DECISIONS and 13.16, and Prettier's complaints
+  about HISTORY.md. For 13.9: pockagent keeps no log file to fill an issue from, and the bug form
+  can be filled in from its link. Waiting on Liam: the question for Anthropic, and xAI's new
+  name. #PR
