@@ -1,13 +1,20 @@
 # Checks every pull request (13.3): typecheck, lint and the tests on Linux, and the tests on
-# macOS. Both must pass to merge (scripts/protect-repo.mjs). The line in CHANGELOG.md is checked
-# by changelog.yml, so adding or removing the "no changelog" label doesn't run all of this again.
+# macOS. Linux must pass to merge (scripts/protect-repo.mjs); macOS reports but doesn't block,
+# because GitHub's free macOS runners can't be relied on to turn up (below). The line in
+# CHANGELOG.md is checked by changelog.yml, so adding or removing the "no changelog" label doesn't
+# run all of this again.
 #
 # It runs on main after each merge too, which also keeps a pnpm cache on main that every pull
 # request can start from (a pull request can only read its own caches and main's).
 #
 # macOS runners are the slow part: a pull request can wait minutes for one before a minute or two
-# of work. So a pull request that changes only docs (docs/ and Markdown files) skips the macOS
-# tests; Linux still runs everything, including the tests that read our docs.
+# of work, and on 21 Dec 2026 four pull requests sat for over 30 minutes while GitHub cancelled
+# each macOS job that found no runner in 15. So the macOS tests no longer block a merge: they run
+# on every pull request and on main after each merge, and `pnpm test` runs on a Mac before every
+# commit anyway. A failure on main means fixing main next. A pull request that changes only docs
+# (docs/ and Markdown files) skips them; Linux still runs everything, including the tests that read
+# our docs. They run on macos-15, the oldest macOS we support, whose runners are less sought after
+# than macos-26's (macos-latest).
 #
 # Were the repo private again, Actions would bill its minutes, macOS's at 10×, so pull requests
 # would run on Linux only: `tests` checks. Mac-only tests skip themselves elsewhere
@@ -79,8 +86,8 @@ jobs:
           fi
 
   tests:
-    # main's ruleset requires a check by this name too. No matrix: a skipped matrix job reports
-    # its name unexpanded ("Tests (${{ matrix.os }})"), which the required check never matches.
+    # Not a required check (see the top). No matrix: a skipped matrix job reports its name
+    # unexpanded ("Tests (${{ matrix.os }})"), which a required check would never match.
     name: Tests (macOS)
     needs: changes
     # Runs unless `changes` said docs only, so `changes` failing can't skip it. Off pull requests,
@@ -88,7 +95,7 @@ jobs:
     if: >-
       ${{ !cancelled() && needs.changes.outputs.docs-only != 'true' &&
       (github.event_name != 'pull_request' || !github.event.repository.private) }}
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

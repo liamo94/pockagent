@@ -109,11 +109,11 @@ pnpm repo:protect
 
 It refuses while the repo is private, and it's safe to run again. What it turns on, and why, is
 in [DECISIONS.md](DECISIONS.md) under Going public: main can't be force-pushed or deleted, changes
-reach main by pull request with Checks (Linux), Tests (macOS) and Changelog green (you can
+reach main by pull request with Checks (Linux) and Changelog green (you can
 bypass it), only you can make a `v*` tag, outside pull requests wait for your approval before Actions runs them, and GitHub refuses a
 push that contains a key. It ends by printing each setting, so check that's what you expected.
 
-If a CI job is ever renamed, change `Checks (Linux)`, `Tests (macOS)` or `Changelog` in
+If a CI job is ever renamed, change `Checks (Linux)` or `Changelog` in
 `scripts/protect-repo.mjs` too, and run it again, or pull requests wait for a check that never
 comes.
 
@@ -123,8 +123,9 @@ comes.
 for every pull request, on main after each merge, and from Actions → CI → Run workflow. A pull
 request that changes only docs (`docs/` and Markdown files) skips the macOS tests, since a macOS
 runner can take minutes to free up. `.github/workflows/changelog.yml` runs `pnpm changelog pr`, on
-its own so that adding or removing the label below doesn't run the tests again. Checks (Linux),
-Tests (macOS) and Changelog have to pass before a merge. (While the repo was private, pull
+its own so that adding or removing the label below doesn't run the tests again. Checks (Linux) and
+Changelog have to pass before a merge. Tests (macOS) doesn't block one, since GitHub sometimes finds
+no macOS runner for it at all and cancels it after 15 minutes; if it fails on main, fix main next. (While the repo was private, pull
 requests ran on Linux only, because macOS minutes cost 10×; the workflow still checks.) Windows
 joins in Phase 14.
 
