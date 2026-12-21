@@ -728,14 +728,19 @@ export class ChatRunner {
       const tool = tools.find((t) => t.name === name)
       return typeof tool?.readsOutside === 'function' ? tool.readsOutside(input) : !!tool?.readsOutside
     }
+    // A harness's own (Claude Code's WebFetch, an MCP server's) count by name: no tool of ours stands behind them.
     const broughtOutside = (p: MessagePart): boolean =>
-      p.type === 'tool' && p.state === 'done' && (!!p.provider || readsOutside(p.toolName, p.input))
+      p.type === 'tool' &&
+      p.state === 'done' &&
+      (!!p.provider || (p.harness ? harnessReadsOutside(p.toolName) : readsOutside(p.toolName, p.input)))
     const readOutside = !!resuming?.parts.some(broughtOutside)
     // Earlier replies' outside text is sent again, and a page you attached is outside text too: the
     // remember tool asks after either, since memory goes into every chat (Review 4).
     const outsideEarlier = branch.some(
       (m) => m.id !== resuming?.id && (m.parts.some(broughtOutside) || !!m.attachments?.some((a) => a.kind === 'page')),
     )
+    // What a harness's own call that never asks (ours, 'no-ask') still asks after.
+    const earlierOutside = readOutside || outsideEarlier
     const search = this.searchFor(chat, model)
     // Asked between steps once the reply reaches its step limit (9.5): a card in the reply, and the
     // chat says it needs you, until you answer or stop it.
@@ -770,7 +775,7 @@ export class ChatRunner {
       })
     const takeSteers = (): string | null => run.steers.splice(0).join('\n\n') || null
     const { work, snapshot } = working
-      ? await this.workFor(chat, branch, parentId, live, onEvent, !!(continuing || resuming))
+      ? await this.workFor(chat, branch, parentId, live, onEvent, !!(continuing || resuming), earlierOutside)
       : { work: null, snapshot: null }
     // What you send while it works goes into its running task, and shows where it went in.
     if (work) {
@@ -795,7 +800,7 @@ export class ChatRunner {
             search: plainWeb?.search ?? false,
             fetch: plainWeb?.fetch ?? false,
             ...(chatTools.length > 0 && { tools: chatTools }),
-            approve: this.harnessApprover(chat, live, onEvent, ''),
+            approve: this.harnessApprover(chat, live, onEvent, '', earlierOutside),
           }
         : null
     // Tools' results can fill the model's room partway through the reply: before each later step
@@ -1071,6 +1076,7 @@ export class ChatRunner {
     live: LiveReply,
     onEvent: (event: AgentEvent) => void,
     fresh: boolean,
+    earlier: boolean,
   ): Promise<{ work: HarnessWork; snapshot: TurnSnapshot | null }> {
     // In its own worktree, when it has one (made now, on its first working reply).
     const tree = await this.worktreeOf(chat)
@@ -1120,7 +1126,7 @@ export class ChatRunner {
           )
           .catch(() => {}),
       mcpServers: (await this.deps.harnessMcp?.(chat)) ?? {},
-      approve: this.harnessApprover(chat, live, onEvent, folder),
+      approve: this.harnessApprover(chat, live, onEvent, folder, earlier),
       // The chat's mode; without one, Settings' Edits, and left as Claude Code has it, its own setting.
       ...(chat.harnessMode === 'ask' || chat.harnessMode === 'edits'
         ? { edits: chat.harnessMode === 'edits' ? 'allow' : 'ask' }
@@ -1155,13 +1161,16 @@ export class ChatRunner {
   /**
    * Asks you on its card about a call a harness wants to make (9.12), as ours do: asking again after
    * outside text came in (9.19); "Allow in this chat" covering a command's program, or a page's site
-   * (12.22). Working in a folder, or in plain chat with the web (no folder).
+   * (12.22). Working in a folder, or in plain chat with the web (no folder). `earlier`: outside text
+   * in the chat's earlier replies, or before a Retry, which one that never asks ('no-ask': ours,
+   * like start_chat) asks after too, as the agent loop has it for any model.
    */
   private harnessApprover(
     chat: Chat,
     live: LiveReply,
     onEvent: (event: AgentEvent) => void,
     folder: string,
+    earlier = false,
   ): HarnessWork['approve'] {
     const readOutside = (): boolean =>
       live.parts.parts.some(
@@ -1179,7 +1188,7 @@ export class ChatRunner {
       // An edit the harness lets go (Edits in Settings → Tools): no card, but the log says why. Once
       // the reply has read outside text, which could have asked for it, it asks again (9.19).
       // Full access lets everything go, outside text or not: that's what it says.
-      const outside = readOutside()
+      const outside = readOutside() || (said.allowed === 'no-ask' && earlier)
       if (said.allowed === 'full' || (said.allowed && !outside)) {
         onEvent({ type: 'tool-state', toolCallId, state: 'running', allowedBy: said.allowed })
         return { allow: true }

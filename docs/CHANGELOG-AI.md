@@ -4,6 +4,20 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-21: pockagent's own tools reach Claude Code through MCP
+
+The tools for your chats (`start_chat`, `mark_chat_done`, `find_chats`, `read_chat`) go to Claude
+Code as an MCP server inside pockagent: the Agent SDK's `createSdkMcpServer` and `tool()` (0.3.317),
+given in `mcpServers` with Claude Code's own tools still off in plain chat. Each is sent up front
+(`alwaysLoad`), since plain chat has no tool search to find a deferred one; Claude Code still adds a
+`DeferredToolPlaceholder` beside them. Calls come back as `mcp__pockagent__<name>` and go through
+`canUseTool` like any other, where pockagent lets them go or asks. Checked in the harness check
+against Claude Code 2.1.352, and once live on Haiku.
+
+The same run of the harness check found its **plan mode** test failing with Claude Code 2.1.352, on
+main too: pockagent's approver isn't asked about ExitPlanMode, or the Write after it, as it was on
+17 December. Not looked into yet (ROADMAP, working in a folder).
+
 ## 2026-12-21: `generateSpeech` is no longer experimental
 
 In `ai` 7.0.161, `experimental_generateSpeech` still works but warns that it's deprecated: text to

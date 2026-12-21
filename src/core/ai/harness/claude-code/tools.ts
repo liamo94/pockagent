@@ -1,5 +1,5 @@
 import { relative, isAbsolute } from 'node:path'
-import { describeChatTool, READ_CHAT_TOOL } from '@shared/chat-tools'
+import { describeChatTool, FIND_CHATS_TOOL, READ_CHAT_TOOL } from '@shared/chat-tools'
 
 /**
  * Claude Code's own tools (9.12), as pockagent shows and allows them. Claude Code runs them; this
@@ -136,4 +136,5 @@ export const readsOutside = (name: string): boolean =>
   name === 'web_search' ||
   name.startsWith('mcp__') ||
   // Ours, shown by its own name: another chat's text may have come from a page.
-  name === READ_CHAT_TOOL
+  name === READ_CHAT_TOOL ||
+  name === FIND_CHATS_TOOL

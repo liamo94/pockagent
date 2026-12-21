@@ -94,6 +94,9 @@ export function chatTools(chat: Chat, deps: ChatToolDeps): Tool[] {
           webSearch: chat.webSearch,
           worksInFolder: chat.worksInFolder,
           harnessMode: chat.harnessMode,
+          // It runs while you aren't looking, so it gets no tool or server you turned off here.
+          tools: chat.tools,
+          mcpOff: chat.mcpOff,
         },
         [summary],
       )
@@ -133,6 +136,8 @@ export function chatTools(chat: Chat, deps: ChatToolDeps): Tool[] {
     forPeople: { title: 'Find chats', about: 'Searches your chats' },
     inputSchema: z.object({ query: z.string().describe('Words to look for; empty for the latest chats.') }),
     needsApproval: false,
+    // A search's matches are other chats' text, which may quote a page; the latest chats are only titles.
+    readsOutside: (input: { query: string }) => !!input.query.trim(),
     describe: (input: { query: string }) => describeChatTool(FIND_CHATS_TOOL, input)!,
     execute: async ({ query }: { query: string }) => {
       const words = query.trim()

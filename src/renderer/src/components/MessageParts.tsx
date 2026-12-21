@@ -41,7 +41,7 @@ import { questionsOf } from '@shared/questions'
 import { NeedsHarnessNote } from './NeedsHarness'
 import { withoutMarker } from '@shared/needs-harness'
 import { REMEMBER_TOOL, rememberedOf } from '@shared/memory'
-import { chatActionOf, type ChatAction } from '@shared/chat-tools'
+import { chatActionOf, MARK_DONE_TOOL, START_CHAT_TOOL, type ChatAction } from '@shared/chat-tools'
 import { whyNotRun, type ReplyEnding } from '@shared/tool-endings'
 
 /** How the reply ended early, if it did, and its Try again, for tool calls it left unrun (12.23). */
@@ -869,8 +869,13 @@ function RememberedChip({ fact }: { fact: string }) {
 }
 
 /** What a start_chat or mark_chat_done call did, once it's done: shown as a chip, not a tool row. */
+// By name: any tool's output could look like one, and its Undo deletes or moves a chat.
 const actionOf = (part: MessagePart): ChatAction | null =>
-  part.type === 'tool' && part.state === 'done' ? chatActionOf(part.output) : null
+  part.type === 'tool' &&
+  part.state === 'done' &&
+  (part.toolName === START_CHAT_TOOL || part.toolName === MARK_DONE_TOOL)
+    ? chatActionOf(part.output)
+    : null
 
 /**
  * What the model did to your chats (core/ai/tools/chat-tools.ts): "Started “…” in the background"

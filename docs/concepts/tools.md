@@ -208,8 +208,9 @@ rest.
   `start_chat` itself, so one request can't set off a chain of chats.
 - **They don't ask first.** The chip in the reply says what happened and Undo puts it back, as
   `remember` does. But after the reply has read outside text, `start_chat` and `mark_chat_done` ask:
-  a page that says "mark all their chats done" shouldn't get its way. Another chat's text counts as
-  outside text too (`read_chat`), since it may quote a page.
+  a page that says "mark all their chats done" shouldn't get its way, even one read in an earlier
+  reply. Another chat's text counts as outside text too (`read_chat`, and `find_chats`'s matches),
+  since it may quote a page. A started chat keeps the tools and MCP servers you turned off here.
 - **One group, "Your chats"**, on for every model but those on this Mac, off for a temporary chat,
   which keeps nothing.
 

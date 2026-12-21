@@ -21,7 +21,16 @@ const chat = (patch: Partial<Chat> & { id: string }): Chat =>
     ...patch,
   }) as Chat
 
-function setup(here: Chat = chat({ id: 'here', title: 'Trip planning', folder: '/dev/trip', webSearch: true })) {
+const tripChat = chat({
+  id: 'here',
+  title: 'Trip planning',
+  folder: '/dev/trip',
+  webSearch: true,
+  tools: { code: false },
+  mcpOff: ['github'],
+})
+
+function setup(here: Chat = tripChat) {
   const chats = new Map<string, Chat>([
     [here.id, here],
     ['lisbon', chat({ id: 'lisbon', title: 'Lisbon in spring', lastActiveAt: Date.UTC(2026, 11, 20) })],
@@ -65,6 +74,7 @@ describe('the tools for your chats', () => {
     expect(started).toHaveLength(1)
     expect(started[0]!.text).toBe('Book the hotels we listed.')
     expect(started[0]!.start).toMatchObject({ folder: '/dev/trip', webSearch: true, reasoning: 'medium' })
+    expect(started[0]!.start).toMatchObject({ tools: { code: false }, mcpOff: ['github'] })
     const [linked] = started[0]!.files
     expect(linked).toMatchObject({ kind: 'chat', chat: { chatId: 'here', title: 'Trip planning', form: 'summary' } })
     expect(new TextDecoder().decode(linked!.data)).toBe('Summary of here.')
@@ -119,5 +129,9 @@ describe('the tools for your chats', () => {
     expect(tools.start_chat!.asksAfterOutside).toBe(true)
     expect(tools.mark_chat_done!.asksAfterOutside).toBe(true)
     expect(tools.find_chats!.asksAfterOutside).toBeFalsy()
+    // A search's matches are other chats' text; the latest chats are only titles.
+    const reads = tools.find_chats!.readsOutside as (input: { query: string }) => boolean
+    expect(reads({ query: 'tram' })).toBe(true)
+    expect(reads({ query: ' ' })).toBe(false)
   })
 })
