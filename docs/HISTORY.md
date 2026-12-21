@@ -1402,3 +1402,7 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   Copy diagnostics' text and the crash, for you to read and send. The bug form gained a
   Diagnostics field. Tried by crashing a test app on purpose. No log file yet, so no log lines
   (ROADMAP). #415
+- **Model menu: the model in use stands out** (Liam: "the active model isn't super clear"): the
+  composer's model menu and ⌘K's list (⌘M) mark it as the sidebar marks the open chat, with a grey
+  row and its name in medium. A plan's billing, and tool icons every model shares, go once in the
+  heading, not on every row. The model button's tooltip names ⌘M. #416
