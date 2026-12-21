@@ -4,6 +4,8 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+## 0.9.1 (21 December 2026)
+
 - Picking a mode while Claude Code or Codex is working now counts straight away. Switch to Full
   access while it's waiting on you, and the call it was asking about goes ahead.
 - Full access is no longer red.
