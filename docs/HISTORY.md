@@ -1365,4 +1365,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   macOS tests (Linux still runs them all); the changelog check is a workflow of its own, so
   adding or removing "no changelog" no longer queues the tests again; and CI runs on main after
   each merge, giving pull requests main's pnpm cache to start from, in place of the daily run,
-  which never fired. Changelog is a required check now. #PRNUM
+  which never fired. Changelog is a required check now. #408
