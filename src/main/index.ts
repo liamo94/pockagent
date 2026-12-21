@@ -51,7 +51,7 @@ import { QuickChats } from '@core/chats/quick-chats'
 import { Scheduler } from '@core/chats/scheduler'
 import { CommandRegistry } from '@core/commands/registry'
 import { formatDiagnostics } from '@core/diagnostics'
-import { CrashNotices, dumpTimes, windowCrashed } from '@core/problems/crashes'
+import { CrashNotices, dumpTimes, removeOldDumps, windowCrashed } from '@core/problems/crashes'
 import { reportUrl } from '@core/problems/report'
 import { AppState, splitLegacySettings } from '@core/settings/app-state'
 import { SettingsStore } from '@core/settings/settings-store'
@@ -162,6 +162,8 @@ async function start(): Promise<void> {
   // Did the app crash last time (13.9)? Then the window says so once it's open.
   const crashes = new CrashNotices(state, () => dumpTimes(app.getPath('crashDumps')))
   crashes.launched()
+  // A dump holds memory as it was, chats and keys too: kept a week, for a report (pre-release review).
+  removeOldDumps(app.getPath('crashDumps'))
   // Before anything goes online: while local-only mode is on, nothing reaches the internet (7.6).
   guardNetwork(() => settings.settings.localOnly)
   // Connections to providers stay open a minute between requests, not Node's 4 s (12.15).
