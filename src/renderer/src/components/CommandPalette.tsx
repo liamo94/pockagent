@@ -27,6 +27,15 @@ const ARGUMENT_PAGES: Record<ArgumentCommand, PalettePage> = {
   'background-task': 'task',
 }
 
+/**
+ * A tall page's list (Keyboard shortcuts…). It runs down to just above the window's bottom edge:
+ * ⌘K sits 4rem down, and the search, the footer and a margin take 6.5rem. Its section headings
+ * stay at the top while their rows scroll under them, and the scroll padding is a heading's height,
+ * so ↑ never leaves the highlighted row under one.
+ */
+const TALL_LIST =
+  'max-h-[max(300px,calc(100dvh-10.5rem))] scroll-pt-8 [&_[cmdk-group]]:overflow-visible [&_[cmdk-group-heading]]:sticky [&_[cmdk-group-heading]]:top-0 [&_[cmdk-group-heading]]:z-10 [&_[cmdk-group-heading]]:bg-popover'
+
 /** The model and question an "Ask <model>: …" row (`argument:ask/<provider>/<model>`) runs with. */
 function askedModel(value: string, query: string): { model: ModelRef; text: string } | null {
   const [providerId, ...model] = value.slice('argument:ask/'.length).split('/')
@@ -245,9 +254,7 @@ function PaletteBody({
       />
       <div className="flex min-h-0">
         {/* Always the full width: sized to its rows, the small window's highlight stopped halfway (12.11). */}
-        {/* A tall list runs down to just above the window's bottom edge: ⌘K sits 4rem down, and the
-            search, the footer and a margin take 6.5rem. */}
-        <CommandList className={cn('min-w-0 flex-1', shown?.tall && 'max-h-[max(300px,calc(100dvh-10.5rem))]')}>
+        <CommandList className={cn('min-w-0 flex-1', shown?.tall && TALL_LIST)}>
           <CommandEmpty className="py-0">
             <EmptyState
               title={query ? `Nothing matches ${quoted(query)}` : shown?.empty ? undefined : 'Nothing here yet'}

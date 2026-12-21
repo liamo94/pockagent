@@ -157,8 +157,6 @@ export function ShortcutsPage({ query, close }: { query: string; close: (then: (
           shown.length > 0 && (
             <CommandGroup
               key={heading}
-              // Its heading stays at the top while its rows scroll under it: a long list keeps its place.
-              className="overflow-visible [&_[cmdk-group-heading]]:sticky [&_[cmdk-group-heading]]:top-0 [&_[cmdk-group-heading]]:z-10 [&_[cmdk-group-heading]]:bg-popover"
               heading={
                 <span className="flex items-center gap-2 [&_svg]:size-3.5">
                   {icon}
