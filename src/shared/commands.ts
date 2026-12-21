@@ -612,6 +612,7 @@ export const COMMANDS = [
   },
   { id: 'open-data-folder', title: 'Open data folder', runsIn: 'main' },
   { id: 'copy-diagnostics', title: 'Copy diagnostics', runsIn: 'main' },
+  { id: 'report-problem', title: 'Report a problem', runsIn: 'main', aliases: ['bug', 'crash', 'feedback', 'issue'] },
   { id: 'open-inspector', title: 'Open inspector', runsIn: 'window', aliases: ['debug', 'raw request'] },
   {
     id: 'toggle-recording',

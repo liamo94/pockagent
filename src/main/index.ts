@@ -1,7 +1,7 @@
 import { unwatchFile, watchFile } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { app, dialog, nativeTheme, net, powerMonitor, shell, systemPreferences } from 'electron'
+import { app, crashReporter, dialog, nativeTheme, net, powerMonitor, shell, systemPreferences } from 'electron'
 import { keepConnectionsOpen } from '@core/ai/latency'
 import { ModelCatalogue } from '@core/ai/models/catalogue'
 import { RequestRecorder } from '@core/ai/recorder'
@@ -51,6 +51,8 @@ import { QuickChats } from '@core/chats/quick-chats'
 import { Scheduler } from '@core/chats/scheduler'
 import { CommandRegistry } from '@core/commands/registry'
 import { formatDiagnostics } from '@core/diagnostics'
+import { CrashNotices, dumpTimes, windowCrashed } from '@core/problems/crashes'
+import { reportUrl } from '@core/problems/report'
 import { AppState, splitLegacySettings } from '@core/settings/app-state'
 import { SettingsStore } from '@core/settings/settings-store'
 import { ChatsLocked, replaceKey, unlockChats } from '@core/storage/database-key'
@@ -111,6 +113,10 @@ const PURGE_INTERVAL = 24 * 60 * 60 * 1000
 // For development: run against a separate data folder, e.g. a copy of your chats.
 if (process.env.POCKAGENT_DATA_DIR) app.setPath('userData', process.env.POCKAGENT_DATA_DIR)
 
+// Crash reports (13.9): a crash leaves a minidump in the data folder's Crashpad/, and nothing is
+// uploaded. Started this early so a crash while starting up is caught too.
+crashReporter.start({ uploadToServer: false })
+
 // pockagent:// links (10.5): one can launch the app, so they're caught from the start and held
 // until it's ready to follow them.
 const heldLinks: string[] = []
@@ -143,6 +149,9 @@ async function start(): Promise<void> {
   splitLegacySettings(join(dataDir, 'settings.json'), join(dataDir, 'state.json'))
   const settings = new SettingsStore(join(dataDir, 'settings.json'))
   const state = new AppState(join(dataDir, 'state.json'))
+  // Did the app crash last time (13.9)? Then the window says so once it's open.
+  const crashes = new CrashNotices(state, () => dumpTimes(app.getPath('crashDumps')))
+  crashes.launched()
   // Before anything goes online: while local-only mode is on, nothing reaches the internet (7.6).
   guardNetwork(() => settings.settings.localOnly)
   // Connections to providers stay open a minute between requests, not Node's 4 s (12.15).
@@ -244,20 +253,9 @@ async function start(): Promise<void> {
       'hide-window': () => chatWindow.hide(true),
       ...quickActions(chatWindow, emit),
       'open-data-folder': () => void shell.openPath(dataDir),
+      'report-problem': () => reportProblem(),
       'copy-diagnostics': async () => {
-        const text = formatDiagnostics({
-          appVersion: app.getVersion(),
-          packaged: app.isPackaged,
-          versions: process.versions,
-          os: `${process.platform === 'darwin' ? 'macOS' : process.platform} ${process.getSystemVersion()}`,
-          arch: process.arch,
-          dataDir,
-          homeDir: app.getPath('home'),
-          providers: await providers.list(),
-          settings: settings.settings,
-          chatCount: (await store.listChats()).length,
-        })
-        await clipboard.writeText(text)
+        await clipboard.writeText(await diagnostics())
         emit({ type: 'toast', kind: 'info', message: 'Diagnostics copied. Nothing private is included.' })
       },
       'copy-last-request': async () => {
@@ -610,6 +608,12 @@ async function start(): Promise<void> {
   }
   chatWindow.win.webContents.on('did-navigate', dropRecordings)
   chatWindow.win.webContents.on('render-process-gone', dropRecordings)
+  // A window that crashes would stay blank (13.9): it reloads, and says what happened once it's back.
+  chatWindow.win.webContents.on('render-process-gone', (_event, { reason }) => {
+    if (reason === 'clean-exit') return
+    if (windowCrashed(reason)) crashes.windowCrashed(reason)
+    chatWindow.loadPage()
+  })
 
   chatWindow.onShown((back) => {
     chats.markSeen()
@@ -765,6 +769,32 @@ async function start(): Promise<void> {
   )
   setTimeout(() => void scheduler.check(), 5_000)
 
+  // What Copy diagnostics copies and Report a problem fills in: the setup, nothing private.
+  const diagnostics = async (): Promise<string> =>
+    formatDiagnostics({
+      appVersion: app.getVersion(),
+      packaged: app.isPackaged,
+      versions: process.versions,
+      os: macosName(),
+      arch: process.arch,
+      dataDir,
+      homeDir: app.getPath('home'),
+      providers: await providers.list(),
+      settings: settings.settings,
+      chatCount: (await store.listChats()).length,
+    })
+  // Report a problem (13.9): GitHub's bug form in your browser, filled in for you to read and send.
+  const reportProblem = async (): Promise<void> => {
+    const url = reportUrl({
+      version: app.getVersion(),
+      macos: macosName(),
+      diagnostics: await diagnostics(),
+      crash: crashes.current(),
+    })
+    if (crashes.current()) crashes.dismiss()
+    await shell.openExternal(url)
+  }
+
   const ctx: AppContext = {
     store,
     chats,
@@ -849,6 +879,8 @@ async function start(): Promise<void> {
     applySettings,
     updates,
     recordings,
+    crashes,
+    reportProblem,
   }
   serveAttachments(store)
   serveSystemFonts()
@@ -915,6 +947,8 @@ async function start(): Promise<void> {
     })
   })
   app.on('will-quit', () => {
+    // Quit as it should: the next launch isn't after a crash (13.9).
+    crashes.quitting()
     updates.stop()
     clipboardHistory.stop()
     void commandLine.close()
@@ -932,6 +966,11 @@ async function start(): Promise<void> {
  * Resolves once the Mac is online, checking each second, or after `most` ms anyway (12.26): Wi-Fi
  * takes a moment to come back after sleep, and a reply sent before it would fail.
  */
+/** "macOS 26.2.0", for diagnostics and the bug form. */
+function macosName(): string {
+  return `${process.platform === 'darwin' ? 'macOS' : process.platform} ${process.getSystemVersion()}`
+}
+
 async function whenOnline(most = 60_000): Promise<void> {
   const until = Date.now() + most
   while (!net.isOnline() && Date.now() < until) await new Promise((done) => setTimeout(done, 1000))

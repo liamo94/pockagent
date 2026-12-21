@@ -1,3 +1,4 @@
+import type { CrashNotices } from '@core/problems/crashes'
 import type { Updates } from '@core/updates/updates'
 import type { StreamHelper } from '@core/ai/dictation'
 import type { Reader } from '@core/ai/speech'
@@ -112,4 +113,8 @@ export interface AppContext {
   updates: Updates
   /** The microphone buttons recording right now, by id: a restart to update waits for them. */
   recordings: Set<string>
+  /** The crash to tell you about (13.9). */
+  crashes: CrashNotices
+  /** Report a problem (13.9): GitHub's bug form, filled in, in your browser. */
+  reportProblem: () => Promise<void>
 }

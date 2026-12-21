@@ -9,7 +9,10 @@ to us. It runs on your Mac and talks straight to the services you choose. This p
   database is encrypted, and its key is kept with the macOS Keychain.
 - **Your API keys**, encrypted with the Keychain too.
 - **Temporary chats** aren't saved at all.
-- **No crash reports or usage data** are sent anywhere.
+- **Crash reports** stay in the data folder's `Crashpad` folder. After a crash, Report a problem
+  opens GitHub's bug form in your browser, filled in with your setup and nothing private, for you
+  to read and send yourself. The crash files never leave your Mac.
+- **No usage data** is sent anywhere.
 
 Export everything (Settings → Data), or delete your chats, whenever you like.
 

@@ -57,7 +57,7 @@ const icon = (name: string): NativeImage => nativeImage.createFromPath(resource(
  * The menu bar icon. It shows idle, busy (animated), unread (a green dot), waiting for you (amber)
  * or error (a red warning sign), as the sidebar does (12.11).
  * Left click opens the chat; right click shows the menu: active and recent chats, the global
- * shortcuts' commands, Local Only and Settings.
+ * shortcuts' commands, Local Only, Settings and Report a Problem.
  */
 export class TrayIcon {
   private tray: Tray
@@ -178,14 +178,12 @@ export class TrayIcon {
 
     // As the sidebar lists them, pinned first, so 1–9 here are the window's ⌘1–⌘9.
     const recent = sidebarOrder(chats).slice(0, 9)
-    const rows = recent.map(
-      (chat, i): MenuItemConstructorOptions => ({
-        label: chat.title,
-        sublabel: timeAgo(chat.lastActiveAt),
-        accelerator: String(i + 1),
-        click: () => this.actions.openChat(chat.id),
-      }),
-    )
+    const rows = recent.map((chat, i): MenuItemConstructorOptions => ({
+      label: chat.title,
+      sublabel: timeAgo(chat.lastActiveAt),
+      accelerator: String(i + 1),
+      click: () => this.actions.openChat(chat.id),
+    }))
     const pinned = recent.filter((c) => c.pinned !== null).length
     const chatRows: MenuItemConstructorOptions[] =
       pinned === 0
@@ -228,6 +226,8 @@ export class TrayIcon {
       },
       command('Settings…', 'open-settings'),
       { type: 'separator' },
+      // Bugs and feedback go to GitHub issues (13.9): the bug form, filled in, in your browser.
+      command('Report a Problem…', 'report-problem'),
       { label: 'About pockagent', click: () => this.actions.showAbout() },
       { label: 'Quit pockagent', accelerator: 'Command+Q', click: () => app.quit() },
     )

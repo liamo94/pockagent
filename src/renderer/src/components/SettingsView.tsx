@@ -1116,6 +1116,11 @@ export function SettingsView() {
             </a>
           </Button>
         </Row>
+        <Row label="Report a problem" hint="Opens a GitHub issue, filled in with your setup, for you to read and send">
+          <Button variant="outline" size="sm" onClick={() => reportErrors(api.problems.report())}>
+            Report…
+          </Button>
+        </Row>
         <LicencesRow />
       </Section>
 

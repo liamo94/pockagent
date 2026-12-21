@@ -72,6 +72,7 @@ import type { SelectionChoice } from './selection-actions'
 import type { SpendingLimit } from './spending'
 import type { KeepChats } from './settings'
 import type { UpdateStatus } from './updates'
+import type { Crash } from './problems'
 
 /**
  * Everything the UI can ask of the main process. The preload script exposes this as
@@ -932,6 +933,13 @@ export interface PockagentApi {
     /** A microphone button (`id`) is recording or writing out what was said, so a restart waits for it. */
     recording(id: string, on: boolean): void
   }
+  /** Crash reports and Report a problem (13.9, core/problems/). */
+  problems: {
+    /** The crash to tell you about, if any: the app's last time, or the window's just now. */
+    crash(): Promise<Crash | null>
+    /** Opens GitHub's bug form in your browser, filled in, for you to read and send. After a crash, it says so. */
+    report(): Promise<void>
+  }
   /** Other people's licences (13.5b, core/licences/collect.ts), for Settings → About → Licences. */
   licences: {
     /** Every library the app carries, one per name and version, sorted by name. */
@@ -1234,6 +1242,7 @@ export const API_METHODS = {
   },
   updates: { status: true, check: true, restart: true, cancelRestart: true, recording: true },
   licences: { list: true, openChromium: true },
+  problems: { crash: true, report: true },
   unlock: { problem: true, recover: true, startFresh: true, quit: true, reveal: true },
 } satisfies { [G in keyof ApiGroups | 'unlock']: Record<keyof PockagentApi[G], true> }
 
