@@ -4,6 +4,12 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-21: `generateSpeech` is no longer experimental
+
+In `ai` 7.0.161, `experimental_generateSpeech` still works but warns that it's deprecated: text to
+speech is stable now, as `generateSpeech`. `core/ai/speech.ts` imports the new name; nothing else
+changed. Streaming transcription (`core/ai/dictation.ts`) is still only `experimental_streamTranscribe`.
+
 ## 2026-12-20: the AI SDK requires undici when it downloads a picture
 
 When a model can't fetch a picture's URL itself, the AI SDK (`@ai-sdk/provider-utils` 5.0.73)

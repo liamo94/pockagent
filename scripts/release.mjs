@@ -76,6 +76,9 @@ if (notarize && !apiKey) {
 // staple the app, then make the dmg around it. electron-builder takes the certificate's name
 // without its kind.
 const bin = (name) => join('node_modules', '.bin', name)
+// The dmg's name has no version (below), so an older build's would pass for this one's.
+const dmg = join('dist', 'pockagent-arm64.dmg')
+rmSync(dmg, { force: true })
 run(bin('electron-vite'), ['build'])
 run('node', ['scripts/build-helper.mjs'])
 run(
@@ -94,7 +97,6 @@ run(
 const app = join('dist', 'mac-arm64', 'pockagent.app')
 // This version's, as dist/ can hold older builds.
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
-const dmg = join('dist', `pockagent-${version}-arm64.dmg`)
 // The zip auto-update downloads (13.4), made around the app after it was notarized and stapled.
 const zip = join('dist', `pockagent-${version}-arm64-mac.zip`)
 if (![app, dmg, zip].every(existsSync)) fail(`electron-builder finished without ${app}, ${dmg} and ${zip}.`)

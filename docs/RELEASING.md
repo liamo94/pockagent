@@ -60,6 +60,9 @@ Delete the .p12 afterwards. The certificate stays in your Keychain.
 4. **Try it and publish.** Open the draft under Releases, download the dmg, open it, and run the
    app. If it's right, Publish. Nobody sees a draft, and auto-update (13.4) only offers
    published releases: once you publish, everyone on an older version gets it within a day.
+   The dmg's name has no version (`pockagent-arm64.dmg`), so
+   <https://github.com/liamo94/pockagent/releases/latest/download/pockagent-arm64.dmg>, which the
+   README and pockagent.com link to, is now this one.
 
 ## No betas
 

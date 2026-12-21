@@ -115,3 +115,32 @@ export class CrashNotices {
     this.state.setCrashState({ ...this.state.crashState(), seenAt: this.now() })
   }
 }
+
+/** The most times the window loads its page again after going away, in `RELOAD_SPAN` ms. */
+const MOST_RELOADS = 3
+const RELOAD_SPAN = 60_000
+
+/**
+ * Whether the window may load its page again after its page went away (13.9). Usually yes, but a
+ * page that crashes as it loads (a chat it opens at launch, say) would crash, reload and crash
+ * again for ever, so past three times a minute it stops and asks you instead.
+ */
+export class WindowReloads {
+  private times: number[] = []
+
+  constructor(private now: () => number = Date.now) {}
+
+  /** The page went away: may it load again? */
+  allowed(): boolean {
+    const now = this.now()
+    this.times = this.times.filter((at) => now - at < RELOAD_SPAN)
+    if (this.times.length >= MOST_RELOADS) return false
+    this.times.push(now)
+    return true
+  }
+
+  /** You chose to try again: start counting afresh. */
+  reset(): void {
+    this.times = []
+  }
+}

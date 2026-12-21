@@ -5700,7 +5700,9 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **The window crashing** (`render-process-gone` with `crashed`, `oom`, `abnormal-exit`,
     `launch-failed` or `integrity-failure`) reloads the app's page, not whatever it was on, so
     a page that crashes it can't crash it again. A kill (`killed`, which Electron's
-    `forcefullyCrashRenderer` also gives) reloads quietly.
+    `forcefullyCrashRenderer` also gives) reloads quietly. The app's own page can still crash
+    as it loads (a chat it opens at launch, say), so past three reloads a minute it stops and
+    asks: Try Again, Report a Problem… or Quit pockagent (`WindowReloads`, end-of-phase review).
   - **The notice** is a warning toast, "pockagent quit unexpectedly last time." or "The window
     crashed and was reloaded.", with Report a problem, for 20 seconds once the window shows
     (toasts have no close button). Main keeps the crash until you report it or quit, so Report a

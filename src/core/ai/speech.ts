@@ -1,5 +1,5 @@
 import type { SpeechModelV4 } from '@ai-sdk/provider'
-import { experimental_generateSpeech as generateSpeech } from 'ai'
+import { generateSpeech } from 'ai'
 import { spokenSeconds } from '@shared/speech'
 import type { ModelPrice, ModelRef } from '@shared/types'
 import type { LogUsage } from './usage-meter'

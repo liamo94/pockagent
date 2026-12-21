@@ -10,7 +10,7 @@ the reply. pockagent has two (12.25), picked in Settings → Audio → Read alou
   including the larger, more natural "Premium" ones. It reads a line at a time, since a long
   utterance can stall.
 - **OpenAI's voices** (`core/ai/speech.ts`, `providers/openai-realtime-speech.ts`).
-  `gpt-realtime-2.1-mini` on your OpenAI key, through the AI SDK's `experimental_generateSpeech`,
+  `gpt-realtime-2.1-mini` on your OpenAI key, through the AI SDK's `generateSpeech`,
   in one of its voices (Coral, Marin, Cedar…), each of which speaks every language. It sounds much
   more like a person, and costs about 2.5 cents a minute. OpenAI's usage policies ask apps to say
   a voice like this is AI-generated, so Settings does.
