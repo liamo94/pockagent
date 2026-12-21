@@ -781,8 +781,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **A repo that's safe to make public** (13.16). The history was checked for anything private,
   merged branches are gone, and `pnpm repo:protect` locks main and the release tags once it's
   public.
-- **Quit on SIGTERM** (13.12, from 13.1). `kill` leaves pockagent running after it tidies up,
-  though the Quit menu and Restart to update exit normally.
+- **Quits when macOS asks** (shipped, 13.12). `kill` from Terminal quits it after it has tidied
+  up, as the Quit menu does, instead of closing the window and running on.
 
 ## Developer and learning
 
