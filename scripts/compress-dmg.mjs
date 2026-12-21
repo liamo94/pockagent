@@ -16,21 +16,27 @@ if (!dmg?.endsWith('.dmg')) {
   process.exit(1)
 }
 
+/** How long to wait before each try again, in seconds: about a minute and a half in all. */
+const WAITS = [2, 5, 10, 20, 30, 30]
+
 /**
- * Runs hdiutil, trying again (after 2, 4 and 6 s) when it fails: on GitHub's Macs it sometimes
- * fails at once on a dmg it handles fine a moment later. Its own error says why, so it's kept.
+ * Runs hdiutil, trying again when it fails. On GitHub's Macs, macOS's XProtect can hold a dmg it
+ * has just seen being made, and hdiutil fails ("Resource temporarily unavailable", "Resource busy")
+ * until it lets go, which has taken longer than 12 s (actions/runner-images#7522). Its own error
+ * says why, so it's kept.
  */
 function hdiutil(args, before = () => {}) {
-  for (let attempt = 1; ; attempt++) {
+  for (let attempt = 0; ; attempt++) {
     before()
     try {
       execFileSync('hdiutil', args, { stdio: ['ignore', 'ignore', 'pipe'] })
       return
     } catch (error) {
       const why = error.stderr?.toString().trim() || error.message
-      if (attempt === 4) throw new Error(`hdiutil ${args[0]} failed: ${why}`, { cause: error })
-      console.error(`hdiutil ${args[0]} failed, trying again: ${why}`)
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, attempt * 2000)
+      const wait = WAITS[attempt]
+      if (wait === undefined) throw new Error(`hdiutil ${args[0]} failed: ${why}`, { cause: error })
+      console.error(`hdiutil ${args[0]} failed, trying again in ${wait} s: ${why}`)
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, wait * 1000)
     }
   }
 }

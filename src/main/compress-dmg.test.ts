@@ -14,19 +14,19 @@ const format = (dmg: string): string | undefined =>
     stdio: ['ignore', 'pipe', 'ignore'],
   }).match(/<key>Format<\/key>\s*<string>([^<]+)<\/string>/)?.[1]
 
-/** hdiutil, tried again after 2 and 4 s, as the script does: on GitHub's Macs it now and then fails
- * at once, then works. */
+/** hdiutil, tried again for about a minute and a half, as the script does: XProtect can hold a dmg
+ * that's just been made on GitHub's Macs (scripts/compress-dmg.mjs). */
 function hdiutil(args: string[]): void {
-  for (let attempt = 1; ; attempt++) {
+  for (const wait of [2, 5, 10, 20, 30, 30, null]) {
     try {
       execFileSync('hdiutil', args, { stdio: ['ignore', 'ignore', 'pipe'] })
       return
     } catch (error) {
-      if (attempt === 3) {
+      if (wait === null) {
         const why = String((error as { stderr?: Buffer }).stderr ?? error)
         throw new Error(`hdiutil ${args[0]} failed: ${why}`, { cause: error })
       }
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, attempt * 2000)
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, wait * 1000)
     }
   }
 }
@@ -43,7 +43,7 @@ function zlibDmg(name: string): string {
 
 // hdiutil takes a few seconds for even a small dmg, so it's one test, given time for tries again.
 describe.skipIf(process.platform !== 'darwin')('compress-dmg', () => {
-  it('turns a zlib dmg into a signed LZMA one with the same files in it', { timeout: 120_000 }, () => {
+  it('turns a zlib dmg into a signed LZMA one with the same files in it', { timeout: 300_000 }, () => {
     const dmg = zlibDmg('plain')
     expect(format(dmg)).toBe('UDZO')
     // "-" signs ad hoc; pnpm release passes its Developer ID.
