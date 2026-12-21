@@ -481,11 +481,6 @@ Left from the architecture review of 4 December 2026 (HISTORY.md, The architectu
 - **Tests for the UI's store:** `handleEvent`, `send` for a new chat, `canCompact`. Needs the `@/`
   alias in `vitest.config.ts`.
 - **Split `store.ts`** (the mirror of main's data, UI state, drafts) if it keeps growing.
-- **CI's daily macOS run hasn't run yet** (Phase 13 Review 1, 21 December 2026). `ci.yml`
-  schedules the macOS tests on main at 06:00 UTC, but Actions shows only pull request and manual
-  runs since #392. GitHub delays or drops scheduled runs when busy, so look again after a few
-  days; if there's still none, save the workflow again or drop the schedule, since every pull
-  request runs the macOS tests now.
 - **hdiutil to `diskutil image`** (found fixing the flaky dmg test, #405). On macOS 27, `hdiutil
   convert` and `attach -mountpoint` warn they're deprecated and point to `diskutil image`.
   compress-dmg.mjs, its test and release.mjs use hdiutil, and electron-builder makes the dmg with

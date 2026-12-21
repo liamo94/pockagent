@@ -5516,10 +5516,17 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     build time) and opens What's new. A dev build adds "(development)". Updates (13.4) are
     there too, and Licences (13.5b) will be.
 - **CI** (13.3, GitHub Actions; the steps for a release are in [RELEASING.md](RELEASING.md)).
-  - **Every pull request runs on Linux and macOS**, now the repo is public: typecheck, lint, the
-    tests and `pnpm changelog pr` on Linux, the tests on macOS, and the macOS tests on main daily
-    and by hand. Both must pass before a merge (`pnpm repo:protect`; macOS since Review 1, Liam),
-    since a test that fails only on a Mac is as real as one that fails everywhere. While the
+  - **Every pull request runs on Linux and macOS**, now the repo is public: typecheck, lint and
+    the tests on Linux, the tests on macOS, and `pnpm changelog pr`; main runs them after each
+    merge. All must pass before a merge (`pnpm repo:protect`; macOS since Review 1, Liam), since a
+    test that fails only on a Mac is as real as one that fails everywhere.
+  - **macOS kept quick** (Liam: "the CI for mac takes ages"). The macOS job itself takes about two
+    minutes (cache 36 s, install 8 s, tests 58 s); the wait is for a free macOS runner, which has
+    taken 10 minutes. So a pull request of only docs (`docs/`, Markdown) skips it, Linux still
+    running every test; the changelog check is its own workflow, so a label added or removed
+    doesn't queue the tests again; and main runs CI after each merge, so a new pull request starts
+    from main's pnpm cache, where each had made and saved its own (pull requests can't read each
+    other's). The daily scheduled run went with that: it never fired. While the
     repo was private, pull requests ran on Linux only (Liam): Actions bills a private repo's
     minutes, macOS's at 10× and Windows' at 2×, and all three on every pull request would have
     used the free 2,000 a month in about 40. The workflow still checks, so it would go back to
