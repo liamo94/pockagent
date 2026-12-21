@@ -24,6 +24,15 @@ and where to read more. Leave it out when a task only taught us about our own co
 
 See [tools](concepts/tools.md#tools-that-act-on-the-app-itself).
 
+## 2026-12-21: an agent asks about each call as it comes
+
+- **Permission is checked per tool call, not per run.** Claude Code's loop runs inside one call
+  to it, but before each tool it asks the host (`canUseTool`) and waits. So the host can change
+  its answers mid-run: picking Full access while it works counts from the next call. What was
+  fixed at the start (Codex's sandbox, Claude Code's plan mode) stays until the next message.
+
+See [harnesses](concepts/harnesses.md).
+
 ## 2026-12-18: what a reply is doing, from its stream
 
 - **The stream says which phase a model is in.** Reasoning tokens, answer tokens and tool calls

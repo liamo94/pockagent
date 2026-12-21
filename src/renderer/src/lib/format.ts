@@ -23,12 +23,11 @@ const SYMBOLS: Record<string, string> = {
 }
 
 /** "Control+Alt+Space" → "⌃⌥Space" */
-export function formatShortcut(accelerator: string): string {
-  return accelerator
-    .split('+')
-    .map((part) => SYMBOLS[part] ?? part)
-    .join('')
-}
+export const formatShortcut = (accelerator: string): string => shortcutKeys(accelerator).join('')
+
+/** "Control+Alt+Space" → ["⌃", "⌥", "Space"], one per key, as keycaps show them. */
+export const shortcutKeys = (accelerator: string): string[] =>
+  accelerator.split('+').map((part) => SYMBOLS[part] ?? part)
 
 /** How a provider is paid for, in a few words. */
 export const billingNote = (provider: ProviderInfo): string =>

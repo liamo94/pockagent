@@ -850,6 +850,8 @@ Follow-ups from code reviews. They're small, and would get lost otherwise.
   text, not only at the end.
 - **Codex's own rules in Full access** (same review). Check what `approvalPolicy: never` does with
   a rule of Codex's that would ask.
+- **Modes that can't change mid-reply** (21 Dec). Plan, and Codex's sandbox, count from the next
+  message; say so in the mode menu while it works.
 
 - **Outside text from earlier replies** (from Review 1 of Phase 9). A page fetched or searched in
   one reply is still in the chat for the next, which can call a tool you allowed in the chat
