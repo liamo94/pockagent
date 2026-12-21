@@ -16,6 +16,7 @@ import {
   KeyRoundIcon,
   LightbulbIcon,
   PlugIcon,
+  StarIcon,
   TriangleAlertIcon,
   WrenchIcon,
   XIcon,
@@ -35,6 +36,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { api } from '@/lib/api'
 import { runCommand, useShortcutHint } from '@/lib/commands'
+import { toggleStar, useStar } from '@/lib/starred'
 import { billingNote, formatLimits, modelName, sameModel } from '@/lib/format'
 import {
   useCurrentChat,
@@ -163,6 +165,50 @@ function InUse() {
   )
 }
 
+/**
+ * A model's star (Liam: "Starred models"): filled, with its keys (⌥⌘2), once starred; hollow on the
+ * row you point at or highlight, else hidden, so the list stays quiet. Clicking it stars or unstars
+ * without picking the model; ⌘K's actions (⌘↩) do it from the keyboard.
+ */
+function StarButton({ model }: { model: ModelInfo }) {
+  const star = useStar(model)
+  // Pressing it mustn't reach the row: Radix picks on pointer up, cmdk on click.
+  const stop = (e: React.SyntheticEvent): void => {
+    e.preventDefault()
+    e.stopPropagation()
+  }
+  return (
+    <span className="flex shrink-0 items-center gap-1">
+      {star?.keys && <kbd className="font-sans text-2xs text-muted-foreground">{star.keys}</kbd>}
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-pressed={!!star}
+        aria-label={star ? `Unstar ${model.name}` : `Star ${model.name}`}
+        title={
+          star
+            ? `Starred${star.keys ? `: ${star.keys} switches to it` : ''}. Click to unstar.`
+            : 'Star it, to switch to it from the keyboard'
+        }
+        onPointerDown={stop}
+        onPointerUp={stop}
+        onClick={(e) => {
+          stop(e)
+          toggleStar(model)
+        }}
+        className={cn(
+          'flex size-4 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground',
+          !star && 'opacity-0 in-data-highlighted:opacity-100 in-data-[selected=true]:opacity-100',
+        )}
+      >
+        <StarIcon
+          className={cn('size-3!', star && 'fill-amber-400 text-amber-500 dark:fill-amber-300 dark:text-amber-300')}
+        />
+      </button>
+    </span>
+  )
+}
+
 /** A tool group's name inside a sentence: "memory", but "Mac tools" and "MCP servers" keep their capitals. */
 const inSentence = (name: string): string =>
   /^(Mac\b|[A-Z]{2})/.test(name) ? name : name[0]!.toLowerCase() + name.slice(1)
@@ -181,6 +227,7 @@ export function ModelRow({
   brief = false,
   tier: showTier = true,
   tools = true,
+  star = false,
 }: {
   model: ModelInfo
   selected: boolean
@@ -192,6 +239,8 @@ export function ModelRow({
   tier?: boolean
   /** Leave out the tool icons, when the heading shows them for every model. */
   tools?: boolean
+  /** Show its star, to star it for ⌥⌘1 to ⌥⌘9: in the model menu and ⌘K's model list. */
+  star?: boolean
 }) {
   const tier = !showTier
     ? null
@@ -220,6 +269,7 @@ export function ModelRow({
         {note && <TriangleAlertIcon aria-label={note} className="size-3 shrink-0 text-amber-600 dark:text-amber-400" />}
         {tools && <ToolIcons model={model} />}
         {tier && <span className={cn('shrink-0 text-2xs', TIER_STYLE[tier])}>{tier}</span>}
+        {star && <StarButton model={model} />}
         {selected && <InUse />}
       </div>
       {unlisted && <span className="text-2xs text-muted-foreground">Not in your list</span>}
@@ -772,6 +822,7 @@ export function ModelPicker() {
                 unlisted={model === unlisted}
                 tier={!shared.billing}
                 tools={!shared.tools}
+                star
               />
             </DropdownMenuItem>
           )
@@ -799,7 +850,7 @@ export function ModelPicker() {
               p.models.map((model) => (
                 <DropdownMenuItem key={model.modelId} className="pl-8" onSelect={() => void setModel(model)}>
                   {/* Its billing is on the provider's row above, so not on each model's. */}
-                  <ModelRow model={model} selected={false} note={fit(model)} tier={p.billing === 'per-token'} />
+                  <ModelRow model={model} selected={false} note={fit(model)} tier={p.billing === 'per-token'} star />
                 </DropdownMenuItem>
               ))}
           </div>

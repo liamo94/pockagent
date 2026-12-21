@@ -1,6 +1,7 @@
 import { CLICK_AWAY_NAMES, DENSITY_NAMES, MESSAGE_FONT_NAMES } from './appearance'
 import { CLIPBOARD_CHIP, CLIPBOARD_CHIP_IDS } from './clipboard-chip'
 import { COMMANDS, GLOBAL_COMMANDS, WINDOW_OPENS_NAMES } from './commands'
+import { numberedFamily, numberedTitle } from './shortcuts'
 import { EDITOR_IDS, EDITORS } from './editors'
 import { THINKING_LEVELS, thinkingName } from './reasoning'
 import { themeName } from './custom-themes'
@@ -293,9 +294,10 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     command: c.id,
     scope: 'shortcuts',
   })),
-  ...COMMANDS.filter((c) => !('inWindow' in c) && !/^go-to-chat-[2-9]$/.test(c.id)).map((c): SettingEntry => ({
+  // A set of nine (⌘1 to ⌘9) is one entry, under its first.
+  ...COMMANDS.filter((c) => !('inWindow' in c) && (numberedFamily(c.id)?.n ?? 1) === 1).map((c): SettingEntry => ({
     kind: 'shortcut',
-    label: c.id === 'go-to-chat-1' ? 'Go to chat 1–9' : c.title,
+    label: numberedFamily(c.id) ? numberedTitle(numberedFamily(c.id)!.family) : c.title,
     section: 'Shortcuts in pockagent',
     command: c.id,
     scope: 'windowShortcuts',

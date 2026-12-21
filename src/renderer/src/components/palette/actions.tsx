@@ -22,6 +22,7 @@ import {
   ScrollTextIcon,
   SettingsIcon,
   SquareArrowOutUpRightIcon,
+  BadgeCheckIcon,
   StarIcon,
   TagIcon,
   Trash2Icon,
@@ -35,13 +36,14 @@ import { handoffApp } from '@shared/handoff'
 import { settingEntry, settingKey } from '@shared/setting-entries'
 import { rerunTarget, messageActions } from '@shared/message-actions'
 import { messageText } from '@shared/message-parts'
-import { modelName } from '@shared/model-ref'
+import { modelName, starNumber } from '@shared/model-ref'
 import { markdownToPlainText } from '@shared/plain-text'
 import { structuredCopies } from '@shared/structured'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { api, reportErrors } from '@/lib/api'
 import { copyReply, copyText, deleteVersion, pasteBack, pasteReply } from '@/lib/commands'
 import { sameModel } from '@/lib/format'
+import { toggleStar } from '@/lib/starred'
 import { useBusy, useCurrentModel, useStore } from '@/lib/store'
 import { askInNewChat, askInThisChat, askQuickly } from '@/lib/ask'
 import { flipSetting } from '@/lib/setting-actions'
@@ -154,6 +156,7 @@ function useActions(target: ActionTarget, close: PageProps['close']): { title: s
     const name = modelName(models, model)
     const rerun = rerunTarget(messages, selectedId)
     const current = sameModel(model, currentModel)
+    const starred = !!s.settings && starNumber(s.settings.starredModels, model) !== null
     return {
       title: `Model ${name}`,
       actions: [
@@ -165,7 +168,8 @@ function useActions(target: ActionTarget, close: PageProps['close']): { title: s
                 void s.setModel(model)
               }),
             ]),
-        act('default', 'Make it the default for new chats', <StarIcon />, () =>
+        act('star', starred ? 'Unstar' : 'Star, for a shortcut', <StarIcon />, () => toggleStar(model)),
+        act('default', 'Make it the default for new chats', <BadgeCheckIcon />, () =>
           reportErrors(
             api.settings.update({ defaultModel: model }).then(() => void toast(`New chats start on ${name}.`)),
           ),

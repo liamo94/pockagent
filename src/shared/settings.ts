@@ -142,6 +142,8 @@ export const settingsSchema = z
     newChatPersona: z.string().nullable().default(null).catch(null),
     /** The model quick answers and ⌃⌥A use, or null for the same as new chats. */
     quickModel: modelRef.nullable().default(null).catch(null),
+    /** Models starred in the pickers, in the order starred: ⌥⌘1 to ⌥⌘9 switch to them (Liam). */
+    starredModels: z.array(modelRef).max(9).default([]).catch([]),
     /** How hard quick answers think, or null for the same as new chats. Off keeps them quick. */
     quickThinking: z.enum(REASONING_LEVELS).nullable().default('none').catch('none'),
     /**

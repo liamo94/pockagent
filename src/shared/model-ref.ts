@@ -26,3 +26,22 @@ export function modelName(models: ModelInfo[], ref: ModelRef | null | undefined)
  */
 export const availableModel = (models: ModelInfo[], ref: ModelRef | null | undefined): ModelInfo | undefined =>
   models.find((m) => sameModel(m, ref))
+
+/** How many models you can star: one for each of ⌥⌘1 to ⌥⌘9. */
+export const MAX_STARRED = 9
+
+/**
+ * The starred list with `model` starred (at the end, so it takes the next number) or unstarred (the
+ * ones after it move up one). Null when it's full and `model` isn't in it.
+ */
+export function toggleStarred(starred: readonly ModelRef[], model: ModelRef): ModelRef[] | null {
+  if (starred.some((m) => sameModel(m, model))) return starred.filter((m) => !sameModel(m, model))
+  if (starred.length >= MAX_STARRED) return null
+  return [...starred, { providerId: model.providerId, modelId: model.modelId }]
+}
+
+/** `model`'s number among the starred, 1 to 9, or null. */
+export const starNumber = (starred: readonly ModelRef[], model: ModelRef): number | null => {
+  const at = starred.findIndex((m) => sameModel(m, model))
+  return at < 0 ? null : at + 1
+}

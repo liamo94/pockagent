@@ -26,6 +26,7 @@ const base: CommandContext = {
   providerName: null,
   modelName: null,
   previousModel: null,
+  starred: [],
   folder: null,
   project: null,
   projects: 0,

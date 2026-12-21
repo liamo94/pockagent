@@ -8,9 +8,11 @@ import {
   commandApplies,
   findCommand,
   listedChats,
+  starredModel,
   type CommandContext,
   type CommandId,
   type GoToChatId,
+  type StarredModelId,
   type WindowCommandId,
 } from '@shared/commands'
 import { chatToMarkdown, lastCodeBlock } from '@shared/markdown'
@@ -20,7 +22,7 @@ import { nextTextSize } from '@shared/appearance'
 import { formatTokens, listOf } from '@shared/format'
 import { spendingToast } from '@shared/spending'
 import type { TextSwitch } from '@shared/pdf'
-import type { AttachmentMeta, Message } from '@shared/types'
+import type { AttachmentMeta, Message, ModelInfo } from '@shared/types'
 import { api, reportErrors } from './api'
 import { attachClipboard, attachScreenshot, chooseFiles } from './attach'
 import { attachFromApp, takeFromApp } from './came-from'
@@ -174,6 +176,18 @@ export function useShortcutHint(id: CommandId): string {
   return keys ? ` (${formatShortcut(keys)})` : ''
 }
 
+/** Switches the chat to `model` with a toast naming it, as ⌃⌘M and ⌥⌘1 to ⌥⌘9 do. */
+function switchModel(model: ModelInfo | null): void {
+  if (!model) return
+  const ref = { providerId: model.providerId, modelId: model.modelId }
+  reportErrors(
+    useStore
+      .getState()
+      .setModel(ref)
+      .then(() => void toast(`Switched to ${model.name}.`)),
+  )
+}
+
 /** How the UI runs each 'window' command. Typecheck fails if one is missing. */
 const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'open-palette': () => useStore.getState().togglePalette(),
@@ -192,16 +206,10 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   },
   'jump-to-latest': () => useStore.getState().jumpToLatest(),
   'message-actions': () => useStore.getState().openPalette('message'),
-  'previous-model': ({ previousModel: model }) => {
-    if (!model) return
-    const ref = { providerId: model.providerId, modelId: model.modelId }
-    reportErrors(
-      useStore
-        .getState()
-        .setModel(ref)
-        .then(() => void toast(`Switched to ${model.name}.`)),
-    )
-  },
+  'previous-model': ({ previousModel }) => switchModel(previousModel),
+  ...(Object.fromEntries(
+    CHAT_NUMBERS.map((n) => [`starred-model-${n}`, (ctx: CommandContext) => switchModel(starredModel(ctx, n))]),
+  ) as Record<StarredModelId, (ctx: CommandContext) => void>),
   'choose-thinking': () => useStore.getState().openPalette('thinking'),
   'choose-persona': () => useStore.getState().openPalette('persona'),
   remember: () => useStore.getState().setRemembering(''),

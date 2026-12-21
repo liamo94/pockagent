@@ -17,6 +17,7 @@ import type {
   ClickAwayChoice,
   Message,
   ModelInfo,
+  ModelRef,
   Project,
   ProviderInfo,
   ProviderLogo,
@@ -51,6 +52,8 @@ export interface CommandContext {
   modelName: string | null
   /** The model the chat had before its current one, while it can switch back to it. */
   previousModel: ModelInfo | null
+  /** The models you starred, in order, for ⌥⌘1 to ⌥⌘9: Settings' own list, so it stays the same object. */
+  starred: readonly ModelRef[]
   /** The folder the chat on screen is linked to (8.1), or a new chat's, as a full path. */
   folder: string | null
   /** The project that folder is in (8.6), or null. */
@@ -234,6 +237,40 @@ const goToChat = <N extends (typeof CHAT_NUMBERS)[number]>(n: N) =>
     inPalette: false,
   }) as const
 
+export type StarredModelId = `starred-model-${(typeof CHAT_NUMBERS)[number]}`
+
+/**
+ * The commands that come in nines, keyed 1 to 9 on one set of modifiers, which Settings and the
+ * shortcut list show as one row ("Go to chat 1–9").
+ */
+export const NUMBERED_COMMANDS = {
+  'go-to-chat': 'Go to chat',
+  'starred-model': 'Starred model',
+} as const
+export type NumberedFamily = keyof typeof NUMBERED_COMMANDS
+
+/**
+ * The model you starred `n`th (Liam: "Starred models"), while its provider is connected and lists it,
+ * or null. The chat's own provider doesn't matter: it switches to the starred one's.
+ */
+export function starredModel(ctx: Pick<CommandContext, 'starred' | 'providers'>, n: number): ModelInfo | null {
+  const ref = ctx.starred[n - 1]
+  if (!ref) return null
+  const provider = ctx.providers.find((p) => p.id === ref.providerId && p.connected)
+  return provider?.models.find((m) => m.modelId === ref.modelId) ?? null
+}
+
+/** ⌥⌘1 to ⌥⌘9 switch the chat to the models you starred, in the order you starred them. */
+const starred = <N extends (typeof CHAT_NUMBERS)[number]>(n: N) =>
+  ({
+    id: `starred-model-${n}`,
+    title: `Starred model ${n}`,
+    runsIn: 'window',
+    shortcut: `Alt+Command+${n}`,
+    when: (ctx: CommandContext) => !!ctx.providerName && !!starredModel(ctx, n),
+    inPalette: false,
+  }) as const
+
 const ARROW_KEYS = { left: 'Left', right: 'Right', up: 'Up', down: 'Down' } as const
 
 /**
@@ -379,6 +416,7 @@ export const COMMANDS = [
     repeats: true,
   },
   ...CHAT_NUMBERS.map(goToChat),
+  ...CHAT_NUMBERS.map(starred),
   // Down and up the sidebar (11.6), where ⌃Tab goes by use. ⌥↓ and ⌥↑ do the same for messages.
   {
     id: 'next-chat',

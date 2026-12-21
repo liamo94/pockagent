@@ -30,7 +30,7 @@ import {
   type Density,
   type MessageFont,
 } from '@shared/appearance'
-import { COMMANDS, GLOBAL_COMMANDS, WINDOW_OPENS_NAMES } from '@shared/commands'
+import { COMMANDS, GLOBAL_COMMANDS, WINDOW_OPENS_NAMES, type NumberedFamily } from '@shared/commands'
 import { CLIPBOARD_CHIP, CLIPBOARD_CHIP_IDS, type ClipboardChip } from '@shared/clipboard-chip'
 import { EDITOR_IDS, EDITORS, type EditorId } from '@shared/editors'
 import { findPersona } from '@shared/personas'
@@ -49,7 +49,7 @@ import {
 import { settingEntry } from '@shared/setting-entries'
 import { SETTINGS_PAGES, type SettingsPageId } from '@shared/settings-pages'
 import { THINKING_LEVELS, thinkingName } from '@shared/reasoning'
-import { chatNumberPrefix, chatNumberShortcuts, shortcutClash } from '@shared/shortcuts'
+import { numberedFamily, numberedTitle, numberPrefix, numberShortcuts, shortcutClash } from '@shared/shortcuts'
 import type {
   Appearance,
   CliProviderInfo,
@@ -522,6 +522,12 @@ function DeleteAllRow() {
   )
 }
 
+/** The first of a set of nine, for the toast asking you to press its keys. */
+const FIRST_OF: Record<NumberedFamily, string> = {
+  'go-to-chat': 'chat 1, like ⌘1',
+  'starred-model': 'starred model 1, like ⌥⌘1',
+}
+
 export function SettingsView() {
   const settings = useStore((s) => s.settings)
   const page = useStore((s) => s.settingsPage)
@@ -566,15 +572,14 @@ export function SettingsView() {
     if (taken) toast.error(`${formatShortcut(keys)} is already the shortcut for ${taken}.`)
     else update({ [kind]: { ...settings[kind], [commandId]: keys } })
   }
-  // ⌘1 to ⌘9 are one row: the keys you press for the first set all nine.
-  const chatPrefix = chatNumberPrefix(settings.windowShortcuts)
-  const setChatNumbers = (keys: string): void => {
-    const all = chatNumberShortcuts(keys)
-    if (!all) return void toast.error('Press the keys for chat 1, like ⌘1. The other eight follow on.')
+  // ⌘1 to ⌘9 (and ⌥⌘1 to ⌥⌘9) are one row: the keys you press for the first set all nine.
+  const setNumbers = (family: NumberedFamily, keys: string): void => {
+    const all = numberShortcuts(keys, family)
+    if (!all) return void toast.error(`Press the keys for ${FIRST_OF[family]}. The other eight follow on.`)
     const windowShortcuts = { ...settings.windowShortcuts, ...all }
-    for (const [id, chatKeys] of Object.entries(all)) {
-      const taken = shortcutClash(chatKeys, id, { ...settings, windowShortcuts })
-      if (taken) return void toast.error(`${formatShortcut(chatKeys)} is already the shortcut for ${taken}.`)
+    for (const [id, oneKeys] of Object.entries(all)) {
+      const taken = shortcutClash(oneKeys, id, { ...settings, windowShortcuts })
+      if (taken) return void toast.error(`${formatShortcut(oneKeys)} is already the shortcut for ${taken}.`)
     }
     update({ windowShortcuts })
   }
@@ -856,31 +861,35 @@ export function SettingsView() {
       </Section>
 
       <Section title="Shortcuts in pockagent">
-        {COMMANDS.filter((command) => !('inWindow' in command)).map((command) =>
-          command.id === 'go-to-chat-1' && chatPrefix !== null ? (
-            <Row key={command.id} label="Go to chat 1–9">
-              <ShortcutRecorder
-                value={chatPrefix && `${chatPrefix}1`}
-                to={chatPrefix && `${chatPrefix}9`}
-                inWindow
-                onChange={setChatNumbers}
-              />
-            </Row>
-          ) : command.id.startsWith('go-to-chat-') && chatPrefix !== null ? null : (
+        {COMMANDS.filter((command) => !('inWindow' in command)).map((command) => {
+          const numbered = numberedFamily(command.id)
+          const prefix = numbered && numberPrefix(settings.windowShortcuts, numbered.family)
+          if (numbered && prefix !== null)
+            return numbered.n !== 1 ? null : (
+              <Row key={command.id} label={numberedTitle(numbered.family)}>
+                <ShortcutRecorder
+                  value={prefix && `${prefix}1`}
+                  to={prefix && `${prefix}9`}
+                  inWindow
+                  onChange={(keys) => setNumbers(numbered.family, keys)}
+                />
+              </Row>
+            )
+          return (
             <Row key={command.id} label={command.title}>
               <ShortcutRecorder
                 value={settings.windowShortcuts[command.id] ?? ''}
                 inWindow
                 onChange={(keys) =>
-                  // While the nine don't follow on, keys for chat 1 that end in 1 (⌃1) join them up again.
-                  command.id === 'go-to-chat-1' && keys.endsWith('+1')
-                    ? setChatNumbers(keys)
+                  // While the nine don't follow on, keys for the first that end in 1 (⌃1) join them up again.
+                  numbered?.n === 1 && keys.endsWith('+1')
+                    ? setNumbers(numbered.family, keys)
                     : setShortcut('windowShortcuts', command.id, keys)
                 }
               />
             </Row>
-          ),
-        )}
+          )
+        })}
       </Section>
 
       <Section title="Appearance">
