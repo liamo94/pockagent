@@ -1424,4 +1424,8 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   `ELECTRON_RENDERER_URL` named, with the app's API, so anything that could start pockagent could
   have a web page read every chat. Only a development build reads it now. #421
 - **Pre-release review: crash dumps go after a week**: Crashpad kept every minidump, a copy of
-  memory that can hold chat text and API keys, for good. Each launch deletes those over a week old.
+  memory that can hold chat text and API keys, for good. Each launch deletes those over a week old. #423
+- **Pre-release review: Vite 8.3.8**: `pnpm audit`'s one critical for something we run was Vite
+  8.3.5's dev server (GHSA for remote code execution when it's reachable); development only. The
+  rest of the audit is build tooling (node-tar in electron-builder), Windows-only (cross-spawn), or
+  low (KaTeX, with `trust` off; semver's ReDoS, fed only GitHub's release feed).
