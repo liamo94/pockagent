@@ -1360,3 +1360,9 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   signed and stapled), 13.12 in DECISIONS, a leftover draft after a failed upload, and `scripts/`
   and `.github/` in ARCHITECTURE. New: an update through GitHub itself at the end-of-phase review,
   and CI's daily macOS run, which hasn't run yet. #407
+- **Quicker CI on macOS** (Liam: "the CI for mac takes ages"). The macOS job takes about two
+  minutes; the wait for a free macOS runner had taken 10. A pull request of only docs skips the
+  macOS tests (Linux still runs them all); the changelog check is a workflow of its own, so
+  adding or removing "no changelog" no longer queues the tests again; and CI runs on main after
+  each merge, giving pull requests main's pnpm cache to start from, in place of the daily run,
+  which never fired. Changelog is a required check now. #408

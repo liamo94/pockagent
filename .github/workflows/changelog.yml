@@ -1,0 +1,35 @@
+# A pull request that changes the app adds a line under "## Unreleased" in CHANGELOG.md (13.2),
+# or is labelled "no changelog". Its own workflow, so adding or removing the label runs only this,
+# not the tests (ci.yml). main's ruleset requires it (scripts/protect-repo.mjs).
+name: Changelog
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: changelog-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changelog:
+    # main's ruleset requires a check by this name: rename it there too.
+    name: Changelog
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # It compares the branch with where it left main.
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      # scripts/changelog.mjs uses only Node's own modules, so nothing to install.
+      - name: Notes for people using the app
+        env:
+          CHANGELOG_SKIP: ${{ contains(github.event.pull_request.labels.*.name, 'no changelog') && '1' || '' }}
+        run: node scripts/changelog.mjs pr origin/${{ github.base_ref }}

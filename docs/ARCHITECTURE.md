@@ -27,8 +27,8 @@ scripts/     Building and releasing (docs/RELEASING.md): release.mjs is `pnpm re
              check-package.mjs (the built app's self-check); changelog.mjs is `pnpm changelog`;
              protect-repo.mjs is `pnpm repo:protect`. Also the icons, the dmg's background and the
              README's screenshots.
-.github/     ci.yml checks pull requests on Linux and macOS; release.yml turns a `v*` tag into a
-             draft release.
+.github/     ci.yml checks pull requests and main on Linux and macOS, changelog.yml the notes;
+             release.yml turns a `v*` tag into a draft release.
 ```
 
 ESLint enforces three rules (see `eslint.config.js`):

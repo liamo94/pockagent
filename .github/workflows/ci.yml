@@ -1,19 +1,24 @@
-# Checks every pull request (13.3): typecheck, lint, the tests, and a line in CHANGELOG.md for
-# anything people using the app would notice.
+# Checks every pull request (13.3): typecheck, lint and the tests on Linux, and the tests on
+# macOS. Both must pass to merge (scripts/protect-repo.mjs). The line in CHANGELOG.md is checked
+# by changelog.yml, so adding or removing the "no changelog" label doesn't run all of this again.
 #
-# The repo is public, so every pull request runs both jobs, and both must pass to merge; the tests on macOS also run once a day
-# on main and when started by hand (Actions → CI → Run workflow). Were it private again, Actions
-# would bill its minutes, macOS's at 10×, so pull requests would run on Linux only: `tests` checks.
-# Mac-only tests skip themselves elsewhere (`it.runIf`). Windows joins the matrix in Phase 14,
-# when its 38 failing tests are fixed (ROADMAP).
+# It runs on main after each merge too, which also keeps a pnpm cache on main that every pull
+# request can start from (a pull request can only read its own caches and main's).
+#
+# macOS runners are the slow part: a pull request can wait minutes for one before a minute or two
+# of work. So a pull request that changes only docs (docs/ and Markdown files) skips the macOS
+# tests; Linux still runs everything, including the tests that read our docs.
+#
+# Were the repo private again, Actions would bill its minutes, macOS's at 10×, so pull requests
+# would run on Linux only: `tests` checks. Mac-only tests skip themselves elsewhere
+# (`it.runIf`). Windows gets a job of its own in Phase 14, when its 38 failing tests are fixed
+# (ROADMAP).
 name: CI
 
 on:
   pull_request:
-    # Labelled and unlabelled too, so adding "no changelog" runs the checks again.
-    types: [opened, synchronize, reopened, labeled, unlabeled]
-  schedule:
-    - cron: '0 6 * * *'
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -37,9 +42,6 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # The changelog check compares the branch with where it left main.
-          fetch-depth: 0
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
@@ -51,29 +53,44 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
-      - name: Notes for people using the app
-        if: github.event_name == 'pull_request'
+
+  # Whether a pull request changes only docs, from GitHub's list of its files (no checkout).
+  changes:
+    name: What changed
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      docs-only: ${{ steps.files.outputs.docs-only }}
+    steps:
+      - id: files
         env:
-          CHANGELOG_SKIP: ${{ contains(github.event.pull_request.labels.*.name, 'no changelog') && '1' || '' }}
-        run: pnpm changelog pr origin/${{ github.base_ref }}
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          files="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[].filename')"
+          echo "$files"
+          if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -Ev '^docs/|\.md$' > /dev/null; then
+            echo "docs-only=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "docs-only=false" >> "$GITHUB_OUTPUT"
+          fi
 
   tests:
-    # main's ruleset requires "Tests (macOS)" too (scripts/protect-repo.mjs): a label, not the
-    # runner's name, so a newer macOS runner doesn't rename the check.
-    name: Tests (${{ matrix.label }})
-    if: github.event_name != 'pull_request' || !github.event.repository.private
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-26
-            label: macOS
-    runs-on: ${{ matrix.os }}
+    # main's ruleset requires a check by this name too. No matrix: a skipped matrix job reports
+    # its name unexpanded ("Tests (${{ matrix.os }})"), which the required check never matches.
+    name: Tests (macOS)
+    needs: changes
+    # Runs unless `changes` said docs only, so `changes` failing can't skip it. Off pull requests,
+    # `changes` is skipped and this still runs.
+    if: >-
+      ${{ !cancelled() && needs.changes.outputs.docs-only != 'true' &&
+      (github.event_name != 'pull_request' || !github.event.repository.private) }}
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
-      # Windows' git would check files out with CRLF line endings, which tests that read our own
-      # files don't expect.
-      - run: git config --global core.autocrlf false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
