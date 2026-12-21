@@ -60,10 +60,10 @@ export function ModelPage({ query, close }: PageProps) {
   const providers = useStore((s) => s.providers)
   const fit = useModelFit()
   const expanded = useStore((s) => s.expanded)
-  // A chat on a key you've removed (8.16a) switches to another provider's models: the other keys
-  // of the same provider first, with the same model at the top.
+  // Every connected provider's (Liam: "a full list of models"), the chat's first. A chat on a key
+  // you've removed (8.16a) has the other keys of the same provider first, with the same model at the top.
   const groups = currentProvider
-    ? [currentProvider]
+    ? [currentProvider, ...providers.filter((p) => p.connected && p.id !== currentProvider.id && p.models.length > 0)]
     : providers
         .filter((p) => p.connected)
         .sort((a, b) => Number(sameKind(b, currentModel)) - Number(sameKind(a, currentModel)))

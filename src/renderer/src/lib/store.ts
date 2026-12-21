@@ -708,6 +708,13 @@ export const composerRef = (element: HTMLTextAreaElement | null): void => {
 }
 export const composerElement = (): HTMLTextAreaElement | null => composerInput
 
+/** Opens or closes the composer's model menu (ModelPicker), so ⇧⌘M can; null while none is on screen. */
+let modelMenuToggle: (() => void) | null = null
+export const modelMenuRef = (toggle: (() => void) | null): void => {
+  modelMenuToggle = toggle
+}
+export const composerModelMenu = (): (() => void) | null => modelMenuToggle
+
 /** The find bar's text box, so ⌘F can focus it again while it's open. */
 let findInput: HTMLInputElement | null = null
 export const findInputRef = (element: HTMLInputElement | null): void => {

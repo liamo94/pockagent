@@ -1403,6 +1403,9 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   Diagnostics field. Tried by crashing a test app on purpose. No log file yet, so no log lines
   (ROADMAP). #415
 - **Model menu: the model in use stands out** (Liam: "the active model isn't super clear"): the
-  composer's model menu and ⌘K's list (⌘M) mark it as the sidebar marks the open chat, with a grey
-  row and its name in medium. A plan's billing, and tool icons every model shares, go once in the
-  heading, not on every row. The model button's tooltip names ⌘M. #416
+  composer's model menu and ⌘K's list mark it as the sidebar marks the open chat, with a grey row
+  and its name in medium. A plan's billing, and tool icons every model shares, go once in the
+  heading, not on every row. Choose model moved from ⌘M (Minimize in most Mac apps, Liam) to ⇧⌘M,
+  and opens the composer's menu on the model in use; the button's tooltip names it. In ⌘K, `model:`
+  opens the model list, now every connected provider's, and `thinking:` or `reasoning:` the
+  thinking levels. #416

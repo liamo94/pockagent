@@ -73,7 +73,9 @@ function Commands({ query, close, suggest = false }: PageProps & { suggest?: boo
       onSelect={() =>
         close(() => {
           addPick(pickKey.command(id))
-          runCommand(id)
+          // ⌘K's Model: … opens ⌘K's searchable list, not the composer's menu ⇧⌘M opens.
+          if (id === 'choose-model') useStore.getState().openPalette('model')
+          else runCommand(id)
         })
       }
     >

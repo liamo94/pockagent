@@ -80,3 +80,21 @@ export function enterLabel(value: string | null | undefined, page: string | null
       return 'Choose'
   }
 }
+
+/** The ⌘K lists a word and a colon opens straight from the top level ("model:", "reasoning:"). */
+const LIST_WORDS: Record<string, 'choose-model' | 'choose-thinking'> = {
+  model: 'choose-model',
+  models: 'choose-model',
+  thinking: 'choose-thinking',
+  reasoning: 'choose-thinking',
+}
+
+/**
+ * The command whose list `typed` asks for, with what's typed after the colon to search it by: "Model:"
+ * opens the model list, "thinking: hi" the thinking levels searched for "hi" (Liam). Null otherwise.
+ */
+export function listWord(typed: string): { command: 'choose-model' | 'choose-thinking'; rest: string } | null {
+  const match = /^\s*([a-z]+)\s*:\s*(.*)$/is.exec(typed)
+  const command = match && LIST_WORDS[match[1]!.toLowerCase()]
+  return command ? { command, rest: match[2]! } : null
+}

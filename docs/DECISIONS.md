@@ -401,18 +401,21 @@ back where you were.
 - **Provider and model pickers:** two dropdowns in the composer, next to the attach button, as
   `Provider / Model`. They used to sit in the header, which squeezed the chat title in the small window.
   A reply only names its model when that differs from the chat's current one. Provider lists what
-  you've connected (plus "Add …" for the rest); Model lists only that provider's models.
+  you've connected (plus "Add …" for the rest); Model lists that provider's models first.
   - Switching provider picks the model you last used with it, then your default, then its best model. It
     never switches you onto a Very expensive (Pro-tier) model; you have to pick those yourself.
   - ⌘K has "Provider: …" and "Model: …" entries that open searchable lists. Backspace goes back.
-    ⌘M opens Model: … straight away.
+    ⇧⌘M opens the composer's model menu, on the model in use so ↑ and ↓ go from there, or ⌘K's
+    Model list where no composer shows. Pressed again in the menu, it closes it. It was ⌘M, which
+    is Minimize in most Mac apps, and opened ⌘K's list (Liam, 21 December 2026). ⌘K's Model list
+    has every connected provider's models, the chat's first; the composer's menu has the chat's
+    provider's, with the others a click away under them.
   - **Previous model (⌃⌘M)** switches the chat back to the model it had before its current one,
     and a toast names it, so two models are a key apart, the way ⌃Tab is for chats. Each chat
     remembers its own, saved with it, so it works after a restart; the store notes the model a
     chat leaves whenever its model changes (the picker, a persona, a saved prompt, Undo). A new
     chat remembers it in memory and keeps it once sent. It's in ⌘K as "Previous model: Haiku 5.5"
-    while the provider is connected and still has that model. ⌘M is Minimize in most Mac apps,
-    but pockagent has no Window menu, so nothing else had it.
+    while the provider is connected and still has that model.
   - Typing two letters or more in ⌘K also lists matching models from every connected provider, up to
     five, named with their provider when more than one is connected. Picking one switches the
     chat's provider and model together. Mixed in with chats and commands, a model has to match on
@@ -3947,7 +3950,7 @@ provider/model`, and Settings' persona for new chats) or one you name with `--ch
 
 Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘N new chat, ⌘⇧E expand, ⌘, opens and closes Settings,
 ⌘W hide, ⌃Tab and ⌘1 to ⌘9 switch chats, ⌘⇧C copies the last reply, ⌘⇧P previews your message, ⌘↩ pastes it back and ⌥⌘↩
-as plain text, ⌘R regenerates it, ⌘\\ shows or hides the sidebar, ⌘M chooses the model and ⌃⌘M swaps back to the previous one, ⌥↑ and ⌥↓ select a message, ⌥⌘↑ and ⌥⌘↓ go up and down the sidebar, ⌘F finds in the chat, ⌘[ and ⌘] go back and forward (closing Settings first), ⌘/ lists them
+as plain text, ⌘R regenerates it, ⌘\\ shows or hides the sidebar, ⇧⌘M chooses the model and ⌃⌘M swaps back to the previous one, ⌥↑ and ⌥↓ select a message, ⌥⌘↑ and ⌥⌘↓ go up and down the sidebar, ⌘F finds in the chat, ⌘[ and ⌘] go back and forward (closing Settings first), ⌘/ lists them
 all.
 
 ### Shortcuts
@@ -4014,7 +4017,7 @@ all.
     command yourself.
 - **Labels and menus read shortcuts from Settings,** like "New chat (⌘N)" in the header, so a
   changed shortcut shows as changed.
-- **New default shortcuts are checked against macOS and our menu.** None of ⌘⇧C, ⌘R, ⌘\\, ⌘M, ⌃⌘M,
+- **New default shortcuts are checked against macOS and our menu.** None of ⌘⇧C, ⌘R, ⌘\\, ⇧⌘M, ⌃⌘M,
   ⌥⌘↩ or the global ⌃⌥Q is a system-wide shortcut (Lock Screen is ⌃⌘Q), and the Edit menu uses
   none of them. In development, Reload moved
   to ⇧⌘R, since ⌘R regenerates.
@@ -4095,6 +4098,11 @@ all.
   the rest of what you type searches only that kind, and the whole list shows rather than the top
   five (chats up to "Open chat…"'s 200). Backspace in an empty search takes the chip away. `/`
   matches the composer, where it lists saved prompts too. The cheat sheet lists the four.
+- **A word and a colon opens a list** (Liam, 21 December 2026): `model:` (or `models:`) opens
+  "Model: …", which lists every connected provider's models, the chat's first; `thinking:` (or
+  `reasoning:`) opens the thinking levels. What you type after the colon searches the list. Only
+  where the command applies, so `thinking:` on a model that can't think stays a search. The cheat
+  sheet lists both.
 - **⌘K suggests what fits the moment** (8.15c). Before you type, a Suggested group of up to three
   sits above the commands, only when one fits, most pressing first: Stop while a reply runs, Retry
   after an error, Continue a cut-off reply, Paste last reply when it's meant to replace text you

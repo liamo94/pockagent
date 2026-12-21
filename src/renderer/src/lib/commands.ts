@@ -27,7 +27,7 @@ import { attachFromApp, takeFromApp } from './came-from'
 import { chooseFolder } from './folders'
 import { formatShortcut, modelName } from './format'
 import { restoreSecrets } from './secrets'
-import { readAloud, useStore } from './store'
+import { composerModelMenu, readAloud, useStore } from './store'
 import { VOICE_EVENT } from './voice'
 import { newLinkedChat } from './link-chat'
 import { exportEverything, pickImport } from './data'
@@ -178,7 +178,12 @@ export function useShortcutHint(id: CommandId): string {
 const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'open-palette': () => useStore.getState().togglePalette(),
   'choose-provider': () => useStore.getState().openPalette('provider'),
-  'choose-model': () => useStore.getState().openPalette('model'),
+  // The menu beside the composer (Liam), or ⌘K's list where no composer shows.
+  'choose-model': () => {
+    const menu = composerModelMenu()
+    if (menu) menu()
+    else useStore.getState().openPalette('model')
+  },
   'stop-side-by-side': () => useStore.getState().setAlongside(null),
   'toggle-recording': (ctx) => reportErrors(api.settings.update({ recordRequests: !ctx.recording })),
   'edit-queued-message': () => {

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import {
   CheckIcon,
@@ -21,6 +21,7 @@ import {
   XIcon,
 } from 'lucide-react'
 import { groupBlocked, modelHas, TOOL_GROUPS } from '@shared/model-tools'
+import { toAccelerator } from '@shared/shortcuts'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -44,6 +45,7 @@ import {
   useCurrentProvider,
   useCurrentProviderName,
   useCurrentReasoning,
+  modelMenuRef,
   useDraft,
   useStore,
 } from '@/lib/store'
@@ -637,9 +639,6 @@ export function useModelFit(): (model: ModelInfo) => string | null {
  */
 export const IN_USE_ROW = 'bg-foreground/12 focus:bg-foreground/16'
 
-/** Scrolls the model in use into view as the menu opens, for a provider with a long list. */
-const inView = (el: HTMLElement | null): void => el?.scrollIntoView({ block: 'nearest' })
-
 /**
  * The current provider's models, with cost labels. A chat on one you've since left out of the
  * pickers (Settings → Choose models) has it first, marked, so you see what it's on (7.24).
@@ -673,20 +672,72 @@ export function ModelPicker() {
   const settings = useStore((s) => s.settings)
   const shared = sharedInGroup(models, provider, settings)
   const shortcut = useShortcutHint('choose-model')
+  const keys = settings?.windowShortcuts['choose-model']
+  // Open from ⇧⌘M as well as a click. From the keyboard, it starts on the model in use, so ↑ and ↓
+  // go from there; a click leaves the keyboard on the menu, as Radix does.
+  const [open, setOpen] = useState(false)
+  const fromKeys = useRef(false)
+  const inUse = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const toggle = (): void => {
+      // Another provider's models fold away again, however the menu closed.
+      setOpened(null)
+      setOpen((was) => {
+        fromKeys.current = !was
+        return !was
+      })
+    }
+    modelMenuRef(toggle)
+    return () => modelMenuRef(null)
+  }, [])
+  useEffect(() => {
+    if (!open) return
+    // Open, the model in use in view, for a provider with a long list; from ⇧⌘M, the keyboard on it.
+    // After Radix has put the keyboard on the menu itself.
+    const frame = requestAnimationFrame(() => {
+      inUse.current?.scrollIntoView({ block: 'nearest' })
+      if (fromKeys.current) inUse.current?.focus()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [open])
 
   return (
-    <DropdownMenu onOpenChange={(open) => !open && setOpened(null)}>
+    <DropdownMenu
+      open={open}
+      onOpenChange={(next) => {
+        if (next) fromKeys.current = false
+        else setOpened(null)
+        setOpen(next)
+      }}
+    >
       {/* The provider and its model in one button (12.10): the logo says which provider, and the
           menu holds the others. Every model main knows, so a chat on a removed key still shows its name. */}
       <PickerButton
         label={`Model: ${name} on ${providerName ?? 'a removed key'}`}
-        // ⌘M opens every model in ⌘K (Liam asked if there was a shortcut: the button didn't say).
+        // ⇧⌘M opens it (Liam asked if there was a shortcut: the button didn't say).
         title={`${providerName ?? 'A removed key'} · ${name}${shortcut}`}
         icon={<ProviderLogo logo={logo} className="size-3.5" />}
       >
         {keyName ? `${name} · ${keyName}` : name}
       </PickerButton>
-      <DropdownMenuContent side="top" align="start" className="max-h-[60vh] w-80 overflow-y-auto">
+      <DropdownMenuContent
+        side="top"
+        align="start"
+        className="max-h-[60vh] w-80 overflow-y-auto"
+        // Opened from ⇧⌘M, you were typing: back to the composer after, not the button.
+        onCloseAutoFocus={(e) => {
+          if (!fromKeys.current) return
+          e.preventDefault()
+          useStore.getState().focusComposer()
+        }}
+        // ⇧⌘M again closes it: the window's shortcuts stand aside while a menu is open (useShortcuts).
+        onKeyDown={(e) => {
+          if (keys && toAccelerator(e) === keys) {
+            e.preventDefault()
+            setOpen(false)
+          }
+        }}
+      >
         {provider ? (
           <DropdownMenuLabel className="text-xs text-muted-foreground">
             <GroupHeading provider={provider} models={models} />
@@ -702,7 +753,7 @@ export function ModelPicker() {
           return (
             <DropdownMenuItem
               key={model.modelId}
-              ref={selected ? inView : undefined}
+              ref={selected ? inUse : undefined}
               onSelect={() => void setModel(model)}
               className={cn(selected && IN_USE_ROW)}
             >

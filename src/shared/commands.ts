@@ -295,7 +295,8 @@ export const COMMANDS = [
     title: 'Choose model…',
     label: (ctx) => `Model: ${ctx.modelName}`,
     runsIn: 'window',
-    shortcut: 'Command+M',
+    // Not ⌘M, Minimize in most Mac apps (Liam, 21 December 2026).
+    shortcut: 'Shift+Command+M',
     when: (ctx) => !!ctx.providerName,
     aliases: ['llm', 'switch model'],
   },
