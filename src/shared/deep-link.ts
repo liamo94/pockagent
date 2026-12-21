@@ -6,7 +6,7 @@
  *   pockagent://ask?q=…           a new chat, the text in the composer; also model=provider/model,
  *                                 persona=<name>, folder=<path>
  *   pockagent://quick?q=…         the quick answer box, filled in
- *   pockagent://chat/<id>         that chat (⌘K → Copy link to chat gives it)
+ *   pockagent://chat/<id>         that chat (⌘K → Copy link to chat, or a chat's menu → Copy link)
  */
 
 export const SCHEME = 'pockagent'
@@ -53,5 +53,14 @@ export function parseDeepLink(link: string): DeepLink | null {
   }
 }
 
-/** The link that opens chat `id`, for ⌘K → Copy link to chat. */
+/** The link that opens chat `id`, for ⌘K → Copy link to chat and a chat's menu → Copy link. */
 export const chatLink = (id: string): string => `${SCHEME}://chat/${id}`
+
+/**
+ * The chat a pasted link is to, when the paste is that link alone: pasted into the composer, it
+ * links that chat into the message (8.4), as @ does. Null for anything else, which pastes as text.
+ */
+export function pastedChatId(text: string): string | null {
+  const link = parseDeepLink(text.trim())
+  return link?.kind === 'chat' ? link.id : null
+}

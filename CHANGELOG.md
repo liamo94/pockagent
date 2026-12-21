@@ -6,6 +6,8 @@ What's new in each version of pockagent, newest first.
 
 - When two of your providers have a model of the same name, the chat list says which one a chat
   uses: "Opus 5.5 · Claude Code" rather than just "Opus 5.5".
+- Right-click a chat in the sidebar for its menu. The menu can now copy the chat's link or ID:
+  paste the link into another chat's message box to link the chat in.
 
 ## 0.9.0 (21 December 2026)
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chatLink, parseDeepLink } from './deep-link'
+import { chatLink, parseDeepLink, pastedChatId } from './deep-link'
 
 describe('pockagent:// links (10.5)', () => {
   it('reads ask, with its model, persona and folder', () => {
@@ -32,5 +32,18 @@ describe('pockagent:// links (10.5)', () => {
     expect(parseDeepLink('pockagent://chat/..%2F..')).toBeNull()
     expect(parseDeepLink('not a link')).toBeNull()
     expect((parseDeepLink(`pockagent://ask?q=${'a'.repeat(30_000)}`) as { text: string }).text).toHaveLength(20_000)
+  })
+})
+
+describe('pasting a chat link', () => {
+  it('gives the chat when the paste is its link alone', () => {
+    expect(pastedChatId(chatLink('abc-123'))).toBe('abc-123')
+    expect(pastedChatId(`  ${chatLink('abc-123')}\n`)).toBe('abc-123')
+  })
+  it('leaves anything else as text', () => {
+    expect(pastedChatId(`see ${chatLink('abc-123')}`)).toBeNull()
+    expect(pastedChatId('abc-123')).toBeNull()
+    expect(pastedChatId('pockagent://ask?q=hi')).toBeNull()
+    expect(pastedChatId('https://example.com/chat/abc')).toBeNull()
   })
 })

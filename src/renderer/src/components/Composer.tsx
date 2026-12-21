@@ -57,6 +57,7 @@ import { fillCommand, typedCommand } from '@shared/plugins'
 import { oneLine } from '@shared/format'
 import { rememberedFact } from '@shared/memory'
 import { isWebUrl, siteOf } from '@shared/pages'
+import { pastedChatId } from '@shared/deep-link'
 import { pdfPageLimit, pdfsGoing } from '@shared/pdf'
 import { pluginCommands, slashItems, slashQuery, type SlashCommand, type SlashItem } from '@shared/slash-commands'
 import { searchOver } from '@shared/retrieval'
@@ -784,8 +785,15 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       void addFiles(files, chatId)
       return
     }
-    // A link on its own goes in as text, as you pasted it, with an offer to attach its page.
     const pasted = e.clipboardData.getData('text/plain')
+    // A chat's link (its menu → Copy link) links that chat in, as @ does: the model can't open the link.
+    const linked = pastedChatId(pasted)
+    if (linked && linked !== chatId && useStore.getState().chats.some((c) => c.id === linked)) {
+      e.preventDefault()
+      linkChat(linked, chatId)
+      return
+    }
+    // A link on its own goes in as text, as you pasted it, with an offer to attach its page.
     if (isWebUrl(pasted.trim())) setLinkOffer(pasted.trim())
     setLinesOffer(pastedLines(pasted))
     // Any `@path` in it is attached by sending, which stops to show what it attached first.
