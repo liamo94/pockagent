@@ -54,6 +54,8 @@ export interface CommandContext {
   previousModel: ModelInfo | null
   /** The models you starred, in order, for ⌥⌘1 to ⌥⌘9: Settings' own list, so it stays the same object. */
   starred: readonly ModelRef[]
+  /** Every model the connected providers have, the ones the pickers leave out too (7.24). */
+  models: ModelInfo[]
   /** The folder the chat on screen is linked to (8.1), or a new chat's, as a full path. */
   folder: string | null
   /** The project that folder is in (8.6), or null. */
@@ -250,14 +252,16 @@ export const NUMBERED_COMMANDS = {
 export type NumberedFamily = keyof typeof NUMBERED_COMMANDS
 
 /**
- * The model you starred `n`th (Liam: "Starred models"), while its provider is connected and lists it,
- * or null. The chat's own provider doesn't matter: it switches to the starred one's.
+ * The model you starred `n`th (Liam: "Starred models"), while its provider is connected and has it
+ * (in your list or not), or null. The chat's own provider doesn't matter: it switches to the starred one's.
  */
-export function starredModel(ctx: Pick<CommandContext, 'starred' | 'providers'>, n: number): ModelInfo | null {
+export function starredModel(
+  ctx: Pick<CommandContext, 'starred' | 'providers' | 'models'>,
+  n: number,
+): ModelInfo | null {
   const ref = ctx.starred[n - 1]
-  if (!ref) return null
-  const provider = ctx.providers.find((p) => p.id === ref.providerId && p.connected)
-  return provider?.models.find((m) => m.modelId === ref.modelId) ?? null
+  if (!ref || !ctx.providers.some((p) => p.id === ref.providerId && p.connected)) return null
+  return ctx.models.find((m) => m.providerId === ref.providerId && m.modelId === ref.modelId) ?? null
 }
 
 /** ⌥⌘1 to ⌥⌘9 switch the chat to the models you starred, in the order you starred them. */
@@ -267,7 +271,8 @@ const starred = <N extends (typeof CHAT_NUMBERS)[number]>(n: N) =>
     title: `Starred model ${n}`,
     runsIn: 'window',
     shortcut: `Alt+Command+${n}`,
-    when: (ctx: CommandContext) => !!ctx.providerName && !!starredModel(ctx, n),
+    // Starred but gone (its key removed) still applies, so the keys say why and offer Unstar.
+    when: (ctx: CommandContext) => !!ctx.providerName && !!ctx.starred[n - 1],
     inPalette: false,
   }) as const
 
@@ -641,6 +646,13 @@ export const COMMANDS = [
     title: 'Connect Claude Code',
     runsIn: 'window',
     when: (ctx) => ctx.providers.some((p) => providerKind(p.id) === 'claude-code' && !p.connected),
+  },
+  {
+    id: 'clear-starred-models',
+    title: 'Clear starred models',
+    runsIn: 'window',
+    when: (ctx) => ctx.starred.length > 0,
+    aliases: ['unstar', 'favourite models', 'favorite models'],
   },
   {
     id: 'refresh-models',

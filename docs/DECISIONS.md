@@ -422,7 +422,10 @@ back where you were.
     the lists stay quiet; filled, with its keys beside it, once starred. ⌘↩ on a model in ⌘K has
     Star and Unstar, for the keyboard. Numbers go in the order you star (Settings' `starredModels`,
     nine at most); unstarring moves the ones after it up. ⌥⌘n switches the chat to that model,
-    from any provider, with a toast, as ⌃⌘M does; a starred model whose key is gone does nothing.
+    from any provider and in your list or not, with a toast, as ⌃⌘M does ("Already on …" when it
+    is). One whose key or app isn't connected says so, with an Unstar button: its row is gone from
+    the pickers, so that's where it can go. ⌘K's Clear starred models starts again. The star
+    button stays out of VoiceOver's way inside a menu item; the row reads ", starred, ⌥⌘1".
     Settings, its search and the cheat sheet show the nine keys as one row, as ⌘1 to ⌘9.
     "Make it the default" in ⌘K's actions took a badge in place of its star.
   - Typing two letters or more in ⌘K also lists matching models from every connected provider, up to

@@ -254,3 +254,15 @@ describe('the nine "Starred model" shortcuts', () => {
     expect(numberedFamily('new-chat')).toBeNull()
   })
 })
+
+describe('starredModels in settings.json', () => {
+  it('keeps the entries that read, nine at most', () => {
+    const ref = (modelId: string) => ({ providerId: 'anthropic', modelId })
+    const saved = [ref('a'), { providerId: 'anthropic' }, 'junk', ...Array.from({ length: 10 }, (_, i) => ref(`m${i}`))]
+    const starred = parseSettings({ starredModels: saved }).starredModels
+    expect(starred).toHaveLength(9)
+    expect(starred[0]).toEqual(ref('a'))
+    expect(starred[1]).toEqual(ref('m0'))
+    expect(parseSettings({ starredModels: 'nope' }).starredModels).toEqual([])
+  })
+})

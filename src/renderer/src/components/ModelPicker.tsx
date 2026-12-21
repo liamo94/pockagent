@@ -179,12 +179,18 @@ function StarButton({ model }: { model: ModelInfo }) {
   }
   return (
     <span className="flex shrink-0 items-center gap-1">
-      {star?.keys && <kbd className="font-sans text-2xs text-muted-foreground">{star.keys}</kbd>}
+      {/* The row says it to VoiceOver; the button is for the pointer, out of a menu item's way (⌘↩ in ⌘K stars from the keyboard). */}
+      {star && <span className="sr-only">, starred{star.keys ? `, ${star.keys}` : ''}</span>}
+      {star?.keys && (
+        <kbd aria-hidden className="font-sans text-2xs text-muted-foreground">
+          {star.keys}
+        </kbd>
+      )}
       <button
         type="button"
         tabIndex={-1}
-        aria-pressed={!!star}
-        aria-label={star ? `Unstar ${model.name}` : `Star ${model.name}`}
+        aria-hidden
+        data-star={star ? 'on' : 'off'}
         title={
           star
             ? `Starred${star.keys ? `: ${star.keys} switches to it` : ''}. Click to unstar.`

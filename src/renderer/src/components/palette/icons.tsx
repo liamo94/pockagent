@@ -117,6 +117,7 @@ import {
   TextSelectIcon,
   CornerLeftUpIcon,
   WrenchIcon,
+  StarOffIcon,
 } from 'lucide-react'
 import type { CommandContext, PaletteCommandId } from '@shared/commands'
 import type { Appearance } from '@shared/types'
@@ -184,6 +185,7 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'choose-theme': <PaletteIcon />,
   'add-api-key': <KeyRoundIcon />,
   'connect-claude-code': <PlugIcon />,
+  'clear-starred-models': <StarOffIcon />,
   'refresh-models': <RefreshCwIcon />,
   'open-data-folder': <FolderOpenIcon />,
   'copy-diagnostics': <StethoscopeIcon />,

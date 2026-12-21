@@ -327,6 +327,7 @@ export function commandContext(s: CommandState): CommandContext {
     modelName: providerName ? modelName(s.models, currentModel(s)) : null,
     previousModel: onScreen ? previousModel(s) : null,
     starred: s.settings?.starredModels ?? NO_STARS,
+    models: s.models,
     folder: onScreen ? currentFolder(s) : null,
     project: onScreen ? projectOf(currentFolder(s), s.projects) : null,
     projects: s.projects.length,

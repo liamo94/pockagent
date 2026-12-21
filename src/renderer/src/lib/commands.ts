@@ -2,7 +2,7 @@ import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import { messageText } from '@shared/message-parts'
 import { chatLink } from '@shared/deep-link'
-import { commandContext } from '@shared/command-context'
+import { commandContext, currentModel } from '@shared/command-context'
 import {
   CHAT_NUMBERS,
   commandApplies,
@@ -27,8 +27,9 @@ import { api, reportErrors } from './api'
 import { attachClipboard, attachScreenshot, chooseFiles } from './attach'
 import { attachFromApp, takeFromApp } from './came-from'
 import { chooseFolder } from './folders'
-import { formatShortcut, modelName } from './format'
+import { formatShortcut, modelName, sameModel } from './format'
 import { restoreSecrets } from './secrets'
+import { setStarred, toggleStar } from './starred'
 import { composerModelMenu, readAloud, useStore } from './store'
 import { VOICE_EVENT } from './voice'
 import { newLinkedChat } from './link-chat'
@@ -188,6 +189,22 @@ function switchModel(model: ModelInfo | null): void {
   )
 }
 
+/**
+ * ⌥⌘n: the chat to the `n`th starred model. One whose key or app isn't connected says so and offers
+ * to unstar it, the one place you can once its rows are gone from the pickers.
+ */
+function switchToStarred(ctx: CommandContext, n: number): void {
+  const ref = ctx.starred[n - 1]
+  const model = starredModel(ctx, n)
+  if (!ref) return
+  if (!model)
+    return void toast(`${modelName(ctx.models, ref)} isn’t connected now.`, {
+      action: { label: 'Unstar', onClick: () => toggleStar(ref) },
+    })
+  if (sameModel(model, currentModel(useStore.getState()))) return void toast(`Already on ${model.name}.`)
+  switchModel(model)
+}
+
 /** How the UI runs each 'window' command. Typecheck fails if one is missing. */
 const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'open-palette': () => useStore.getState().togglePalette(),
@@ -208,7 +225,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'message-actions': () => useStore.getState().openPalette('message'),
   'previous-model': ({ previousModel }) => switchModel(previousModel),
   ...(Object.fromEntries(
-    CHAT_NUMBERS.map((n) => [`starred-model-${n}`, (ctx: CommandContext) => switchModel(starredModel(ctx, n))]),
+    CHAT_NUMBERS.map((n) => [`starred-model-${n}`, (ctx: CommandContext) => switchToStarred(ctx, n)]),
   ) as Record<StarredModelId, (ctx: CommandContext) => void>),
   'choose-thinking': () => useStore.getState().openPalette('thinking'),
   'choose-persona': () => useStore.getState().openPalette('persona'),
@@ -327,6 +344,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
       }),
       { loading: 'Connecting Claude Code…', success: 'Claude Code connected.', error: (error: Error) => error.message },
     ),
+  'clear-starred-models': () => setStarred([], 'Starred models cleared.'),
   'refresh-models': () =>
     void toast.promise(api.providers.refreshModels(), {
       loading: 'Refreshing models…',

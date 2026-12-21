@@ -5,6 +5,17 @@ import { api, reportErrors } from './api'
 import { formatShortcut, modelName } from './format'
 import { useStore } from './store'
 
+/**
+ * Saves the starred list, in the store first: two stars clicked before main answers both count,
+ * each built on the last. Main's settings-changed then brings the same list back.
+ */
+export function setStarred(starredModels: ModelRef[], said: string): void {
+  const { settings } = useStore.getState()
+  if (!settings) return
+  useStore.setState({ settings: { ...settings, starredModels } })
+  reportErrors(api.settings.update({ starredModels }).then(() => void toast(said)))
+}
+
 /** Stars `model` (Liam: "Starred models"), giving it the next of ⌥⌘1 to ⌥⌘9, or unstars it. */
 export function toggleStar(model: ModelRef): void {
   const { settings, models } = useStore.getState()
@@ -14,18 +25,9 @@ export function toggleStar(model: ModelRef): void {
   if (!starred) return void toast(`You can star ${MAX_STARRED} models. Unstar one first.`)
   const n = starNumber(starred, model)
   const keys = n && settings.windowShortcuts[`starred-model-${n}`]
-  reportErrors(
-    api.settings
-      .update({ starredModels: starred })
-      .then(() =>
-        toast(
-          !n
-            ? `Unstarred ${name}.`
-            : keys
-              ? `Starred: ${formatShortcut(keys)} switches to ${name}.`
-              : `Starred ${name}.`,
-        ),
-      ),
+  setStarred(
+    starred,
+    !n ? `Unstarred ${name}.` : keys ? `Starred: ${formatShortcut(keys)} switches to ${name}.` : `Starred ${name}.`,
   )
 }
 
