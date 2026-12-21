@@ -1454,3 +1454,5 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   the code. Message boxes take focus each time, and opening pockagent while it asks brings it
   forward. The recovery card sits above the greeting, not over it in a small window. SECURITY.md
   says run-as-node is known.
+- **Release 0.9.0 named**: `pnpm changelog release 0.9.0` moved the Unreleased notes under
+  `## 0.9.0 (21 December 2026)`; package.json already said 0.9.0. Liam tags v0.9.0 next. #428

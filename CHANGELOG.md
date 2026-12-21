@@ -4,6 +4,8 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+## 0.9.0 (21 December 2026)
+
 The first public beta. pockagent is a chat app that lives in your Mac's menu bar: press a key
 from any app, ask a model, and paste the answer back where you were. It has no account or server
 of its own. It talks straight from your Mac to the providers you connect, and your chats stay on
@@ -30,9 +32,9 @@ It needs macOS 15 or later on Apple silicon. Apple Intelligence needs macOS 26.
   chats aren't saved at all. Export everything, or delete it, whenever you like.
 - **Your chats stay reachable.** If the file your chats are in is damaged, pockagent still opens and
   says so, so you can restore a backup. If it can't open them at all, you can try again or start
-  fresh with them set aside in pockagent's data folder, not deleted. If another app has
-  the file locked, it says that, rather than asking for your recovery code. Once you have a few
-  chats, a new chat asks you to save that recovery code, until you do.
+  fresh with them set aside in pockagent's data folder, not deleted. If another app has the file
+  locked, it says that, rather than asking for your recovery code. Once you have a few chats, a
+  new chat asks you to save that recovery code, until you do.
 - **Keeps itself up to date.** New versions download in the background and install when you quit,
   or when you choose Restart to Update in the menu bar menu.
 - **Tell us what broke.** Report a Problem, in the menu bar menu, opens a GitHub issue filled in
