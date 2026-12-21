@@ -13,6 +13,8 @@
 // - "release tags": only you can make, move or delete a v* tag, which starts a signed release.
 // - Actions waits for your approval before running a pull request from anyone outside the repo.
 // - Secret scanning, with push protection: GitHub refuses a push that contains a key it recognises.
+// - Private vulnerability reporting (13.7): SECURITY.md sends reports to the Security tab's
+//   "Report a vulnerability", which only the maintainers see.
 import { execFileSync } from 'node:child_process'
 import console from 'node:console'
 import process from 'node:process'
@@ -113,6 +115,8 @@ api('PATCH', `repos/${repo}`, {
   },
 })
 
+api('PUT', `repos/${repo}/private-vulnerability-reporting`)
+
 if (dryRun) process.exit(0)
 
 const rulesets = api('GET', `repos/${repo}/rulesets`)
@@ -123,3 +127,5 @@ for (const r of rulesets) console.log(`  ruleset "${r.name}": ${r.enforcement}`)
 console.log(`  outside pull requests' Actions wait for: ${approval.approval_policy}`)
 console.log(`  secret scanning: ${security.secret_scanning?.status}`)
 console.log(`  push protection: ${security.secret_scanning_push_protection?.status}`)
+const reporting = api('GET', `repos/${repo}/private-vulnerability-reporting`)
+console.log(`  private vulnerability reporting: ${reporting.enabled ? 'enabled' : 'disabled'}`)

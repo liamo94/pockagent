@@ -1378,3 +1378,7 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   licence an MIT app can't carry; `pnpm check:package` checks the app lists all it carries.
   Everything was MIT, ISC, BSD, Apache or similar, bar elkjs (EPL-2.0 or GPL-3.0, through
   mermaid; fine unmodified) and the Claude Agent SDK (Anthropic's own terms). #410
+- **13.7 Community files** (Liam: outside pull requests welcome, GitHub-only contact, no code of
+  conduct): CONTRIBUTING.md, SECURITY.md (private vulnerability reporting, turned on by `pnpm
+  repo:protect`), PRIVACY.md (what leaves your Mac and where it goes), bug and idea issue forms
+  and a pull request template. The README's Building it now points to CONTRIBUTING.md. #411

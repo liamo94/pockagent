@@ -534,12 +534,6 @@ a review after each group and at the end. Liam's answers:
 
 **B. Open source**
 
-- **13.7 Community files.** `CONTRIBUTING.md` (setup, the checks to run, the rules in CLAUDE.md:
-  core/main/UI, which docs to update; the README's Building it (13.6) points to it, and keeps
-  only the commands), issue and pull request templates, a code of conduct,
-  `SECURITY.md` (how to report a vulnerability), and a privacy note saying what leaves your Mac
-  and where it goes. Turn on GitHub's private vulnerability reporting, so SECURITY.md can point at
-  it instead of an email address.
 - **Review 2.**
 
 **C. Out in the world**
