@@ -14,6 +14,7 @@ import { timeAgo } from '@shared/format'
 import { sidebarOrder } from '@shared/recent-chats'
 import type { CommandId } from '@shared/commands'
 import type { Chat } from '@shared/types'
+import type { UpdateStatus } from '@shared/updates'
 
 interface Actions {
   /** Left click. */
@@ -27,6 +28,8 @@ interface Actions {
   /** A command's keys, shown beside it in the menu: its global shortcut, else the window's. */
   shortcut: (id: CommandId) => string
   showAbout: () => void
+  /** Restart to update (13.4): installs the downloaded version, once nothing is running. */
+  restartToUpdate: () => void
   /** Local-only mode (7.6), which the menu shows and switches. */
   localOnly: () => boolean
   setLocalOnly: (on: boolean) => void
@@ -60,6 +63,7 @@ export class TrayIcon {
   private tray: Tray
   private statuses: Record<string, ChatStatus> = {}
   private animation: NodeJS.Timeout | undefined
+  private update: UpdateStatus = { kind: 'idle', checkedAt: null }
 
   constructor(private actions: Actions) {
     this.tray = new Tray(icon('idleTemplate'))
@@ -79,6 +83,11 @@ export class TrayIcon {
   setStatuses(statuses: Record<string, ChatStatus>): void {
     this.statuses = Object.fromEntries(Object.entries(statuses).filter(([, status]) => status.type !== 'done'))
     this.render()
+  }
+
+  /** Auto-update's status (13.4): a downloaded version puts Restart to Update at the top of the menu. */
+  setUpdate(status: UpdateStatus): void {
+    this.update = status
   }
 
   /** How many background tasks are running (9.14): shown beside the icon, and none says nothing. */
@@ -118,7 +127,23 @@ export class TrayIcon {
 
   private async showMenu(): Promise<void> {
     const chats = await this.actions.recentChats()
+    const update = this.update
     const items: MenuItemConstructorOptions[] = [
+      // A downloaded version (13.4). Quitting installs it too; this is the way to have it now. While
+      // a reply, task or recording runs it waits, and Settings → About can call that off.
+      ...(update.kind === 'ready'
+        ? ([
+            {
+              label: 'Restart to Update',
+              sublabel: update.waitingFor
+                ? `Waits for ${update.waitingFor} to finish`
+                : `Version ${update.version} is ready`,
+              enabled: !update.waitingFor,
+              click: () => this.actions.restartToUpdate(),
+            },
+            { type: 'separator' },
+          ] satisfies MenuItemConstructorOptions[])
+        : []),
       {
         label: 'Open pockagent',
         accelerator: this.actions.shortcut('toggle-window'),

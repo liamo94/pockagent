@@ -52,17 +52,32 @@ Delete the .p12 afterwards. The certificate stays in your Keychain.
    ```
 
    The Release workflow checks the tag matches package.json, builds, signs and notarizes the app
-   (`pnpm release`), and makes a **draft** release with the dmg, the zip and the notes. It takes
-   about 20 minutes, most of it Apple's notary service.
+   (`pnpm release`), and makes a **draft** release with the dmg, the zip, `latest-mac.yml` (what
+   auto-update reads: the version and the zip's checksum; `beta-mac.yml` for a beta) and the
+   notes. It takes about 20 minutes, most of it Apple's notary service.
 
 4. **Try it and publish.** Open the draft under Releases, download the dmg, open it, and run the
    app. If it's right, Publish. Nobody sees a draft, and auto-update (13.4) only offers
-   published releases.
+   published releases: once you publish, everyone on an older version gets it within a day.
 
 ## Betas
 
 A version like `0.9.1-beta.1` is released the same way. Its GitHub release is marked a
 prerelease, which only people who turn on Get betas (13.4) are offered.
+
+## Trying auto-update without GitHub
+
+`POCKAGENT_UPDATE_URL` points a packaged app at a folder served over HTTP instead of the GitHub
+releases: a `latest-mac.yml` and the zip it names. Build the app with a zip (`electron-builder
+--mac zip --arm64 --publish never`; a `--dir` build has no `app-update.yml`, which
+electron-updater needs even then), make a newer zip (a copy of the app with a higher
+`CFBundleShortVersionString`, zipped with `ditto -c -k --keepParent`), write its `latest-mac.yml`
+(version, `url`, `sha512` as base64, `size`), serve the folder with `python3 -m http.server`, and
+start the app with `POCKAGENT_DATA_DIR` set to a scratch folder too. Its log goes to the
+terminal. An unsigned app gets as far as "ready"; installing needs both builds signed with the
+same Developer ID (`pnpm release --no-notarize`). After installing, Squirrel opens the app again
+without your environment, so it would open your real data: keep another copy of pockagent (the dev
+app) running, whose single-instance lock makes that one quit at once.
 
 ## When the build fails
 

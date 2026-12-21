@@ -69,7 +69,7 @@ export const SETTINGS_PAGES = [
   {
     id: 'about',
     title: 'About',
-    about: 'Which version of pockagent this is, and what’s new in it.',
+    about: 'Which version of pockagent this is, its updates, and what’s new in it.',
     sections: ['About'],
   },
 ] as const

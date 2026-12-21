@@ -58,7 +58,7 @@ own API key or a plan you already pay for, open it with a hotkey, ask something,
 back where you were.
 
 - **Who it's for:** Liam first, then a public release (Phase 13). Release builds are signed and
-  notarized (13.1); auto-update comes with 13.4.
+  notarized (13.1), and update themselves from GitHub's releases (13.4).
 - **Free and open source** (Liam). No paid tier: you pay your provider, or use a plan you already
   have. The code is MIT; the name and icon aren't (13.5a, Release builds).
 - **Platforms:** macOS 15 Sequoia or later, on Apple silicon (13.1). Windows and Linux come after
@@ -5506,8 +5506,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **0.9.0's notes say what pockagent is** and list the main things it does, since it's the
     first anyone sees; later versions list only what changed.
   - **Settings → About** shows the version (from package.json, put in the window's code at
-    build time) and opens What's new. A dev build adds "(development)". Licences (13.5b) and
-    Check for updates (13.4) go there too.
+    build time) and opens What's new. A dev build adds "(development)". Updates (13.4) are
+    there too, and Licences (13.5b) will be.
 - **CI** (13.3, GitHub Actions; the steps for a release are in [RELEASING.md](RELEASING.md)).
   - **Pull requests run on Linux only while the repo is private** (Liam): Actions bills a private
     repo's minutes, macOS's at 10× and Windows' at 2×, and all three on every pull request would
@@ -5530,6 +5530,42 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     the zlib dmg from before `scripts/compress-dmg.mjs`.
   - **Actions are pinned to commits**, not tags, so a moved tag can't change what runs with the
     signing secrets.
+- **Auto-update** (13.4, Liam's choices; `core/updates/updates.ts`, `main/updates.ts`).
+  electron-updater reads the GitHub releases: `publish` in electron-builder.yml puts
+  `app-update.yml` (where to look) in the app, and each release carries `latest-mac.yml`
+  (`beta-mac.yml` for a beta) beside the zip, which Squirrel.Mac installs.
+  - **It checks at launch and once a day**: 10 s after every start, then on the first hourly tick
+    a day after the last check that worked. A check works when it finds nothing newer or the newer
+    version has downloaded, so a failed check or download (offline, say) is tried again within
+    the hour. The time is kept in state.json, so the daily rhythm carries across relaunches and
+    About can say when it last checked. Check for updates
+    automatically (Settings → About, on) turns that off; Check now still works. Local Only turns
+    it all off, and a development build never updates (Squirrel only replaces a signed app).
+  - **It downloads quietly and says so in two places only**: Restart to Update at the top of the
+    menu bar menu, and Settings → About. Nothing pops up. Quitting installs it too, so the
+    restart is only a way to have it now.
+  - **Ready means Squirrel has it.** electron-updater's download ends once it has handed the zip
+    to Squirrel.Mac, before Squirrel has unpacked it and checked its signature, so the status
+    waits for Squirrel's own `update-downloaded` (or its error, which shows as failed). Otherwise
+    a zip Squirrel refused would still say ready, and Restart would do nothing.
+  - **A restart never stops a reply, a background task or a recording.** Asked for while one
+    runs, it waits, saying what for ("0.9.1 installs once the reply finishes"), and goes when the
+    last one ends. Don't restart calls it off. The window says when a microphone button records
+    or writes out what was said (`updates.recording`), since main can't see that; a window that
+    reloads or crashes drops its recordings, as it can't say they stopped.
+  - **Get betas** (off) lets electron-updater take prereleases. Turning it on looks at once;
+    turning it off on a beta waits for the next release rather than going back a version.
+  - **"Updated to 0.9.1"**, with What's new, the first time a newer version starts (the last one
+    is in state.json), held until the window shows when it starts at login. What's new shows
+    CHANGELOG.md's notes for every version since the last one you ran, each under its own
+    heading, so a skipped version or a beta before its release misses nothing. The app carries
+    CHANGELOG.md, whose sections tagging names.
+  - **Installing closes every window first**, and the chat window only hides unless it's quitting,
+    so it's told it is on Electron's `before-quit-for-update`.
+  - **Tried end to end** with `POCKAGENT_UPDATE_URL` (a folder with latest-mac.yml and a zip,
+    over HTTP; see RELEASING.md): two builds signed with the Developer ID, 0.9.0 installed in a
+    scratch folder, found and downloaded 0.9.1, Restart to Update quit it, Squirrel put 0.9.1 in
+    its place within two seconds and opened it, and 0.9.1 said "Updated to 0.9.1".
 - **The licence covers the code, not the name or the icon** (13.5a, Liam: "licence is only for the
   code"). `LICENSE` is MIT, copyright Liam O'Donnell, word for word, so GitHub shows it as MIT.
   `TRADEMARKS.md` says the name pockagent, and the icon and mascot (the face in a backwards cap,
@@ -5583,6 +5619,5 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
 ## Not yet
 
 - Windows and Linux (Phase 14, after 1.0).
-- Auto-update (13.4).
 - Accounts and sync across Macs (ROADMAP, Later).
 - Alternate reply branches: Regenerate replaces a reply rather than keeping both.

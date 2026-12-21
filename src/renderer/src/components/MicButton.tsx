@@ -32,6 +32,16 @@ export function MicButton({
   const [seconds, setSeconds] = useState(0)
   const recording = useRef<Recording | null>(null)
   const live = useRef<{ id: string; capture: LiveCapture; stopHeard: () => void } | null>(null)
+  const [holdId] = useState(() => crypto.randomUUID())
+
+  // A restart to update (13.4) waits while this starts (macOS may be asking about the microphone),
+  // records or writes out what was said. On the one boolean, so it never lets go in between.
+  const busy = state !== 'idle'
+  useEffect(() => {
+    if (!busy) return
+    api.updates.recording(holdId, true)
+    return () => api.updates.recording(holdId, false)
+  }, [busy, holdId])
 
   /** Stops listening live, keeping what was heard, or throwing it away. */
   const endLive = useCallback(

@@ -8,6 +8,7 @@ import type { Spending } from './spending'
 import type { WindowCommandId } from './commands'
 import type { PartUpdate } from './message-parts'
 import type { Settings } from './settings'
+import type { UpdateStatus } from './updates'
 
 /** e.g. 'anthropic', 'openai', 'claude-code'. Providers are defined in core/ai/models/providers. */
 export type ProviderId = string
@@ -1412,6 +1413,10 @@ export type AppEvent =
   | { type: 'sign-in-page'; url: string }
   /** A screenshot from the "Ask about a screenshot" shortcut (⌃⌥S), to ask about in the answer view. */
   | { type: 'screenshot'; image: AttachmentInput }
+  /** Auto-update moved on (13.4): checking, downloading, ready to restart. */
+  | { type: 'update-status'; status: UpdateStatus }
+  /** This launch is the first on a newer version (13.4), up `from` the last one, for "Updated to …". */
+  | { type: 'updated'; version: string; from: string }
 
 /** One entry in the composer's `@` menu (8.2): a file or folder to mention. */
 export interface MentionItem {

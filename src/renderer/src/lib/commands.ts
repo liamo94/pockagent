@@ -456,7 +456,26 @@ export const listenForCommands = (): (() => void) =>
       toast.warning(spendingToast(event.spending), {
         action: { label: 'Open usage', onClick: () => runCommand('open-usage') },
       })
+    else if (event.type === 'updated') announceUpdate(event.version, event.from)
   })
+
+/**
+ * "Updated to 0.9.1" with What's new (13.4), the first launch on a new version. A launch at login
+ * keeps the window hidden, so then it waits for the window to show.
+ */
+function announceUpdate(version: string, from: string): void {
+  const show = (): void =>
+    void toast(`Updated to ${version}`, {
+      duration: 10_000,
+      action: { label: 'What’s new', onClick: () => useStore.getState().showWhatsNew({ version, from }) },
+    })
+  if (document.visibilityState === 'visible') return show()
+  const stop = api.onEvent((event) => {
+    if (event.type !== 'window-shown') return
+    stop()
+    show()
+  })
+}
 
 /** The small toaster in the top-right corner that says the text size (App.tsx). */
 export const TEXT_SIZE_TOASTER = 'text-size'

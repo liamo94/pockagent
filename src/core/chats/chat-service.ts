@@ -847,6 +847,11 @@ export class ChatService {
     return this.runner.runningTasks()
   }
 
+  /** How many replies are running, background tasks (`runningTasks`) left out. */
+  runningReplies(): number {
+    return this.runner.running().length - this.runner.runningTasks()
+  }
+
   /** Stops every reply, for quitting. */
   stopAll(): Promise<void> {
     return this.runner.stopAll()
