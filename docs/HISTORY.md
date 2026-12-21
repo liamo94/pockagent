@@ -1343,7 +1343,7 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   stored that the first was stopped. That stored "stopped" won, so the window closed and the app
   ran on. Quitting again on a later turn (`setImmediate`) fixes it. Tried with `kill` (TERM, INT,
   HUP): exits in under a second, code 0. #404
-- **hdiutil tries again.** The LZMA dmg test failed once on a CI Mac (#404's second run) with
+- **A flaky dmg test**: the LZMA dmg test failed once on a CI Mac (#404's second run), with
   `hdiutil convert` giving no reason, since `-quiet` hid it. compress-dmg.mjs, which `pnpm release`
-  runs too, now tries each hdiutil step again after 2, 4 and 6 s and says hdiutil's own error;
-  the test's own hdiutil calls try again too.
+  runs too, now tries each hdiutil step again after 2, 4 and 6 s and shows hdiutil's own error; the
+  test's own hdiutil calls try again too. #405

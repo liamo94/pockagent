@@ -815,6 +815,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 Follow-ups from code reviews. They're small, and would get lost otherwise.
 
+- **hdiutil to `diskutil image`** (Ongoing: code health, #405). macOS 27 calls hdiutil's convert
+  and attach deprecated; the dmg scripts move over before it goes.
 - **The question card's arrow keys** (from the review of working in a folder). Its options are a radio group without ↑ and ↓.
 - **OpenAI's inline citations** (Ongoing, same check). OpenAI wants web sources as links in the
   text, not only at the end.
