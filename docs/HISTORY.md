@@ -1337,3 +1337,9 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   latest-mac.yml. Tried end to end with two signed builds against a local feed
   (`POCKAGENT_UPDATE_URL`): found, downloaded, installed by Squirrel, reopened. A review then had
   ready wait for Squirrel itself and a failed download retry within the hour. #403
+- **13.12 Quit on SIGTERM.** Not the signal: a quit macOS starts reaches `before-quit` from native
+  code, which runs promise callbacks as the event returns. With nothing to stop, the cleanup's
+  promise settled there, and its `app.quit()` finished inside the first quit before Electron
+  stored that the first was stopped. That stored "stopped" won, so the window closed and the app
+  ran on. Quitting again on a later turn (`setImmediate`) fixes it. Tried with `kill` (TERM, INT,
+  HUP): exits in under a second, code 0.

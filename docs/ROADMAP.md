@@ -515,11 +515,6 @@ a review after each group and at the end. Liam's answers:
 
 **A. Builds that run on any Mac**
 
-- **13.12 Quit on SIGTERM** (from 13.1). `kill` (SIGTERM) leaves pockagent running: `before-quit`
-  holds the quit while MCP servers, replies and LM Studio's model stop, then calls `app.quit()`
-  again, and `before-quit` runs but `will-quit` never does. `app.quit()` from code (the Quit menu,
-  Restart to update) exits normally, so it's only the signal. Find why Electron drops the second
-  quit after a signal, quit on SIGTERM, and test it with `kill`.
 - **Review 1.**
 
 **B. Open source**

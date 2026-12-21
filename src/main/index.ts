@@ -906,7 +906,12 @@ async function start(): Promise<void> {
     // at work in a folder (9.12), so neither carries on alone.
     void Promise.all([providers.release(), mcp.stopAll(), chats.stopAll()]).finally(() => {
       released = true
-      app.quit()
+      // On a later turn, not now (13.12). A quit macOS starts (`kill`, ⌘Q, logging out) emits this
+      // event from native code, which runs promise callbacks as the event returns, before Electron
+      // has stored that the first quit was stopped. With nothing to wait for, a quit here would
+      // finish inside that one, and the stored "stopped" would cancel it: the window closes but
+      // the app keeps running.
+      setImmediate(() => app.quit())
     })
   })
   app.on('will-quit', () => {
