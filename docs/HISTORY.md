@@ -1392,3 +1392,6 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   about HISTORY.md. For 13.9: pockagent keeps no log file to fill an issue from, and the bug form
   can be filled in from its link. Waiting on Liam: the question for Anthropic, and xAI's new
   name. #412
+- **pockagent.com in place of liamo.co** (Liam): the link at the foot of Settings → General now
+  goes to pockagent.com, pockagent's website. 13.10 (the website) is Liam's, on Cloudflare, and
+  13.9 sends bugs and feedback to GitHub issues, with no email (Liam, 21 December 2026). #PR
