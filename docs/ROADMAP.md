@@ -455,6 +455,10 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
   when one of your ask rules or its safety checks says so. Codex gets `approvalPolicy: never`, so
   its own rules that would ask (`prompt` in its exec policy) can't: check what it does with them
   and, if it runs them, say so in the mode's line.
+- **Modes that can't change mid-reply** (from Full access while it works, 21 Dec). Ask, Edits and
+  Full access now count from the next call, but Plan and Codex's sandbox are set when the reply
+  starts, and Codex started in Full access never asks, so Ask counts from its next message there.
+  Say so in the mode menu while it works, or restart Codex's turn on its next call.
 - **Why a needs-harness note was missed** (from the note beside the folder line). The miss that
   moved the marker beside "name it for @" didn't come back in 36 live runs on Claude Code (Sonnet,
   no tools, with and without liamo.co's project and AGENTS.md; old and new prompt alike). Try it

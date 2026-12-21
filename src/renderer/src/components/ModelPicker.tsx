@@ -544,7 +544,6 @@ export function ModeChip() {
         className={cn(
           'flex h-control-xs shrink-0 items-center gap-1 rounded-md px-1.5 text-xs hover:bg-muted active:bg-pressed hover:text-foreground',
           mode ? 'text-foreground' : 'text-muted-foreground',
-          mode === 'full' && 'text-brand',
         )}
       >
         <Icon className="size-3.5" />

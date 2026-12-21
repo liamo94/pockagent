@@ -1615,6 +1615,137 @@ describe('ChatService', () => {
       expect(await edited()).toMatchObject({ state: 'done', output: 'Edited.', allowedBy: 'asked' })
     })
 
+    it('follows a mode you pick while it works, and lets a call waiting on its card go (Liam, 21 Dec)', async () => {
+      const result = (id: string, content: string) =>
+        ({
+          type: 'user',
+          parent_tool_use_id: null,
+          message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content }] },
+        }) as unknown as SDKMessage
+      const command = (id: string) =>
+        ({
+          type: 'assistant',
+          parent_tool_use_id: null,
+          message: { content: [{ type: 'tool_use', id, name: 'Bash', input: { command: 'pnpm test' } }] },
+        }) as unknown as SDKMessage
+      const modes: (string | undefined)[] = []
+      const run: RunClaude = (input) => ({
+        messages: (async function* () {
+          yield { type: 'system', subtype: 'init', session_id: 'session-1' } as unknown as SDKMessage
+          const work = input.work!
+          // As Claude Code's cli does: the mode as it is at the call, and again while it waits.
+          const lets = async () => ((await work.now!()).mode === 'full' ? ('full' as const) : undefined)
+          for (const id of ['t1', 't2']) {
+            yield command(id)
+            const allowed = await lets()
+            modes.push(allowed)
+            const answer = await work.approve(
+              { toolCallId: id, toolName: 'Bash', input: { command: 'pnpm test' }, ...(allowed && { allowed }), lets },
+              new AbortController().signal,
+            )
+            yield result(id, answer.allow ? 'Passed.' : 'No.')
+          }
+          yield {
+            type: 'assistant',
+            parent_tool_use_id: null,
+            message: { content: [{ type: 'text', text: 'Done.' }] },
+          } as unknown as SDKMessage
+          yield {
+            type: 'result',
+            subtype: 'success',
+            is_error: false,
+            usage: { input_tokens: 10, output_tokens: 3 },
+            total_cost_usd: 0,
+            stop_reason: 'end_turn',
+          } as unknown as SDKMessage
+        })(),
+        effort: Promise.resolve(undefined),
+        denied: new Set(),
+      })
+      const approvals = new Approvals({ allowed: () => false, allowInChat: () => {} })
+      const { store, service } = setup(new ClaudeCodeModel('sonnet', run) as unknown as MockLanguageModelV4, {
+        approve: approvals.approve,
+      })
+      const chat = await store.createChat(
+        { providerId: 'claude-code', modelId: 'sonnet' },
+        { folder: '/dev/app', worksInFolder: true, harnessMode: 'ask' },
+      )
+      await service.send(chat.id, 'Run the tests', [])
+      const call = async (id: string) =>
+        (await service.listMessages(chat.id)).at(-1)!.parts.find((p) => p.type === 'tool' && p.toolCallId === id)
+      await vi.waitFor(async () => expect(await call('t1')).toMatchObject({ state: 'awaiting-approval' }))
+      // Full access, picked while its card waits: the call goes without your answer, and so does the next.
+      await store.updateChat(chat.id, { harnessMode: 'full' })
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(approvals.waitingIn(chat.id)).toBe(false)
+      expect(modes).toEqual([undefined, 'full'])
+      expect(await call('t1')).toMatchObject({ state: 'done', output: 'Passed.', allowedBy: 'full' })
+      expect(await call('t2')).toMatchObject({ state: 'done', output: 'Passed.', allowedBy: 'full' })
+    })
+
+    it('lets a waiting edit go when Settings’ Edits changes, and shows no card for a call stopped on its way', async () => {
+      const edit = { file_path: '/dev/app/src/a.ts', old_string: 'a', new_string: 'b' }
+      const answers: boolean[] = []
+      const run: RunClaude = (input) => ({
+        messages: (async function* () {
+          yield { type: 'system', subtype: 'init', session_id: 'session-1' } as unknown as SDKMessage
+          const work = input.work!
+          // Stopped before it reached the card: no card, and a no.
+          const stopped = new AbortController()
+          stopped.abort()
+          answers.push((await work.approve({ toolCallId: 't0', toolName: 'Bash', input: {} }, stopped.signal)).allow)
+          yield {
+            type: 'assistant',
+            parent_tool_use_id: null,
+            message: { content: [{ type: 'tool_use', id: 't1', name: 'Edit', input: edit }] },
+          } as unknown as SDKMessage
+          const lets = async () => ((await work.now!()).edits === 'allow' ? ('edits' as const) : undefined)
+          const answer = await work.approve(
+            { toolCallId: 't1', toolName: 'Edit', input: edit, lets },
+            new AbortController().signal,
+          )
+          answers.push(answer.allow)
+          yield {
+            type: 'user',
+            parent_tool_use_id: null,
+            message: {
+              role: 'user',
+              content: [{ type: 'tool_result', tool_use_id: 't1', content: answer.allow ? 'Edited.' : 'No.' }],
+            },
+          } as unknown as SDKMessage
+          yield {
+            type: 'result',
+            subtype: 'success',
+            is_error: false,
+            usage: { input_tokens: 10, output_tokens: 3 },
+            total_cost_usd: 0,
+            stop_reason: 'end_turn',
+          } as unknown as SDKMessage
+        })(),
+        effort: Promise.resolve(undefined),
+        denied: new Set(),
+      })
+      const approvals = new Approvals({ allowed: () => false, allowInChat: () => {} })
+      const { store, service, settings } = setup(new ClaudeCodeModel('sonnet', run) as unknown as MockLanguageModelV4, {
+        approve: approvals.approve,
+      })
+      settings.update({ harnessEdits: 'ask' })
+      const chat = await store.createChat(
+        { providerId: 'claude-code', modelId: 'sonnet' },
+        { folder: '/dev/app', worksInFolder: true },
+      )
+      await service.send(chat.id, 'Fix a.ts', [])
+      const call = async (id: string) =>
+        (await service.listMessages(chat.id)).at(-1)!.parts.find((p) => p.type === 'tool' && p.toolCallId === id)
+      await vi.waitFor(async () => expect(await call('t1')).toMatchObject({ state: 'awaiting-approval' }))
+      settings.update({ harnessEdits: 'allow' })
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(answers).toEqual([false, true])
+      expect(approvals.waitingIn(chat.id)).toBe(false)
+      expect(await call('t0')).not.toMatchObject({ state: 'awaiting-approval' })
+      expect(await call('t1')).toMatchObject({ state: 'done', output: 'Edited.', allowedBy: 'edits' })
+    })
+
     it('keeps its session when you stop a reply, to carry on next time (Review 3)', async () => {
       const runs: Parameters<RunClaude>[0][] = []
       const run: RunClaude = (input) => {

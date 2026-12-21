@@ -2665,7 +2665,16 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
       `defaultToNo`. Those get the usual card. The tool log says "Full access". Claude Code still starts in `default` and pockagent
       allows each call in `canUseTool` (its deny rules still hold); Codex gets `approvalPolicy:
 never` and `danger-full-access`, its own full access, so its commands reach the network and
-      outside the folder. The chip turns red. Undo's snapshots are taken as before.
+      outside the folder. Undo's snapshots are taken as before.
+    - **Full access isn't red** (21 Dec; Liam: "I don't like how full access is red", as T3 Code
+      and others ship it by default). It looks like any other picked mode, with its lightning icon.
+    - **A mode picked while it works counts from its next call** (21 Dec; Liam switched to Full
+      access mid-reply and was still asked). The harness asks pockagent about each call, so the
+      runner reads the chat's mode then (`HarnessWork.now`), and a call waiting on its card goes
+      when the new mode lets it (`HarnessCall.lets`, asked again when the chat's mode or Settings'
+      Edits changes). Agreeing to a plan leaves a mode you picked while it planned. Not
+      Plan (Claude Code started its session in `plan` or not) or Codex's sandbox and approval
+      policy, which are set when the reply starts.
   - **A worktree for each chat** (same review). The mode menu has "Its own worktree" for a chat linked to
     a folder in a git repo (`chats.worktree`: `new` until made, then where it is). The chat's next
     working reply runs `git worktree add -b pockagent/<first 8 of the chat's ID>` from the repo's

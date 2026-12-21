@@ -4,6 +4,9 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- Picking a mode while Claude Code or Codex is working now counts straight away. Switch to Full
+  access while it's waiting on you, and the call it was asking about goes ahead.
+- Full access is no longer red.
 - When two of your providers have a model of the same name, the chat list says which one a chat
   uses: "Opus 5.5 · Claude Code" rather than just "Opus 5.5".
 
