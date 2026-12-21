@@ -16,9 +16,28 @@ if (!dmg?.endsWith('.dmg')) {
   process.exit(1)
 }
 
+/**
+ * Runs hdiutil, trying again (after 2, 4 and 6 s) when it fails: on GitHub's Macs it sometimes
+ * fails at once on a dmg it handles fine a moment later. Its own error says why, so it's kept.
+ */
+function hdiutil(args, before = () => {}) {
+  for (let attempt = 1; ; attempt++) {
+    before()
+    try {
+      execFileSync('hdiutil', args, { stdio: ['ignore', 'ignore', 'pipe'] })
+      return
+    } catch (error) {
+      const why = error.stderr?.toString().trim() || error.message
+      if (attempt === 4) throw new Error(`hdiutil ${args[0]} failed: ${why}`, { cause: error })
+      console.error(`hdiutil ${args[0]} failed, trying again: ${why}`)
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, attempt * 2000)
+    }
+  }
+}
+
 const lzma = dmg.replace(/\.dmg$/, '.lzma.dmg')
-rmSync(lzma, { force: true })
-execFileSync('hdiutil', ['convert', dmg, '-format', 'ULMO', '-o', lzma, '-quiet'], { stdio: 'inherit' })
-execFileSync('hdiutil', ['verify', '-quiet', lzma], { stdio: 'inherit' })
+// A failed convert can leave part of the dmg behind, which the next try would refuse to replace.
+hdiutil(['convert', dmg, '-format', 'ULMO', '-o', lzma], () => rmSync(lzma, { force: true }))
+hdiutil(['verify', lzma])
 renameSync(lzma, dmg)
 if (identity) execFileSync('codesign', ['--sign', identity, dmg], { stdio: 'inherit' })
