@@ -181,29 +181,51 @@ export function useRecoveryCodeSaved(): boolean | null {
 }
 
 /**
- * The card at the top of a new chat asking you to save the recovery code (pre-release review):
+ * The card at the top of a new chat (App.tsx's EmptyChat) asking you to save the recovery code (pre-release review):
  * without it, a reset Keychain (a forgotten Mac password does that) or a new Mac loses every chat,
  * and backups open with the same key. Settings → Privacy's amber card is easy never to see, so
  * this asks once you have a few chats. Show code… counts as saved; Later asks again in a week.
  */
-export function RecoveryNudge() {
+let lastNudge = false
+
+/**
+ * Whether to show the card, and Later, which puts it off a week. Each new chat starts with the last
+ * answer, so the greeting doesn't move as the card comes back.
+ */
+export function useRecoveryNudge(): { asking: boolean; later: () => void } {
   const open = useStore((s) => s.recoveryCodeOpen)
-  const show = useStore((s) => s.setRecoveryCodeOpen)
   const chats = useStore((s) => s.chats.length)
-  const [asking, setAsking] = useState(false)
+  const [asking, setAsking] = useState(lastNudge)
   useEffect(() => {
     if (open) return
     let current = true
-    void api.privacy.recoveryNudge().then((ask) => current && setAsking(ask))
+    void api.privacy.recoveryNudge().then(
+      (ask) => {
+        lastNudge = ask
+        if (current) setAsking(ask)
+      },
+      () => {},
+    )
     return () => {
       current = false
     }
   }, [open, chats])
-  if (!asking) return null
+  const later = (): void =>
+    reportErrors(
+      api.privacy.recoveryNudgeLater().then(() => {
+        lastNudge = false
+        setAsking(false)
+      }),
+    )
+  return { asking, later }
+}
+
+export function RecoveryNudge({ later }: { later: () => void }) {
+  const show = useStore((s) => s.setRecoveryCodeOpen)
   return (
     <div
       role="note"
-      className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-left text-sm"
+      className="flex w-full max-w-lg flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-left text-sm"
     >
       <TriangleAlertIcon aria-hidden className="size-4 shrink-0 text-amber-700 dark:text-amber-400" />
       <div className="min-w-0 flex-1 basis-48">
@@ -213,11 +235,7 @@ export function RecoveryNudge() {
         </div>
       </div>
       <div className="ml-auto flex gap-1.5">
-        <Button
-          size="md"
-          variant="ghost"
-          onClick={() => reportErrors(api.privacy.recoveryNudgeLater().then(() => setAsking(false)))}
-        >
+        <Button size="md" variant="ghost" onClick={later}>
           Later
         </Button>
         <Button size="md" variant="outline" onClick={() => show('show')}>

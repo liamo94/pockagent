@@ -36,7 +36,7 @@ import { SettingsView } from './components/SettingsView'
 import { ChatListDialog, Sidebar } from './components/Sidebar'
 import { Suggestions } from './components/Suggestions'
 import { RememberDialog } from './components/Memory'
-import { RecoveryCodeDialog, RecoveryNudge } from './components/RecoveryCode'
+import { RecoveryCodeDialog, RecoveryNudge, useRecoveryNudge } from './components/RecoveryCode'
 import { PinDialog } from './components/Pins'
 import { SystemPromptDialog } from './components/SystemPromptDialog'
 import { Welcome } from './components/Welcome'
@@ -49,40 +49,47 @@ function EmptyChat() {
   const temporary = useStore((s) => s.draftTemporary && !s.currentChatId)
   const chatId = useStore((s) => s.currentChatId)
   const typing = useTyping()
+  const nudge = useRecoveryNudge()
+  const nudging = nudge.asking && !temporary
   return (
-    <div
-      className="flex flex-1 flex-col items-center justify-center gap-1 p-6 text-center text-muted-foreground"
-      // The composer lies over the bottom of an empty chat (ChatView), so this keeps room for one of
-      // its usual height and is centred the same whatever the composer holds (Liam).
-      style={{ paddingBottom: `calc(${USUAL_COMPOSER} + 1.5rem)` }}
-    >
-      {/* The mascot and greeting stay where a usual new chat has them (Liam): the block is centred,
-          so the temporary line's height is matched by an unseen copy above. */}
-      {temporary && <TemporaryNote hidden />}
-      {/* It pops in as each empty chat opens, blinks now and then, and watches you type (Liam). */}
-      <Mascot
-        key={chatId ?? ''}
-        className="mb-3 w-12 animate-in duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] fade-in-0 zoom-in-80"
-        incognito={temporary}
-        lively
-        looking={typing}
-      />
-      <p className="font-medium text-foreground">What can I help with?</p>
-      {temporary && <TemporaryNote />}
-      {/* Two short lines, not one across the expanded window. */}
-      <p className="max-w-[60ch] text-xs text-balance">
-        Paste or drop images, PDFs, documents, audio, video and text files, a folder or a link.
-        {paletteKeys && ` ${formatShortcut(paletteKeys)} finds old chats.`}
-      </p>
-      <Suggestions chatId={chatId} />
-      {/* Over the top, so the greeting stays where it always is. Not in a temporary chat. */}
-      {!temporary && (
-        <div className="absolute inset-x-0 top-3 flex justify-center px-4">
-          <div className="w-full max-w-lg">
-            <RecoveryNudge />
-          </div>
+    <div className="flex min-h-0 flex-1 flex-col">
+      {/* Above the greeting, which centres in the room left, so a small window has both. Not in a
+          temporary chat. */}
+      {nudging && (
+        <div className="flex shrink-0 justify-center px-4 pt-3">
+          <RecoveryNudge later={nudge.later} />
         </div>
       )}
+      <div
+        className={cn(
+          'flex flex-1 flex-col items-center justify-center gap-1 p-6 text-center text-muted-foreground',
+          // A window too short for both keeps the card, rather than the greeting under the composer.
+          nudging && '[@media(max-height:480px)]:invisible',
+        )}
+        // The composer lies over the bottom of an empty chat (ChatView), so this keeps room for one of
+        // its usual height and is centred the same whatever the composer holds (Liam).
+        style={{ paddingBottom: `calc(${USUAL_COMPOSER} + 1.5rem)` }}
+      >
+        {/* The mascot and greeting stay where a usual new chat has them (Liam): the block is centred,
+          so the temporary line's height is matched by an unseen copy above. */}
+        {temporary && <TemporaryNote hidden />}
+        {/* It pops in as each empty chat opens, blinks now and then, and watches you type (Liam). */}
+        <Mascot
+          key={chatId ?? ''}
+          className="mb-3 w-12 animate-in duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] fade-in-0 zoom-in-80"
+          incognito={temporary}
+          lively
+          looking={typing}
+        />
+        <p className="font-medium text-foreground">What can I help with?</p>
+        {temporary && <TemporaryNote />}
+        {/* Two short lines, not one across the expanded window. */}
+        <p className="max-w-[60ch] text-xs text-balance">
+          Paste or drop images, PDFs, documents, audio, video and text files, a folder or a link.
+          {paletteKeys && ` ${formatShortcut(paletteKeys)} finds old chats.`}
+        </p>
+        <Suggestions chatId={chatId} />
+      </div>
     </div>
   )
 }

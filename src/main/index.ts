@@ -93,7 +93,7 @@ import { quickActions } from './quick-actions'
 import { pageRenderer } from './rendered-page'
 import { ClipboardHistory } from './clipboard-history'
 import { CommandLine } from './cli-server'
-import { askToUnlock, askWhenChatsWontOpen } from './unlock-window'
+import { askToUnlock, askWhenChatsWontOpen, relaunch } from './unlock-window'
 import { ChatWindow } from './window'
 import { githubReleases, noUpdates } from './updates'
 import { devServerUrl } from './dev-server'
@@ -148,6 +148,9 @@ async function start(): Promise<void> {
   setLocale(app.getPreferredSystemLanguages()[0])
   setAppMenu()
 
+  // Opening pockagent again while the chats are being unlocked brings the question forward, rather
+  // than doing nothing until the window exists (pre-release review). The window's own comes later.
+  app.on('second-instance', () => app.focus({ steal: true }))
   const dataDir = app.getPath('userData')
   // A backup you chose to restore (11.7) goes in place now, before the settings and chats open.
   let restored: { aside: string | null; error?: string }
@@ -206,6 +209,7 @@ async function start(): Promise<void> {
         canStartFresh: keys !== null && existsSync(chatsPath),
       })
       if (choice === 'quit') return app.quit()
+      if (choice === 'retry') return relaunch()
       if (choice === 'fresh') {
         setAside(dataDir)
         // A new key, whose code you haven't seen.
@@ -219,8 +223,8 @@ async function start(): Promise<void> {
   const store = new WithTemporaryChats(saved, new SqliteChatStore(':memory:', Date.now, { temporary: true }))
   // A damaged page in chats.sqlite stops these, though the file opened. The app opens anyway and
   // says so, so you can restore a backup (Settings → Data) rather than find it won't start.
-  let damaged: string | null = null
-  await store.recoverInterrupted().catch((error: Error) => (damaged = error.message))
+  let damaged: Error | null = null
+  await store.recoverInterrupted().catch((error: Error) => (damaged = error))
   // What you deleted, and with Keep chats set (7.3), chats unused for longer than that: apart from
   // the one on screen and any with a reply running (ChatService says, once it's made).
   let inUse = (): string[] => []
@@ -231,8 +235,9 @@ async function start(): Promise<void> {
   let updatePrefs = updatePrefsOf(settings.settings)
   // A reply, task or recording started or ended: a restart to update waiting for them looks again.
   let onRunningChanged = (): void => {}
-  await purge().catch((error: Error) => (damaged ??= error.message))
-  const purgeTimer = setInterval(() => void purge(), PURGE_INTERVAL)
+  await purge().catch((error: Error) => (damaged ??= error))
+  // Said once, at launch: a damaged file fails each time.
+  const purgeTimer = setInterval(() => void purge().catch(() => {}), PURGE_INTERVAL)
   const clipboard = new ClipboardOffers()
   const previews = new PreviewPages()
   // Documents only macOS reads (8.11) go through textutil, Spotlight and the iWork apps.
@@ -712,7 +717,7 @@ async function start(): Promise<void> {
     // A shorter Keep chats applies at once: Settings asked first.
     if (next.keepChats !== keeping) {
       keeping = next.keepChats
-      void purge()
+      void purge().catch(() => {})
     }
     const before = updatePrefs
     updatePrefs = updatePrefsOf(next)
@@ -776,13 +781,7 @@ async function start(): Promise<void> {
   const backups = new Backups({ dataDir, key: () => databaseKey, settings, emit })
   backups.start()
   if (restored.error) emit({ type: 'toast', kind: 'error', message: restored.error })
-  if (damaged) {
-    emit({
-      type: 'toast',
-      kind: 'error',
-      message: `Some of your chats can’t be read: chats.sqlite may be damaged (${damaged}). Restore a backup in Settings → Data.`,
-    })
-  }
+  if (damaged) emit({ type: 'toast', kind: 'error', message: startupProblem(damaged) })
   if (restored.aside) {
     emit({
       type: 'toast',
@@ -1008,6 +1007,18 @@ async function whenOnline(most = 60_000): Promise<void> {
   while (!net.isOnline() && Date.now() < until) await new Promise((done) => setTimeout(done, 1000))
   // Online isn't always reachable at once: a moment more.
   await new Promise((done) => setTimeout(done, 1500))
+}
+
+/**
+ * What to say when tidying the chats at launch failed. Only SQLite's own word for a damaged file
+ * says to restore a backup, which loses chats newer than it: another program writing to the file,
+ * or a full disk, passes once that's settled (pre-release review).
+ */
+function startupProblem(error: Error): string {
+  const code = (error as { code?: string }).code ?? ''
+  return ['SQLITE_CORRUPT', 'SQLITE_NOTADB'].some((damaged) => code.startsWith(damaged))
+    ? `Some of your chats can’t be read: chats.sqlite may be damaged (${error.message}). Restore a backup in Settings → Data.`
+    : `pockagent couldn’t tidy your chats at launch (${error.message}). If another app has chats.sqlite open, quit it and restart pockagent.`
 }
 
 /** The settings auto-update (13.4) follows. */

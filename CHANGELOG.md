@@ -29,8 +29,8 @@ It needs macOS 15 or later on Apple silicon. Apple Intelligence needs macOS 26.
 - **Private.** Chats are encrypted on your Mac and keys are kept in the macOS Keychain. Temporary
   chats aren't saved at all. Export everything, or delete it, whenever you like.
 - **Your chats stay reachable.** If the file your chats are in is damaged, pockagent still opens and
-  says so, so you can restore a backup. If it can't open them at all, you can try again or set
-  them aside and start fresh, and your recovery code still opens them later. If another app has
+  says so, so you can restore a backup. If it can't open them at all, you can try again or start
+  fresh with them set aside in pockagent's data folder, not deleted. If another app has
   the file locked, it says that, rather than asking for your recovery code. Once you have a few
   chats, a new chat asks you to save that recovery code, until you do.
 - **Keeps itself up to date.** New versions download in the background and install when you quit,
