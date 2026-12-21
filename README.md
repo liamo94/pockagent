@@ -94,13 +94,14 @@ connect, and each provider's own terms apply to how you use it:
   in to, and they use your plan. It never sees, copies or stores those logins, and never signs in
   to Claude or ChatGPT itself. Usage counts against your plan's limits.
 - **On your Mac** (Apple Intelligence, Ollama, LM Studio): nothing leaves it.
-- Gemini and OpenRouter are for people 18 or over. In the UK, EEA and Switzerland, Google's terms
+- Gemini, xAI and OpenRouter are for people 18 or over. In the UK, EEA and Switzerland, Google's terms
   want a Gemini key on a project with billing on.
 
 pockagent isn't made or endorsed by, or affiliated with, Anthropic, OpenAI, Google, xAI, Apple or
-any other provider. Their names and logos are their trademarks; the logos are drawn from
+any other provider. Their names and logos are their trademarks; most logos are drawn from
 [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT). What each provider's terms say about
-how pockagent uses it is in [docs/PROVIDER-TERMS.md](docs/PROVIDER-TERMS.md).
+how pockagent uses it is in [docs/PROVIDER-TERMS.md](docs/PROVIDER-TERMS.md), and what goes to
+each is in [PRIVACY.md](PRIVACY.md).
 
 ## Building it
 
@@ -109,23 +110,15 @@ pockagent's Swift helper.
 
 ```sh
 pnpm install
-pnpm dev          # run with hot reload (the window opens on launch in dev)
-pnpm test         # the tests
-pnpm typecheck && pnpm lint
+POCKAGENT_DATA_DIR=/tmp/pockagent-dev pnpm dev   # run with hot reload, away from your own chats
+pnpm typecheck && pnpm lint && pnpm test
 pnpm package      # builds dist/mac-arm64/pockagent.app (unsigned)
-pnpm release      # a signed, notarized dmg in dist/ (needs a Developer ID; see docs/RELEASING.md)
 ```
 
-Your data lives in `~/Library/Application Support/pockagent/`. Set `POCKAGENT_DATA_DIR` to run
-against another folder, so you never try something risky on your own chats.
-
-If Electron starts as plain Node ("does not provide an export named 'BrowserWindow'"), your shell
-has `ELECTRON_RUN_AS_NODE` set, which some editors and agent tools do. Run
-`env -u ELECTRON_RUN_AS_NODE pnpm dev`.
-
 pockagent is Electron, React and TypeScript, with Tailwind and shadcn/ui, the Vercel AI SDK, and
-SQLite, encrypted. [docs/README.md](docs/README.md) maps the docs: how the code is laid out, what
-we decided and why, and what's next. The rules for a change are in [CLAUDE.md](CLAUDE.md).
+SQLite, encrypted. Pull requests are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) says how to set
+up, how the code is laid out and what a change needs, and [docs/README.md](docs/README.md) maps
+the rest of the docs. Report a security problem privately, as [SECURITY.md](SECURITY.md) says.
 
 ## Licence
 

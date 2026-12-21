@@ -1,0 +1,42 @@
+name: Something's wrong
+description: A bug, a crash, or something that doesn't work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen again
+      placeholder: |
+        1. Open a new chat on …
+        2. …
+  - type: input
+    id: version
+    attributes:
+      label: pockagent version
+      description: Settings → About.
+      placeholder: 0.9.0
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: macOS 26.2
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Provider and model, if it's about a reply
+      placeholder: Claude Code, Sonnet 5.5
+  - type: markdown
+    attributes:
+      value: |
+        Leave out your API keys and anything private from your chats. A security problem goes to [Report a vulnerability](https://github.com/liamo94/pockagent/security/advisories/new), not here.

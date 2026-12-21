@@ -28,7 +28,8 @@ scripts/     Building and releasing (docs/RELEASING.md): release.mjs is `pnpm re
              protect-repo.mjs is `pnpm repo:protect`. Also the icons, the dmg's background and the
              README's screenshots.
 .github/     ci.yml checks pull requests and main on Linux and macOS, changelog.yml the notes;
-             release.yml turns a `v*` tag into a draft release.
+             release.yml turns a `v*` tag into a draft release. ISSUE_TEMPLATE/ and
+             pull_request_template.md are what GitHub shows someone opening one.
 ```
 
 ESLint enforces three rules (see `eslint.config.js`):

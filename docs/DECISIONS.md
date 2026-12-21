@@ -5589,6 +5589,25 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     over HTTP; see RELEASING.md): two builds signed with the Developer ID, 0.9.0 installed in a
     scratch folder, found and downloaded 0.9.1, Restart to Update quit it, Squirrel put 0.9.1 in
     its place within two seconds and opened it, and 0.9.1 said "Updated to 0.9.1".
+- **Outside pull requests are welcome** (13.7, Liam's choices). The repo's root has what GitHub
+  shows people arriving:
+  - **CONTRIBUTING.md:** issues for bugs, an issue first for an idea or anything big, then setup
+    (`POCKAGENT_DATA_DIR` from the first command), the layers, the checks, and the docs a change
+    updates, pointing at CLAUDE.md for the full rules. Someone outside can't add the "no
+    changelog" label, so they say so in the pull request and we add it. Contributions are MIT,
+    as the code is. The README's Building it keeps a few commands and points there.
+  - **SECURITY.md:** reports go to GitHub's private vulnerability reporting, with no email
+    address published (Liam: GitHub only). `pnpm repo:protect` turns it on. It says what counts
+    (reading your chats, keys or files, running something, a tool running unasked, a way around
+    Local only, a leaked key) and what doesn't (a model's words, a provider's service, Claude Code
+    and Codex themselves). Only the latest release is supported, as the app updates itself.
+  - **PRIVACY.md:** what stays on your Mac and each thing that leaves it, with where it goes:
+    the model, Claude Code and Codex, side jobs, web search, reading a page, voice, Count exactly,
+    MCP servers, model lists and models.dev, and the daily update check. Local only stops it all.
+    The README's providers section links it.
+  - **Issue forms** for a bug (version and macOS required) and an idea (`enhancement`), with the
+    security link beside them; blank issues stay allowed. A pull request template with the checks.
+  - **No code of conduct for now** (Liam).
 - **The licence covers the code, not the name or the icon** (13.5a, Liam: "licence is only for the
   code"). `LICENSE` is MIT, copyright Liam O'Donnell, word for word, so GitHub shows it as MIT.
   `TRADEMARKS.md` says the name pockagent, and the icon and mascot (the face in a backwards cap,

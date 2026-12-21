@@ -15,7 +15,10 @@ for.
 - [harness-check.md](harness-check.md): `pnpm harness:check`, run before upgrading Claude Code,
   Codex or the Agent SDK.
 - The rules for every change (layers, checks, which docs to update) are in
-  [CLAUDE.md](../CLAUDE.md).
+  [CLAUDE.md](../CLAUDE.md). [CONTRIBUTING.md](../CONTRIBUTING.md) is the short version for
+  someone sending their first pull request.
+- [PRIVACY.md](../PRIVACY.md): what leaves your Mac and where it goes.
+  [SECURITY.md](../SECURITY.md): how to report a vulnerability.
 
 ## What's built and what's next
 

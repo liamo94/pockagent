@@ -762,8 +762,10 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   segmented controls' picked chip (1.1:1), tables and code outside the expanded reading column,
   the unlock window, Settings' hard sentences, the tool log's two ways back, and the rest under
   Phase 12 in HISTORY.
-- **Release work** (Phase 13): builds and releases, signing, auto-update, crash
-  reports, and a guide for contributors.
+- **Release work** (Phase 13): builds and releases, signing, auto-update and crash reports.
+- **A guide for contributors** (shipped, 13.7). CONTRIBUTING.md, SECURITY.md (reports go to
+  GitHub's private vulnerability reporting), PRIVACY.md (what leaves your Mac and where), and
+  issue and pull request templates.
 - **Other people's licences** (shipped, 13.5b). Settings → About → Licences lists every library
   the app carries, with its licence, notices and source, and opens Chromium's. The build fails on
   a licence an MIT app can't carry.
