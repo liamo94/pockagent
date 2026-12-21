@@ -77,7 +77,9 @@ change the tag. Where an item rests on an AI idea, the _Idea_ line says what it 
   message goes to the default model's key.
 - **Clear a key's name** (shipped, 12.8), back to plain "Anthropic".
 - **Switch models in a key** (shipped). ⌘M chooses the model, and ⌃⌘M (Previous model) swaps
-  the chat back and forth between two, the way ⌃Tab does for chats.
+  the chat back and forth between two, the way ⌃Tab does for chats. The composer's model menu and ⌘M's list
+  mark the model in use as the sidebar marks the open chat, and say a plan, or tools every model
+  shares, once in the heading.
 - **Starred models on keys** (Ongoing). Star a few models and ⌘⌥1 to ⌘⌥9 switch the chat to
   them, for when you move between more than two.
 - **xAI (Grok)** (shipped, 12.9). Grok with your own xAI key, with its web search, its thinking
