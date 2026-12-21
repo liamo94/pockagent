@@ -2255,6 +2255,23 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
 
 ### Tools and the agent loop
 
+- **The model can act on your chats** (21 December 2026, Liam: "I should be able to say 'Can we
+  continue this on another thread' and it opens a new conversation", and "maybe pockagent can have
+  some mcp under the hood that can talk to commands within pockagent"). `core/ai/tools/chat-tools.ts`,
+  the "Your chats" tool group; see [tools](concepts/tools.md#tools-that-act-on-the-app-itself).
+  Liam's answers, all as recommended but the second:
+  - **Which:** start a chat from this one, mark chats done (or not), find and read other chats. Not
+    rename, tag or pin for now.
+  - **A started chat runs in the background:** it's made and starts replying without switching you
+    over, as a background task (9.14), with this chat linked as its summary and its model, folder
+    and settings; the reply's chip links to it. A chat started that way can't start another.
+  - **No asking, with Undo** on the reply's chip, as `remember` does; asking only once the reply
+    has read outside text, in this reply or an earlier one. Reading a chat, or a search's matches
+    from one, counts as outside text.
+  - **Keys and Claude Code first.** Claude Code gets them through an MCP server inside pockagent
+    (the Agent SDK's in-process server). Codex only takes servers it starts itself, so it waits for
+    a server pockagent runs as a program (ROADMAP).
+
 - **A chat with no tools is told so.** Its system prompt starts with `core/ai/prompts/no-tools.md`:
   the model can only reply with text, and gives you the commands to run instead. It's first,
   before your custom instructions, because it never changes, so the prompt cache isn't broken.

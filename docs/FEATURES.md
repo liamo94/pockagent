@@ -490,6 +490,14 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 ## Agents, tools and extensions
 
+- **Tools for your chats** (shipped for keys and Claude Code, Liam; Codex later). Ask in words and
+  the model starts a chat that carries on from this one, in the background, marks chats done, or
+  finds and reads your other chats. The reply shows what it did, with Open and Undo.
+  _Idea: a model can only act through its tools, so offering the app's own commands as tools is
+  what makes "carry this on in another thread" work. A harness like Claude Code takes extra tools
+  only as an MCP server, which can run inside the app._
+- **Tools for your chats in Codex.** Codex takes MCP servers only as programs it starts, so it
+  needs the same tools served from a process pockagent runs.
 - **A remember tool, and memory by relevance** (the tool shipped, 9.21; relevance later). The model
   saves a fact to memory itself when you say something worth keeping, with a chip to undo it, asking
   first only after it has read outside text; once memory grows, only the facts close to your

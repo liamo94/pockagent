@@ -325,7 +325,9 @@ writing: Codex still gives its model a shell that reads any file on the Mac, web
 pictures, and your Codex MCP servers, all running without asking and none shown. So plain chat turns
 each off (`features.shell_tool`, `web_search`, each MCP server's `enabled`, and the rest). What's
 left does nothing (12.6's check): `apply_patch`, which the read-only sandbox refuses, and asking you
-a question (`message_user`), which gets an empty answer. Claude Code's plain chat has no tools at all.
+a question (`message_user`), which gets an empty answer. Claude Code's plain chat has no tools of its own
+but its search and page reading, and pockagent's tools for your chats, through an MCP server inside
+pockagent ([tools](tools.md#tools-that-act-on-the-app-itself)).
 
 Codex counts tokens but says nothing about cost (your plan pays). After each model call it says
 what that call used (`last`) and what the thread has used (`total`); a turn that runs commands makes

@@ -86,6 +86,9 @@ describe('QuickChats', () => {
       // Claude Code working in the folder or not, as in the chat it came from.
       worksInFolder: false,
     })
+    // A chat the model started keeps the tools and servers turned off where it came from.
+    const kept = await quick.task('Go on', { ...defaults, tools: { code: false }, mcpOff: ['github'] })
+    expect(await store.getChat(kept)).toMatchObject({ tools: { code: false }, mcpOff: ['github'] })
     // A quick answer isn't one.
     expect((await store.getChat(await quick.ask('Hi', defaults)))?.task).toBe(false)
     await expect(quick.task('  ', defaults)).rejects.toThrow(/what it should do/)

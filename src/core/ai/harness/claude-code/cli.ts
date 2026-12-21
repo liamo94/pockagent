@@ -5,7 +5,9 @@ import { homedir, tmpdir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 import {
+  createSdkMcpServer,
   query,
+  tool as sdkTool,
   type CanUseTool,
   type EffortLevel,
   type McpServerConfig,
@@ -14,11 +16,13 @@ import {
   type SDKUserMessage,
 } from '@anthropic-ai/claude-agent-sdk'
 import type { LanguageModelV4 } from '@ai-sdk/provider'
+import { z } from 'zod'
 import type { ModelInfo } from '@shared/types'
 import { SignedOut, type SigningIn } from '../../models/definition'
 import { claudeAnswers, isQuestionTool } from '@shared/questions'
 import { claudeTrusts, folderInstructions } from '../trust'
-import { editableIn, worktreeNote, type HarnessWeb, type HarnessWork } from '../work'
+import { editableIn, OUR_SERVER, ourTool, worktreeNote, type HarnessWeb, type HarnessWork } from '../work'
+import type { Tool } from '../../tools/tool'
 import type { HarnessCommand } from '@shared/types'
 import { ClaudeCodeModel, SHOW_THINKING, THINKING_OFF, thinkingOf, type RunClaude } from './model'
 
@@ -245,7 +249,13 @@ function chatOptions({ path, folder }: Pick<ClaudeCodeConnection, 'path' | 'fold
  * tools run without asking) only when you trusted the folder in Claude Code, as the terminal asks
  * first. Otherwise it works with your settings alone, and its CLAUDE.md comes from pockagent.
  */
-function workOptions(work: HarnessWork, trusted: boolean, canUseTool: CanUseTool, system: string): Partial<Options> {
+function workOptions(
+  work: HarnessWork,
+  trusted: boolean,
+  canUseTool: CanUseTool,
+  system: string,
+  ours: McpServerConfig | null,
+): Partial<Options> {
   const append = [system, trusted ? '' : folderInstructions(work.folder, 'CLAUDE.md'), WORK_NOTE, worktreeNote(work)]
     .filter(Boolean)
     .join('\n\n')
@@ -258,7 +268,7 @@ function workOptions(work: HarnessWork, trusted: boolean, canUseTool: CanUseTool
     maxTurns: undefined,
     settingSources: trusted ? ['user', 'project', 'local'] : ['user'],
     systemPrompt: { type: 'preset', preset: 'claude_code', ...(append && { append }) },
-    mcpServers: (work.mcpServers ?? {}) as Record<string, McpServerConfig>,
+    mcpServers: { ...(work.mcpServers as Record<string, McpServerConfig>), ...(ours && { [OUR_SERVER]: ours }) },
     strictMcpConfig: true,
     persistSession: true,
     ...(work.sessionId && { resume: work.sessionId }),
@@ -405,9 +415,10 @@ export function editGoes(
  * Plain chat with the web (12.22): its own WebSearch and WebFetch only, and turns enough to search,
  * read a page or two and reply. A search goes; a page asks you per site (`canUseTool`).
  */
-function webOptions(web: HarnessWeb, canUseTool: CanUseTool): Partial<Options> {
+function webOptions(web: HarnessWeb, canUseTool: CanUseTool, ours: McpServerConfig | null): Partial<Options> {
   return {
     tools: [...(web.search ? ['WebSearch'] : []), ...(web.fetch ? ['WebFetch'] : [])],
+    ...(ours && { mcpServers: { [OUR_SERVER]: ours } }),
     maxTurns: WEB_TURNS,
     permissionMode: 'default',
     canUseTool,
@@ -416,6 +427,38 @@ function webOptions(web: HarnessWeb, canUseTool: CanUseTool): Partial<Options> {
 
 /** Turns a plain chat with the web gets: a few searches and pages, then the reply. */
 const WEB_TURNS = 8
+
+/**
+ * Our tools (those for your chats) as an MCP server that runs inside pockagent: Claude Code's tools
+ * are its own, and an MCP server is how it takes more. The Agent SDK passes its calls back to this
+ * process, where they run as they would for any model. Each is sent up front (`alwaysLoad`), since
+ * plain chat has no tool search to find a deferred one. Null without any.
+ */
+export function ourServer(tools: Tool[], signal: AbortSignal): McpServerConfig | null {
+  const defined = tools.flatMap((tool) =>
+    tool.inputSchema instanceof z.ZodObject
+      ? [
+          sdkTool(
+            tool.name,
+            tool.description,
+            tool.inputSchema.shape,
+            async (input) => {
+              try {
+                const output = await tool.execute(input, { signal })
+                const text = typeof output === 'string' ? output : JSON.stringify(output)
+                return { content: [{ type: 'text' as const, text }] }
+              } catch (error) {
+                const text = error instanceof Error ? error.message : String(error)
+                return { content: [{ type: 'text' as const, text }], isError: true }
+              }
+            },
+            { alwaysLoad: true },
+          ),
+        ]
+      : [],
+  )
+  return defined.length > 0 ? createSdkMcpServer({ name: OUR_SERVER, tools: defined }) : null
+}
 
 /** The models your plan offers, from Claude Code itself. Starts `claude` without sending anything. */
 export async function listModels(connection: Pick<ClaudeCodeConnection, 'path' | 'folder'>): Promise<ModelInfo[]> {
@@ -576,8 +619,15 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
     // In plan mode, until you agree to its plan: Claude Code asks the host about an edit there
     // rather than refusing it (seen in the harness check), so pockagent refuses it.
     let planning = work?.mode === 'plan'
-    const canUseTool: CanUseTool = async (toolName, input, { signal, toolUseID, ...asked }) => {
-      if (!work && toolName === 'WebSearch') return { behavior: 'allow', updatedInput: input }
+    // Ours (the tools for your chats) go without asking, unless the reply read outside text since;
+    // those that only read go regardless. They're shown and asked about by their own names.
+    const ours = work?.tools ?? web?.tools ?? []
+    const server = ourServer(ours, abortController.signal)
+    const canUseTool: CanUseTool = async (asName, input, { signal, toolUseID, ...asked }) => {
+      if (!work && asName === 'WebSearch') return { behavior: 'allow', updatedInput: input }
+      const own = ours.find((t) => t.name === ourTool(asName))
+      if (own && !own.needsApproval && !own.asksAfterOutside) return { behavior: 'allow', updatedInput: input }
+      const toolName = own?.name ?? asName
       if (planning && EDIT_TOOLS.includes(toolName)) {
         denied.add(toolUseID)
         return { behavior: 'deny', message: PLANNING }
@@ -597,7 +647,9 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         if (now.mode === 'plan' || !(await editsAllowed(now.edits))) return undefined
         return editGoes(toolName, input, asked, work.folder) ? 'edits' : undefined
       }
-      const allowed = await lets()
+      // Ours that never ask go without a card too (unless the reply has read outside text).
+      const quiet = !!own && !own.needsApproval
+      const allowed = (await lets()) ?? (quiet ? ('no-ask' as const) : undefined)
       const answer = await approve(
         { toolCallId: toolUseID, toolName, input, ...(allowed && { allowed }), ...(work?.now && { lets }) },
         signal,
@@ -657,8 +709,8 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         ...(thinkingOff ? { thinking: THINKING_OFF } : showThinking ? { thinking: SHOW_THINKING } : {}),
         includePartialMessages: true,
         abortController,
-        ...(work && workOptions(work, trusted, canUseTool, system)),
-        ...(!work && web && webOptions(web, canUseTool)),
+        ...(work && workOptions(work, trusted, canUseTool, system, server)),
+        ...(!work && web && webOptions(web, canUseTool, server)),
       },
     })
     const messages = (async function* () {

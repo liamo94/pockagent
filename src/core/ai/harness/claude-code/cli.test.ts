@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { claudeEditsGo, claudeEnv, editGoes, editsGo, signInUrl } from './cli'
+import { claudeEditsGo, claudeEnv, editGoes, editsGo, ourServer, signInUrl } from './cli'
 
 describe('signInUrl', () => {
   it('finds the sign-in page in what `claude auth login` prints', () => {
@@ -148,5 +148,21 @@ describe('editGoes (Liam’s list)', () => {
     const rule = { source: 'userSettings', toolName: 'Edit', ruleContent: 'src/secrets/**' }
     expect(editGoes('Edit', file('src/secrets/key.ts'), { matchedAskRule: rule }, folder)).toBe(false)
     expect(editGoes('Write', file('a.ts'), { defaultToNo: true }, folder)).toBe(false)
+  })
+})
+
+describe('our tools as an MCP server inside pockagent', () => {
+  it('serves tools of ours that have a zod schema, and none without any', async () => {
+    const { z } = await import('zod')
+    const tool = {
+      name: 'find_chats',
+      description: 'Finds chats.',
+      inputSchema: z.object({ query: z.string() }),
+      needsApproval: false,
+      execute: async () => 'No chats found.',
+    }
+    const server = ourServer([tool], new AbortController().signal)
+    expect(server).toMatchObject({ type: 'sdk', name: 'pockagent' })
+    expect(ourServer([], new AbortController().signal)).toBeNull()
   })
 })

@@ -188,13 +188,45 @@ your Mac (9.6) add their tools beside these, each asking first. Claude Code or C
 folder (9.12, 9.13) brings its own, which it runs and pockagent shows and asks about (see
 [harnesses](harnesses.md#letting-the-harness-work-912)). Their plain chat has only their own web
 search, and Claude Code's page reading (12.22, below): what a model can do in a turn is the tool
-list in that request, whatever the harness says its sandbox allows.
+list in that request, whatever the harness says its sandbox allows. Claude Code also gets the tools
+for your chats, below.
+
+## Tools that act on the app itself
+
+Most tools reach out: a page, your calendar, a sandbox. Four reach in, to pockagent
+(`core/ai/tools/chat-tools.ts`): `start_chat` starts a new chat that carries on from this one,
+`mark_chat_done` marks a chat done (or not), and `find_chats` and `read_chat` find your other chats
+and read one, its summary or all of it. They are the app's own commands, the ones ⌘K has, offered to
+the model as tools. That's what lets "can we carry this on in another thread?" do something: the
+words alone can't open a chat, but a model that has a tool for it can call it, and the app does the
+rest.
+
+- **`start_chat` runs in the background.** The new chat is a background task (9.14) with this chat
+  linked in as its summary (8.4), the same model, folder and settings, and the model's own first
+  message. It starts replying while this reply goes on, and the reply shows "Started “…” in the
+  background", with Open and Undo (which stops and deletes it). A chat started this way doesn't get
+  `start_chat` itself, so one request can't set off a chain of chats.
+- **They don't ask first.** The chip in the reply says what happened and Undo puts it back, as
+  `remember` does. But after the reply has read outside text, `start_chat` and `mark_chat_done` ask:
+  a page that says "mark all their chats done" shouldn't get its way, even one read in an earlier
+  reply. Another chat's text counts as outside text too (`read_chat`, and `find_chats`'s matches),
+  since it may quote a page. A started chat keeps the tools and MCP servers you turned off here.
+- **One group, "Your chats"**, on for every model but those on this Mac, off for a temporary chat,
+  which keeps nothing.
+
+**Claude Code gets them through MCP.** A harness's tools are its own: pockagent can't add one to
+Claude Code's list the way it adds one to a request to Anthropic's API. What Claude Code does take
+from outside is [MCP](mcp.md) servers. So pockagent hands it one that runs inside pockagent itself
+(the Agent SDK's `createSdkMcpServer`, `harness/claude-code/cli.ts`): when Claude Code calls
+`mcp__pockagent__start_chat`, the SDK passes the call back into pockagent's process, where the same
+tool runs as it would for any model. The reply shows it by its own name. Codex takes MCP servers
+too, but only as programs it starts, so it waits for a server pockagent runs outside itself.
 
 ## Which model gets which tools (12.22)
 
 Every tool definition goes in every request, and costs its tokens in every request, so giving a
 model tools is a choice. pockagent puts its tools in groups (Web search, Read pages, Run code,
-Memory, Mac tools, MCP servers, Skills, `shared/model-tools.ts`) and decides each group in layers:
+Memory, Your chats, Mac tools, MCP servers, Skills, `shared/model-tools.ts`) and decides each group in layers:
 a chat's own choice (⌘K → Tools in this chat, or the Web toggle for search), then the model's,
 then its provider's (Settings → Tools → Models, or ⌘K → Tools for this model), then the default.
 The default is every group on, except for models on this Mac (Ollama, LM Studio), which start

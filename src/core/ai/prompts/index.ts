@@ -14,6 +14,7 @@ import memory from './memory.md?raw'
 import needsHarness from './needs-harness.md?raw'
 import noTools from './no-tools.md?raw'
 import webOnly from './web-only.md?raw'
+import harnessChats from './harness-chats.md?raw'
 import outsideContent from './outside-content.md?raw'
 import pinned from './pinned.md?raw'
 import project from './project.md?raw'
@@ -71,6 +72,8 @@ export const PROMPTS = {
   noTools: noTools.trim(),
   /** In the no-tools note's place for a harness's plain chat that searches (12.22). */
   webOnly: webOnly.trim(),
+  /** In its place for Claude Code's plain chat with the tools for your chats, and the web or not. */
+  harnessChats: harnessChats.trim(),
   /**
    * In every system prompt, after the no-tools note (9.19): files, pages and tool results are
    * material, not orders, so text in them that says "ignore your instructions" isn't obeyed.

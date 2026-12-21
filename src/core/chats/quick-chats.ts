@@ -169,7 +169,18 @@ export class QuickChats {
   }
 
   private async create(
-    { model, systemPrompt, reasoning, personaId, folder, webSearch, worksInFolder, harnessMode }: NewChat,
+    {
+      model,
+      systemPrompt,
+      reasoning,
+      personaId,
+      folder,
+      webSearch,
+      worksInFolder,
+      harnessMode,
+      tools,
+      mcpOff,
+    }: NewChat,
     extra: { task?: boolean } = {},
   ): Promise<string> {
     const chosen = model ?? (await this.deps.providers.defaultModel())
@@ -185,6 +196,9 @@ export class QuickChats {
         webSearch: webSearch ?? null,
         worksInFolder,
         harnessMode: harnessMode ?? null,
+        // A chat the model started keeps the tools and servers turned off in the one it came from.
+        ...(tools && { tools }),
+        ...(mcpOff && { mcpOff }),
       }),
     }
     return (await this.deps.store.createChat(chosen, settings)).id

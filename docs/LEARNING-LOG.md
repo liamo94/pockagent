@@ -8,6 +8,22 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-21: asking in words, and tools that act on the app
+
+- **A model can only do what its tools let it.** "Can we carry this on in another thread?" did
+  nothing before: the model understood, but had no way to open a chat, so the best it could do was
+  say how. Giving it the app's own commands as tools (start a chat, mark one done, find and read
+  chats) is all it took. The model decides when to call one from its description alone.
+- **A harness takes tools through MCP, not the request.** Claude Code runs its own agent loop with
+  its own tool list. The way to add to it is an MCP server, and the server can live inside the app
+  that runs Claude Code: the call leaves the model, goes through Claude Code, and comes back into
+  pockagent's process to run.
+- **Acting without asking needs a brake.** These tools go without a card, with Undo after, but ask
+  once the reply has read outside text. Text from a page is the classic way to make a model do
+  something you didn't ask for ([prompt injection](concepts/tools.md#pages-and-files-are-data-not-orders)).
+
+See [tools](concepts/tools.md#tools-that-act-on-the-app-itself).
+
 ## 2026-12-21: an agent asks about each call as it comes
 
 - **Permission is checked per tool call, not per run.** Claude Code's loop runs inside one call

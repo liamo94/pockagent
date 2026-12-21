@@ -32,7 +32,8 @@ import { calendarTools, reminderTools } from '@core/ai/tools/mac-calendar'
 import createCodeWorker from '@core/ai/tools/code-worker?nodeWorker'
 import { shortcutTools } from '@core/ai/tools/shortcuts'
 import { mockTool } from '@core/ai/tools/mock-tool'
-import { ToolRegistry } from '@core/ai/tools/tool'
+import { chatTools } from '@core/ai/tools/chat-tools'
+import { ToolRegistry, type Tool } from '@core/ai/tools/tool'
 import { oauthName, secretHeaderName, secretName } from '@core/ai/mcp/config'
 import { OAuth, type OAuthState } from '@core/ai/mcp/oauth'
 import { McpServers } from '@core/ai/mcp/servers'
@@ -48,6 +49,7 @@ import { DEV_PROVIDERS, providers as allProviders } from '@core/ai/models/provid
 import { ProviderRegistry } from '@core/ai/models/registry'
 import { ChatService } from '@core/chats/chat-service'
 import { QuickChats } from '@core/chats/quick-chats'
+import { chatAsMarkdown } from '@core/chats/export'
 import { Scheduler } from '@core/chats/scheduler'
 import { CommandRegistry } from '@core/commands/registry'
 import { formatDiagnostics } from '@core/diagnostics'
@@ -548,6 +550,18 @@ async function start(): Promise<void> {
     skillsFor: (chat) => skills.usable(chat.folder),
     readSkillFile: (skill, file) => skills.readFile(skill, file),
     remembers: true,
+    // Starting a chat from this one, marking chats done, finding and reading them: ⌘K's commands, as tools.
+    chatTools: (chat): Tool[] =>
+      chatTools(chat, {
+        getChat: (id) => store.getChat(id),
+        listChats: () => store.listChats(),
+        search: (query) => store.search(query),
+        setArchived: (id, done) => store.setArchived(id, done),
+        setTitle: async (id, title) => void (await store.updateChat(id, { title, titleSource: 'user' })),
+        summarise: (id): Promise<string> => chats.summarise(id),
+        fullText: async (id) => (await chatAsMarkdown(store, await providers.models(), id)).markdown,
+        startTask: (text, start, files) => quick.task(text, start, files),
+      }),
     // Code in a sandbox (9.11): JavaScript always, in a worker thread each run; Python when the Mac has it.
     runsCode: { python: findPython(), javascript: inWorker(() => createCodeWorker({})) },
     folderServers: (chat) => mcpSetup.folderQuestion(chat),

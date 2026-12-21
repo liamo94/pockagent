@@ -32,6 +32,8 @@ describe('which tools a model gets (12.22)', () => {
     expect(groupOf({ name: 'run_shortcut' })).toBe('mac')
     expect(groupOf({ name: 'anything', server: 'github' })).toBe('mcp')
     expect(groupOf({ name: 'search_document' })).toBeNull()
+    expect(groupOf({ name: 'start_chat' })).toBe('chats')
+    expect(groupOf({ name: 'read_chat' })).toBe('chats')
   })
 
   it('says why a model can’t have a group', () => {
@@ -42,6 +44,9 @@ describe('which tools a model gets (12.22)', () => {
     expect(groupBlocked('search', claude)).toBeNull()
     expect(groupBlocked('pages', claude)).toBeNull()
     expect(groupBlocked('code', claude)).toMatch(/its own tools/)
+    // Claude Code takes the tools for your chats through pockagent's own MCP server; Codex not yet.
+    expect(groupBlocked('chats', claude)).toBeNull()
+    expect(groupBlocked('chats', { id: 'codex', name: 'Codex' })).toBe('Codex can’t use these yet')
     expect(groupBlocked('mac', { id: 'openrouter', name: 'OpenRouter' }, { capabilities: { tools: false } })).toMatch(
       /calls no tools/,
     )

@@ -140,6 +140,8 @@ export interface RunnerDeps {
   readSkillFile?: (skill: Skill, file: string) => Promise<string>
   /** Gives chats that use memory the remember tool (9.21). */
   remembers?: boolean
+  /** The tools for your chats (core/ai/tools/chat-tools.ts) for a reply in `chat`. */
+  chatTools?: (chat: Chat) => Tool[]
   /** Gives chats the run_code tool (9.11), with Python's path, or null for JavaScript only. */
   runsCode?: { python: string | null; javascript?: RunJavaScript }
   /** A reply you aren't looking at reached its step limit and asks whether to go on (9.14). */
@@ -751,14 +753,19 @@ export class ChatRunner {
       const tool = tools.find((t) => t.name === name)
       return typeof tool?.readsOutside === 'function' ? tool.readsOutside(input) : !!tool?.readsOutside
     }
+    // A harness's own (Claude Code's WebFetch, an MCP server's) count by name: no tool of ours stands behind them.
     const broughtOutside = (p: MessagePart): boolean =>
-      p.type === 'tool' && p.state === 'done' && (!!p.provider || readsOutside(p.toolName, p.input))
+      p.type === 'tool' &&
+      p.state === 'done' &&
+      (!!p.provider || (p.harness ? harnessReadsOutside(p.toolName) : readsOutside(p.toolName, p.input)))
     const readOutside = !!resuming?.parts.some(broughtOutside)
     // Earlier replies' outside text is sent again, and a page you attached is outside text too: the
     // remember tool asks after either, since memory goes into every chat (Review 4).
     const outsideEarlier = branch.some(
       (m) => m.id !== resuming?.id && (m.parts.some(broughtOutside) || !!m.attachments?.some((a) => a.kind === 'page')),
     )
+    // What a harness's own call that never asks (ours, 'no-ask') still asks after.
+    const earlierOutside = readOutside || outsideEarlier
     const search = this.searchFor(chat, model)
     // Asked between steps once the reply reaches its step limit (9.5): a card in the reply, and the
     // chat says it needs you, until you answer or stop it.
@@ -793,7 +800,7 @@ export class ChatRunner {
       })
     const takeSteers = (): string | null => run.steers.splice(0).join('\n\n') || null
     const { work, snapshot } = working
-      ? await this.workFor(chat, branch, parentId, live, onEvent, !!(continuing || resuming))
+      ? await this.workFor(chat, branch, parentId, live, onEvent, !!(continuing || resuming), earlierOutside)
       : { work: null, snapshot: null }
     // What you send while it works goes into its running task, and shows where it went in.
     if (work) {
@@ -808,8 +815,19 @@ export class ChatRunner {
       }
     }
     // A harness's plain chat with its own search and page reading (12.22), asking per site on the card.
+    // And the tools for your chats, in a folder or not.
+    const chatTools = this.harnessChatTools(chat, model)
+    if (work && chatTools.length > 0) work.tools = chatTools
     const plainWeb = working ? null : this.harnessWeb(chat, model)
-    const web: HarnessWeb | null = plainWeb && { ...plainWeb, approve: this.harnessApprover(chat, live, onEvent, '') }
+    const web: HarnessWeb | null =
+      plainWeb || (!working && chatTools.length > 0)
+        ? {
+            search: plainWeb?.search ?? false,
+            fetch: plainWeb?.fetch ?? false,
+            ...(chatTools.length > 0 && { tools: chatTools }),
+            approve: this.harnessApprover(chat, live, onEvent, '', earlierOutside),
+          }
+        : null
     // Tools' results can fill the model's room partway through the reply: before each later step
     // (makeRoom, in the agent loop), the chat's older messages are summarised then, or the oldest
     // left out. `chatPart` is what the
@@ -1083,6 +1101,7 @@ export class ChatRunner {
     live: LiveReply,
     onEvent: (event: AgentEvent) => void,
     fresh: boolean,
+    earlier: boolean,
   ): Promise<{ work: HarnessWork; snapshot: TurnSnapshot | null }> {
     // In its own worktree, when it has one (made now, on its first working reply).
     const tree = await this.worktreeOf(chat)
@@ -1132,7 +1151,7 @@ export class ChatRunner {
           )
           .catch(() => {}),
       mcpServers: (await this.deps.harnessMcp?.(chat)) ?? {},
-      approve: this.harnessApprover(chat, live, onEvent, folder),
+      approve: this.harnessApprover(chat, live, onEvent, folder, earlier),
       ...this.modeOf(chat),
       // A mode you pick while it works counts from its next call.
       now: async () => {
@@ -1174,13 +1193,16 @@ export class ChatRunner {
   /**
    * Asks you on its card about a call a harness wants to make (9.12), as ours do: asking again after
    * outside text came in (9.19); "Allow in this chat" covering a command's program, or a page's site
-   * (12.22). Working in a folder, or in plain chat with the web (no folder).
+   * (12.22). Working in a folder, or in plain chat with the web (no folder). `earlier`: outside text
+   * in the chat's earlier replies, or before a Retry, which one that never asks ('no-ask': ours,
+   * like start_chat) asks after too, as the agent loop has it for any model.
    */
   private harnessApprover(
     chat: Chat,
     live: LiveReply,
     onEvent: (event: AgentEvent) => void,
     folder: string,
+    earlier = false,
   ): HarnessWork['approve'] {
     const readOutside = (): boolean =>
       live.parts.parts.some(
@@ -1198,7 +1220,7 @@ export class ChatRunner {
       // An edit the harness lets go (Edits in Settings → Tools): no card, but the log says why. Once
       // the reply has read outside text, which could have asked for it, it asks again (9.19).
       // Full access lets everything go, outside text or not: that's what it says.
-      const outside = readOutside()
+      const outside = readOutside() || (said.allowed === 'no-ask' && earlier)
       if (said.allowed === 'full' || (said.allowed && !outside)) {
         onEvent({ type: 'tool-state', toolCallId, state: 'running', allowedBy: said.allowed })
         return { allow: true }
@@ -1594,8 +1616,22 @@ export class ChatRunner {
       this.deps.remembers && chat?.usesMemory && !chat.temporary && has('memory')
         ? [...withSkills, this.remember]
         : withSkills
+    // Your chats (start one from this, mark done, find and read): a temporary chat keeps nothing.
+    const withChats =
+      this.deps.chatTools && chat && !chat.temporary && has('chats')
+        ? [...withMemory, ...this.deps.chatTools(chat)]
+        : withMemory
     // Code in a sandbox (9.11), with copies of the chat's files to read.
-    return this.deps.runsCode && chat && has('code') ? [...withMemory, this.runCode(chat.id)] : withMemory
+    return this.deps.runsCode && chat && has('code') ? [...withChats, this.runCode(chat.id)] : withChats
+  }
+
+  /**
+   * The tools for your chats that Claude Code gets, through an MCP server inside pockagent: its
+   * tools are its own, so ours reach it as a server's. Codex doesn't get them yet.
+   */
+  harnessChatTools(chat: Chat, model: ModelRef): Tool[] {
+    if (providerKind(model.providerId) !== 'claude-code' || chat.temporary || !this.deps.chatTools) return []
+    return this.has('chats', model, chat) ? this.deps.chatTools(chat) : []
   }
 
   /** Whether `model` has a tool group in `chat` (12.22): the chat's choice, then its model's, then its provider's. */
@@ -1661,7 +1697,12 @@ export class ChatRunner {
   noTools(chat: Chat, model: ModelRef): boolean {
     // Claude Code working in the folder has tools: its own (9.12).
     if (this.worksIn(chat, model)) return false
-    return this.toolsFor(model, chat).length === 0 && !this.searchFor(chat, model) && !this.harnessWeb(chat, model)
+    return (
+      this.toolsFor(model, chat).length === 0 &&
+      !this.searchFor(chat, model) &&
+      !this.harnessWeb(chat, model) &&
+      this.harnessChatTools(chat, model).length === 0
+    )
   }
 
   /**
@@ -1693,6 +1734,7 @@ export class ChatRunner {
       loadAttachment: (id) => store.getAttachmentData(id),
       noTools: this.noTools(chat, chat.model),
       webOnly: !!this.harnessWeb(chat, chat.model),
+      harnessChats: !this.worksIn(chat, chat.model) && this.harnessChatTools(chat, chat.model).length > 0,
       pdfPages: pdfPageLimit(model),
       // Searched with tools where the model gets ours (the run adds them); otherwise each message
       // brings its passages (9.18). Claude Code working in the folder has only its own tools.

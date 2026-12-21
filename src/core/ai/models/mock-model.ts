@@ -323,6 +323,21 @@ export const SCENARIOS: Record<string, Scenario> = {
     text: 'I’ll keep that in mind. ',
     toolCall: { toolName: 'remember', input: { fact: 'Likes examples' } },
   },
+  'new-thread': {
+    about: 'carries this chat on in a new one, in the background, with start_chat',
+    text: 'I’ll carry this on in a new chat. ',
+    toolCall: { toolName: 'start_chat', input: { message: 'tables', title: 'Carried on' } },
+  },
+  'done-here': {
+    about: 'marks this chat done with mark_chat_done, with Undo',
+    text: 'Marking this one done. ',
+    toolCall: { toolName: 'mark_chat_done', input: {} },
+  },
+  'find-chats': {
+    about: 'lists your latest chats with find_chats',
+    text: 'Let me look through your chats. ',
+    toolCall: { toolName: 'find_chats', input: { query: '' } },
+  },
   shortcuts: {
     about: 'lists your Apple Shortcuts with list_shortcuts (which doesn’t ask)',
     text: 'Let me see what shortcuts you have. ',

@@ -413,6 +413,54 @@ describe('Claude Code working in a folder (9.12)', () => {
     expect(await result.text).toBe('Sunny.')
   })
 
+  it('shows a call to our own tools by their names, through pockagent’s MCP server', async () => {
+    const run: RunClaude = () => ({
+      messages: (async function* () {
+        yield {
+          type: 'assistant',
+          parent_tool_use_id: null,
+          message: {
+            content: [
+              {
+                type: 'tool_use',
+                id: 'c1',
+                name: 'mcp__pockagent__start_chat',
+                input: { message: 'Go', title: 'Hotels' },
+              },
+            ],
+          },
+        } as unknown as SDKMessage
+        yield {
+          type: 'user',
+          parent_tool_use_id: null,
+          message: {
+            content: [
+              {
+                type: 'tool_result',
+                tool_use_id: 'c1',
+                content: '{"action":"started","chatId":"n1","title":"Hotels"}',
+              },
+            ],
+          },
+        } as unknown as SDKMessage
+        yield* reply(['Started it.'])
+      })(),
+      effort: Promise.resolve(undefined),
+      denied: new Set(),
+    })
+    const web = { search: false, fetch: false, tools: [], approve: async () => ({ allow: true as const }) }
+    const result = streamText({ model: new ClaudeCodeModel('sonnet', run).withWeb(web), prompt: 'New thread?' })
+    const parts = []
+    for await (const part of result.fullStream) parts.push(part)
+    const call = parts.find((p) => p.type === 'tool-call') as { toolName: string; providerMetadata?: unknown }
+    expect(call.toolName).toBe('start_chat')
+    expect(call.providerMetadata).toEqual({ harness: { summary: 'Start a chat: “Hotels”' } })
+    expect(parts.find((p) => p.type === 'tool-result')).toMatchObject({
+      toolName: 'start_chat',
+      output: '{"action":"started","chatId":"n1","title":"Hotels"}',
+    })
+  })
+
   it('keeps a no as a no, not a failed call', async () => {
     const { model } = editing((approve) => approve())
     const { work: w } = work(async () => ({ allow: false }))
