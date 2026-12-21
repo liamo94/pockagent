@@ -1422,4 +1422,6 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   app.asar must match its hash. Run-as-node stays on for the command-line tool (ROADMAP). #420
 - **Pre-release review: the dev server only in development**: a release loaded whatever page
   `ELECTRON_RENDERER_URL` named, with the app's API, so anything that could start pockagent could
-  have a web page read every chat. Only a development build reads it now.
+  have a web page read every chat. Only a development build reads it now. #421
+- **Pre-release review: crash dumps go after a week**: Crashpad kept every minidump, a copy of
+  memory that can hold chat text and API keys, for good. Each launch deletes those over a week old.

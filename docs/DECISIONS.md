@@ -5663,6 +5663,10 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     Chromium's GPU process can crash and restart with the app still up; the flag alone isn't
     either, since a kill or a power cut leaves no dump. Dumps from before the first launch don't
     count.
+  - **Dumps go after a week** (`removeOldDumps`, at each launch; pre-release review). A dump is a
+    copy of a process's memory, so it can hold chat text and API keys, unencrypted, and
+    Crashpad keeps them for good. A week leaves time to report a crash, which only needs the
+    dump if someone asks for it.
   - **The window crashing** (`render-process-gone` with `crashed`, `oom`, `abnormal-exit`,
     `launch-failed` or `integrity-failure`) reloads the app's page, not whatever it was on, so
     a page that crashes it can't crash it again. A kill (`killed`, which Electron's

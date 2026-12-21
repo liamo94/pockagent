@@ -11,7 +11,8 @@ to us. It runs on your Mac and talks straight to the services you choose. This p
 - **Temporary chats** aren't saved at all.
 - **Crash reports** stay in the data folder's `Crashpad` folder. After a crash, Report a problem
   opens GitHub's bug form in your browser, filled in with your setup and nothing private, for you
-  to read and send yourself. The crash files never leave your Mac.
+  to read and send yourself. The crash files never leave your Mac, and are deleted after a week:
+  they're copies of the app's memory, so they can hold bits of your chats.
 - **No usage data** is sent anywhere.
 
 Export everything (Settings → Data), or delete your chats, whenever you like.
