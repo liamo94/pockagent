@@ -1381,4 +1381,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **13.7 Community files** (Liam: outside pull requests welcome, GitHub-only contact, no code of
   conduct): CONTRIBUTING.md, SECURITY.md (private vulnerability reporting, turned on by `pnpm
   repo:protect`), PRIVACY.md (what leaves your Mac and where it goes), bug and idea issue forms
-  and a pull request template. The README's Building it now points to CONTRIBUTING.md. #PR
+  and a pull request template. The README's Building it now points to CONTRIBUTING.md. #411
