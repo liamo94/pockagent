@@ -569,7 +569,7 @@ xAI's new name (Ongoing: providers and models).
   - [x] Crash dumps, copies of memory that can hold chats and keys, are deleted after a week. #423
   - [x] Chats that won’t open offer Try Again, Show in Finder and Start Fresh…, not only Quit; the
     unlock window has Try again, and says what to do after telling the Keychain no. #425
-  - [x] A new chat asks you to save the recovery code once you have 3 chats (Later: a week).
+  - [x] A new chat asks you to save the recovery code once you have 3 chats (Later: a week). #426
   - [x] Vite 8.3.8: 8.3.5's dev server let a page that could reach it run code (development only). #424
 - **End-of-phase review.** Liam tags v0.9.0. The README's "latest release" link works once
   v0.9.0 is published. Then an update through GitHub itself, which nothing has tried yet (13.4

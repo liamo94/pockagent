@@ -1435,4 +1435,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   choose Always Allow after telling the Keychain no. #425
 - **Pre-release review: save your recovery code**: without it a reset Keychain or a new Mac
   loses every chat, backups too, and only Settings → Privacy said so. Once you have 3 chats, a new
-  chat shows a card with Show code… and Later (a week).
+  chat shows a card with Show code… and Later (a week). #426
