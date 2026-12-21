@@ -1,5 +1,5 @@
-import { providerKind } from './accounts'
-import type { ModelInfo, ModelRef } from './types'
+import { type KeyAccounts, providerKind, providerLabel } from './accounts'
+import type { ModelInfo, ModelRef, ProviderInfo } from './types'
 
 /** Whether two refs name the same model. False when either is missing. */
 export const sameModel = (a: ModelRef | null | undefined, b: ModelRef | null | undefined): boolean =>
@@ -18,6 +18,23 @@ export function modelName(models: ModelInfo[], ref: ModelRef | null | undefined)
       models.find((m) => m.modelId === ref.modelId && providerKind(m.providerId) === kind)
     )?.name ?? ref.modelId
   )
+}
+
+/**
+ * A model's name, with its provider after it when another provider you have offers a model of the
+ * same name: "Opus 5.5 · Claude Code" beside "Opus 5.5 · Anthropic". Both have the same logo, so
+ * the name alone doesn't say which. Otherwise just its name (modelName).
+ */
+export function modelNameWithProvider(
+  models: ModelInfo[],
+  ref: ModelRef | null | undefined,
+  providers: ProviderInfo[],
+  accounts: KeyAccounts,
+): string {
+  const name = modelName(models, ref)
+  if (!ref) return name
+  const shared = models.some((m) => m.providerId !== ref.providerId && m.name.toLowerCase() === name.toLowerCase())
+  return shared ? `${name} · ${providerLabel(ref.providerId, providers, accounts)}` : name
 }
 
 /**
