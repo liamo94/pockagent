@@ -5661,12 +5661,13 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **`pnpm repo:protect` locks the repo down once it's public**, because GitHub allows rulesets
     and approval for outside pull requests only on a public repo (or a paid plan):
     - main can't be force-pushed or deleted, by anyone, Liam included;
-    - changes reach main by pull request with Checks (Linux) and Tests (macOS) green, which Liam,
+    - changes reach main by pull request with Checks (Linux), Tests (macOS) and Changelog green, which Liam,
       as admin, can bypass, so pushing to main himself still works;
     - only Liam can make, move or delete a `v*` tag, because a tag starts a signed release;
     - Actions waits for Liam's approval before running a pull request from outside the repo
       (forks never get the secrets, but they could still use the minutes or try the workflow);
     - secret scanning with push protection, so GitHub refuses a push with a key it recognises.
+    - private vulnerability reporting (13.7), where SECURITY.md sends reports.
 - **Guiding rule:** keep the code easy to maintain and understand. Use libraries where they fit; write it
   ourselves when that's simpler.
 - **Layers:** `core/` holds the logic and never imports Electron; `main/` wires it to Electron; the UI only

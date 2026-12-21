@@ -34,6 +34,27 @@ describe('every provider’s logo', () => {
     expect(all.find((p) => p.id === 'apple')?.logo.brand).toBeUndefined()
   })
 
+  it('is only shapes and gradients: no script, event handler or outside link', () => {
+    // ProviderLogo.tsx puts this markup into the page as it is (Review 2 of Phase 13).
+    const allowed = new Set([
+      'path',
+      'g',
+      'rect',
+      'circle',
+      'ellipse',
+      'defs',
+      'linearGradient',
+      'radialGradient',
+      'stop',
+    ])
+    for (const { id, logo } of all) {
+      for (const svg of [logo.brand?.light ?? '', logo.brand?.dark ?? '']) {
+        for (const [, tag] of svg.matchAll(/<([a-zA-Z]+)/g)) expect(allowed, `${id}: <${tag}>`).toContain(tag)
+        expect(svg, id).not.toMatch(/\son[a-z]+=|href|javascript:/i)
+      }
+    }
+  })
+
   it('names its gradients by the drawing’s id, so two drawings never share one', () => {
     for (const { id, logo } of all) {
       for (const svg of [logo.brand?.light ?? '', logo.brand?.dark ?? '']) {
