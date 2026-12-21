@@ -8,6 +8,7 @@ export const privacyApi = ({
   databaseSize,
   state,
   clipboard,
+  store,
 }: AppContext): ApiGroups['privacy'] => ({
   recoveryCode: async () => {
     state.setRecoveryCodeSaved(true)
@@ -18,6 +19,9 @@ export const privacyApi = ({
     state.setRecoveryCodeSaved(true)
   },
   recoveryCodeSaved: async () => state.recoveryCodeSaved(),
+  // Saved chats: a temporary one has nothing to lose.
+  recoveryNudge: async () => state.recoveryNudge((await store.listChats()).filter((c) => !c.temporary).length),
+  recoveryNudgeLater: async () => state.recoveryNudgeLater(),
   newRecoveryCode: async () => {
     // Not saved until it's shown: if pockagent stops after the chats are on the new key but before
     // you see its code, the next launch keeps that key (finishNewKey) and Settings says to save it.

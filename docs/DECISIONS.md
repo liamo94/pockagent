@@ -4495,6 +4495,13 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
     copied once for this key (`recoveryCodeSaved` in state.json). A fresh start makes a new key, so
     it says so again. It can always be shown again while this Mac works, so checking you typed it
     down adds friction for little.
+  - **And a card in a new chat** (pre-release review, 21 December 2026): Settings → Privacy is
+    easy never to open, and losing the Keychain entry is ordinary (resetting a forgotten Mac
+    password starts a new login keychain), while backups open with the same key. So once you
+    have 3 saved chats and the code isn't saved, an amber card at the top of an empty chat says
+    "Save your recovery code" with Show code… and Later (`RecoveryNudge`, `AppState.recoveryNudge`).
+    Later puts it off a week (`recoveryNudgeLaterAt`); showing the code ends it. It sits over the
+    top, so the greeting doesn't move, and not in a temporary chat.
   - **When the chats can't be unlocked at launch,** a small window opens instead of the app
     (`main/unlock-window.ts`, the app's own page as `#unlock`): it says why (the Keychain can't
     read the key, the key is missing, or it doesn't open them) and where the chats are (Show in

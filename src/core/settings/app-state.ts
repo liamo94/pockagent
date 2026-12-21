@@ -41,6 +41,8 @@ interface State {
    * stops saying it isn't saved. Deleting state.json brings that back, which is harmless.
    */
   recoveryCodeSaved: boolean
+  /** When you said Later to the card asking you to save the recovery code (`recoveryNudge`). */
+  recoveryNudgeLaterAt: number | null
   /**
    * Models a provider said your key can't use (7.8), like Gemini's retired ones, by provider: the
    * pickers and side jobs leave them out until the key changes.
@@ -77,6 +79,7 @@ const DEFAULT_STATE: State = {
   spendingWarned: null,
   keySpendingWarned: {},
   recoveryCodeSaved: false,
+  recoveryNudgeLaterAt: null,
   refusedModels: {},
   forgottenFolders: {},
   updatesCheckedAt: null,
@@ -84,6 +87,11 @@ const DEFAULT_STATE: State = {
   running: false,
   crashesSeenAt: null,
 }
+
+/** How many chats before the window asks you to save the recovery code: a first try isn't worth it. */
+export const RECOVERY_NUDGE_CHATS = 3
+/** How long Later puts that off. */
+export const RECOVERY_NUDGE_AGAIN_MS = 7 * 24 * 60 * 60 * 1000
 
 /** The most forgotten folders state.json keeps (`forgetFolder`). */
 const MAX_FORGOTTEN = 200
@@ -244,6 +252,23 @@ export class AppState {
 
   setRecoveryCodeSaved(saved: boolean): void {
     this.state.recoveryCodeSaved = saved
+    this.save()
+  }
+
+  /**
+   * Whether the chat window asks you to save the recovery code (pre-release review): not yet shown
+   * or copied, you have RECOVERY_NUDGE_CHATS chats or more to lose, and a week has passed since
+   * you said Later, if you did. Settings → Privacy says so whatever this says.
+   */
+  recoveryNudge(chats: number): boolean {
+    if (this.recoveryCodeSaved() || chats < RECOVERY_NUDGE_CHATS) return false
+    const later = this.state.recoveryNudgeLaterAt
+    return typeof later !== 'number' || this.now() - later >= RECOVERY_NUDGE_AGAIN_MS
+  }
+
+  /** You said Later: asked again in a week. */
+  recoveryNudgeLater(): void {
+    this.state.recoveryNudgeLaterAt = this.now()
     this.save()
   }
 

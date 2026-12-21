@@ -910,6 +910,10 @@ export interface PockagentApi {
     copyRecoveryCode(): Promise<void>
     /** Whether the code has been shown or copied since this key was made, for Settings' nudge. */
     recoveryCodeSaved(): Promise<boolean>
+    /** Whether the chat window asks you to save the code: not saved, a few chats in, not put off. */
+    recoveryNudge(): Promise<boolean>
+    /** Puts that card off for a week. */
+    recoveryNudgeLater(): Promise<void>
     /**
      * Encrypts the chats with a new key (7.20) and returns its code. The old code stops opening
      * them, though it still opens a backup from before.
@@ -1239,6 +1243,8 @@ export const API_METHODS = {
     recoveryCode: true,
     copyRecoveryCode: true,
     recoveryCodeSaved: true,
+    recoveryNudge: true,
+    recoveryNudgeLater: true,
     newRecoveryCode: true,
     chatsSize: true,
   },
