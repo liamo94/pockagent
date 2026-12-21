@@ -1371,5 +1371,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   terms read at last in a browser: xAI is now SpaceX Super Intelligence, and its API is for
   business use by adults (roadmap: its new name). The question for Anthropic is drafted for Liam
   to send. Every brand guideline forbids recolouring a mark, so each provider's logo is now drawn
-  in its own colours, not the text colour (Liam); Anthropic and OpenAI want permission for theirs
-  at all, which the question asks. #409
+  in its own colours, not the text colour (Liam). #409

@@ -4795,8 +4795,6 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     markup), as two logos on a page would otherwise share one. Claude Code shows Claude's spark
     and Codex OpenAI's blossom, as their makers' products. Apple doesn't let other apps use its
     logo, so Apple Intelligence is a chip, and Mock a flask, both Lucide outlines (`lines`).
-    Anthropic's and OpenAI's guidelines want permission for any use, so the question for Anthropic
-    asks (PROVIDER-TERMS.md); a mark that's refused goes, and the name stands alone.
   - **A key's name can be cleared,** back to plain "Anthropic" (`useInlineEdit`'s `allowEmpty`);
     an extra key's still needs one.
   - **Removing a key with chats asks where they go** when another key of the same provider is

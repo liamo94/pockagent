@@ -136,8 +136,6 @@ page points to (13.8). The answer goes here when it comes.
 > - It uses Claude Code three ways: working in a folder you choose, where Claude Code reads and
 >   edits it with its own tools; plain chat, with Claude Code's tools off; and small jobs for a
 >   chat that's on Claude Code, such as its title or a summary when it gets long.
-> - Its model picker shows Anthropic's mark beside "Anthropic" and Claude's spark beside "Claude
->   Code", in their own colours, only to say which provider a model comes from.
 >
 > My questions:
 >
@@ -145,8 +143,7 @@ page points to (13.8). The answer goes here when it comes.
 >    sign in from Terminal?
 > 2. Is plain chat with tools off, and the small jobs, ordinary use of a Claude plan, or should
 >    pockagent offer Claude Code only for working in a folder?
-> 3. May pockagent show the two marks that way? If not, it will show the names alone.
-> 4. Is there anything else you'd like changed?
+> 3. Is there anything else you'd like changed?
 >
 > Thank you,
 > Liam O'Donnell
@@ -256,25 +253,20 @@ now drawn in its own colours (Liam, 21 December 2026: "if we're using real color
 anthropic, lets do for other models and providers too"), from the brand's own files where it
 publishes them and Lobe Icons (MIT) where it doesn't:
 
-| Brand      | What its guidelines say                                                                                                                                                                | What we show                                       |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| Anthropic  | [Trademark guidelines](https://www.anthropic.com/legal/trademark-guidelines): only "as specifically permitted by us and only in materials we approve beforehand"; no changes to colour | Its mark, black or white; Claude's spark in orange |
-| OpenAI     | [Brand](https://openai.com/brand/): "Don't use the logo without permission or outside OpenAI's terms"; no changes to colour                                                            | The blossom, black or white (OpenAI and Codex)     |
-| Gemini     | No guidelines found (its branding page is gone)                                                                                                                                        | The spark in its colours                           |
-| xAI        | [Brand](https://spacexsi.com/brand), for "building with Grok": black or white files, "Use the files as they are. Don't recolor"                                                        | Its old mark, black or white (see below)           |
-| OpenRouter | [Brand](https://openrouter.ai/brand): Grape for light backgrounds, Volt for dark; "don't stretch, recolor, or remix the marks"                                                         | Its current glyph, Grape or Volt                   |
-| Ollama     | None found                                                                                                                                                                             | The llama, black or white                          |
-| LM Studio  | [Brand](https://lmstudio.ai/brand): colour, monochrome or outline, unchanged; "Use LM Studio logo when referring to LM Studio"; don't imply endorsement                                | Its colour app icon                                |
-| Apple      | Doesn't let other apps use its logo                                                                                                                                                    | A chip of our own                                  |
+| Brand      | What its guidelines say                                                                                                                                 | What we show                                       |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Anthropic  | [Trademark guidelines](https://www.anthropic.com/legal/trademark-guidelines): no changes to colour                                                      | Its mark, black or white; Claude's spark in orange |
+| OpenAI     | [Brand](https://openai.com/brand/): no changes to colour                                                                                                | The blossom, black or white (OpenAI and Codex)     |
+| Gemini     | No guidelines found (its branding page is gone)                                                                                                         | The spark in its colours                           |
+| xAI        | [Brand](https://spacexsi.com/brand), for "building with Grok": black or white files, "Use the files as they are. Don't recolor"                         | Its old mark, black or white (see below)           |
+| OpenRouter | [Brand](https://openrouter.ai/brand): Grape for light backgrounds, Volt for dark; "don't stretch, recolor, or remix the marks"                          | Its current glyph, Grape or Volt                   |
+| Ollama     | None found                                                                                                                                              | The llama, black or white                          |
+| LM Studio  | [Brand](https://lmstudio.ai/brand): colour, monochrome or outline, unchanged; "Use LM Studio logo when referring to LM Studio"; don't imply endorsement | Its colour app icon                                |
+| Apple      | Doesn't let other apps use its logo                                                                                                                     | A chip of our own                                  |
 
-**Still open:**
-
-- **Anthropic and OpenAI want permission** for any use of their marks, whatever the colour. The
-  question for Anthropic asks; OpenAI has no form for it, so if neither says yes, those marks go
-  and their names stand alone.
-- **xAI's files are SpaceX Super Intelligence's now**, a new symbol. The mark we show is xAI's,
-  which those files no longer have, beside the name "xAI". Whether the provider becomes "SpaceX
-  Super Intelligence" (or "Grok") with the new symbol is Liam's call (ROADMAP).
+**Still open:** xAI's files are SpaceX Super Intelligence's now, with a new symbol. The mark we
+show is xAI's, which those files no longer have, beside the name "xAI". Whether the provider
+becomes "SpaceX Super Intelligence" (or "Grok") with the new symbol is Liam's call (ROADMAP).
 
 ## pockagent's own terms
 

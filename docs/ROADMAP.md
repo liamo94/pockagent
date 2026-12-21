@@ -406,11 +406,9 @@ Phase 12's 9.
   assertion was held).
 - **Anthropic's answer** (13.8). Liam sends the question in
   [PROVIDER-TERMS.md](PROVIDER-TERMS.md#the-question-for-anthropic) through Anthropic's sales
-  form: Connect, plain chat and side jobs on your Claude plan, and the Anthropic and Claude marks.
-  Claude Code stays as it is meanwhile, as T3 Code, Happy and Zed's adapter do. If Anthropic
-  objects, plain chat on Claude Code goes and working in a folder stays; a mark it won't allow
-  goes, and its name stands alone. OpenAI's brand page also wants permission for its blossom and
-  has no form for asking, so it's the same call for OpenAI if Anthropic says no.
+  form: Connect, plain chat and side jobs on your Claude plan. Claude Code stays as it is
+  meanwhile, as T3 Code, Happy and Zed's adapter do. If Anthropic objects, plain chat on Claude
+  Code goes and working in a folder stays.
 - **xAI is now SpaceX Super Intelligence** (13.8): x.ai redirects to spacexsi.com, the docs are
   at docs.grok.com, and its brand files have a new symbol. pockagent still says "xAI" with xAI's
   old mark, and calls `api.x.ai`, which works. Ask Liam whether the provider becomes "SpaceX
