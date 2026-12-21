@@ -1420,3 +1420,6 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **Pre-release review: Electron's fuses**: the signed app took `--inspect`, so any program could
   run code as pockagent and read its Keychain entry. `--inspect` and `NODE_OPTIONS` are off, and
   app.asar must match its hash. Run-as-node stays on for the command-line tool (ROADMAP). #420
+- **Pre-release review: the dev server only in development**: a release loaded whatever page
+  `ELECTRON_RENDERER_URL` named, with the app's API, so anything that could start pockagent could
+  have a web page read every chat. Only a development build reads it now.
