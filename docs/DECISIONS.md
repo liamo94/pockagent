@@ -4535,8 +4535,15 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
       on the new key, before its code is shown, keeps that key at the next launch, so Settings
       says to save the code rather than trusting the old one you have. A rekey that fails puts
       back what it was.
-  - Other failures (the Keychain unavailable, a broken file) still show an error box and quit:
-    a code can't fix them.
+  - **Try again** (pre-release review) closes the window and unlocks as at launch: for a
+    Keychain question answered no (the window says so, and to choose Always Allow), or a
+    `database.key` put back from Finder.
+  - **Other failures, which a code can't fix** (the Keychain unavailable, the file locked by
+    another program or too damaged to open), were an error box and Quit at every launch, with
+    Restore a backup inside the app they stopped. Now a message box (`askWhenChatsWontOpen`):
+    Try Again, Show in Finder, Start Fresh… (asks first, then moves the chats aside with their
+    key, as the unlock window does, so the app opens and a backup can be restored), or Quit.
+    Start Fresh only when there's a chats.sqlite and the Keychain works, since a new key needs it.
   - **Never stuck without a window** (pre-release security review, 21 December 2026). Tried on
     scratch copies, page by page:
     - **A damaged file** (a page overwritten, the file cut short) mostly opens, then failed in
@@ -4551,8 +4558,8 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
     - **Another program holding the file locked, or a file pockagent can't read,** used to read as
       a wrong key too, so the unlock window asked for the code and offered Start fresh. Only
       SQLite's `SQLITE_NOTADB` (and a key that isn't 64 hex characters) counts as a wrong key now
-      (`openError`, `isNotADatabase`); anything else is an error box saying to quit what has the
-      file and open pockagent again. SQLite waits 5 seconds for a lock first.
+      (`openError`, `isNotADatabase`); anything else says to quit what has the file, with Try
+      Again (below). SQLite waits 5 seconds for a lock first.
     - **The key file and JSON files are fsynced** before they're renamed into place
       (`writeSynced` in `core/lib/json-file.ts`): a power cut could keep the rename but not the
       bytes, leaving an empty `database.key`, `keys.json` or `settings.json`.

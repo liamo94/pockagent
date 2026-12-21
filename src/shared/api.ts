@@ -958,6 +958,8 @@ export interface PockagentApi {
     /** Moves the chats aside and opens the app with none. Resolves to the name they were given. */
     startFresh(): Promise<string>
     quit(): Promise<void>
+    /** Closes the window and unlocks as at launch again: after saying no to the Keychain's question, say. */
+    retry(): Promise<void>
     /** Shows the chats' file in Finder. */
     reveal(): Promise<void>
   }
@@ -1243,7 +1245,7 @@ export const API_METHODS = {
   updates: { status: true, check: true, restart: true, cancelRestart: true, recording: true },
   licences: { list: true, openChromium: true },
   problems: { crash: true, report: true },
-  unlock: { problem: true, recover: true, startFresh: true, quit: true, reveal: true },
+  unlock: { problem: true, recover: true, startFresh: true, quit: true, retry: true, reveal: true },
 } satisfies { [G in keyof ApiGroups | 'unlock']: Record<keyof PockagentApi[G], true> }
 
 /** IPC channel names, shared so the two sides can't drift apart. */

@@ -59,7 +59,7 @@ export async function unlockChats(dataDir: string, keychain: Keychain): Promise<
   // or offer to move the chats aside. Trying again once that's settled opens them.
   if (error)
     throw new Error(
-      `Your chats can’t be opened right now (${error.message}). Quit anything else using chats.sqlite, then open pockagent again.`,
+      `Your chats can’t be opened right now (${error.message}). Quit anything else using chats.sqlite, then try again.`,
       { cause: error },
     )
   return key
