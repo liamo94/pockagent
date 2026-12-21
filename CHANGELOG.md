@@ -30,4 +30,6 @@ It needs macOS 15 or later on Apple silicon. Apple Intelligence needs macOS 26.
   chats aren't saved at all. Export everything, or delete it, whenever you like.
 - **Keeps itself up to date.** New versions download in the background and install when you quit,
   or when you choose Restart to Update in the menu bar menu.
+- **Tell us what broke.** Report a Problem, in the menu bar menu, opens a GitHub issue filled in
+  with your version and setup, for you to read and send. Crash reports stay on your Mac.
 - **Yours to style.** Light or dark, themes and your own accent colour, text size and density.

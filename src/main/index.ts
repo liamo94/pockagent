@@ -51,7 +51,7 @@ import { QuickChats } from '@core/chats/quick-chats'
 import { Scheduler } from '@core/chats/scheduler'
 import { CommandRegistry } from '@core/commands/registry'
 import { formatDiagnostics } from '@core/diagnostics'
-import { CrashNotices, dumpTimes, windowCrashed } from '@core/problems/crashes'
+import { CrashNotices, WindowReloads, dumpTimes, windowCrashed } from '@core/problems/crashes'
 import { reportUrl } from '@core/problems/report'
 import { AppState, splitLegacySettings } from '@core/settings/app-state'
 import { SettingsStore } from '@core/settings/settings-store'
@@ -609,11 +609,33 @@ async function start(): Promise<void> {
   chatWindow.win.webContents.on('did-navigate', dropRecordings)
   chatWindow.win.webContents.on('render-process-gone', dropRecordings)
   // A window that crashes would stay blank (13.9): it reloads, and says what happened once it's back.
+  // One that keeps crashing as it loads asks you instead of looping.
+  const reloads = new WindowReloads()
   chatWindow.win.webContents.on('render-process-gone', (_event, { reason }) => {
     if (reason === 'clean-exit') return
     if (windowCrashed(reason)) crashes.windowCrashed(reason)
-    chatWindow.loadPage()
+    if (reloads.allowed()) chatWindow.loadPage()
+    else void keepsCrashing()
   })
+  const keepsCrashing = async (): Promise<void> => {
+    for (;;) {
+      const { response } = await dialog.showMessageBox({
+        type: 'error',
+        message: 'pockagent’s window keeps crashing',
+        detail: 'It crashed several times in a minute, so it hasn’t opened again. Report a problem to tell us.',
+        buttons: ['Try Again', 'Report a Problem…', 'Quit pockagent'],
+        defaultId: 0,
+        cancelId: 2,
+      })
+      if (response === 1) {
+        await reportProblem()
+        continue
+      }
+      if (response === 2) return app.quit()
+      reloads.reset()
+      return chatWindow.loadPage()
+    }
+  }
 
   chatWindow.onShown((back) => {
     chats.markSeen()
@@ -962,15 +984,15 @@ async function start(): Promise<void> {
   })
 }
 
-/**
- * Resolves once the Mac is online, checking each second, or after `most` ms anyway (12.26): Wi-Fi
- * takes a moment to come back after sleep, and a reply sent before it would fail.
- */
 /** "macOS 26.2.0", for diagnostics and the bug form. */
 function macosName(): string {
   return `${process.platform === 'darwin' ? 'macOS' : process.platform} ${process.getSystemVersion()}`
 }
 
+/**
+ * Resolves once the Mac is online, checking each second, or after `most` ms anyway (12.26): Wi-Fi
+ * takes a moment to come back after sleep, and a reply sent before it would fail.
+ */
 async function whenOnline(most = 60_000): Promise<void> {
   const until = Date.now() + most
   while (!net.isOnline() && Date.now() < until) await new Promise((done) => setTimeout(done, 1000))

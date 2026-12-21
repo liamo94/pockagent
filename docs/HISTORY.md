@@ -1413,3 +1413,13 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   each row of the model menu and ⌘K's model list, and Star in ⌘K's actions (⌘↩) on a model. Up to
   nine, numbered in the order starred, and ⌥⌘1 to ⌥⌘9 switch the chat to them. Settings and the
   cheat sheet show the nine keys as one row, like ⌘1 to ⌘9. #417
+- **End-of-phase review** of Phase 13, and group C's (13.9, #413): typecheck, lint and 1,867
+  tests pass, and the release pipeline is ready for v0.9.0 (`pnpm changelog release 0.9.0` takes
+  the version package.json already has). Fixed: a window whose own page crashes as it loads
+  reloaded for ever; past three reloads a minute it now asks, with Try Again, Report a Problem… and
+  Quit pockagent (seen in a test app crashed four times). The dmg's name has no version
+  (`pockagent-arm64.dmg`, Liam), so one link always downloads the newest, for the README and
+  pockagent.com. The first release's notes gained Report a Problem. `experimental_generateSpeech`
+  is `generateSpeech` now that the AI SDK made it stable. A doc comment in main sat on the wrong
+  function. Left for the release: v0.9.0 itself, an update through GitHub to v0.9.1, and quitting
+  on log out.

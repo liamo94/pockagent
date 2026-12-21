@@ -16,7 +16,8 @@ Mac to the providers you connect, and your chats stay on your Mac.
 pockagent needs macOS 15 or later on Apple silicon (M1 or later). Apple Intelligence needs
 macOS 26.
 
-1. Download the dmg from the [latest release](https://github.com/liamo94/pockagent/releases/latest).
+1. [Download pockagent](https://github.com/liamo94/pockagent/releases/latest/download/pockagent-arm64.dmg)
+   (a dmg; the [latest release](https://github.com/liamo94/pockagent/releases/latest) has its notes).
 2. Open it and drag pockagent to Applications. It's signed and notarized, so it opens like any other
    app.
 3. Open pockagent. It lives in the menu bar, with no Dock icon.

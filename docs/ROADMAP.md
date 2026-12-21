@@ -541,7 +541,9 @@ xAI's new name (Ongoing: providers and models).
 
 - **13.10 A website and a download page** at pockagent.com, on Cloudflare, which Liam builds
   himself (21 December 2026). Settings → General already links to it. Once it's up, the README
-  links to it too, and its download button points at the latest release.
+  links to it too. Its download button can link to
+  `https://github.com/liamo94/pockagent/releases/latest/download/pockagent-arm64.dmg`, always the
+  newest dmg, since the dmg's name has no version (end-of-phase review).
 - **13.16 Before and after going public** (Liam, 20 December 2026). Making the repo public
   publishes its whole history and every pull request, not just main.
   - [x] Check the history, docs/, pull requests, issues and Actions logs for anything private: none
@@ -561,13 +563,15 @@ xAI's new name (Ongoing: providers and models).
 - [x] **The repo is public** (Liam, 20 December 2026), and `pnpm repo:protect` ran straight after:
   all three rulesets active, every outside pull request waits for approval, secret scanning and
   push protection on.
-- **End-of-phase review.** Liam tags v0.9.0. The README's "latest release" link works once
-  v0.9.0 is published. Then an update through GitHub itself, which nothing has tried yet (13.4
-  was tried against a local feed, before 13.12 changed how the app quits): v0.9.0 installed from
-  its dmg on a scratch data folder, then v0.9.1 released. Check that 0.9.0 finds and downloads it,
-  that Restart to Update quits, installs and reopens it, and how much a second update downloads
-  (about 5 MB is the guess, 13.14). Logging out with pockagent open should quit it too (13.12
-  tried `kill`, not a log out).
+- **End-of-phase review.** The review itself is done (HISTORY.md). What's left is the release:
+  - [ ] `pnpm changelog release 0.9.0` in a pull request, then Liam tags v0.9.0 and publishes
+    the draft after trying its dmg. The README's download links work from then.
+  - [ ] An update through GitHub itself, which nothing has tried yet (13.4 was tried against a
+    local feed, before 13.12 changed how the app quits): v0.9.0 installed from its dmg on a
+    scratch data folder, then v0.9.1 released. Check that 0.9.0 finds and downloads it, that
+    Restart to Update quits, installs and reopens it, and how much a second update downloads
+    (about 5 MB is the guess, 13.14).
+  - [ ] Logging out with pockagent open should quit it too (13.12 tried `kill`, not a log out).
 
 ## Phase 14: Windows and Linux (after 1.0)
 

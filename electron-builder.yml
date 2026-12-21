@@ -88,6 +88,10 @@ publish:
 # The installer window (13.1): the app on the left, an arrow, Applications on the right, on
 # build/background.tiff (scripts/make-dmg-background.py).
 dmg:
+  # No version in its name, so github.com/liamo94/pockagent/releases/latest/download/pockagent-arm64.dmg
+  # is always the newest, for the website's download button and the README (end-of-phase review).
+  # Auto-update reads the zip, which keeps its version.
+  artifactName: ${productName}-${arch}.${ext}
   title: pockagent
   # Signed with the app's identity when there is one, so the dmg can be notarized too.
   sign: true

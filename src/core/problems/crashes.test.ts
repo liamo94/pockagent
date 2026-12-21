@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { CrashNotices, dumpTimes, windowCrashed, type CrashState } from './crashes'
+import { CrashNotices, WindowReloads, dumpTimes, windowCrashed, type CrashState } from './crashes'
 
 let dir: string | undefined
 afterEach(() => dir && rmSync(dir, { recursive: true, force: true }))
@@ -117,5 +117,25 @@ describe('windowCrashed', () => {
     expect(windowCrashed('killed')).toBe(false)
     expect(windowCrashed('clean-exit')).toBe(false)
     expect(windowCrashed('memory-eviction')).toBe(false)
+  })
+})
+
+describe('WindowReloads', () => {
+  it('reloads three times a minute, then stops, and lets it again a minute on', () => {
+    let now = 0
+    const reloads = new WindowReloads(() => now)
+    expect([reloads.allowed(), reloads.allowed(), reloads.allowed()]).toEqual([true, true, true])
+    now = 59_000
+    expect(reloads.allowed()).toBe(false)
+    now = 60_000
+    expect(reloads.allowed()).toBe(true)
+  })
+
+  it('starts afresh when you try again', () => {
+    const reloads = new WindowReloads(() => 0)
+    for (let i = 0; i < 3; i++) reloads.allowed()
+    expect(reloads.allowed()).toBe(false)
+    reloads.reset()
+    expect(reloads.allowed()).toBe(true)
   })
 })
