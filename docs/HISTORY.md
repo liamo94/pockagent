@@ -1343,3 +1343,9 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   stored that the first was stopped. That stored "stopped" won, so the window closed and the app
   ran on. Quitting again on a later turn (`setImmediate`) fixes it. Tried with `kill` (TERM, INT,
   HUP): exits in under a second, code 0. #404
+- **A flaky dmg test**: the LZMA dmg test failed on a CI Mac (#404's second run), with `hdiutil
+  convert` giving no reason, since `-quiet` hid it. Shown, it was "Resource temporarily
+  unavailable", and it lasted past four tries over 12 s: macOS's XProtect holding the dmg it had
+  just seen made (actions/runner-images#7522). compress-dmg.mjs, which `pnpm release` runs too,
+  now tries each hdiutil step again for about a minute and a half and shows hdiutil's own error;
+  the test's own hdiutil calls do the same. #405
