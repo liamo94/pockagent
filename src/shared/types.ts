@@ -163,9 +163,27 @@ export interface ModelInfo extends ModelRef {
  * A provider's logo (12.8): SVG path data on a 24-unit square, drawn in the text colour. Filled,
  * with the even-odd rule, as brand marks are; or as 2px lines for a generic icon (`lines`).
  */
+/**
+ * A provider's logo (12.8). A brand's own mark comes as `brand`, in its own colours as its files
+ * have them (13.8: brands don't allow recolouring); our own icons (Apple Intelligence's chip,
+ * Mock's flask) as `d`, path data on a 24-unit square drawn in the text colour.
+ */
 export interface ProviderLogo {
-  d: string
+  d?: string
+  /** `d` is outlines (Lucide's), not filled shapes. */
   lines?: true
+  brand?: BrandMark
+}
+
+/**
+ * SVG markup for inside `<svg viewBox>`: for light backgrounds, and for dark ones where the brand
+ * has a version for them (black marks come in white). `{id}` stands for an id unique to each drawing,
+ * for gradients, so a logo drawn twice never borrows the other's.
+ */
+export interface BrandMark {
+  viewBox: string
+  light: string
+  dark?: string
 }
 
 interface ProviderBase {

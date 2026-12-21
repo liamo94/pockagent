@@ -1,8 +1,9 @@
 # Provider terms
 
-What each provider's terms say about how pockagent uses it, checked on 18 December 2026. This isn't
-legal advice: it's what the providers' own pages say, where we stand against them, and what's left
-to do. Check again before a public release, and whenever a provider or the way we use one changes.
+What each provider's terms say about how pockagent uses it, checked on 18 December 2026 and read
+again on 21 December 2026 before the first public release (13.8). This isn't legal advice: it's
+what the providers' own pages say, where we stand against them, and what's left to do. Check again
+whenever a provider or the way we use one changes.
 
 Open-source apps that use Claude and ChatGPT plans were the reference, checked in their code on
 18 December 2026. They split on one line, the one Anthropic draws: running the `claude` the user
@@ -33,7 +34,7 @@ needs Anthropic's approval. pockagent, MIT and free, sits with Zed, T3 Code and 
 | ---------------------------------- | ---------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------ |
 | Claude Code                        | Your installed `claude`, your Claude plan, through the Agent SDK | Fine                                      | Low: as T3 Code, Happy and Zed do; ask Anthropic |
 | Codex                              | Your installed `codex app-server`, your ChatGPT plan             | Fine                                      | Fine while pockagent is free and open source     |
-| Anthropic, OpenAI, xAI, OpenRouter | Your own API key                                                 | Fine, but check OpenAI's inline citations | Same, and read xAI's terms                       |
+| Anthropic, OpenAI, xAI, OpenRouter | Your own API key                                                 | Fine, but check OpenAI's inline citations | Same                                             |
 | Gemini                             | Your own API key                                                 | Fine (Search Suggestions shown)           | 18+ and UK/EEA notes (README)                    |
 | OpenAI's voice                     | Your own key                                                     | Fine: says it's an AI voice               | Fine: on the Realtime API                        |
 | ElevenLabs, Deepgram, Groq         | Your own key, transcription                                      | Fine                                      | Fine                                             |
@@ -92,6 +93,13 @@ A public release is less clear, for three reasons:
 3. **Side jobs spend your plan without you asking.** A title or summary on a Claude Code chat goes
    to Claude Code too.
 
+**Read again on 21 December 2026:** the compliance page's sentences above are word for word the
+same, and it adds two that fit what we do: "The Claude Code binary must not be modified", and
+"Each end user must authenticate with their own Anthropic API key, Claude subscription plan
+credentials, or 3P inference provider credential". The help article still says third-party app
+usage draws from your subscription limits. The Agent SDK's branding rules are for products built on
+it: keep your own name and look, never "Claude Code" or anything that looks like it.
+
 **What to do.** Keep Claude Code as it is (Liam, 18 December 2026): it's what T3 Code, Happy and
 Zed's adapter do too, and the second-login button and side jobs are no further than T3 Code goes.
 Before a public release, ask Anthropic anyway (the compliance page says to contact sales); if it
@@ -101,6 +109,47 @@ OpenCode stopped.
 
 **Names.** "Claude Code" is fine as a provider's name in our UI. It mustn't be in pockagent's own
 name or logo, or suggest Anthropic endorses it.
+
+### The question for Anthropic
+
+A draft for Liam to send through
+[Anthropic's sales contact form](https://www.anthropic.com/contact-sales), which the compliance
+page points to (13.8). The answer goes here when it comes.
+
+> **Subject:** Claude plans in pockagent, a free, open-source Mac app
+>
+> Hello,
+>
+> I make pockagent (https://github.com/liamo94/pockagent), a free, MIT-licensed chat app that lives
+> in the macOS menu bar. It has no accounts, servers or payments: it runs on your Mac and talks
+> straight to the providers you connect. Before its first public release I'd like to check that
+> the way it uses Claude Code is all right with you.
+>
+> How it works:
+>
+> - It runs the `claude` you installed yourself, unmodified, through the Claude Agent SDK, with
+>   `CLAUDE_AGENT_SDK_CLIENT_APP=pockagent` so you can see which app it is.
+> - It never signs in to Claude itself, and never reads, stores or passes on your credentials or
+>   tokens. You sign in with `claude` in Terminal, or a Connect button runs
+>   `claude auth login --claudeai`, Claude Code's own sign-in in your browser. Claude Code keeps the
+>   login.
+> - It uses Claude Code three ways: working in a folder you choose, where Claude Code reads and
+>   edits it with its own tools; plain chat, with Claude Code's tools off; and small jobs for a
+>   chat that's on Claude Code, such as its title or a summary when it gets long.
+> - Its model picker shows Anthropic's mark beside "Anthropic" and Claude's spark beside "Claude
+>   Code", in their own colours, only to say which provider a model comes from.
+>
+> My questions:
+>
+> 1. Is the Connect button, which starts Claude Code's own sign-in, all right, or should people
+>    sign in from Terminal?
+> 2. Is plain chat with tools off, and the small jobs, ordinary use of a Claude plan, or should
+>    pockagent offer Claude Code only for working in a folder?
+> 3. May pockagent show the two marks that way? If not, it will show the names alone.
+> 4. Is there anything else you'd like changed?
+>
+> Thank you,
+> Liam O'Donnell
 
 ## Codex (your ChatGPT plan)
 
@@ -136,15 +185,23 @@ app doing that. Two display rules apply to web search:
   ([web search](https://developers.openai.com/api/docs/guides/tools-web-search)). Our Sources row
   is at the end, not inline, and hides sites past six behind "+3 more". The model usually writes
   links into its reply as well, but we don't make sure of it. In the roadmap.
-- **xAI:** its legal pages refuse automated fetches, so its terms weren't read for this check;
-  read them in a browser before a public release. Its search docs have no display rule.
+- **xAI** is now SpaceX Super Intelligence: x.ai redirects to spacexsi.com, and the docs moved
+  to docs.grok.com. Its pages refuse automated fetches, so they were read in a browser
+  (21 December 2026). The [API terms](https://x.ai/legal/terms-of-service-enterprise) (last
+  updated 27 October 2026) are "for enterprise (business) users of the SpaceXSI API … who are at
+  least 18 years old", for "Customer's business purposes". Each person who makes a key is that
+  customer, using it themselves; a public release shouldn't present xAI as a consumer service,
+  as with Gemini. The [acceptable use policy](https://x.ai/legal/acceptable-use-policy) (effective
+  14 August 2026) asks for being open about using AI, not "providing services that appear to be
+  from you, when they are in fact from SpaceXSI": pockagent names the provider and model on every
+  reply. Its search returns citations, inline by default, with no display rule.
 - **OpenRouter** ([terms](https://openrouter.ai/terms), 31 August 2026): 18 or over, and each
   model's own terms apply through it.
 
 ## Gemini
 
-**What the terms say** ([Gemini API Additional Terms](https://ai.google.dev/gemini-api/terms),
-effective 23 March 2026):
+**What the terms say** ([Gemini API Additional Terms](https://aistudio.google.com/docs/terms),
+effective 23 March 2026, unchanged on 21 December 2026):
 
 - "You must be 18 years of age or older to use the APIs", and not in an app "directed towards or is
   likely to be accessed by individuals under the age of 18".
@@ -193,10 +250,31 @@ guardrail refusal as one. Nothing to disclose.
 
 ## Logos
 
-Settings and the pickers show each provider's logo beside its name, in the text colour (12.8).
-Naming a provider to say which one you're using is fine; a logo is a mark, and some brands want
-theirs only in their own colours. Before a public release, check each brand's guidelines (T3 Code
-keeps third-party marks in their exact colours) and drop any we can't use.
+Settings and the pickers show each provider's logo beside its name (12.8). Until 13.8 they were
+drawn in the text colour. Every brand guideline we could read forbids recolouring a mark, so each is
+now drawn in its own colours (Liam, 21 December 2026: "if we're using real color logo for
+anthropic, lets do for other models and providers too"), from the brand's own files where it
+publishes them and Lobe Icons (MIT) where it doesn't:
+
+| Brand      | What its guidelines say                                                                                                                                                                | What we show                                       |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Anthropic  | [Trademark guidelines](https://www.anthropic.com/legal/trademark-guidelines): only "as specifically permitted by us and only in materials we approve beforehand"; no changes to colour | Its mark, black or white; Claude's spark in orange |
+| OpenAI     | [Brand](https://openai.com/brand/): "Don't use the logo without permission or outside OpenAI's terms"; no changes to colour                                                            | The blossom, black or white (OpenAI and Codex)     |
+| Gemini     | No guidelines found (its branding page is gone)                                                                                                                                        | The spark in its colours                           |
+| xAI        | [Brand](https://spacexsi.com/brand), for "building with Grok": black or white files, "Use the files as they are. Don't recolor"                                                        | Its old mark, black or white (see below)           |
+| OpenRouter | [Brand](https://openrouter.ai/brand): Grape for light backgrounds, Volt for dark; "don't stretch, recolor, or remix the marks"                                                         | Its current glyph, Grape or Volt                   |
+| Ollama     | None found                                                                                                                                                                             | The llama, black or white                          |
+| LM Studio  | [Brand](https://lmstudio.ai/brand): colour, monochrome or outline, unchanged; "Use LM Studio logo when referring to LM Studio"; don't imply endorsement                                | Its colour app icon                                |
+| Apple      | Doesn't let other apps use its logo                                                                                                                                                    | A chip of our own                                  |
+
+**Still open:**
+
+- **Anthropic and OpenAI want permission** for any use of their marks, whatever the colour. The
+  question for Anthropic asks; OpenAI has no form for it, so if neither says yes, those marks go
+  and their names stand alone.
+- **xAI's files are SpaceX Super Intelligence's now**, a new symbol. The mark we show is xAI's,
+  which those files no longer have, beside the name "xAI". Whether the provider becomes "SpaceX
+  Super Intelligence" (or "Grok") with the new symbol is Liam's call (ROADMAP).
 
 ## pockagent's own terms
 
