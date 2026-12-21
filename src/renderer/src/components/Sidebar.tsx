@@ -49,7 +49,7 @@ import {
   type Place,
 } from '@shared/chat-filter'
 import { isBusy, statusLabel } from '@shared/chat-status'
-import { modelName, sameModel } from '@shared/model-ref'
+import { modelNameWithProvider, sameModel } from '@shared/model-ref'
 import { highlightedRow, inOrder, NO_SELECTION, selectRun, stepRow, toggleChat } from '@shared/chat-selection'
 import { movePinned, pinDrop, pinnedChats, sidebarOrder, type PinTarget } from '@shared/recent-chats'
 import { parseSearch, passesHere, searchIn } from '@shared/search-filters'
@@ -167,6 +167,11 @@ function ChatRow({
   // told rows apart by nothing.
   const usual = useStore((s) => s.defaultModel)
   const showsModel = !usual || !sameModel(chat.model, usual)
+  // With the provider when two you have share the name: Opus 5.5 on Claude Code and on your key
+  // look the same otherwise, and only one of them is your default.
+  const providers = useStore((s) => s.providers)
+  const accounts = useStore((s) => s.settings?.accounts)
+  const modelLabel = modelNameWithProvider(models, chat.model, providers, accounts ?? {})
   const logo = useProviderLogo(chat.model.providerId)
   const renaming = rename.draft !== null
   // The time always ends the row, in one column; in one line (Compact) a tag and a folder come before it.
@@ -449,7 +454,7 @@ function ChatRow({
             {showsModel && (
               <span className="flex shrink-0 items-center gap-1">
                 <ProviderLogo logo={logo} className="size-3" />
-                {modelName(models, chat.model)}
+                {modelLabel}
               </span>
             )}
             {tags.map((tag) => (
