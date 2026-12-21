@@ -1,4 +1,4 @@
-import { unwatchFile, watchFile } from 'node:fs'
+import { existsSync, unwatchFile, watchFile } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { app, crashReporter, dialog, nativeTheme, net, powerMonitor, shell, systemPreferences } from 'electron'
@@ -51,11 +51,11 @@ import { QuickChats } from '@core/chats/quick-chats'
 import { Scheduler } from '@core/chats/scheduler'
 import { CommandRegistry } from '@core/commands/registry'
 import { formatDiagnostics } from '@core/diagnostics'
-import { CrashNotices, WindowReloads, dumpTimes, windowCrashed } from '@core/problems/crashes'
+import { CrashNotices, WindowReloads, dumpTimes, removeOldDumps, windowCrashed } from '@core/problems/crashes'
 import { reportUrl } from '@core/problems/report'
 import { AppState, splitLegacySettings } from '@core/settings/app-state'
 import { SettingsStore } from '@core/settings/settings-store'
-import { ChatsLocked, replaceKey, unlockChats } from '@core/storage/database-key'
+import { ChatsLocked, replaceKey, setAside, unlockChats, type Keychain } from '@core/storage/database-key'
 import { finishRestore } from '@core/storage/backups'
 import { SqliteChatStore } from '@core/storage/sqlite-chat-store'
 import { WithTemporaryChats } from '@core/storage/with-temporary-chats'
@@ -93,9 +93,10 @@ import { quickActions } from './quick-actions'
 import { pageRenderer } from './rendered-page'
 import { ClipboardHistory } from './clipboard-history'
 import { CommandLine } from './cli-server'
-import { askToUnlock } from './unlock-window'
+import { askToUnlock, askWhenChatsWontOpen, relaunch } from './unlock-window'
 import { ChatWindow } from './window'
 import { githubReleases, noUpdates } from './updates'
+import { devServerUrl } from './dev-server'
 
 /**
  * Starts the app: builds each piece, connects them, and hands the result to the UI. The logic
@@ -129,7 +130,16 @@ app.on('open-url', (event, link) => {
 
 // One copy at a time; opening it again just shows the window.
 if (!app.requestSingleInstanceLock()) app.quit()
-else void app.whenReady().then(start)
+else
+  void app
+    .whenReady()
+    .then(start)
+    .catch((error: unknown) => {
+      // Anything that stops it starting says so and quits. Otherwise pockagent would run on with no
+      // window or menu bar icon, holding the lock that stops it opening again.
+      dialog.showErrorBox('pockagent couldn’t start', error instanceof Error ? error.message : String(error))
+      app.exit(1)
+    })
 
 async function start(): Promise<void> {
   app.dock?.hide() // menu bar only, like Mangle
@@ -138,6 +148,9 @@ async function start(): Promise<void> {
   setLocale(app.getPreferredSystemLanguages()[0])
   setAppMenu()
 
+  // Opening pockagent again while the chats are being unlocked brings the question forward, rather
+  // than doing nothing until the window exists (pre-release review). The window's own comes later.
+  app.on('second-instance', () => app.focus({ steal: true }))
   const dataDir = app.getPath('userData')
   // A backup you chose to restore (11.7) goes in place now, before the settings and chats open.
   let restored: { aside: string | null; error?: string }
@@ -152,6 +165,8 @@ async function start(): Promise<void> {
   // Did the app crash last time (13.9)? Then the window says so once it's open.
   const crashes = new CrashNotices(state, () => dumpTimes(app.getPath('crashDumps')))
   crashes.launched()
+  // A dump holds memory as it was, chats and keys too: kept a week, for a report (pre-release review).
+  removeOldDumps(app.getPath('crashDumps'))
   // Before anything goes online: while local-only mode is on, nothing reaches the internet (7.6).
   guardNetwork(() => settings.settings.localOnly)
   // Connections to providers stay open a minute between requests, not Node's 4 s (12.15).
@@ -165,8 +180,9 @@ async function start(): Promise<void> {
   // A menu bar app: closing a window never quits it. Only the unlock window could be the last one.
   app.on('window-all-closed', () => {})
   while (!saved) {
+    let keys: Keychain | null = null
     try {
-      const keys = await keychain()
+      keys = await keychain()
       try {
         databaseKey = await unlockChats(dataDir, keys)
       } catch (error) {
@@ -186,16 +202,29 @@ async function start(): Promise<void> {
       }
       saved = new SqliteChatStore(chatsPath, Date.now, { key: databaseKey })
     } catch (error) {
-      dialog.showErrorBox('pockagent can’t open your chats', (error as Error).message)
-      app.quit()
-      return
+      // A code can't fix these: the Keychain isn't there, the file is locked or damaged.
+      const choice = await askWhenChatsWontOpen({
+        message: error instanceof Error ? error.message : String(error),
+        chatsPath,
+        canStartFresh: keys !== null && existsSync(chatsPath),
+      })
+      if (choice === 'quit') return app.quit()
+      if (choice === 'retry') return relaunch()
+      if (choice === 'fresh') {
+        setAside(dataDir)
+        // A new key, whose code you haven't seen.
+        state.setRecoveryCodeSaved(false)
+      }
     }
   }
   // For New recovery code (7.20), which rekeys it in place.
   const chatsFile = saved
   // Temporary chats (7.2) live in a second database in memory, never on disk.
   const store = new WithTemporaryChats(saved, new SqliteChatStore(':memory:', Date.now, { temporary: true }))
-  await store.recoverInterrupted()
+  // A damaged page in chats.sqlite stops these, though the file opened. The app opens anyway and
+  // says so, so you can restore a backup (Settings → Data) rather than find it won't start.
+  let damaged: Error | null = null
+  await store.recoverInterrupted().catch((error: Error) => (damaged = error))
   // What you deleted, and with Keep chats set (7.3), chats unused for longer than that: apart from
   // the one on screen and any with a reply running (ChatService says, once it's made).
   let inUse = (): string[] => []
@@ -206,8 +235,9 @@ async function start(): Promise<void> {
   let updatePrefs = updatePrefsOf(settings.settings)
   // A reply, task or recording started or ended: a restart to update waiting for them looks again.
   let onRunningChanged = (): void => {}
-  await purge()
-  const purgeTimer = setInterval(() => void purge(), PURGE_INTERVAL)
+  await purge().catch((error: Error) => (damaged ??= error))
+  // Said once, at launch: a damaged file fails each time.
+  const purgeTimer = setInterval(() => void purge().catch(() => {}), PURGE_INTERVAL)
   const clipboard = new ClipboardOffers()
   const previews = new PreviewPages()
   // Documents only macOS reads (8.11) go through textutil, Spotlight and the iWork apps.
@@ -224,7 +254,7 @@ async function start(): Promise<void> {
     for (const listener of listeners) listener(event)
   }
   // `pnpm dev` loads the UI from the dev server. Until you choose, it records requests and the installed app doesn't.
-  const dev = !!process.env.ELECTRON_RENDERER_URL
+  const dev = !!devServerUrl()
   const recordsRequests = (s: Settings): boolean => !!resolveSettings(s, dev).recordRequests
   // A streaming reply changes its request with every word, so the inspector hears at most four times a second.
   let requestsTimer: NodeJS.Timeout | null = null
@@ -709,7 +739,7 @@ async function start(): Promise<void> {
     // A shorter Keep chats applies at once: Settings asked first.
     if (next.keepChats !== keeping) {
       keeping = next.keepChats
-      void purge()
+      void purge().catch(() => {})
     }
     const before = updatePrefs
     updatePrefs = updatePrefsOf(next)
@@ -773,6 +803,7 @@ async function start(): Promise<void> {
   const backups = new Backups({ dataDir, key: () => databaseKey, settings, emit })
   backups.start()
   if (restored.error) emit({ type: 'toast', kind: 'error', message: restored.error })
+  if (damaged) emit({ type: 'toast', kind: 'error', message: startupProblem(damaged) })
   if (restored.aside) {
     emit({
       type: 'toast',
@@ -998,6 +1029,18 @@ async function whenOnline(most = 60_000): Promise<void> {
   while (!net.isOnline() && Date.now() < until) await new Promise((done) => setTimeout(done, 1000))
   // Online isn't always reachable at once: a moment more.
   await new Promise((done) => setTimeout(done, 1500))
+}
+
+/**
+ * What to say when tidying the chats at launch failed. Only SQLite's own word for a damaged file
+ * says to restore a backup, which loses chats newer than it: another program writing to the file,
+ * or a full disk, passes once that's settled (pre-release review).
+ */
+function startupProblem(error: Error): string {
+  const code = (error as { code?: string }).code ?? ''
+  return ['SQLITE_CORRUPT', 'SQLITE_NOTADB'].some((damaged) => code.startsWith(damaged))
+    ? `Some of your chats can’t be read: chats.sqlite may be damaged (${error.message}). Restore a backup in Settings → Data.`
+    : `pockagent couldn’t tidy your chats at launch (${error.message}). If another app has chats.sqlite open, quit it and restart pockagent.`
 }
 
 /** The settings auto-update (13.4) follows. */

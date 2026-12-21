@@ -563,6 +563,19 @@ xAI's new name (Ongoing: providers and models).
 - [x] **The repo is public** (Liam, 20 December 2026), and `pnpm repo:protect` ran straight after:
   all three rulesets active, every outside pull request waits for approval, secret scanning and
   push protection on.
+- **Pre-release security review** (Liam, 21 December 2026: "ensure we have no security issues,
+  and there are no issues around accessing the chat history").
+  - [x] A damaged or locked chats.sqlite never leaves pockagent stuck without a window. #419
+  - [x] Electron’s fuses: no `--inspect` or `NODE_OPTIONS`, app.asar checked against its hash. #420
+  - [x] A release ignores `ELECTRON_RENDERER_URL`, which loaded any page with `window.pockagent`. #421
+  - [x] Crash dumps, copies of memory that can hold chats and keys, are deleted after a week. #423
+  - [x] Chats that won’t open offer Try Again, Show in Finder and Start Fresh…, not only Quit; the
+    unlock window has Try again, and says what to do after telling the Keychain no. #425
+  - [x] A new chat asks you to save the recovery code once you have 3 chats (Later: a week). #426
+  - [x] Vite 8.3.8: 8.3.5's dev server let a page that could reach it run code (development only). #424
+  - [x] A review of #419–#426 by a fresh reviewer, and its fixes: a new recovery key kept while the
+    chats are locked, Try again relaunches, "damaged" only when SQLite says so, focus for each
+    question, the recovery card above the greeting.
 - **End-of-phase review.** The review itself is done (HISTORY.md). What's left is the release:
   - [ ] `pnpm changelog release 0.9.0` in a pull request, then Liam tags v0.9.0 and publishes
     the draft after trying its dmg. The README's download links work from then.
@@ -611,6 +624,19 @@ macOS so far". To plan when it starts:
   a month; unsigned, SmartScreen warns people off), a Linux AppImage, and auto-update for both.
 
 ## Later
+
+- **From the pre-release security review** (21 December 2026; DECISIONS.md, 7.17 and 13.1):
+  - **Run-as-node off** (Electron's fuse): the command-line tool (10.8) becomes a helper
+    subcommand that talks to the socket, and `check-package` runs the self-check another way. Today
+    a program can start the app's Node as pockagent, though not reach the Keychain, and an MCP
+    server added to settings.json gives it the same.
+  - **The UI from an `app://` scheme rather than file://**, so the file:// privileges fuse can go
+    off: a script slipped into the UI could read files. None was found.
+  - **Refuse a database from a newer pockagent** (its `user_version` past `MIGRATIONS.length`)
+    with a clear message, rather than running on a schema it doesn't know. Only a dev build ahead
+    of the release, on the same data folder, can meet one.
+  - **An encryption of a pre-7.4 file cut off with its copy cut short** shows an error box at every
+    launch. Only Liam's own old data could have one.
 
 - Accounts and sync across Macs, through the `ChatStore` interface.
 - An iPhone companion that shares chats.

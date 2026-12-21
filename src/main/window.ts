@@ -26,6 +26,7 @@ import { WINDOW_PRESETS, WINDOW_STEP, type WindowSize } from '@shared/window-siz
 import { fadeOpacity, growOrigin, HIDE_MS, OPEN_MS } from '@shared/window-motion'
 import { Morph, type PanelLook } from './morph'
 import { platform } from './platform'
+import { devServerUrl } from './dev-server'
 
 type Mode = 'compact' | 'expanded'
 
@@ -204,7 +205,8 @@ export class ChatWindow {
 
   /** Loads the app's page: at launch, and again after the window crashes (13.9). */
   loadPage(): void {
-    if (process.env.ELECTRON_RENDERER_URL) void this.win.loadURL(process.env.ELECTRON_RENDERER_URL)
+    const dev = devServerUrl()
+    if (dev) void this.win.loadURL(dev)
     else void this.win.loadFile(join(import.meta.dirname, '../renderer/index.html'))
   }
 

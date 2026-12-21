@@ -4495,6 +4495,15 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
     copied once for this key (`recoveryCodeSaved` in state.json). A fresh start makes a new key, so
     it says so again. It can always be shown again while this Mac works, so checking you typed it
     down adds friction for little.
+  - **And a card in a new chat** (pre-release review, 21 December 2026): Settings → Privacy is
+    easy never to open, and losing the Keychain entry is ordinary (resetting a forgotten Mac
+    password starts a new login keychain), while backups open with the same key. So once you
+    have 3 saved chats and the code isn't saved, an amber card at the top of an empty chat says
+    "Save your recovery code" with Show code… and Later (`RecoveryNudge`, `AppState.recoveryNudge`).
+    Later puts it off a week (`recoveryNudgeLaterAt`); showing the code ends it. Not in a
+    temporary chat. It sits above the greeting, which centres in the room left; a window too short
+    for both (under 480 points) keeps the card. Each new chat starts with the last answer, so the
+    greeting doesn't jump as the card comes back (review).
   - **When the chats can't be unlocked at launch,** a small window opens instead of the app
     (`main/unlock-window.ts`, the app's own page as `#unlock`): it says why (the Keychain can't
     read the key, the key is missing, or it doesn't open them) and where the chats are (Show in
@@ -4535,8 +4544,48 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
       on the new key, before its code is shown, keeps that key at the next launch, so Settings
       says to save the code rather than trusting the old one you have. A rekey that fails puts
       back what it was.
-  - Other failures (the Keychain unavailable, a broken file) still show an error box and quit:
-    a code can't fix them.
+  - **Try again** (pre-release review) starts pockagent again (`relaunch`): for a Keychain
+    question answered no (the window says so, and to choose Always Allow), or a `database.key` put
+    back from Finder. A new process, not another try in this one: Electron sets up its Keychain
+    access once, so after a no it would fail again without asking (Electron's docs; review).
+  - **Other failures, which a code can't fix** (the Keychain unavailable, the file locked by
+    another program or too damaged to open), were an error box and Quit at every launch, with
+    Restore a backup inside the app they stopped. Now a message box (`askWhenChatsWontOpen`):
+    Try Again, Show in Finder, Start Fresh… (asks first, then moves the chats aside with their
+    key, as the unlock window does, so the app opens and a backup can be restored), or Quit.
+    Start Fresh only when there's a chats.sqlite and the Keychain works, since a new key needs it.
+  - **Never stuck without a window** (pre-release security review, 21 December 2026). Tried on
+    scratch copies, page by page:
+    - **A damaged file** (a page overwritten, the file cut short) mostly opens, then failed in
+      `recoverInterrupted` or the purge, which ran before the window and the menu bar icon existed
+      and outside any catch: pockagent ran on with neither, holding the single-instance lock, so
+      opening it again did nothing. Both are caught now: the app opens, and a toast says some chats
+      can't be read and to restore a backup (Settings → Data). Only for SQLite's `SQLITE_CORRUPT`
+      or `SQLITE_NOTADB` (`startupProblem`): another program writing to the file (`SQLITE_BUSY`)
+      or a full disk says to quit what has it open and restart, since restoring loses chats newer
+      than the backup (review). Anything else that stops `start()` shows an error box and quits,
+      never a silent hang. While the chats are being unlocked, opening pockagent again brings its
+      question forward, and each message box takes focus again (after Show in Finder, Finder is in
+      front of an app with no Dock icon).
+    - **A new key isn't dropped while the chats can't be reached** (review): after New recovery
+      code was cut off between rekeying and renaming, a launch with the file locked by another
+      program deleted `database.key.new`, the only key to the chats, whose code you'd never seen.
+      `finishNewKey` and `replaceKey` now drop it only on "file is not a database", and otherwise
+      keep both keys and say the chats can't be opened right now. Recovering with a code says the
+      same, rather than that the code is wrong.
+    - **A key file the Keychain decrypts to something that isn't a key** reads as unreadable, so
+      the unlock window asks for the code (review).
+    - **Damage to the file's first page** reads as "file is not a database", the same as a wrong
+      key: SQLCipher can't tell them apart. The unlock window says either may be the cause; Start
+      fresh, then Restore, is the way back from it.
+    - **Another program holding the file locked, or a file pockagent can't read,** used to read as
+      a wrong key too, so the unlock window asked for the code and offered Start fresh. Only
+      SQLite's `SQLITE_NOTADB` (and a key that isn't 64 hex characters) counts as a wrong key now
+      (`openError`, `isNotADatabase`); anything else says to quit what has the file, with Try
+      Again (below). SQLite waits 5 seconds for a lock first.
+    - **The key file and JSON files are fsynced** before they're renamed into place
+      (`writeSynced` in `core/lib/json-file.ts`): a power cut could keep the rename but not the
+      bytes, leaving an empty `database.key`, `keys.json` or `settings.json`.
   - **Older builds can't open it.** Once a build with this has run on a data folder, a build from
     before 7.4 sees "file is not a database". Run older branches with `POCKAGENT_DATA_DIR`.
   - To look inside with another tool (DB Browser for SQLite's SQLCipher mode, the `sqlcipher`
@@ -5459,6 +5508,31 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     browser's tab, Finder's selection, Pages exports) for the app (`build/entitlements.mac.plist`);
     JIT and the microphone for Electron's own helpers. No library-validation exception: every
     native module is signed with our certificate.
+  - **Electron's fuses** (`electronFuses` in `electron-builder.yml`, pre-release security review,
+    21 December 2026): switches in Electron's binary, set before it's signed. By default the
+    signed app took `--inspect`, so any program could start it, attach a debugger and run code as
+    pockagent, which macOS trusts with its Keychain entry (the key to your chats and API keys) and
+    its permissions (tried on a packaged build: the inspector answered). Off now: `--inspect` and
+    friends, and `NODE_OPTIONS`. On: it runs only from `app.asar`, and only an `app.asar` whose
+    header matches the hash in Info.plist, which the signature covers (tried: an edited header
+    stops it at launch). `resetAdHocDarwinSignature` signs an unsigned build again after the flip,
+    since Apple silicon kills a binary whose signature no longer matches.
+    - **Run-as-node stays on** for now: the command-line tool (10.8) and `check-package` run the
+      app's Node with `ELECTRON_RUN_AS_NODE`. Without Electron's APIs it can't reach the Keychain,
+      but a program started that way still counts as pockagent for macOS's permissions. So does an
+      MCP server a program adds to settings.json, which any program running as you can edit, so
+      the Keychain is the line that matters, and run-as-node can wait (ROADMAP, Later).
+  - **What a release takes from the environment** (pre-release review): anything that can start
+    pockagent can set its environment (`open --env`). `ELECTRON_RENDERER_URL` loaded the page it
+    named, with `window.pockagent`, in a release too: a page anywhere could read every chat. Only
+    a development build reads it now (`main/dev-server.ts`). `POCKAGENT_DATA_DIR` and
+    `POCKAGENT_UPDATE_URL` still work in a release, for trying an installed build on a scratch
+    folder and a local update feed: a data folder of another's gives nothing editing the real
+    one's settings.json doesn't, and an update must still carry Liam's signature (the worst is an
+    older release of his).
+    - Cookie encryption stays off (it would ask the Keychain at every launch, for cookies pockagent
+      doesn't keep), and so do file:// pages' extra privileges' fuse: the UI loads from file://
+      as ES modules, which need them.
   - **The Swift helper is signed on its own** (`scripts/after-pack.mjs`, before electron-builder
     signs the app around it), as `co.liamo.pockagent.helper` with its own entitlements
     (`native/helper/entitlements.plist`): your calendar and reminders, since it asks for them
@@ -5619,6 +5693,10 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     Chromium's GPU process can crash and restart with the app still up; the flag alone isn't
     either, since a kill or a power cut leaves no dump. Dumps from before the first launch don't
     count.
+  - **Dumps go after a week** (`removeOldDumps`, at each launch; pre-release review). A dump is a
+    copy of a process's memory, so it can hold chat text and API keys, unencrypted, and
+    Crashpad keeps them for good. A week leaves time to report a crash, which only needs the
+    dump if someone asks for it.
   - **The window crashing** (`render-process-gone` with `crashed`, `oom`, `abnormal-exit`,
     `launch-failed` or `integrity-failure`) reloads the app's page, not whatever it was on, so
     a page that crashes it can't crash it again. A kill (`killed`, which Electron's

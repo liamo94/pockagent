@@ -1,6 +1,7 @@
-import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, renameSync, rmSync } from 'node:fs'
+import { writeSynced } from '../lib/json-file'
 import { join } from 'node:path'
-import { encryptInPlace, mayBeEncrypted, newDatabaseKey, opensWith } from './encryption'
+import { encryptInPlace, isNotADatabase, mayBeEncrypted, newDatabaseKey, openError } from './encryption'
 import { keyFromRecoveryCode } from './recovery-code'
 
 /**
@@ -30,7 +31,7 @@ export class ChatsLocked extends Error {
       {
         unreadable: 'This Mac’s Keychain can’t read the key to your chats.',
         missing: 'The key to your chats (database.key) is missing.',
-        wrong: 'The key in database.key doesn’t open your chats.',
+        wrong: 'The key in database.key doesn’t open your chats, or chats.sqlite is damaged.',
       }[reason],
       options,
     )
@@ -52,9 +53,22 @@ export async function unlockChats(dataDir: string, keychain: Keychain): Promise<
   await finishNewKey(dataDir, keychain)
   const key = await readKey(dataDir, keychain)
   encryptInPlace(chats, key)
-  if (existsSync(chats) && !opensWith(chats, key)) throw new ChatsLocked('wrong', chats)
+  const error = existsSync(chats) ? openError(chats, key) : null
+  if (error && isNotADatabase(error)) throw new ChatsLocked('wrong', chats, { cause: error })
+  // Locked by another program, or unreadable: the key may be fine, so it doesn't ask for the code
+  // or offer to move the chats aside. Trying again once that's settled opens them.
+  if (error) throw cantOpenNow(error)
   return key
 }
+
+/** The chats couldn't be reached, which says nothing about the key: another program has them, say. */
+const cantOpenNow = (error: Error): Error =>
+  new Error(
+    `Your chats can’t be opened right now (${error.message}). Quit anything else using chats.sqlite, then try again.`,
+    { cause: error },
+  )
+
+const isKey = (text: string): boolean => /^[0-9a-f]{64}$/.test(text)
 
 async function readKey(dataDir: string, keychain: Keychain): Promise<string> {
   const path = keyPath(dataDir)
@@ -68,6 +82,11 @@ async function readKey(dataDir: string, keychain: Keychain): Promise<string> {
       decrypted = await keychain.decrypt(Buffer.from(readFileSync(path, 'utf8'), 'base64'))
     } catch (error) {
       if (encrypted) throw new ChatsLocked('unreadable', chats, { cause: error })
+    }
+    // What the Keychain gave back isn't a key: decrypted with the wrong secret, as unreadable.
+    if (decrypted && !isKey(decrypted.result)) {
+      if (encrypted) throw new ChatsLocked('unreadable', chats)
+      decrypted = null
     }
     if (decrypted) {
       if (decrypted.shouldReEncrypt) await saveKey(dataDir, decrypted.result, keychain)
@@ -91,9 +110,7 @@ export async function saveKey(
   keychain: Keychain,
   path = keyPath(dataDir),
 ): Promise<void> {
-  const temp = `${path}.tmp`
-  writeFileSync(temp, (await keychain.encrypt(key)).toString('base64'), { mode: 0o600 })
-  renameSync(temp, path)
+  writeSynced(path, (await keychain.encrypt(key)).toString('base64'), 0o600)
 }
 
 /**
@@ -106,9 +123,9 @@ export async function recoverKey(dataDir: string, code: string, keychain: Keycha
   const chats = chatsPath(dataDir)
   // Finishes an encryption that was cut off, as a launch would: from the plain copy, whole.
   encryptInPlace(chats, key)
-  if (existsSync(chats) && !opensWith(chats, key)) {
-    throw new Error('That recovery code doesn’t open these chats. Is it from another copy of pockagent?')
-  }
+  const error = existsSync(chats) ? openError(chats, key) : null
+  if (error && !isNotADatabase(error)) throw cantOpenNow(error)
+  if (error) throw new Error('That recovery code doesn’t open these chats. Is it from another copy of pockagent?')
   await saveKey(dataDir, key, keychain)
   rmSync(newKeyPath(dataDir), { force: true })
 }
@@ -130,10 +147,14 @@ export async function replaceKey(dataDir: string, keychain: Keychain, rekey: (ke
     failed = error
   }
   // Even if it threw, it may have got as far as committing: the file says which key it's on.
-  if (!opensWith(chatsPath(dataDir), key)) {
+  const error = openError(chatsPath(dataDir), key)
+  if (error && isNotADatabase(error)) {
     rmSync(pending, { force: true })
     throw failed ?? new Error('Your chats didn’t open with their new key, so they keep the old one.')
   }
+  // Can't tell which key they're on: both keys stay, and the next launch keeps the one that opens
+  // them (finishNewKey). Deleting the new one could lose the only key to them (pre-release review).
+  if (error) throw failed ?? cantOpenNow(error)
   renameSync(pending, keyPath(dataDir))
   return key
 }
@@ -141,7 +162,8 @@ export async function replaceKey(dataDir: string, keychain: Keychain, rekey: (ke
 /**
  * After a new key was cut off partway: database.key.new replaces database.key if the chats are on
  * it already (the rekey got as far as committing), and goes if they aren't. One the Keychain can't
- * read stays, since it may be the only key to them, for the recovery code to settle.
+ * read stays, since it may be the only key to them, for the recovery code to settle, and so do
+ * both when the chats can't be reached to tell.
  */
 async function finishNewKey(dataDir: string, keychain: Keychain): Promise<void> {
   const pending = newKeyPath(dataDir)
@@ -153,8 +175,13 @@ async function finishNewKey(dataDir: string, keychain: Keychain): Promise<void> 
     return
   }
   const chats = chatsPath(dataDir)
-  if (existsSync(chats) && opensWith(chats, key)) renameSync(pending, keyPath(dataDir))
-  else rmSync(pending, { force: true })
+  if (!existsSync(chats)) return rmSync(pending, { force: true })
+  const error = openError(chats, key)
+  if (!error) renameSync(pending, keyPath(dataDir))
+  // Only when the file says it isn't on this key. One locked by another program says nothing, and
+  // the new key may be the only one to it, with a code you never saw (pre-release review).
+  else if (isNotADatabase(error)) rmSync(pending, { force: true })
+  else throw cantOpenNow(error)
 }
 
 /** What a locked database and its key are moved to by setAside. */

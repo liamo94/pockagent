@@ -1423,3 +1423,34 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   is `generateSpeech` now that the AI SDK made it stable. A doc comment in main sat on the wrong
   function. Left for the release: v0.9.0 itself, an update through GitHub to v0.9.1, and quitting
   on log out.
+- **Pre-release review: never stuck without a window** (Liam: "no way pockagent can be locked
+  out"): a damaged chats.sqlite failed at launch before the window or menu bar icon existed,
+  leaving pockagent running invisibly; it now opens and says to restore a backup. A locked or
+  unreadable file no longer reads as a wrong key, and key and JSON files are fsynced. #419
+- **Pre-release review: Electron's fuses**: the signed app took `--inspect`, so any program could
+  run code as pockagent and read its Keychain entry. `--inspect` and `NODE_OPTIONS` are off, and
+  app.asar must match its hash. Run-as-node stays on for the command-line tool (ROADMAP). #420
+- **Pre-release review: the dev server only in development**: a release loaded whatever page
+  `ELECTRON_RENDERER_URL` named, with the app's API, so anything that could start pockagent could
+  have a web page read every chat. Only a development build reads it now. #421
+- **Pre-release review: crash dumps go after a week**: Crashpad kept every minidump, a copy of
+  memory that can hold chat text and API keys, for good. Each launch deletes those over a week old. #423
+- **Pre-release review: Vite 8.3.8**: `pnpm audit`'s one critical for something we run was Vite
+  8.3.5's dev server (GHSA for remote code execution when it's reachable); development only. The
+  rest of the audit is build tooling (node-tar in electron-builder), Windows-only (cross-spawn), or
+  low (KaTeX, with `trust` off; semver's ReDoS, fed only GitHub's release feed). #424
+- **Pre-release review: chats that won't open**: when a code can't help (no Keychain, a locked or
+  badly damaged file), a message box offers Try Again, Show in Finder and Start Fresh…, where it
+  was an error box and Quit at every launch. The unlock window gained Try again, and says to
+  choose Always Allow after telling the Keychain no. #425
+- **Pre-release review: save your recovery code**: without it a reset Keychain or a new Mac
+  loses every chat, backups too, and only Settings → Privacy said so. Once you have 3 chats, a new
+  chat shows a card with Show code… and Later (a week). #426
+- **Pre-release review: review of the fixes** (Liam: "lets review the fixes"), a fresh reviewer on
+  #419–#426: no new blocker, and these fixed. A new recovery key was deleted at a launch with the
+  chats locked by another program, though it could be the only key to them; now both stay. Try
+  again starts pockagent afresh, since Electron's Keychain access is set up once. The launch toast
+  says "damaged" only for SQLite's own word for it. A key the Keychain decrypts to nonsense asks for
+  the code. Message boxes take focus each time, and opening pockagent while it asks brings it
+  forward. The recovery card sits above the greeting, not over it in a small window. SECURITY.md
+  says run-as-node is known.

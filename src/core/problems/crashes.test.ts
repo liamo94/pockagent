@@ -1,8 +1,16 @@
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { CrashNotices, WindowReloads, dumpTimes, windowCrashed, type CrashState } from './crashes'
+import {
+  CrashNotices,
+  dumpTimes,
+  KEEP_DUMPS_MS,
+  removeOldDumps,
+  WindowReloads,
+  windowCrashed,
+  type CrashState,
+} from './crashes'
 
 let dir: string | undefined
 afterEach(() => dir && rmSync(dir, { recursive: true, force: true }))
@@ -39,6 +47,28 @@ describe('dumpTimes', () => {
 
   it('finds none before Crashpad has made its folder', () => {
     expect(dumpTimes(join(tmpdir(), 'no-such-crashpad'))).toEqual([])
+  })
+})
+
+describe('removeOldDumps', () => {
+  it('deletes minidumps older than a week, and only minidumps', () => {
+    dir = mkdtempSync(join(tmpdir(), 'crashpad-'))
+    mkdirSync(join(dir, 'completed'))
+    const now = 100 * 24 * 60 * 60 * 1000
+    const write = (path: string, ms: number): string => {
+      writeFileSync(join(dir!, path), '')
+      utimesSync(join(dir!, path), ms / 1000, ms / 1000)
+      return join(dir!, path)
+    }
+    const old = write('completed/old.dmp', now - KEEP_DUMPS_MS - 1000)
+    const recent = write('completed/recent.dmp', now - KEEP_DUMPS_MS + 60_000)
+    const settings = write('settings.dat', now - 2 * KEEP_DUMPS_MS)
+    expect(removeOldDumps(dir, now)).toBe(1)
+    expect([existsSync(old), existsSync(recent), existsSync(settings)]).toEqual([false, true, true])
+  })
+
+  it('does nothing before Crashpad has made its folder', () => {
+    expect(removeOldDumps(join(tmpdir(), 'no-such-crashpad'))).toBe(0)
   })
 })
 

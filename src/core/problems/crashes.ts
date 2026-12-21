@@ -1,4 +1,4 @@
-import { readdirSync, statSync } from 'node:fs'
+import { readdirSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Crash } from '@shared/problems'
 
@@ -21,9 +21,9 @@ export interface CrashState {
   setCrashState(state: { running: boolean; seenAt: number | null }): void
 }
 
-/** When each minidump under `dir` was written, newest first. None when there's no folder yet. */
-export function dumpTimes(dir: string): number[] {
-  const times: number[] = []
+/** Each minidump under `dir`, with when it was written. None when there's no folder yet. */
+function dumps(dir: string): { path: string; at: number }[] {
+  const found: { path: string; at: number }[] = []
   const walk = (folder: string): void => {
     let names: string[]
     try {
@@ -35,11 +35,39 @@ export function dumpTimes(dir: string): number[] {
       const path = join(folder, name)
       const stat = statSync(path, { throwIfNoEntry: false })
       if (stat?.isDirectory()) walk(path)
-      else if (stat && name.endsWith('.dmp')) times.push(stat.mtimeMs)
+      else if (stat && name.endsWith('.dmp')) found.push({ path, at: stat.mtimeMs })
     }
   }
   walk(dir)
-  return times.sort((a, b) => b - a)
+  return found
+}
+
+/** When each minidump under `dir` was written, newest first. */
+export const dumpTimes = (dir: string): number[] =>
+  dumps(dir)
+    .map((d) => d.at)
+    .sort((a, b) => b - a)
+
+/** How long a minidump is kept: long enough to report the crash, not for good. */
+export const KEEP_DUMPS_MS = 7 * 24 * 60 * 60 * 1000
+
+/**
+ * Deletes minidumps older than a week (pre-release review). A dump is a copy of a process's memory,
+ * so it can hold chat text and API keys, unencrypted. Nothing reads one but you, if a bug report
+ * needs it. Returns how many went.
+ */
+export function removeOldDumps(dir: string, now = Date.now()): number {
+  let removed = 0
+  for (const { path, at } of dumps(dir)) {
+    if (now - at < KEEP_DUMPS_MS) continue
+    try {
+      rmSync(path, { force: true })
+      removed++
+    } catch {
+      // Tried again at the next launch.
+    }
+  }
+  return removed
 }
 
 /** Crash reasons Electron gives for a window that are worth telling you about (not a kill or a clean exit). */
