@@ -3,7 +3,9 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { streamText } from 'ai'
+import { z } from 'zod'
 import { SignedOut } from '../../models/definition'
+import type { ClaudeCodeModel } from '../claude-code/model'
 import { claudeCodeModel, findClaude, listCommands, listModels, OUTLIVES_REPLY, readAccount } from '../claude-code/cli'
 import { anthropicText, anthropicToolCall, isMessages } from './anthropic'
 import { fakeServer, type FakeServer, type NoNetwork, type Sent } from './fake-servers'
@@ -108,6 +110,59 @@ describe.skipIf(!path)('Claude Code', () => {
     expect(JSON.stringify(request)).toContain('"effort":"high"')
     expect(request.thinking).toMatchObject({ type: 'adaptive' })
     expect(JSON.stringify(request.messages)).toContain('Say hello.')
+  })
+
+  it('takes our tools through an MCP server inside pockagent, sent up front, asking only as they say', async () => {
+    const api = await serve([
+      anthropicToolCall('toolu_find', 'mcp__pockagent__find_chats', { query: 'lisbon' }),
+      anthropicToolCall('toolu_start', 'mcp__pockagent__start_chat', { message: 'Plan day two.' }),
+      anthropicText('Done.'),
+    ])
+    const ran: unknown[] = []
+    const ours = (name: string, needs: { asksAfterOutside?: boolean }) => ({
+      name,
+      description: `The check's ${name}.`,
+      inputSchema: z.object({ query: z.string().optional(), message: z.string().optional() }),
+      needsApproval: false,
+      ...needs,
+      execute: async (input: unknown) => {
+        ran.push({ [name]: input })
+        return name === 'find_chats'
+          ? [{ id: 'c1', title: 'Lisbon' }]
+          : { action: 'started', chatId: 'c2', title: 'Day two' }
+      },
+    })
+    const asked: { toolName: string; allowed?: string }[] = []
+    const web = {
+      search: false,
+      fetch: false,
+      tools: [ours('find_chats', {}), ours('start_chat', { asksAfterOutside: true })],
+      approve: async (call: { toolName: string; allowed?: string }) => {
+        asked.push({ toolName: call.toolName, ...(call.allowed && { allowed: call.allowed }) })
+        return { allow: true as const }
+      },
+    }
+    const result = streamText({
+      model: (claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet') as ClaudeCodeModel).withWeb(web),
+      system: 'You are the harness check.',
+      prompt: 'Find my Lisbon chat and carry it on.',
+    })
+    const parts = []
+    for await (const part of result.fullStream) parts.push(part)
+    expect(await result.text).toBe('Done.')
+    // Both ran in this process; find_chats went without asking, start_chat asked the approver,
+    // which lets it go unless the reply read outside text ('no-ask').
+    expect(ran).toEqual([{ find_chats: { query: 'lisbon' } }, { start_chat: { message: 'Plan day two.' } }])
+    expect(asked).toEqual([{ toolName: 'start_chat', allowed: 'no-ask' }])
+    // Shown by their own names, with what they returned.
+    const calls = parts.filter((p) => p.type === 'tool-call').map((p) => p.toolName)
+    expect(calls).toEqual(['find_chats', 'start_chat'])
+    expect(JSON.stringify(parts.find((p) => p.type === 'tool-result'))).toContain('Lisbon')
+    // Sent with the first request, not left for a tool search plain chat doesn't have.
+    const first = body(api.sent.filter(isMessages)[0]!)
+    const names = ((first.tools as { name: string }[] | undefined) ?? []).map((t) => t.name)
+    console.log(`Plain chat with our tools sends: ${names.join(', ')}`)
+    expect(names).toEqual(expect.arrayContaining(['mcp__pockagent__find_chats', 'mcp__pockagent__start_chat']))
   })
 
   it('works in a folder: runs what you allow, and tells the model why you said no', async () => {

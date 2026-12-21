@@ -454,6 +454,10 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
   pockagent; Codex only takes servers it starts, so its "carry this on in another thread" does
   nothing yet. Serve the same tools as a local MCP server (over the command-line tool's socket, say)
   and give it to Codex's plain chat and folder work. Concept page: tools.
+- **Plan mode with Claude Code 2.1.352** (found running the harness check for the tools for your
+  chats, 21 December 2026). The check "plans in plan mode, asking to go ahead on the plan’s card"
+  fails on main too: pockagent's approver is asked about neither ExitPlanMode nor the Write after
+  it. See what this Claude Code does in plan mode before relying on the plan's card.
 - **More of ⌘K as tools** (from the tools for your chats). Rename, tag and pin were left out of the
   first set. Add them if asking in words for them turns out to be wanted.
 - **Codex's / commands** (from Claude Code's own / commands). Codex's aren't offered: its
