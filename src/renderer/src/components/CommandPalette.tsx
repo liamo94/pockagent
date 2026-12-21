@@ -245,7 +245,9 @@ function PaletteBody({
       />
       <div className="flex min-h-0">
         {/* Always the full width: sized to its rows, the small window's highlight stopped halfway (12.11). */}
-        <CommandList className="min-w-0 flex-1">
+        {/* A tall list runs down to just above the window's bottom edge: ⌘K sits 4rem down, and the
+            search, the footer and a margin take 6.5rem. */}
+        <CommandList className={cn('min-w-0 flex-1', shown?.tall && 'max-h-[max(300px,calc(100dvh-10.5rem))]')}>
           <CommandEmpty className="py-0">
             <EmptyState
               title={query ? `Nothing matches ${quoted(query)}` : shown?.empty ? undefined : 'Nothing here yet'}
