@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { isArgumentCommand, splitAsk, typedArgument, type ArgumentCommand } from '@shared/command-args'
-import { currentChat } from '@shared/command-context'
+import { commandContext, currentChat } from '@shared/command-context'
+import { commandApplies, findCommand } from '@shared/commands'
 import { modelName } from '@shared/model-ref'
 import type { ModelRef } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { CommandDialog, CommandEmpty, CommandInput, CommandList } from '@/components/ui/command'
 import { api } from '@/lib/api'
 import { useStore, type PalettePage } from '@/lib/store'
-import { targetOf, type ActionTarget } from '@shared/palette-targets'
+import { listWord, targetOf, type ActionTarget } from '@shared/palette-targets'
 import { cn } from '@/lib/utils'
 import { EmptyState, quoted } from './EmptyState'
 import { ActionsPage } from './palette/actions'
@@ -155,6 +156,13 @@ function PaletteBody({
   const shown = page ? PAGES[page] : null
   const chipName = scope?.name ?? (askName ? `Ask ${askName}` : shown?.chip)
   const search = (value: string): void => {
+    // "model:" or "thinking:" opens that list, with what follows as its search (Liam).
+    const word = !page && !scope && !actions ? listWord(value) : null
+    const command = word && findCommand(word.command)
+    if (word && command && commandApplies(command, commandContext(useStore.getState())))
+      return openPalette(word.command === 'choose-model' ? 'model' : 'thinking', word.rest)
+    // The space after "model:" isn't part of the search it opened.
+    if ((page === 'model' || page === 'thinking') && !query) value = value.trimStart()
     const prefix = !page && !scope && !actions ? SCOPES[value.charAt(0)] : undefined
     if (prefix) setScope(prefix)
     setQuery(prefix ? value.slice(1) : value)

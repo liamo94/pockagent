@@ -9,6 +9,7 @@ import type { ModelRef } from '@shared/types'
 import { modelValue } from '@shared/palette-targets'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { api, reportErrors } from '@/lib/api'
+import { cn } from '@/lib/utils'
 import { billingNote, sameModel } from '@/lib/format'
 import {
   useCurrentModel,
@@ -18,7 +19,7 @@ import {
   useCurrentReasoning,
   useStore,
 } from '@/lib/store'
-import { ModelRow, PersonaRow, ThinkingRow, useModelFit } from '../ModelPicker'
+import { GroupHeading, IN_USE_ROW, ModelRow, PersonaRow, ThinkingRow, sharedInGroup, useModelFit } from '../ModelPicker'
 import { ProviderLogo } from '../ProviderLogo'
 import type { PageProps } from './pages'
 import { usePickRank } from './picks'
@@ -59,41 +60,55 @@ export function ModelPage({ query, close }: PageProps) {
   const providers = useStore((s) => s.providers)
   const fit = useModelFit()
   const expanded = useStore((s) => s.expanded)
-  // A chat on a key you've removed (8.16a) switches to another provider's models: the other keys
-  // of the same provider first, with the same model at the top.
+  // Every connected provider's (Liam: "a full list of models"), the chat's first. A chat on a key
+  // you've removed (8.16a) has the other keys of the same provider first, with the same model at the top.
   const groups = currentProvider
-    ? [currentProvider]
+    ? [currentProvider, ...providers.filter((p) => p.connected && p.id !== currentProvider.id && p.models.length > 0)]
     : providers
         .filter((p) => p.connected)
         .sort((a, b) => Number(sameKind(b, currentModel)) - Number(sameKind(a, currentModel)))
+  const settings = useStore((s) => s.settings)
   const pick = (m: ModelRef): void =>
     close(() => {
       addPick(pickKey.model(m))
       void setModel(m)
     })
-  return groups.map((p) => (
-    <CommandGroup
-      key={p.id}
-      heading={
-        <span className="flex items-center gap-1.5">
-          <ProviderLogo logo={p.logo} className="size-3" />
-          {p.name} models
-        </span>
-      }
-    >
-      {/* In the provider's order before you type, so the list doesn't move about; picks break ties after. */}
-      {fuzzySort(
-        currentProvider ? p.models : sameFirst(p.models, currentModel),
-        query,
-        (m) => `${m.name} ${m.modelId}`,
-        query.trim() ? (m) => rank(pickKey.model(m)) : undefined,
-      ).map((m) => (
-        <CommandItem key={`${m.providerId}/${m.modelId}`} value={modelValue(m)} onSelect={() => pick(m)}>
-          <ModelRow model={m} selected={sameModel(m, currentModel)} note={fit(m)} brief={expanded} />
-        </CommandItem>
-      ))}
-    </CommandGroup>
-  ))
+  return groups.map((p) => {
+    // In the provider's order before you type, so the list doesn't move about; picks break ties after.
+    const found = fuzzySort(
+      currentProvider ? p.models : sameFirst(p.models, currentModel),
+      query,
+      (m) => `${m.name} ${m.modelId}`,
+      query.trim() ? (m) => rank(pickKey.model(m)) : undefined,
+    )
+    // A provider with none matching leaves no heading behind: ⌘K doesn't filter rows itself.
+    if (found.length === 0) return null
+    const shared = sharedInGroup(p.models, p, settings)
+    return (
+      <CommandGroup key={p.id} heading={<GroupHeading provider={p} models={p.models} suffix=" models" />}>
+        {found.map((m) => {
+          const selected = sameModel(m, currentModel)
+          return (
+            <CommandItem
+              key={`${m.providerId}/${m.modelId}`}
+              value={modelValue(m)}
+              onSelect={() => pick(m)}
+              className={cn(selected && IN_USE_ROW)}
+            >
+              <ModelRow
+                model={m}
+                selected={selected}
+                note={fit(m)}
+                brief={expanded}
+                tier={!shared.billing}
+                tools={!shared.tools}
+              />
+            </CommandItem>
+          )
+        })}
+      </CommandGroup>
+    )
+  })
 }
 
 const sameKind = (p: { id: string }, model: ModelRef | null): boolean =>

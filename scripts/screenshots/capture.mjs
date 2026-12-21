@@ -191,7 +191,10 @@ async function everyPage() {
       await wait()
       await shot(page, 'palette-search')
       await escape(3)
-      await run(page, 'choose-model')
+      // ⌘K's Model list: ⇧⌘M (choose-model) opens the composer's menu now.
+      await run(page, 'open-palette')
+      await wait()
+      await page.keyboard.type('model:')
       await wait()
       await shot(page, 'palette-models')
       await escape(3)

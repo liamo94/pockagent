@@ -16,14 +16,15 @@ It needs macOS 15 or later on Apple silicon. Apple Intelligence needs macOS 26.
   pictures with you.
 - **The models you already have.** Your Claude or ChatGPT plan, through the Claude Code or Codex
   you've signed in to. Your own keys for Anthropic, OpenAI, Gemini, xAI and OpenRouter. Or models
-  on your Mac: Apple Intelligence, Ollama and LM Studio. Switch model mid-chat.
+  on your Mac: Apple Intelligence, Ollama and LM Studio. Switch model mid-chat, or press ⇧⌘M.
 - **Tools.** Models can search the web, read pages, run code, look at your calendar and
   reminders, and use MCP servers and skills. You choose which tools each model gets.
 - **Work in a folder.** Point a chat at a project, or one you've used before in a click, and Claude
   Code or Codex reads and edits it.
 - **Voice.** Speak your messages, hear replies read aloud, or talk back and forth.
-- **Find anything.** ⌘K jumps to a chat, a setting or a command. Search every message, sort chats
-  into folders and tags, and move finished ones to Done.
+- **Find anything.** ⌘K jumps to a chat, a setting or a command, and `model:` or `thinking:` in it
+  changes them. Search every message, sort chats into folders and tags, and move finished ones to
+  Done.
 - **Private.** Chats are encrypted on your Mac and keys are kept in the macOS Keychain. Temporary
   chats aren't saved at all. Export everything, or delete it, whenever you like.
 - **Keeps itself up to date.** New versions download in the background and install when you quit,

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import {
   CheckIcon,
@@ -21,6 +21,7 @@ import {
   XIcon,
 } from 'lucide-react'
 import { groupBlocked, modelHas, TOOL_GROUPS } from '@shared/model-tools'
+import { toAccelerator } from '@shared/shortcuts'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -33,7 +34,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { api } from '@/lib/api'
-import { runCommand } from '@/lib/commands'
+import { runCommand, useShortcutHint } from '@/lib/commands'
 import { billingNote, formatLimits, modelName, sameModel } from '@/lib/format'
 import {
   useCurrentChat,
@@ -44,6 +45,7 @@ import {
   useCurrentProvider,
   useCurrentProviderName,
   useCurrentReasoning,
+  modelMenuRef,
   useDraft,
   useStore,
 } from '@/lib/store'
@@ -57,7 +59,7 @@ import { isLocalAddress } from '@shared/local-only'
 import { HARNESSES } from '@shared/needs-harness'
 import { HARNESS_MODES, harnessModeName } from '@shared/harness-mode'
 import { HARNESS_EDITS_NAMES } from '@shared/settings'
-import type { Chat, HarnessMode, ModelInfo, Persona, ProviderId, ReasoningLevel } from '@shared/types'
+import type { Chat, HarnessMode, ModelInfo, Persona, ProviderId, ProviderInfo, ReasoningLevel } from '@shared/types'
 import { ProviderLogo, useProviderLogo } from './ProviderLogo'
 
 // The cheap end in green, as something good (Review 2): in pockagent's red it read like Very expensive.
@@ -70,19 +72,12 @@ const TIER_STYLE: Record<CostTier | 'Your plan' | 'On this Mac', string> = {
   'Very expensive': 'text-destructive',
 }
 
-/**
- * A model with its cost label and what it's good for. Hover shows the exact price, and `note` what
- * it can't do with the open chat (modelFitNote), marked with ⚠ so you know to look. `unlisted`: the
- * chat is on it, but you've left it out of the pickers (7.24).
- */
-/**
- * What a model can use where you pick it (12.22): a globe when it searches the web, a wrench when it
- * gets tools, each dimmed when it doesn't, and on hover what it has, or why it can't.
- */
-function ToolIcons({ model }: { model: ModelInfo }) {
-  const provider = useStore((s) => s.providers.find((p) => p.id === model.providerId))
-  const settings = useStore((s) => s.settings)
-  if (!provider || !settings) return null
+/** What a model can use (12.22): web search, and how many of our tools, with a sentence saying so. */
+function toolsOf(
+  model: ModelInfo,
+  provider: ProviderInfo,
+  settings: Parameters<typeof modelHas>[2],
+): { searches: boolean; tools: number; said: string } {
   const searchWhy = groupBlocked('search', provider, model)
   const searches = !searchWhy && modelHas('search', model, settings)
   const usable = TOOL_GROUPS.filter((g) => g.id !== 'search' && !groupBlocked(g.id, provider, model))
@@ -95,11 +90,65 @@ function ToolIcons({ model }: { model: ModelInfo }) {
         ? groupBlocked('code', provider, model)
         : 'No tools of ours: Settings → Tools turns some on',
   ].join('. ')
+  return { searches, tools: on.length, said }
+}
+
+/**
+ * What a model can use where you pick it (12.22): a globe when it searches the web, a wrench when it
+ * gets tools, each dimmed when it doesn't, and on hover what it has, or why it can't.
+ */
+function ToolIcons({ model }: { model: ModelInfo }) {
+  const provider = useStore((s) => s.providers.find((p) => p.id === model.providerId))
+  const settings = useStore((s) => s.settings)
+  if (!provider || !settings) return null
+  const { searches, tools, said } = toolsOf(model, provider, settings)
   return (
     <span title={said} className="flex shrink-0 items-center gap-0.5 text-muted-foreground">
       <span className="sr-only">{said}</span>
       <GlobeIcon aria-hidden className={cn('size-3!', !searches && 'opacity-30')} />
-      <WrenchIcon aria-hidden className={cn('size-3!', on.length === 0 && 'opacity-30')} />
+      <WrenchIcon aria-hidden className={cn('size-3!', tools === 0 && 'opacity-30')} />
+    </span>
+  )
+}
+
+/**
+ * What a list of one provider's models says once, in its heading, rather than on every row: the
+ * plan or the Mac it runs on (every model of a plan or local provider has it), and the tool icons
+ * when every model has the same. "Your plan" and the same two icons on every row drowned out the
+ * tick on the one in use (Liam's list, 21 Dec).
+ */
+export function sharedInGroup(
+  models: ModelInfo[],
+  provider: ProviderInfo | null | undefined,
+  settings: Parameters<typeof modelHas>[2] | null,
+): { billing: boolean; tools: ModelInfo | null } {
+  const billing = provider?.billing === 'plan' || provider?.billing === 'local'
+  if (!provider || !settings || models.length < 2) return { billing, tools: null }
+  const said = new Set(models.map((m) => toolsOf(m, provider, settings).said))
+  return { billing, tools: said.size === 1 ? models[0]! : null }
+}
+
+/** A provider's heading over its models: logo and name, then what all its models share. */
+export function GroupHeading({
+  provider,
+  models,
+  suffix = '',
+}: {
+  provider: ProviderInfo
+  models: ModelInfo[]
+  suffix?: string
+}) {
+  const settings = useStore((s) => s.settings)
+  const shared = sharedInGroup(models, provider, settings)
+  return (
+    <span className="flex min-w-0 items-center gap-1.5">
+      <ProviderLogo logo={provider.logo} className="size-3" />
+      <span className="flex-1 truncate">
+        {provider.name}
+        {suffix}
+      </span>
+      {shared.tools && <ToolIcons model={shared.tools} />}
+      {shared.billing && <span className="shrink-0 font-normal">{billingNote(provider)}</span>}
     </span>
   )
 }
@@ -118,12 +167,20 @@ function InUse() {
 const inSentence = (name: string): string =>
   /^(Mac\b|[A-Z]{2})/.test(name) ? name : name[0]!.toLowerCase() + name.slice(1)
 
+/**
+ * A model with its cost label and what it's good for. Hover shows the exact price, and `note` what
+ * it can't do with the open chat (modelFitNote), marked with ⚠ so you know to look. `unlisted`: the
+ * chat is on it, but you've left it out of the pickers (7.24). The one in use has its name in
+ * medium, as the open chat's title is in the sidebar, beside the tick.
+ */
 export function ModelRow({
   model,
   selected,
   note,
   unlisted = false,
   brief = false,
+  tier: showTier = true,
+  tools = true,
 }: {
   model: ModelInfo
   selected: boolean
@@ -131,9 +188,14 @@ export function ModelRow({
   unlisted?: boolean
   /** Leave out its description: ⌘K's preview beside the list shows it. */
   brief?: boolean
+  /** Leave out the cost label, when the list's heading says it for every model (sharedInGroup). */
+  tier?: boolean
+  /** Leave out the tool icons, when the heading shows them for every model. */
+  tools?: boolean
 }) {
-  const tier =
-    model.billing === 'plan'
+  const tier = !showTier
+    ? null
+    : model.billing === 'plan'
       ? 'Your plan'
       : model.billing === 'local'
         ? 'On this Mac'
@@ -154,9 +216,9 @@ export function ModelRow({
         .join('\n')}
     >
       <div className="flex items-center gap-2">
-        <span className="flex-1 truncate">{model.name}</span>
+        <span className={cn('flex-1 truncate', selected && 'font-medium text-foreground')}>{model.name}</span>
         {note && <TriangleAlertIcon aria-label={note} className="size-3 shrink-0 text-amber-600 dark:text-amber-400" />}
-        <ToolIcons model={model} />
+        {tools && <ToolIcons model={model} />}
         {tier && <span className={cn('shrink-0 text-2xs', TIER_STYLE[tier])}>{tier}</span>}
         {selected && <InUse />}
       </div>
@@ -572,6 +634,12 @@ export function useModelFit(): (model: ModelInfo) => string | null {
 }
 
 /**
+ * The model in use, marked as the sidebar marks the open chat: grey, a step past a hovered row, so
+ * it isn't mistaken for the one you point at. A tick alone was easy to miss (Liam's list, 21 Dec).
+ */
+export const IN_USE_ROW = 'bg-foreground/12 focus:bg-foreground/16'
+
+/**
  * The current provider's models, with cost labels. A chat on one you've since left out of the
  * pickers (Settings → Choose models) has it first, marked, so you see what it's on (7.24).
  */
@@ -601,23 +669,86 @@ export function ModelPicker() {
   const name = modelName(known, current)
   // A named key says which (12.10): two Anthropic keys would otherwise look the same.
   const keyName = provider && provider.auth !== 'local' ? provider.keyName : undefined
+  const settings = useStore((s) => s.settings)
+  const shared = sharedInGroup(models, provider, settings)
+  const shortcut = useShortcutHint('choose-model')
+  const keys = settings?.windowShortcuts['choose-model']
+  // Open from ⇧⌘M as well as a click. From the keyboard, it starts on the model in use, so ↑ and ↓
+  // go from there; a click leaves the keyboard on the menu, as Radix does.
+  const [open, setOpen] = useState(false)
+  const fromKeys = useRef(false)
+  // Where the keyboard was when ⇧⌘M opened it, to go back to.
+  const returnTo = useRef<Element | null>(null)
+  const inUse = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const toggle = (): void => {
+      // Another provider's models fold away again, however the menu closed.
+      setOpened(null)
+      setOpen((was) => {
+        fromKeys.current = !was
+        if (!was) returnTo.current = document.activeElement
+        return !was
+      })
+    }
+    modelMenuRef(toggle)
+    return () => modelMenuRef(null)
+  }, [])
+  useEffect(() => {
+    if (!open) return
+    // Open, the model in use in view, for a provider with a long list; from ⇧⌘M, the keyboard on it.
+    // After Radix has put the keyboard on the menu itself.
+    const frame = requestAnimationFrame(() => {
+      inUse.current?.scrollIntoView({ block: 'nearest' })
+      if (fromKeys.current) inUse.current?.focus()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [open])
 
   return (
-    <DropdownMenu onOpenChange={(open) => !open && setOpened(null)}>
+    <DropdownMenu
+      open={open}
+      onOpenChange={(next) => {
+        if (next) fromKeys.current = false
+        else setOpened(null)
+        setOpen(next)
+      }}
+    >
       {/* The provider and its model in one button (12.10): the logo says which provider, and the
           menu holds the others. Every model main knows, so a chat on a removed key still shows its name. */}
       <PickerButton
         label={`Model: ${name} on ${providerName ?? 'a removed key'}`}
-        title={`${providerName ?? 'A removed key'} · ${name}`}
+        // ⇧⌘M opens it (Liam asked if there was a shortcut: the button didn't say).
+        title={`${providerName ?? 'A removed key'} · ${name}${shortcut}`}
         icon={<ProviderLogo logo={logo} className="size-3.5" />}
       >
         {keyName ? `${name} · ${keyName}` : name}
       </PickerButton>
-      <DropdownMenuContent side="top" align="start" className="max-h-[60vh] w-80 overflow-y-auto">
+      <DropdownMenuContent
+        side="top"
+        align="start"
+        className="max-h-[60vh] w-80 overflow-y-auto"
+        // Opened from ⇧⌘M: back to where the keyboard was (the composer, if nowhere), not the button.
+        // Not when an item opened ⌘K (Side by side with…), which has the keyboard now.
+        onCloseAutoFocus={(e) => {
+          if (!fromKeys.current) return
+          e.preventDefault()
+          if (useStore.getState().palette) return
+          const back = returnTo.current
+          if (back instanceof HTMLElement && back !== document.body && back.isConnected) back.focus()
+          else useStore.getState().focusComposer()
+        }}
+        // ⇧⌘M again closes it: the window's shortcuts stand aside while a menu is open (useShortcuts).
+        onKeyDown={(e) => {
+          if (keys && toAccelerator(e) === keys) {
+            e.preventDefault()
+            setOpened(null)
+            setOpen(false)
+          }
+        }}
+      >
         {provider ? (
-          <DropdownMenuLabel className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <ProviderLogo logo={provider.logo} className="size-3" />
-            {provider.name}
+          <DropdownMenuLabel className="text-xs text-muted-foreground">
+            <GroupHeading provider={provider} models={models} />
           </DropdownMenuLabel>
         ) : (
           <DropdownMenuItem onSelect={() => openPalette('model')}>
@@ -625,16 +756,26 @@ export function ModelPicker() {
             Switch to another {login ? 'login' : 'key'}…
           </DropdownMenuItem>
         )}
-        {models.map((model) => (
-          <DropdownMenuItem key={model.modelId} onSelect={() => void setModel(model)}>
-            <ModelRow
-              model={model}
-              selected={sameModel(model, current)}
-              note={fit(model)}
-              unlisted={model === unlisted}
-            />
-          </DropdownMenuItem>
-        ))}
+        {models.map((model) => {
+          const selected = sameModel(model, current)
+          return (
+            <DropdownMenuItem
+              key={model.modelId}
+              ref={selected ? inUse : undefined}
+              onSelect={() => void setModel(model)}
+              className={cn(selected && IN_USE_ROW)}
+            >
+              <ModelRow
+                model={model}
+                selected={selected}
+                note={fit(model)}
+                unlisted={model === unlisted}
+                tier={!shared.billing}
+                tools={!shared.tools}
+              />
+            </DropdownMenuItem>
+          )
+        })}
         {others.length > 0 && <DropdownMenuSeparator />}
         {/* Another provider's models open in place under it (12.10): a submenu beside this one doesn't
             fit in the small window. Picking one switches the chat to that provider too. */}
@@ -657,7 +798,8 @@ export function ModelPicker() {
             {opened === p.id &&
               p.models.map((model) => (
                 <DropdownMenuItem key={model.modelId} className="pl-8" onSelect={() => void setModel(model)}>
-                  <ModelRow model={model} selected={false} note={fit(model)} />
+                  {/* Its billing is on the provider's row above, so not on each model's. */}
+                  <ModelRow model={model} selected={false} note={fit(model)} tier={p.billing === 'per-token'} />
                 </DropdownMenuItem>
               ))}
           </div>

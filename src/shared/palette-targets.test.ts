@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { enterLabel, modelValue, targetOf } from './palette-targets'
+import { enterLabel, listWord, modelValue, targetOf } from './palette-targets'
 
 describe('targetOf', () => {
   it('reads the chat, model or saved prompt a ⌘K row is for', () => {
@@ -41,5 +41,22 @@ describe('enterLabel (12.19)', () => {
     expect(enterLabel('folder-recent:/Users/me/dev/pockagent', 'folder')).toBe('Link')
     expect(enterLabel('folder:/Users/me/dev/pockagent', 'folder')).toBe('Link')
     expect(enterLabel('folder-here:/Users/me/dev', 'folder')).toBe('Link')
+  })
+})
+
+describe('listWord', () => {
+  it('opens the model list on "model:" or "models:", any case', () => {
+    expect(listWord('Model:')).toEqual({ command: 'choose-model', rest: '' })
+    expect(listWord('models: son')).toEqual({ command: 'choose-model', rest: 'son' })
+  })
+  it('opens the thinking levels on "thinking:" or "reasoning:"', () => {
+    expect(listWord('thinking:')).toEqual({ command: 'choose-thinking', rest: '' })
+    expect(listWord('Reasoning : high')).toEqual({ command: 'choose-thinking', rest: 'high' })
+  })
+  it('leaves anything else to the search', () => {
+    expect(listWord('model')).toBeNull()
+    expect(listWord('note: buy milk')).toBeNull()
+    expect(listWord('what is a model: explain')).toBeNull()
+    expect(listWord('constructor: x')).toBeNull()
   })
 })
