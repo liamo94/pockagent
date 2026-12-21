@@ -577,8 +577,9 @@ xAI's new name (Ongoing: providers and models).
     chats are locked, Try again relaunches, "damaged" only when SQLite says so, focus for each
     question, the recovery card above the greeting.
 - **End-of-phase review.** The review itself is done (HISTORY.md). What's left is the release:
-  - [ ] `pnpm changelog release 0.9.0` in a pull request, then Liam tags v0.9.0 and publishes
-    the draft after trying its dmg. The README's download links work from then.
+  - [x] `pnpm changelog release 0.9.0` in a pull request. #428
+  - [ ] Liam tags v0.9.0 and publishes the draft after trying its dmg. The README's download
+    links work from then.
   - [ ] An update through GitHub itself, which nothing has tried yet (13.4 was tried against a
     local feed, before 13.12 changed how the app quits): v0.9.0 installed from its dmg on a
     scratch data folder, then v0.9.1 released. Check that 0.9.0 finds and downloads it, that
