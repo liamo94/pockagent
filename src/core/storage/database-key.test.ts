@@ -57,6 +57,18 @@ describe('database key', () => {
     return key
   }
 
+  /** Another program holding the chats locked, as DB Browser writing to them would. Returns how to let go. */
+  function lock(key: string): () => void {
+    const other = new Database(chats)
+    applyKey(other, key)
+    other.pragma('journal_mode = DELETE')
+    other.prepare('BEGIN EXCLUSIVE').run()
+    return () => {
+      other.prepare('ROLLBACK').run()
+      other.close()
+    }
+  }
+
   const titles = async (key: string): Promise<string[]> => {
     const store = new SqliteChatStore(chats, Date.now, { key })
     const list = (await store.listChats()).map((c) => c.title)
@@ -114,20 +126,32 @@ describe('database key', () => {
   // SQLite waits 5 seconds for the lock first.
   it('doesn’t ask for the code when another program has the chats locked', { timeout: 15_000 }, async () => {
     const key = await withChat()
-    const other = new Database(chats)
-    applyKey(other, key)
-    other.pragma('journal_mode = DELETE')
-    other.prepare('BEGIN EXCLUSIVE').run()
+    const release = lock(key)
     try {
       const error = await unlockChats(dir, keychain()).catch((e: unknown) => e)
       expect(error).not.toBeInstanceOf(ChatsLocked)
       expect((error as Error).message).toMatch(/can’t be opened right now \(database is locked\)/)
     } finally {
-      other.prepare('ROLLBACK').run()
-      other.close()
+      release()
     }
     // Once it's let go, they open as before.
     expect(await unlockChats(dir, keychain())).toBe(key)
+  })
+
+  it('reads a key the Keychain decrypts to something else as unreadable, for the code', async () => {
+    await withChat()
+    writeFileSync(join(dir, 'database.key'), Buffer.from('this mac:not a key').toString('base64'))
+    await expect(unlockChats(dir, keychain())).rejects.toMatchObject({ reason: 'unreadable' })
+  })
+
+  it('says the chats are locked, not that the code is wrong, when recovering', { timeout: 15_000 }, async () => {
+    const key = await withChat()
+    const release = lock(key)
+    try {
+      await expect(recoverKey(dir, recoveryCode(key), keychain('new mac'))).rejects.toThrow(/can’t be opened right now/)
+    } finally {
+      release()
+    }
   })
 
   it('replaces an unreadable key when nothing is encrypted with it', async () => {
@@ -234,6 +258,26 @@ describe('database key', () => {
       expect(await unlockChats(dir, keychain())).toBe(key)
       expect(existsSync(join(dir, 'database.key.new'))).toBe(false)
       expect(opensWith(chats, old)).toBe(false)
+    })
+
+    // SQLite waits 5 seconds for the lock first.
+    it('keeps both keys when another program has the chats locked at that launch', { timeout: 20_000 }, async () => {
+      await withChat()
+      const oldFile = readFileSync(join(dir, 'database.key'))
+      const key = await replace()
+      renameSync(join(dir, 'database.key'), join(dir, 'database.key.new'))
+      writeFileSync(join(dir, 'database.key'), oldFile)
+      const release = lock(key)
+      try {
+        const error = await unlockChats(dir, keychain()).catch((e: unknown) => e)
+        expect(error).not.toBeInstanceOf(ChatsLocked)
+        expect((error as Error).message).toMatch(/can’t be opened right now/)
+        // The only key to these chats, with a code nobody saw: it must not go.
+        expect(existsSync(join(dir, 'database.key.new'))).toBe(true)
+      } finally {
+        release()
+      }
+      expect(await unlockChats(dir, keychain())).toBe(key)
     })
 
     it('drops a new key the chats never got, after a crash before the rekey committed', async () => {

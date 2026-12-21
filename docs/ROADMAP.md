@@ -571,6 +571,9 @@ xAI's new name (Ongoing: providers and models).
     unlock window has Try again, and says what to do after telling the Keychain no. #425
   - [x] A new chat asks you to save the recovery code once you have 3 chats (Later: a week). #426
   - [x] Vite 8.3.8: 8.3.5's dev server let a page that could reach it run code (development only). #424
+  - [x] A review of #419–#426 by a fresh reviewer, and its fixes: a new recovery key kept while the
+    chats are locked, Try again relaunches, "damaged" only when SQLite says so, focus for each
+    question, the recovery card above the greeting.
 - **End-of-phase review.** Liam tags v0.9.0. The README's "latest release" link works once
   v0.9.0 is published. Then an update through GitHub itself, which nothing has tried yet (13.4
   was tried against a local feed, before 13.12 changed how the app quits): v0.9.0 installed from

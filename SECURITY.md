@@ -24,5 +24,9 @@ Anything that lets someone else read your chats, keys or files, run something on
 pockagent to act without your say: a web page, a document or a model's reply that gets a tool to
 run without asking, a way around Local only, a key that ends up in a log or a request it shouldn't.
 
+Known, and on the roadmap: a program already running as you can start pockagent's own Node
+(`ELECTRON_RUN_AS_NODE`, which the command-line tool uses) and act with the permissions you gave
+pockagent, though not read its Keychain entry; editing pockagent's settings.json does as much.
+
 What a model says, or a provider's own service, isn't ours to fix: report those to the provider.
 Claude Code and Codex are their makers' programs, run as they are.

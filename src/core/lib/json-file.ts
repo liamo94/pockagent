@@ -1,4 +1,4 @@
-import { closeSync, fsyncSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { closeSync, fchmodSync, fsyncSync, openSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 
 /** Reads a JSON file, or returns `fallback` when it's missing or unreadable. */
 export function readJson<T>(path: string, fallback: T): T {
@@ -23,6 +23,8 @@ export function writeSynced(path: string, data: string, mode?: number): void {
   const temp = `${path}.tmp`
   const fd = openSync(temp, 'w', mode)
   try {
+    // A temp file left by a crash keeps its own mode otherwise.
+    if (mode !== undefined) fchmodSync(fd, mode)
     writeFileSync(fd, data)
     fsyncSync(fd)
   } finally {

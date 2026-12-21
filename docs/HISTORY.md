@@ -1436,3 +1436,11 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **Pre-release review: save your recovery code**: without it a reset Keychain or a new Mac
   loses every chat, backups too, and only Settings → Privacy said so. Once you have 3 chats, a new
   chat shows a card with Show code… and Later (a week). #426
+- **Pre-release review: review of the fixes** (Liam: "lets review the fixes"), a fresh reviewer on
+  #419–#426: no new blocker, and these fixed. A new recovery key was deleted at a launch with the
+  chats locked by another program, though it could be the only key to them; now both stay. Try
+  again starts pockagent afresh, since Electron's Keychain access is set up once. The launch toast
+  says "damaged" only for SQLite's own word for it. A key the Keychain decrypts to nonsense asks for
+  the code. Message boxes take focus each time, and opening pockagent while it asks brings it
+  forward. The recovery card sits above the greeting, not over it in a small window. SECURITY.md
+  says run-as-node is known.

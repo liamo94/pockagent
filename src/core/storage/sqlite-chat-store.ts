@@ -813,6 +813,16 @@ export class SqliteChatStore implements ChatStore {
   ) {
     this.temporary = temporary
     this.db = new Database(path)
+    try {
+      this.setUp(key)
+    } catch (error) {
+      // Not left open for the launch to try again over, or for Start fresh to move aside.
+      this.db.close()
+      throw error
+    }
+  }
+
+  private setUp(key: string | undefined): void {
     if (key) applyKey(this.db, key)
     this.db.pragma('journal_mode = WAL')
     this.db.pragma('foreign_keys = ON')
@@ -820,7 +830,7 @@ export class SqliteChatStore implements ChatStore {
     // in free pages for anyone reading the file.
     this.db.pragma('secure_delete = ON')
     // Big sorts and indexes can spill into temporary files; a temporary chat must never reach the disk.
-    if (temporary) this.db.pragma('temp_store = MEMORY')
+    if (this.temporary) this.db.pragma('temp_store = MEMORY')
     // Tags are the same whatever their case (shared/tags.ts), beyond ASCII too, where SQL's lower() stops.
     this.db.function('same_tag', { deterministic: true }, (a, b) => (sameTag(String(a), String(b)) ? 1 : 0))
     this.migrate()

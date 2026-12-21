@@ -79,7 +79,7 @@ export function askToUnlock({ locked, dataDir, keychain, theme, onUnlocked }: Un
             return name
           },
           quit: async () => finish(false),
-          retry: async () => finish(true),
+          retry: async () => relaunch(),
           reveal: async () => shell.showItemInFolder(locked.chatsPath),
         },
       },
@@ -118,9 +118,10 @@ export async function askWhenChatsWontOpen({
   chatsPath: string
   canStartFresh: boolean
 }): Promise<CantOpenChoice> {
-  app.focus({ steal: true })
   const buttons = ['Try Again', 'Show in Finder', ...(canStartFresh ? ['Start Fresh…'] : []), 'Quit']
   for (;;) {
+    // Each time: after Show in Finder, Finder is in front, and pockagent has no Dock icon or window.
+    app.focus({ steal: true })
     const { response } = await dialog.showMessageBox({
       type: 'warning',
       message: 'pockagent can’t open your chats',
@@ -138,6 +139,7 @@ export async function askWhenChatsWontOpen({
       continue
     }
     if (chosen === 'Start Fresh…') {
+      app.focus({ steal: true })
       const { response: sure } = await dialog.showMessageBox({
         type: 'warning',
         message: 'Start with no chats?',
@@ -152,4 +154,13 @@ export async function askWhenChatsWontOpen({
     }
     return 'quit'
   }
+}
+
+/**
+ * Try again starts pockagent afresh rather than in the same process: Electron's Keychain access is
+ * set up once, so after a Keychain question answered no, it would only fail again without asking.
+ */
+export function relaunch(): void {
+  app.relaunch()
+  app.exit(0)
 }
