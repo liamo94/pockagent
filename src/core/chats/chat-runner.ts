@@ -69,7 +69,7 @@ import { classifyError, describeError, errorAction, type ErrorKind } from '../ai
 import { runAgent, type AgentEvent } from '../ai/loop/agent-loop'
 import { PROMPTS } from '../ai/prompts'
 import type { ProviderRegistry } from '../ai/models/registry'
-import { refuseAll, type Approver } from '../ai/tools/approval'
+import { refuseAll, type ApprovalAnswer, type Approver } from '../ai/tools/approval'
 import type { Tool, ToolRegistry } from '../ai/tools/tool'
 import { chatHas, groupOf, type ToolGroup } from '@shared/model-tools'
 import type { Skill } from '../ai/skills/library'
@@ -283,8 +283,16 @@ export class ChatRunner {
    * replies share the chat's status.
    */
   private tools = new Map<string, Map<string, Activity>>()
+  /** By chat: harness calls waiting on their card, to ask again when the chat changes (its mode). */
+  private modeWatchers = new Map<string, Set<() => void>>()
 
-  constructor(private deps: RunnerDeps) {}
+  constructor(private deps: RunnerDeps) {
+    // You may pick another mode while a harness works: a call waiting on its card goes if the new
+    // mode lets it (Full access, say). Its next calls read the mode themselves (`work.now`).
+    deps.store.onChange((chatId) => {
+      for (const recheck of this.modeWatchers.get(chatId) ?? []) recheck()
+    })
+  }
 
   /** A tool call that's running or waiting, in the chat list's words: what's asking, for "Needs you". */
   tool(chatId: string, toolCallId: string): Activity | undefined {
@@ -1108,16 +1116,23 @@ export class ChatRunner {
           .catch(() => {}),
       mcpServers: (await this.deps.harnessMcp?.(chat)) ?? {},
       approve: this.harnessApprover(chat, live, onEvent, folder),
-      // The chat's mode; without one, Settings' Edits, and left as Claude Code has it, its own setting.
-      ...(chat.harnessMode === 'ask' || chat.harnessMode === 'edits'
-        ? { edits: chat.harnessMode === 'edits' ? 'allow' : 'ask' }
-        : chat.harnessMode
-          ? { mode: chat.harnessMode }
-          : this.deps.settings.settings.harnessEdits !== 'claude-code' && {
-              edits: this.deps.settings.settings.harnessEdits,
-            }),
+      ...this.modeOf(chat),
+      // A mode you pick while it works counts from its next call.
+      now: async () => {
+        const { mode, edits } = this.modeOf((await this.deps.store.getChat(chat.id)) ?? chat)
+        return { mode, edits }
+      },
     }
     return { work, snapshot }
+  }
+
+  /** The chat's mode; without one, Settings' Edits, and left as Claude Code has it, its own setting. */
+  private modeOf(chat: Pick<Chat, 'harnessMode'>): Pick<HarnessWork, 'mode' | 'edits'> {
+    const { harnessMode } = chat
+    if (harnessMode === 'ask' || harnessMode === 'edits') return { edits: harnessMode === 'edits' ? 'allow' : 'ask' }
+    if (harnessMode) return { mode: harnessMode }
+    const edits = this.deps.settings.settings.harnessEdits
+    return edits === 'claude-code' ? {} : { edits }
   }
 
   /**
@@ -1172,25 +1187,52 @@ export class ChatRunner {
         return { allow: true }
       }
       const scope = said.scope ?? claudeToolScope(toolName, input)
-      const answer = await (this.deps.approve ?? refuseAll)(
-        {
-          chatId: chat.id,
-          toolCallId,
-          toolName,
-          input,
-          ...(outside && { afterOutside: true }),
-          ...(scope && { scope }),
-        },
-        signal,
-        (again) =>
-          onEvent({
-            type: 'tool-state',
+      // While it waits on its card, picking a mode that lets it go answers for you.
+      const asking = new AbortController()
+      const stopAsking = (): void => asking.abort()
+      signal.addEventListener('abort', stopAsking, { once: true })
+      const watchers = this.modeWatchers.get(chat.id) ?? new Set<() => void>()
+      this.modeWatchers.set(chat.id, watchers)
+      let recheck: (() => void) | undefined
+      const modeLets = new Promise<{ allow: true; by: 'edits' | 'full'; answers?: undefined }>((resolve) => {
+        const { lets } = said
+        if (!lets) return
+        recheck = () =>
+          void lets()
+            .then((by) => {
+              if (by === 'full' || (by && !readOutside())) resolve({ allow: true, by })
+            })
+            .catch(() => {})
+        watchers.add(recheck)
+      })
+      const answer: ApprovalAnswer | Awaited<typeof modeLets> = await Promise.race([
+        (this.deps.approve ?? refuseAll)(
+          {
+            chatId: chat.id,
             toolCallId,
-            state: 'awaiting-approval',
-            ...((again || !!said.allowed) && { askedAgain: true }),
+            toolName,
+            input,
+            ...(outside && { afterOutside: true }),
             ...(scope && { scope }),
-          }),
-      )
+          },
+          asking.signal,
+          (again) =>
+            onEvent({
+              type: 'tool-state',
+              toolCallId,
+              state: 'awaiting-approval',
+              ...((again || !!said.allowed) && { askedAgain: true }),
+              ...(scope && { scope }),
+            }),
+        ),
+        modeLets,
+      ]).finally(() => {
+        // Takes its card away, if the mode answered it.
+        asking.abort()
+        signal.removeEventListener('abort', stopAsking)
+        if (recheck) watchers.delete(recheck)
+        if (watchers.size === 0) this.modeWatchers.delete(chat.id)
+      })
       if (signal.aborted) return { allow: false }
       if (!answer.allow) {
         onEvent({ type: 'tool-state', toolCallId, state: 'denied', ...(answer.reason && { reason: answer.reason }) })

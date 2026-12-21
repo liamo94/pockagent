@@ -567,7 +567,12 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
     const configDir = connection.folder ?? join(homedir(), '.claude')
     const trusted =
       !!work && claudeTrusts(join(connection.folder ?? homedir(), '.claude.json'), work.trustFrom ?? work.folder)
-    const allowEdits = work ? editsGo(configDir, work, trusted).catch(() => false) : Promise.resolve(false)
+    // Claude Code's own setting, for a chat on Default with Edits left as Claude Code has it.
+    let ownEdits: Promise<boolean> | undefined
+    const editsAllowed = (edits: HarnessWork['edits']): Promise<boolean> =>
+      edits
+        ? Promise.resolve(edits === 'allow')
+        : (ownEdits ??= editsGo(configDir, { folder: work!.folder }, trusted).catch(() => false))
     // In plan mode, until you agree to its plan: Claude Code asks the host about an edit there
     // rather than refusing it (seen in the harness check), so pockagent refuses it.
     let planning = work?.mode === 'plan'
@@ -578,14 +583,25 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         return { behavior: 'deny', message: PLANNING }
       }
       const approve = work?.approve ?? web!.approve
-      // An edit in the folder, with edits allowed, goes without its card (unless the reply has read
-      // outside text since: the approver asks then, 9.19).
-      const edit = !!work && (await allowEdits) && editGoes(toolName, input, asked, work.folder)
-      // Full access: everything goes but what only you can answer (its questions and plan), and what
-      // must ask a person (`mustAsk`).
-      const full = work?.mode === 'full' && !isQuestionTool(toolName) && toolName !== 'ExitPlanMode' && !mustAsk(asked)
-      const allowed = full ? ('full' as const) : edit ? ('edits' as const) : undefined
-      const answer = await approve({ toolCallId: toolUseID, toolName, input, ...(allowed && { allowed }) }, signal)
+      // What the chat's mode lets go without its card, as the mode is now (you may have picked
+      // another since it started).
+      const lets = async (): Promise<'edits' | 'full' | undefined> => {
+        if (!work) return undefined
+        const now = (await work.now?.().catch(() => undefined)) ?? work
+        // Full access: everything goes but what only you can answer (its questions and plan), and
+        // what must ask a person (`mustAsk`).
+        if (now.mode === 'full' && !isQuestionTool(toolName) && toolName !== 'ExitPlanMode' && !mustAsk(asked))
+          return 'full'
+        // An edit in the folder, with edits allowed (unless the reply has read outside text since:
+        // the approver asks then, 9.19).
+        if (now.mode === 'plan' || !(await editsAllowed(now.edits))) return undefined
+        return editGoes(toolName, input, asked, work.folder) ? 'edits' : undefined
+      }
+      const allowed = await lets()
+      const answer = await approve(
+        { toolCallId: toolUseID, toolName, input, ...(allowed && { allowed }), ...(work?.now && { lets }) },
+        signal,
+      )
       // A question it asked (AskUserQuestion) goes on with what you picked: the SDK leaves asking to us.
       if (answer.allow && answer.answers) {
         return { behavior: 'allow', updatedInput: { ...input, answers: claudeAnswers(answer.answers) } }
