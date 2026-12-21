@@ -264,6 +264,12 @@ code (closing fences, ↩ and Tab inside a code block).
   then the model, tags as pills in their own colour and the folder (one line with Compact). A
   filled search box, ⌥⌘F or `/` to search chats, the open chat in bold, icons in a row's ⋯ menu,
   and New at the top, in the shown project when it shows one.
+- **Right-click a chat** (shipped, Liam). A sidebar row's right-click (or ⌃-click) opens the same
+  menu as its ⋯, where you clicked. The menu has Copy link and Copy ID too: paste the link into
+  another chat's message box and that chat is linked in, as `@` does; the ID is for
+  `pockagent open ID` and `pockagent ask --chat ID`.
+- **Right-click picked chats.** With several chats picked, a right-click could act on all of them,
+  as Finder's does, rather than letting them go.
 - **⌘L goes back to the composer** (shipped, Liam). After a click took the keyboard, from any
   view; ⌘K's "Go to message box" does the same.
 - **The last message under a chat's title** (Liam's list, an option he saw and passed over). The
