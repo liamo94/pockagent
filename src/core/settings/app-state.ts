@@ -58,6 +58,10 @@ interface State {
    * state.json only skips that once.
    */
   lastVersion: string | null
+  /** Set while the app runs, cleared when it quits as it should (13.9, core/problems/crashes.ts). */
+  running: boolean
+  /** When crash dumps were last looked at: only newer ones are a new crash. */
+  crashesSeenAt: number | null
 }
 
 const DEFAULT_STATE: State = {
@@ -77,6 +81,8 @@ const DEFAULT_STATE: State = {
   forgottenFolders: {},
   updatesCheckedAt: null,
   lastVersion: null,
+  running: false,
+  crashesSeenAt: null,
 }
 
 /** The most forgotten folders state.json keeps (`forgetFolder`). */
@@ -155,6 +161,16 @@ export class AppState {
   setLastVersion(version: string): void {
     if (this.state.lastVersion === version) return
     this.state.lastVersion = version
+    this.save()
+  }
+
+  crashState(): { running: boolean; seenAt: number | null } {
+    return { running: this.state.running === true, seenAt: this.state.crashesSeenAt ?? null }
+  }
+
+  setCrashState({ running, seenAt }: { running: boolean; seenAt: number | null }): void {
+    this.state.running = running
+    this.state.crashesSeenAt = seenAt
     this.save()
   }
 

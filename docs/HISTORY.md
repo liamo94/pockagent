@@ -1395,3 +1395,10 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **pockagent.com in place of liamo.co** (Liam): the link at the foot of Settings → General now
   goes to pockagent.com, pockagent's website. 13.10 (the website) is Liam's, on Cloudflare, and
   13.9 sends bugs and feedback to GitHub issues, with no email (Liam, 21 December 2026). #413
+- **13.9 Crash reports and Report a problem** (Liam: bugs and feedback go to GitHub issues, no
+  email): crashes are kept on your Mac, never uploaded. After the app crashed last time, or the
+  window crashes (it reloads), a notice offers Report a problem, which is also in the menu bar
+  menu, Settings → About and ⌘K. It opens GitHub's bug form filled in with the version, macOS,
+  Copy diagnostics' text and the crash, for you to read and send. The bug form gained a
+  Diagnostics field. Tried by crashing a test app on purpose. No log file yet, so no log lines
+  (ROADMAP). #415

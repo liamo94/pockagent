@@ -31,6 +31,13 @@ body:
       placeholder: macOS 26.2
     validations:
       required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: Report a problem (in the menu bar menu, or Settings → About) fills this in, and says if pockagent
+        crashed. It has how pockagent is set up, not your chats or keys.
+      render: text
   - type: input
     id: model
     attributes:

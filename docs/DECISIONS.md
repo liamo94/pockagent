@@ -5590,6 +5590,32 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     over HTTP; see RELEASING.md): two builds signed with the Developer ID, 0.9.0 installed in a
     scratch folder, found and downloaded 0.9.1, Restart to Update quit it, Squirrel put 0.9.1 in
     its place within two seconds and opened it, and 0.9.1 said "Updated to 0.9.1".
+- **Crash reports go through no service** (13.9; Liam: bugs and feedback go to GitHub issues, no
+  email). Electron's crash reporter writes a minidump to the data folder's `Crashpad/` and
+  uploads nothing; it starts before the app is ready, so a crash while starting up counts too.
+  - **The app crashing** is told apart from a clean quit by a flag in state.json, set while it
+    runs and cleared on `will-quit`: a launch that finds it set and a dump newer than the last
+    look crashed last time (`core/problems/crashes.ts`). A dump alone isn't enough, since
+    Chromium's GPU process can crash and restart with the app still up; the flag alone isn't
+    either, since a kill or a power cut leaves no dump. Dumps from before the first launch don't
+    count.
+  - **The window crashing** (`render-process-gone` with `crashed`, `oom`, `abnormal-exit`,
+    `launch-failed` or `integrity-failure`) reloads the app's page, not whatever it was on, so
+    a page that crashes it can't crash it again. A kill (`killed`, which Electron's
+    `forcefullyCrashRenderer` also gives) reloads quietly.
+  - **The notice** is a warning toast, "pockagent quit unexpectedly last time." or "The window
+    crashed and was reloaded.", with Report a problem, for 20 seconds once the window shows
+    (toasts have no close button). Main keeps the crash until you report it or quit, so Report a
+    problem from anywhere still includes it.
+  - **Report a problem** is in the menu bar menu, Settings → About and ⌘K (`report-problem`). It
+    opens GitHub's bug form in your browser (`core/problems/report.ts`), filled in by its fields'
+    ids: the version, macOS, and Copy diagnostics' text in a Diagnostics field, which says how the
+    app is set up and nothing private, with the crash's line first and a title after a crash. It's
+    cut to 4,000 characters, as GitHub's links stop working past about 8,000. You read it and send
+    it yourself. No log lines yet: pockagent keeps no log file (ROADMAP).
+  - Tried by crashing a test app on a scratch data folder: a crashed window reloaded and said so,
+    Report a problem opened the filled-in form, `process.crash()` was told about at the next
+    launch, and a clean quit after it said nothing.
 - **Outside pull requests are welcome** (13.7, Liam's choices). The repo's root has what GitHub
   shows people arriving:
   - **CONTRIBUTING.md:** issues for bugs, an issue first for an idea or anything big, then setup

@@ -762,7 +762,13 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   segmented controls' picked chip (1.1:1), tables and code outside the expanded reading column,
   the unlock window, Settings' hard sentences, the tool log's two ways back, and the rest under
   Phase 12 in HISTORY.
-- **Release work** (Phase 13): builds and releases, signing, auto-update and crash reports.
+- **Release work** (Phase 13): builds and releases, signing and auto-update.
+- **Crash reports and Report a problem** (shipped, 13.9). A crash is kept on your Mac, never
+  uploaded. After the app or its window crashes, a notice offers Report a problem, which is also
+  in the menu bar menu, Settings → About and ⌘K: it opens GitHub's bug form filled in with the
+  version, macOS, your setup (nothing private) and the crash, for you to read and send.
+- **A log file for bug reports** (missing, from 13.9). What happened before a problem, kept on
+  your Mac, for Report a problem to include.
 - **A guide for contributors** (shipped, 13.7). CONTRIBUTING.md, SECURITY.md (reports go to
   GitHub's private vulnerability reporting), PRIVACY.md (what leaves your Mac and where), and
   issue and pull request templates.

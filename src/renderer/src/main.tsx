@@ -3,7 +3,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { UnlockView } from './components/UnlockView'
-import { listenForCommands } from './lib/commands'
+import { announceCrash, listenForCommands } from './lib/commands'
 import { trackLastPress } from './lib/last-press'
 import { watchScans } from './lib/scans'
 import { showScrollbarsWhileScrolling } from './lib/scrollbars'
@@ -21,6 +21,7 @@ if (!unlocking) {
   listenForCommands()
   watchScans()
   void useStore.getState().init()
+  announceCrash()
 }
 
 createRoot(document.getElementById('root')!).render(<StrictMode>{unlocking ? <UnlockView /> : <App />}</StrictMode>)

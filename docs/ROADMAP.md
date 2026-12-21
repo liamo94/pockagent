@@ -417,6 +417,10 @@ Phase 12's 9.
   form shouldn't present it as a consumer service.
 - **Codex stays on `codex app-server` only while pockagent is free and open source** (13.8).
   Selling it means applying for Sign in with ChatGPT.
+- **A log file for bug reports** (from 13.9). Report a problem fills in the version, macOS, the
+  setup and any crash, but no log lines: pockagent keeps no log file. One in the data folder,
+  kept short and free of chat text and keys, would say what happened before a problem. PRIVACY.md
+  would say it's there and that it stays on your Mac.
 - **OpenAI's inline citations** (same check). OpenAI wants sources from its web search shown
   inline, as prominent clickable links, not only in the Sources row at the end. Its model usually
   writes the links into the text; check a few replies, and if they don't, turn its `url_citation`
@@ -538,13 +542,6 @@ xAI's new name (Ongoing: providers and models).
 
 **C. Out in the world**
 
-- **13.9 Crash reports and feedback.** Electron's crash reporter keeps crashes on your Mac, not
-  uploaded. After one, and from the menu bar menu and Settings, Report a problem opens a GitHub
-  issue filled in with the version, macOS and the last log lines, for you to read and send.
-  Bugs and feedback both go to GitHub issues, with no email (Liam, 21 December 2026). From Review 2: pockagent keeps no log file yet,
-  so this adds one (in the data folder, and PRIVACY.md says so) or leaves the lines out; and the
-  bug form (`.github/ISSUE_TEMPLATE/bug.yml`, 13.7) fills in from the link, by its fields' ids
-  (`?template=bug.yml&version=…&macos=…`).
 - **13.10 A website and a download page** at pockagent.com, on Cloudflare, which Liam builds
   himself (21 December 2026). Settings → General already links to it. Once it's up, the README
   links to it too, and its download button points at the latest release.

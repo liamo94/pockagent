@@ -477,6 +477,32 @@ function announceUpdate(version: string, from: string): void {
   })
 }
 
+/**
+ * After a crash (13.9): the app's last time, or the window's just now, which reloaded it. Report a
+ * problem opens GitHub's bug form, filled in. Toasts have no close button, so it goes after 20
+ * seconds; main keeps the crash until you report it or quit, so Report a problem in the menu bar
+ * menu or Settings → About still says so. Like "Updated to", it waits for the window to show.
+ */
+export function announceCrash(): void {
+  void api.problems.crash().then((crash) => {
+    if (!crash) return
+    const show = (): void =>
+      void toast.warning(
+        crash.kind === 'app' ? 'pockagent quit unexpectedly last time.' : 'The window crashed and was reloaded.',
+        {
+          duration: 20_000,
+          action: { label: 'Report a problem', onClick: () => void api.problems.report() },
+        },
+      )
+    if (document.visibilityState === 'visible') return show()
+    const stop = api.onEvent((event) => {
+      if (event.type !== 'window-shown') return
+      stop()
+      show()
+    })
+  })
+}
+
 /** The small toaster in the top-right corner that says the text size (App.tsx). */
 export const TEXT_SIZE_TOASTER = 'text-size'
 

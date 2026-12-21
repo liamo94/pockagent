@@ -144,8 +144,7 @@ export class ChatWindow {
     // Follow you to whichever Space or full-screen app you're in.
     this.win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
 
-    if (process.env.ELECTRON_RENDERER_URL) void this.win.loadURL(process.env.ELECTRON_RENDERER_URL)
-    else void this.win.loadFile(join(import.meta.dirname, '../renderer/index.html'))
+    this.loadPage()
 
     // Links in replies open in your browser, never inside the app.
     this.win.webContents.setWindowOpenHandler(({ url }) => {
@@ -201,6 +200,12 @@ export class ChatWindow {
         this.state.setWindowSize(this.mode, [w!, h!])
       }, 400)
     })
+  }
+
+  /** Loads the app's page: at launch, and again after the window crashes (13.9). */
+  loadPage(): void {
+    if (process.env.ELECTRON_RENDERER_URL) void this.win.loadURL(process.env.ELECTRON_RENDERER_URL)
+    else void this.win.loadFile(join(import.meta.dirname, '../renderer/index.html'))
   }
 
   private get mode(): Mode {
