@@ -51,19 +51,21 @@ Delete the .p12 afterwards. The certificate stays in your Keychain.
    git push origin v0.9.1
    ```
 
-   The Release workflow checks the tag matches package.json, builds, signs and notarizes the app
-   (`pnpm release`), and makes a **draft** release with the dmg, the zip, `latest-mac.yml` (what
-   auto-update reads: the version and the zip's checksum; `beta-mac.yml` for a beta) and the
-   notes. It takes about 20 minutes, most of it Apple's notary service.
+   Only the repo's admin (Liam) can push a `v*` tag (`pnpm repo:protect`), because a tag starts a
+   signed release. The Release workflow checks the tag matches package.json, builds, signs and
+   notarizes the app (`pnpm release`), and makes a **draft** release with the dmg, the zip, its
+   blockmap, `latest-mac.yml` (what auto-update reads: the version and the zip's checksum) and the
+   notes. It takes about 5 minutes.
 
 4. **Try it and publish.** Open the draft under Releases, download the dmg, open it, and run the
    app. If it's right, Publish. Nobody sees a draft, and auto-update (13.4) only offers
    published releases: once you publish, everyone on an older version gets it within a day.
 
-## Betas
+## No betas
 
-A version like `0.9.1-beta.1` is released the same way. Its GitHub release is marked a
-prerelease, which only people who turn on Get betas (13.4) are offered.
+Every release goes to everyone: 0.9.x is "beta" in name only (Liam, 21 December 2026).
+`pnpm changelog` won't take a version like `0.9.1-beta.1`, and the app never takes a release
+marked a prerelease on GitHub, so don't mark one.
 
 ## Trying auto-update without GitHub
 
@@ -88,6 +90,10 @@ git push --delete origin v0.9.1
 git tag -d v0.9.1
 ```
 
+If it failed while uploading to the draft, a draft with only some of the files is left under
+Releases. Delete it before tagging again (`gh release delete v0.9.1`), so you don't publish it by
+mistake.
+
 ## Going public
 
 GitHub allows rulesets and approval for outside pull requests only on a public repo, so these go
@@ -100,19 +106,21 @@ pnpm repo:protect
 
 It refuses while the repo is private, and it's safe to run again. What it turns on, and why, is
 in [DECISIONS.md](DECISIONS.md) under Going public: main can't be force-pushed or deleted, changes
-reach main by pull request with Checks (Linux) green (you can bypass it), only you can make a `v*`
+reach main by pull request with Checks (Linux) and Tests (macOS) green (you can bypass it), only you can make a `v*`
 tag, outside pull requests wait for your approval before Actions runs them, and GitHub refuses a
 push that contains a key. It ends by printing each setting, so check that's what you expected.
 
-If the CI job is ever renamed, change `Checks (Linux)` in `scripts/protect-repo.mjs` too, or pull
-requests wait for a check that never comes.
+If a CI job is ever renamed, change `Checks (Linux)` or `Tests (macOS)` in
+`scripts/protect-repo.mjs` too, and run it again, or pull requests wait for a check that never
+comes.
 
 ## Pull requests and CI
 
-`.github/workflows/ci.yml` runs typecheck, lint, the tests and `pnpm changelog pr` on every pull
-request. While the repo is private it runs them on Linux only, because macOS minutes cost 10×, and
-runs the tests on macOS once a day and from Actions → CI → Run workflow. Once the repo is public,
-every pull request runs both. Windows joins in Phase 14.
+`.github/workflows/ci.yml` runs typecheck, lint, the tests and `pnpm changelog pr` on Linux, and
+the tests on macOS, for every pull request; on main once a day too, and from Actions → CI → Run
+workflow. Both Checks (Linux) and Tests (macOS) have to pass before a merge. (While the repo was private, pull
+requests ran on Linux only, because macOS minutes cost 10×; the workflow still checks.) Windows
+joins in Phase 14.
 
 A pull request that changes nothing people using the app would notice (tests, docs, a refactor)
 gets the **no changelog** label, which skips the changelog check.

@@ -22,6 +22,13 @@ native/
              and reminders). scripts/build-helper.mjs builds it into out/helper, with its
              Info.plist inside, for macOS 15 and later; core runs it. In a release,
              scripts/after-pack.mjs signs it with entitlements.plist.
+scripts/     Building and releasing (docs/RELEASING.md): release.mjs is `pnpm release` (build, sign,
+             notarize, check), with after-pack.mjs, compress-dmg.mjs (the LZMA dmg) and
+             check-package.mjs (the built app's self-check); changelog.mjs is `pnpm changelog`;
+             protect-repo.mjs is `pnpm repo:protect`. Also the icons, the dmg's background and the
+             README's screenshots.
+.github/     ci.yml checks pull requests on Linux and macOS; release.yml turns a `v*` tag into a
+             draft release.
 ```
 
 ESLint enforces three rules (see `eslint.config.js`):

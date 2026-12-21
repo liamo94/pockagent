@@ -79,9 +79,6 @@ export function UpdateSettings({
           onCheckedChange={(checkForUpdates) => update({ checkForUpdates })}
         />
       </Row>
-      <Row label="Get betas" hint="New versions before everyone else, with more bugs">
-        <Switch checked={settings.getBetas} disabled={off} onCheckedChange={(getBetas) => update({ getBetas })} />
-      </Row>
     </>
   )
 }

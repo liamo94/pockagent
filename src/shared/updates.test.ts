@@ -25,21 +25,20 @@ describe('notesSince', () => {
 
 - One more line.
 
-## 0.9.1-beta.1 (20 December 2026)
+## 0.9.0-beta.1 (20 December 2026)
 
-- Most of it.
-- And this.
+- Not a version we release: left out.
 
 ## 0.9.0 (19 December 2026)
 
 The first one.
 `
   it('takes every version’s notes since the last one, newest first', () => {
-    expect(notesSince(changelog, '0.9.0', '0.9.1')).toEqual([
+    expect(notesSince(changelog, '0.8.0', '0.9.1')).toEqual([
       { version: '0.9.1', notes: '- One more line.' },
-      { version: '0.9.1-beta.1', notes: '- Most of it.\n- And this.' },
+      { version: '0.9.0', notes: 'The first one.' },
     ])
-    expect(notesSince(changelog, '0.9.1-beta.1', '0.9.1')).toEqual([{ version: '0.9.1', notes: '- One more line.' }])
+    expect(notesSince(changelog, '0.9.0', '0.9.1')).toEqual([{ version: '0.9.1', notes: '- One more line.' }])
   })
 
   it('leaves out Unreleased and versions without notes', () => {
@@ -49,10 +48,9 @@ The first one.
 })
 
 describe('versions', () => {
-  it('orders betas before their release', () => {
+  it('orders versions by their numbers', () => {
     expect(compareVersions('0.9.1', '0.9.0')).toBeGreaterThan(0)
-    expect(compareVersions('0.9.1-beta.2', '0.9.1-beta.10')).toBeLessThan(0)
-    expect(compareVersions('0.9.1-beta.2', '0.9.1')).toBeLessThan(0)
+    expect(compareVersions('0.9.2', '0.9.10')).toBeLessThan(0)
     expect(compareVersions('0.10.0', '0.9.9')).toBeGreaterThan(0)
     expect(compareVersions('1.0.0', '1.0.0')).toBe(0)
   })
@@ -60,7 +58,7 @@ describe('versions', () => {
   it('knows a launch on a newer version', () => {
     expect(justUpdated(null, '0.9.0')).toBe(false)
     expect(justUpdated('0.9.0', '0.9.0')).toBe(false)
-    expect(justUpdated('0.9.0', '0.9.1-beta.1')).toBe(true)
+    expect(justUpdated('0.9.0', '0.9.1')).toBe(true)
     expect(justUpdated('0.9.1', '0.9.0')).toBe(false)
   })
 })

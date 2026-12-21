@@ -1349,3 +1349,14 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   just seen made (actions/runner-images#7522). compress-dmg.mjs, which `pnpm release` runs too,
   now tries each hdiutil step again for about a minute and a half and shows hdiutil's own error;
   the test's own hdiutil calls do the same. #405
+- **Review 1** of Phase 13's group A: no beta builds (Liam: "beta" is only what 0.9 is called),
+  so Get betas is gone from Settings → About, `pnpm changelog` refuses `-beta.N` versions, the
+  tag build no longer marks a prerelease, and the app never takes one. That also settled a bug:
+  `pnpm release` looked for `beta-mac.yml` on a beta, where electron-builder writes
+  `latest-mac.yml` for GitHub's releases whatever the version, so every beta would have failed.
+  The macOS tests are now required for a merge, beside Checks (Linux) (Liam). Docs brought up to
+  date with the code: CI now that the repo is public, a release taking about 5 minutes (not 20),
+  the first update downloading the whole zip, Gatekeeper checking the app (the dmg is checked
+  signed and stapled), 13.12 in DECISIONS, a leftover draft after a failed upload, and `scripts/`
+  and `.github/` in ARCHITECTURE. New: an update through GitHub itself at the end-of-phase review,
+  and CI's daily macOS run, which hasn't run yet. #407

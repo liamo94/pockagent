@@ -8,7 +8,7 @@ import changelog from '../../../../CHANGELOG.md?raw'
 
 /**
  * "What's new" from the "Updated to …" toast (13.4): CHANGELOG.md's notes for every version since
- * the one you last ran, so skipping a version, or a beta before its release, misses nothing.
+ * the one you last ran, so skipping a version misses nothing.
  */
 export function WhatsNewDialog() {
   const update = useStore((s) => s.whatsNew)

@@ -481,6 +481,11 @@ Left from the architecture review of 4 December 2026 (HISTORY.md, The architectu
 - **Tests for the UI's store:** `handleEvent`, `send` for a new chat, `canCompact`. Needs the `@/`
   alias in `vitest.config.ts`.
 - **Split `store.ts`** (the mirror of main's data, UI state, drafts) if it keeps growing.
+- **CI's daily macOS run hasn't run yet** (Phase 13 Review 1, 21 December 2026). `ci.yml`
+  schedules the macOS tests on main at 06:00 UTC, but Actions shows only pull request and manual
+  runs since #392. GitHub delays or drops scheduled runs when busy, so look again after a few
+  days; if there's still none, save the workflow again or drop the schedule, since every pull
+  request runs the macOS tests now.
 - **hdiutil to `diskutil image`** (found fixing the flaky dmg test, #405). On macOS 27, `hdiutil
   convert` and `attach -mountpoint` warn they're deprecated and point to `diskutil image`.
   compress-dmg.mjs, its test and release.mjs use hdiutil, and electron-builder makes the dmg with
@@ -503,12 +508,12 @@ The repo is also how we keep up with AI. See [concepts/](concepts/README.md) and
 Getting ready for the first public build, agreed with Liam on 20 December 2026. One task per PR,
 a review after each group and at the end. Liam's answers:
 
-- **Builds and updates come from GitHub releases.** The repo stays private until close to release,
-  then Liam makes it public. electron-updater reads releases without a token only once it's
-  public, so updates are tested on a public repo or with a token until then.
+- **Builds and updates come from GitHub releases.** The repo went public on 20 December 2026
+  (13.16), so electron-updater reads its releases without a token.
 - **Apple silicon only** (arm64). The download is smaller, and Apple Intelligence (6.21) needs
   Apple silicon anyway.
-- **Public betas first:** 0.9.x while early users find what breaks, then 1.0.0.
+- **0.9.x first, while early users find what breaks, then 1.0.0.** "Beta" is only what 0.9 is
+  called: no beta builds or Get betas (Liam, at Review 1).
 - **Crash reports go through no service.** A crash is kept on your Mac, and Report a problem
   opens a GitHub issue with the version and the log filled in, which you read before you send.
   Nothing goes to a third party.
@@ -517,9 +522,7 @@ a review after each group and at the end. Liam's answers:
   Meanwhile CI runs the tests on Linux and macOS, so `core/` stays portable. Windows waits for
   Phase 14 (Liam, 20 December 2026): 38 tests fail there.
 
-**A. Builds that run on any Mac**
-
-- **Review 1.**
+**A. Builds that run on any Mac**: done, with its Review 1 ([HISTORY.md](HISTORY.md)).
 
 **B. Open source**
 
@@ -575,7 +578,12 @@ a review after each group and at the end. Liam's answers:
   all three rulesets active, every outside pull request waits for approval, secret scanning and
   push protection on.
 - **End-of-phase review.** Liam tags v0.9.0. The README's "latest release" link works once
-  v0.9.0 is published.
+  v0.9.0 is published. Then an update through GitHub itself, which nothing has tried yet (13.4
+  was tried against a local feed, before 13.12 changed how the app quits): v0.9.0 installed from
+  its dmg on a scratch data folder, then v0.9.1 released. Check that 0.9.0 finds and downloads it,
+  that Restart to Update quits, installs and reopens it, and how much a second update downloads
+  (about 5 MB is the guess, 13.14). Logging out with pockagent open should quit it too (13.12
+  tried `kill`, not a log out).
 
 ## Phase 14: Windows and Linux (after 1.0)
 

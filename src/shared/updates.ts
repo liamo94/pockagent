@@ -41,8 +41,7 @@ export function restartWaitsFor(running: { replies: number; tasks: number; recor
 
 /**
  * What's new since `from`, up to and including `to`: each version's section of CHANGELOG.md
- * (Markdown), newest first, so an update that skipped versions, or came after a beta, shows the
- * notes of all of them. Unreleased and versions without notes are left out.
+ * (Markdown), newest first, so an update that skipped versions shows the notes of all of them. Unreleased and versions without notes are left out.
  */
 export function notesSince(changelog: string, from: string, to: string): { version: string; notes: string }[] {
   const sections: { version: string; notes: string }[] = []
@@ -55,7 +54,7 @@ export function notesSince(changelog: string, from: string, to: string): { versi
     if (line.startsWith('## ')) {
       close()
       const version = line.slice(3).split(' (')[0]!.trim()
-      current = /^\d+\.\d+\.\d+(-beta\.\d+)?$/.test(version) ? { version, lines: [] } : null
+      current = /^\d+\.\d+\.\d+$/.test(version) ? { version, lines: [] } : null
     } else current?.lines.push(line)
   }
   close()
@@ -70,20 +69,12 @@ export function justUpdated(last: string | null, current: string): boolean {
   return last !== null && compareVersions(current, last) > 0
 }
 
-/**
- * Orders two versions as CHANGELOG.md writes them (0.9.1, 0.9.1-beta.2): numbers first, and a beta
- * before its release. Negative when `a` is older.
- */
+/** Orders two versions (0.9.1, 0.10.0) by their numbers. Negative when `a` is older. */
 export function compareVersions(a: string, b: string): number {
-  const parse = (v: string): [number[], number] => {
-    const [core = '', beta] = v.split('-beta.')
-    return [core.split('.').map(Number), beta === undefined ? Infinity : Number(beta)]
-  }
-  const [coreA, betaA] = parse(a)
-  const [coreB, betaB] = parse(b)
+  const [coreA, coreB] = [a, b].map((v) => v.split('.').map(Number))
   for (let i = 0; i < 3; i++) {
-    const diff = (coreA[i] ?? 0) - (coreB[i] ?? 0)
+    const diff = (coreA![i] ?? 0) - (coreB![i] ?? 0)
     if (diff !== 0) return diff
   }
-  return betaA === betaB ? 0 : betaA < betaB ? -1 : 1
+  return 0
 }
