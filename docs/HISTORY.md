@@ -1413,3 +1413,7 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   each row of the model menu and ⌘K's model list, and Star in ⌘K's actions (⌘↩) on a model. Up to
   nine, numbered in the order starred, and ⌥⌘1 to ⌥⌘9 switch the chat to them. Settings and the
   cheat sheet show the nine keys as one row, like ⌘1 to ⌘9. #417
+- **Pre-release review: never stuck without a window** (Liam: "no way pockagent can be locked
+  out"): a damaged chats.sqlite failed at launch before the window or menu bar icon existed,
+  leaving pockagent running invisibly; it now opens and says to restore a backup. A locked or
+  unreadable file no longer reads as a wrong key, and key and JSON files are fsynced. #419
