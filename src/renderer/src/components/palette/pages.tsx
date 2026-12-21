@@ -63,6 +63,8 @@ interface Page {
    * shows it ("Rename chat ›").
    */
   chip?: string
+  /** A long list to read down, like Keyboard shortcuts…: it takes the window's height, not 300 pt. */
+  tall?: boolean
 }
 
 /** ⌘K's lists, which a command opens (`openPalette(page)`). A new one is an entry here. */
@@ -104,7 +106,7 @@ export const PAGES: Record<PalettePage, Page> = {
   density: { placeholder: 'Choose a density…', Body: DensityPage },
   'chat-tools': { placeholder: 'Turn a tool on or off for this chat…', Body: ChatToolsPage },
   'model-tools': { placeholder: 'Turn a tool on or off for this model…', Body: ModelToolsPage },
-  shortcuts: { placeholder: 'Search shortcuts…', Body: ShortcutsPage },
+  shortcuts: { placeholder: 'Search shortcuts…', Body: ShortcutsPage, tall: true },
   info: { placeholder: 'Search chat info…', Body: ChatInfoPage },
   prompt: { placeholder: 'Run a saved prompt…', Body: PromptList },
   'clipboard-history': {
