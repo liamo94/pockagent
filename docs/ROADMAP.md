@@ -564,7 +564,7 @@ xAI's new name (Ongoing: providers and models).
 - **Pre-release security review** (Liam, 21 December 2026: "ensure we have no security issues,
   and there are no issues around accessing the chat history").
   - [x] A damaged or locked chats.sqlite never leaves pockagent stuck without a window. #419
-  - [x] Electron's fuses: no `--inspect` or `NODE_OPTIONS`, app.asar checked against its hash.
+  - [x] Electron’s fuses: no `--inspect` or `NODE_OPTIONS`, app.asar checked against its hash. #420
   - [ ] Turn off run-as-node too: the command-line tool (10.8) becomes a small script or a helper
     subcommand that talks to the socket, and `check-package` runs the self-check another way.
 - **End-of-phase review.** Liam tags v0.9.0. The README's "latest release" link works once

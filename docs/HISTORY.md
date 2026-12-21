@@ -1417,3 +1417,6 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   out"): a damaged chats.sqlite failed at launch before the window or menu bar icon existed,
   leaving pockagent running invisibly; it now opens and says to restore a backup. A locked or
   unreadable file no longer reads as a wrong key, and key and JSON files are fsynced. #419
+- **Pre-release review: Electron's fuses**: the signed app took `--inspect`, so any program could
+  run code as pockagent and read its Keychain entry. `--inspect` and `NODE_OPTIONS` are off, and
+  app.asar must match its hash. Run-as-node stays on for the command-line tool (ROADMAP). #420
