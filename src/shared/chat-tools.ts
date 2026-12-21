@@ -1,0 +1,55 @@
+/**
+ * The model's tools for your chats (core/ai/tools/chat-tools.ts): starting a chat from this one,
+ * marking chats done, and finding and reading other chats. Their names, what a call says in a few
+ * words, and what a call that changed something did, for its chip in the reply (with Undo).
+ */
+
+export const START_CHAT_TOOL = 'start_chat'
+export const MARK_DONE_TOOL = 'mark_chat_done'
+export const FIND_CHATS_TOOL = 'find_chats'
+export const READ_CHAT_TOOL = 'read_chat'
+
+export const CHAT_TOOLS = [START_CHAT_TOOL, MARK_DONE_TOOL, FIND_CHATS_TOOL, READ_CHAT_TOOL]
+
+/** What a start_chat or mark_chat_done call did, as it tells the model. */
+export interface ChatAction {
+  action: 'started' | 'done' | 'not-done'
+  chatId: string
+  title: string
+}
+
+/**
+ * The action a call's output says it took, or null for one that took none (find, read, a failure).
+ * Our tools return it as an object; Claude Code hands it back as the JSON text the tool wrote.
+ */
+export function chatActionOf(output: unknown): ChatAction | null {
+  let value = output
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value)
+    } catch {
+      return null
+    }
+  }
+  if (typeof value !== 'object' || value === null) return null
+  const { action, chatId, title } = value as Partial<ChatAction>
+  if (action !== 'started' && action !== 'done' && action !== 'not-done') return null
+  return typeof chatId === 'string' && typeof title === 'string' ? { action, chatId, title } : null
+}
+
+/** One of these calls in a few words, for its row and its card: "Read “Trip to Lisbon”". */
+export function describeChatTool(name: string, input: Record<string, unknown>): string | null {
+  const text = (key: string): string => (typeof input[key] === 'string' ? (input[key] as string).trim() : '')
+  switch (name) {
+    case START_CHAT_TOOL:
+      return text('title') ? `Start a chat: “${text('title')}”` : 'Start a chat from this one'
+    case MARK_DONE_TOOL:
+      return input.done === false ? 'Mark a chat not done' : 'Mark a chat done'
+    case FIND_CHATS_TOOL:
+      return text('query') ? `Find chats: “${text('query')}”` : 'List recent chats'
+    case READ_CHAT_TOOL:
+      return input.form === 'full' ? 'Read a chat in full' : 'Read a chat’s summary'
+    default:
+      return null
+  }
+}

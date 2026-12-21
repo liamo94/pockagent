@@ -5,6 +5,8 @@ import {
   GlobeIcon,
   KeyRoundIcon,
   NotebookPenIcon,
+  CircleCheckIcon,
+  MessageSquarePlusIcon,
   ShieldQuestionIcon,
   WrenchIcon,
 } from 'lucide-react'
@@ -39,6 +41,7 @@ import { questionsOf } from '@shared/questions'
 import { NeedsHarnessNote } from './NeedsHarness'
 import { withoutMarker } from '@shared/needs-harness'
 import { REMEMBER_TOOL, rememberedOf } from '@shared/memory'
+import { chatActionOf, type ChatAction } from '@shared/chat-tools'
 import { whyNotRun, type ReplyEnding } from '@shared/tool-endings'
 
 /** How the reply ended early, if it did, and its Try again, for tool calls it left unrun (12.23). */
@@ -91,7 +94,9 @@ export function MessageParts({
   // What the model remembered (9.21) stays a chip of its own, with Undo, rather than in the fold.
   // An agent's to-do list (its TodoWrite, Codex's plan) shows once, as its latest checklist.
   const lists = parts.flatMap((p, i) => (p.type === 'tool' && checklistOf(p.toolName, p.input) ? [i] : []))
-  const tools = parts.flatMap((p, i) => (p.type === 'tool' && !isRemembered(p) && !lists.includes(i) ? [i] : []))
+  const tools = parts.flatMap((p, i) =>
+    p.type === 'tool' && !isRemembered(p) && !actionOf(p) && !lists.includes(i) ? [i] : [],
+  )
   const folded = !streaming && tools.length >= 2
   const unrun = streaming ? undefined : parts.find((p) => p.type === 'tool' && whyNotRun(p.state, ending))
   return (
@@ -133,6 +138,8 @@ export function MessageParts({
                 )
               ) : isRemembered(part) ? (
                 <RememberedChip key={i} fact={rememberedOf(part.output)!} />
+              ) : actionOf(part) ? (
+                <ChatActionChip key={i} action={actionOf(part)!} />
               ) : part.provider ? (
                 <SearchRow key={i} fold={foldKey(messageId, i)} part={part} live={streaming} />
               ) : (
@@ -849,6 +856,70 @@ function RememberedChip({ fact }: { fact: string }) {
         <span className={cn('text-foreground', gone && 'line-through')}>{fact}</span>
       </span>
       {!gone && (
+        <button
+          type="button"
+          className="shrink-0 underline-offset-2 hover:text-foreground hover:underline"
+          onClick={undo}
+        >
+          Undo
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** What a start_chat or mark_chat_done call did, once it's done: shown as a chip, not a tool row. */
+const actionOf = (part: MessagePart): ChatAction | null =>
+  part.type === 'tool' && part.state === 'done' ? chatActionOf(part.output) : null
+
+/**
+ * What the model did to your chats (core/ai/tools/chat-tools.ts): "Started “…” in the background"
+ * with Open, or "Marked “…” done", each with Undo. Undoing a start stops that chat and deletes it.
+ */
+function ChatActionChip({ action }: { action: ChatAction }) {
+  const [undone, setUndone] = useState(false)
+  // Its title as it is now: a started chat names itself once its reply is under way.
+  const title = useStore((s) => s.chats.find((c) => c.id === action.chatId)?.title) ?? action.title
+  const exists = useStore((s) => s.chats.some((c) => c.id === action.chatId))
+  const undo = (): void =>
+    reportErrors(
+      (async () => {
+        if (action.action === 'started') {
+          await api.messages.stop(action.chatId)
+          await api.chats.delete(action.chatId)
+        } else if (action.action === 'done') await api.chats.unarchive(action.chatId)
+        else await api.chats.archive(action.chatId)
+        setUndone(true)
+      })(),
+    )
+  // Undone, it says what it did struck through, then Undone (Not started, for a chat it deleted).
+  const said =
+    action.action === 'started'
+      ? { before: 'Started ', after: ' in the background' }
+      : { before: 'Marked ', after: action.action === 'done' ? ' done' : ' not done' }
+  return (
+    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+      {action.action === 'started' ? (
+        <MessageSquarePlusIcon className="size-3.5 shrink-0" />
+      ) : (
+        <CircleCheckIcon className="size-3.5 shrink-0" />
+      )}
+      <span className={cn('min-w-0 truncate', undone && 'line-through')} title={title}>
+        {said.before}
+        <span className="text-foreground">“{title}”</span>
+        {said.after}
+      </span>
+      {undone && <span className="shrink-0">{action.action === 'started' ? 'Not started' : 'Undone'}</span>}
+      {action.action === 'started' && !undone && exists && (
+        <button
+          type="button"
+          className="shrink-0 underline-offset-2 hover:text-foreground hover:underline"
+          onClick={() => void useStore.getState().openChat(action.chatId)}
+        >
+          Open
+        </button>
+      )}
+      {!undone && (action.action !== 'started' || exists) && (
         <button
           type="button"
           className="shrink-0 underline-offset-2 hover:text-foreground hover:underline"

@@ -1,4 +1,5 @@
 import { providerKind } from './accounts'
+import { CHAT_TOOLS } from './chat-tools'
 import type { ModelRef, ProviderInfo } from './types'
 
 /**
@@ -10,7 +11,7 @@ import type { ModelRef, ProviderInfo } from './types'
  * search setting until a provider or model says otherwise. See docs/concepts/tools.md.
  */
 
-export const TOOL_GROUP_IDS = ['search', 'pages', 'code', 'memory', 'mac', 'mcp', 'skills'] as const
+export const TOOL_GROUP_IDS = ['search', 'pages', 'code', 'memory', 'chats', 'mac', 'mcp', 'skills'] as const
 export type ToolGroup = (typeof TOOL_GROUP_IDS)[number]
 
 export const TOOL_GROUPS: { id: ToolGroup; name: string; about: string }[] = [
@@ -18,6 +19,7 @@ export const TOOL_GROUPS: { id: ToolGroup; name: string; about: string }[] = [
   { id: 'pages', name: 'Read pages', about: 'Reads a link, asking per site' },
   { id: 'code', name: 'Run code', about: 'Python and JavaScript, in a sandbox' },
   { id: 'memory', name: 'Memory', about: 'Adds to what pockagent remembers' },
+  { id: 'chats', name: 'Your chats', about: 'Starts a chat from this one, finds and reads others, marks them done' },
   { id: 'mac', name: 'Mac tools', about: 'Calendar, reminders, shortcuts, links and apps' },
   { id: 'mcp', name: 'MCP servers', about: 'The tools of the servers you added' },
   { id: 'skills', name: 'Skills', about: 'Loads a skill when a task needs it' },
@@ -35,7 +37,10 @@ export const modelKey = (model: ModelRef): string => `${model.providerId}/${mode
 /** Providers whose models run on this Mac, which start with no tools of ours. */
 export const LOCAL_KINDS = ['ollama', 'lm-studio']
 
-/** The harnesses: their tools are their own, and in plain chat only search (and Claude Code's page reading). */
+/**
+ * The harnesses: their tools are their own, and in plain chat only search (and Claude Code's page
+ * reading). Claude Code also gets the tools for your chats.
+ */
 const HARNESS_KINDS = ['claude-code', 'codex']
 
 const MAC_TOOLS = [
@@ -56,6 +61,7 @@ export function groupOf(tool: { name: string; server?: string }): ToolGroup | nu
   if (tool.name === 'run_code') return 'code'
   if (tool.name === 'remember') return 'memory'
   if (tool.name === 'skill') return 'skills'
+  if (CHAT_TOOLS.includes(tool.name)) return 'chats'
   return MAC_TOOLS.includes(tool.name) ? 'mac' : null
 }
 
@@ -105,6 +111,8 @@ export function groupBlocked(
   if (group === 'search') return provider.webSearch ? null : `${provider.name} has no web search of its own`
   if (HARNESS_KINDS.includes(kind)) {
     if (group === 'pages' && kind === 'claude-code') return null
+    // Claude Code takes them through an MCP server inside pockagent; Codex doesn't yet.
+    if (group === 'chats') return kind === 'claude-code' ? null : `${provider.name} can’t use these yet`
     return `${provider.name} uses its own tools, in a chat that works in a folder`
   }
   if (provider.clientTools === false) return `${provider.name} can’t use tools`

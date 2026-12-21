@@ -21,6 +21,7 @@ import { KnownError, type ErrorKind } from '../../errors'
 import { PLAN_METADATA } from '../../usage'
 import {
   HARNESS_METADATA,
+  ourTool,
   searchLinks,
   type HarnessCallMetadata,
   type HarnessWeb,
@@ -335,15 +336,17 @@ export async function* toStreamParts(
       for (const block of work ? message.message.content : []) {
         if (block.type !== 'tool_use') continue
         const input = (block.input ?? {}) as Record<string, unknown>
-        called.set(block.id, block.name)
+        // One of ours, through pockagent's own MCP server, goes by its own name.
+        const name = ourTool(block.name) ?? block.name
+        called.set(block.id, name)
         const metadata: HarnessCallMetadata = {
-          summary: describeClaudeTool(block.name, input, work!.folder ?? ''),
+          summary: describeClaudeTool(name, input, work!.folder ?? ''),
           ...(block.name === 'WebSearch' && { search: true as const }),
         }
         yield {
           type: 'tool-call',
           toolCallId: block.id,
-          toolName: block.name,
+          toolName: name,
           input: JSON.stringify(input),
           providerExecuted: true,
           dynamic: true,

@@ -44,7 +44,7 @@ import { pickDescriber } from '@shared/model-picks'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { refuseAll, type Approver } from '../ai/tools/approval'
 import type { RunJavaScript } from '../ai/tools/run-code'
-import { ToolRegistry } from '../ai/tools/tool'
+import { ToolRegistry, type Tool } from '../ai/tools/tool'
 import type { SettingsStore } from '../settings/settings-store'
 import type { ChatStore } from '../storage/chat-store'
 import { ChatRunner } from './chat-runner'
@@ -102,6 +102,8 @@ interface Deps {
   readSkillFile?: (skill: Skill, file: string) => Promise<string>
   /** Gives chats that use memory the remember tool (9.21). */
   remembers?: boolean
+  /** The tools for your chats (core/ai/tools/chat-tools.ts) for a reply in `chat`. */
+  chatTools?: (chat: Chat) => Tool[]
   /** Gives chats the run_code tool (9.11), with Python's path, or null for JavaScript only. */
   runsCode?: { python: string | null; javascript?: RunJavaScript }
   /** A reply you aren't looking at reached its step limit and asks whether to go on (9.14). */

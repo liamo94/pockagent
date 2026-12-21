@@ -25,7 +25,7 @@ import type { Compactor } from './compactor'
 import type { Titler } from './titler'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { Approvals, refuseAll, type Approver } from '../ai/tools/approval'
-import { defineTool, ToolRegistry } from '../ai/tools/tool'
+import { defineTool, ToolRegistry, type Tool } from '../ai/tools/tool'
 import { SettingsStore } from '../settings/settings-store'
 import { SqliteChatStore } from '../storage/sqlite-chat-store'
 import { fakePng, makeDocx, makePptx, slidePicture, wordParagraph } from '../testing/make-office'
@@ -129,6 +129,7 @@ function setup(
     worktrees?: Worktrees
     /** Chats that use memory get the remember tool (9.21). */
     remembers?: boolean
+    chatTools?: (chat: Chat) => Tool[]
     /** A reply you aren't looking at reached its step limit (9.14). */
     onStepLimit?: (chatId: string, steps: number) => void
     /** A background task started or ended (9.14). */
@@ -214,6 +215,7 @@ function setup(
     ...(options.snapshots ? { snapshots: options.snapshots } : {}),
     ...(options.worktrees ? { worktrees: options.worktrees } : {}),
     ...(options.remembers ? { remembers: true } : {}),
+    ...(options.chatTools ? { chatTools: options.chatTools } : {}),
     ...(options.onStepLimit ? { onStepLimit: options.onStepLimit } : {}),
     ...(options.onTasksChanged ? { onTasksChanged: options.onTasksChanged } : {}),
   })
@@ -1908,6 +1910,36 @@ describe('ChatService', () => {
       await service.send(temporary.id, 'Hi', [])
       await vi.waitFor(() => expect(service.isRunning(temporary.id)).toBe(false))
       expect(names()).not.toContain('remember')
+    })
+
+    it('gives a saved chat the tools for your chats, unless they’re off for it or it’s temporary', async () => {
+      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Hi.']) })
+      const ours: Tool = {
+        name: 'start_chat',
+        description: 'Starts a chat.',
+        inputSchema: z.object({ message: z.string() }),
+        needsApproval: false,
+        execute: async () => 'Started.',
+      }
+      const { store, service } = setup(chatModel, { tools: new ToolRegistry(), chatTools: () => [ours] })
+      const names = () => (chatModel.doStreamCalls.at(-1)!.tools ?? []).map((t) => t.name)
+      const kept = await store.createChat(model)
+      await service.send(kept.id, 'Hi', [])
+      await vi.waitFor(() => expect(service.isRunning(kept.id)).toBe(false))
+      expect(names()).toContain('start_chat')
+      await store.updateChat(kept.id, { tools: { chats: false } })
+      await service.send(kept.id, 'Hi', [])
+      await vi.waitFor(() => expect(service.isRunning(kept.id)).toBe(false))
+      expect(names()).not.toContain('start_chat')
+      const temporary = await store.createChat(model)
+      const getChat = store.getChat.bind(store)
+      vi.spyOn(store, 'getChat').mockImplementation(async (id) => {
+        const chat = await getChat(id)
+        return chat && id === temporary.id ? { ...chat, temporary: true } : chat
+      })
+      await service.send(temporary.id, 'Hi', [])
+      await vi.waitFor(() => expect(service.isRunning(temporary.id)).toBe(false))
+      expect(names()).not.toContain('start_chat')
     })
 
     it('lists skills, loads one when the model asks, and sends one you picked with your message (9.8)', async () => {

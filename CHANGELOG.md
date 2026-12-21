@@ -8,6 +8,11 @@ What's new in each version of pockagent, newest first.
   uses: "Opus 5.5 · Claude Code" rather than just "Opus 5.5".
 - Right-click a chat in the sidebar for its menu. The menu can now copy the chat's link or ID:
   paste the link into another chat's message box to link the chat in.
+- Ask in words to carry a chat on in another one ("can we continue this in a new thread?") and
+  the model starts it for you, in the background, with this chat linked in. Models can also mark
+  chats done, and find and read your other chats. The reply shows what changed, with Undo. Works
+  with your own keys and Claude Code; Codex later. Turn it off under "Your chats" in a model's
+  tools.
 
 ## 0.9.0 (21 December 2026)
 

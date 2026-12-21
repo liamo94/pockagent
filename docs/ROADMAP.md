@@ -449,6 +449,13 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
 - **Undo after a commit** (from Commit on the Changed row). Undo puts the files back in the working
   tree, but a reply already committed keeps its commit, so the undo shows as a new change. Offer a
   revert commit instead once its files are committed, and say so.
+- **The tools for your chats in Codex** (from the tools for your chats, 21 December 2026). Claude
+  Code gets `start_chat`, `mark_chat_done`, `find_chats` and `read_chat` through an MCP server inside
+  pockagent; Codex only takes servers it starts, so its "carry this on in another thread" does
+  nothing yet. Serve the same tools as a local MCP server (over the command-line tool's socket, say)
+  and give it to Codex's plain chat and folder work. Concept page: tools.
+- **More of ⌘K as tools** (from the tools for your chats). Rename, tag and pin were left out of the
+  first set. Add them if asking in words for them turns out to be wanted.
 - **Codex's / commands** (from Claude Code's own / commands). Codex's aren't offered: its
   app-server has no list of them. Watch for one.
 - **The question card's keys** (from the review). Its options are radio buttons and check boxes

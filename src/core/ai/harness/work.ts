@@ -2,6 +2,7 @@ import { realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { LanguageModelV4 } from '@ai-sdk/provider'
+import type { Tool } from '../tools/tool'
 
 /**
  * A harness at work (9.12): Claude Code with its own tools on, in the chat's folder. The harness
@@ -54,6 +55,20 @@ export interface HarnessWork {
   onSpent?(total: number): void
   /** What you send while it works, to go into the running task (as in its terminal). */
   steers?: HarnessSteers
+  /** Tools of ours it gets as well, through an MCP server inside pockagent: those for your chats. */
+  tools?: Tool[]
+}
+
+/**
+ * The MCP server pockagent's own tools reach a harness through, by name. Claude Code calls its
+ * tools `mcp__<server>__<tool>`; pockagent shows and asks about them by the tool's own name.
+ */
+export const OUR_SERVER = 'pockagent'
+
+/** Our tool's own name for a harness's name for it, or null for any other tool. */
+export function ourTool(name: string): string | null {
+  const prefix = `mcp__${OUR_SERVER}__`
+  return name.startsWith(prefix) ? name.slice(prefix.length) : null
 }
 
 /**
@@ -120,7 +135,7 @@ export interface HarnessCall {
    * The harness lets it go without asking: an edit in the folder, with edits allowed (`edits`, or
    * its own setting). It's said so its row and the tool log show who let it.
    */
-  allowed?: 'edits' | 'full'
+  allowed?: 'edits' | 'full' | 'no-ask'
 }
 
 /**
@@ -241,6 +256,8 @@ export interface HarnessWeb {
   search: boolean
   /** Claude Code's WebFetch. */
   fetch: boolean
+  /** Tools of ours it gets as well (HarnessWork's `tools`). */
+  tools?: Tool[]
   approve: HarnessWork['approve']
 }
 

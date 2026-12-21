@@ -13,7 +13,10 @@ A server can offer:
 - **Prompts**: ready-made prompt templates.
 
 Servers run either on your machine, where the app starts them and talks over stdin and stdout, or
-remotely over HTTP, usually with OAuth sign-in.
+remotely over HTTP, usually with OAuth sign-in. A third kind runs inside the app that hands it over:
+pockagent gives Claude Code its tools for your chats as a server in pockagent's own process (the
+Agent SDK passes the calls back), because a server is the one way to add tools to a harness that
+has its own ([tools](tools.md#tools-that-act-on-the-app-itself)).
 
 ## What goes over the wire
 

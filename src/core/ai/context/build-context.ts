@@ -64,6 +64,8 @@ export async function buildContext(input: {
   noTools?: boolean
   /** A harness's plain chat with only its web search (12.22): the system prompt says so instead. */
   webOnly?: boolean
+  /** Claude Code's plain chat with the tools for your chats: the system prompt says what it has. */
+  harnessChats?: boolean
   /**
    * How many pages of PDFs can go as files, for a model that reads them (pdfPageLimit in
    * shared/pdf.ts). The rest go as their text, as all of them do by default.
@@ -145,7 +147,7 @@ export async function buildContext(input: {
   // less often than the summary does, so the prompt cache keeps more of the start. The project
   // first, as every chat in it shares it.
   const parts = [
-    input.noTools ? PROMPTS.noTools : input.webOnly ? PROMPTS.webOnly : '',
+    input.noTools ? PROMPTS.noTools : input.harnessChats ? PROMPTS.harnessChats : input.webOnly ? PROMPTS.webOnly : '',
     PROMPTS.outsideContent,
     input.systemPrompt.trim(),
     input.project ? projectText(input.project) : '',

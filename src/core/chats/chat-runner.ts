@@ -140,6 +140,8 @@ export interface RunnerDeps {
   readSkillFile?: (skill: Skill, file: string) => Promise<string>
   /** Gives chats that use memory the remember tool (9.21). */
   remembers?: boolean
+  /** The tools for your chats (core/ai/tools/chat-tools.ts) for a reply in `chat`. */
+  chatTools?: (chat: Chat) => Tool[]
   /** Gives chats the run_code tool (9.11), with Python's path, or null for JavaScript only. */
   runsCode?: { python: string | null; javascript?: RunJavaScript }
   /** A reply you aren't looking at reached its step limit and asks whether to go on (9.14). */
@@ -783,8 +785,19 @@ export class ChatRunner {
       }
     }
     // A harness's plain chat with its own search and page reading (12.22), asking per site on the card.
+    // And the tools for your chats, in a folder or not.
+    const chatTools = this.harnessChatTools(chat, model)
+    if (work && chatTools.length > 0) work.tools = chatTools
     const plainWeb = working ? null : this.harnessWeb(chat, model)
-    const web: HarnessWeb | null = plainWeb && { ...plainWeb, approve: this.harnessApprover(chat, live, onEvent, '') }
+    const web: HarnessWeb | null =
+      plainWeb || (!working && chatTools.length > 0)
+        ? {
+            search: plainWeb?.search ?? false,
+            fetch: plainWeb?.fetch ?? false,
+            ...(chatTools.length > 0 && { tools: chatTools }),
+            approve: this.harnessApprover(chat, live, onEvent, ''),
+          }
+        : null
     // Tools' results can fill the model's room partway through the reply: before each later step
     // (makeRoom, in the agent loop), the chat's older messages are summarised then, or the oldest
     // left out. `chatPart` is what the
@@ -1524,8 +1537,22 @@ export class ChatRunner {
       this.deps.remembers && chat?.usesMemory && !chat.temporary && has('memory')
         ? [...withSkills, this.remember]
         : withSkills
+    // Your chats (start one from this, mark done, find and read): a temporary chat keeps nothing.
+    const withChats =
+      this.deps.chatTools && chat && !chat.temporary && has('chats')
+        ? [...withMemory, ...this.deps.chatTools(chat)]
+        : withMemory
     // Code in a sandbox (9.11), with copies of the chat's files to read.
-    return this.deps.runsCode && chat && has('code') ? [...withMemory, this.runCode(chat.id)] : withMemory
+    return this.deps.runsCode && chat && has('code') ? [...withChats, this.runCode(chat.id)] : withChats
+  }
+
+  /**
+   * The tools for your chats that Claude Code gets, through an MCP server inside pockagent: its
+   * tools are its own, so ours reach it as a server's. Codex doesn't get them yet.
+   */
+  harnessChatTools(chat: Chat, model: ModelRef): Tool[] {
+    if (providerKind(model.providerId) !== 'claude-code' || chat.temporary || !this.deps.chatTools) return []
+    return this.has('chats', model, chat) ? this.deps.chatTools(chat) : []
   }
 
   /** Whether `model` has a tool group in `chat` (12.22): the chat's choice, then its model's, then its provider's. */
@@ -1591,7 +1618,12 @@ export class ChatRunner {
   noTools(chat: Chat, model: ModelRef): boolean {
     // Claude Code working in the folder has tools: its own (9.12).
     if (this.worksIn(chat, model)) return false
-    return this.toolsFor(model, chat).length === 0 && !this.searchFor(chat, model) && !this.harnessWeb(chat, model)
+    return (
+      this.toolsFor(model, chat).length === 0 &&
+      !this.searchFor(chat, model) &&
+      !this.harnessWeb(chat, model) &&
+      this.harnessChatTools(chat, model).length === 0
+    )
   }
 
   /**
@@ -1623,6 +1655,7 @@ export class ChatRunner {
       loadAttachment: (id) => store.getAttachmentData(id),
       noTools: this.noTools(chat, chat.model),
       webOnly: !!this.harnessWeb(chat, chat.model),
+      harnessChats: !this.worksIn(chat, chat.model) && this.harnessChatTools(chat, chat.model).length > 0,
       pdfPages: pdfPageLimit(model),
       // Searched with tools where the model gets ours (the run adds them); otherwise each message
       // brings its passages (9.18). Claude Code working in the folder has only its own tools.

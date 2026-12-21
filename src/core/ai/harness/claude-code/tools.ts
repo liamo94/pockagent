@@ -1,4 +1,5 @@
 import { relative, isAbsolute } from 'node:path'
+import { describeChatTool, READ_CHAT_TOOL } from '@shared/chat-tools'
 
 /**
  * Claude Code's own tools (9.12), as pockagent shows and allows them. Claude Code runs them; this
@@ -25,6 +26,9 @@ const oneLine = (text: string, max = 80): string => {
 
 /** What a call does, for its row and card: "Edit src/app.ts", "Run `pnpm test`". */
 export function describeClaudeTool(name: string, input: Input, folder: string): string {
+  // Ours, through pockagent's own MCP server: the tools for your chats.
+  const ours = describeChatTool(name, input)
+  if (ours) return ours
   const path = shortPath(str(input.file_path) || str(input.notebook_path) || str(input.path), folder)
   switch (name) {
     case 'Bash':
@@ -127,4 +131,9 @@ export function claudeToolScope(name: string, input: Input): string | undefined 
 
 /** Whether a call's result is text from outside: a page, a search, an MCP server's (9.19). */
 export const readsOutside = (name: string): boolean =>
-  name === 'WebFetch' || name === 'WebSearch' || name === 'web_search' || name.startsWith('mcp__')
+  name === 'WebFetch' ||
+  name === 'WebSearch' ||
+  name === 'web_search' ||
+  name.startsWith('mcp__') ||
+  // Ours, shown by its own name: another chat's text may have come from a page.
+  name === READ_CHAT_TOOL
