@@ -1366,3 +1366,9 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   adding or removing "no changelog" no longer queues the tests again; and CI runs on main after
   each merge, giving pull requests main's pnpm cache to start from, in place of the daily run,
   which never fired. Changelog is a required check now. #408
+- **13.8 Provider terms, again** (before going public): every provider's pages read again on 21
+  December 2026, in PROVIDER-TERMS.md. Unchanged for Claude Code, Codex, OpenAI and Gemini. xAI's
+  terms read at last in a browser: xAI is now SpaceX Super Intelligence, and its API is for
+  business use by adults (roadmap: its new name). The question for Anthropic is drafted for Liam
+  to send. Every brand guideline forbids recolouring a mark, so each provider's logo is now drawn
+  in its own colours, not the text colour (Liam). #409

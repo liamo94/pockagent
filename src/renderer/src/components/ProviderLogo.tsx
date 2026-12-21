@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { providerKind } from '@shared/accounts'
 import type { ProviderLogo as Logo, ProviderId } from '@shared/types'
 import { useStore } from '@/lib/store'
@@ -13,13 +14,28 @@ export function useProviderLogo(providerId: ProviderId | undefined): Logo | unde
 }
 
 /**
- * A provider's logo (12.8), in the text colour, beside its name: decoration for VoiceOver, since
- * the name says it. The data comes with the provider (core/ai/models/providers/).
+ * A provider's logo (12.8) beside its name: decoration for VoiceOver, since the name says it. The
+ * data comes with the provider (core/ai/models/providers/). A brand's mark is drawn in its own
+ * colours (13.8), its dark version under the dark theme; our own icons in the text colour.
  */
 export function ProviderLogo({ logo, className }: { logo: Logo | undefined; className?: string }) {
+  // Gradients find their colours by id, so each drawing gets its own: an id shared with a hidden copy
+  // (a closed menu's) would draw nothing.
+  const id = `logo${useId().replace(/[^a-zA-Z0-9]/g, '')}`
+  const classes = cn('size-3.5 shrink-0', className)
+  if (logo?.brand) {
+    const { viewBox, light, dark } = logo.brand
+    const markup = (svg: string, theme: string): { __html: string } => ({ __html: svg.replaceAll('{id}', id + theme) })
+    return (
+      <svg viewBox={viewBox} aria-hidden className={classes}>
+        <g className={dark ? 'dark:hidden' : undefined} dangerouslySetInnerHTML={markup(light, 'l')} />
+        {dark && <g className="hidden dark:inline" dangerouslySetInnerHTML={markup(dark, 'd')} />}
+      </svg>
+    )
+  }
   if (!logo?.d) return null
   return (
-    <svg viewBox="0 0 24 24" aria-hidden className={cn('size-3.5 shrink-0', className)}>
+    <svg viewBox="0 0 24 24" aria-hidden className={classes}>
       {logo.lines ? (
         <path
           d={logo.d}

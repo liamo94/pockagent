@@ -4781,14 +4781,20 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   Settings → Providers, the default model menu, ⌘K's provider and model pages, the add-key form,
   the welcome screen, and a reply or side-by-side column that names its model.
   - **The logo is part of the provider:** `logo` on its definition in
-    `core/ai/models/providers/`, SVG path data on a 24-unit square that reaches the UI through
-    `ProviderInfo`, and `ProviderLogo.tsx` draws it in the text colour, hidden from VoiceOver as
-    the name beside it says it. An extra key or login shares its provider's; a removed key's comes
+    `core/ai/models/providers/`, which reaches the UI through `ProviderInfo`. `ProviderLogo.tsx`
+    draws it hidden from VoiceOver, as the name beside it says it. A brand's mark is SVG markup in
+    its own colours (`brand`, made by `brandMark` in `logo.ts`), with a second for dark mode where
+    the brand has one; our own are path data on a 24-unit square in the text colour. An extra key or login shares its provider's; a removed key's comes
     from its kind (`useProviderLogo`).
-  - **Which marks:** the brand marks come from Lobe Icons (MIT), in one colour. Claude Code shows
-    Claude's spark and Codex OpenAI's blossom, as their makers' products. Apple doesn't let other
-    apps use its logo, so Apple Intelligence is a chip, and Mock a flask, both Lucide outlines
-    (`lines`).
+  - **Which marks:** each brand's mark in its own colours (13.8, Liam: "if we're using real color
+    logo for anthropic, lets do for other models and providers too"), as every brand guideline we
+    could read forbids recolouring one: Anthropic, OpenAI, xAI and Ollama black, or white in dark
+    mode; Claude's spark orange; Gemini's spark in its gradient; OpenRouter's glyph Grape, or Volt
+    in dark mode; LM Studio's colour app icon. OpenRouter's and LM Studio's come from their brand
+    pages, the rest from Lobe Icons (MIT). Gradient ids are made unique per logo (`{id}` in the
+    markup), as two logos on a page would otherwise share one. Claude Code shows Claude's spark
+    and Codex OpenAI's blossom, as their makers' products. Apple doesn't let other apps use its
+    logo, so Apple Intelligence is a chip, and Mock a flask, both Lucide outlines (`lines`).
   - **A key's name can be cleared,** back to plain "Anthropic" (`useInlineEdit`'s `allowEmpty`);
     an extra key's still needs one.
   - **Removing a key with chats asks where they go** when another key of the same provider is

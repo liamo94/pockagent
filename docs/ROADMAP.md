@@ -404,6 +404,19 @@ Phase 12's 9.
   live was tried with Liam's key, #347); a real sleep with Claude Code and Codex
   mid-reply (12.26: the test's `pmset sleepnow` didn't sleep the Mac, as a `caffeinate`
   assertion was held).
+- **Anthropic's answer** (13.8). Liam sends the question in
+  [PROVIDER-TERMS.md](PROVIDER-TERMS.md#the-question-for-anthropic) through Anthropic's sales
+  form: Connect, plain chat and side jobs on your Claude plan. Claude Code stays as it is
+  meanwhile, as T3 Code, Happy and Zed's adapter do. If Anthropic objects, plain chat on Claude
+  Code goes and working in a folder stays.
+- **xAI is now SpaceX Super Intelligence** (13.8): x.ai redirects to spacexsi.com, the docs are
+  at docs.grok.com, and its brand files have a new symbol. pockagent still says "xAI" with xAI's
+  old mark, and calls `api.x.ai`, which works. Ask Liam whether the provider becomes "SpaceX
+  Super Intelligence" or "Grok", with the new symbol, and move the base URL to `api.grok.com`
+  when its docs say to. Its API terms are for business use by adults; the README and the add-key
+  form shouldn't present it as a consumer service.
+- **Codex stays on `codex app-server` only while pockagent is free and open source** (13.8).
+  Selling it means applying for Sign in with ChatGPT.
 - **OpenAI's inline citations** (same check). OpenAI wants sources from its web search shown
   inline, as prominent clickable links, not only in the Sources row at the end. Its model usually
   writes the links into the text; check a few replies, and if they don't, turn its `url_citation`
@@ -533,17 +546,6 @@ a review after each group and at the end. Liam's answers:
   `SECURITY.md` (how to report a vulnerability), and a privacy note saying what leaves your Mac
   and where it goes. Turn on GitHub's private vulnerability reporting, so SECURITY.md can point at
   it instead of an email address.
-- **13.8 Provider terms, again** (checked 18 December 2026, [PROVIDER-TERMS.md](PROVIDER-TERMS.md);
-  they change, so read the pages again first):
-  - **Claude Code:** draft the question for Anthropic (sales, as its compliance page says), which
-    Liam sends: may a public pockagent keep Connect, plain chat and side jobs on your Claude plan?
-    It stays as it is meanwhile, as T3 Code, Happy and Zed's adapter do; if Anthropic objects,
-    plain chat on Claude Code goes and working in a folder stays.
-  - **Codex:** stays on `codex app-server` only while pockagent is free and open source. Selling it
-    means applying for Sign in with ChatGPT.
-  - **xAI:** read its API terms and acceptable use policy in a browser (its site refuses fetches).
-  - **Logos:** check each provider's brand guidelines for the logos we show (12.8) in the text
-    colour, and drop any we can't use.
 - **Review 2.**
 
 **C. Out in the world**

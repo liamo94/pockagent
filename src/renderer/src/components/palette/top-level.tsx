@@ -149,7 +149,11 @@ function Models({ query, close, all = false }: PageProps & { all?: boolean }) {
             })
           }
         >
-          {provider.logo?.d ? <ProviderLogo logo={provider.logo} className="size-4" /> : <CpuIcon />}
+          {provider.logo?.d || provider.logo?.brand ? (
+            <ProviderLogo logo={provider.logo} className="size-4" />
+          ) : (
+            <CpuIcon />
+          )}
           <ModelRow model={model} selected={sameModel(model, currentModel)} note={fit(model)} brief={expanded} />
           {connected.length > 1 && <span className="shrink-0 text-xs text-muted-foreground">{provider.name}</span>}
         </CommandItem>
