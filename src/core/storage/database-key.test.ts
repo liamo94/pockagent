@@ -1,9 +1,19 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  truncateSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { ChatsLocked, recoverKey, replaceKey, setAside, unlockChats, type Keychain } from './database-key'
-import { isPlain, opensWith } from './encryption'
+import Database from 'better-sqlite3-multiple-ciphers'
+import { applyKey, isPlain, opensWith } from './encryption'
 import { recoveryCode } from './recovery-code'
 import { SqliteChatStore } from './sqlite-chat-store'
 
@@ -92,6 +102,32 @@ describe('database key', () => {
     await unlockChats(other, keychain())
     writeFileSync(join(dir, 'database.key'), readFileSync(join(other, 'database.key')))
     await expect(unlockChats(dir, keychain())).rejects.toMatchObject({ reason: 'wrong' })
+  })
+
+  it('reads a damaged file as one the key doesn’t open, for the code or a fresh start', async () => {
+    const key = await withChat()
+    truncateSync(chats, 3000)
+    await expect(unlockChats(dir, keychain())).rejects.toMatchObject({ reason: 'wrong' })
+    expect(opensWith(chats, key)).toBe(false)
+  })
+
+  // SQLite waits 5 seconds for the lock first.
+  it('doesn’t ask for the code when another program has the chats locked', { timeout: 15_000 }, async () => {
+    const key = await withChat()
+    const other = new Database(chats)
+    applyKey(other, key)
+    other.pragma('journal_mode = DELETE')
+    other.prepare('BEGIN EXCLUSIVE').run()
+    try {
+      const error = await unlockChats(dir, keychain()).catch((e: unknown) => e)
+      expect(error).not.toBeInstanceOf(ChatsLocked)
+      expect((error as Error).message).toMatch(/can’t be opened right now \(database is locked\)/)
+    } finally {
+      other.prepare('ROLLBACK').run()
+      other.close()
+    }
+    // Once it's let go, they open as before.
+    expect(await unlockChats(dir, keychain())).toBe(key)
   })
 
   it('replaces an unreadable key when nothing is encrypted with it', async () => {

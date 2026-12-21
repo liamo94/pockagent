@@ -13,8 +13,10 @@ import Database from 'better-sqlite3-multiple-ciphers'
 /** A new key: 32 random bytes as hex. */
 export const newDatabaseKey = (): string => randomBytes(32).toString('hex')
 
+const NOT_A_KEY = 'A database key is 64 hex characters.'
+
 export function checkKey(key: string): void {
-  if (!/^[0-9a-f]{64}$/.test(key)) throw new Error('A database key is 64 hex characters.')
+  if (!/^[0-9a-f]{64}$/.test(key)) throw new Error(NOT_A_KEY)
 }
 
 /** Opens the database with `key`. Must come before anything else reads it. */
@@ -76,13 +78,25 @@ function checked(path: string, key: string | null): number[] | null {
 }
 
 /** Whether `key` opens the database at `path`. A wrong key reads as noise: "file is not a database". */
-export function opensWith(path: string, key: string): boolean {
+export const opensWith = (path: string, key: string): boolean => openError(path, key) === null
+
+/**
+ * Why `key` doesn't open the database at `path`, or null when it does. A wrong key, or a file too
+ * damaged to tell, is SQLite's "file is not a database" (`isNotADatabase`); anything else is about
+ * reaching the file: another program has it locked, or it can't be read.
+ */
+export function openError(path: string, key: string): Error | null {
   try {
-    return using(path, key, (db) => !!db.prepare('SELECT COUNT(*) FROM sqlite_master').get(), true)
-  } catch {
-    return false
+    using(path, key, (db) => db.prepare('SELECT COUNT(*) FROM sqlite_master').get(), true)
+    return null
+  } catch (error) {
+    return error instanceof Error ? error : new Error(String(error))
   }
 }
+
+/** A wrong key, a key that isn't one, or a file too damaged to tell which. */
+export const isNotADatabase = (error: Error): boolean =>
+  (error as { code?: string }).code === 'SQLITE_NOTADB' || error.message === NOT_A_KEY
 
 /**
  * Puts the plain copy back over `path`. A journal or log left beside it belongs to the file being

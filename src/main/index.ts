@@ -129,7 +129,16 @@ app.on('open-url', (event, link) => {
 
 // One copy at a time; opening it again just shows the window.
 if (!app.requestSingleInstanceLock()) app.quit()
-else void app.whenReady().then(start)
+else
+  void app
+    .whenReady()
+    .then(start)
+    .catch((error: unknown) => {
+      // Anything that stops it starting says so and quits. Otherwise pockagent would run on with no
+      // window or menu bar icon, holding the lock that stops it opening again.
+      dialog.showErrorBox('pockagent couldn’t start', error instanceof Error ? error.message : String(error))
+      app.exit(1)
+    })
 
 async function start(): Promise<void> {
   app.dock?.hide() // menu bar only, like Mangle
@@ -195,7 +204,10 @@ async function start(): Promise<void> {
   const chatsFile = saved
   // Temporary chats (7.2) live in a second database in memory, never on disk.
   const store = new WithTemporaryChats(saved, new SqliteChatStore(':memory:', Date.now, { temporary: true }))
-  await store.recoverInterrupted()
+  // A damaged page in chats.sqlite stops these, though the file opened. The app opens anyway and
+  // says so, so you can restore a backup (Settings → Data) rather than find it won't start.
+  let damaged: string | null = null
+  await store.recoverInterrupted().catch((error: Error) => (damaged = error.message))
   // What you deleted, and with Keep chats set (7.3), chats unused for longer than that: apart from
   // the one on screen and any with a reply running (ChatService says, once it's made).
   let inUse = (): string[] => []
@@ -206,7 +218,7 @@ async function start(): Promise<void> {
   let updatePrefs = updatePrefsOf(settings.settings)
   // A reply, task or recording started or ended: a restart to update waiting for them looks again.
   let onRunningChanged = (): void => {}
-  await purge()
+  await purge().catch((error: Error) => (damaged ??= error.message))
   const purgeTimer = setInterval(() => void purge(), PURGE_INTERVAL)
   const clipboard = new ClipboardOffers()
   const previews = new PreviewPages()
@@ -751,6 +763,13 @@ async function start(): Promise<void> {
   const backups = new Backups({ dataDir, key: () => databaseKey, settings, emit })
   backups.start()
   if (restored.error) emit({ type: 'toast', kind: 'error', message: restored.error })
+  if (damaged) {
+    emit({
+      type: 'toast',
+      kind: 'error',
+      message: `Some of your chats can’t be read: chats.sqlite may be damaged (${damaged}). Restore a backup in Settings → Data.`,
+    })
+  }
   if (restored.aside) {
     emit({
       type: 'toast',

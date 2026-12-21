@@ -4537,6 +4537,25 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
       back what it was.
   - Other failures (the Keychain unavailable, a broken file) still show an error box and quit:
     a code can't fix them.
+  - **Never stuck without a window** (pre-release security review, 21 December 2026). Tried on
+    scratch copies, page by page:
+    - **A damaged file** (a page overwritten, the file cut short) mostly opens, then failed in
+      `recoverInterrupted` or the purge, which ran before the window and the menu bar icon existed
+      and outside any catch: pockagent ran on with neither, holding the single-instance lock, so
+      opening it again did nothing. Both are caught now: the app opens, and a toast says some chats
+      can't be read and to restore a backup (Settings → Data). Anything else that stops `start()`
+      shows an error box and quits, never a silent hang.
+    - **Damage to the file's first page** reads as "file is not a database", the same as a wrong
+      key: SQLCipher can't tell them apart. The unlock window says either may be the cause; Start
+      fresh, then Restore, is the way back from it.
+    - **Another program holding the file locked, or a file pockagent can't read,** used to read as
+      a wrong key too, so the unlock window asked for the code and offered Start fresh. Only
+      SQLite's `SQLITE_NOTADB` (and a key that isn't 64 hex characters) counts as a wrong key now
+      (`openError`, `isNotADatabase`); anything else is an error box saying to quit what has the
+      file and open pockagent again. SQLite waits 5 seconds for a lock first.
+    - **The key file and JSON files are fsynced** before they're renamed into place
+      (`writeSynced` in `core/lib/json-file.ts`): a power cut could keep the rename but not the
+      bytes, leaving an empty `database.key`, `keys.json` or `settings.json`.
   - **Older builds can't open it.** Once a build with this has run on a data folder, a build from
     before 7.4 sees "file is not a database". Run older branches with `POCKAGENT_DATA_DIR`.
   - To look inside with another tool (DB Browser for SQLite's SQLCipher mode, the `sqlcipher`

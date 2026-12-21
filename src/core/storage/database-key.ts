@@ -1,6 +1,7 @@
-import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, renameSync, rmSync } from 'node:fs'
+import { writeSynced } from '../lib/json-file'
 import { join } from 'node:path'
-import { encryptInPlace, mayBeEncrypted, newDatabaseKey, opensWith } from './encryption'
+import { encryptInPlace, isNotADatabase, mayBeEncrypted, newDatabaseKey, openError, opensWith } from './encryption'
 import { keyFromRecoveryCode } from './recovery-code'
 
 /**
@@ -30,7 +31,7 @@ export class ChatsLocked extends Error {
       {
         unreadable: 'This Mac’s Keychain can’t read the key to your chats.',
         missing: 'The key to your chats (database.key) is missing.',
-        wrong: 'The key in database.key doesn’t open your chats.',
+        wrong: 'The key in database.key doesn’t open your chats, or chats.sqlite is damaged.',
       }[reason],
       options,
     )
@@ -52,7 +53,15 @@ export async function unlockChats(dataDir: string, keychain: Keychain): Promise<
   await finishNewKey(dataDir, keychain)
   const key = await readKey(dataDir, keychain)
   encryptInPlace(chats, key)
-  if (existsSync(chats) && !opensWith(chats, key)) throw new ChatsLocked('wrong', chats)
+  const error = existsSync(chats) ? openError(chats, key) : null
+  if (error && isNotADatabase(error)) throw new ChatsLocked('wrong', chats, { cause: error })
+  // Locked by another program, or unreadable: the key may be fine, so it doesn't ask for the code
+  // or offer to move the chats aside. Trying again once that's settled opens them.
+  if (error)
+    throw new Error(
+      `Your chats can’t be opened right now (${error.message}). Quit anything else using chats.sqlite, then open pockagent again.`,
+      { cause: error },
+    )
   return key
 }
 
@@ -91,9 +100,7 @@ export async function saveKey(
   keychain: Keychain,
   path = keyPath(dataDir),
 ): Promise<void> {
-  const temp = `${path}.tmp`
-  writeFileSync(temp, (await keychain.encrypt(key)).toString('base64'), { mode: 0o600 })
-  renameSync(temp, path)
+  writeSynced(path, (await keychain.encrypt(key)).toString('base64'), 0o600)
 }
 
 /**
