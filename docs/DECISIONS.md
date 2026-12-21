@@ -5489,8 +5489,17 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     since Apple silicon kills a binary whose signature no longer matches.
     - **Run-as-node stays on** for now: the command-line tool (10.8) and `check-package` run the
       app's Node with `ELECTRON_RUN_AS_NODE`. Without Electron's APIs it can't reach the Keychain,
-      but a program started that way still counts as pockagent for macOS's permissions (ROADMAP,
-      Phase 13).
+      but a program started that way still counts as pockagent for macOS's permissions. So does an
+      MCP server a program adds to settings.json, which any program running as you can edit, so
+      the Keychain is the line that matters, and run-as-node can wait (ROADMAP, Later).
+  - **What a release takes from the environment** (pre-release review): anything that can start
+    pockagent can set its environment (`open --env`). `ELECTRON_RENDERER_URL` loaded the page it
+    named, with `window.pockagent`, in a release too: a page anywhere could read every chat. Only
+    a development build reads it now (`main/dev-server.ts`). `POCKAGENT_DATA_DIR` and
+    `POCKAGENT_UPDATE_URL` still work in a release, for trying an installed build on a scratch
+    folder and a local update feed: a data folder of another's gives nothing editing the real
+    one's settings.json doesn't, and an update must still carry Liam's signature (the worst is an
+    older release of his).
     - Cookie encryption stays off (it would ask the Keychain at every launch, for cookies pockagent
       doesn't keep), and so do file:// pages' extra privileges' fuse: the UI loads from file://
       as ES modules, which need them.

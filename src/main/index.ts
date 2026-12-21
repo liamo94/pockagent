@@ -96,6 +96,7 @@ import { CommandLine } from './cli-server'
 import { askToUnlock } from './unlock-window'
 import { ChatWindow } from './window'
 import { githubReleases, noUpdates } from './updates'
+import { devServerUrl } from './dev-server'
 
 /**
  * Starts the app: builds each piece, connects them, and hands the result to the UI. The logic
@@ -236,7 +237,7 @@ async function start(): Promise<void> {
     for (const listener of listeners) listener(event)
   }
   // `pnpm dev` loads the UI from the dev server. Until you choose, it records requests and the installed app doesn't.
-  const dev = !!process.env.ELECTRON_RENDERER_URL
+  const dev = !!devServerUrl()
   const recordsRequests = (s: Settings): boolean => !!resolveSettings(s, dev).recordRequests
   // A streaming reply changes its request with every word, so the inspector hears at most four times a second.
   let requestsTimer: NodeJS.Timeout | null = null

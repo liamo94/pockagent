@@ -4,6 +4,7 @@ import { app, BrowserWindow, nativeTheme, shell } from 'electron'
 import { recoverKey, setAside, type ChatsLocked, type Keychain } from '@core/storage/database-key'
 import { localeSwitch } from '@shared/locale'
 import { serveApi } from './ipc'
+import { devServerUrl } from './dev-server'
 
 interface Unlocking {
   locked: ChatsLocked
@@ -85,7 +86,8 @@ export function askToUnlock({ locked, dataDir, keychain, theme, onUnlocked }: Un
     )
     win.on('closed', () => finish(false))
 
-    if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(`${process.env.ELECTRON_RENDERER_URL}#unlock`)
+    const dev = devServerUrl()
+    if (dev) void win.loadURL(`${dev}#unlock`)
     else void win.loadFile(join(import.meta.dirname, '../renderer/index.html'), { hash: 'unlock' })
     win.once('ready-to-show', () => {
       win.show()
