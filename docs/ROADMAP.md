@@ -561,6 +561,12 @@ xAI's new name (Ongoing: providers and models).
 - [x] **The repo is public** (Liam, 20 December 2026), and `pnpm repo:protect` ran straight after:
   all three rulesets active, every outside pull request waits for approval, secret scanning and
   push protection on.
+- **Pre-release security review** (Liam, 21 December 2026: "ensure we have no security issues,
+  and there are no issues around accessing the chat history").
+  - [x] A damaged or locked chats.sqlite never leaves pockagent stuck without a window. #419
+  - [x] Electron’s fuses: no `--inspect` or `NODE_OPTIONS`, app.asar checked against its hash. #420
+  - [ ] Turn off run-as-node too: the command-line tool (10.8) becomes a small script or a helper
+    subcommand that talks to the socket, and `check-package` runs the self-check another way.
 - **End-of-phase review.** Liam tags v0.9.0. The README's "latest release" link works once
   v0.9.0 is published. Then an update through GitHub itself, which nothing has tried yet (13.4
   was tried against a local feed, before 13.12 changed how the app quits): v0.9.0 installed from

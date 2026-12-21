@@ -5478,6 +5478,22 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     browser's tab, Finder's selection, Pages exports) for the app (`build/entitlements.mac.plist`);
     JIT and the microphone for Electron's own helpers. No library-validation exception: every
     native module is signed with our certificate.
+  - **Electron's fuses** (`electronFuses` in `electron-builder.yml`, pre-release security review,
+    21 December 2026): switches in Electron's binary, set before it's signed. By default the
+    signed app took `--inspect`, so any program could start it, attach a debugger and run code as
+    pockagent, which macOS trusts with its Keychain entry (the key to your chats and API keys) and
+    its permissions (tried on a packaged build: the inspector answered). Off now: `--inspect` and
+    friends, and `NODE_OPTIONS`. On: it runs only from `app.asar`, and only an `app.asar` whose
+    header matches the hash in Info.plist, which the signature covers (tried: an edited header
+    stops it at launch). `resetAdHocDarwinSignature` signs an unsigned build again after the flip,
+    since Apple silicon kills a binary whose signature no longer matches.
+    - **Run-as-node stays on** for now: the command-line tool (10.8) and `check-package` run the
+      app's Node with `ELECTRON_RUN_AS_NODE`. Without Electron's APIs it can't reach the Keychain,
+      but a program started that way still counts as pockagent for macOS's permissions (ROADMAP,
+      Phase 13).
+    - Cookie encryption stays off (it would ask the Keychain at every launch, for cookies pockagent
+      doesn't keep), and so do file:// pages' extra privileges' fuse: the UI loads from file://
+      as ES modules, which need them.
   - **The Swift helper is signed on its own** (`scripts/after-pack.mjs`, before electron-builder
     signs the app around it), as `co.liamo.pockagent.helper` with its own entitlements
     (`native/helper/entitlements.plist`): your calendar and reminders, since it asks for them
