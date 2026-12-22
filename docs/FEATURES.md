@@ -414,6 +414,8 @@ pages, and Backspace goes back.
 - **Open folder in…** (shipped, Liam). The chat's linked folder in an editor, Finder or a
   terminal, from ⌘K, as T3 Code's Open in does: only the apps on this Mac, with their own icons,
   the one you use most first. "open in vs" or "zed" at ⌘K's top level finds the row itself.
+- **Copy folder path and New chat in folder** (shipped, Liam). ⌘K, with a folder linked: its full
+  path, or a new chat linked to it, which takes its project's defaults as Link folder… would.
 - **More places to continue on** (Ongoing): Cursor, Terminal and iTerm.
 - **More commands that take what you type** (Ongoing): System prompt ›, Find in chat ›.
 - **Each shortcut as a setting in ⌘K** (shipped, 12.19a): "shortcut for new chat" jumps to its row.
