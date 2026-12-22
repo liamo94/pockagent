@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { toast } from 'sonner'
 import {
   ChevronRightIcon,
@@ -8,6 +8,7 @@ import {
   Undo2Icon,
   XIcon,
 } from 'lucide-react'
+import { indentOf, TAB_SIZE } from '@shared/code-lines'
 import { diffLines, reviewMessage, type DiffLine, type ReviewComment } from '@shared/review-comments'
 import type { ChangesPart, FileChange, RepoState, ToolPart, UndoPlan } from '@shared/types'
 import { Button } from '@/components/ui/button'
@@ -516,28 +517,35 @@ function FileRow({
   )
 }
 
-/** A unified diff, its added and removed lines coloured. */
+/**
+ * A unified diff, its added and removed lines coloured. Long lines wrap, as code blocks can: a
+ * wrapped line carries on past its marker and indent (`.code-wrap` in styles.css), so it reads as
+ * one line.
+ */
 export function Diff({ text }: { text: string }) {
   const lines = text
     .split('\n')
     .filter((line) => !/^(diff --git|index |--- |\+\+\+ |new file mode|deleted file mode)/.test(line))
   return (
-    <pre className="selectable max-h-80 overflow-auto px-3 py-1.5 font-mono text-2xs leading-snug">
-      {/* As wide as the longest line, so each row's colour runs its full length when scrolled sideways. */}
-      <div className="w-max min-w-full">
-        {lines.map((line, i) => (
-          <div
-            key={i}
-            className={cn(
-              line.startsWith('+') && 'bg-success/10 text-success',
-              line.startsWith('-') && 'bg-destructive/10 text-destructive',
-              line.startsWith('@@') && 'text-muted-foreground',
-            )}
-          >
-            {line || ' '}
-          </div>
-        ))}
-      </div>
+    <pre
+      className="selectable code-wrap max-h-80 overflow-y-auto px-3 py-1.5 font-mono text-2xs leading-snug"
+      style={{ tabSize: TAB_SIZE }}
+    >
+      {lines.map((line, i) => (
+        <div
+          key={i}
+          // The marker counts as a column, so tabs after it reach the same stops they're drawn at.
+          style={{ '--indent': indentOf(line.replace(/^[+-]/, ' ')) } as CSSProperties}
+          className={cn(
+            'code-line',
+            line.startsWith('+') && 'bg-success/10 text-success',
+            line.startsWith('-') && 'bg-destructive/10 text-destructive',
+            line.startsWith('@@') && 'text-muted-foreground',
+          )}
+        >
+          {line || ' '}
+        </div>
+      ))}
     </pre>
   )
 }

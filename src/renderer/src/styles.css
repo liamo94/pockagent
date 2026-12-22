@@ -467,10 +467,12 @@ body:has(> [role='dialog'], > [data-radix-popper-content-wrapper] > :is([role='m
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   & .code-line {
-    /* A wrapped line carries on two columns past where its text starts, or halfway at most. */
-    --hang: min(calc((var(--indent) + 2) * 1ch), 50%);
-    padding-left: var(--hang);
-    text-indent: calc(-1 * var(--hang));
+    /*
+     * A wrapped line carries on two columns past where its text starts, or halfway at most.
+     * `hanging` indents every line but the first, without padding, so tab stops are still counted
+     * from the edge and a tab reaches the same column whether or not the line wraps.
+     */
+    text-indent: min(calc((var(--indent) + 2) * 1ch), 50%) hanging;
   }
 }
 
