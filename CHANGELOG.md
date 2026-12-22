@@ -4,6 +4,9 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- ⌘K can open a chat's folder in VS Code, Zed, Cursor, Sublime Text, Xcode, Finder, Terminal,
+  iTerm, Ghostty or Warp, whichever you have, each with its own icon. Type "open in vs" or just
+  "zed", or pick Open folder in… for the list, the app you use most at the top.
 - A new chat no longer says "New chat" in the title bar. In a small window with the Folder
   and Temporary buttons and another chat running, it was cut down to its first letter.
 - pockagent no longer keeps a second copy of an update once it's installed, about 120 MB in

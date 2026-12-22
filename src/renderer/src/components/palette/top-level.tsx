@@ -3,6 +3,7 @@ import { fuzzySort, matchesWords } from '@shared/fuzzy'
 import { commandLabel, findCommand, paletteCommands, suggestedCommands, type PaletteCommandId } from '@shared/commands'
 import { pickKey } from '@shared/frecency'
 import { modelValue } from '@shared/palette-targets'
+import { opensWithOpen } from '@shared/open-in'
 import type { ModelInfo } from '@shared/types'
 import { CommandGroup, CommandItem, CommandShortcut } from '@/components/ui/command'
 import { runFromPalette, useCommandContext } from '@/lib/commands'
@@ -13,6 +14,7 @@ import { ProviderLogo } from '../ProviderLogo'
 import { PromptList } from './chat-pages'
 import { ArgumentRow, AskRow } from './argument-pages'
 import { SettingsResults } from './settings-page'
+import { OpenInResults } from './open-in-page'
 import { ChatList } from './chats'
 import { commandIcon } from './icons'
 import type { PageProps } from './pages'
@@ -40,6 +42,7 @@ export const SCOPES: Record<string, { scope: Scope; name: string }> = {
  */
 export function TopLevel({ scope, ...props }: PageProps & { scope: Scope | null }) {
   const typed = props.query.trim().length >= 2
+  const opening = opensWithOpen(props.query)
   if (scope === 'commands') return <Commands {...props} />
   if (scope === 'chats') return <ChatList {...props} all />
   if (scope === 'prompts') return <PromptList {...props} />
@@ -48,7 +51,10 @@ export function TopLevel({ scope, ...props }: PageProps & { scope: Scope | null 
   return (
     <>
       <ArgumentRow {...props} />
+      {/* Only once the search names an app ("open in vs", "zed"); first when it starts with "open". */}
+      {typed && opening && <OpenInResults {...props} />}
       <Commands {...props} suggest />
+      {typed && !opening && <OpenInResults {...props} />}
       {typed && <SettingsResults {...props} />}
       {typed && <Models {...props} />}
       {typed && <PromptList {...props} limit={3} />}

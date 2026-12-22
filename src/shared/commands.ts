@@ -1106,6 +1106,16 @@ export const COMMANDS = [
     aliases: ['working directory', 'cwd', 'cd', 'repo', 'project folder'],
   },
   { id: 'unlink-folder', title: 'Unlink folder', runsIn: 'window', when: (ctx) => !!ctx.folder },
+  // The folder in an editor, Finder or a terminal (shared/open-in.ts), as T3 Code's Open in does.
+  {
+    id: 'open-folder-in',
+    title: 'Open folder in…',
+    label: (ctx) => (ctx.folder ? `Open ${folderName(ctx.folder)} in…` : 'Open folder in…'),
+    runsIn: 'window',
+    when: (ctx) => !!ctx.folder,
+    why: () => 'link a folder first',
+    aliases: ['open in', 'reveal in finder', 'show in finder', 'open in terminal', 'open in vs code'],
+  },
   // Projects (8.6): a folder with instructions for every chat in it.
   {
     id: 'make-project',

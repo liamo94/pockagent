@@ -130,6 +130,7 @@ export type PalettePage =
   | 'folder-chats'
   | 'filtered-chats'
   | 'continue'
+  | 'open-in'
   | 'remember'
   | 'pin-note'
   | 'task'

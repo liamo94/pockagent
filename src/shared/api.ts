@@ -4,6 +4,7 @@ import type { CameFrom } from './came-from'
 import type { ChatFilter } from './chat-filter'
 import type { Picks } from './frecency'
 import type { HandoffAppId } from './handoff'
+import type { OpenInAppId, OpenInChoice } from './open-in'
 import type { ChatPart } from './markdown'
 import type { McpServerInfo, McpServerInput } from './mcp'
 import type { SkillInfo } from './skills'
@@ -506,6 +507,10 @@ export interface PockagentApi {
      * path in that folder (or its own name outside it). Null when there's no file there.
      */
     code(path: string, from: string | null): Promise<{ name: string; lines: string[] } | null>
+    /** The apps on this Mac Open folder in… can use (shared/open-in.ts), with their icons. */
+    openInApps(): Promise<OpenInChoice[]>
+    /** Opens `folder` in one of them. Rejects with what to tell you. */
+    openIn(folder: string, appId: OpenInAppId): Promise<void>
   }
   clipboard: {
     /** Reads the clipboard as an attachment, or null when it's empty. */
@@ -1128,6 +1133,8 @@ export const API_METHODS = {
     pick: true,
     mentions: true,
     code: true,
+    openInApps: true,
+    openIn: true,
     relist: true,
     check: true,
   },
