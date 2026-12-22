@@ -164,15 +164,15 @@ back where you were.
 - **xAI** (12.9, Liam's choices, all as recommended). Grok with your own key from console.x.ai,
   as "xAI" with xAI's mark (models.dev now calls the company "SpaceXSI"; the API and its docs
   still say xAI and Grok).
-  - **Through `@ai-sdk/xai`, pinned to 5.0.37:** later releases need a newer `@ai-sdk/provider`
-    than the rest of our AI SDK, which waits for an upgrade of its own (`pnpm harness:check` and
-    the weekly check). On the Responses API.
+  - **Through `@ai-sdk/xai`**, on the Responses API. It was pinned to 5.0.37 until 14.2 raised the
+    whole AI SDK together, as Google's provider was to 4.0.110: later releases needed a newer
+    `@ai-sdk/provider` than the rest.
   - **Its list** keeps the Grok chat models (no Imagine images or video, no voice), newest first.
     Prices, limits and the dearer rate past 200K tokens come from models.dev (7.23).
   - **Thinking:** Grok 4.5 takes Low to High and 4.6 and later up to Extra high; none of them can
     stop, so they offer no Off, and the picker leaves Extra high out as for every provider. Grok 4
-    and the fixed reasoning models offer only Default (`xaiThinking`, from the AI SDK's table,
-    which 5.0.37 doesn't export). What a key provider's list says about a model now wins over
+    and the fixed reasoning models offer only Default (`xaiThinking`, copied from the AI SDK's table
+    in 5.0.37; 5.0.69 exports one, `xaiModelCapabilities`, which gives Grok 4.5 Extra high too). What a key provider's list says about a model now wins over
     models.dev, as a CLI's already did: before, models.dev's capabilities replaced the list's
     whole, and Grok's levels were lost (`keyedModels`).
   - **Names** drop the date: "grok-4.20-0309-non-reasoning" is "Grok 4.20 Non-Reasoning".

@@ -8,6 +8,20 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-22: a new model can need a new SDK
+
+- **"Thinking off" isn't one thing.** Older Claude models take `thinking: disabled`; Sonnet 5.5
+  can only go down to thinking between tool calls; Opus 5.5 and the 5.6 models always think, so
+  the closest to off is the lowest effort. A portable setting (the AI SDK's `reasoning: 'none'`)
+  has to be translated per model, and whatever translates it needs to know the model.
+- **A model list and an SDK know different things.** The provider's `/models` said Opus 5.6
+  existed the day it came out; only the SDK's own table says what each model accepts. Until the
+  table had it, pockagent offered the model and sent it a setting it refuses. Launch day is when
+  that gap is widest.
+
+See [models and providers](concepts/models-and-providers.md#model-lists-prices-and-capabilities)
+and [reasoning](concepts/reasoning.md).
+
 ## 2026-12-22: a harness's memory is text in every conversation
 
 - **Memory is just more instructions.** Codex's memory isn't something the model holds between

@@ -80,6 +80,16 @@ them before sending it, so an image doesn't go to a model that can't see (see
 [context](context.md#what-a-model-cant-take)). A capability models.dev doesn't list is unknown, not
 missing.
 
+**The SDK keeps its own table of models.** Each AI SDK provider knows, per model ID, what the API
+will take: Anthropic's says which Claude models can't turn thinking off, which take `between_tools`,
+and which refuse a forced tool choice, and turns a portable setting into what each one accepts.
+A model newer than the table gets the defaults, which may be wrong. Claude Opus 5.6 and Sonnet 5.6
+came out on 21 December 2026, and pockagent showed them straight away (Anthropic's list and
+models.dev had them), but the SDK we had sent Thinking Off as `thinking: disabled`, which both
+refuse, since they always think. A release the same day added them to the table, and Off became
+the lowest effort, as it already was for Opus 5.5. So a new model means a new SDK, not only a new
+row in a list (14.2, `@ai-sdk/anthropic` 4.0.127).
+
 Claude Code's models take only their limits from it: their descriptions come from Claude Code, and
 a plan has no price per token. Claude Code names some models by an alias, like `opus`, and says
 which model each one stands for today (`resolvesTo`), so that's the one we look up. It isn't
