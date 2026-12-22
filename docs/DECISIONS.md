@@ -3969,6 +3969,23 @@ provider/model`, and Settings' persona for new chats) or one you name with `--ch
     when it came in), since carrying on a chat, an earlier reply changing could have been printed
     instead; and it never installs over a `~/.local/bin/pockagent` that isn't pockagent's (it says
     so instead).
+  - **CLI review (22 Dec):** the reply ends when the chat stops running even with no reply to
+    end, since a failure before one is written (compacting, the context, a worktree) was only a
+    toast and the terminal waited forever; it prints the toast, which now names its chat
+    (`chatId`). A reply stopped in the app prints "Stopped in pockagent." and exits 130 (`--json`
+    adds `"stopped": true`). Everything is checked before a chat is made (what's piped in, a
+    chat already replying), and ⌃C counts from the moment the request comes in. `--` ends the
+    options; an option with no value is an error (exit 2), as is `--model` with `--chat`. Piped in
+    past 2 MB is cut where a character starts, and says so. `| head` exits quietly (EPIPE), which
+    closes the socket and so stops the reply.
+  - **A dev build installs `pockagent-dev`** (CLI review), so `pnpm dev` with the setting on never
+    points your `pockagent` at the dev build's data, or removes it when turned off there.
+  - **Settings checks PATH as a login shell, then an interactive one**, since zsh reads
+    `~/.zshrc`, where PATH is often set, only when interactive. PATH comes after a marker, as an
+    interactive shell can print lines of its own.
+  - **Turning it on or off happens one at a time,** and only when the setting changes, so two
+    quick changes can't start two servers and a failure (your own `pockagent`) says so once. A
+    command that can't be installed closes the socket too.
 - **Launchers** (10.7, `integrations/`; Liam's answers): App Intents first, for Spotlight, Siri
   and a Shortcuts action that hands back the reply; Raycast and Alfred files if they couldn't work.
   Chats aren't listed in Spotlight's own index: they stay in the encrypted database.

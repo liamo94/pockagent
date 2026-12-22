@@ -1,4 +1,5 @@
 import type { CliLine } from '@shared/cli'
+import { isBusy } from '@shared/chat-status'
 import { applyPartUpdate, messageText } from '@shared/message-parts'
 import { costOf } from '@shared/pricing'
 import type { AppEvent, Message, MessagePart } from '@shared/types'
@@ -13,6 +14,11 @@ export class ReplyLines {
   private parts: MessagePart[] = []
   private printed = 0
   private waiting = new Set<string>()
+  /** Whether the chat has been seen busy, so it going quiet without a reply means it ended. */
+  private busy = false
+  /** Why the reply failed before there was one to say so (a toast for this chat). */
+  private failure: string | null = null
+  private ended = false
 
   /** `since`: when the request came in; a reply made before it isn't this one (end-of-phase review). */
   constructor(
@@ -21,13 +27,15 @@ export class ReplyLines {
   ) {}
 
   read(event: AppEvent): CliLine[] {
+    if (this.ended) return []
     if (event.type === 'message-delta' && event.chatId === this.chatId) {
       if (!this.follows(event.messageId)) return []
       this.parts = applyPartUpdate(this.parts, event.update)
       return this.lines(null)
     }
+    // A stopped reply can be added already ended (Stop while older messages were summarised).
     if (
-      event.type === 'message-updated' &&
+      (event.type === 'message-updated' || event.type === 'message-added') &&
       event.message.chatId === this.chatId &&
       event.message.role === 'assistant'
     ) {
@@ -37,12 +45,27 @@ export class ReplyLines {
       this.parts = event.message.parts
       return this.lines(event.message)
     }
+    if (event.type === 'toast' && event.kind === 'error' && event.chatId === this.chatId) {
+      this.failure = event.message
+      return []
+    }
+    // The chat stopped running with no reply to end: it failed before writing one (CLI review).
+    if (event.type === 'statuses') {
+      if (isBusy(event.statuses[this.chatId])) this.busy = true
+      else if (this.busy)
+        return this.end({ type: 'error', message: this.failure ?? 'The reply stopped before it began.' })
+    }
     return []
   }
 
   private follows(messageId: string): boolean {
     this.messageId ??= messageId
     return this.messageId === messageId
+  }
+
+  private end(line: CliLine): CliLine[] {
+    this.ended = true
+    return [line]
   }
 
   /** New text, tools now waiting, and the end once `message` is done. */
@@ -58,18 +81,17 @@ export class ReplyLines {
       this.waiting.add(part.toolCallId)
       lines.push({ type: 'waiting', tool: part.toolName })
     }
-    if (message && message.status !== 'streaming') {
-      if (message.status === 'error') lines.push({ type: 'error', message: message.error ?? 'The reply failed.' })
-      else {
-        const usage = message.usage
-        lines.push({
-          type: 'done',
-          usage: usage
-            ? { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, cost: costOf(usage) }
-            : null,
-        })
-      }
-    }
-    return lines
+    if (!message || message.status === 'streaming') return lines
+    if (message.status === 'error')
+      return [...lines, ...this.end({ type: 'error', message: message.error ?? 'The reply failed.' })]
+    if (message.status === 'stopped') return [...lines, ...this.end({ type: 'stopped' })]
+    const usage = message.usage
+    return [
+      ...lines,
+      ...this.end({
+        type: 'done',
+        usage: usage ? { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, cost: costOf(usage) } : null,
+      }),
+    ]
   }
 }

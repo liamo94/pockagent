@@ -3,6 +3,7 @@ import { chmod, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer, type Server, type Socket } from 'node:net'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
+import { onPathIn } from '@core/cli/path'
 import { ReplyLines } from '@core/cli/reply-lines'
 import type { ChatService } from '@core/chats/chat-service'
 import type { QuickChats } from '@core/chats/quick-chats'
@@ -24,12 +25,19 @@ const run = promisify(execFile)
  */
 export class CommandLine {
   private server: Server | null = null
+  /** On or off, as last asked: Settings sends every change, and only a change of this acts. */
+  private wanted = false
+  /** Starts and stops one after another, so two quick changes can't start two servers. */
+  private applying: Promise<void> = Promise.resolve()
 
   constructor(
     private deps: {
       socket: string
-      /** Where `pockagent` goes, and what runs it: the app's own Node and the tool's script. */
-      install: { dir: string; node: string; script: string }
+      /**
+       * Where the command goes and its name, and what runs it: the app's own Node and the tool's
+       * script. A dev build's is `pockagent-dev`, so it never replaces the installed app's.
+       */
+      install: { dir: string; name: string; node: string; script: string }
       chats: ChatService
       quick: QuickChats
       store: ChatStore
@@ -42,12 +50,16 @@ export class CommandLine {
 
   /** Where the command is, once installed. */
   get command(): string {
-    return join(this.deps.install.dir, 'pockagent')
+    return join(this.deps.install.dir, this.deps.install.name)
   }
 
-  async apply(on: boolean): Promise<void> {
-    if (on && !this.server) await this.start()
-    else if (!on && this.server) await this.stop()
+  /** Turns it on or off. A failure is reported once, and tried again only when it's turned on again. */
+  apply(on: boolean): Promise<void> {
+    if (on === this.wanted) return this.applying
+    this.wanted = on
+    const next = this.applying.then(() => (on ? this.start() : this.stop()))
+    this.applying = next.catch(() => {})
+    return next
   }
 
   /** Turned off: no socket, and no command. */
@@ -74,7 +86,13 @@ export class CommandLine {
     })
     await chmod(this.deps.socket, 0o600)
     this.server = server
-    await this.installCommand()
+    try {
+      await this.installCommand()
+    } catch (error) {
+      // Nothing would reach a socket with no command, so it closes too.
+      await this.close()
+      throw error
+    }
   }
 
   /** One request, then lines back until it's done. */
@@ -111,40 +129,15 @@ export class CommandLine {
     connection: Socket,
   ): Promise<void> {
     const { chats, quick, store, providers } = this.deps
+    // ⌃C in the terminal closes its end: from now on, as Stop would (CLI review: not only once sent).
+    let closed = false
+    let stop = (): void => {}
+    connection.once('close', () => {
+      closed = true
+      stop()
+    })
     const text = request.text.trim()
     if (!text && !request.piped) return finish({ type: 'error', message: 'Say what to ask.' })
-    let chatId = request.chat
-    if (chatId) {
-      if (!(await store.getChat(chatId))) return finish({ type: 'error', message: `There’s no chat ${chatId}.` })
-    } else {
-      let model = null
-      if (request.model) {
-        const [providerId, ...rest] = request.model.split('/')
-        const wanted = { providerId: providerId!, modelId: rest.join('/') }
-        const found = (await providers.models()).find((m) => sameModel(m, wanted))
-        if (!found) return finish({ type: 'error', message: `There’s no model ${request.model} connected.` })
-        model = { providerId: found.providerId, modelId: found.modelId }
-      }
-      chatId = await quick.forCommandLine(model, await store.listPersonas())
-    }
-    write({ type: 'chat', id: chatId })
-    const reply = new ReplyLines(chatId, Date.now())
-    let done = false
-    const unsubscribe = this.deps.subscribe((event) => {
-      for (const line of reply.read(event)) {
-        if (line.type === 'done' || line.type === 'error') {
-          done = true
-          unsubscribe()
-          return finish(line)
-        }
-        write(line)
-      }
-    })
-    // ⌃C in the terminal closes its end: the reply stops, as Stop would.
-    connection.once('close', () => {
-      unsubscribe()
-      if (!done) chats.stop(chatId)
-    })
     const piped = request.piped
       ? [
           {
@@ -155,9 +148,51 @@ export class CommandLine {
           },
         ]
       : []
-    // As anything attached from the window is checked (its size).
+    // As anything attached from the window is checked (its size), before a chat is made for it.
     checkAttachments(piped)
-    await chats.send(chatId, text || 'Here’s what I piped in.', piped)
+    let chatId = request.chat
+    if (chatId) {
+      if (!(await store.getChat(chatId))) return finish({ type: 'error', message: `There’s no chat ${chatId}.` })
+      // Checked before following it, or the reply already running would be printed as this one's.
+      if (chats.isRunning(chatId))
+        return finish({ type: 'error', message: 'That chat is still replying. Wait for it, or stop it first.' })
+    } else {
+      let model = null
+      if (request.model) {
+        const [providerId, ...rest] = request.model.split('/')
+        const wanted = { providerId: providerId!, modelId: rest.join('/') }
+        const found = (await providers.models()).find((m) => sameModel(m, wanted))
+        if (!found) return finish({ type: 'error', message: `There’s no model ${request.model} connected.` })
+        model = { providerId: found.providerId, modelId: found.modelId }
+      }
+      if (closed) return
+      chatId = await quick.forCommandLine(model, await store.listPersonas())
+    }
+    if (closed) return
+    write({ type: 'chat', id: chatId })
+    const reply = new ReplyLines(chatId, Date.now())
+    const unsubscribe = this.deps.subscribe((event) => {
+      for (const line of reply.read(event)) {
+        if (line.type === 'done' || line.type === 'error' || line.type === 'stopped') {
+          stop = () => {}
+          unsubscribe()
+          return finish(line)
+        }
+        write(line)
+      }
+    })
+    const id = chatId
+    stop = () => {
+      unsubscribe()
+      chats.stop(id)
+    }
+    try {
+      await chats.send(chatId, text || 'Here’s what I piped in.', piped)
+    } catch (error) {
+      // Not sent, so a reply running there isn't this one's to stop.
+      stop = unsubscribe
+      throw error
+    }
   }
 
   /** `pockagent`, a few lines of shell that run the tool with the app's own Node, so nothing else is needed. */
@@ -188,17 +223,26 @@ export class CommandLine {
     if (current.includes(MARK)) await rm(this.command, { force: true })
   }
 
-  /** Whether the folder `pockagent` is in is on your shell's PATH, as a new terminal has it. */
+  /**
+   * Whether the folder `pockagent` is in is on your shell's PATH, as a new terminal has it. A login
+   * shell first; then an interactive one too, since zsh reads ~/.zshrc, where PATH is often set,
+   * only then (CLI review). An interactive shell can print its own lines, so PATH follows a marker.
+   */
   async onPath(): Promise<boolean> {
-    try {
-      const shell = process.env.SHELL || '/bin/zsh'
-      const { stdout } = await run(shell, ['-lc', 'printf %s "$PATH"'], { timeout: 5000 })
-      return stdout.split(':').includes(this.deps.install.dir)
-    } catch {
-      return false
+    const shell = process.env.SHELL || '/bin/zsh'
+    for (const flags of ['-lc', '-ilc']) {
+      try {
+        const { stdout } = await run(shell, [flags, `printf '\\n${PATH_MARK}%s' "$PATH"`], { timeout: 5000 })
+        if (onPathIn(stdout.slice(stdout.lastIndexOf(PATH_MARK) + PATH_MARK.length), this.deps.install.dir)) return true
+      } catch {
+        // A shell that fails or hangs says nothing: try the next.
+      }
     }
+    return false
   }
 }
+
+const PATH_MARK = 'pockagent-path:'
 
 /** The line that marks the command as pockagent's own. */
 const MARK = '# pockagent’s command-line tool (10.8).'

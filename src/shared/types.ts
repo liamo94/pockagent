@@ -1390,7 +1390,8 @@ export type AppEvent =
   | { type: 'window-hiding' }
   /** A global hotkey was pressed (12.16): the welcome's hotkey step ticks when you try it. */
   | { type: 'hotkey'; command: string }
-  | { type: 'toast'; message: string; kind: 'info' | 'error' }
+  /** `chatId`: the chat a reply failed in, for the command-line tool (10.8) to say why. */
+  | { type: 'toast'; message: string; kind: 'info' | 'error'; chatId?: string }
   /** What's been heard so far as you speak (12.25): `said` settled, `tentative` still a guess. */
   | { type: 'heard'; id: string; said: string; tentative: string }
   /** A recorded request was added or grew (core/ai/recorder.ts); the inspector reloads. */

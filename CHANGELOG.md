@@ -8,6 +8,16 @@ What's new in each version of pockagent, newest first.
   line carries on a little past its own indent, so it still reads as one line.
 - In a code block with Wrap on, tabs line up as they do with it off, and a deeply indented line
   in a narrow window starts at the edge again, rather than part way across.
+- The `pockagent` command-line tool no longer waits forever when a reply fails before it starts:
+  it prints why. A reply you stop in the app now says "Stopped in pockagent." and exits 130.
+- `pockagent ask -- …` takes everything after `--` as the question, even `--json`. `--model`
+  or `--chat` with nothing after it, or `--model` with `--chat`, now says what's wrong.
+- `pockagent ask … | head` stops quietly, rather than printing an error, and stops the reply.
+- Piping in more than 2 MB now says that only the first 2 MB went with it.
+- Settings no longer says a new terminal won't find `pockagent` when your `~/.zshrc` puts
+  `~/.local/bin` on your PATH.
+- Pressing ⌃C straight after `pockagent ask` now always stops the reply, and piping in too much
+  no longer leaves an empty chat behind.
 
 ## 0.9.1 (21 December 2026)
 

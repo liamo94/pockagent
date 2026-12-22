@@ -788,6 +788,8 @@ async function start(): Promise<void> {
     socket: socketPath(dataDir, app.getPath('temp')),
     install: {
       dir: process.env.POCKAGENT_CLI_DIR || join(app.getPath('home'), '.local', 'bin'),
+      // `pnpm dev` with it on would otherwise point your `pockagent` at the dev build and its data.
+      name: app.isPackaged ? 'pockagent' : 'pockagent-dev',
       node: process.execPath,
       script: join(app.getAppPath(), 'out', 'main', 'cli.js'),
     },
