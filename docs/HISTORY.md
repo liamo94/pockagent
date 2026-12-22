@@ -1531,5 +1531,7 @@ Planned with Liam on 22 December 2026 (ROADMAP.md until the phase ends): A, a so
   we had sent Thinking Off as `disabled`, which they refuse; `@ai-sdk/anthropic` 4.0.127 sends
   the lowest effort instead. `ai` and every `@ai-sdk/*` package went up together, so Google's
   and xAI's providers came off their pins, with one `@ai-sdk/provider` left. The typed
-  `providerOptions` found nothing, and the SDK's new retry can't double ours. The paid tries of
-  each provider's newest model moved to Review 1 (Liam's OK first).
+  `providerOptions` found nothing, and the SDK's new retry can't double ours. With Liam's OK, one
+  paid call each to Opus 5.6, Sonnet 5.6, GPT-6.3 Astra, Gemini 4 Neon and Helium and Grok 4.7,
+  at Thinking Off and Max, all answered: Off went as each model's lowest level (`low`, `minimal`
+  for Helium), Max as `max` for Anthropic and OpenAI and `xhigh` for Gemini and Grok.

@@ -608,10 +608,7 @@ and Linux moved to Phase 15.
 - **14.5 A log file for Report a problem** (from 13.9). What happened before a problem, kept on
   your Mac, short and free of chat text and keys; Report a problem includes its last lines, which
   you read before sending. PRIVACY.md says it's there.
-- **Review 1**, then `pnpm changelog release 0.9.2`. With Liam's OK, Review 1 tries the newest model
-  of each provider on the new AI SDK with one cheap paid call, at Thinking Off and Max (Opus 5.6,
-  Sonnet 5.6, GPT-6.3 Astra, Gemini 4 Neon and Helium, Grok 4.7), since 14.2 checked only the
-  requests it builds.
+- **Review 1**, then `pnpm changelog release 0.9.2`.
 
 **B. Make images.**
 
