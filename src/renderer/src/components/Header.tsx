@@ -115,11 +115,14 @@ function Title() {
   // nothing. ⌘K's Rename chat… renames it from the keyboard.
   // A new chat's name is for VoiceOver only: the page says "What can I help with?" and the
   // Temporary chip says which it is. Shown, it was the one thing that gave way, down to "N", with
-  // the Folder and Temporary chips and "1 running" in the small window (Liam).
-  if (!chat)
+  // the Folder and Temporary chips and "1 running" in the small window (Liam). Sending saves the
+  // chat a moment before its first line names it, so it stays hidden till then, rather than
+  // flashing "New chat".
+  const unnamed = chat?.titleSource === 'pending' && chat.title === 'New chat'
+  if (!chat || (unnamed && rename.draft === null))
     return (
       <span role="heading" aria-level={1} className="sr-only">
-        {temporary ? 'Temporary chat' : 'New chat'}
+        {(chat ? chat.temporary : temporary) ? 'Temporary chat' : 'New chat'}
       </span>
     )
   // What the chat has cost so far, or its tokens on a plan, is in the title's tooltip. It was beside
