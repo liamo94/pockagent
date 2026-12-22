@@ -1472,4 +1472,4 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   [liamo94/homebrew-tap](https://github.com/liamo94/homebrew-tap) holds `Casks/pockagent.rb`,
   pointing at v0.9.1's zip; `brew audit --strict --online` passes, and it installed a notarized
   0.9.1 into a scratch folder. Publishing a release now updates the cask
-  (`.github/workflows/homebrew.yml`), through a deploy key that writes only to the tap. #PRNUM
+  (`.github/workflows/homebrew.yml`), through a deploy key that writes only to the tap. #443
