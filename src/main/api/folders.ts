@@ -12,7 +12,8 @@ import { audioType, MAX_AUDIO_BYTES, videoType } from '@shared/audio'
 import { MAX_FOLDER_FILES, type FolderListing } from '@shared/folders'
 import type { AppContext } from '../app-context'
 import { MAX_PDF_BYTES } from '../attachments'
-import { openFile, openIn, openInApps } from '../open-in'
+import { openInEditor } from '../editor'
+import { openIn, openInApps } from '../open-in'
 import { findCommand } from './handoff'
 
 /** How many folder handles main keeps. */
@@ -112,7 +113,11 @@ export const foldersApi = ({ chatWindow, store, state, settings }: AppContext): 
     },
     openFile: async (path, from, how) => {
       const full = folderPath(path, from, homedir())
-      if (how === 'editor') return openFile(full, settings.settings.editor)
+      if (how === 'editor') {
+        const error = await openInEditor(full, settings.settings.editor)
+        if (error) throw new Error(error)
+        return
+      }
       if (!(await stat(full).catch(() => null))?.isFile()) throw new Error(`${basename(full)} isn’t there any more.`)
       chatWindow.previewFile(full, basename(full))
     },

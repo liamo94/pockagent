@@ -14,6 +14,9 @@ What's new in each version of pockagent, newest first.
   GitHub's `gh`; the rest only needs git.
 - ⌘P finds a file in the linked folder, as in an editor, searching the way `@` does. ↩ opens it in
   your editor, ⌘↩ attaches it, and ⌘Y shows it in Quick Look. It's in ⌘K as Find file in folder….
+- With Settings → Editor on Default app, opening a code file (from ⌘P, or Open in your editor
+  under a reply's changes) uses an editor you have, or TextEdit, rather than whatever app macOS
+  pairs with it, so a script is shown, never run. Documents still open in their own app.
 - A new chat no longer says "New chat" in the title bar. In a small window with the Folder
   and Temporary buttons and another chat running, it was cut down to its first letter.
 - pockagent no longer keeps a second copy of an update once it's installed, about 120 MB in

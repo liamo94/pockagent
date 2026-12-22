@@ -1,7 +1,6 @@
 import { existsSync } from 'node:fs'
 import { stat } from 'node:fs/promises'
-import { basename, extname, isAbsolute, join } from 'node:path'
-import { EDITORS, type EditorId } from '@shared/editors'
+import { isAbsolute, join } from 'node:path'
 import { nativeImage, shell } from 'electron'
 import { isPackage } from '@core/folders/working-folder'
 import { openInApp, OPEN_IN_APPS, warpUrl, type OpenInApp, type OpenInAppId, type OpenInChoice } from '@shared/open-in'
@@ -72,40 +71,4 @@ export async function openIn(folder: string, appId: OpenInAppId): Promise<void> 
   } catch {
     throw new Error(`Couldn’t open the folder in ${target.name}. Is it still installed?`)
   }
-}
-
-/** Kinds macOS runs, or installs, when they're opened: never opened from Find file, only shown. */
-const RUNS = new Set([
-  '.app',
-  '.command',
-  '.tool',
-  '.terminal',
-  '.pkg',
-  '.mpkg',
-  '.workflow',
-  '.scpt',
-  '.applescript',
-  '.jar',
-])
-
-/**
- * Opens a file from Find file in folder… in the editor Settings picks, or its default app. A file
- * that would run (a script marked executable, an app, a .command) is shown in Finder instead, as a
- * link to one is.
- */
-export async function openFile(path: string, editor: EditorId): Promise<void> {
-  const info = await stat(path).catch(() => null)
-  if (!info) throw new Error(`${basename(path)} isn’t there any more.`)
-  const { name, bundleId } = EDITORS[editor]
-  if (bundleId) {
-    try {
-      return await platform.openWith(path, bundleId)
-    } catch {
-      throw new Error(`Couldn’t open ${basename(path)} in ${name}. You can pick another editor in Settings.`)
-    }
-  }
-  if (info.isDirectory() || RUNS.has(extname(path).toLowerCase()) || info.mode & 0o111)
-    return shell.showItemInFolder(path)
-  const error = await shell.openPath(path)
-  if (error) throw new Error(`Couldn’t open ${basename(path)}: ${error}`)
 }

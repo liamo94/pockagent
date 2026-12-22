@@ -2087,8 +2087,14 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
       compare page, from `you:branch`. GitHub only for now: GitLab's addresses differ.
   - **Find file in folder…** (⌘P, as in VS Code, Cursor and Zed): the `@` menu's search
     (`core/folders/mention-search.ts`, .gitignore followed, chats left out). ↩ opens a file in
-    Settings' editor; with "Default app", a file that would run (marked executable, an app, a
-    `.command`, a script) is shown in Finder instead, as a link to one is. ⌘↩ attaches it as
+    Settings' editor (`main/editor.ts`, as Changes, the vault and Open chat in editor do). With
+    "Default app", only a document (PDF, image, Office file, text, Markdown) goes to its own app;
+    code and anything else goes to the first editor you have (VS Code, Cursor, Windsurf, Zed,
+    Sublime Text, Xcode), else TextEdit, as text (`core/folders/open-with.ts`). Its name and mode
+    are read after following a link. So nothing runs: a `.py` through Python Launcher, a `.webloc`
+    pointing at a `.command`, a script marked executable (the review of #458; Changes' Open in
+    your editor had the same hole). Rows from the last search can't be picked while the next one
+    runs, so a quick ↩ doesn't open the old top row. ⌘↩ attaches it as
     `@path` would (audio and video through their own steps), ⌘Y shows it in Quick Look with ⌘K
     left open, and ↩ on a folder goes into it. The footer says all three.
 - **Chats by folder** (8.7, `shared/chat-filter.ts`). Liam's choices, all as recommended:

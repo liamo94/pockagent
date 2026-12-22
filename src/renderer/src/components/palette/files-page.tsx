@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { FolderIcon } from 'lucide-react'
+import { FolderIcon, LoaderCircleIcon } from 'lucide-react'
 import { currentFolder } from '@shared/command-context'
 import { folderName } from '@shared/folders'
 import type { MentionItem } from '@shared/types'
@@ -17,7 +17,11 @@ const DIR = 'file-dir:'
 
 /** The highlighted row's file, when it's a file. */
 const highlightedFile = (): string | null => {
-  const value = document.querySelector('[cmdk-item][data-selected="true"]')?.getAttribute('data-value') ?? ''
+  // Not a row from the last search, which can't be picked (below).
+  const value =
+    document
+      .querySelector('[cmdk-item][data-selected="true"]:not([data-disabled="true"])')
+      ?.getAttribute('data-value') ?? ''
   return value.startsWith(FILE) ? value.slice(FILE.length) : null
 }
 
@@ -34,9 +38,10 @@ async function attach(path: string): Promise<void> {
 /**
  * ⌘K's "Find file in folder…" (⌘P, as in an editor): the linked folder's files, searched as the
  * `@` menu searches them (core/folders/mention-search.ts), following .gitignore. ↩ opens one in the
- * editor Settings picks, ⌘↩ attaches it, ⌘Y shows it in Quick Look; ↩ on a folder goes into it.
+ * editor Settings picks (main/editor.ts: never run), ⌘↩ attaches it, ⌘Y shows it in Quick Look; ↩
+ * on a folder goes into it.
  */
-export function FilesPage({ query, setQuery, close }: PageProps) {
+export function FilesPage({ query, setQuery, close, select }: PageProps) {
   const folder = useStore(currentFolder)
   const [found, setFound] = useState<{ query: string; items: MentionItem[] } | null>(null)
   useEffect(() => {
@@ -50,6 +55,14 @@ export function FilesPage({ query, setQuery, close }: PageProps) {
       current = false
     }
   }, [query, folder])
+  // A new search's best match is highlighted, not a row the last one had highlighted that's still
+  // listed further down: ↩ opens what you just searched for.
+  useEffect(() => {
+    const first = found?.items[0]
+    if (first) select?.(`${first.dir ? DIR : FILE}${first.path}`)
+    // Only as results come in.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [found])
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
@@ -59,7 +72,7 @@ export function FilesPage({ query, setQuery, close }: PageProps) {
         e.preventDefault()
         e.stopPropagation()
         close(() => reportErrors(attach(path)))
-      } else if (e.key === 'y' && e.metaKey) {
+      } else if (e.code === 'KeyY' && e.metaKey) {
         // Quick Look over the window; ⌘K stays, so you can look at the next one.
         e.preventDefault()
         e.stopPropagation()
@@ -70,13 +83,25 @@ export function FilesPage({ query, setQuery, close }: PageProps) {
     return () => window.removeEventListener('keydown', onKeyDown, true)
   })
 
-  if (!folder || !found) return null
+  if (!folder) return null
+  if (!found)
+    return (
+      <CommandGroup heading={`Files in ${folderName(folder)}`}>
+        <CommandItem value="file-loading" disabled>
+          <LoaderCircleIcon className="animate-spin" /> Searching {folderName(folder)}…
+        </CommandItem>
+      </CommandGroup>
+    )
+  // The last search's rows stay while the next one runs, so the list doesn't flash, but can't be
+  // picked: ↩ straight after typing would open what the old search found.
+  const stale = found.query !== query
   return (
     <CommandGroup heading={`Files in ${folderName(folder)}`}>
       {found.items.map((item) =>
         item.dir ? (
           <CommandItem
             key={item.path}
+            disabled={stale}
             value={`${DIR}${item.path}`}
             onSelect={() => setQuery(`${item.path.replace(/\/$/, '')}/`)}
           >
@@ -87,6 +112,7 @@ export function FilesPage({ query, setQuery, close }: PageProps) {
         ) : (
           <CommandItem
             key={item.path}
+            disabled={stale}
             value={`${FILE}${item.path}`}
             onSelect={() => close(() => reportErrors(api.folders.openFile(item.path, folder, 'editor')))}
           >
