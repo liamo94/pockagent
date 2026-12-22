@@ -1006,14 +1006,16 @@ from 13.1 (#385) to the first update through GitHub (#437).
 Liam's answers: builds and updates come from GitHub releases; Apple silicon only; 0.9.x while
 early users find what breaks, then 1.0.0, with no beta builds ("beta" is only what 0.9 is called,
 Review 1); crash reports go through no service; the 8 to 9 lists don't hold up the release; Mac
-only until 1.0, with Windows and Linux in Phase 14 and Windows out of CI until then.
+only until 1.0, with Windows and Linux in a phase of their own (Phase 14 then, Phase 15 since
+Phase 14 was planned) and Windows out of CI until then.
 
 v0.9.0 came out on 21 December 2026 and v0.9.1 on the 22nd, when Liam's installed 0.9.0 updated
 itself to it. The phase closed on 22 December 2026 with four things left, moved to ROADMAP's
 Ongoing: releases: how much a second update downloads (it waits for 0.9.2), quitting at log out,
 the README linking to pockagent.com (13.10, now the site is up), and Homebrew's own casks (from
 Later). The pre-release review's leftovers stay in Later, and the feature ideas from Later moved
-to a new What could come next, with eight more and a Toward 1.0 list, for planning the next phase.
+to a new What could come next, with eight more and a Toward 1.0 list. Liam chose Phase 14 from
+them the same day (ROADMAP.md).
 
 ## Liam's list (from 16 December 2026)
 

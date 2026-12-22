@@ -18,7 +18,7 @@
 #
 # Were the repo private again, Actions would bill its minutes, macOS's at 10×, so pull requests
 # would run on Linux only: `tests` checks. Mac-only tests skip themselves elsewhere
-# (`it.runIf`). Windows gets a job of its own in Phase 14, when its 38 failing tests are fixed
+# (`it.runIf`). Windows gets a job of its own in Phase 15, when its 38 failing tests are fixed
 # (ROADMAP).
 name: CI
 
