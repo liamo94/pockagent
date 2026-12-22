@@ -4,6 +4,20 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-22: Codex can import Claude Code's memory, so plain chat turns Codex's memories off
+
+Codex 0.179 made `external_agent_memory_import` stable and on by default (#68286, from the weekly
+harness check, #406). It's part of Codex's "import from another agent" step: only when you choose
+memories to import (`externalAgentConfig/import`, which pockagent never calls) does it copy a
+project's Claude Code memory into Codex's memory folder. What reaches a chat is the other half:
+with Codex's `memories` feature on (off by default), every thread gets
+`~/.codex/memories/memory_summary.md` in its developer instructions. The harness check showed a
+planted memory reaching plain chat, ephemeral thread or not. Plain chat now turns `memories` off
+(`PLAIN_CHAT` in `core/ai/harness/codex/cli.ts`), and the check keeps it that way. Working in a
+folder keeps your Codex as you've set it up. Nothing else on Codex 0.179 changed what plain chat
+sends: its tools are still only `message_user` (browser use and computer use, on by default
+now, aren't offered to it).
+
 ## 2026-12-21: pockagent's own tools reach Claude Code through MCP
 
 The tools for your chats (`start_chat`, `mark_chat_done`, `find_chats`, `read_chat`) go to Claude

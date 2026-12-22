@@ -144,6 +144,9 @@ function queue(): { push(event: CodexEvent): void; finish(error?: Error): void; 
  * What plain chat turns off of Codex's own (Review 3): its commands (which read any file on the
  * Mac, even in its read-only sandbox), pictures, subagents, goals, apps, plugins, web search and
  * skills. With no approvals in plain chat, any of them would run without asking, and none shows.
+ * Also its memories (14.1): once you turn them on in Codex, it adds `memories/memory_summary.md`
+ * to every thread's instructions, and since 0.179 that can hold what it imported from Claude Code.
+ * Plain chat sends what pockagent shows you, and pockagent's own memory (9.21) is the one it uses.
  */
 const PLAIN_CHAT = {
   features: {
@@ -154,6 +157,7 @@ const PLAIN_CHAT = {
     image_generation: false,
     apps: false,
     plugins: false,
+    memories: false,
   },
   web_search: 'disabled',
   skills: { include_instructions: false },

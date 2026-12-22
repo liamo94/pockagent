@@ -2926,6 +2926,10 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
   - **Codex's plain chat has no tools:** it had a shell that reads any file, web search, subagents
     and your Codex MCP servers, all running without asking or showing. They're turned off per thread
     (`config`: `features.*`, `web_search`, each MCP server's `enabled`, `skills.include_instructions`).
+    So are Codex's own memories (14.1): turned on in Codex, it adds `memories/memory_summary.md` to
+    every thread's instructions, which since 0.179 can hold what it imported from Claude Code's
+    memory. A plain chat sends only what pockagent shows; working in a folder is Codex as you've
+    set it up, memories included.
   - **Codex's allowed commands run outside its sandbox** (its `untrusted` policy treats your yes as
     leave to); the docs say so, and the card shows Codex's reason when it gives one (`why`). Keeping
     them sandboxed would need another policy: a follow-up for Liam to decide.
