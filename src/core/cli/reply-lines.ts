@@ -1,5 +1,5 @@
 import type { CliLine } from '@shared/cli'
-import { isBusy } from '@shared/chat-status'
+import { isBusy, statusLabel, type ChatStatus } from '@shared/chat-status'
 import { applyPartUpdate, messageText } from '@shared/message-parts'
 import { costOf } from '@shared/pricing'
 import type { AppEvent, Message, MessagePart } from '@shared/types'
@@ -19,6 +19,8 @@ export class ReplyLines {
   /** Why the reply failed before there was one to say so (a toast for this chat). */
   private failure: string | null = null
   private ended = false
+  /** What the reply was last said to be doing. */
+  private doing = ''
 
   /** `since`: when the request came in; a reply made before it isn't this one (end-of-phase review). */
   constructor(
@@ -51,11 +53,27 @@ export class ReplyLines {
     }
     // The chat stopped running with no reply to end: it failed before writing one (CLI review).
     if (event.type === 'statuses') {
-      if (isBusy(event.statuses[this.chatId])) this.busy = true
-      else if (this.busy)
-        return this.end({ type: 'error', message: this.failure ?? 'The reply stopped before it began.' })
+      const status = event.statuses[this.chatId]
+      if (isBusy(status)) {
+        this.busy = true
+        return this.activity(status)
+      }
+      if (this.busy) return this.end({ type: 'error', message: this.failure ?? 'The reply stopped before it began.' })
     }
     return []
+  }
+
+  /**
+   * What it's doing in a few words, as the chat list says it (CLI review), when that changes: none
+   * while it writes, since the text says so, nor while a tool waits for you, which `waiting` says.
+   */
+  private activity(status: ChatStatus): CliLine[] {
+    const writing = status.type === 'replying' && status.activity?.type === 'writing'
+    const needsYou = status.type === 'replying' && status.needsYou
+    const text = writing || needsYou ? '' : statusLabel(status)
+    if (text === this.doing) return []
+    this.doing = text
+    return [{ type: 'activity', text }]
   }
 
   private follows(messageId: string): boolean {

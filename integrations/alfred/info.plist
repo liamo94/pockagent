@@ -54,7 +54,7 @@
         <key>escaping</key>
         <integer>0</integer>
         <key>script</key>
-        <string>"$HOME/.local/bin/pockagent" ask "$1" 2&gt;&amp;1 || echo "Turn on pockagent's command-line tool: Settings → General."</string>
+        <string>"$HOME/.local/bin/pockagent" ask -- "$1" 2&gt;&amp;1 || echo "Turn on pockagent's command-line tool: Settings → General."</string>
       </dict>
     </dict>
     <dict>
