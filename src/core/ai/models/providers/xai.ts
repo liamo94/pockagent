@@ -36,8 +36,9 @@ export function xaiName(modelId: string): string {
 }
 
 /**
- * The thinking levels a Grok model takes, from the AI SDK's table of xAI's models (5.0.37, which
- * doesn't export it yet): Grok 4.5 takes Low to High and 4.6 on up to Extra high, none of them Off;
+ * The thinking levels a Grok model takes, copied from the AI SDK's table of xAI's models in 5.0.37:
+ * Grok 4.5 takes Low to High and 4.6 on up to Extra high, none of them Off. 5.0.69 exports its table
+ * (`xaiModelCapabilities`), whose Grok 4.5 takes Extra high too; moving to it is in ROADMAP.md.
  * the fixed reasoning models (Grok 4, 4.20's, the fast ones) think at their own pace, with no level
  * to choose; the non-reasoning ones don't think. One it doesn't know is left to models.dev.
  */

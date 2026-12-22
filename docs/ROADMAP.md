@@ -432,6 +432,10 @@ Phase 12's 9.
   API. First find where the rest goes, with a real login (the CLI's own requests, checking its
   login, the API's own wait), then start the CLI when the window opens on a harness chat, if
   that's where it is. What a process kept waiting costs (memory, a stale login) is part of it.
+- **Grok's thinking levels from the AI SDK** (from 14.2). `xaiThinking` (`providers/xai.ts`) copies
+  the AI SDK's table of xAI's models as it was in 5.0.37. 5.0.69 exports it (`xaiModelCapabilities`),
+  but says Grok 4.5 takes Extra high, which ours leaves out. Check against xAI's docs, then use the
+  SDK's table, so a new Grok gets its levels without a change here.
 - **Wispr Flow** (Liam's list, 16 December 2026). Make sure the dictation app works with
   pockagent: with "Use your own dictation app" on, Flow's key puts its words in the composer, and
   Flow's pill showing doesn't hide the window. Try it with Liam's Flow, so ask first.
@@ -591,18 +595,6 @@ and Linux moved to Phase 15.
 **A. A solid 0.9.** Then release 0.9.2, which also shows how much a second update downloads
 (Ongoing: releases).
 
-- **14.2 Raise the AI SDK, with Claude Opus 5.6 and Sonnet 5.6** (#268, #406; Liam asked for the
-  new models). Opus 5.6 and Sonnet 5.6 came out on 21 December 2026 (`claude-opus-5-6`, $4 and $20
-  a million tokens; `claude-sonnet-5-6`, $2 and $10). Anthropic's model list and models.dev have
-  them already, so they show for an Anthropic key with their prices, but `@ai-sdk/anthropic`
-  4.0.95 doesn't know them: Thinking Off would send `thinking: disabled`, which neither takes
-  (their thinking can't be turned off, and Sonnet 5.6 has no `between_tools`), and they refuse a
-  forced tool choice. 4.0.127 knows them. Raise `ai` and every `@ai-sdk/*` package together,
-  which lets Google and xAI off their pins; fix what the typed `providerOptions` (`ai` 7.1.6)
-  breaks; check `core/ai/retry.ts` against 7.1.5's own retry. Then try the newest model of each
-  provider with one cheap paid call (Opus 5.6, Sonnet 5.6, GPT-6.3 Astra, Gemini 4 Neon and
-  Helium, Grok 4.7; ask Liam first) and Thinking at Off and Max. Concept page: models and
-  providers.
 - **14.3 Raise the Agent SDK, and fewer cards for reading commands** (#268, #406). From ^0.3.317,
   after `pnpm harness:check`. Claude Code now asks before read-only commands with `$`, brackets
   and the like (2.1.347), and `git status`, `diff` and `log` outside a trusted repository
@@ -616,7 +608,10 @@ and Linux moved to Phase 15.
 - **14.5 A log file for Report a problem** (from 13.9). What happened before a problem, kept on
   your Mac, short and free of chat text and keys; Report a problem includes its last lines, which
   you read before sending. PRIVACY.md says it's there.
-- **Review 1**, then `pnpm changelog release 0.9.2`.
+- **Review 1**, then `pnpm changelog release 0.9.2`. With Liam's OK, Review 1 tries the newest model
+  of each provider on the new AI SDK with one cheap paid call, at Thinking Off and Max (Opus 5.6,
+  Sonnet 5.6, GPT-6.3 Astra, Gemini 4 Neon and Helium, Grok 4.7), since 14.2 checked only the
+  requests it builds.
 
 **B. Make images.**
 
