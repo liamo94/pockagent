@@ -68,8 +68,8 @@ function CommandDialog({
             "**:data-[slot=command-input-wrapper]:h-13 **:data-[slot=command-input-wrapper]:px-4 [&_[cmdk-input]]:h-13 [&_[cmdk-input]]:text-[0.9375rem] [&_[cmdk-input]]:caret-brand [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5",
             // pockagent: section names small, in capitals and spaced out, so they read as labels, not rows.
             "[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pt-2.5 [&_[cmdk-group-heading]]:text-[0.6875rem] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]]:px-2 [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0",
-            // A row's icon is a 26px tile (styles.css, `.palette`), so the row is as tall as it was with py-3.
-            "[&_[cmdk-item]]:gap-3 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-2 [&_[cmdk-item]>svg:not([class*='size-'])]:size-5"
+            // A row's icon is a 26px tile (styles.css, `.palette`); rows without one keep the same height.
+            "[&_[cmdk-item]]:min-h-[2.625rem] [&_[cmdk-item]]:gap-3 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-2 [&_[cmdk-item]>svg:not([class*='size-'])]:size-5"
           )}>
           {children}
         </Command>

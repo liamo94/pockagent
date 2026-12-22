@@ -85,7 +85,7 @@ function Commands({ query, close, suggest = false }: PageProps & { suggest?: boo
       }
     >
       {commandIcon(id, ctx)}
-      <Label text={label} query={query} />
+      <Label id={id} text={label} query={query} />
       {shortcuts?.[id] && <CommandShortcut>{formatShortcut(shortcuts[id]!)}</CommandShortcut>}
     </CommandItem>
   )
@@ -119,11 +119,31 @@ function Commands({ query, close, suggest = false }: PageProps & { suggest?: boo
 }
 
 /**
- * A command's name. One that names a setting's value ("Appearance: Dark", "Folder: liamo.co") shows
- * the value on the right, muted, so the names line up and the value reads as the state it's in.
+ * The commands whose label is a setting and its value ("Appearance: Dark", "Folder: liamo.co"). Only
+ * these split at the colon: others put a chat's title in their label ("Back to “Rust: …”"), and
+ * "Previous model: Sonnet" names the model it switches to, not the one in use.
  */
-function Label({ text, query }: { text: string; query: string }) {
-  const at = text.indexOf(': ')
+const SHOWS_VALUE = new Set<PaletteCommandId>([
+  'choose-provider',
+  'choose-model',
+  'choose-persona',
+  'choose-thinking',
+  'choose-window-opens',
+  'choose-appearance',
+  'choose-message-font',
+  'choose-density',
+  'choose-theme',
+  'link-folder',
+  'project-settings',
+  'tag-chat',
+])
+
+/**
+ * A command's name. One that names a setting's value shows the value on the right, muted, so the
+ * names line up and the value reads as the state it's in.
+ */
+function Label({ id, text, query }: { id: PaletteCommandId; text: string; query: string }) {
+  const at = SHOWS_VALUE.has(id) ? text.indexOf(': ') : -1
   if (at < 0)
     return (
       <span className="min-w-0 flex-1 truncate">
