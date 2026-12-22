@@ -7,6 +7,7 @@ import { fuzzySort } from '@shared/fuzzy'
 import { openInLabel, openInMatches, openInApp, type OpenInChoice } from '@shared/open-in'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { api, reportErrors } from '@/lib/api'
+import { useCommandContext } from '@/lib/commands'
 import { useStore } from '@/lib/store'
 import type { PageProps } from './pages'
 import { usePickRank } from './picks'
@@ -94,7 +95,8 @@ export function OpenInPage({ query, close }: PageProps) {
  * "zed", "terminal"), while the chat has a folder: no need to go through Open folder in….
  */
 export function OpenInResults({ query, close }: PageProps) {
-  const folder = useStore(currentFolder)
+  // The command's own folder: none while Settings or another view covers the chat.
+  const { folder } = useCommandContext()
   const apps = useRanked('')
   if (!folder || !apps) return null
   const shown = apps

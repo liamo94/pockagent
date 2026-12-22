@@ -2049,12 +2049,15 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   `shared/open-in.ts`, `main/open-in.ts`). The linked folder only, nothing of the chat; Continue
   on… is for that.
   - **The apps on this Mac:** VS Code, Cursor, Windsurf, Zed, Sublime Text, Xcode, Finder,
-    Terminal, iTerm, Ghostty and Warp, found by bundle ID through Spotlight, asked again after a
-    minute. Each shows its own icon, QuickLook's thumbnail of it (`app.getFileIcon` gives every app
+    Terminal, iTerm, Ghostty and Warp, found by bundle ID through Spotlight (Insiders, Preview
+    and older builds too), else where they usually are when Spotlight's indexing is off, asked
+    again after a minute. Each shows its own icon, QuickLook's thumbnail of it (`app.getFileIcon` gives every app
     the same generic one).
   - **How each opens it:** `open -b` for most; Finder through `shell.openPath`; Ghostty as a new
-    window with `--working-directory`, since a running one ignores what it's given; Warp by its
-    `warp://action/new_tab` link. Main checks it's a folder first: a terminal given a script runs it.
+    instance (its own Dock icon) with `--working-directory`, since a running one ignores what it's
+    given, as Continue on… does; Warp by its `warp://action/new_tab` link. Main checks it's a full
+    path to a folder that isn't a package first: a terminal given a script runs it, and Finder
+    given `Tool.app`, a folder to `stat`, launches it.
   - **In ⌘K two ways:** "Open folder in…" (shown as "Open mangle in…") lists them, the ones you've
     picked lately first. At the top level, a search that names one ("open in vs", "zed",
     "terminal") lists up to three "Open in …" rows. "open" alone names none, so it doesn't list

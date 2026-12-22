@@ -12,8 +12,16 @@ export type OpenInAppId =
 export interface OpenInApp {
   id: OpenInAppId
   name: string
-  /** macOS finds the app by it, wherever it's installed, and opens the folder with it (`open -b`). */
-  bundleId: string
+  /**
+   * macOS finds the app by these, wherever it's installed, the first it has (a Preview or Insiders
+   * build, an older version), and opens the folder with it (`open -b`).
+   */
+  bundleIds: string[]
+  /**
+   * Where it usually is, for when Spotlight can't say (indexing off): a name in /Applications, or
+   * a full path for the system's own.
+   */
+  app: string
   /** Other words that find it in ⌘K, "vscode" for VS Code. Not "show": too many commands start with it. */
   keywords?: string
   /**
@@ -25,23 +33,57 @@ export interface OpenInApp {
 
 /** In the order ⌘K lists them before you've used any: editors, Finder, then terminals. */
 export const OPEN_IN_APPS: OpenInApp[] = [
-  { id: 'vscode', name: 'VS Code', bundleId: 'com.microsoft.VSCode', keywords: 'vscode visual studio' },
-  { id: 'cursor', name: 'Cursor', bundleId: 'com.todesktop.230313mzl4w4u92' },
-  { id: 'windsurf', name: 'Windsurf', bundleId: 'com.exafunction.windsurf' },
-  { id: 'zed', name: 'Zed', bundleId: 'dev.zed.Zed' },
-  { id: 'sublime', name: 'Sublime Text', bundleId: 'com.sublimetext.4', keywords: 'subl' },
-  { id: 'xcode', name: 'Xcode', bundleId: 'com.apple.dt.Xcode' },
-  { id: 'finder', name: 'Finder', bundleId: 'com.apple.finder', keywords: 'reveal', opens: 'finder' },
-  { id: 'terminal', name: 'Terminal', bundleId: 'com.apple.Terminal', keywords: 'shell' },
-  { id: 'iterm', name: 'iTerm', bundleId: 'com.googlecode.iterm2', keywords: 'iterm2 terminal' },
-  { id: 'ghostty', name: 'Ghostty', bundleId: 'com.mitchellh.ghostty', keywords: 'terminal', opens: 'ghostty' },
-  { id: 'warp', name: 'Warp', bundleId: 'dev.warp.Warp-Stable', keywords: 'terminal', opens: 'warp' },
+  {
+    id: 'vscode',
+    name: 'VS Code',
+    bundleIds: ['com.microsoft.VSCode', 'com.microsoft.VSCodeInsiders'],
+    app: 'Visual Studio Code',
+    keywords: 'vscode visual studio',
+  },
+  { id: 'cursor', name: 'Cursor', bundleIds: ['com.todesktop.230313mzl4w4u92'], app: 'Cursor' },
+  { id: 'windsurf', name: 'Windsurf', bundleIds: ['com.exafunction.windsurf'], app: 'Windsurf' },
+  { id: 'zed', name: 'Zed', bundleIds: ['dev.zed.Zed', 'dev.zed.Zed-Preview'], app: 'Zed' },
+  {
+    id: 'sublime',
+    name: 'Sublime Text',
+    bundleIds: ['com.sublimetext.4', 'com.sublimetext.3'],
+    app: 'Sublime Text',
+    keywords: 'subl',
+  },
+  { id: 'xcode', name: 'Xcode', bundleIds: ['com.apple.dt.Xcode'], app: 'Xcode' },
+  {
+    id: 'finder',
+    name: 'Finder',
+    bundleIds: ['com.apple.finder'],
+    app: '/System/Library/CoreServices/Finder.app',
+    keywords: 'reveal',
+    opens: 'finder',
+  },
+  {
+    id: 'terminal',
+    name: 'Terminal',
+    bundleIds: ['com.apple.Terminal'],
+    app: '/System/Applications/Utilities/Terminal.app',
+    keywords: 'shell',
+  },
+  { id: 'iterm', name: 'iTerm', bundleIds: ['com.googlecode.iterm2'], app: 'iTerm', keywords: 'iterm2 terminal' },
+  {
+    id: 'ghostty',
+    name: 'Ghostty',
+    bundleIds: ['com.mitchellh.ghostty'],
+    app: 'Ghostty',
+    keywords: 'terminal',
+    opens: 'ghostty',
+  },
+  { id: 'warp', name: 'Warp', bundleIds: ['dev.warp.Warp-Stable'], app: 'Warp', keywords: 'terminal', opens: 'warp' },
 ]
 
 /** An app on this Mac that can open the folder, as main lists it for ⌘K. */
 export interface OpenInChoice {
   id: OpenInAppId
   name: string
+  /** The build of it that's installed, which opens the folder. */
+  bundleId: string
   /** Its own icon, as a data: URL, or null when macOS gave none. */
   icon: string | null
 }
