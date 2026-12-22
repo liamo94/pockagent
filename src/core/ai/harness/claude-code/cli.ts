@@ -20,6 +20,7 @@ import { z } from 'zod'
 import type { ModelInfo } from '@shared/types'
 import { SignedOut, type SigningIn } from '../../models/definition'
 import { claudeAnswers, isQuestionTool } from '@shared/questions'
+import { readsOnly } from '../reads-only'
 import { claudeTrusts, folderInstructions } from '../trust'
 import { editableIn, OUR_SERVER, ourTool, worktreeNote, type HarnessWeb, type HarnessWork } from '../work'
 import type { Tool } from '../../tools/tool'
@@ -599,6 +600,20 @@ async function appliedEffort(session: Query, signal: AbortSignal): Promise<Effor
   }
 }
 
+/**
+ * Since Agent SDK 0.3.333, your MCP servers go to Claude Code on its input, not its command line,
+ * where anyone on the Mac could read their keys. A Claude Code before 2.1.326 (16 November 2026)
+ * can't read them there, and the SDK ends the session with a message for developers.
+ */
+export function tooOld(error: unknown): unknown {
+  const message = error instanceof Error ? error.message : String(error)
+  if (!/too old to read MCP servers/i.test(message)) return error
+  return new Error(
+    'Your Claude Code is too old for your MCP servers. Update it (`claude update`, or `brew upgrade claude-code`), then try again.',
+    { cause: error },
+  )
+}
+
 export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: string): LanguageModelV4 {
   const runClaude: RunClaude = ({ system, content, effort, thinkingOff, showThinking, abortSignal, work, web }) => {
     const abortController = new AbortController()
@@ -647,9 +662,18 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         if (now.mode === 'plan' || !(await editsAllowed(now.edits))) return undefined
         return editGoes(toolName, input, asked, work.folder) ? 'edits' : undefined
       }
+      // A command that only reads in the folder goes too (14.3): Claude Code asks about one with
+      // `$`, a loop or `[ … ]` in it, since 2.1.347, and pockagent reads it through. Not when one of
+      // your rules or its safety checks asked, nor one it runs in the background.
+      const reads =
+        !!work &&
+        toolName === 'Bash' &&
+        !mustAsk(asked) &&
+        !input.run_in_background &&
+        readsOnly(String(input.command ?? ''), work.folder)
       // Ours that never ask go without a card too (unless the reply has read outside text).
       const quiet = !!own && !own.needsApproval
-      const allowed = (await lets()) ?? (quiet ? ('no-ask' as const) : undefined)
+      const allowed = (await lets()) ?? (reads ? ('reads' as const) : quiet ? ('no-ask' as const) : undefined)
       const answer = await approve(
         { toolCallId: toolUseID, toolName, input, ...(allowed && { allowed }), ...(work?.now && { lets }) },
         signal,
@@ -723,6 +747,8 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
           }
           yield message
         }
+      } catch (error) {
+        throw tooOld(error)
       } finally {
         session.close()
       }

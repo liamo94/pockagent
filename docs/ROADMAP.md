@@ -463,7 +463,12 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
 - **Plan mode with Claude Code 2.1.352** (found running the harness check for the tools for your
   chats, 21 December 2026). The check "plans in plan mode, asking to go ahead on the plan’s card"
   fails on main too: pockagent's approver is asked about neither ExitPlanMode nor the Write after
-  it. See what this Claude Code does in plan mode before relying on the plan's card.
+  it. Still so on 2.1.356 with Agent SDK 0.3.354 (14.3). See what this Claude Code does in plan
+  mode before relying on the plan's card.
+- **More commands that only read** (from 14.3). `harness/reads-only.ts` asks about what it can't
+  follow: `while read`, `[[ … ]]`, `case`, here-documents, `sed -n`, `awk`, `jq`. If "Asked you"
+  on such reads shows up often in the tool log, teach it the ones that come up, each with the
+  flags that would make it write or run something.
 - **More of ⌘K as tools** (from the tools for your chats). Rename, tag and pin were left out of the
   first set. Add them if asking in words for them turns out to be wanted.
 - **Codex's / commands** (from Claude Code's own / commands). Codex's aren't offered: its
@@ -595,12 +600,6 @@ and Linux moved to Phase 15.
 **A. A solid 0.9.** Then release 0.9.2, which also shows how much a second update downloads
 (Ongoing: releases).
 
-- **14.3 Raise the Agent SDK, and fewer cards for reading commands** (#268, #406). From ^0.3.317,
-  after `pnpm harness:check`. Claude Code now asks before read-only commands with `$`, brackets
-  and the like (2.1.347), and `git status`, `diff` and `log` outside a trusted repository
-  (2.1.349): decide whether `canUseTool` allows read-only ones itself, and add both to the harness
-  check's "asks before a command". Say where a second login is added (8.16b) that 2.1.347 stopped
-  loading `~/.claude/CLAUDE.md` for it. Close #268 and #406.
 - **14.4 Spending limits** (from What could come next). A monthly limit per key, from the usage
   log: a toast at 80%, and at 100% background tasks and scheduled prompts stop and a send asks
   first. Settings → Usage, beside what each key has spent this month. Concept page: tokens and

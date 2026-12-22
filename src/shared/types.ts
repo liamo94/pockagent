@@ -737,9 +737,10 @@ export interface ToolPart {
 /**
  * Who let a tool run (9.3): you, on its card; it was allowed in the chat or everywhere already;
  * it's one that doesn't ask; it ran at the provider (its web search); or it's a harness's edit in
- * the chat's folder, which Edits in Settings → Tools lets go.
+ * the chat's folder, which Edits in Settings → Tools lets go, or a command that only reads in it
+ * (14.3).
  */
-export type AllowedBy = 'asked' | 'chat' | 'everywhere' | 'no-ask' | 'provider' | 'edits' | 'full'
+export type AllowedBy = 'asked' | 'chat' | 'everywhere' | 'no-ask' | 'provider' | 'edits' | 'full' | 'reads'
 
 /** How a tool run ended (9.3): it ran, failed, you said no, or the reply stopped before it finished. */
 export type ToolOutcome = 'done' | 'error' | 'denied' | 'stopped'

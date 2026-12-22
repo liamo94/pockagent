@@ -140,6 +140,9 @@ back where you were.
   login per config folder (`CLAUDE_CONFIG_DIR`), so each extra login is a config folder of its
   own, and a provider of its own the way a second key is: "Claude Code · Work", ID
   `claude-code~work`. Liam's choices, all as recommended:
+  - **Its instructions are its own** (14.3). Since Claude Code 2.1.347, a login in its own config
+    folder doesn't load `~/.claude/CLAUDE.md` or its rules, so Add login says to put
+    `@~/.claude/CLAUDE.md` in the login's own CLAUDE.md for them.
   - **pockagent runs the sign-in.** Under the Claude Code row, Add login asks for a name, then
     runs `claude auth login --claudeai` for the login's folder. Your browser opens to sign in to
     Claude, and it connects once Claude Code says you have. While it waits, the row offers the
@@ -2581,6 +2584,26 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     "Allow this command in this chat"), Deny with a reason, which
     Claude Code's model is told. After a page, a search or an MCP result it asks again (9.19). Rules
     you made in Claude Code that allow a call still allow it here.
+  - **A command that only reads goes without its card** (14.3, Liam: "I want as little friction
+    for user"). Claude Code runs plain reads itself (`ls`, `cat a.ts | head`, `git log`); since
+    2.1.347 it asks about one with shell syntax in it (`$`, a loop, a comment, `[ … ]`), since
+    `$(…)` can hide a command that does something. pockagent reads such a command through
+    (`harness/reads-only.ts`), what's inside `$(…)`, backquotes, loops and `if`s included, and lets
+    it go, in every mode, when each part is a program on its list (`cat`, `grep`, `find`, `wc`,
+    `git log` and the like, `git branch` only to list), with no flag that writes or runs something
+    (`sort -o`, `find -exec`, `rg --pre`) or follows links (`grep -R`, `find -L`), nothing
+    written but to `/dev/null`, and every file inside the folder once links are followed a step
+    at a time, as the Mac does (a repository can hold a link to `~/.ssh`, and `link/../x` is beside
+    where it goes). A glob is expanded and every match checked; `{a,b}`, `.*` and zsh's `=ls` ask.
+    Variables: a loop's, if every match of what it goes through is inside; `$HOME` and `$PWD` as
+    the paths they are; `$USER`, `$SHELL` and a few more only shown; any other could hold a key, so
+    it asks. A file named by another command's output (`$(git ls-files)`, `| xargs`) asks: it
+    could be a link. It shows "Only reads" in the tool log (`allowedBy: 'reads'`), and goes
+    even after a page, as Claude Code's own Read does. A read outside the folder (`cat /etc/hosts`,
+    `ls ~/Desktop`), an ask rule of yours or one of its safety checks, a command in the
+    background, and anything it can't follow (`while`, `case`, a here-document) ask as before. The
+    first idea, letting through the plain reads in that list, turned out to change nothing: the
+    harness check showed Claude Code already runs them, `git status` included.
   - **Edits, as Settings → Tools says** (Liam's list, 17 December 2026, Liam's choice: "lets do 1,
     fall back to 2", a setting of pockagent's that falls back to Claude Code's own). "Edits in a
     chat's folder" is As in Claude Code (the default), Ask first, or Allow. As in Claude Code goes

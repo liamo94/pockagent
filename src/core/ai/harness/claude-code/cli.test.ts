@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { claudeEditsGo, claudeEnv, editGoes, editsGo, ourServer, signInUrl } from './cli'
+import { claudeEditsGo, claudeEnv, editGoes, editsGo, ourServer, signInUrl, tooOld } from './cli'
 
 describe('signInUrl', () => {
   it('finds the sign-in page in what `claude auth login` prints', () => {
@@ -164,5 +164,17 @@ describe('our tools as an MCP server inside pockagent', () => {
     const server = ourServer([tool], new AbortController().signal)
     expect(server).toMatchObject({ type: 'sdk', name: 'pockagent' })
     expect(ourServer([], new AbortController().signal)).toBeNull()
+  })
+})
+
+describe('tooOld (14.3)', () => {
+  it('says to update Claude Code when it can’t read your MCP servers', () => {
+    // As the Agent SDK 0.3.354 said it to Claude Code 2.1.319 (seen in a scratch run).
+    const sdk = new Error(
+      'This Claude Code (version 2.1.319) is too old to read MCP servers over stdin, which is how this SDK sends them by default, so the session was ended and no further prompt was sent.',
+    )
+    expect((tooOld(sdk) as Error).message).toMatch(/^Your Claude Code is too old for your MCP servers\. Update it/)
+    const other = new Error('Something else.')
+    expect(tooOld(other)).toBe(other)
   })
 })

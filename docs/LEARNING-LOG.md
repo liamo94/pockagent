@@ -8,6 +8,19 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-22: what an agent may run is a parsing problem
+
+- **A harness can't ask the model whether a command is safe.** The model wrote it, and text it
+  read on a page may have asked it to. So Claude Code decides from the command itself, and since
+  2.1.347 it asks a person about anything with shell syntax it can't prove harmless: `$(…)` is a
+  second command inside the first, and a variable can name any file.
+- **Fewer approvals means doing the proof, not trusting the model more.** pockagent reads such a
+  command the way a shell would, every program in it, and lets it run only if each one is a
+  known reader of files inside the folder. That's the three choices every agent host has: ask a
+  person, trust a list, or read what's about to run.
+
+See [harnesses](concepts/harnesses.md) and [the agent loop](concepts/agent-loop.md).
+
 ## 2026-12-22: a new model can need a new SDK
 
 - **"Thinking off" isn't one thing.** Older Claude models take `thinking: disabled`; Sonnet 5.5

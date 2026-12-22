@@ -115,7 +115,17 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
   in Claude Code's order: an organisation's managed settings, then the folder's local and shared
   ones once it's trusted, then yours), "Ask first" or "Allow" (`editsGo` in `claude-code/cli.ts`).
   An edit that goes skips the card and shows "Edits allowed" in the tool log. Commands ask whatever
-  you pick: a mode like `bypassPermissions` doesn't carry over to them.
+  you pick, unless they only read: a mode like `bypassPermissions` doesn't carry over to them.
+- **Reading a command before it runs** (14.3). What Claude Code asks about isn't "commands", it's
+  commands it can't prove harmless. It runs `cat a.ts | head` without asking, but since 2.1.347
+  asks about `for f in *.ts; do wc -l "$f"; done`, because a shell command is a small program: `$(…)`
+  runs another command inside the first, a variable can hold any path, `>` writes a file. A host
+  that wants fewer cards has to do the same proof, so pockagent parses the command
+  (`harness/reads-only.ts`): every program in it, the ones inside `$(…)` and loops too, must be on
+  a list of readers used without a flag that writes, and every file it names must be inside the
+  folder once links are followed, every match of a glob too. What it can't know, like the files
+  another command lists, or follow, asks. It's the agent loop's oldest problem in small: a model can
+  write anything, so a host either asks a person, trusts a list, or reads what it's about to run.
   - **An allowed edit still asks** where Claude Code's own acceptEdits would (`editableIn` in
     `harness/work.ts`): a file in `.git`, `.claude`, `.vscode`, `.husky` and the like, or one such as
     `.zshrc`, `.npmrc` or `.mcp.json`. Those hold hooks, settings and scripts that run later, so an

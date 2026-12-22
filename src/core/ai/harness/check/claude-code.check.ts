@@ -22,7 +22,8 @@ import { hostsOf, isolate, scratch, steering, workIn, working } from './setup'
 /** Where it may go on its own, as checked: its model list. A new one fails, to look at. */
 const KNOWN_HOSTS = ['api.anthropic.com']
 
-const path = await findClaude()
+/** The `claude` you have installed, or another to try before upgrading (`HARNESS_CLAUDE`). */
+const path = process.env.HARNESS_CLAUDE || (await findClaude())
 let net: NoNetwork
 /** Its own config folder, so none of your settings or your login come into it. */
 const folder = scratch('claude-config')
@@ -196,6 +197,44 @@ describe.skipIf(!path)('Claude Code', () => {
     expect(JSON.stringify(body(api.sent.filter(isMessages)[0]!).system)).toContain(
       'own git worktree, on the branch pockagent/check',
     )
+  })
+
+  it('asks about a command with shell syntax, which pockagent lets go if it only reads (14.3)', async () => {
+    const work = scratch('claude-reads')
+    writeFileSync(join(work, 'a.txt'), 'hello\n')
+    execFileSync('git', ['init', '-q'], { cwd: work })
+    const commands = [
+      // Plain reads, which it runs without asking (git ones too, in the SDK).
+      'ls',
+      'cat a.txt | head -1',
+      'git status --short',
+      // Shell syntax, which it asks about since 2.1.347, and pockagent reads through.
+      'for f in *.txt; do wc -l "$f"; done',
+      'echo "$HOME"',
+      // A read outside the folder, and a write: they ask on the card.
+      'cat /etc/hosts',
+      'touch made.txt',
+    ]
+    await serve([
+      ...commands.map((command, i) => anthropicToolCall(`toolu_${i}`, 'Bash', { command, description: 'Look' })),
+      anthropicText('Done.'),
+    ])
+    const harness = workIn(
+      work,
+      commands.map(() => true as const),
+    )
+    const result = streamText({
+      model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
+      system: 'You are the harness check.',
+      prompt: 'Look around.',
+    })
+    expect(await result.text).toBe('Done.')
+    expect(harness.asked.map((call) => [call.input.command, call.allowed])).toEqual([
+      ['for f in *.txt; do wc -l "$f"; done', 'reads'],
+      ['echo "$HOME"', 'reads'],
+      ['cat /etc/hosts', undefined],
+      ['touch made.txt', undefined],
+    ])
   })
 
   it('asks its questions on pockagent’s card, and hears the answers', async () => {
