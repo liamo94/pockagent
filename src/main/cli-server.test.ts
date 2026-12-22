@@ -111,6 +111,22 @@ describe('the command-line tool’s socket (10.8)', () => {
     await cli.close()
   })
 
+  it('reads a character split between two chunks whole (CLI review)', async () => {
+    const cli = commandLine()
+    await cli.apply(true)
+    const bytes = Buffer.from(`${JSON.stringify({ command: 'ask', text: 'costs €5' })}\n`)
+    const at = bytes.indexOf(Buffer.from('€')) + 1
+    const socket = connect(join(dir, 's.sock'))
+    socket.on('connect', () => {
+      socket.write(bytes.subarray(0, at))
+      setTimeout(() => socket.write(bytes.subarray(at)), 50)
+    })
+    await vi.waitFor(() => expect(handle).toHaveBeenCalled())
+    expect(handle.mock.calls[0]![0]).toEqual({ command: 'ask', text: 'costs €5' })
+    socket.destroy()
+    await cli.close()
+  })
+
   it('tells the requests when the terminal closes', async () => {
     const cli = commandLine()
     await cli.apply(true)

@@ -224,9 +224,11 @@ class LineReader {
   private listener: ((line: string) => void) | null = null
 
   constructor(connection: Socket) {
+    // Decoded as a stream, so a character split between two chunks comes whole (CLI review).
+    connection.setEncoding('utf8')
     this.first = new Promise((resolve, reject) => {
-      connection.on('data', (chunk: Buffer) => {
-        this.read += chunk.toString('utf8')
+      connection.on('data', (chunk: string) => {
+        this.read += chunk
         let end: number
         while ((end = this.read.indexOf('\n')) !== -1) {
           const line = this.read.slice(0, end)

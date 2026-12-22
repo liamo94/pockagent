@@ -4046,6 +4046,11 @@ provider/model`, and Settings' persona for new chats) or one you name with `--ch
       marked line to the login profile of your shell (`~/.zprofile` for zsh, `~/.bash_profile`
       for bash), never twice, then checks again as a new terminal would. Any other shell is told
       the line to add, rather than guessing its file.
+    - **Review of the stack:** both ends read the socket as a stream of UTF-8
+      (`setEncoding`), since decoding each chunk alone turned a character split between two
+      (€ in what's piped in, an emoji in a reply) into �. ⌃C while a new chat is being made
+      deletes it, as nothing was sent to it. `/new` in `pockagent chat` starts the next chat with
+      the same options, a saved prompt and files included.
   - **Turning it on or off happens one at a time,** and only when the setting changes, so two
     quick changes can't start two servers and a failure (your own `pockagent`) says so once. A
     command that can't be installed closes the socket too.

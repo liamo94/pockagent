@@ -199,6 +199,8 @@ export class CliRequests {
         },
         await store.listPersonas(),
       )
+      // ⌃C while it was being made: nothing was sent, so it isn't left in your history empty.
+      if (closed) return void (await store.deleteChat(chatId).catch(() => {}))
     }
     if (closed) return
     const id = chatId

@@ -45,6 +45,8 @@ What's new in each version of pockagent, newest first.
   `compinit`. It completes commands, options, your models and your saved prompts.
 - When a new terminal won't find `pockagent`, Settings → General has an Add to PATH button, which
   adds its folder to your `~/.zprofile` (or `~/.bash_profile` for bash).
+- `pockagent` no longer garbles a character like € or an emoji now and then, in what you pipe in
+  or in the reply it prints.
 
 ## 0.9.1 (21 December 2026)
 

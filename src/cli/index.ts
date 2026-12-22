@@ -150,6 +150,8 @@ export function send(
         if (text && !text.endsWith('\n') && !shaped && !json) process.stdout.write('\n')
       },
     )
+    // Decoded as a stream, so a character split between two chunks prints whole (CLI review).
+    connection.setEncoding('utf8')
     connection.on('connect', () => connection.write(`${JSON.stringify(request)}\n`))
     connection.on('error', (error: NodeJS.ErrnoException) => {
       const off = error.code === 'ENOENT' || error.code === 'ECONNREFUSED'
@@ -161,8 +163,8 @@ export function send(
       end(1)
     })
     let streams = !json
-    connection.on('data', (chunk) => {
-      read += chunk.toString('utf8')
+    connection.on('data', (chunk: string) => {
+      read += chunk
       let at: number
       while ((at = read.indexOf('\n')) !== -1) {
         const line = JSON.parse(read.slice(0, at)) as CliLine

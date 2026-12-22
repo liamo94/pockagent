@@ -230,7 +230,7 @@ describe('what the command line asks the app (10.8)', () => {
     expect(deps.chats.send).not.toHaveBeenCalled()
   })
 
-  it('doesn’t send when ⌃C came while the chat was being made (CLI review)', async () => {
+  it('doesn’t send, or keep the chat, when ⌃C came while it was being made (CLI review)', async () => {
     const { deps } = setup()
     let made: (id: string) => void = () => {}
     deps.quick.forCommandLine.mockImplementation(() => new Promise((resolve) => (made = resolve)))
@@ -245,6 +245,7 @@ describe('what the command line asks the app (10.8)', () => {
     made('new')
     await handled
     expect(deps.chats.send).not.toHaveBeenCalled()
+    expect(deps.store.deleteChat).toHaveBeenCalledWith('new')
   })
 
   it('stops the reply when the terminal closes mid-reply', async () => {

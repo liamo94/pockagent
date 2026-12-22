@@ -19,7 +19,7 @@ describe('what the command line lists (CLI review)', () => {
         type: 'found' as const,
         id: 'c1',
         title: 'Tax',
-        snippet: 'the [[deadline]] is soon',
+        snippet: 'the [[deadline]]\n\n is soon',
         lastActiveAt: new Date(2026, 11, 20).getTime(),
         done: true,
       },

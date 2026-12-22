@@ -31,7 +31,11 @@ export function foundText(found: Found[], now: number, style: Styles): string {
     .map((f) => {
       const when = `${shortWhen(f.lastActiveAt, now)}${f.done ? ' · Done' : ''}`
       const lines = [`${style.bold(f.title)} ${style.dim(`· ${when}`)}`]
-      if (f.snippet) lines.push(`  ${f.snippet.replace(/\[\[(.*?)\]\]/g, (_, match: string) => style.bold(match))}`)
+      // On one line, whatever lines what matched spans.
+      if (f.snippet)
+        lines.push(
+          `  ${f.snippet.replace(/\s+/g, ' ').replace(/\[\[(.*?)\]\]/g, (_, match: string) => style.bold(match))}`,
+        )
       lines.push(`  ${style.dim(f.id)}`)
       return lines.join('\n')
     })
