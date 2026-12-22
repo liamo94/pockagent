@@ -147,6 +147,40 @@ describe('QuickChats', () => {
     expect(message!.attachments.map((a) => a.name)).toEqual(['style.md'])
   })
 
+  it('fills a saved prompt for the command line: your words as the selection, its files, shape and model (CLI review)', async () => {
+    const { store, quick } = setup()
+    const prompt = await store.createPrompt('Review')
+    const shape = { fields: [{ name: 'verdict', type: 'text' as const, description: '' }], schema: null }
+    await store.updatePrompt(prompt.id, { text: 'Review this on {{date}}.', model: sonnet, shape })
+    await store.addPromptAttachment(prompt.id, {
+      kind: 'text',
+      name: 'style.md',
+      mediaType: 'text/markdown',
+      data: new TextEncoder().encode('British spelling.'),
+    })
+    const saved = (await store.getPrompt(prompt.id))!
+    const run = await quick.commandLinePrompt(saved, ' const a = 1 ')
+    expect(run.message).toBe('Review this on Monday, 7 December 2026.\n\n<text>\nconst a = 1\n</text>')
+    expect(run.files.map((f) => f.name)).toEqual(['style.md'])
+    expect(run.format).toEqual({ name: 'Review', schema: fieldsSchema(shape.fields) })
+    expect(run.model).toEqual(sonnet)
+    // No words: the prompt alone. A model that isn't connected is left to the chat.
+    await store.updatePrompt(prompt.id, { model: opus })
+    const alone = await quick.commandLinePrompt((await store.getPrompt(prompt.id))!, '')
+    expect(alone.message).toBe('Review this on Monday, 7 December 2026.')
+    expect(alone.model).toBeNull()
+  })
+
+  it('makes a command-line chat in a folder, with a prompt’s own instructions in place of the persona’s (CLI review)', async () => {
+    const { store, quick } = setup()
+    const chatId = await quick.forCommandLine({ model: null, folder: '/tmp/site', systemPrompt: 'Be strict.' }, [])
+    expect(await store.getChat(chatId)).toMatchObject({
+      folder: '/tmp/site',
+      systemPrompt: 'Be strict.',
+      personaId: null,
+    })
+  })
+
   it('asks for a saved prompt’s reply shape', async () => {
     const { store, send, quick } = setup()
     const prompt = await store.createPrompt('Event')

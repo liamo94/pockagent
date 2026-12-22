@@ -89,6 +89,28 @@ describe('the command-line tool’s socket (10.8)', () => {
     await cli.close()
   })
 
+  it('passes on what the terminal sends after the request, even sent with it (CLI review)', async () => {
+    const cli = commandLine()
+    await cli.apply(true)
+    const heard: unknown[] = []
+    handle.mockImplementationOnce(async (_request, connection) => {
+      connection.onMessage((message) => {
+        heard.push(message)
+        if (heard.length === 2) connection.finish({ type: 'done', usage: null })
+      })
+    })
+    const answer = { type: 'answer', toolCallId: 't1', answer: { allow: 'once' } }
+    const socket = connect(join(dir, 's.sock'))
+    socket.on('connect', () =>
+      socket.write(`${JSON.stringify({ command: 'ask', text: 'hi' })}\n${JSON.stringify(answer)}\nnot json\n`),
+    )
+    await vi.waitFor(() => expect(heard).toEqual([answer]))
+    socket.write(`${JSON.stringify(answer)}\n`)
+    await vi.waitFor(() => expect(heard).toHaveLength(2))
+    socket.destroy()
+    await cli.close()
+  })
+
   it('tells the requests when the terminal closes', async () => {
     const cli = commandLine()
     await cli.apply(true)

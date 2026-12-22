@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import type { CliRequests } from '@core/cli/cli-requests'
 import { onPathIn } from '@core/cli/path'
-import type { CliLine, CliRequest } from '@shared/cli'
+import type { CliAnswer, CliLine, CliRequest } from '@shared/cli'
 
 const run = promisify(execFile)
 
@@ -90,9 +90,10 @@ export class CommandLine {
       if (line) write(line)
       connection.end()
     }
+    const lines = new LineReader(connection)
     let request: CliRequest
     try {
-      request = JSON.parse(await firstLine(connection)) as CliRequest
+      request = JSON.parse(await lines.first) as CliRequest
     } catch {
       return finish({ type: 'error', message: 'The command line sent something pockagent couldn’t read.' })
     }
@@ -101,6 +102,15 @@ export class CommandLine {
         write,
         finish,
         onClose: (listener) => connection.once('close', listener),
+        // What the terminal sends after: your answer to a tool that waits. A garbled line is ignored.
+        onMessage: (listener) =>
+          lines.onRest((line) => {
+            try {
+              listener(JSON.parse(line) as CliAnswer)
+            } catch {
+              // Not one to act on.
+            }
+          }),
       })
     } catch (error) {
       finish({ type: 'error', message: (error as Error).message })
@@ -181,19 +191,41 @@ export function lastCliChat(file: string): {
 /** The line that marks the command as pockagent's own. */
 const MARK = '# pockagent’s command-line tool (10.8).'
 
-/** The first line the connection sends. */
-function firstLine(connection: Socket): Promise<string> {
-  return new Promise((resolve, reject) => {
-    let read = ''
-    const onData = (chunk: Buffer): void => {
-      read += chunk.toString('utf8')
-      const end = read.indexOf('\n')
-      if (end === -1) return
-      connection.off('data', onData)
-      resolve(read.slice(0, end))
-    }
-    connection.on('data', onData)
-    connection.once('end', () => reject(new Error('closed')))
-    connection.once('error', reject)
-  })
+/**
+ * The connection's lines: the first (the request), then each after it (answers), which wait for a
+ * listener if one comes before it's set.
+ */
+class LineReader {
+  readonly first: Promise<string>
+  private read = ''
+  private gotFirst = false
+  private rest: string[] = []
+  private listener: ((line: string) => void) | null = null
+
+  constructor(connection: Socket) {
+    this.first = new Promise((resolve, reject) => {
+      connection.on('data', (chunk: Buffer) => {
+        this.read += chunk.toString('utf8')
+        let end: number
+        while ((end = this.read.indexOf('\n')) !== -1) {
+          const line = this.read.slice(0, end)
+          this.read = this.read.slice(end + 1)
+          if (!this.gotFirst) {
+            this.gotFirst = true
+            resolve(line)
+          } else if (this.listener) this.listener(line)
+          else this.rest.push(line)
+        }
+      })
+      connection.once('end', () => reject(new Error('closed')))
+      connection.once('error', reject)
+    })
+    // Read only through `first`; a rejection there is answered by serve.
+    this.first.catch(() => {})
+  }
+
+  onRest(listener: (line: string) => void): void {
+    this.listener = listener
+    for (const line of this.rest.splice(0)) listener(line)
+  }
 }

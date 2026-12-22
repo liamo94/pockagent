@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseAsk, pipedText } from './args'
+import { parseAsk, pipedText, readAnswer } from './args'
 import { onPathIn } from './path'
 
 describe('the command line’s arguments (10.8)', () => {
@@ -8,11 +8,13 @@ describe('the command line’s arguments (10.8)', () => {
       request: { command: 'ask', text: 'why is the sky blue', chat: 'abc' },
       json: true,
       files: [],
+      schema: null,
     })
     expect(parseAsk(['--model', 'openai/gpt-5', 'hi'])).toEqual({
       request: { command: 'ask', text: 'hi', model: 'openai/gpt-5' },
       json: false,
       files: [],
+      schema: null,
     })
   })
 
@@ -21,6 +23,7 @@ describe('the command line’s arguments (10.8)', () => {
       request: { command: 'ask', text: 'what does --json do' },
       json: false,
       files: [],
+      schema: null,
     })
   })
 
@@ -39,11 +42,13 @@ describe('the command line’s arguments (10.8)', () => {
       request: { command: 'ask', text: 'what changed', continue: true },
       json: false,
       files: ['a.png', 'b.pdf'],
+      schema: null,
     })
     expect(parseAsk(['-t', '-m', 'openai/gpt-5', 'hi'])).toEqual({
       request: { command: 'ask', text: 'hi', temporary: true, model: 'openai/gpt-5' },
       json: false,
       files: [],
+      schema: null,
     })
   })
 
@@ -58,6 +63,30 @@ describe('the command line’s arguments (10.8)', () => {
     expect(parseAsk(['--jsno', 'hi'])).toEqual({ problem: "there's no option --jsno. Try pockagent --help." })
     // A word that starts with a dash and a number is part of the question.
     expect(parseAsk(['is', '-5', 'cold'])).toMatchObject({ request: { text: 'is -5 cold' } })
+  })
+
+  it('reads --schema, --here, --folder and -p (CLI review)', () => {
+    expect(parseAsk(['--schema', '{"type":"object"}', '--here', '-p', 'Triage', 'logs'])).toEqual({
+      request: { command: 'ask', text: 'logs', folder: '.', prompt: 'Triage' },
+      json: false,
+      files: [],
+      schema: '{"type":"object"}',
+    })
+    expect(parseAsk(['--folder', '../site', 'hi'])).toMatchObject({ request: { folder: '../site' } })
+    expect(parseAsk(['-c', '--here', 'hi'])).toEqual({
+      problem: '--here and --folder start a new chat, so they can’t go with -c.',
+    })
+    expect(parseAsk(['--schema'])).toEqual({
+      problem: '--schema needs a JSON Schema, a file of one, or a shape like Event.',
+    })
+  })
+
+  it('reads your answer to a tool that waits (CLI review)', () => {
+    expect(readAnswer(' Y ')).toEqual({ allow: 'once' })
+    expect(readAnswer('always')).toEqual({ allow: 'chat' })
+    expect(readAnswer('n')).toEqual({ deny: true })
+    expect(readAnswer('not that folder')).toEqual({ deny: true, reason: 'not that folder' })
+    expect(readAnswer('  ')).toBeNull()
   })
 
   it('cuts what was piped in where a character starts, and says so (CLI review)', () => {

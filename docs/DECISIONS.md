@@ -4003,6 +4003,25 @@ provider/model`, and Settings' persona for new chats) or one you name with `--ch
       dash-numbers still are words). Raycast and Alfred pass `--` before the question.
     - The requests moved to `core/cli/cli-requests.ts`, so main only has the socket and the
       command.
+    - `--schema S` asks for a reply that fits S, as the composer's shape menu does (6.11): a
+      JSON Schema typed in (it starts with `{`), a `.json` file of one, or a shape by name
+      (Event, Contact, Reminder, or a saved prompt's). The reply prints as its JSON, pretty, at the
+      end rather than as it's written; one that isn't JSON or doesn't fit prints with a line why
+      and exits 1, so a script can trust exit 0. `--json` adds `value` and `fits`.
+    - `--here` (or `--folder DIR`) links a new chat to the folder (8.1), as Link folder does, so
+      the model can read and change its files, asking first. The tool sends a whole path, since
+      the app's folder isn't the terminal's.
+    - `-p NAME` runs a saved prompt as ⌃⌥A does with a selection: your words go where
+      `{{selection}}` is, in tags, the other placeholders are filled, and its files, shape, model
+      (when connected) and instructions come with it. A name can be the start of one ("sum" for
+      Summarise) when only one starts that way. `pockagent prompts` lists them.
+    - **A tool that asks is answered in the terminal** too: y once, a always in this chat (for
+      fetch's site, that site), n no, or anything longer as no and why, which the model is told.
+      It reads `/dev/tty`, so it works with something piped in; with no terminal (Raycast, a
+      script) it says to answer in the app, as before. Questions and plans (`alwaysAsks`) are
+      only answered in the app, where their cards show them. Answered in the app first, the
+      question leaves the terminal. The answer goes back on the same connection (`CliAnswer`), for
+      that chat's calls only.
   - **Turning it on or off happens one at a time,** and only when the setting changes, so two
     quick changes can't start two servers and a failure (your own `pockagent`) says so once. A
     command that can't be installed closes the socket too.

@@ -1,5 +1,6 @@
 import type { CliLine } from '@shared/cli'
 import { isBusy, statusLabel, type ChatStatus } from '@shared/chat-status'
+import { alwaysAsks } from '../ai/tools/approval'
 import { applyPartUpdate, messageText } from '@shared/message-parts'
 import { costOf } from '@shared/pricing'
 import type { AppEvent, Message, MessagePart } from '@shared/types'
@@ -95,9 +96,22 @@ export class ReplyLines {
       this.printed = text.length
     }
     for (const part of this.parts) {
-      if (part.type !== 'tool' || part.state !== 'awaiting-approval' || this.waiting.has(part.toolCallId)) continue
-      this.waiting.add(part.toolCallId)
-      lines.push({ type: 'waiting', tool: part.toolName })
+      if (part.type !== 'tool') continue
+      const asking = part.state === 'awaiting-approval'
+      if (asking && !this.waiting.has(part.toolCallId)) {
+        this.waiting.add(part.toolCallId)
+        lines.push({
+          type: 'waiting',
+          tool: part.toolName,
+          toolCallId: part.toolCallId,
+          summary: part.summary ?? callText(part.toolName, part.input),
+          // A question, or a plan to read, needs its card in the app.
+          canAnswer: !alwaysAsks(part.toolName),
+          ...(part.scope && { scope: part.scope }),
+        })
+      } else if (!asking && this.waiting.delete(part.toolCallId)) {
+        lines.push({ type: 'settled', toolCallId: part.toolCallId })
+      }
     }
     if (!message || message.status === 'streaming') return lines
     if (message.status === 'error')
@@ -109,7 +123,15 @@ export class ReplyLines {
       ...this.end({
         type: 'done',
         usage: usage ? { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, cost: costOf(usage) } : null,
+        ...(message.format?.fits !== undefined && { fits: message.format.fits }),
       }),
     ]
   }
+}
+
+/** A call with no summary of its own, in a line: its name and the start of what it was given. */
+function callText(toolName: string, input: unknown): string {
+  const given = input === undefined ? '' : JSON.stringify(input)
+  if (!given || given === '{}') return toolName
+  return `${toolName} ${given.length > 160 ? `${given.slice(0, 160)}…` : given}`
 }
