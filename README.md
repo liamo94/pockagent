@@ -71,6 +71,14 @@ pockagent is a beta (0.9). What changed in each version is in [CHANGELOG.md](CHA
   </picture>
 </p>
 
+## From your editor
+
+Agent Path sends the lines you've selected to pockagent: open them in a new chat, or ask about
+them and read the reply in your editor.
+
+- [Agent Path for VS Code](https://marketplace.visualstudio.com/items?itemName=liamoco.agent-path)
+- [agentpath.nvim](https://github.com/liamo94/agentpath.nvim) for Neovim
+
 ## Shortcuts
 
 |                         |                                                                     |
