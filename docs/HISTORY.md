@@ -1552,5 +1552,7 @@ Planned with Liam on 22 December 2026 (ROADMAP.md until the phase ends): A, a so
   ones per program, with fewer programs, and a `cd` only first. A third found ten more (braces
   with quoted spaces, a loop's variable used after its loop, bracket classes, `cd` by `CDPATH`,
   git's `-S<file>`, git below its repository's top, the home folder itself, `tail -f`, and a
-  command nested too deep crashing instead of asking). Each found way has a test, and commands now
+  command nested too deep crashing instead of asking), and a fourth three (a grep pattern or a
+  flag's value made of braces or `$(…)`, a file named `--output=x` matched by `sort *`, and
+  `uniq *.txt`). Each found way has a test, and commands now
   start in the chat's folder.

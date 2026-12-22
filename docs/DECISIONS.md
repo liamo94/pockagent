@@ -2656,7 +2656,10 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
       glob is expanded and every match checked; one it can't check asks (`{a,b}`, `.*`, any
       bracket class but a plain `[ab]`, zsh's `=ls`, `***` and extendedglob's `^x`). So does every
       file named by another command's output (`$(git ls-files)`, `| xargs`), which could be a
-      link, and every flag value given with `=` to git or a reader.
+      link, and every flag value given with `=` to git or a reader. A glob matching a file named
+      like a flag (`-o`, `--output=x.txt`) asks, since the shell hands the program that name as
+      one, and a pattern or a flag's value must be written plainly: braces, a glob or `$(…)`
+      there could become files or flags (`grep {root,/etc/passwd}`).
     - **Nothing is written but to `/dev/null`,** and no variable the shell reads is set
       (`for PATH in .`, `printf -v`). Variables: a loop's, in quotes and inside its loop, if every
       match of what it goes through is inside; `$HOME` and `$PWD` as the paths they are; `$USER`,
