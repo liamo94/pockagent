@@ -29,6 +29,8 @@ export const pickKey = {
   chat: (id: string): string => `chat:${id}`,
   prompt: (id: string): string => `prompt:${id}`,
   folder: (path: string): string => `folder:${path}`,
+  /** An app Open folder in… opened a folder in. */
+  openIn: (appId: string): string => `open-in:${appId}`,
   /** A saved prompt run from an app (10.6), so an empty chat opened from it suggests it. */
   fromApp: (bundleId: string, promptId: string): string => `app:${bundleId}:prompt:${promptId}`,
 }

@@ -411,6 +411,9 @@ pages, and Backspace goes back.
 - **Continue on…** (shipped, 8.8). Hand the chat, as a summary or in full, to Claude Code, Codex,
   Claude, ChatGPT, T3 Code or a terminal, with its folder where the app takes one. For when a chat
   turns into a coding task, or you want a different app's tools.
+- **Open folder in…** (shipped, Liam). The chat's linked folder in an editor, Finder or a
+  terminal, from ⌘K, as T3 Code's Open in does: only the apps on this Mac, with their own icons,
+  the one you use most first. "open in vs" or "zed" at ⌘K's top level finds the row itself.
 - **More places to continue on** (Ongoing): Cursor, Terminal and iTerm.
 - **More commands that take what you type** (Ongoing): System prompt ›, Find in chat ›.
 - **Each shortcut as a setting in ⌘K** (shipped, 12.19a): "shortcut for new chat" jumps to its row.

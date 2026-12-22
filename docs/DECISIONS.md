@@ -2045,6 +2045,25 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **The folder goes where the app takes one** (Claude Code, Codex, Ghostty, home without one).
   - **From ⌘K's "Continue on…"** once the chat has a message, and the sidebar row's ⋯ menu.
     There's no header chat menu, so it isn't there. No default shortcut.
+- **Open folder in…** (Liam: "shouldn't I be able to 'open in vscode' from ⌘K?",
+  `shared/open-in.ts`, `main/open-in.ts`). The linked folder only, nothing of the chat; Continue
+  on… is for that.
+  - **The apps on this Mac:** VS Code, Cursor, Windsurf, Zed, Sublime Text, Xcode, Finder,
+    Terminal, iTerm, Ghostty and Warp, found by bundle ID through Spotlight (Insiders, Preview
+    and older builds too), else where they usually are when Spotlight's indexing is off, asked
+    again after a minute. Each shows its own icon, QuickLook's thumbnail of it (`app.getFileIcon` gives every app
+    the same generic one).
+  - **How each opens it:** `open -b` for most; Finder through `shell.openPath`; Ghostty as a new
+    instance (its own Dock icon) with `--working-directory`, since a running one ignores what it's
+    given, as Continue on… does; Warp by its `warp://action/new_tab` link. Main checks it's a full
+    path to a folder that isn't a package first: a terminal given a script runs it, and Finder
+    given `Tool.app`, a folder to `stat`, launches it.
+  - **In ⌘K two ways:** "Open folder in…" (shown as "Open mangle in…") lists them, the ones you've
+    picked lately first. At the top level, a search that names one ("open in vs", "zed",
+    "terminal") lists up to three "Open in …" rows. "open" alone names none, so it doesn't list
+    every editor. They come above the commands when the search starts with "open", and below
+    them otherwise, so "code" still puts Copy code block first.
+  - **No default shortcuts.** Each is a pick in ⌘K; "Open folder in…" can have one in Settings.
 - **Chats by folder** (8.7, `shared/chat-filter.ts`). Liam's choices, all as recommended:
   - **The sidebar can show one project's or folder's chats.** A chip above its search, "All
     chats ▾", lists your projects, then the other folders chats are linked to, each most recently

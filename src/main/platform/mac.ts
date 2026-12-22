@@ -272,7 +272,8 @@ export const mac: Platform = {
   },
   // A running Ghostty ignores arguments given to it, so a new one (-n) takes the folder and command.
   openInGhostty: async (folder, command) => {
-    await run('open', ['-na', 'Ghostty', '--args', `--working-directory=${folder}`, '-e', command])
+    const then = command ? ['-e', command] : []
+    await run('open', ['-na', 'Ghostty', '--args', `--working-directory=${folder}`, ...then])
   },
   // lsappinfo lists apps front to back, so this works whether or not pockagent's window has come
   // forward yet: the first that isn't pockagent.

@@ -28,6 +28,9 @@ export async function findFolder(typed: string, from: string | null, home: strin
 /** Folders Finder shows as one file (an app, a library), which aren't for going into or linking. */
 const PACKAGE = /\.(app|bundle|framework|plugin|kext|photoslibrary|musiclibrary|fcpbundle|logicx|rtfd)$/i
 
+/** A folder macOS treats as one thing, which opening runs (an app) or hands to its own app. */
+export const isPackage = (path: string): boolean => PACKAGE.test(path.replace(/\/+$/, ''))
+
 /**
  * The folders inside `path`, by name in the order Finder sorts them, for browsing to one in Link
  * folder… (Liam's list). Links to folders count; files and packages (PACKAGE) don't. Null when

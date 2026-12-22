@@ -317,6 +317,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'new-linked-chat': () => reportErrors(newLinkedChat()),
   'linked-from': () => useStore.getState().openPalette('linked-from'),
   'unlink-folder': () => reportErrors(useStore.getState().setFolder(null)),
+  'open-folder-in': () => useStore.getState().openPalette('open-in'),
   'make-project': (ctx) => reportErrors(makeProject(ctx.folder)),
   'project-settings': (ctx) => ctx.project && useStore.getState().editProject(ctx.project.id),
   'new-chat-in-project': () => useStore.getState().openPalette('projects'),

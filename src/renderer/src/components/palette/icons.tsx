@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import {
   AArrowDownIcon,
   AppWindowIcon,
+  FolderOutputIcon,
   AArrowUpIcon,
   CaseSensitiveIcon,
   Rows3Icon,
@@ -252,6 +253,7 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'new-linked-chat': <MessageSquareShareIcon />,
   'linked-from': <CornerLeftUpIcon />,
   'unlink-folder': <FolderXIcon />,
+  'open-folder-in': <FolderOutputIcon />,
   'make-project': <FolderPlusIcon />,
   'project-settings': <FolderCogIcon />,
   'new-chat-in-project': <FolderOpenIcon />,

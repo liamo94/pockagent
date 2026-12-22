@@ -11,6 +11,7 @@ import { audioType, MAX_AUDIO_BYTES, videoType } from '@shared/audio'
 import { MAX_FOLDER_FILES, type FolderListing } from '@shared/folders'
 import type { AppContext } from '../app-context'
 import { MAX_PDF_BYTES } from '../attachments'
+import { openIn, openInApps } from '../open-in'
 
 /** How many folder handles main keeps. */
 const MAX_OPENED = 100
@@ -95,6 +96,8 @@ export const foldersApi = ({ chatWindow, store, state }: AppContext): ApiGroups[
     },
     mentions: (query, from) => mentions(query, from),
     code: (path, from) => readCode(path, from, homedir()),
+    openInApps,
+    openIn,
     pick: async () => {
       const [path] = await chatWindow.openDialog({
         properties: ['openDirectory', 'createDirectory'],

@@ -22,6 +22,7 @@ import { ClipboardHistoryPage } from './clipboard-history-page'
 import { ChatPage, FilteredChatsPage, FolderChatsPage, LinkChatPage, LinkedFromPage, RunningPage } from './chats'
 import { FolderPage } from './folder-page'
 import { HandoffPage } from './handoff-page'
+import { OpenInPage } from './open-in-page'
 import { AskModelPage, PinNotePage, RememberPage, TaskPage } from './argument-pages'
 import { SettingChoicePage } from './settings-page'
 import { ProjectsPage } from './project-page'
@@ -132,6 +133,7 @@ export const PAGES: Record<PalettePage, Page> = {
   },
   'filtered-chats': { placeholder: 'Search these chats…', Body: FilteredChatsPage },
   continue: { placeholder: 'Continue this chat on…', Body: HandoffPage },
+  'open-in': { placeholder: 'Open the folder in…', Body: OpenInPage },
   remember: {
     placeholder: 'A fact to remember…',
     Body: RememberPage,

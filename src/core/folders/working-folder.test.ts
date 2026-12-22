@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { Chat } from '@shared/types'
-import { findFolder, folderPath, listFolders, recentFolders, sessionCwd } from './working-folder'
+import { findFolder, folderPath, isPackage, listFolders, recentFolders, sessionCwd } from './working-folder'
 
 const tempDir = (): string => mkdtempSync(join(tmpdir(), 'pockagent-test-'))
 
@@ -91,5 +91,15 @@ describe('listFolders (Liam’s list)', () => {
     expect(await listFolders(dir)).toEqual(['.hidden', 'A', 'b', 'folder 2', 'folder 10'])
     expect(await listFolders(join(dir, 'notes.txt'))).toBeNull()
     expect(await listFolders(join(dir, 'gone'))).toBeNull()
+  })
+})
+
+describe('isPackage', () => {
+  it('tells an app or a library from a folder', () => {
+    expect(isPackage('/Applications/Tool.app')).toBe(true)
+    expect(isPackage('/Applications/Tool.app/')).toBe(true)
+    expect(isPackage('/Users/me/Pictures/Photos Library.photoslibrary')).toBe(true)
+    expect(isPackage('/Users/me/dev/my.app.site')).toBe(false)
+    expect(isPackage('/Users/me/dev/pockagent')).toBe(false)
   })
 })

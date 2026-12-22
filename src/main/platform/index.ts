@@ -55,10 +55,10 @@ export interface Platform {
   /** Where the app with this ID (macOS: bundle ID) is installed, or null. */
   appPath(appId: string): Promise<string | null>
   /**
-   * Opens a new Ghostty window in `folder` running `command` (Continue on…, 8.8). Rejects if it
-   * can't.
+   * Opens a new Ghostty window in `folder`, running `command` (Continue on…, 8.8) or your shell
+   * (Open folder in…). Rejects if it can't.
    */
-  openInGhostty(folder: string, command: string): Promise<void>
+  openInGhostty(folder: string, command?: string): Promise<void>
 
   /** The app in front before pockagent (10.1), or null. Never pockagent itself. */
   frontmostApp(): Promise<{ name: string; bundleId: string } | null>
