@@ -1077,6 +1077,18 @@ export const COMMANDS = [
     when: (ctx) => ctx.view === 'chat',
     aliases: ['bring in chat', 'other chat', 'reference chat'],
   },
+  // A new chat in the same folder: new chats start with none, and New chat in project… needs a
+  // project. Before New chat linked to this one, which "new chat in" matches as well.
+  {
+    id: 'new-chat-in-folder',
+    title: 'New chat in folder',
+    label: (ctx) => `New chat in ${ctx.project?.folder === ctx.folder ? ctx.project!.name : folderName(ctx.folder!)}`,
+    runsIn: 'window',
+    // On a new chat already linked to it, there's nothing new to start.
+    when: (ctx) => !!ctx.folder && !!ctx.chat,
+    why: (ctx) => (ctx.folder ? null : 'link a folder first'),
+    aliases: ['new chat here', 'same folder'],
+  },
   {
     id: 'new-linked-chat',
     title: 'New chat linked to this one',
@@ -1123,17 +1135,6 @@ export const COMMANDS = [
     when: (ctx) => !!ctx.folder,
     why: () => 'link a folder first',
     aliases: ['copy path', 'pwd'],
-  },
-  // A new chat in the same folder: new chats start with none, and New chat in project… needs a project.
-  {
-    id: 'new-chat-in-folder',
-    title: 'New chat in folder',
-    label: (ctx) => `New chat in ${ctx.project?.folder === ctx.folder ? ctx.project!.name : folderName(ctx.folder!)}`,
-    runsIn: 'window',
-    // On a new chat already linked to it, there's nothing new to start.
-    when: (ctx) => !!ctx.folder && !!ctx.chat,
-    why: (ctx) => (ctx.folder ? null : 'link a folder first'),
-    aliases: ['new chat here', 'same folder'],
   },
   // Projects (8.6): a folder with instructions for every chat in it.
   {
