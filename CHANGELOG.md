@@ -4,6 +4,9 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- In an edit's lines, a long line's red or green now runs to its end when you scroll sideways,
+  rather than stopping short while the text carries on.
+
 ## 0.9.1 (21 December 2026)
 
 - Picking a mode while Claude Code or Codex is working now counts straight away. Switch to Full
