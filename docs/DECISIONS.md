@@ -1352,7 +1352,8 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
 - **Settings** is a page inside the chat window, not a separate window. At its foot, a Mac
   shows Mangle's card (its icon, "If you like pockagent, you'll love Mangle", the App
   Store), which its × hides for good; then, on any computer, Agent Path's card (the VS Code
-  extension that sends selected lines to pockagent, on the Marketplace), with its own ×; then a
+  extension that sends selected lines to pockagent, on the Marketplace), with its own ×, its link
+  kept for good in About → VS Code extension and named in the Command-line tool's hint; then a
   link to pockagent.com, its website (Liam, 21 December 2026: it was liamo.co; Agent Path's card
   22 December 2026).
 - **No Dock icon.** Launch at login is off by default.

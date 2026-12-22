@@ -1465,4 +1465,6 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   also the release the GitHub update check tries from 0.9.0. #436
 - **Agent Path's card** (Liam: "add a link in settings to the vs code companion app … make it
   dismissable like the mangle link"): Settings → General shows Agent Path for VS Code under
-  Mangle's card, on any computer, linking to the Marketplace, with an × that hides it for good. #446
+  Mangle's card, on any computer, linking to the Marketplace, with an × that hides it for good.
+  About keeps the link as a VS Code extension row (also in ⌘K), and the Command-line tool's hint
+  says Agent Path uses it (Liam: "yes for both"). #446

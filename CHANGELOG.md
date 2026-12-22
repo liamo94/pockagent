@@ -5,7 +5,8 @@ What's new in each version of pockagent, newest first.
 ## Unreleased
 
 - Settings → General links to Agent Path, a VS Code extension that sends the lines you've
-  selected to pockagent. Its × hides it for good.
+  selected to pockagent. Its × hides it for good, and Settings → About → VS Code extension always
+  has the link.
 - Long lines in an edit's diff now wrap, rather than running off the side of the card. A wrapped
   line carries on a little past its own indent, so it still reads as one line.
 - In a code block with Wrap on, tabs line up as they do with it off, and a deeply indented line

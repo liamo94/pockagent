@@ -1140,6 +1140,14 @@ export function SettingsView() {
             </a>
           </Button>
         </Row>
+        {/* Always here, for anyone who hid the card at General's foot. */}
+        <Row label="VS Code extension" hint="Agent Path sends the lines you’ve selected to pockagent">
+          <Button variant="outline" size="sm" asChild>
+            <a href={AGENT_PATH_URL} target="_blank" rel="noreferrer">
+              Open
+            </a>
+          </Button>
+        </Row>
         <Row label="Report a problem" hint="Opens a GitHub issue, filled in with your setup, for you to read and send">
           <Button variant="outline" size="sm" onClick={() => reportErrors(api.problems.report())}>
             Report…
@@ -1334,7 +1342,7 @@ function CommandLineRow({ on, onChange }: { on: boolean; onChange: (on: boolean)
   }, [on])
   const shown = on ? status : null
   const hint = !shown
-    ? 'pockagent ask "…" in a terminal asks the app, and piped text goes with it. Off, nothing listens'
+    ? 'pockagent ask "…" in a terminal asks the app, and piped text goes with it. Agent Path’s Ask pockagent… in VS Code uses it too. Off, nothing listens'
     : shown.onPath
       ? `Installed at ${shown.command}. Try pockagent --help in a new terminal`
       : `Installed at ${shown.command}, which a new terminal won't find yet. Add to PATH puts its folder in your shell's profile`
