@@ -1082,11 +1082,15 @@ export const COMMANDS = [
   {
     id: 'new-chat-in-folder',
     title: 'New chat in folder',
-    label: (ctx) => `New chat in ${ctx.project?.folder === ctx.folder ? ctx.project!.name : folderName(ctx.folder!)}`,
+    label: (ctx) =>
+      !ctx.folder
+        ? 'New chat in folder'
+        : `New chat in ${ctx.project?.folder === ctx.folder ? ctx.project.name : folderName(ctx.folder)}`,
     runsIn: 'window',
     // On a new chat already linked to it, there's nothing new to start.
     when: (ctx) => !!ctx.folder && !!ctx.chat,
-    why: (ctx) => (ctx.folder ? null : 'link a folder first'),
+    // Linking one to a new chat wouldn't make it apply, so only a saved chat is told to.
+    why: (ctx) => (ctx.chat && !ctx.folder ? 'link a folder first' : null),
     aliases: ['new chat here', 'same folder'],
   },
   {

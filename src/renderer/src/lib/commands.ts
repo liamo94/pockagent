@@ -320,10 +320,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'open-folder-in': () => useStore.getState().openPalette('open-in'),
   'copy-folder-path': (ctx) => copyText(ctx.folder!, 'Folder path copied.'),
   // Linked as Link folder… links a new chat, so a project's defaults come too.
-  'new-chat-in-folder': (ctx) => {
-    const { openChat, setFolder } = useStore.getState()
-    reportErrors(openChat(null).then(() => setFolder(ctx.folder!)))
-  },
+  'new-chat-in-folder': (ctx) => reportErrors(useStore.getState().newChatInFolder(ctx.folder!)),
   'make-project': (ctx) => reportErrors(makeProject(ctx.folder)),
   'project-settings': (ctx) => ctx.project && useStore.getState().editProject(ctx.project.id),
   'new-chat-in-project': () => useStore.getState().openPalette('projects'),
