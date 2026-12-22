@@ -1535,7 +1535,7 @@ Planned with Liam on 22 December 2026 (ROADMAP.md until the phase ends): A, a so
   paid call each to Opus 5.6, Sonnet 5.6, GPT-6.3 Astra, Gemini 4 Neon and Helium and Grok 4.7,
   at Thinking Off and Max, all answered: Off went as each model's lowest level (`low`, `minimal`
   for Helium), Max as `max` for Anthropic and OpenAI and `xhigh` for Gemini and Grok.
-- **14.3 The Agent SDK raised, and commands that only read go without a card** (#268, #406).
+- **14.3 The Agent SDK raised, and commands that only read go without a card** (#454, from the checks #268 and #406).
   Liam picked "a wider list of read-only commands", then asked whether it was right ("I want as
   little friction for user"): the harness check showed it would change nothing, since Claude Code
   2.1.352 and 2.1.356 already run plain reads, `git status` included, and only ask about shell
@@ -1549,5 +1549,8 @@ Planned with Liam on 22 December 2026 (ROADMAP.md until the phase ends): A, a so
   many `cd`s, and Claude Code's shell keeping the last `cd`, so paths were checked from the wrong
   place), and a second nine more (`-e` after the pattern, find's options, a `cd` in a loop, zsh's
   globs, `tree -R`, `$"…"`). So the reader went from a list of risky flags to a list of allowed
-  ones per program, with fewer programs, and a `cd` only first. Each found way has a test, and
-  commands now start in the chat's folder.
+  ones per program, with fewer programs, and a `cd` only first. A third found ten more (braces
+  with quoted spaces, a loop's variable used after its loop, bracket classes, `cd` by `CDPATH`,
+  git's `-S<file>`, git below its repository's top, the home folder itself, `tail -f`, and a
+  command nested too deep crashing instead of asking). Each found way has a test, and commands now
+  start in the chat's folder.

@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -10,6 +11,7 @@ writeFileSync(join(folder, 'a.txt'), 'a\n')
 writeFileSync(join(folder, 'src', 'b.ts'), 'b\n')
 // A link inside that goes outside.
 symlinkSync('/etc', join(folder, 'etc-link'))
+execFileSync('git', ['init', '-q'], { cwd: folder })
 
 const goes = (command: string): void => expect(readsOnly(command, folder), command).toBe(true)
 const asks = (command: string): void => expect(readsOnly(command, folder), command).toBe(false)
@@ -28,7 +30,7 @@ describe('readsOnly (14.3)', () => {
     goes('ls | head -5')
     goes('grep -rn "hello" src --include="*.ts" 2>/dev/null | head -20')
     goes('git log --oneline -10 && echo "---" && git status --short')
-    goes('cd src && ls -la && cat b.ts')
+    goes('cd ./src && ls -la && cat b.ts')
     goes(`cd ${join(folder, 'src')} && git diff HEAD~1 -- b.ts`)
     goes('if [ -d src ]; then ls src; else echo none; fi')
     goes('for f in src/*.ts; do echo "== $f"; head -3 "$f"; done')
@@ -134,7 +136,7 @@ describe('readsOnly (14.3)', () => {
     goes('for f in *.txt; do cat "$f"; done')
     // A cd for every place before it.
     asks('cd a; cd b; ls')
-    goes('cd src && ls')
+    goes('cd ./src && ls')
     const started = performance.now()
     asks(
       `echo $HOME; ${'abcdefghijklmnopqrstuvwxy'
@@ -189,6 +191,44 @@ describe('readsOnly (14.3)', () => {
     asks('cat --unknown a.txt')
     asks('head -X a.txt')
     asks('sort --outp=x.txt a.txt')
+  })
+
+  it('asks about what the third review found (14.3)', () => {
+    // Braces with quoted or escaped spaces in them.
+    asks('cat {"a b",$HOME/.ssh/id_rsa}')
+    asks('cat {a\\ b,/etc/hosts}')
+    goes('git log @{u}..HEAD --oneline')
+    // A loop's variable only inside its loop, which may never run.
+    asks('for f in /etc/hosts; do for f in; do true; done; cat "$f"; done')
+    asks('if false; then for f in a.txt; do true; done; fi; cat "$f"')
+    asks('echo $(for f in a.txt; do true; done); cat "$f"')
+    asks('for f in; do cat "$f"; done')
+    // Bracket classes it can't match as the shell does.
+    asks('cat []e]tc-link/hosts')
+    asks('cat [!]a]tc-link/hosts')
+    asks('cat [[=e=]]tc-link/hosts')
+    goes('cat [ab].txt')
+    // A cd by CDPATH could go anywhere.
+    asks('cd src && cat b.ts')
+    goes(`cd ${join(folder, 'src')} && cat b.ts`)
+    // git's short flags from a list: -S<file> reads a file.
+    asks('git blame -S$HOME/.netrc a.txt')
+    asks('git log -Sfoo')
+    goes('git log -p -n5 --stat')
+    goes('git diff -U3 HEAD')
+    // Too deep to read asks rather than throws.
+    asks(`echo ${'$('.repeat(900)}pwd${')'.repeat(900)}`)
+    // Commands that wait forever.
+    asks('tail -f a.txt')
+    asks('sleep 600')
+  })
+
+  it('asks in your home folder, or above it, and for git below a repository’s top (14.3)', () => {
+    expect(readsOnly('for f in .ssh/*; do cat "$f"; done', homedir())).toBe(false)
+    expect(readsOnly('echo "$HOME"', '/Users')).toBe(false)
+    // A folder inside a repository: git there reads the rest of it.
+    expect(readsOnly('git show "HEAD":.env', join(folder, 'src'))).toBe(false)
+    expect(readsOnly('cat "b.ts"', join(folder, 'src'))).toBe(true)
   })
 
   it('asks about anything that writes, runs another program, or it can’t follow', () => {
