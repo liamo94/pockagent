@@ -113,9 +113,12 @@ function Title() {
 
   // The window's heading for VoiceOver (12.32), not a button: Tab can't reach it, and a press does
   // nothing. ⌘K's Rename chat… renames it from the keyboard.
+  // A new chat's name is for VoiceOver only: the page says "What can I help with?" and the
+  // Temporary chip says which it is. Shown, it was the one thing that gave way, down to "N", with
+  // the Folder and Temporary chips and "1 running" in the small window (Liam).
   if (!chat)
     return (
-      <span role="heading" aria-level={1} className="truncate font-medium">
+      <span role="heading" aria-level={1} className="sr-only">
         {temporary ? 'Temporary chat' : 'New chat'}
       </span>
     )

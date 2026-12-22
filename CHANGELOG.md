@@ -4,6 +4,8 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- A new chat no longer says "New chat" in the title bar. In a small window with the Folder
+  and Temporary buttons and another chat running, it was cut down to its first letter.
 - pockagent no longer keeps a second copy of an update once it's installed, about 120 MB in
   your Caches folder, and gives back the memory it used reading an Office file after a few
   minutes.
