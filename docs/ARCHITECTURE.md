@@ -205,7 +205,7 @@ main/
                     messages.ts, providers.ts, settings.ts, mcp.ts and the rest. Handlers stay
                     thin: they check what the UI sent and call into core/.
   platform/         The OS-specific bits behind one interface (index.ts): mac.ts for macOS, and
-                    not-yet.ts, the fallback for other platforms until Phase 14.
+                    not-yet.ts, the fallback for other platforms until Phase 15.
 
   window.ts         ChatWindow, the chat window: its sizes and place, showing and hiding it (and
                     clicking away), the quick answer's size, expanding, pinning, moving it from

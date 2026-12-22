@@ -47,7 +47,7 @@ change the tag. Where an item rests on an AI idea, the _Idea_ line says what it 
   sends it as a batch, about half the price, back within a day.
   _Idea: a provider sells its quiet hours cheaply. The same model costs less when the answer can
   wait, because the request runs whenever the servers have room._
-- **Spending limits** (Later). A monthly limit per key, from the usage log: a warning at 80%, and
+- **Spending limits** (Phase 14). A monthly limit per key, from the usage log: a warning at 80%, and
   at 100% background tasks and scheduled prompts stop and a send asks first.
   _Idea: an agent left running spends on its own. Each step of the loop is another request, so a
   task that goes round in circles costs more with every turn, and no one is there to see it._
@@ -98,7 +98,7 @@ change the tag. Where an item rests on an AI idea, the _Idea_ line says what it 
   with "Run a shortcut": a structured reply is data, so a button can hand it to an app.
   _Idea: structured output is how a model's reply becomes something a program can use, the step
   between chatting and an agent doing things._
-- **Make images** (Later). Ask for a picture, or for one changed, and the reply holds it, with
+- **Make images** (Phase 14). Ask for a picture, or for one changed, and the reply holds it, with
   Save, Copy and Edit this.
   _Idea: an image model isn't a chat model that draws. Some build the picture by taking noise away
   step by step (diffusion), others write it as tokens, as a chat model writes words; either way,
@@ -679,7 +679,7 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   _Idea: a model acts on a page through what it can read of it: its accessibility tree (names
   and roles, cheap and exact) or screenshots (works anywhere, costs more and misses). Every page
   it reads is outside text that can try to steer it, which is why it asks._
-- **Knowledge folders** (Later). A project's folder of notes, PDFs and docs indexed on your Mac,
+- **Knowledge folders** (Phase 14). A project's folder of notes, PDFs and docs indexed on your Mac,
   so the model searches it as a tool and says which file it used.
   _Idea: retrieval (RAG). The files are cut into passages, each turned into an embedding (a list
   of numbers where similar meanings sit close), and only the passages closest to the question go
@@ -827,7 +827,7 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   uploaded. After the app or its window crashes, a notice offers Report a problem, which is also
   in the menu bar menu, Settings → About and ⌘K: it opens GitHub's bug form filled in with the
   version, macOS, your setup (nothing private) and the crash, for you to read and send.
-- **A log file for bug reports** (Ongoing, from 13.9). What happened before a problem, kept on
+- **A log file for bug reports** (Phase 14, from 13.9). What happened before a problem, kept on
   your Mac, for Report a problem to include.
 - **A guide for contributors** (shipped, 13.7). CONTRIBUTING.md, SECURITY.md (reports go to
   GitHub's private vulnerability reporting), PRIVACY.md (what leaves your Mac and where), and

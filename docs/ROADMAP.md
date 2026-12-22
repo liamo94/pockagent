@@ -43,9 +43,9 @@ to each other. "Concept page" means the change adds or updates a page in
    its licences and guides, crash reports that go through no service, and a pre-release security
    review. 0.9.0 came out on 21 December 2026 and 0.9.1 the next day, also through Homebrew; the
    first update through GitHub worked. What it left is under Ongoing: releases.
-7. **Next: to plan with Liam.** The candidates, old and new, are in
-   [What could come next](#what-could-come-next), at the end of this file. Windows and Linux stay
-   after 1.0 (Phase 14).
+7. **Phase 14 (below) makes 0.9 solid, then adds making images and searching your own files.**
+   The other candidates are in [What could come next](#what-could-come-next), at the end of this
+   file. Windows and Linux stay after 1.0 (Phase 15).
 
 The core loop (hotkey in, ask, paste the answer back) stays the priority. If a quick-loop feature
 in a later phase turns out to be cheap, pull it forward.
@@ -423,10 +423,6 @@ Phase 12's 9.
   form shouldn't present it as a consumer service.
 - **Codex stays on `codex app-server` only while pockagent is free and open source** (13.8).
   Selling it means applying for Sign in with ChatGPT.
-- **A log file for bug reports** (from 13.9). Report a problem fills in the version, macOS, the
-  setup and any crash, but no log lines: pockagent keeps no log file. One in the data folder,
-  kept short and free of chat text and keys, would say what happened before a problem. PRIVACY.md
-  would say it's there and that it stays on your Mac.
 - **OpenAI's inline citations** (same check). OpenAI wants sources from its web search shown
   inline, as prominent clickable links, not only in the Sources row at the end. Its model usually
   writes the links into the text; check a few replies, and if they don't, turn its `url_citation`
@@ -436,24 +432,6 @@ Phase 12's 9.
   API. First find where the rest goes, with a real login (the CLI's own requests, checking its
   login, the API's own wait), then start the CLI when the window opens on a harness chat, if
   that's where it is. What a process kept waiting costs (memory, a stale login) is part of it.
-- **What the weekly harness checks found** (12.6's issues #268 and #406, still open). Each becomes
-  a CHANGELOG-AI entry, and the issue closes when its items are done or dropped:
-  - **Raise the AI SDK** (#406): `ai` is on 7.0.161 (7.1.16 is out), and `@ai-sdk/google` and
-    `@ai-sdk/xai` are pinned well behind. Since 7.1.6, `providerOptions` is type-checked against
-    the model, so OpenRouter's and Ollama's keys may fail `pnpm typecheck`; raise them together
-    and fix what breaks. 7.1.5 also retries a stream that fails before any output, so check
-    `core/ai/retry.ts` doesn't retry it a second time (#268).
-  - **Raise the Agent SDK** from ^0.3.317 (#268, #406), after `pnpm harness:check`.
-  - **More cards for plain commands in Claude Code** (#268, #406). Read-only commands with `$`,
-    brackets and the like (2.1.347), and `git status`, `diff` and `log` outside a trusted
-    repository (2.1.349), now ask. Decide whether `canUseTool` allows read-only ones itself, and
-    add both to the harness check's "asks before a command".
-  - **Codex 0.179 reads other agents' memory** (#406): "external agent memory import" is on by
-    default. If it's a config feature, turn it off in `PLAIN_CHAT`, so plain chat sends only what
-    we wrote; check with `pnpm harness:check` that nothing from `~/.claude` arrives.
-  - **A second Claude Code login loses `~/.claude/CLAUDE.md`** (#268): with `CLAUDE_CONFIG_DIR`
-    set, 2.1.347 stops loading it. Say so where a second login is added (8.16b), or link it
-    ourselves.
 - **Wispr Flow** (Liam's list, 16 December 2026). Make sure the dictation app works with
   pockagent: with "Use your own dictation app" on, Flow's key puts its words in the composer, and
   Flow's pill showing doesn't hide the window. Try it with Liam's Flow, so ask first.
@@ -603,7 +581,76 @@ phase:
   users stop finding what breaks. Decide with Liam what has to be true first; the candidates are
   in [What could come next](#what-could-come-next).
 
-## Phase 14: Windows and Linux (after 1.0)
+## Phase 14: A solid 0.9, then images and your own files
+
+Agreed with Liam on 22 December 2026 ("lets do what you suggest - 1,2,3"): first what makes 0.9
+safe for the people now installing it, then the two features that add most, making images and
+searching your own files. One task per PR, a review after each group and one at the end. Windows
+and Linux moved to Phase 15.
+
+**A. A solid 0.9.** Then release 0.9.2, which also shows how much a second update downloads
+(Ongoing: releases).
+
+- **14.1 Codex reading other agents' memory** (from the weekly harness check, #406). Codex 0.179
+  turned on "external agent memory import" by default. If it reads Claude Code's memory into a
+  Codex chat, plain chat sends what we didn't write, and a chat's harness reaches further than
+  pockagent says. Find what it imports and where it's set; if it's a config feature, turn it off in
+  `PLAIN_CHAT`, and add a harness check that nothing from `~/.claude` arrives. Concept page:
+  harnesses.
+- **14.2 Raise the AI SDK, with Claude Opus 5.6 and Sonnet 5.6** (#268, #406; Liam asked for the
+  new models). Opus 5.6 and Sonnet 5.6 came out on 21 December 2026 (`claude-opus-5-6`, $4 and $20
+  a million tokens; `claude-sonnet-5-6`, $2 and $10). Anthropic's model list and models.dev have
+  them already, so they show for an Anthropic key with their prices, but `@ai-sdk/anthropic`
+  4.0.95 doesn't know them: Thinking Off would send `thinking: disabled`, which neither takes
+  (their thinking can't be turned off, and Sonnet 5.6 has no `between_tools`), and they refuse a
+  forced tool choice. 4.0.127 knows them. Raise `ai` and every `@ai-sdk/*` package together,
+  which lets Google and xAI off their pins; fix what the typed `providerOptions` (`ai` 7.1.6)
+  breaks; check `core/ai/retry.ts` against 7.1.5's own retry. Then try the newest model of each
+  provider with one cheap paid call (Opus 5.6, Sonnet 5.6, GPT-6.3 Astra, Gemini 4 Neon and
+  Helium, Grok 4.7; ask Liam first) and Thinking at Off and Max. Concept page: models and
+  providers.
+- **14.3 Raise the Agent SDK, and fewer cards for reading commands** (#268, #406). From ^0.3.317,
+  after `pnpm harness:check`. Claude Code now asks before read-only commands with `$`, brackets
+  and the like (2.1.347), and `git status`, `diff` and `log` outside a trusted repository
+  (2.1.349): decide whether `canUseTool` allows read-only ones itself, and add both to the harness
+  check's "asks before a command". Say where a second login is added (8.16b) that 2.1.347 stopped
+  loading `~/.claude/CLAUDE.md` for it. Close #268 and #406.
+- **14.4 Spending limits** (from What could come next). A monthly limit per key, from the usage
+  log: a toast at 80%, and at 100% background tasks and scheduled prompts stop and a send asks
+  first. Settings → Usage, beside what each key has spent this month. Concept page: tokens and
+  cost (why an agent left running spends most).
+- **14.5 A log file for Report a problem** (from 13.9). What happened before a problem, kept on
+  your Mac, short and free of chat text and keys; Report a problem includes its last lines, which
+  you read before sending. PRIVACY.md says it's there.
+- **Review 1**, then `pnpm changelog release 0.9.2`.
+
+**B. Make images.**
+
+- **14.6 Make images** (from What could come next). Ask for a picture, and the reply holds it, with
+  Save and Copy. OpenAI's, Gemini's and xAI's image models go through the AI SDK's
+  `generateImage`; decide with Liam whether the chat model calls it as a tool (so "make me a
+  picture of…" works in any chat) or you pick an image model. The usage log prices it by picture,
+  not by token. Concept page: models and providers (how an image model differs).
+- **14.7 Edit this** (from Make images). Send a picture back with what to change, from a made one
+  or one you attached, where the provider can edit.
+- **Review 2.**
+
+**C. Knowledge folders.**
+
+- **14.8 Embeddings** (from Memory by relevance, Search long documents by meaning and Knowledge
+  folders, which all need them). How pockagent turns text into embeddings and keeps them: on your
+  Mac (Apple's `NLContextualEmbedding` through the helper, or Ollama's and LM Studio's embedding
+  models) or a provider's (OpenAI, Gemini), stored beside the chats in chats.sqlite. Ask Liam
+  which comes first. Concept page: retrieval (new: embeddings, chunking, hybrid search).
+- **14.9 A project's knowledge folder** (from What could come next). Point a project at a folder of
+  notes, PDFs and docs; pockagent cuts them into passages and indexes them, and a
+  `search_knowledge` tool finds the closest passages by meaning and by keyword, so the reply says
+  which file it used. Local-only mode keeps it to local embeddings.
+- **14.10 Keeping it current.** Re-index what changed when the folder changes, show in Settings
+  what's indexed and how big it is, and remove a folder's index with it.
+- **End-of-phase review.**
+
+## Phase 15: Windows and Linux (after 1.0)
 
 Liam, 20 December 2026: a phase of its own once 1.0 is out on the Mac, Windows first, then Linux.
 Chats, providers, tools, MCP, harnesses and the database work on both already (Electron and
@@ -704,31 +751,26 @@ macOS so far". To plan when it starts:
 
 ## What could come next
 
-The candidates for the phase after Phase 13 (22 December 2026), for Liam to choose from and
-order. Most are about one pull request; deep research, browser use and knowledge folders are a few
-each. FEATURES.md tags the features Later until one is planned into a phase.
+The candidates for the phases after Phase 13 (22 December 2026), for Liam to choose from and
+order. Phase 14 took the safety work, Make images and Knowledge folders from here. Most are about
+one pull request; deep research and browser use are a few each. FEATURES.md tags the features
+Later until one is planned into a phase.
 
-**Toward 1.0.** What would make 0.9 hold up for more people, gathered from the sections above:
+**Toward 1.0.** What would make 0.9 hold up for more people, gathered from the sections above,
+beyond what Phase 14's group A does:
 
-- A log file for Report a problem, and what the weekly harness checks found (Ongoing: providers
-  and models).
 - The worst of what Phase 12 left below 9: the segmented control's picked chip at 1.1:1, tables
   and code outside the expanded window's reading column, Settings' hard sentences (Ongoing: UX
   and UI polish).
 - VoiceOver tried by a person (Ongoing: accessibility).
 - A long history kept quick: only the sidebar rows on screen drawn, and the repeatable
   performance check (Ongoing: performance).
-- How much a second update downloads, and logging out (Ongoing: releases).
+- Logging out quits it (Ongoing: releases).
 
 **What pockagent is missing** (Liam asked, 19 December 2026, after a look through this file,
 FEATURES.md and DECISIONS.md). Computer use (the model clicking around the Mac) was left out: it
 sits badly with how carefully everything else asks first, so it waits for a reason.
 
-- **Make images.** pockagent reads pictures but can't make or edit one, the biggest gap beside
-  ChatGPT's and Gemini's apps. OpenAI's, Gemini's and xAI's image models all go through the AI
-  SDK's `generateImage`: the reply holds the picture with Save, Copy and Edit this, which sends it
-  back with what to change. The usage log prices it by picture, not by token. Concept page: models
-  and providers.
 - **Deep research.** A mode, run as a background task (9.14), that plans the questions, searches
   and reads many sources at once (the provider's search and `fetch_page`, a few workers on a
   cheaper model, each in its own context) and writes a report that cites each source, with a
@@ -786,15 +828,6 @@ Msty's Mac apps added this year, and at what pockagent teaches):
   asking per site as `fetch_page` does, and stopping to ask before it submits a form or buys
   anything. The hidden window that reads pages (9.20, `main/rendered-page.ts`) is the start.
   Concept page: tools (a model acting on a page through its accessibility tree or screenshots).
-- **Knowledge folders.** Point a project at a folder of notes, PDFs or docs, and pockagent
-  indexes it on your Mac so the model searches it as a tool and cites the file it used (Msty's
-  Knowledge Stacks, ChatGPT's and Claude's projects). It needs embeddings, as Memory by relevance
-  and Search long documents by meaning do, so whichever comes first picks how they're made
-  (Apple's on-device ones through the helper, or a provider's). Concept page: retrieval
-  (embeddings, chunking, hybrid search).
-- **Spending limits.** A monthly limit per key, from the usage log pockagent already keeps: a
-  toast at 80%, and at 100% background tasks and scheduled prompts stop and a send asks first.
-  Worth having before more people leave tasks running on their own keys.
 - **Auto: the model picked for each message.** One model choice, Auto, that sends a short
   question to a fast cheap model and a hard one (code, maths, long files) to a strong one with
   thinking on, saying which it picked and why on the reply, with the saving in the usage log.
