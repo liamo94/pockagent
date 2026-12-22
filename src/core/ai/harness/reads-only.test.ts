@@ -12,6 +12,9 @@ writeFileSync(join(folder, 'src', 'b.ts'), 'b\n')
 // A link inside that goes outside.
 symlinkSync('/etc', join(folder, 'etc-link'))
 execFileSync('git', ['init', '-q'], { cwd: folder })
+// Files whose names the shell would hand a program as flags.
+mkdirSync(join(folder, 'dashes'))
+for (const name of ['-o', '--output=x.txt', 'x.txt']) writeFileSync(join(folder, 'dashes', name), '')
 
 const goes = (command: string): void => expect(readsOnly(command, folder), command).toBe(true)
 const asks = (command: string): void => expect(readsOnly(command, folder), command).toBe(false)
@@ -221,6 +224,25 @@ describe('readsOnly (14.3)', () => {
     // Commands that wait forever.
     asks('tail -f a.txt')
     asks('sleep 600')
+  })
+
+  it('asks about what the fourth review found (14.3)', () => {
+    // A pattern or a flag's value is skipped, so it must stay the word it looks like.
+    asks('rg $(echo --pre=sh) x .')
+    asks('grep {root,/etc/passwd}')
+    asks('grep -r *')
+    asks('head -n {1,/etc/hosts} a.txt')
+    asks('grep -e {x,/etc/hosts}')
+    asks('git log --{stat,output=x.txt}')
+    goes('grep -e foo -n a.txt')
+    goes('head -n 5 a.txt')
+    goes('grep -n "a*" *.txt')
+    // A file named like a flag becomes one: `sort *` is `sort --output=x.txt -o x.txt`.
+    asks('sort dashes/*')
+    asks('for f in dashes/*; do cat "$f"; done')
+    // uniq writes its second file, and a glob could be two.
+    asks('uniq *.txt')
+    goes('uniq -c a.txt')
   })
 
   it('asks in your home folder, or above it, and for git below a repository’s top (14.3)', () => {

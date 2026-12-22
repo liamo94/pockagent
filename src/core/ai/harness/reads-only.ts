@@ -65,6 +65,13 @@ const text = (word: Word): string | undefined =>
     ? word.pieces.map((p) => (p as { text: string }).text).join('')
     : undefined
 
+/**
+ * A word that stays one word, as written: no glob, braces or `$(…)` the shell could turn into
+ * other words, files or flags (`grep {root,/etc/passwd}`, `rg $(echo --pre=sh) x`).
+ */
+const plain = (word: Word | undefined): boolean =>
+  word !== undefined && text(word) !== undefined && !word.glob && !word.braces && !word.odd
+
 /** Programs whose arguments are never files: whatever they're given, they read nothing. */
 const SAYS = new Set(['echo', 'printf', 'true', 'false', 'test', '[', 'basename', 'dirname', 'seq', 'tr'])
 
@@ -498,6 +505,8 @@ class Reader {
       return name === 'pwd' ? 'here' : 'other'
     }
     if (name === 'cd') return this.cd(args)
+    // Braces make several words of one, and one of them could be a flag (`--{stat,output=x}`).
+    if (args.some((a) => a.braces || a.odd)) ask()
     this.started = true
     if (name === 'git') return this.git(args)
     if (name === 'find') return this.find(args)
@@ -510,8 +519,8 @@ class Reader {
   /** A reader's words: only flags it may have, and every file inside the folder. */
   private reads(name: string, spec: Spec, args: Word[]): void {
     const files = this.files(name, spec, args)
-    // `uniq in out` writes out.
-    if (name === 'uniq' && files.length > 1) ask()
+    // `uniq in out` writes out, and a glob could be two files.
+    if (name === 'uniq' && (files.length > 1 || files.some((f) => f.glob))) ask()
     for (const arg of files) if (!this.inside(arg)) ask()
     // diff given folders reads the files in them, through their links.
     if (name === 'diff' && files.some((arg) => this.folderArg(arg))) ask()
@@ -540,6 +549,7 @@ class Reader {
         files.push(arg)
         continue
       }
+      if (!plain(arg)) return ask()
       if (flag === '--') {
         ended = true
         continue
@@ -553,7 +563,7 @@ class Reader {
         }
         if (!spec.long?.includes(`${long}=`)) return ask()
         if (long === '--regexp') pattern = false
-        if (eq < 0) k++
+        if (eq < 0 && !plain(args[++k])) return ask()
         continue
       }
       if (spec.count && /^-\d+$/.test(flag)) continue
@@ -563,11 +573,14 @@ class Reader {
         if (spec.flags?.includes(letter)) continue
         if (!spec.values?.includes(letter)) return ask()
         if (letter === 'e') pattern = false
-        if (c === letters.length - 1) k++
+        // A value in the next word is skipped, so it must be what it looks like.
+        if (c === letters.length - 1 && !plain(args[++k])) return ask()
         break
       }
     }
-    return pattern ? files.slice(1) : files
+    if (!pattern) return files
+    if (!plain(files[0])) return ask()
+    return files.slice(1)
   }
 
   /** find: its folders inside, then only tests that look, and no option before them (`-L`). */
@@ -925,6 +938,8 @@ function matches(cwd: string, pattern: string, folder: string): string | null {
     const re = globPart(part)
     for (const name of names) {
       if (!re.test(name)) continue
+      // A name like `-o` or `--output=a.txt` becomes a flag of the program (`sort *` writes).
+      if (name.startsWith('-')) return false
       const path = join(dir, name)
       const to = real(path)
       if (!within(folder, to)) return false
