@@ -97,6 +97,61 @@ describe('readsOnly (14.3)', () => {
     asks('cat =ls')
   })
 
+  it('asks about what the review found (14.3)', () => {
+    // A risky short flag with its value attached, or in a cluster with a digit.
+    asks('echo $HOME; sort -o$HOME/.zshrc a.txt')
+    asks('sort -oout.txt a.txt')
+    asks('grep -1R secret .')
+    // grep's pattern attached to -e, so the next word is a file; a pattern file anywhere.
+    asks('grep -e. /etc/hosts')
+    asks('grep -iefoo /etc/hosts')
+    asks('grep -f/etc/hosts a.txt')
+    asks('rg -e. /etc/hosts')
+    asks('git grep -f/etc/hosts')
+    goes('grep -e. a.txt')
+    goes('grep -A3 -e foo src')
+    goes('grep -C 2 foo a.txt')
+    // A list of files to read, from anywhere.
+    asks("printf '/etc/hosts\\0' | sort --files0-from=/dev/stdin")
+    asks('sort --files0-from=- a.txt')
+    asks('wc --files0-from=list.txt')
+    asks('shasum -c sums.txt')
+    // A long flag shortened.
+    asks('sort --outp=x.txt a.txt')
+    asks('sort --compress=./evil a.txt')
+    asks('grep --deref x .')
+    asks('git log --outp=x.txt')
+    asks('git diff --ext')
+    goes('git log --oneline --stat')
+    // A variable the shell reads.
+    asks('for PATH in .; do ls; done')
+    asks('for path in .; do ls; done')
+    asks('printf -v PATH . && ls')
+    goes("printf '%s\\n' a b")
+    // Unquoted, bash splits and globs a variable again.
+    asks('for f in "a.txt /etc/hosts"; do cat $f; done')
+    asks('for f in "*/hosts"; do cat $f; done')
+    goes('for f in *.txt; do cat "$f"; done')
+    // A cd for every place before it.
+    asks('cd a; cd b; cd c; cd d; ls')
+    goes('cd a; cd b; ls')
+    const started = performance.now()
+    asks(
+      `echo $HOME; ${'abcdefghijklmnopqrstuvwxy'
+        .split('')
+        .map((d) => `cd ${d}`)
+        .join('; ')}; ls x`,
+    )
+    expect(performance.now() - started).toBeLessThan(500)
+    // diff given folders reads through the links in them.
+    asks('diff . src')
+    asks('diff -r src .')
+    goes('diff a.txt src/b.ts')
+    // `>&1x` writes the file 1x.
+    asks('echo "$USER" >&1.sh')
+    goes('echo "$USER" >&2')
+  })
+
   it('asks about anything that writes, runs another program, or it can’t follow', () => {
     asks('rm -rf src')
     asks('echo hi > a.txt')

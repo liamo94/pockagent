@@ -21,7 +21,10 @@ touched us:
   `git status`, `git log`) still run without asking, git ones included; a command with `$`, a
   loop, a comment or `[ … ]` asks, and so does a read outside the folder. pockagent now reads such
   a command through and lets it go if it only reads inside the folder (`harness/reads-only.ts`,
-  `allowedBy: 'reads'`); the check covers both sides.
+  `allowedBy: 'reads'`); the check covers both sides. A code review found ten ways a command could
+  look read-only and not be (a flag with its value attached, a shortened long flag, a loop over
+  `PATH`, Claude Code's shell keeping the last `cd`, among them); all are fixed and tested, and
+  each command now starts in the chat's folder (`CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR`).
 - **A second login's instructions** (2.1.347): with `CLAUDE_CONFIG_DIR` set, Claude Code no longer
   loads `~/.claude/CLAUDE.md` and its rules. Add login says to put `@~/.claude/CLAUDE.md` in the
   login's CLAUDE.md.

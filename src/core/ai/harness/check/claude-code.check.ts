@@ -237,6 +237,26 @@ describe.skipIf(!path)('Claude Code', () => {
     ])
   })
 
+  it('starts each command in the chat’s folder, whatever cd the last one did (14.3)', async () => {
+    const work = scratch('claude-cd')
+    mkdirSync(join(work, 'src'))
+    const api = await serve([
+      anthropicToolCall('toolu_cd', 'Bash', { command: 'cd src', description: 'Go in' }),
+      anthropicToolCall('toolu_pwd', 'Bash', { command: 'pwd', description: 'Where' }),
+      anthropicText('Done.'),
+    ])
+    const harness = workIn(work, [true, true])
+    const result = streamText({
+      model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
+      system: 'You are the harness check.',
+      prompt: 'Look around.',
+    })
+    expect(await result.text).toBe('Done.')
+    const last = JSON.stringify(body(api.sent.filter(isMessages).at(-1)!).messages)
+    expect(last).toContain(JSON.stringify(work).slice(1, -1))
+    expect(last).not.toContain(JSON.stringify(join(work, 'src')).slice(1, -1))
+  })
+
   it('asks its questions on pockagent’s card, and hears the answers', async () => {
     const work = scratch('claude-questions')
     const question = 'Which library should we use?'
