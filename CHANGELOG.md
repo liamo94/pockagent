@@ -12,6 +12,8 @@ What's new in each version of pockagent, newest first.
 - ⌘K → Open on GitHub… opens a linked folder's repo, its branch, the branch's pull request (or a
   new one for it), and the repo's pull requests, issues and Actions. The pull request needs
   GitHub's `gh`; the rest only needs git.
+- ⌘P finds a file in the linked folder, as in an editor, searching the way `@` does. ↩ opens it in
+  your editor, ⌘↩ attaches it, and ⌘Y shows it in Quick Look. It's in ⌘K as Find file in folder….
 - A new chat no longer says "New chat" in the title bar. In a small window with the Folder
   and Temporary buttons and another chat running, it was cut down to its first letter.
 - pockagent no longer keeps a second copy of an update once it's installed, about 120 MB in

@@ -2085,6 +2085,12 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
       after; `gh` is looked up once, since finding it starts your login shell.
     - **From a fork** (an `upstream` remote on GitHub), New pull request goes to the parent's
       compare page, from `you:branch`. GitHub only for now: GitLab's addresses differ.
+  - **Find file in folder…** (⌘P, as in VS Code, Cursor and Zed): the `@` menu's search
+    (`core/folders/mention-search.ts`, .gitignore followed, chats left out). ↩ opens a file in
+    Settings' editor; with "Default app", a file that would run (marked executable, an app, a
+    `.command`, a script) is shown in Finder instead, as a link to one is. ⌘↩ attaches it as
+    `@path` would (audio and video through their own steps), ⌘Y shows it in Quick Look with ⌘K
+    left open, and ↩ on a folder goes into it. The footer says all three.
 - **Chats by folder** (8.7, `shared/chat-filter.ts`). Liam's choices, all as recommended:
   - **The sidebar can show one project's or folder's chats.** A chip above its search, "All
     chats ▾", lists your projects, then the other folders chats are linked to, each most recently

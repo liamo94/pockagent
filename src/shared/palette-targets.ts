@@ -68,6 +68,12 @@ export function enterLabel(value: string | null | undefined, page: string | null
       return 'Link'
     case 'handoff':
       return 'Continue there'
+    // Find file in folder…: a file opens in your editor, a folder is gone into.
+    case 'file':
+    case 'file-dir':
+    case 'open-in':
+    case 'github':
+      return 'Open'
     // A tool group in Tools in this chat or Tools for this model (12.22).
     case 'tool-group':
       return 'Turn on or off'

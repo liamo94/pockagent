@@ -30,6 +30,8 @@ export function PaletteFooter({
   const links = highlighted.startsWith('folder-into:')
   // A recent one: ↩ links it, ⌘⌫ forgets it (Liam's list).
   const forgets = highlighted.startsWith('folder-recent:') && forgetsWithKeys(query)
+  // A file in Find file in folder…: ⌘↩ attaches it, ⌘Y shows it in Quick Look.
+  const file = highlighted.startsWith('file:')
   return (
     <div className="flex h-9 shrink-0 items-center gap-2 border-t px-3 text-xs text-muted-foreground">
       <Mascot className="w-4" />
@@ -53,6 +55,14 @@ export function PaletteFooter({
           <>
             <Divider />
             <Hint keys="⌘↩">Link</Hint>
+          </>
+        )}
+        {file && (
+          <>
+            <Divider />
+            <Hint keys="⌘↩">Attach</Hint>
+            <Divider />
+            <Hint keys="⌘Y">Quick Look</Hint>
           </>
         )}
         {forgets && (

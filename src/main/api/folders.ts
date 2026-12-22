@@ -12,13 +12,13 @@ import { audioType, MAX_AUDIO_BYTES, videoType } from '@shared/audio'
 import { MAX_FOLDER_FILES, type FolderListing } from '@shared/folders'
 import type { AppContext } from '../app-context'
 import { MAX_PDF_BYTES } from '../attachments'
-import { openIn, openInApps } from '../open-in'
+import { openFile, openIn, openInApps } from '../open-in'
 import { findCommand } from './handoff'
 
 /** How many folder handles main keeps. */
 const MAX_OPENED = 100
 
-export const foldersApi = ({ chatWindow, store, state }: AppContext): ApiGroups['folders'] => {
+export const foldersApi = ({ chatWindow, store, state, settings }: AppContext): ApiGroups['folders'] => {
   /** Where GitHub's `gh` is, once looked for: until found, each Open on GitHub… looks again. */
   let gh: Promise<string | null> | null = null
   const recent = async (): Promise<string[]> =>
@@ -109,6 +109,12 @@ export const foldersApi = ({ chatWindow, store, state }: AppContext): ApiGroups[
       const found = await gh
       if (!found) gh = null
       return found ? branchPullRequest(folder, found) : null
+    },
+    openFile: async (path, from, how) => {
+      const full = folderPath(path, from, homedir())
+      if (how === 'editor') return openFile(full, settings.settings.editor)
+      if (!(await stat(full).catch(() => null))?.isFile()) throw new Error(`${basename(full)} isn’t there any more.`)
+      chatWindow.previewFile(full, basename(full))
     },
     pick: async () => {
       const [path] = await chatWindow.openDialog({

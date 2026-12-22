@@ -132,6 +132,7 @@ export type PalettePage =
   | 'continue'
   | 'open-in'
   | 'github'
+  | 'files'
   | 'remember'
   | 'pin-note'
   | 'task'
