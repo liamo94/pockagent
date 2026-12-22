@@ -38,6 +38,8 @@ export interface DocumentWorker {
   on(event: 'error' | 'exit', listener: (error?: unknown) => void): void
   /** Lets the app quit while the worker waits for work. */
   unref?(): void
+  /** Stops it, giving back its memory. */
+  terminate(): unknown
 }
 
 /** A job without its id, which DocumentReader gives it. */
@@ -47,10 +49,17 @@ type Job = DocumentJob extends infer J ? (J extends DocumentJob ? Omit<J, 'id'> 
 const KEEP = 8
 
 /**
+ * How long the worker waits for another file before it stops. It holds about 30 MB doing nothing,
+ * more after a big file (memory review), and starts again in a moment.
+ */
+export const WORKER_IDLE_MS = 5 * 60_000
+
+/**
  * Reads documents' text. Office and OpenDocument files (office.ts, odf.ts) are read, and their
  * pictures taken out to send (office-pictures.ts), in a worker thread (office-worker.ts), so a
  * big spreadsheet doesn't hold main up. The worker starts with the first file and stays for the
- * next; if it dies, the files it was reading fail and the next one starts another. Files only
+ * next, stopping once it's had nothing to do for WORKER_IDLE_MS; if it dies, the files it was
+ * reading fail and the next one starts another. Files only
  * macOS reads (8.11) go through `mac` (mac-documents.ts), and the last few are kept by their bytes,
  * so sending one doesn't read it again.
  */
@@ -59,6 +68,7 @@ export class DocumentReader {
   private pending = new Map<number, { resolve: (result: unknown) => void; reject: (error: Error) => void }>()
   private nextId = 0
   private recent = new Map<string, Promise<ReadDocument>>()
+  private idle: ReturnType<typeof setTimeout> | null = null
 
   constructor(
     private readonly spawn: () => DocumentWorker,
@@ -128,6 +138,8 @@ export class DocumentReader {
 
   private run(job: Job): Promise<unknown> {
     const worker = this.start()
+    if (this.idle) clearTimeout(this.idle)
+    this.idle = null
     const id = this.nextId++
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject })
@@ -142,6 +154,7 @@ export class DocumentReader {
     worker.on('message', ({ id, result, error }) => {
       const job = this.pending.get(id)
       this.pending.delete(id)
+      if (this.pending.size === 0) this.stopWhenIdle(worker)
       if (!job) return
       if (result) job.resolve(result)
       else job.reject(new Error(error ?? 'The file couldn’t be read.'))
@@ -157,5 +170,16 @@ export class DocumentReader {
     worker.on('exit', died)
     this.worker = worker
     return worker
+  }
+
+  private stopWhenIdle(worker: DocumentWorker): void {
+    if (this.idle) clearTimeout(this.idle)
+    this.idle = setTimeout(() => {
+      this.idle = null
+      if (this.worker !== worker || this.pending.size > 0) return
+      this.worker = null
+      void worker.terminate()
+    }, WORKER_IDLE_MS)
+    this.idle.unref?.()
   }
 }

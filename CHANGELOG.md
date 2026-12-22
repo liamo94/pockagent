@@ -4,6 +4,9 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- pockagent no longer keeps a second copy of an update once it's installed, about 120 MB in
+  your Caches folder, and gives back the memory it used reading an Office file after a few
+  minutes.
 - Settings → General links to Agent Path, a VS Code extension that sends the lines you've
   selected to pockagent. Its × hides it for good, and Settings → About → VS Code extension always
   has the link.

@@ -1473,3 +1473,13 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   pointing at v0.9.1's zip; `brew audit --strict --online` passes, and it installed a notarized
   0.9.1 into a scratch folder. Publishing a release now updates the cask
   (`.github/workflows/homebrew.yml`), through a deploy key that writes only to the tap. #443
+- **Memory review** (Liam: "ensure pockagent is as memory efficient as possible … both using too
+  much ram and using up too much physical too"): the installed app used 190 MB across its
+  processes, and 72 Mock chats in the built app held between 173 and 199 MB with flat JS heaps, so
+  nothing leaks. Fixed: the installed update's second 120 MB copy in ~/Library/Caches, the
+  document worker (30 MB or more) kept after its last file, the write-ahead log keeping its
+  biggest size, and `pnpm dev` filling the data folder's Chromium caches (1.46 GB of Liam's 1.5
+  GB). `scripts/screenshots/memory.mjs` runs the check again. Attachments copied on edit and
+  fork, a chats file that never shrinks, idle MCP servers and OpenRouter's list in state.json are
+  on ROADMAP. The 1.46 GB already in Liam's folder was deleted by hand, with his OK: the fix only
+  stops new dev runs adding to it. #449

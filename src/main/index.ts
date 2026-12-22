@@ -1,7 +1,7 @@
 import { existsSync, unwatchFile, watchFile } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { app, crashReporter, dialog, nativeTheme, net, powerMonitor, shell, systemPreferences } from 'electron'
+import { app, crashReporter, dialog, nativeTheme, net, powerMonitor, session, shell, systemPreferences } from 'electron'
 import { keepConnectionsOpen } from '@core/ai/latency'
 import { ModelCatalogue } from '@core/ai/models/catalogue'
 import { RequestRecorder } from '@core/ai/recorder'
@@ -98,7 +98,7 @@ import { ClipboardHistory } from './clipboard-history'
 import { CommandLine, lastCliChat } from './cli-server'
 import { askToUnlock, askWhenChatsWontOpen, relaunch } from './unlock-window'
 import { ChatWindow } from './window'
-import { githubReleases, noUpdates } from './updates'
+import { clearInstalledUpdate, githubReleases, noUpdates } from './updates'
 import { devServerUrl } from './dev-server'
 
 /**
@@ -116,6 +116,10 @@ const PURGE_INTERVAL = 24 * 60 * 60 * 1000
 
 // For development: run against a separate data folder, e.g. a copy of your chats.
 if (process.env.POCKAGENT_DATA_DIR) app.setPath('userData', process.env.POCKAGENT_DATA_DIR)
+// `pnpm dev` loads the UI from Vite's server, and Chromium would keep each version of each module it
+// served in the data folder's Cache and Code Cache, which no release reads: 1.5 GB after a few weeks
+// (memory review). A release loads its page from the app, so it never fills them.
+if (devServerUrl()) app.commandLine.appendSwitch('disable-http-cache')
 
 // Crash reports (13.9): a crash leaves a minidump in the data folder's Crashpad/, and nothing is
 // uploaded. Started this early so a crash while starting up is caught too.
@@ -258,6 +262,8 @@ async function start(): Promise<void> {
   }
   // `pnpm dev` loads the UI from the dev server. Until you choose, it records requests and the installed app doesn't.
   const dev = !!devServerUrl()
+  // With the cache off (above), V8 still keeps compiled modules: let each `pnpm dev` start afresh.
+  if (dev) void session.defaultSession.clearCodeCaches({})
   const recordsRequests = (s: Settings): boolean => !!resolveSettings(s, dev).recordRequests
   // A streaming reply changes its request with every word, so the inspector hears at most four times a second.
   let requestsTimer: NodeJS.Timeout | null = null
@@ -632,6 +638,8 @@ async function start(): Promise<void> {
   // Auto-update (13.4): GitHub's releases, checked at launch and once a day, downloaded quietly,
   // and installed by Restart to update or by quitting. A development build never updates.
   const recordings = new Set<string>()
+  // Not a build tried on another data folder: the cache is the installed app's, which may be running.
+  if (app.isPackaged && !process.env.POCKAGENT_DATA_DIR) clearInstalledUpdate()
   const updates = new Updates({
     feed: app.isPackaged ? githubReleases(() => chatWindow.prepareToQuit()) : noUpdates,
     installed: app.isPackaged,

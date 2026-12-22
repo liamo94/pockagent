@@ -137,7 +137,8 @@ core/
                   and holds a window crash; report.ts makes Report a problem's GitHub link.
   updates/        Auto-update (13.4): Updates decides when to check, follows the download, and
                   holds Restart to update until no reply, task or recording is running. The
-                  feed it asks is main/updates.ts.
+                  feed it asks is main/updates.ts. installed-download.ts removes the copy of an
+                  update left in electron-updater's cache once it's installed.
   licences/       Other people's licences (13.5b): collect.ts finds the packages the build
                   bundled and the ones the app carries raw, reads their licences and notices,
                   and fails the build on one an MIT app can't carry. electron.vite.config.ts

@@ -235,7 +235,9 @@ actually comes out, stopping at 64 MB.
 
 Reading a big spreadsheet takes most of a second of solid work, so it happens in a worker thread
 (`core/ai/context/document-reader.ts`): in main, where the app's own work happens, it would hold up
-everything else meanwhile, a reply streaming in included.
+everything else meanwhile, a reply streaming in included. A worker thread is a second JavaScript
+engine with its own memory, about 30 MB doing nothing and more after a big file, so it stops after
+five minutes without a file to read and starts again for the next one.
 
 **Other documents** (8.11). OpenDocument files, from LibreOffice or a Google Docs download, are
 zipped XML too, and `odf.ts` reads them the same way. For the rest, pockagent borrows macOS's own

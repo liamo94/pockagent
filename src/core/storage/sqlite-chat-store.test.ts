@@ -1,11 +1,11 @@
 import Database from 'better-sqlite3-multiple-ciphers'
-import { mkdtempSync, readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { messageText, textParts } from '@shared/message-parts'
 import { KEEP_DELETED_FOR } from './chat-store'
-import { MIGRATIONS, SqliteChatStore, toFtsQuery } from './sqlite-chat-store'
+import { MIGRATIONS, SqliteChatStore, toFtsQuery, WAL_SIZE_LIMIT } from './sqlite-chat-store'
 import { promptFiles } from './prompt-files'
 
 const model = { providerId: 'anthropic', modelId: 'claude-test' } as const
@@ -888,6 +888,21 @@ describe('SqliteChatStore', () => {
     await store.purgeDeleted(30 * day)
     expect((await store.listChats()).map((c) => c.id)).toEqual([pinned.id])
     expect(rawDb(store).prepare('SELECT id FROM chats').all()).toEqual([{ id: pinned.id }])
+  })
+
+  it('shrinks the write-ahead log back after a big attachment', async () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'pockagent-db-')), 'chats.sqlite')
+    const onDisk = new SqliteChatStore(path)
+    const chat = await onDisk.createChat(model)
+    const data = new Uint8Array(3 * WAL_SIZE_LIMIT).fill(7)
+    const attachment = { kind: 'image' as const, name: 'big.png', mediaType: 'image/png', data }
+    await onDisk.addMessage({ chatId: chat.id, role: 'user', parts: textParts('a big one'), attachments: [attachment] })
+    expect(statSync(`${path}-wal`).size).toBeGreaterThan(data.byteLength)
+    rawDb(onDisk).pragma('wal_checkpoint(PASSIVE)')
+    // The next write starts the log again, cut back to the limit.
+    await onDisk.addMessage({ chatId: chat.id, role: 'user', parts: textParts('a small one') })
+    expect(statSync(`${path}-wal`).size).toBeLessThanOrEqual(WAL_SIZE_LIMIT)
+    onDisk.close()
   })
 
   it('leaves nothing of a purged chat in the file, search index included', async () => {

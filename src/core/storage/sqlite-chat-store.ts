@@ -63,6 +63,9 @@ import {
 } from './chat-store'
 import { applyKey, checkKey } from './encryption'
 
+/** The most the write-ahead log keeps on disk between writes, in bytes (`journal_size_limit`). */
+export const WAL_SIZE_LIMIT = 4 * 1024 * 1024
+
 /** Each entry runs once, in order; `PRAGMA user_version` records how many have run. */
 export const MIGRATIONS = [
   `
@@ -825,6 +828,9 @@ export class SqliteChatStore implements ChatStore {
   private setUp(key: string | undefined): void {
     if (key) applyKey(this.db, key)
     this.db.pragma('journal_mode = WAL')
+    // The log keeps the size of the biggest write it ever held (a 25 MB recording, say) until
+    // quitting truncates it; this shrinks it back after each checkpoint instead (memory review).
+    this.db.pragma(`journal_size_limit = ${WAL_SIZE_LIMIT}`)
     this.db.pragma('foreign_keys = ON')
     // Erasing a chat (Keep chats, the purge) overwrites its text with zeros, rather than leaving it
     // in free pages for anyone reading the file.
