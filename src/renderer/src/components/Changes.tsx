@@ -523,18 +523,21 @@ export function Diff({ text }: { text: string }) {
     .filter((line) => !/^(diff --git|index |--- |\+\+\+ |new file mode|deleted file mode)/.test(line))
   return (
     <pre className="selectable max-h-80 overflow-auto px-3 py-1.5 font-mono text-2xs leading-snug">
-      {lines.map((line, i) => (
-        <div
-          key={i}
-          className={cn(
-            line.startsWith('+') && 'bg-success/10 text-success',
-            line.startsWith('-') && 'bg-destructive/10 text-destructive',
-            line.startsWith('@@') && 'text-muted-foreground',
-          )}
-        >
-          {line || ' '}
-        </div>
-      ))}
+      {/* As wide as the longest line, so each row's colour runs its full length when scrolled sideways. */}
+      <div className="w-max min-w-full">
+        {lines.map((line, i) => (
+          <div
+            key={i}
+            className={cn(
+              line.startsWith('+') && 'bg-success/10 text-success',
+              line.startsWith('-') && 'bg-destructive/10 text-destructive',
+              line.startsWith('@@') && 'text-muted-foreground',
+            )}
+          >
+            {line || ' '}
+          </div>
+        ))}
+      </div>
     </pre>
   )
 }
