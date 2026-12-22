@@ -18,6 +18,7 @@ export const ALLOWED_BY: Record<AllowedBy, string> = {
   provider: 'Ran at the provider',
   edits: 'Edits allowed',
   full: 'Full access',
+  reads: 'Only reads',
 }
 
 /**
@@ -38,6 +39,7 @@ const ALLOWED_HINTS: Record<AllowedBy, string> = {
   provider: 'The provider ran it on its side, as part of the reply',
   edits: 'An edit in the chat’s folder, which Edits in Settings → Tools lets go without asking',
   full: 'The chat’s mode is Full access, so nothing asks',
+  reads: 'A command that only reads files in the chat’s folder, so it doesn’t ask',
 }
 
 /**

@@ -100,7 +100,8 @@ export function AddLoginForm({ provider, onDone }: { provider: CliProviderInfo; 
       <p className="text-2xs text-muted-foreground">
         Signs in to another Claude account, kept in ~/.claude-{keySlug(name || 'Work')}, so{' '}
         <code>CLAUDE_CONFIG_DIR=~/.claude-{keySlug(name || 'Work')} claude</code> uses it in Terminal too. It shows as “
-        {provider.kindName} · {name.trim() || 'Work'}”.
+        {provider.kindName} · {name.trim() || 'Work'}”. Its instructions are its own: for those in ~/.claude too, put{' '}
+        <code>@~/.claude/CLAUDE.md</code> in its CLAUDE.md.
       </p>
       {error && <FieldError>{error}</FieldError>}
       <button

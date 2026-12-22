@@ -19,6 +19,11 @@ What's new in each version of pockagent, newest first.
   pairs with it, so a script is shown, never run. Documents still open in their own app.
 - A new chat no longer says "New chat" in the title bar. In a small window with the Folder
   and Temporary buttons and another chat running, it was cut down to its first letter.
+- Working in a folder with Claude Code asks less: a command that only reads files in the folder,
+  like `for f in *.ts; do wc -l "$f"; done`, runs without its card, and shows "Only reads" in
+  the tool log. Reading outside the folder, and anything that changes a file, still asks.
+- A Claude Code older than 16 November can't take your MCP servers now, which keeps their keys
+  off its command line; a chat says to update it.
 - pockagent no longer keeps a second copy of an update once it's installed, about 120 MB in
   your Caches folder, and gives back the memory it used reading an Office file after a few
   minutes.

@@ -1535,3 +1535,13 @@ Planned with Liam on 22 December 2026 (ROADMAP.md until the phase ends): A, a so
   paid call each to Opus 5.6, Sonnet 5.6, GPT-6.3 Astra, Gemini 4 Neon and Helium and Grok 4.7,
   at Thinking Off and Max, all answered: Off went as each model's lowest level (`low`, `minimal`
   for Helium), Max as `max` for Anthropic and OpenAI and `xhigh` for Gemini and Grok.
+- **14.3 The Agent SDK raised, and commands that only read go without a card** (#268, #406).
+  Liam picked "a wider list of read-only commands", then asked whether it was right ("I want as
+  little friction for user"): the harness check showed it would change nothing, since Claude Code
+  2.1.352 and 2.1.356 already run plain reads, `git status` included, and only ask about shell
+  syntax and reads outside the folder. So pockagent reads those commands through instead
+  (`harness/reads-only.ts`): every part a known reader, nothing written, every file inside. Agent
+  SDK 0.3.317 to 0.3.354: MCP servers now go on Claude Code's input, which one before 2.1.326
+  can't read (tried with 2.1.319), so a chat says to update it. Add login says a second login's
+  instructions are its own (2.1.347). `HARNESS_CLAUDE` points the check at a Claude Code before
+  you install it.
