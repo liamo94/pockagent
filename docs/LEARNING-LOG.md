@@ -20,8 +20,9 @@ and where to read more. Leave it out when a task only taught us about our own co
   person, trust a list, or read what's about to run.
 - **And the proof is hard.** A review found ten ways past the first version: `sort -o$HOME/.zshrc`,
   `--outp` for `--output`, `for PATH in .`, a link the repository holds, a shell that remembers the
-  last `cd`. A shell is a language, and every flag of every program is part of it, which is why
-  harnesses keep their lists short and ask about the rest.
+  last `cd`. A second review found nine more. A shell is a language, and every flag of every
+  program is part of it, so a list of what's dangerous is never finished; a list of what's
+  allowed is. That's why harnesses keep their lists short and ask about the rest.
 
 See [harnesses](concepts/harnesses.md) and [the agent loop](concepts/agent-loop.md).
 

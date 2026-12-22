@@ -2641,29 +2641,36 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     2.1.347 it asks about one with shell syntax in it (`$`, a loop, a comment, `[ … ]`), since
     `$(…)` can hide a command that does something. pockagent reads such a command through
     (`harness/reads-only.ts`), what's inside `$(…)`, backquotes, loops and `if`s included, and lets
-    it go, in every mode, when each part is a program on its list (`cat`, `grep`, `find`, `wc`,
-    `git log` and the like, `git branch` only to list), with no flag that writes or runs something
-    (`sort -o`, `find -exec`, `rg --pre`) or follows links (`grep -R`, `find -L`), nothing
-    written but to `/dev/null`, and every file inside the folder once links are followed a step
-    at a time, as the Mac does (a repository can hold a link to `~/.ssh`, and `link/../x` is beside
-    where it goes). A glob is expanded and every match checked; `{a,b}`, `.*` and zsh's `=ls` ask.
-    Variables: a loop's, if every match of what it goes through is inside; `$HOME` and `$PWD` as
-    the paths they are; `$USER`, `$SHELL` and a few more only shown; any other could hold a key, so
-    it asks. A file named by another command's output (`$(git ls-files)`, `| xargs`) asks: it
-    could be a link. After a code review of it (ten ways through, all fixed): a short flag is
-    risky anywhere in its cluster, value attached or not (`-o$HOME/.zshrc`, `-1R`), a long one
-    however far it's shortened (`--outp`), and reading a list of files from somewhere
-    (`--files0-from`, `shasum -c`, `grep -f`) asks; a loop can't set a variable the shell reads
-    (`for PATH in .`), nor `printf -v`; an unquoted variable is only known with no space or glob
-    in it, since bash splits it; `diff` of folders asks, as it reads through their links. Claude
-    Code's shell keeps the last `cd` between commands, so pockagent sets
-    `CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR` and each command starts in the chat's folder, where
-    the check reads it from. It shows "Only reads" in the tool log (`allowedBy: 'reads'`), and goes
-    even after a page, as Claude Code's own Read does. A read outside the folder (`cat /etc/hosts`,
-    `ls ~/Desktop`), an ask rule of yours or one of its safety checks, a command in the
-    background, and anything it can't follow (`while`, `case`, a here-document) ask as before. The
-    first idea, letting through the plain reads in that list, turned out to change nothing: the
-    harness check showed Claude Code already runs them, `git status` included.
+    it go, in every mode, when:
+    - **Each program is on its list, with only the flags listed for it.** `cat`, `head`, `tail`,
+      `wc`, `grep`, `rg`, `ls`, `find` (looking tests only), `sort`, `uniq`, `cut`, `diff` (files,
+      not folders), `du`, and git's reading commands (`branch` and `tag` only to list), plus
+      `echo`, `printf`, `test`, `pwd`, `date` and the like, which read no files. A flag not listed
+      asks: the first version listed risky flags instead, and two code reviews found nineteen ways
+      past it (`sort -o$HOME/.zshrc`, `--outp` for `--output`, `--files0-from`, `tree -R`…). Git has
+      too many flags to list, so it asks on the ones that write, run something or read outside
+      (`--output`, `--ext-diff`, `-O`, `--no-index`, `-f`), however shortened.
+    - **Every file is inside the folder once links are followed**, a step at a time as the Mac
+      does: a repository can hold a link to `~/.ssh`, and `link/../x` is beside where it goes. A
+      glob is expanded and every match checked; one it can't check asks (`{a,b}`, `.*`,
+      `[[:alpha:]]`, zsh's `=ls`, `***` and extendedglob's `^x`). So does every file named by
+      another command's output (`$(git ls-files)`, `| xargs`), which could be a link, and every
+      flag value given with `=` to git or a reader.
+    - **Nothing is written but to `/dev/null`,** and no variable the shell reads is set (`for PATH
+      in .`, `printf -v`). Variables: a loop's, in quotes, if every match of what it goes through is
+      inside; `$HOME` and `$PWD` as the paths they are; `$USER`, `$SHELL` and a few more only
+      shown; any other could hold a key, so it asks.
+    - **A `cd` only first,** to a folder inside written as it is, without `..` (`cd src && …`).
+      Claude Code's shell keeps the last `cd` between commands, so pockagent sets
+      `CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR` and each command starts in the chat's folder,
+      where the check reads its paths from (the harness check proves it).
+
+    It shows "Only reads" in the tool log (`allowedBy: 'reads'`), and goes even after a page, as
+    Claude Code's own Read does. A read outside the folder (`cat /etc/hosts`, `ls ~/Desktop`), an
+    ask rule of yours or one of its safety checks, a command in the background, and anything it
+    can't follow (`while`, `case`, a here-document) ask as before. The first idea, letting through
+    the plain reads in that list, turned out to change nothing: the harness check showed Claude
+    Code already runs them, `git status` included.
   - **Edits, as Settings → Tools says** (Liam's list, 17 December 2026, Liam's choice: "lets do 1,
     fall back to 2", a setting of pockagent's that falls back to Claude Code's own). "Edits in a
     chat's folder" is As in Claude Code (the default), Ask first, or Allow. As in Claude Code goes

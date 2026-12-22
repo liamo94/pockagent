@@ -45,6 +45,13 @@ interface Word {
   glob: boolean
   /** An unquoted `{a,b}` or `{1..3}`, which the shell makes into several words. */
   braces?: boolean
+  /**
+   * A glob it can't check: one mixed with quotes or `\` (`\[` is no class), `[[:alpha:]]`, zsh's
+   * `***` (which follows links), or with extendedglob on, `^x` and `x#`.
+   */
+  odd?: boolean
+  /** Where an unquoted `~` comes after the start: with extendedglob, `a~b` is `a` but not `b`. */
+  but?: number
 }
 
 /** What a command prints, for `$(…)`: where it is (`pwd`), or anything. */
@@ -58,123 +65,188 @@ const text = (word: Word): string | undefined =>
 /** Programs whose arguments are never files: whatever they're given, they read nothing. */
 const SAYS = new Set(['echo', 'printf', 'true', 'false', 'test', '[', 'basename', 'dirname', 'sleep', 'seq', 'tr'])
 
-/** Programs that read the files they're given, and write nothing (but the flags in `WRITES`). */
-const READS = new Set([
-  'cat',
-  'head',
-  'tail',
-  'wc',
-  'nl',
-  'file',
-  'stat',
-  'du',
-  'cut',
-  'cmp',
-  'comm',
-  'diff',
-  'od',
-  'hexdump',
-  'strings',
-  'md5',
-  'md5sum',
-  'shasum',
-  'sha1sum',
-  'sha256sum',
-  'cksum',
-  'column',
-  'paste',
-  'fold',
-  'rev',
-  'expand',
-  'unexpand',
-  'ls',
-  'tree',
-  'sort',
-  'uniq',
-  'grep',
-  'egrep',
-  'fgrep',
-  'rg',
-  'find',
-  'realpath',
-  'readlink',
-])
-
 /**
- * Flags that make a reader write, run something, follow links out of the folder, or read a list
- * of files from somewhere (`--files0-from`, `shasum -c`): short ones anywhere in a cluster, with
- * a value after them or not (`-rno`, `-oout.txt`, `-1R`); long ones however far they're shortened
- * (`--outp` is `--output`); find's by name.
+ * Programs that read the files they're given and write nothing, each with the flags it may have.
+ * A flag not listed asks: listing what's allowed, rather than what isn't, is what makes this hold
+ * (two reviews found flags missing from a list of risky ones each time).
  */
-type Risky = { short?: string; long?: string[]; exact?: string[] }
-const RISKY: Record<string, Risky> = {
-  sort: { short: 'o', long: ['--output', '--compress-program', '--files0-from'] },
-  tree: { short: 'ol', long: ['--fromfile'] },
-  rg: { short: 'Lf', long: ['--pre', '--hostname-bin', '--follow', '--file'] },
-  grep: { short: 'RSOf', long: ['--dereference-recursive', '--file'] },
-  du: { short: 'L', long: ['--files0-from', '--dereference'] },
-  wc: { long: ['--files0-from'] },
-  ls: { short: 'L', long: ['--dereference'] },
-  file: { short: 'Cf', long: ['--files-from'] },
-  md5sum: { short: 'c', long: ['--check'] },
-  find: {
-    exact: [
-      '-files0-from',
-      '-exec',
-      '-execdir',
-      '-ok',
-      '-okdir',
-      '-delete',
-      '-fprint',
-      '-fprint0',
-      '-fprintf',
-      '-fls',
-      '-L',
-      '-follow',
+interface Spec {
+  /** Short flags that take nothing: any cluster of them goes. */
+  flags?: string
+  /** Short flags that take a value: the rest of the cluster, or the next word. */
+  values?: string
+  /** Long flags. One ending in `=` takes a value, after `=` or as the next word. */
+  long?: string[]
+  /** `-5` for `-n 5`. */
+  count?: true
+}
+
+const GREP: Spec = {
+  flags: 'rinlLcvwxohHEFsqIa',
+  values: 'eABCmdD',
+  long: [
+    '--include=',
+    '--exclude=',
+    '--exclude-dir=',
+    '--color',
+    '--color=',
+    '--colour',
+    '--colour=',
+    '--line-number',
+    '--ignore-case',
+    '--recursive',
+    '--files-with-matches',
+    '--files-without-match',
+    '--count',
+    '--invert-match',
+    '--word-regexp',
+    '--line-regexp',
+    '--only-matching',
+    '--no-filename',
+    '--with-filename',
+    '--extended-regexp',
+    '--fixed-strings',
+    '--quiet',
+    '--silent',
+    '--no-messages',
+    '--text',
+    '--max-count=',
+    '--context=',
+    '--after-context=',
+    '--before-context=',
+    '--regexp=',
+    '--binary-files=',
+  ],
+}
+
+const SPECS: Record<string, Spec> = {
+  cat: { flags: 'benstuvAET' },
+  head: { flags: 'qv', values: 'nc', long: ['--lines=', '--bytes='], count: true },
+  tail: { flags: 'qvrfF', values: 'nc', long: ['--lines=', '--bytes='], count: true },
+  wc: { flags: 'lwcmL', long: ['--lines', '--words', '--bytes', '--chars'] },
+  grep: GREP,
+  egrep: GREP,
+  fgrep: GREP,
+  rg: {
+    flags: 'inlcvwoHNSuUFxaqp.',
+    values: 'eABCmgtTMjEr',
+    long: [
+      '--glob=',
+      '--iglob=',
+      '--type=',
+      '--type-not=',
+      '--hidden',
+      '--no-ignore',
+      '--no-ignore-vcs',
+      '--files',
+      '--files-with-matches',
+      '--files-without-match',
+      '--count',
+      '--count-matches',
+      '--line-number',
+      '--no-line-number',
+      '--heading',
+      '--no-heading',
+      '--color=',
+      '--smart-case',
+      '--ignore-case',
+      '--case-sensitive',
+      '--fixed-strings',
+      '--word-regexp',
+      '--line-regexp',
+      '--invert-match',
+      '--only-matching',
+      '--multiline',
+      '--multiline-dotall',
+      '--column',
+      '--json',
+      '--vimgrep',
+      '--trim',
+      '--stats',
+      '--passthru',
+      '--with-filename',
+      '--no-filename',
+      '--no-messages',
+      '--type-list',
+      '--max-count=',
+      '--context=',
+      '--after-context=',
+      '--before-context=',
+      '--max-depth=',
+      '--max-filesize=',
+      '--sort=',
+      '--sortr=',
+      '--regexp=',
+      '--replace=',
     ],
   },
+  ls: {
+    flags: 'aAlhRrtS1dFGpcuUiknmsx@eOTw',
+    long: ['--color', '--color=', '--all', '--almost-all', '--human-readable', '--group-directories-first'],
+  },
+  sort: {
+    flags: 'nrufbdhgiMVsc',
+    values: 'ktS',
+    long: [
+      '--numeric-sort',
+      '--reverse',
+      '--unique',
+      '--human-numeric-sort',
+      '--version-sort',
+      '--ignore-case',
+      '--key=',
+      '--field-separator=',
+    ],
+  },
+  uniq: { flags: 'cdiuD', values: 'fs', long: ['--count', '--repeated', '--unique', '--ignore-case'] },
+  cut: { flags: 'sn', values: 'dfcb', long: ['--delimiter=', '--fields=', '--characters=', '--bytes='] },
+  diff: {
+    flags: 'uqbBiwyatN',
+    values: 'UC',
+    long: [
+      '--color',
+      '--color=',
+      '--brief',
+      '--unified',
+      '--unified=',
+      '--text',
+      '--ignore-all-space',
+      '--ignore-space-change',
+      '--side-by-side',
+      '--suppress-common-lines',
+    ],
+  },
+  du: { flags: 'shackm', values: 'd', long: ['--max-depth=', '--summarize', '--human-readable'] },
 }
-RISKY.egrep = RISKY.fgrep = RISKY.grep!
-RISKY.sha1sum = RISKY.sha256sum = RISKY.shasum = RISKY.cksum = RISKY.md5sum!
 
-/** Whether a flag is one of `risky`'s. */
-function isRisky(flag: string, risky: Risky): boolean {
-  if (risky.exact?.includes(flag)) return true
-  if (flag.startsWith('--')) {
-    const name = flag.split('=')[0]!
-    return !!risky.long?.some((long) => name.startsWith(long) || (name.length > 2 && long.startsWith(name)))
-  }
-  const letters = /^-([A-Za-z0-9]*)/.exec(flag)?.[1] ?? ''
-  return [...(risky.short ?? '')].some((c) => letters.includes(c))
-}
-
-/** grep's and rg's short flags that take a value: the rest of the cluster, or the next word. */
-const SEARCH_VALUES: Record<string, string> = { grep: 'eABCmdD', rg: 'eABCmgtTMjE' }
-
-/** grep's and rg's long flag whose next word is the pattern. */
-const PATTERN_FLAGS = new Set(['--regexp'])
-
-/** Flags whose next word is a value, not a file: `head -n 5`, `cut -d / -f 2`. */
-const VALUES: Record<string, string[]> = {
-  grep: ['-A', '-B', '-C', '-m', '-d', '-D'],
-  rg: ['-A', '-B', '-C', '-m', '-g', '-t', '-T', '-M', '-j', '-E', '--glob', '--iglob', '--type', '--type-not'],
-  head: ['-n', '-c'],
-  tail: ['-n', '-c'],
-  cut: ['-d', '-f', '-c', '-b'],
-  sort: ['-t', '-k', '-S'],
-  du: ['-d'],
-  tree: ['-L', '-I', '-P'],
-  uniq: ['-f', '-s'],
-  paste: ['-d'],
-  fold: ['-w'],
-  nl: ['-s', '-w', '-b', '-v', '-i'],
-  od: ['-t', '-N', '-j', '-A'],
-  hexdump: ['-n', '-s', '-e'],
-  strings: ['-n'],
-  column: ['-s', '-c'],
-  diff: ['-U', '-C', '--label'],
-}
-VALUES.egrep = VALUES.fgrep = VALUES.grep!
+/** find's tests and actions that only look, those that take a value, and its operators. */
+const FIND_TESTS = new Set(['-print', '-print0', '-prune', '-empty', '-true', '-false', '-xdev', '-mount', '-readable'])
+const FIND_TAKES = new Set([
+  '-name',
+  '-iname',
+  '-path',
+  '-ipath',
+  '-wholename',
+  '-iwholename',
+  '-regex',
+  '-iregex',
+  '-type',
+  '-maxdepth',
+  '-mindepth',
+  '-size',
+  '-mtime',
+  '-mmin',
+  '-atime',
+  '-amin',
+  '-ctime',
+  '-cmin',
+  '-newer',
+  '-perm',
+  '-user',
+  '-group',
+  '-links',
+])
+const FIND_OPS = new Set(['(', ')', '!', ',', '-not', '-and', '-or', '-a', '-o'])
 
 /** Git commands that only read. */
 const GIT_READS = new Set([
@@ -208,8 +280,24 @@ const GIT_READS = new Set([
 const GIT_LISTS = new Set(['-a', '--all', '-r', '--remotes', '-v', '-vv', '--verbose', '--show-current', '--no-color'])
 const GIT_LIST_BY = new Set(['-l', '--list', '--contains', '--no-contains', '--merged', '--no-merged', '--points-at'])
 
-/** Git flags that write a file, run a program, or read patterns from a file anywhere. */
-const GIT_RISKY: Risky = { short: 'Of', long: ['--output', '--ext-diff', '--open-files-in-pager', '--exec', '--file'] }
+/**
+ * Git flags that write a file, run a program, read patterns from a file, or read outside the
+ * repository: short ones anywhere in a cluster, long ones however far they're shortened.
+ */
+const GIT_RISKY = {
+  short: 'Of',
+  long: ['--output', '--ext-diff', '--open-files-in-pager', '--exec', '--file', '--no-index'],
+}
+
+/** Whether a git flag is one of `GIT_RISKY`'s. */
+function gitRisky(flag: string): boolean {
+  if (flag.startsWith('--')) {
+    const name = flag.split('=')[0]!
+    return GIT_RISKY.long.some((long) => name.startsWith(long) || (name.length > 2 && long.startsWith(name)))
+  }
+  const letters = /^-([A-Za-z0-9]*)/.exec(flag)?.[1] ?? ''
+  return [...GIT_RISKY.short].some((c) => letters.includes(c))
+}
 
 /** Variables that may be shown but not read from: they could be anywhere. Others could hold a key. */
 const SHOWN = new Set(['USER', 'LOGNAME', 'SHELL', 'PATH', 'LANG', 'TERM', 'TMPDIR', 'OLDPWD', '?'])
@@ -219,9 +307,6 @@ const SHELL_READS = new Set(['path', 'cdpath', 'fpath', 'manpath', 'module_path'
 
 const RESERVED = new Set(['then', 'do', 'done', 'fi', 'elif', 'else', 'esac', 'in', '}', '{', 'case', 'while'])
 const RESERVED_TOO = new Set(['until', 'select', 'function', 'time', 'coproc', '[[', ']]'])
-
-/** A flag's value that could be a file outside: `/…`, `~…` or with `..` in it. */
-const LOOKS_LIKE_PATH = /^[/~]|(^|\/)\.\.(\/|$)/
 
 /** A flag's value as a word, `~` and all. */
 const pathWord = (value: string): Word => ({
@@ -242,6 +327,8 @@ class Reader {
   private readonly cwds: Set<string>
   /** Loop variables, as inside the folder or not known. */
   private readonly vars = new Map<string, 'inside' | 'unknown'>()
+  /** Whether anything has run yet: a `cd` only goes first (`cd src && …`). */
+  private started = false
 
   constructor(
     private readonly s: string,
@@ -300,6 +387,7 @@ class Reader {
     this.blank()
     if (this.s[this.i] === '(') {
       this.i++
+      this.started = true
       const { output } = this.list([], ')')
       this.i++
       this.redirects()
@@ -315,6 +403,7 @@ class Reader {
   /** `for f in …; do …; done`: `$f` is inside the folder if everything it goes through is. */
   private loop(): Output {
     this.i += 3
+    this.started = true
     this.blank()
     const name = /^[A-Za-z_]\w*/.exec(this.s.slice(this.i))?.[0] ?? ask()
     // Not one the shell reads, like PATH (zsh's `path`): `for PATH in .` would run the folder's `ls`.
@@ -344,6 +433,7 @@ class Reader {
   /** `if …; then …; elif …; else …; fi`. */
   private branch(): Output {
     this.i += 2
+    this.started = true
     for (;;) {
       if (this.list(['then']).stop !== 'then') ask()
       this.i += 4
@@ -390,30 +480,25 @@ class Reader {
     const args = words.slice(1)
     // `printf -v PATH .` sets a variable the shell reads.
     if (name === 'printf' && args[0] && (text(args[0]) ?? '-').startsWith('-')) ask()
-    if (SAYS.has(name)) return 'other'
-    // Where it is, which is inside.
-    if (name === 'pwd') return 'here'
-    if (name === 'date') {
-      if (!args.every((a) => /^(\+|-u$|-R$|-I)/.test(text(a) ?? ''))) ask()
-      return 'other'
+    if (SAYS.has(name) || name === 'pwd' || name === 'date') {
+      if (name === 'date' && !args.every((a) => /^(\+|-u$|-R$|-I)/.test(text(a) ?? ''))) ask()
+      this.started = true
+      // Where it is, which is inside.
+      return name === 'pwd' ? 'here' : 'other'
     }
     if (name === 'cd') return this.cd(args)
+    this.started = true
     if (name === 'git') return this.git(args)
-    if (!READS.has(name)) return ask()
-    this.reads(name, args)
+    if (name === 'find') return this.find(args)
+    const spec = SPECS[name]
+    if (!spec) return ask()
+    this.reads(name, spec, args)
     return 'other'
   }
 
-  /** A reader's words: no risky flag, and every file inside the folder. */
-  private reads(name: string, args: Word[]): void {
-    const writes = RISKY[name]
-    let ended = false
-    for (const arg of args) {
-      const flag = !ended && text(arg)?.startsWith('-') && text(arg) !== '-' ? text(arg)! : undefined
-      if (flag === '--') ended = true
-      if (flag && writes && isRisky(flag, writes)) ask()
-    }
-    const files = this.positionals(name, args)
+  /** A reader's words: only flags it may have, and every file inside the folder. */
+  private reads(name: string, spec: Spec, args: Word[]): void {
+    const files = this.files(name, spec, args)
     // `uniq in out` writes out.
     if (name === 'uniq' && files.length > 1) ask()
     for (const arg of files) if (!this.inside(arg)) ask()
@@ -429,68 +514,79 @@ class Reader {
   }
 
   /**
-   * The words that are files: not flags, not grep's pattern or a flag's value, not find's tests.
-   * `--x=value` checks the value, which may be a file.
+   * The words that are files, once its flags are read by `spec` (one it doesn't list asks). For
+   * grep and rg, the first is the pattern, unless `-e`, `--regexp` or `--files` gave it, wherever
+   * that comes: they read flags after the pattern too.
    */
-  private positionals(name: string, args: Word[]): Word[] {
+  private files(name: string, spec: Spec, args: Word[]): Word[] {
     const files: Word[] = []
-    const searches = name === 'grep' || name === 'egrep' || name === 'fgrep' || name === 'rg'
-    let pattern = searches
+    let pattern = name === 'grep' || name === 'egrep' || name === 'fgrep' || name === 'rg'
     let ended = false
     for (let k = 0; k < args.length; k++) {
       const arg = args[k]!
       const flag = text(arg)
-      if (!ended && flag === '--') {
+      if (ended || flag === undefined || !flag.startsWith('-') || flag === '-') {
+        files.push(arg)
+        continue
+      }
+      if (flag === '--') {
         ended = true
         continue
       }
-      if (!ended && flag?.startsWith('-') && flag !== '-') {
-        // find's options before its folders (`find -L src`), then its tests, which aren't files.
-        if (name === 'find') {
-          if (!files.length && /^-[HPEXdsx]$/.test(flag)) continue
-          break
-        }
+      if (flag.startsWith('--')) {
         const eq = flag.indexOf('=')
-        if (flag.startsWith('--') && eq > 0) {
-          const value = flag.slice(eq + 1)
-          if (LOOKS_LIKE_PATH.test(value)) files.push(pathWord(value))
-          if (PATTERN_FLAGS.has(flag.slice(0, eq))) pattern = false
+        const long = eq < 0 ? flag : flag.slice(0, eq)
+        if (eq < 0 && spec.long?.includes(long)) {
+          if (long === '--files' || long === '--type-list') pattern = false
           continue
         }
-        if (searches && !flag.startsWith('--')) {
-          // A cluster like `-ie.` or `-A3`: a flag that takes a value takes the rest of it, or
-          // the next word. `-e` gives the pattern, so the first word left is a file.
-          const takes = SEARCH_VALUES[name === 'rg' ? 'rg' : 'grep']!
-          const letters = flag.slice(1)
-          const at = [...letters].findIndex((c) => takes.includes(c))
-          if (at >= 0) {
-            if (letters[at] === 'e') pattern = false
-            if (at === letters.length - 1) k++
-          }
-        } else if (searches && PATTERN_FLAGS.has(flag)) {
-          pattern = false
-          k++
-        } else if (VALUES[name]?.includes(flag)) k++
+        if (!spec.long?.includes(`${long}=`)) return ask()
+        if (long === '--regexp') pattern = false
+        if (eq < 0) k++
         continue
       }
-      if (name === 'find' && flag && /^[(!]/.test(flag)) break
-      if (pattern) {
-        pattern = false
-        continue
+      if (spec.count && /^-\d+$/.test(flag)) continue
+      const letters = flag.slice(1)
+      for (let c = 0; c < letters.length; c++) {
+        const letter = letters[c]!
+        if (spec.flags?.includes(letter)) continue
+        if (!spec.values?.includes(letter)) return ask()
+        if (letter === 'e') pattern = false
+        if (c === letters.length - 1) k++
+        break
       }
-      files.push(arg)
     }
-    return files
+    return pattern ? files.slice(1) : files
   }
 
-  /** `cd` somewhere inside the folder; after it, a path must be inside from there too. */
+  /** find: its folders inside, then only tests that look, and no option before them (`-L`). */
+  private find(args: Word[]): Output {
+    let k = 0
+    for (; k < args.length; k++) {
+      const word = text(args[k]!)
+      if (word !== undefined && /^[-(!)]/.test(word)) break
+      if (!this.inside(args[k]!)) ask()
+    }
+    for (; k < args.length; k++) {
+      const word = text(args[k]!)
+      if (word === undefined) return ask()
+      if (FIND_OPS.has(word) || FIND_TESTS.has(word)) continue
+      if (!FIND_TAKES.has(word) || ++k >= args.length) return ask()
+    }
+    return 'other'
+  }
+
+  /**
+   * `cd` first, to a folder inside written as it is (`cd src && …`): after it, a path must be inside
+   * from there and from the folder, in case it failed. Not after anything else has run, nor with
+   * `..` in it, where the shell's `cd` goes back along the link and the Mac doesn't.
+   */
   private cd(args: Word[]): Output {
-    const where = args.filter((a) => !/^-[LP]$/.test(text(a) ?? ''))
-    const to = where.length === 1 ? text(where[0]!) : undefined
-    if (to === undefined || to === '-' || where[0]!.glob || !this.inside(where[0]!)) return ask()
-    for (const cwd of [...this.cwds]) this.cwds.add(walk(cwd, to))
-    // Each `cd` could be from each place before it: past a few, it asks rather than walk them all.
-    if (this.cwds.size > MOST_PLACES) ask()
+    const to = args.length === 1 ? text(args[0]!) : undefined
+    if (this.started || to === undefined || args[0]!.glob || args[0]!.braces) return ask()
+    if (to.startsWith('-') || /(^|\/)\.\.(\/|$)/.test(to) || !this.inside(args[0]!)) return ask()
+    this.started = true
+    this.cwds.add(walk(this.folder, to))
     return 'other'
   }
 
@@ -502,13 +598,12 @@ class Reader {
     const sub = words[k]
     const rest = words.slice(k + 1)
     if (!sub) ask()
-    if (rest.some((w) => w?.startsWith('-') && isRisky(w, GIT_RISKY))) ask()
-    // Its files, and a flag's value that reads like a path (`--contents=/etc/hosts`).
+    if (rest.some((w) => w?.startsWith('-') && gitRisky(w))) ask()
+    // Its files, and every flag's value as one (`--contents=link` could go outside).
     const files = args.slice(k + 1).flatMap((arg): Word[] => {
       const word = text(arg)
       if (!word?.startsWith('-')) return [arg]
-      const value = word.includes('=') ? word.slice(word.indexOf('=') + 1) : ''
-      return LOOKS_LIKE_PATH.test(value) ? [pathWord(value)] : []
+      return word.includes('=') ? [pathWord(word.slice(word.indexOf('=') + 1))] : []
     })
     const listsOnly = (): boolean => {
       const by = rest.some((w) => w !== undefined && GIT_LIST_BY.has(w.split('=')[0]!))
@@ -540,7 +635,12 @@ class Reader {
    * followed. A glob, every file it matches. `/dev/null` is.
    */
   private inside(word: Word): boolean {
-    if (word.braces || word.pieces.includes('unknown')) return false
+    if (word.braces || word.odd || word.pieces.includes('unknown')) return false
+    // `a~b` with extendedglob is what `a` matches.
+    if (word.but !== undefined && text(word) !== undefined) {
+      const before = { pieces: [{ text: text(word)!.slice(0, word.but) }], glob: true }
+      if (!this.inside(before)) return false
+    }
     // A path we know is inside, as it is: `$f/x` could be through a link.
     if (word.pieces.includes('inside')) return word.pieces.length === 1
     const path = text(word)!
@@ -617,11 +717,15 @@ class Reader {
     if (this.s.startsWith('<(', this.i) || this.s.startsWith('>(', this.i)) {
       if (this.s[this.i] === '>') ask()
       this.i += 2
+      this.started = true
       this.list([], ')')
       this.i++
       add('/dev/fd/63')
     }
     let braces = false
+    let odd = false
+    let but: number | undefined
+    const length = (): number => pieces.reduce((n, p) => n + (typeof p === 'object' ? p.text.length : 1), 0)
     for (;;) {
       const c = this.s[this.i]
       if (c === undefined || ENDS.test(c)) break
@@ -642,6 +746,8 @@ class Reader {
       } else {
         if (c === '*' || c === '?' || c === '[') glob = true
         if (c === '{' && /^[^}\s]*(,|\.\.)/.test(this.s.slice(this.i))) braces = true
+        if (c === '#' || (c === '^' && /(^|\/)$/.test(this.s.slice(start, this.i - 1)))) odd = true
+        if (c === '~') but ??= length()
         add(c)
       }
     }
@@ -654,7 +760,9 @@ class Reader {
     }
     // Something else that ends a word, like a non-breaking space.
     if (this.i === start) ask()
-    return { pieces, glob, ...(braces && { braces }) }
+    const raw = this.s.slice(start, this.i)
+    if (glob && (/['"\\]/.test(raw) || raw.includes('[[:') || raw.includes('***'))) odd = true
+    return { pieces, glob, ...(braces && { braces }), ...(odd && { odd }), ...(but !== undefined && { but }) }
   }
 
   private quoted(pieces: Piece[], add: (t: string) => void): void {
@@ -662,7 +770,9 @@ class Reader {
       const c = this.s[this.i++]
       if (c === undefined) ask()
       if (c === '"') return
-      if (c === '\\' && /[$`"\\\n]/.test(this.s[this.i] ?? '')) add(this.s[this.i++]!)
+      // A `\` before a new line takes both out, in quotes too.
+      if (c === '\\' && this.s[this.i] === '\n') this.i++
+      else if (c === '\\' && /[$`"\\]/.test(this.s[this.i] ?? '')) add(this.s[this.i++]!)
       else if (c === '$') this.dollar(pieces, add, true)
       else if (c === '`') pieces.push(this.backquoted(true))
       else add(c!)
@@ -678,6 +788,7 @@ class Reader {
     if (rest.startsWith('((')) ask()
     if (rest.startsWith('(')) {
       this.i++
+      this.started = true
       const { output } = this.list([], ')')
       this.i++
       pieces.push(output === 'here' ? this.here(quoted) : 'unknown')
@@ -685,7 +796,8 @@ class Reader {
     }
     const m = /^(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*)|(\?))/.exec(rest)
     if (!m) {
-      if (rest === '' || /^[\s"]/.test(rest)) return add('$')
+      // A `$` on its own; unquoted, `$"…"` is bash's translated text, which it reads differently.
+      if (rest === '' || /^\s/.test(rest) || (quoted && rest.startsWith('"'))) return add('$')
       return ask()
     }
     this.i += m[0].length
@@ -750,9 +862,6 @@ const real = (path: string): string => {
     return path
   }
 }
-
-/** The most places a command's `cd`s may leave it, before it asks. */
-const MOST_PLACES = 8
 
 /** The most files a glob may match, folders it goes through included, before it asks instead. */
 const MOST_MATCHES = 5000
