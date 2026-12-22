@@ -1463,6 +1463,12 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **Release 0.9.1 named**: `pnpm changelog release 0.9.1` moved the Unreleased notes (#430–#434)
   under `## 0.9.1 (21 December 2026)` and set package.json to 0.9.1. Liam tags v0.9.1 next; it's
   also the release the GitHub update check tries from 0.9.0. #436
+- **v0.9.1 published, and the first update through GitHub** (22 December 2026): the Release
+  workflow's first try got no macOS runner and was cancelled after 15 minutes; a re-run built,
+  signed and notarized it. The dmg and the zip's app passed Gatekeeper as notarized, signed by the
+  same team as 0.9.0, and latest-mac.yml's checksum matched the zip. Liam published it, and his own
+  installed 0.9.0 found it, downloaded the whole 120 MB zip, and Restart to Update reopened it as
+  0.9.1. How much a second update downloads waits for 0.9.2. #437
 - **Agent Path's card** (Liam: "add a link in settings to the vs code companion app … make it
   dismissable like the mangle link"): Settings → General shows Agent Path for VS Code under
   Mangle's card, on any computer, linking to the Marketplace, with an × that hides it for good.
