@@ -1140,6 +1140,18 @@ export const COMMANDS = [
     why: () => 'link a folder first',
     aliases: ['copy path', 'pwd'],
   },
+  // The linked folder's files, searched as `@` searches them, to open, attach or Quick Look (Liam).
+  {
+    id: 'find-file',
+    title: 'Find file in folder…',
+    label: (ctx) => (ctx.folder ? `Find file in ${folderName(ctx.folder)}…` : 'Find file in folder…'),
+    runsIn: 'window',
+    // As in VS Code, Cursor and Zed.
+    shortcut: 'Command+P',
+    when: (ctx) => !!ctx.folder,
+    why: () => 'link a folder first',
+    aliases: ['open file', 'go to file', 'quick open', 'search files'],
+  },
   // The folder's repo on GitHub (shared/github.ts): it, its branch and pull request, issues, Actions.
   {
     id: 'open-on-github',

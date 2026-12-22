@@ -516,6 +516,11 @@ export interface PockagentApi {
     github(folder: string): Promise<GitHubPlace | null>
     /** The checked-out branch's latest pull request, from GitHub's `gh`, or null (none, or no `gh`). */
     pullRequest(folder: string): Promise<PullRequestInfo | null>
+    /**
+     * Find file in folder…: a file at a path from the chat's folder `from`, opened in the editor
+     * Settings picks ('editor') or in Quick Look on the window ('look'). Rejects with what to say.
+     */
+    openFile(path: string, from: string | null, how: 'editor' | 'look'): Promise<void>
   }
   clipboard: {
     /** Reads the clipboard as an attachment, or null when it's empty. */
@@ -1142,6 +1147,7 @@ export const API_METHODS = {
     openIn: true,
     github: true,
     pullRequest: true,
+    openFile: true,
     relist: true,
     check: true,
   },

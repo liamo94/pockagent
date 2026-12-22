@@ -2085,6 +2085,18 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
       after; `gh` is looked up once, since finding it starts your login shell.
     - **From a fork** (an `upstream` remote on GitHub), New pull request goes to the parent's
       compare page, from `you:branch`. GitHub only for now: GitLab's addresses differ.
+  - **Find file in folder…** (⌘P, as in VS Code, Cursor and Zed): the `@` menu's search
+    (`core/folders/mention-search.ts`, .gitignore followed, chats left out). ↩ opens a file in
+    Settings' editor (`main/editor.ts`, as Changes, the vault and Open chat in editor do). With
+    "Default app", only a document (PDF, image, Office file, text, Markdown) goes to its own app;
+    code and anything else goes to the first editor you have (VS Code, Cursor, Windsurf, Zed,
+    Sublime Text, Xcode), else TextEdit, as text (`core/folders/open-with.ts`). Its name and mode
+    are read after following a link. So nothing runs: a `.py` through Python Launcher, a `.webloc`
+    pointing at a `.command`, a script marked executable (the review of #458; Changes' Open in
+    your editor had the same hole). Rows from the last search can't be picked while the next one
+    runs, so a quick ↩ doesn't open the old top row. ⌘↩ attaches it as
+    `@path` would (audio and video through their own steps), ⌘Y shows it in Quick Look with ⌘K
+    left open, and ↩ on a folder goes into it. The footer says all three.
 - **Chats by folder** (8.7, `shared/chat-filter.ts`). Liam's choices, all as recommended:
   - **The sidebar can show one project's or folder's chats.** A chip above its search, "All
     chats ▾", lists your projects, then the other folders chats are linked to, each most recently
