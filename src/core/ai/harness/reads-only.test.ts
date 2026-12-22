@@ -133,8 +133,8 @@ describe('readsOnly (14.3)', () => {
     asks('for f in "*/hosts"; do cat $f; done')
     goes('for f in *.txt; do cat "$f"; done')
     // A cd for every place before it.
-    asks('cd a; cd b; cd c; cd d; ls')
-    goes('cd a; cd b; ls')
+    asks('cd a; cd b; ls')
+    goes('cd src && ls')
     const started = performance.now()
     asks(
       `echo $HOME; ${'abcdefghijklmnopqrstuvwxy'
@@ -150,6 +150,45 @@ describe('readsOnly (14.3)', () => {
     // `>&1x` writes the file 1x.
     asks('echo "$USER" >&1.sh')
     goes('echo "$USER" >&2')
+  })
+
+  it('asks about what the second review found (14.3)', () => {
+    // A pattern given by -e after the word taken for it.
+    asks('rg ~/.ssh/id_rsa -e .')
+    asks('grep /etc/hosts -e localhost')
+    goes('grep foo -n a.txt')
+    // `\` and a new line in quotes go, as in the shell.
+    asks('cat "etc-li\\\nnk/hosts"')
+    // find's options before its folders, which it can't see past.
+    asks('find -f ~/.ssh')
+    asks('find -xL / -name id_rsa')
+    asks('find . -name x -fls out')
+    goes('find src -type f -name "*.ts" -not -path "*/node_modules/*"')
+    // A cd only first, and not into a loop.
+    asks('for f in a.txt; do cd src; cat "$f"; done')
+    asks('ls; cd src && cat b.ts')
+    asks('cd src/.. && ls')
+    // Globs it can't check.
+    asks('cat [[:alpha:]]*')
+    asks('cat \\[a]*')
+    asks('cat ***/hosts')
+    asks('cat ^a.txt')
+    asks('ls etc-link~x')
+    asks('cat etc-link#')
+    goes('git diff HEAD~1 --stat')
+    // A flag's value as a file, by `=`: a link could go outside.
+    asks('git blame --contents=etc-link/hosts a.txt')
+    asks('diff --from-file=etc-link/hosts a.txt')
+    asks('git diff --no-index a.txt etc-link/hosts')
+    // bash's $"…"
+    asks('cat $"etc-link/hosts"')
+    goes('echo "cost: $"')
+    // tree is off the list (its -R writes files).
+    asks('tree -R -H . -L 1')
+    // Flags a program isn't listed with ask.
+    asks('cat --unknown a.txt')
+    asks('head -X a.txt')
+    asks('sort --outp=x.txt a.txt')
   })
 
   it('asks about anything that writes, runs another program, or it can’t follow', () => {

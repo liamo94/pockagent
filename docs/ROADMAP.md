@@ -466,9 +466,9 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
   it. Still so on 2.1.356 with Agent SDK 0.3.354 (14.3). See what this Claude Code does in plan
   mode before relying on the plan's card.
 - **More commands that only read** (from 14.3). `harness/reads-only.ts` asks about what it can't
-  follow: `while read`, `[[ … ]]`, `case`, here-documents, `sed -n`, `awk`, `jq`. If "Asked you"
-  on such reads shows up often in the tool log, teach it the ones that come up, each with the
-  flags that would make it write or run something.
+  follow, and programs and flags not on its lists: `while read`, `[[ … ]]`, `case`, here-documents,
+  a second `cd`, `sed -n`, `awk`, `jq`, `stat`, `tree`, `| xargs`. If "Asked you" on such reads
+  shows up often in the tool log, add the ones that come up, each with only the flags that read.
 - **More of ⌘K as tools** (from the tools for your chats). Rename, tag and pin were left out of the
   first set. Add them if asking in words for them turns out to be wanted.
 - **Codex's / commands** (from Claude Code's own / commands). Codex's aren't offered: its

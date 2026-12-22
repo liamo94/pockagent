@@ -122,7 +122,7 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
   runs another command inside the first, a variable can hold any path, `>` writes a file. A host
   that wants fewer cards has to do the same proof, so pockagent parses the command
   (`harness/reads-only.ts`): every program in it, the ones inside `$(…)` and loops too, must be on
-  a list of readers used without a flag that writes, and every file it names must be inside the
+  a list of readers, with only the flags listed for it, and every file it names must be inside the
   folder once links are followed, every match of a glob too. What it can't know, like the files
   another command lists, or follow, asks. It's the agent loop's oldest problem in small: a model can
   write anything, so a host either asks a person, trusts a list, or reads what it's about to run.

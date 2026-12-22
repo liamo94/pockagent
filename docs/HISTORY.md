@@ -1547,4 +1547,7 @@ Planned with Liam on 22 December 2026 (ROADMAP.md until the phase ends): A, a so
   you install it. Liam asked for a review: it found ten ways past the reader (attached and
   shortened flags, file lists, `for PATH in .`, unquoted variables, `diff` of folders, `>&1x`, too
   many `cd`s, and Claude Code's shell keeping the last `cd`, so paths were checked from the wrong
-  place). All fixed, each with a test that failed before; commands now start in the chat's folder.
+  place), and a second nine more (`-e` after the pattern, find's options, a `cd` in a loop, zsh's
+  globs, `tree -R`, `$"…"`). So the reader went from a list of risky flags to a list of allowed
+  ones per program, with fewer programs, and a `cd` only first. Each found way has a test, and
+  commands now start in the chat's folder.
