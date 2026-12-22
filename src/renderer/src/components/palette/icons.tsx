@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import {
   AArrowDownIcon,
   AppWindowIcon,
@@ -284,6 +284,168 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
 export const commandIcon = (id: PaletteCommandId, ctx: CommandContext): ReactNode => {
   const icon = ICONS[id]
   return typeof icon === 'function' ? icon(ctx) : icon
+}
+
+/**
+ * What a command is about, which colours its icon's tile in ⌘K (styles.css, `.palette`), as
+ * Raycast's tiles are: the window, the look, the model, the chat, copying and attaching, folders
+ * and data, or removing something. The rest (developer tools, privacy) stay grey.
+ */
+const TILES = {
+  window: [
+    'toggle-expanded',
+    'toggle-sidebar',
+    'toggle-pinned',
+    'hide-window',
+    'back-to-chat',
+    'go-forward',
+    'grow-window',
+    'shrink-window',
+    'choose-window-size',
+    'choose-window-place',
+    'move-window-left',
+    'move-window-right',
+    'move-window-up',
+    'move-window-down',
+    'choose-window-opens',
+    'jump-to-latest',
+    'focus-composer',
+  ],
+  look: [
+    'choose-appearance',
+    'choose-theme',
+    'text-bigger',
+    'text-smaller',
+    'text-reset',
+    'choose-message-font',
+    'choose-density',
+    'open-settings',
+    'show-shortcuts',
+    'show-welcome',
+    'toggle-composer-preview',
+  ],
+  model: [
+    'choose-provider',
+    'previous-model',
+    'choose-model',
+    'choose-thinking',
+    'choose-persona',
+    'remember',
+    'toggle-chat-memory',
+    'toggle-web-search',
+    'choose-chat-tools',
+    'choose-model-tools',
+    'rerun-with-model',
+    'side-by-side',
+    'stop-side-by-side',
+    'background-task',
+    'choose-shape',
+    'run-prompt',
+    'regenerate-reply',
+    'continue-reply',
+    'compact-chat',
+    'voice-input',
+    'read-aloud',
+    'add-api-key',
+    'connect-claude-code',
+    'clear-starred-models',
+    'refresh-models',
+    'continue-on',
+  ],
+  chat: [
+    'new-chat',
+    'new-temporary-chat',
+    'keep-chat',
+    'open-chat',
+    'next-unread-chat',
+    'running-chats',
+    'reopen-deleted-chat',
+    'rename-chat',
+    'archive-chat',
+    'unarchive-chat',
+    'pin-chat',
+    'unpin-chat',
+    'tag-chat',
+    'fork-chat',
+    'move-to-new-chat',
+    'pin-note',
+    'show-pins',
+    'bookmark-message',
+    'bookmarks',
+    'saved-notes',
+    'search-chats',
+    'find-in-chat',
+    'chat-info',
+    'edit-system-prompt',
+    'edit-last-message',
+    'message-actions',
+    'previous-branch',
+    'next-branch',
+    'link-chat',
+    'new-linked-chat',
+    'linked-from',
+    'edit-queued-message',
+    'stop-reply',
+    'copy-summary',
+  ],
+  clipboard: [
+    'paste-last-reply',
+    'paste-last-reply-markdown',
+    'paste-last-reply-plain',
+    'paste-last-code-block',
+    'copy-last-reply',
+    'copy-last-reply-markdown',
+    'copy-last-reply-plain',
+    'copy-last-code-block',
+    'copy-chat-link',
+    'copy-chat-markdown',
+    'clipboard-history',
+    'attach-clipboard',
+    'attach-file',
+    'attach-screenshot',
+    'attach-page',
+    'attach-folder',
+    'attach-came-from',
+    'tell-came-from',
+    'export-chat',
+    'open-in-editor',
+  ],
+  data: [
+    'link-folder',
+    'link-code',
+    'unlink-folder',
+    'make-project',
+    'project-settings',
+    'new-chat-in-project',
+    'chats-in-folder',
+    'open-data-folder',
+    'export-everything',
+    'import-chats',
+    'open-usage',
+    'costly-chats',
+  ],
+  remove: ['delete-chat', 'delete-version'],
+} satisfies Record<string, readonly PaletteCommandId[]>
+
+/** Each kind's colour: the tags' (styles.css), which have a light and a dark version that read. */
+const TILE_COLOURS: Record<keyof typeof TILES, string> = {
+  window: 'var(--tag-1)',
+  look: 'var(--tag-4)',
+  model: 'var(--tag-6)',
+  chat: 'var(--tag-3)',
+  clipboard: 'var(--tag-5)',
+  data: 'var(--tag-2)',
+  remove: 'var(--tag-0)',
+}
+
+const TILE_OF = new Map<string, string>(
+  Object.entries(TILES).flatMap(([kind, ids]) => ids.map((id) => [id, TILE_COLOURS[kind as keyof typeof TILES]])),
+)
+
+/** A command row's tile colour, as a style for its ⌘K row; none leaves the tile grey. */
+export const commandTile = (id: PaletteCommandId): CSSProperties | undefined => {
+  const colour = TILE_OF.get(id)
+  return colour ? ({ '--tile': colour } as CSSProperties) : undefined
 }
 
 /** Icons for the commands ⌘K doesn't list, which only the shortcuts page shows. */

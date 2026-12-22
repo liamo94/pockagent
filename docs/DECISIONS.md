@@ -4294,6 +4294,16 @@ all.
   - A toggle's icon in ⌘K shows what it will do, like its title: Collapse has the collapse icon.
   - Whether a message can be edited or rerun is decided in one place (`shared/message-actions.ts`)
     for its buttons, the keys for a selected message and ⌘K.
+- **⌘K has a look of its own** (Liam, 22 December 2026: "boring and bland", most of all in dark).
+  Each row's icon sits in a small tile tinted by what the command is about: blue for the window,
+  purple for the look, pink for the model, amber for chats, orange for copying and attaching,
+  green for folders and data, red for deleting, grey for the rest, chats and settings
+  (`commandTile` in `palette/icons.tsx`, in the tags' colours so light and dark both read). The
+  highlight is the usual grey with the brand's thin bar on its left, drawn once and slid from row
+  to row (`palette/highlight.tsx`; no slide with Reduce Motion). A command naming its value
+  ("Appearance: Dark") shows the value on the right, muted. Section names are small capitals; the
+  panel has a softer, deeper shadow and in dark a light top edge; the preview's found message is a
+  grey card with the brand's bar, not a red wash.
 - **⌘K matches fuzzily, forgives typos, and ranks what you pick often and lately first**
   (8.15b). Each word you type has to match, in any order (`shared/fuzzy.ts`):
   - **Through `nearmatch`** (Liam's own small library, no dependencies): at the start of the text
@@ -5092,6 +5102,7 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **What's selected is grey,** between hovering and pressing, in the text colour: the open chat,
     ⌘K's row, a menu's highlighted item, chats picked with ⌘-click. The open chat kept a thin red
     bar on its left edge, for the brand, until the sidebar's rows became two lines (Liam's list).
+    ⌘K's highlighted row has that bar since ⌘K's new look (below); its grey stays.
   - **Edges of 3:1:** fields, outlined buttons and the composer have a border of 45% black in light
     and 40% white in dark (`--input`), 3.3 to 3.8:1 against cards, the page and menus. Cards and
     dividers keep their quiet line. Focused, a field's border is the text colour at 80%, firmer than

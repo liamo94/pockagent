@@ -64,7 +64,13 @@ function CommandDialog({
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         {/* The field's name: cmdk labels it with this, so it isn't read as a bare "combo box". */}
-        <Command label={title} shouldFilter={shouldFilter} value={value} onValueChange={onValueChange} className="**:data-[slot=command-input-wrapper]:h-12 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]]:px-2 [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-3 [&_[cmdk-item]>svg:not([class*='size-'])]:size-5">
+        <Command label={title} shouldFilter={shouldFilter} value={value} onValueChange={onValueChange} className={cn(
+            "**:data-[slot=command-input-wrapper]:h-13 **:data-[slot=command-input-wrapper]:px-4 [&_[cmdk-input]]:h-13 [&_[cmdk-input]]:text-[0.9375rem] [&_[cmdk-input]]:caret-brand [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5",
+            // pockagent: section names small, in capitals and spaced out, so they read as labels, not rows.
+            "[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pt-2.5 [&_[cmdk-group-heading]]:text-[0.6875rem] [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]]:px-2 [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0",
+            // A row's icon is a 26px tile (styles.css, `.palette`), so the row is as tall as it was with py-3.
+            "[&_[cmdk-item]]:gap-3 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-2 [&_[cmdk-item]>svg:not([class*='size-'])]:size-5"
+          )}>
           {children}
         </Command>
       </DialogContent>
