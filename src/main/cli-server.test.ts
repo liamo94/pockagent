@@ -124,6 +124,30 @@ describe('the command-line tool’s socket (10.8)', () => {
     await cli.close()
   })
 
+  it('adds its folder to your login profile once, and says the line for a shell it doesn’t know (CLI review)', async () => {
+    const was = { home: process.env.HOME, shell: process.env.SHELL }
+    process.env.HOME = dir
+    try {
+      process.env.SHELL = '/bin/zsh'
+      await writeFile(join(dir, '.zprofile'), 'eval "$(/opt/homebrew/bin/brew shellenv)"\n')
+      const cli = new CommandLine({
+        socket: join(dir, 's.sock'),
+        install: { dir: join(dir, '.local', 'bin'), name: 'pockagent', node: '/node', script: '/cli.js' },
+        requests: { handle },
+      })
+      expect(await cli.addToPath()).toEqual({ file: '~/.zprofile', line: 'export PATH="$HOME/.local/bin:$PATH"' })
+      await cli.addToPath()
+      const profile = await readFile(join(dir, '.zprofile'), 'utf8')
+      expect(profile.startsWith('eval "$(/opt/homebrew/bin/brew shellenv)"\n\n# Added by pockagent')).toBe(true)
+      expect(profile.match(/export PATH/g)).toHaveLength(1)
+      process.env.SHELL = '/usr/local/bin/fish'
+      expect(await cli.addToPath()).toEqual({ file: null, line: 'export PATH="$HOME/.local/bin:$PATH"' })
+    } finally {
+      process.env.HOME = was.home
+      process.env.SHELL = was.shell
+    }
+  })
+
   it('keeps the last chat the command line used, for -c', async () => {
     const last = lastCliChat(join(dir, 'cli.json'))
     expect(await last.get()).toBeNull()

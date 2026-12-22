@@ -28,7 +28,21 @@ function setup() {
       })),
     },
     store: {
-      getChat: vi.fn(async (id: string) => (id === 'gone' ? null : { id, deletedAt: null })),
+      getChat: vi.fn(async (id: string) =>
+        id === 'gone' ? null : { id, title: 'Tax', deletedAt: null, temporary: id.startsWith('temp') },
+      ),
+      search: vi.fn(async () => [
+        { chatId: 'c1', title: 'Tax', snippet: 'the [[deadline]]', messageId: 'm', lastActiveAt: 5, archived: false },
+      ]),
+      listChats: vi.fn(async () => [
+        { id: 'old', title: 'Old', deletedAt: null, temporary: false, archivedAt: null, lastActiveAt: 1 },
+        { id: 'new', title: 'New', deletedAt: null, temporary: false, archivedAt: null, lastActiveAt: 9 },
+        { id: 'temp1', title: 'Secret', deletedAt: null, temporary: true, archivedAt: null, lastActiveAt: 10 },
+        { id: 'done', title: 'Done', deletedAt: null, temporary: false, archivedAt: 3, lastActiveAt: 11 },
+      ]),
+      listMessages: vi.fn(async () => [
+        { id: 'm1', role: 'user', parts: [{ type: 'text', text: 'When is it due?' }], attachments: [], createdAt: 1 },
+      ]),
       listPersonas: vi.fn(async () => []),
       deleteChat: vi.fn(async () => {}),
       listPrompts: vi.fn(async () => [
@@ -315,6 +329,47 @@ describe('what the command line asks the app (10.8)', () => {
     finishReply('new')
     asked.say({ type: 'answer', toolCallId: 't2', answer: { deny: true } })
     expect(deps.answer).toHaveBeenCalledTimes(1)
+  })
+
+  it('finds chats by what was said, or lists the latest you’ve used (CLI review)', async () => {
+    const { run } = setup()
+    expect((await run({ command: 'search', query: ' deadline ' })).lines).toEqual([
+      { type: 'found', id: 'c1', title: 'Tax', snippet: 'the [[deadline]]', lastActiveAt: 5, done: false },
+      { type: 'done', usage: null },
+    ])
+    expect((await run({ command: 'search', query: '' })).lines.map((l) => ('id' in l ? l.id : l.type))).toEqual([
+      'new',
+      'old',
+      'done',
+    ])
+  })
+
+  it('shows a chat as Markdown, the last one by default (CLI review)', async () => {
+    const { run, setLast } = setup()
+    expect((await run({ command: 'show' })).lines).toEqual([
+      { type: 'error', message: 'Say which chat: pockagent show ID (pockagent search finds one).' },
+    ])
+    setLast('c1')
+    const shown = (await run({ command: 'show' })).lines
+    expect(shown[0]).toEqual({ type: 'chat', id: 'c1' })
+    expect(shown[1]).toMatchObject({ type: 'text', text: expect.stringContaining('When is it due?') })
+    expect((await run({ command: 'show', chat: 'gone' })).lines).toEqual([
+      { type: 'error', message: 'There’s no chat gone.' },
+    ])
+  })
+
+  it('keeps a temporary chat for pockagent chat, never as -c’s, and forgets only temporary ones (CLI review)', async () => {
+    const { run, deps, finishReply } = setup()
+    deps.quick.forCommandLine.mockResolvedValueOnce('temp1')
+    await run({ command: 'ask', text: 'secret', temporary: true, keep: true })
+    finishReply('temp1')
+    await run({ command: 'ask', text: 'more', chat: 'temp1' })
+    expect(deps.store.deleteChat).not.toHaveBeenCalled()
+    expect(deps.lastChat.set).not.toHaveBeenCalled()
+    await run({ command: 'forget', chat: 'c1' })
+    expect(deps.store.deleteChat).not.toHaveBeenCalled()
+    await run({ command: 'forget', chat: 'temp1' })
+    await vi.waitFor(() => expect(deps.store.deleteChat).toHaveBeenCalledWith('temp1'))
   })
 
   it('opens the app or a chat', async () => {

@@ -36,6 +36,15 @@ What's new in each version of pockagent, newest first.
   question.
 - Pressing ⌃C straight after `pockagent ask` now always stops the reply, and piping in too much
   no longer leaves an empty chat behind.
+- `pockagent chat` talks back and forth in one chat right in the terminal, until ⌃D or `/exit`.
+  `/new` starts another, `/open` shows it in the app, and it takes `ask`'s options.
+- `pockagent search octopus` finds chats by what was said in them; with no words, it lists your
+  latest. `pockagent show ID` prints a chat as Markdown (with no ID, the last one from the
+  terminal).
+- Tab completion for zsh: put `eval "$(pockagent completion zsh)"` in `~/.zshrc`, after
+  `compinit`. It completes commands, options, your models and your saved prompts.
+- When a new terminal won't find `pockagent`, Settings → General has an Add to PATH button, which
+  adds its folder to your `~/.zprofile` (or `~/.bash_profile` for bash).
 
 ## 0.9.1 (21 December 2026)
 

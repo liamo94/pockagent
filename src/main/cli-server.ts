@@ -4,7 +4,8 @@ import { createServer, type Server, type Socket } from 'node:net'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import type { CliRequests } from '@core/cli/cli-requests'
-import { onPathIn } from '@core/cli/path'
+import { homedir } from 'node:os'
+import { onPathIn, pathLine, profileFor, withPathLine } from '@core/cli/path'
 import type { CliAnswer, CliLine, CliRequest } from '@shared/cli'
 
 const run = promisify(execFile)
@@ -132,7 +133,8 @@ export class CommandLine {
         '#!/bin/sh',
         `${MARK} It asks the running app, which holds your keys and chats.`,
         '# Settings → General → Command-line tool installed it; turning that off removes it.',
-        `POCKAGENT_SOCKET=${quote(this.deps.socket)} ELECTRON_RUN_AS_NODE=1 exec ${quote(node)} ${quote(script)} "$@"`,
+        // Its name, for what it prints about itself (its zsh completion).
+        `POCKAGENT_NAME=${quote(this.deps.install.name)} POCKAGENT_SOCKET=${quote(this.deps.socket)} ELECTRON_RUN_AS_NODE=1 exec ${quote(node)} ${quote(script)} "$@"`,
         '',
       ].join('\n'),
       { mode: 0o755 },
@@ -143,6 +145,25 @@ export class CommandLine {
   private async uninstall(): Promise<void> {
     const current = await readFile(this.command, 'utf8').catch(() => '')
     if (current.includes(MARK)) await rm(this.command, { force: true })
+  }
+
+  /**
+   * Add to PATH (CLI review): the line that puts the command's folder on PATH, at the end of the
+   * profile your shell reads at login, once. `file` is where, as ~/…; for a shell it doesn't
+   * know, nothing's written and it's null: the line is for you to add.
+   */
+  async addToPath(): Promise<{ file: string | null; line: string }> {
+    const home = homedir()
+    const line = pathLine(this.deps.install.dir, home)
+    const file = profileFor(process.env.SHELL || '/bin/zsh', home)
+    if (!file) return { file, line }
+    const profile = await readFile(file, 'utf8').catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return ''
+      throw error
+    })
+    const added = withPathLine(profile, line)
+    if (added !== null) await writeFile(file, added)
+    return { file: `~${file.slice(home.length)}`, line }
   }
 
   /**

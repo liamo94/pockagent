@@ -2,9 +2,12 @@ import { existsSync, fstatSync, readFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import { basename, resolve } from 'node:path'
 import { chatId, parseAsk, pipedText } from '@core/cli/args'
+import { completionLines, foundText, PLAIN, TERMINAL } from '@core/cli/listing'
 import type { CliAnswer, CliFile, CliLine, CliRequest } from '@shared/cli'
 import { parseReply } from '@shared/structured'
 import { TerminalApprovals } from './approvals'
+import { chat } from './chat'
+import { completion } from './completion'
 
 /**
  * `pockagent`, the command-line tool (10.8). It's run by the app's own Node (ELECTRON_RUN_AS_NODE,
@@ -28,9 +31,15 @@ const HELP = `pockagent: ask pockagent from the terminal.
   pockagent ask -p NAME "…"          Runs a saved prompt, your words in it as selected text would be.
   pockagent ask --json "…"           One JSON object at the end: the text, the chat, tokens, cost.
   pockagent ask -- "…"               Everything after -- is the question, even --json.
+  pockagent chat                     Talks back and forth in one chat, until ⌃D or /exit. Takes
+                                     ask's options; /new starts again, /open shows it in the app.
+  pockagent search [words]           Finds chats by what's in them; with no words, the latest.
+  pockagent show [ID]                Prints a chat as Markdown; with no ID, the last one from here.
   pockagent models [--json]          The models -m takes; * marks the default.
   pockagent prompts                  Your saved prompts, for -p.
   pockagent open [ID]                Shows pockagent, or that chat.
+  pockagent completion zsh           Tab completion for zsh. Put this in ~/.zshrc:
+                                       eval "$(pockagent completion zsh)"
 
 The chat goes in your history. When a tool asks first, the terminal asks you: y once, a always in
 this chat, n no (or say why). ⌃C stops the reply. In a terminal, what the reply is doing
@@ -50,10 +59,18 @@ async function main(argv: string[]): Promise<number> {
   const socket = process.env.POCKAGENT_SOCKET
   if (!socket) return fail('pockagent: run this through the pockagent command Settings installs.')
   const json = rest.includes('--json')
-  if (command === 'open') return send(socket, { command: 'open', ...(rest[0] && { chat: chatId(rest[0]) }) })
-  if (command === 'models') return send(socket, { command: 'models' }, { json })
-  if (command === 'prompts') return send(socket, { command: 'prompts' }, { json })
-  if (command !== 'ask') return fail(`pockagent: there's no "${command}". Try pockagent --help.`, 2)
+  // Lists as zsh's completion reads them (completion.ts).
+  const complete = rest.includes('--complete')
+  const plain = rest.filter((a) => a !== '--json' && a !== '--complete')
+  if (command === 'completion') return completion(plain[0])
+  if (command === 'open') return send(socket, { command: 'open', ...(plain[0] && { chat: chatId(plain[0]) }) })
+  if (command === 'models') return send(socket, { command: 'models' }, { json, complete })
+  if (command === 'prompts') return send(socket, { command: 'prompts' }, { json, complete })
+  if (command === 'search') return send(socket, { command: 'search', query: plain.join(' ') }, { json })
+  if (command === 'show')
+    return send(socket, { command: 'show', ...(plain[0] && { chat: chatId(plain[0]) }) }, { json })
+  if (command !== 'ask' && command !== 'chat')
+    return fail(`pockagent: there's no "${command}". Try pockagent --help.`, 2)
 
   const parsed = parseAsk(rest)
   if ('problem' in parsed) return fail(`pockagent: ${parsed.problem}`, 2)
@@ -75,6 +92,10 @@ async function main(argv: string[]): Promise<number> {
     if (cut) process.stderr.write('pockagent: only the first 2 MB of what was piped in goes with it.\n')
     if (text.trim()) request.piped = text
   }
+  if (command === 'chat') {
+    if (parsed.json || parsed.schema) return fail('pockagent: chat is for talking; use ask for --json or --schema.', 2)
+    return chat(socket, request, send)
+  }
   if (!request.text.trim() && !request.piped && !request.files && !request.prompt)
     return fail('pockagent: say what to ask, as in pockagent ask "…"', 2)
   return send(socket, request, { json: parsed.json })
@@ -85,7 +106,15 @@ async function main(argv: string[]): Promise<number> {
  * fitting a shape (`--schema`, or a saved prompt's), as the chat line says, prints whole at the
  * end, not as it's written.
  */
-function send(socket: string, request: CliRequest, { json = false } = {}): Promise<number> {
+export function send(
+  socket: string,
+  request: CliRequest,
+  {
+    json = false,
+    complete = false,
+    onChat,
+  }: { json?: boolean; complete?: boolean; onChat?: (chatId: string) => void } = {},
+): Promise<number> {
   return new Promise((resolve) => {
     const connection = connect(socket)
     let read = ''
@@ -98,6 +127,7 @@ function send(socket: string, request: CliRequest, { json = false } = {}): Promi
     const end = (code: number): void => {
       if (ended) return
       ended = true
+      process.off('SIGINT', interrupt)
       progress.clear()
       approvals.close()
       connection.end()
@@ -139,6 +169,7 @@ function send(socket: string, request: CliRequest, { json = false } = {}): Promi
         read = read.slice(at + 1)
         if (line.type === 'chat') {
           chat = line.id
+          onChat?.(line.id)
           shaped = !!line.shaped
           streams = !json && !shaped
         } else if (line.type === 'text') {
@@ -148,7 +179,7 @@ function send(socket: string, request: CliRequest, { json = false } = {}): Promi
             process.stdout.write(line.text)
           } else progress.show('Writing…', true)
         } else if (line.type === 'activity') progress.show(line.text, !streams || !text || text.endsWith('\n'))
-        else if (line.type === 'model' || line.type === 'saved-prompt') listed.push(line)
+        else if (line.type === 'model' || line.type === 'saved-prompt' || line.type === 'found') listed.push(line)
         else if (line.type === 'waiting') approvals.waiting(line)
         else if (line.type === 'settled') approvals.settled(line.toolCallId)
         else if (line.type === 'error') {
@@ -165,8 +196,12 @@ function send(socket: string, request: CliRequest, { json = false } = {}): Promi
         } else if (line.type === 'done') {
           progress.clear()
           let code = 0
-          if (request.command === 'models' || request.command === 'prompts') printList(listed, json)
-          else if (request.command === 'ask')
+          if (request.command === 'models' || request.command === 'prompts') printList(listed, json, complete)
+          else if (request.command === 'search') printFound(listed, json)
+          else if (request.command === 'show') {
+            if (json) process.stdout.write(`${JSON.stringify({ chat, markdown: text })}\n`)
+            else process.stdout.write(text.endsWith('\n') ? '' : '\n')
+          } else if (request.command === 'ask')
             code = printReply({ chat, text, usage: line.usage, fits: line.fits }, { json, shaped })
           end(code)
         }
@@ -257,10 +292,13 @@ class Progress {
  * `pockagent models`: provider/model and its name, a column each, the default starred.
  * `pockagent prompts`: each saved prompt's name, marked when its reply has a shape.
  */
-function printList(lines: CliLine[], json: boolean): void {
+function printList(lines: CliLine[], json: boolean, complete: boolean): void {
   const models = lines.filter((l) => l.type === 'model')
   const prompts = lines.filter((l) => l.type === 'saved-prompt')
-  if (json) {
+  if (complete) {
+    const text = completionLines(lines)
+    if (text) process.stdout.write(`${text}\n`)
+  } else if (json) {
     const list = models.length
       ? models.map(({ id, name, isDefault }) => ({ id, name, isDefault }))
       : prompts.map(({ name, shaped }) => ({ name, shaped }))
@@ -272,6 +310,25 @@ function printList(lines: CliLine[], json: boolean): void {
     for (const p of prompts) process.stdout.write(`${p.name}${p.shaped ? '  (answers as JSON)' : ''}\n`)
   } else {
     process.stderr.write('Nothing here yet: add one in pockagent’s Settings.\n')
+  }
+}
+
+/** `pockagent search`: the chats found, or that none were. */
+function printFound(lines: CliLine[], json: boolean): void {
+  const found = lines.filter((l) => l.type === 'found')
+  if (json) {
+    const list = found.map(({ id, title, snippet, lastActiveAt, done }) => ({
+      id,
+      title,
+      match: snippet?.replace(/\[\[|\]\]/g, '') ?? null,
+      lastActiveAt: new Date(lastActiveAt).toISOString(),
+      done,
+    }))
+    process.stdout.write(`${JSON.stringify(list)}\n`)
+  } else if (found.length) {
+    process.stdout.write(`${foundText(found, Date.now(), process.stdout.isTTY ? TERMINAL : PLAIN)}\n`)
+  } else {
+    process.stderr.write('No chats found.\n')
   }
 }
 
