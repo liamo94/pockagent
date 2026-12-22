@@ -231,6 +231,8 @@ describe('Codex’s thread settings (Review 3)', () => {
     }
     expect(settings.approvalPolicy).toBe('never')
     expect(settings.config.features).toMatchObject({ shell_tool: false, multi_agent: false, apps: false })
+    // Your Codex memories stay out too, even once you turn them on in Codex (14.1).
+    expect(settings.config.features).toMatchObject({ memories: false })
     expect(settings.config.web_search).toBe('disabled')
     expect(settings.config.mcp_servers).toEqual({ github: { enabled: false }, demo: { enabled: false } })
   })

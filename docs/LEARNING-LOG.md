@@ -8,6 +8,20 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-22: a harness's memory is text in every conversation
+
+- **Memory is just more instructions.** Codex's memory isn't something the model holds between
+  chats: Codex keeps a summary file and pastes it into the instructions of each new conversation.
+  So whoever runs the harness decides what the model "remembers", and turning the feature off is
+  enough to make it forget. pockagent's memory (9.21) works the same way, in its system prompt.
+- **What one agent remembers can travel to another.** Codex 0.179 imports Claude Code's memory
+  into its own. Once it's there, it rides along in every Codex conversation, including ones
+  started for a different purpose, unless the host turns it off. A host that promises to show what
+  it sends has to check the harness adds nothing of its own (the harness check plants a memory and
+  looks for it).
+
+See [harnesses](concepts/harnesses.md#codex-913) and [memory](concepts/memory.md).
+
 ## 2026-12-21: asking in words, and tools that act on the app
 
 - **A model can only do what its tools let it.** "Can we carry this on in another thread?" did

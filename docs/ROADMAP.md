@@ -591,12 +591,6 @@ and Linux moved to Phase 15.
 **A. A solid 0.9.** Then release 0.9.2, which also shows how much a second update downloads
 (Ongoing: releases).
 
-- **14.1 Codex reading other agents' memory** (from the weekly harness check, #406). Codex 0.179
-  turned on "external agent memory import" by default. If it reads Claude Code's memory into a
-  Codex chat, plain chat sends what we didn't write, and a chat's harness reaches further than
-  pockagent says. Find what it imports and where it's set; if it's a config feature, turn it off in
-  `PLAIN_CHAT`, and add a harness check that nothing from `~/.claude` arrives. Concept page:
-  harnesses.
 - **14.2 Raise the AI SDK, with Claude Opus 5.6 and Sonnet 5.6** (#268, #406; Liam asked for the
   new models). Opus 5.6 and Sonnet 5.6 came out on 21 December 2026 (`claude-opus-5-6`, $4 and $20
   a million tokens; `claude-sonnet-5-6`, $2 and $10). Anthropic's model list and models.dev have
@@ -641,7 +635,7 @@ and Linux moved to Phase 15.
   folders, which all need them). How pockagent turns text into embeddings and keeps them: on your
   Mac (Apple's `NLContextualEmbedding` through the helper, or Ollama's and LM Studio's embedding
   models) or a provider's (OpenAI, Gemini), stored beside the chats in chats.sqlite. Ask Liam
-  which comes first. Concept page: retrieval (new: embeddings, chunking, hybrid search).
+  which comes first. Concept page: retrieval (embeddings, chunking, hybrid search).
 - **14.9 A project's knowledge folder** (from What could come next). Point a project at a folder of
   notes, PDFs and docs; pockagent cuts them into passages and indexes them, and a
   `search_knowledge` tool finds the closest passages by meaning and by keyword, so the reply says

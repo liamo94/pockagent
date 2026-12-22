@@ -323,7 +323,10 @@ written to yours, and pockagent sends its `AGENTS.md`, which Codex skips in an u
 **Plain chat** runs in an empty folder, with a read-only sandbox, and never asks. That only stops
 writing: Codex still gives its model a shell that reads any file on the Mac, web search, subagents,
 pictures, and your Codex MCP servers, all running without asking and none shown. So plain chat turns
-each off (`features.shell_tool`, `web_search`, each MCP server's `enabled`, and the rest). What's
+each off (`features.shell_tool`, `web_search`, each MCP server's `enabled`, and the rest), and its
+memories too (`features.memories`): a harness with a memory adds it to the instructions of every
+conversation, so a plain chat would carry what you told Codex elsewhere, or what Codex 0.179
+imported from Claude Code's memory, without pockagent showing it. What's
 left does nothing (12.6's check): `apply_patch`, which the read-only sandbox refuses, and asking you
 a question (`message_user`), which gets an empty answer. Claude Code's plain chat has no tools of its own
 but its search and page reading, and pockagent's tools for your chats, through an MCP server inside
