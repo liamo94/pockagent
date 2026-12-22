@@ -600,11 +600,12 @@ xAI's new name (Ongoing: providers and models).
     download links work, and `releases/latest` is v0.9.0.
   - [x] `pnpm changelog release 0.9.1` in a pull request: #430–#434's changes, and the release
     the update check below needs. #436
-  - [ ] An update through GitHub itself, which nothing has tried yet (13.4 was tried against a
-    local feed, before 13.12 changed how the app quits): v0.9.0 installed from its dmg on a
-    scratch data folder, then v0.9.1 released. Check that 0.9.0 finds and downloads it, that
-    Restart to Update quits, installs and reopens it, and how much a second update downloads
-    (about 5 MB is the guess, 13.14).
+  - [x] An update through GitHub itself (22 December 2026): Liam's own 0.9.0, installed from its
+    dmg, found v0.9.1 once it was published, downloaded the whole zip (120 MB), and Restart to
+    Update quit, installed and reopened it as 0.9.1, showing What's new. #437
+  - [ ] How much a second update downloads (about 5 MB is the guess, 13.14). The first one has
+    nothing to compare against; 0.9.1 left its zip in `~/Library/Caches/pockagent-updater`, so
+    0.9.2 should fetch only the blocks that changed. Check on the next release.
   - [ ] Logging out with pockagent open should quit it too (13.12 tried `kill`, not a log out).
 
 ## Phase 14: Windows and Linux (after 1.0)
