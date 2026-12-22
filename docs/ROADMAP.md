@@ -504,7 +504,30 @@ history that big.
   chats and imported into a scratch folder, then timed through Chromium's own metrics and
   profiler) were one-off. Keep them under `scripts/`, beside the screenshot ones, so a change
   can be measured against the same numbers. Playwright keeps the page "visible" while the window
-  is hidden, so anything about the hidden window needs plain CDP instead.
+  is hidden, so anything about the hidden window needs plain CDP instead. The memory review's
+  check is kept (`scripts/screenshots/memory.mjs`); the timings still aren't.
+
+From the memory review (22 December 2026; DECISIONS: Memory and disk). Nothing leaks and the
+app uses about 190 MB; these are about what a heavy history costs on disk, and what an idle app
+holds.
+
+- **Each attachment stored once.** Editing a message copies its attachments' bytes to the new
+  one (`copyAttachments`), and so does forking a chat, so a 20 MB PDF edited three times is 80 MB
+  in chats.sqlite. Keep the bytes once, by their hash, in a table the attachment rows point at,
+  removed with the last row that uses them; export, import and backups follow.
+- **A chats file that shrinks.** The purge deletes chats 30 days after you do (with
+  `secure_delete`, so their pages are zeros), but SQLite keeps the freed pages in the file for
+  later writes. Once they're a good part of it (a quarter, and more than 50 MB, say), `VACUUM`
+  it, off the main thread and while nothing replies, or switch to `auto_vacuum = INCREMENTAL`
+  (which needs one VACUUM to turn on).
+- **MCP servers that stop when idle.** Each one starts the first time a chat needs it and runs
+  until you quit (`McpServers`), and one started with `npx` is a Node process of its own, 50 to
+  100 MB. Stopping one after, say, 15 minutes unused would give that back, but a server can keep
+  state between calls (a browser it drives, a login), so ask Liam first: all of them, a setting
+  per server, or none.
+- **OpenRouter's model list out of state.json.** It's 240 KB of the file's 400 KB, and
+  state.json is written whole whenever something in it changes (a ⌘K pick, the window's place).
+  Keep the lists in a file of their own, as models.json keeps the catalogue.
 
 ## Ongoing: code health
 

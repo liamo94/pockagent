@@ -1,5 +1,9 @@
+import { readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import { app, autoUpdater as squirrel } from 'electron'
 import electronUpdater from 'electron-updater'
+import { clearInstalledDownload, updaterCacheName } from '@core/updates/installed-download'
 import type { UpdateFeed } from '@core/updates/updates'
 
 /**
@@ -35,6 +39,19 @@ export function githubReleases(onQuitting: () => void): UpdateFeed {
     },
     onProgress: (listener) => autoUpdater.on('download-progress', (progress) => listener(progress.percent)),
     install: () => autoUpdater.quitAndInstall(),
+  }
+}
+
+/**
+ * Removes the second copy of the update that's now running from electron-updater's cache, in
+ * ~/Library/Caches (core/updates/installed-download.ts). At launch, before any check.
+ */
+export function clearInstalledUpdate(): void {
+  try {
+    const name = updaterCacheName(readFileSync(join(process.resourcesPath, 'app-update.yml'), 'utf8'))
+    if (name) clearInstalledDownload(join(homedir(), 'Library', 'Caches', name), app.getVersion())
+  } catch {
+    // It's only space: the next update's download clears the folder anyway.
   }
 }
 

@@ -1,13 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 import { makeOdf, makePptx, wordParagraph, makeDocx } from '../../testing/make-office'
 import type { MacDocuments } from './mac-documents'
-import { doJob, DocumentReader, type DocumentWorker } from './document-reader'
+import { doJob, DocumentReader, WORKER_IDLE_MS, type DocumentWorker } from './document-reader'
 
 /** A worker that reads files in this thread, a turn later, and can be made to crash. */
 function fakeWorker() {
   const listeners: Record<string, ((value?: unknown) => void)[]> = { message: [], error: [], exit: [] }
   let posted = 0
-  const worker: DocumentWorker & { crash(): void; posted(): number } = {
+  let stopped = false
+  const worker: DocumentWorker & { crash(): void; posted(): number; stopped(): boolean } = {
     postMessage: (job) => {
       posted++
       setImmediate(() => {
@@ -23,6 +24,11 @@ function fakeWorker() {
       void listeners[event]!.push(listener)) as DocumentWorker['on'],
     crash: () => listeners.error!.forEach((l) => l(new Error('boom'))),
     posted: () => posted,
+    terminate: () => {
+      stopped = true
+      listeners.exit!.forEach((l) => l())
+    },
+    stopped: () => stopped,
   }
   return worker
 }
@@ -48,6 +54,30 @@ describe('DocumentReader', () => {
       reader.read('b.docx', 'word', new Uint8Array([2])),
     ])
     expect(started).toBe(1)
+  })
+
+  it('stops the worker once it has waited a while for another file, and starts one again', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const workers: ReturnType<typeof fakeWorker>[] = []
+      const reader = new DocumentReader(() => {
+        workers.push(fakeWorker())
+        return workers.at(-1)!
+      })
+      await reader.read('a.docx', 'word', new Uint8Array([1])).catch(() => {})
+      vi.advanceTimersByTime(WORKER_IDLE_MS - 1000)
+      // Another file in time keeps it, and starts the wait again.
+      await reader.read('b.docx', 'word', new Uint8Array([2])).catch(() => {})
+      vi.advanceTimersByTime(WORKER_IDLE_MS - 1000)
+      expect(workers[0]!.stopped()).toBe(false)
+      vi.advanceTimersByTime(1000)
+      expect(workers[0]!.stopped()).toBe(true)
+      await reader.read('c.docx', 'word', new Uint8Array([3])).catch(() => {})
+      expect(workers).toHaveLength(2)
+      expect(workers[1]!.posted()).toBe(1)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('fails what it was reading when the worker dies, and starts another for the next', async () => {

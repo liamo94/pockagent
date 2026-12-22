@@ -1499,7 +1499,9 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **Read in a worker thread** (`DocumentReader`, `office-worker.ts`), so main never waits: a
     100,000-row spreadsheet (4 MB) takes about 0.7 s to read, and in main that held up streamed
     replies and every other request meanwhile; now main stalls 3 ms at most. The last 8 files read
-    are kept by their bytes, so sending one doesn't read it again. PDFs stay in main: PDF.js works
+    are kept by their bytes, so sending one doesn't read it again. The worker stops after 5
+    minutes with nothing to read (`WORKER_IDLE_MS`, memory review): idle, it holds about 30 MB,
+    and after a 20 MB file about 100 MB more. The next file starts it again in a moment. PDFs stay in main: PDF.js works
     in steps, so 200 to 500 pages (0.4 to 0.6 s) never held main more than 14 ms (timed in 5.11).
   - **More formats** (8.11, `DOCUMENT_TYPES` in `shared/documents.ts`). Liam's choices, the best
     tool for each:
@@ -3568,6 +3570,28 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     (Electron itself about 190 ms). The UI's bundle isn't minified (4.3 MB), which costs a little
     parsing once, at launch, while the window is still hidden. What's still worth doing is on
     ROADMAP (Ongoing: performance).
+- **Memory and disk** (the memory review, 22 December 2026). Liam's installed 0.9.1, open 13
+  hours, used 190 MB in all (macOS's footprint, as Activity Monitor counts it): main 90, the
+  window 52, the GPU 34, the network 7, the helper and the crash reporter 3 each. In the built app
+  on a scratch folder, 8 rounds of 9 Mock chats each (72 chats, each round opening every chat
+  so far again) stayed between 173 and 199 MB, with main's JS heap at 21 to 25 MB and the
+  window's at 7 to 8 MB after a GC. Nothing climbed, so nothing leaks there
+  (`scripts/screenshots/memory.mjs` runs it again). Claude Code and Codex start per reply and end
+  with it, the code runner's worker ends with each run, and the window's message list and the
+  UI's copy of chats are already trimmed (Staying fast).
+  - **On disk,** Liam's data folder was 1.5 GB, but 1.46 GB of it was Chromium's Cache and Code
+    Cache holding `pnpm dev`'s Vite modules (16,000 of them, from localhost), since dev runs used
+    the same folder. A release loads its page from the app, and its content security policy lets
+    nothing in from the web, so they stay empty there (28 KB after the 72 chats). `pnpm dev` now
+    runs with Chromium's HTTP cache off and clears V8's code cache as it starts: three dev runs
+    left 1.4 MB, where two used to leave 53 MB.
+  - **Fixed too:** the update's second copy (Auto-update), the document worker when idle
+    (Office files), and SQLite's write-ahead log, which kept the size of the biggest write
+    (a 25 MB recording, say) until quitting and is now cut back to 4 MB after each checkpoint
+    (`journal_size_limit`).
+  - **Left for later** (ROADMAP, Ongoing: performance): attachments are copied whole when you
+    edit a message or fork a chat; the chats file never shrinks after the purge; MCP servers run
+    until you quit; and OpenRouter's 240 KB model list is rewritten with state.json.
 
 ### Rendering replies
 
@@ -5792,6 +5816,12 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     last one ends. Don't restart calls it off. The window says when a microphone button records
     or writes out what was said (`updates.recording`), since main can't see that; a window that
     reloads or crashes drops its recordings, as it can't say they stopped.
+  - **One copy of an update on disk, once it's installed** (memory review). electron-updater keeps
+    each download twice in ~/Library/Caches/pockagent-updater: `update.zip`, which the next update
+    downloads only the changed blocks against, and `pending/`, which Squirrel installs and which
+    then stays until the next update (120 MB). A release's launch removes `pending/` once the
+    version it holds is the one running (`core/updates/installed-download.ts`); a newer one still
+    waiting to install stays. `update.zip` stays, for the smaller download.
   - **Only full releases, never an older one:** electron-updater's `allowPrerelease` and
     `allowDowngrade` are off, so a release marked a prerelease on GitHub is never offered.
   - **"Updated to 0.9.1"**, with What's new, the first time a newer version starts (the last one

@@ -703,7 +703,15 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **A sidebar that draws only what's on screen** (Ongoing: performance). With hundreds of
   chats it holds thousands of elements, which opening ⌘K or a menu restyles.
 - **A repeatable performance check** (Ongoing: performance): the same chats, the same
-  steps and the same numbers, so a change can be measured against the last one.
+  steps and the same numbers, so a change can be measured against the last one. Memory has one
+  (shipped, memory review: `scripts/screenshots/memory.mjs`); speed doesn't yet.
+- **Small on disk and in memory** (shipped, memory review): no second copy of an installed
+  update, an idle document reader stops, and SQLite's log shrinks back after a big write.
+- **Each attachment stored once** (Ongoing: performance): editing a message or forking a chat
+  copies its files' bytes.
+- **A chats file that shrinks** (Ongoing: performance): after deleted chats are purged, the space
+  stays in the file.
+- **MCP servers that stop when idle** (Ongoing: performance): each one you use runs until you quit.
 
 ## Polish
 
