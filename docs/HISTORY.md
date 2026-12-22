@@ -992,6 +992,29 @@ with what kept each page below 9 at the close:
   track. What keeps each page below 9 is listed at the top of this phase and in DECISIONS; the phase
   closes with it, as Liam planned, and leaves ROADMAP. #306
 
+## Phase 13: Release (20 to 22 December 2026)
+
+Planned with Liam on 20 December 2026, in ROADMAP.md until the phase ended: one task per PR, in
+three groups with a review after each. A, builds that run on any Mac (signing and notarizing,
+versions, CI, auto-update, a smaller download, quitting when macOS asks); B, open source (the
+licence, other people's licences, the README, community files, each provider's terms, and making
+the repo public, 13.16); C, out in the world (the pockagent.com link, crash reports, the website),
+then a pre-release security review (Liam: "ensure we have no security issues") and the release.
+Its tasks shipped alongside Liam's list, so they're logged there below, in the order they merged,
+from 13.1 (#385) to the first update through GitHub (#437).
+
+Liam's answers: builds and updates come from GitHub releases; Apple silicon only; 0.9.x while
+early users find what breaks, then 1.0.0, with no beta builds ("beta" is only what 0.9 is called,
+Review 1); crash reports go through no service; the 8 to 9 lists don't hold up the release; Mac
+only until 1.0, with Windows and Linux in Phase 14 and Windows out of CI until then.
+
+v0.9.0 came out on 21 December 2026 and v0.9.1 on the 22nd, when Liam's installed 0.9.0 updated
+itself to it. The phase closed on 22 December 2026 with four things left, moved to ROADMAP's
+Ongoing: releases: how much a second update downloads (it waits for 0.9.2), quitting at log out,
+the README linking to pockagent.com (13.10, now the site is up), and Homebrew's own casks (from
+Later). The pre-release review's leftovers stay in Later, and the feature ideas from Later moved
+to a new What could come next, with eight more and a Toward 1.0 list, for planning the next phase.
+
 ## Liam's list (from 16 December 2026)
 
 Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.

@@ -25,7 +25,7 @@ for.
 - [FEATURES.md](FEATURES.md): every feature, shipped or still missing, grouped by area, with why it
   matters.
 - [ROADMAP.md](ROADMAP.md): the plan for what's missing: phases split into tasks of about one pull
-  request each, then ongoing work and Later.
+  request each, then ongoing work, Later, and what could come next.
 - [HISTORY.md](HISTORY.md): every task we finished, moved or dropped, phase by phase, with its pull
   request.
 - [CHANGELOG.md](../CHANGELOG.md): what's new in each version, for people using the app.

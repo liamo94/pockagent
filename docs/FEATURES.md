@@ -47,6 +47,10 @@ change the tag. Where an item rests on an AI idea, the _Idea_ line says what it 
   sends it as a batch, about half the price, back within a day.
   _Idea: a provider sells its quiet hours cheaply. The same model costs less when the answer can
   wait, because the request runs whenever the servers have room._
+- **Spending limits** (Later). A monthly limit per key, from the usage log: a warning at 80%, and
+  at 100% background tasks and scheduled prompts stop and a send asks first.
+  _Idea: an agent left running spends on its own. Each step of the loop is another request, so a
+  task that goes round in circles costs more with every turn, and no one is there to see it._
 
 ## Models
 
@@ -99,6 +103,16 @@ change the tag. Where an item rests on an AI idea, the _Idea_ line says what it 
   _Idea: an image model isn't a chat model that draws. Some build the picture by taking noise away
   step by step (diffusion), others write it as tokens, as a chat model writes words; either way,
   editing means sending the picture back in with what to change._
+- **Auto: the model picked for each message** (Later). A quick question goes to a fast, cheap
+  model and a hard one to a strong model with thinking, and the reply says which and why.
+  _Idea: routing. Most questions don't need the biggest model; a small one (or a few rules)
+  deciding where each goes saves money and time, as long as it can tell a hard question when it
+  sees one._
+- **Local models without Ollama** (Later). Download an open model inside pockagent and run it with
+  Apple's MLX, told first whether it fits in this Mac's memory and how fast it will be.
+  _Idea: a model is a file of weights. Quantising stores each in fewer bits so a bigger model fits
+  in memory, at some cost in quality; how fast it writes is set mostly by how quickly the Mac can
+  read those weights, once per token._
 
 ## Rendering replies
 
@@ -109,6 +123,8 @@ whose scripts run once you ask and whose links open as a reply's do.
 Tables scroll sideways when they don't fit, and copy or paste as Markdown, for a spreadsheet or as
 CSV. Copy and Paste back give a reply formatted and as Markdown at once, for the app to pick, or
 either alone.
+- **Keep a reply as a small app** (Later). An HTML preview the model made, a calculator or a
+  converter, kept as a tool of its own that ⌘K opens in a window, sandboxed as the preview is.
 
 ## Composer and your messages
 
@@ -669,6 +685,20 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   _Idea: evals. A prompt change that helps one case can hurt another, so you check it against a
   fixed set. A model can grade the answers against a description of a good one ("LLM as judge"):
   cheaper than reading them all, but with biases of its own._
+- **Browser use, in a window you can see** (Later). The model reads, scrolls, clicks and fills
+  in pages in a pockagent window while you watch, asking per site, and before it submits or buys.
+  _Idea: a model acts on a page through what it can read of it: its accessibility tree (names
+  and roles, cheap and exact) or screenshots (works anywhere, costs more and misses). Every page
+  it reads is outside text that can try to steer it, which is why it asks._
+- **Knowledge folders** (Later). A project's folder of notes, PDFs and docs indexed on your Mac,
+  so the model searches it as a tool and says which file it used.
+  _Idea: retrieval (RAG). The files are cut into passages, each turned into an embedding (a list
+  of numbers where similar meanings sit close), and only the passages closest to the question go
+  to the model, with keyword search alongside for names and codes._
+- **Triggers** (Later). A saved prompt that runs when something happens: a file lands in a
+  folder, a meeting is about to start, a reminder comes due.
+  _Idea: an agent doesn't have to wait for you. Started by an event, it runs the same loop, but
+  no one is watching, so what it may do without asking matters more._
 
 ## Privacy and security
 
@@ -803,12 +833,12 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   segmented controls' picked chip (1.1:1), tables and code outside the expanded reading column,
   the unlock window, Settings' hard sentences, the tool log's two ways back, and the rest under
   Phase 12 in HISTORY.
-- **Release work** (Phase 13): builds and releases, signing and auto-update.
+- **Release work** (shipped, Phase 13): builds and releases, signing and auto-update.
 - **Crash reports and Report a problem** (shipped, 13.9). A crash is kept on your Mac, never
   uploaded. After the app or its window crashes, a notice offers Report a problem, which is also
   in the menu bar menu, Settings → About and ⌘K: it opens GitHub's bug form filled in with the
   version, macOS, your setup (nothing private) and the crash, for you to read and send.
-- **A log file for bug reports** (missing, from 13.9). What happened before a problem, kept on
+- **A log file for bug reports** (Ongoing, from 13.9). What happened before a problem, kept on
   your Mac, for Report a problem to include.
 - **A guide for contributors** (shipped, 13.7). CONTRIBUTING.md, SECURITY.md (reports go to
   GitHub's private vulnerability reporting), PRIVACY.md (what leaves your Mac and where), and
@@ -865,6 +895,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   _Idea: models read tokens, not letters: pieces of words from a vocabulary learned mostly on
   English, so English prose takes fewer tokens than code, other languages or emoji, and each
   provider's tokenizer splits the same text differently._
+- **The inspector as a lesson** (Later). An Explain view that labels each part of a request
+  (system prompt, tools, cache breakpoints, history, compaction) and each step of the agent loop,
+  with what it cost and a link to its concept page.
 
 ## Loose ends
 
