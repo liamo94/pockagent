@@ -22,6 +22,16 @@ macOS 26.
    app.
 3. Open pockagent. It lives in the menu bar, with no Dock icon.
 
+Or with [Homebrew](https://brew.sh):
+
+```sh
+brew tap liamo94/tap
+brew trust --cask liamo94/tap/pockagent
+brew install --cask pockagent
+```
+
+Homebrew asks you to trust a cask from outside its own list before it installs it.
+
 It updates itself: new versions download in the background and install when you quit or choose
 Restart to Update in the menu bar menu.
 

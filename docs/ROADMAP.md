@@ -606,6 +606,9 @@ xAI's new name (Ongoing: providers and models).
     Restart to Update quits, installs and reopens it, and how much a second update downloads
     (about 5 MB is the guess, 13.14).
   - [ ] Logging out with pockagent open should quit it too (13.12 tried `kill`, not a log out).
+- [x] **Install with Homebrew** (Liam, 22 December 2026): `brew install --cask pockagent` from
+  [liamo94/homebrew-tap](https://github.com/liamo94/homebrew-tap), which publishing a release
+  updates. Homebrew's own list is in Later. #PRNUM
 
 ## Phase 14: Windows and Linux (after 1.0)
 
@@ -763,3 +766,8 @@ first, so it waits for a reason.
   persona, run on the models you pick, each answer graded by a model against what you said a good
   one has, so a change to the prompt or a new model can be checked before you rely on it. Concept
   page: prompts (evals).
+- **pockagent in Homebrew's own casks** (from the Homebrew tap, #PRNUM). `brew install --cask
+  pockagent` with no tap or trust step, kept current by Homebrew's bot rather than our workflow.
+  Homebrew turns down GitHub projects with fewer than about 75 stars (or 30 forks or watchers), so
+  this waits until the repo has them. Then open a pull request to Homebrew/homebrew-cask with the
+  cask, then point the tap's README and ours at it.

@@ -16,6 +16,7 @@ variables → Actions):
 | `APPLE_API_KEY_P8`         | The API key's .p8 file, as text                                       |
 | `APPLE_API_KEY_ID`         | Its Key ID (App Store Connect → Users and Access → Integrations)      |
 | `APPLE_API_ISSUER`         | Its Issuer ID, on the same page                                       |
+| `HOMEBREW_TAP_DEPLOY_KEY`  | A deploy key's private half, which updates the Homebrew cask          |
 
 To export the certificate: in Keychain Access, under My Certificates, right-click
 "Developer ID Application: …", Export, save as a .p12 with a password. Then:
@@ -29,6 +30,17 @@ gh secret set APPLE_API_ISSUER
 ```
 
 Delete the .p12 afterwards. The certificate stays in your Keychain.
+
+The Homebrew key is an SSH key with write access to
+[liamo94/homebrew-tap](https://github.com/liamo94/homebrew-tap) and nothing else. To make a new
+one (it was set up on 22 December 2026):
+
+```sh
+ssh-keygen -t ed25519 -N '' -C "pockagent release workflow" -f tap-key
+gh repo deploy-key add tap-key.pub --repo liamo94/homebrew-tap --allow-write --title "pockagent release workflow"
+gh secret set HOMEBREW_TAP_DEPLOY_KEY < tap-key
+rm tap-key tap-key.pub
+```
 
 ## Each release
 
@@ -63,6 +75,11 @@ Delete the .p12 afterwards. The certificate stays in your Keychain.
    The dmg's name has no version (`pockagent-arm64.dmg`), so
    <https://github.com/liamo94/pockagent/releases/latest/download/pockagent-arm64.dmg>, which the
    README and pockagent.com link to, is now this one.
+
+   Publishing also runs the Homebrew workflow (`.github/workflows/homebrew.yml`), which points
+   `Casks/pockagent.rb` in [liamo94/homebrew-tap](https://github.com/liamo94/homebrew-tap) at the
+   new zip and its checksum, so `brew install --cask pockagent` gets this version. If it fails,
+   Actions → Homebrew → Run workflow with the version runs it again.
 
 ## No betas
 

@@ -1,0 +1,83 @@
+# Publishing a release points the Homebrew cask (Casks/pockagent.rb in liamo94/homebrew-tap) at
+# the new zip, so `brew install --cask pockagent` installs it. Actions → Homebrew → Run workflow
+# does the same for a version you give it, if a run ever fails.
+#
+# Secret (Settings → Secrets and variables → Actions):
+#   HOMEBREW_TAP_DEPLOY_KEY  the private half of a deploy key with write access on
+#                            liamo94/homebrew-tap (docs/RELEASING.md)
+name: Homebrew
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version to point the cask at, like 0.9.1
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: homebrew
+
+jobs:
+  cask:
+    name: Update the cask
+    # A prerelease never becomes releases/latest, and the app never takes one either.
+    if: ${{ github.event_name == 'workflow_dispatch' || !github.event.release.prerelease }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # The cask's url is pockagent-<version>-arm64-mac.zip, the zip auto-update reads: the dmg's
+      # name has no version, and a cask needs a url and checksum that never change.
+      - name: The zip's checksum
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          INPUT: ${{ inputs.version }}
+        run: |
+          version="${INPUT:-${TAG#v}}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$version' isn't a version like 0.9.1."
+            exit 1
+          fi
+          url="https://github.com/liamo94/pockagent/releases/download/v$version/pockagent-$version-arm64-mac.zip"
+          curl --fail --silent --show-error --location --retry 3 -o "$RUNNER_TEMP/app.zip" "$url"
+          sha256="$(sha256sum "$RUNNER_TEMP/app.zip" | cut -d' ' -f1)"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "SHA256=$sha256" >> "$GITHUB_ENV"
+
+      - name: Push it to the tap
+        env:
+          DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+        run: |
+          if [ -z "$DEPLOY_KEY" ]; then
+            echo "::error::HOMEBREW_TAP_DEPLOY_KEY isn't set, so Homebrew still installs the last version."
+            exit 1
+          fi
+          key="$RUNNER_TEMP/tap-key"
+          printf '%s\n' "$DEPLOY_KEY" > "$key"
+          chmod 600 "$key"
+          # GitHub's published host key, so nothing else can pose as github.com.
+          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$RUNNER_TEMP/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts -o StrictHostKeyChecking=yes"
+
+          git clone --depth 1 git@github.com:liamo94/homebrew-tap.git "$RUNNER_TEMP/tap"
+          cd "$RUNNER_TEMP/tap"
+          sed -i -E \
+            -e "s/^  version \"[^\"]*\"$/  version \"$VERSION\"/" \
+            -e "s/^  sha256 \"[^\"]*\"$/  sha256 \"$SHA256\"/" \
+            Casks/pockagent.rb
+          if ! grep -qx "  version \"$VERSION\"" Casks/pockagent.rb || ! grep -qx "  sha256 \"$SHA256\"" Casks/pockagent.rb; then
+            echo "::error::Casks/pockagent.rb has no version or sha256 line to change."
+            exit 1
+          fi
+          if git diff --quiet; then
+            echo "The cask already installs $VERSION."
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit --quiet -am "pockagent $VERSION"
+          git push --quiet origin HEAD:main
+          echo "The cask now installs $VERSION."

@@ -814,6 +814,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **A repo that's safe to make public** (shipped, 13.16). The history was checked for anything
   private, merged branches are gone, and since it went public `pnpm repo:protect` locks main and
   the release tags.
+- **Install with Homebrew** (shipped). `brew install --cask pockagent` from our own tap, which
+  each published release updates. Still to do: Homebrew's own list, once the repo is popular
+  enough for it (Later).
 - **Quits when macOS asks** (shipped, 13.12). `kill` from Terminal quits it after it has tidied
   up, as the Quit menu does, instead of closing the window and running on.
 
