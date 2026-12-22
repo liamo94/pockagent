@@ -514,8 +514,8 @@ export interface PockagentApi {
     openIn(folder: string, appId: OpenInAppId): Promise<void>
     /** Where `folder` sits in its repo on GitHub, for Open on GitHub…. Null outside one. */
     github(folder: string): Promise<GitHubPlace | null>
-    /** The open pull request for `branch`, from GitHub's `gh`, or null (none, or no `gh`). */
-    pullRequest(folder: string, branch: string): Promise<PullRequestInfo | null>
+    /** The checked-out branch's latest pull request, from GitHub's `gh`, or null (none, or no `gh`). */
+    pullRequest(folder: string): Promise<PullRequestInfo | null>
   }
   clipboard: {
     /** Reads the clipboard as an attachment, or null when it's empty. */

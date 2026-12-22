@@ -19,6 +19,8 @@ import { findCommand } from './handoff'
 const MAX_OPENED = 100
 
 export const foldersApi = ({ chatWindow, store, state }: AppContext): ApiGroups['folders'] => {
+  /** Where GitHub's `gh` is, once looked for: until found, each Open on GitHub… looks again. */
+  let gh: Promise<string | null> | null = null
   const recent = async (): Promise<string[]> =>
     recentFolders(homedir(), await store.listChats(), undefined, state.forgottenFolders())
   /**
@@ -101,9 +103,12 @@ export const foldersApi = ({ chatWindow, store, state }: AppContext): ApiGroups[
     openInApps,
     openIn,
     github: (folder) => githubPlace(folder),
-    pullRequest: async (folder, branch) => {
-      const gh = await findCommand('gh')
-      return gh ? branchPullRequest(folder, branch, gh) : null
+    pullRequest: async (folder) => {
+      // Looked up once: it starts your login shell, which can take seconds.
+      gh ??= findCommand('gh')
+      const found = await gh
+      if (!found) gh = null
+      return found ? branchPullRequest(folder, found) : null
     },
     pick: async () => {
       const [path] = await chatWindow.openDialog({

@@ -35,8 +35,11 @@ const place: GitHubPlace = {
   name: 'me/app',
   branch: 'main',
   base: 'main',
+  pushed: true,
+  upstream: null,
   path: '',
 }
+const kinds = (links: { kind: string }[]) => links.map((l) => l.kind)
 
 describe('githubLinks', () => {
   it('lists the repo, its pull requests, issues and Actions on the base branch', () => {
@@ -56,15 +59,43 @@ describe('githubLinks', () => {
     )
   })
 
-  it('opens the branch’s pull request when it has one', () => {
-    const pr = { number: 452, title: 'Open in', url: 'https://github.com/me/app/pull/452' }
+  it('opens the branch’s pull request when it has one, saying when it’s merged', () => {
+    const pr = { number: 452, title: 'Open in', url: 'https://github.com/me/app/pull/452', state: 'OPEN' as const }
     const links = githubLinks({ ...place, branch: 'open-in' }, pr)
     expect(links.find((l) => l.kind === 'pull-request')).toEqual({
       kind: 'pull-request',
       label: '#452 Open in',
-      ...{ url: pr.url },
+      url: pr.url,
     })
-    expect(links.some((l) => l.kind === 'new-pull-request')).toBe(false)
+    expect(kinds(links)).not.toContain('new-pull-request')
+    const merged = githubLinks({ ...place, branch: 'open-in' }, { ...pr, state: 'MERGED' })
+    expect(merged.find((l) => l.kind === 'pull-request')?.label).toBe('#452 Open in (merged)')
+    expect(kinds(merged)).not.toContain('new-pull-request')
+  })
+
+  it('leaves out a branch that isn’t pushed, and links the folder on the base', () => {
+    const links = githubLinks({ ...place, branch: 'new-idea', pushed: false, path: 'apps/web' })
+    expect(kinds(links)).toEqual(['repo', 'folder', 'pulls', 'issues', 'actions'])
+    expect(links[1]?.url).toBe('https://github.com/me/app/tree/main/apps/web')
+  })
+
+  it('has no branch rows when the base isn’t known', () => {
+    expect(kinds(githubLinks({ ...place, branch: 'master', base: null }))).toEqual([
+      'repo',
+      'pulls',
+      'issues',
+      'actions',
+    ])
+  })
+
+  it('opens a fork’s pull request on the repo it came from', () => {
+    const fork = { ...place, branch: 'fix', upstream: { name: 'org/app', url: 'https://github.com/org/app' } }
+    const pr = githubLinks(fork).find((l) => l.kind === 'new-pull-request')
+    expect(pr).toEqual({
+      kind: 'new-pull-request',
+      label: 'New pull request for fix into org/app',
+      url: 'https://github.com/org/app/compare/main...me:fix?expand=1',
+    })
   })
 
   it('links the folder inside the repo', () => {

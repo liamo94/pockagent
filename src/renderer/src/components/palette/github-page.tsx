@@ -13,7 +13,13 @@ import {
 import { currentFolder } from '@shared/command-context'
 import { folderName } from '@shared/folders'
 import { fuzzySort } from '@shared/fuzzy'
-import { githubLinks, type GitHubLinkKind, type GitHubPlace, type PullRequestInfo } from '@shared/github'
+import {
+  githubLinks,
+  onPushedBranch,
+  type GitHubLinkKind,
+  type GitHubPlace,
+  type PullRequestInfo,
+} from '@shared/github'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { api, reportErrors } from '@/lib/api'
 import { useStore } from '@/lib/store'
@@ -49,8 +55,8 @@ export function GitHubPage({ query, close }: PageProps) {
       const place = await api.folders.github(folder).catch(() => null)
       if (!current) return
       setFound({ folder, place })
-      if (!place?.branch || place.branch === place.base) return
-      const pr = await api.folders.pullRequest(folder, place.branch).catch(() => null)
+      if (!place || !onPushedBranch(place)) return
+      const pr = await api.folders.pullRequest(folder).catch(() => null)
       if (current) setFound({ folder, place, pr })
     })()
     return () => {
@@ -76,7 +82,9 @@ export function GitHubPage({ query, close }: PageProps) {
         </CommandItem>
       </CommandGroup>
     )
-  const waiting = found.pr === undefined && !!found.place.branch && found.place.branch !== found.place.base
+  const waiting = found.pr === undefined && onPushedBranch(found.place)
+  // A branch only here: its page and a pull request for it aren't on GitHub yet.
+  const unpushed = !found.place.pushed && !!found.place.branch && found.place.branch !== found.place.base
   // Until `gh` has said, there's no knowing whether the branch has a pull request or needs one.
   const links = githubLinks(found.place, found.pr ?? null).filter((l) => !(waiting && l.kind === 'new-pull-request'))
   const shown = fuzzySort(links, query, (l) => l.label)
@@ -91,10 +99,20 @@ export function GitHubPage({ query, close }: PageProps) {
             onSelect={() => close(() => reportErrors(api.window.openLink(link.url)))}
           >
             <Icon />
-            <Matched text={link.label} query={query} />
+            <span className="min-w-0 truncate">
+              <Matched text={link.label} query={query} />
+            </span>
           </CommandItem>
         )
       })}
+      {unpushed && !query && (
+        <CommandItem value="github:unpushed" disabled>
+          <GitBranchIcon />
+          <span className="truncate">
+            {found.place.branch} isn’t on GitHub yet: push it for its page and a pull request.
+          </span>
+        </CommandItem>
+      )}
       {waiting && !query && (
         <CommandItem value="github:pr-loading" disabled>
           <LoaderCircleIcon className="animate-spin" /> Looking for {found.place.branch}’s pull request…
