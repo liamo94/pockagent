@@ -6,8 +6,8 @@ What's new in each version of pockagent, newest first.
 
 - Long lines in an edit's diff now wrap, rather than running off the side of the card. A wrapped
   line carries on a little past its own indent, so it still reads as one line.
-- In a code block with Wrap on, a deeply indented line in a narrow window starts at the edge
-  again, rather than part way across.
+- In a code block with Wrap on, tabs line up as they do with it off, and a deeply indented line
+  in a narrow window starts at the edge again, rather than part way across.
 
 ## 0.9.1 (21 December 2026)
 

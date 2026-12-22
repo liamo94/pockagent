@@ -467,14 +467,12 @@ body:has(> [role='dialog'], > [data-radix-popper-content-wrapper] > :is([role='m
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   & .code-line {
-    /* A wrapped line carries on two columns past where its text starts, or halfway at most. */
-    --hang: calc((var(--indent) + 2) * 1ch);
-    padding-left: min(var(--hang), 50%);
     /*
-     * Its first line starts back at the edge. A percentage here is of the line's own width, what's
-     * left after the padding, not the block's: halfway, the padding is half the block and so 100%.
+     * A wrapped line carries on two columns past where its text starts, or halfway at most.
+     * `hanging` indents every line but the first, without padding, so tab stops are still counted
+     * from the edge and a tab reaches the same column whether or not the line wraps.
      */
-    text-indent: calc(-1 * min(var(--hang), 100%));
+    text-indent: min(calc((var(--indent) + 2) * 1ch), 50%) hanging;
   }
 }
 

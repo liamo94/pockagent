@@ -8,7 +8,7 @@ import {
   Undo2Icon,
   XIcon,
 } from 'lucide-react'
-import { indentOf } from '@shared/code-lines'
+import { indentOf, TAB_SIZE } from '@shared/code-lines'
 import { diffLines, reviewMessage, type DiffLine, type ReviewComment } from '@shared/review-comments'
 import type { ChangesPart, FileChange, RepoState, ToolPart, UndoPlan } from '@shared/types'
 import { Button } from '@/components/ui/button'
@@ -527,7 +527,10 @@ export function Diff({ text }: { text: string }) {
     .split('\n')
     .filter((line) => !/^(diff --git|index |--- |\+\+\+ |new file mode|deleted file mode)/.test(line))
   return (
-    <pre className="selectable code-wrap max-h-80 overflow-y-auto px-3 py-1.5 font-mono text-2xs leading-snug [tab-size:4]">
+    <pre
+      className="selectable code-wrap max-h-80 overflow-y-auto px-3 py-1.5 font-mono text-2xs leading-snug"
+      style={{ tabSize: TAB_SIZE }}
+    >
       {lines.map((line, i) => (
         <div
           key={i}

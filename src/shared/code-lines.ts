@@ -1,6 +1,6 @@
 import type { ElementContent, Root, RootContent } from 'hast'
 
-/** How many columns a tab takes in a code block; `tab-size` in styles.css matches. */
+/** How many columns a tab takes in a code block or a diff; `tab-size` in styles.css matches. */
 export const TAB_SIZE = 4
 
 /**
