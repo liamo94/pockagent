@@ -4,11 +4,18 @@
 // pnpm build, then: node scripts/screenshots/memory.mjs <empty data folder> [rounds]
 /* global window */
 import { execFileSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
+import { isAbsolute, join } from 'node:path'
 import process from 'node:process'
 import { launch, say } from './app.mjs'
 
+const USAGE = 'Usage: memory.mjs <empty data folder, as an absolute path> [rounds]'
 const dataDir = process.argv[2]
+// Without a folder, the app would open your own chats and add Mock ones to them.
+if (!dataDir || !isAbsolute(dataDir)) throw new Error(USAGE)
+if (existsSync(join(dataDir, 'chats.sqlite'))) throw new Error(`${dataDir} has chats already: pick an empty folder`)
 const ROUNDS = Number(process.argv[3] ?? 6)
+if (!Number.isInteger(ROUNDS) || ROUNDS < 1) throw new Error(USAGE)
 // Mock's scenarios (core/ai/models/mock-model.ts); not `tool`, which waits for you to answer it.
 const SCENARIOS = ['long', 'tables', 'code', 'mermaid', 'maths', 'huge', 'think', 'links', 'hello there']
 

@@ -3584,7 +3584,9 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     the same folder. A release loads its page from the app, and its content security policy lets
     nothing in from the web, so they stay empty there (28 KB after the 72 chats). `pnpm dev` now
     runs with Chromium's HTTP cache off and clears V8's code cache as it starts: three dev runs
-    left 1.4 MB, where two used to leave 53 MB.
+    left 1.4 MB, where two used to leave 53 MB. What earlier dev runs left stays until it's
+    deleted by hand (Cache/ and Code Cache/ in the data folder, with pockagent quit is best);
+    Liam's was.
   - **Fixed too:** the update's second copy (Auto-update), the document worker when idle
     (Office files), and SQLite's write-ahead log, which kept the size of the biggest write
     (a 25 MB recording, say) until quitting and is now cut back to 4 MB after each checkpoint
@@ -5821,7 +5823,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     downloads only the changed blocks against, and `pending/`, which Squirrel installs and which
     then stays until the next update (120 MB). A release's launch removes `pending/` once the
     version it holds is the one running (`core/updates/installed-download.ts`); a newer one still
-    waiting to install stays. `update.zip` stays, for the smaller download.
+    waiting to install stays. Not with `POCKAGENT_DATA_DIR`: a packaged build tried on a scratch
+    folder shares the cache with the installed app, which may be running. `update.zip` stays, for the smaller download.
   - **Only full releases, never an older one:** electron-updater's `allowPrerelease` and
     `allowDowngrade` are off, so a release marked a prerelease on GitHub is never offered.
   - **"Updated to 0.9.1"**, with What's new, the first time a newer version starts (the last one

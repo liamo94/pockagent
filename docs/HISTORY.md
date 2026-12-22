@@ -1481,4 +1481,5 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   biggest size, and `pnpm dev` filling the data folder's Chromium caches (1.46 GB of Liam's 1.5
   GB). `scripts/screenshots/memory.mjs` runs the check again. Attachments copied on edit and
   fork, a chats file that never shrinks, idle MCP servers and OpenRouter's list in state.json are
-  on ROADMAP.
+  on ROADMAP. The 1.46 GB already in Liam's folder was deleted by hand, with his OK: the fix only
+  stops new dev runs adding to it. #449

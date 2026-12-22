@@ -638,7 +638,8 @@ async function start(): Promise<void> {
   // Auto-update (13.4): GitHub's releases, checked at launch and once a day, downloaded quietly,
   // and installed by Restart to update or by quitting. A development build never updates.
   const recordings = new Set<string>()
-  if (app.isPackaged) clearInstalledUpdate()
+  // Not a build tried on another data folder: the cache is the installed app's, which may be running.
+  if (app.isPackaged && !process.env.POCKAGENT_DATA_DIR) clearInstalledUpdate()
   const updates = new Updates({
     feed: app.isPackaged ? githubReleases(() => chatWindow.prepareToQuit()) : noUpdates,
     installed: app.isPackaged,
