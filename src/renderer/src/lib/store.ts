@@ -506,6 +506,11 @@ interface Actions {
   editProject(projectId: string | null): void
   /** Starts a new chat in a project: linked to its folder, with its model, thinking and persona. */
   newChatInProject(projectId: string): Promise<void>
+  /**
+   * A new chat linked to `folder` (⌘K's New chat in folder), starting from Settings' model,
+   * persona and thinking rather than what an unsent new chat had, then the folder's project's.
+   */
+  newChatInFolder(folder: string): Promise<void>
   /** Shows only one project's or folder's chats in the sidebar (8.7), or all of them (null). */
   setChatFilter(filter: ChatFilter | null): void
   /** Opens Settings at a setting's row, highlighted (8.15f), or null once it's shown. */
@@ -1539,6 +1544,12 @@ export const useStore = create<StoreState>()((set, get) => {
       await get().openChat(null)
       set({ draftFolder: project.folder })
       draftInProject(project)
+    },
+    async newChatInFolder(folder) {
+      await get().openChat(null)
+      if (get().currentChatId) return
+      set({ ...settledDraft(), draftPreviousModel: null })
+      await get().setFolder(folder)
     },
     setAddingKey: (addingKey) => set({ addingKey }),
     openUsage: () => set({ view: 'usage', palette: null }),

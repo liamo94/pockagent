@@ -464,6 +464,25 @@ describe('paletteCommands', () => {
     expect(paletteCommands({ ...base, view: 'settings' }, 'link folder').map((c) => c.id)).not.toContain('link-folder')
   })
 
+  it('offers what to do with the linked folder', () => {
+    const folder = '/Users/me/dev/pockagent'
+    const labelsFor = (ctx: CommandContext) => paletteCommands(ctx, '').map((c) => c.label)
+    expect(labelsFor({ ...base, folder, chat })).toEqual(
+      expect.arrayContaining(['Open pockagent in…', 'Copy folder path', 'New chat in pockagent']),
+    )
+    // A project's name, when the folder is the project's own.
+    const project = { id: 'p1', name: 'Pocket', folder }
+    expect(labelsFor({ ...base, folder, chat, project })).toContain('New chat in Pocket')
+    // A new chat already in it has nothing new to start.
+    expect(labelsFor({ ...base, folder })).not.toContain('New chat in pockagent')
+    expect(paletteCommands(base, 'copy folder path')[0]).toMatchObject({ reason: 'link a folder first' })
+    // Linking one to a new chat wouldn't help, so a new chat isn't told to.
+    expect(paletteCommands(base, 'new chat in folder').find((c) => c.id === 'new-chat-in-folder')).toBeUndefined()
+    expect(
+      paletteCommands({ ...base, chat }, 'new chat in folder').find((c) => c.id === 'new-chat-in-folder'),
+    ).toMatchObject({ label: 'New chat in folder', reason: 'link a folder first' })
+  })
+
   it('finds a command by its name when its label says something else', () => {
     const ctx = { ...base, providerName: 'Anthropic', modelName: 'Claude Opus' }
     expect(paletteCommands(ctx, 'choose provider')[0]?.label).toBe('Provider: Anthropic')
