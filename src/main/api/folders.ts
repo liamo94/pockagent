@@ -5,6 +5,7 @@ import { basename } from 'node:path'
 import { folderFileStamp, folderTree, readFolderFile, walkFolder } from '@core/ai/context/folder'
 import { readCode } from '@core/folders/linked-code'
 import { mentionSearch } from '@core/folders/mention-search'
+import { branchPullRequest, githubPlace } from '@core/folders/github'
 import { findFolder, folderPath, listFolders, recentFolders } from '@core/folders/working-folder'
 import type { ApiGroups } from '@shared/api'
 import { audioType, MAX_AUDIO_BYTES, videoType } from '@shared/audio'
@@ -12,6 +13,7 @@ import { MAX_FOLDER_FILES, type FolderListing } from '@shared/folders'
 import type { AppContext } from '../app-context'
 import { MAX_PDF_BYTES } from '../attachments'
 import { openIn, openInApps } from '../open-in'
+import { findCommand } from './handoff'
 
 /** How many folder handles main keeps. */
 const MAX_OPENED = 100
@@ -98,6 +100,11 @@ export const foldersApi = ({ chatWindow, store, state }: AppContext): ApiGroups[
     code: (path, from) => readCode(path, from, homedir()),
     openInApps,
     openIn,
+    github: (folder) => githubPlace(folder),
+    pullRequest: async (folder, branch) => {
+      const gh = await findCommand('gh')
+      return gh ? branchPullRequest(folder, branch, gh) : null
+    },
     pick: async () => {
       const [path] = await chatWindow.openDialog({
         properties: ['openDirectory', 'createDirectory'],

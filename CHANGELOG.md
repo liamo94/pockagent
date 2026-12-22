@@ -9,6 +9,9 @@ What's new in each version of pockagent, newest first.
   "zed", or pick Open folder in… for the list, the app you use most at the top.
 - With a folder linked, ⌘K can also copy its path, and start a new chat in the same folder
   ("New chat in liamo.co"), with its project's settings if it's a project.
+- ⌘K → Open on GitHub… opens a linked folder's repo, its branch, the branch's pull request (or a
+  new one for it), and the repo's pull requests, issues and Actions. The pull request needs
+  GitHub's `gh`; the rest only needs git.
 - A new chat no longer says "New chat" in the title bar. In a small window with the Folder
   and Temporary buttons and another chat running, it was cut down to its first letter.
 - pockagent no longer keeps a second copy of an update once it's installed, about 120 MB in

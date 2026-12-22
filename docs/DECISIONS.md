@@ -2064,6 +2064,17 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     every editor. They come above the commands when the search starts with "open", and below
     them otherwise, so "code" still puts Copy code block first.
   - **No default shortcuts.** Each is a pick in ⌘K; "Open folder in…" can have one in Settings.
+- **More for a linked folder in ⌘K** (Liam picked all four of the ideas offered):
+  - **Copy folder path**, the full path.
+  - **New chat in folder** ("New chat in liamo.co", the project's name when it's the project's
+    own folder): a new chat linked as Link folder… would, so a project's defaults come too. Only
+    from a chat, since a new chat already in the folder has nothing new to start.
+  - **Open on GitHub…** (`shared/github.ts`, `core/folders/github.ts`): the remote (`origin`, or
+    the first) read as a GitHub address in any of its forms (ssh, https, with a token). Rows: the
+    repo, the folder in it when it isn't the top, the branch and its open pull request, or "New
+    pull request" (GitHub's compare page) when it has none, then Pull requests, Issues, Actions.
+    git answers at once; the pull request waits on `gh pr view`, so its row comes in after, and
+    without `gh` it's always New pull request. GitHub only for now: GitLab's addresses differ.
 - **Chats by folder** (8.7, `shared/chat-filter.ts`). Liam's choices, all as recommended:
   - **The sidebar can show one project's or folder's chats.** A chip above its search, "All
     chats ▾", lists your projects, then the other folders chats are linked to, each most recently

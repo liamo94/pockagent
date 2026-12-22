@@ -416,6 +416,9 @@ pages, and Backspace goes back.
   the one you use most first. "open in vs" or "zed" at ⌘K's top level finds the row itself.
 - **Copy folder path and New chat in folder** (shipped, Liam). ⌘K, with a folder linked: its full
   path, or a new chat linked to it, which takes its project's defaults as Link folder… would.
+- **Open on GitHub…** (shipped, Liam). The linked folder's repo, from its git remote: the repo, the
+  folder in it, its branch and that branch's pull request (from `gh`), or a new pull request
+  for it, then the repo's pull requests, issues and Actions.
 - **More places to continue on** (Ongoing): Cursor, Terminal and iTerm.
 - **More commands that take what you type** (Ongoing): System prompt ›, Find in chat ›.
 - **Each shortcut as a setting in ⌘K** (shipped, 12.19a): "shortcut for new chat" jumps to its row.

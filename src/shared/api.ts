@@ -5,6 +5,7 @@ import type { ChatFilter } from './chat-filter'
 import type { Picks } from './frecency'
 import type { HandoffAppId } from './handoff'
 import type { OpenInAppId, OpenInChoice } from './open-in'
+import type { GitHubPlace, PullRequestInfo } from './github'
 import type { ChatPart } from './markdown'
 import type { McpServerInfo, McpServerInput } from './mcp'
 import type { SkillInfo } from './skills'
@@ -511,6 +512,10 @@ export interface PockagentApi {
     openInApps(): Promise<OpenInChoice[]>
     /** Opens `folder` in one of them. Rejects with what to tell you. */
     openIn(folder: string, appId: OpenInAppId): Promise<void>
+    /** Where `folder` sits in its repo on GitHub, for Open on GitHub…. Null outside one. */
+    github(folder: string): Promise<GitHubPlace | null>
+    /** The open pull request for `branch`, from GitHub's `gh`, or null (none, or no `gh`). */
+    pullRequest(folder: string, branch: string): Promise<PullRequestInfo | null>
   }
   clipboard: {
     /** Reads the clipboard as an attachment, or null when it's empty. */
@@ -1135,6 +1140,8 @@ export const API_METHODS = {
     code: true,
     openInApps: true,
     openIn: true,
+    github: true,
+    pullRequest: true,
     relist: true,
     check: true,
   },

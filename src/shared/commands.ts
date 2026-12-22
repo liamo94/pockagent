@@ -1140,6 +1140,15 @@ export const COMMANDS = [
     why: () => 'link a folder first',
     aliases: ['copy path', 'pwd'],
   },
+  // The folder's repo on GitHub (shared/github.ts): it, its branch and pull request, issues, Actions.
+  {
+    id: 'open-on-github',
+    title: 'Open on GitHub…',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.folder,
+    why: () => 'link a folder first',
+    aliases: ['pull request', 'issues', 'remote'],
+  },
   // Projects (8.6): a folder with instructions for every chat in it.
   {
     id: 'make-project',
