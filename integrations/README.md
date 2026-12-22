@@ -22,6 +22,13 @@ preferences say where `pockagent` is, if not `~/.local/bin/pockagent`.
 reply in Large Type; ⌘↩ opens the question in pockagent instead. To add it:
 `node integrations/alfred/build.mjs`, then open `integrations/pockagent.alfredworkflow`.
 
+## VS Code
+
+[Agent Path](https://marketplace.visualstudio.com/items?itemName=liamoco.agent-path) is a VS Code
+extension, kept in its own repository. On a Mac with pockagent, its Send to pockagent opens a chat
+with the selected lines in it, which needs nothing turned on. Its Ask pockagent… streams the reply
+into a panel beside the code through the command-line tool, so that one needs it on.
+
 ## Spotlight and Shortcuts
 
 macOS runs an app's App Intents from Spotlight, Siri and Shortcuts. pockagent doesn't have them

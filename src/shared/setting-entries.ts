@@ -287,7 +287,8 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     kind: 'jump',
     label: 'VS Code extension',
     section: 'About',
-    words: ['agent path', 'vscode', 'editor', 'extension'],
+    // Not 'vscode' or 'editor': those find the Editor setting.
+    words: ['agent path', 'extension', 'marketplace'],
   },
   { kind: 'jump', label: 'Report a problem', section: 'About', words: ['bug', 'crash', 'feedback', 'issue'] },
   { kind: 'jump', label: 'Licences', section: 'About', words: ['license', 'open source', 'credits', 'notices'] },

@@ -548,6 +548,8 @@ export function SettingsView() {
   const page = useStore((s) => s.settingsPage)
   // Opened from ⌘K at a setting (8.15f): scrolled to its row, or its section, and highlighted.
   const settingToShow = useStore((s) => s.settingToShow)
+  // Where focus goes when a card's × takes the card, and the button with it, away.
+  const websiteLink = useRef<HTMLAnchorElement>(null)
   useEffect(() => {
     if (!settingToShow || !settings) return
     useStore.getState().showSetting(null)
@@ -1162,7 +1164,10 @@ export function SettingsView() {
           href={MANGLE_URL}
           icon={mangleIcon}
           blurb="If you like pockagent, you’ll love Mangle"
-          onDismiss={() => update({ mangleCard: false })}
+          onDismiss={() => {
+            update({ mangleCard: false })
+            websiteLink.current?.focus()
+          }}
         />
       )}
       {page === 'general' && settings.agentPathCard && (
@@ -1171,12 +1176,21 @@ export function SettingsView() {
           href={AGENT_PATH_URL}
           icon={agentPathIcon}
           blurb="Send the lines you’ve selected in VS Code to pockagent"
-          onDismiss={() => update({ agentPathCard: false })}
+          onDismiss={() => {
+            update({ agentPathCard: false })
+            websiteLink.current?.focus()
+          }}
         />
       )}
       {page === 'general' && (
         <p className="pb-2 text-center text-xs text-muted-foreground">
-          <a href={WEBSITE_URL} target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">
+          <a
+            ref={websiteLink}
+            href={WEBSITE_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="underline-offset-2 hover:underline"
+          >
             pockagent.com
           </a>
         </p>
