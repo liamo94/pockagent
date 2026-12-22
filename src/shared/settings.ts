@@ -337,6 +337,8 @@ export const settingsSchema = z
     checkForUpdates: z.boolean().default(true).catch(true),
     /** Whether Settings → General ends with Mangle's card. Its × turns it off for good. */
     mangleCard: z.boolean().default(true).catch(true),
+    /** Whether Settings → General shows Agent Path's card (the VS Code extension). Its × turns it off for good. */
+    agentPathCard: z.boolean().default(true).catch(true),
     /** A daily or monthly amount to be warned about as you near it (shared/spending.ts). Null for none. */
     spendingLimit: spendingLimit.nullable().default(null).catch(null),
     /**

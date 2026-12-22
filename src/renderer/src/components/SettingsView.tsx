@@ -67,6 +67,7 @@ import type {
 import { formatCost } from '@shared/usage-display'
 import { rangeStart, usageReport } from '@shared/usage-report'
 import mangleIcon from '@/assets/mangle.png'
+import agentPathIcon from '@/assets/agent-path.png'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -131,6 +132,8 @@ import { ProviderLogo } from './ProviderLogo'
 
 /** Mangle, the menu bar app pockagent is modelled on, on the App Store. Links open in your browser (main/window.ts). */
 const MANGLE_URL = 'https://apps.apple.com/gb/app/mangle/id6760836195'
+/** Agent Path, the VS Code extension that sends code to pockagent, on the Marketplace. */
+const AGENT_PATH_URL = 'https://marketplace.visualstudio.com/items?itemName=liamoco.agent-path'
 /** Mangle is a Mac app, so only a Mac is told about it. Electron's user agent says Macintosh on every Mac. */
 const ON_MAC = navigator.userAgent.includes('Macintosh')
 /** pockagent's website (13.10), linked at the foot of General. */
@@ -138,25 +141,37 @@ const WEBSITE_URL = 'https://pockagent.com'
 /** What's new in each version (13.2), CHANGELOG.md on GitHub. */
 const CHANGELOG_URL = 'https://github.com/liamo94/pockagent/blob/main/CHANGELOG.md'
 
-/** Mangle on the App Store, with its icon, at the end of General until its × hides it for good. */
-function MangleCard({ onDismiss }: { onDismiss: () => void }) {
+/** Another app of Liam's, with its icon, at the end of General until its × hides it for good. */
+function AppCard({
+  name,
+  href,
+  icon,
+  blurb,
+  onDismiss,
+}: {
+  name: string
+  href: string
+  icon: string
+  blurb: string
+  onDismiss: () => void
+}) {
   return (
     <div className="relative flex items-center gap-3 rounded-xl border bg-card p-3 pr-9">
-      <img src={mangleIcon} alt="" className="size-9 shrink-0 rounded-[22%]" />
+      <img src={icon} alt="" className="size-9 shrink-0 rounded-[22%]" />
       <div className="min-w-0 text-sm">
         <a
-          href={MANGLE_URL}
+          href={href}
           target="_blank"
           rel="noreferrer"
           className="font-medium underline-offset-2 after:absolute after:inset-0 after:rounded-xl hover:underline"
         >
-          Mangle
+          {name}
         </a>
-        <p className="text-xs text-muted-foreground">If you like pockagent, you’ll love Mangle</p>
+        <p className="text-xs text-muted-foreground">{blurb}</p>
       </div>
       <button
         type="button"
-        aria-label="Hide Mangle"
+        aria-label={`Hide ${name}`}
         title="Hide"
         className="absolute top-2 right-2 z-10 rounded-full p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
         onClick={onDismiss}
@@ -1134,7 +1149,22 @@ export function SettingsView() {
       </Section>
 
       {page === 'general' && ON_MAC && settings.mangleCard && (
-        <MangleCard onDismiss={() => update({ mangleCard: false })} />
+        <AppCard
+          name="Mangle"
+          href={MANGLE_URL}
+          icon={mangleIcon}
+          blurb="If you like pockagent, you’ll love Mangle"
+          onDismiss={() => update({ mangleCard: false })}
+        />
+      )}
+      {page === 'general' && settings.agentPathCard && (
+        <AppCard
+          name="Agent Path for VS Code"
+          href={AGENT_PATH_URL}
+          icon={agentPathIcon}
+          blurb="Send the lines you’ve selected in VS Code to pockagent"
+          onDismiss={() => update({ agentPathCard: false })}
+        />
       )}
       {page === 'general' && (
         <p className="pb-2 text-center text-xs text-muted-foreground">
