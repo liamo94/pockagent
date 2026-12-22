@@ -10,7 +10,8 @@ src/
   shared/    Types and small pure helpers that both sides use, plus the API the UI calls.
   core/      The app's logic in plain TypeScript. No Electron, so tests run all of it directly.
   cli/       `pockagent`, the command-line tool (10.8): asks the running app over its socket
-             (main/cli-server.ts), run by the app's own Node.
+             (main/cli-server.ts), run by the app's own Node. chat.ts is `pockagent chat`,
+             approvals.ts answers a tool that asks, completion.ts prints zsh's completion.
   main/      Electron: the window, menu bar icon, app menu, Keychain, global shortcuts, OS features.
              Builds the core pieces and connects them to the UI.
   preload/   Builds window.pockagent from the API method list.
@@ -165,10 +166,11 @@ core/
                   a project's CLAUDE.md and AGENTS.md, and makes a folder Claude Code or Codex
                   works in a project when you link it (8.6).
   cli/            The command-line tool's side in core (10.8): cli-requests.ts answers each
-                  request (ask, open, models); reply-lines.ts turns the app's events into what
-                  the terminal prints; files.ts makes `-f` files attachments; args.ts reads
-                  `pockagent ask`'s arguments and cuts what's piped in; socket.ts says where its
-                  socket is; path.ts finds its folder on PATH.
+                  request (ask, open, models, search, show); reply-lines.ts turns the app's events
+                  into what the terminal prints; files.ts makes `-f` files attachments; args.ts
+                  reads `pockagent ask`'s arguments and cuts what's piped in; listing.ts lays out
+                  what search finds; completion.ts writes zsh's completion; socket.ts says where
+                  its socket is; path.ts finds its folder on PATH and the profile line that adds it.
   shell/          shell-command.ts runs a `!` command (8.5) in your login shell, in a folder,
                   with a timeout, and returns what it printed and how it ended.
   selection/      Copying another app's selection with ⌘C and putting the clipboard back, for

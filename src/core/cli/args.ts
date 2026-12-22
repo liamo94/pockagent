@@ -103,3 +103,13 @@ export function readAnswer(typed: string): ToolAnswer | null {
   if (word === 'n' || word === 'no') return { deny: true }
   return { deny: true, reason: said }
 }
+
+/** A slash command typed in `pockagent chat`, or null for a message (anything else, even /other). */
+export function chatCommand(typed: string): 'exit' | 'new' | 'open' | 'help' | null {
+  const word = typed.trim().toLowerCase()
+  if (word === '/exit' || word === '/quit') return 'exit'
+  if (word === '/new') return 'new'
+  if (word === '/open') return 'open'
+  if (word === '/help' || word === '/?') return 'help'
+  return null
+}

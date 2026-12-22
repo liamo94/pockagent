@@ -8,13 +8,17 @@ import type { ProviderRegistry } from '../ai/models/registry'
 import type { ChatService } from '../chats/chat-service'
 import type { QuickChats } from '../chats/quick-chats'
 import type { ChatStore } from '../storage/chat-store'
+import { chatAsMarkdown } from '../chats/export'
 import { cliAttachments } from './files'
 import { ReplyLines } from './reply-lines'
 
 export interface CliDeps {
   chats: Pick<ChatService, 'send' | 'stop' | 'isRunning'>
   quick: Pick<QuickChats, 'forCommandLine' | 'commandLinePrompt'>
-  store: Pick<ChatStore, 'getChat' | 'listPersonas' | 'deleteChat' | 'listPrompts'>
+  store: Pick<
+    ChatStore,
+    'getChat' | 'listPersonas' | 'deleteChat' | 'listPrompts' | 'search' | 'listChats' | 'listMessages'
+  >
   providers: Pick<ProviderRegistry, 'models' | 'defaultModel'>
   /** Every event the app sends its window, as it's sent. */
   subscribe: (listener: (event: AppEvent) => void) => () => void
@@ -37,6 +41,9 @@ export interface CliConnection {
   onMessage: (listener: (message: CliAnswer) => void) => void
 }
 
+/** How many chats `pockagent search` lists with no query. */
+const LATEST = 20
+
 /** How long a temporary chat's reply gets to wind down after Stop before the chat goes. */
 const WIND_DOWN_MS = 10_000
 
@@ -56,6 +63,13 @@ export class CliRequests {
     }
     if (request.command === 'models') return this.models(connection)
     if (request.command === 'prompts') return this.prompts(connection)
+    if (request.command === 'search') return this.search(request.query, connection)
+    if (request.command === 'show') return this.show(request.chat, connection)
+    if (request.command === 'forget') {
+      const chat = await this.deps.store.getChat(request.chat)
+      if (chat?.temporary) await this.forget(chat.id)
+      return connection.finish({ type: 'done', usage: null })
+    }
     if (request.command === 'ask') return this.ask(request, connection)
     connection.finish({ type: 'error', message: 'pockagent doesn’t know that command.' })
   }
@@ -79,6 +93,41 @@ export class CliRequests {
   private async prompts({ write, finish }: CliConnection): Promise<void> {
     const prompts = (await this.deps.store.listPrompts()).toSorted((a, b) => a.name.localeCompare(b.name))
     for (const prompt of prompts) write({ type: 'saved-prompt', name: prompt.name, shaped: !!prompt.shape })
+    finish({ type: 'done', usage: null })
+  }
+
+  /**
+   * Chats where what was said matches (the search ⌘K does), or the latest you've used without a
+   * query: not deleted or temporary ones, which search leaves out too.
+   */
+  private async search(query: string, { write, finish }: CliConnection): Promise<void> {
+    const { store } = this.deps
+    if (query.trim()) {
+      for (const r of await store.search(query.trim())) {
+        const { chatId: id, title, snippet, lastActiveAt, archived } = r
+        write({ type: 'found', id, title, snippet, lastActiveAt, done: archived })
+      }
+    } else {
+      const latest = (await store.listChats())
+        .filter((c) => c.deletedAt === null && !c.temporary && !c.archivedAt)
+        .toSorted((a, b) => b.lastActiveAt - a.lastActiveAt)
+        .slice(0, LATEST)
+      for (const c of latest)
+        write({ type: 'found', id: c.id, title: c.title, snippet: null, lastActiveAt: c.lastActiveAt, done: false })
+    }
+    finish({ type: 'done', usage: null })
+  }
+
+  /** A chat as Markdown, as Export… writes it: the one named, or the last the command line used. */
+  private async show(named: string | undefined, { write, finish }: CliConnection): Promise<void> {
+    const id = named ?? (await this.deps.lastChat.get())
+    if (!id)
+      return finish({ type: 'error', message: 'Say which chat: pockagent show ID (pockagent search finds one).' })
+    const chat = await this.deps.store.getChat(id)
+    if (!chat || chat.deletedAt !== null) return finish({ type: 'error', message: `There’s no chat ${id}.` })
+    const { markdown } = await chatAsMarkdown(this.deps.store, await this.deps.providers.models(), id)
+    write({ type: 'chat', id })
+    write({ type: 'text', text: markdown })
     finish({ type: 'done', usage: null })
   }
 
@@ -110,6 +159,8 @@ export class CliRequests {
     // As anything attached from the window is checked (its size), before a chat is made for it.
     this.deps.checkAttachments(attachments)
     let chatId = request.chat
+    // Carrying on a temporary chat (pockagent chat's next message) mustn't make it -c's.
+    let carriesOnTemporary = false
     if (request.continue) {
       chatId = (await this.deps.lastChat.get()) ?? undefined
       const chat = chatId ? await store.getChat(chatId) : null
@@ -120,6 +171,7 @@ export class CliRequests {
       const chat = await store.getChat(chatId)
       // A deleted chat is kept a while for Undo, but it isn't one to carry on.
       if (!chat || chat.deletedAt !== null) return finish({ type: 'error', message: `There’s no chat ${chatId}.` })
+      carriesOnTemporary = chat.temporary
       // Checked before following it, or the reply already running would be printed as this one's.
       if (chats.isRunning(chatId))
         return finish({ type: 'error', message: 'That chat is still replying. Wait for it, or stop it first.' })
@@ -147,12 +199,15 @@ export class CliRequests {
         },
         await store.listPersonas(),
       )
+      // ⌃C while it was being made: nothing was sent, so it isn't left in your history empty.
+      if (closed) return void (await store.deleteChat(chatId).catch(() => {}))
     }
     if (closed) return
     const id = chatId
-    // A temporary chat goes once its reply has; any other is the one -c carries on.
-    const temporary = !!request.temporary && !request.chat && !request.continue
-    if (!temporary) await this.deps.lastChat.set(id)
+    // A temporary chat goes once its reply has (unless pockagent chat keeps it); any other is the one -c carries on.
+    const madeTemporary = !!request.temporary && !request.chat && !request.continue
+    const temporary = madeTemporary && !request.keep
+    if (!madeTemporary && !carriesOnTemporary) await this.deps.lastChat.set(id)
     write({ type: 'chat', id, ...(format && { shaped: true }) })
     const reply = new ReplyLines(id, Date.now())
     let ended = false

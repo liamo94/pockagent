@@ -27,8 +27,10 @@ export type CliRequest =
       chat?: string
       /** Carries on the last chat the command line used (`-c`). */
       continue?: boolean
-      /** A temporary chat (7.2): never saved, and gone when the reply ends. */
+      /** A temporary chat (7.2): never saved, and gone when the reply ends, unless `keep`. */
       temporary?: boolean
+      /** A temporary chat stays after its reply, for `pockagent chat`, which forgets it when you leave. */
+      keep?: boolean
       /**
        * The shape the reply fits (structured output, `--schema`): a JSON Schema's text and what to
        * call it, or the name of a shape the app has (Event, or a saved prompt's).
@@ -44,6 +46,12 @@ export type CliRequest =
   | { command: 'models' }
   /** The saved prompts `--prompt` takes. */
   | { command: 'prompts' }
+  /** Chats where what was said matches `query`, or the latest without one. */
+  | { command: 'search'; query: string }
+  /** A chat as Markdown: the one named, or the last the command line used. */
+  | { command: 'show'; chat?: string }
+  /** Deletes a temporary chat `pockagent chat` kept (`keep`); any other is left alone. */
+  | { command: 'forget'; chat: string }
 
 /** Your answer to a tool that waits, typed in the terminal. */
 export interface CliAnswer {
@@ -68,6 +76,11 @@ export type CliLine =
   | { type: 'settled'; toolCallId: string }
   /** One of your saved prompts, for `pockagent prompts`. */
   | { type: 'saved-prompt'; name: string; shaped: boolean }
+  /**
+   * A chat `pockagent search` found: `snippet` is what matched, the match in [[ ]], or null for its
+   * title; `done` when it's in Done.
+   */
+  | { type: 'found'; id: string; title: string; snippet: string | null; lastActiveAt: number; done: boolean }
   /** One of the models `--model` takes. */
   | { type: 'model'; id: string; name: string; isDefault: boolean }
   | {

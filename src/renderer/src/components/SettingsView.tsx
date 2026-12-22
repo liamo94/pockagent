@@ -1307,10 +1307,30 @@ function CommandLineRow({ on, onChange }: { on: boolean; onChange: (on: boolean)
     ? 'pockagent ask "…" in a terminal asks the app, and piped text goes with it. Off, nothing listens'
     : shown.onPath
       ? `Installed at ${shown.command}. Try pockagent --help in a new terminal`
-      : `Installed at ${shown.command}, which a new terminal won't find yet: add export PATH="$HOME/.local/bin:$PATH" to your shell's profile`
+      : `Installed at ${shown.command}, which a new terminal won't find yet. Add to PATH puts its folder in your shell's profile`
+  // Add to PATH (CLI review): writes the line, then checks again as a new terminal would.
+  const addToPath = () =>
+    reportErrors(
+      api.commandLine.addToPath().then(async ({ file, line }) => {
+        if (!file) {
+          toast(`Add this to your shell's profile: ${line}`)
+          return
+        }
+        const next = await api.commandLine.status()
+        setStatus(next)
+        toast(next?.onPath ? `Added to ${file}. New terminals will find pockagent.` : `Added to ${file}.`)
+      }),
+    )
   return (
     <Row label="Command-line tool" hint={hint}>
-      <Switch checked={on} onCheckedChange={onChange} />
+      <div className="flex items-center gap-2">
+        {shown && !shown.onPath && (
+          <Button variant="outline" size="sm" onClick={addToPath}>
+            Add to PATH
+          </Button>
+        )}
+        <Switch checked={on} onCheckedChange={onChange} />
+      </div>
     </Row>
   )
 }

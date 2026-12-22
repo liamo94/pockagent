@@ -532,6 +532,11 @@ export interface PockagentApi {
   commandLine: {
     /** Where `pockagent` is, and whether a new terminal finds it; null while it's off. */
     status(): Promise<{ command: string; onPath: boolean } | null>
+    /**
+     * Puts its folder on PATH in your shell's login profile (CLI review): the file written, or null
+     * for a shell it doesn't know, with the line to add yourself.
+     */
+    addToPath(): Promise<{ file: string | null; line: string }>
   }
   /** Voice input (10.4). */
   voice: {
@@ -1149,7 +1154,7 @@ export const API_METHODS = {
     cancelListening: true,
   },
   speech: { say: true },
-  commandLine: { status: true },
+  commandLine: { status: true, addToPath: true },
   window: {
     ready: true,
     pasteBack: true,

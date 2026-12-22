@@ -111,6 +111,22 @@ describe('the command-line tool’s socket (10.8)', () => {
     await cli.close()
   })
 
+  it('reads a character split between two chunks whole (CLI review)', async () => {
+    const cli = commandLine()
+    await cli.apply(true)
+    const bytes = Buffer.from(`${JSON.stringify({ command: 'ask', text: 'costs €5' })}\n`)
+    const at = bytes.indexOf(Buffer.from('€')) + 1
+    const socket = connect(join(dir, 's.sock'))
+    socket.on('connect', () => {
+      socket.write(bytes.subarray(0, at))
+      setTimeout(() => socket.write(bytes.subarray(at)), 50)
+    })
+    await vi.waitFor(() => expect(handle).toHaveBeenCalled())
+    expect(handle.mock.calls[0]![0]).toEqual({ command: 'ask', text: 'costs €5' })
+    socket.destroy()
+    await cli.close()
+  })
+
   it('tells the requests when the terminal closes', async () => {
     const cli = commandLine()
     await cli.apply(true)
@@ -122,6 +138,30 @@ describe('the command-line tool’s socket (10.8)', () => {
     socket.destroy()
     await vi.waitFor(() => expect(closed).toHaveBeenCalled())
     await cli.close()
+  })
+
+  it('adds its folder to your login profile once, and says the line for a shell it doesn’t know (CLI review)', async () => {
+    const was = { home: process.env.HOME, shell: process.env.SHELL }
+    process.env.HOME = dir
+    try {
+      process.env.SHELL = '/bin/zsh'
+      await writeFile(join(dir, '.zprofile'), 'eval "$(/opt/homebrew/bin/brew shellenv)"\n')
+      const cli = new CommandLine({
+        socket: join(dir, 's.sock'),
+        install: { dir: join(dir, '.local', 'bin'), name: 'pockagent', node: '/node', script: '/cli.js' },
+        requests: { handle },
+      })
+      expect(await cli.addToPath()).toEqual({ file: '~/.zprofile', line: 'export PATH="$HOME/.local/bin:$PATH"' })
+      await cli.addToPath()
+      const profile = await readFile(join(dir, '.zprofile'), 'utf8')
+      expect(profile.startsWith('eval "$(/opt/homebrew/bin/brew shellenv)"\n\n# Added by pockagent')).toBe(true)
+      expect(profile.match(/export PATH/g)).toHaveLength(1)
+      process.env.SHELL = '/usr/local/bin/fish'
+      expect(await cli.addToPath()).toEqual({ file: null, line: 'export PATH="$HOME/.local/bin:$PATH"' })
+    } finally {
+      process.env.HOME = was.home
+      process.env.SHELL = was.shell
+    }
   })
 
   it('keeps the last chat the command line used, for -c', async () => {

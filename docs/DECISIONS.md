@@ -4022,6 +4022,35 @@ provider/model`, and Settings' persona for new chats) or one you name with `--ch
       only answered in the app, where their cards show them. Answered in the app first, the
       question leaves the terminal. The answer goes back on the same connection (`CliAnswer`), for
       that chat's calls only.
+    - `pockagent chat` is a back-and-forth in one chat, each line a message, the reply printed as
+      it's written; ↑ brings back what you said. `ask`'s options go with the first message (the
+      model, a folder, files, a saved prompt); the rest carry the chat on, one connection each,
+      like `-c`. `/new` starts another chat with your next message, `/open` shows it in the app,
+      `/exit` or ⌃D leaves. ⌃C stops a reply and stays; at the prompt it clears the line. It
+      needs a terminal (stdin and stdout), and refuses `--json` and `--schema`, which are for
+      scripts. A temporary chat (`-t`) can't be deleted after each reply as `ask -t`'s is, so the
+      first message says to keep it (`keep`) and leaving (or `/new`) sends `forget`, which deletes
+      only temporary chats.
+    - `pockagent search WORDS` is ⌘K's search of what was said, with its match in bold; no words
+      lists the 20 you've used last (not Done ones). `pockagent show [ID]` prints a chat as
+      Export… writes it, the last the command line used when there's no ID. Both read your
+      history over the same socket, which only your user account can open, as `ask --chat`
+      already could; the app has no per-chat lock for them to step round.
+    - `pockagent completion zsh` prints a zsh completion (`_arguments`, written in
+      `core/cli/completion.ts`), named as Settings installed the command (`POCKAGENT_NAME`, so
+      `pockagent-dev` completes too). Models and saved prompts are asked of the app as you press
+      Tab (`models --complete`, `prompts --complete`), so they're what's connected now; with the
+      app closed there are just none. zsh only: it's macOS's shell. Checked with zsh's own
+      completion in a pseudo-terminal.
+    - **Add to PATH** shows in Settings when a new terminal won't find the command. It adds one
+      marked line to the login profile of your shell (`~/.zprofile` for zsh, `~/.bash_profile`
+      for bash), never twice, then checks again as a new terminal would. Any other shell is told
+      the line to add, rather than guessing its file.
+    - **Review of the stack:** both ends read the socket as a stream of UTF-8
+      (`setEncoding`), since decoding each chunk alone turned a character split between two
+      (€ in what's piped in, an emoji in a reply) into �. ⌃C while a new chat is being made
+      deletes it, as nothing was sent to it. `/new` in `pockagent chat` starts the next chat with
+      the same options, a saved prompt and files included.
   - **Turning it on or off happens one at a time,** and only when the setting changes, so two
     quick changes can't start two servers and a failure (your own `pockagent`) says so once. A
     command that can't be installed closes the socket too.
