@@ -1,5 +1,6 @@
 import { fstatSync } from 'node:fs'
 import { connect } from 'node:net'
+import { chatId, parseAsk, pipedText } from '@core/cli/args'
 import type { CliLine, CliRequest } from '@shared/cli'
 
 /**
@@ -15,9 +16,11 @@ const HELP = `pockagent: ask pockagent from the terminal.
   pockagent ask --chat ID "…"        Carries on a chat (⌘K → Copy link to chat gives its link).
   pockagent ask --model provider/model "…"
   pockagent ask --json "…"           One JSON object at the end: the text, the chat, tokens, cost.
+  pockagent ask -- "…"               Everything after -- is the question, even --json.
   pockagent open [ID]                Shows pockagent, or that chat.
 
-The chat goes in your history. A tool that asks first waits for you in the app; ⌃C stops the reply.`
+The chat goes in your history. A tool that asks first waits for you in the app; ⌃C stops the reply.
+Exits 0 when the reply's done, 1 when it fails, 2 for a mistake in the command, 130 when stopped.`
 
 /** The most that's read from what's piped in: about 2 MB of text. */
 const MAX_PIPED = 2 * 1024 * 1024
@@ -33,27 +36,17 @@ async function main(argv: string[]): Promise<number> {
   if (command === 'open') return send(socket, { command: 'open', ...(rest[0] && { chat: chatId(rest[0]) }) }, false)
   if (command !== 'ask') return fail(`pockagent: there's no "${command}". Try pockagent --help.`, 2)
 
-  const request: Extract<CliRequest, { command: 'ask' }> = { command: 'ask', text: '' }
-  let json = false
-  const words: string[] = []
-  for (let i = 0; i < rest.length; i++) {
-    const arg = rest[i]!
-    if (arg === '--json') json = true
-    else if (arg === '--chat' && rest[i + 1]) request.chat = chatId(rest[++i]!)
-    else if (arg === '--model' && rest[i + 1]) request.model = rest[++i]!
-    else words.push(arg)
-  }
-  request.text = words.join(' ')
+  const parsed = parseAsk(rest)
+  if ('problem' in parsed) return fail(`pockagent: ${parsed.problem}`, 2)
+  const { request, json } = parsed
   if (piped()) {
-    const text = await readStdin()
+    const { text, cut } = pipedText(await readStdin(), MAX_PIPED)
+    if (cut) process.stderr.write('pockagent: only the first 2 MB of what was piped in goes with it.\n')
     if (text.trim()) request.piped = text
   }
   if (!request.text.trim() && !request.piped) return fail('pockagent: say what to ask, as in pockagent ask "…"', 2)
   return send(socket, request, json)
 }
-
-/** A chat's ID, given as itself or as its pockagent://chat/… link. */
-const chatId = (value: string): string => value.replace(/^pockagent:\/\/chat\//, '')
 
 /** Sends the request and prints what comes back. Resolves to the exit code. */
 function send(socket: string, request: CliRequest, json: boolean): Promise<number> {
@@ -99,6 +92,11 @@ function send(socket: string, request: CliRequest, json: boolean): Promise<numbe
           if (!json && text && !text.endsWith('\n')) process.stdout.write('\n')
           process.stderr.write(`pockagent: ${line.message}\n`)
           end(1)
+        } else if (line.type === 'stopped') {
+          if (json) process.stdout.write(`${JSON.stringify({ chat, text, stopped: true })}\n`)
+          else if (text && !text.endsWith('\n')) process.stdout.write('\n')
+          process.stderr.write('Stopped in pockagent.\n')
+          end(130)
         } else if (line.type === 'done') {
           if (json) process.stdout.write(`${JSON.stringify({ chat, text, usage: line.usage })}\n`)
           else if (text && !text.endsWith('\n')) process.stdout.write('\n')
@@ -124,16 +122,18 @@ function piped(): boolean {
   }
 }
 
-function readStdin(): Promise<string> {
+/** What's piped in, up to a byte past the most that's sent, so pipedText can tell it was cut. */
+function readStdin(): Promise<Uint8Array> {
   return new Promise((resolve) => {
     let size = 0
     const chunks: Buffer[] = []
     process.stdin.on('data', (chunk: Buffer) => {
-      if (size >= MAX_PIPED) return
+      // Read to the end even past the most, so what writes to the pipe isn't left blocked.
+      if (size > MAX_PIPED) return
       chunks.push(chunk)
       size += chunk.length
     })
-    process.stdin.on('end', () => resolve(Buffer.concat(chunks).subarray(0, MAX_PIPED).toString('utf8')))
+    process.stdin.on('end', () => resolve(Buffer.concat(chunks)))
   })
 }
 
@@ -141,5 +141,11 @@ function fail(message: string, code = 1): number {
   process.stderr.write(`${message}\n`)
   return code
 }
+
+// `pockagent ask … | head -1`: what reads the reply stopped, so stop quietly, which stops the reply.
+process.stdout.on('error', (error: NodeJS.ErrnoException) => {
+  if (error.code === 'EPIPE') process.exit(0)
+  throw error
+})
 
 void main(process.argv.slice(2)).then((code) => process.exit(code))

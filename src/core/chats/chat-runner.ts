@@ -445,7 +445,7 @@ export class ChatRunner {
     void replying
       .catch(async (error) => {
         // Something failed outside the model call (e.g. the database). Say so, and don't leave the chat stuck.
-        this.deps.emit({ type: 'toast', kind: 'error', message: describeError(error) })
+        this.deps.emit({ type: 'toast', kind: 'error', message: describeError(error), chatId })
         await this.abandon(run.replies, describeError(error))
         return null
       })
@@ -463,7 +463,7 @@ export class ChatRunner {
     // A failure outside the model call fails only its own reply, so the other one can finish.
     const alone = (replying: Promise<Ended | null>, id: () => string | null): Promise<Ended | null> =>
       replying.catch(async (error) => {
-        emit({ type: 'toast', kind: 'error', message: describeError(error) })
+        emit({ type: 'toast', kind: 'error', message: describeError(error), chatId })
         await this.abandon(
           run.replies.filter((r) => r.messageId === id()),
           describeError(error),

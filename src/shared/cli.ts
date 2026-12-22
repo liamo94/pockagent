@@ -25,4 +25,6 @@ export type CliLine =
   /** A tool waits for your answer in the app. */
   | { type: 'waiting'; tool: string }
   | { type: 'done'; usage: { inputTokens: number; outputTokens: number; cost: number | null } | null }
+  /** Stopped in the app before it finished. */
+  | { type: 'stopped' }
   | { type: 'error'; message: string }

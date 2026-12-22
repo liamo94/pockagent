@@ -812,7 +812,7 @@ describe('ChatService', () => {
     await service.send(chat.id, 'hi', [])
     await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
     expect(service.getStatuses()).toEqual({})
-    expect(events).toContainEqual({ type: 'toast', kind: 'error', message: 'disk full' })
+    expect(events).toContainEqual({ type: 'toast', kind: 'error', message: 'disk full', chatId: chat.id })
 
     // And you can send again.
     await service.send(chat.id, 'hi again', [])
@@ -827,7 +827,7 @@ describe('ChatService', () => {
     await service.send(chat.id, 'hi', [])
     await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
     expect(await lastMessage(store, chat.id)).toMatchObject({ status: 'error', error: 'disk full' })
-    expect(events).toContainEqual({ type: 'toast', kind: 'error', message: 'disk full' })
+    expect(events).toContainEqual({ type: 'toast', kind: 'error', message: 'disk full', chatId: chat.id })
   })
 
   // The UI sends a message queued behind a reply when the chat is free, unless the reply was
@@ -2894,7 +2894,7 @@ describe('ChatService', () => {
     const [, a, b] = await service.listMessages(chat.id)
     expect(a).toMatchObject({ status: 'complete', parts: [{ type: 'text', text: 'A' }] })
     expect(b).toMatchObject({ status: 'error', error: 'disk full' })
-    expect(events).toContainEqual({ type: 'toast', kind: 'error', message: 'disk full' })
+    expect(events).toContainEqual({ type: 'toast', kind: 'error', message: 'disk full', chatId: chat.id })
   })
 
   it('keeps a finished replay as another version of the reply it replayed', async () => {
