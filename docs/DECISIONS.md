@@ -5894,6 +5894,27 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     (`<picture>`). `scripts/screenshots/frame.py` makes the window opaque (its background is a
     little see-through, for macOS's vibrancy), adds a shadow and runs pngquant: about 40 KB for a
     small window, 95 KB for an expanded one, in `docs/images/`.
+- **Homebrew** (Liam, 22 December 2026). `brew install --cask pockagent` from our own tap,
+  [liamo94/homebrew-tap](https://github.com/liamo94/homebrew-tap), which holds one file,
+  `Casks/pockagent.rb`.
+  - **Our own tap, not Homebrew's list.** Homebrew's own casks turn down GitHub projects with fewer
+    than about 75 stars (or 30 forks or watchers), and pockagent had none. Once it's past that, the
+    cask can move there (ROADMAP, Later), where Homebrew's bot keeps it current and the tap and
+    trust steps go away.
+  - **You trust the cask first.** Homebrew 7 won't load a cask from a tap outside its own until you
+    run `brew trust`. The README trusts the one cask (`brew trust --cask liamo94/tap/pockagent`),
+    not the whole tap.
+  - **It installs the zip, not the dmg.** A cask needs a url and checksum that never change, and the
+    dmg's name has no version (Release builds). The zip auto-update reads is
+    `pockagent-<version>-arm64-mac.zip`, and has the same signed, notarized app.
+  - **The app still updates itself.** `auto_updates true` tells Homebrew so: `brew upgrade` leaves
+    pockagent alone, and `brew upgrade --greedy` updates it through Homebrew.
+  - **Publishing a release updates it** (`.github/workflows/homebrew.yml`): it downloads the zip,
+    takes its SHA-256 and pushes the new `version` and `sha256` to the tap, with a deploy key that
+    can write to the tap and no other repo. It runs on publish, not on the tag, because the draft
+    isn't public until then.
+  - **`brew uninstall --zap` deletes everything**: the app's folders in Application Support,
+    Caches, HTTPStorages and Preferences, and the `pockagent` command in ~/.local/bin (10.8).
 - **Going public** (13.16, Liam). Making the repo public publishes its whole history and every
   pull request, not only main, so it was checked first (20 December 2026): gitleaks over every
   commit, then searches of the history, docs/, the pull requests, issues and Actions logs for keys,

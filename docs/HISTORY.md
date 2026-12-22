@@ -1468,3 +1468,8 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   Mangle's card, on any computer, linking to the Marketplace, with an × that hides it for good.
   About keeps the link as a VS Code extension row (also in ⌘K), and the Command-line tool's hint
   says Agent Path uses it (Liam: "yes for both"). #446
+- **Install with Homebrew** (Liam: "is there a way we can allow people to install via cli?"):
+  [liamo94/homebrew-tap](https://github.com/liamo94/homebrew-tap) holds `Casks/pockagent.rb`,
+  pointing at v0.9.1's zip; `brew audit --strict --online` passes, and it installed a notarized
+  0.9.1 into a scratch folder. Publishing a release now updates the cask
+  (`.github/workflows/homebrew.yml`), through a deploy key that writes only to the tap. #443
