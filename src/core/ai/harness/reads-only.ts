@@ -13,13 +13,16 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
  */
 export function readsOnly(command: string, folder: string): boolean {
   if (!command.trim() || command.length > 2000 || HIDDEN.test(command)) return false
+  // Not in your home folder itself, or one above it, where "inside" would be ~/.ssh too (as edits).
+  const home = walk('/', homedir())
+  if (within(walk('/', resolve(folder)), home)) return false
   try {
     const reader = new Reader(command, folder)
     reader.list([])
     return reader.done()
-  } catch (error) {
-    if (error === ASK) return false
-    throw error
+  } catch {
+    // ASK, or anything it couldn't read (a command nested too deep): asking is always safe.
+    return false
   }
 }
 
@@ -63,7 +66,7 @@ const text = (word: Word): string | undefined =>
     : undefined
 
 /** Programs whose arguments are never files: whatever they're given, they read nothing. */
-const SAYS = new Set(['echo', 'printf', 'true', 'false', 'test', '[', 'basename', 'dirname', 'sleep', 'seq', 'tr'])
+const SAYS = new Set(['echo', 'printf', 'true', 'false', 'test', '[', 'basename', 'dirname', 'seq', 'tr'])
 
 /**
  * Programs that read the files they're given and write nothing, each with the flags it may have.
@@ -122,7 +125,7 @@ const GREP: Spec = {
 const SPECS: Record<string, Spec> = {
   cat: { flags: 'benstuvAET' },
   head: { flags: 'qv', values: 'nc', long: ['--lines=', '--bytes='], count: true },
-  tail: { flags: 'qvrfF', values: 'nc', long: ['--lines=', '--bytes='], count: true },
+  tail: { flags: 'qvr', values: 'nc', long: ['--lines=', '--bytes='], count: true },
   wc: { flags: 'lwcmL', long: ['--lines', '--words', '--bytes', '--chars'] },
   grep: GREP,
   egrep: GREP,
@@ -289,6 +292,9 @@ const GIT_RISKY = {
   long: ['--output', '--ext-diff', '--open-files-in-pager', '--exec', '--file', '--no-index'],
 }
 
+/** Git's short flags that only change what it shows, with a number after them at most. */
+const GIT_SHORT = /^-(\d+|[abcdeihklmnopqrstuvwzCEFHIMUW]+\d*)$/
+
 /** Whether a git flag is one of `GIT_RISKY`'s. */
 function gitRisky(flag: string): boolean {
   if (flag.startsWith('--')) {
@@ -408,24 +414,29 @@ class Reader {
     const name = /^[A-Za-z_]\w*/.exec(this.s.slice(this.i))?.[0] ?? ask()
     // Not one the shell reads, like PATH (zsh's `path`): `for PATH in .` would run the folder's `ls`.
     if (!/^[a-z_][a-z0-9_]*$/.test(name) || SHELL_READS.has(name)) ask()
+    // One name, one loop: `$f` is known only inside the loop that set it, which may never run.
+    if (this.vars.has(name)) ask()
     this.i += name.length
     this.blank()
     if (this.bare() !== 'in') ask()
     this.i += 2
     let inside = true
+    let words = 0
     for (;;) {
       this.blank()
       const c = this.s[this.i]
       if (c === ';' || c === '\n') break
       if (c === undefined || ENDS.test(c)) ask()
       const word = this.word()
+      words++
       if (!this.inside(word)) inside = false
     }
     this.i++
-    this.vars.set(name, inside ? 'inside' : 'unknown')
+    this.vars.set(name, inside && words > 0 ? 'inside' : 'unknown')
     this.expect('do')
     this.list(['done'])
     this.i += 4
+    this.vars.delete(name)
     this.redirects()
     return 'other'
   }
@@ -585,6 +596,8 @@ class Reader {
     const to = args.length === 1 ? text(args[0]!) : undefined
     if (this.started || to === undefined || args[0]!.glob || args[0]!.braces) return ask()
     if (to.startsWith('-') || /(^|\/)\.\.(\/|$)/.test(to) || !this.inside(args[0]!)) return ask()
+    // `cd src` could go by CDPATH (or zsh's `cdablevars`) anywhere; `./src` and `/…/src` can't.
+    if (!to.startsWith('./') && !to.startsWith('/')) return ask()
     this.started = true
     this.cwds.add(walk(this.folder, to))
     return 'other'
@@ -598,6 +611,11 @@ class Reader {
     const sub = words[k]
     const rest = words.slice(k + 1)
     if (!sub) ask()
+    // Only where the folder is the repository's top: in a folder inside a bigger one, git reads
+    // the rest of it (`git show HEAD:../.env`, a whole-repository `git diff`).
+    if (!exists(join(this.folder, '.git'))) ask()
+    // Short flags from a list, with a count after them at most (`-n5`, `-U3`): not `-S<file>`.
+    if (rest.some((w) => w !== undefined && /^-[^-]/.test(w) && !GIT_SHORT.test(w))) ask()
     if (rest.some((w) => w?.startsWith('-') && gitRisky(w))) ask()
     // Its files, and every flag's value as one (`--contents=link` could go outside).
     const files = args.slice(k + 1).flatMap((arg): Word[] => {
@@ -724,6 +742,8 @@ class Reader {
     }
     let braces = false
     let odd = false
+    /** Unquoted `{`s open: a `,` or `..` in one makes several words. */
+    let open = 0
     let but: number | undefined
     const length = (): number => pieces.reduce((n, p) => n + (typeof p === 'object' ? p.text.length : 1), 0)
     for (;;) {
@@ -745,7 +765,9 @@ class Reader {
         this.dollar(pieces, add, false)
       } else {
         if (c === '*' || c === '?' || c === '[') glob = true
-        if (c === '{' && /^[^}\s]*(,|\.\.)/.test(this.s.slice(this.i))) braces = true
+        if (c === '{') open++
+        else if (c === '}' && open > 0) open--
+        else if (open > 0 && (c === ',' || (c === '.' && this.s[this.i] === '.'))) braces = true
         if (c === '#' || (c === '^' && /(^|\/)$/.test(this.s.slice(start, this.i - 1)))) odd = true
         if (c === '~') but ??= length()
         add(c)
@@ -756,12 +778,19 @@ class Reader {
       this.i++
       pieces.push(this.backquoted(false))
       const rest = this.s[this.i] !== undefined && !ENDS.test(this.s[this.i]!) ? this.word() : undefined
-      if (rest) pieces.push(...rest.pieces)
+      if (rest) {
+        pieces.push(...rest.pieces)
+        glob ||= rest.glob
+        braces ||= !!rest.braces
+        odd ||= !!rest.odd || rest.but !== undefined || open > 0
+      }
     }
     // Something else that ends a word, like a non-breaking space.
     if (this.i === start) ask()
     const raw = this.s.slice(start, this.i)
-    if (glob && (/['"\\]/.test(raw) || raw.includes('[[:') || raw.includes('***'))) odd = true
+    if (glob && (/['"\\]/.test(raw) || raw.includes('***'))) odd = true
+    // A class it can't match as the shell does (`[]a]`, `[[:alpha:]]`, `[[=a=]]`): only plain ones.
+    if (glob && [...raw.matchAll(/\[/g)].some((m) => !/^\[!?[\w.-]+\]/.test(raw.slice(m.index)))) odd = true
     return { pieces, glob, ...(braces && { braces }), ...(odd && { odd }), ...(but !== undefined && { but }) }
   }
 
@@ -906,6 +935,15 @@ function matches(cwd: string, pattern: string, folder: string): string | null {
     return true
   }
   return go(base, parts.slice(first)) ? base : null
+}
+
+const exists = (path: string): boolean => {
+  try {
+    lstatSync(path)
+    return true
+  } catch {
+    return false
+  }
 }
 
 const isFolder = (path: string): boolean => {

@@ -2648,29 +2648,34 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
       `echo`, `printf`, `test`, `pwd`, `date` and the like, which read no files. A flag not listed
       asks: the first version listed risky flags instead, and two code reviews found nineteen ways
       past it (`sort -o$HOME/.zshrc`, `--outp` for `--output`, `--files0-from`, `tree -R`…). Git has
-      too many flags to list, so it asks on the ones that write, run something or read outside
-      (`--output`, `--ext-diff`, `-O`, `--no-index`, `-f`), however shortened.
+      too many long flags to list, so it asks on the ones that write, run something or read outside
+      (`--output`, `--ext-diff`, `--no-index`), however shortened; its short flags are listed
+      (`-S<file>` reads a file). Nothing that waits forever (`tail -f`, `sleep`).
     - **Every file is inside the folder once links are followed**, a step at a time as the Mac
       does: a repository can hold a link to `~/.ssh`, and `link/../x` is beside where it goes. A
-      glob is expanded and every match checked; one it can't check asks (`{a,b}`, `.*`,
-      `[[:alpha:]]`, zsh's `=ls`, `***` and extendedglob's `^x`). So does every file named by
-      another command's output (`$(git ls-files)`, `| xargs`), which could be a link, and every
-      flag value given with `=` to git or a reader.
-    - **Nothing is written but to `/dev/null`,** and no variable the shell reads is set (`for PATH
-      in .`, `printf -v`). Variables: a loop's, in quotes, if every match of what it goes through is
-      inside; `$HOME` and `$PWD` as the paths they are; `$USER`, `$SHELL` and a few more only
-      shown; any other could hold a key, so it asks.
-    - **A `cd` only first,** to a folder inside written as it is, without `..` (`cd src && …`).
-      Claude Code's shell keeps the last `cd` between commands, so pockagent sets
-      `CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR` and each command starts in the chat's folder,
-      where the check reads its paths from (the harness check proves it).
+      glob is expanded and every match checked; one it can't check asks (`{a,b}`, `.*`, any
+      bracket class but a plain `[ab]`, zsh's `=ls`, `***` and extendedglob's `^x`). So does every
+      file named by another command's output (`$(git ls-files)`, `| xargs`), which could be a
+      link, and every flag value given with `=` to git or a reader.
+    - **Nothing is written but to `/dev/null`,** and no variable the shell reads is set
+      (`for PATH in .`, `printf -v`). Variables: a loop's, in quotes and inside its loop, if every
+      match of what it goes through is inside; `$HOME` and `$PWD` as the paths they are; `$USER`,
+      `$SHELL` and a few more only shown; any other could hold a key, so it asks.
+    - **A `cd` only first,** to a folder inside written as `./src` or a full path, without `..`
+      (`cd src` could go anywhere by `CDPATH`). Claude Code's shell keeps the last `cd` between
+      commands, so pockagent sets `CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR` and each command
+      starts in the chat's folder, where the check reads its paths from (the harness check proves
+      it).
 
     It shows "Only reads" in the tool log (`allowedBy: 'reads'`), and goes even after a page, as
     Claude Code's own Read does. A read outside the folder (`cat /etc/hosts`, `ls ~/Desktop`), an
     ask rule of yours or one of its safety checks, a command in the background, and anything it
-    can't follow (`while`, `case`, a here-document) ask as before. The first idea, letting through
-    the plain reads in that list, turned out to change nothing: the harness check showed Claude
-    Code already runs them, `git status` included.
+    can't follow (`while`, `case`, a here-document) ask as before. So does every command when the
+    chat's folder is your home folder or one above it, where "inside" would take in `~/.ssh`, and
+    git in a folder below its repository's top, where it reads the rest of the repository. The
+    first idea, letting through the plain reads in that list, turned out to change nothing: the
+    harness check showed Claude Code already runs them, `git status` included.
+
   - **Edits, as Settings → Tools says** (Liam's list, 17 December 2026, Liam's choice: "lets do 1,
     fall back to 2", a setting of pockagent's that falls back to Claude Code's own). "Edits in a
     chat's folder" is As in Claude Code (the default), Ask first, or Allow. As in Claude Code goes
