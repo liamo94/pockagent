@@ -1,0 +1,30 @@
+# Publishing a release rebuilds pockagent.com, which reads the new version and its release notes link
+# from the release at build time (pockagentdotcom's vite.config.ts).
+#
+# Secret (Settings → Secrets and variables → Actions):
+#   SITE_DEPLOY_HOOK  the Cloudflare deploy hook URL for pockagent.com's main branch
+name: Site
+
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  rebuild:
+    name: Rebuild pockagent.com
+    # A prerelease never becomes releases/latest, so the site wouldn't change.
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Call the deploy hook
+        env:
+          SITE_DEPLOY_HOOK: ${{ secrets.SITE_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$SITE_DEPLOY_HOOK" ]; then
+            echo "::error::SITE_DEPLOY_HOOK isn't set, so pockagent.com still shows the last release."
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error --retry 3 -X POST "$SITE_DEPLOY_HOOK"
