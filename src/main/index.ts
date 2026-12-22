@@ -23,6 +23,7 @@ import type { CameFrom } from '@shared/came-from'
 import { lookOf } from '@shared/custom-themes'
 import { setLocale } from '@shared/locale'
 import { parseDeepLink, SCHEME } from '@shared/deep-link'
+import { CliRequests } from '@core/cli/cli-requests'
 import { socketPath } from '@core/cli/socket'
 import { isWebUrl } from '@shared/pages'
 import type { AppRef } from '@shared/types'
@@ -75,7 +76,7 @@ import { clearEditorCopies } from './api/chats'
 import { macAccent } from './api/settings'
 import type { AppContext } from './app-context'
 import { clearCopies } from './attachment-copies'
-import { registerSchemes, serveAttachments } from './attachments'
+import { checkAttachments, registerSchemes, serveAttachments } from './attachments'
 import { PreviewPages } from './previews'
 import { DocumentReader } from '@core/ai/context/document-reader'
 import { macDocuments } from '@core/ai/context/mac-documents'
@@ -94,7 +95,7 @@ import { TrayIcon } from './tray'
 import { quickActions } from './quick-actions'
 import { pageRenderer } from './rendered-page'
 import { ClipboardHistory } from './clipboard-history'
-import { CommandLine } from './cli-server'
+import { CommandLine, lastCliChat } from './cli-server'
 import { askToUnlock, askWhenChatsWontOpen, relaunch } from './unlock-window'
 import { ChatWindow } from './window'
 import { githubReleases, noUpdates } from './updates'
@@ -793,15 +794,20 @@ async function start(): Promise<void> {
       node: process.execPath,
       script: join(app.getAppPath(), 'out', 'main', 'cli.js'),
     },
-    chats,
-    quick,
-    store,
-    providers,
-    subscribe: (listener) => {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
-    openChat: (chatId) => (chatId ? openChat(chatId) : chatWindow.show()),
+    requests: new CliRequests({
+      chats,
+      quick,
+      store,
+      providers,
+      subscribe: (listener) => {
+        listeners.add(listener)
+        return () => listeners.delete(listener)
+      },
+      openChat: (chatId) => (chatId ? openChat(chatId) : chatWindow.show()),
+      checkAttachments,
+      shrink: process.platform === 'darwin' ? shrinkWith(runHelper) : null,
+      lastChat: lastCliChat(join(dataDir, 'cli.json')),
+    }),
   })
   // Saved prompts on a schedule (9.15): checked each minute, on waking and now, each due one run once.
   const scheduler = new Scheduler({

@@ -16,6 +16,15 @@ What's new in each version of pockagent, newest first.
 - Piping in more than 2 MB now says that only the first 2 MB went with it.
 - Settings no longer says a new terminal won't find `pockagent` when your `~/.zshrc` puts
   `~/.local/bin` on your PATH.
+- `pockagent ask -c "…"` carries on the last chat you asked in from the terminal.
+- `pockagent ask -f photo.heic -f report.pdf "…"` attaches files: images (made small enough to
+  send, HEIC included), PDFs, Word, Excel and PowerPoint files, and text files.
+- `pockagent ask -t "…"` asks in a temporary chat, which is gone once the reply ends.
+- `pockagent models` lists the models `-m` takes, with your default starred.
+- In a terminal, `pockagent ask` shows what the reply is doing ("Thinking…", "Read
+  package.json") until it starts writing.
+- `pockagent ask` now says when it doesn't know an option, rather than sending it as part of the
+  question.
 - Pressing ⌃C straight after `pockagent ask` now always stops the reply, and piping in too much
   no longer leaves an empty chat behind.
 

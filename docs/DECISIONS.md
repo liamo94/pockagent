@@ -3983,6 +3983,26 @@ provider/model`, and Settings' persona for new chats) or one you name with `--ch
   - **Settings checks PATH as a login shell, then an interactive one**, since zsh reads
     `~/.zshrc`, where PATH is often set, only when interactive. PATH comes after a marker, as an
     interactive shell can print lines of its own.
+  - **More from the terminal (22 Dec, Liam: "do all the what else section"):**
+    - `-c` carries on the last chat the command line used (a chat ID in `cli.json` in the data
+      folder), not the last chat you used anywhere: a terminal conversation shouldn't jump into
+      whatever you last had open in the window.
+    - `-f FILE` (again for more) attaches a file as dropping it on the window would: an image
+      shrunk on this Mac by the helper (which also turns HEIC, TIFF and BMP into PNG or JPEG), a
+      PDF or Office file whole, anything else only if it's text. Not audio or video: transcribing
+      costs money, and the window says how much first. The tool reads the file; the app decides
+      what it is.
+    - `-t`/`--temporary` makes a temporary chat (7.2), deleted once its reply ends (after Stop,
+      once the reply has wound down), and never the one `-c` carries on.
+    - `pockagent models` lists what `-m`/`--model` takes, the default starred.
+    - **What the reply is doing** ("Thinking…", "Read package.json", "Rate limited. Retrying…")
+      shows dimmed on stderr, as the chat list says it (`statusLabel`), wiped when the text comes.
+      Only in a terminal and not with `--json`; on the same screen as the reply only at the start
+      of a line, so it never draws over text.
+    - An option it doesn't know is an error now, rather than part of the question (`-5` and other
+      dash-numbers still are words). Raycast and Alfred pass `--` before the question.
+    - The requests moved to `core/cli/cli-requests.ts`, so main only has the socket and the
+      command.
   - **Turning it on or off happens one at a time,** and only when the setting changes, so two
     quick changes can't start two servers and a failure (your own `pockagent`) says so once. A
     command that can't be installed closes the socket too.

@@ -15,7 +15,7 @@ export default function Ask(props: LaunchProps<{ arguments: { question: string }
 
   useEffect(() => {
     const command = getPreferenceValues<{ command?: string }>().command || '~/.local/bin/pockagent'
-    const child = spawn(command.replace(/^~/, homedir()), ['ask', question])
+    const child = spawn(command.replace(/^~/, homedir()), ['ask', '--', question])
     child.stdout.on('data', (chunk: Buffer) => setReply((text) => text + chunk.toString('utf8')))
     let errors = ''
     child.stderr.on('data', (chunk: Buffer) => (errors += chunk.toString('utf8')))

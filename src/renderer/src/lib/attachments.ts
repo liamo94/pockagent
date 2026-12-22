@@ -1,6 +1,7 @@
 import { audioType, MAX_VIDEO_BYTES, videoTip, videoType } from '@shared/audio'
 import { documentType } from '@shared/documents'
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_IMAGE_EDGE } from '@shared/images'
+import { looksLikeText } from '@shared/text-bytes'
 import type { AttachmentInput } from '@shared/types'
 import { api } from './api'
 import { locale } from '@shared/locale'
@@ -174,19 +175,6 @@ export async function linkToAttachment(url: string): Promise<AttachmentInput> {
   if ('page' in fetched) return fetched.page
   const { name, mediaType, data } = fetched.file
   return fileToAttachment(new File([data as BlobPart], name, { type: mediaType }))
-}
-
-/** Code files often have no MIME type, so check the bytes: text has no NULs and decodes as UTF-8. */
-function looksLikeText(data: Uint8Array): boolean {
-  const head = data.subarray(0, 8192)
-  if (head.includes(0)) return false
-  try {
-    new TextDecoder('utf-8', { fatal: true }).decode(head)
-    return true
-  } catch {
-    // A multi-byte character cut off at the 8 KB mark isn't a reason to refuse the file.
-    return head.length === 8192
-  }
 }
 
 export const formatBytes = (bytes: number): string =>

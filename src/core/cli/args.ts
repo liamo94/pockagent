@@ -1,35 +1,58 @@
 import type { CliRequest } from '@shared/cli'
 
-/** What `pockagent ask …` was given (10.8): the request, whether to print JSON, or what's wrong. */
-export type AskArgs = { request: Extract<CliRequest, { command: 'ask' }>; json: boolean } | { problem: string }
+/**
+ * What `pockagent ask …` was given (10.8): the request, whether to print JSON and the files to
+ * read for `-f`, or what's wrong.
+ */
+export type AskArgs =
+  { request: Extract<CliRequest, { command: 'ask' }>; json: boolean; files: string[] } | { problem: string }
+
+/** Options that take a value, by every name they go by, and what the value is. */
+const VALUED: Record<string, { key: 'chat' | 'model' | 'file'; needs: string }> = {
+  '--chat': { key: 'chat', needs: 'a chat’s ID or link' },
+  '--model': { key: 'model', needs: 'provider/model (pockagent models lists them)' },
+  '-m': { key: 'model', needs: 'provider/model (pockagent models lists them)' },
+  '--file': { key: 'file', needs: 'a file' },
+  '-f': { key: 'file', needs: 'a file' },
+}
 
 /**
  * Reads `pockagent ask`'s arguments. Words are the question; `--` ends the options, so a question
- * can say `--json` (CLI review). An option missing its value is a mistake, not part of the question.
+ * can say `--json` (CLI review). An option missing its value is a mistake, not part of the question,
+ * as are options that pull different ways (a new chat's model for one carried on).
  */
 export function parseAsk(args: string[]): AskArgs {
   const request: Extract<CliRequest, { command: 'ask' }> = { command: 'ask', text: '' }
   let json = false
   const words: string[] = []
+  const files: string[] = []
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]!
     if (arg === '--') {
       words.push(...args.slice(i + 1))
       break
     }
-    if (arg === '--json') json = true
-    else if (arg === '--chat' || arg === '--model') {
+    const valued = VALUED[arg]
+    if (valued) {
       const value = args[++i]
-      if (!value || value.startsWith('--'))
-        return { problem: `${arg} needs ${arg === '--chat' ? 'a chat’s ID or link' : 'provider/model'}.` }
-      if (arg === '--chat') request.chat = chatId(value)
-      else request.model = value
-    } else words.push(arg)
+      if (!value || value.startsWith('-')) return { problem: `${arg} needs ${valued.needs}.` }
+      if (valued.key === 'chat') request.chat = chatId(value)
+      else if (valued.key === 'model') request.model = value
+      else files.push(value)
+    } else if (arg === '--json') json = true
+    else if (arg === '-c' || arg === '--continue') request.continue = true
+    else if (arg === '-t' || arg === '--temporary') request.temporary = true
+    else if (/^-{1,2}[a-z]/i.test(arg)) return { problem: `there's no option ${arg}. Try pockagent --help.` }
+    else words.push(arg)
   }
+  const carriesOn = request.chat ? '--chat' : request.continue ? '-c' : null
+  if (request.chat && request.continue) return { problem: '-c carries on the last chat, so it can’t go with --chat.' }
   // A carried-on chat keeps its own model; --model would be ignored there.
-  if (request.chat && request.model) return { problem: '--model starts a new chat, so it can’t go with --chat.' }
+  if (carriesOn && request.model) return { problem: `--model starts a new chat, so it can’t go with ${carriesOn}.` }
+  if (carriesOn && request.temporary)
+    return { problem: `--temporary starts a new chat, so it can’t go with ${carriesOn}.` }
   request.text = words.join(' ')
-  return { request, json }
+  return { request, json, files }
 }
 
 /** A chat's ID, given as itself or as its pockagent://chat/… link. */

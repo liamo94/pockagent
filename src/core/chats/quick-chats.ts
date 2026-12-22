@@ -154,18 +154,25 @@ export class QuickChats {
 
   /**
    * A new chat for the command-line tool (10.8), with `model` or the default model, and Settings'
-   * persona for new chats: an ordinary chat, in your history, that you send to yourself.
+   * persona for new chats: an ordinary chat, in your history, that you send to yourself. Or a
+   * temporary one (`--temporary`), never saved.
    */
-  async forCommandLine(model: ModelRef | null, personas: Persona[]): Promise<string> {
+  async forCommandLine(
+    { model, temporary = false }: { model: ModelRef | null; temporary?: boolean },
+    personas: Persona[],
+  ): Promise<string> {
     const persona = findPersona(personas, this.deps.settings.settings.newChatPersona)
     // A persona's model that isn't connected is left out, as when you pick it.
     const from = persona ? personaSettings(persona, await this.deps.providers.models()).settings : {}
-    return this.create({
-      model: model ?? from.model ?? null,
-      systemPrompt: from.systemPrompt ?? null,
-      reasoning: from.reasoning ?? null,
-      personaId: from.personaId ?? null,
-    })
+    return this.create(
+      {
+        model: model ?? from.model ?? null,
+        systemPrompt: from.systemPrompt ?? null,
+        reasoning: from.reasoning ?? null,
+        personaId: from.personaId ?? null,
+      },
+      { temporary },
+    )
   }
 
   private async create(
@@ -181,7 +188,7 @@ export class QuickChats {
       tools,
       mcpOff,
     }: NewChat,
-    extra: { task?: boolean } = {},
+    extra: { task?: boolean; temporary?: boolean } = {},
   ): Promise<string> {
     const chosen = model ?? (await this.deps.providers.defaultModel())
     if (!chosen) throw new Error('Add an API key or connect Claude Code first.')
@@ -190,6 +197,7 @@ export class QuickChats {
       systemPrompt,
       reasoning: level,
       personaId,
+      ...(extra.temporary && { temporary: true }),
       ...(extra.task && {
         task: true,
         folder: folder ?? null,

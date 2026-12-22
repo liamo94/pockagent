@@ -95,7 +95,7 @@ describe('what the command line prints (10.8)', () => {
     const lines = new ReplyLines('c1')
     // Quiet before it started isn't the end.
     expect(lines.read(idle)).toEqual([])
-    expect(lines.read(busy)).toEqual([])
+    expect(lines.read(busy)).toEqual([{ type: 'activity', text: 'Summarising…' }])
     // Another chat's failure isn't this one's.
     lines.read({ type: 'toast', kind: 'error', message: 'Not this.', chatId: 'c2' })
     lines.read({ type: 'toast', kind: 'error', message: 'Couldn’t make the worktree.', chatId: 'c1' })
@@ -107,9 +107,24 @@ describe('what the command line prints (10.8)', () => {
     expect(quiet.read(idle)).toEqual([{ type: 'error', message: 'The reply stopped before it began.' }])
   })
 
+  it('says what the reply is doing when that changes, and nothing while it writes or waits (CLI review)', () => {
+    const lines = new ReplyLines('c1')
+    const replying = (status: object) =>
+      lines.read({ type: 'statuses', statuses: { c1: { type: 'replying', ...status } } })
+    expect(replying({ activity: { type: 'thinking' } })).toEqual([{ type: 'activity', text: 'Thinking…' }])
+    expect(replying({ activity: { type: 'thinking' } })).toEqual([])
+    expect(replying({ activity: { type: 'tool', name: 'read_file', summary: 'Read package.json' } })).toEqual([
+      { type: 'activity', text: 'Read package.json' },
+    ])
+    expect(replying({ activity: { type: 'writing' } })).toEqual([{ type: 'activity', text: '' }])
+    expect(replying({ needsYou: true, activity: { type: 'tool', name: 'run_code' } })).toEqual([])
+  })
+
   it('ends with the reply when it finishes before the chat goes quiet', () => {
     const lines = new ReplyLines('c1')
-    lines.read({ type: 'statuses', statuses: { c1: { type: 'replying' } } })
+    expect(lines.read({ type: 'statuses', statuses: { c1: { type: 'replying' } } })).toEqual([
+      { type: 'activity', text: 'Replying…' },
+    ])
     expect(lines.read({ type: 'message-updated', message: reply({ status: 'complete' }) })).toEqual([
       { type: 'done', usage: null },
     ])

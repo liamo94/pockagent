@@ -3,25 +3,17 @@ import { chmod, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer, type Server, type Socket } from 'node:net'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
+import type { CliRequests } from '@core/cli/cli-requests'
 import { onPathIn } from '@core/cli/path'
-import { ReplyLines } from '@core/cli/reply-lines'
-import type { ChatService } from '@core/chats/chat-service'
-import type { QuickChats } from '@core/chats/quick-chats'
-import type { ProviderRegistry } from '@core/ai/models/registry'
-import type { ChatStore } from '@core/storage/chat-store'
 import type { CliLine, CliRequest } from '@shared/cli'
-import { sameModel } from '@shared/model-ref'
-import type { AppEvent } from '@shared/types'
-import { checkAttachments } from './attachments'
 
 const run = promisify(execFile)
 
 /**
  * The command-line tool (10.8): while Settings → General → Command-line tool is on, a socket only
- * your user account can open, and a `pockagent` command in ~/.local/bin that talks to it. `ask`
- * sends your words (and what was piped in) in a new chat or one you name, as if you'd typed them,
- * and streams the reply back; a tool that asks waits for you in the app. Closing the terminal's end
- * (⌃C) stops the reply. `open` shows a chat. Turned off, the socket and the command go.
+ * your user account can open, and a `pockagent` command in ~/.local/bin that talks to it. Each
+ * connection is one request, answered by core/cli/cli-requests.ts. Turned off, the socket and the
+ * command go.
  */
 export class CommandLine {
   private server: Server | null = null
@@ -38,13 +30,7 @@ export class CommandLine {
        * script. A dev build's is `pockagent-dev`, so it never replaces the installed app's.
        */
       install: { dir: string; name: string; node: string; script: string }
-      chats: ChatService
-      quick: QuickChats
-      store: ChatStore
-      providers: Pick<ProviderRegistry, 'models'>
-      /** Every event the app sends its window, as it's sent. */
-      subscribe: (listener: (event: AppEvent) => void) => () => void
-      openChat: (chatId: string | null) => void
+      requests: Pick<CliRequests, 'handle'>
     },
   ) {}
 
@@ -95,7 +81,7 @@ export class CommandLine {
     }
   }
 
-  /** One request, then lines back until it's done. */
+  /** One request, then lines back until it's done (core/cli/cli-requests.ts answers it). */
   private async serve(connection: Socket): Promise<void> {
     const write = (line: CliLine): void => {
       if (!connection.destroyed) connection.write(`${JSON.stringify(line)}\n`)
@@ -111,87 +97,13 @@ export class CommandLine {
       return finish({ type: 'error', message: 'The command line sent something pockagent couldn’t read.' })
     }
     try {
-      if (request.command === 'open') {
-        this.deps.openChat(request.chat ?? null)
-        return finish({ type: 'done', usage: null })
-      }
-      if (request.command === 'ask') return await this.ask(request, write, finish, connection)
-      finish({ type: 'error', message: 'pockagent doesn’t know that command.' })
+      await this.deps.requests.handle(request, {
+        write,
+        finish,
+        onClose: (listener) => connection.once('close', listener),
+      })
     } catch (error) {
       finish({ type: 'error', message: (error as Error).message })
-    }
-  }
-
-  private async ask(
-    request: Extract<CliRequest, { command: 'ask' }>,
-    write: (line: CliLine) => void,
-    finish: (line?: CliLine) => void,
-    connection: Socket,
-  ): Promise<void> {
-    const { chats, quick, store, providers } = this.deps
-    // ⌃C in the terminal closes its end: from now on, as Stop would (CLI review: not only once sent).
-    let closed = false
-    let stop = (): void => {}
-    connection.once('close', () => {
-      closed = true
-      stop()
-    })
-    const text = request.text.trim()
-    if (!text && !request.piped) return finish({ type: 'error', message: 'Say what to ask.' })
-    const piped = request.piped
-      ? [
-          {
-            kind: 'text' as const,
-            name: 'Piped in.txt',
-            mediaType: 'text/plain',
-            data: new TextEncoder().encode(request.piped),
-          },
-        ]
-      : []
-    // As anything attached from the window is checked (its size), before a chat is made for it.
-    checkAttachments(piped)
-    let chatId = request.chat
-    if (chatId) {
-      if (!(await store.getChat(chatId))) return finish({ type: 'error', message: `There’s no chat ${chatId}.` })
-      // Checked before following it, or the reply already running would be printed as this one's.
-      if (chats.isRunning(chatId))
-        return finish({ type: 'error', message: 'That chat is still replying. Wait for it, or stop it first.' })
-    } else {
-      let model = null
-      if (request.model) {
-        const [providerId, ...rest] = request.model.split('/')
-        const wanted = { providerId: providerId!, modelId: rest.join('/') }
-        const found = (await providers.models()).find((m) => sameModel(m, wanted))
-        if (!found) return finish({ type: 'error', message: `There’s no model ${request.model} connected.` })
-        model = { providerId: found.providerId, modelId: found.modelId }
-      }
-      if (closed) return
-      chatId = await quick.forCommandLine(model, await store.listPersonas())
-    }
-    if (closed) return
-    write({ type: 'chat', id: chatId })
-    const reply = new ReplyLines(chatId, Date.now())
-    const unsubscribe = this.deps.subscribe((event) => {
-      for (const line of reply.read(event)) {
-        if (line.type === 'done' || line.type === 'error' || line.type === 'stopped') {
-          stop = () => {}
-          unsubscribe()
-          return finish(line)
-        }
-        write(line)
-      }
-    })
-    const id = chatId
-    stop = () => {
-      unsubscribe()
-      chats.stop(id)
-    }
-    try {
-      await chats.send(chatId, text || 'Here’s what I piped in.', piped)
-    } catch (error) {
-      // Not sent, so a reply running there isn't this one's to stop.
-      stop = unsubscribe
-      throw error
     }
   }
 
@@ -243,6 +155,28 @@ export class CommandLine {
 }
 
 const PATH_MARK = 'pockagent-path:'
+
+/**
+ * The last chat the command line used, for `-c`, kept in a file of its own in the data folder: an
+ * ID, not what's in the chat.
+ */
+export function lastCliChat(file: string): {
+  get: () => Promise<string | null>
+  set: (chatId: string) => Promise<void>
+} {
+  return {
+    get: async () => {
+      const kept = await readFile(file, 'utf8').catch(() => null)
+      try {
+        const chat = kept && (JSON.parse(kept) as { lastChat?: unknown }).lastChat
+        return typeof chat === 'string' ? chat : null
+      } catch {
+        return null
+      }
+    },
+    set: (chatId) => writeFile(file, JSON.stringify({ lastChat: chatId }), { mode: 0o600 }),
+  }
+}
 
 /** The line that marks the command as pockagent's own. */
 const MARK = '# pockagent’s command-line tool (10.8).'

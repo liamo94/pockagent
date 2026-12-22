@@ -164,10 +164,11 @@ core/
                   linked-code.ts reads a text file's lines for Link code (8.3). projects.ts reads
                   a project's CLAUDE.md and AGENTS.md, and makes a folder Claude Code or Codex
                   works in a project when you link it (8.6).
-  cli/            The command-line tool's side in core (10.8): reply-lines.ts turns the app's events
-                  into what the terminal prints; args.ts reads `pockagent ask`'s arguments and
-                  cuts what's piped in; socket.ts says where its socket is; path.ts finds its
-                  folder on PATH.
+  cli/            The command-line tool's side in core (10.8): cli-requests.ts answers each
+                  request (ask, open, models); reply-lines.ts turns the app's events into what
+                  the terminal prints; files.ts makes `-f` files attachments; args.ts reads
+                  `pockagent ask`'s arguments and cuts what's piped in; socket.ts says where its
+                  socket is; path.ts finds its folder on PATH.
   shell/          shell-command.ts runs a `!` command (8.5) in your login shell, in a folder,
                   with a timeout, and returns what it printed and how it ended.
   selection/      Copying another app's selection with ⌘C and putting the clipboard back, for
@@ -240,7 +241,7 @@ main/
   fonts.ts          Apple's fonts for messages (12.18), served as pockagent-font://.
   editor.ts         Opens a file in the editor picked in Settings.
   cli-server.ts     The command-line tool (10.8): its socket, and the `pockagent` command in
-                    ~/.local/bin.
+                    ~/.local/bin; core/cli/cli-requests.ts answers what comes in.
   self-check.ts     Checks the packaged app's code runs (13.14), for `pnpm check:package`.
 ```
 
