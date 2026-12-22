@@ -1,5 +1,8 @@
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import type { CliLine, CliRequest } from '@shared/cli'
+import type { CliAnswer, CliLine, CliRequest } from '@shared/cli'
 import type { AppEvent, AttachmentInput, Message } from '@shared/types'
 import { CliRequests, type CliDeps } from './cli-requests'
 
@@ -15,11 +18,24 @@ function setup() {
       stop: vi.fn(),
       isRunning: vi.fn(() => false),
     },
-    quick: { forCommandLine: vi.fn<(...args: unknown[]) => Promise<string>>(async () => 'new') },
+    quick: {
+      forCommandLine: vi.fn<(...args: unknown[]) => Promise<string>>(async () => 'new'),
+      commandLinePrompt: vi.fn(async (prompt: { name: string; shape: unknown }, words: string) => ({
+        message: `${prompt.name}: ${words}`,
+        files: [],
+        format: prompt.shape ? { name: prompt.name, schema: { type: 'object' } } : null,
+        model: null,
+      })),
+    },
     store: {
       getChat: vi.fn(async (id: string) => (id === 'gone' ? null : { id, deletedAt: null })),
       listPersonas: vi.fn(async () => []),
       deleteChat: vi.fn(async () => {}),
+      listPrompts: vi.fn(async () => [
+        { name: 'Summarise', shape: null, systemPrompt: null },
+        { name: 'Triage', shape: { fields: [], schema: { type: 'object' } }, systemPrompt: 'Be brief.' },
+        { name: 'Translate', shape: null, systemPrompt: null },
+      ]),
     },
     providers: {
       models: vi.fn(async () => [
@@ -38,6 +54,7 @@ function setup() {
     }),
     shrink: null,
     lastChat: { get: vi.fn(async () => last), set: vi.fn(async (id: string) => void (last = id)) },
+    answer: vi.fn(async () => true),
   }
   const requests = new CliRequests(deps as unknown as CliDeps)
   /** Runs a request, as the socket would: its lines, whether it ended, and a ⌃C to close it. */
@@ -46,6 +63,7 @@ function setup() {
     let ended = false
     const closers: (() => void)[] = []
     const close = () => closers.forEach((c) => c())
+    let said: (message: CliAnswer) => void = () => {}
     await requests.handle(request, {
       write: (line) => lines.push(line),
       finish: (line) => {
@@ -54,8 +72,9 @@ function setup() {
         close()
       },
       onClose: (listener) => closers.push(listener),
+      onMessage: (listener) => (said = listener),
     })
-    return { lines, ended: () => ended, close }
+    return { lines, ended: () => ended, close, say: (message: CliAnswer) => said(message) }
   }
   const finishReply = (chatId: string) =>
     emit({
@@ -114,13 +133,13 @@ describe('what the command line asks the app (10.8)', () => {
     const asked = await run({ command: 'ask', text: 'more', continue: true })
     expect(asked.lines).toEqual([{ type: 'chat', id: 'c1' }])
     expect(deps.quick.forCommandLine).not.toHaveBeenCalled()
-    expect(deps.chats.send).toHaveBeenCalledWith('c1', 'more', [])
+    expect(deps.chats.send).toHaveBeenCalledWith('c1', 'more', [], { format: null })
   })
 
   it('makes a temporary chat, forgets it when the reply ends, and never as the last chat (CLI review)', async () => {
     const { run, deps, finishReply } = setup()
     await run({ command: 'ask', text: 'secret', temporary: true })
-    expect(deps.quick.forCommandLine).toHaveBeenCalledWith({ model: null, temporary: true }, [])
+    expect(deps.quick.forCommandLine).toHaveBeenCalledWith({ model: null, temporary: true, folder: null }, [])
     expect(deps.lastChat.set).not.toHaveBeenCalled()
     finishReply('new')
     await vi.waitFor(() => expect(deps.store.deleteChat).toHaveBeenCalledWith('new'))
@@ -205,7 +224,7 @@ describe('what the command line asks the app (10.8)', () => {
     let close = () => {}
     const handled = requests.handle(
       { command: 'ask', text: 'hi' },
-      { write: () => {}, finish: () => {}, onClose: (listener) => (close = listener) },
+      { write: () => {}, finish: () => {}, onClose: (listener) => (close = listener), onMessage: () => {} },
     )
     await vi.waitFor(() => expect(deps.quick.forCommandLine).toHaveBeenCalled())
     close()
@@ -220,6 +239,82 @@ describe('what the command line asks the app (10.8)', () => {
     asked.close()
     expect(deps.chats.stop).toHaveBeenCalledWith('new')
     expect(listeners.size).toBe(0)
+  })
+
+  it('sends a JSON Schema or a shape by name with the message (CLI review)', async () => {
+    const { run, deps } = setup()
+    const asked = await run({
+      command: 'ask',
+      text: 'tea',
+      schema: { text: '{"type":"object","properties":{"n":{"type":"number"}}}', name: 'count' },
+    })
+    expect(asked.lines[0]).toEqual({ type: 'chat', id: 'new', shaped: true })
+    expect(deps.chats.send.mock.calls[0]![3]).toEqual({
+      format: { name: 'count', schema: { type: 'object', properties: { n: { type: 'number' } } } },
+    })
+    await run({ command: 'ask', text: 'lunch friday', schema: { shape: 'event' } })
+    expect((deps.chats.send.mock.calls[1]![3] as { format: { name: string } }).format.name).toBe('Event')
+    await run({ command: 'ask', text: 'x', schema: { shape: 'triage' } })
+    expect((deps.chats.send.mock.calls[2]![3] as { format: { name: string } }).format.name).toBe('Triage')
+    await expect(run({ command: 'ask', text: 'x', schema: { text: '[1]', name: 'S' } })).rejects.toThrow(
+      '--schema: A schema is a JSON object',
+    )
+    await expect(run({ command: 'ask', text: 'x', schema: { shape: 'Nope' } })).rejects.toThrow(
+      '--schema takes a JSON Schema, its file, or a shape: Event, Contact, Reminder, Triage.',
+    )
+  })
+
+  it('links a new chat to a folder, if it is one (CLI review)', async () => {
+    const { run, deps } = setup()
+    const folder = mkdtempSync(join(tmpdir(), 'pockagent-here-'))
+    await run({ command: 'ask', text: 'fix it', folder })
+    expect(deps.quick.forCommandLine).toHaveBeenCalledWith({ model: null, temporary: false, folder }, [])
+    expect((await run({ command: 'ask', text: 'fix it', folder: join(folder, 'missing') })).lines).toEqual([
+      { type: 'error', message: `${join(folder, 'missing')} isn’t a folder.` },
+    ])
+  })
+
+  it('runs a saved prompt by name or the start of one, with its instructions and shape (CLI review)', async () => {
+    const { run, deps } = setup()
+    await run({ command: 'ask', text: 'the logs', prompt: 'tri' })
+    expect(deps.quick.forCommandLine).toHaveBeenCalledWith(
+      { model: null, temporary: false, folder: null, systemPrompt: 'Be brief.' },
+      [],
+    )
+    expect(deps.chats.send.mock.calls[0]!.slice(1)).toEqual([
+      'Triage: the logs',
+      [],
+      { format: { name: 'Triage', schema: { type: 'object' } } },
+    ])
+    // A prompt needs no words of yours.
+    await run({ command: 'ask', text: '', prompt: 'summarise' })
+    expect(deps.chats.send.mock.calls[1]![1]).toBe('Summarise: ')
+    await expect(run({ command: 'ask', text: 'x', prompt: 't' })).rejects.toThrow(
+      '“t” could be “Triage” or “Translate”. Say which.',
+    )
+    await expect(run({ command: 'ask', text: 'x', prompt: 'nope' })).rejects.toThrow(
+      'There’s no saved prompt “nope”. pockagent prompts lists them.',
+    )
+  })
+
+  it('lists saved prompts by name (CLI review)', async () => {
+    const { run } = setup()
+    expect((await run({ command: 'prompts' })).lines).toEqual([
+      { type: 'saved-prompt', name: 'Summarise', shaped: false },
+      { type: 'saved-prompt', name: 'Translate', shaped: false },
+      { type: 'saved-prompt', name: 'Triage', shaped: true },
+      { type: 'done', usage: null },
+    ])
+  })
+
+  it('passes your answer to a tool that waits in its chat, until the reply ends (CLI review)', async () => {
+    const { run, deps, finishReply } = setup()
+    const asked = await run({ command: 'ask', text: 'tool' })
+    asked.say({ type: 'answer', toolCallId: 't1', answer: { allow: 'once' } })
+    expect(deps.answer).toHaveBeenCalledWith('new', 't1', { allow: 'once' })
+    finishReply('new')
+    asked.say({ type: 'answer', toolCallId: 't2', answer: { deny: true } })
+    expect(deps.answer).toHaveBeenCalledTimes(1)
   })
 
   it('opens the app or a chat', async () => {

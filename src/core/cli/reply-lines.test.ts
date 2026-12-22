@@ -55,13 +55,22 @@ describe('what the command line prints (10.8)', () => {
     ])
   })
 
-  it('says once when a tool waits for you, and how a reply failed', () => {
+  it('says once when a tool waits for you, and when it’s answered, and how a reply failed', () => {
     const lines = new ReplyLines('c1')
-    const waiting = reply({
-      parts: [{ type: 'tool', toolCallId: 't1', toolName: 'run_code', input: {}, state: 'awaiting-approval' } as never],
-    })
-    expect(lines.read({ type: 'message-updated', message: waiting })).toEqual([{ type: 'waiting', tool: 'run_code' }])
-    expect(lines.read({ type: 'message-updated', message: waiting })).toEqual([])
+    const tool = (state: string, extra = {}) =>
+      reply({
+        parts: [
+          { type: 'tool', toolCallId: 't1', toolName: 'run_code', input: { code: '1+1' }, state, ...extra } as never,
+        ],
+      })
+    expect(lines.read({ type: 'message-updated', message: tool('awaiting-approval') })).toEqual([
+      { type: 'waiting', tool: 'run_code', toolCallId: 't1', summary: 'run_code {"code":"1+1"}', canAnswer: true },
+    ])
+    expect(lines.read({ type: 'message-updated', message: tool('awaiting-approval') })).toEqual([])
+    expect(lines.read({ type: 'message-updated', message: tool('running') })).toEqual([
+      { type: 'settled', toolCallId: 't1' },
+    ])
+    expect(lines.read({ type: 'message-updated', message: tool('done') })).toEqual([])
     expect(
       lines.read({ type: 'message-updated', message: reply({ status: 'error', error: 'Rate limited.' }) }),
     ).toEqual([{ type: 'error', message: 'Rate limited.' }])
@@ -76,6 +85,41 @@ describe('what the command line prints (10.8)', () => {
       { type: 'text', text: 'New.' },
       { type: 'done', usage: null },
     ])
+  })
+
+  it('says what a waiting call does, what Always covers, and leaves questions to the app (CLI review)', () => {
+    const lines = new ReplyLines('c1')
+    const message = reply({
+      parts: [
+        {
+          type: 'tool',
+          toolCallId: 'f',
+          toolName: 'fetch_page',
+          input: {},
+          state: 'awaiting-approval',
+          summary: 'Read example.com/docs',
+          scope: 'example.com',
+        } as never,
+        { type: 'tool', toolCallId: 'q', toolName: 'AskUserQuestion', input: {}, state: 'awaiting-approval' } as never,
+      ],
+    })
+    expect(lines.read({ type: 'message-updated', message })).toEqual([
+      {
+        type: 'waiting',
+        tool: 'fetch_page',
+        toolCallId: 'f',
+        summary: 'Read example.com/docs',
+        canAnswer: true,
+        scope: 'example.com',
+      },
+      { type: 'waiting', tool: 'AskUserQuestion', toolCallId: 'q', summary: 'AskUserQuestion', canAnswer: false },
+    ])
+  })
+
+  it('says whether a shaped reply fitted (CLI review)', () => {
+    const lines = new ReplyLines('c1')
+    const done = reply({ status: 'complete', format: { name: 'S', schema: {}, fits: false } } as never)
+    expect(lines.read({ type: 'message-updated', message: done })).toEqual([{ type: 'done', usage: null, fits: false }])
   })
 
   it('says a reply was stopped, even one added already stopped (CLI review)', () => {

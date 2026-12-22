@@ -626,6 +626,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   reply and keeps the chat in your history. It goes through the running app, which holds the keys;
   off until you turn it on. `-c` carries on the last chat, `-f` attaches files, `-t` makes a
   temporary chat, `pockagent models` lists the models, and a terminal shows what the reply is doing.
+  `--schema` asks for JSON, `--here` works in the current folder, `-p` runs a saved prompt, and a
+  tool that asks first is answered right there in the terminal.
 - **Share setup with Claude Code** (MCP shipped, 9.24; skills and plugins with 9.8 and 9.9). The MCP
   servers you set up for Claude Code show in pockagent, read and never changed: user ones in every
   chat, a folder's in chats linked to it (its `.mcp.json` asks once), picked up without a restart,

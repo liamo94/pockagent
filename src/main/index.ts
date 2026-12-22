@@ -807,6 +807,7 @@ async function start(): Promise<void> {
       checkAttachments,
       shrink: process.platform === 'darwin' ? shrinkWith(runHelper) : null,
       lastChat: lastCliChat(join(dataDir, 'cli.json')),
+      answer: (chatId, toolCallId, answer) => approvals.answer(chatId, toolCallId, answer),
     }),
   })
   // Saved prompts on a schedule (9.15): checked each minute, on waking and now, each due one run once.

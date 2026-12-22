@@ -155,24 +155,55 @@ export class QuickChats {
   /**
    * A new chat for the command-line tool (10.8), with `model` or the default model, and Settings'
    * persona for new chats: an ordinary chat, in your history, that you send to yourself. Or a
-   * temporary one (`--temporary`), never saved.
+   * temporary one (`--temporary`), never saved; one linked to `folder` (`--here`); one with a saved
+   * prompt's own `systemPrompt`, which replaces the persona's as running it in the window does.
    */
   async forCommandLine(
-    { model, temporary = false }: { model: ModelRef | null; temporary?: boolean },
+    {
+      model,
+      temporary = false,
+      folder = null,
+      systemPrompt,
+    }: { model: ModelRef | null; temporary?: boolean; folder?: string | null; systemPrompt?: string | null },
     personas: Persona[],
   ): Promise<string> {
     const persona = findPersona(personas, this.deps.settings.settings.newChatPersona)
     // A persona's model that isn't connected is left out, as when you pick it.
     const from = persona ? personaSettings(persona, await this.deps.providers.models()).settings : {}
+    const own = systemPrompt !== undefined && systemPrompt !== null
     return this.create(
       {
         model: model ?? from.model ?? null,
-        systemPrompt: from.systemPrompt ?? null,
+        systemPrompt: own ? systemPrompt : (from.systemPrompt ?? null),
         reasoning: from.reasoning ?? null,
-        personaId: from.personaId ?? null,
+        personaId: own ? null : (from.personaId ?? null),
       },
-      { temporary },
+      { temporary, folder },
     )
+  }
+
+  /**
+   * A saved prompt run from the command line (`--prompt`): its text with the placeholders filled,
+   * your words in it as ⌃⌥A's selection would be, its files and its reply shape. The model it
+   * names, when connected, goes to a new chat (forCommandLine), as do its instructions.
+   */
+  async commandLinePrompt(
+    prompt: SavedPrompt,
+    words: string,
+  ): Promise<{ message: string; files: AttachmentInput[]; format: ReplyFormat | null; model: ModelRef | null }> {
+    const files = await promptFiles(this.deps.store, prompt, this.deps.readDocument)
+    const clipboard = await this.placeholderClipboard(prompt.text)
+    const values = { clipboard, date: this.deps.date() }
+    const message = words.trim()
+      ? savedPromptMessage(prompt.text, words.trim(), values)
+      : fillPlaceholders(prompt.text, values).text.trim()
+    const connected = prompt.model && (await this.deps.providers.models()).some((m) => sameModel(m, prompt.model))
+    return {
+      message: message || prompt.name,
+      files,
+      format: replyFormat(prompt),
+      model: connected ? prompt.model : null,
+    }
   }
 
   private async create(
@@ -188,7 +219,7 @@ export class QuickChats {
       tools,
       mcpOff,
     }: NewChat,
-    extra: { task?: boolean; temporary?: boolean } = {},
+    extra: { task?: boolean; temporary?: boolean; folder?: string | null } = {},
   ): Promise<string> {
     const chosen = model ?? (await this.deps.providers.defaultModel())
     if (!chosen) throw new Error('Add an API key or connect Claude Code first.')
@@ -198,6 +229,7 @@ export class QuickChats {
       reasoning: level,
       personaId,
       ...(extra.temporary && { temporary: true }),
+      ...(extra.folder && { folder: extra.folder }),
       ...(extra.task && {
         task: true,
         folder: folder ?? null,

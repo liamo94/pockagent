@@ -23,6 +23,15 @@ What's new in each version of pockagent, newest first.
 - `pockagent models` lists the models `-m` takes, with your default starred.
 - In a terminal, `pockagent ask` shows what the reply is doing ("Thinking…", "Read
   package.json") until it starts writing.
+- `pockagent ask --schema event "lunch with Sam friday"` answers as JSON that fits: give it a
+  JSON Schema, a `.json` file of one, or the name of a shape (Event, Contact, Reminder, or one of
+  your saved prompts'). It exits 1 when the reply doesn't fit, so scripts can rely on it.
+- `pockagent ask --here "…"` asks in a chat linked to the folder you're in, so the model can read
+  and change its files. `--folder DIR` does the same for another folder.
+- `pockagent ask -p Summarise "…"` runs a saved prompt, with what you type as its text.
+  `pockagent prompts` lists them.
+- When a tool wants to run, `pockagent` asks you in the terminal: y once, a always in this chat,
+  n no, or type why not. Questions and plans still wait for you in the app.
 - `pockagent ask` now says when it doesn't know an option, rather than sending it as part of the
   question.
 - Pressing ⌃C straight after `pockagent ask` now always stops the reply, and piping in too much
