@@ -468,9 +468,13 @@ body:has(> [role='dialog'], > [data-radix-popper-content-wrapper] > :is([role='m
   overflow-wrap: anywhere;
   & .code-line {
     /* A wrapped line carries on two columns past where its text starts, or halfway at most. */
-    --hang: min(calc((var(--indent) + 2) * 1ch), 50%);
-    padding-left: var(--hang);
-    text-indent: calc(-1 * var(--hang));
+    --hang: calc((var(--indent) + 2) * 1ch);
+    padding-left: min(var(--hang), 50%);
+    /*
+     * Its first line starts back at the edge. A percentage here is of the line's own width, what's
+     * left after the padding, not the block's: halfway, the padding is half the block and so 100%.
+     */
+    text-indent: calc(-1 * min(var(--hang), 100%));
   }
 }
 

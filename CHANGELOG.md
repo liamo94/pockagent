@@ -4,8 +4,10 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
-- In an edit's lines, a long line's red or green now runs to its end when you scroll sideways,
-  rather than stopping short while the text carries on.
+- Long lines in an edit's diff now wrap, rather than running off the side of the card. A wrapped
+  line carries on a little past its own indent, so it still reads as one line.
+- In a code block with Wrap on, a deeply indented line in a narrow window starts at the edge
+  again, rather than part way across.
 
 ## 0.9.1 (21 December 2026)
 
