@@ -131,6 +131,7 @@ export type PalettePage =
   | 'filtered-chats'
   | 'continue'
   | 'open-in'
+  | 'github'
   | 'remember'
   | 'pin-note'
   | 'task'

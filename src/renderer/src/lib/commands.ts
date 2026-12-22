@@ -319,6 +319,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'unlink-folder': () => reportErrors(useStore.getState().setFolder(null)),
   'open-folder-in': () => useStore.getState().openPalette('open-in'),
   'copy-folder-path': (ctx) => copyText(ctx.folder!, 'Folder path copied.'),
+  'open-on-github': () => useStore.getState().openPalette('github'),
   // Linked as Link folder… links a new chat, so a project's defaults come too.
   'new-chat-in-folder': (ctx) => reportErrors(useStore.getState().newChatInFolder(ctx.folder!)),
   'make-project': (ctx) => reportErrors(makeProject(ctx.folder)),

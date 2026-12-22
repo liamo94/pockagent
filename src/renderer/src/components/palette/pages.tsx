@@ -23,6 +23,7 @@ import { ChatPage, FilteredChatsPage, FolderChatsPage, LinkChatPage, LinkedFromP
 import { FolderPage } from './folder-page'
 import { HandoffPage } from './handoff-page'
 import { OpenInPage } from './open-in-page'
+import { GitHubPage } from './github-page'
 import { AskModelPage, PinNotePage, RememberPage, TaskPage } from './argument-pages'
 import { SettingChoicePage } from './settings-page'
 import { ProjectsPage } from './project-page'
@@ -134,6 +135,7 @@ export const PAGES: Record<PalettePage, Page> = {
   'filtered-chats': { placeholder: 'Search these chats…', Body: FilteredChatsPage },
   continue: { placeholder: 'Continue this chat on…', Body: HandoffPage },
   'open-in': { placeholder: 'Open the folder in…', Body: OpenInPage },
+  github: { placeholder: 'Open on GitHub…', Body: GitHubPage },
   remember: {
     placeholder: 'A fact to remember…',
     Body: RememberPage,
