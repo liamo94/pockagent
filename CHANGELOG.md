@@ -6,7 +6,8 @@ What's new in each version of pockagent, newest first.
 
 - Working in a folder with Claude Code asks less: a command that only reads files in the folder,
   like `for f in *.ts; do wc -l "$f"; done`, runs without its card, and shows "Only reads" in
-  the tool log. Reading outside the folder, and anything that changes a file, still asks.
+  the tool log. Reading outside the folder, and anything that changes a file, still asks. Each
+  of its commands now starts in the chat's folder, as a `cd` no longer carries over to the next.
 - A Claude Code older than 16 November can't take your MCP servers now, which keeps their keys
   off its command line; a chat says to update it.
 - pockagent no longer keeps a second copy of an update once it's installed, about 120 MB in

@@ -725,7 +725,13 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         ...chatOptions(connection),
         // Without it, each run also makes a small Haiku call of its own (about 1,200 tokens in) on
         // your plan. Not for listModels: it also stops the CLI fetching its newest model list.
-        env: { ...claudeEnv(connection.path, connection.folder), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' },
+        env: {
+          ...claudeEnv(connection.path, connection.folder),
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+          // Each command starts in the chat's folder, not wherever the last `cd` left it, so what
+          // readsOnly checks a command's paths from is where it runs (14.3).
+          ...(work && { CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR: '1' }),
+        },
         model: modelId,
         systemPrompt: system,
         ...(effort ? { effort } : {}),

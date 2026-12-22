@@ -1544,4 +1544,7 @@ Planned with Liam on 22 December 2026 (ROADMAP.md until the phase ends): A, a so
   SDK 0.3.317 to 0.3.354: MCP servers now go on Claude Code's input, which one before 2.1.326
   can't read (tried with 2.1.319), so a chat says to update it. Add login says a second login's
   instructions are its own (2.1.347). `HARNESS_CLAUDE` points the check at a Claude Code before
-  you install it.
+  you install it. Liam asked for a review: it found ten ways past the reader (attached and
+  shortened flags, file lists, `for PATH in .`, unquoted variables, `diff` of folders, `>&1x`, too
+  many `cd`s, and Claude Code's shell keeping the last `cd`, so paths were checked from the wrong
+  place). All fixed, each with a test that failed before; commands now start in the chat's folder.

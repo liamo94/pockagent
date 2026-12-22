@@ -2598,7 +2598,15 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     Variables: a loop's, if every match of what it goes through is inside; `$HOME` and `$PWD` as
     the paths they are; `$USER`, `$SHELL` and a few more only shown; any other could hold a key, so
     it asks. A file named by another command's output (`$(git ls-files)`, `| xargs`) asks: it
-    could be a link. It shows "Only reads" in the tool log (`allowedBy: 'reads'`), and goes
+    could be a link. After a code review of it (ten ways through, all fixed): a short flag is
+    risky anywhere in its cluster, value attached or not (`-o$HOME/.zshrc`, `-1R`), a long one
+    however far it's shortened (`--outp`), and reading a list of files from somewhere
+    (`--files0-from`, `shasum -c`, `grep -f`) asks; a loop can't set a variable the shell reads
+    (`for PATH in .`), nor `printf -v`; an unquoted variable is only known with no space or glob
+    in it, since bash splits it; `diff` of folders asks, as it reads through their links. Claude
+    Code's shell keeps the last `cd` between commands, so pockagent sets
+    `CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR` and each command starts in the chat's folder, where
+    the check reads it from. It shows "Only reads" in the tool log (`allowedBy: 'reads'`), and goes
     even after a page, as Claude Code's own Read does. A read outside the folder (`cat /etc/hosts`,
     `ls ~/Desktop`), an ask rule of yours or one of its safety checks, a command in the
     background, and anything it can't follow (`while`, `case`, a here-document) ask as before. The

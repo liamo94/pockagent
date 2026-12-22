@@ -18,6 +18,10 @@ and where to read more. Leave it out when a task only taught us about our own co
   command the way a shell would, every program in it, and lets it run only if each one is a
   known reader of files inside the folder. That's the three choices every agent host has: ask a
   person, trust a list, or read what's about to run.
+- **And the proof is hard.** A review found ten ways past the first version: `sort -o$HOME/.zshrc`,
+  `--outp` for `--output`, `for PATH in .`, a link the repository holds, a shell that remembers the
+  last `cd`. A shell is a language, and every flag of every program is part of it, which is why
+  harnesses keep their lists short and ask about the rest.
 
 See [harnesses](concepts/harnesses.md) and [the agent loop](concepts/agent-loop.md).
 
