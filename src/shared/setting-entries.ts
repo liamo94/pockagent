@@ -283,6 +283,13 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     section: 'About',
     words: ['update', 'version', 'upgrade'],
   },
+  {
+    kind: 'jump',
+    label: 'VS Code extension',
+    section: 'About',
+    // Not 'vscode' or 'editor': those find the Editor setting.
+    words: ['agent path', 'extension', 'marketplace'],
+  },
   { kind: 'jump', label: 'Report a problem', section: 'About', words: ['bug', 'crash', 'feedback', 'issue'] },
   { kind: 'jump', label: 'Licences', section: 'About', words: ['license', 'open source', 'credits', 'notices'] },
   // Each command's shortcut, labelled as its row in Settings is (12.19). Listed only when you ask
