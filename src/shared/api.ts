@@ -2,7 +2,7 @@ import type { AudioService } from './dictation'
 import type { ToolGroup } from './model-tools'
 import type { ImageMaker } from './made-images'
 import type { Comparison, Embedder } from './embeddings'
-import type { KnowledgeStatus } from './knowledge'
+import type { KnowledgeFileInfo, KnowledgeStatus } from './knowledge'
 import type { CameFrom } from './came-from'
 import type { ChatFilter } from './chat-filter'
 import type { Picks } from './frecency'
@@ -936,6 +936,8 @@ export interface PockagentApi {
     status(folder: string): Promise<KnowledgeStatus>
     /** Reads what changed in it and embeds what isn't yet, in the background. */
     index(folder: string): Promise<void>
+    /** What's indexed of it, file by file, as last read (14.10). */
+    contents(folder: string): Promise<KnowledgeFileInfo[]>
     /** Your answer to the cost question: embed it with the provider, or search it by keyword only. */
     answer(folder: string, yes: boolean): Promise<void>
     /** Stops indexing it; what's done stays. */
@@ -1306,7 +1308,7 @@ export const API_METHODS = {
     answerFolder: true,
   },
   images: { fetch: true, makers: true, kept: true },
-  knowledge: { status: true, index: true, answer: true, stop: true },
+  knowledge: { status: true, index: true, contents: true, answer: true, stop: true },
   embeddings: { models: true, compare: true },
   previews: { open: true },
   privacy: {

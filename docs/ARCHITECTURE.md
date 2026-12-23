@@ -133,8 +133,9 @@ core/
                   the folder's files into passages, asks before a provider embeds them, embeds
                   them a batch at a time within your spending limit, and searches them;
                   hybrid-search.ts merges the meaning and keyword rankings (reciprocal rank
-                  fusion); project-knowledge.ts follows which projects have one and gives their
-                  chats tools/knowledge.ts (search_knowledge, read_knowledge).
+                  fusion); project-knowledge.ts follows which projects have one, watches each
+                  (folder-watch.ts, 14.10) so what changes is read again, and gives their chats
+                  tools/knowledge.ts (search_knowledge, read_knowledge).
     spending-limit.ts  Adds up each day's or month's spend after every logged call, and warns
                   once near your limit and once past it. It never blocks a call.
   chats/          What you do in a chat. ChatService takes your action, ChatRunner runs the
@@ -171,7 +172,7 @@ core/
                   backup-worker.ts's thread, and puts one back at launch when you restore it. The tool log (9.3)
                   is `tool_runs`, kept with each chat. embedding-store.ts is embeddings.sqlite (14.8):
                   vectors by model and text hash, encrypted with the chats' key, and knowledge
-                  folders' files and passages (14.9).
+                  folders' files and passages (14.9); a vector no passage uses goes with it (14.10).
   vault/          vault.ts: the vault (11.11), a folder of Markdown notes saved from Export…, with
                   front matter saying where each came from, and the search ⌘K's Saved… runs.
   folders/        working-folder.ts: a chat's linked folder (8.1). Resolves a path typed the way

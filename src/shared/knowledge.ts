@@ -36,6 +36,21 @@ export interface KnowledgeStatus {
   why?: string
   /** More files than are indexed: only the first ones are. */
   capped?: boolean
+  /** How much space its index takes in embeddings.sqlite, in bytes: passages and their vectors (14.10). */
+  size?: number
+}
+
+/** A file in a knowledge folder as last read, for Settings' list of what's indexed (14.10). */
+export interface KnowledgeFileInfo {
+  /** Inside the folder, with `/`. */
+  path: string
+  /** The file's own size, in bytes. */
+  size: number
+  passages: number
+  /** Passages with a vector from the embedding model in use. */
+  embedded: number
+  /** Why it couldn't be read: a sentence. */
+  problem?: string
 }
 
 const count = (n: number, one: string, many = `${one}s`): string =>

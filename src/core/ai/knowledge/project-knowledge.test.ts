@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Project } from '@shared/types'
+import type { Watch } from './folder-watch'
 import { ProjectKnowledge } from './project-knowledge'
 
 const project = (id: string, folder: string, knowledge: string | null): Project => ({
@@ -19,14 +20,20 @@ const project = (id: string, folder: string, knowledge: string | null): Project 
 })
 
 function setup() {
+  const watched = new Map<string, (path: string | null) => void>()
+  const watch: Watch = (folder, onChange) => {
+    watched.set(folder, onChange)
+    return { close: () => watched.delete(folder) }
+  }
   const index = {
     index: vi.fn(async () => {}),
+    changed: vi.fn(),
     remove: vi.fn(async () => {}),
     search: vi.fn(async () => ({ passages: [] })),
     files: vi.fn(() => ['a.md']),
     passagesOf: vi.fn(() => []),
   }
-  return { index, knowledge: new ProjectKnowledge(index) }
+  return { index, watched, knowledge: new ProjectKnowledge(index, watch) }
 }
 
 describe('ProjectKnowledge', () => {
@@ -42,6 +49,31 @@ describe('ProjectKnowledge', () => {
     knowledge.sync([project('work', '/u/work', '/u/papers')])
     expect(index.index.mock.calls.at(-1)).toEqual(['/u/papers'])
     expect(index.remove.mock.calls).toEqual([['/u/notes']])
+  })
+
+  it('watches each folder while a project uses it, and reads it again when it changes (14.10)', () => {
+    vi.useFakeTimers()
+    try {
+      const { index, watched, knowledge } = setup()
+      knowledge.sync([project('home', '/u/home', '/u/notes')])
+      expect([...watched.keys()]).toEqual(['/u/notes'])
+      watched.get('/u/notes')!('garden.md')
+      watched.get('/u/notes')!('garden.md')
+      vi.advanceTimersByTime(1999)
+      expect(index.changed).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(1)
+      expect(index.changed.mock.calls).toEqual([['/u/notes']])
+      knowledge.sync([project('home', '/u/home', '/u/papers')])
+      expect([...watched.keys()]).toEqual(['/u/papers'])
+      // Index again watches it again, if it had gone.
+      knowledge.sync([])
+      knowledge.indexAgain('/u/papers')
+      expect([...watched.keys()]).toEqual(['/u/papers'])
+      knowledge.close()
+      expect(watched.size).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('gives a chat in a project with a knowledge folder the tools to search it', async () => {

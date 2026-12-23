@@ -19,6 +19,8 @@ What's new in each version of pockagent, newest first.
   your notes, PDFs and documents there before answering, by meaning and by keyword, and say which
   file each answer came from. With OpenAI's or Gemini's embeddings, it tells you what indexing the
   folder would cost and waits for your yes; with a model on your Mac it's free and nothing leaves.
+  Files you add, edit or delete there are indexed on their own, What's indexed lists every file and
+  how much space the index takes, and removing the folder deletes its index.
 
 ## 0.9.2 (23 December 2026)
 

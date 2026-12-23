@@ -2516,7 +2516,7 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     any model's space.
   - **One folder indexes at a time,** at launch (reading only what changed), when a project gets one,
     on Index again, and again with the new model when you change the embedding model or local-only
-    mode. Keeping it current as files change is 14.10.
+    mode, and when the folder changes (14.10, below).
   - **A provider asks once per folder and model,** with the tokens and cost; Keyword only is kept as
     an answer too. A model on the Mac never asks. Past a spending limit, embedding pauses
     ("…so the task stopped here"); what's embedded stays searchable by meaning.
@@ -2524,6 +2524,23 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     by BM25, 8 returned, grouped by file with each passage's number, page and heading. Keyword only,
     saying why, when there's no model or nothing embedded with it.
   - **Mock:** `search-knowledge <question>` calls the tool.
+- **Keeping a knowledge folder current** (14.10, `core/ai/knowledge/folder-watch.ts`; Liam said
+  "lets do it" to the agreed task, details as below).
+  - **Watched while a project uses it,** with Node's recursive `fs.watch` (one FSEvents stream on
+    the Mac for the whole tree), not polling or a new dependency. Read again two seconds after the
+    last change that matters (a file it reads, or a folder); `.git`, `node_modules`, builds, caches
+    and files it doesn't read are ignored. A change while it's indexing reads again after.
+  - **Stop means stop:** after you press Stop, changes wait for Index again. A watch that ends (the
+    folder or its drive gone) is let go; Index again or the next launch watches it again.
+  - **A provider you said yes to isn't asked again** for what changes: the whole folder at most
+    (20,000 passages, about 8 million tokens) costs about $0.16 with OpenAI or $1.20 with Gemini,
+    and spending limits still pause it.
+  - **Settings → Projects → What's indexed,** folded under the status line with the index's size:
+    each file with its passages, how many are searched by meaning when it's only some, its size,
+    and why one couldn't be read; the first 300 files listed.
+  - **Removing deletes it all:** a folder's files, passages and answers, and the vectors no other
+    folder's passages use; then `VACUUM` so embeddings.sqlite shrinks. An edited or deleted file's
+    unused vectors go too, so the file doesn't grow with every edit.
 - **Run code in a sandbox** (9.11, `core/ai/tools/run-code.ts`, Liam's choices, all as recommended).
   See [tools](concepts/tools.md#running-code-911).
   - **Two languages:** JavaScript in QuickJS (`quickjs-emscripten`, a new dependency: WebAssembly in

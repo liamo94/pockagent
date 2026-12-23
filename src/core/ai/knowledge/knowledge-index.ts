@@ -1,7 +1,7 @@
 import { stat } from 'node:fs/promises'
 import { documentType, type DocumentFormat } from '@shared/documents'
 import { folderFileKind, isLockfile, mayHoldSecrets } from '@shared/folders'
-import type { KnowledgeStatus } from '@shared/knowledge'
+import type { KnowledgeFileInfo, KnowledgeStatus } from '@shared/knowledge'
 import { pastLimitMessage, type Spending } from '@shared/spending'
 import { estimateTextTokens } from '@shared/token-estimate'
 import type { ProviderId } from '@shared/types'
@@ -34,6 +34,8 @@ const MAX_TEXT_BYTES = 2 * 1024 * 1024
 const BATCH = 96
 /** A search's two rankings each give this many before they're merged. */
 const RANKED = 50
+/** Why indexing ended when you pressed Stop: changes to the folder don't start it again. */
+const STOPPED = 'Stopped.'
 /** How long a folder's passages and vectors stay in memory after its last search. */
 const KEEP_MS = 10 * 60_000
 
@@ -66,6 +68,8 @@ export interface KnowledgeStore extends VectorCache {
   knowledgeAnswer(folder: string, space: string): KnowledgeAnswer | null
   setKnowledgeAnswer(folder: string, space: string, answer: KnowledgeAnswer): void
   removeKnowledge(folder: string): void
+  knowledgeContents(folder: string, space: string | null): KnowledgeFileInfo[]
+  knowledgeSize(folder: string): number
 }
 
 /** The embedding model to use now, or why there's none (no key, local only, a pick that's gone). */
@@ -109,6 +113,10 @@ interface Running {
   status: KnowledgeStatus
   /** Stopped to start again: the model changed, or local-only mode came on. */
   again?: true
+  /** Started reading (not still waiting its turn). */
+  started?: true
+  /** Asked to index while it was: files may have changed since they were read, so it reads again after. */
+  more?: true
 }
 
 /** A folder's passages and vectors, loaded for searching. */
@@ -141,7 +149,10 @@ export class KnowledgeIndex {
     if (running) return running.status
     const ended = this.ended.get(folder)
     const counted = await this.counts(folder)
-    return ended ? { ...ended, ...counted } : { state: 'ready', ...counted }
+    if (!ended) return { state: 'ready', ...counted }
+    // Paused or failed, why it stopped says more than why there's no model now.
+    const kept = ended.state === 'paused' || ended.state === 'failed'
+    return { ...ended, ...counted, ...(kept && ended.why && { why: ended.why }) }
   }
 
   /** Files, passages and how many have vectors from the model in use. */
@@ -156,6 +167,7 @@ export class KnowledgeIndex {
       unread: files.filter((f) => f.problem).length,
       passages,
       embedded: embedder.choice ? store.knowledgeEmbedded(folder, vectorSpace(embedder.choice)) : 0,
+      size: store.knowledgeSize(folder),
       ...(embedder.choice && {
         model: embedder.choice.name,
         local: embedder.choice.local,
@@ -175,7 +187,7 @@ export class KnowledgeIndex {
       if (again) {
         running.again = true
         running.controller.abort()
-      }
+      } else if (running.started) running.more = true
       return this.queue
     }
     const controller = new AbortController()
@@ -184,6 +196,21 @@ export class KnowledgeIndex {
     this.deps.onStatus(status)
     this.queue = this.queue.then(() => this.run(folder, controller.signal)).catch(() => {})
     return this.queue
+  }
+
+  /**
+   * Files in the folder changed (14.10, the watcher in project-knowledge.ts): reads what changed and
+   * embeds it, as Index again does, unless you stopped it. Then it waits for Index again.
+   */
+  changed(folder: string): void {
+    if (this.ended.get(folder)?.why === STOPPED) return
+    void this.index(folder)
+  }
+
+  /** What's indexed of a folder, file by file, for Settings (14.10). */
+  async contents(folder: string): Promise<KnowledgeFileInfo[]> {
+    const embedder = await this.deps.embedder()
+    return this.deps.store().knowledgeContents(folder, embedder.choice ? vectorSpace(embedder.choice) : null)
   }
 
   /** Your answer to the cost question: embed with the provider, or search by keyword only. */
@@ -210,6 +237,7 @@ export class KnowledgeIndex {
 
   private async run(folder: string, signal: AbortSignal): Promise<void> {
     const running = this.running.get(folder)!
+    running.started = true
     const set = (next: Partial<KnowledgeStatus>): void => {
       running.status = { ...running.status, ...next }
       this.deps.onStatus(running.status)
@@ -223,7 +251,7 @@ export class KnowledgeIndex {
         ...running.status,
         ...(await this.counts(folder).catch(() => ({}))),
         state: 'paused',
-        why: signal.aborted ? 'Stopped.' : (error as Error).message,
+        why: signal.aborted ? STOPPED : (error as Error).message,
       }
       delete ended.done
       delete ended.total
@@ -231,7 +259,7 @@ export class KnowledgeIndex {
     this.running.delete(folder)
     this.ended.set(folder, ended)
     this.unload(folder)
-    if (running.again) void this.index(folder)
+    if (running.again || (running.more && !signal.aborted)) void this.index(folder)
     else this.deps.onStatus(ended)
   }
 
@@ -269,7 +297,7 @@ export class KnowledgeIndex {
     let total = [...has.values()].reduce((a, b) => a + b, 0)
     let shown = 0
     for (const [i, entry] of wanted.entries()) {
-      if (signal.aborted) throw new Error('Stopped.')
+      if (signal.aborted) throw new Error(STOPPED)
       if (this.now - shown >= 100) {
         set({ done: i, total: wanted.length })
         shown = this.now
@@ -346,7 +374,7 @@ export class KnowledgeIndex {
     }
     set({ ...read, state: 'embedding', done: 0, total: missing.length })
     for (let at = 0; at < missing.length; at += BATCH) {
-      if (signal.aborted) throw new Error('Stopped.')
+      if (signal.aborted) throw new Error(STOPPED)
       if (!choice.local) {
         const past = await this.deps.stops(choice.ref.providerId)
         if (past) {

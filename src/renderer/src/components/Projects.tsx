@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ChevronRightIcon, EllipsisIcon, PlusIcon, XIcon } from 'lucide-react'
 import { findPersona } from '@shared/personas'
 import { shortPath } from '@shared/folders'
-import { knowledgeLine, type KnowledgeStatus } from '@shared/knowledge'
+import { knowledgeLine, type KnowledgeFileInfo, type KnowledgeStatus } from '@shared/knowledge'
 import type { Project, ProjectNote, ProjectPatch } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import {
@@ -16,8 +16,10 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { api, reportErrors } from '@/lib/api'
+import { formatBytes } from '@/lib/attachments'
 import { useSecretsBeforeSave } from '@/lib/secrets'
 import { useStore } from '@/lib/store'
+import { cn } from '@/lib/utils'
 import { ThinkingChoice } from './Personas'
 import { PromptModel } from './SavedPrompts'
 import { SaveSecretsBar } from './SecretsBar'
@@ -308,8 +310,85 @@ function KnowledgeFolder({ folder, update }: { folder: string | null; update: (p
           </Button>
         </div>
       )}
+      {status && status.files + status.unread > 0 && <KnowledgeContents folder={folder} status={status} />}
     </div>
   )
+}
+
+/** The most files listed: a folder can have 5,000, more than anyone reads down. */
+const LISTED = 300
+
+/**
+ * What's indexed of a knowledge folder (14.10), folded: how much space it takes, then each file with
+ * its passages, how many are searched by meaning, and why one couldn't be read. Asked for when it's
+ * opened, and again each time indexing says something new while it's open.
+ */
+function KnowledgeContents({ folder, status }: { folder: string; status: KnowledgeStatus }) {
+  const [open, setOpen] = useState(false)
+  const [files, setFiles] = useState<{ folder: string; list: KnowledgeFileInfo[] } | null>(null)
+  const busy = status.state === 'reading' || status.state === 'embedding'
+  useEffect(() => {
+    if (!open || busy) return
+    let current = true
+    api.knowledge.contents(folder).then(
+      (list) => current && setFiles({ folder, list }),
+      () => {},
+    )
+    return () => {
+      current = false
+    }
+  }, [open, busy, folder, status])
+  const list = files?.folder === folder ? files.list : null
+  const bytes = list?.reduce((sum, f) => sum + f.size, 0)
+  return (
+    <details className="group" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded-md text-xs text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+        <ChevronRightIcon className="size-3.5 shrink-0 transition-transform group-open:rotate-90" />
+        What’s indexed{status.size ? ` · ${formatBytes(status.size)}` : ''}
+      </summary>
+      <div className="mt-1.5 flex flex-col gap-1.5 rounded-md border px-2.5 py-2 text-xs">
+        {list === null ? (
+          <div className="text-muted-foreground">{busy ? 'Shown when indexing is done.' : 'Loading…'}</div>
+        ) : (
+          <>
+            <div className="text-muted-foreground">
+              {list.length.toLocaleString('en-US')} {list.length === 1 ? 'file' : 'files'} of {formatBytes(bytes ?? 0)},
+              kept in {formatBytes(status.size ?? 0)} of passages and vectors on this Mac. Removing the folder deletes
+              them.
+            </div>
+            <ul className="flex max-h-64 flex-col overflow-y-auto" aria-label="Indexed files">
+              {list.slice(0, LISTED).map((f) => (
+                <li key={f.path} className="flex items-baseline gap-2 py-0.5">
+                  <span className="min-w-0 truncate font-mono" title={f.path}>
+                    {f.path}
+                  </span>
+                  <span
+                    className={cn(
+                      'ml-auto shrink-0 tabular-nums',
+                      f.problem ? 'text-destructive' : 'text-muted-foreground',
+                    )}
+                    title={f.problem}
+                  >
+                    {f.problem ? 'couldn’t be read' : fileNote(f, status)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {list.length > LISTED && (
+              <div className="text-muted-foreground">and {(list.length - LISTED).toLocaleString('en-US')} more</div>
+            )}
+          </>
+        )}
+      </div>
+    </details>
+  )
+}
+
+/** "12 passages · 340 KB", with how many are searched by meaning when it's only some. */
+function fileNote(f: KnowledgeFileInfo, status: KnowledgeStatus): string {
+  const passages = `${f.passages.toLocaleString('en-US')} ${f.passages === 1 ? 'passage' : 'passages'}`
+  const some = status.model && f.embedded < f.passages ? `, ${f.embedded} by meaning` : ''
+  return `${passages}${some} · ${formatBytes(f.size)}`
 }
 
 /**

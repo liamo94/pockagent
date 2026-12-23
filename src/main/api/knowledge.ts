@@ -12,7 +12,8 @@ export const knowledgeApi = ({
   }
   return {
     status: (folder) => knowledge.status(used(folder)),
-    index: async (folder) => void knowledge.index(used(folder)),
+    index: async (folder) => void projectKnowledge.indexAgain(used(folder)),
+    contents: (folder) => knowledge.contents(used(folder)),
     answer: async (folder, yes) => void knowledge.answer(used(folder), yes),
     stop: async (folder) => knowledge.stop(used(folder)),
   }

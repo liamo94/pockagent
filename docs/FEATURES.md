@@ -705,9 +705,11 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   same way; how alike two texts are is the cosine of the angle between them._
 - **Apple's embeddings** (Later, from 14.8). Search by meaning with nothing to install, once
   macOS has a model trained for it.
-- **Knowledge folders** (shipped, 14.9). A project's folder of notes, PDFs and docs, indexed, so its
-  chats search it as a tool, by meaning and by keyword, and say which file they used. A provider's
-  embeddings are asked about first, with their cost.
+- **Knowledge folders** (shipped, 14.9, 14.10). A project's folder of notes, PDFs and docs, indexed,
+  so its chats search it as a tool, by meaning and by keyword, and say which file they used. A
+  provider's embeddings are asked about first, with their cost. Watched, so what you add, edit or
+  delete is indexed on its own; Settings lists what's indexed and its size, and removing the folder
+  deletes its index.
   _Idea: retrieval (RAG). The files are cut into passages, each turned into an embedding (a list
   of numbers where similar meanings sit close), and only the passages closest to the question go
   to the model, with keyword search alongside for names and codes._
