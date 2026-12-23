@@ -13,7 +13,6 @@ import { cn } from '@/lib/utils'
 import { EmptyState, quoted } from './EmptyState'
 import { ActionsPage } from './palette/actions'
 import { PaletteFooter } from './palette/footer'
-import { PaletteHighlight } from './palette/highlight'
 import { Preview } from './palette/preview'
 import { PAGES, type PageStep } from './palette/pages'
 import { SCOPES, TopLevel } from './palette/top-level'
@@ -257,7 +256,6 @@ function PaletteBody({
       <div className="flex min-h-0">
         {/* Always the full width: sized to its rows, the small window's highlight stopped halfway (12.11). */}
         <CommandList className={cn('min-w-0 flex-1', shown?.tall && TALL_LIST)}>
-          <PaletteHighlight />
           <CommandEmpty className="py-0">
             <EmptyState
               title={query ? `Nothing matches ${quoted(query)}` : shown?.empty ? undefined : 'Nothing here yet'}

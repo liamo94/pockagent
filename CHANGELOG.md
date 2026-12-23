@@ -4,6 +4,8 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- ⌘K's highlight jumps straight to the next row again instead of sliding there.
+
 ## 0.9.3 (23 December 2026)
 
 - The app icons in ⌘K's Open folder in… are as big as the other rows' icons, not smaller.
