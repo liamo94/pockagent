@@ -1607,5 +1607,8 @@ Planned with Liam on 22 December 2026 (ROADMAP.md until the phase ends): A, a so
   key otherwise); priced by picture or token in Usage. Claude Code gets it through pockagent's MCP
   server, and a picture whose call doesn't show (Claude Code without a folder) shows at the reply's
   end. Also fixed: a folded tool row hid the remember and chat-action chips. Tried in the built app
-  with Mock (picture, prompt fold, refusal, Usage, Settings row); not yet with real keys. Picking an
-  image model in the model menu is a later item (Liam). #468
+  with Mock (picture, prompt fold, refusal, Usage, Settings row); not yet with real keys. Trying
+  Edit this (14.7) found Save and Copy broken in the built app: a `file://` window can't fetch
+  `pockagent-attachment://` (CORS), and drawing such an image taints the canvas Copy uses; Save now
+  gets the bytes through `images.kept` and Copy draws a `blob:` copy. Picking an image model in the
+  model menu is a later item (Liam). #468
