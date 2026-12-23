@@ -1612,3 +1612,9 @@ Planned with Liam on 22 December 2026 (ROADMAP.md until the phase ends): A, a so
   `pockagent-attachment://` (CORS), and drawing such an image taints the canvas Copy uses; Save now
   gets the bytes through `images.kept` and Copy draws a `blob:` copy. Picking an image model in the
   model menu is a later item (Liam). #468
+- **14.7 Edit this.** `make_image` takes `edit`, the ID of a picture in the chat, and sends it to
+  the image model with what to change (`generateImage`'s `{ text, images }`; OpenAI and xAI use
+  `/images/edits`). The model knows its own pictures' IDs; pictures you attach go with a
+  `[Picture “name” (id: …)]` line where the chat has the tool. Edit this on a made picture attaches
+  it at its own size. Tried in the built app with Mock: Edit this, then "change make it bluer",
+  changed the attached copy found by its label. Not yet with real keys. #469

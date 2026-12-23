@@ -650,7 +650,7 @@ and Linux moved to Phase 15.
 - [x] **14.7 Edit this** (from Make images). Ask for a picture changed, one it made or one you
   attached, and `make_image` sends it back to the image model with what to change (all three can).
   Edit this on a made picture attaches it, so you just say what to change; pictures you attach are
-  labelled with their ID where the chat has the tool. PR_NUMBER
+  labelled with their ID where the chat has the tool. #469
   - **Pictures past 5 MB.** Edit this attaches the picture as you would, so one over the 5 MB
     attachment limit can't be sent; a made picture is rarely that big, but a 2K PNG can be.
   - **An image input's own price.** OpenAI charges $8 per million tokens of picture going in, more
