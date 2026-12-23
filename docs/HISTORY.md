@@ -1603,6 +1603,9 @@ Planned with Liam on 22 December 2026 (in ROADMAP.md until the phase ended): A, 
   for the site's main branch and set it as `SITE_DEPLOY_HOOK`, then re-ran 0.9.2's failed Site run,
   which called the hook and passed. Each published release now rebuilds the site with its version.
   #438
+- **The README links to pockagent.com** (23 December 2026, Liam). A line under its first
+  paragraph. The site's Download for Mac button fetches the same dmg as the README's own link, so
+  the install steps stay as they were.
 
 - **14.6 Make images.** Ask in any chat and the chat model calls `make_image` with a prompt it
   writes; OpenAI's GPT Image 2.6, Gemini's Nano Banana 3 or xAI's Grok Imagine Image 2.0 draws it

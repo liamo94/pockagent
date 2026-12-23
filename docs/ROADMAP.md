@@ -603,9 +603,6 @@ phase:
   Liam's Mac as a self-hosted runner.
 - **Logging out quits it** (from 13.12). `kill` from Terminal was tried, not a log out with
   pockagent open, which should quit it too rather than hold the log out up.
-- **The README links to pockagent.com** (13.10). Liam's site is up (22 December 2026); the README
-  still sends people only to GitHub. Add it beside the download, once Liam says the site's
-  download button is where he wants people to go.
 - **pockagent in Homebrew's own casks** (from the Homebrew tap, #443). `brew install --cask
   pockagent` with no tap or trust step, kept current by Homebrew's bot rather than our workflow.
   Homebrew turns down GitHub projects with fewer than about 75 stars (or 30 forks or watchers), so

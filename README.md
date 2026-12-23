@@ -4,6 +4,8 @@ A chat app that lives in your Mac's menu bar. Press a key from any app, ask a mo
 answer back where you were. It has no account or server of its own: it talks straight from your
 Mac to the providers you connect, and your chats stay on your Mac.
 
+See it at work on [pockagent.com](https://pockagent.com).
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/small-dark.png">
