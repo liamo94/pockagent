@@ -71,7 +71,8 @@ export async function makePicture(
       ...(shape && { aspectRatio: RATIOS[shape] }),
       ...(choice.options && { providerOptions: choice.options }),
       ...(signal && { abortSignal: signal }),
-      // A refusal doesn't get better on a second try, and each try that works is charged.
+      // One more try for a busy or failing server (a 429 or 5xx), not two: each try that works is
+      // charged. A refusal (a 400) is never tried again, as it wouldn't get better.
       maxRetries: 1,
     })
   } catch (error) {

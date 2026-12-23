@@ -65,7 +65,7 @@ export function ToolSettings({ settings, update }: { settings: Settings; update:
           </DropdownMenuContent>
         </DropdownMenu>
       </Row>
-      <ImageModelRow picked={settings.imageModel} update={update} />
+      <ImageModelRow picked={settings.imageModel} localOnly={settings.localOnly} update={update} />
       <MacSwitch kind="events" on={settings.macCalendar} update={update} />
       <MacSwitch kind="reminders" on={settings.macReminders} update={update} />
       {tools && asking.length === 0 && (
@@ -131,21 +131,28 @@ export function ToolSettings({ settings, update }: { settings: Settings; update:
  */
 function ImageModelRow({
   picked,
+  localOnly,
   update,
 }: {
   picked: string | null
+  /** Local only (Settings → Privacy): no image model runs here, whatever keys you have. */
+  localOnly: boolean
   update: (patch: Partial<Settings>) => void
 }) {
   const [makers, setMakers] = useState<ImageMaker[] | null>(null)
   // Again when a key is added or removed.
   const providers = useStore((s) => s.providers)
-  useEffect(() => reportErrors(api.images.makers().then(setMakers)), [providers])
+  useEffect(() => reportErrors(api.images.makers().then(setMakers)), [providers, localOnly])
   if (!makers) return null
   if (makers.length === 0) {
     return (
       <Row
         label="Make images"
-        hint="Add an OpenAI, Gemini or xAI key in Settings → Keys, and models can make pictures when you ask"
+        hint={
+          localOnly
+            ? 'Off while Local only is on: every image model is on the web'
+            : 'Add an OpenAI, Gemini or xAI key in Settings → Keys, and models can make pictures when you ask'
+        }
       />
     )
   }

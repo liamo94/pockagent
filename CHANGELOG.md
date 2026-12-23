@@ -7,7 +7,8 @@ What's new in each version of pockagent, newest first.
 - Ask for a picture in any chat ("make me a picture of a lighthouse at dusk") and the reply shows
   it, with Copy and Save, and the prompt that was sent. OpenAI's, Gemini's or xAI's image model
   draws it, whichever you have a key for; pick one in Settings → Tools → Make images. Each picture
-  costs a few cents and shows in Usage.
+  costs a few cents and shows in Usage, and past a spending limit none is made, even in a Claude Code
+  chat.
 - Ask for a picture changed ("make it bluer", "add a hat"), one the model made or one you attached,
   and it's sent back to the image model with what to change. Edit this on a made picture attaches
   it, so you only have to say what's different.

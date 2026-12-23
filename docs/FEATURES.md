@@ -104,6 +104,8 @@ change the tag. Where an item rests on an AI idea, the _Idea_ line says what it 
   _Idea: an image model isn't a chat model that draws. Some build the picture by taking noise away
   step by step (diffusion), others write it as tokens, as a chat model writes words; either way,
   editing means sending the picture back in with what to change._
+- **Pictures from the command line** (Later, from Phase 14 Review 2). `pockagent ask` can have a
+  picture made, and says where it's kept or saves it to a folder you name.
 - **Pick an image model** (Later, Liam). An image model in the model menu, so each message you send
   is drawn as it is, with no chat model writing the prompt.
   _Idea: the chat model is a prompt writer as much as anything. Talking to the image model straight

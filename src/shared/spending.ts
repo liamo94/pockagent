@@ -111,6 +111,17 @@ export function spendingWarning(spending: Spending): string {
 }
 
 /**
+ * Why make_image didn't draw past a limit (14.6, Review 2 of Phase 14): its image model charges even
+ * when the chat's model doesn't (a plan, a local model) or is on another key, so the send didn't ask.
+ * Only raising the limit lets it draw; keeping going from the chat covers the chat's own model.
+ */
+export function pastLimitPictureMessage(spending: Spending): string {
+  const { spent, limit, key } = spending
+  const whose = key ? `${key} is past its` : 'Past your'
+  return `${whose} ${formatCost(limit.amount)} ${every(limit.per)} limit (${formatCost(spent)} so far), so the picture wasn’t made. Raise the limit in Settings → Usage to make it.`
+}
+
+/**
  * Why a call waits past a limit (14.4), as a toast or a failed task says it: "Past your $10.00
  * monthly limit ($10.40 so far), so it didn't go. Keep going from the chat, or raise the limit in
  * Settings → Usage."
