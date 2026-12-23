@@ -17,6 +17,9 @@ What's new in each version of pockagent, newest first.
 - With Settings → Editor on Default app, opening a code file (from ⌘P, or Open in your editor
   under a reply's changes) uses an editor you have, or TextEdit, rather than whatever app macOS
   pairs with it, so a script is shown, never run. Documents still open in their own app.
+- ⌘K looks livelier: each command's icon sits in a small coloured tile by what it's about, the
+  highlight slides from row to row with a red bar on its edge, and settings like "Appearance"
+  show their value on the right.
 - A new chat no longer says "New chat" in the title bar. In a small window with the Folder
   and Temporary buttons and another chat running, it was cut down to its first letter.
 - Add login for Claude Code says how to keep your instructions in the new login: since Claude

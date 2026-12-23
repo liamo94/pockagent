@@ -11,7 +11,7 @@ import { api } from '@/lib/api'
 import { useCommandContext } from '@/lib/commands'
 import { formatShortcut, formatTokens, modelName, timeAgo } from '@/lib/format'
 import { useStore } from '@/lib/store'
-import { ProviderLogo } from '../ProviderLogo'
+import { ProviderLogo, useProviderLogo } from '../ProviderLogo'
 
 /**
  * ⌘K's preview (8.15g), beside the list in the expanded window: the highlighted chat's last few
@@ -41,7 +41,7 @@ export function Preview({ value }: { value: string }) {
     ) : null
   return (
     <aside
-      className="hidden max-h-[300px] w-72 shrink-0 overflow-y-auto border-l p-3 text-xs sm:block"
+      className="hidden max-h-[300px] w-72 shrink-0 overflow-y-auto border-l bg-foreground/[0.015] p-4 text-xs sm:block"
       aria-label="Preview"
     >
       {body}
@@ -51,8 +51,8 @@ export function Preview({ value }: { value: string }) {
 
 function Title({ children, about }: { children: ReactNode; about?: ReactNode }) {
   return (
-    <div className="mb-2">
-      <div className="text-sm font-medium">{children}</div>
+    <div className="mb-3">
+      <div className="text-sm font-semibold">{children}</div>
       {about && <div className="text-muted-foreground">{about}</div>}
     </div>
   )
@@ -91,6 +91,7 @@ function ChatPreview({ id }: { id: string }) {
   const opened = useStore((s) => (chatId ? s.messages[chatId] : undefined))
   const projects = useStore((s) => s.projects)
   const models = useStore((s) => s.models)
+  const logo = useProviderLogo(chat?.model.providerId)
   const [loaded, setLoaded] = useState<{ chatId: string; messages: Message[] } | null>(null)
   useEffect(() => {
     if (!chatId || opened) return
@@ -115,13 +116,29 @@ function ChatPreview({ id }: { id: string }) {
   const place = chatPlace(chat, projects)
   return (
     <>
-      <Title about={[place?.name, modelName(models, chat.model), timeAgo(chat.lastActiveAt)].filter(Boolean).join(' · ')}>
+      <Title
+        about={
+          <span className="flex min-w-0 items-center gap-1.5">
+            <ProviderLogo logo={logo} className="size-3" />
+            <span className="truncate">
+              {[place?.name, modelName(models, chat.model), timeAgo(chat.lastActiveAt)].filter(Boolean).join(' · ')}
+            </span>
+          </span>
+        }
+      >
         {chat.title}
       </Title>
       <div className="flex flex-col gap-2">
         {shown.map((m) => (
-          <div key={m.id} className={m.id === hit ? 'rounded-md bg-brand/10 p-1.5' : ''}>
-            <div className="mb-0.5 font-medium text-muted-foreground">{m.role === 'user' ? 'You' : 'Reply'}</div>
+          // The message the search found: a card with the brand's thin bar, as the highlighted row
+          // has. A red wash read as muddy in dark (Liam, 22 Dec).
+          <div
+            key={m.id}
+            className={m.id === hit ? 'rounded-md border-l-[3px] border-brand bg-muted py-1.5 pr-2 pl-2.5' : 'px-0.5'}
+          >
+            <div className="mb-0.5 text-[0.6875rem] font-semibold tracking-wider text-muted-foreground uppercase">
+              {m.role === 'user' ? 'You' : 'Reply'}
+            </div>
             <Text>{messageText(m) || '(attachments)'}</Text>
           </div>
         ))}
@@ -237,8 +254,8 @@ function LinkHerePreview({ path }: { path: string }) {
     <>
       <Title about={shortPath(path, home)}>Link {folderName(path)}</Title>
       <p className="text-muted-foreground">
-        It becomes the chat's folder: @ paths and ! commands start here, and the model is told its
-        name and the names of the files near its top.
+        It becomes the chat's folder: @ paths and ! commands start here, and the model is told its name and the names of
+        the files near its top.
       </p>
     </>
   )
@@ -251,7 +268,8 @@ function FolderPreview({ path }: { path: string }) {
   useEffect(() => {
     let current = true
     void api.folders.browse(path, null).then(
-      (found) => current && setInside(found ? { path, folders: found.folders.filter((n) => !n.startsWith('.')) } : null),
+      (found) =>
+        current && setInside(found ? { path, folders: found.folders.filter((n) => !n.startsWith('.')) } : null),
       () => current && setInside(null),
     )
     return () => {

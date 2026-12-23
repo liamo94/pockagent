@@ -16,7 +16,7 @@ import { ArgumentRow, AskRow } from './argument-pages'
 import { SettingsResults } from './settings-page'
 import { OpenInResults } from './open-in-page'
 import { ChatList } from './chats'
-import { commandIcon } from './icons'
+import { commandIcon, commandTile } from './icons'
 import type { PageProps } from './pages'
 import { usePickRank } from './picks'
 import { Matched } from './matched'
@@ -76,6 +76,7 @@ function Commands({ query, close, suggest = false }: PageProps & { suggest?: boo
     <CommandItem
       key={id}
       value={`command:${id}`}
+      style={commandTile(id)}
       onSelect={() =>
         close(() => {
           addPick(pickKey.command(id))
@@ -84,7 +85,7 @@ function Commands({ query, close, suggest = false }: PageProps & { suggest?: boo
       }
     >
       {commandIcon(id, ctx)}
-      <Matched text={label} query={query} />
+      <Label id={id} text={label} query={query} />
       {shortcuts?.[id] && <CommandShortcut>{formatShortcut(shortcuts[id]!)}</CommandShortcut>}
     </CommandItem>
   )
@@ -100,7 +101,7 @@ function Commands({ query, close, suggest = false }: PageProps & { suggest?: boo
           {commands.map((c) =>
             c.reason ? (
               // Searched for, but it doesn't apply now: say why rather than leave it out.
-              <CommandItem key={c.id} value={`command:${c.id}`} disabled>
+              <CommandItem key={c.id} value={`command:${c.id}`} style={commandTile(c.id)} disabled>
                 {commandIcon(c.id, ctx)}
                 <span className="min-w-0 flex-1 truncate">
                   <Matched text={c.label} query={query} /> <span className="text-xs">· {c.reason}</span>
@@ -113,6 +114,51 @@ function Commands({ query, close, suggest = false }: PageProps & { suggest?: boo
           )}
         </CommandGroup>
       )}
+    </>
+  )
+}
+
+/**
+ * The commands whose label is a setting and its value ("Appearance: Dark", "Folder: liamo.co"). Only
+ * these split at the colon: others put a chat's title in their label ("Back to “Rust: …”"), and
+ * "Previous model: Sonnet" names the model it switches to, not the one in use.
+ */
+const SHOWS_VALUE = new Set<PaletteCommandId>([
+  'choose-provider',
+  'choose-model',
+  'choose-persona',
+  'choose-thinking',
+  'choose-window-opens',
+  'choose-appearance',
+  'choose-message-font',
+  'choose-density',
+  'choose-theme',
+  'link-folder',
+  'project-settings',
+  'tag-chat',
+])
+
+/**
+ * A command's name. One that names a setting's value shows the value on the right, muted, so the
+ * names line up and the value reads as the state it's in.
+ */
+function Label({ id, text, query }: { id: PaletteCommandId; text: string; query: string }) {
+  const at = SHOWS_VALUE.has(id) ? text.indexOf(': ') : -1
+  if (at < 0)
+    return (
+      <span className="min-w-0 flex-1 truncate">
+        <Matched text={text} query={query} />
+      </span>
+    )
+  return (
+    <>
+      <span className="min-w-0 flex-1 truncate">
+        <Matched text={text.slice(0, at)} query={query} />
+        <span className="sr-only">: </span>
+      </span>
+      <span className="max-w-[45%] shrink-0 truncate text-muted-foreground">
+        <Matched text={text.slice(at + 2)} query={query} />
+      </span>
     </>
   )
 }

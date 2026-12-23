@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils'
 import { EmptyState, quoted } from './EmptyState'
 import { ActionsPage } from './palette/actions'
 import { PaletteFooter } from './palette/footer'
+import { PaletteHighlight } from './palette/highlight'
 import { Preview } from './palette/preview'
 import { PAGES, type PageStep } from './palette/pages'
 import { SCOPES, TopLevel } from './palette/top-level'
@@ -80,9 +81,10 @@ export function CommandPalette() {
         e.preventDefault()
         box.focus()
       }}
-      // The menus' surface, a deeper shadow and in dark a faint edge, so it lifts off the page (12.11).
+      // The menus' surface, lifted off the page by its shadow and edge (styles.css, `.palette`). It
+      // opens with a small drop and grow, quicker than a dialog's.
       className={cn(
-        'top-16 translate-y-0 bg-popover shadow-2xl dark:ring-1 dark:ring-white/10',
+        'palette top-16 translate-y-0 border-0 bg-popover duration-150 data-[state=open]:zoom-in-98! data-[state=open]:slide-in-from-top-1 data-[state=closed]:zoom-out-98!',
         expanded ? 'sm:max-w-3xl' : 'sm:max-w-md',
       )}
     >
@@ -255,6 +257,7 @@ function PaletteBody({
       <div className="flex min-h-0">
         {/* Always the full width: sized to its rows, the small window's highlight stopped halfway (12.11). */}
         <CommandList className={cn('min-w-0 flex-1', shown?.tall && TALL_LIST)}>
+          <PaletteHighlight />
           <CommandEmpty className="py-0">
             <EmptyState
               title={query ? `Nothing matches ${quoted(query)}` : shown?.empty ? undefined : 'Nothing here yet'}
