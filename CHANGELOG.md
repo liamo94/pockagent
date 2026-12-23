@@ -4,6 +4,8 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+## 0.9.2 (23 December 2026)
+
 - pockagent now keeps a short log of what it did (when a reply or an MCP server failed, a window
   crashed and the like), without your chats or keys. Report a problem includes its last lines for
   you to read before you send, and Settings → About → Log shows it in Finder.
