@@ -925,6 +925,8 @@ export interface PockagentApi {
      * has one, in the order they're tried, for Settings → Tools. Empty in local-only mode.
      */
     makers(): Promise<ImageMaker[]>
+    /** A picture kept in a chat, by its attachment's ID (a made one's Save, 14.6). Null if it's gone or not a picture. */
+    kept(attachmentId: string): Promise<{ mediaType: string; data: Uint8Array } | null>
   }
   /** Previews of HTML and SVG code blocks in replies (shared/html-preview.ts). */
   previews: {
@@ -1277,7 +1279,7 @@ export const API_METHODS = {
     copyFromClaudeCode: true,
     answerFolder: true,
   },
-  images: { fetch: true, makers: true },
+  images: { fetch: true, makers: true, kept: true },
   previews: { open: true },
   privacy: {
     recoveryCode: true,

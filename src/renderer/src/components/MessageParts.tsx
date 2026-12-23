@@ -1002,6 +1002,12 @@ function MadeImageCard({ fold, made }: { fold: string; made: MadeImage }) {
 function KeptPicture({ id, name, alt = name }: { id: string; name: string; alt?: string }) {
   const [failed, setFailed] = useState(false)
   const url = `pockagent-attachment://${id}`
+  // The window can show the address but not fetch it (a file:// page can't fetch another scheme).
+  const bytes = async (): Promise<{ mediaType: string; data: Uint8Array }> => {
+    const kept = await api.images.kept(id)
+    if (!kept) throw new Error('The picture is gone.')
+    return kept
+  }
   // Its chat's attachments were cleared (Keep chats), or the reply was deleted and brought back.
   return failed ? (
     <span className="inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs text-muted-foreground">
@@ -1013,11 +1019,11 @@ function KeptPicture({ id, name, alt = name }: { id: string; name: string; alt?:
       alt={alt}
       label={name}
       fileName={name}
-      bytes={async () => {
-        const response = await fetch(url)
-        if (!response.ok) throw new Error('The picture is gone.')
-        const mediaType = response.headers.get('content-type') ?? 'image/png'
-        return { mediaType, data: new Uint8Array(await response.arrayBuffer()) }
+      bytes={bytes}
+      // Copy draws it on a canvas, which a pockagent-attachment:// image would taint, so a copy of its bytes.
+      address={async () => {
+        const { mediaType, data } = await bytes()
+        return URL.createObjectURL(new Blob([data as BlobPart], { type: mediaType }))
       }}
       onError={() => setFailed(true)}
     />
