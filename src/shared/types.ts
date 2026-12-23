@@ -338,7 +338,7 @@ export interface Chat extends Timestamps {
   worksInFolder: boolean
   /**
    * How much asks while the harness works in its folder: its own mode, or null for Settings →
-   * Tools' Edits (`HarnessMode`).
+   * Tools' row for its harness (`HarnessMode`).
    */
   harnessMode: HarnessMode | null
   /**

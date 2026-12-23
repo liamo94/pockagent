@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { HARNESS_EDITS, HARNESS_EDITS_NAMES, type HarnessEdits, type Settings } from '@shared/settings'
+import { CODEX_EDITS, HARNESS_EDITS, HARNESS_EDITS_NAMES, type HarnessEdits, type Settings } from '@shared/settings'
 import { pictureCost, type ImageMaker } from '@shared/made-images'
 import { embedderLabel, embeddingCost, type Comparison, type Embedder } from '@shared/embeddings'
 import { sameModel } from '@shared/model-ref'
@@ -51,25 +51,20 @@ export function ToolSettings({ settings, update }: { settings: Settings; update:
       <Row label="Run pages’ JavaScript" hint="An empty page loads again in a hidden, signed-out browser">
         <Switch checked={settings.pageScripts} onCheckedChange={(pageScripts) => update({ pageScripts })} />
       </Row>
-      <Row label="Edits in a chat’s folder" hint={EDITS_HINTS[settings.harnessEdits]}>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <MenuButton>{HARNESS_EDITS_NAMES[settings.harnessEdits]}</MenuButton>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuRadioGroup
-              value={settings.harnessEdits}
-              onValueChange={(edits) => update({ harnessEdits: edits as HarnessEdits })}
-            >
-              {HARNESS_EDITS.map((edits) => (
-                <DropdownMenuRadioItem key={edits} value={edits}>
-                  {HARNESS_EDITS_NAMES[edits]}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </Row>
+      <ModeRow
+        label="Claude Code in a folder"
+        modes={HARNESS_EDITS}
+        picked={settings.harnessEdits}
+        hint={CLAUDE_HINTS[settings.harnessEdits]}
+        onPick={(harnessEdits) => update({ harnessEdits })}
+      />
+      <ModeRow
+        label="Codex in a folder"
+        modes={CODEX_EDITS}
+        picked={settings.codexEdits}
+        hint={CODEX_HINTS[settings.codexEdits]}
+        onPick={(codexEdits) => update({ codexEdits })}
+      />
       <ImageModelRow picked={settings.imageModel} localOnly={settings.localOnly} update={update} />
       <EmbeddingRows picked={settings.embeddingModel} localOnly={settings.localOnly} update={update} />
       <MacSwitch kind="events" on={settings.macCalendar} update={update} />
@@ -351,10 +346,54 @@ const MAC = {
 } as const
 
 /** What each choice of Edits does, under its row. */
-const EDITS_HINTS: Record<HarnessEdits, string> = {
-  'claude-code': 'When Claude Code or Codex works there: Claude Code’s own default mode decides, and Codex asks',
-  ask: 'When Claude Code or Codex works there, each edit asks first',
-  allow: 'When Claude Code or Codex works there, edits go without asking. Commands still ask, and Undo puts files back',
+/**
+ * The mode a chat on Default works in while Claude Code or Codex works in its folder (Liam's list),
+ * one row each: what the mode chip's Default follows. A chat picks its own there.
+ */
+function ModeRow<T extends HarnessEdits>({
+  label,
+  modes,
+  picked,
+  hint,
+  onPick,
+}: {
+  label: string
+  modes: readonly T[]
+  picked: T
+  hint: string
+  onPick: (mode: T) => void
+}) {
+  return (
+    <Row label={label} hint={`For chats on Default. ${hint}`}>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <MenuButton>{HARNESS_EDITS_NAMES[picked]}</MenuButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuRadioGroup value={picked} onValueChange={(mode) => onPick(mode as T)}>
+            {modes.map((mode) => (
+              <DropdownMenuRadioItem key={mode} value={mode}>
+                {HARNESS_EDITS_NAMES[mode]}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </Row>
+  )
+}
+
+const UNDO = 'Undo puts files back'
+const CLAUDE_HINTS: Record<HarnessEdits, string> = {
+  'claude-code': 'Claude Code’s own default mode decides: Edits where it lets edits go, else Ask',
+  ask: 'Each edit and command asks first',
+  allow: `Edits in the folder go without asking. Commands still ask, and ${UNDO}`,
+  full: `Nothing asks, even after it reads a page, except your ask rules and its safety checks. ${UNDO}`,
+}
+const CODEX_HINTS: Record<(typeof CODEX_EDITS)[number], string> = {
+  ask: CLAUDE_HINTS.ask,
+  allow: CLAUDE_HINTS.allow,
+  full: `Nothing asks, and it runs outside its sandbox, so commands reach the network. ${UNDO}`,
 }
 
 /**

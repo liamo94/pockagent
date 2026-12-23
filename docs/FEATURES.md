@@ -983,10 +983,11 @@ Follow-ups from code reviews. They're small, and would get lost otherwise.
   _Idea: a harness is the program around a model that makes it an agent. Here pockagent is the
   outer app and Claude Code the harness: its whole loop is one step for ours, and only its
   approvals cross back._
-- **Edits without asking** (shipped, Liam's list). Settings → Tools → Edits in a chat's folder: As
-  in Claude Code (its own `defaultMode`), Ask first, or Allow, for Claude Code and Codex. Commands
-  always ask, and so do the files Claude Code's own acceptEdits protects (`.git`, `.claude`,
-  `.zshrc`…), your ask rules, and edits after the reply read a page.
+- **Edits without asking** (shipped, Liam's list). Settings → Tools → Claude Code in a folder: As
+  in Claude Code (its own `defaultMode`), Ask, Edits or Full access; Codex in a folder: Ask, Edits
+  or Full access. It's what a chat on Default works in. In Edits, commands still ask, and so do the
+  files Claude Code's own acceptEdits protects (`.git`, `.claude`, `.zshrc`…), your ask rules, and
+  edits after the reply read a page.
 - **The needs-harness note, beside the folder line** (shipped, Liam's list). The marker is asked for
   in the folder's own line, after "name it for @", and even when the reply asks for a file.
 - **Why a needs-harness note was missed** (from the note beside the folder line). A Claude Code

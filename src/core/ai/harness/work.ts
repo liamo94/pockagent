@@ -85,15 +85,15 @@ export function ourTool(name: string): string | null {
  */
 /**
  * The mode a chat that picked none works in, for the mode button (it shows this, not "Default"):
- * Settings → Tools' Edits, `allow` being Edits and `ask` Ask; left as the harness has it, Edits only
- * when Claude Code's own settings let edits go there (`claudeGoes`; null for Codex, which asks).
- * The runner gets the same answer by passing `edits`, or leaving it to the CLI (`editsGo`).
+ * Settings → Tools' row for its harness, `allow` being Edits, `ask` Ask and `full` Full access;
+ * left as Claude Code has it, Edits only when its own settings let edits go there (`claudeGoes`).
+ * The runner gets the same answer by passing `edits` or `mode`, or leaving it to the CLI (`editsGo`).
  */
 export async function defaultMode(
-  edits: 'claude-code' | 'ask' | 'allow',
+  edits: 'claude-code' | 'ask' | 'allow' | 'full',
   claudeGoes: (() => Promise<boolean>) | null,
-): Promise<'ask' | 'edits'> {
-  if (edits !== 'claude-code') return edits === 'allow' ? 'edits' : 'ask'
+): Promise<'ask' | 'edits' | 'full'> {
+  if (edits !== 'claude-code') return edits === 'allow' ? 'edits' : edits
   return claudeGoes && (await claudeGoes().catch(() => false)) ? 'edits' : 'ask'
 }
 

@@ -496,7 +496,7 @@ const MODE_ICONS: Record<HarnessMode, typeof HammerIcon> = {
 /**
  * The chat's mode while Claude Code or Codex works in its folder, beside the hammer: Ask, Edits, Plan
  * or Full access, as their own modes are. A chat without its own (Default) shows the one it works in,
- * Ask or Edits, as Settings → Tools' Edits gives it there (`harnessDefaultMode`), muted so a mode
+ * as Settings → Tools' row for its harness gives it there (`harnessDefaultMode`), muted so a mode
  * you picked stands out. Shown while it works.
  */
 export function ModeChip() {
@@ -514,7 +514,7 @@ export function ModeChip() {
   const shown = !!provider && HARNESSES.includes(providerKind(provider.id)) && !!folder && on
   // Kept with the chat, folder and worktree it's for, so another chat's never shows; Ask until known.
   const key = `${chat?.id}\n${model?.providerId}\n${folder}\n${chat?.worktree && chat.worktree !== 'new' ? chat.worktree.path : ''}`
-  const [known, setKnown] = useState<{ key: string; mode: 'ask' | 'edits' } | null>(null)
+  const [known, setKnown] = useState<{ key: string; mode: 'ask' | 'edits' | 'full' } | null>(null)
   const fallback = known?.key === key ? known.mode : 'ask'
   // Asked again when the menu opens, so a change to Claude Code's own settings shows.
   const [asked, setAsked] = useState(0)
@@ -529,13 +529,16 @@ export function ModeChip() {
       current = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shown, key, settings?.harnessEdits, asked])
+  }, [shown, key, settings?.harnessEdits, settings?.codexEdits, asked])
   if (!shown) return null
   const mode = chat ? chat.harnessMode : draftMode
   const working = mode ?? fallback
   const Icon = MODE_ICONS[working]
   const about = HARNESS_MODES.find((m) => m.mode === working)!.about
-  const from = settings ? HARNESS_EDITS_NAMES[settings.harnessEdits] : 'Settings'
+  // Codex and Claude Code each have their row in Settings → Tools.
+  const codex = providerKind(provider.id) === 'codex'
+  const row = codex ? 'Codex in a folder' : 'Claude Code in a folder'
+  const from = settings ? HARNESS_EDITS_NAMES[codex ? settings.codexEdits : settings.harnessEdits] : null
   return (
     <DropdownMenu onOpenChange={(open) => open && setAsked((n) => n + 1)}>
       <DropdownMenuTrigger
@@ -562,7 +565,9 @@ export function ModeChip() {
             <div className="flex flex-col">
               <span>Default</span>
               <span className="text-xs text-muted-foreground">
-                Follows Settings → Tools ({from}): {harnessModeName(fallback)} here.
+                {from === harnessModeName(fallback)
+                  ? `Follows Settings → Tools: ${from}.`
+                  : `Follows Settings → Tools (${from ?? row}): ${harnessModeName(fallback)} here.`}
               </span>
             </div>
           </DropdownMenuRadioItem>
@@ -577,9 +582,7 @@ export function ModeChip() {
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
         {chat && <WorktreeItem chatId={chat.id} worktree={chat.worktree} />}
-        <DropdownMenuItem onSelect={() => showSetting('Edits in a chat’s folder')}>
-          Default for new chats…
-        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => showSetting(row)}>Default for new chats…</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   )

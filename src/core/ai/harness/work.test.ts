@@ -5,9 +5,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { defaultMode, editableIn, searchLinks } from './work'
 
 describe('defaultMode (the mode button’s Default)', () => {
-  it('is Settings’ Edits, and left to the harness, what Claude Code’s settings say (Codex asks)', async () => {
+  it('is Settings’ row for the harness, and left to Claude Code, what its settings say', async () => {
     const yes = () => Promise.resolve(true)
     expect(await defaultMode('allow', null)).toBe('edits')
+    expect(await defaultMode('full', yes)).toBe('full')
     expect(await defaultMode('ask', yes)).toBe('ask')
     expect(await defaultMode('claude-code', yes)).toBe('edits')
     expect(await defaultMode('claude-code', () => Promise.resolve(false))).toBe('ask')

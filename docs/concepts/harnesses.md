@@ -87,9 +87,10 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
   command is just text, since only what starts a message is expanded: so starting a new session,
   pockagent puts the chat so far with the instructions and sends the command as the message.
 - **A mode for each chat.** The chip by the hammer picks Ask, Edits, Plan or Full access for one
-  chat, over Settings' Edits below. A chat that hasn't picked one shows the mode it works in, Ask or
-  Edits: with Edits left as Claude Code has it, pockagent reads Claude Code's own `defaultMode` for
-  the folder (`claudeEditsGo`), so the chip never just says "Default". Plan is the interesting one: the same model, told it's planning
+  chat, over Settings' row for its harness below. A chat that hasn't picked one shows the mode it
+  works in, Ask, Edits or Full access: with Claude Code's row left as Claude Code has it, pockagent
+  reads Claude Code's own `defaultMode` for the folder (`claudeEditsGo`), so the chip never just
+  says "Default". Plan is the interesting one: the same model, told it's planning
   and with its write tools refused, so it reads and proposes before anything changes. Claude Code's
   `plan` mode ends with `ExitPlanMode`, a tool call carrying the plan, which pockagent shows as a
   card: Go ahead lets it out of plan mode and it carries on in the same reply. Codex plans in a
@@ -114,12 +115,15 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
   folder go, `plan` only plans, `bypassPermissions` asks nothing, and `auto` has a second model judge
   each call. You set yours as `permissions.defaultMode` in its `settings.json`. pockagent always
   starts it in `default`, so every call that could change something reaches `canUseTool`, and
-  pockagent decides there: Edits in Settings → Tools is "As in Claude Code" (an edit goes when
-  your own `defaultMode` is `acceptEdits`, or `bypassPermissions` where nothing turned it off, read
-  in Claude Code's order: an organisation's managed settings, then the folder's local and shared
-  ones once it's trusted, then yours), "Ask first" or "Allow" (`editsGo` in `claude-code/cli.ts`).
-  An edit that goes skips the card and shows "Edits allowed" in the tool log. Commands ask whatever
-  you pick: a mode like `bypassPermissions` doesn't carry over to them.
+  pockagent decides there: "Claude Code in a folder" in Settings → Tools is "As in Claude Code" (an
+  edit goes when your own `defaultMode` is `acceptEdits`, or `bypassPermissions` where nothing
+  turned it off, read in Claude Code's order: an organisation's managed settings, then the folder's
+  local and shared ones once it's trusted, then yours), Ask, Edits (`editsGo` in
+  `claude-code/cli.ts`) or Full access. An edit that goes skips the card and shows "Edits allowed"
+  in the tool log. Commands ask in every one but Full access: a `defaultMode` of
+  `bypassPermissions` only lets edits go, since pockagent starts it in `default` and asks itself.
+  Full access is the chip's mode as a default (`mode: 'full'`), so only picking it, there or on
+  the chip, lets commands go without a card.
   - **An allowed edit still asks** where Claude Code's own acceptEdits would (`editableIn` in
     `harness/work.ts`): a file in `.git`, `.claude`, `.vscode`, `.husky` and the like, or one such as
     `.zshrc`, `.npmrc` or `.mcp.json`. Those hold hooks, settings and scripts that run later, so an
@@ -129,8 +133,9 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
     of your `permissions.ask` rules matched (`matchedAskRule`), or the ask should default to no
     (`defaultToNo`): those always show the card (`editGoes`). And once the reply has read a page or
     an MCP result, an edit it then makes asks again, since the text could have asked for it (9.19).
-  - Codex has no such setting pockagent reads, so "As in Claude Code" asks there, and "Allow"
-    lets a file change go when every file it touches qualifies, a rename's new name too.
+  - Codex has no such setting pockagent reads, so it has its own row, "Codex in a folder": Ask,
+    Edits or Full access. Edits lets a file change go when every file it touches qualifies, a
+    rename's new name too; Full access runs it with `approvalPolicy: never` outside its sandbox.
 - **Reading a command before it runs** (14.3). What Claude Code asks about isn't "commands", it's
   commands it can't prove harmless. It runs `cat a.ts | head` without asking, but since 2.1.347
   asks about `for f in *.ts; do wc -l "$f"; done`, because a shell command is a small program: `$(…)`

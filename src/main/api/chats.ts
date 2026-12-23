@@ -161,8 +161,9 @@ export const chatsApi = ({
     return list
   },
   harnessDefaultMode: async (model, folder, chatId) => {
-    const connection =
-      providerKind(model.providerId) === 'claude-code' ? state.connection<ClaudeCodeConnection>(model.providerId) : null
+    const kind = providerKind(model.providerId)
+    if (kind === 'codex') return defaultMode(settings.settings.codexEdits, null)
+    const connection = kind === 'claude-code' ? state.connection<ClaudeCodeConnection>(model.providerId) : null
     // In its own worktree it reads the settings there, trusted as the folder is, as the runner does.
     const tree = chatId ? (await store.getChat(chatId))?.worktree : null
     const workIn = tree && tree !== 'new' ? tree.path : folder

@@ -27,6 +27,18 @@ describe('settings schema', () => {
     expect(parseSettings({ spendingLimit: { amount: 5, per: 'week' } }).spendingLimit).toBeNull()
   })
 
+  it('gives Codex the Ask or Edits Claude Code had, until it has its own, and keeps it when that changes', () => {
+    expect(parseSettings({}).codexEdits).toBe('ask')
+    expect(parseSettings({ harnessEdits: 'allow' }).codexEdits).toBe('allow')
+    expect(parseSettings({ harnessEdits: 'claude-code' }).codexEdits).toBe('ask')
+    expect(parseSettings({ harnessEdits: 'allow', codexEdits: 'full' }).codexEdits).toBe('full')
+    const path = join(tempDir(), 'settings.json')
+    writeFileSync(path, JSON.stringify({ harnessEdits: 'allow' }))
+    const store = new SettingsStore(path)
+    expect(store.update({ harnessEdits: 'full' }).codexEdits).toBe('allow')
+    expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({ harnessEdits: 'full', codexEdits: 'allow' })
+  })
+
   it('renames v1 shortcut names and keeps defaults for the rest', () => {
     const settings = parseSettings({ shortcuts: { toggle: 'Command+Shift+Space' } })
     expect(settings.shortcuts).toEqual({

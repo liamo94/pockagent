@@ -2807,7 +2807,8 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     every program it allows. So it's parked (ROADMAP: "Fewer cards for commands that only read").
   - **Edits, as Settings → Tools says** (Liam's list, 17 December 2026, Liam's choice: "lets do 1,
     fall back to 2", a setting of pockagent's that falls back to Claude Code's own). "Edits in a
-    chat's folder" is As in Claude Code (the default), Ask first, or Allow. As in Claude Code goes
+    chat's folder" is As in Claude Code (the default), Ask first, or Allow (since 23 Dec "Claude
+    Code in a folder", with Codex's own row and Full access: see "A mode for each chat"). As in Claude Code goes
     by `permissions.defaultMode` in its settings, read as it reads them (managed, then the folder's
     local and shared once trusted, then yours): `acceptEdits` lets edits go, and so does
     `bypassPermissions` unless a settings file turns it off (`disableBypassPermissionsMode`); any
@@ -2886,15 +2887,25 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     Once answered, the row shows the questions, or the plan as you read it.
   - **A mode for each chat** (same review; Liam: "lets tackle these now"). A chip beside the hammer,
     shown while it works, picks the chat's mode (`chats.harness_mode`, `HarnessMode`), as Claude
-    Code's Shift-Tab and Codex's `/approvals` do. Default (none picked) is Settings → Tools' Edits,
-    as before; it's kept by forks, Move to a new chat and background tasks.
+    Code's Shift-Tab and Codex's `/approvals` do. Default (none picked) is Settings → Tools' row
+    for its harness, as before; it's kept by forks, Move to a new chat and background tasks.
     - **The chip names the mode it works in** (19 Dec; Liam: "I don't really understand this
       button or the tooltip"). Default shows as Ask or Edits, as Settings gives it there (for "As in
       Claude Code", Claude Code's own `defaultMode` for the folder; Codex asks), muted so a picked
       mode stands out. The tooltip says what the mode does in plain words; where Default comes from
       is said only in the menu, on its row.
-    - **Ask:** edits and commands ask (Edits "Ask first"). **Edits:** edits in the folder go,
-      commands ask (Edits "Allow"), with the same guarded files.
+    - **Ask:** edits and commands ask. **Edits:** edits in the folder go, commands ask, with the
+      same guarded files.
+    - **Full access can be the default, one row per harness** (23 Dec; Liam: "do we allow to set
+      this as a default value in settings? e.g Full access", then "unless you make a default per
+      harness?", picking one per harness). Settings → Tools has "Claude Code in a folder" (As in
+      Claude Code, Ask, Edits, Full access; still `harnessEdits`) and "Codex in a folder" (Ask,
+      Edits, Full access; `codexEdits`). The old choices were renamed to the chip's names (Ask
+      first → Ask, Allow → Edits). Full access as a default is the chip's Full access
+      (`mode: 'full'`), with the same exceptions. Codex's row starts as the Ask or Edits Claude
+      Code's gave, as both used that one before; changing Claude Code's first keeps Codex's as it
+      was (`settingsToSave`). Plan isn't a choice: Go ahead on a plan puts the chat back to
+      Default, which would be Plan again.
     - **Plan:** it reads and plans and changes nothing until you agree. Claude Code runs in its
       `plan` mode. It still asks the host about an edit there rather than refusing it (seen in the
       harness check), so pockagent refuses its edit tools without a card ("You are in plan mode…")

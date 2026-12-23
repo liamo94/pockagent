@@ -1599,6 +1599,53 @@ describe('ChatService', () => {
       expect((await store.listToolRuns({ chatId: chat.id })).map((r) => r.allowedBy)).toEqual(['edits', 'edits'])
     })
 
+    it('works on Default in the mode Settings gives its harness, Full access too, Codex by its own row', async () => {
+      const runs: Parameters<RunClaude>[0][] = []
+      const run: RunClaude = (input) => {
+        if (input.work) runs.push(input)
+        return {
+          messages: (async function* () {
+            yield { type: 'system', subtype: 'init', session_id: 'session-1' } as unknown as SDKMessage
+            yield {
+              type: 'assistant',
+              parent_tool_use_id: null,
+              message: { content: [{ type: 'text', text: 'Done.' }] },
+            } as unknown as SDKMessage
+            yield {
+              type: 'result',
+              subtype: 'success',
+              is_error: false,
+              usage: { input_tokens: 10, output_tokens: 3 },
+              total_cost_usd: 0,
+              stop_reason: 'end_turn',
+            } as unknown as SDKMessage
+          })(),
+          effort: Promise.resolve(undefined),
+          denied: new Set(),
+        }
+      }
+      const { store, service, settings } = setup(new ClaudeCodeModel('sonnet', run) as unknown as MockLanguageModelV4)
+      const claude = await store.createChat({ providerId: 'claude-code', modelId: 'sonnet' }, { folder: '/dev/app' })
+      const codex = await store.createChat({ providerId: 'codex', modelId: 'gpt-5.5' }, { folder: '/dev/app' })
+      const mode = async (chatId: string) => {
+        await service.send(chatId, 'Fix a.ts', [])
+        await vi.waitFor(() => expect(service.isRunning(chatId)).toBe(false))
+        const { mode, edits } = runs.at(-1)!.work!
+        return { mode, edits }
+      }
+
+      // Each harness has its own row: Claude Code's doesn't change Codex's.
+      settings.update({ harnessEdits: 'full' })
+      expect(await mode(claude.id)).toEqual({ mode: 'full', edits: undefined })
+      expect(await mode(codex.id)).toEqual({ mode: undefined, edits: 'ask' })
+      settings.update({ codexEdits: 'full', harnessEdits: 'ask' })
+      expect(await mode(codex.id)).toEqual({ mode: 'full', edits: undefined })
+      expect(await mode(claude.id)).toEqual({ mode: undefined, edits: 'ask' })
+      // A mode the chat picked wins.
+      await store.updateChat(codex.id, { harnessMode: 'ask' })
+      expect(await mode(codex.id)).toEqual({ mode: undefined, edits: 'ask' })
+    })
+
     it('gives Claude Code the tools for your chats, which ask after a page read in an earlier reply', async () => {
       const said = (id: string, content: string) =>
         ({

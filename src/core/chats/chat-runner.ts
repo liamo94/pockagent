@@ -1203,12 +1203,17 @@ export class ChatRunner {
     return { work, snapshot }
   }
 
-  /** The chat's mode; without one, Settings' Edits, and left as Claude Code has it, its own setting. */
-  private modeOf(chat: Pick<Chat, 'harnessMode'>): Pick<HarnessWork, 'mode' | 'edits'> {
+  /**
+   * The chat's mode; without one, Settings → Tools' row for its harness (Codex's or Claude Code's),
+   * and left as Claude Code has it, its own setting.
+   */
+  private modeOf(chat: Pick<Chat, 'harnessMode' | 'model'>): Pick<HarnessWork, 'mode' | 'edits'> {
     const { harnessMode } = chat
     if (harnessMode === 'ask' || harnessMode === 'edits') return { edits: harnessMode === 'edits' ? 'allow' : 'ask' }
     if (harnessMode) return { mode: harnessMode }
-    const edits = this.deps.settings.settings.harnessEdits
+    const { settings } = this.deps.settings
+    const edits = providerKind(chat.model.providerId) === 'codex' ? settings.codexEdits : settings.harnessEdits
+    if (edits === 'full') return { mode: 'full' }
     return edits === 'claude-code' ? {} : { edits }
   }
 

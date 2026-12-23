@@ -4,6 +4,11 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- Settings → Tools can make Full access the mode chats work in while Claude Code or Codex works in
+  their folder, with a row for each: Claude Code in a folder and Codex in a folder. A chat can
+  still pick its own mode on the chip by the hammer. Ask first and Allow are called Ask and Edits
+  now, as on the chip.
+
 ## 0.9.3 (23 December 2026)
 
 - The app icons in ⌘K's Open folder in… are as big as the other rows' icons, not smaller.
