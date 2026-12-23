@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fieldsSchema } from '@shared/structured'
 import { messageText } from '@shared/message-parts'
+import type { Spending } from '@shared/spending'
 import type { AppEvent } from '@shared/types'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { selectionInstruction } from '../ai/prompts/selection'
@@ -12,7 +13,7 @@ const sonnet = { providerId: 'anthropic', modelId: 'sonnet' } as const
 const opus = { providerId: 'anthropic', modelId: 'opus' } as const
 const defaults = { model: null, systemPrompt: null }
 
-function setup({ clipboard = 'COPIED' as string | null } = {}) {
+function setup({ clipboard = 'COPIED' as string | null, past = null as Spending | null } = {}) {
   const store = new SqliteChatStore(':memory:')
   const events: AppEvent[] = []
   const settings = new SettingsStore(null)
@@ -35,6 +36,7 @@ function setup({ clipboard = 'COPIED' as string | null } = {}) {
     emit: (e) => events.push(e),
     clipboardText,
     date: () => 'Monday, 7 December 2026',
+    spending: { stops: async () => past },
   })
   return { store, send, quick, events, clipboardText, settings }
 }
@@ -92,6 +94,16 @@ describe('QuickChats', () => {
     // A quick answer isn't one.
     expect((await store.getChat(await quick.ask('Hi', defaults)))?.task).toBe(false)
     await expect(quick.task('  ', defaults)).rejects.toThrow(/what it should do/)
+  })
+
+  it('past your spending limit, makes no chat for a scheduled prompt or a task (14.4)', async () => {
+    const past: Spending = { limit: { amount: 10, per: 'month' }, spent: 12, share: 1.2, level: 'over' }
+    const { store, send, quick } = setup({ past })
+    const prompt = await store.createPrompt('Morning brief')
+    await expect(quick.scheduled(prompt, new Date())).rejects.toThrow(/^Past your \$10\.00 monthly limit/)
+    await expect(quick.task('Tidy my notes', defaults)).rejects.toThrow(/^Past your/)
+    expect(await store.listChats()).toEqual([])
+    expect(send).not.toHaveBeenCalled()
   })
 
   it('runs a scheduled prompt as a background task named after it and when it was due (9.15)', async () => {

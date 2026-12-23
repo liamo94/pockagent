@@ -7,6 +7,7 @@ import { finishedTools, messageText, textParts } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
 import { leastThinking, recordedReasoning, sentReasoning } from '@shared/reasoning'
 import { canReplay, replyOf } from '@shared/requests'
+import { pastLimitMessage } from '@shared/spending'
 import { estimateTextTokens } from '@shared/token-estimate'
 import type {
   BookmarkTarget,
@@ -28,6 +29,7 @@ import type {
 } from '@shared/types'
 import { buildContext, pinnedText, type BuiltContext, type LoadPictures } from '../ai/context/build-context'
 import { toSdkTools } from '../ai/loop/agent-loop'
+import type { SpendingGate } from '../ai/spending-limit'
 import type { Skill } from '../ai/skills/library'
 import type { Snapshots } from '../ai/harness/snapshot'
 import type { Worktrees } from '../folders/worktrees'
@@ -122,6 +124,11 @@ interface Deps {
   readPdf?: (name: string, data: Uint8Array) => Promise<ReadPdf>
   /** Word's and PowerPoint's pictures, ready to send to a model that sees (PictureReader, 8.10). */
   loadPictures?: LoadPictures
+  /**
+   * Your spending limits (14.4): past one, a send, regenerate or edit on a model that charges
+   * doesn't go until you keep going, and a background task stops before its next step.
+   */
+  spending?: Pick<SpendingGate, 'stops'>
 }
 
 interface NextRequest {
@@ -181,6 +188,17 @@ export class ChatService {
   /** Answers a running reply's question about its folder's `.mcp.json` servers (9.24). */
   answerFolderServers(chatId: string, allow: boolean): void {
     this.runner.answerFolderServers(chatId, allow)
+  }
+
+  /**
+   * Past a spending limit (14.4), nothing on a model that charges starts until you keep going (the
+   * composer asks first) or the day or month ends. `model`: another than the chat's, for this reply.
+   */
+  private async mayStart(chatId: string, model?: ModelRef): Promise<void> {
+    if (!this.deps.spending) return
+    const of = model ?? (await this.deps.store.getChat(chatId))?.model
+    const past = of && (await this.deps.spending.stops(of.providerId))
+    if (past) throw new Error(pastLimitMessage(past))
   }
 
   /** Answers the running reply's step-limit question (9.5). */
@@ -267,6 +285,8 @@ export class ChatService {
     }: { quick?: boolean; alongside?: ModelRef; format?: ReplyFormat | null } = {},
   ): Promise<void> {
     if (this.runner.isRunning(chatId)) throw new Error('Wait for the current reply, or stop it first.')
+    await this.mayStart(chatId)
+    if (alongside) await this.mayStart(chatId, alongside)
     const { store, emit } = this.deps
     // A PDF's or Office file's text is read once, here, and saved with it, for the model. Audio
     // was transcribed when you attached it.
@@ -331,6 +351,7 @@ export class ChatService {
       ? (await this.upTo(chatId, messageId))?.at(-1)
       : (await store.listMessages(chatId)).findLast((m) => m.role !== 'summary')
     if (!reply) return
+    await this.mayStart(chatId, model)
     if (reply.comparedWith) await store.settleComparison(reply.id)
     const failed = reply.role === 'assistant' && reply.status === 'error'
     if (failed && !fromStart && finishedTools(reply.parts).length > 0) {
@@ -419,6 +440,7 @@ export class ChatService {
     if (this.runner.isRunning(chatId)) return
     const last = (await this.deps.store.listMessages(chatId)).at(-1)
     if (last?.role !== 'assistant' || last.finishReason !== 'length') return
+    await this.mayStart(chatId)
     this.runner.start(chatId, { continuing: last })
   }
 
@@ -431,6 +453,7 @@ export class ChatService {
     const { store, emit } = this.deps
     const original = (await store.listMessages(chatId)).find((m) => m.id === messageId)
     if (original?.role !== 'user') throw new Error('Only your own messages on screen can be edited.')
+    await this.mayStart(chatId)
     await store.addMessage({
       chatId,
       role: 'user',

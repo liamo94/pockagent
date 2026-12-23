@@ -856,12 +856,29 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
     cost and transcriptions, not calls on a plan or local models. It warns once at 80% and once
     past it, each period (`SpendingWatcher`, the last warning kept in state.json; a new amount
     starts over): a toast with Open usage when the window shows, a macOS notification when it's
-    hidden. It never blocks a call. Settings says "$3.20 of $10.00 this month", amber from 80%
+    hidden. Past it, what costs money waits (14.4, below). Settings says "$3.20 of $10.00 this month", amber from 80%
     and red past it, and the dashboard has a Limit stat and draws a daily limit on the daily bars
     (a monthly one on the 12 months' bars) when it's within their scale. Nothing in the chat.
     The amount field takes "10", "$10", "1,000" or "12.50"; anything else goes back to the limit
     you had rather than turning it off, and empty is none. "A day" picked before an amount is
     kept.
+  - **Past a limit, what costs money waits** (14.4, planned with Liam in the Phase 14 plan:
+    "at 100% background tasks and scheduled prompts stop and a send asks first"; `SpendingGate`).
+    Only models whose provider charges per token (`billing: 'per-token'`); a plan or a local model
+    never stops. Your overall limit stops every such model, a key's own only that key.
+    - **Background tasks stop** before their next step (`beforeStep` in the agent loop), with
+      "…so the task stopped here. Keep going from the chat, or raise the limit in Settings → Usage"
+      in the reply; a new task, a scheduled prompt's run (its toast says why; it waits for its next
+      time) or a chat the model starts makes no chat at all (`QuickChats.create`).
+    - **A send asks first:** the first ↩ shows a bar above the composer ("Past your $10.00 monthly
+      limit: $10.40. Background tasks and scheduled prompts wait until you keep going.") with Open
+      usage and Send anyway; ↩ again is Send anyway. Regenerate, edit and Continue, and the quick
+      answer view, say the same in a toast.
+    - **Send anyway keeps going past it until the day or month ends** (`spendingKeptGoing` in
+      state.json, per limit), tasks and scheduled prompts too, rather than asking at every send:
+      the point is that nothing spends past it unseen, not to nag you. A new amount you're still
+      past asks again.
+    - A reply already writing finishes, since stopping it halfway would still have cost money.
   - The chat's total in the header still adds up only the replies and summaries in the chat, so
     it can be less than the dashboard: titles and replies you regenerated away aren't in it.
 - **Each reply shows what it cost,** in the notes beside its buttons ("$0.017"), only while you

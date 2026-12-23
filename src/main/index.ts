@@ -45,7 +45,7 @@ import { isClaudeCodeServer, isPluginServer } from '@shared/mcp'
 import { PluginLibrary } from '@core/ai/plugins/library'
 import { Snapshots } from '@core/ai/harness/snapshot'
 import { Worktrees } from '@core/folders/worktrees'
-import { SpendingWatcher } from '@core/ai/spending-limit'
+import { SpendingGate, SpendingWatcher, type KeyLimit } from '@core/ai/spending-limit'
 import { DEV_PROVIDERS, providers as allProviders } from '@core/ai/models/providers'
 import { ProviderRegistry } from '@core/ai/models/registry'
 import { ChatService } from '@core/chats/chat-service'
@@ -316,16 +316,24 @@ async function start(): Promise<void> {
     (error) => emit({ type: 'toast', kind: 'error', message: error.message }),
   )
 
+  // Each key's own limit (8.16a), for the keys you have now.
+  const keyLimits = (): KeyLimit[] =>
+    Object.entries(settings.settings.accounts).flatMap(([providerId, account]) =>
+      account.limit && !account.removed ? [{ providerId, name: providers.name(providerId), limit: account.limit }] : [],
+    )
+  // Past a limit (14.4), what costs money waits: a send asks first, tasks and scheduled prompts stop.
+  const spendingGate = new SpendingGate({
+    limit: () => settings.settings.spendingLimit,
+    keyLimits,
+    listUsage: (since) => store.listUsage(since),
+    charges: (providerId) => providers.charges(providerId),
+    keptGoing: (providerId) => state.spendingKeptGoing(providerId),
+    setKeptGoing: (period, providerId) => state.setSpendingKeptGoing(period, providerId),
+  })
   // Warns as spending nears or passes your limit: a toast with the window showing, else a notification.
   const spending = new SpendingWatcher({
     limit: () => settings.settings.spendingLimit,
-    // Each key's own limit (8.16a), for the keys you have now.
-    keyLimits: () =>
-      Object.entries(settings.settings.accounts).flatMap(([providerId, account]) =>
-        account.limit && !account.removed
-          ? [{ providerId, name: providers.name(providerId), limit: account.limit }]
-          : [],
-      ),
+    keyLimits,
     listUsage: (since) => store.listUsage(since),
     warned: (providerId) => state.spendingWarned(providerId),
     setWarned: (warned, providerId) => state.setSpendingWarned(warned, providerId),
@@ -546,6 +554,7 @@ async function start(): Promise<void> {
     providers,
     settings,
     emit,
+    spending: spendingGate,
     tools,
     approve: approvals.approve,
     prepareTools: (chat) => {
@@ -791,6 +800,7 @@ async function start(): Promise<void> {
     clipboardText: () => clipboard.text(),
     date: () => today(new Date(), app.getLocale()),
     readDocument: (name, format, data) => documents.read(name, format, data),
+    spending: spendingGate,
   })
   // The command-line tool (10.8): a socket and `pockagent` in ~/.local/bin while it's on.
   const commandLine = new CommandLine({
@@ -883,6 +893,7 @@ async function start(): Promise<void> {
     store,
     chats,
     quick,
+    spending: spendingGate,
     providers,
     audioKeys,
     streamHelper: process.platform === 'darwin' ? streamingHelperAt(helper) : null,

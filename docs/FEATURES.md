@@ -47,8 +47,8 @@ change the tag. Where an item rests on an AI idea, the _Idea_ line says what it 
   sends it as a batch, about half the price, back within a day.
   _Idea: a provider sells its quiet hours cheaply. The same model costs less when the answer can
   wait, because the request runs whenever the servers have room._
-- **Spending limits** (Phase 14). A monthly limit per key, from the usage log: a warning at 80%, and
-  at 100% background tasks and scheduled prompts stop and a send asks first.
+- **Spending limits that stop** (shipped, 14.4). Past your limit, or a key's own, background tasks
+  and scheduled prompts stop and a send asks first, until you keep going or the day or month ends.
   _Idea: an agent left running spends on its own. Each step of the loop is another request, so a
   task that goes round in circles costs more with every turn, and no one is there to see it._
 

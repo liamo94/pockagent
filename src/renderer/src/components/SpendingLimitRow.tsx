@@ -9,8 +9,8 @@ import { Segmented } from './Segmented'
 import { cn } from '@/lib/utils'
 
 /**
- * A daily or monthly amount that warns as you near it and pass it (shared/spending.ts). Empty is
- * none. It says where this day or month stands, amber from 80% and red past it. With `providerId`,
+ * A daily or monthly amount that warns as you near it and pass it (shared/spending.ts), and past it
+ * stops background tasks and scheduled prompts and asks before a send (14.4). Empty is none. It says where this day or month stands, amber from 80% and red past it. With `providerId`,
  * it's that key's own limit (8.16a), under its row in Settings → Providers.
  */
 export function SpendingLimitRow({ providerId }: { providerId?: ProviderId }) {
@@ -47,10 +47,10 @@ export function SpendingLimitRow({ providerId }: { providerId?: ProviderId }) {
           )}
         >
           {spending
-            ? `${spendingLabel(spending)}. It warns at 80% and past it; calls still go.`
+            ? `${spendingLabel(spending)}. ${spending.level === 'over' ? 'Tasks and scheduled prompts wait, and a send asks first.' : 'It warns at 80%; past it, tasks wait and a send asks first.'}`
             : providerId
-              ? 'Warns about this key’s spending alone, beside the overall limit'
-              : 'Warns as you near it; it never stops a call'}
+              ? 'For this key’s spending alone, beside the overall limit'
+              : 'Warns at 80%; past it, tasks wait and a send asks first'}
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-1.5">

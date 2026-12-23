@@ -71,7 +71,7 @@ import type {
 import type { FileStamp, FolderListing } from './folders'
 import type { PreviewKind } from './html-preview'
 import type { SelectionChoice } from './selection-actions'
-import type { SpendingLimit } from './spending'
+import type { Spending, SpendingLimit } from './spending'
 import type { KeepChats } from './settings'
 import type { UpdateStatus } from './updates'
 import type { Crash } from './problems'
@@ -683,6 +683,13 @@ export interface PockagentApi {
   usage: {
     /** Every model call's usage logged from `since` on, oldest first (core/ai/usage-meter.ts). */
     list(since: number): Promise<UsageEntry[]>
+    /**
+     * The spending limit a call on `model` is past and you haven't kept going past (14.4), or null
+     * when it can go: the composer asks before sending.
+     */
+    stops(model: ModelRef): Promise<Spending | null>
+    /** Keeps going past it until its day or month ends: sends, tasks and scheduled prompts go again. */
+    keepGoing(model: ModelRef): Promise<void>
   }
   /** Saved prompts (Settings → Saved prompts). Each change sends `prompts-changed`. */
   prompts: {
@@ -1193,7 +1200,7 @@ export const API_METHODS = {
   commands: { run: true, picks: true, picked: true },
   shell: { shell: true, allowed: true, allow: true, run: true, stop: true },
   inspector: { list: true, get: true, replay: true, stopReplay: true, keepReplay: true },
-  usage: { list: true },
+  usage: { list: true, stops: true, keepGoing: true },
   memory: {
     list: true,
     add: true,

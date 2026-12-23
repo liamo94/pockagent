@@ -50,7 +50,9 @@ describe('spending', () => {
     expect(spendingLabel(near)).toBe('$8.40 of $10.00 this month')
     expect(spendingWarning(near)).toBe('You’ve spent $8.40 of your $10.00 limit this month (84%).')
     const over = spendingOf([entry(now, 2.6)], { amount: 2.5, per: 'day' }, now)
-    expect(spendingWarning(over)).toBe('You’ve passed your $2.50 limit today: $2.60 so far.')
+    expect(spendingWarning(over)).toBe(
+      'You’ve passed your $2.50 limit today: $2.60 so far. Background tasks and scheduled prompts wait, and a send asks first.',
+    )
     // A toast's one line (Liam's list).
     expect(spendingToast(near)).toBe('84% of your $10.00 monthly limit')
     expect(spendingToast(over)).toBe('Past your $2.50 daily limit: $2.60')

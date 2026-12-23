@@ -606,10 +606,6 @@ and Linux moved to Phase 15.
 **A. A solid 0.9.** Then release 0.9.2, which also shows how much a second update downloads
 (Ongoing: releases).
 
-- **14.4 Spending limits** (from What could come next). A monthly limit per key, from the usage
-  log: a toast at 80%, and at 100% background tasks and scheduled prompts stop and a send asks
-  first. Settings → Usage, beside what each key has spent this month. Concept page: tokens and
-  cost (why an agent left running spends most).
 - **14.5 A log file for Report a problem** (from 13.9). What happened before a problem, kept on
   your Mac, short and free of chat text and keys; Report a problem includes its last lines, which
   you read before sending. PRIVACY.md says it's there.

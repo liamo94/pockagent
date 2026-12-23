@@ -37,6 +37,13 @@ interface State {
   /** The same for each key's own limit (8.16a), by provider. */
   keySpendingWarned: Partial<Record<ProviderId, SpendingWarned>>
   /**
+   * The period you said to keep going past your limit in (14.4, a periodKey like
+   * "month:10:2026-12"), so sends stop asking and tasks run again until it ends.
+   */
+  spendingKeptGoing: string | null
+  /** The same for each key's own limit, by provider. */
+  keySpendingKeptGoing: Partial<Record<ProviderId, string>>
+  /**
    * The recovery code (7.17) was shown or copied since the database key was made, so Settings
    * stops saying it isn't saved. Deleting state.json brings that back, which is harmless.
    */
@@ -78,6 +85,8 @@ const DEFAULT_STATE: State = {
   lastHandoff: null,
   spendingWarned: null,
   keySpendingWarned: {},
+  spendingKeptGoing: null,
+  keySpendingKeptGoing: {},
   recoveryCodeSaved: false,
   recoveryNudgeLaterAt: null,
   refusedModels: {},
@@ -243,6 +252,17 @@ export class AppState {
   setSpendingWarned(warned: SpendingWarned, providerId?: ProviderId): void {
     if (providerId) this.state.keySpendingWarned[providerId] = warned
     else this.state.spendingWarned = warned
+    this.save()
+  }
+
+  /** The period you kept going past the overall limit in, or `providerId`'s own (14.4). */
+  spendingKeptGoing(providerId?: ProviderId): string | null {
+    return providerId ? (this.state.keySpendingKeptGoing[providerId] ?? null) : this.state.spendingKeptGoing
+  }
+
+  setSpendingKeptGoing(period: string, providerId?: ProviderId): void {
+    if (providerId) this.state.keySpendingKeptGoing[providerId] = period
+    else this.state.spendingKeptGoing = period
     this.save()
   }
 

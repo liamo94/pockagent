@@ -118,6 +118,8 @@ import { ColdCacheNote } from './ColdCacheNote'
 import { ContextWarning } from './ContextWarning'
 import { PinnedStrip } from './Pins'
 import { SecretsBar } from './SecretsBar'
+import { SpendingBar } from './SpendingBar'
+import type { Spending } from '@shared/spending'
 import { SmoothHeight } from './SmoothHeight'
 import { Markdown } from './Markdown'
 import {
@@ -170,6 +172,9 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   // Another chat's draft swaps every chip, which stays still.
   const chips = useListMotion<HTMLDivElement>(chipMotion, chatId ?? '')
   const modelInfo = useCurrentModelInfo()
+  const currentModel = useCurrentModel()
+  // Past a spending limit (14.4): the first ↩ shows it, and ↩ again sends anyway.
+  const [pastLimit, setPastLimit] = useState<{ spending: Spending; chatId: string | null } | null>(null)
   const canDescribe = useCanDescribe()
   const updateDraft = useStore((s) => s.updateDraft)
   // Leaving a chat while speaking into it (12.25): its draft goes back to how it was.
@@ -638,6 +643,17 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       toast.error(`Your pins are too long for ${modelInfo?.name ?? 'this model'}. Unpin something or switch model.`)
       return
     }
+    // Past a spending limit on a model that charges (14.4), the first ↩ says so; the next keeps
+    // going past it for the rest of the day or month, and sends.
+    if (currentModel) {
+      const past = await api.usage.stops(currentModel).catch(() => null)
+      if (past && pastLimit?.chatId !== chatId) {
+        setPastLimit({ spending: past, chatId })
+        return
+      }
+      if (past) await api.usage.keepGoing(currentModel)
+    }
+    setPastLimit(null)
     // Keys and passwords: the first ↩ says what it found, the next masks them (shared/secrets.ts).
     if (checkSecrets && !anyway) {
       const found = secretsIn(message, pending)
@@ -878,6 +894,13 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
           onMask={() => void submit()}
           onSendAnyway={() => void submit(true)}
           onEdit={editSecrets}
+          className="mx-auto mb-2 max-w-reading"
+        />
+      )}
+      {pastLimit && pastLimit.chatId === chatId && (
+        <SpendingBar
+          spending={pastLimit.spending}
+          onSendAnyway={() => void submit()}
           className="mx-auto mb-2 max-w-reading"
         />
       )}

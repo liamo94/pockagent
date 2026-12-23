@@ -65,7 +65,9 @@ import {
   sizeBetweenSteps,
   type CountedInput,
 } from '../ai/context/compaction'
-import { classifyError, describeError, errorAction, type ErrorKind } from '../ai/errors'
+import { classifyError, describeError, errorAction, KnownError, type ErrorKind } from '../ai/errors'
+import type { SpendingGate } from '../ai/spending-limit'
+import { pastLimitMessage } from '@shared/spending'
 import { runAgent, type AgentEvent } from '../ai/loop/agent-loop'
 import { PROMPTS } from '../ai/prompts'
 import type { ProviderRegistry } from '../ai/models/registry'
@@ -157,6 +159,8 @@ export interface RunnerDeps {
   snapshots?: Snapshots
   /** Chats' own worktrees, made on the first working reply of a chat that wants one. */
   worktrees?: Worktrees
+  /** Your spending limits (14.4): past one, a background task stops before its next step. */
+  spending?: Pick<SpendingGate, 'stops'>
 }
 
 interface Run {
@@ -863,8 +867,9 @@ export class ChatRunner {
       ...(work && { work }),
       ...(makeRoom && { makeRoom }),
       ...(web && { web }),
-      // A background task gets more steps before it asks (9.14).
+      // A background task gets more steps before it asks (9.14), and stops past your limit (14.4).
       ...(saved.task && { maxSteps: TASK_STEPS }),
+      ...(saved.task && this.deps.spending && { beforeStep: this.pastLimitStops(model) }),
       model,
       reasoning,
       readOutside,
@@ -994,8 +999,11 @@ export class ChatRunner {
       web,
       maxSteps,
       makeRoom,
+      beforeStep,
     }: {
       model: ModelRef
+      /** Before each later step: a background task stops once it's past your spending limit (14.4). */
+      beforeStep?: () => Promise<void>
       tools: Tool[]
       /** Makes room between steps when tools' results nearly fill the model (compaction). */
       makeRoom?: (context: ModelContext, counted: CountedInput | null) => Promise<ModelContext | null>
@@ -1041,6 +1049,7 @@ export class ChatRunner {
           ...(search?.searchesCharged ? { searchesCharged: search.searchesCharged } : {}),
           ...(askToKeepGoing ? { askToKeepGoing } : {}),
           ...(makeRoom ? { makeRoom } : {}),
+          ...(beforeStep ? { beforeStep } : {}),
           ...(maxSteps ? { maxSteps } : {}),
           ...(takeSteers ? { takeSteers } : {}),
           ...(askSignIn ? { signIn: askSignIn } : {}),
@@ -1055,6 +1064,14 @@ export class ChatRunner {
         await this.deps.store.updateChat(chatId, { harnessSession: null }).catch(() => {})
       }
       return { ok: false, ...classifyError(error) }
+    }
+  }
+
+  /** Throws when a call on `model` is past your spending limit (14.4): a task stops there. */
+  private pastLimitStops(model: ModelRef): () => Promise<void> {
+    return async () => {
+      const past = await this.deps.spending?.stops(model.providerId)
+      if (past) throw new KnownError('other', pastLimitMessage(past, true))
     }
   }
 
