@@ -616,6 +616,8 @@ and Linux moved to Phase 15.
 (Ongoing: releases).
 
 - [x] **Review 1** (#465, HISTORY.md), then `pnpm changelog release 0.9.2`.
+- [x] `pnpm changelog release 0.9.2` in a pull request: everything since 0.9.1 (#438–#465). #466
+- [ ] v0.9.2 tagged and published, and how much the update from 0.9.1 downloaded (Ongoing: releases).
 
 **B. Make images.**
 

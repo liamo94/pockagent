@@ -1583,3 +1583,8 @@ Planned with Liam on 22 December 2026 (ROADMAP.md until the phase ends): A, a so
   and voice should stop too. Tried in the built app with the Mock providers: the bar showed for a
   plan model beside Mock API and ↩ again sent both, and Regenerate past a new limit offered Keep
   going, which ran it. #465
+- **Release 0.9.2 named**: `pnpm changelog release 0.9.2` moved the 39 Unreleased notes (#438–#465)
+  under `## 0.9.2 (23 December 2026)` and set package.json to 0.9.2. Checked first on main 5c2d7520:
+  typecheck, lint, the 2,009 tests and a production build (with its licence check) pass; no
+  database migration since 0.9.1; every user-facing PR has its note. Liam tags v0.9.2 next; the
+  update from 0.9.1 shows how much a second update downloads. #466
