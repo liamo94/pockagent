@@ -1578,4 +1578,4 @@ Planned with Liam on 22 December 2026 (ROADMAP.md until the phase ends): A, a so
   quick answer view, ⌘K and the command line, and whether replays, Describe image, transcribing
   and voice should stop too. Tried in the built app with the Mock providers: the bar showed for a
   plan model beside Mock API and ↩ again sent both, and Regenerate past a new limit offered Keep
-  going, which ran it. #PRNUM
+  going, which ran it. #465

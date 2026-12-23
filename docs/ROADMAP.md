@@ -615,7 +615,7 @@ and Linux moved to Phase 15.
 **A. A solid 0.9.** Then release 0.9.2, which also shows how much a second update downloads
 (Ongoing: releases).
 
-- [x] **Review 1** (#PRNUM, HISTORY.md), then `pnpm changelog release 0.9.2`.
+- [x] **Review 1** (#465, HISTORY.md), then `pnpm changelog release 0.9.2`.
 
 **B. Make images.**
 
