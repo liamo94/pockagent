@@ -49,6 +49,10 @@ installed, through Anthropic's Claude Agent SDK (`core/ai/harness/claude-code/cl
 - Its models' context limits come from models.dev, by the model each alias stands for (see
   [models and providers](models-and-providers.md)). The harness wraps the history and adds its
   own short system prompt, so the provider's count runs a little above our estimate of the chat.
+- When a run fails, what Claude Code says went wrong can be the model's own words: its result
+  holds the last text the model wrote. The chat shows it, but pockagent's log (14.5) keeps only
+  the error's name (`quoting()` in `core/problems/log.ts`, Review 1 of Phase 14). Codex's last
+  printed line, when it goes away, is treated the same.
 
 `model.ts` makes this look like any other AI SDK model: it turns Claude Code's messages into
 stream parts. Reading it next to the AI SDK's provider spec is a good way to see what a "model"

@@ -8,6 +8,19 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-23: an agent's error can be the model talking
+
+- **A harness's error message is often the model's own words.** When a Claude Code run ends in an
+  error, its result holds the last text the model wrote, and pockagent shows that as the error.
+  Codex's last printed line, or a JSON parser quoting the reply it choked on, work the same way.
+  So "log errors, not content" isn't a safe rule for an AI app: the error text is content.
+- **So a log of events decides by where text came from, not what it looks like.** You can't tell
+  a model's sentence from an error by reading it, so the log keeps a message only from sources
+  that can't quote the chat (a provider's HTTP answer, our own words, the engine's TypeError) and
+  keeps only the error's name from everything else (Review 1 of Phase 14).
+
+See [harnesses](concepts/harnesses.md) and DECISIONS.md (A log of events, not content).
+
 ## 2026-12-23: an agent's cost grows faster than its steps
 
 - **A model remembers nothing between calls.** Each step of the agent loop sends the whole

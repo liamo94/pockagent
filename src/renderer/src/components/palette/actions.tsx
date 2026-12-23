@@ -41,6 +41,7 @@ import { markdownToPlainText } from '@shared/plain-text'
 import { structuredCopies } from '@shared/structured'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { api, reportErrors } from '@/lib/api'
+import { startReply } from '@/lib/past-limit'
 import { copyReply, copyText, deleteVersion, pasteBack, pasteReply } from '@/lib/commands'
 import { sameModel } from '@/lib/format'
 import { toggleStar } from '@/lib/starred'
@@ -283,7 +284,7 @@ function useActions(target: ActionTarget, close: PageProps['close']): { title: s
       ...(can.canRegenerate
         ? [
             act('regenerate', message.status === 'error' ? 'Try again' : 'Regenerate', <RotateCcwIcon />, () =>
-              reportErrors(api.messages.regenerate(message.chatId, message.id)),
+              startReply(() => api.messages.regenerate(message.chatId, message.id), message.chatId),
             ),
             ...(message.status === 'error'
               ? []

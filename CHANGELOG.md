@@ -9,7 +9,8 @@ What's new in each version of pockagent, newest first.
   you to read before you send, and Settings → About → Log shows it in Finder.
 - A spending limit now does more than warn. Past it, background tasks and scheduled prompts stop,
   and sending asks first: press ↩ again to send anyway, which keeps going until the day or month
-  ends. Claude Code, Codex and models on your Mac never stop, since they cost nothing more.
+  ends. Regenerate, Rerun with model, Continue and editing a message offer Keep going too.
+  Claude Code, Codex and models on your Mac never stop, since they cost nothing more.
 - ⌘K can open a chat's folder in VS Code, Cursor, Windsurf, Zed, Sublime Text, Xcode, Finder,
   Terminal, iTerm, Ghostty or Warp, whichever you have, each with its own icon. Type "open in vs" or just
   "zed", or pick Open folder in… for the list, the app you use most at the top.

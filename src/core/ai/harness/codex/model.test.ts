@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { streamText } from 'ai'
+import { errorSummary } from '../../../problems/log'
 import { connectOver } from './app-server'
 import { refusal, threadSettings } from './cli'
 import { CodexModel, codexModelInfo, turnCount, type CodexEvent, type RunCodex } from './model'
@@ -200,6 +201,23 @@ describe('codex app-server’s messages (9.13)', () => {
     const waiting = codex.request('turn/start', {})
     codex.closed('Codex stopped.')
     await expect(waiting).rejects.toThrow('Codex stopped.')
+    expect(errorSummary(await waiting.catch((e: unknown) => e))).toBe('Error: Codex stopped.')
+  })
+
+  it('keeps what Codex printed as it went away out of the log, but says it in the chat (Review 1)', async () => {
+    const codex = connectOver(
+      () => {},
+      () => {},
+      () => {},
+    )
+    const reasons: Error[] = []
+    codex.onClose((why) => reasons.push(why))
+    const waiting = codex.request('turn/start', {}).catch((e: unknown) => e)
+    codex.closed('ERROR: could not summarise "my diary"', true)
+    const failed = await waiting
+    expect((failed as Error).message).toBe('ERROR: could not summarise "my diary"')
+    expect(errorSummary(failed)).toBe('Error')
+    expect(reasons).toEqual([failed])
   })
 })
 

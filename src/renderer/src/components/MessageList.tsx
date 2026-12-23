@@ -90,6 +90,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { useInlineEdit } from '@/hooks/useInlineEdit'
 import { api, reportErrors } from '@/lib/api'
+import { startReply } from '@/lib/past-limit'
 import { attachmentActions } from '@/lib/attachment-actions'
 import { reducedMotion } from '@/lib/motion'
 import { formatBytes } from '@/lib/attachments'
@@ -385,7 +386,8 @@ function UserMessage({
   onListed: () => void
 }) {
   const text = messageText(message)
-  const saveEdit = (draft: string): void => reportErrors(api.messages.edit(message.chatId, message.id, draft))
+  const saveEdit = (draft: string): void =>
+    startReply(() => api.messages.edit(message.chatId, message.id, draft), message.chatId)
   const checkSecrets = useStore((s) => s.settings?.checkSecrets ?? true)
   const secretsStop = useSecretsStop()
   // As the composer does: the first Send says what secrets it found, the next masks them.
@@ -668,10 +670,13 @@ function BranchSwitcher({ message }: { message: Message }) {
  * reply's tools again.
  */
 const regenerate = (message: Message, model?: ModelRef, fromStart = false): void =>
-  reportErrors(
-    api.messages
-      .regenerate(message.chatId, message.id, model, fromStart)
-      .then(() => useStore.getState().focusComposer()),
+  startReply(
+    () =>
+      api.messages
+        .regenerate(message.chatId, message.id, model, fromStart)
+        .then(() => useStore.getState().focusComposer()),
+    message.chatId,
+    model,
   )
 
 /** Regenerate's ▾: write the reply again with another model, as another version. The chat keeps its own. */

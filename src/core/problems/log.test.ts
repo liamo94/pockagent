@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { APICallError, InvalidToolInputError } from 'ai'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { errorSummary, EventLog, log, openLog, scrub } from './log'
+import { errorSummary, EventLog, log, openLog, quoting, scrub, windowError } from './log'
 
 let dir: string
 beforeEach(() => {
@@ -27,9 +27,29 @@ describe('scrub', () => {
     expect(scrub('session Zx9Qw3Er7Ty1Ui5Op2As8Df4Gh6Jk0Lm')).toBe('session [key]')
   })
 
+  it('takes out keys of small letters and digits, named secrets, and logins in links (Review 1)', () => {
+    expect(scrub('401 from my server: abcdefghij1234567890klmnopqrstuv')).toBe('401 from my server: [key]')
+    expect(scrub('pplx-abcdefghijklmnopqrstuvwxyz0123456789abcd')).toBe('[key]')
+    expect(scrub('?api_key=short123&x=1')).toBe('?api_key=[key]&x=1')
+    expect(scrub('x-api-key: abc')).toBe('x-api-key: [key]')
+    expect(scrub('{"password": "hunter2", "token":"t0k"}')).toBe('{"password": "[key]", "token":"[key]"}')
+    expect(scrub('Authorization: Basic dXNlcjpwYXNz')).toBe('Authorization: Basic [key]')
+    expect(scrub('fetch https://me:hunter2@example.com/mcp failed')).toBe(
+      'fetch https://[login]@example.com/mcp failed',
+    )
+    expect(scrub('file=%2FUsers%2Fliam%2Fnotes.md')).toBe('file=~%2Fnotes.md')
+  })
+
   it('keeps model names and paths, which help a report', () => {
     const line = 'A reply failed on anthropic/claude-sonnet-5-6-20261201 in ~/Library/Caches/pockagent-updater/v0'
     expect(scrub(line)).toBe(line)
+    for (const kept of [
+      'Uncaught in main: TypeError: x is undefined (at processTicksAndRejections (node:internal/process/task_queues:105:5))',
+      'chat 3f2a9c1e-7b4d-4e8a-9c2f-1a2b3c4d5e6f max_tokens: 4096, input_tokens=5',
+      'gemini/gemini-4-neon-preview-2026-12-01 in /var/folders/xy/abc123def456ghi789/T/pockagent',
+    ]) {
+      expect(scrub(kept)).toBe(kept)
+    }
   })
 
   it('makes a line of one line, and a short one', () => {
@@ -56,11 +76,41 @@ describe('errorSummary', () => {
     expect(errorSummary(error)).toBe('AI_InvalidToolInputError')
   })
 
+  it('leaves out JSON.parse’s message, which quotes what it read, and one marked as quoting (Review 1)', () => {
+    const parsed = (() => {
+      try {
+        JSON.parse('Dear diary, today I')
+      } catch (error) {
+        return error
+      }
+    })()
+    expect(errorSummary(parsed)).toBe('SyntaxError')
+    expect(errorSummary(quoting(new Error('the model’s reply')))).toBe('Error')
+    expect(errorSummary(new Error('Couldn’t run Claude Code.'))).toBe('Error: Couldn’t run Claude Code.')
+  })
+
   it('names where an uncaught one came from, when asked', () => {
     const error = new TypeError('x is undefined')
     expect(errorSummary(error)).toBe('TypeError: x is undefined')
     expect(errorSummary(error, true)).toMatch(/^TypeError: x is undefined \(at .+log\.test\.ts:\d+:\d+\)\)?$/)
     expect(errorSummary('oops')).toBe('a string thrown, not an Error')
+  })
+})
+
+describe('windowError', () => {
+  it('keeps the engine’s own errors, which name code, and only the name of the rest (Review 1)', () => {
+    expect(windowError("Uncaught TypeError: Cannot read properties of undefined (reading 'id')\n    at x")).toBe(
+      "Uncaught TypeError: Cannot read properties of undefined (reading 'id')",
+    )
+    // An error from main can name a chat or a file; JSON.parse's quotes what it read.
+    expect(windowError('Uncaught (in promise) Error: “Trip to Lisbon” is still replying')).toBe(
+      'Uncaught (in promise) Error',
+    )
+    expect(windowError('Uncaught SyntaxError: Unexpected token \'D\', "Dear diary" is not valid JSON')).toBe(
+      'Uncaught SyntaxError',
+    )
+    expect(windowError('Uncaught (in promise) my secret')).toBe('Uncaught (in promise), not an Error')
+    expect(windowError('Uncaught 42')).toBe('Uncaught')
   })
 })
 

@@ -173,8 +173,9 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const chips = useListMotion<HTMLDivElement>(chipMotion, chatId ?? '')
   const modelInfo = useCurrentModelInfo()
   const currentModel = useCurrentModel()
-  // Past a spending limit (14.4): the first ↩ shows it, and ↩ again sends anyway.
-  const [pastLimit, setPastLimit] = useState<{ spending: Spending; chatId: string | null } | null>(null)
+  // Past a spending limit (14.4): the first ↩ shows it, and ↩ again sends anyway. `asked` names the
+  // chat and the models it was shown for, so switching to another model past its own limit asks again.
+  const [pastLimit, setPastLimit] = useState<{ spending: Spending; chatId: string | null; asked: string } | null>(null)
   const canDescribe = useCanDescribe()
   const updateDraft = useStore((s) => s.updateDraft)
   // Leaving a chat while speaking into it (12.25): its draft goes back to how it was.
@@ -644,15 +645,21 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       return
     }
     // Past a spending limit on a model that charges (14.4), the first ↩ says so; the next keeps
-    // going past it for the rest of the day or month, and sends.
-    if (currentModel) {
-      const past = await api.usage.stops(currentModel).catch(() => null)
-      if (past && pastLimit?.chatId !== chatId) {
-        setPastLimit({ spending: past, chatId })
-        return
-      }
-      if (past) await api.usage.keepGoing(currentModel)
+    // going past it for the rest of the day or month, and sends. Side by side, the second model's
+    // limit counts too, or main would refuse it with no way to keep going (Review 1).
+    const alongside = background ? null : useStore.getState().alongside[chatId ?? '']
+    const models = [currentModel, alongside].filter((m): m is NonNullable<typeof m> => !!m)
+    const past = (
+      await Promise.all(
+        models.map(async (model) => ({ model, spending: await api.usage.stops(model).catch(() => null) })),
+      )
+    ).flatMap(({ model, spending }) => (spending ? [{ model, spending }] : []))
+    const asked = [chatId ?? '', ...past.map((p) => p.model.providerId)].join(' ')
+    if (past.length > 0 && pastLimit?.asked !== asked) {
+      setPastLimit({ spending: past[0]!.spending, chatId, asked })
+      return
     }
+    for (const { model } of past) await api.usage.keepGoing(model)
     setPastLimit(null)
     // Keys and passwords: the first ↩ says what it found, the next masks them (shared/secrets.ts).
     if (checkSecrets && !anyway) {

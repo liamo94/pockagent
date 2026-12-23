@@ -1562,3 +1562,20 @@ Planned with Liam on 22 December 2026 (ROADMAP.md until the phase ends): A, a so
   problem adds the last 40 lines in a Log field, as many as fit the link; Settings → About → Log
   shows the file. Tried in the built app: a Mock API "401" reply was logged with its model and
   error only, and the report's link carried it.
+- **Review 1** of Phase 14's group A (14.1 to 14.5). Six found, five fixed. Spending limits: a
+  side by side send checked only the chat's model, so past the second model's limit main refused
+  it with no way to keep going; the composer now asks for both. Regenerate, Rerun with model,
+  Continue and an edit only toasted "Keep going from the chat", and Rerun's model isn't the
+  chat's, so their toast now has Keep going, which keeps going for the model the reply is for and
+  tries again. Every path that spends was checked; plans and local models never stop, and keeping
+  going lasts the day or month. The log: Claude Code's failure text (which can be the model's
+  reply), the last line Codex printed and JSON.parse's `SyntaxError` (which quotes what it read)
+  went in as messages, and the window's uncaught errors logged main's messages, which can name a
+  chat or a file; they now log only their name (`quoting()`, `windowError`). `scrub` missed keys
+  of small letters and digits, `api_key=`/`password:` values, Basic headers, a link's login and
+  `%2FUsers%2F`. Left alone: the report's diagnostics are cut by characters, not by their length
+  in the link, which real diagnostics never come near. New in ROADMAP: keeping going from the
+  quick answer view, ⌘K and the command line, and whether replays, Describe image, transcribing
+  and voice should stop too. Tried in the built app with the Mock providers: the bar showed for a
+  plan model beside Mock API and ↩ again sent both, and Regenerate past a new limit offered Keep
+  going, which ran it. #PRNUM
