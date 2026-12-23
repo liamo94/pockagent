@@ -1619,7 +1619,7 @@ Planned with Liam on 22 December 2026 (in ROADMAP.md until the phase ended): A, 
   14.9), so the signed build opened a copy of Liam's 0.9.2 data (no keys.json, the command-line
   tool installed to a scratch folder, update checks pointed nowhere): the Keychain unlocked
   database.key with no prompt, the migration ran, and the CLI found 16 chats and showed one whole.
-  Liam tags v0.9.3 next (or says to), then publishes it and updates from 0.9.2. #PR
+  Liam tags v0.9.3 next (or says to), then publishes it and updates from 0.9.2. #479
 
 - **14.6 Make images.** Ask in any chat and the chat model calls `make_image` with a prompt it
   writes; OpenAI's GPT Image 2.6, Gemini's Nano Banana 3 or xAI's Grok Imagine Image 2.0 draws it
