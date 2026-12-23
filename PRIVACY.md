@@ -42,6 +42,10 @@ Only what a feature you use needs, and only to the service doing it.
 - **Search by meaning** (Settings → Tools): text to be searched by meaning goes to OpenAI or Google
   when one of theirs is the embedding model; with one in Ollama or LM Studio it stays on your Mac.
   Its vectors are kept in `embeddings.sqlite`, encrypted like your chats.
+- **A project's knowledge folder** (Settings → Projects) is read on your Mac. Its passages go to
+  OpenAI or Google to be embedded only after you say yes to what that costs, and each question
+  searched by meaning goes too; with a model on your Mac, nothing leaves. The passages the model
+  finds go to the chat's model, like anything else in the chat. They're kept in `embeddings.sqlite`.
 - **Reading a page** fetches it from your Mac, after asking you once for each site in a chat.
   Pictures on the web in a reply load only when you click to load them.
 - **Voice**: your Mac transcribes and reads aloud unless you choose a service in Settings → Audio.

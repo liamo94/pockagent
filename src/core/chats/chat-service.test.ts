@@ -135,6 +135,8 @@ function setup(
     /** Chats that use memory get the remember tool (9.21). */
     remembers?: boolean
     chatTools?: (chat: Chat) => Tool[]
+    /** A project's knowledge folder's tools (14.9). */
+    knowledgeTools?: (chat: Chat) => Tool[]
     /** The make_image tool, while an image model is connected (14.6). */
     imageTool?: () => Tool | null
     /** A reply you aren't looking at reached its step limit (9.14). */
@@ -231,6 +233,7 @@ function setup(
     ...(options.worktrees ? { worktrees: options.worktrees } : {}),
     ...(options.remembers ? { remembers: true } : {}),
     ...(options.chatTools ? { chatTools: options.chatTools } : {}),
+    ...(options.knowledgeTools ? { knowledgeTools: options.knowledgeTools } : {}),
     ...(options.imageTool ? { imageTool: options.imageTool } : {}),
     ...(options.onStepLimit ? { onStepLimit: options.onStepLimit } : {}),
     ...(options.onTasksChanged ? { onTasksChanged: options.onTasksChanged } : {}),
@@ -2247,6 +2250,38 @@ describe('ChatService', () => {
       await service.send(temporary.id, 'Hi', [])
       await vi.waitFor(() => expect(service.isRunning(temporary.id)).toBe(false))
       expect(names()).not.toContain('start_chat')
+    })
+
+    it('gives a chat in a project with a knowledge folder its tools, and says so in the system prompt (14.9)', async () => {
+      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Hi.']) })
+      const search: Tool = {
+        name: 'search_knowledge',
+        description: 'Searches the knowledge folder.',
+        inputSchema: z.object({ query: z.string() }),
+        needsApproval: false,
+        execute: async () => 'Found.',
+      }
+      const { store, service } = setup(chatModel, {
+        tools: new ToolRegistry(),
+        // Only a model with tools on gets them, as with long documents (9.18).
+        chatTools: () => [{ ...search, name: 'start_chat' }],
+        knowledgeTools: (chat) => (chat.folder === '/u/home' ? [search] : []),
+      })
+      const project = await store.createProject('Home', '/u/home')
+      await store.updateProject(project.id, { knowledge: '/u/notes' })
+      const names = () => (chatModel.doStreamCalls.at(-1)!.tools ?? []).map((t) => t.name)
+      const system = () => JSON.stringify(chatModel.doStreamCalls.at(-1)!.prompt[0])
+      const inside = await store.createChat(model)
+      await store.updateChat(inside.id, { folder: '/u/home' })
+      await service.send(inside.id, 'Hi', [])
+      await vi.waitFor(() => expect(service.isRunning(inside.id)).toBe(false))
+      expect(names()).toContain('search_knowledge')
+      expect(system()).toContain('The project has a knowledge folder')
+      const outside = await store.createChat(model)
+      await service.send(outside.id, 'Hi', [])
+      await vi.waitFor(() => expect(service.isRunning(outside.id)).toBe(false))
+      expect(names()).not.toContain('search_knowledge')
+      expect(system()).not.toContain('knowledge folder')
     })
 
     it('makes a picture when asked, keeps it with the reply, and doesn’t send it back next time (14.6)', async () => {

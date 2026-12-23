@@ -71,4 +71,43 @@ describe('EmbeddingStore', () => {
     expect(new EmbeddingStore(path, next).get('s', ['a']).size).toBe(1)
     expect(existsSync(path)).toBe(true)
   })
+
+  it('keeps a knowledge folder’s files, passages and answers, and forgets them (14.9)', () => {
+    const store = new EmbeddingStore(':memory:')
+    const passage = (path: string, number: number, hash: string) => ({ path, number, text: `${path} ${number}`, hash })
+    store.putKnowledgeFile('/k', { path: 'a.md', size: 10, modified: 1 }, [
+      passage('a.md', 1, 'h1'),
+      passage('a.md', 2, 'h2'),
+    ])
+    store.putKnowledgeFile('/k', { path: 'b.pdf', size: 5, modified: 2, problem: 'b.pdf is password-protected.' }, [])
+    store.putKnowledgeFile('/other', { path: 'a.md', size: 1, modified: 1 }, [passage('a.md', 1, 'h9')])
+    expect(store.knowledgeFiles('/k')).toEqual([
+      { path: 'a.md', size: 10, modified: 1 },
+      { path: 'b.pdf', size: 5, modified: 2, problem: 'b.pdf is password-protected.' },
+    ])
+    // Read again, a file's passages replace what it had.
+    store.putKnowledgeFile('/k', { path: 'a.md', size: 11, modified: 3 }, [
+      { ...passage('a.md', 1, 'h3'), page: 2, section: 'Intro' },
+    ])
+    expect(store.knowledgePassages('/k')).toEqual([
+      { path: 'a.md', number: 1, page: 2, section: 'Intro', text: 'a.md 1', hash: 'h3' },
+    ])
+    store.put('s', [{ hash: 'h3', vector: normalised([1, 0]) }])
+    expect(store.knowledgeEmbedded('/k', 's')).toBe(1)
+    expect(store.knowledgeEmbedded('/k', 'other')).toBe(0)
+    expect(store.knowledgeAnswer('/k', 's')).toBeNull()
+    store.setKnowledgeAnswer('/k', 's', 'no')
+    expect(store.knowledgeAnswer('/k', 's')).toBe('no')
+    store.removeKnowledgeFiles('/k', ['b.pdf'])
+    expect(store.knowledgeFiles('/k').map((f) => f.path)).toEqual(['a.md'])
+    store.removeKnowledge('/k')
+    expect([store.knowledgeFiles('/k'), store.knowledgePassages('/k'), store.knowledgeAnswer('/k', 's')]).toEqual([
+      [],
+      [],
+      null,
+    ])
+    // Another folder's, and the vectors, stay.
+    expect(store.knowledgePassages('/other')).toHaveLength(1)
+    expect(store.get('s', ['h3']).size).toBe(1)
+  })
 })

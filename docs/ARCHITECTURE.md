@@ -129,6 +129,12 @@ core/
     embeddings.ts Turns text into vectors with an embedding model (embedMany), a batch at a time,
                   keeping each by a hash of its text so nothing is embedded twice, and compares
                   them (cosine, nearest). Logs what each batch cost (14.8).
+    knowledge/    A project's knowledge folder (14.9). knowledge-index.ts (KnowledgeIndex) reads
+                  the folder's files into passages, asks before a provider embeds them, embeds
+                  them a batch at a time within your spending limit, and searches them;
+                  hybrid-search.ts merges the meaning and keyword rankings (reciprocal rank
+                  fusion); project-knowledge.ts follows which projects have one and gives their
+                  chats tools/knowledge.ts (search_knowledge, read_knowledge).
     spending-limit.ts  Adds up each day's or month's spend after every logged call, and warns
                   once near your limit and once past it. It never blocks a call.
   chats/          What you do in a chat. ChatService takes your action, ChatRunner runs the
@@ -164,7 +170,8 @@ core/
                   the rows. backups.ts makes a day's backup (11.7) with `VACUUM INTO`, in
                   backup-worker.ts's thread, and puts one back at launch when you restore it. The tool log (9.3)
                   is `tool_runs`, kept with each chat. embedding-store.ts is embeddings.sqlite (14.8):
-                  vectors by model and text hash, encrypted with the chats' key.
+                  vectors by model and text hash, encrypted with the chats' key, and knowledge
+                  folders' files and passages (14.9).
   vault/          vault.ts: the vault (11.11), a folder of Markdown notes saved from Export…, with
                   front matter saying where each came from, and the search ⌘K's Saved… runs.
   folders/        working-folder.ts: a chat's linked folder (8.1). Resolves a path typed the way
@@ -325,16 +332,16 @@ renderer/src/
 
 All in `~/Library/Application Support/pockagent/`:
 
-| File                | What                                                                                                                                           |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `chats.sqlite`      | Chats, messages with their parts, attachments, saved prompts, a full-text search index. Encrypted; temporary chats stay in memory              |
-| `settings.json`     | Your preferences: only what you changed. `shared/settings.ts` fills in defaults                                                                |
-| `state.json`        | Model lists, window sizes and pinning, how to reach Claude Code, what you pick in ⌘K, the last update check. Safe to delete                    |
-| `keys.json`         | API keys, encrypted with the macOS Keychain                                                                                                    |
-| `mcp-secrets.json`  | MCP servers' secret environment values (tokens, keys), encrypted with the macOS Keychain; the rest of a server is in settings.json             |
-| `database.key`      | The key chats.sqlite is encrypted with, itself encrypted with the Keychain. Settings → Privacy shows it as the recovery code                   |
-| `models.json`       | Prices, capabilities and limits from models.dev, refreshed daily                                                                               |
-| `embeddings.sqlite` | Vectors from embedding models (14.8), by model and a hash of their text. Encrypted with the chats' key; not backed up, as it can be made again |
+| File                | What                                                                                                                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `chats.sqlite`      | Chats, messages with their parts, attachments, saved prompts, a full-text search index. Encrypted; temporary chats stay in memory                                                                |
+| `settings.json`     | Your preferences: only what you changed. `shared/settings.ts` fills in defaults                                                                                                                  |
+| `state.json`        | Model lists, window sizes and pinning, how to reach Claude Code, what you pick in ⌘K, the last update check. Safe to delete                                                                      |
+| `keys.json`         | API keys, encrypted with the macOS Keychain                                                                                                                                                      |
+| `mcp-secrets.json`  | MCP servers' secret environment values (tokens, keys), encrypted with the macOS Keychain; the rest of a server is in settings.json                                                               |
+| `database.key`      | The key chats.sqlite is encrypted with, itself encrypted with the Keychain. Settings → Privacy shows it as the recovery code                                                                     |
+| `models.json`       | Prices, capabilities and limits from models.dev, refreshed daily                                                                                                                                 |
+| `embeddings.sqlite` | Vectors from embedding models (14.8), by model and a hash of their text, and knowledge folders' files and passages (14.9). Encrypted with the chats' key; not backed up, as it can be made again |
 
 Set `POCKAGENT_DATA_DIR` to run against a different folder, e.g. a copy of your real data. A copy
 of `chats.sqlite` needs `database.key` beside it: the database is encrypted (7.4). On another Mac

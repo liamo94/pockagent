@@ -125,19 +125,23 @@ const B = 0.75
  * query's words it has: more for a word few passages have (a rare word says more), more for using it
  * often (but less each time), and less for being long.
  */
-export class SearchIndex {
-  readonly passages: Passage[]
+export class SearchIndex<P extends Passage = Passage> {
+  readonly passages: P[]
   private readonly counts: Map<string, number>[]
   private readonly lengths: number[]
   private readonly average: number
   /** How many passages have each word. */
   private readonly has = new Map<string, number>()
 
-  constructor(text: string) {
-    this.passages = passagesOf(text)
+  /**
+   * A document's text, cut into passages here, or passages already cut (a knowledge folder's, from
+   * many files, 14.9), with `wordsOf` saying what's searched in each: its text unless told.
+   */
+  constructor(text: string | P[], wordsOf: (p: P) => string = (p) => p.text) {
+    this.passages = typeof text === 'string' ? (passagesOf(text) as P[]) : text
     this.counts = this.passages.map((p) => {
       const counts = new Map<string, number>()
-      for (const word of words(p.text)) counts.set(word, (counts.get(word) ?? 0) + 1)
+      for (const word of words(wordsOf(p))) counts.set(word, (counts.get(word) ?? 0) + 1)
       return counts
     })
     this.lengths = this.counts.map((counts) => [...counts.values()].reduce((a, b) => a + b, 0))
@@ -147,7 +151,7 @@ export class SearchIndex {
   }
 
   /** The `top` passages that best match `query`, best first; none when no word matches. */
-  search(query: string, top: number): { passage: Passage; score: number }[] {
+  search(query: string, top: number): { passage: P; score: number }[] {
     const asked = [...new Set(words(query))]
     const n = this.passages.length
     const scored = this.passages.map((passage, i) => {

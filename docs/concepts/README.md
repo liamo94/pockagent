@@ -12,7 +12,7 @@ it. Read them in order the first time; each one builds on the last.
    - [Speech](speech.md): the other way, reading a reply aloud with a Mac voice or OpenAI's
    - [Memory](memory.md): facts kept across chats, sent in every system prompt
    - [Retrieval](retrieval.md): searching a long document rather than sending it whole, by keyword
-     and by meaning (embeddings)
+     and by meaning (embeddings), and a project's knowledge folder searched both ways at once
 5. [Compaction](compaction.md): making room in a long chat by summarising the start
 6. [Prompts](prompts.md): the instructions we write, and the ones you write
 7. [Streaming](streaming.md): how a reply arrives a few words at a time

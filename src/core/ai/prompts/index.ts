@@ -15,6 +15,7 @@ import needsHarness from './needs-harness.md?raw'
 import noTools from './no-tools.md?raw'
 import webOnly from './web-only.md?raw'
 import harnessChats from './harness-chats.md?raw'
+import knowledge from './knowledge.md?raw'
 import outsideContent from './outside-content.md?raw'
 import pinned from './pinned.md?raw'
 import project from './project.md?raw'
@@ -63,6 +64,8 @@ export const PROMPTS = {
   pinned: pinned.trim(),
   /** Goes above a project's instructions, notes and agent files, in the system prompt (8.6). */
   project: project.trim(),
+  /** After a project's block, when its chat can search the project's knowledge folder (14.9). */
+  knowledge: knowledge.trim(),
   /** Goes above the chat's folder, its name, place and files near its top, in the system prompt (Liam's list). */
   folder: folder.trim(),
   /**

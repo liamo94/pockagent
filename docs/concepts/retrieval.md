@@ -150,3 +150,39 @@ but by what the model looked at, not by all of it every time.
 
 What's lost: the model never sees the whole document at once, so "summarise all of it" or "is
 anything missing?" is harder. It sees the outline and what it reads. For those, Send all of it.
+
+## A project's knowledge folder: hybrid search
+
+A project can point at a folder of notes, PDFs and documents (Settings → Projects → Knowledge
+folder, 14.9). Unlike a document you attach, the folder isn't in any message: chats in the project
+get two tools, `search_knowledge` and `read_knowledge` (`core/ai/tools/knowledge.ts`), and a line
+in the system prompt saying the folder is there, to search it before answering and to name the file
+each fact came from (`core/ai/prompts/knowledge.md`). That's retrieval as an agent does it: the
+model asks, as often as it needs, in its own words.
+
+**Indexing** (`core/ai/knowledge/knowledge-index.ts`) walks the folder as a linked folder is walked
+(its `.gitignore` too), reads its PDFs, Office, OpenDocument and iWork files and text files, and
+cuts each into the same passages as a long document. Files that may hold a key (`.env`, `*.pem`)
+and lockfiles are left out. Each file's size and time are kept, so indexing again reads only what
+changed. Then the passages are embedded, each with its file's path and heading in front, so
+"kyoto.txt" counts towards meaning too. Up to 5,000 files and 20,000 passages, about 8 million
+tokens: past that, the first ones.
+
+**What it costs is asked first.** A model on the Mac embeds straight away, for nothing. A provider
+would get every passage, so Settings says how many tokens and what they'd cost ("about 140K tokens,
+about $0.003") and waits for **Search by meaning** or **Keyword only**. Embedding checks your
+spending limit before each batch of 96 and pauses past it, as a background task does. A question's
+own embedding is a few tokens: counted in Usage, never stopped.
+
+**Hybrid search.** Each search runs twice over the same passages: once by meaning (the question's
+vector against every passage's) and once by keyword (BM25, as above), 50 from each. The two lists
+are merged by **reciprocal rank fusion** (`core/ai/knowledge/hybrid-search.ts`): a passage scores
+1 / (60 + its place) in each list it's in, added up, and the best 8 go back. It uses only places,
+never scores, so a cosine of 0.6 and a BM25 score of 14 needn't be made comparable, and a passage
+both lists put fairly high beats one only one list loves. Meaning finds "notice period" for "how
+long before I can leave"; keywords find the exact name, invoice number or error code that meaning
+blurs. Each is weak where the other is strong, which is why most search engines and RAG systems
+now do both.
+
+With no embedding model, before you've said yes, or when the model can't be reached, it searches by
+keyword alone, and the tool's result says so, so the model knows to try other words.

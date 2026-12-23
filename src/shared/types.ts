@@ -1,3 +1,4 @@
+import type { KnowledgeStatus } from './knowledge'
 import type { ToolChoices } from './model-tools'
 // Types shared by the main process and the UI.
 import type { CameFrom } from './came-from'
@@ -1173,6 +1174,11 @@ export interface Project extends Timestamps {
   model: ModelRef | null
   reasoning: ReasoningLevel | null
   personaId: string | null
+  /**
+   * Its knowledge folder (14.9), a full path: notes, PDFs and documents indexed for its chats to
+   * search (search_knowledge). Its own, apart from the project's folder. Null for none.
+   */
+  knowledge: string | null
 }
 
 export interface ProjectNote {
@@ -1182,7 +1188,10 @@ export interface ProjectNote {
 }
 
 export type ProjectPatch = Partial<
-  Pick<Project, 'name' | 'folder' | 'instructions' | 'notes' | 'agentFiles' | 'model' | 'reasoning' | 'personaId'>
+  Pick<
+    Project,
+    'name' | 'folder' | 'instructions' | 'notes' | 'agentFiles' | 'model' | 'reasoning' | 'personaId' | 'knowledge'
+  >
 >
 
 /**
@@ -1418,6 +1427,8 @@ export type AppEvent =
   | { type: 'projects-changed' }
   | { type: 'pins-changed'; chatId: string }
   | { type: 'memory-changed' }
+  /** A knowledge folder's index changed or moved on (14.9): reading, embedding, ready. */
+  | { type: 'knowledge-changed'; status: KnowledgeStatus }
   /** The Quick answer shortcut: the compact answer view opens empty, for a question. */
   | { type: 'quick-ask' }
   /** Text selected in another app, read by the "Act on selected text" shortcut; pick what to do with it. */

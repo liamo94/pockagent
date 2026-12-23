@@ -379,6 +379,11 @@ export const SCENARIOS: Record<string, Scenario> = {
     text: 'I’ll read those passages. ',
     toolCall: { toolName: 'read_document', input: { from: 1 } },
   },
+  'search-knowledge': {
+    about: 'searches the project’s knowledge folder for the rest of your message with search_knowledge (14.9)',
+    text: 'I’ll search the project’s files. ',
+    toolCall: { toolName: 'search_knowledge', input: { query: 'notes' } },
+  },
   'add-reminder': {
     about: 'adds the rest of your message as a reminder with add_reminder, which asks first (9.10)',
     text: 'I’ll add that. ',
@@ -708,6 +713,8 @@ export function pickScenario(prompt: LanguageModelV4Prompt, tools: string[] = []
   // "search-document notice period" searches for "notice period"; "read-document 3 5" reads 3 to 5 (9.18).
   if (scenario?.toolCall?.toolName === 'search_document' && fact)
     return { ...scenario, toolCall: { toolName: 'search_document', input: { query: fact } } }
+  if (scenario?.toolCall?.toolName === 'search_knowledge' && fact)
+    return { ...scenario, toolCall: { toolName: 'search_knowledge', input: { query: fact } } }
   const [from, to] = fact.split(' ').map(Number)
   if (scenario?.toolCall?.toolName === 'read_document' && from)
     return { ...scenario, toolCall: { toolName: 'read_document', input: { from, ...(to && { to }) } } }

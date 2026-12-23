@@ -705,11 +705,17 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   same way; how alike two texts are is the cosine of the angle between them._
 - **Apple's embeddings** (Later, from 14.8). Search by meaning with nothing to install, once
   macOS has a model trained for it.
-- **Knowledge folders** (Phase 14). A project's folder of notes, PDFs and docs indexed on your Mac,
-  so the model searches it as a tool and says which file it used.
+- **Knowledge folders** (shipped, 14.9). A project's folder of notes, PDFs and docs, indexed, so its
+  chats search it as a tool, by meaning and by keyword, and say which file they used. A provider's
+  embeddings are asked about first, with their cost.
   _Idea: retrieval (RAG). The files are cut into passages, each turned into an embedding (a list
   of numbers where similar meanings sit close), and only the passages closest to the question go
   to the model, with keyword search alongside for names and codes._
+- **Knowledge for models without tools** (from 14.9). A model with its tools off (a local one, by
+  default) doesn't search the project's knowledge folder; each message could bring its closest
+  passages instead, as long documents do (9.18).
+- **Scanned PDFs in a knowledge folder** (from 14.9). Their typed text only, for now; attached, a scan
+  is read with Vision (8.9). Reading thousands of pages that way needs to be slower and stoppable.
 - **Triggers** (Later). A saved prompt that runs when something happens: a file lands in a
   folder, a meeting is about to start, a reminder comes due.
   _Idea: an agent doesn't have to wait for you. Started by an event, it runs the same loop, but

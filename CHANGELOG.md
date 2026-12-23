@@ -15,6 +15,10 @@ What's new in each version of pockagent, newest first.
 - Settings → Tools → Search by meaning picks the embedding model pockagent will use to search your
   files by what they mean, not only their words: one on your Mac with Ollama or LM Studio (free,
   and nothing leaves), or OpenAI's or Gemini's. Try it shows how alike two sentences are to it.
+- Give a project a knowledge folder (Settings → Projects → Knowledge folder) and its chats search
+  your notes, PDFs and documents there before answering, by meaning and by keyword, and say which
+  file each answer came from. With OpenAI's or Gemini's embeddings, it tells you what indexing the
+  folder would cost and waits for your yes; with a model on your Mac it's free and nothing leaves.
 
 ## 0.9.2 (23 December 2026)
 

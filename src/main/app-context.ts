@@ -30,6 +30,8 @@ import type { AppState } from '@core/settings/app-state'
 import type { SettingsStore } from '@core/settings/settings-store'
 import type { ChatStore } from '@core/storage/chat-store'
 import type { EmbeddingStore } from '@core/storage/embedding-store'
+import type { KnowledgeIndex } from '@core/ai/knowledge/knowledge-index'
+import type { ProjectKnowledge } from '@core/ai/knowledge/project-knowledge'
 import type { LogUsage } from '@core/ai/usage-meter'
 import type { AppEvent, Settings } from '@shared/types'
 import type { DocumentReader } from '@core/ai/context/document-reader'
@@ -87,6 +89,10 @@ export interface AppContext {
   settings: SettingsStore
   /** embeddings.sqlite (14.8), opened the first time it's needed. */
   embeddings: () => EmbeddingStore
+  /** Projects' knowledge folders, read, embedded and searched (core/ai/knowledge/, 14.9). */
+  knowledge: KnowledgeIndex
+  /** Which projects have one, kept as they change. */
+  projectKnowledge: ProjectKnowledge
   /** Logs a model call's tokens and cost, for Usage and spending limits (core/ai/usage-meter.ts). */
   logUsage: LogUsage
   /** The key chats.sqlite is encrypted with (core/storage/database-key.ts), for the recovery code. */

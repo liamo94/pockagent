@@ -196,12 +196,15 @@ export interface ProjectContext {
   notes: Pick<Pin, 'name' | 'text'>[]
   /** The folder's CLAUDE.md and AGENTS.md, when the project sends them. */
   files: { name: string; text: string }[]
+  /** The model can search the project's knowledge folder (14.9): it's told to, and to cite the files. */
+  knowledge?: boolean
 }
 
 /**
  * A chat's project, as it goes in the system prompt: a line saying what it is, then one `<project>`
- * block with its instructions, notes (as pins) and agent files. Its folder goes on its own, as any
- * linked folder does (folderText). Empty when there's nothing to say.
+ * block with its instructions, notes (as pins) and agent files, then the line about its knowledge
+ * folder when the model can search it. Its folder goes on its own, as any linked folder does
+ * (folderText). Empty when there's nothing to say.
  */
 export function projectText(project: ProjectContext): string {
   const instructions = project.instructions.trim()
@@ -212,8 +215,10 @@ export function projectText(project: ProjectContext): string {
       .map((n) => `<pinned name="${attribute(n.name)}">\n${n.text.trim()}\n</pinned>`),
     ...project.files.map((f) => inlineFile(f.name, f.text)),
   ].filter(Boolean)
-  if (blocks.length === 0) return ''
-  return `${PROMPTS.project}\n\n<project name="${attribute(project.name)}">\n${blocks.join('\n')}\n</project>`
+  const knowledge = project.knowledge ? PROMPTS.knowledge : ''
+  if (blocks.length === 0) return knowledge
+  const block = `${PROMPTS.project}\n\n<project name="${attribute(project.name)}">\n${blocks.join('\n')}\n</project>`
+  return knowledge ? `${block}\n\n${knowledge}` : block
 }
 
 /** A chat's folder, as the model gets it (Liam's list). */
