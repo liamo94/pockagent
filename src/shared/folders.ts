@@ -292,6 +292,27 @@ export const inHiddenFolder = (path: string): boolean => /(^|\/)\.[^/.]/.test(pa
 export const looksLikePath = (typed: string): boolean => /^(~|\.{1,2})(\/|$)|^\/|\//.test(typed.trim())
 
 /**
+ * The folder path in pasted text, as other apps copy one: Terminal's quotes (`'/a b'`) or escapes
+ * (`/a\ b`), a `file://` URL, a line break after it. Null unless it's a whole path, from `/` or
+ * `~`, which Link folder… then puts in place of what's typed: pasted after the `~/` it opens with,
+ * it had made `~//Users/…`.
+ */
+export function pastedFolderPath(text: string): string | null {
+  let path = text.trim()
+  if (path.startsWith('file:///')) {
+    try {
+      path = decodeURIComponent(new URL(path).pathname)
+    } catch {
+      return null
+    }
+  } else {
+    const quoted = /^(['"])(.*)\1$/s.exec(path)
+    path = quoted ? quoted[2]! : path.replace(/\\(.)/g, '$1')
+  }
+  return /^(\/|~(\/|$))/.test(path) && !/[\n\r]/.test(path) ? path : null
+}
+
+/**
  * Whether the chat's folder changed just before `messages[index]`, the way `cd` would mid-chat:
  * the folder it was written in when that differs from the message before's. A chat linked before
  * its first message hasn't changed.

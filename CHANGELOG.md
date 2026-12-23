@@ -5,6 +5,11 @@ What's new in each version of pockagent, newest first.
 ## Unreleased
 
 - ⌘K's highlight jumps straight to the next row again instead of sliding there.
+- Link folder… finds any folder you've used when you type part of its name, not just the three
+  most recent. Typing `liamo` after `~/` finds `~/Documents/dev/liamo.co`.
+- In Link folder…, type or paste a folder's whole path and ↩ links it, rather than going into it.
+  A pasted path replaces what's in the search, so there's no need to clear it first, and paths
+  copied from Terminal (quoted, or with `\ ` before spaces) or as `file://` links work as they are.
 - Claude Code and Codex now work in Full access by default when they work in a chat's folder: they
   edit files and run commands without asking first. Your ask rules, Claude Code's safety checks and
   its questions still ask, and Undo puts files back. If you'd picked a mode before, you keep it.

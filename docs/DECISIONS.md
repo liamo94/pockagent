@@ -2006,6 +2006,18 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     The second round: rows are 30 px (`py-1.5!`; the dialog's own padding had overridden the
     page's), and apps, libraries and other packages aren't listed (`PACKAGE` in
     `working-folder.ts`), as Finder shows them as one file.
+    Typing finds any folder you've used (Liam, 23 December 2026: liamo.co, not in the top three,
+    took typing its whole path). What's typed after the path also searches every recent folder
+    by name, up to eight, not only the folder you're in; without a path it searches them by name
+    and path, also up to eight. When a folder where you are matches, it comes first, so typing a
+    path (`~/Doc`) still goes into Documents. When only a used folder matches, it comes first and
+    ↩ links it. A used folder inside the one you're browsing shows only in that folder's list.
+    A whole path to a folder that's there (`~/dev/app`, `/Users/me/dev/app`, no `/` after it)
+    puts "Link ~/dev/app" on top and highlights it. ↩ links what you typed and doesn't go a level
+    deeper (Liam: ↩ "can accidentally go a level deeper than intended"); → or the folder's row
+    below still go in. A whole path pasted (from `/` or `~`) takes the search's place, so it
+    needn't be cleared of the `~/` it opens with first, and Terminal's quotes or `\ ` escapes and
+    `file://` URLs come off (`pastedFolderPath`). Only a paste: typing is never rewritten.
   - **Recent folders** are the folders your chats are linked to, plus the ones Claude Code and
     Codex have worked in: each session file under `~/.claude/projects` and
     `~/.codex/sessions` records its `cwd`, read from its first 64 KB on this Mac only (the newest
