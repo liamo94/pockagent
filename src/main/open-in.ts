@@ -32,7 +32,7 @@ export function openInApps(): Promise<OpenInChoice[]> {
       const where = await locate(app)
       if (!where) return null
       // QuickLook's thumbnail of an app is its own icon; app.getFileIcon gives every app the same
-      // one. Twice the 16 pt row's 2x, so it stays sharp scaled down.
+      // one. More than the 26 pt row's 2x, so it stays sharp scaled down.
       const icon = await nativeImage.createThumbnailFromPath(where.path, { width: 64, height: 64 }).then(
         (image) => image.toDataURL(),
         () => null,

@@ -61,7 +61,12 @@ function AppRow({
         })
       }
     >
-      {app.icon ? <img src={app.icon} alt="" className="size-4 shrink-0" draggable={false} /> : <FolderOutputIcon />}
+      {/* As big as the other rows' tiles (styles.css, `.palette`): an app icon is its own tile. */}
+      {app.icon ? (
+        <img src={app.icon} alt="" className="size-[1.625rem] shrink-0" draggable={false} />
+      ) : (
+        <FolderOutputIcon />
+      )}
       <Matched text={label} query={query} />
     </CommandItem>
   )
