@@ -379,6 +379,8 @@ export const MIGRATIONS = [
   `ALTER TABLE chats ADD COLUMN harness_mode TEXT;`,
   // Its own worktree: 'new' until made, then where it is (JSON); null works in the folder.
   `ALTER TABLE chats ADD COLUMN worktree TEXT;`,
+  // A project's knowledge folder (14.9): a full path, or null. Its index is in embeddings.sqlite.
+  `ALTER TABLE projects ADD COLUMN knowledge TEXT;`,
 ]
 
 /**
@@ -562,6 +564,7 @@ interface ProjectRow {
   model_id: string | null
   reasoning: ReasoningLevel | null
   persona_id: string | null
+  knowledge: string | null
   created_at: number
   updated_at: number
   deleted_at: number | null
@@ -611,6 +614,7 @@ const toProject = (row: ProjectRow): Project => ({
   model: row.provider_id && row.model_id ? { providerId: row.provider_id, modelId: row.model_id } : null,
   reasoning: row.reasoning,
   personaId: row.persona_id,
+  knowledge: row.knowledge ?? null,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
   deletedAt: row.deleted_at,
@@ -2363,7 +2367,7 @@ export class SqliteChatStore implements ChatStore {
     this.db
       .prepare(
         `UPDATE projects SET name = ?, folder = ?, instructions = ?, notes = ?, agent_files = ?, provider_id = ?,
-         model_id = ?, reasoning = ?, persona_id = ?, updated_at = ? WHERE id = ?`,
+         model_id = ?, reasoning = ?, persona_id = ?, knowledge = ?, updated_at = ? WHERE id = ?`,
       )
       .run(
         next.name,
@@ -2375,6 +2379,7 @@ export class SqliteChatStore implements ChatStore {
         next.model?.modelId ?? null,
         next.reasoning,
         next.personaId,
+        next.knowledge,
         this.now(),
         id,
       )

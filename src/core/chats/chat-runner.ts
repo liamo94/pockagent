@@ -88,6 +88,7 @@ import {
 import { skillsText, skillTool } from '../ai/skills/skill-tool'
 import { rememberTool } from '../ai/tools/remember'
 import { documentTools } from '../ai/tools/documents'
+import { SEARCH_KNOWLEDGE_TOOL } from '../ai/tools/knowledge'
 import { documentText, indexOf } from '../ai/context/retrieval'
 import { runCodeTool, type RunJavaScript } from '../ai/tools/run-code'
 import { estimateTokens, estimateToolTokens } from '../ai/context/estimate-tokens'
@@ -146,6 +147,11 @@ export interface RunnerDeps {
   remembers?: boolean
   /** The tools for your chats (core/ai/tools/chat-tools.ts) for a reply in `chat`. */
   chatTools?: (chat: Chat) => Tool[]
+  /**
+   * search_knowledge and read_knowledge (14.9) over the knowledge folder of `chat`'s project, or
+   * none when it isn't in a project that has one.
+   */
+  knowledgeTools?: (chat: Chat) => Tool[]
   /**
    * The make_image tool (14.6), while a connected provider has an image model: null when none has
    * (no OpenAI, Gemini or xAI key), so the model isn't offered a tool that can only fail.
@@ -744,6 +750,8 @@ export class ChatRunner {
     const over = searchOver((await this.infoOf(model))?.limits)
     if (tools.length > 0 && branch.some((m) => m.attachments.some((a) => isSearched(a, over))))
       tools.push(...this.documentTools(chat.id))
+    // The project's knowledge folder (14.9), for a model that takes tools, as long documents' are.
+    if (tools.length > 0) tools.push(...(this.deps.knowledgeTools?.(chat) ?? []))
 
     const label: RequestLabel = { kind: continuing ? 'continue' : 'reply', chatId, messageId: message.id }
     // The chat's level, unless its model can't think (or takes only some levels: Claude Code).
@@ -1667,10 +1675,23 @@ export class ChatRunner {
    */
   harnessChatTools(chat: Chat, model: ModelRef): Tool[] {
     if (providerKind(model.providerId) !== 'claude-code') return []
-    const chats = !chat.temporary && this.deps.chatTools && this.has('chats', model, chat) ? this.deps.chatTools(chat) : []
+    const chats =
+      !chat.temporary && this.deps.chatTools && this.has('chats', model, chat) ? this.deps.chatTools(chat) : []
+    // The project's knowledge folder (14.9): Claude Code can't search it itself.
+    const knowledge = this.deps.knowledgeTools?.(chat) ?? []
     // Pictures too (14.6): Claude Code can't make them itself.
     const images = this.has('images', model, chat) ? this.deps.imageTool?.() : null
-    return images ? [...chats, images] : chats
+    return images ? [...chats, ...knowledge, images] : [...chats, ...knowledge]
+  }
+
+  /** Whether `model` can search the knowledge folder of `chat`'s project (14.9), so the prompt says it's there. */
+  private searchesKnowledge(chat: Chat, model: ModelRef): boolean {
+    if (this.harnessChatTools(chat, model).some((t) => t.name === SEARCH_KNOWLEDGE_TOOL)) return true
+    return (
+      !this.worksIn(chat, model) &&
+      this.toolsFor(model, chat).length > 0 &&
+      (this.deps.knowledgeTools?.(chat).length ?? 0) > 0
+    )
   }
 
   /** Whether `model` has a tool group in `chat` (12.22): the chat's choice, then its model's, then its provider's. */
@@ -1799,6 +1820,7 @@ export class ChatRunner {
         notes: project.notes,
         // Claude Code working in the folder reads its CLAUDE.md itself (9.12), so it isn't sent twice.
         files: project.agentFiles && !this.worksIn(chat, chat.model) ? await readAgentFiles(project.folder) : [],
+        knowledge: this.searchesKnowledge(chat, chat.model),
       },
       // Claude Code working in the folder sees it itself. Its model can't change the files there, so
       // it marks replies that needed to, for Claude Code (9.17); not in local-only mode, where

@@ -8,6 +8,24 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-23: two searches are better than one (hybrid search)
+
+A project's knowledge folder (14.9) is searched by meaning and by keyword at once, and the two
+rankings merged. See [retrieval](concepts/retrieval.md#a-projects-knowledge-folder-hybrid-search).
+
+- **Meaning and keywords miss different things.** An embedding knows "how long before I can leave"
+  is about a notice period, but blurs an invoice number, a name or an error code into "some
+  number". Keyword search is exact about those and blind to synonyms. Running both covers each
+  one's gap.
+- **Merge by place, not by score.** A cosine of 0.6 and a BM25 score of 14 aren't on any common
+  scale, and tuning one against the other per folder is guesswork. Reciprocal rank fusion only
+  asks where each passage came in each list, so it needs no tuning and works with any model.
+- **What's embedded is a choice.** A passage embedded with its file's path and heading in front
+  ("trips/kyoto.txt · Autumn") carries what it's about even when its own words don't say.
+- **The model decides when to look.** With a tool, retrieval is the model's move: it searches as
+  often as it needs and in its own words, rather than getting whatever matched your message. It's
+  told to name the file each fact came from, which is what lets you check it.
+
 ## 2026-12-23: not every embedding model is a search model
 
 Planning knowledge folders (14.8), we tried the embedding models every Mac already has, Apple's

@@ -2,6 +2,7 @@ import type { AudioService } from './dictation'
 import type { ToolGroup } from './model-tools'
 import type { ImageMaker } from './made-images'
 import type { Comparison, Embedder } from './embeddings'
+import type { KnowledgeStatus } from './knowledge'
 import type { CameFrom } from './came-from'
 import type { ChatFilter } from './chat-filter'
 import type { Picks } from './frecency'
@@ -929,6 +930,17 @@ export interface PockagentApi {
     /** A picture kept in a chat, by its attachment's ID (a made one's Save, 14.6). Null if it's gone or not a picture. */
     kept(attachmentId: string): Promise<{ mediaType: string; data: Uint8Array } | null>
   }
+  /** Projects' knowledge folders (14.9): what's indexed, and indexing them (core/ai/knowledge/). */
+  knowledge: {
+    /** What a project's knowledge folder has, and what indexing is doing; 'knowledge-changed' says when it changes. */
+    status(folder: string): Promise<KnowledgeStatus>
+    /** Reads what changed in it and embeds what isn't yet, in the background. */
+    index(folder: string): Promise<void>
+    /** Your answer to the cost question: embed it with the provider, or search it by keyword only. */
+    answer(folder: string, yes: boolean): Promise<void>
+    /** Stops indexing it; what's done stays. */
+    stop(folder: string): Promise<void>
+  }
   /** Embeddings (14.8): text as vectors, for searching by meaning (core/ai/embeddings.ts). */
   embeddings: {
     /**
@@ -1294,6 +1306,7 @@ export const API_METHODS = {
     answerFolder: true,
   },
   images: { fetch: true, makers: true, kept: true },
+  knowledge: { status: true, index: true, answer: true, stop: true },
   embeddings: { models: true, compare: true },
   previews: { open: true },
   privacy: {

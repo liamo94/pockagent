@@ -1656,3 +1656,14 @@ Planned with Liam on 22 December 2026 (ROADMAP.md until the phase ends): A, a so
   with Mock, 15 checks: the row, Try it close and apart, two calls in Usage, the same pair again
   from the cache with no call, embeddings.sqlite made, a failing model's sentence, picking, a pick
   that isn't there, Local only, ⌘K. No paid call. #471
+- **14.9 A project's knowledge folder.** Settings → Projects → Knowledge folder. Its PDFs, Office,
+  OpenDocument, iWork and text files (never `.env`, keys or lockfiles) cut into 9.18's passages and
+  kept with their files in `embeddings.sqlite`, read again only when a file changes; embedded with
+  the file's path and heading in front, by a model on the Mac at once or a provider after a yes to
+  the tokens and cost shown, pausing past a spending limit. `search_knowledge` merges meaning and
+  BM25 by reciprocal rank fusion; `read_knowledge` reads around a passage; both for models with
+  tools and Claude Code, with a system prompt line to search first and name the file. Tried in the
+  built app with Mock, 13 checks: the question with its tokens, nothing embedded before yes, the
+  ready line, Usage, the menu, Index again embedding nothing new, a chat calling the tool and
+  finding the right note first and never the `.env`, the question in Usage under the chat, Remove.
+  No paid call. PR_NUMBER

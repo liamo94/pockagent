@@ -9,6 +9,7 @@ const project = (folder: string, patch: Partial<Project> = {}): Project => ({
   instructions: '',
   notes: [],
   agentFiles: false,
+  knowledge: null,
   model: null,
   reasoning: null,
   personaId: null,

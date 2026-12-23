@@ -11,6 +11,7 @@ import { commandsApi } from './commands'
 import { foldersApi } from './folders'
 import { handoffApi } from './handoff'
 import { embeddingsApi } from './embeddings'
+import { knowledgeApi } from './knowledge'
 import { imagesApi } from './images'
 import { inspectorApi } from './inspector'
 import { messagesApi } from './messages'
@@ -69,6 +70,7 @@ export const createApi = (ctx: AppContext): ApiGroups => ({
   memory: memoryApi(ctx),
   images: imagesApi(ctx),
   embeddings: embeddingsApi(ctx),
+  knowledge: knowledgeApi(ctx),
   previews: previewsApi(ctx),
   privacy: privacyApi(ctx),
   shell: shellApi(ctx),

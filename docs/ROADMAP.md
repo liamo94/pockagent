@@ -685,10 +685,21 @@ limit; 14.8 → 14.9 → 14.10, then the end-of-phase review.
   - **Search long documents by meaning too.** 9.18's long documents still search by keyword only;
     with a model on the Mac, their passages could be embedded and searched the same way as a
     folder's (asking before a provider gets a document you attached).
-- **14.9 A project's knowledge folder** (from What could come next). Point a project at a folder of
-  notes, PDFs and docs; pockagent cuts them into passages and indexes them, and a
-  `search_knowledge` tool finds the closest passages by meaning and by keyword, so the reply says
-  which file it used. Local-only mode keeps it to local embeddings.
+- [x] **14.9 A project's knowledge folder** (from What could come next). Settings → Projects →
+  Knowledge folder: its PDFs, documents and text files are cut into 9.18's passages and kept in
+  `embeddings.sqlite` (`core/ai/knowledge/`), then embedded, a model on the Mac straight away, a
+  provider once you've said yes to the tokens and cost it shows; past a spending limit it pauses.
+  Chats in the project get `search_knowledge` (meaning and BM25 merged by reciprocal rank fusion)
+  and `read_knowledge`, and a system prompt line to search first and name the file. Local-only mode
+  keeps it to local embeddings. Tried in the built app with Mock, 13 checks. Concept page:
+  retrieval (hybrid search). PR_NUMBER
+  - **Models without tools** don't search it: each message could bring its closest passages, as a
+    long document's do (FEATURES, Knowledge for models without tools).
+  - **Scanned PDFs** go as their typed text; Vision reads them only when attached (FEATURES).
+  - **PDFs are read on main's thread** (`readPdf`), as attaching one is: a folder of big PDFs could
+    hold the window up while it's read. The office worker could read them too.
+  - **The tokens counted for a chat** before sending (`chat-service.ts`, the composer's counter)
+    leave out the knowledge tools' descriptions, about 300 tokens.
 - **14.10 Keeping it current.** Re-index what changed when the folder changes, show in Settings
   what's indexed and how big it is, and remove a folder's index with it.
 - **End-of-phase review.**

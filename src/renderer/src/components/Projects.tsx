@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronRightIcon, PlusIcon, XIcon } from 'lucide-react'
+import { ChevronRightIcon, EllipsisIcon, PlusIcon, XIcon } from 'lucide-react'
 import { findPersona } from '@shared/personas'
 import { shortPath } from '@shared/folders'
+import { knowledgeLine, type KnowledgeStatus } from '@shared/knowledge'
 import type { Project, ProjectNote, ProjectPatch } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import {
@@ -73,6 +74,7 @@ function ProjectRow({ project, onOpen }: { project: Project; onOpen: () => void 
     project.instructions.trim() ? 'instructions' : '',
     project.notes.length > 0 ? `${project.notes.length} note${project.notes.length === 1 ? '' : 's'}` : '',
     project.agentFiles ? 'CLAUDE.md' : '',
+    project.knowledge ? 'knowledge' : '',
   ]
   return (
     <button
@@ -169,6 +171,8 @@ function ProjectEditor({ project, close }: { project: Project; close: () => void
         <Switch checked={project.agentFiles} onCheckedChange={(agentFiles) => update({ agentFiles })} />
       </div>
 
+      <KnowledgeFolder folder={project.knowledge} update={update} />
+
       <ProjectNotes
         key={project.notes.map((n) => n.id).join()}
         notes={project.notes}
@@ -199,6 +203,111 @@ function ProjectEditor({ project, close }: { project: Project; close: () => void
           Done
         </Button>
       </div>
+    </div>
+  )
+}
+
+/** A knowledge folder's status as it changes: asked for once, then from each 'knowledge-changed'. */
+function useKnowledge(folder: string | null): KnowledgeStatus | null {
+  const [status, setStatus] = useState<KnowledgeStatus | null>(null)
+  useEffect(() => {
+    if (!folder) return
+    let current = true
+    const off = api.onEvent((event) => {
+      if (event.type === 'knowledge-changed' && event.status.folder === folder) setStatus(event.status)
+    })
+    // Just chosen, main may not have heard yet: its first event says what's happening then.
+    api.knowledge.status(folder).then(
+      (now) => current && setStatus((before) => (before?.folder === folder ? before : now)),
+      () => {},
+    )
+    return () => {
+      current = false
+      off()
+    }
+  }, [folder])
+  // Another folder's, from before it changed, isn't shown.
+  return status?.folder === folder ? status : null
+}
+
+/**
+ * A project's knowledge folder (14.9): notes, PDFs and documents its chats search with
+ * search_knowledge, by meaning and keyword. Shows what's indexed and asks before a provider embeds it.
+ */
+function KnowledgeFolder({ folder, update }: { folder: string | null; update: (patch: ProjectPatch) => void }) {
+  const home = useStore((s) => s.home)
+  const status = useKnowledge(folder)
+  const choose = async (): Promise<void> => {
+    const picked = await api.folders.pick()
+    if (picked) update({ knowledge: picked })
+  }
+  if (!folder) {
+    return (
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <div>Knowledge folder</div>
+          <div className="text-xs text-muted-foreground">
+            Notes, PDFs and documents chats in the project search, by meaning and by keyword
+          </div>
+        </div>
+        <Button size="md" variant="outline" onClick={() => reportErrors(choose())}>
+          Choose…
+        </Button>
+      </div>
+    )
+  }
+  const busy = status?.state === 'reading' || status?.state === 'embedding'
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <div>Knowledge folder</div>
+          <div className="truncate font-mono text-xs">{shortPath(folder, home)}</div>
+          <div
+            role="status"
+            className={status?.state === 'failed' ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}
+          >
+            {status ? knowledgeLine(status) : 'Reading…'}
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          {busy && (
+            <Button size="md" variant="outline" onClick={() => reportErrors(api.knowledge.stop(folder))}>
+              Stop
+            </Button>
+          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                size="icon-md"
+                variant="ghost"
+                aria-label="Knowledge folder options"
+                title="Knowledge folder options"
+              >
+                <EllipsisIcon className="size-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem disabled={busy} onSelect={() => reportErrors(api.knowledge.index(folder))}>
+                Index again
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => reportErrors(choose())}>Choose another folder…</DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => update({ knowledge: null })}>Remove</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </div>
+      {status?.state === 'asking' && (
+        <div className="flex items-center gap-2">
+          <Button size="md" onClick={() => reportErrors(api.knowledge.answer(folder, true))}>
+            Search by meaning
+          </Button>
+          <Button size="md" variant="outline" onClick={() => reportErrors(api.knowledge.answer(folder, false))}>
+            Keyword only
+          </Button>
+        </div>
+      )}
     </div>
   )
 }

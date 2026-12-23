@@ -343,8 +343,8 @@ conversation, so a plain chat would carry what you told Codex elsewhere, or what
 imported from Claude Code's memory, without pockagent showing it. What's
 left does nothing (12.6's check): `apply_patch`, which the read-only sandbox refuses, and asking you
 a question (`message_user`), which gets an empty answer. Claude Code's plain chat has no tools of its own
-but its search and page reading, and pockagent's tools for your chats, through an MCP server inside
-pockagent ([tools](tools.md#tools-that-act-on-the-app-itself)).
+but its search and page reading, and pockagent's tools for your chats, pictures and the project's
+knowledge folder, through an MCP server inside pockagent ([tools](tools.md#tools-that-act-on-the-app-itself)).
 
 Codex counts tokens but says nothing about cost (your plan pays). After each model call it says
 what that call used (`last`) and what the thread has used (`total`); a turn that runs commands makes

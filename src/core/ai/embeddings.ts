@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import type { EmbeddingModelV4, SharedV4ProviderOptions } from '@ai-sdk/provider'
 import { embedMany } from 'ai'
 import { providerKind } from '@shared/accounts'
+import { LOCAL_ONLY } from '@shared/local-only'
 import { estimateTextTokens } from '@shared/token-estimate'
 import type { ModelPrice, ModelRef } from '@shared/types'
 import { describeError } from './errors'
@@ -85,7 +86,7 @@ export function asInput(modelId: string, purpose: EmbeddingPurpose, text: string
   return (found?.[purpose] ?? '') + text
 }
 
-/** The key a text's vector is kept under, with its space. */
+/** The key a text's vector is kept under, with its space: a hash of the text as given, before asInput. */
 export const textHash = (text: string): string => createHash('sha256').update(text).digest('base64url')
 
 /** How many texts go in one request: about 40,000 tokens of 400-token passages. */
@@ -114,14 +115,16 @@ export async function embedTexts(
   now: () => number = Date.now,
 ): Promise<Float32Array[]> {
   const { choice, purpose, cache, signal } = input
-  const space = vectorSpace(choice)
-  const sent = input.texts.map((text) => asInput(choice.ref.modelId, purpose, text))
-  const hashes = sent.map(textHash)
+  // Kept by the text as given, and the purpose: the words in front (asInput) are the same for every
+  // text of a space and purpose, so they needn't be in the hash, and a passage's hash is the same
+  // whatever model embeds it (knowledge folders keep it with the passage).
+  const space = `${vectorSpace(choice)}${purpose === 'query' ? '?' : ''}`
+  const hashes = input.texts.map(textHash)
   const known = cache?.get(space, [...new Set(hashes)]) ?? new Map<string, Float32Array>()
-  // Each text the cache doesn't have, once, however often it comes.
+  // Each text the cache doesn't have, once, however often it comes, as the model is sent it.
   const missing = new Map<string, string>()
-  sent.forEach((text, i) => {
-    if (!known.has(hashes[i]!)) missing.set(hashes[i]!, text)
+  input.texts.forEach((text, i) => {
+    if (!known.has(hashes[i]!)) missing.set(hashes[i]!, asInput(choice.ref.modelId, purpose, text))
   })
   const todo = [...missing]
   for (let at = 0; at < todo.length; at += BATCH) {
@@ -221,4 +224,21 @@ export async function compareTexts(
     log,
   )
   return { similarity: similarity(a!, b!), dimensions: a!.length }
+}
+
+/**
+ * Why there's no embedding model to use, as a sentence: the one you picked can't be reached (it's
+ * never swapped for another), local-only mode leaves only the Mac's, or there's none at all.
+ */
+export function noEmbedderWhy(
+  picked: ModelRef | null,
+  localOnly: boolean,
+  providerName: (id: string) => string,
+): string {
+  if (picked) {
+    return `${picked.modelId} can’t be reached: ${localOnly ? `${LOCAL_ONLY}, so only a model on this Mac can embed.` : `is ${providerName(picked.providerId)} running and connected?`}`
+  }
+  return localOnly
+    ? `${LOCAL_ONLY}: pull an embedding model in Ollama or LM Studio.`
+    : 'No embedding model: add an OpenAI or Gemini key, or pull one in Ollama or LM Studio.'
 }

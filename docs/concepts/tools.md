@@ -182,7 +182,9 @@ nearly empty is loaded again with its JavaScript run, without leaving the site (
 draw a picture from a prompt the chat model writes, or change one in the chat (14.7); see
 [image generation](image-generation.md). `search_document` and `read_document`
 (9.18, `documents.ts`) search a long document attached to the chat and read its passages, given only
-when the chat has one; see [retrieval](retrieval.md).
+when the chat has one; see [retrieval](retrieval.md). `search_knowledge` and `read_knowledge` (14.9,
+`knowledge.ts`) do the same for the knowledge folder of the chat's project, by meaning and by keyword
+([retrieval](retrieval.md#a-projects-knowledge-folder-hybrid-search)).
 `list_shortcuts` and `run_shortcut` (`core/ai/tools/shortcuts.ts`) run your Apple Shortcuts through
 macOS's `shortcuts` command, and `open_link` and `open_app` (`open-on-mac.ts`) open a link in your
 browser or an app. [MCP](mcp.md) servers on
@@ -191,7 +193,7 @@ folder (9.12, 9.13) brings its own, which it runs and pockagent shows and asks a
 [harnesses](harnesses.md#letting-the-harness-work-912)). Their plain chat has only their own web
 search, and Claude Code's page reading (12.22, below): what a model can do in a turn is the tool
 list in that request, whatever the harness says its sandbox allows. Claude Code also gets the tools
-for your chats, below, and `make_image`.
+for your chats, below, `make_image`, and its project's knowledge folder's.
 
 ## Tools that act on the app itself
 

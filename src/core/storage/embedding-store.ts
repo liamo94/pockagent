@@ -1,6 +1,7 @@
 import { existsSync, rmSync } from 'node:fs'
 import Database from 'better-sqlite3-multiple-ciphers'
 import { type VectorCache, vectorBytes, vectorFrom } from '../ai/embeddings'
+import type { KnowledgeAnswer, KnowledgeFile, KnowledgePassage, KnowledgeStore } from '../ai/knowledge/knowledge-index'
 import { applyKey, checkKey, isNotADatabase, openError } from './encryption'
 import { WAL_SIZE_LIMIT } from './sqlite-chat-store'
 
@@ -12,6 +13,10 @@ import { WAL_SIZE_LIMIT } from './sqlite-chat-store'
  *
  * Vectors are kept by their space (the model and size, `vectorSpace`) and a hash of their text, so
  * a text is embedded once whatever asks for it. Each is its 32-bit numbers as a BLOB: 2 KB for 512.
+ *
+ * Knowledge folders (14.9) keep their files and passages here too: what was read from each file,
+ * when, and the passages it was cut into with their hashes, so a file that hasn't changed isn't read
+ * again, and a passage's vector is found by its hash in any space.
  */
 
 /** Each entry runs once, in order; `PRAGMA user_version` records how many have run. */
@@ -24,12 +29,38 @@ const MIGRATIONS = [
     PRIMARY KEY (space, hash)
   ) WITHOUT ROWID;
   `,
+  `
+  CREATE TABLE knowledge_files (
+    folder TEXT NOT NULL,
+    path TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    modified INTEGER NOT NULL,
+    problem TEXT,
+    PRIMARY KEY (folder, path)
+  ) WITHOUT ROWID;
+  CREATE TABLE knowledge_passages (
+    folder TEXT NOT NULL,
+    path TEXT NOT NULL,
+    number INTEGER NOT NULL,
+    page INTEGER,
+    section TEXT,
+    text TEXT NOT NULL,
+    hash TEXT NOT NULL,
+    PRIMARY KEY (folder, path, number)
+  ) WITHOUT ROWID;
+  CREATE TABLE knowledge_answers (
+    folder TEXT NOT NULL,
+    space TEXT NOT NULL,
+    answer TEXT NOT NULL,
+    PRIMARY KEY (folder, space)
+  ) WITHOUT ROWID;
+  `,
 ]
 
 /** SQLite takes at most this many values in one statement's `IN (…)` by default, and some to spare. */
 const IN_LIMIT = 500
 
-export class EmbeddingStore implements VectorCache {
+export class EmbeddingStore implements VectorCache, KnowledgeStore {
   private db: Database.Database
 
   /**
@@ -82,6 +113,104 @@ export class EmbeddingStore implements VectorCache {
     const insert = this.db.prepare('INSERT OR REPLACE INTO vectors (space, hash, vector) VALUES (?, ?, ?)')
     this.db.transaction(() => {
       for (const { hash, vector } of vectors) insert.run(space, hash, vectorBytes(vector))
+    })()
+  }
+
+  /** A knowledge folder's files as last read, by path. */
+  knowledgeFiles(folder: string): KnowledgeFile[] {
+    const rows = this.db
+      .prepare('SELECT path, size, modified, problem FROM knowledge_files WHERE folder = ? ORDER BY path')
+      .all(folder) as { path: string; size: number; modified: number; problem: string | null }[]
+    return rows.map((r) => ({
+      path: r.path,
+      size: r.size,
+      modified: r.modified,
+      ...(r.problem && { problem: r.problem }),
+    }))
+  }
+
+  /** Keeps a file as read now, with the passages it was cut into, in place of what it had. */
+  putKnowledgeFile(folder: string, file: KnowledgeFile, passages: KnowledgePassage[]): void {
+    this.db.transaction(() => {
+      this.db.prepare('DELETE FROM knowledge_passages WHERE folder = ? AND path = ?').run(folder, file.path)
+      this.db
+        .prepare(
+          'INSERT OR REPLACE INTO knowledge_files (folder, path, size, modified, problem) VALUES (?, ?, ?, ?, ?)',
+        )
+        .run(folder, file.path, file.size, file.modified, file.problem ?? null)
+      const insert = this.db.prepare(
+        'INSERT INTO knowledge_passages (folder, path, number, page, section, text, hash) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      )
+      for (const p of passages)
+        insert.run(folder, file.path, p.number, p.page ?? null, p.section ?? null, p.text, p.hash)
+    })()
+  }
+
+  /** Forgets files gone from a folder, and their passages. */
+  removeKnowledgeFiles(folder: string, paths: string[]): void {
+    const files = this.db.prepare('DELETE FROM knowledge_files WHERE folder = ? AND path = ?')
+    const passages = this.db.prepare('DELETE FROM knowledge_passages WHERE folder = ? AND path = ?')
+    this.db.transaction(() => {
+      for (const path of paths) {
+        files.run(folder, path)
+        passages.run(folder, path)
+      }
+    })()
+  }
+
+  /** A folder's passages, by file and number. */
+  knowledgePassages(folder: string): KnowledgePassage[] {
+    const rows = this.db
+      .prepare(
+        'SELECT path, number, page, section, text, hash FROM knowledge_passages WHERE folder = ? ORDER BY path, number',
+      )
+      .all(folder) as {
+      path: string
+      number: number
+      page: number | null
+      section: string | null
+      text: string
+      hash: string
+    }[]
+    return rows.map((r) => ({
+      path: r.path,
+      number: r.number,
+      ...(r.page !== null && { page: r.page }),
+      ...(r.section !== null && { section: r.section }),
+      text: r.text,
+      hash: r.hash,
+    }))
+  }
+
+  /** How many of a folder's passages have a vector in `space`. */
+  knowledgeEmbedded(folder: string, space: string): number {
+    const row = this.db
+      .prepare(
+        'SELECT COUNT(*) AS n FROM knowledge_passages p JOIN vectors v ON v.space = ? AND v.hash = p.hash WHERE p.folder = ?',
+      )
+      .get(space, folder) as { n: number }
+    return row.n
+  }
+
+  /** What you said about a provider embedding a folder: yes, keyword only, or not asked yet (null). */
+  knowledgeAnswer(folder: string, space: string): KnowledgeAnswer | null {
+    const row = this.db
+      .prepare('SELECT answer FROM knowledge_answers WHERE folder = ? AND space = ?')
+      .get(folder, space) as { answer: KnowledgeAnswer } | undefined
+    return row?.answer ?? null
+  }
+
+  setKnowledgeAnswer(folder: string, space: string, answer: KnowledgeAnswer): void {
+    this.db
+      .prepare('INSERT OR REPLACE INTO knowledge_answers (folder, space, answer) VALUES (?, ?, ?)')
+      .run(folder, space, answer)
+  }
+
+  /** Forgets a folder: its files, passages and answers. Vectors stay, as any text's do. */
+  removeKnowledge(folder: string): void {
+    this.db.transaction(() => {
+      for (const table of ['knowledge_files', 'knowledge_passages', 'knowledge_answers'])
+        this.db.prepare(`DELETE FROM ${table} WHERE folder = ?`).run(folder)
     })()
   }
 

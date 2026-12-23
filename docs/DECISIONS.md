@@ -2497,6 +2497,33 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     fresh, a backup restored) is deleted and starts empty.
   - **A batch of 96 texts a request,** one request at a time; tokens a provider doesn't count
     (Gemini) are estimated from the text.
+- **A project's knowledge folder** (14.9, `core/ai/knowledge/`, `core/ai/tools/knowledge.ts`). See
+  [retrieval](concepts/retrieval.md#a-projects-knowledge-folder-hybrid-search).
+  - **A folder of its own on the project** (`projects.knowledge`), not the project's own folder: a
+    code project's notes often live elsewhere, and its code is better read by Claude Code. Settings →
+    Projects → Knowledge folder: Choose…, then Index again, Choose another folder… and Remove in its
+    menu. Two projects can share one; it's forgotten when none uses it.
+  - **Chats in the project get `search_knowledge` and `read_knowledge`** when their model has tools on
+    (as long documents' tools are, 9.18), Claude Code through pockagent's MCP server, and a line in
+    the system prompt (`prompts/knowledge.md`) to search first and name the files. They don't ask:
+    they read the index on the Mac. They count as outside text (9.19), since a downloaded PDF can
+    carry instructions. A model without tools doesn't search it yet (ROADMAP).
+  - **What's read:** PDFs (their typed text), Office, OpenDocument and iWork files, and text files,
+    following `.gitignore`; never `.env`, keys or lockfiles. Up to 5,000 files of 20 MB (2 MB for
+    text) and 20,000 passages. A file is read again only when its size or time changed.
+  - **Files and passages are kept in embeddings.sqlite** with the vectors (`knowledge_files`,
+    `knowledge_passages`), so indexing again is quick and a passage's vector is found by its hash in
+    any model's space.
+  - **One folder indexes at a time,** at launch (reading only what changed), when a project gets one,
+    on Index again, and again with the new model when you change the embedding model or local-only
+    mode. Keeping it current as files change is 14.10.
+  - **A provider asks once per folder and model,** with the tokens and cost; Keyword only is kept as
+    an answer too. A model on the Mac never asks. Past a spending limit, embedding pauses
+    ("…so the task stopped here"); what's embedded stays searchable by meaning.
+  - **Hybrid search by reciprocal rank fusion** (k = 60) of the 50 best by meaning and the 50 best
+    by BM25, 8 returned, grouped by file with each passage's number, page and heading. Keyword only,
+    saying why, when there's no model or nothing embedded with it.
+  - **Mock:** `search-knowledge <question>` calls the tool.
 - **Run code in a sandbox** (9.11, `core/ai/tools/run-code.ts`, Liam's choices, all as recommended).
   See [tools](concepts/tools.md#running-code-911).
   - **Two languages:** JavaScript in QuickJS (`quickjs-emscripten`, a new dependency: WebAssembly in

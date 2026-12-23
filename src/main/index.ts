@@ -64,6 +64,10 @@ import { ChatsLocked, replaceKey, setAside, unlockChats, type Keychain } from '@
 import { finishRestore } from '@core/storage/backups'
 import { SqliteChatStore } from '@core/storage/sqlite-chat-store'
 import { EmbeddingStore } from '@core/storage/embedding-store'
+import { KnowledgeIndex } from '@core/ai/knowledge/knowledge-index'
+import { ProjectKnowledge } from '@core/ai/knowledge/project-knowledge'
+import { noEmbedderWhy } from '@core/ai/embeddings'
+import { readPdf } from '@core/ai/context/pdf'
 import { WithTemporaryChats } from '@core/storage/with-temporary-chats'
 import { clearAudioFiles } from '@core/lib/audio-files'
 import { today } from '@shared/placeholders'
@@ -260,6 +264,8 @@ async function start(): Promise<void> {
   let inUse = (): string[] => []
   const purge = (): Promise<void> => store.purgeDeleted(keepChatsFor(settings.settings.keepChats), inUse())
   let keeping = settings.settings.keepChats
+  // The embedding model and local-only mode, as knowledge folders were last embedded with (14.9).
+  let embedderPrefs: string | null = null
   let localOnly = settings.settings.localOnly
   // What auto-update (13.4) last heard of the settings that steer it, so a change can say what changed.
   let updatePrefs = updatePrefsOf(settings.settings)
@@ -447,6 +453,36 @@ async function start(): Promise<void> {
     stops: (providerId) => spendingGate.stops(providerId),
   })
 
+  // embeddings.sqlite (14.8), with the chats' key, opened the first time something embeds.
+  let embeddingStore: EmbeddingStore | null = null
+  const embeddings = (): EmbeddingStore =>
+    (embeddingStore ??= new EmbeddingStore(join(dataDir, 'embeddings.sqlite'), databaseKey))
+  // Projects' knowledge folders (14.9): read and embedded one at a time, searched from their chats.
+  const knowledge = new KnowledgeIndex({
+    store: embeddings,
+    readPdf: (name, data) => readPdf(name, data),
+    readDocument: (name, format, data) => documents.read(name, format, data),
+    embedder: async () => {
+      const { embeddingModel, localOnly } = settings.settings
+      const choice = await providers.embeddingModel(embeddingModel)
+      return choice
+        ? { choice, provider: providers.name(choice.ref.providerId) }
+        : { choice: null, why: noEmbedderWhy(embeddingModel, localOnly, (id) => providers.name(id)) }
+    },
+    stops: (providerId) => spendingGate.stops(providerId),
+    log: logUsage,
+    onStatus: (status) => emit({ type: 'knowledge-changed', status }),
+  })
+  const projectKnowledge = new ProjectKnowledge(knowledge)
+  const syncKnowledge = (): void =>
+    void store.listProjects().then(
+      (projects) => projectKnowledge.sync(projects),
+      () => {},
+    )
+  // Every change to projects says so (the API, Import), so the folders follow it.
+  listeners.add((event) => event.type === 'projects-changed' && syncKnowledge())
+  syncKnowledge()
+
   const tray = new TrayIcon({
     toggleWindow: (bounds) => chatWindow.toggle({ type: 'tray', bounds }),
     showWindow: (bounds) => chatWindow.show({ type: 'tray', bounds }),
@@ -627,6 +663,7 @@ async function start(): Promise<void> {
         startTask: (text, start, files) => quick.task(text, start, files),
       }),
     imageTool: () => (makesImages ? imageTool : null),
+    knowledgeTools: (chat) => projectKnowledge.toolsFor(chat),
     // Code in a sandbox (9.11): JavaScript always, in a worker thread each run; Python when the Mac has it.
     runsCode: { python: findPython(), javascript: inWorker(() => createCodeWorker({})) },
     folderServers: (chat) => mcpSetup.folderQuestion(chat),
@@ -824,6 +861,12 @@ async function start(): Promise<void> {
   function applySettings(next: Settings): void {
     nativeTheme.themeSource = next.appearance
     checkImageModels()
+    // Another embedding model, or local-only mode, changes how knowledge folders are searched: each
+    // is embedded again with the model there is now (asking first if it's a provider's).
+    const embedder = JSON.stringify([next.embeddingModel, next.localOnly])
+    if (embedderPrefs !== null && embedder !== embedderPrefs)
+      for (const folder of projectKnowledge.folders()) void knowledge.index(folder, true)
+    embedderPrefs = embedder
     if (app.isPackaged && app.getLoginItemSettings().openAtLogin !== next.launchAtLogin) {
       app.setLoginItemSettings({ openAtLogin: next.launchAtLogin })
     }
@@ -957,11 +1000,6 @@ async function start(): Promise<void> {
     await shell.openExternal(url)
   }
 
-  // embeddings.sqlite (14.8), with the chats' key, opened the first time something embeds.
-  let embeddingStore: EmbeddingStore | null = null
-  const embeddings = (): EmbeddingStore =>
-    (embeddingStore ??= new EmbeddingStore(join(dataDir, 'embeddings.sqlite'), databaseKey))
-
   const ctx: AppContext = {
     store,
     chats,
@@ -1010,6 +1048,8 @@ async function start(): Promise<void> {
     }),
     settings,
     embeddings,
+    knowledge,
+    projectKnowledge,
     logUsage,
     databaseKey: () => databaseKey,
     replaceDatabaseKey: async () => {
