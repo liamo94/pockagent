@@ -4,6 +4,7 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- The app icons in ⌘K's Open folder in… are as big as the other rows' icons, not smaller.
 - xAI is called SpaceXSI now, its new name (SpaceX Super Intelligence), with its new symbol. Your
   key, models and chats carry on as they were, and ⌘K still finds it if you type xAI.
 - Ask for a picture in any chat ("make me a picture of a lighthouse at dusk") and the reply shows
