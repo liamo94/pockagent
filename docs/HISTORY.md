@@ -1517,7 +1517,7 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
 - **No red ✗ on main from macOS** (Liam: "its showing as main timing out on that test"). Tests
   (macOS) on main never ran a step: GitHub found no runner and cancelled it after 15 minutes, which
   marked the merge commits of #447, #449 and #454 failed. It now runs on pull requests only (and
-  by hand); Linux still runs on main. #PR
+  by hand); Linux still runs on main. #462
 
 ## Phase 14: A solid 0.9, then images and your own files (from 22 December 2026)
 
