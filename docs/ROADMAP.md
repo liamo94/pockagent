@@ -667,11 +667,24 @@ and Linux moved to Phase 15.
 
 **C. Knowledge folders.**
 
-- **14.8 Embeddings** (from Memory by relevance, Search long documents by meaning and Knowledge
-  folders, which all need them). How pockagent turns text into embeddings and keeps them: on your
-  Mac (Apple's `NLContextualEmbedding` through the helper, or Ollama's and LM Studio's embedding
-  models) or a provider's (OpenAI, Gemini), stored beside the chats in chats.sqlite. Ask Liam
-  which comes first. Concept page: retrieval (embeddings, chunking, hybrid search).
+Agreed with Liam on 23 December 2026, all as recommended (DECISIONS, Knowledge folders: the plan):
+embeddings through the AI SDK, vectors in their own encrypted file compared in JavaScript, 9.18's
+passages, hybrid search with 9.18's BM25, a provider's cost counted, asked about and paused past a
+limit; 14.8 → 14.9 → 14.10, then the end-of-phase review.
+
+- [x] **14.8 Embeddings** (from Memory by relevance, Search long documents by meaning and Knowledge
+  folders, which all need them). `core/ai/embeddings.ts` turns text into vectors through the AI
+  SDK's `embedMany`: a model in Ollama or LM Studio first, else OpenAI's text-embedding-3-small,
+  else Gemini's gemini-embedding-001, both at 512 numbers. Kept by a hash of the text in
+  `embeddings.sqlite`, encrypted, so nothing is embedded twice; each call priced in Usage. Settings →
+  Tools → Search by meaning picks the model and has Try it. Concept page: retrieval (embeddings).
+  PR_NUMBER
+  - **A local app with only an embedding model** can't be connected: Connect says "Ollama has no
+    chat models yet" (`connect` in `core/ai/models/registry.ts`), so pulling only nomic-embed-text
+    isn't enough. Connect it when it has either kind.
+  - **Search long documents by meaning too.** 9.18's long documents still search by keyword only;
+    with a model on the Mac, their passages could be embedded and searched the same way as a
+    folder's (asking before a provider gets a document you attached).
 - **14.9 A project's knowledge folder** (from What could come next). Point a project at a folder of
   notes, PDFs and docs; pockagent cuts them into passages and indexes them, and a
   `search_knowledge` tool finds the closest passages by meaning and by keyword, so the reply says
@@ -731,6 +744,12 @@ macOS so far". To plan when it starts:
     of the release, on the same data folder, can meet one.
   - **An encryption of a pre-7.4 file cut off with its copy cut short** shows an error box at every
     launch. Only Liam's own old data could have one.
+
+- **Apple's embeddings** (from 14.8). macOS's `NLContextualEmbedding`, through the helper, would
+  search by meaning with nothing installed. Tried on this Mac in December 2026, it put the right
+  passage first for 3 of 5 questions, by 0.004: a raw encoder, not a search model (LEARNING-LOG).
+  Worth it if Apple ships one trained for retrieval, or to fine-tune one; its 256-token limit would
+  need smaller passages.
 
 - Accounts and sync across Macs, through the `ChatStore` interface.
 - An iPhone companion that shares chats.

@@ -37,6 +37,11 @@ Only what a feature you use needs, and only to the service doing it.
 - **Small jobs** for a chat, like its title, a summary when it gets long or describing a picture
   for a model that can't see, go to one of the models you've connected, usually the chat's own.
 - **Web search** is run by your model's provider, which gets what the model searches for.
+- **Making pictures**: the prompt the model writes, and a picture you ask to change, go to the
+  image model's provider (OpenAI, Google or xAI), picked in Settings → Tools.
+- **Search by meaning** (Settings → Tools): text to be searched by meaning goes to OpenAI or Google
+  when one of theirs is the embedding model; with one in Ollama or LM Studio it stays on your Mac.
+  Its vectors are kept in `embeddings.sqlite`, encrypted like your chats.
 - **Reading a page** fetches it from your Mac, after asking you once for each site in a chat.
   Pictures on the web in a reply load only when you click to load them.
 - **Voice**: your Mac transcribes and reads aloud unless you choose a service in Settings → Audio.

@@ -53,13 +53,65 @@ Words are compared without case or accents, and a crude stemmer makes plurals si
 the one clause about "ninety days written notice of termination" comes first for "termination
 notice", in a millisecond.
 
-The other way is search by **meaning**: an embedding model turns each passage and the question
-into a list of numbers (a vector) placed so that texts about the same thing sit close together, and
-the closest passages win. It finds "revenue" for "income", which keywords can't. It needs an
-embedding model, though: one on the Mac, slower and weaker, or one at a provider, which means
-sending it the whole document. Keyword search was enough to start with. A model that searches for
-itself can try other words when one finds nothing, which makes up for a lot. Embeddings are a
-follow-up, along with memory by relevance, which needs the same thing.
+Keyword search was enough to start with: a model that searches for itself can try other words when
+one finds nothing, which makes up for a lot. But "how much income did we make" never finds
+"Quarterly revenue rose 12%", which shares no word with it. For that you search by meaning.
+
+## Search by meaning: embeddings
+
+An **embedding model** turns a text into a **vector**: a list of a few hundred numbers
+(`core/ai/embeddings.ts`, 14.8). It was trained on pairs of texts that mean the same thing, so their
+vectors point the same way, and texts that don't point elsewhere. Then "income" and "revenue" sit
+close, though the words differ. Each passage is embedded once. Each question is embedded as it's
+asked, and the passages whose vectors point closest to its vector win.
+
+**Closeness is the angle between two vectors.** It's measured as its cosine: 1 for the same
+direction, 0 for unrelated. pockagent scales every vector to length 1 when it arrives
+(`normalised`), and then the cosine is just the dot product: multiply the two lists number by
+number and add up. A few thousand passages take a few milliseconds to compare that way, one by
+one, so there's no special index (`nearest`). Settings → Tools → Search by meaning has **Try it**,
+which shows that number for two texts of yours.
+
+What counts as close depends on the model: some put unrelated texts near 0, others nearer 0.5, so
+only the order means much. Compare scores from one model, never across two.
+
+**Vectors only compare within one model.** Each model places meanings its own way, so a vector
+from OpenAI's model and one from Gemini's mean nothing side by side: not even the length has to
+match. pockagent keeps each vector under its **space**, the model and how many numbers were asked
+for (`vectorSpace`: `openai:text-embedding-3-small@512`). Changing the model means embedding
+everything again.
+
+**Fewer numbers, nearly as good.** OpenAI's text-embedding-3 and Gemini's gemini-embedding-001 were
+trained so that a vector's first numbers carry the most (Matryoshka learning, after the nesting
+dolls). Cut to 512 numbers from 1,536 or 3,072, a vector loses little and takes a third of the room
+or less: 2 KB a passage. Cut vectors aren't length 1 any more, which is one reason pockagent scales
+them all itself.
+
+**A question isn't written like its answer.** Many models embed a question and a passage
+differently. Gemini is told which (`taskType: RETRIEVAL_QUERY` or `RETRIEVAL_DOCUMENT`), and
+several open models want a few words in front: `search_query: ` and `search_document: ` for
+nomic-embed-text (`asInput`). Without them, a question finds other questions rather than its
+answer. OpenAI's need neither.
+
+**Where the model runs:**
+
+- **On your Mac**, with Ollama or LM Studio and an embedding model pulled (nomic-embed-text,
+  embeddinggemma, qwen3-embedding). Free, and nothing leaves. pockagent tries these first, and only
+  these in local-only mode.
+- **At a provider**: OpenAI's text-embedding-3-small ($0.02 a million tokens) or Gemini's
+  gemini-embedding-001 ($0.15). Very good and very cheap, about 1¢ for a thousand pages with OpenAI,
+  but every passage goes to the provider. Each call is in Usage as Embeddings and counts towards
+  spending limits.
+- **Not Apple's, yet.** macOS has `NLContextualEmbedding` built in, but it's a raw encoder for apps
+  to train further, not a search model. In a test of five questions against six passages it put the
+  right one first three times, and won by 0.832 to 0.828, which is noise. The older sentence model
+  also got three. A retrieval model gets all five.
+
+**Kept, and made once.** The same text with the same model always gives the same vector, so
+vectors are kept by a hash of their text in `embeddings.sqlite`, beside the chats and encrypted
+with the same key (`core/storage/embedding-store.ts`). A text seen before is never sent, or paid
+for, again; that's what will make re-indexing a changed folder cheap. The file isn't in backups
+or Export everything, since it can always be made again from the files the passages came from.
 
 ## Two ways to use it
 

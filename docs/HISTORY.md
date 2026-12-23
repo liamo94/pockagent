@@ -1642,3 +1642,17 @@ Planned with Liam on 22 December 2026 (ROADMAP.md until the phase ends): A, a so
   Edit this attached it; a fork showed its picture once and changed it; a temporary chat made one;
   and chatting on Mock while Mock API drew at $0.04, past a $0.01 daily limit the second picture
   wasn't made or charged. #470
+- **Group C planned** (23 December 2026): Liam took every recommendation (DECISIONS, Knowledge
+  folders: the plan). Neither Ollama nor LM Studio was on his Mac, and Apple's
+  `NLContextualEmbedding` tried there put the right passage first for 3 of 5 questions, so the AI
+  SDK's four come first and Apple's went to Later.
+- **14.8 Embeddings.** `embedMany` for OpenAI (text-embedding-3-small, 512 numbers), Gemini
+  (gemini-embedding-001, 512, with its task type), and Ollama's and LM Studio's embedding models
+  through `/v1/embeddings`; Mock's compares words. Vectors scaled to length 1, kept by model and
+  text hash in `embeddings.sqlite` (encrypted with the chats' key, rekeyed with it, started afresh
+  when the key doesn't open it, not backed up). Each batch logged as Embeddings with its price. A
+  model you picked is never swapped for another when it can't be had. Settings → Tools → Search by
+  meaning, with Try it; ⌘K finds it, and Make images, which 14.6 left out. Tried in the built app
+  with Mock, 15 checks: the row, Try it close and apart, two calls in Usage, the same pair again
+  from the cache with no call, embeddings.sqlite made, a failing model's sentence, picking, a pick
+  that isn't there, Local only, ⌘K. No paid call. PR_NUMBER

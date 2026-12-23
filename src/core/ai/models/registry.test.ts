@@ -905,3 +905,84 @@ describe('image models (14.6)', () => {
     expect(await registry.imageModels()).toEqual([])
   })
 })
+
+describe('embedding models (14.8)', () => {
+  const embedder = (id: string): ApiKeyProvider => ({
+    ...keyed,
+    id,
+    name: id,
+    embeddings: {
+      modelId: `${id}-embed`,
+      name: `${id} Embed`,
+      price: { input: 0.02, output: 0 },
+      dimensions: 512,
+      model: (key) => ({ key }) as never,
+    },
+  })
+  const app = { value: true }
+  const local: LocalProvider = {
+    id: 'local',
+    name: 'Local',
+    logo: { d: '' },
+    auth: 'local',
+    billing: 'local',
+    about: 'On this Mac.',
+    defaultUrl: 'http://localhost:9',
+    appName: 'Local',
+    startHint: 'Open it.',
+    listModels: async () => [{ providerId: 'local', modelId: 'l-1', name: 'L1', billing: 'local' }],
+    languageModel: () => model,
+    embeddingModels: async () => {
+      if (!app.value) throw notRunning(local)
+      return [{ modelId: 'nomic-embed-text:latest', name: 'nomic-embed-text' }]
+    },
+    embeddingModel: (url, modelId) => ({ url, modelId }) as never,
+  }
+  const mockCli: CliProvider<{ account: string }> = {
+    ...cli,
+    id: 'mock',
+    embeddings: { modelId: 'mock-embed', name: 'Mock Embed', model: () => ({ mock: true }) as never },
+  }
+
+  it('lists the Mac’s first, then each key’s, then Mock’s', async () => {
+    const { registry, keys } = setup(Date.now, [mockCli, embedder('openai'), local, embedder('gemini'), keyed])
+    expect(await registry.embeddingModels()).toEqual([])
+    expect(await registry.embeddingModel(null)).toBeNull()
+    keys.set('gemini', 'g')
+    keys.set('openai', 'o')
+    keys.set('keyed', 'k')
+    vi.mocked(cli.check).mockResolvedValueOnce({ account: 'Pro' })
+    await registry.connect('mock')
+    app.value = true
+    await registry.connect('local')
+    const listed = await registry.embeddingModels()
+    expect(listed.map((c) => [c.ref.providerId, c.ref.modelId, c.local])).toEqual([
+      ['local', 'nomic-embed-text:latest', true],
+      ['openai', 'openai-embed', false],
+      ['gemini', 'gemini-embed', false],
+      ['mock', 'mock-embed', false],
+    ])
+    // Free on the Mac, so it shows as $0 rather than no known price.
+    expect(listed[0]).toMatchObject({ price: { input: 0, output: 0 }, model: { url: 'http://localhost:9' } })
+    expect(listed[1]).toMatchObject({ dimensions: 512, price: { input: 0.02 }, model: { key: 'o' } })
+    expect((await registry.embeddingModel(null))?.ref.providerId).toBe('local')
+  })
+
+  it('never swaps a picked model that can’t be had for another', async () => {
+    const { registry, keys, settings } = setup(Date.now, [embedder('openai'), local])
+    keys.set('openai', 'o')
+    app.value = true
+    await registry.connect('local')
+    const picked = { providerId: 'local', modelId: 'nomic-embed-text:latest' }
+    expect((await registry.embeddingModel(picked))?.ref).toEqual(picked)
+    // Its app stopped: nothing, rather than sending your files to OpenAI instead.
+    app.value = false
+    expect(await registry.embeddingModel(picked)).toBeNull()
+    expect((await registry.embeddingModel(null))?.ref.providerId).toBe('openai')
+    // Local only: only the Mac's, whatever keys there are.
+    app.value = true
+    settings.update({ localOnly: true })
+    expect((await registry.embeddingModels()).map((c) => c.ref.providerId)).toEqual(['local'])
+    expect(await registry.embeddingModel({ providerId: 'openai', modelId: 'openai-embed' })).toBeNull()
+  })
+})

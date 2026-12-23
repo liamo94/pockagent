@@ -1,4 +1,5 @@
 import type {
+  EmbeddingModelV4,
   ImageModelV4,
   LanguageModelV4,
   LanguageModelV4CallOptions,
@@ -142,6 +143,27 @@ export interface ApiKeyProvider extends Base {
   liveTranscription?: Transcription<string>
   /** A model that makes pictures (core/ai/image-generation.ts, 14.6), signed in with your key. */
   images?: Images<string>
+  /** A model that turns text into embeddings (core/ai/embeddings.ts, 14.8), signed in with your key. */
+  embeddings?: Embeddings<string>
+}
+
+/** What a text is embedded as: a passage to be found, or a question looking for one (14.8). */
+export type EmbeddingPurpose = 'passage' | 'query'
+
+/**
+ * A provider's embedding model (14.8): which one, what Settings calls it, its price (by the token,
+ * input only), and how many numbers to ask for. OpenAI's and Gemini's give fewer than their own
+ * when asked, cutting a vector to its first numbers with little lost, as they were trained to allow.
+ */
+export interface Embeddings<SignIn> {
+  modelId: string
+  name: string
+  price?: ModelPrice
+  /** How many numbers a vector has, asked for where the model can give fewer than its own. */
+  dimensions?: number
+  /** Sent with passages and with questions: Gemini embeds each differently when told which. */
+  options?(purpose: EmbeddingPurpose): SharedV4ProviderOptions
+  model(signIn: SignIn): EmbeddingModelV4
 }
 
 /**
@@ -199,6 +221,7 @@ export interface CliProvider<Connection = unknown> extends Base {
   speakers?: Transcription<Connection>
   speech?: Speech<Connection>
   images?: Images<Connection>
+  embeddings?: Embeddings<Connection>
   /**
    * Other logins of the app, each in a config folder of its own (8.16b): "Claude Code · Work" is
    * a provider of its own, like a second key (shared/accounts.ts).
@@ -260,6 +283,18 @@ export interface LocalProvider extends Base {
   languageModel(url: string, modelId: string, info?: ModelInfo): LanguageModelV4
   /** Unloads the models it loaded for pockagent (LM Studio), for quitting. Never throws. */
   release?(): Promise<void>
+  /**
+   * Its embedding models (14.8), listed apart from its chat models, which leave them out. Throws
+   * when nothing answers at `url`.
+   */
+  embeddingModels?(url: string): Promise<LocalEmbeddingModel[]>
+  embeddingModel?(url: string, modelId: string): EmbeddingModelV4
+}
+
+/** An embedding model an app on this Mac has (14.8): `nomic-embed-text`, say. */
+export interface LocalEmbeddingModel {
+  modelId: string
+  name: string
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each CLI provider has its own Connection type

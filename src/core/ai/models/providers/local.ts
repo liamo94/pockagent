@@ -1,4 +1,4 @@
-import type { LanguageModelV4 } from '@ai-sdk/provider'
+import type { EmbeddingModelV4, LanguageModelV4 } from '@ai-sdk/provider'
 import { wrapLanguageModel } from 'ai'
 import { classifyError, KnownError } from '../../errors'
 import type { ModelPrice } from '@shared/types'
@@ -41,3 +41,16 @@ export const sayingWhenNotRunning = (app: Named, model: LanguageModelV4): Langua
       wrapGenerate: ({ doGenerate }) => reach(app, doGenerate),
     },
   })
+
+/**
+ * The embedding model (14.8), saying the app isn't running when a request gets no answer. One
+ * request at a time: a model on this Mac embeds one batch at once anyway.
+ */
+export const embeddingSayingWhenNotRunning = (app: Named, model: EmbeddingModelV4): EmbeddingModelV4 => ({
+  specificationVersion: 'v4',
+  provider: model.provider,
+  modelId: model.modelId,
+  maxEmbeddingsPerCall: model.maxEmbeddingsPerCall,
+  supportsParallelCalls: false,
+  doEmbed: (options) => reach(app, () => model.doEmbed(options)),
+})

@@ -70,4 +70,32 @@ describe('lmStudio.listModels', () => {
     const listed = await lmStudio.listModels('http://localhost:1234')
     expect(listed.map((m) => [m.modelId, m.limits?.context])).toEqual([['llama-4', 4096]])
   })
+
+  it('lists its embedding models apart (14.8), from either list', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({
+          models: [
+            { key: 'qwen/qwen3-1.7b', type: 'llm' },
+            { key: 'text-embedding-nomic-embed-text-v1.5', type: 'embedding' },
+          ],
+        }),
+      ),
+    )
+    expect(await lmStudio.embeddingModels!('http://localhost:1234')).toEqual([
+      { modelId: 'text-embedding-nomic-embed-text-v1.5', name: 'text-embedding-nomic-embed-text-v1.5' },
+    ])
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.endsWith('/api/v1/models')
+          ? new Response('Not found', { status: 404, statusText: 'Not Found' })
+          : Response.json({ data: [{ id: 'llama-4' }, { id: 'text-embedding-nomic' }] }),
+      ),
+    )
+    expect((await lmStudio.embeddingModels!('http://localhost:1234')).map((m) => m.modelId)).toEqual([
+      'text-embedding-nomic',
+    ])
+  })
 })

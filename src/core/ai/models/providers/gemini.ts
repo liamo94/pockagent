@@ -157,6 +157,19 @@ export const gemini: ApiKeyProvider = {
     price: { input: 1.5, output: 30 },
     model: (key) => createGoogleGenerativeAI({ apiKey: key }).image('gemini-nano-banana-3'),
   },
+  // Embeddings (14.8): gemini-embedding-001, $0.15 a million tokens (models.dev, 23 December 2026),
+  // at 512 numbers rather than 3,072: like OpenAI's, it was trained so a vector's first numbers
+  // carry the most. Told whether a text is a passage or a question, which it embeds differently.
+  embeddings: {
+    modelId: 'gemini-embedding-001',
+    name: 'gemini-embedding-001',
+    price: { input: 0.15, output: 0 },
+    dimensions: 512,
+    options: (purpose) => ({
+      google: { taskType: purpose === 'query' ? 'RETRIEVAL_QUERY' : 'RETRIEVAL_DOCUMENT' },
+    }),
+    model: (key) => createGoogleGenerativeAI({ apiKey: key }).embeddingModel('gemini-embedding-001'),
+  },
   // Gemini's thoughts come only with `includeThoughts`, beside the level the AI SDK works out.
   showThinking: (params) =>
     params.reasoning === 'none'

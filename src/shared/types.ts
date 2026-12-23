@@ -865,6 +865,8 @@ export interface RequestLabel {
     | 'commit-message'
     /** A picture the make_image tool made (14.6), for 'image': `messageId` is the reply it's in. */
     | 'image'
+    /** Text a model turned into embeddings (14.8): for no chat, `chatId` is ''. */
+    | 'embedding'
   chatId: string
   /** The reply it wrote, for 'reply' and 'continue'; the reply it was sent again for, for 'replay'. */
   messageId?: string

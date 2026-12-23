@@ -63,6 +63,7 @@ import { SettingsStore } from '@core/settings/settings-store'
 import { ChatsLocked, replaceKey, setAside, unlockChats, type Keychain } from '@core/storage/database-key'
 import { finishRestore } from '@core/storage/backups'
 import { SqliteChatStore } from '@core/storage/sqlite-chat-store'
+import { EmbeddingStore } from '@core/storage/embedding-store'
 import { WithTemporaryChats } from '@core/storage/with-temporary-chats'
 import { clearAudioFiles } from '@core/lib/audio-files'
 import { today } from '@shared/placeholders'
@@ -956,6 +957,11 @@ async function start(): Promise<void> {
     await shell.openExternal(url)
   }
 
+  // embeddings.sqlite (14.8), with the chats' key, opened the first time something embeds.
+  let embeddingStore: EmbeddingStore | null = null
+  const embeddings = (): EmbeddingStore =>
+    (embeddingStore ??= new EmbeddingStore(join(dataDir, 'embeddings.sqlite'), databaseKey))
+
   const ctx: AppContext = {
     store,
     chats,
@@ -1003,9 +1009,20 @@ async function start(): Promise<void> {
       log: logUsage,
     }),
     settings,
+    embeddings,
+    logUsage,
     databaseKey: () => databaseKey,
     replaceDatabaseKey: async () => {
-      databaseKey = await replaceKey(dataDir, await keychain(), (key) => chatsFile.rekey(key))
+      databaseKey = await replaceKey(dataDir, await keychain(), (key) => {
+        chatsFile.rekey(key)
+        // Embeddings can be made again: one that won't take the new key starts afresh when next opened.
+        try {
+          embeddingStore?.rekey(key)
+        } catch {
+          embeddingStore?.close()
+          embeddingStore = null
+        }
+      })
       // Older backups only open with the old code now: a fresh one opens with the new.
       if (settings.settings.backupFolder) void backups.backUpNow().catch(() => {})
     },
@@ -1121,6 +1138,7 @@ async function start(): Promise<void> {
     clearInterval(scheduleTimer)
     backups.stop()
     store.close()
+    embeddingStore?.close()
     clearCopies()
     clearAudioFiles()
   })

@@ -10,6 +10,7 @@ import { clipboardApi } from './clipboard'
 import { commandsApi } from './commands'
 import { foldersApi } from './folders'
 import { handoffApi } from './handoff'
+import { embeddingsApi } from './embeddings'
 import { imagesApi } from './images'
 import { inspectorApi } from './inspector'
 import { messagesApi } from './messages'
@@ -67,6 +68,7 @@ export const createApi = (ctx: AppContext): ApiGroups => ({
   projects: projectsApi(ctx),
   memory: memoryApi(ctx),
   images: imagesApi(ctx),
+  embeddings: embeddingsApi(ctx),
   previews: previewsApi(ctx),
   privacy: privacyApi(ctx),
   shell: shellApi(ctx),

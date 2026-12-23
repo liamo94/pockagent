@@ -97,6 +97,16 @@ export const openai: ApiKeyProvider = {
     options: { openai: { quality: 'medium' } },
     model: (key) => createOpenAI({ apiKey: key }).image('gpt-image-2.6-flare'),
   },
+  // Embeddings (14.8): text-embedding-3-small, $0.02 a million tokens (models.dev, 23 December
+  // 2026), asked for 512 numbers rather than its 1,536. It was trained so its first numbers carry
+  // the most, and OpenAI's own tests lose little at 512, for a third of the room.
+  embeddings: {
+    modelId: 'text-embedding-3-small',
+    name: 'text-embedding-3-small',
+    price: { input: 0.02, output: 0 },
+    dimensions: 512,
+    model: (key) => createOpenAI({ apiKey: key }).embeddingModel('text-embedding-3-small'),
+  },
   transcription: {
     modelId: TRANSCRIPTION_MODEL,
     price: TRANSCRIPTION_PRICE,

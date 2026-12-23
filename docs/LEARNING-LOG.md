@@ -8,6 +8,26 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-23: not every embedding model is a search model
+
+Planning knowledge folders (14.8), we tried the embedding models every Mac already has, Apple's
+`NLContextualEmbedding` and its older `NLEmbedding.sentenceEmbedding`, on five questions against six
+passages ("how much income did we make" against "Quarterly revenue rose 12%").
+
+- **A contextual model isn't a retrieval model.** `NLContextualEmbedding` gives a vector per token,
+  a BERT-like encoder meant to be trained further. Averaged into one vector a text, it put the right
+  passage first three times out of five, and the winning margin was 0.832 to 0.828: every passage
+  looked alike to it. The sentence model also got three. Search models are trained on question and
+  answer pairs, so a question and its answer land close; that training is what you're buying.
+- **Questions and answers are written differently.** That's why Gemini asks whether a text is a
+  query or a document, and nomic-embed-text wants `search_query: ` in front of a question. Leave it
+  out and a question finds other questions.
+- **A vector's first numbers can carry the most.** OpenAI's and Gemini's newer models were trained
+  (Matryoshka learning) so a vector cut to its first 512 numbers still works, for a third of the
+  room. Cut, it's no longer length 1, so scale it again before taking dot products.
+- **Scores only mean something within one model.** Each model spreads its scores differently, and
+  vectors from two models can't be compared at all, so every kept vector says which model made it.
+
 ## 2026-12-23: the model decides when a tool spends
 
 - **A tool can spend on a provider the chat isn't using.** Making a picture in a Claude Code chat
@@ -41,7 +61,7 @@ detailed prompt, and an image model, which sees only that prompt and draws. What
   "make it bluer" is the old picture plus a prompt saying what to change and what to keep (14.7).
 - **A model needs a handle to act on something later.** A picture reaches a chat model as pixels,
   with no name it could pass to a tool, so pockagent writes one beside it: `[Picture “cat.png” (id:
-  …)]`. It's the same reason a file tool takes a path: the model can only refer to what it was
+…)]`. It's the same reason a file tool takes a path: the model can only refer to what it was
   given a name for.
 
 See [image generation](concepts/image-generation.md).

@@ -1,6 +1,7 @@
 import type { AudioService } from './dictation'
 import type { ToolGroup } from './model-tools'
 import type { ImageMaker } from './made-images'
+import type { Comparison, Embedder } from './embeddings'
 import type { CameFrom } from './came-from'
 import type { ChatFilter } from './chat-filter'
 import type { Picks } from './frecency'
@@ -928,6 +929,19 @@ export interface PockagentApi {
     /** A picture kept in a chat, by its attachment's ID (a made one's Save, 14.6). Null if it's gone or not a picture. */
     kept(attachmentId: string): Promise<{ mediaType: string; data: Uint8Array } | null>
   }
+  /** Embeddings (14.8): text as vectors, for searching by meaning (core/ai/embeddings.ts). */
+  embeddings: {
+    /**
+     * The embedding models you can pick, in the order Automatic tries them, for Settings → Tools:
+     * the Mac's first. Only the Mac's in local-only mode.
+     */
+    models(): Promise<Embedder[]>
+    /**
+     * How alike two texts are to the embedding model Settings picked, for its Try it. A provider's
+     * call is logged and priced, as any. Throws a sentence to show.
+     */
+    compare(a: string, b: string): Promise<Comparison>
+  }
   /** Previews of HTML and SVG code blocks in replies (shared/html-preview.ts). */
   previews: {
     /**
@@ -1280,6 +1294,7 @@ export const API_METHODS = {
     answerFolder: true,
   },
   images: { fetch: true, makers: true, kept: true },
+  embeddings: { models: true, compare: true },
   previews: { open: true },
   privacy: {
     recoveryCode: true,

@@ -21,6 +21,7 @@ import type { SettingsStore } from '../../settings/settings-store'
 import { countTokens } from '../count-tokens'
 import type { ModelContext } from '../context/build-context'
 import type { SpeechChoice } from '../speech'
+import type { EmbeddingChoice } from '../embeddings'
 import type { ImageChoice } from '../image-generation'
 import type { TranscriptionChoice } from '../transcription'
 import { classifyError, describeError, keyCantUse, KnownError } from '../errors'
@@ -40,6 +41,7 @@ import {
   type ProviderDefinition,
   type SigningIn,
 } from './definition'
+import { FREE } from './providers/local'
 import type { SecretStore } from './secret-store'
 import { searchesWeb, worksInFolder, type HarnessWeb, type HarnessWork } from '../harness/work'
 
@@ -692,6 +694,66 @@ export class ProviderRegistry {
   async imageModel(picked: ProviderId | null): Promise<ImageChoice | null> {
     const choices = await this.imageModels()
     return choices.find((c) => c.ref.providerId === picked) ?? choices[0] ?? null
+  }
+
+  /**
+   * The embedding models you can use (14.8), in the order they're tried: each one an app on this
+   * Mac has (Ollama, LM Studio), then OpenAI's and Gemini's for each key, then Mock's in
+   * development. Only the Mac's in local-only mode. An app that isn't running lists none.
+   */
+  async embeddingModels(): Promise<EmbeddingChoice[]> {
+    const all = this.all
+    const choices: EmbeddingChoice[] = []
+    for (const provider of all) {
+      if (provider.auth !== 'local' || !provider.embeddingModels || !provider.embeddingModel) continue
+      const connection = this.local(provider)
+      if (!connection || !this.allowed(provider)) continue
+      const models = await provider.embeddingModels(connection.url).catch(() => [])
+      for (const { modelId, name } of models) {
+        choices.push({
+          model: provider.embeddingModel(connection.url, modelId),
+          ref: { providerId: provider.id, modelId },
+          name,
+          local: true,
+          price: FREE,
+        })
+      }
+    }
+    if (this.settings.settings.localOnly) return choices
+    for (const provider of [...all.filter((d) => !isMock(d)), ...all.filter(isMock)]) {
+      if (provider.auth === 'local' || !provider.embeddings || !this.allowed(provider)) continue
+      let model = null
+      if (provider.auth === 'api-key') {
+        const key = await this.secrets.get(provider.id)
+        if (key) model = provider.embeddings.model(key)
+      } else {
+        const connection = this.state.connection(provider.id)
+        if (connection) model = provider.embeddings.model(connection)
+      }
+      if (!model) continue
+      const { modelId, name, price, dimensions, options } = provider.embeddings
+      choices.push({
+        model,
+        ref: { providerId: provider.id, modelId },
+        name,
+        local: false,
+        ...(price && { price }),
+        ...(dimensions && { dimensions }),
+        ...(options && { options }),
+      })
+    }
+    return choices
+  }
+
+  /**
+   * The embedding model to use (14.8): the one Settings picked, or null while it can't be had (its
+   * app isn't running, its key is gone, or local-only mode is on), never another in its place, as
+   * that could send your files to a provider when you picked your Mac. With none picked, the first
+   * there is.
+   */
+  async embeddingModel(picked: ModelRef | null): Promise<EmbeddingChoice | null> {
+    const choices = await this.embeddingModels()
+    return picked ? (choices.find((c) => sameModel(c.ref, picked)) ?? null) : (choices[0] ?? null)
   }
 
   /** The first connected provider's `kind` of audio model, `prefer`'s first. */
