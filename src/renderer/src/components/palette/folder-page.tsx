@@ -37,6 +37,8 @@ import { usePickRank } from './picks'
  * small window, so the folder you're in shows below them without scrolling.
  */
 const RECENT = { small: 3, expanded: 5 }
+/** How many folders you've used it lists once you type: what you typed searches all of them. */
+const FOUND = 8
 /**
  * Its rows are a line each, closer together than ⌘K's (Liam's list: T3 Code's are). Important, as
  * the dialog sets every row's padding itself (ui/command.tsx).
@@ -49,8 +51,9 @@ const ROW = 'py-1.5!'
  * after the last `/`. ↩ or → goes into one, ⌘↩ links it, ⌫ at a `/` goes up, and the top row
  * links the folder you're in. Before you type, your recent folders come first, leaving out those in
  * hidden folders (Claude Code's and T3 Code's worktrees), and one click or ↩ links one: you've been
- * there, so there's nothing to browse (Liam's list), though → still goes in. Without a path, what's
- * typed searches them.
+ * there, so there's nothing to browse (Liam's list), though → still goes in. What's typed, after
+ * the path or without one, searches every folder you've used, not just the few shown before you
+ * type (Liam: liamo.co, not in the top three, took typing its whole path).
  */
 export function FolderPage({ query, setQuery, close, select }: PageProps) {
   const home = useStore((s) => s.home)
@@ -168,16 +171,21 @@ export function FolderPage({ query, setQuery, close, select }: PageProps) {
     return () => window.removeEventListener('keydown', onKeyDown, true)
   })
 
-  const showRecent = !browsing || (query === start && !filter)
+  // After a path, what's typed matches a used folder's name, so typing a path doesn't list every
+  // folder under it; without one, its path too.
+  const search = browsing ? filter : query.trim()
+  const showRecent = !browsing || (query === start && !filter) || filter !== ''
   // Nothing until the recent folders and the folder you're in have come: ⌘K highlights the first row
   // that shows, and it would stay on Choose in Finder… as the rest came in.
   if (recent === null || (browsing && here === undefined)) return null
+  const parent = (path: string): string => path.replace(/\/[^/]+\/?$/, '')
   const recentShown = fuzzySort(
-    recent,
-    browsing ? '' : query,
-    (path) => `${folderName(path)}\n${shortPath(path, home)}`,
-    !browsing && query.trim() ? (path) => rank(pickKey.folder(path)) : undefined,
-  ).slice(0, expanded ? RECENT.expanded : RECENT.small)
+    // One in the folder you're browsing is in its list already.
+    browsing && filter ? recent.filter((path) => parent(path) !== here?.path) : recent,
+    search,
+    browsing ? folderName : (path) => `${folderName(path)}\n${shortPath(path, home)}`,
+    search ? (path) => rank(pickKey.folder(path)) : undefined,
+  ).slice(0, search ? FOUND : expanded ? RECENT.expanded : RECENT.small)
   // Hidden folders only once you type a `.`.
   const inside = here
     ? fuzzySort(
@@ -187,6 +195,11 @@ export function FolderPage({ query, setQuery, close, select }: PageProps) {
       )
     : []
   const untouched = browsing && !filter
+  // A typed name no folder here has, but one you've used has, shows that one rather than "No folder
+  // in ~ matches"; when a folder here matches too, the folder you're browsing comes first.
+  const noMatch = filter !== '' && !loading && inside.length === 0
+  const foundElsewhere = showRecent && recentShown.length > 0
+  const recentFirst = !(filter && inside.length > 0)
   const where = here && (here.path === home ? 'In your home folder' : `In ${folderName(here.path)}`)
   // A folder you've used has its colour, as in the sidebar, ⌘K's chats and the header (Liam's list);
   // one you haven't stays grey.
@@ -196,47 +209,44 @@ export function FolderPage({ query, setQuery, close, select }: PageProps) {
     return color === undefined ? undefined : { color: `var(--tag-${color})` }
   }
 
+  const recentGroup = foundElsewhere && (
+    <CommandGroup heading="Recent">
+      {recentShown.map((path) => (
+        <CommandItem key={path} value={`folder-recent:${path}`} onSelect={() => link(path)} className={`group ${ROW}`}>
+          <FolderIcon style={colored(path)} />
+          <span className="shrink-0">{folderName(path)}</span>
+          <span className="ml-auto min-w-0 truncate pl-3 text-xs text-muted-foreground">
+            {shortPath(parent(path), home)}
+          </span>
+          {path === linked && <CheckIcon className="text-foreground" />}
+          {/* ⌘⌫ from the keyboard; this for the pointer, on the row it's over or the highlighted one. */}
+          <button
+            type="button"
+            // Return here would link the row (cmdk takes it), so Tab skips it: ⌘⌫ is the keyboard's way.
+            tabIndex={-1}
+            aria-label={`Forget ${folderName(path)}`}
+            title="Forget, until you use it again (⌘⌫)"
+            onClick={(e) => {
+              e.stopPropagation()
+              forget(path)
+            }}
+            className="-mr-1 flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground opacity-0 group-hover:opacity-100 group-data-[selected=true]:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100"
+          >
+            <XIcon className="size-3.5" />
+          </button>
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  )
+
   return (
     <>
       {/* Where you are, for VoiceOver, as ↩ and ⌫ move you (the list changes all at once). */}
       <div aria-live="polite" className="sr-only">
         {where && `${where}, ${inside.length} folder${inside.length === 1 ? '' : 's'}`}
       </div>
-      {showRecent && recentShown.length > 0 && (
-        <CommandGroup heading="Recent">
-          {recentShown.map((path) => (
-            <CommandItem
-              key={path}
-              value={`folder-recent:${path}`}
-              onSelect={() => link(path)}
-              className={`group ${ROW}`}
-            >
-              <FolderIcon style={colored(path)} />
-              <span className="shrink-0">{folderName(path)}</span>
-              <span className="ml-auto min-w-0 truncate pl-3 text-xs text-muted-foreground">
-                {shortPath(path.replace(/\/[^/]+\/?$/, ''), home)}
-              </span>
-              {path === linked && <CheckIcon className="text-foreground" />}
-              {/* ⌘⌫ from the keyboard; this for the pointer, on the row it's over or the highlighted one. */}
-              <button
-                type="button"
-                // Return here would link the row (cmdk takes it), so Tab skips it: ⌘⌫ is the keyboard's way.
-                tabIndex={-1}
-                aria-label={`Forget ${folderName(path)}`}
-                title="Forget, until you use it again (⌘⌫)"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  forget(path)
-                }}
-                className="-mr-1 flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground opacity-0 group-hover:opacity-100 group-data-[selected=true]:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100"
-              >
-                <XIcon className="size-3.5" />
-              </button>
-            </CommandItem>
-          ))}
-        </CommandGroup>
-      )}
-      {browsing && here && (
+      {recentFirst && recentGroup}
+      {browsing && here && (untouched || inside.length > 0 || (noMatch && !foundElsewhere)) && (
         <CommandGroup heading={where}>
           {untouched && (
             <CommandItem value={`folder-here:${here.path}`} onSelect={() => link(here.path)} className={ROW}>
@@ -263,7 +273,7 @@ export function FolderPage({ query, setQuery, close, select }: PageProps) {
             )
           })}
           {/* Not just the heading over nothing, when what's typed matches none of its folders. */}
-          {filter && !loading && inside.length === 0 && (
+          {noMatch && !foundElsewhere && (
             <CommandItem value="folder-typed:no-match" disabled className={ROW}>
               <FolderXIcon />
               <span className="truncate">
@@ -273,6 +283,7 @@ export function FolderPage({ query, setQuery, close, select }: PageProps) {
           )}
         </CommandGroup>
       )}
+      {!recentFirst && recentGroup}
       {browsing && here === null && (
         <CommandGroup heading="Go to">
           <CommandItem value="folder-typed:none" disabled>

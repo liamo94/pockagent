@@ -5,6 +5,8 @@ What's new in each version of pockagent, newest first.
 ## Unreleased
 
 - ⌘K's highlight jumps straight to the next row again instead of sliding there.
+- Link folder… finds any folder you've used when you type part of its name, not just the three
+  most recent. Typing `liamo` after `~/` finds `~/Documents/dev/liamo.co`.
 
 ## 0.9.3 (23 December 2026)
 
