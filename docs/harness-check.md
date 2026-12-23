@@ -186,6 +186,8 @@ HARNESS_CLAUDE=/tmp/cc/node_modules/.bin/claude pnpm harness:check
   - Which commands Claude Code asks about (14.3): plain reads it runs itself; one with shell
     syntax, a read outside the folder and a write ask on the card. A Claude Code that asks about
     more, or less, fails it.
+  - That your MCP servers work in a folder (14.3): a small one over stdio, which the Agent SDK
+    sends on Claude Code's input. A Claude Code before 2.1.326 fails it, with `tooOld`'s message.
   - That it tries to reach no host it didn't before.
 - **When it fails**, its message says what changed. Some failures only mean the check needs
   updating: a new host it reaches, or a new tool plain chat offers. Decide whether pockagent

@@ -122,8 +122,11 @@ one.
 A `${VAR}` that looks secret is filled in to run the server, and shown unfilled in Settings. `McpSetup` (`setup.ts`)
 decides which servers each chat gets.
 
-Claude Code itself runs inside pockagent with MCP off (`mcpServers: {}` in
-`core/ai/harness/claude-code/cli.ts`), because it runs as plain chat.
+Claude Code in plain chat gets none of your servers, only pockagent's own tools for your chats
+(`ourServer` in `core/ai/harness/claude-code/cli.ts`). In a folder it gets the servers above, sent
+on its input (Agent SDK 0.3.333), not its command line, where anyone on the Mac could read their
+keys with `ps`. A Claude Code before 2.1.326 can't read them there, so the chat says to update it
+(`tooOld`), and the harness check runs a small MCP server to show it works.
 
 Not supported yet: resources, prompts, and the requests a server can make of the client (sampling,
 asking for roots). pockagent answers `ping`, and says it doesn't support the rest.

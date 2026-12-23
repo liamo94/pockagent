@@ -174,6 +174,11 @@ describe('tooOld (14.3)', () => {
       'This Claude Code (version 2.1.319) is too old to read MCP servers over stdin, which is how this SDK sends them by default, so the session was ended and no further prompt was sent.',
     )
     expect((tooOld(sdk) as Error).message).toMatch(/^Your Claude Code is too old for your MCP servers\. Update it/)
+    // One older still, which doesn't know the flag (the SDK's other message for it).
+    const older = new Error(
+      'Claude Code process exited with code 1. This SDK sends MCP servers over stdin by default (--await-initialize), which needs Claude Code 2.1.326 or newer: update the Claude Code you start.',
+    )
+    expect((tooOld(older) as Error).message).toMatch(/^Your Claude Code is too old for your MCP servers/)
     const other = new Error('Something else.')
     expect(tooOld(other)).toBe(other)
   })

@@ -166,6 +166,30 @@ describe.skipIf(!path)('Claude Code', () => {
     expect(names).toEqual(expect.arrayContaining(['mcp__pockagent__find_chats', 'mcp__pockagent__start_chat']))
   })
 
+  it('takes your MCP servers in a folder, sent on its input (Agent SDK 0.3.333, 14.3)', async () => {
+    // A Claude Code before 2.1.326 can't read them there, and ends the chat (`tooOld` says so).
+    const work = scratch('claude-mcp')
+    const script = join(work, 'echo-server.mjs')
+    writeFileSync(script, ECHO_SERVER)
+    const api = await serve([
+      anthropicToolCall('toolu_echo', 'mcp__check__echo', { text: 'from the check' }),
+      anthropicText('Done.'),
+    ])
+    const harness = {
+      ...workIn(work, [true]),
+      mcpServers: { check: { type: 'stdio', command: process.execPath, args: [script] } },
+    }
+    const result = streamText({
+      model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
+      system: 'You are the harness check.',
+      prompt: 'Echo something.',
+    })
+    expect(await result.text).toBe('Done.')
+    // Its answer went back to the model: the server started, and its tool ran.
+    const last = JSON.stringify(body(api.sent.filter(isMessages).at(-1)!).messages)
+    expect(last).toContain('echoed: from the check')
+  })
+
   it('works in a folder: runs what you allow, and tells the model why you said no', async () => {
     const work = scratch('claude-work')
     const api = await serve([
@@ -458,3 +482,22 @@ describe.skipIf(!path)('Claude Code', () => {
     expect(hosts.filter((host) => !KNOWN_HOSTS.includes(host))).toEqual([])
   })
 })
+
+/** The smallest MCP server over stdio: one tool, `echo`, saying back what it's given. */
+const ECHO_SERVER = `
+import { createInterface } from 'node:readline'
+const send = (message) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\\n')
+createInterface({ input: process.stdin }).on('line', (line) => {
+  const { id, method, params } = JSON.parse(line)
+  if (id === undefined) return
+  if (method === 'initialize') {
+    send({ id, result: { protocolVersion: params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'check', version: '1.0.0' } } })
+  } else if (method === 'tools/list') {
+    send({ id, result: { tools: [{ name: 'echo', description: 'Says back what it is given.', inputSchema: { type: 'object', properties: { text: { type: 'string' } } } }] } })
+  } else if (method === 'tools/call') {
+    send({ id, result: { content: [{ type: 'text', text: 'echoed: ' + params.arguments.text }] } })
+  } else {
+    send({ id, result: {} })
+  }
+})
+`

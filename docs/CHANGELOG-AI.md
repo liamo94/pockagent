@@ -24,8 +24,8 @@ touched us:
   read was built and parked after four code reviews found 32 ways past it (ROADMAP, branch
   `reads-only-reader`).
 - **A second login's instructions** (2.1.347): with `CLAUDE_CONFIG_DIR` set, Claude Code no longer
-  loads `~/.claude/CLAUDE.md` and its rules. Add login says to put `@~/.claude/CLAUDE.md` in the
-  login's CLAUDE.md.
+  loads `~/.claude/CLAUDE.md` and its rules. Add login says to put `@~/.claude/CLAUDE.md`, and a
+  line like it for each rules file, in the login's CLAUDE.md.
 - Nothing else we use changed: hooks were already arrays (0.3.327), we don't call
   `setPermissionMode()` (0.3.332), and we use no sandbox or auto mode. The harness check passes on
   2.1.352 and 2.1.356 bar plan mode (failing on main too), and Codex 0.179 passes. Claude Code
