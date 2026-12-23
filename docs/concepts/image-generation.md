@@ -21,7 +21,8 @@ Image 2.0 (`core/ai/image-generation.ts`).
 - **It may rewrite your prompt.** Some image models expand what they're given before drawing
   (DALL·E 3 always did). OpenAI says so in the result (`revisedPrompt`), and the reply shows it.
 - **It can say no.** A provider's safety system refuses some prompts. That's an error with a reason,
-  not a picture, and trying again doesn't change it, so pockagent tries once.
+  not a picture, and trying again doesn't change it, so pockagent doesn't (only a busy or failing
+  server gets one more try).
 
 Inside, image models work in one of two ways. **Diffusion** models start from random noise and
 take a little of it away at each step, guided by the prompt, until a picture is left. Newer ones are
@@ -73,6 +74,10 @@ for a picture, once per picture. It doesn't ask before drawing, since you asked,
 has read a page or another outside text, it does: a page that says "make a hundred pictures"
 shouldn't get its way ([pages are data, not orders](tools.md#pages-and-files-are-data-not-orders)).
 It's a tool group of its own, "Make images", so you can turn it off for a chat or a model.
+
+Past a [spending limit](tokens-and-cost.md) on the image model's provider, it doesn't draw, and the
+reply says why. That's checked when the tool runs, not when you send: the chat model may cost
+nothing (Claude Code's plan) or be on another key, so the send had nothing to ask about.
 
 ## In the code
 

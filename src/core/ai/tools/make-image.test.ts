@@ -6,7 +6,7 @@ import { costOf } from '@shared/pricing'
 import type { AttachmentInput, UsageEntry } from '@shared/types'
 import { makePicture, pictureUsage, type ImageChoice } from '../image-generation'
 import { MockImageModel } from '../models/mock-model'
-import { makeImageTool } from './make-image'
+import { makeImageTool, type MakeImageDeps } from './make-image'
 
 const signal = new AbortController().signal
 const reply = { chatId: 'chat', messageId: 'reply' }
@@ -131,9 +131,10 @@ describe('making a picture (14.6)', () => {
 })
 
 describe('the make_image tool (14.6)', () => {
-  function setup(choice: ImageChoice | null) {
+  function setup(choice: ImageChoice | null, stops?: MakeImageDeps['stops']) {
     const saved: { messageId: string; picture: AttachmentInput }[] = []
     const tool = makeImageTool({
+      ...(stops && { stops }),
       choose: async () => choice,
       save: async (messageId, picture) => {
         saved.push({ messageId, picture })
@@ -215,6 +216,25 @@ describe('the make_image tool (14.6)', () => {
       'isn’t a picture',
     )
     expect(saved).toEqual([])
+  })
+
+  it('doesn’t draw past a spending limit on the image model’s provider (Review 2)', async () => {
+    const { model, calls } = imageModel()
+    const asked: string[] = []
+    const past = { limit: { amount: 5, per: 'day' as const }, spent: 5.2, share: 1.04, level: 'over' as const }
+    const { tool, saved } = setup(choiceOf(model), async (providerId) => {
+      asked.push(providerId)
+      return { ...past, key: 'OpenAI · Work' }
+    })
+    await expect(tool.execute({ prompt: 'A fox' }, { signal, reply })).rejects.toThrow(
+      'OpenAI · Work is past its $5.00 daily limit ($5.20 so far), so the picture wasn’t made. Raise the limit in Settings → Usage to make it.',
+    )
+    expect(asked).toEqual(['openai'])
+    expect(calls).toEqual([])
+    expect(saved).toEqual([])
+    // Kept going past it, or under it, it draws.
+    await setup(choiceOf(model), async () => null).tool.execute({ prompt: 'A fox' }, { signal, reply })
+    expect(calls).toHaveLength(1)
   })
 
   it('names a picture from its prompt’s first words', () => {

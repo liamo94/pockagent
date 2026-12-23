@@ -439,8 +439,11 @@ async function start(): Promise<void> {
     log: logUsage,
     picture: async (id) => {
       const [owner, stored] = await Promise.all([store.attachmentOwner(id), store.getAttachmentData(id)])
-      return owner && stored ? { chatId: owner.chatId, kind: owner.kind, mediaType: stored.mediaType, data: stored.data } : null
+      return owner && stored
+        ? { chatId: owner.chatId, kind: owner.kind, mediaType: stored.mediaType, data: stored.data }
+        : null
     },
+    stops: (providerId) => spendingGate.stops(providerId),
   })
 
   const tray = new TrayIcon({

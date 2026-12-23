@@ -8,6 +8,18 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-23: the model decides when a tool spends
+
+- **A tool can spend on a provider the chat isn't using.** Making a picture in a Claude Code chat
+  costs nothing on Claude Code's side and a few cents at OpenAI. Checking a budget when you press
+  Send looks only at the chat's model, so it can't see that cost (Review 2 of Phase 14).
+- **The model picks the moment, so check where the money goes.** You don't send the tool call; the
+  model writes it, any number of times, after reading anything (a page can ask for a hundred
+  pictures). A limit on what tools spend has to be checked when the tool runs, against the
+  provider the tool pays.
+
+See [image generation](concepts/image-generation.md#only-when-asked).
+
 ## 2026-12-23: two models make a picture
 
 Making pictures (14.6) took two models: the chat model, which knows the conversation and writes a

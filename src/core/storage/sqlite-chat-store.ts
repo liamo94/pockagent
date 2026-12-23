@@ -1544,7 +1544,14 @@ export class SqliteChatStore implements ChatStore {
           now,
         )
       for (const a of input.attachments ?? []) this.insertAttachment(id, a, now)
-      if (input.attachmentsFrom) this.copyAttachments(input.attachmentsFrom, id, now)
+      if (input.attachmentsFrom) {
+        // A part naming a copied attachment (a made picture's card, 14.6) names the copy, this
+        // message's own: a fork's picture shows once, and can be changed in the fork (Review 2).
+        const copied = this.copyAttachments(input.attachmentsFrom, id, now)
+        const parts = JSON.stringify(input.parts)
+        const renamed = [...copied].reduce((json, [from, to]) => json.replaceAll(from, to), parts)
+        if (renamed !== parts) this.db.prepare('UPDATE messages SET parts = ? WHERE id = ?').run(renamed, id)
+      }
       this.db.prepare('UPDATE chats SET updated_at = ? WHERE id = ?').run(now, input.chatId)
       this.markChangedFiles(input.chatId, input.parts)
     })()
@@ -1588,8 +1595,11 @@ export class SqliteChatStore implements ChatStore {
     }
   }
 
-  /** A message's attachments, copied to another (an edit of it), so each has its own. */
-  private copyAttachments(fromId: string, toId: string, now: number): void {
+  /**
+   * A message's attachments, copied to another (an edit of it, or a fork's copy), so each has its
+   * own. Returns each one's ID with its copy's.
+   */
+  private copyAttachments(fromId: string, toId: string, now: number): Map<string, string> {
     const ids = this.db
       .prepare('SELECT id FROM attachments WHERE message_id = ? AND deleted_at IS NULL ORDER BY created_at, rowid')
       .all(fromId) as { id: string }[]
@@ -1600,7 +1610,13 @@ export class SqliteChatStore implements ChatStore {
        SELECT ?, ?, kind, name, media_type, size, data, pdf, document, audio, page, chat, skill, extracted_text, ?, ?
        FROM attachments WHERE id = ?`,
     )
-    for (const { id } of ids) copy.run(randomUUID(), toId, now, now, id)
+    const copies = new Map<string, string>()
+    for (const { id } of ids) {
+      const copyId = randomUUID()
+      copy.run(copyId, toId, now, now, id)
+      copies.set(id, copyId)
+    }
+    return copies
   }
 
   /** Removes `messageId` and everything after it on its branch. Other branches stay. */
@@ -1740,8 +1756,7 @@ export class SqliteChatStore implements ChatStore {
 
   async addAttachment(messageId: string, attachment: NewAttachment): Promise<string> {
     const row = this.db.prepare('SELECT chat_id FROM messages WHERE id = ? AND deleted_at IS NULL').get(messageId) as
-      | { chat_id: string }
-      | undefined
+      { chat_id: string } | undefined
     if (!row) throw new Error('That reply is gone, so the picture couldn’t be kept with it.')
     const id = this.insertAttachment(messageId, attachment, this.now())
     this.changed(row.chat_id)

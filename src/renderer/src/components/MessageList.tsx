@@ -986,6 +986,7 @@ function AssistantMessage({
           format={message.format}
           ending={replyEnding(message)}
           pictures={message.attachments}
+          editsPictures
           // A failed reply has Retry in its error box; a stopped one's tools offer Try again.
           // One way to try again: the row's Regenerate, not a second button under the tool (the
           // review of Liam's list: two statuses and two retries for one stopped tool).

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { MAKE_IMAGE_TOOL, madeImageName, type MadeImage } from '@shared/made-images'
+import { pastLimitPictureMessage, type Spending } from '@shared/spending'
 import type { AttachmentInput } from '@shared/types'
 import { IMAGE_SHAPES, makePicture, type ImageChoice, type ImageShape } from '../image-generation'
 import type { LogUsage } from '../usage-meter'
@@ -29,6 +30,12 @@ export interface MakeImageDeps {
   log: LogUsage
   /** A kept attachment, with the chat it's in, or null when there's none by that ID. */
   picture(id: string): Promise<{ chatId: string; kind: string; mediaType: string; data: Uint8Array } | null>
+  /**
+   * The spending limit (14.4) the image model's provider is past and you haven't kept going past,
+   * or null. The send checked only the chat's model, which may cost nothing (Claude Code) or be on
+   * another key, so a picture past a limit would otherwise spend unseen (Review 2).
+   */
+  stops?: (providerId: string) => Promise<Spending | null>
 }
 
 /** The longest prompt it sends: image models take a paragraph or two, not an essay. */
@@ -73,6 +80,8 @@ export function makeImageTool(deps: MakeImageDeps): Tool {
       if (!reply) throw new Error('Pictures can only be made in a chat.')
       const choice = await deps.choose()
       if (!choice) throw new Error('Add an OpenAI, Gemini or xAI key in Settings → Keys to make pictures.')
+      const past = await deps.stops?.(choice.ref.providerId)
+      if (past) throw new Error(pastLimitPictureMessage(past))
       // Only a picture from this chat: an ID from another is as good as none.
       const id = edit?.trim()
       const from = id ? await deps.picture(id) : null

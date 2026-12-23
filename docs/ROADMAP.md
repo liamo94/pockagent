@@ -71,7 +71,9 @@ or alongside a phase that changes the same screen.
   a limit, the composer, Regenerate, Rerun with model, Continue and an edit can keep going, but a
   quick answer, a selection action, ⌘K's Do in the background and `pockagent chat` only say "Keep
   going from the chat". A Keep going in their toast (and a `--keep-going` for the command line)
-  would save opening a chat to send something first.
+  would save opening a chat to send something first. A picture past the image model's limit (Phase
+  14 Review 2) can't keep going at all, only raise the limit, when the chat's own model didn't ask
+  (Claude Code, or another key): a Keep going on its failed row would make it.
 - **Spending limits for the rest of what costs money** (Phase 14 Review 1). Past a limit, an
   inspector replay, Describe image, transcribing audio and voice still go: things you do and see
   go as they happen, so 14.4 left them. Decide with Liam whether they should ask first as a send
@@ -656,7 +658,12 @@ and Linux moved to Phase 15.
   - **An image input's own price.** OpenAI charges $8 per million tokens of picture going in, more
     than the $5 for text, but the usage log prices a change's input at the text rate, as the
     provider counts both together.
-- **Review 2.**
+- [x] **Review 2** (#PRNUM, HISTORY.md).
+  - **Pictures from the command line.** `pockagent ask "picture a fox"` makes the picture (and pays
+    for it), but the terminal only gets "Here it is": print the picture's name and where Save would
+    put it, or a `--save <folder>`.
+  - **Edit this in the quick answer view.** It isn't offered there, as the view has no composer to
+    attach to; it could open the chat in the full window with the picture attached.
 
 **C. Knowledge folders.**
 
