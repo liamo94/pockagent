@@ -1700,7 +1700,7 @@ Planned with Liam on 22 December 2026 (in ROADMAP.md until the phase ended): A, 
   Ollama for its models less often. Tried in the built app with Mock on a fresh data folder: the
   question with its tokens, hidden files and `.git-credentials` left out of What's indexed, Keyword
   only, Index again asking again, embedding after yes, a chat's `search_knowledge` finding the
-  note, and the Settings section's accessibility tree. No paid call. #PRNUM
+  note, and the Settings section's accessibility tree. No paid call. #474
 
 Phase 14 closed on 23 December 2026, the day after it was planned, with every task done: 0.9.2 out
 and updating in 7 MB, pictures made and changed from any chat, and knowledge folders searched by
