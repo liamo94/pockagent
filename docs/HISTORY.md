@@ -1666,4 +1666,4 @@ Planned with Liam on 22 December 2026 (ROADMAP.md until the phase ends): A, a so
   built app with Mock, 13 checks: the question with its tokens, nothing embedded before yes, the
   ready line, Usage, the menu, Index again embedding nothing new, a chat calling the tool and
   finding the right note first and never the `.env`, the question in Usage under the chat, Remove.
-  No paid call. PR_NUMBER
+  No paid call. #472

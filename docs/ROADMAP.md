@@ -692,7 +692,7 @@ limit; 14.8 → 14.9 → 14.10, then the end-of-phase review.
   Chats in the project get `search_knowledge` (meaning and BM25 merged by reciprocal rank fusion)
   and `read_knowledge`, and a system prompt line to search first and name the file. Local-only mode
   keeps it to local embeddings. Tried in the built app with Mock, 13 checks. Concept page:
-  retrieval (hybrid search). PR_NUMBER
+  retrieval (hybrid search). #472
   - **Models without tools** don't search it: each message could bring its closest passages, as a
     long document's do (FEATURES, Knowledge for models without tools).
   - **Scanned PDFs** go as their typed text; Vision reads them only when attached (FEATURES).
