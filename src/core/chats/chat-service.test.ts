@@ -1,3 +1,4 @@
+import type { Spending } from '@shared/spending'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -136,6 +137,8 @@ function setup(
     onTasksChanged?: () => void
     /** Claude Code's Sonnet is listed, with the test model's room, so its chats can compact. */
     claudeCode?: boolean
+    /** Your spending limits (14.4). */
+    spending?: { stops: (providerId: string) => Promise<Spending | null> }
   } = {},
 ) {
   const store = new SqliteChatStore(':memory:')
@@ -224,6 +227,7 @@ function setup(
     ...(options.chatTools ? { chatTools: options.chatTools } : {}),
     ...(options.onStepLimit ? { onStepLimit: options.onStepLimit } : {}),
     ...(options.onTasksChanged ? { onTasksChanged: options.onTasksChanged } : {}),
+    ...(options.spending ? { spending: options.spending } : {}),
   })
   return { store, service, events, unseen, titler, languageModel, settings }
 }
@@ -2115,6 +2119,44 @@ describe('ChatService', () => {
       service.stop(chat.id)
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
       expect(counts).toEqual([1, 0])
+    })
+
+    it('past your spending limit, a send waits and saves nothing, and a task stops before its next step (14.4)', async () => {
+      const past: Spending = { limit: { amount: 10, per: 'month' }, spent: 10.4, share: 1.04, level: 'over' }
+      let over = true
+      let calls = 0
+      const again = async () => ({
+        stream: new ReadableStream<LanguageModelV4StreamPart>({
+          start(controller) {
+            controller.enqueue({ type: 'tool-call', toolCallId: `call-${++calls}`, toolName: 'lookup', input: '{}' })
+            controller.enqueue({ type: 'finish', usage, finishReason: { unified: 'tool-calls', raw: 'tool_use' } })
+            controller.close()
+            // Its third call takes it past the limit.
+            if (calls === 3) over = true
+          },
+        }),
+      })
+      const tools = new ToolRegistry()
+      tools.register(lookup)
+      const { store, service } = setup(new MockLanguageModelV4({ doStream: again }), {
+        tools,
+        spending: { stops: async () => (over ? past : null) },
+      })
+      const chat = await store.createChat(model)
+      await expect(service.send(chat.id, 'Hi', [])).rejects.toThrow(
+        'Past your $10.00 monthly limit ($10.40 so far), so it didn’t go.',
+      )
+      expect(await store.listMessages(chat.id)).toEqual([])
+      await expect(service.regenerate(chat.id)).resolves.toBeUndefined()
+      // Kept going (or under it), a task runs until it's past, then stops before its next step.
+      over = false
+      const task = await store.createChat(model, { task: true })
+      await service.send(task.id, 'Go', [])
+      await vi.waitFor(() => expect(service.isRunning(task.id)).toBe(false))
+      expect(calls).toBe(3)
+      const reply = await lastMessage(store, task.id)
+      expect(reply.status).toBe('error')
+      expect(JSON.stringify(reply)).toContain('so the task stopped here')
     })
 
     it('gives a chat that uses memory the remember tool, but not a temporary one or one without memory (9.21)', async () => {

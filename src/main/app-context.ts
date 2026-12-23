@@ -1,3 +1,4 @@
+import type { SpendingGate } from '@core/ai/spending-limit'
 import type { CrashNotices } from '@core/problems/crashes'
 import type { Updates } from '@core/updates/updates'
 import type { StreamHelper } from '@core/ai/dictation'
@@ -40,6 +41,8 @@ export interface AppContext {
   store: ChatStore
   chats: ChatService
   quick: QuickChats
+  /** Your spending limits (14.4): whether a model's calls wait, and keeping going past one. */
+  spending: SpendingGate
   providers: ProviderRegistry
   /** Turns audio you attach into text (core/ai/transcription.ts). */
   transcriber: Transcriber

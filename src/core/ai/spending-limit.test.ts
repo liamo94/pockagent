@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { spendingWarning, type Spending, type SpendingLimit } from '@shared/spending'
+import { pastLimitMessage, spendingWarning, type Spending, type SpendingLimit } from '@shared/spending'
 import type { UsageEntry } from '@shared/types'
-import { SpendingWatcher, type SpendingWarned } from './spending-limit'
+import { SpendingGate, SpendingWatcher, type KeyLimit, type SpendingWarned } from './spending-limit'
 
 const price = { input: 1, output: 0 }
 /** $1 a million tokens in, so `dollars` worth. */
@@ -107,5 +107,85 @@ describe('SpendingWatcher', () => {
     world.entries.push(entry(world.now, 9))
     await Promise.all([watcher.check(), watcher.check(), watcher.check()])
     expect(levels()).toEqual(['near'])
+  })
+})
+
+describe('SpendingGate (14.4)', () => {
+  const gate = (limit: SpendingLimit | null, keyLimits: KeyLimit[] = []) => {
+    const world = {
+      now: new Date(2026, 11, 6, 15).getTime(),
+      limit,
+      entries: [] as UsageEntry[],
+      kept: new Map<string, string>(),
+    }
+    const gate = new SpendingGate({
+      limit: () => world.limit,
+      keyLimits: () => keyLimits,
+      listUsage: async (since) => world.entries.filter((e) => e.at >= since),
+      // Local and plan models cost nothing, so they never stop.
+      charges: (providerId) => !['ollama', 'claude-code'].includes(providerId),
+      keptGoing: (providerId) => world.kept.get(providerId ?? '') ?? null,
+      setKeptGoing: (period, providerId) => void world.kept.set(providerId ?? '', period),
+      now: () => world.now,
+    })
+    return { world, gate }
+  }
+
+  it('stops a model that charges once it’s past the limit, not before', async () => {
+    const { world, gate: g } = gate({ amount: 10, per: 'month' })
+    world.entries.push(entry(world.now, 9.99))
+    expect(await g.stops('anthropic')).toBeNull()
+    world.entries.push(entry(world.now, 0.02))
+    const past = await g.stops('anthropic')
+    expect(past?.level).toBe('over')
+    expect(pastLimitMessage(past!)).toBe(
+      'Past your $10.00 monthly limit ($10.01 so far), so it didn’t go. Keep going from the chat, or raise the limit in Settings → Usage.',
+    )
+    // A plan or a local model costs nothing more, so it goes.
+    expect(await g.stops('claude-code')).toBeNull()
+    expect(await g.stops('ollama')).toBeNull()
+  })
+
+  it('goes again once you keep going, until the month ends or the limit changes', async () => {
+    const { world, gate: g } = gate({ amount: 10, per: 'month' })
+    world.entries.push(entry(world.now, 12))
+    await g.keepGoing('anthropic')
+    expect(await g.stops('anthropic')).toBeNull()
+    // A new amount you're still past starts over.
+    world.limit = { amount: 11, per: 'month' }
+    expect(await g.stops('anthropic')).not.toBeNull()
+    await g.keepGoing('anthropic')
+    // Next month starts at nothing; past it again, it stops again.
+    world.now = new Date(2027, 0, 2).getTime()
+    expect(await g.stops('anthropic')).toBeNull()
+    world.entries.push(entry(world.now, 12))
+    expect(await g.stops('anthropic')).not.toBeNull()
+  })
+
+  it('stops only the key past its own limit, named, and needs keeping going past both', async () => {
+    const work = { providerId: 'anthropic~work', modelId: 'claude-sonnet' }
+    const { world, gate: g } = gate({ amount: 10, per: 'month' }, [
+      { providerId: 'anthropic~work', name: 'Anthropic · Work', limit: { amount: 1, per: 'day' } },
+    ])
+    world.entries.push({ ...entry(world.now, 2), model: work })
+    expect(await g.stops('anthropic')).toBeNull()
+    const past = await g.stops('anthropic~work')
+    expect(past?.key).toBe('Anthropic · Work')
+    expect(pastLimitMessage(past!, true)).toMatch(
+      /^Anthropic · Work is past its \$1\.00 daily limit \(\$2\.00 so far\), so the task stopped here\./,
+    )
+    world.entries.push(entry(world.now, 9))
+    // Past both: keeping going covers both.
+    expect((await g.stops('anthropic~work'))?.key).toBeUndefined()
+    await g.keepGoing('anthropic~work')
+    expect(await g.stops('anthropic~work')).toBeNull()
+    // The overall one counts for the personal key too.
+    expect(await g.stops('anthropic')).toBeNull()
+  })
+
+  it('stops nothing without a limit', async () => {
+    const { world, gate: g } = gate(null)
+    world.entries.push(entry(world.now, 1000))
+    expect(await g.stops('anthropic')).toBeNull()
   })
 })

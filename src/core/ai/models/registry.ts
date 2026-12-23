@@ -521,6 +521,11 @@ export class ProviderRegistry {
     return this.find(providerId).holdsToSchema !== false
   }
 
+  /** Whether the provider's calls are charged per token, so a spending limit can stop them (14.4). */
+  charges(providerId: ProviderId): boolean {
+    return this.lookup(providerId)?.billing === 'per-token'
+  }
+
   billingUrl(providerId: ProviderId): string | null {
     return this.lookup(providerId)?.billingUrl ?? null
   }

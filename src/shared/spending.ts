@@ -3,9 +3,10 @@ import { formatCost, totalUsage } from './usage-display'
 
 /**
  * A spending limit: a daily or monthly amount, added up from the usage log (core/ai/usage-meter.ts),
- * that warns as you near it and when you pass it. It never blocks a call. Only money actually
- * charged counts: calls on a plan (Claude Code) and local models cost nothing extra. See
- * docs/concepts/tokens-and-cost.md.
+ * that warns as you near it and when you pass it. Past it (14.4), background tasks and scheduled
+ * prompts stop and a send asks first, until you keep going or the period ends. Only money actually
+ * charged counts, and only models that charge stop: calls on a plan (Claude Code) and local models
+ * cost nothing extra. See docs/concepts/tokens-and-cost.md.
  */
 
 export type SpendingPeriod = 'day' | 'month'
@@ -93,15 +94,30 @@ export function spendingToast(spending: Spending): string {
     : `${whose}${Math.floor(share * 100)}% of ${its} ${formatCost(limit.amount)} ${every(limit.per)} limit`
 }
 
+/** What stops once you're past a limit (14.4), said after the warning. */
+const STOPS = 'Background tasks and scheduled prompts wait, and a send asks first.'
+
 /** The warning, as a notification says it. */
 export function spendingWarning(spending: Spending): string {
   const { spent, limit, share, key } = spending
   if (key) {
     return spending.level === 'over'
-      ? `${key} has passed its ${formatCost(limit.amount)} limit ${period(limit.per)}: ${formatCost(spent)} so far.`
+      ? `${key} has passed its ${formatCost(limit.amount)} limit ${period(limit.per)}: ${formatCost(spent)} so far. ${STOPS}`
       : `${key} has spent ${formatCost(spent)} of its ${formatCost(limit.amount)} limit ${period(limit.per)} (${Math.floor(share * 100)}%).`
   }
   return spending.level === 'over'
-    ? `You’ve passed your ${formatCost(limit.amount)} limit ${period(limit.per)}: ${formatCost(spent)} so far.`
+    ? `You’ve passed your ${formatCost(limit.amount)} limit ${period(limit.per)}: ${formatCost(spent)} so far. ${STOPS}`
     : `You’ve spent ${formatCost(spent)} of your ${formatCost(limit.amount)} limit ${period(limit.per)} (${Math.floor(share * 100)}%).`
+}
+
+/**
+ * Why a call waits past a limit (14.4), as a toast or a failed task says it: "Past your $10.00
+ * monthly limit ($10.40 so far), so it didn't go. Keep going from the chat, or raise the limit in
+ * Settings → Usage."
+ */
+export function pastLimitMessage(spending: Spending, stoppedPartway = false): string {
+  const { spent, limit, key } = spending
+  const whose = key ? `${key} is past its` : 'Past your'
+  const so = stoppedPartway ? 'so the task stopped here' : 'so it didn’t go'
+  return `${whose} ${formatCost(limit.amount)} ${every(limit.per)} limit (${formatCost(spent)} so far), ${so}. Keep going from the chat, or raise the limit in Settings → Usage.`
 }

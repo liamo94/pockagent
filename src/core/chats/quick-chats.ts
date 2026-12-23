@@ -2,12 +2,14 @@ import { sameModel } from '@shared/model-ref'
 import { fillPlaceholders, placeholdersIn } from '@shared/placeholders'
 import { dueText } from '@shared/schedule'
 import { describeSecrets, findSecrets, maskSecrets, Masks } from '@shared/secrets'
+import { pastLimitMessage } from '@shared/spending'
 import type { SelectionChoice } from '@shared/selection-actions'
 import { replyFormat } from '@shared/structured'
 import { findPersona, personaSettings } from '@shared/personas'
 import type { AppEvent, AttachmentInput, ModelRef, NewChat, Persona, ReplyFormat, SavedPrompt } from '@shared/types'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { savedPromptMessage, selectionInstruction, selectionMessage } from '../ai/prompts/selection'
+import type { SpendingGate } from '../ai/spending-limit'
 import type { SettingsStore } from '../settings/settings-store'
 import type { ChatStore } from '../storage/chat-store'
 import { promptFiles } from '../storage/prompt-files'
@@ -25,6 +27,11 @@ interface Deps {
   date: () => string
   /** Reads a saved prompt's documents: DocumentReader in the app. */
   readDocument?: Parameters<typeof promptFiles>[2]
+  /**
+   * Your spending limits (14.4): past one, no new chat is made for a model that charges, so a
+   * scheduled prompt or a task the model starts leaves no empty chat behind.
+   */
+  spending?: Pick<SpendingGate, 'stops'>
 }
 
 /**
@@ -223,6 +230,8 @@ export class QuickChats {
   ): Promise<string> {
     const chosen = model ?? (await this.deps.providers.defaultModel())
     if (!chosen) throw new Error('Add an API key or connect Claude Code first.')
+    const past = await this.deps.spending?.stops(chosen.providerId)
+    if (past) throw new Error(pastLimitMessage(past))
     const level = reasoning ?? this.deps.settings.settings.newChatThinking
     const settings = {
       systemPrompt,

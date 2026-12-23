@@ -1545,11 +1545,17 @@ Planned with Liam on 22 December 2026 (ROADMAP.md until the phase ends): A, a so
   own (2.1.347). `HARNESS_CLAUDE` points the check at a Claude Code before you install it. Fewer
   cards for reading commands was the other half: Liam picked "a wider list of read-only commands",
   then asked whether it was right ("I want as little friction for user"). The harness check showed
-  it would change nothing, since Claude Code 2.1.352 and 2.1.356 already run plain reads, `git
-status` included, and only ask about shell syntax and reads outside the folder. So a reader was
+  it would change nothing, since Claude Code 2.1.352 and 2.1.356 already run plain reads,
+  `git status` included, and only ask about shell syntax and reads outside the folder. So a reader was
   built for those (`harness/reads-only.ts`), and Liam asked for a review: four rounds found 10, 9,
   10 and 3 ways past it (`sort -o$HOME/.zshrc`, `for PATH in .`, `cd src` by `CDPATH`, a file
   named `--output=x` matched by `sort *`…), and it went from a list of risky flags to a list of
   allowed ones per program. Liam then asked why it took all this, and chose to leave commands to
   Claude Code for now: the reader is parked on the branch `reads-only-reader`, with its tests and
   every round's fix, and in ROADMAP.
+- **14.4 Spending limits that stop** (#461). The limits from 6.18 and 8.16a only warned. Past one
+  now, on a model that charges per token, a background task stops before its next step, a
+  scheduled prompt or a chat the model starts doesn't begin, and a send asks first: a bar above the
+  composer, ↩ again to send anyway, which keeps going until the day or month ends. A reply already
+  writing finishes. Tried in the built app with the Mock API key and a $0.0001 daily limit: the bar
+  showed, ↩ again sent, and nothing stopped after.

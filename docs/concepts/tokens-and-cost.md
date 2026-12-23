@@ -252,8 +252,21 @@ After every logged call, `SpendingWatcher` (`core/ai/spending-limit.ts`) adds up
 month's spend and warns once as it passes 80%, and once as it passes the limit: a toast with the
 window open, or a macOS notification when it's hidden, since a quick answer can spend while it
 is. It saves what it last warned about, so a restart doesn't warn again, and a new amount starts
-over. It warns and never blocks: a reply cut off halfway would still have cost money, and a limit
-reached in the middle of something is better as a warning than an error.
+over.
+
+**Past the limit, what runs on its own stops** (14.4, `SpendingGate`). An agent left running spends
+most, because no one is watching it: each step of the loop is another request, and each request
+sends the whole conversation again, the tools' results included. A task that goes round in circles
+for 50 steps pays for the first message 50 times, and for every result after it nearly as often, so
+its cost grows faster than its steps. So once you're past a limit, on a model that charges:
+
+- a background task stops before its next step (`beforeStep` in the agent loop), its tools' results
+  so far kept, and a new one, a scheduled prompt's run or a chat the model starts doesn't begin;
+- your own send asks first: the first ↩ shows a bar above the composer, and ↩ again (Send anyway)
+  keeps going past that limit until its day or month ends, tasks included;
+- a reply that's already writing finishes, since stopping it halfway would still have cost money.
+
+Calls on a plan or a local model never stop: they cost nothing more. Raising the limit lifts it too.
 
 A key can have a limit of its own too (8.16a), in its row in Settings → Providers: two OpenRouter
 keys with their own budgets, say. It counts only that key's calls, since each logged call names the

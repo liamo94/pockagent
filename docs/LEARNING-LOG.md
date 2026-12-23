@@ -8,6 +8,21 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-23: an agent's cost grows faster than its steps
+
+- **A model remembers nothing between calls.** Each step of the agent loop sends the whole
+  conversation again: your message, every tool call and every result so far. A task's 10th step
+  pays for the first message a 10th time.
+- **So a long task costs more than its length suggests.** If each step adds about the same amount,
+  the tokens sent grow with the square of the steps: 50 steps send over 20 times what 10 steps
+  do, not five times. Prompt caching cuts the price of the repeated part, but not to nothing, and a
+  task that goes round in circles keeps paying it.
+- **That's why a spending limit stops what runs on its own** (14.4) and lets a reply already
+  writing finish: the expensive case is the one no one is watching.
+
+See [tokens and cost](concepts/tokens-and-cost.md#a-spending-limit) and
+[the agent loop](concepts/agent-loop.md).
+
 ## 2026-12-22: what an agent may run is a parsing problem
 
 - **A harness can't ask the model whether a command is safe.** The model wrote it, and text it

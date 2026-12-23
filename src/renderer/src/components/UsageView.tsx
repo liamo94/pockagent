@@ -418,7 +418,7 @@ export function UsageView() {
                     <Stat
                       label={spending.limit.per === 'day' ? 'Limit today' : 'Limit this month'}
                       value={`${Math.floor(spending.share * 100)}%`}
-                      hint={`${spendingLabel(spending)}. It warns at 80% and past it; calls still go.`}
+                      hint={`${spendingLabel(spending)}. It warns at 80%; past it, tasks wait and a send asks first.`}
                       tone={spending.level}
                     />
                   )}
