@@ -4,10 +4,10 @@ import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import type { LanguageModelV4 } from '@ai-sdk/provider'
 import { APICallError, wrapLanguageModel } from 'ai'
 import type { ModelInfo, ProviderLogo } from '@shared/types'
-import type { LocalProvider } from '../definition'
+import type { LocalEmbeddingModel, LocalProvider } from '../definition'
 import { getJson } from './http'
 import { StudioLoads, windowFor } from './lm-studio-loads'
-import { FREE, reach, sayingWhenNotRunning } from './local'
+import { embeddingSayingWhenNotRunning, FREE, reach, sayingWhenNotRunning } from './local'
 
 /**
  * LM Studio's app icon in colour, from its own brand files (lmstudio.ai/brand, 13.8), which ask for
@@ -116,6 +116,26 @@ export const lmStudio: LocalProvider = {
       ),
     ),
   release: () => loads.release(),
+  embeddingModels: (url) =>
+    reach(lmStudio, async () => {
+      try {
+        const { models } = (await getJson(`${url}/api/v1/models`, {})) as { models: StudioModel[] }
+        return models
+          .filter((m) => m.type === 'embedding')
+          .map((m): LocalEmbeddingModel => ({ modelId: m.key, name: m.key }))
+      } catch (error) {
+        // Before 0.4, only the OpenAI-style list, with names, where embedding models say "embed".
+        if (!APICallError.isInstance(error) || error.statusCode !== 404) throw error
+        const { data } = (await getJson(`${url}/v1/models`, {})) as { data: { id: string }[] }
+        return data.filter((m) => /embed/i.test(m.id)).map((m) => ({ modelId: m.id, name: m.id }))
+      }
+    }),
+  // LM Studio loads an embedding model when it's first asked for, and keeps it loaded a while.
+  embeddingModel: (url, modelId) =>
+    embeddingSayingWhenNotRunning(
+      lmStudio,
+      createOpenAICompatible({ name: 'lmstudio', baseURL: `${url}/v1` }).embeddingModel(modelId),
+    ),
 }
 
 const loads = new StudioLoads()

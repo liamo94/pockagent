@@ -29,6 +29,8 @@ import type { CommandRegistry } from '@core/commands/registry'
 import type { AppState } from '@core/settings/app-state'
 import type { SettingsStore } from '@core/settings/settings-store'
 import type { ChatStore } from '@core/storage/chat-store'
+import type { EmbeddingStore } from '@core/storage/embedding-store'
+import type { LogUsage } from '@core/ai/usage-meter'
 import type { AppEvent, Settings } from '@shared/types'
 import type { DocumentReader } from '@core/ai/context/document-reader'
 import type { ClipboardOffers } from './clipboard'
@@ -83,6 +85,10 @@ export interface AppContext {
   /** Word's and PowerPoint's pictures, ready to send (8.10), for What the model reads too. */
   pictures: PictureReader
   settings: SettingsStore
+  /** embeddings.sqlite (14.8), opened the first time it's needed. */
+  embeddings: () => EmbeddingStore
+  /** Logs a model call's tokens and cost, for Usage and spending limits (core/ai/usage-meter.ts). */
+  logUsage: LogUsage
   /** The key chats.sqlite is encrypted with (core/storage/database-key.ts), for the recovery code. */
   databaseKey: () => string
   /** Encrypts chats.sqlite with a new key (7.20), so the old recovery code stops opening it. */

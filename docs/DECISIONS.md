@@ -2446,7 +2446,8 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     always brings the same ones and the prompt cache holds. For Apple Intelligence, Claude Code
     working in the folder (its own tools only) and models that can't take ours.
   - **Keyword search (BM25) for now,** on the Mac, instant and free: lower case, no accents,
-    plurals made singular. Search by meaning (embeddings) is a follow-up with memory by relevance.
+    plurals made singular. Search by meaning (embeddings, 14.8) came later, for knowledge folders
+    first; a long document's search could use it too (ROADMAP).
   - **Passages of about 1,600 characters** (400 tokens), cut at paragraph breaks and at headings,
     each with the PDF page it starts on and its heading. Indexes are kept for the last 8 documents
     used, so each request doesn't index again.
@@ -2456,6 +2457,46 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     (`SEARCHED_TOKENS`), not all of it.
   - **Mock** reads your own words (a message's last text) to pick what to do, so its scenarios work
     with a file attached; `search-document …` and `read-document 3 5` call the tools.
+- **Knowledge folders: the plan** (Phase 14 group C, 23 December 2026; Liam's choices, all as
+  recommended). See [retrieval](concepts/retrieval.md#search-by-meaning-embeddings).
+  - **Embeddings through the AI SDK first** (`embedMany`): OpenAI, Gemini, Ollama and LM Studio, one
+    code path. Automatic tries a model on the Mac first, then OpenAI's text-embedding-3-small, then
+    Gemini's. Apple's `NLContextualEmbedding` waits (ROADMAP, Later): tested on this Mac, it put the
+    right passage first for 3 of 5 questions, by 0.004. Neither Ollama nor LM Studio was installed
+    on Liam's Mac.
+  - **Vectors in a file of their own,** `embeddings.sqlite`, encrypted with the chats' key, as BLOBs
+    of 32-bit numbers (512 where the model can give fewer), compared in plain JavaScript. Not in
+    backups or Export everything: they can be made again from the files. A vector extension
+    (sqlite-vec) only if a folder passes about 100,000 passages.
+  - **Passages are 9.18's** (`passagesOf`, about 1,600 characters, cut at paragraphs and headings),
+    embedded with the file's name and heading in front, so keyword and meaning search number them
+    the same.
+  - **Hybrid search reuses 9.18's BM25** over the same passages, merged with the meaning ranking by
+    reciprocal rank fusion, which needs no tuning of scores against each other.
+  - **What costs money is counted, asked about and paused:** a provider's embeddings are in Usage as
+    Embeddings and count towards spending limits (14.4). Before a provider indexes a folder,
+    Settings shows its size and cost and asks once. Past a limit, indexing pauses as a background
+    task does and searching falls back to keywords. A search's own question (a few tokens) is
+    counted but never stops.
+  - **Order:** 14.8 → 14.9 → 14.10, then the end-of-phase review, which is group C's review too.
+- **Embeddings** (14.8, `core/ai/embeddings.ts`, `core/storage/embedding-store.ts`).
+  - **Each provider names its model** (`embeddings` on its definition): OpenAI
+    `text-embedding-3-small` at 512 numbers ($0.02 a million tokens), Gemini `gemini-embedding-001`
+    at 512 with its task type ($0.15). Ollama and LM Studio list their own embedding models, which
+    their chat lists leave out, and embed through their OpenAI-style `/v1/embeddings`. Mock's
+    compares words, not meaning, for trying it free; Mock API's is priced like OpenAI's.
+  - **A model you picked is never swapped for another** (`embeddingModel` in the registry): if its
+    app isn't running or its key is gone, there's none, not OpenAI in its place, since that would
+    send files you meant to keep on the Mac. Automatic (the default) takes the first there is.
+  - **Settings → Tools → Search by meaning** picks it (Automatic, then each model with its cost:
+    "free, on this Mac" or "$0.02 per million tokens, about 1¢ for a thousand pages"); a pick that
+    can't be had says why. **Try it** compares two texts and shows the cosine, to see what
+    embeddings do.
+  - **Kept by a hash of the text,** per space (model and size), so nothing is embedded twice; a new
+    recovery code rekeys the file with the chats, and a file the key doesn't open (chats started
+    fresh, a backup restored) is deleted and starts empty.
+  - **A batch of 96 texts a request,** one request at a time; tokens a provider doesn't count
+    (Gemini) are estimated from the text.
 - **Run code in a sandbox** (9.11, `core/ai/tools/run-code.ts`, Liam's choices, all as recommended).
   See [tools](concepts/tools.md#running-code-911).
   - **Two languages:** JavaScript in QuickJS (`quickjs-emscripten`, a new dependency: WebAssembly in
@@ -5909,8 +5950,7 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     whose runners are less sought after than macos-26's); `pnpm test` runs on a Mac before every
     commit anyway. It stopped running on main after each merge (Liam: "its showing as main timing
     out on that test, and therefore an x icon"): it never timed out, it got no runner, and that
-    cancelled job marked the merge commit ✗ on three of the last six merges on 22 and 23 Dec
-    2026. Actions → CI → Run workflow still runs it on main by hand.
+    cancelled job marked the merge commit ✗ on three of the last six merges on 22 and 23 Dec 2026. Actions → CI → Run workflow still runs it on main by hand.
   - **macOS kept quick** (Liam: "the CI for mac takes ages"). The macOS job itself takes about two
     minutes (cache 36 s, install 8 s, tests 58 s); the wait is for a free macOS runner, which has
     taken 10 minutes. So a pull request of only docs (`docs/`, Markdown) skips it, Linux still

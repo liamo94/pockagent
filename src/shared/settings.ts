@@ -269,6 +269,12 @@ export const settingsSchema = z
      */
     imageModel: z.string().nullable().default(null).catch(null),
     /**
+     * The embedding model that searches by meaning (14.8, Settings → Tools): null for the first
+     * there is (one on this Mac, then OpenAI's, then Gemini's). A picked one that can't be had is
+     * never swapped for another.
+     */
+    embeddingModel: z.object({ providerId: z.string(), modelId: z.string() }).nullable().default(null).catch(null),
+    /**
      * MCP servers you've added (9.6, Settings → Tools), run on this Mac. Their secret environment
      * values are in the Keychain (mcp-secrets.json), not here.
      */

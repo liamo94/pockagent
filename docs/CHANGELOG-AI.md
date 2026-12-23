@@ -4,6 +4,26 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-23: embedding models (14.8)
+
+pockagent now calls embedding models, through the AI SDK's `embedMany` (`ai` 7.1.17), in
+`core/ai/embeddings.ts`. Each provider definition names its own (`embeddings` in
+`models/definition.ts`), with prices from models.dev on this date:
+
+- **OpenAI `text-embedding-3-small`**: $0.02 per million tokens, asked for 512 numbers
+  (`dimensions`), of its 1,536.
+- **Gemini `gemini-embedding-001`**: $0.15 per million tokens, at 512 (`outputDimensionality`) of
+  3,072, with `taskType` `RETRIEVAL_QUERY` or `RETRIEVAL_DOCUMENT`. The AI SDK sends one text to
+  `:embedContent` and several to `:batchEmbedContents`; neither reports tokens, so we estimate.
+  `gemini-embedding-2` ($0.20, 8K tokens a text) is newer; we kept to 001's known options.
+- **Ollama and LM Studio** through their OpenAI-style `/v1/embeddings` (`@ai-sdk/openai-compatible`'s
+  `embeddingModel`), which report `prompt_tokens`. Ollama marks embedding models with `embedding`
+  in `/api/show`'s capabilities; LM Studio's `/api/v1/models` gives `type: "embedding"`.
+
+`embedMany` splits a batch by the model's `maxEmbeddingsPerCall` and runs the parts in parallel
+unless told (`maxParallelCalls`); we send 96 texts a call, one call at a time. Vectors arrive at
+whatever length the provider gives: OpenAI's are length 1, Gemini's cut ones aren't, so we scale all.
+
 ## 2026-12-23: image models (14.6)
 
 pockagent now calls image models, through the AI SDK's `generateImage` (`ai` 7.1.17), for the

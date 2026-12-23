@@ -2,19 +2,24 @@ import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { HARNESS_EDITS, HARNESS_EDITS_NAMES, type HarnessEdits, type Settings } from '@shared/settings'
 import { pictureCost, type ImageMaker } from '@shared/made-images'
-import type { EventKitKind, MacAccess, ToolInfo } from '@shared/types'
+import { embedderLabel, embeddingCost, type Comparison, type Embedder } from '@shared/embeddings'
+import { sameModel } from '@shared/model-ref'
+import type { EventKitKind, MacAccess, ModelRef, ProviderInfo, ToolInfo } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { api, reportErrors } from '@/lib/api'
 import { runCommand } from '@/lib/commands'
 import { useStore } from '@/lib/store'
+import { FieldError } from './ErrorBox'
 import { MenuButton } from './MenuButton'
 import { Row, Section } from './SettingsParts'
 
@@ -66,6 +71,7 @@ export function ToolSettings({ settings, update }: { settings: Settings; update:
         </DropdownMenu>
       </Row>
       <ImageModelRow picked={settings.imageModel} localOnly={settings.localOnly} update={update} />
+      <EmbeddingRows picked={settings.embeddingModel} localOnly={settings.localOnly} update={update} />
       <MacSwitch kind="events" on={settings.macCalendar} update={update} />
       <MacSwitch kind="reminders" on={settings.macReminders} update={update} />
       {tools && asking.length === 0 && (
@@ -179,6 +185,151 @@ function ImageModelRow({
           </DropdownMenuRadioGroup>
         </DropdownMenuContent>
       </DropdownMenu>
+    </Row>
+  )
+}
+
+/** A model's key in the menu: its provider, then its ID, which may have slashes of its own. */
+const refKey = (ref: ModelRef): string => `${ref.providerId}/${ref.modelId}`
+const AUTOMATIC = 'automatic'
+
+/**
+ * Which embedding model searches by meaning (14.8), and Try it, which shows what it does: how
+ * alike two texts are to it. Automatic is the first there is, the Mac's first.
+ */
+function EmbeddingRows({
+  picked,
+  localOnly,
+  update,
+}: {
+  picked: ModelRef | null
+  /** Local only (Settings → Privacy): only the Mac's are listed. */
+  localOnly: boolean
+  update: (patch: Partial<Settings>) => void
+}) {
+  const [embedders, setEmbedders] = useState<Embedder[] | null>(null)
+  // Again when a key is added or removed, or a local app connected.
+  const providers = useStore((s) => s.providers)
+  useEffect(() => reportErrors(api.embeddings.models().then(setEmbedders)), [providers, localOnly])
+  if (!embedders) return null
+  if (embedders.length === 0 && !picked) {
+    return (
+      <Row
+        label="Search by meaning"
+        hint={
+          localOnly
+            ? 'Pull an embedding model in Ollama or LM Studio (nomic-embed-text, say): Local only keeps it on this Mac'
+            : 'Add an OpenAI or Gemini key in Settings → Keys, or pull an embedding model in Ollama or LM Studio'
+        }
+      />
+    )
+  }
+  const found = picked ? embedders.find((e) => sameModel(e.ref, picked)) : embedders[0]
+  const button = !picked ? 'Automatic' : found ? embedderLabel(found) : picked.modelId
+  const hint = found
+    ? `Finds passages by what they mean, not only their words: ${embeddingCost(found)}`
+    : missingHint(providers.find((p) => p.id === picked?.providerId))
+  return (
+    <>
+      <Row label="Search by meaning" hint={hint}>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <MenuButton>{button}</MenuButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuRadioGroup
+              value={picked ? refKey(picked) : AUTOMATIC}
+              onValueChange={(value) => {
+                const embedder = embedders.find((e) => refKey(e.ref) === value)
+                update({ embeddingModel: embedder ? embedder.ref : null })
+              }}
+            >
+              <DropdownMenuRadioItem value={AUTOMATIC}>
+                Automatic{embedders[0] ? ` (${embedders[0].name})` : ''}
+              </DropdownMenuRadioItem>
+              <DropdownMenuSeparator />
+              {embedders.map((embedder) => (
+                <DropdownMenuRadioItem key={refKey(embedder.ref)} value={refKey(embedder.ref)}>
+                  {embedderLabel(embedder)}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </Row>
+      {found && <TryEmbeddings />}
+    </>
+  )
+}
+
+/** Why a picked embedding model isn't there: its app isn't running, or its key or login is gone. */
+function missingHint(provider: ProviderInfo | undefined): string {
+  if (!provider) return 'Its provider is gone: pick another'
+  if (provider.auth === 'local')
+    return `${provider.name} isn’t running or doesn’t have it now: open it, or pick another`
+  if (provider.connected) return `${provider.name} doesn’t offer it now: pick another`
+  return `${provider.name} isn’t connected: add it again in Settings → Keys, or pick another`
+}
+
+/**
+ * Two texts and how alike the embedding model finds them (14.8): the cosine of their vectors, 1 for
+ * the same meaning. For seeing what embeddings do; a provider's two tiny calls are priced as any.
+ */
+function TryEmbeddings() {
+  const [open, setOpen] = useState(false)
+  const [a, setA] = useState('Quarterly revenue rose 12 percent')
+  const [b, setB] = useState('How much income did we make?')
+  const [result, setResult] = useState<Comparison | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const compare = (): void => {
+    if (!a.trim() || !b.trim() || busy) return
+    setBusy(true)
+    setError(null)
+    api.embeddings
+      .compare(a, b)
+      .then(setResult, (e: Error) => {
+        setResult(null)
+        setError(e.message)
+      })
+      .finally(() => setBusy(false))
+  }
+  if (!open) {
+    return (
+      <Row label="Try it" hint="How alike two texts are to the model, from 1 for the same meaning">
+        <Button size="md" variant="outline" onClick={() => setOpen(true)}>
+          Compare…
+        </Button>
+      </Row>
+    )
+  }
+  return (
+    <Row label="Try it" hint="How alike two texts are to the model, from 1 for the same meaning" below>
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={(event) => {
+          event.preventDefault()
+          compare()
+        }}
+      >
+        <Input aria-label="First text" value={a} onChange={(e) => setA(e.target.value)} autoFocus />
+        <Input aria-label="Second text" value={b} onChange={(e) => setB(e.target.value)} />
+        <div className="flex items-center gap-3">
+          <Button size="md" type="submit" disabled={busy || !a.trim() || !b.trim()}>
+            Compare
+          </Button>
+          {result && (
+            <span role="status" className="text-sm">
+              <span className="font-medium tabular-nums">{result.similarity.toFixed(2)}</span>
+              <span className="text-muted-foreground">
+                {' '}
+                · {result.model}, {result.dimensions} numbers a text. What counts as close depends on the model
+              </span>
+            </span>
+          )}
+        </div>
+        {error && <FieldError>{error}</FieldError>}
+      </form>
     </Row>
   )
 }

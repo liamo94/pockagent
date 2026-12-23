@@ -1,7 +1,7 @@
 import type { LanguageModelV4CallOptions, LanguageModelV4Prompt } from '@ai-sdk/provider'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { describeError } from '../../errors'
-import { ollama, ollamaLimits, ollamaModel, ollamaParams, OLLAMA_WINDOW } from './ollama'
+import { ollama, ollamaEmbedder, ollamaLimits, ollamaModel, ollamaParams, OLLAMA_WINDOW } from './ollama'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -108,6 +108,42 @@ describe('ollama.listModels', () => {
       'new:latest',
       'old:latest',
     ])
+  })
+
+  it('lists the embedding models apart (14.8), and embeds through /v1/embeddings', async () => {
+    const asked: { url: string; body: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.endsWith('/api/tags'))
+          return Response.json({ models: [{ name: 'qwen3:8b' }, { name: 'nomic-embed-text:latest' }] })
+        const body = JSON.parse(String(init?.body)) as { model?: string; input?: string[] }
+        asked.push({ url, body })
+        if (url.endsWith('/api/show'))
+          return Response.json({ capabilities: body.model!.startsWith('nomic') ? ['embedding'] : ['completion'] })
+        return Response.json({ data: body.input!.map(() => ({ embedding: [0.1, 0.2] })), usage: { prompt_tokens: 7 } })
+      }),
+    )
+    expect(await ollama.embeddingModels!('http://localhost:11434')).toEqual([
+      { modelId: 'nomic-embed-text:latest', name: 'nomic-embed-text' },
+    ])
+    const model = ollama.embeddingModel!('http://localhost:11434', 'nomic-embed-text:latest')
+    const result = await model.doEmbed({ values: ['a', 'b'] })
+    expect(result.embeddings).toEqual([
+      [0.1, 0.2],
+      [0.1, 0.2],
+    ])
+    expect(result.usage).toEqual({ tokens: 7 })
+    expect(asked.at(-1)).toMatchObject({
+      url: 'http://localhost:11434/v1/embeddings',
+      body: { model: 'nomic-embed-text:latest', input: ['a', 'b'] },
+    })
+  })
+
+  it('judges an embedding model by its name on an Ollama too old to say', () => {
+    expect(ollamaEmbedder({ name: 'mxbai-embed-large:latest' }, null)?.name).toBe('mxbai-embed-large')
+    expect(ollamaEmbedder({ name: 'llama3.2' }, null)).toBeNull()
+    expect(ollamaEmbedder({ name: 'odd' }, { capabilities: ['embedding'] })?.modelId).toBe('odd')
   })
 
   it('says Ollama isn’t running when nothing answers', async () => {

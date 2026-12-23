@@ -1,10 +1,11 @@
 import type { LanguageModelV4CallOptions, LanguageModelV4Prompt } from '@ai-sdk/provider'
 import { wrapLanguageModel } from 'ai'
+import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import { createOllama } from 'ollama-ai-provider-v2'
 import type { ModelInfo, ModelLimits, ProviderLogo } from '@shared/types'
-import type { LocalProvider } from '../definition'
+import type { LocalEmbeddingModel, LocalProvider } from '../definition'
 import { getJson, postJson } from './http'
-import { FREE, reach, sayingWhenNotRunning } from './local'
+import { embeddingSayingWhenNotRunning, FREE, reach, sayingWhenNotRunning } from './local'
 import { BLACK_AND_WHITE, brandMark } from './logo'
 
 /** Ollama's llama, from Lobe Icons (MIT), black or white as Ollama's own is (13.8). */
@@ -78,6 +79,32 @@ export function ollamaModel(tag: Tag, shown: Shown | null): ModelInfo | null {
 }
 
 /**
+ * A pulled model that embeds (14.8), which the chat models leave out: Ollama lists `embedding` in
+ * its capabilities. An Ollama too old to say is judged by its name.
+ */
+export function ollamaEmbedder(tag: Tag, shown: Shown | null): LocalEmbeddingModel | null {
+  const can = shown?.capabilities
+  const embeds = can ? can.includes('embedding') : /embed/i.test(tag.name)
+  return embeds ? { modelId: tag.name, name: tag.name.replace(/:latest$/, '') } : null
+}
+
+/** Every pulled model with what `/api/show` says about it (null where it didn't), newest first. */
+async function pulled(url: string): Promise<[Tag, Shown | null][]> {
+  const { models } = (await getJson(`${url}/api/tags`, {})) as { models?: Tag[] }
+  // Newest pulled first.
+  const tags = [...(models ?? [])].sort((a, b) => modifiedAt(b) - modifiedAt(a))
+  return Promise.all(
+    tags.map(
+      async (tag) =>
+        [tag, (await postJson(`${url}/api/show`, { model: tag.name }).catch(() => null)) as Shown | null] as [
+          Tag,
+          Shown | null,
+        ],
+    ),
+  )
+}
+
+/**
  * Asks for the model's window (`num_ctx`), and keeps thinking on for Default: the AI SDK provider
  * sends `think: false` unless a level is given, which would turn off a model that thinks.
  *
@@ -136,19 +163,21 @@ export const ollama: LocalProvider = {
   appName: 'Ollama',
   startHint: 'Open it, then try again.',
   listModels: (url) =>
-    reach(ollama, async () => {
-      const { models } = (await getJson(`${url}/api/tags`, {})) as { models?: Tag[] }
-      const listed = await Promise.all(
-        (models ?? []).map(async (tag) => {
-          const shown = (await postJson(`${url}/api/show`, { model: tag.name }).catch(() => null)) as Shown | null
-          return ollamaModel(tag, shown)
-        }),
-      )
-      // Newest pulled first.
-      return listed
-        .filter((m): m is ModelInfo => m !== null)
-        .sort((a, b) => modifiedAt(models!, b) - modifiedAt(models!, a))
-    }),
+    reach(ollama, async () =>
+      (await pulled(url)).map(([tag, shown]) => ollamaModel(tag, shown)).filter((m): m is ModelInfo => m !== null),
+    ),
+  embeddingModels: (url) =>
+    reach(ollama, async () =>
+      (await pulled(url))
+        .map(([tag, shown]) => ollamaEmbedder(tag, shown))
+        .filter((m): m is LocalEmbeddingModel => m !== null),
+    ),
+  // Through its OpenAI-style `/v1/embeddings`, which takes a batch of texts in one request.
+  embeddingModel: (url, modelId) =>
+    embeddingSayingWhenNotRunning(
+      ollama,
+      createOpenAICompatible({ name: 'ollama', baseURL: `${url}/v1` }).embeddingModel(modelId),
+    ),
   languageModel: (url, modelId, info) =>
     sayingWhenNotRunning(
       ollama,
@@ -159,5 +188,4 @@ export const ollama: LocalProvider = {
     ),
 }
 
-const modifiedAt = (tags: Tag[], model: ModelInfo): number =>
-  Date.parse(tags.find((t) => t.name === model.modelId)?.modified_at ?? '') || 0
+const modifiedAt = (tag: Tag): number => Date.parse(tag.modified_at ?? '') || 0

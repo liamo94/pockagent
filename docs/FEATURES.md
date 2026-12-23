@@ -698,6 +698,13 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   _Idea: a model acts on a page through what it can read of it: its accessibility tree (names
   and roles, cheap and exact) or screenshots (works anywhere, costs more and misses). Every page
   it reads is outside text that can try to steer it, which is why it asks._
+- **Search by meaning** (shipped, 14.8). Settings → Tools picks the embedding model that turns text
+  into vectors: one in Ollama or LM Studio, free and private, or OpenAI's or Gemini's, priced in
+  Usage. Try it shows how alike two sentences are to it.
+  _Idea: an embedding is a list of numbers placed so that texts meaning the same thing point the
+  same way; how alike two texts are is the cosine of the angle between them._
+- **Apple's embeddings** (Later, from 14.8). Search by meaning with nothing to install, once
+  macOS has a model trained for it.
 - **Knowledge folders** (Phase 14). A project's folder of notes, PDFs and docs indexed on your Mac,
   so the model searches it as a tool and says which file it used.
   _Idea: retrieval (RAG). The files are cut into passages, each turned into an embedding (a list

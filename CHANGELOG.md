@@ -12,6 +12,9 @@ What's new in each version of pockagent, newest first.
 - Ask for a picture changed ("make it bluer", "add a hat"), one the model made or one you attached,
   and it's sent back to the image model with what to change. Edit this on a made picture attaches
   it, so you only have to say what's different.
+- Settings → Tools → Search by meaning picks the embedding model pockagent will use to search your
+  files by what they mean, not only their words: one on your Mac with Ollama or LM Studio (free,
+  and nothing leaves), or OpenAI's or Gemini's. Try it shows how alike two sentences are to it.
 
 ## 0.9.2 (23 December 2026)
 

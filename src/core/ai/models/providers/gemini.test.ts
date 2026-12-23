@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { embedTexts } from '../../embeddings'
 import { gemini, geminiModels } from './gemini'
 
 const model = (id: string, extra: object = {}) => ({
@@ -87,5 +88,44 @@ describe('Gemini’s Search Suggestions (provider terms)', () => {
     expect(
       suggestions({ google: { groundingMetadata: { searchEntryPoint: { renderedContent: ' ' } } } }),
     ).toBeUndefined()
+  })
+})
+
+describe('gemini.embeddings (14.8)', () => {
+  it('asks gemini-embedding-001 for 512 numbers, saying a question is one', async () => {
+    const asked: { url: string; body: Record<string, unknown> }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        asked.push({ url, body: JSON.parse(String(init?.body)) as Record<string, unknown> })
+        // One text goes to embedContent, several to batchEmbedContents, each answering its way.
+        return Response.json(
+          url.includes(':embedContent') ? { embedding: { values: [3, 4] } } : { embeddings: [{ values: [3, 4] }] },
+        )
+      }),
+    )
+    const { embeddings } = gemini
+    const logged: number[] = []
+    const [vector] = await embedTexts(
+      {
+        choice: {
+          ...embeddings!,
+          model: embeddings!.model('key'),
+          ref: { providerId: 'gemini', modelId: 'gemini-embedding-001' },
+          local: false,
+        },
+        texts: ['how much income did we make'],
+        purpose: 'query',
+      },
+      (e) => logged.push(e.usage.inputTokens),
+    )
+    vi.unstubAllGlobals()
+    expect(asked[0]!.url).toMatch(/gemini-embedding-001:(batchEmbedContents|embedContent)/)
+    expect(JSON.stringify(asked[0]!.body)).toContain('"taskType":"RETRIEVAL_QUERY"')
+    expect(JSON.stringify(asked[0]!.body)).toContain('"outputDimensionality":512')
+    // Scaled to length 1 here: Gemini's aren't, cut to fewer numbers.
+    expect([...vector!]).toEqual([0.6000000238418579, 0.800000011920929])
+    // It doesn't count embedding tokens, so they're estimated: 27 characters, about 7.
+    expect(logged).toEqual([7])
   })
 })

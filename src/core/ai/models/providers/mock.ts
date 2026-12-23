@@ -2,7 +2,14 @@ import { jsonSchema } from 'ai'
 import { KnownError } from '../../errors'
 import type { ProviderLogo } from '@shared/types'
 import type { ApiKeyProvider, CliProvider, WebSearch } from '../definition'
-import { MOCK_LIMITS, MockImageModel, MockModel, MockSpeechModel, MockTranscriptionModel } from '../mock-model'
+import {
+  MOCK_LIMITS,
+  MockEmbeddingModel,
+  MockImageModel,
+  MockModel,
+  MockSpeechModel,
+  MockTranscriptionModel,
+} from '../mock-model'
 
 /**
  * Scripted replies and errors on demand, for trying the app for free. Main only lists it in dev
@@ -79,6 +86,8 @@ export const mock: CliProvider<{ connectedAt: number }> = {
   // Only used without an OpenAI, Gemini or xAI key: a coloured square with the prompt's first
   // words (14.6). Free, like Mock.
   images: { modelId: 'mock-image', name: 'Mock Image', model: () => new MockImageModel() },
+  // Only used without another embedding model (14.8): it compares words, not meaning. Free.
+  embeddings: { modelId: 'mock-embed', name: 'Mock Embed', model: () => new MockEmbeddingModel() },
 }
 
 /**
@@ -125,5 +134,12 @@ export const mockApi: ApiKeyProvider = {
     name: 'Mock Image',
     price: { input: 0, output: 0, image: 0.04 },
     model: () => new MockImageModel(),
+  },
+  // Priced as OpenAI's are, so embeddings count towards spending (14.8).
+  embeddings: {
+    modelId: 'mock-embed',
+    name: 'Mock Embed',
+    price: { input: 0.02, output: 0 },
+    model: () => new MockEmbeddingModel(),
   },
 }

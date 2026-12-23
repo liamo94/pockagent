@@ -2,6 +2,8 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { deflateSync } from 'node:zlib'
 import { APICallError } from 'ai'
 import type {
+  EmbeddingModelV4,
+  EmbeddingModelV4CallOptions,
   ImageModelV4,
   ImageModelV4CallOptions,
   SpeechModelV4,
@@ -18,6 +20,7 @@ import type {
 import { NEEDS_HARNESS_MARKER } from '@shared/needs-harness'
 import type { ModelLimits } from '@shared/types'
 import { roomToSend } from '../context/context-window'
+import { words as searchWords } from '../context/retrieval'
 import { PROMPTS } from '../prompts'
 
 /**
@@ -1086,6 +1089,51 @@ export class MockImageModel implements ImageModelV4 {
       response: { timestamp: new Date(), modelId: this.modelId, headers: undefined },
     }
   }
+}
+
+/** How many numbers Mock's embeddings have. */
+export const MOCK_DIMENSIONS = 64
+
+/**
+ * Mock's embedding model (14.8): each word (as keyword search sees it, plurals made singular) adds
+ * to one of 64 numbers picked by its hash. Texts sharing words come out close, ones that don't
+ * share any about 0: it compares words, not meaning, but it's free, quick and always the same, for
+ * trying what embeddings do. "fail" in a text fails as a provider's error does.
+ */
+export class MockEmbeddingModel implements EmbeddingModelV4 {
+  readonly specificationVersion = 'v4'
+  readonly provider = 'mock'
+  readonly modelId = 'mock-embed'
+  readonly maxEmbeddingsPerCall = 100
+  readonly supportsParallelCalls = true
+
+  async doEmbed({ values, abortSignal }: EmbeddingModelV4CallOptions) {
+    await sleep(50, undefined, { signal: abortSignal })
+    if (values.some((v) => /\bfail\b/i.test(v))) {
+      throw new APICallError({
+        message: 'The embedding model is overloaded.',
+        url: 'https://mock.invalid/embeddings',
+        requestBodyValues: {},
+        statusCode: 400,
+        isRetryable: false,
+      })
+    }
+    return {
+      embeddings: values.map(mockVector),
+      usage: { tokens: values.reduce((sum, v) => sum + Math.ceil(v.length / 4), 0) },
+      warnings: [],
+    }
+  }
+}
+
+function mockVector(text: string): number[] {
+  const vector = new Array<number>(MOCK_DIMENSIONS).fill(0)
+  for (const word of searchWords(text)) {
+    let hash = 0
+    for (const char of word) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
+    vector[hash % MOCK_DIMENSIONS]! += 1
+  }
+  return vector
 }
 
 /** A colour from text: its hash's hue, full and fairly light. */

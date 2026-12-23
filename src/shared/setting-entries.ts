@@ -132,6 +132,13 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     options: options(HARNESS_EDITS, (e) => HARNESS_EDITS_NAMES[e]),
   },
   { kind: 'jump', label: 'Tool log', section: 'Tools', words: ['history', 'ran'] },
+  { kind: 'jump', label: 'Make images', section: 'Tools', words: ['pictures', 'image model', 'draw', 'gpt image'] },
+  {
+    kind: 'jump',
+    label: 'Search by meaning',
+    section: 'Tools',
+    words: ['embeddings', 'embedding model', 'vectors', 'semantic', 'knowledge'],
+  },
   // Opens their rows rather than flipping: turning one on asks macOS (9.10).
   { kind: 'jump', label: 'Calendar', section: 'Tools', words: ['events', 'eventkit'] },
   { kind: 'jump', label: 'Reminders', section: 'Tools', words: ['todo', 'tasks', 'eventkit'] },
