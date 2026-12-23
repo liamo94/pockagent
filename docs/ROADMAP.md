@@ -635,7 +635,7 @@ and Linux moved to Phase 15.
   through the AI SDK's `generateImage` (Liam, 23 December: a tool, not an image model you pick).
   The reply holds the picture, with Save and Copy and the prompt sent. Settings → Tools picks the
   image model; the usage log prices it by picture or by token. Concept page: image generation.
-  PR_NUMBER
+  #468
   - **What a picture cost, on its reply.** The usage log and spending limits count a picture, but a
     reply's own cost (its row, the inspector's reply total) leaves it out, since it's logged apart
     from the chat model's call.

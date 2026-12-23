@@ -1600,3 +1600,12 @@ Planned with Liam on 22 December 2026 (ROADMAP.md until the phase ends): A, a so
   removed the 120 MB `pending/` copy. The exact bytes weren't measured, since a release doesn't log
   the updater; ROADMAP has that.
 
+- **14.6 Make images.** Ask in any chat and the chat model calls `make_image` with a prompt it
+  writes; OpenAI's GPT Image 2.6, Gemini's Nano Banana 3 or xAI's Grok Imagine Image 2.0 draws it
+  (`generateImage`). The picture is kept as an attachment of the reply, with Copy, Save and the
+  prompt, and never sent back to the model. Settings → Tools picks the image model (first with a
+  key otherwise); priced by picture or token in Usage. Claude Code gets it through pockagent's MCP
+  server, and a picture whose call doesn't show (Claude Code without a folder) shows at the reply's
+  end. Also fixed: a folded tool row hid the remember and chat-action chips. Tried in the built app
+  with Mock (picture, prompt fold, refusal, Usage, Settings row); not yet with real keys. Picking an
+  image model in the model menu is a later item (Liam). #468
