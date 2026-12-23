@@ -1150,9 +1150,17 @@ export function SettingsView() {
             </a>
           </Button>
         </Row>
-        <Row label="Report a problem" hint="Opens a GitHub issue, filled in with your setup, for you to read and send">
+        <Row
+          label="Report a problem"
+          hint="Opens a GitHub issue, filled in with your setup and the log’s last lines, for you to read and send"
+        >
           <Button variant="outline" size="sm" onClick={() => reportErrors(api.problems.report())}>
             Report…
+          </Button>
+        </Row>
+        <Row label="Log" hint="What pockagent did, kept on your Mac: events and errors, not your chats or keys">
+          <Button variant="outline" size="sm" onClick={() => reportErrors(api.problems.showLog())}>
+            Show in Finder
           </Button>
         </Row>
         <LicencesRow />

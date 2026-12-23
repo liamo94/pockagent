@@ -120,4 +120,6 @@ export interface AppContext {
   crashes: CrashNotices
   /** Report a problem (13.9): GitHub's bug form, filled in, in your browser. */
   reportProblem: () => Promise<void>
+  /** The log file (14.5, core/problems/log.ts), for Show log. */
+  logFile: string
 }

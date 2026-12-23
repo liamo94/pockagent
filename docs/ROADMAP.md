@@ -606,9 +606,6 @@ and Linux moved to Phase 15.
 **A. A solid 0.9.** Then release 0.9.2, which also shows how much a second update downloads
 (Ongoing: releases).
 
-- **14.5 A log file for Report a problem** (from 13.9). What happened before a problem, kept on
-  your Mac, short and free of chat text and keys; Report a problem includes its last lines, which
-  you read before sending. PRIVACY.md says it's there.
 - **Review 1**, then `pnpm changelog release 0.9.2`.
 
 **B. Make images.**

@@ -13,6 +13,12 @@ to us. It runs on your Mac and talks straight to the services you choose. This p
   opens GitHub's bug form in your browser, filled in with your setup and nothing private, for you
   to read and send yourself. The crash files never leave your Mac, and are deleted after a week:
   they're copies of the app's memory, so they can hold bits of your chats.
+- **A log** of what the app did, in the data folder's `logs` folder: when it started and quit,
+  a window crashing, a reply failing (which model, and the error), an MCP server or an update
+  check failing. It has no chat text, prompts, files or keys, and anything in an error that looks
+  like a key, an email address or your Mac's user name is taken out. Report a problem includes its
+  last lines, which you read on GitHub before you send. It's kept to about half a megabyte, and
+  Settings → About → Log shows it in Finder.
 - **No usage data** is sent anywhere.
 
 Export everything (Settings → Data), or delete your chats, whenever you like.

@@ -4,6 +4,9 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- pockagent now keeps a short log of what it did (when a reply or an MCP server failed, a window
+  crashed and the like), without your chats or keys. Report a problem includes its last lines for
+  you to read before you send, and Settings → About → Log shows it in Finder.
 - A spending limit now does more than warn. Past it, background tasks and scheduled prompts stop,
   and sending asks first: press ↩ again to send anyway, which keeps going until the day or month
   ends. Claude Code, Codex and models on your Mac never stop, since they cost nothing more.

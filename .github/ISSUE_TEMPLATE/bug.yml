@@ -38,6 +38,14 @@ body:
       description: Report a problem (in the menu bar menu, or Settings → About) fills this in, and says if pockagent
         crashed. It has how pockagent is set up, not your chats or keys.
       render: text
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Report a problem fills this in with the last lines of pockagent's log, what it did before the
+        problem. It has events and errors, not your chats or keys. Read it before you send, and take out anything
+        you'd rather not share.
+      render: text
   - type: input
     id: model
     attributes:

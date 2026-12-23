@@ -970,6 +970,8 @@ export interface PockagentApi {
     crash(): Promise<Crash | null>
     /** Opens GitHub's bug form in your browser, filled in, for you to read and send. After a crash, it says so. */
     report(): Promise<void>
+    /** Shows the log file (14.5) in Finder: what Report a problem includes the last lines of. */
+    showLog(): Promise<void>
   }
   /** Other people's licences (13.5b, core/licences/collect.ts), for Settings → About → Licences. */
   licences: {
@@ -1282,7 +1284,7 @@ export const API_METHODS = {
   },
   updates: { status: true, check: true, restart: true, cancelRestart: true, recording: true },
   licences: { list: true, openChromium: true },
-  problems: { crash: true, report: true },
+  problems: { crash: true, report: true, showLog: true },
   unlock: { problem: true, recover: true, startFresh: true, quit: true, retry: true, reveal: true },
 } satisfies { [G in keyof ApiGroups | 'unlock']: Record<keyof PockagentApi[G], true> }
 

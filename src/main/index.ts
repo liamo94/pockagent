@@ -55,7 +55,8 @@ import { Scheduler } from '@core/chats/scheduler'
 import { CommandRegistry } from '@core/commands/registry'
 import { formatDiagnostics } from '@core/diagnostics'
 import { CrashNotices, WindowReloads, dumpTimes, removeOldDumps, windowCrashed } from '@core/problems/crashes'
-import { reportUrl } from '@core/problems/report'
+import { REPORT_LOG_LINES, reportUrl } from '@core/problems/report'
+import { EventLog, errorSummary, log, openLog } from '@core/problems/log'
 import { AppState, splitLegacySettings } from '@core/settings/app-state'
 import { SettingsStore } from '@core/settings/settings-store'
 import { ChatsLocked, replaceKey, setAside, unlockChats, type Keychain } from '@core/storage/database-key'
@@ -125,6 +126,21 @@ if (devServerUrl()) app.commandLine.appendSwitch('disable-http-cache')
 // uploaded. Started this early so a crash while starting up is caught too.
 crashReporter.start({ uploadToServer: false })
 
+// The log (14.5): events only, kept in the data folder for Report a problem. Opened this early so
+// a failure while starting up is in it too.
+const eventLog = new EventLog(join(app.getPath('userData'), 'logs', 'pockagent.log'))
+openLog(eventLog)
+// A monitor, not a handler, so an uncaught exception still does what it did before.
+process.on('uncaughtExceptionMonitor', (error) => log.error(`Uncaught in main: ${errorSummary(error, true)}`))
+process.on('unhandledRejection', (reason) => {
+  log.error(`Unhandled rejection in main: ${errorSummary(reason, true)}`)
+  console.error(reason)
+})
+// Chromium's helpers (the GPU's, a utility's) can go away and come back with the app still up.
+app.on('child-process-gone', (_event, { type, reason, exitCode }) => {
+  if (reason !== 'clean-exit') log.warn(`A ${type} process went away (${reason}, exit code ${exitCode})`)
+})
+
 // pockagent:// links (10.5): one can launch the app, so they're caught from the start and held
 // until it's ready to follow them.
 const heldLinks: string[] = []
@@ -142,6 +158,7 @@ else
     .whenReady()
     .then(start)
     .catch((error: unknown) => {
+      log.error(`Couldn’t start: ${errorSummary(error, true)}`)
       // Anything that stops it starting says so and quits. Otherwise pockagent would run on with no
       // window or menu bar icon, holding the lock that stops it opening again.
       dialog.showErrorBox('pockagent couldn’t start', error instanceof Error ? error.message : String(error))
@@ -159,6 +176,9 @@ async function start(): Promise<void> {
   // than doing nothing until the window exists (pre-release review). The window's own comes later.
   app.on('second-instance', () => app.focus({ steal: true }))
   const dataDir = app.getPath('userData')
+  log.info(
+    `Started pockagent ${app.getVersion()}${app.isPackaged ? '' : ' (development)'} on ${macosName()} (${process.arch})`,
+  )
   // A backup you chose to restore (11.7) goes in place now, before the settings and chats open.
   let restored: { aside: string | null; error?: string }
   try {
@@ -172,6 +192,7 @@ async function start(): Promise<void> {
   // Did the app crash last time (13.9)? Then the window says so once it's open.
   const crashes = new CrashNotices(state, () => dumpTimes(app.getPath('crashDumps')))
   crashes.launched()
+  if (crashes.current()) log.warn('It quit unexpectedly last time')
   // A dump holds memory as it was, chats and keys too: kept a week, for a report (pre-release review).
   removeOldDumps(app.getPath('crashDumps'))
   // Before anything goes online: while local-only mode is on, nothing reaches the internet (7.6).
@@ -649,6 +670,8 @@ async function start(): Promise<void> {
   const recordings = new Set<string>()
   // Not a build tried on another data folder: the cache is the installed app's, which may be running.
   if (app.isPackaged && !process.env.POCKAGENT_DATA_DIR) clearInstalledUpdate()
+  // The log says when an update fails or is ready, once each time, not at each change of its progress.
+  let updateSaid: string | null = null
   const updates = new Updates({
     feed: app.isPackaged ? githubReleases(() => chatWindow.prepareToQuit()) : noUpdates,
     installed: app.isPackaged,
@@ -657,6 +680,11 @@ async function start(): Promise<void> {
       restartWaitsFor({ replies: chats.runningReplies(), tasks: chats.runningTasks(), recordings: recordings.size }),
     checkedAt: { get: () => state.updatesCheckedAt(), set: (at) => state.setUpdatesCheckedAt(at) },
     onChange: (status) => {
+      if (status.kind !== updateSaid) {
+        if (status.kind === 'failed') log.warn(`Update check failed: ${status.message}`)
+        if (status.kind === 'ready') log.info(`Update ${status.version} downloaded`)
+        updateSaid = status.kind
+      }
       emit({ type: 'update-status', status })
       tray.setUpdate(status)
     },
@@ -673,11 +701,21 @@ async function start(): Promise<void> {
   // A window that crashes would stay blank (13.9): it reloads, and says what happened once it's back.
   // One that keeps crashing as it loads asks you instead of looping.
   const reloads = new WindowReloads()
-  chatWindow.win.webContents.on('render-process-gone', (_event, { reason }) => {
+  // The window's errors nothing caught (14.5), which can leave it half-working. Nothing else it
+  // prints goes in the log: a warning could quote a chat.
+  chatWindow.win.webContents.on('console-message', ({ level, message, sourceId, lineNumber }) => {
+    if (level !== 'error' || !message.startsWith('Uncaught')) return
+    log.error(`In the window: ${message.split('\n')[0]} (${sourceId.split('/').pop()}:${lineNumber})`)
+  })
+  chatWindow.win.webContents.on('render-process-gone', (_event, { reason, exitCode }) => {
     if (reason === 'clean-exit') return
+    log.warn(`The window went away (${reason}, exit code ${exitCode})`)
     if (windowCrashed(reason)) crashes.windowCrashed(reason)
     if (reloads.allowed()) chatWindow.loadPage()
-    else void keepsCrashing()
+    else {
+      log.warn('The window kept going away, so it asked before loading again')
+      void keepsCrashing()
+    }
   })
   const keepsCrashing = async (): Promise<void> => {
     for (;;) {
@@ -884,6 +922,7 @@ async function start(): Promise<void> {
       macos: macosName(),
       diagnostics: await diagnostics(),
       crash: crashes.current(),
+      log: log.lastLines(REPORT_LOG_LINES),
     })
     if (crashes.current()) crashes.dismiss()
     await shell.openExternal(url)
@@ -976,6 +1015,7 @@ async function start(): Promise<void> {
     recordings,
     crashes,
     reportProblem,
+    logFile: eventLog.file,
   }
   serveAttachments(store)
   serveSystemFonts()
@@ -1042,6 +1082,7 @@ async function start(): Promise<void> {
     })
   })
   app.on('will-quit', () => {
+    log.info('Quit')
     // Quit as it should: the next launch isn't after a crash (13.9).
     crashes.quitting()
     updates.stop()

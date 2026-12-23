@@ -21,6 +21,7 @@ import { pinnedText } from '../ai/context/build-context'
 import { estimateTextTokens } from '../ai/context/estimate-tokens'
 import { PROMPTS } from '../ai/prompts'
 import { ChatService } from './chat-service'
+import { EventLog, log, openLog } from '../problems/log'
 import { StatusTracker } from './status-tracker'
 import type { Compactor } from './compactor'
 import type { Titler } from './titler'
@@ -747,6 +748,34 @@ describe('ChatService', () => {
     // Its green dot shows for a few seconds (status-tracker.test.ts has the clearing).
     expect(service.getStatuses()).toEqual({ [chat.id]: { type: 'done', at: expect.any(Number) } })
     expect(unseen).not.toHaveBeenCalled()
+  })
+
+  it('logs a failed reply by its model and error, never the chat (14.5)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'log-'))
+    openLog(new EventLog(join(dir, 'pockagent.log')))
+    try {
+      const error = new APICallError({
+        message: 'Invalid request',
+        url: 'https://api.example.com',
+        requestBodyValues: { prompt: 'my diary entry' },
+        statusCode: 400,
+        isRetryable: false,
+      })
+      const { store, service } = setup(new MockLanguageModelV4({ doStream: streamOf([], { error }) }))
+      const chat = await store.createChat(model)
+      await service.send(chat.id, 'my diary entry', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      const lines = log.lastLines(10)
+      expect(lines).toEqual([
+        expect.stringMatching(
+          / warn {2}A reply failed on anthropic\/claude-test \(other\): AI_APICallError 400: Invalid request$/,
+        ),
+      ])
+      expect(lines.join('\n')).not.toContain('diary')
+    } finally {
+      openLog(null)
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it('shows provider errors in the chat', async () => {

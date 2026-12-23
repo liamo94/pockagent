@@ -6,6 +6,7 @@ import { httpTransport, NEEDS_SIGN_IN, type HttpAuth, type HttpTransport } from 
 import { mcpTool } from './mcp-tool'
 import type { OAuth } from './oauth'
 import { stdioTransport } from './stdio'
+import { errorSummary, log } from '../../problems/log'
 
 /**
  * The MCP servers you've added, on this Mac (9.6) or on the web (9.7), each started (or, on the
@@ -300,6 +301,8 @@ export class McpServers {
       const signIn = error instanceof McpError && error.code === NEEDS_SIGN_IN
       server.state = signIn ? 'sign-in' : 'error'
       server.error = signIn ? null : (error as Error).message
+      // Its type, not the name you gave it, and the first line, not what it printed after (14.5).
+      if (!signIn) log.warn(`An MCP server (${config.type}) didn’t start: ${errorSummary(error).split('\n')[0]}`)
       server.client = null
       // Its close isn't a crash: it was never running (closed() checks it's the running client).
       if (client) await client.close().catch(() => {})
@@ -325,6 +328,8 @@ export class McpServers {
     server.tools = []
     server.state = 'error'
     server.error = `It stopped. ${reason}`
+    const which = `${server.config.type}${server.serverName ? `, ${server.serverName}` : ''}`
+    log.warn(`An MCP server (${which}) stopped: ${reason.split('\n')[0]}`)
     if (Date.now() - server.startedAt > STEADY_MS) server.crashes = 0
     const delay = RESTART_DELAYS_MS[server.crashes]
     server.crashes++

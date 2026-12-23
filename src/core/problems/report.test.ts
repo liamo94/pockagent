@@ -34,8 +34,27 @@ describe('reportUrl', () => {
     expect(params(url).get('diagnostics')?.endsWith('…')).toBe(true)
   })
 
+  it('puts the log’s last lines in a field of their own (14.5)', () => {
+    const log = ['2026-12-23 14:02:11 info  Started pockagent 0.9.2', '2026-12-23 14:03:00 warn  A reply failed']
+    const url = reportUrl({ version: '0.9.2', macos: 'm', diagnostics: 'd', crash: null, log })
+    expect(params(url).get('log')).toBe(log.join('\n'))
+    expect(params(reportUrl({ version: '0.9.2', macos: 'm', diagnostics: 'd', crash: null, log: [] })).has('log')).toBe(
+      false,
+    )
+  })
+
+  it('keeps the newest log lines that fit in the link', () => {
+    const log = Array.from({ length: 40 }, (_, i) => `2026-12-23 14:02:11 warn  event ${i + 1}: ${'é /'.repeat(40)}`)
+    const url = reportUrl({ version: '0.9.2', macos: 'm', diagnostics: 'x'.repeat(20_000), crash: null, log })
+    expect(url.length).toBeLessThan(8000)
+    const kept = params(url).get('log')!.split('\n')
+    expect(kept.length).toBeGreaterThan(0)
+    expect(kept.length).toBeLessThan(40)
+    expect(kept.at(-1)).toContain('event 40')
+  })
+
   it('fills in fields the bug form has, by their ids', () => {
     const form = readFileSync('.github/ISSUE_TEMPLATE/bug.yml', 'utf8')
-    for (const id of ['version', 'macos', 'diagnostics']) expect(form).toContain(`id: ${id}\n`)
+    for (const id of ['version', 'macos', 'diagnostics', 'log']) expect(form).toContain(`id: ${id}\n`)
   })
 })
