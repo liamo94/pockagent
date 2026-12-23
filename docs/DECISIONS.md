@@ -2913,9 +2913,9 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
       after reading a page (9.19), that's Full access; that includes background tasks and chats the
       model starts. Your ask rules, Claude Code's safety checks and its questions and plans still
       ask, Undo still works, and Ask is one click away on the chip or in Settings.
-      - **Where Claude Code's settings turn bypassPermissions off** (`disableBypassPermissionsMode:
-        "disable"`, an organisation's managed settings most of all), Full access, picked or the
-        default, works as Claude Code's settings say instead (`bypassOff`), as Claude Code would
+      - **Where Claude Code's settings turn bypassPermissions off**
+        (`disableBypassPermissionsMode`, an organisation's managed settings most of all), Full
+        access, picked or the default, works as Claude Code's settings say instead (`bypassOff`), as Claude Code would
         itself, and the chip shows that mode. A setting that doesn't read is Ask, not Full access.
       - **Kept as they are** (review): Go ahead on a plan goes back to Default, so Full access by
         default (go ahead means go ahead); and changing Claude Code's row leaves Codex's as it was,
