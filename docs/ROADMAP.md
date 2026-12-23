@@ -597,18 +597,12 @@ phase:
   fell back to the whole zip, or how many MB it took. 0.9.1 to 0.9.2 was worked out from the
   blockmaps instead (6.9 of 120.6 MB). Put its download lines ("Download block maps", "Full: …, To
   download: …", "Cannot download differentially") in pockagent's log (14.5).
-- **pockagent.com rebuilds on a release** (#438). The Site workflow ran when 0.9.2 was published and
-  failed: `SITE_DEPLOY_HOOK` isn't set. Liam makes a Cloudflare deploy hook for the site's main
-  branch and sets it (`gh secret set SITE_DEPLOY_HOOK`).
 - **A release job with no Mac** (from releasing 0.9.2). GitHub's `xcode-27` Macs are scarce: a tag
   build waiting 15 minutes with none is cancelled ("not acquired by Runner of type hosted"), and
   0.9.1 and 0.9.2 both needed re-running (0.9.2 three times). Say so in RELEASING.md, or build on
   Liam's Mac as a self-hosted runner.
 - **Logging out quits it** (from 13.12). `kill` from Terminal was tried, not a log out with
   pockagent open, which should quit it too rather than hold the log out up.
-- **The README links to pockagent.com** (13.10). Liam's site is up (22 December 2026); the README
-  still sends people only to GitHub. Add it beside the download, once Liam says the site's
-  download button is where he wants people to go.
 - **pockagent in Homebrew's own casks** (from the Homebrew tap, #443). `brew install --cask
   pockagent` with no tap or trust step, kept current by Homebrew's bot rather than our workflow.
   Homebrew turns down GitHub projects with fewer than about 75 stars (or 30 forks or watchers), so
