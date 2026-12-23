@@ -1514,6 +1514,10 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   fork, a chats file that never shrinks, idle MCP servers and OpenRouter's list in state.json are
   on ROADMAP. The 1.46 GB already in Liam's folder was deleted by hand, with his OK: the fix only
   stops new dev runs adding to it. #449
+- **No red ✗ on main from macOS** (Liam: "its showing as main timing out on that test"). Tests
+  (macOS) on main never ran a step: GitHub found no runner and cancelled it after 15 minutes, which
+  marked the merge commits of #447, #449 and #454 failed. It now runs on pull requests only (and
+  by hand); Linux still runs on main. #PR
 
 ## Phase 14: A solid 0.9, then images and your own files (from 22 December 2026)
 

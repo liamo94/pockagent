@@ -4,15 +4,17 @@
 # CHANGELOG.md is checked by changelog.yml, so adding or removing the "no changelog" label doesn't
 # run all of this again.
 #
-# It runs on main after each merge too, which also keeps a pnpm cache on main that every pull
+# Linux runs on main after each merge too, which also keeps a pnpm cache on main that every pull
 # request can start from (a pull request can only read its own caches and main's).
 #
 # macOS runners are the slow part: a pull request can wait minutes for one before a minute or two
 # of work, and on 21 Dec 2026 four pull requests sat for over 30 minutes while GitHub cancelled
 # each macOS job that found no runner in 15. So the macOS tests no longer block a merge: they run
-# on every pull request and on main after each merge, and `pnpm test` runs on a Mac before every
-# commit anyway. A failure on main means fixing main next. A pull request that changes only docs
-# (docs/ and Markdown files) skips them; Linux still runs everything, including the tests that read
+# on every pull request, and `pnpm test` runs on a Mac before every commit anyway. They don't run
+# on main after a merge: a cancelled job there put a red ✗ on the merge commit, which three of
+# the last six merges on 22 and 23 Dec 2026 got without a test ever running. Run them on main by
+# hand from Actions → CI → Run workflow. A pull request that changes only docs (docs/ and
+# Markdown files) skips them; Linux still runs everything, including the tests that read
 # our docs. They run on macos-15, the oldest macOS we support, whose runners are less sought after
 # than macos-26's (macos-latest).
 #
@@ -90,10 +92,11 @@ jobs:
     # unexpanded ("Tests (${{ matrix.os }})"), which a required check would never match.
     name: Tests (macOS)
     needs: changes
-    # Runs unless `changes` said docs only, so `changes` failing can't skip it. Off pull requests,
-    # `changes` is skipped and this still runs.
+    # Runs unless `changes` said docs only, so `changes` failing can't skip it, and not on a push to
+    # main (see the top). Run by hand, `changes` is skipped and this still runs.
     if: >-
-      ${{ !cancelled() && needs.changes.outputs.docs-only != 'true' &&
+      ${{ !cancelled() && github.event_name != 'push' &&
+      needs.changes.outputs.docs-only != 'true' &&
       (github.event_name != 'pull_request' || !github.event.repository.private) }}
     runs-on: macos-15
     timeout-minutes: 30
