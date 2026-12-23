@@ -678,7 +678,7 @@ limit; 14.8 → 14.9 → 14.10, then the end-of-phase review.
   else Gemini's gemini-embedding-001, both at 512 numbers. Kept by a hash of the text in
   `embeddings.sqlite`, encrypted, so nothing is embedded twice; each call priced in Usage. Settings →
   Tools → Search by meaning picks the model and has Try it. Concept page: retrieval (embeddings).
-  PR_NUMBER
+  #471
   - **A local app with only an embedding model** can't be connected: Connect says "Ollama has no
     chat models yet" (`connect` in `core/ai/models/registry.ts`), so pulling only nomic-embed-text
     isn't enough. Connect it when it has either kind.

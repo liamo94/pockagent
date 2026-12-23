@@ -1655,4 +1655,4 @@ Planned with Liam on 22 December 2026 (ROADMAP.md until the phase ends): A, a so
   meaning, with Try it; ⌘K finds it, and Make images, which 14.6 left out. Tried in the built app
   with Mock, 15 checks: the row, Try it close and apart, two calls in Usage, the same pair again
   from the cache with no call, embeddings.sqlite made, a failing model's sentence, picking, a pick
-  that isn't there, Local only, ⌘K. No paid call. PR_NUMBER
+  that isn't there, Local only, ⌘K. No paid call. #471
