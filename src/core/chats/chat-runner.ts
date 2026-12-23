@@ -66,6 +66,7 @@ import {
   type CountedInput,
 } from '../ai/context/compaction'
 import { classifyError, describeError, errorAction, KnownError, type ErrorKind } from '../ai/errors'
+import { errorSummary, log } from '../problems/log'
 import type { SpendingGate } from '../ai/spending-limit'
 import { pastLimitMessage } from '@shared/spending'
 import { runAgent, type AgentEvent } from '../ai/loop/agent-loop'
@@ -1063,7 +1064,14 @@ export class ChatRunner {
       if (work?.sessionId && !run.controller.signal.aborted) {
         await this.deps.store.updateChat(chatId, { harnessSession: null }).catch(() => {})
       }
-      return { ok: false, ...classifyError(error) }
+      const failed = classifyError(error)
+      // Which model and why, never the chat (14.5). A reply you stopped didn't fail.
+      if (!run.controller.signal.aborted) {
+        log.warn(
+          `A reply failed on ${providerKind(model.providerId)}/${model.modelId} (${failed.kind}): ${errorSummary(error)}`,
+        )
+      }
+      return { ok: false, ...failed }
     }
   }
 

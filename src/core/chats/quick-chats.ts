@@ -1,3 +1,4 @@
+import { providerKind } from '@shared/accounts'
 import { sameModel } from '@shared/model-ref'
 import { fillPlaceholders, placeholdersIn } from '@shared/placeholders'
 import { dueText } from '@shared/schedule'
@@ -10,6 +11,7 @@ import type { AppEvent, AttachmentInput, ModelRef, NewChat, Persona, ReplyFormat
 import type { ProviderRegistry } from '../ai/models/registry'
 import { savedPromptMessage, selectionInstruction, selectionMessage } from '../ai/prompts/selection'
 import type { SpendingGate } from '../ai/spending-limit'
+import { log } from '../problems/log'
 import type { SettingsStore } from '../settings/settings-store'
 import type { ChatStore } from '../storage/chat-store'
 import { promptFiles } from '../storage/prompt-files'
@@ -231,7 +233,10 @@ export class QuickChats {
     const chosen = model ?? (await this.deps.providers.defaultModel())
     if (!chosen) throw new Error('Add an API key or connect Claude Code first.')
     const past = await this.deps.spending?.stops(chosen.providerId)
-    if (past) throw new Error(pastLimitMessage(past))
+    if (past) {
+      log.info(`A new chat on ${providerKind(chosen.providerId)} didn’t start: past a spending limit`)
+      throw new Error(pastLimitMessage(past))
+    }
     const level = reasoning ?? this.deps.settings.settings.newChatThinking
     const settings = {
       systemPrompt,

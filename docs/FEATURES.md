@@ -839,8 +839,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   uploaded. After the app or its window crashes, a notice offers Report a problem, which is also
   in the menu bar menu, Settings → About and ⌘K: it opens GitHub's bug form filled in with the
   version, macOS, your setup (nothing private) and the crash, for you to read and send.
-- **A log file for bug reports** (Phase 14, from 13.9). What happened before a problem, kept on
-  your Mac, for Report a problem to include.
+- **A log file for bug reports** (shipped, 14.5). What happened before a problem, kept on your
+  Mac: events and errors, no chat text or keys. Report a problem includes its last lines, and
+  Settings → About → Log shows it in Finder.
 - **A guide for contributors** (shipped, 13.7). CONTRIBUTING.md, SECURITY.md (reports go to
   GitHub's private vulnerability reporting), PRIVACY.md (what leaves your Mac and where), and
   issue and pull request templates.

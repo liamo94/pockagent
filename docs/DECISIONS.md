@@ -5953,7 +5953,27 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     ids: the version, macOS, and Copy diagnostics' text in a Diagnostics field, which says how the
     app is set up and nothing private, with the crash's line first and a title after a crash. It's
     cut to 4,000 characters, as GitHub's links stop working past about 8,000. You read it and send
-    it yourself. No log lines yet: pockagent keeps no log file (ROADMAP).
+    it yourself. The log's last lines go in a field of their own (14.5).
+  - **A log of events, not content** (14.5, `core/problems/log.ts`). What happened before a
+    problem: the app starting (version, macOS) and quitting, it having crashed last time, a window
+    or a Chromium helper going away and why, the window's uncaught errors, a failed reply (the
+    provider's kind, the model, the error's kind, name, HTTP status and message), an MCP server
+    not starting or stopping (its type and the first line of why, not the name you gave it), an
+    update failing or downloaded, a new chat a spending limit stopped, and the main process's
+    uncaught errors with the line they came from.
+    - **Nothing that could be a chat goes in.** The AI SDK's errors that quote the model's or
+      your words (a tool input that didn't parse, a reply that didn't fit a schema) log only
+      their name; an MCP server's printed output and the window's other console lines aren't
+      logged at all. Each line is scrubbed on the way in: `/Users/<name>` becomes `~`, email
+      addresses and key-shaped text (a known key prefix, a Bearer header, long hex, long runs
+      mixing capitals, small letters and digits) become `[email]` and `[key]`, and a line is cut
+      to 300 characters. Model names and paths are kept, since they're what a report needs.
+    - **Short:** `logs/pockagent.log` in the data folder, readable only by you; past 256 KB it
+      becomes `pockagent.old.log`, replacing the one before. Written as each event happens, so the
+      lines before a crash are there.
+    - **Report a problem** adds the last 40 lines, dropping the oldest until the link is under
+      7,500 characters. The bug form's Log field says to read it and take out anything you'd
+      rather not share. Settings → About → Log shows the file in Finder.
   - Tried by crashing a test app on a scratch data folder: a crashed window reloaded and said so,
     Report a problem opened the filled-in form, `process.crash()` was told about at the next
     launch, and a clean quit after it said nothing.

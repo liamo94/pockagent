@@ -1555,3 +1555,10 @@ Planned with Liam on 22 December 2026 (ROADMAP.md until the phase ends): A, a so
   composer, ↩ again to send anyway, which keeps going until the day or month ends. A reply already
   writing finishes. Tried in the built app with the Mock API key and a $0.0001 daily limit: the bar
   showed, ↩ again sent, and nothing stopped after.
+- **14.5 A log file for Report a problem** (#463, from 13.9). Events, not content, in the data
+  folder's `logs/pockagent.log`: starting and quitting, crashes, a window's uncaught errors, a
+  failed reply (model and error), an MCP server or an update failing. Errors that quote words log
+  only their name, and lines are scrubbed of user names, emails and key-shaped text. Report a
+  problem adds the last 40 lines in a Log field, as many as fit the link; Settings → About → Log
+  shows the file. Tried in the built app: a Mock API "401" reply was logged with its model and
+  error only, and the report's link carried it.

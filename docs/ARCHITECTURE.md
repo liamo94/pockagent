@@ -134,7 +134,8 @@ core/
                   'window' ones to the UI. The list itself is shared/commands.ts.
   settings/       SettingsStore (your preferences) and AppState (things the app remembers).
   problems/       Crash reports (13.9): crashes.ts tells a crash from a clean quit at launch
-                  and holds a window crash; report.ts makes Report a problem's GitHub link.
+                  and holds a window crash; report.ts makes Report a problem's GitHub link;
+                  log.ts is the log file (14.5), events only, whose last lines the link carries.
   updates/        Auto-update (13.4): Updates decides when to check, follows the download, and
                   holds Restart to update until no reply, task or recording is running. The
                   feed it asks is main/updates.ts. installed-download.ts removes the copy of an
