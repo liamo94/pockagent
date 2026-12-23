@@ -471,8 +471,8 @@ export function WorkToggle() {
       aria-label={`Work in ${name}`}
       title={
         on
-          ? `${harness} works in ${name} with its own tools: it reads files, edits them and runs commands there, and asks before anything that changes something. Click to make it plain chat.`
-          : `${harness} only chats here. Click to let it work in ${name} with its own tools, asking before anything that changes something.`
+          ? `${harness} works in ${name} with its own tools: it reads files, edits them and runs commands there, asking first as the mode beside this says. Click to make it plain chat.`
+          : `${harness} only chats here. Click to let it work in ${name} with its own tools, asking first as its mode says.`
       }
       onClick={() => void setWorksInFolder(!on)}
       className={cn(
@@ -512,10 +512,15 @@ export function ModeChip() {
   const folder = chat ? chat.folder : draftFolder
   const on = chat ? chat.worksInFolder : draftOn
   const shown = !!provider && HARNESSES.includes(providerKind(provider.id)) && !!folder && on
-  // Kept with the chat, folder and worktree it's for, so another chat's never shows; Ask until known.
+  // Codex and Claude Code each have their row in Settings → Tools.
+  const codex = !!provider && providerKind(provider.id) === 'codex'
+  const row = codex ? 'Codex in a folder' : 'Claude Code in a folder'
+  const picked = settings ? (codex ? settings.codexEdits : settings.harnessEdits) : 'claude-code'
+  // Kept with the chat, folder and worktree it's for, so another chat's never shows. Until known,
+  // the row's own mode; As in Claude Code reads its settings, so Ask till then.
   const key = `${chat?.id}\n${model?.providerId}\n${folder}\n${chat?.worktree && chat.worktree !== 'new' ? chat.worktree.path : ''}`
   const [known, setKnown] = useState<{ key: string; mode: 'ask' | 'edits' | 'full' } | null>(null)
-  const fallback = known?.key === key ? known.mode : 'ask'
+  const fallback = known?.key === key ? known.mode : picked === 'full' ? 'full' : picked === 'allow' ? 'edits' : 'ask'
   // Asked again when the menu opens, so a change to Claude Code's own settings shows.
   const [asked, setAsked] = useState(0)
   useEffect(() => {
@@ -535,10 +540,7 @@ export function ModeChip() {
   const working = mode ?? fallback
   const Icon = MODE_ICONS[working]
   const about = HARNESS_MODES.find((m) => m.mode === working)!.about
-  // Codex and Claude Code each have their row in Settings → Tools.
-  const codex = providerKind(provider.id) === 'codex'
-  const row = codex ? 'Codex in a folder' : 'Claude Code in a folder'
-  const from = settings ? HARNESS_EDITS_NAMES[codex ? settings.codexEdits : settings.harnessEdits] : null
+  const from = settings ? HARNESS_EDITS_NAMES[picked] : null
   return (
     <DropdownMenu onOpenChange={(open) => open && setAsked((n) => n + 1)}>
       <DropdownMenuTrigger

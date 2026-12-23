@@ -4,10 +4,12 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
-- Settings → Tools can make Full access the mode chats work in while Claude Code or Codex works in
-  their folder, with a row for each: Claude Code in a folder and Codex in a folder. A chat can
-  still pick its own mode on the chip by the hammer. Ask first and Allow are called Ask and Edits
-  now, as on the chip.
+- Claude Code and Codex now work in Full access by default when they work in a chat's folder: they
+  edit files and run commands without asking first. Your ask rules, Claude Code's safety checks and
+  its questions still ask, and Undo puts files back. If you'd picked a mode before, you keep it.
+  To be asked again, pick Ask on the chip by the hammer for one chat, or in Settings → Tools,
+  which now has a row for each: Claude Code in a folder and Codex in a folder. Ask first and Allow
+  are called Ask and Edits now, as on the chip.
 - The mode menu by the hammer lines its rows up with its heading, with a check on the right for
   the mode in use, and its Default row says which setting it follows.
 

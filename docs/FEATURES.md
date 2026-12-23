@@ -985,7 +985,7 @@ Follow-ups from code reviews. They're small, and would get lost otherwise.
   approvals cross back._
 - **Edits without asking** (shipped, Liam's list). Settings → Tools → Claude Code in a folder: As
   in Claude Code (its own `defaultMode`), Ask, Edits or Full access; Codex in a folder: Ask, Edits
-  or Full access. It's what a chat on Default works in. In Edits, commands still ask, and so do the
+  or Full access; both Full access until you pick. It's what a chat on Default works in. In Edits, commands still ask, and so do the
   files Claude Code's own acceptEdits protects (`.git`, `.claude`, `.zshrc`…), your ask rules, and
   edits after the reply read a page.
 - **The needs-harness note, beside the folder line** (shipped, Liam's list). The marker is asked for

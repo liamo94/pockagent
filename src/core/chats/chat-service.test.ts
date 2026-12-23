@@ -1585,6 +1585,7 @@ describe('ChatService', () => {
       const chat = await store.createChat({ providerId: 'claude-code', modelId: 'sonnet' }, { folder: '/dev/app' })
 
       // Left as Claude Code has it, the harness reads its own setting: nothing is passed.
+      settings.update({ harnessEdits: 'claude-code' })
       await service.send(chat.id, 'Fix a.ts', [])
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
       expect(runs[0]!.work!.edits).toBeUndefined()
@@ -1634,8 +1635,11 @@ describe('ChatService', () => {
         return { mode, edits }
       }
 
+      // Full access for both until you pick (Liam).
+      expect(await mode(claude.id)).toEqual({ mode: 'full', edits: undefined })
+      expect(await mode(codex.id)).toEqual({ mode: 'full', edits: undefined })
       // Each harness has its own row: Claude Code's doesn't change Codex's.
-      settings.update({ harnessEdits: 'full' })
+      settings.update({ codexEdits: 'ask' })
       expect(await mode(claude.id)).toEqual({ mode: 'full', edits: undefined })
       expect(await mode(codex.id)).toEqual({ mode: undefined, edits: 'ask' })
       settings.update({ codexEdits: 'full', harnessEdits: 'ask' })

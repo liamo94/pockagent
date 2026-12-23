@@ -241,12 +241,14 @@ export const settingsSchema = z
     alwaysAllowedTools: z.array(z.string()).default([]).catch([]),
     /**
      * The mode a chat on Default works in while Claude Code works in its folder (9.12, Liam's list):
-     * as Claude Code's own `defaultMode` says, Ask, Edits or Full access.
+     * as Claude Code's own `defaultMode` says, Ask, Edits or Full access. Full access until you pick
+     * (23 Dec, Liam), as T3 Code and Claude Code's own apps ship.
      */
-    harnessEdits: z.enum(HARNESS_EDITS).default('claude-code').catch('claude-code'),
+    harnessEdits: z.enum(HARNESS_EDITS).default('full').catch('full'),
     /**
-     * The same while Codex does. Null until you pick one: then it's the Ask or Edits Claude Code's
-     * gave, which both used before each had its own (`settingsToSave` keeps it when that changes).
+     * The same while Codex does. Null until you pick one: then it's the mode Claude Code's gives
+     * (Ask for As in Claude Code), which both used before each had its own (`settingsToSave` keeps
+     * it when that changes).
      */
     codexEdits: z.enum(CODEX_EDITS).nullable().default(null).catch(null),
     /**
@@ -391,7 +393,8 @@ export const settingsSchema = z
   )
   .transform((settings) => ({
     ...settings,
-    codexEdits: settings.codexEdits ?? (settings.harnessEdits === 'allow' ? ('allow' as const) : ('ask' as const)),
+    codexEdits:
+      settings.codexEdits ?? (settings.harnessEdits === 'claude-code' ? ('ask' as const) : settings.harnessEdits),
   }))
 
 export type Settings = z.output<typeof settingsSchema>

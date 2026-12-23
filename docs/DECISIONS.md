@@ -2906,6 +2906,13 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
       Code's gave, as both used that one before; changing Claude Code's first keeps Codex's as it
       was (`settingsToSave`). Plan isn't a choice: Go ahead on a plan puts the chat back to
       Default, which would be Plan again.
+    - **Full access is the default, for everyone** (23 Dec; Liam: "Can full access not be the
+      default?", then "Yes, everyone" over new installs only). Both rows start at Full access,
+      and anyone who never changed Edits in a chat's folder moves to it on updating, with no
+      prompt; a mode you picked stays. So a chat on Default no longer asks before a command, or
+      after reading a page (9.19), that's Full access; that includes background tasks and chats the
+      model starts. Your ask rules, Claude Code's safety checks and its questions and plans still
+      ask, Undo still works, and Ask is one click away on the chip or in Settings.
     - **The mode menu has no indent** (23 Dec; Liam: "I don't like the indentation"). Its rows'
       text lines up with the menu's label and Default for new chats…, with the check at the end
       (`end` on the radio and checkbox items) rather than a dot in a column of its own. The

@@ -115,7 +115,8 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
   folder go, `plan` only plans, `bypassPermissions` asks nothing, and `auto` has a second model judge
   each call. You set yours as `permissions.defaultMode` in its `settings.json`. pockagent always
   starts it in `default`, so every call that could change something reaches `canUseTool`, and
-  pockagent decides there: "Claude Code in a folder" in Settings → Tools is "As in Claude Code" (an
+  pockagent decides there: "Claude Code in a folder" in Settings → Tools (Full access until you
+  pick) is "As in Claude Code" (an
   edit goes when your own `defaultMode` is `acceptEdits`, or `bypassPermissions` where nothing
   turned it off, read in Claude Code's order: an organisation's managed settings, then the folder's
   local and shared ones once it's trusted, then yours), Ask, Edits (`editsGo` in

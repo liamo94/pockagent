@@ -27,8 +27,11 @@ describe('settings schema', () => {
     expect(parseSettings({ spendingLimit: { amount: 5, per: 'week' } }).spendingLimit).toBeNull()
   })
 
-  it('gives Codex the Ask or Edits Claude Code had, until it has its own, and keeps it when that changes', () => {
-    expect(parseSettings({}).codexEdits).toBe('ask')
+  it('gives Codex the mode Claude Code has, until it has its own, and keeps it when that changes', () => {
+    // Full access for both until you pick (Liam), whoever never changed it before too.
+    expect(parseSettings({}).harnessEdits).toBe('full')
+    expect(parseSettings({}).codexEdits).toBe('full')
+    expect(parseSettings({ harnessEdits: 'ask' }).codexEdits).toBe('ask')
     expect(parseSettings({ harnessEdits: 'allow' }).codexEdits).toBe('allow')
     expect(parseSettings({ harnessEdits: 'claude-code' }).codexEdits).toBe('ask')
     expect(parseSettings({ harnessEdits: 'allow', codexEdits: 'full' }).codexEdits).toBe('full')
