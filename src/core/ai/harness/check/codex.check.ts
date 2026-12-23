@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { streamText } from 'ai'
@@ -53,15 +53,17 @@ function toolsOf(sent: Sent): string[] {
 
 /**
  * A fake API answering with `replies`, for one test. Codex reads where to send from its config
- * each time it starts, and plain chat starts it afresh.
+ * each time it starts, and plain chat starts it afresh. `config` adds lines at the top of the
+ * config, as your own settings would be.
  */
-async function serve(replies: Parameters<typeof fakeServer>[1]): Promise<FakeServer> {
+async function serve(replies: Parameters<typeof fakeServer>[1], config: string[] = []): Promise<FakeServer> {
   await server?.close()
   server = await fakeServer(isResponses, replies)
   writeFileSync(
     join(home, 'config.toml'),
     [
       'model_provider = "check"',
+      ...config,
       '[model_providers.check]',
       'name = "check"',
       `base_url = "${server.url}/v1"`,
@@ -132,6 +134,28 @@ describe.skipIf(!path)('Codex', () => {
     expect(JSON.stringify(request.input)).toContain('Say hello.')
     // Its commands, subagents, web search and the rest stay off (PLAIN_CHAT in codex/cli.ts).
     expect(toolsOf(sent[0]!).filter((tool) => !PLAIN_CHAT_TOOLS.includes(tool))).toEqual([])
+  })
+
+  it('leaves your Codex memories out of a chat, even with them on (PLAIN_CHAT)', async () => {
+    // Codex adds memories/memory_summary.md to every thread's instructions once `memories` is on,
+    // and 0.179 can fill it from Claude Code's memory (`external_agent_memory_import`).
+    const memories = join(home, 'memories')
+    mkdirSync(memories, { recursive: true })
+    writeFileSync(join(memories, 'memory_summary.md'), 'The user’s favourite colour is check-memory-teal.')
+    try {
+      const api = await serve([openaiText('Hello.')], ['[features]', 'memories = true'])
+      const result = streamText({
+        model: codexModel({ path: path!, account: 'check' }, models[0]!),
+        system: 'You are the harness check.',
+        prompt: 'Say hello.',
+      })
+      expect(await result.text).toBe('Hello.')
+      const sent = api.sent.filter(isResponses)
+      expect(sent.length).toBeGreaterThan(0)
+      expect(JSON.stringify(sent.map((s) => s.body))).not.toContain('check-memory-teal')
+    } finally {
+      rmSync(memories, { recursive: true, force: true })
+    }
   })
 
   it('works in a folder: runs what you allow, and tells the model why you said no', async ({ skip }) => {

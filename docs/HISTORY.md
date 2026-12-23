@@ -1514,3 +1514,15 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   fork, a chats file that never shrinks, idle MCP servers and OpenRouter's list in state.json are
   on ROADMAP. The 1.46 GB already in Liam's folder was deleted by hand, with his OK: the fix only
   stops new dev runs adding to it. #449
+
+## Phase 14: A solid 0.9, then images and your own files (from 22 December 2026)
+
+Planned with Liam on 22 December 2026 (ROADMAP.md until the phase ends): A, a solid 0.9 (14.1 to
+14.5, Review 1, release 0.9.2); B, making images (14.6, 14.7, Review 2); C, knowledge folders
+(14.8 to 14.10, the end-of-phase review). Windows and Linux became Phase 15.
+
+- **14.1 Codex's memories stay out of plain chat** (from the weekly harness check, #406). Codex
+  0.179 can import Claude Code's memory, but only when you choose to in Codex; what reaches a
+  chat is Codex's `memories` feature, which adds its memory summary to every thread. The harness
+  check now plants a memory with the feature on: it reached plain chat, so `PLAIN_CHAT` turns
+  `memories` off. Plain chat's tools on 0.179 are still only `message_user`.

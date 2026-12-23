@@ -22,6 +22,9 @@ What's new in each version of pockagent, newest first.
 - pockagent no longer keeps a second copy of an update once it's installed, about 120 MB in
   your Caches folder, and gives back the memory it used reading an Office file after a few
   minutes.
+- A chat on Codex no longer carries the memories you've turned on in Codex itself, which Codex
+  can now fill from Claude Code's. It sends only what pockagent shows you; pockagent's own memory
+  is the one a chat uses. Working in a folder keeps Codex as you've set it up.
 - Settings → General links to Agent Path, a VS Code extension that sends the lines you've
   selected to pockagent. Its × hides it for good, and Settings → About → VS Code extension always
   has the link.
