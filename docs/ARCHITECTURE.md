@@ -28,8 +28,8 @@ scripts/     Building and releasing (docs/RELEASING.md): release.mjs is `pnpm re
              check-package.mjs (the built app's self-check); changelog.mjs is `pnpm changelog`;
              protect-repo.mjs is `pnpm repo:protect`. Also the icons, the dmg's background and the
              README's screenshots.
-.github/     ci.yml checks pull requests and main on Linux and macOS, changelog.yml the notes;
-             release.yml turns a `v*` tag into a draft release. ISSUE_TEMPLATE/ and
+.github/     ci.yml checks pull requests on Linux and macOS and main on Linux, changelog.yml the
+             notes; release.yml turns a `v*` tag into a draft release. ISSUE_TEMPLATE/ and
              pull_request_template.md are what GitHub shows someone opening one.
 ```
 

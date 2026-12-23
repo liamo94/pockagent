@@ -5830,14 +5830,17 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     there too, and so are Licences (13.5b).
 - **CI** (13.3, GitHub Actions; the steps for a release are in [RELEASING.md](RELEASING.md)).
   - **Every pull request runs on Linux and macOS**, now the repo is public: typecheck, lint and
-    the tests on Linux, the tests on macOS, and `pnpm changelog pr`; main runs them after each
+    the tests on Linux, the tests on macOS, and `pnpm changelog pr`; main runs Linux after each
     merge. Linux and the changelog must pass before a merge (`pnpm repo:protect`). macOS was
     required too from Review 1 (Liam: a test that fails only on a Mac is as real as one that fails
     everywhere), until GitHub's free macOS runners stopped turning up: on 21 Dec 2026 four pull
     requests waited over 30 minutes and GitHub cancelled each macOS job that found no runner in 15.
     So it now reports without blocking (Liam), runs on macos-15 (the oldest macOS we support,
-    whose runners are less sought after than macos-26's), and still runs on main after each merge;
-    `pnpm test` runs on a Mac before every commit anyway, and a failure on main gets fixed next.
+    whose runners are less sought after than macos-26's); `pnpm test` runs on a Mac before every
+    commit anyway. It stopped running on main after each merge (Liam: "its showing as main timing
+    out on that test, and therefore an x icon"): it never timed out, it got no runner, and that
+    cancelled job marked the merge commit ✗ on three of the last six merges on 22 and 23 Dec
+    2026. Actions → CI → Run workflow still runs it on main by hand.
   - **macOS kept quick** (Liam: "the CI for mac takes ages"). The macOS job itself takes about two
     minutes (cache 36 s, install 8 s, tests 58 s); the wait is for a free macOS runner, which has
     taken 10 minutes. So a pull request of only docs (`docs/`, Markdown) skips it, Linux still

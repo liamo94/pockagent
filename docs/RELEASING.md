@@ -137,12 +137,14 @@ comes.
 ## Pull requests and CI
 
 `.github/workflows/ci.yml` runs typecheck, lint and the tests on Linux, and the tests on macOS,
-for every pull request, on main after each merge, and from Actions → CI → Run workflow. A pull
-request that changes only docs (`docs/` and Markdown files) skips the macOS tests, since a macOS
-runner can take minutes to free up. `.github/workflows/changelog.yml` runs `pnpm changelog pr`, on
+for every pull request and from Actions → CI → Run workflow; main runs the Linux job after each
+merge, but not macOS, whose cancelled job put a red ✗ on the merge commit. A pull request that
+changes only docs (`docs/` and Markdown files) skips the macOS tests, since a macOS runner can
+take minutes to free up. `.github/workflows/changelog.yml` runs `pnpm changelog pr`, on
 its own so that adding or removing the label below doesn't run the tests again. Checks (Linux) and
 Changelog have to pass before a merge. Tests (macOS) doesn't block one, since GitHub sometimes finds
-no macOS runner for it at all and cancels it after 15 minutes; if it fails on main, fix main next. (While the repo was private, pull
+no macOS runner for it at all and cancels it after 15 minutes; if it fails, fix it before the
+next merge. (While the repo was private, pull
 requests ran on Linux only, because macOS minutes cost 10×; the workflow still checks.) Windows
 joins in Phase 15.
 
