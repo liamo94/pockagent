@@ -597,9 +597,6 @@ phase:
   fell back to the whole zip, or how many MB it took. 0.9.1 to 0.9.2 was worked out from the
   blockmaps instead (6.9 of 120.6 MB). Put its download lines ("Download block maps", "Full: …, To
   download: …", "Cannot download differentially") in pockagent's log (14.5).
-- **pockagent.com rebuilds on a release** (#438). The Site workflow ran when 0.9.2 was published and
-  failed: `SITE_DEPLOY_HOOK` isn't set. Liam makes a Cloudflare deploy hook for the site's main
-  branch and sets it (`gh secret set SITE_DEPLOY_HOOK`).
 - **A release job with no Mac** (from releasing 0.9.2). GitHub's `xcode-27` Macs are scarce: a tag
   build waiting 15 minutes with none is cancelled ("not acquired by Runner of type hosted"), and
   0.9.1 and 0.9.2 both needed re-running (0.9.2 three times). Say so in RELEASING.md, or build on
