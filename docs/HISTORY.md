@@ -1611,6 +1611,15 @@ Planned with Liam on 22 December 2026 (in ROADMAP.md until the phase ended): A, 
   name, SpaceXSI's own symbol from its brand files, "formerly xAI" in its key note and ⌘K's search,
   and requests to `api.grok.com`, where its docs moved; its id, keys and model ids are unchanged.
   The README, PRIVACY and TRADEMARKS say SpaceXSI, and the README that its API is for business use.
+- **Release 0.9.3 named** (23 December 2026, Liam: "pull latest main first, then do the
+  release"). `pnpm changelog release 0.9.3` moved the 6 Unreleased notes (Phase 14's groups B and
+  C, SpaceXSI and #478's icons) under `## 0.9.3 (23 December 2026)` and set package.json to 0.9.3.
+  Checked on main 14758121: typecheck, lint, the 2,085 tests and a signed production build (with
+  its licence check) pass. Unlike 0.9.1 and 0.9.2 it migrates the database (`projects.knowledge`,
+  14.9), so the signed build opened a copy of Liam's 0.9.2 data (no keys.json, the command-line
+  tool installed to a scratch folder, update checks pointed nowhere): the Keychain unlocked
+  database.key with no prompt, the migration ran, and the CLI found 16 chats and showed one whole.
+  Liam tags v0.9.3 next (or says to), then publishes it and updates from 0.9.2. #PR
 
 - **14.6 Make images.** Ask in any chat and the chat model calls `make_image` with a prompt it
   writes; OpenAI's GPT Image 2.6, Gemini's Nano Banana 3 or xAI's Grok Imagine Image 2.0 draws it
