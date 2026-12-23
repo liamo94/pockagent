@@ -292,27 +292,24 @@ export const inHiddenFolder = (path: string): boolean => /(^|\/)\.[^/.]/.test(pa
 export const looksLikePath = (typed: string): boolean => /^(~|\.{1,2})(\/|$)|^\/|\//.test(typed.trim())
 
 /**
- * A path pasted the way other apps copy one, as Link folder… can browse it: Terminal's quotes
- * (`'/a b'`) or escapes (`/a\ b`), or a `file://` URL. Pasted after the `~/` it opens with, a
- * second root starts again (`~//Users/me` is `/Users/me`), as Emacs's find-file does. Anything
- * else, or what isn't a path once cleaned, comes back as it was, so typing is never changed under you.
+ * The folder path in pasted text, as other apps copy one: Terminal's quotes (`'/a b'`) or escapes
+ * (`/a\ b`), a `file://` URL, a line break after it. Null unless it's a whole path, from `/` or
+ * `~`, which Link folder… then puts in place of what's typed: pasted after the `~/` it opens with,
+ * it had made `~//Users/…`.
  */
-export function pastedPath(typed: string): string {
-  let path = typed
-  const url = path.lastIndexOf('file:///')
-  if (url >= 0) {
+export function pastedFolderPath(text: string): string | null {
+  let path = text.trim()
+  if (path.startsWith('file:///')) {
     try {
-      path = decodeURIComponent(new URL(path.slice(url)).pathname)
+      path = decodeURIComponent(new URL(path).pathname)
     } catch {
-      return typed
+      return null
     }
   } else {
-    const roots = [...path.matchAll(/(?<!:)\/(?=\/|~(?:\/|$)|['"][~/])/g)]
-    if (roots.length > 0) path = path.slice(roots.at(-1)!.index + 1)
-    const quoted = /^(['"])(.*)\1$/.exec(path)
-    path = quoted ? quoted[2]! : path.replace(/\\([ ()'"&;!$`[\]{}#*?<>|~])/g, '$1')
+    const quoted = /^(['"])(.*)\1$/s.exec(path)
+    path = quoted ? quoted[2]! : path.replace(/\\(.)/g, '$1')
   }
-  return path !== typed && looksLikePath(path) ? path : typed
+  return /^(\/|~(\/|$))/.test(path) && !/[\n\r]/.test(path) ? path : null
 }
 
 /**

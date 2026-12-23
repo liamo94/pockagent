@@ -8,8 +8,8 @@ What's new in each version of pockagent, newest first.
 - Link folder… finds any folder you've used when you type part of its name, not just the three
   most recent. Typing `liamo` after `~/` finds `~/Documents/dev/liamo.co`.
 - In Link folder…, type or paste a folder's whole path and ↩ links it, rather than going into it.
-  A path pastes straight in after the `~/` that's already there, and paths copied from Terminal
-  (quoted, or with `\ ` before spaces) or as `file://` links work as they are.
+  A pasted path replaces what's in the search, so there's no need to clear it first, and paths
+  copied from Terminal (quoted, or with `\ ` before spaces) or as `file://` links work as they are.
 
 ## 0.9.3 (23 December 2026)
 

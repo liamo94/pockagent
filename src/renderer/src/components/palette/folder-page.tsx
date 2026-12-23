@@ -20,7 +20,7 @@ import {
   forgetsWithKeys,
   inHiddenFolder,
   looksLikePath,
-  pastedPath,
+  pastedFolderPath,
   shortPath,
 } from '@shared/folders'
 import { pickKey } from '@shared/frecency'
@@ -83,11 +83,19 @@ export function FolderPage({ query, setQuery, close, select }: PageProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // A path pasted from Terminal or Finder, quoted, escaped or as a file:// URL, as a plain one.
+  // A whole path pasted into the search takes its place, cleaned of Terminal's quotes or escapes or
+  // file://, so it needn't be cleared first. Only a paste: typing is never rewritten under you.
   useEffect(() => {
-    const path = pastedPath(query)
-    if (path !== query) setQuery(path)
-  }, [query, setQuery])
+    const onPaste = (e: ClipboardEvent): void => {
+      if (!(e.target instanceof HTMLInputElement) || !e.target.matches('[cmdk-input]')) return
+      const path = pastedFolderPath(e.clipboardData?.getData('text/plain') ?? '')
+      if (path === null) return
+      e.preventDefault()
+      setQuery(path)
+    }
+    window.addEventListener('paste', onPaste, true)
+    return () => window.removeEventListener('paste', onPaste, true)
+  }, [setQuery])
 
   const browsing = looksLikePath(query)
   const { dir, filter } = browsePath(query)

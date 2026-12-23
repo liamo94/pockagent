@@ -2015,10 +2015,9 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     A whole path to a folder that's there (`~/dev/app`, `/Users/me/dev/app`, no `/` after it)
     puts "Link ~/dev/app" on top and highlights it. ↩ links what you typed and doesn't go a level
     deeper (Liam: ↩ "can accidentally go a level deeper than intended"); → or the folder's row
-    below still go in. A pasted path is cleaned (`pastedPath`): Terminal's quotes or `\ `
-    escapes and `file://` URLs come off. Pasted after the `~/` the page opens with, a second
-    root starts again (`~//Users/me` is `/Users/me`), as in Emacs, so a path pastes in without
-    clearing the search first.
+    below still go in. A whole path pasted (from `/` or `~`) takes the search's place, so it
+    needn't be cleared of the `~/` it opens with first, and Terminal's quotes or `\ ` escapes and
+    `file://` URLs come off (`pastedFolderPath`). Only a paste: typing is never rewritten.
   - **Recent folders** are the folders your chats are linked to, plus the ones Claude Code and
     Codex have worked in: each session file under `~/.claude/projects` and
     `~/.codex/sessions` records its `cwd`, read from its first 64 KB on this Mac only (the newest
