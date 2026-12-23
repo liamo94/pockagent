@@ -309,7 +309,7 @@ export class ChatRunner {
   private modeWatchers = new Map<string, { seen?: string; calls: Set<() => void> }>()
 
   constructor(private deps: RunnerDeps) {
-    // You may pick another mode while a harness works (or Settings' Edits, for a chat on Default):
+    // You may pick another mode while a harness works (or Settings' row for its harness, on Default):
     // a call waiting on its card goes if the new mode lets it (Full access, say). Its next calls
     // read the mode themselves (`work.now`).
     deps.store.onChange((chatId) => void this.modeMayHaveChanged(chatId))
@@ -324,7 +324,9 @@ export class ChatRunner {
     if (!watching) return
     const chat = await this.deps.store.getChat(chatId).catch(() => null)
     if (!chat) return
-    const mode = JSON.stringify(this.modeOf(chat))
+    // Both harnesses' rows: side by side, a reply by the other harness may be waiting too.
+    const { harnessEdits, codexEdits } = this.deps.settings.settings
+    const mode = JSON.stringify([chat.harnessMode, harnessEdits, codexEdits])
     if (mode === watching.seen) return
     watching.seen = mode
     for (const recheck of watching.calls) recheck()
@@ -1194,9 +1196,13 @@ export class ChatRunner {
       mcpServers: (await this.deps.harnessMcp?.(chat)) ?? {},
       approve: this.harnessApprover(chat, live, onEvent, folder, earlier),
       ...this.modeOf(chat),
-      // A mode you pick while it works counts from its next call.
+      // A mode you pick while it works counts from its next call. By the harness writing this reply,
+      // which side by side or a rerun may not be the chat's own: each has its row in Settings.
       now: async () => {
-        const { mode, edits } = this.modeOf((await this.deps.store.getChat(chat.id)) ?? chat)
+        const { mode, edits } = this.modeOf({
+          ...((await this.deps.store.getChat(chat.id)) ?? chat),
+          model: chat.model,
+        })
         return { mode, edits }
       },
     }

@@ -2906,6 +2906,10 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
       Code's gave, as both used that one before; changing Claude Code's first keeps Codex's as it
       was (`settingsToSave`). Plan isn't a choice: Go ahead on a plan puts the chat back to
       Default, which would be Plan again.
+    - **The mode menu has no indent** (23 Dec; Liam: "I don't like the indentation"). Its rows'
+      text lines up with the menu's label and Default for new chats…, with the check at the end
+      (`end` on the radio and checkbox items) rather than a dot in a column of its own. The
+      Default row names the row it follows: "Settings → Codex in a folder: Ask."
     - **Plan:** it reads and plans and changes nothing until you agree. Claude Code runs in its
       `plan` mode. It still asks the host about an edit there rather than refusing it (seen in the
       harness check), so pockagent refuses its edit tools without a card ("You are in plan mode…")

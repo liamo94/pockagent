@@ -8,6 +8,8 @@ What's new in each version of pockagent, newest first.
   their folder, with a row for each: Claude Code in a folder and Codex in a folder. A chat can
   still pick its own mode on the chip by the hammer. Ask first and Allow are called Ask and Edits
   now, as on the chip.
+- The mode menu by the hammer lines its rows up with its heading, with a check on the right for
+  the mode in use, and its Default row says which setting it follows.
 
 ## 0.9.3 (23 December 2026)
 

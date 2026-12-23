@@ -37,6 +37,9 @@ describe('settings schema', () => {
     const store = new SettingsStore(path)
     expect(store.update({ harnessEdits: 'full' }).codexEdits).toBe('allow')
     expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({ harnessEdits: 'full', codexEdits: 'allow' })
+    // One that doesn't read (a hand edit, an older name) is kept as it showed too.
+    writeFileSync(path, JSON.stringify({ harnessEdits: 'allow', codexEdits: 'claude-code' }))
+    expect(new SettingsStore(path).update({ harnessEdits: 'ask' }).codexEdits).toBe('allow')
   })
 
   it('renames v1 shortcut names and keeps defaults for the rest', () => {

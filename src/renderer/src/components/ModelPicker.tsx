@@ -561,18 +561,18 @@ export function ModeChip() {
           value={mode ?? ''}
           onValueChange={(value) => void setHarnessMode((value || null) as HarnessMode | null)}
         >
-          <DropdownMenuRadioItem value="" className="items-start">
+          <DropdownMenuRadioItem value="" end className="items-start">
             <div className="flex flex-col">
               <span>Default</span>
               <span className="text-xs text-muted-foreground">
-                {from === harnessModeName(fallback)
-                  ? `Follows Settings → Tools: ${from}.`
-                  : `Follows Settings → Tools (${from ?? row}): ${harnessModeName(fallback)} here.`}
+                {!from || from === harnessModeName(fallback)
+                  ? `Settings → ${row}: ${harnessModeName(fallback)}.`
+                  : `Settings → ${row}: ${from}, so ${harnessModeName(fallback)} here.`}
               </span>
             </div>
           </DropdownMenuRadioItem>
           {HARNESS_MODES.map((m) => (
-            <DropdownMenuRadioItem key={m.mode} value={m.mode} className="items-start">
+            <DropdownMenuRadioItem key={m.mode} value={m.mode} end className="items-start">
               <div className="flex flex-col">
                 <span>{m.name}</span>
                 <span className="text-xs text-muted-foreground">{m.about}</span>
@@ -603,7 +603,7 @@ function WorktreeItem({ chatId, worktree }: { chatId: string; worktree: Chat['wo
     })
   }
   return (
-    <DropdownMenuCheckboxItem checked={!!worktree} onCheckedChange={(on) => set(on)} className="items-start">
+    <DropdownMenuCheckboxItem checked={!!worktree} onCheckedChange={(on) => set(on)} end className="items-start">
       <div className="flex flex-col">
         <span>Its own worktree</span>
         <span className="text-xs text-muted-foreground">

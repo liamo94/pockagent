@@ -1644,6 +1644,20 @@ describe('ChatService', () => {
       // A mode the chat picked wins.
       await store.updateChat(codex.id, { harnessMode: 'ask' })
       expect(await mode(codex.id)).toEqual({ mode: undefined, edits: 'ask' })
+
+      // Side by side, each reply reads its own harness's row at each call, not the chat's (review).
+      settings.update({ harnessEdits: 'full', codexEdits: 'ask' })
+      const before = runs.length
+      await service.send(claude.id, 'Fix b.ts', [], { alongside: { providerId: 'codex', modelId: 'gpt-5.5' } })
+      await vi.waitFor(() => expect(service.isRunning(claude.id)).toBe(false))
+      const pair = runs.slice(before).map((r) => r.work!)
+      expect(
+        pair.map((w) => ({ mode: w.mode, edits: w.edits })).sort((a, b) => (a.mode ? -1 : b.mode ? 1 : 0)),
+      ).toEqual([
+        { mode: 'full', edits: undefined },
+        { mode: undefined, edits: 'ask' },
+      ])
+      for (const work of pair) expect(await work.now!()).toEqual({ mode: work.mode, edits: work.edits })
     })
 
     it('gives Claude Code the tools for your chats, which ask after a page read in an earlier reply', async () => {

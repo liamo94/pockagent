@@ -428,7 +428,7 @@ export function settingsToSave(saved: Record<string, unknown>, patch: Partial<Se
   const current = parseSettings(saved)
   const next: Record<string, unknown> = { ...saved, ...patch }
   // Codex's mode followed Claude Code's until it had its own: changing Claude Code's keeps it.
-  if (patch.harnessEdits && patch.codexEdits === undefined && saved.codexEdits == null)
+  if (patch.harnessEdits && patch.codexEdits === undefined && !CODEX_EDITS.includes(saved.codexEdits as CodexEdits))
     next.codexEdits = current.codexEdits
   for (const kind of ['shortcuts', 'windowShortcuts'] as const) {
     const changes = patch[kind]
