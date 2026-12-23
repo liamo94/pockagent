@@ -69,10 +69,14 @@ const notes = (): void => {
 }
 
 describe('isKnowledgeFile', () => {
-  it('reads notes, PDFs and documents, never a file that may hold a key, a lockfile or a picture', () => {
+  it('reads notes, PDFs and documents, never a file that may hold a key, a lockfile, a picture or anything hidden', () => {
     expect(['a.md', 'b.txt', 'c.pdf', 'd.docx', 'e.pages', 'f.rtf', 'g.csv'].every(isKnowledgeFile)).toBe(true)
     expect(
       ['.env', 'id_rsa', 'server.pem', 'pnpm-lock.yaml', 'photo.png', 'song.mp3', 'app.zip'].some(isKnowledgeFile),
+    ).toBe(false)
+    // Review: hidden folders hold logins whose names don't say so, and settings that change as you work.
+    expect(
+      ['.config/gh/hosts.yml', '.aws/config', '.obsidian/workspace.json', 'notes/.draft.md'].some(isKnowledgeFile),
     ).toBe(false)
   })
 })
@@ -134,10 +138,17 @@ describe('KnowledgeIndex', () => {
     const { w, index } = world()
     await index.index(folder)
     await index.answer(folder, false)
-    expect(await index.status(folder)).toMatchObject({ state: 'ready', embedded: 0, why: 'You chose keyword only.' })
+    expect(await index.status(folder)).toMatchObject({
+      state: 'ready',
+      embedded: 0,
+      why: 'You chose keyword only: Index again asks again.',
+    })
     const found = await index.search(folder, 'tomatoes', 3)
     expect(found.passages.map((p) => p.path)).toEqual(['garden.md'])
     expect(found.keywordOnly).toBe('Nothing is embedded with Mock Embed yet.')
+    // Index again asks again (Review): keyword only wasn't for good.
+    await index.indexAgain(folder)
+    expect(await index.status(folder)).toMatchObject({ state: 'asking' })
     w.choice = null
     expect((await index.search(folder, 'tomatoes', 3)).keywordOnly).toBe('No embedding model.')
     expect(w.usage).toEqual([])
@@ -184,6 +195,33 @@ describe('KnowledgeIndex', () => {
     await index.remove(folder)
     expect(w.store.knowledgePassages(folder)).toEqual([])
     expect(w.store.knowledgeFiles(folder)).toEqual([])
+  })
+
+  it('tidies away folders no project uses as the app starts (Review)', async () => {
+    notes()
+    const { w, index } = world()
+    await index.index(folder)
+    await index.answer(folder, true)
+    w.store.putKnowledgeFile('/u/old', { path: 'a.md', size: 1, modified: 1 }, [])
+    w.store.setKnowledgeAnswer('/u/gone', 'x', 'no')
+    await index.prune(() => new Set([folder]))
+    expect(w.store.knowledgeFolders()).toEqual([folder])
+    expect(w.store.knowledgePassages(folder)).toHaveLength(4)
+  })
+
+  it('doesn’t read a folder again once it’s removed, though a new model had restarted it (Review)', async () => {
+    notes()
+    const { w, index } = world(null)
+    w.onPdf = () => {
+      w.onPdf = null
+      // Settings changed the model (index again), then the project let the folder go.
+      void index.index(folder, true)
+      void index.remove(folder)
+    }
+    await index.index(folder)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(w.store.knowledgeFiles(folder)).toEqual([])
+    expect(w.store.knowledgeFolders()).toEqual([])
   })
 
   it('forgets files gone from the folder', async () => {

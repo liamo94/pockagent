@@ -455,12 +455,13 @@ async function start(): Promise<void> {
 
   // embeddings.sqlite (14.8), with the chats' key, opened the first time something embeds.
   let embeddingStore: EmbeddingStore | null = null
-  const embeddings = (): EmbeddingStore =>
-    (embeddingStore ??= new EmbeddingStore(join(dataDir, 'embeddings.sqlite'), databaseKey))
+  const embeddingsFile = join(dataDir, 'embeddings.sqlite')
+  const embeddings = (): EmbeddingStore => (embeddingStore ??= new EmbeddingStore(embeddingsFile, databaseKey))
   // Projects' knowledge folders (14.9): read and embedded one at a time, searched from their chats,
   // and watched so what changes in them is indexed (14.10).
   const knowledge = new KnowledgeIndex({
     store: embeddings,
+    hasStore: () => embeddingStore !== null || existsSync(embeddingsFile),
     readPdf: (name, data) => readPdf(name, data),
     readDocument: (name, format, data) => documents.read(name, format, data),
     embedder: async () => {
@@ -1057,8 +1058,10 @@ async function start(): Promise<void> {
       databaseKey = await replaceKey(dataDir, await keychain(), (key) => {
         chatsFile.rekey(key)
         // Embeddings can be made again: one that won't take the new key starts afresh when next opened.
+        // One not opened yet this launch is opened (with the old key, still `databaseKey` here) and
+        // rekeyed too, or the new key wouldn't open it and what a provider was paid for would go (Review).
         try {
-          embeddingStore?.rekey(key)
+          if (embeddingStore || existsSync(embeddingsFile)) embeddings().rekey(key)
         } catch {
           embeddingStore?.close()
           embeddingStore = null

@@ -6,11 +6,22 @@ import { FolderWatcher, mattersToKnowledge, watchFolder, type Watch } from './fo
 
 describe('mattersToKnowledge', () => {
   it('counts files the index reads, and folders, not git’s, packages’ or files it doesn’t read', () => {
-    expect(['notes/a.md', 'b.pdf', 'trips', 'trips/2026', null].every(mattersToKnowledge)).toBe(true)
+    expect(['notes/a.md', 'b.pdf', 'trips', 'trips/2026', 'trips/.gitignore', null].every(mattersToKnowledge)).toBe(
+      true,
+    )
     expect(
-      ['.git/index', 'app/node_modules/x/readme.md', '.DS_Store', 'photo.png', '.env', 'pnpm-lock.yaml'].some(
-        mattersToKnowledge,
-      ),
+      [
+        '.git/index',
+        'app/node_modules/x/readme.md',
+        '.DS_Store',
+        'photo.png',
+        '.env',
+        'pnpm-lock.yaml',
+        // Hidden folders are never read (Review): Obsidian's settings change as you type.
+        '.obsidian/workspace.json',
+        '.obsidian/plugins',
+        '.config/gh/hosts.yml',
+      ].some(mattersToKnowledge),
     ).toBe(false)
   })
 })

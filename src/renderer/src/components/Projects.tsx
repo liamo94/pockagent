@@ -265,8 +265,10 @@ function KnowledgeFolder({ folder, update }: { folder: string | null; update: (p
         <div className="min-w-0">
           <div>Knowledge folder</div>
           <div className="truncate font-mono text-xs">{shortPath(folder, home)}</div>
+          {/* Busy, the count changes ten times a second: VoiceOver waits and reads where it ended (Review). */}
           <div
             role="status"
+            aria-busy={busy}
             className={status?.state === 'failed' ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}
           >
             {status ? knowledgeLine(status) : 'Reading…'}

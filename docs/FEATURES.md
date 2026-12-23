@@ -718,6 +718,10 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   passages instead, as long documents do (9.18).
 - **Scanned PDFs in a knowledge folder** (from 14.9). Their typed text only, for now; attached, a scan
   is read with Vision (8.9). Reading thousands of pages that way needs to be slower and stoppable.
+- **Stop that lasts, and a pause that ends** (from the Phase 14 review). Stop on a knowledge folder
+  holds only until the next launch, which goes on embedding with a provider you'd said yes to; and
+  a folder paused at a spending limit waits for a change, Index again or a launch, not for the limit
+  to allow it again.
 - **Triggers** (Later). A saved prompt that runs when something happens: a file lands in a
   folder, a meeting is about to start, a reminder comes due.
   _Idea: an agent doesn't have to wait for you. Started by an event, it runs the same loop, but

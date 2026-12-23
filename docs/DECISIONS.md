@@ -2493,8 +2493,9 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     can't be had says why. **Try it** compares two texts and shows the cosine, to see what
     embeddings do.
   - **Kept by a hash of the text,** per space (model and size), so nothing is embedded twice; a new
-    recovery code rekeys the file with the chats, and a file the key doesn't open (chats started
-    fresh, a backup restored) is deleted and starts empty.
+    recovery code rekeys the file with the chats (opening it first if nothing had yet that launch,
+    end-of-phase review), and a file the key doesn't open (chats started fresh, a backup restored)
+    is deleted and starts empty.
   - **A batch of 96 texts a request,** one request at a time; tokens a provider doesn't count
     (Gemini) are estimated from the text.
 - **A project's knowledge folder** (14.9, `core/ai/knowledge/`, `core/ai/tools/knowledge.ts`). See
@@ -2509,7 +2510,9 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     they read the index on the Mac. They count as outside text (9.19), since a downloaded PDF can
     carry instructions. A model without tools doesn't search it yet (ROADMAP).
   - **What's read:** PDFs (their typed text), Office, OpenDocument and iWork files, and text files,
-    following `.gitignore`; never `.env`, keys or lockfiles. Up to 5,000 files of 20 MB (2 MB for
+    following `.gitignore`; never `.env`, keys, lockfiles or anything hidden (end-of-phase review:
+    `.config/gh/hosts.yml` or `.aws/config` hold logins under names that don't say so, and
+    `.obsidian`'s settings change as you type, so a provider was paid to embed them again). Up to 5,000 files of 20 MB (2 MB for
     text) and 20,000 passages. A file is read again only when its size or time changed.
   - **Files and passages are kept in embeddings.sqlite** with the vectors (`knowledge_files`,
     `knowledge_passages`), so indexing again is quick and a passage's vector is found by its hash in
@@ -2518,7 +2521,8 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     on Index again, and again with the new model when you change the embedding model or local-only
     mode, and when the folder changes (14.10, below).
   - **A provider asks once per folder and model,** with the tokens and cost; Keyword only is kept as
-    an answer too. A model on the Mac never asks. Past a spending limit, embedding pauses
+    an answer too, until Index again, which asks again (end-of-phase review: nothing else could
+    change it). A model on the Mac never asks. Past a spending limit, embedding pauses
     ("…so the task stopped here"); what's embedded stays searchable by meaning.
   - **Hybrid search by reciprocal rank fusion** (k = 60) of the 50 best by meaning and the 50 best
     by BM25, 8 returned, grouped by file with each passage's number, page and heading. Keyword only,
@@ -2539,7 +2543,10 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     each file with its passages, how many are searched by meaning when it's only some, its size,
     and why one couldn't be read; the first 300 files listed.
   - **Removing deletes it all:** a folder's files, passages and answers, and the vectors no other
-    folder's passages use; then `VACUUM` so embeddings.sqlite shrinks. An edited or deleted file's
+    folder's passages use; then `VACUUM` so embeddings.sqlite shrinks. As the app starts, a folder
+    kept that no project uses is removed the same way (end-of-phase review: a restored backup or an
+    import replaces projects without saying which folders went, and a remove can be cut short by
+    quitting). An edited or deleted file's
     unused vectors go too, so the file doesn't grow with every edit.
 - **Run code in a sandbox** (9.11, `core/ai/tools/run-code.ts`, Liam's choices, all as recommended).
   See [tools](concepts/tools.md#running-code-911).

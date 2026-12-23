@@ -13,10 +13,14 @@ import type { KnowledgeIndex } from './knowledge-index'
  */
 export class ProjectKnowledge {
   private projects: Project[] = []
+  private synced = false
   private readonly watcher: FolderWatcher
 
   constructor(
-    private readonly index: Pick<KnowledgeIndex, 'index' | 'changed' | 'remove' | 'search' | 'files' | 'passagesOf'>,
+    private readonly index: Pick<
+      KnowledgeIndex,
+      'index' | 'indexAgain' | 'changed' | 'remove' | 'prune' | 'search' | 'files' | 'passagesOf'
+    >,
     watch?: Watch,
   ) {
     this.watcher = new FolderWatcher((folder) => this.index.changed(folder), watch)
@@ -30,12 +34,15 @@ export class ProjectKnowledge {
     for (const folder of now) if (!before.has(folder)) void this.index.index(folder)
     for (const folder of before) if (!now.has(folder)) void this.index.remove(folder)
     this.watcher.set(now)
+    // The first time, folders kept from before that no project uses now go (Review).
+    if (!this.synced) void this.index.prune(() => this.folders())
+    this.synced = true
   }
 
   /** Index again: reads what changed, and watches the folder again if it had gone (a drive back). */
   indexAgain(folder: string): Promise<void> {
     this.watcher.start(folder)
-    return this.index.index(folder)
+    return this.index.indexAgain(folder)
   }
 
   /** Stops watching every folder, as the app quits. */

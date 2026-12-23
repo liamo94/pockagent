@@ -216,6 +216,21 @@ export class EmbeddingStore implements VectorCache, KnowledgeStore {
       .run(folder, space, answer)
   }
 
+  forgetKnowledgeAnswer(folder: string, space: string): void {
+    this.db.prepare('DELETE FROM knowledge_answers WHERE folder = ? AND space = ?').run(folder, space)
+  }
+
+  /** Every folder with files, passages or an answer kept. */
+  knowledgeFolders(): string[] {
+    const rows = this.db
+      .prepare(
+        `SELECT folder FROM knowledge_files UNION SELECT folder FROM knowledge_passages
+         UNION SELECT folder FROM knowledge_answers ORDER BY folder`,
+      )
+      .all() as { folder: string }[]
+    return rows.map((r) => r.folder)
+  }
+
   /**
    * Forgets a folder: its files, passages, answers and the vectors no other folder's passages use,
    * then gives the space back to the Mac, as deleting rows alone leaves the file its size.

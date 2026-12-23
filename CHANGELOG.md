@@ -20,7 +20,9 @@ What's new in each version of pockagent, newest first.
   file each answer came from. With OpenAI's or Gemini's embeddings, it tells you what indexing the
   folder would cost and waits for your yes; with a model on your Mac it's free and nothing leaves.
   Files you add, edit or delete there are indexed on their own, What's indexed lists every file and
-  how much space the index takes, and removing the folder deletes its index.
+  how much space the index takes, and removing the folder deletes its index. Hidden files and
+  folders, and files that may hold a key or a login, are never read. Chose Keyword only? Index
+  again asks again.
 
 ## 0.9.2 (23 December 2026)
 

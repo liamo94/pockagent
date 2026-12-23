@@ -43,9 +43,12 @@ to each other. "Concept page" means the change adds or updates a page in
    its licences and guides, crash reports that go through no service, and a pre-release security
    review. 0.9.0 came out on 21 December 2026 and 0.9.1 the next day, also through Homebrew; the
    first update through GitHub worked. What it left is under Ongoing: releases.
-7. **Phase 14 (below) makes 0.9 solid, then adds making images and searching your own files.**
-   The other candidates are in [What could come next](#what-could-come-next), at the end of this
-   file. Windows and Linux stay after 1.0 (Phase 15).
+7. **Phase 14, done, made 0.9 solid, then added making pictures and searching your own files:**
+   spending limits that stop, a log file for Report a problem, 0.9.2, `make_image` and Edit this,
+   embeddings and a project's knowledge folder, searched by meaning and by keyword. What it left is
+   under Ongoing: images and knowledge. The next phase comes from
+   [What could come next](#what-could-come-next), at the end of this file; Windows and Linux stay
+   after 1.0 (Phase 15).
 
 The core loop (hotkey in, ask, paste the answer back) stays the priority. If a quick-loop feature
 in a later phase turns out to be cheap, pull it forward.
@@ -615,105 +618,67 @@ phase:
   users stop finding what breaks. Decide with Liam what has to be true first; the candidates are
   in [What could come next](#what-could-come-next).
 
-## Phase 14: A solid 0.9, then images and your own files
+## Ongoing: images and knowledge
 
-Agreed with Liam on 22 December 2026 ("lets do what you suggest - 1,2,3"): first what makes 0.9
-safe for the people now installing it, then the two features that add most, making images and
-searching your own files. One task per PR, a review after each group and one at the end. Windows
-and Linux moved to Phase 15.
+Phase 14 made 0.9 solid (spending limits that stop, a log file), then added making pictures and a
+project's knowledge folder: its plan, reviews and tasks are in [HISTORY.md](HISTORY.md), how they
+work in [DECISIONS.md](DECISIONS.md) and the concept pages (image generation, retrieval). Left from
+the phase:
 
-**A. A solid 0.9.** Then release 0.9.2, which also shows how much a second update downloads
-(Ongoing: releases).
+**Pictures**
 
-- [x] **Review 1** (#465, HISTORY.md), then `pnpm changelog release 0.9.2`.
-- [x] `pnpm changelog release 0.9.2` in a pull request: everything since 0.9.1 (#438–#465). #466
-- [x] v0.9.2 tagged and published (23 December 2026), and Liam's 0.9.1 updated to it: about 7 MB of
-  120.6 MB, as the blockmaps work out (HISTORY.md).
-
-**B. Make images.**
-
-- [x] **14.6 Make images** (from What could come next). Ask in any chat and the chat model calls a
-  `make_image` tool with a prompt it writes; OpenAI's, Gemini's or xAI's image model draws it
-  through the AI SDK's `generateImage` (Liam, 23 December: a tool, not an image model you pick).
-  The reply holds the picture, with Save and Copy and the prompt sent. Settings → Tools picks the
-  image model; the usage log prices it by picture or by token. Concept page: image generation.
-  #468
-  - **What a picture cost, on its reply.** The usage log and spending limits count a picture, but a
-    reply's own cost (its row, the inspector's reply total) leaves it out, since it's logged apart
-    from the chat model's call.
-  - **Pictures in the inspector.** The recorder sees chat model calls only, so a picture's request
-    (its prompt, shape and options) and the provider's answer aren't recorded.
-  - **Made pictures in Codex chats.** Codex takes MCP servers only as programs it starts, as for
-    the tools for your chats.
+- **What a picture cost, on its reply.** The usage log and spending limits count a picture, but a
+  reply's own cost (its row, the inspector's reply total) leaves it out, since it's logged apart
+  from the chat model's call.
+- **Pictures in the inspector.** The recorder sees chat model calls only, so a picture's request
+  (its prompt, shape and options) and the provider's answer aren't recorded.
+- **Made pictures in Codex chats.** Codex takes MCP servers only as programs it starts, as for
+  the tools for your chats.
 - **Pick an image model** (Later; Liam, 23 December: "add the suggestion of picking a model
   later"). Image models in the model menu, so a chat can be one: each message is a prompt and each
   reply a picture, with no chat model writing the prompt and no tool call. For when you want the
   image model's own reading of your words, or the same prompt drawn by two (side by side).
-- [x] **14.7 Edit this** (from Make images). Ask for a picture changed, one it made or one you
-  attached, and `make_image` sends it back to the image model with what to change (all three can).
-  Edit this on a made picture attaches it, so you just say what to change; pictures you attach are
-  labelled with their ID where the chat has the tool. #469
-  - **Pictures past 5 MB.** Edit this attaches the picture as you would, so one over the 5 MB
-    attachment limit can't be sent; a made picture is rarely that big, but a 2K PNG can be.
-  - **An image input's own price.** OpenAI charges $8 per million tokens of picture going in, more
-    than the $5 for text, but the usage log prices a change's input at the text rate, as the
-    provider counts both together.
-- [x] **Review 2** (#470, HISTORY.md).
-  - **Pictures from the command line.** `pockagent ask "picture a fox"` makes the picture (and pays
-    for it), but the terminal only gets "Here it is": print the picture's name and where Save would
-    put it, or a `--save <folder>`.
-  - **Edit this in the quick answer view.** It isn't offered there, as the view has no composer to
-    attach to; it could open the chat in the full window with the picture attached.
+- **Pictures past 5 MB.** Edit this attaches the picture as you would, so one over the 5 MB
+  attachment limit can't be sent; a made picture is rarely that big, but a 2K PNG can be.
+- **An image input's own price.** OpenAI charges $8 per million tokens of picture going in, more
+  than the $5 for text, but the usage log prices a change's input at the text rate, as the
+  provider counts both together.
+- **Pictures from the command line.** `pockagent ask "picture a fox"` makes the picture (and pays
+  for it), but the terminal only gets "Here it is": print the picture's name and where Save would
+  put it, or a `--save <folder>`.
+- **Edit this in the quick answer view.** It isn't offered there, as the view has no composer to
+  attach to; it could open the chat in the full window with the picture attached.
 
-**C. Knowledge folders.**
+**Knowledge folders and embeddings**
 
-Agreed with Liam on 23 December 2026, all as recommended (DECISIONS, Knowledge folders: the plan):
-embeddings through the AI SDK, vectors in their own encrypted file compared in JavaScript, 9.18's
-passages, hybrid search with 9.18's BM25, a provider's cost counted, asked about and paused past a
-limit; 14.8 → 14.9 → 14.10, then the end-of-phase review.
-
-- [x] **14.8 Embeddings** (from Memory by relevance, Search long documents by meaning and Knowledge
-  folders, which all need them). `core/ai/embeddings.ts` turns text into vectors through the AI
-  SDK's `embedMany`: a model in Ollama or LM Studio first, else OpenAI's text-embedding-3-small,
-  else Gemini's gemini-embedding-001, both at 512 numbers. Kept by a hash of the text in
-  `embeddings.sqlite`, encrypted, so nothing is embedded twice; each call priced in Usage. Settings →
-  Tools → Search by meaning picks the model and has Try it. Concept page: retrieval (embeddings).
-  #471
-  - **A local app with only an embedding model** can't be connected: Connect says "Ollama has no
-    chat models yet" (`connect` in `core/ai/models/registry.ts`), so pulling only nomic-embed-text
-    isn't enough. Connect it when it has either kind.
-  - **Search long documents by meaning too.** 9.18's long documents still search by keyword only;
-    with a model on the Mac, their passages could be embedded and searched the same way as a
-    folder's (asking before a provider gets a document you attached).
-- [x] **14.9 A project's knowledge folder** (from What could come next). Settings → Projects →
-  Knowledge folder: its PDFs, documents and text files are cut into 9.18's passages and kept in
-  `embeddings.sqlite` (`core/ai/knowledge/`), then embedded, a model on the Mac straight away, a
-  provider once you've said yes to the tokens and cost it shows; past a spending limit it pauses.
-  Chats in the project get `search_knowledge` (meaning and BM25 merged by reciprocal rank fusion)
-  and `read_knowledge`, and a system prompt line to search first and name the file. Local-only mode
-  keeps it to local embeddings. Tried in the built app with Mock, 13 checks. Concept page:
-  retrieval (hybrid search). #472
-  - **Models without tools** don't search it: each message could bring its closest passages, as a
-    long document's do (FEATURES, Knowledge for models without tools).
-  - **Scanned PDFs** go as their typed text; Vision reads them only when attached (FEATURES).
-  - **PDFs are read on main's thread** (`readPdf`), as attaching one is: a folder of big PDFs could
-    hold the window up while it's read. The office worker could read them too.
-  - **The tokens counted for a chat** before sending (`chat-service.ts`, the composer's counter)
-    leave out the knowledge tools' descriptions, about 300 tokens.
-- [x] **14.10 Keeping it current.** Each knowledge folder is watched while a project uses it
-  (`core/ai/knowledge/folder-watch.ts`, one FSEvents stream through Node's recursive `fs.watch`):
-  two seconds after the last change, what changed is read and embedded as Index again does, but
-  not after you pressed Stop. Settings → Projects → What's indexed lists each file with its
-  passages and size, and how much space the index takes. A vector no passage uses any more is
-  deleted with it, so an edited file keeps the vectors of its unchanged passages, and removing a
-  folder deletes its index and shrinks embeddings.sqlite. Also fixed: a paused folder said "No
-  embedding model" in place of why it paused. Tried in the built app with Mock, 10 checks. Concept
-  page: retrieval (keeping it current). #473
-  - **Folders on a drive that comes back** aren't watched again until Index again or the next
-    launch: the watch ends when the drive goes (`FolderWatcher`).
-  - **Changes while pockagent isn't running** are read at launch, which walks every folder; a
-    folder of thousands of files takes a few seconds of disk then.
-- **End-of-phase review.**
+- **A local app with only an embedding model** can't be connected: Connect says "Ollama has no
+  chat models yet" (`connect` in `core/ai/models/registry.ts`), so pulling only nomic-embed-text
+  isn't enough. Connect it when it has either kind.
+- **Search long documents by meaning too.** 9.18's long documents still search by keyword only;
+  with a model on the Mac, their passages could be embedded and searched the same way as a
+  folder's (asking before a provider gets a document you attached).
+- **Models without tools** don't search it: each message could bring its closest passages, as a
+  long document's do (FEATURES, Knowledge for models without tools).
+- **Scanned PDFs** go as their typed text; Vision reads them only when attached (FEATURES).
+- **PDFs are read on main's thread** (`readPdf`), as attaching one is: a folder of big PDFs could
+  hold the window up while it's read. The office worker could read them too.
+- **The tokens counted for a chat** before sending (`chat-service.ts`, the composer's counter)
+  leave out the knowledge tools' descriptions, about 300 tokens.
+- **Folders on a drive that comes back** aren't watched again until Index again or the next
+  launch: the watch ends when the drive goes (`FolderWatcher`).
+- **Changes while pockagent isn't running** are read at launch, which walks every folder; a
+  folder of thousands of files takes a few seconds of disk then.
+- **Stop that lasts** (end-of-phase review). After Stop, changes wait for Index again, but the next
+  launch reads the folder and goes on embedding with a provider you'd said yes to. Keep a stopped
+  folder stopped until Index again, so Stop is a way to stop spending.
+- **A paused folder carries on by itself** (end-of-phase review). Past a spending limit, indexing
+  pauses, and only a change in the folder, Index again or the next launch tries again; raising the
+  limit, a new day or month, or keeping going from a chat doesn't. Try again when the limit allows.
+- **Knowledge in the log** (end-of-phase review). Indexing that fails or pauses isn't in the log
+  (14.5): add its kind and the error's (not the file's name or words) as a failed reply's is.
+- **Models on the Mac asked less often** (end-of-phase review). Each status, search and indexing
+  step works out the embedding model again, which asks Ollama for every pulled model
+  (`/api/tags`, then `/api/show` for each) or LM Studio for its list. Keep the answer a few seconds.
 
 ## Phase 15: Windows and Linux (after 1.0)
 

@@ -44,10 +44,12 @@ export function mattersToKnowledge(path: string | null): boolean {
   if (path === null) return true
   const parts = path.split('/')
   if (parts.some((part) => NEVER.has(part))) return false
-  if (isKnowledgeFile(path)) return true
   const name = parts.at(-1) ?? ''
+  // A .gitignore says which files are read; anything else hidden never is (isKnowledgeFile).
+  if (name === '.gitignore' && !parts.slice(0, -1).some((part) => part.startsWith('.'))) return true
+  if (isKnowledgeFile(path)) return true
   // A name without a dot is most likely a folder: renaming or deleting one moves its files.
-  return !name.includes('.')
+  return !name.includes('.') && !parts.some((part) => part.startsWith('.'))
 }
 
 interface Watching {
