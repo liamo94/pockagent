@@ -423,6 +423,11 @@ const TILES = {
     'import-chats',
     'open-usage',
     'costly-chats',
+    'open-folder-in',
+    'copy-folder-path',
+    'new-chat-in-folder',
+    'open-on-github',
+    'find-file',
   ],
   remove: ['delete-chat', 'delete-version'],
 } satisfies Record<string, readonly PaletteCommandId[]>
