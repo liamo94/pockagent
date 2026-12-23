@@ -1,6 +1,9 @@
 import { setTimeout as sleep } from 'node:timers/promises'
+import { deflateSync } from 'node:zlib'
 import { APICallError } from 'ai'
 import type {
+  ImageModelV4,
+  ImageModelV4CallOptions,
   SpeechModelV4,
   TranscriptionModelV4,
   TranscriptionModelV4Result,
@@ -322,6 +325,16 @@ export const SCENARIOS: Record<string, Scenario> = {
     about: 'saves the rest of your message to memory with the remember tool, which shows as a chip with Undo (9.21)',
     text: 'I’ll keep that in mind. ',
     toolCall: { toolName: 'remember', input: { fact: 'Likes examples' } },
+  },
+  picture: {
+    about: 'makes a picture of the rest of your message with make_image (14.6); add “fail” to see one refused',
+    text: 'I’ll make that. ',
+    toolCall: { toolName: 'make_image', input: { prompt: 'A small red fox in the snow' } },
+  },
+  change: {
+    about: 'changes the latest picture in the chat as the rest of your message says, with make_image (14.7)',
+    text: 'I’ll change it. ',
+    toolCall: { toolName: 'make_image', input: { prompt: 'Make it bluer' } },
   },
   'new-thread': {
     about: 'carries this chat on in a new one, in the background, with start_chat',
@@ -679,6 +692,16 @@ export function pickScenario(prompt: LanguageModelV4Prompt, tools: string[] = []
   const fact = message.trim().split(/\s+/).slice(1).join(' ')
   if (scenario?.toolCall?.toolName === 'remember' && fact)
     return { ...scenario, toolCall: { toolName: 'remember', input: { fact } } }
+  // "picture a lighthouse at dusk" makes "a lighthouse at dusk" (14.6); "change make it bluer"
+  // changes the newest picture in the chat, by the ID its make_image result or label gave (14.7).
+  if (firstWord(message) === 'change') {
+    const ids = [...JSON.stringify(prompt).matchAll(/attachmentId\\?":\\?"([\w-]+)|\(id: ([\w-]+)\)/g)]
+    const id = ids.at(-1)?.slice(1).find(Boolean)
+    if (!id) return { about: '', text: 'There’s no picture in this chat to change.' }
+    return { ...scenario!, toolCall: { toolName: 'make_image', input: { prompt: fact || 'Make it bluer', edit: id } } }
+  }
+  if (scenario?.toolCall?.toolName === 'make_image' && fact)
+    return { ...scenario, toolCall: { toolName: 'make_image', input: { prompt: fact } } }
   // "search-document notice period" searches for "notice period"; "read-document 3 5" reads 3 to 5 (9.18).
   if (scenario?.toolCall?.toolName === 'search_document' && fact)
     return { ...scenario, toolCall: { toolName: 'search_document', input: { query: fact } } }
@@ -729,6 +752,12 @@ function afterTool(results: Extract<LanguageModelV4Prompt[number], { role: 'tool
     return { about: '', text: `The skill says: ${said.replace(/\s+/g, ' ').slice(0, 160)}` }
   if (result?.type === 'tool-result' && result.toolName.startsWith('mcp__'))
     return { about: '', text: `The tool said: ${said}` }
+  // As a real model is told: the picture shows under the reply, so don't repeat it.
+  if (result?.type === 'tool-result' && result.toolName === 'make_image')
+    return {
+      about: '',
+      text: output?.type === 'error-text' ? `I couldn’t make it: ${said}` : 'Here it is. Want anything changed?',
+    }
   if (result?.type === 'tool-result' && result.toolName === 'fetch_page')
     return { about: '', text: `I read it. It starts: “${said.replace(/\s+/g, ' ').slice(0, 160)}…”` }
   if (
@@ -1026,4 +1055,95 @@ export class MockSpeechModel implements SpeechModelV4 {
     view.setUint32(40, samples, true)
     return { audio: wav, warnings: [], response: { timestamp: new Date(), modelId: this.modelId } }
   }
+}
+
+/**
+ * Mock's pictures (14.6): a square in a colour picked from the prompt, so two prompts look different
+ * and the same one looks the same. A prompt with "fail" in it fails as a provider's refusal does,
+ * to try what a reply says then.
+ */
+export class MockImageModel implements ImageModelV4 {
+  readonly specificationVersion = 'v4'
+  readonly provider = 'mock'
+  readonly modelId = 'mock-image'
+  readonly maxImagesPerCall = 1
+
+  async doGenerate({ prompt, abortSignal }: ImageModelV4CallOptions) {
+    await sleep(800, undefined, { signal: abortSignal })
+    if (/\bfail\b/i.test(prompt ?? '')) {
+      throw new APICallError({
+        message: 'Your request was rejected by the safety system.',
+        url: 'https://mock.invalid/images',
+        requestBodyValues: {},
+        statusCode: 400,
+        isRetryable: false,
+      })
+    }
+    return {
+      images: [squarePng(colourOf(prompt ?? ''), 256)],
+      mediaTypes: ['image/png'],
+      warnings: [],
+      response: { timestamp: new Date(), modelId: this.modelId, headers: undefined },
+    }
+  }
+}
+
+/** A colour from text: its hash's hue, full and fairly light. */
+function colourOf(text: string): [number, number, number] {
+  let hash = 0
+  for (const char of text) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
+  const hue = hash % 360
+  const f = (n: number): number => {
+    const k = (n + hue / 30) % 12
+    return Math.round(255 * (0.6 - 0.35 * Math.max(-1, Math.min(k - 3, 9 - k, 1))))
+  }
+  return [f(0), f(8), f(4)]
+}
+
+/** A PNG of one colour, `size` pixels square. */
+function squarePng([r, g, b]: [number, number, number], size: number): Uint8Array {
+  const row = new Uint8Array(1 + size * 3)
+  for (let x = 0; x < size; x++) row.set([r, g, b], 1 + x * 3)
+  const pixels = new Uint8Array(row.length * size)
+  for (let y = 0; y < size; y++) pixels.set(row, y * row.length)
+  const header = new Uint8Array(13)
+  const view = new DataView(header.buffer)
+  view.setUint32(0, size)
+  view.setUint32(4, size)
+  header.set([8, 2, 0, 0, 0], 8)
+  return concat([
+    new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(pixels)),
+    chunk('IEND', new Uint8Array()),
+  ])
+}
+
+function chunk(type: string, data: Uint8Array): Uint8Array {
+  const body = concat([new TextEncoder().encode(type), data])
+  const out = new Uint8Array(12 + data.length)
+  const view = new DataView(out.buffer)
+  view.setUint32(0, data.length)
+  out.set(body, 4)
+  view.setUint32(8 + data.length, crc32(body))
+  return out
+}
+
+function concat(parts: Uint8Array[]): Uint8Array {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0))
+  let at = 0
+  for (const part of parts) {
+    out.set(part, at)
+    at += part.length
+  }
+  return out
+}
+
+function crc32(data: Uint8Array): number {
+  let crc = 0xffffffff
+  for (const byte of data) {
+    crc ^= byte
+    for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1))
+  }
+  return (crc ^ 0xffffffff) >>> 0
 }

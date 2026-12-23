@@ -96,6 +96,7 @@ export function sumUsage(a: TokenUsage, b: TokenUsage): TokenUsage {
   const billed = a.billed === undefined && b.billed === undefined ? undefined : (paid(a) ?? NaN) + (paid(b) ?? NaN)
   const context = b.contextTokens
   const searches = (a.searches ?? 0) + (b.searches ?? 0)
+  const images = (a.images ?? 0) + (b.images ?? 0)
   const input = a.inputTokens + b.inputTokens
   // A long prompt's price goes by each call's prompt, not the two together (7.23).
   const prompt = Math.max(promptSize(a), promptSize(b))
@@ -113,6 +114,7 @@ export function sumUsage(a: TokenUsage, b: TokenUsage): TokenUsage {
     ...(context ? { contextTokens: context } : {}),
     ...(prompt < input ? { promptTokens: prompt } : {}),
     ...(searches ? { searches } : {}),
+    ...(images ? { images } : {}),
   }
 }
 

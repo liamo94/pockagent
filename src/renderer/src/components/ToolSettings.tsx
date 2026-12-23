@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { HARNESS_EDITS, HARNESS_EDITS_NAMES, type HarnessEdits, type Settings } from '@shared/settings'
+import { pictureCost, type ImageMaker } from '@shared/made-images'
 import type { EventKitKind, MacAccess, ToolInfo } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import {
@@ -64,6 +65,7 @@ export function ToolSettings({ settings, update }: { settings: Settings; update:
           </DropdownMenuContent>
         </DropdownMenu>
       </Row>
+      <ImageModelRow picked={settings.imageModel} localOnly={settings.localOnly} update={update} />
       <MacSwitch kind="events" on={settings.macCalendar} update={update} />
       <MacSwitch kind="reminders" on={settings.macReminders} update={update} />
       {tools && asking.length === 0 && (
@@ -120,6 +122,64 @@ export function ToolSettings({ settings, update }: { settings: Settings; update:
         )),
       )}
     </Section>
+  )
+}
+
+/**
+ * Which image model makes pictures (14.6): one for each connected provider that has one, the first
+ * of them unless you pick. With none, it says which keys bring one; models get the tool only then.
+ */
+function ImageModelRow({
+  picked,
+  localOnly,
+  update,
+}: {
+  picked: string | null
+  /** Local only (Settings → Privacy): no image model runs here, whatever keys you have. */
+  localOnly: boolean
+  update: (patch: Partial<Settings>) => void
+}) {
+  const [makers, setMakers] = useState<ImageMaker[] | null>(null)
+  // Again when a key is added or removed.
+  const providers = useStore((s) => s.providers)
+  useEffect(() => reportErrors(api.images.makers().then(setMakers)), [providers, localOnly])
+  if (!makers) return null
+  if (makers.length === 0) {
+    return (
+      <Row
+        label="Make images"
+        hint={
+          localOnly
+            ? 'Off while Local only is on: every image model is on the web'
+            : 'Add an OpenAI, Gemini or xAI key in Settings → Keys, and models can make pictures when you ask'
+        }
+      />
+    )
+  }
+  const current = makers.find((m) => m.providerId === picked) ?? makers[0]!
+  const label = (maker: ImageMaker): string => `${maker.name} · ${maker.provider}`
+  const cost = pictureCost(current.price)
+  const hint = `${cost[0]!.toUpperCase()}${cost.slice(1)}, only when you ask for one. Models above can differ`
+  return (
+    <Row label="Make images" hint={hint}>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <MenuButton>{label(current)}</MenuButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuRadioGroup
+            value={current.providerId}
+            onValueChange={(providerId) => update({ imageModel: providerId })}
+          >
+            {makers.map((maker) => (
+              <DropdownMenuRadioItem key={maker.providerId} value={maker.providerId}>
+                {label(maker)}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </Row>
   )
 }
 

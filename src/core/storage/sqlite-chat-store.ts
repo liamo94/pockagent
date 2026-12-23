@@ -58,6 +58,7 @@ import {
   type ImportPlan,
   type ImportUndo,
   type MessagePatch,
+  type NewAttachment,
   type NewChatSettings,
   type NewMessage,
 } from './chat-store'
@@ -1542,33 +1543,15 @@ export class SqliteChatStore implements ChatStore {
           now,
           now,
         )
-      const insertAttachment = this.db.prepare(
-        `INSERT INTO attachments
-           (id, message_id, kind, name, media_type, size, data, pdf, document, audio, page, chat, skill,
-            extracted_text, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      for (const a of input.attachments ?? []) {
-        insertAttachment.run(
-          randomUUID(),
-          id,
-          a.kind,
-          a.name,
-          a.mediaType,
-          a.data.byteLength,
-          Buffer.from(a.data),
-          a.pdf ? JSON.stringify({ ...a.pdf, asText: !!a.asText }) : null,
-          a.document ? JSON.stringify({ ...a.document, ...(a.noPictures && { noPictures: true }) }) : null,
-          a.audio ? JSON.stringify(audioMeta(a.audio)) : null,
-          a.page ? JSON.stringify(a.page) : null,
-          a.chat ? JSON.stringify(a.chat) : null,
-          a.skill ? JSON.stringify(a.skill) : null,
-          a.text ?? null,
-          now,
-          now,
-        )
+      for (const a of input.attachments ?? []) this.insertAttachment(id, a, now)
+      if (input.attachmentsFrom) {
+        // A part naming a copied attachment (a made picture's card, 14.6) names the copy, this
+        // message's own: a fork's picture shows once, and can be changed in the fork (Review 2).
+        const copied = this.copyAttachments(input.attachmentsFrom, id, now)
+        const parts = JSON.stringify(input.parts)
+        const renamed = [...copied].reduce((json, [from, to]) => json.replaceAll(from, to), parts)
+        if (renamed !== parts) this.db.prepare('UPDATE messages SET parts = ? WHERE id = ?').run(renamed, id)
       }
-      if (input.attachmentsFrom) this.copyAttachments(input.attachmentsFrom, id, now)
       this.db.prepare('UPDATE chats SET updated_at = ? WHERE id = ?').run(now, input.chatId)
       this.markChangedFiles(input.chatId, input.parts)
     })()
@@ -1612,8 +1595,11 @@ export class SqliteChatStore implements ChatStore {
     }
   }
 
-  /** A message's attachments, copied to another (an edit of it), so each has its own. */
-  private copyAttachments(fromId: string, toId: string, now: number): void {
+  /**
+   * A message's attachments, copied to another (an edit of it, or a fork's copy), so each has its
+   * own. Returns each one's ID with its copy's.
+   */
+  private copyAttachments(fromId: string, toId: string, now: number): Map<string, string> {
     const ids = this.db
       .prepare('SELECT id FROM attachments WHERE message_id = ? AND deleted_at IS NULL ORDER BY created_at, rowid')
       .all(fromId) as { id: string }[]
@@ -1624,7 +1610,13 @@ export class SqliteChatStore implements ChatStore {
        SELECT ?, ?, kind, name, media_type, size, data, pdf, document, audio, page, chat, skill, extracted_text, ?, ?
        FROM attachments WHERE id = ?`,
     )
-    for (const { id } of ids) copy.run(randomUUID(), toId, now, now, id)
+    const copies = new Map<string, string>()
+    for (const { id } of ids) {
+      const copyId = randomUUID()
+      copy.run(copyId, toId, now, now, id)
+      copies.set(id, copyId)
+    }
+    return copies
   }
 
   /** Removes `messageId` and everything after it on its branch. Other branches stay. */
@@ -1729,6 +1721,46 @@ export class SqliteChatStore implements ChatStore {
       .run(JSON.stringify(pdf), this.now(), attachmentId)
     this.changed(row.chat_id)
     return { chatId: row.chat_id, messageId: row.message_id }
+  }
+
+  /** Saves one attachment of `messageId`. Resolves to its new ID. */
+  private insertAttachment(messageId: string, a: NewAttachment, now: number): string {
+    const id = randomUUID()
+    this.db
+      .prepare(
+        `INSERT INTO attachments
+           (id, message_id, kind, name, media_type, size, data, pdf, document, audio, page, chat, skill,
+            extracted_text, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        id,
+        messageId,
+        a.kind,
+        a.name,
+        a.mediaType,
+        a.data.byteLength,
+        Buffer.from(a.data),
+        a.pdf ? JSON.stringify({ ...a.pdf, asText: !!a.asText }) : null,
+        a.document ? JSON.stringify({ ...a.document, ...(a.noPictures && { noPictures: true }) }) : null,
+        a.audio ? JSON.stringify(audioMeta(a.audio)) : null,
+        a.page ? JSON.stringify(a.page) : null,
+        a.chat ? JSON.stringify(a.chat) : null,
+        a.skill ? JSON.stringify(a.skill) : null,
+        a.text ?? null,
+        now,
+        now,
+      )
+    return id
+  }
+
+  async addAttachment(messageId: string, attachment: NewAttachment): Promise<string> {
+    const row = this.db.prepare('SELECT chat_id FROM messages WHERE id = ? AND deleted_at IS NULL').get(messageId) as
+      { chat_id: string } | undefined
+    if (!row) throw new Error('That reply is gone, so the picture couldn’t be kept with it.')
+    const id = this.insertAttachment(messageId, attachment, this.now())
+    this.changed(row.chat_id)
+    return id
   }
 
   async attachmentOwner(

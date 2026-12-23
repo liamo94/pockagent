@@ -28,6 +28,9 @@ import type { Titler } from './titler'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { Approvals, refuseAll, type Approver } from '../ai/tools/approval'
 import { defineTool, ToolRegistry, type Tool } from '../ai/tools/tool'
+import { makeImageTool } from '../ai/tools/make-image'
+import type { ImageModelV4 } from '@ai-sdk/provider'
+import { madeImageOf } from '@shared/made-images'
 import { SettingsStore } from '../settings/settings-store'
 import { SqliteChatStore } from '../storage/sqlite-chat-store'
 import { fakePng, makeDocx, makePptx, slidePicture, wordParagraph } from '../testing/make-office'
@@ -132,6 +135,8 @@ function setup(
     /** Chats that use memory get the remember tool (9.21). */
     remembers?: boolean
     chatTools?: (chat: Chat) => Tool[]
+    /** The make_image tool, while an image model is connected (14.6). */
+    imageTool?: () => Tool | null
     /** A reply you aren't looking at reached its step limit (9.14). */
     onStepLimit?: (chatId: string, steps: number) => void
     /** A background task started or ended (9.14). */
@@ -226,6 +231,7 @@ function setup(
     ...(options.worktrees ? { worktrees: options.worktrees } : {}),
     ...(options.remembers ? { remembers: true } : {}),
     ...(options.chatTools ? { chatTools: options.chatTools } : {}),
+    ...(options.imageTool ? { imageTool: options.imageTool } : {}),
     ...(options.onStepLimit ? { onStepLimit: options.onStepLimit } : {}),
     ...(options.onTasksChanged ? { onTasksChanged: options.onTasksChanged } : {}),
     ...(options.spending ? { spending: options.spending } : {}),
@@ -2241,6 +2247,125 @@ describe('ChatService', () => {
       await service.send(temporary.id, 'Hi', [])
       await vi.waitFor(() => expect(service.isRunning(temporary.id)).toBe(false))
       expect(names()).not.toContain('start_chat')
+    })
+
+    it('makes a picture when asked, keeps it with the reply, and doesn’t send it back next time (14.6)', async () => {
+      const drawn: string[] = []
+      const imageModel: ImageModelV4 = {
+        specificationVersion: 'v4',
+        provider: 'test',
+        modelId: 'test-image',
+        maxImagesPerCall: 1,
+        doGenerate: async ({ prompt }) => {
+          drawn.push(prompt ?? '')
+          return {
+            images: [fakePng(64, 64)],
+            warnings: [],
+            response: { timestamp: new Date(), modelId: 'test-image', headers: undefined },
+            usage: { inputTokens: 20, outputTokens: 1000, totalTokens: 1020 },
+          }
+        },
+      }
+      const imageTool = makeImageTool({
+        choose: async () => ({
+          model: imageModel,
+          ref: { providerId: 'openai', modelId: 'test-image' },
+          name: 'Test Image',
+          price: { input: 5, output: 30 },
+        }),
+        save: (messageId, picture) => store.addAttachment(messageId, picture),
+        log: (entry) => void store.logUsage(entry),
+        picture: async (id) => {
+          const [owner, stored] = await Promise.all([store.attachmentOwner(id), store.getAttachmentData(id)])
+          return owner && stored ? { ...stored, chatId: owner.chatId } : null
+        },
+      })
+      const draws = async () => ({
+        stream: new ReadableStream<LanguageModelV4StreamPart>({
+          start(controller) {
+            const input = JSON.stringify({ prompt: 'A lighthouse at dusk, watercolour', shape: 'landscape' })
+            controller.enqueue({ type: 'tool-call', toolCallId: 'pic-1', toolName: 'make_image', input })
+            controller.enqueue({ type: 'finish', usage, finishReason: { unified: 'tool-calls', raw: 'tool_use' } })
+            controller.close()
+          },
+        }),
+      })
+      const replies = [draws, streamOf(['Here it is.']), streamOf(['Sure.'])]
+      const chatModel = new MockLanguageModelV4({ doStream: (options) => replies.shift()!(options) })
+      const { store, service } = setup(chatModel, { tools: new ToolRegistry(), imageTool: () => imageTool })
+      const chat = await store.createChat(model)
+      await service.send(chat.id, 'draw me a lighthouse', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+
+      expect(drawn).toEqual(['A lighthouse at dusk, watercolour'])
+      const reply = await lastMessage(store, chat.id)
+      expect(reply.attachments).toMatchObject([{ kind: 'image', name: 'A lighthouse at dusk, watercolour.png' }])
+      const call = reply.parts.find((p) => p.type === 'tool')
+      const made = madeImageOf(call && 'output' in call ? call.output : null)
+      expect(made).toEqual({
+        attachmentId: reply.attachments[0]!.id,
+        prompt: 'A lighthouse at dusk, watercolour',
+        model: 'Test Image',
+      })
+      expect((await store.getAttachmentData(made!.attachmentId))?.data).toEqual(fakePng(64, 64))
+      // Its cost is logged as a picture, by its tokens: 20 in at $5/M, 1000 out at $30/M.
+      await vi.waitFor(async () =>
+        expect((await store.listUsage(0)).filter((e) => e.kind === 'image')).toEqual([
+          expect.objectContaining({
+            chatId: chat.id,
+            model: { providerId: 'openai', modelId: 'test-image' },
+            usage: expect.objectContaining({ inputTokens: 20, outputTokens: 1000, images: 1 }),
+          }),
+        ]),
+      )
+
+      // The next turn sends the prompt it wrote, not the picture: no image parts at all.
+      await service.send(chat.id, 'thanks', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      const prompt = JSON.stringify(chatModel.doStreamCalls.at(-1)!.prompt)
+      expect(prompt).toContain('A lighthouse at dusk, watercolour')
+      expect(prompt).not.toContain('"type":"file"')
+
+      // A picture you attach is labelled with its ID, and the model can have it changed (14.7).
+      const mine = { kind: 'image' as const, name: 'cat.png', mediaType: 'image/png', data: fakePng(32, 32) }
+      let label = ''
+      replies.push(
+        async () => {
+          // The call is recorded before its stream is asked for.
+          const sent = JSON.stringify(chatModel.doStreamCalls.at(-1)!.prompt)
+          label = /\[Picture “cat\.png” \(id: ([\w-]+)\)\]/.exec(sent)?.[1] ?? ''
+          const input = JSON.stringify({ prompt: 'The same cat, in blue', edit: label })
+          return {
+            stream: new ReadableStream<LanguageModelV4StreamPart>({
+              start(controller) {
+                controller.enqueue({ type: 'tool-call', toolCallId: 'pic-2', toolName: 'make_image', input })
+                controller.enqueue({ type: 'finish', usage, finishReason: { unified: 'tool-calls', raw: 'tool_use' } })
+                controller.close()
+              },
+            }),
+          }
+        },
+        streamOf(['Bluer.']),
+      )
+      await service.send(chat.id, 'make my cat blue', [mine])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      const asked = (await store.listMessages(chat.id)).findLast((m) => m.role === 'user')!
+      expect(label).toBe(asked.attachments[0]!.id)
+      const changed = await lastMessage(store, chat.id)
+      const part = changed.parts.find((p) => p.type === 'tool')
+      expect(madeImageOf(part && 'output' in part ? part.output : null)).toMatchObject({ editedFrom: label })
+      expect(drawn.at(-1)).toBe('The same cat, in blue')
+      expect(changed.attachments).toHaveLength(1)
+
+      // Turned off for the chat, the model isn't offered it.
+      await store.updateChat(chat.id, { tools: { images: false } })
+      replies.push(streamOf(['OK.']))
+      await service.send(chat.id, 'another', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect((chatModel.doStreamCalls.at(-1)!.tools ?? []).map((t) => t.name)).not.toContain('make_image')
+      // Nor are pictures labelled, with nothing to change them.
+      expect(JSON.stringify(chatModel.doStreamCalls.at(-1)!.prompt)).not.toContain('[Picture “cat.png”')
+      expect((chatModel.doStreamCalls[0]!.tools ?? []).map((t) => t.name)).toContain('make_image')
     })
 
     it('lists skills, loads one when the model asks, and sends one you picked with your message (9.8)', async () => {

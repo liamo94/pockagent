@@ -86,4 +86,12 @@ export const xai: ApiKeyProvider = {
     })
   },
   languageModel: (key, modelId, fetch) => createXai({ apiKey: key, fetch })(modelId),
+  // Pictures (14.6): Grok Imagine Image 2.0, by the picture: 4 cents at 1K (xAI's price page,
+  // checked 23 December 2026).
+  images: {
+    modelId: 'grok-imagine-image-2.0',
+    name: 'Grok Imagine Image 2.0',
+    price: { input: 0, output: 0, image: 0.04 },
+    model: (key) => createXai({ apiKey: key }).image('grok-imagine-image-2.0'),
+  },
 }

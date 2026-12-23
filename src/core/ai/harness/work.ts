@@ -62,6 +62,8 @@ export interface HarnessWork {
   steers?: HarnessSteers
   /** Tools of ours it gets as well, through an MCP server inside pockagent: those for your chats. */
   tools?: Tool[]
+  /** The reply it's writing, for our tools that keep something with it (make_image's picture, 14.6). */
+  reply?: { chatId: string; messageId: string }
 }
 
 /**
@@ -268,6 +270,8 @@ export interface HarnessWeb {
   fetch: boolean
   /** Tools of ours it gets as well (HarnessWork's `tools`). */
   tools?: Tool[]
+  /** The reply it's writing, for our tools that keep something with it (make_image's picture, 14.6). */
+  reply?: { chatId: string; messageId: string }
   approve: HarnessWork['approve']
 }
 

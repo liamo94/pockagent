@@ -8,6 +8,44 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-23: the model decides when a tool spends
+
+- **A tool can spend on a provider the chat isn't using.** Making a picture in a Claude Code chat
+  costs nothing on Claude Code's side and a few cents at OpenAI. Checking a budget when you press
+  Send looks only at the chat's model, so it can't see that cost (Review 2 of Phase 14).
+- **The model picks the moment, so check where the money goes.** You don't send the tool call; the
+  model writes it, any number of times, after reading anything (a page can ask for a hundred
+  pictures). A limit on what tools spend has to be checked when the tool runs, against the
+  provider the tool pays.
+
+See [image generation](concepts/image-generation.md#only-when-asked).
+
+## 2026-12-23: two models make a picture
+
+Making pictures (14.6) took two models: the chat model, which knows the conversation and writes a
+detailed prompt, and an image model, which sees only that prompt and draws. What it shows:
+
+- **An image model has no conversation.** "Make it bluer" means nothing to it alone; the chat model
+  has to turn the chat into one self-contained description each time. That's why the tool's
+  description asks for subject, setting, style, colours and any words in the picture.
+- **Pictures are tokens too, for some.** OpenAI and Gemini price a picture by its output tokens, at
+  $30 a million, and report the count after; xAI charges by the picture. Either way the cost is
+  known only once it's made.
+- **Models rewrite prompts.** An image model may expand what it was given before drawing, and
+  OpenAI's says what it used, so the reply shows both.
+- **What goes back to the model matters.** The tool returns that it worked and the prompt, not the
+  picture: the chat model already knows what it asked for, and a picture would cost every later
+  request its tokens.
+
+- **Changing a picture means sending it back.** An image model keeps nothing between calls, so
+  "make it bluer" is the old picture plus a prompt saying what to change and what to keep (14.7).
+- **A model needs a handle to act on something later.** A picture reaches a chat model as pixels,
+  with no name it could pass to a tool, so pockagent writes one beside it: `[Picture “cat.png” (id:
+  …)]`. It's the same reason a file tool takes a path: the model can only refer to what it was
+  given a name for.
+
+See [image generation](concepts/image-generation.md).
+
 ## 2026-12-23: an agent's error can be the model talking
 
 - **A harness's error message is often the model's own words.** When a Claude Code run ends in an

@@ -267,6 +267,11 @@ export interface ChatStore {
    * message, or null when there's no such PDF.
    */
   setPdfAsText(attachmentId: string, asText: boolean): Promise<{ chatId: string; messageId: string } | null>
+  /**
+   * Adds an attachment to a message already saved: a picture the model made, to its reply (14.6).
+   * Resolves to the attachment's ID. Throws if the message is gone.
+   */
+  addAttachment(messageId: string, attachment: NewAttachment): Promise<string>
   /** The chat and message a sent attachment is in, and what kind it is. Null when it's gone. */
   attachmentOwner(attachmentId: string): Promise<{ chatId: string; messageId: string; kind: AttachmentKind } | null>
   /** Saves text beside a sent attachment, read in its place: an image's description (6.29). */

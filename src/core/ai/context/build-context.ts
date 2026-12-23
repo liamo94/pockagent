@@ -76,6 +76,8 @@ export async function buildContext(input: {
    * goes (a provider refuses the whole request for one image). Earlier images too, so switching to
    * such a model doesn't break a chat that had one.
    */
+  /** Each picture you attached goes with a line naming its ID, for make_image to change it (14.7). */
+  labelsPictures?: boolean
   seesImages?: boolean
   /**
    * Word's and PowerPoint's pictures, for a model that sees (8.10). Without it, a file's pictures
@@ -137,7 +139,16 @@ export async function buildContext(input: {
       latest = messages.length
       add(
         message.id,
-        await userMessage(message, input.loadAttachment, pdfFiles, seesImages, pictures, documents, input.imageTokens),
+        await userMessage(
+          message,
+          input.loadAttachment,
+          pdfFiles,
+          seesImages,
+          pictures,
+          documents,
+          input.imageTokens,
+          input.labelsPictures,
+        ),
       )
     } else if (message.role === 'assistant') add(message.id, ...assistantMessages(message))
   }
@@ -277,6 +288,12 @@ const inlineChat = (chat: ChatLink, text: string): string =>
 const inlineSkill = (name: string, body: string): string => `<skill name="${attribute(name)}">\n${body}\n</skill>`
 
 /** An image's description, for a model that can't see it (describe-image.ts). */
+/**
+ * The line before a picture you attached: its name and ID, so the model can ask make_image to
+ * change it (14.7), as it can a picture it made, whose ID its own call returned.
+ */
+export const pictureLabel = (a: { name: string; id: string }): string => `[Picture “${a.name}” (id: ${a.id})]`
+
 const inlineImage = (name: string, description: string): string =>
   `<image name="${attribute(name)}">\n${fenced(description)}\n</image>`
 
@@ -335,6 +352,7 @@ async function userMessage(
   pictures: Pictures,
   documents: Documents,
   imageTokens?: number,
+  labelsPictures = false,
 ): Promise<ModelMessage> {
   const text = messageText(message)
   const retrieving = !documents.tools && documents.searched.length > 0
@@ -351,6 +369,8 @@ async function userMessage(
       documents.searched.push({ name: a.name, index })
       continue
     }
+    // Even for a model that can't see it: it can still have it changed.
+    if (a.kind === 'image' && stored && labelsPictures) content.push({ type: 'text', text: pictureLabel(a) })
     if (a.kind === 'image' && !seesImages) {
       // Described when you asked (describe-image.ts); otherwise a line saying there was one.
       content.push({ type: 'text', text: stored?.text ? inlineImage(a.name, stored.text) : unseenImageText(a.name) })

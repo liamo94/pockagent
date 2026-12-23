@@ -670,6 +670,7 @@ function QuickAnswer() {
                   parts={turn.answer.parts}
                   streaming={false}
                   format={turn.answer.format}
+                  pictures={turn.answer.attachments}
                 />
               ) : i < last ? null : asked === null && reply?.status === 'error' && turn.answer === reply ? (
                 <ErrorBox live>{reply.error}</ErrorBox>
@@ -680,6 +681,7 @@ function QuickAnswer() {
                   parts={reply.parts}
                   streaming={streaming}
                   format={reply.format}
+                  pictures={reply.attachments}
                 />
               ) : (
                 // The same line as a chat's while it waits for the first words, "Thinking…" too (12.13).

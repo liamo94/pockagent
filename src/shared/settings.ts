@@ -264,6 +264,11 @@ export const settingsSchema = z
     macCalendar: z.boolean().default(false).catch(false),
     macReminders: z.boolean().default(false).catch(false),
     /**
+     * Which provider's image model the make_image tool uses (14.6, Settings → Tools), by its ID:
+     * null for the first connected one (OpenAI's, then Gemini's, then xAI's).
+     */
+    imageModel: z.string().nullable().default(null).catch(null),
+    /**
      * MCP servers you've added (9.6, Settings → Tools), run on this Mac. Their secret environment
      * values are in the Keychain (mcp-secrets.json), not here.
      */

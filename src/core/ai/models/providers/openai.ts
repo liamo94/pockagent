@@ -87,6 +87,16 @@ export const openai: ApiKeyProvider = {
     price: { input: 0, output: 0, audioMinute: 0.024 },
     model: (key) => openAIRealtimeSpeech(key),
   },
+  // Pictures (14.6): GPT Image 2.6 Flare, Sunburst's price but quicker, at medium quality. Billed by
+  // the token: $5 a million for the prompt, $30 for the picture's (OpenAI's price page, checked 23
+  // December 2026), which comes to a few cents a picture.
+  images: {
+    modelId: 'gpt-image-2.6-flare',
+    name: 'GPT Image 2.6',
+    price: { input: 5, output: 30, cacheRead: 1.25 },
+    options: { openai: { quality: 'medium' } },
+    model: (key) => createOpenAI({ apiKey: key }).image('gpt-image-2.6-flare'),
+  },
   transcription: {
     modelId: TRANSCRIPTION_MODEL,
     price: TRANSCRIPTION_PRICE,

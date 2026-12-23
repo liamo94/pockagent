@@ -1,21 +1,20 @@
 import { useEffect, useState, type MouseEvent } from 'react'
 import { toast } from 'sonner'
-import { CopyIcon, DownloadIcon, ImageIcon, ImageOffIcon } from 'lucide-react'
+import { CopyIcon, DownloadIcon, ImageIcon, ImageOffIcon, PencilIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
 import { api } from '@/lib/api'
 import { imagePng, loadedImage, loadImage } from '@/lib/reply-images'
 import { useFold } from '@/lib/store'
+import { cn } from '@/lib/utils'
 import { decodeDataUrl, imageFileName, imageKey, replyImage } from '@shared/reply-images'
 
 /**
  * An image in a reply (shared/reply-images.ts). One written into the reply shows straight away.
  * One from the web shows as a card naming its site until you click Load: then main fetches it,
- * and it stays loaded for the session. Shown, it fits the reply's width and at most 320 px of
- * height; click to enlarge it. Copy and Save hang under it on hover, as a table's do, so they
- * never cover a small one. Spans throughout, since an
- * image sits inside a paragraph.
+ * and it stays loaded for the session. Shown, it's a ShownImage. Spans throughout, since an image
+ * sits inside a paragraph.
  */
 export function ReplyImage({ src, alt, messageId }: { src: string; alt: string; messageId: string }) {
   const image = replyImage(src)
@@ -24,7 +23,6 @@ export function ReplyImage({ src, alt, messageId }: { src: string; alt: string; 
   const [failed, setFailed] = useState<string | null>(null)
   /** Counts Try again, so a failed image is fetched again. */
   const [attempt, setAttempt] = useState(0)
-  const [enlarged, setEnlarged] = useState(false)
   const url = image.kind === 'inline' ? image.src : image.kind === 'web' ? image.url : ''
 
   useEffect(() => {
@@ -80,11 +78,55 @@ export function ReplyImage({ src, alt, messageId }: { src: string; alt: string; 
     )
   }
 
-  const bytes = async (): Promise<{ mediaType: string; data: Uint8Array }> =>
-    image.kind === 'web' ? loadImage(url) : decodeDataUrl(image.src)!
-  // Once a few dozen other web images have loaded, this one's address is let go
-  // (renderer/src/lib/reply-images.ts): load it again before using it.
-  const address = async (): Promise<string> => (image.kind === 'web' ? (await loadImage(url)).url : display)
+  return (
+    <ShownImage
+      display={display}
+      alt={alt}
+      label={label}
+      bytes={() => (image.kind === 'web' ? loadImage(url) : Promise.resolve(decodeDataUrl(image.src)!))}
+      // Once a few dozen other web images have loaded, this one's address is let go
+      // (renderer/src/lib/reply-images.ts): load it again before using it.
+      address={async () => (image.kind === 'web' ? (await loadImage(url)).url : display)}
+      onAddress={setShown}
+      fileName={imageFileName(url)}
+    />
+  )
+}
+
+/**
+ * An image that's showing: it fits the reply's width and at most 320 px of height, and a click
+ * enlarges it. Copy and Save hang under it on hover, as a table's do, so they never cover a small
+ * one. `bytes` gives the file for Save; `address` one the window can show for Copy and enlarging,
+ * which `onAddress` hears of when it changed. Spans throughout, since an image sits inside a paragraph.
+ */
+export function ShownImage({
+  display,
+  alt,
+  label,
+  bytes,
+  address,
+  onAddress,
+  fileName,
+  className,
+  onError,
+  onEdit,
+}: {
+  display: string
+  alt: string
+  label: string
+  bytes: () => Promise<{ mediaType: string; data: Uint8Array }>
+  address?: () => Promise<string>
+  onAddress?: (url: string) => void
+  /** What Save suggests, without the extension, which main adds. */
+  fileName: string
+  className?: string
+  /** It didn't load. */
+  onError?: () => void
+  /** Edit this (14.7), on a picture a model made. */
+  onEdit?: () => void
+}) {
+  const [enlarged, setEnlarged] = useState(false)
+  const current = address ?? (() => Promise.resolve(display))
   const stop = (event: MouseEvent): void => {
     // An image inside a link: these act on the image, not the link.
     event.preventDefault()
@@ -92,7 +134,7 @@ export function ReplyImage({ src, alt, messageId }: { src: string; alt: string; 
   }
   const copy = (event: MouseEvent): void => {
     stop(event)
-    void address()
+    void current()
       .then(imagePng)
       .then((png) => api.clipboard.writeImage(png))
       .then(
@@ -103,23 +145,22 @@ export function ReplyImage({ src, alt, messageId }: { src: string; alt: string; 
   const save = (event: MouseEvent): void => {
     stop(event)
     void bytes()
-      .then(({ mediaType, data }) =>
-        api.attachments.saveAs({ kind: 'image', name: imageFileName(url), mediaType, data }),
-      )
+      .then(({ mediaType, data }) => api.attachments.saveAs({ kind: 'image', name: fileName, mediaType, data }))
       .then(
         (saved) => saved && toast(`Saved ${saved}.`),
         (error: Error) => toast.error(error.message),
       )
   }
   return (
-    <span className="group/image relative inline-block max-w-full align-top">
+    <span className={cn('group/image relative inline-block max-w-full align-top', className)}>
       <img
         src={display}
         alt={alt}
         title={alt || undefined}
+        onError={onError}
         onClick={(event) => {
           stop(event)
-          void address().then(setShown, () => {})
+          void current().then((url) => onAddress?.(url), () => {})
           setEnlarged(true)
         }}
         className="block max-h-80 max-w-full cursor-zoom-in rounded-md object-contain"
@@ -134,6 +175,20 @@ export function ReplyImage({ src, alt, messageId }: { src: string; alt: string; 
         <Button variant="quiet" size="icon-action" aria-label="Save image" title="Save image…" onClick={save}>
           <DownloadIcon className="size-3.5" />
         </Button>
+        {onEdit && (
+          <Button
+            variant="quiet"
+            size="icon-action"
+            aria-label="Edit this"
+            title="Edit this: attach it and say what to change"
+            onClick={(event) => {
+              stop(event)
+              onEdit()
+            }}
+          >
+            <PencilIcon className="size-3.5" />
+          </Button>
+        )}
       </span>
       <Dialog open={enlarged} onOpenChange={setEnlarged}>
         <DialogContent className="gap-2 bg-popover p-3 sm:max-w-[calc(100vw-2rem)]">

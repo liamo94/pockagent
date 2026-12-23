@@ -21,6 +21,7 @@ import type { SettingsStore } from '../../settings/settings-store'
 import { countTokens } from '../count-tokens'
 import type { ModelContext } from '../context/build-context'
 import type { SpeechChoice } from '../speech'
+import type { ImageChoice } from '../image-generation'
 import type { TranscriptionChoice } from '../transcription'
 import { classifyError, describeError, keyCantUse, KnownError } from '../errors'
 import { CacheDiagnoser } from '../cache-diagnosis'
@@ -652,6 +653,47 @@ export class ProviderRegistry {
     return null
   }
 
+  /**
+   * The image models you can use (14.6), one per connected provider that has one, in the order
+   * they're tried: OpenAI, Gemini, xAI, then Mock's in development. None in local-only mode, since
+   * none runs on this Mac.
+   */
+  async imageModels(): Promise<ImageChoice[]> {
+    if (this.settings.settings.localOnly) return []
+    const all = this.all
+    const choices: ImageChoice[] = []
+    for (const provider of [...all.filter((d) => !isMock(d)), ...all.filter(isMock)]) {
+      if (provider.auth === 'local' || !provider.images || !this.allowed(provider)) continue
+      let model = null
+      if (provider.auth === 'api-key') {
+        const key = await this.secrets.get(provider.id)
+        if (key) model = provider.images.model(key)
+      } else {
+        const connection = this.state.connection(provider.id)
+        if (connection) model = provider.images.model(connection)
+      }
+      if (!model) continue
+      const { modelId, name, price, options } = provider.images
+      choices.push({
+        model,
+        ref: { providerId: provider.id, modelId },
+        name,
+        ...(price && { price }),
+        ...(options && { options }),
+      })
+    }
+    return choices
+  }
+
+  /**
+   * The image model pictures are made with (14.6): the one Settings → Tools picked, by its
+   * provider, while that provider is connected; otherwise the first there is. Null when none is.
+   */
+  async imageModel(picked: ProviderId | null): Promise<ImageChoice | null> {
+    const choices = await this.imageModels()
+    return choices.find((c) => c.ref.providerId === picked) ?? choices[0] ?? null
+  }
+
   /** The first connected provider's `kind` of audio model, `prefer`'s first. */
   private async firstModel(
     kind: 'transcription' | 'speakers',
@@ -977,3 +1019,6 @@ function withPdf(provider: ProviderDefinition, model: ModelInfo): ModelInfo {
   const pdf = !!model.capabilities?.pdf || (!!provider.readsPdf && !!model.capabilities?.vision)
   return { ...model, capabilities: { ...model.capabilities, pdf } }
 }
+
+/** Mock and Mock API (development only): their models come after every real provider's. */
+const isMock = (d: ProviderDefinition): boolean => providerKind(d.id) === 'mock' || providerKind(d.id) === 'mock-api'

@@ -106,6 +106,8 @@ interface Deps {
   remembers?: boolean
   /** The tools for your chats (core/ai/tools/chat-tools.ts) for a reply in `chat`. */
   chatTools?: (chat: Chat) => Tool[]
+  /** The make_image tool (14.6), or null while no connected provider has an image model. */
+  imageTool?: () => Tool | null
   /** Gives chats the run_code tool (9.11), with Python's path, or null for JavaScript only. */
   runsCode?: { python: string | null; javascript?: RunJavaScript }
   /** A reply you aren't looking at reached its step limit and asks whether to go on (9.14). */

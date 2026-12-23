@@ -85,7 +85,8 @@ core/
                   site (9.4); shortcuts.ts, open-on-mac.ts and mac-calendar.ts are the Mac's
                   (9.10); remember.ts saves to memory (9.21); run-code.ts runs JavaScript in
                   QuickJS (in code-worker.ts's thread) or Python under sandbox-exec (9.11);
-                  documents.ts searches and reads a long document (9.18); mock-tool.ts is
+                  documents.ts searches and reads a long document (9.18); make-image.ts has an
+                  image model draw a picture, or change one, and keeps it with the reply (14.6, 14.7); mock-tool.ts is
                   Mock's, for trying tools in development. A provider's own web search isn't
                   here: it's `webSearch` on its definition, and the provider runs it.
     plugins/      Plugins in Claude Code's format (9.9): library.ts reads yours and Claude Code's,
@@ -123,6 +124,8 @@ core/
     transcription.ts  Turns audio you attach into text with a transcription model, shrinking a
                   big file first, and logs what it cost. diarization.ts reads who said what
                   out of Google's reply, for "Who said what" (8.14).
+    image-generation.ts  Makes a picture with an image model (generateImage) and logs what it
+                  cost, by the picture or by its tokens (14.6).
     spending-limit.ts  Adds up each day's or month's spend after every logged call, and warns
                   once near your limit and once past it. It never blocks a call.
   chats/          What you do in a chat. ChatService takes your action, ChatRunner runs the

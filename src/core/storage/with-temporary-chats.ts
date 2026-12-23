@@ -98,6 +98,8 @@ export class WithTemporaryChats implements ChatStore {
     this.holding('message', messageId).settleComparison(messageId)
   setLeaf: ChatStore['setLeaf'] = (chatId, messageId) => this.chat(chatId).setLeaf(chatId, messageId)
   setPdfAsText: ChatStore['setPdfAsText'] = (id, asText) => this.holding('attachment', id).setPdfAsText(id, asText)
+  addAttachment: ChatStore['addAttachment'] = (messageId, attachment) =>
+    this.holding('message', messageId).addAttachment(messageId, attachment)
   attachmentOwner: ChatStore['attachmentOwner'] = (id) => this.holding('attachment', id).attachmentOwner(id)
   setAttachmentText: ChatStore['setAttachmentText'] = (id, text) =>
     this.holding('attachment', id).setAttachmentText(id, text)

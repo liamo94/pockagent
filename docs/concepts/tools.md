@@ -178,7 +178,9 @@ nearly empty is loaded again with its JavaScript run, without leaving the site (
 [context](context.md#pages-from-links)). In development, Mock has
 `look_up`, and searches on its side when a message starts with "search". The Mac's own (9.10):
 `remember` (9.21) saves a fact to your [memory](memory.md), asking only after outside text, and
-`run_code` (9.11) runs a short program in a sandbox (below). `search_document` and `read_document`
+`run_code` (9.11) runs a short program in a sandbox (below). `make_image` (14.6) has an image model
+draw a picture from a prompt the chat model writes, or change one in the chat (14.7); see
+[image generation](image-generation.md). `search_document` and `read_document`
 (9.18, `documents.ts`) search a long document attached to the chat and read its passages, given only
 when the chat has one; see [retrieval](retrieval.md).
 `list_shortcuts` and `run_shortcut` (`core/ai/tools/shortcuts.ts`) run your Apple Shortcuts through
@@ -189,7 +191,7 @@ folder (9.12, 9.13) brings its own, which it runs and pockagent shows and asks a
 [harnesses](harnesses.md#letting-the-harness-work-912)). Their plain chat has only their own web
 search, and Claude Code's page reading (12.22, below): what a model can do in a turn is the tool
 list in that request, whatever the harness says its sandbox allows. Claude Code also gets the tools
-for your chats, below.
+for your chats, below, and `make_image`.
 
 ## Tools that act on the app itself
 
@@ -226,7 +228,7 @@ too, but only as programs it starts, so it waits for a server pockagent runs out
 
 Every tool definition goes in every request, and costs its tokens in every request, so giving a
 model tools is a choice. pockagent puts its tools in groups (Web search, Read pages, Run code,
-Memory, Your chats, Mac tools, MCP servers, Skills, `shared/model-tools.ts`) and decides each group in layers:
+Memory, Your chats, Make images, Mac tools, MCP servers, Skills, `shared/model-tools.ts`) and decides each group in layers:
 a chat's own choice (⌘K → Tools in this chat, or the Web toggle for search), then the model's,
 then its provider's (Settings → Tools → Models, or ⌘K → Tools for this model), then the default.
 The default is every group on, except for models on this Mac (Ollama, LM Studio), which start

@@ -4,6 +4,28 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-23: image models (14.6)
+
+pockagent now calls image models, through the AI SDK's `generateImage` (`ai` 7.1.17), for the
+`make_image` tool (`core/ai/image-generation.ts`). Each provider definition names its own
+(`images` in `models/definition.ts`), with prices from the providers' pages on this date:
+
+- **OpenAI `gpt-image-2.6-flare`** (GPT Image 2.6), medium quality: text in $5, picture out $30
+  per million tokens. OpenAI publishes no price per picture; the result counts its tokens.
+- **Gemini `gemini-nano-banana-3`** (Nano Banana 3): $1.50 in, $30 per million picture tokens out,
+  about $0.034 for a 1K picture. The AI SDK's Google image model wants an ID starting `gemini-`.
+- **xAI `grok-imagine-image-2.0`**: $0.04 a picture, whatever its tokens.
+
+Things to know: a call makes one picture here, though OpenAI takes up to 10 at once; every
+provider takes an aspect ratio, not all a size; OpenAI returns the prompt it rewrote
+(`providerMetadata.openai.images[].revisedPrompt`); a refusal from a safety system is an
+`APICallError` (400) and isn't retried.
+
+Changing a picture (14.7) is `generateImage` with `prompt: { text, images: [picture] }`: OpenAI's
+and xAI's image models then call `/images/edits`, and Gemini's sends the picture in the request.
+All three take a picture in; none of ours uses a mask. OpenAI prices a picture going in at $8 per
+million tokens, against $5 for text, and reports one input count, so the log prices it as text.
+
 ## 2026-12-22: the Agent SDK raised
 
 `@anthropic-ai/claude-agent-sdk` went from 0.3.317 to 0.3.354 (14.3, from the weekly harness

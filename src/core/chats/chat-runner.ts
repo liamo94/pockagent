@@ -75,6 +75,7 @@ import type { ProviderRegistry } from '../ai/models/registry'
 import { refuseAll, type ApprovalAnswer, type Approver } from '../ai/tools/approval'
 import type { Tool, ToolRegistry } from '../ai/tools/tool'
 import { chatHas, groupOf, type ToolGroup } from '@shared/model-tools'
+import { MAKE_IMAGE_TOOL } from '@shared/made-images'
 import type { Skill } from '../ai/skills/library'
 import type { HarnessWeb, HarnessWork } from '../ai/harness/work'
 import type { Snapshots } from '../ai/harness/snapshot'
@@ -145,6 +146,11 @@ export interface RunnerDeps {
   remembers?: boolean
   /** The tools for your chats (core/ai/tools/chat-tools.ts) for a reply in `chat`. */
   chatTools?: (chat: Chat) => Tool[]
+  /**
+   * The make_image tool (14.6), while a connected provider has an image model: null when none has
+   * (no OpenAI, Gemini or xAI key), so the model isn't offered a tool that can only fail.
+   */
+  imageTool?: () => Tool | null
   /** Gives chats the run_code tool (9.11), with Python's path, or null for JavaScript only. */
   runsCode?: { python: string | null; javascript?: RunJavaScript }
   /** A reply you aren't looking at reached its step limit and asks whether to go on (9.14). */
@@ -822,14 +828,15 @@ export class ChatRunner {
     // A harness's plain chat with its own search and page reading (12.22), asking per site on the card.
     // And the tools for your chats, in a folder or not.
     const chatTools = this.harnessChatTools(chat, model)
-    if (work && chatTools.length > 0) work.tools = chatTools
+    const reply = { chatId: chat.id, messageId: message.id }
+    if (work && chatTools.length > 0) Object.assign(work, { tools: chatTools, reply })
     const plainWeb = working ? null : this.harnessWeb(chat, model)
     const web: HarnessWeb | null =
       plainWeb || (!working && chatTools.length > 0)
         ? {
             search: plainWeb?.search ?? false,
             fetch: plainWeb?.fetch ?? false,
-            ...(chatTools.length > 0 && { tools: chatTools }),
+            ...(chatTools.length > 0 && { tools: chatTools, reply }),
             approve: this.harnessApprover(chat, live, onEvent, '', earlierOutside),
           }
         : null
@@ -1032,6 +1039,7 @@ export class ChatRunner {
       const result = await runAgent(
         {
           chatId,
+          ...(label.messageId && { messageId: label.messageId }),
           model: await (work || web
             ? this.deps.providers.languageModel(model, label, work, web)
             : this.deps.providers.languageModel(model, label)),
@@ -1647,7 +1655,10 @@ export class ChatRunner {
         ? [...withMemory, ...this.deps.chatTools(chat)]
         : withMemory
     // Code in a sandbox (9.11), with copies of the chat's files to read.
-    return this.deps.runsCode && chat && has('code') ? [...withChats, this.runCode(chat.id)] : withChats
+    const withCode = this.deps.runsCode && chat && has('code') ? [...withChats, this.runCode(chat.id)] : withChats
+    // Pictures (14.6), kept with the reply, so only in a chat.
+    const images = chat && has('images') ? this.deps.imageTool?.() : null
+    return images ? [...withCode, images] : withCode
   }
 
   /**
@@ -1655,8 +1666,11 @@ export class ChatRunner {
    * tools are its own, so ours reach it as a server's. Codex doesn't get them yet.
    */
   harnessChatTools(chat: Chat, model: ModelRef): Tool[] {
-    if (providerKind(model.providerId) !== 'claude-code' || chat.temporary || !this.deps.chatTools) return []
-    return this.has('chats', model, chat) ? this.deps.chatTools(chat) : []
+    if (providerKind(model.providerId) !== 'claude-code') return []
+    const chats = !chat.temporary && this.deps.chatTools && this.has('chats', model, chat) ? this.deps.chatTools(chat) : []
+    // Pictures too (14.6): Claude Code can't make them itself.
+    const images = this.has('images', model, chat) ? this.deps.imageTool?.() : null
+    return images ? [...chats, images] : chats
   }
 
   /** Whether `model` has a tool group in `chat` (12.22): the chat's choice, then its model's, then its provider's. */
@@ -1770,6 +1784,9 @@ export class ChatRunner {
         passages: passagesPerMessage(model?.limits),
       },
       seesImages: seesImages(model),
+      labelsPictures: [...this.toolsFor(chat.model, chat), ...this.harnessChatTools(chat, chat.model)].some(
+        (tool) => tool.name === MAKE_IMAGE_TOOL,
+      ),
       ...(model?.limits?.imageTokens !== undefined && { imageTokens: model.limits.imageTokens }),
       loadPictures: this.deps.loadPictures,
       memory: chat.usesMemory ? await store.listMemories() : [],

@@ -1600,3 +1600,45 @@ Planned with Liam on 22 December 2026 (ROADMAP.md until the phase ends): A, a so
   removed the 120 MB `pending/` copy. The exact bytes weren't measured, since a release doesn't log
   the updater; ROADMAP has that.
 
+- **14.6 Make images.** Ask in any chat and the chat model calls `make_image` with a prompt it
+  writes; OpenAI's GPT Image 2.6, Gemini's Nano Banana 3 or xAI's Grok Imagine Image 2.0 draws it
+  (`generateImage`). The picture is kept as an attachment of the reply, with Copy, Save and the
+  prompt, and never sent back to the model. Settings → Tools picks the image model (first with a
+  key otherwise); priced by picture or token in Usage. Claude Code gets it through pockagent's MCP
+  server, and a picture whose call doesn't show (Claude Code without a folder) shows at the reply's
+  end. Also fixed: a folded tool row hid the remember and chat-action chips. Tried in the built app
+  with Mock (picture, prompt fold, refusal, Usage, Settings row); not yet with real keys. Trying
+  Edit this (14.7) found Save and Copy broken in the built app: a `file://` window can't fetch
+  `pockagent-attachment://` (CORS), and drawing such an image taints the canvas Copy uses; Save now
+  gets the bytes through `images.kept` and Copy draws a `blob:` copy. Picking an image model in the
+  model menu is a later item (Liam). #468
+- **14.7 Edit this.** `make_image` takes `edit`, the ID of a picture in the chat, and sends it to
+  the image model with what to change (`generateImage`'s `{ text, images }`; OpenAI and xAI use
+  `/images/edits`). The model knows its own pictures' IDs; pictures you attach go with a
+  `[Picture “name” (id: …)]` line where the chat has the tool. Edit this on a made picture attaches
+  it at its own size. Tried in the built app with Mock: Edit this, then "change make it bluer",
+  changed the attached copy found by its label. Not yet with real keys. #469
+- **Review 2** of Phase 14's group B (14.6, 14.7). Five found, all fixed. Spending limits: the
+  send checks only the chat's model, so in a Claude Code chat (a plan), or with the image model on
+  another key, a picture, or a background task's many, spent past a limit unseen; make_image now
+  asks `SpendingGate.stops` for the image model's provider and, past it, fails with why. Fork:
+  copying a reply copied its picture under a new ID but kept the old one in the card, so the fork
+  showed the picture twice and refused to change it ("no picture with the ID … in this chat"); the
+  store now renames copied attachments in the copied parts. Claude Code: its Make images chip said
+  it couldn't use them, though it does, so it couldn't be turned off. Copy and enlarging made a new
+  `blob:` copy of a made picture on every click and never let it go; now one per picture, let go
+  with it. The quick answer view didn't show a picture Claude Code made without a folder, and Edit
+  this attached to whichever chat the full window last showed; it now shows, and Edit this is
+  offered only in a chat, attaching to that chat. Also: Settings → Tools → Make images says why
+  there's none under Local only, rather than asking for a key you have; the retry comment and the
+  concept page said "tries once", where a busy server gets one more try. Checked and fine:
+  temporary chats (pictures kept in memory, logged as temporary), Local only (no image model, no
+  tool), the 9.19 asking after outside text (loop and Claude Code), Regenerate and a failed reply
+  resuming from its tools, deleted replies and chats, and 14.4's background tasks. Left: pictures
+  from `pockagent ask` and Edit this in the quick answer view (ROADMAP), and keeping going past an
+  image model's limit when the chat's model didn't ask. Tried in the built app with Mock through
+  `scripts/screenshots/app.mjs` on a fresh data folder, 22 checks: a picture made, shown once and
+  loaded, Save's bytes; "fail" refused and not logged; "change make it bluer" changed the newest;
+  Edit this attached it; a fork showed its picture once and changed it; a temporary chat made one;
+  and chatting on Mock while Mock API drew at $0.04, past a $0.01 daily limit the second picture
+  wasn't made or charged. #470

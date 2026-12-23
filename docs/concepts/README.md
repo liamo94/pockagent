@@ -22,6 +22,8 @@ it. Read them in order the first time; each one builds on the last.
 11. [Reasoning](reasoning.md): models that think before they answer
     - [Structured output](structured-output.md): replies as JSON that fits a schema
 12. [Tools](tools.md): letting a model ask us to do things
+    - [Image generation](image-generation.md): pictures from image models, which a chat model
+      asks for with a tool
 13. [The agent loop](agent-loop.md): tools in a loop is all an agent is
 14. [MCP](mcp.md): tools from other programs, through one standard
     - [Skills](skills.md): instructions the model loads only when a task needs them

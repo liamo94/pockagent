@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { messageText, textParts } from '@shared/message-parts'
+import type { MessagePart } from '@shared/types'
 import { KEEP_DELETED_FOR } from './chat-store'
 import { MIGRATIONS, SqliteChatStore, toFtsQuery, WAL_SIZE_LIMIT } from './sqlite-chat-store'
 import { promptFiles } from './prompt-files'
@@ -471,6 +472,64 @@ describe('SqliteChatStore', () => {
 
     const data = await store.getAttachmentData(messages[0]!.attachments[0]!.id)
     expect(new TextDecoder().decode(data!.data)).toBe('abc')
+  })
+
+  it('keeps a picture made mid-reply with the reply, unless the reply is gone (14.6)', async () => {
+    const chat = await store.createChat(model)
+    const reply = await store.addMessage({ chatId: chat.id, role: 'assistant', parts: textParts('Drawing…'), model })
+    const picture = { kind: 'image' as const, name: 'Fox.png', mediaType: 'image/png', data: new Uint8Array([1, 2]) }
+    const id = await store.addAttachment(reply.id, picture)
+    await store.updateMessage(reply.id, { parts: textParts('Here it is.') })
+    const [kept] = await store.listMessages(chat.id)
+    expect(kept!.attachments).toMatchObject([{ id, kind: 'image', name: 'Fox.png', size: 2 }])
+    expect(await store.attachmentOwner(id)).toEqual({ chatId: chat.id, messageId: reply.id, kind: 'image' })
+    await store.deleteMessagesFrom(chat.id, reply.id)
+    await expect(store.addAttachment(reply.id, picture)).rejects.toThrow('That reply is gone')
+    await expect(store.addAttachment('nope', picture)).rejects.toThrow('That reply is gone')
+  })
+
+  it('names a copied picture in a copied reply’s parts: a fork’s card shows its own (Review 2)', async () => {
+    const chat = await store.createChat(model)
+    const reply = await store.addMessage({ chatId: chat.id, role: 'assistant', parts: [], model })
+    const picture = { kind: 'image' as const, name: 'Fox.png', mediaType: 'image/png', data: new Uint8Array([1, 2]) }
+    const id = await store.addAttachment(reply.id, picture)
+    const made = { attachmentId: id, prompt: 'A fox', model: 'Mock Image' }
+    const parts: MessagePart[] = [
+      {
+        type: 'tool',
+        toolCallId: 'c1',
+        toolName: 'make_image',
+        input: { prompt: 'A fox' },
+        state: 'done',
+        output: made,
+      },
+      // As Claude Code passes it back: JSON text.
+      {
+        type: 'tool',
+        toolCallId: 'c2',
+        toolName: 'make_image',
+        input: {},
+        state: 'done',
+        output: JSON.stringify(made),
+      },
+    ]
+    await store.updateMessage(reply.id, { parts })
+    const other = await store.createChat(model)
+    const copy = await store.addMessage({
+      chatId: other.id,
+      role: 'assistant',
+      parts,
+      model,
+      attachmentsFrom: reply.id,
+    })
+    const copyId = copy.attachments[0]!.id
+    expect(copyId).not.toBe(id)
+    expect(copy.parts).toMatchObject([
+      { output: { ...made, attachmentId: copyId } },
+      { output: JSON.stringify({ ...made, attachmentId: copyId }) },
+    ])
+    // The original keeps its own.
+    expect((await store.listMessages(chat.id))[0]!.parts).toEqual(parts)
   })
 
   it('puts a summary just before a message, and leaves it out of search', async () => {

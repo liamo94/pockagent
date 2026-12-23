@@ -1,4 +1,5 @@
 import type {
+  ImageModelV4,
   LanguageModelV4,
   LanguageModelV4CallOptions,
   SharedV4ProviderOptions,
@@ -139,6 +140,22 @@ export interface ApiKeyProvider extends Base {
   speech?: Speech<string>
   /** A model that transcribes as you speak (core/ai/dictation.ts, 12.25), signed in with your key. */
   liveTranscription?: Transcription<string>
+  /** A model that makes pictures (core/ai/image-generation.ts, 14.6), signed in with your key. */
+  images?: Images<string>
+}
+
+/**
+ * A provider's image model: which one, what it's called in Settings, and its price. OpenAI and
+ * Gemini charge by the token, as chat models do (a picture is about a thousand output tokens), and
+ * say how many; xAI charges by the picture (`price.image`).
+ */
+export interface Images<SignIn> {
+  modelId: string
+  name: string
+  price?: ModelPrice
+  /** Sent with each picture: OpenAI's quality, say. */
+  options?: SharedV4ProviderOptions
+  model(signIn: SignIn): ImageModelV4
 }
 
 /** A provider's speech model: which one, its price, and how to make it from a sign-in. */
@@ -181,6 +198,7 @@ export interface CliProvider<Connection = unknown> extends Base {
   transcription?: Transcription<Connection>
   speakers?: Transcription<Connection>
   speech?: Speech<Connection>
+  images?: Images<Connection>
   /**
    * Other logins of the app, each in a config folder of its own (8.16b): "Claude Code · Work" is
    * a provider of its own, like a second key (shared/accounts.ts).
