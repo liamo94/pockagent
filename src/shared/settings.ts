@@ -120,16 +120,22 @@ export const archiveChatsAfter = (archive: ArchiveChats): number | null =>
   ({ never: null, '1d': DAY, '3d': 3 * DAY, '7d': 7 * DAY })[archive]
 
 /**
- * Edits in a chat's folder by Claude Code or Codex (Liam's list): as Claude Code's own setting
- * says (its `defaultMode`; Codex asks), ask first, or allow. Commands ask either way.
+ * The mode a chat on Default works in, in its folder, by Claude Code (Liam's list): as Claude Code's
+ * own setting says (its `defaultMode`), Ask (edits and commands ask), Edits (edits go, commands
+ * ask), or Full access (nothing asks but what only you can answer). The chip's other modes, picked
+ * for one chat, are `HarnessMode`; Plan isn't one here, as Go ahead on a plan goes back to Default.
  */
-export const HARNESS_EDITS = ['claude-code', 'ask', 'allow'] as const
+export const HARNESS_EDITS = ['claude-code', 'ask', 'allow', 'full'] as const
 export type HarnessEdits = (typeof HARNESS_EDITS)[number]
 export const HARNESS_EDITS_NAMES: Record<HarnessEdits, string> = {
   'claude-code': 'As in Claude Code',
-  ask: 'Ask first',
-  allow: 'Allow',
+  ask: 'Ask',
+  allow: 'Edits',
+  full: 'Full access',
 }
+/** The same for Codex, which has no setting of its own that pockagent reads. */
+export const CODEX_EDITS = ['ask', 'allow', 'full'] as const
+export type CodexEdits = (typeof CODEX_EDITS)[number]
 
 export const settingsSchema = z
   .object({
@@ -234,10 +240,18 @@ export const settingsSchema = z
      */
     alwaysAllowedTools: z.array(z.string()).default([]).catch([]),
     /**
-     * Whether Claude Code and Codex, working in a chat's folder (9.12), edit its files without
-     * asking (Liam's list): as Claude Code's own `defaultMode` says, ask first, or allow.
+     * The mode a chat on Default works in while Claude Code works in its folder (9.12, Liam's list):
+     * as Claude Code's own `defaultMode` says, Ask, Edits or Full access. Full access until you pick
+     * (23 Dec, Liam), as T3 Code and Claude Code's own apps ship.
      */
-    harnessEdits: z.enum(HARNESS_EDITS).default('claude-code').catch('claude-code'),
+    // One that doesn't read (a hand edit, a newer version's) asks, not the most permissive.
+    harnessEdits: z.enum(HARNESS_EDITS).default('full').catch('ask'),
+    /**
+     * The same while Codex does. Null until you pick one: then it's the mode Claude Code's gives
+     * (Ask for As in Claude Code), which both used before each had its own (`settingsToSave` keeps
+     * it when that changes).
+     */
+    codexEdits: z.enum(CODEX_EDITS).nullable().default(null).catch(null),
     /**
      * Whether new chats' models may search the web with their provider's own search (9.4). Each
      * chat's Web toggle can turn it off or on for that chat.
@@ -378,6 +392,11 @@ export const settingsSchema = z
       ? settings
       : { ...settings, theme: 'pockagent' },
   )
+  .transform((settings) => ({
+    ...settings,
+    codexEdits:
+      settings.codexEdits ?? (settings.harnessEdits === 'claude-code' ? ('ask' as const) : settings.harnessEdits),
+  }))
 
 export type Settings = z.output<typeof settingsSchema>
 export type Appearance = Settings['appearance']
@@ -412,6 +431,9 @@ export const resolveSettings = (settings: Settings, dev: boolean): Settings => (
 export function settingsToSave(saved: Record<string, unknown>, patch: Partial<Settings>): Record<string, unknown> {
   const current = parseSettings(saved)
   const next: Record<string, unknown> = { ...saved, ...patch }
+  // Codex's mode followed Claude Code's until it had its own: changing Claude Code's keeps it.
+  if (patch.harnessEdits && patch.codexEdits === undefined && !CODEX_EDITS.includes(saved.codexEdits as CodexEdits))
+    next.codexEdits = current.codexEdits
   for (const kind of ['shortcuts', 'windowShortcuts'] as const) {
     const changes = patch[kind]
     if (!changes) continue

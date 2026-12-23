@@ -471,8 +471,8 @@ export function WorkToggle() {
       aria-label={`Work in ${name}`}
       title={
         on
-          ? `${harness} works in ${name} with its own tools: it reads files, edits them and runs commands there, and asks before anything that changes something. Click to make it plain chat.`
-          : `${harness} only chats here. Click to let it work in ${name} with its own tools, asking before anything that changes something.`
+          ? `${harness} works in ${name} with its own tools: it reads files, edits them and runs commands there, asking first as the mode beside this says. Click to make it plain chat.`
+          : `${harness} only chats here. Click to let it work in ${name} with its own tools, asking first as its mode says.`
       }
       onClick={() => void setWorksInFolder(!on)}
       className={cn(
@@ -496,7 +496,7 @@ const MODE_ICONS: Record<HarnessMode, typeof HammerIcon> = {
 /**
  * The chat's mode while Claude Code or Codex works in its folder, beside the hammer: Ask, Edits, Plan
  * or Full access, as their own modes are. A chat without its own (Default) shows the one it works in,
- * Ask or Edits, as Settings → Tools' Edits gives it there (`harnessDefaultMode`), muted so a mode
+ * as Settings → Tools' row for its harness gives it there (`harnessDefaultMode`), muted so a mode
  * you picked stands out. Shown while it works.
  */
 export function ModeChip() {
@@ -512,10 +512,15 @@ export function ModeChip() {
   const folder = chat ? chat.folder : draftFolder
   const on = chat ? chat.worksInFolder : draftOn
   const shown = !!provider && HARNESSES.includes(providerKind(provider.id)) && !!folder && on
-  // Kept with the chat, folder and worktree it's for, so another chat's never shows; Ask until known.
+  // Codex and Claude Code each have their row in Settings → Tools.
+  const codex = !!provider && providerKind(provider.id) === 'codex'
+  const row = codex ? 'Codex in a folder' : 'Claude Code in a folder'
+  const picked = settings ? (codex ? settings.codexEdits : settings.harnessEdits) : 'claude-code'
+  // Kept with the chat, folder and worktree it's for, so another chat's never shows. Until known,
+  // the row's own mode; As in Claude Code reads its settings, so Ask till then.
   const key = `${chat?.id}\n${model?.providerId}\n${folder}\n${chat?.worktree && chat.worktree !== 'new' ? chat.worktree.path : ''}`
-  const [known, setKnown] = useState<{ key: string; mode: 'ask' | 'edits' } | null>(null)
-  const fallback = known?.key === key ? known.mode : 'ask'
+  const [known, setKnown] = useState<{ key: string; mode: 'ask' | 'edits' | 'full' } | null>(null)
+  const fallback = known?.key === key ? known.mode : picked === 'full' ? 'full' : picked === 'allow' ? 'edits' : 'ask'
   // Asked again when the menu opens, so a change to Claude Code's own settings shows.
   const [asked, setAsked] = useState(0)
   useEffect(() => {
@@ -523,19 +528,20 @@ export function ModeChip() {
     let current = true
     api.chats
       .harnessDefaultMode(model, folder, chat?.id ?? null)
-      .catch(() => 'ask' as const)
+      // Not known: the row's own mode stands (`fallback`), not a guess that says less than it does.
       .then((mode) => current && setKnown({ key, mode }))
+      .catch(() => current && setKnown(null))
     return () => {
       current = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shown, key, settings?.harnessEdits, asked])
+  }, [shown, key, settings?.harnessEdits, settings?.codexEdits, asked])
   if (!shown) return null
   const mode = chat ? chat.harnessMode : draftMode
   const working = mode ?? fallback
   const Icon = MODE_ICONS[working]
   const about = HARNESS_MODES.find((m) => m.mode === working)!.about
-  const from = settings ? HARNESS_EDITS_NAMES[settings.harnessEdits] : 'Settings'
+  const from = settings ? HARNESS_EDITS_NAMES[picked] : null
   return (
     <DropdownMenu onOpenChange={(open) => open && setAsked((n) => n + 1)}>
       <DropdownMenuTrigger
@@ -558,16 +564,18 @@ export function ModeChip() {
           value={mode ?? ''}
           onValueChange={(value) => void setHarnessMode((value || null) as HarnessMode | null)}
         >
-          <DropdownMenuRadioItem value="" className="items-start">
+          <DropdownMenuRadioItem value="" end className="items-start">
             <div className="flex flex-col">
               <span>Default</span>
               <span className="text-xs text-muted-foreground">
-                Follows Settings → Tools ({from}): {harnessModeName(fallback)} here.
+                {!from || from === harnessModeName(fallback)
+                  ? `Settings → ${row}: ${harnessModeName(fallback)}.`
+                  : `Settings → ${row}: ${from}, so ${harnessModeName(fallback)} here.`}
               </span>
             </div>
           </DropdownMenuRadioItem>
           {HARNESS_MODES.map((m) => (
-            <DropdownMenuRadioItem key={m.mode} value={m.mode} className="items-start">
+            <DropdownMenuRadioItem key={m.mode} value={m.mode} end className="items-start">
               <div className="flex flex-col">
                 <span>{m.name}</span>
                 <span className="text-xs text-muted-foreground">{m.about}</span>
@@ -577,9 +585,7 @@ export function ModeChip() {
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
         {chat && <WorktreeItem chatId={chat.id} worktree={chat.worktree} />}
-        <DropdownMenuItem onSelect={() => showSetting('Edits in a chat’s folder')}>
-          Default for new chats…
-        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => showSetting(row)}>Default for new chats…</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -600,7 +606,7 @@ function WorktreeItem({ chatId, worktree }: { chatId: string; worktree: Chat['wo
     })
   }
   return (
-    <DropdownMenuCheckboxItem checked={!!worktree} onCheckedChange={(on) => set(on)} className="items-start">
+    <DropdownMenuCheckboxItem checked={!!worktree} onCheckedChange={(on) => set(on)} end className="items-start">
       <div className="flex flex-col">
         <span>Its own worktree</span>
         <span className="text-xs text-muted-foreground">

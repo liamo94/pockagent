@@ -2,7 +2,8 @@ import type { HarnessMode } from './types'
 
 /**
  * A chat's mode while Claude Code or Codex works in its folder (the chip by the hammer): its name and
- * what it means, for the chip. Null is Settings → Tools' Edits, shown as the Ask or Edits it gives.
+ * what it means, for the chip. Null is Settings → Tools' row for its harness, shown as the Ask, Edits
+ * or Full access it gives.
  */
 export const HARNESS_MODES: { mode: HarnessMode; name: string; about: string }[] = [
   { mode: 'ask', name: 'Ask', about: 'Asks before it edits a file or runs a command.' },

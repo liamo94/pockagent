@@ -27,6 +27,26 @@ describe('settings schema', () => {
     expect(parseSettings({ spendingLimit: { amount: 5, per: 'week' } }).spendingLimit).toBeNull()
   })
 
+  it('gives Codex the mode Claude Code has, until it has its own, and keeps it when that changes', () => {
+    // Full access for both until you pick (Liam), whoever never changed it before too.
+    expect(parseSettings({}).harnessEdits).toBe('full')
+    expect(parseSettings({}).codexEdits).toBe('full')
+    expect(parseSettings({ harnessEdits: 'ask' }).codexEdits).toBe('ask')
+    // One that doesn't read asks, for both, rather than letting everything go.
+    expect(parseSettings({ harnessEdits: 'auto' })).toMatchObject({ harnessEdits: 'ask', codexEdits: 'ask' })
+    expect(parseSettings({ harnessEdits: 'allow' }).codexEdits).toBe('allow')
+    expect(parseSettings({ harnessEdits: 'claude-code' }).codexEdits).toBe('ask')
+    expect(parseSettings({ harnessEdits: 'allow', codexEdits: 'full' }).codexEdits).toBe('full')
+    const path = join(tempDir(), 'settings.json')
+    writeFileSync(path, JSON.stringify({ harnessEdits: 'allow' }))
+    const store = new SettingsStore(path)
+    expect(store.update({ harnessEdits: 'full' }).codexEdits).toBe('allow')
+    expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({ harnessEdits: 'full', codexEdits: 'allow' })
+    // One that doesn't read (a hand edit, an older name) is kept as it showed too.
+    writeFileSync(path, JSON.stringify({ harnessEdits: 'allow', codexEdits: 'claude-code' }))
+    expect(new SettingsStore(path).update({ harnessEdits: 'ask' }).codexEdits).toBe('allow')
+  })
+
   it('renames v1 shortcut names and keeps defaults for the rest', () => {
     const settings = parseSettings({ shortcuts: { toggle: 'Command+Shift+Space' } })
     expect(settings.shortcuts).toEqual({

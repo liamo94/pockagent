@@ -11,6 +11,7 @@ import {
   ARCHIVE_CHATS_NAMES,
   CACHE_TTL_NAMES,
   CACHE_TTLS,
+  CODEX_EDITS,
   HARNESS_EDITS,
   HARNESS_EDITS_NAMES,
   KEEP_CHATS,
@@ -54,6 +55,7 @@ type ChoiceKey =
   | 'keepChats'
   | 'archiveChats'
   | 'harnessEdits'
+  | 'codexEdits'
 
 interface Base {
   /** Its label in Settings, which its row is found by (`data-setting`). */
@@ -126,10 +128,18 @@ export const SETTING_ENTRIES: SettingEntry[] = [
   {
     kind: 'choice',
     key: 'harnessEdits',
-    label: 'Edits in a chat’s folder',
+    label: 'Claude Code in a folder',
     section: 'Tools',
-    words: ['claude code', 'codex', 'accept edits', 'ask first', 'permissions', 'allow edits'],
+    words: ['mode', 'accept edits', 'ask first', 'permissions', 'allow edits', 'full access', 'bypass'],
     options: options(HARNESS_EDITS, (e) => HARNESS_EDITS_NAMES[e]),
+  },
+  {
+    kind: 'choice',
+    key: 'codexEdits',
+    label: 'Codex in a folder',
+    section: 'Tools',
+    words: ['mode', 'approvals', 'ask first', 'permissions', 'allow edits', 'full access', 'sandbox'],
+    options: options(CODEX_EDITS, (e) => HARNESS_EDITS_NAMES[e]),
   },
   { kind: 'jump', label: 'Tool log', section: 'Tools', words: ['history', 'ran'] },
   { kind: 'jump', label: 'Make images', section: 'Tools', words: ['pictures', 'image model', 'draw', 'gpt image'] },
