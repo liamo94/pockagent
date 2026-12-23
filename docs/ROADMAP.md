@@ -658,7 +658,7 @@ and Linux moved to Phase 15.
   - **An image input's own price.** OpenAI charges $8 per million tokens of picture going in, more
     than the $5 for text, but the usage log prices a change's input at the text rate, as the
     provider counts both together.
-- [x] **Review 2** (#PRNUM, HISTORY.md).
+- [x] **Review 2** (#470, HISTORY.md).
   - **Pictures from the command line.** `pockagent ask "picture a fox"` makes the picture (and pays
     for it), but the terminal only gets "Here it is": print the picture's name and where Save would
     put it, or a `--save <folder>`.

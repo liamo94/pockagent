@@ -1641,4 +1641,4 @@ Planned with Liam on 22 December 2026 (ROADMAP.md until the phase ends): A, a so
   loaded, Save's bytes; "fail" refused and not logged; "change make it bluer" changed the newest;
   Edit this attached it; a fork showed its picture once and changed it; a temporary chat made one;
   and chatting on Mock while Mock API drew at $0.04, past a $0.01 daily limit the second picture
-  wasn't made or charged. #PRNUM
+  wasn't made or charged. #470
