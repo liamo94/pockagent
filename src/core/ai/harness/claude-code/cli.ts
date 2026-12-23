@@ -357,14 +357,41 @@ export async function editsGo(
   managed = MANAGED_SETTINGS,
 ): Promise<boolean> {
   if (work.edits) return work.edits === 'allow'
+  const permissions = await claudePermissions(configDir, work.folder, trusted, managed)
+  const mode = permissions.map((p) => p.defaultMode).find((m) => typeof m === 'string')
+  return mode === 'acceptEdits' || (mode === 'bypassPermissions' && !offBypass(permissions))
+}
+
+/**
+ * Whether Claude Code's settings turn off its bypassPermissions mode (`disableBypassPermissionsMode`),
+ * an organisation's most of all: then Full access, picked or the default, doesn't let everything go,
+ * and the chat works as Claude Code's own settings say (`editsGo`), as Claude Code itself would.
+ */
+export async function bypassOff(
+  configDir: string,
+  folder: string,
+  trusted: boolean,
+  managed = MANAGED_SETTINGS,
+): Promise<boolean> {
+  return offBypass(await claudePermissions(configDir, folder, trusted, managed))
+}
+
+const offBypass = (permissions: { disableBypassPermissionsMode?: unknown }[]): boolean =>
+  permissions.some((p) => p.disableBypassPermissionsMode === 'disable')
+
+/** Claude Code's `permissions` in each settings file, in the order it reads them. */
+function claudePermissions(
+  configDir: string,
+  folder: string,
+  trusted: boolean,
+  managed: string,
+): Promise<{ defaultMode?: unknown; disableBypassPermissionsMode?: unknown }[]> {
   const files = [
     managed,
-    ...(trusted
-      ? [join(work.folder, '.claude', 'settings.local.json'), join(work.folder, '.claude', 'settings.json')]
-      : []),
+    ...(trusted ? [join(folder, '.claude', 'settings.local.json'), join(folder, '.claude', 'settings.json')] : []),
     join(configDir, 'settings.json'),
   ]
-  const permissions = await Promise.all(
+  return Promise.all(
     files.map(async (file) => {
       try {
         const settings = JSON.parse(await readFile(file, 'utf8')) as {
@@ -376,9 +403,6 @@ export async function editsGo(
       }
     }),
   )
-  const mode = permissions.map((p) => p.defaultMode).find((m) => typeof m === 'string')
-  const noBypass = permissions.some((p) => p.disableBypassPermissionsMode === 'disable')
-  return mode === 'acceptEdits' || (mode === 'bypassPermissions' && !noBypass)
 }
 
 /**
@@ -392,6 +416,16 @@ export function claudeEditsGo(
 ): Promise<boolean> {
   const trusted = claudeTrusts(join(connection.folder ?? homedir(), '.claude.json'), trustFrom)
   return editsGo(connection.folder ?? join(homedir(), '.claude'), { folder }, trusted).catch(() => false)
+}
+
+/** Whether Claude Code's settings turn Full access off in `folder` (`bypassOff`), for the mode button. */
+export function claudeFullOff(
+  connection: Pick<ClaudeCodeConnection, 'folder'>,
+  folder: string,
+  trustFrom = folder,
+): Promise<boolean> {
+  const trusted = claudeTrusts(join(connection.folder ?? homedir(), '.claude.json'), trustFrom)
+  return bypassOff(connection.folder ?? join(homedir(), '.claude'), folder, trusted).catch(() => false)
 }
 
 /**
@@ -635,6 +669,10 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
       edits
         ? Promise.resolve(edits === 'allow')
         : (ownEdits ??= editsGo(configDir, { folder: work!.folder }, trusted).catch(() => false))
+    // Full access with bypassPermissions turned off in Claude Code's settings works as they say.
+    let fullOff: Promise<boolean> | undefined
+    const fullGoes = (): Promise<boolean> =>
+      (fullOff ??= bypassOff(configDir, work!.folder, trusted).catch(() => false)).then((off) => !off)
     // In plan mode, until you agree to its plan: Claude Code asks the host about an edit there
     // rather than refusing it (seen in the harness check), so pockagent refuses it.
     let planning = work?.mode === 'plan'
@@ -659,10 +697,12 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         const now = (await work.now?.().catch(() => undefined)) ?? work
         // Full access: everything goes but what only you can answer (its questions and plan), and
         // what must ask a person (`mustAsk`).
-        if (now.mode === 'full' && !isQuestionTool(toolName) && toolName !== 'ExitPlanMode' && !mustAsk(asked))
-          return 'full'
+        // Unless Claude Code's settings turn bypassPermissions off: then as they say.
+        const full = now.mode === 'full' && (await fullGoes())
+        if (full && !isQuestionTool(toolName) && toolName !== 'ExitPlanMode' && !mustAsk(asked)) return 'full'
         // An edit in the folder, with edits allowed (unless the reply has read outside text since:
         // the approver asks then, 9.19).
+        // Full access turned off leaves edits to Claude Code's settings (`now.edits` is unset then).
         if (now.mode === 'plan' || !(await editsAllowed(now.edits))) return undefined
         return editGoes(toolName, input, asked, work.folder) ? 'edits' : undefined
       }

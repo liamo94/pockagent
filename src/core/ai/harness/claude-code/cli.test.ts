@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { claudeEditsGo, claudeEnv, editGoes, editsGo, ourServer, signInUrl, tooOld } from './cli'
+import { bypassOff, claudeEditsGo, claudeEnv, editGoes, editsGo, ourServer, signInUrl, tooOld } from './cli'
 
 describe('signInUrl', () => {
   it('finds the sign-in page in what `claude auth login` prints', () => {
@@ -95,6 +95,15 @@ describe('editsGo (Liam’s list)', () => {
     set(join(config, 'settings.json'), { defaultMode: 'bypassPermissions' })
     set(managed, { disableBypassPermissionsMode: 'disable' })
     expect(await goes(false)).toBe(false)
+  })
+
+  it('turns Full access off where a settings file turns bypassPermissions off, the folder’s once trusted', async () => {
+    expect(await bypassOff(config, folder, true, managed)).toBe(false)
+    set(join(folder, '.claude', 'settings.json'), { disableBypassPermissionsMode: 'disable' })
+    expect(await bypassOff(config, folder, false, managed)).toBe(false)
+    expect(await bypassOff(config, folder, true, managed)).toBe(true)
+    set(managed, { disableBypassPermissionsMode: 'disable' })
+    expect(await bypassOff(config, folder, false, managed)).toBe(true)
   })
 
   it('does as Settings says when it isn’t left to Claude Code', async () => {

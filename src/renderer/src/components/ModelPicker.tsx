@@ -528,8 +528,9 @@ export function ModeChip() {
     let current = true
     api.chats
       .harnessDefaultMode(model, folder, chat?.id ?? null)
-      .catch(() => 'ask' as const)
+      // Not known: the row's own mode stands (`fallback`), not a guess that says less than it does.
       .then((mode) => current && setKnown({ key, mode }))
+      .catch(() => current && setKnown(null))
     return () => {
       current = false
     }

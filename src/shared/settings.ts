@@ -244,7 +244,8 @@ export const settingsSchema = z
      * as Claude Code's own `defaultMode` says, Ask, Edits or Full access. Full access until you pick
      * (23 Dec, Liam), as T3 Code and Claude Code's own apps ship.
      */
-    harnessEdits: z.enum(HARNESS_EDITS).default('full').catch('full'),
+    // One that doesn't read (a hand edit, a newer version's) asks, not the most permissive.
+    harnessEdits: z.enum(HARNESS_EDITS).default('full').catch('ask'),
     /**
      * The same while Codex does. Null until you pick one: then it's the mode Claude Code's gives
      * (Ask for As in Claude Code), which both used before each had its own (`settingsToSave` keeps

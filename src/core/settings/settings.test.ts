@@ -32,6 +32,8 @@ describe('settings schema', () => {
     expect(parseSettings({}).harnessEdits).toBe('full')
     expect(parseSettings({}).codexEdits).toBe('full')
     expect(parseSettings({ harnessEdits: 'ask' }).codexEdits).toBe('ask')
+    // One that doesn't read asks, for both, rather than letting everything go.
+    expect(parseSettings({ harnessEdits: 'auto' })).toMatchObject({ harnessEdits: 'ask', codexEdits: 'ask' })
     expect(parseSettings({ harnessEdits: 'allow' }).codexEdits).toBe('allow')
     expect(parseSettings({ harnessEdits: 'claude-code' }).codexEdits).toBe('ask')
     expect(parseSettings({ harnessEdits: 'allow', codexEdits: 'full' }).codexEdits).toBe('full')

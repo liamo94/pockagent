@@ -124,7 +124,10 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
   in the tool log. Commands ask in every one but Full access: a `defaultMode` of
   `bypassPermissions` only lets edits go, since pockagent starts it in `default` and asks itself.
   Full access is the chip's mode as a default (`mode: 'full'`), so only picking it, there or on
-  the chip, lets commands go without a card.
+  the chip, lets commands go without a card. Where Claude Code's settings turn bypassPermissions
+  off (`disableBypassPermissionsMode`, which an organisation sets in its managed settings), Full
+  access works as those settings say instead (`bypassOff`): a host that lets every call through
+  in `canUseTool` is bypassPermissions in all but name, so it honours the same off switch.
   - **An allowed edit still asks** where Claude Code's own acceptEdits would (`editableIn` in
     `harness/work.ts`): a file in `.git`, `.claude`, `.vscode`, `.husky` and the like, or one such as
     `.zshrc`, `.npmrc` or `.mcp.json`. Those hold hooks, settings and scripts that run later, so an

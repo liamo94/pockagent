@@ -5,7 +5,7 @@ import { app } from 'electron'
 import { chatAsMarkdown, writeMarkdownFiles } from '@core/chats/export'
 import { chatsOn, moveChats } from '@core/chats/move-chats'
 import type { ApiGroups } from '@shared/api'
-import { claudeEditsGo, listCommands, type ClaudeCodeConnection } from '@core/ai/harness/claude-code/cli'
+import { claudeEditsGo, claudeFullOff, listCommands, type ClaudeCodeConnection } from '@core/ai/harness/claude-code/cli'
 import { defaultMode } from '@core/ai/harness/work'
 import { providerKind } from '@shared/accounts'
 import type { HarnessCommand } from '@shared/types'
@@ -167,10 +167,10 @@ export const chatsApi = ({
     // In its own worktree it reads the settings there, trusted as the folder is, as the runner does.
     const tree = chatId ? (await store.getChat(chatId))?.worktree : null
     const workIn = tree && tree !== 'new' ? tree.path : folder
-    return defaultMode(
-      settings.settings.harnessEdits,
-      connection ? () => claudeEditsGo(connection, workIn, folder) : null,
-    )
+    // Full access that Claude Code's settings turn off works as they say, as the runner does.
+    const edits = settings.settings.harnessEdits
+    const off = edits === 'full' && !!connection && (await claudeFullOff(connection, workIn, folder))
+    return defaultMode(off ? 'claude-code' : edits, connection ? () => claudeEditsGo(connection, workIn, folder) : null)
   },
   setOwnWorktree: async (chatId, on, force) => {
     const chat = await store.getChat(chatId)
