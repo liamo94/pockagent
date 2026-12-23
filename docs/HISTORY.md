@@ -1620,6 +1620,12 @@ Planned with Liam on 22 December 2026 (in ROADMAP.md until the phase ended): A, 
   tool installed to a scratch folder, update checks pointed nowhere): the Keychain unlocked
   database.key with no prompt, the migration ran, and the CLI found 16 chats and showed one whole.
   Liam tags v0.9.3 next (or says to), then publishes it and updates from 0.9.2. #479
+- **0.9.3 out** (23 December 2026). Tagged v0.9.3 on main 17eb21d4 (Liam: "tag, merge, etc"); the
+  Release run found a Mac at once and built and notarized the draft first time (dmg 94.8 MB, zip
+  120.6 MB). Liam published it; the Homebrew cask moved to 0.9.3 and pockagent.com rebuilt through
+  `SITE_DEPLOY_HOOK`, both on their own. **The first update that migrates the database went
+  through**: Liam's installed 0.9.2 downloaded 0.9.3 twelve seconds after it started and relaunched
+  as 0.9.3 with his chats. The blockmaps say 6.9 MB of the 120.6 MB zip changed, as for 0.9.2.
 
 - **14.6 Make images.** Ask in any chat and the chat model calls `make_image` with a prompt it
   writes; OpenAI's GPT Image 2.6, Gemini's Nano Banana 3 or xAI's Grok Imagine Image 2.0 draws it
