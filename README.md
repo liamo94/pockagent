@@ -48,8 +48,9 @@ pockagent is a beta (0.9). What changed in each version is in [CHANGELOG.md](CHA
   reply into the app you came from. Bring a screenshot, the text you selected, files or pictures
   with you.
 - **The models you already have.** Your Claude or ChatGPT plan, through the Claude Code or Codex
-  you've signed in to. Your own keys for Anthropic, OpenAI, Gemini, xAI and OpenRouter. Or models on
-  your Mac: Apple Intelligence, Ollama and LM Studio. Switch model mid-chat.
+  you've signed in to. Your own keys for Anthropic, OpenAI, Gemini, SpaceXSI (formerly xAI) and
+  OpenRouter. Or models on your Mac: Apple Intelligence, Ollama and LM Studio. Switch model
+  mid-chat.
 - **Any file.** PDFs, Word, Excel and PowerPoint files, audio and video (as their transcript), web
   pages from a link, and whole folders.
 - **Tools.** Models can search the web, read pages, run code, look at your calendar and reminders,
@@ -109,16 +110,17 @@ while the window is hidden sends a notification.
 pockagent has no account or server of its own. It talks from your Mac to the providers you
 connect, and each provider's own terms apply to how you use it:
 
-- **API keys** (Anthropic, OpenAI, Gemini, xAI, OpenRouter, ElevenLabs, Deepgram, Groq): you're
+- **API keys** (Anthropic, OpenAI, Gemini, SpaceXSI, OpenRouter, ElevenLabs, Deepgram, Groq): you're
   the provider's customer, and you pay it directly. Keys are encrypted with the macOS Keychain.
 - **Your Claude or ChatGPT plan:** pockagent runs the Claude Code or Codex you installed and signed
   in to, and they use your plan. It never sees, copies or stores those logins, and never signs in
   to Claude or ChatGPT itself. Usage counts against your plan's limits.
 - **On your Mac** (Apple Intelligence, Ollama, LM Studio): nothing leaves it.
-- Gemini, xAI and OpenRouter are for people 18 or over. In the UK, EEA and Switzerland, Google's terms
-  want a Gemini key on a project with billing on.
+- Gemini, SpaceXSI and OpenRouter are for people 18 or over, and SpaceXSI's API is for business
+  use. In the UK, EEA and Switzerland, Google's terms want a Gemini key on a project with billing
+  on.
 
-pockagent isn't made or endorsed by, or affiliated with, Anthropic, OpenAI, Google, xAI, Apple or
+pockagent isn't made or endorsed by, or affiliated with, Anthropic, OpenAI, Google, SpaceXSI, Apple or
 any other provider. Their names and logos are their trademarks; most logos are drawn from
 [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT). What each provider's terms say about
 how pockagent uses it is in [docs/PROVIDER-TERMS.md](docs/PROVIDER-TERMS.md), and what goes to

@@ -116,6 +116,7 @@ export class ProviderRegistry {
         const base = {
           id: d.id,
           name: d.name,
+          ...(d.formerly ? { formerly: d.formerly } : {}),
           logo: d.logo,
           billing: d.billing,
           ...(d.webSearch || d.ownWebSearch ? { webSearch: true } : {}),
@@ -657,7 +658,7 @@ export class ProviderRegistry {
 
   /**
    * The image models you can use (14.6), one per connected provider that has one, in the order
-   * they're tried: OpenAI, Gemini, xAI, then Mock's in development. None in local-only mode, since
+   * they're tried: OpenAI, Gemini, SpaceXSI, then Mock's in development. None in local-only mode, since
    * none runs on this Mac.
    */
   async imageModels(): Promise<ImageChoice[]> {

@@ -2,7 +2,7 @@
 
 A chat model writes text. Claude, GPT and Gemini's chat models can read a picture, but they don't
 draw one. Pictures come from **image models**, which are made for that one job: text in, a
-picture out. pockagent uses OpenAI's GPT Image 2.6, Gemini's Nano Banana 3 and xAI's Grok Imagine
+picture out. pockagent uses OpenAI's GPT Image 2.6, Gemini's Nano Banana 3 and SpaceXSI's Grok Imagine
 Image 2.0 (`core/ai/image-generation.ts`).
 
 ## How an image model differs
@@ -14,7 +14,7 @@ Image 2.0 (`core/ai/image-generation.ts`).
   with its own model type (`ImageModelV4`). Nothing streams: the picture arrives whole, after several
   seconds. It takes an aspect ratio (1:1, 2:3, 3:2), which every provider understands, rather
   than a size in pixels, which each limits differently.
-- **Priced by the picture or by its tokens.** xAI charges a flat $0.04 a picture. OpenAI and
+- **Priced by the picture or by its tokens.** SpaceXSI charges a flat $0.04 a picture. OpenAI and
   Gemini count a picture as tokens, as they do words: GPT Image 2.6 charges $30 per million output
   tokens of picture and Nano Banana 3 says about 3 cents for a 1K picture. The count comes back with
   the picture, so the cost is known only afterwards. The usage log keeps both kinds (`TokenUsage.images`, `ModelPrice.image`, `costOf`).
@@ -46,14 +46,14 @@ with a prompt it writes. That's what makes it work well:
   a model that already knows what it asked for.
 
 Which image model draws is a setting (Settings → Tools → Make images), by provider. The default is
-the first one with a key: OpenAI, then Gemini, then xAI. With no key for any of them, the tool
+the first one with a key: OpenAI, then Gemini, then SpaceXSI. With no key for any of them, the tool
 isn't offered at all, and the setting says which key to add.
 
 ## Changing a picture (14.7)
 
 An image model has no memory of the last picture, so "make it bluer" means sending the picture
 back in with the words: the same `generateImage` call, with the picture beside the prompt
-(`prompt: { text, images }`), which OpenAI and xAI send to their `/images/edits` endpoint and
+(`prompt: { text, images }`), which OpenAI and SpaceXSI send to their `/images/edits` endpoint and
 Gemini as an image in the request. The prompt then says what to change and what to keep, and the
 new picture keeps the old one's shape unless you ask for another.
 

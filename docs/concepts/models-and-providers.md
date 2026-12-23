@@ -5,7 +5,7 @@ yourself. You send it text over HTTP and it sends text back.
 
 A **provider** is who you send it to, and how you prove you may. pockagent has three kinds:
 
-- **API key providers** (Anthropic, OpenAI, Gemini, xAI, OpenRouter). You paste a key, we send it with
+- **API key providers** (Anthropic, OpenAI, Gemini, SpaceXSI, OpenRouter). You paste a key, we send it with
   every request, and the provider bills you per token. See `core/ai/models/providers/anthropic.ts`.
 - **CLI providers** (Claude Code). You've already signed in to a command-line app with your
   subscription. We run that app and it talks to the model, so we never see your login and usage

@@ -265,7 +265,7 @@ export const settingsSchema = z
     macReminders: z.boolean().default(false).catch(false),
     /**
      * Which provider's image model the make_image tool uses (14.6, Settings → Tools), by its ID:
-     * null for the first connected one (OpenAI's, then Gemini's, then xAI's).
+     * null for the first connected one (OpenAI's, then Gemini's, then SpaceXSI's).
      */
     imageModel: z.string().nullable().default(null).catch(null),
     /**

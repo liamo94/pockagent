@@ -254,7 +254,7 @@ function OtherWays({ keyProviders, others }: { keyProviders: KeyProviderInfo[]; 
           {
             id: 'key',
             name: 'An API key',
-            about: 'Anthropic, OpenAI, Gemini, xAI or OpenRouter: you pay the provider for what you use.',
+            about: 'Anthropic, OpenAI, Gemini, SpaceXSI or OpenRouter: you pay the provider for what you use.',
             form: <AddKeyForm providers={keyProviders} />,
           },
         ]

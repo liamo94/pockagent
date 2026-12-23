@@ -79,7 +79,7 @@ export function makeImageTool(deps: MakeImageDeps): Tool {
       if (!text) throw new Error('Describe the picture first.')
       if (!reply) throw new Error('Pictures can only be made in a chat.')
       const choice = await deps.choose()
-      if (!choice) throw new Error('Add an OpenAI, Gemini or xAI key in Settings → Keys to make pictures.')
+      if (!choice) throw new Error('Add an OpenAI, Gemini or SpaceXSI key in Settings → Keys to make pictures.')
       const past = await deps.stops?.(choice.ref.providerId)
       if (past) throw new Error(pastLimitPictureMessage(past))
       // Only a picture from this chat: an ID from another is as good as none.

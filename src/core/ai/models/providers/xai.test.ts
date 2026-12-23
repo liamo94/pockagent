@@ -2,7 +2,7 @@ import { generateText, type ToolSet } from 'ai'
 import { describe, expect, it } from 'vitest'
 import { isXaiChatModel, xai, xaiName, xaiThinking } from './xai'
 
-describe('xAI (12.9)', () => {
+describe('SpaceXSI, formerly xAI (12.9)', () => {
   it('keeps the Grok chat models', () => {
     expect(['grok-4.7', 'grok-4.20-0309-reasoning', 'grok-4-1-fast-non-reasoning'].every(isXaiChatModel)).toBe(true)
     expect(['grok-imagine-image', 'grok-imagine-video-1.5', 'grok-voice-latest'].some(isXaiChatModel)).toBe(false)
@@ -25,7 +25,9 @@ describe('xAI (12.9)', () => {
 
   it('sends the chat as its cache key, the level asked for, and its web search', async () => {
     const bodies: Record<string, unknown>[] = []
-    const fetch: typeof globalThis.fetch = async (_url, init) => {
+    const urls: string[] = []
+    const fetch: typeof globalThis.fetch = async (url, init) => {
+      urls.push(String(url))
       bodies.push(JSON.parse(String(init?.body)))
       return new Response('{"error":{"message":"stop here"}}', { status: 400 })
     }
@@ -43,5 +45,13 @@ describe('xAI (12.9)', () => {
       reasoning: { effort: 'high' },
       tools: [{ type: 'web_search' }],
     })
+    // The docs' address since the rename; api.x.ai still answers too.
+    expect(urls[0]).toBe('https://api.grok.com/v1/responses')
+  })
+
+  it('is SpaceXSI, still found as xAI', () => {
+    expect(xai.name).toBe('SpaceXSI')
+    expect(xai.formerly).toBe('xAI')
+    expect(xai.warmUrl).toBe('https://api.grok.com/v1/models')
   })
 })

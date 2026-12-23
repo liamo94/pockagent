@@ -154,7 +154,7 @@ export interface RunnerDeps {
   knowledgeTools?: (chat: Chat) => Tool[]
   /**
    * The make_image tool (14.6), while a connected provider has an image model: null when none has
-   * (no OpenAI, Gemini or xAI key), so the model isn't offered a tool that can only fail.
+   * (no OpenAI, Gemini or SpaceXSI key), so the model isn't offered a tool that can only fail.
    */
   imageTool?: () => Tool | null
   /** Gives chats the run_code tool (9.11), with Python's path, or null for JavaScript only. */

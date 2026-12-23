@@ -45,7 +45,7 @@ const FORMATS: Format[] = [
   { label: 'Hugging Face token', pattern: new RegExp(`${B}hf_[A-Za-z0-9]{30,}`, 'g') },
   { label: 'npm token', pattern: new RegExp(`${B}npm_[A-Za-z0-9]{36}${E}`, 'g') },
   { label: 'Groq key', pattern: new RegExp(`${B}gsk_[A-Za-z0-9]{40,}`, 'g') },
-  { label: 'xAI key', pattern: new RegExp(`${B}xai-[A-Za-z0-9]{40,}`, 'g') },
+  { label: 'SpaceXSI key', pattern: new RegExp(`${B}xai-[A-Za-z0-9]{40,}`, 'g') },
   { label: 'SendGrid key', pattern: new RegExp(`${B}SG\\.[A-Za-z0-9_-]{16,}\\.[A-Za-z0-9_-]{16,}`, 'g') },
   { label: 'JWT', pattern: new RegExp(`${B}eyJ[A-Za-z0-9_-]{8,}\\.eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}`, 'g') },
   // The token after "Bearer", as in an Authorization header copied from a request.

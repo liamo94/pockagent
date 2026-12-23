@@ -8,7 +8,7 @@ import type { LogUsage } from './usage-meter'
  * Image generation: text in, a picture out, from a model made only for that. Chat models like
  * Claude write words, not pictures, so a chat makes one by calling the make_image tool
  * (tools/make-image.ts): the chat model writes a detailed prompt from the conversation, and an image
- * model (OpenAI's, Gemini's or xAI's) draws it. An image model has its own AI SDK type and call
+ * model (OpenAI's, Gemini's or SpaceXSI's) draws it. An image model has its own AI SDK type and call
  * (`generateImage`), takes no conversation, only the one prompt, and is priced by the picture or by
  * its picture's tokens. Changing a picture (14.7) is the same call with the picture sent in beside
  * the prompt, which then says what to change. See docs/concepts/image-generation.md.

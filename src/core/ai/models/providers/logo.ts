@@ -19,5 +19,5 @@ export function brandMark(
   }
 }
 
-/** Black on light backgrounds and white on dark: how OpenAI, xAI and Ollama ship their marks. */
+/** Black on light backgrounds and white on dark: how OpenAI, SpaceXSI and Ollama ship their marks. */
 export const BLACK_AND_WHITE = { light: '#000000', dark: '#FFFFFF' }

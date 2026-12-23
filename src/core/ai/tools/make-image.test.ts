@@ -209,7 +209,7 @@ describe('the make_image tool (14.6)', () => {
     await expect(tool.execute({ prompt: '  ' }, { signal, reply })).rejects.toThrow('Describe the picture first.')
     await expect(tool.execute({ prompt: 'A fox' }, { signal })).rejects.toThrow('only be made in a chat')
     await expect(setup(null).tool.execute({ prompt: 'A fox' }, { signal, reply })).rejects.toThrow(
-      'Add an OpenAI, Gemini or xAI key in Settings → Keys to make pictures.',
+      'Add an OpenAI, Gemini or SpaceXSI key in Settings → Keys to make pictures.',
     )
     const text = imageModel({ mediaType: 'text/html' })
     await expect(setup(choiceOf(text.model)).tool.execute({ prompt: 'A fox' }, { signal, reply })).rejects.toThrow(

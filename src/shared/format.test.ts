@@ -61,6 +61,7 @@ describe('withArticle', () => {
     expect(withArticle('Anthropic')).toBe('an Anthropic')
     expect(withArticle('Gemini')).toBe('a Gemini')
     expect(withArticle('xAI')).toBe('an xAI')
+    expect(withArticle('SpaceXSI')).toBe('a SpaceXSI')
     expect(withArticle('xylophone')).toBe('a xylophone')
   })
 })

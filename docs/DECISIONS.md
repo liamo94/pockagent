@@ -165,9 +165,15 @@ back where you were.
     or delete it, so Terminal keeps working.
   - Another login runs the same `claude` the first one found. Copy diagnostics says only "Claude
     Code, another login".
-- **xAI** (12.9, Liam's choices, all as recommended). Grok with your own key from console.x.ai,
-  as "xAI" with xAI's mark (models.dev now calls the company "SpaceXSI"; the API and its docs
-  still say xAI and Grok).
+- **SpaceXSI, formerly xAI** (12.9, Liam's choices, all as recommended). Grok with your own key
+  from console.x.ai.
+  - **Its name** (Liam, 23 December 2026: "lets go with SpaceXSI"). Shipped as "xAI" with xAI's
+    mark; the company became SpaceXAI in July and SpaceX Super Intelligence in October 2026, and
+    OpenRouter and models.dev call it "SpaceXSI", so pockagent does too, with the symbol from its
+    brand files (black or white, as they come). Its key note says "formerly xAI", and ⌘K's
+    Provider page finds it by the old name (`formerly`). Requests go to `api.grok.com`, where its
+    docs moved; the id `xai`, `xai-` keys and `grok-` model ids stay, so nothing needs setting up
+    again.
   - **Through `@ai-sdk/xai`**, on the Responses API. It was pinned to 5.0.37 until 14.2 raised the
     whole AI SDK together, as Google's provider was to 4.0.110: later releases needed a newer
     `@ai-sdk/provider` than the rest.
@@ -194,7 +200,8 @@ back where you were.
     the mascot's cap red from the picture. Under $0.10.
   - **Add key** offers six providers now, too many to name side by side in the small window: past
     four, the others show only their logo (`Segmented`'s `compact`), with their name as the
-    tooltip and for VoiceOver. "an xAI key": `withArticle` reads an initial x as "ex".
+    tooltip and for VoiceOver. "an xAI key": `withArticle` reads an initial x as "ex" (kept for
+    any name like it; "a SpaceXSI key" needs nothing).
 - **Gemini and OpenRouter** (6.12), tried with real keys in 7.8 (2026-12-09): a Gemini free-tier
   key and OpenRouter's `:free` models, so it cost nothing apart from six stray titles (below).
   Text, an image, a PDF, every thinking level, a reply shape, Count exactly and a bad key, on
@@ -5231,10 +5238,10 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     from its kind (`useProviderLogo`).
   - **Which marks:** each brand's mark in its own colours (13.8, Liam: "if we're using real color
     logo for anthropic, lets do for other models and providers too"), as every brand guideline we
-    could read forbids recolouring one: Anthropic, OpenAI, xAI and Ollama black, or white in dark
-    mode; Claude's spark orange; Gemini's spark in its gradient; OpenRouter's glyph Grape, or Volt
-    in dark mode; LM Studio's colour app icon. OpenRouter's and LM Studio's come from their brand
-    pages, the rest from Lobe Icons (MIT). Gradient ids are made unique per logo (`{id}` in the
+    could read forbids recolouring one: Anthropic, OpenAI, SpaceXSI and Ollama black, or white in
+    dark mode; Claude's spark orange; Gemini's spark in its gradient; OpenRouter's glyph Grape, or Volt
+    in dark mode; LM Studio's colour app icon. OpenRouter's, LM Studio's and SpaceXSI's come from
+    their brand pages, the rest from Lobe Icons (MIT). Gradient ids are made unique per logo (`{id}` in the
     markup), as two logos on a page would otherwise share one. Claude Code shows Claude's spark
     and Codex OpenAI's blossom, as their makers' products. Apple doesn't let other apps use its
     logo, so Apple Intelligence is a chip, and Mock a flask, both Lucide outlines (`lines`).
