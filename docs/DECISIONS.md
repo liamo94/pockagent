@@ -872,8 +872,12 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
       time) or a chat the model starts makes no chat at all (`QuickChats.create`).
     - **A send asks first:** the first ↩ shows a bar above the composer ("Past your $10.00 monthly
       limit: $10.40. Background tasks and scheduled prompts wait until you keep going.") with Open
-      usage and Send anyway; ↩ again is Send anyway. Regenerate, edit and Continue, and the quick
-      answer view, say the same in a toast.
+      usage and Send anyway; ↩ again is Send anyway. Side by side, the second model's limit asks
+      too, or main would refuse it with no way past (Review 1). Regenerate, Rerun with model, edit
+      and Continue say so in a toast with Keep going, which keeps going past the limit of the
+      model the reply is for and tries again (Review 1: Rerun's model isn't the chat's, so the
+      composer couldn't). The quick answer view, ⌘K's Do in the background and `pockagent chat`
+      say it in a toast or an error (ROADMAP: keeping going from there too).
     - **Send anyway keeps going past it until the day or month ends** (`spendingKeptGoing` in
       state.json, per limit), tasks and scheduled prompts too, rather than asking at every send:
       the point is that nothing spends past it unseen, not to nag you. A new amount you're still
@@ -5975,13 +5979,21 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     not starting or stopping (its type and the first line of why, not the name you gave it), an
     update failing or downloaded, a new chat a spending limit stopped, and the main process's
     uncaught errors with the line they came from.
-    - **Nothing that could be a chat goes in.** The AI SDK's errors that quote the model's or
-      your words (a tool input that didn't parse, a reply that didn't fit a schema) log only
-      their name; an MCP server's printed output and the window's other console lines aren't
-      logged at all. Each line is scrubbed on the way in: `/Users/<name>` becomes `~`, email
-      addresses and key-shaped text (a known key prefix, a Bearer header, long hex, long runs
-      mixing capitals, small letters and digits) become `[email]` and `[key]`, and a line is cut
-      to 300 characters. Model names and paths are kept, since they're what a report needs.
+    - **Nothing that could be a chat goes in.** Errors that can quote the model's or your words
+      log only their name: the AI SDK's (a tool input that didn't parse, a reply that didn't fit
+      a schema), JSON.parse's `SyntaxError` (it quotes what it couldn't read), and ones marked
+      with `quoting()`, which are Claude Code's own words when a run ends in an error (that can
+      be its reply) and the last line Codex printed as it went away (Review 1; the chat still
+      shows them). The window's uncaught errors keep their message only for the engine's own
+      (`TypeError`, `ReferenceError`, `RangeError`), which name code: one from main can name a
+      chat or a file (`windowError`). An MCP server's printed output and the window's other
+      console lines aren't logged at all. Each line is scrubbed on the way in: `/Users/<name>`
+      (or `%2FUsers%2F<name>`) becomes `~`, a link's `user:password@` becomes `[login]@`, email
+      addresses become `[email]`, and key-shaped text becomes `[key]`: a known key prefix, a
+      Bearer or Basic header, the value after `api_key=`, `token:`, `secret` or `password`, long
+      hex, and runs of 20 or more letters and digits with nothing between them (Review 1 added
+      the last three, for keys of small letters and digits). A line is cut to 300 characters.
+      Model names, paths and file names are kept, since they're what a report needs.
     - **Short:** `logs/pockagent.log` in the data folder, readable only by you; past 256 KB it
       becomes `pockagent.old.log`, replacing the one before. Written as each event happens, so the
       lines before a crash are there.

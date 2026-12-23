@@ -56,7 +56,7 @@ import { CommandRegistry } from '@core/commands/registry'
 import { formatDiagnostics } from '@core/diagnostics'
 import { CrashNotices, WindowReloads, dumpTimes, removeOldDumps, windowCrashed } from '@core/problems/crashes'
 import { REPORT_LOG_LINES, reportUrl } from '@core/problems/report'
-import { EventLog, errorSummary, log, openLog } from '@core/problems/log'
+import { EventLog, errorSummary, log, openLog, windowError } from '@core/problems/log'
 import { AppState, splitLegacySettings } from '@core/settings/app-state'
 import { SettingsStore } from '@core/settings/settings-store'
 import { ChatsLocked, replaceKey, setAside, unlockChats, type Keychain } from '@core/storage/database-key'
@@ -702,10 +702,10 @@ async function start(): Promise<void> {
   // One that keeps crashing as it loads asks you instead of looping.
   const reloads = new WindowReloads()
   // The window's errors nothing caught (14.5), which can leave it half-working. Nothing else it
-  // prints goes in the log: a warning could quote a chat.
+  // prints goes in the log: a warning could quote a chat, and so could most errors' messages.
   chatWindow.win.webContents.on('console-message', ({ level, message, sourceId, lineNumber }) => {
     if (level !== 'error' || !message.startsWith('Uncaught')) return
-    log.error(`In the window: ${message.split('\n')[0]} (${sourceId.split('/').pop()}:${lineNumber})`)
+    log.error(`In the window: ${windowError(message)} (${sourceId.split('/').pop()}:${lineNumber})`)
   })
   chatWindow.win.webContents.on('render-process-gone', (_event, { reason, exitCode }) => {
     if (reason === 'clean-exit') return

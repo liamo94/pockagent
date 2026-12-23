@@ -19,6 +19,7 @@ import type {
 import type { ModelInfo } from '@shared/types'
 import { KnownError, type ErrorKind } from '../../errors'
 import { PLAN_METADATA } from '../../usage'
+import { quoting } from '../../../problems/log'
 import {
   HARNESS_METADATA,
   ourTool,
@@ -220,11 +221,21 @@ const KINDS: Partial<Record<NonNullable<SDKAssistantMessage['error']>, ErrorKind
   model_not_found: 'model-unavailable',
 }
 
-/** A KnownError when Claude Code named the problem, otherwise a plain one that classifyError reads as text. */
+/**
+ * A KnownError when Claude Code named the problem, otherwise a plain one that classifyError reads as
+ * text. Unless the message is one of ours (PROBLEMS), it's Claude Code's words, which can be its
+ * reply: the log leaves it out (Review 1).
+ */
 const failure = (message: string, code: SDKAssistantMessage['error'] | undefined): Error => {
   const kind = code && KINDS[code]
-  return kind ? new KnownError(kind, message) : new Error(message)
+  const error = kind ? new KnownError(kind, message) : new Error(message)
+  return OURS.has(message) ? error : quoting(error)
 }
+
+const COULD_NOT_ANSWER = 'Claude Code couldn’t answer.'
+const STOPPED = 'Claude Code stopped without replying.'
+/** The failures whose words are pockagent's, which the log may keep. */
+const OURS = new Set<string>([...Object.values(PROBLEMS), COULD_NOT_ANSWER, STOPPED])
 
 function usageOf(
   usage: {
@@ -423,14 +434,14 @@ export async function* toStreamParts(
         continue
       }
       const detail = message.subtype === 'success' ? message.result : message.errors?.join('\n')
-      throw failure(problem ?? (detail || 'Claude Code couldn’t answer.'), code)
+      throw failure(problem ?? (detail || COULD_NOT_ANSWER), code)
     }
   }
   if (held) {
     yield held
     return
   }
-  throw failure(problem ?? 'Claude Code stopped without replying.', code)
+  throw failure(problem ?? STOPPED, code)
 }
 
 /** Several turns' tokens as one reply's. */

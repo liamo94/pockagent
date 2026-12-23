@@ -24,6 +24,7 @@ import { spendingToast } from '@shared/spending'
 import type { TextSwitch } from '@shared/pdf'
 import type { AttachmentMeta, Message, ModelInfo } from '@shared/types'
 import { api, reportErrors } from './api'
+import { startReply } from './past-limit'
 import { attachClipboard, attachScreenshot, chooseFiles } from './attach'
 import { attachFromApp, takeFromApp } from './came-from'
 import { chooseFolder } from './folders'
@@ -398,8 +399,8 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
       (error) => error && toast.error(error),
       (error: Error) => toast.error(error.message),
     ),
-  'regenerate-reply': (ctx) => reportErrors(api.messages.regenerate(ctx.chat!.id)),
-  'continue-reply': (ctx) => reportErrors(api.messages.continueReply(ctx.chat!.id)),
+  'regenerate-reply': (ctx) => startReply(() => api.messages.regenerate(ctx.chat!.id), ctx.chat!.id),
+  'continue-reply': (ctx) => startReply(() => api.messages.continueReply(ctx.chat!.id), ctx.chat!.id),
   'rerun-with-model': () => useStore.getState().openPalette('rerun'),
   'side-by-side': () => useStore.getState().openPalette('alongside'),
   'previous-branch': (ctx) => reportErrors(api.messages.switchBranch(ctx.chat!.id, ctx.branched!.id, -1)),

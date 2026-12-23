@@ -67,6 +67,15 @@ The goal is for pockagent to feel like one native Mac app. Phase 12 took the loo
 motion, onboarding and the loose ends on the same screens; pick the rest from here between phases,
 or alongside a phase that changes the same screen.
 
+- **Keep going past a spending limit from anywhere** (Phase 14 Review 1, 23 December 2026). Past
+  a limit, the composer, Regenerate, Rerun with model, Continue and an edit can keep going, but a
+  quick answer, a selection action, ⌘K's Do in the background and `pockagent chat` only say "Keep
+  going from the chat". A Keep going in their toast (and a `--keep-going` for the command line)
+  would save opening a chat to send something first.
+- **Spending limits for the rest of what costs money** (Phase 14 Review 1). Past a limit, an
+  inspector replay, Describe image, transcribing audio and voice still go: things you do and see
+  go as they happen, so 14.4 left them. Decide with Liam whether they should ask first as a send
+  does.
 - **Right-click acts on the picked chats** (from right-clicking a chat, 21 December 2026). Today a
   right-click lets go of picked chats and acts on the one row, as its items only do one. In Finder
   it acts on all of them: Mark done, Tags…, Delete for the selection, with its count in the menu.
@@ -606,7 +615,7 @@ and Linux moved to Phase 15.
 **A. A solid 0.9.** Then release 0.9.2, which also shows how much a second update downloads
 (Ongoing: releases).
 
-- **Review 1**, then `pnpm changelog release 0.9.2`.
+- [x] **Review 1** (#465, HISTORY.md), then `pnpm changelog release 0.9.2`.
 
 **B. Make images.**
 

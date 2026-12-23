@@ -3,6 +3,7 @@ import { generateText, streamText } from 'ai'
 import type { EffortLevel, ModelInfo as CliModel, SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { sentReasoning } from '@shared/reasoning'
 import { classifyError } from '../../errors'
+import { errorSummary } from '../../../problems/log'
 import { ClaudeCodeModel, effortFor, thinkingOf, toClaudeInput, toWorkInput, type RunClaude } from './model'
 
 const usage = { input_tokens: 10, output_tokens: 3, cache_read_input_tokens: 5, cache_creation_input_tokens: 0 }
@@ -289,6 +290,25 @@ describe('ClaudeCodeModel', () => {
     expect(await kindOf('overloaded')).toMatchObject({ kind: 'overloaded' })
     // A plan's usage limit lasts hours, so it isn't retried like a rate limit.
     expect(await kindOf('rate_limit')).toMatchObject({ kind: 'other' })
+  })
+
+  it('keeps Claude Code’s own words out of the log, which can be its reply, but not ours (Review 1)', async () => {
+    const failedWith = (result: string, error?: string) =>
+      generateText({
+        model: fakeClaude([
+          ...(error ? [{ type: 'assistant', parent_tool_use_id: null, error, message: { content: [] } }] : []),
+          { type: 'result', subtype: 'success', is_error: true, result, usage },
+        ] as unknown as SDKMessage[]).model,
+        prompt: 'hi',
+        maxRetries: 0,
+      }).catch((e: unknown) => e)
+    const quoted = await failedWith('Here is my plan for the surprise party')
+    expect((quoted as Error).message).toBe('Here is my plan for the surprise party')
+    expect(errorSummary(quoted)).toBe('Error')
+    expect(errorSummary(await failedWith('', 'model_not_found'))).toBe(
+      'KnownError: This model isn’t available on your Claude plan.',
+    )
+    expect(errorSummary(await failedWith(''))).toBe('Error: Claude Code couldn’t answer.')
   })
 
   it('reports a run that ends without an answer', async () => {

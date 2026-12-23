@@ -27,22 +27,30 @@ const MOST_CHARS = 300
  */
 const looksRandom = (run: string): boolean =>
   /^[0-9a-f]{32,}$/i.test(run) ||
-  run.split('/').some((piece) => piece.length >= 20 && /[A-Z]/.test(piece) && /[a-z]/.test(piece) && /\d/.test(piece))
+  run
+    .split('/')
+    .some((piece) => piece.length >= 20 && /[A-Z]/.test(piece) && /[a-z]/.test(piece) && /\d/.test(piece)) ||
+  // Letters and digits run together with nothing between, as a key of small letters and digits is
+  // (Review 1): a model's or a file's name breaks its words with - _ . or /.
+  run.split(/[-_./+=]/).some((piece) => piece.length >= 20 && /[a-z]/i.test(piece) && /\d/.test(piece))
 
 /**
- * Takes out of a line what could be private: your Mac's user name in paths, email addresses, and
- * anything shaped like a key or a token (an API key's prefix, a Bearer header, a long run of
- * letters and digits). Lines become one line, cut to 300 characters.
+ * Takes out of a line what could be private: your Mac's user name in paths, email addresses, a
+ * link's user name and password, and anything shaped like a key or a token (an API key's prefix, a
+ * Bearer or Basic header, a value after `api_key=` or `password:`, a long run of letters and
+ * digits). Lines become one line, cut to 300 characters.
  */
 export function scrub(text: string): string {
   const scrubbed = text
     .replace(/\s+/g, ' ')
-    .replace(/\/Users\/[^/\s'"]+/g, '~')
+    .replace(/(\/|%2F)Users(\/|%2F)[^/\s'"%]+/gi, '~')
+    .replace(/\/\/[^/\s:@]+:[^/\s@]+@/g, '//[login]@')
     .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '[email]')
-    .replace(/\bBearer\s+\S+/gi, 'Bearer [key]')
+    .replace(/\b(Bearer|Basic)\s+\S+/gi, '$1 [key]')
+    .replace(/\b(api[-_ ]?key|token|secret|password|passwd)(["']?\s*[:=]\s*["']?)[^\s"',;&]+/gi, '$1$2[key]')
     .replace(/\b(sk|pk|rk|xai|gsk|sess)[-_][\w-]{12,}/gi, '[key]')
     .replace(/\bAIza[\w-]{20,}/g, '[key]')
-    .replace(/[\w+/=-]{32,}/g, (run) => (looksRandom(run) ? '[key]' : run))
+    .replace(/[\w+/=-]{20,}/g, (run) => (looksRandom(run) ? '[key]' : run))
     .trim()
   return scrubbed.length > MOST_CHARS ? `${scrubbed.slice(0, MOST_CHARS - 1)}…` : scrubbed
 }
@@ -60,6 +68,26 @@ const SAYS_NO_CONTENT = new Set([
   'AI_EmptyResponseBodyError',
 ])
 
+/** Errors whose message is someone else's words (Review 1): only their name goes in the log. */
+const QUOTING = new WeakSet<Error>()
+
+/**
+ * Marks an error whose message is what a harness or a process said, which can quote the chat:
+ * Claude Code's reply when it ends in an error, or the last line Codex printed. The log keeps its
+ * name only; the chat still shows the message.
+ */
+export function quoting<E extends Error>(error: E): E {
+  QUOTING.add(error)
+  return error
+}
+
+/** Whether an error's message could quote what you or the model wrote, so the log leaves it out. */
+const mayQuote = (error: Error): boolean =>
+  QUOTING.has(error) ||
+  // JSON.parse's says the start of what it couldn't read: `Unexpected token 'D', "Dear diary" is…`.
+  error.name === 'SyntaxError' ||
+  (error.name.startsWith('AI_') && !SAYS_NO_CONTENT.has(error.name))
+
 /**
  * What an error says, for the log: its name, a provider's HTTP status, and its message when that
  * can't quote content. With `where`, also the line it was thrown from, for a failure nothing caught.
@@ -68,7 +96,7 @@ export function errorSummary(error: unknown, where = false): string {
   if (!(error instanceof Error)) return `a ${typeof error} thrown, not an Error`
   const status = (error as { statusCode?: unknown }).statusCode
   const name = `${error.name}${typeof status === 'number' ? ` ${status}` : ''}`
-  const said = error.name.startsWith('AI_') && !SAYS_NO_CONTENT.has(error.name) ? name : `${name}: ${error.message}`
+  const said = mayQuote(error) ? name : `${name}: ${error.message}`
   const from = where
     ? error.stack
         ?.split('\n')
@@ -76,6 +104,19 @@ export function errorSummary(error: unknown, where = false): string {
         ?.trim()
     : undefined
   return from ? `${said} (${from})` : said
+}
+
+/**
+ * A line the window printed for an error nothing caught ("Uncaught TypeError: …"), for the log. Only
+ * the engine's own errors keep their message, which names code, not content: an error from main (a
+ * chat's title, a file's name) or JSON.parse's (the text it couldn't read) keeps only its name.
+ */
+export function windowError(message: string): string {
+  const first = message.split('\n')[0] ?? ''
+  const match = /^(Uncaught(?: \(in promise\))?) (\w*(?:Error|Exception))\b/.exec(first)
+  if (!match) return first.startsWith('Uncaught (in promise)') ? 'Uncaught (in promise), not an Error' : 'Uncaught'
+  const [, uncaught, name] = match
+  return ['TypeError', 'ReferenceError', 'RangeError'].includes(name!) ? first : `${uncaught} ${name}`
 }
 
 /** A day and time on your Mac's clock, "2026-12-23 14:02:11". */

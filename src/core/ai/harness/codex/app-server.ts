@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { quoting } from '../../../problems/log'
 
 /**
  * Talking to Codex (9.13) through `codex app-server`, the protocol its VS Code extension uses:
@@ -27,7 +28,7 @@ export interface CodexConnection {
   /** Its requests (an approval): the answer goes back as the result. */
   onRequest(handler: (method: string, params: unknown) => Promise<unknown>): void
   /** It went away, with why. */
-  onClose(listener: (reason: string) => void): void
+  onClose(listener: (why: Error) => void): void
   close(): void
 }
 
@@ -60,7 +61,11 @@ export async function openCodex(
   child.stderr.on('data', (chunk: string) => (said = (said + chunk).slice(-2000)))
   child.stdin.on('error', () => {})
   child.on('error', (error) => connection.closed(`Codex couldn’t start: ${error.message}`))
-  child.on('exit', (code) => connection.closed(said.trim().split('\n').at(-1) || `Codex stopped (code ${code}).`))
+  child.on('exit', (code) => {
+    // The last line it printed says why best, but it's Codex's words, so the log leaves it out.
+    const last = said.trim().split('\n').at(-1)
+    connection.closed(last || `Codex stopped (code ${code}).`, !!last)
+  })
   await connection.request('initialize', {
     clientInfo: { name: 'pockagent', title: 'pockagent', version: '1' },
     capabilities: { experimentalApi: false, requestAttestation: false },
@@ -77,12 +82,12 @@ export function connectOver(
   write: (line: string) => void,
   read: (onLine: (line: string) => void) => void,
   stop: () => void,
-): CodexConnection & { closed(reason: string): void } {
+): CodexConnection & { closed(reason: string, printed?: boolean): void } {
   let nextId = 1
-  let ended: string | null = null
+  let ended: Error | null = null
   const pending = new Map<number | string, { resolve: (value: unknown) => void; reject: (error: Error) => void }>()
   const notifications = new Set<(method: string, params: unknown) => void>()
-  const closes = new Set<(reason: string) => void>()
+  const closes = new Set<(why: Error) => void>()
   let handler: ((method: string, params: unknown) => Promise<unknown>) | null = null
   const send = (message: CodexMessage): void => {
     if (!ended) write(JSON.stringify(message))
@@ -112,7 +117,7 @@ export function connectOver(
   })
   return {
     request: <T>(method: string, params: unknown): Promise<T> => {
-      if (ended) return Promise.reject(new Error(ended))
+      if (ended) return Promise.reject(ended)
       const id = nextId++
       return new Promise<T>((resolve, reject) => {
         pending.set(id, { resolve: resolve as (value: unknown) => void, reject })
@@ -126,12 +131,14 @@ export function connectOver(
     close: () => {
       if (!ended) stop()
     },
-    closed(reason) {
+    /** `printed`: the reason is what Codex printed, which the log leaves out (Review 1). */
+    closed(reason, printed = false) {
       if (ended) return
-      ended = reason
-      for (const { reject } of pending.values()) reject(new Error(reason))
+      const why = printed ? quoting(new Error(reason)) : new Error(reason)
+      ended = why
+      for (const { reject } of pending.values()) reject(why)
       pending.clear()
-      for (const listener of closes) listener(reason)
+      for (const listener of closes) listener(why)
     },
   }
 }

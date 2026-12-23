@@ -274,7 +274,7 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
         setTimeout(() => codex.close(), 1000).unref()
       }
       signal.addEventListener('abort', stop, { once: true })
-      codex.onClose((reason) => out.finish(new Error(reason)))
+      codex.onClose((why) => out.finish(why))
       // What it's about to edit, by item, for the card and the copy outside git (9.16).
       const items = new Map<string, { type: string; [field: string]: unknown }>()
       // What you send while it works goes into the running turn (`turn/steer`), once it has one.

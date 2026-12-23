@@ -8,7 +8,8 @@ import { levelToSend, thinkingLevels, thinkingName } from '@shared/reasoning'
 import type { ModelRef } from '@shared/types'
 import { modelValue } from '@shared/palette-targets'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
-import { api, reportErrors } from '@/lib/api'
+import { api } from '@/lib/api'
+import { startReply } from '@/lib/past-limit'
 import { cn } from '@/lib/utils'
 import { billingNote, sameModel } from '@/lib/format'
 import {
@@ -193,7 +194,11 @@ export function rerunWith(model: ModelRef): void {
   const target = rerunTarget(currentMessages(state), state.selectedMessageId)
   if (!target) return
   const ref = { providerId: model.providerId, modelId: model.modelId }
-  reportErrors(api.messages.regenerate(target.chatId, target.id, ref).then(() => state.focusComposer()))
+  startReply(
+    () => api.messages.regenerate(target.chatId, target.id, ref).then(() => state.focusComposer()),
+    target.chatId,
+    ref,
+  )
 }
 
 export function RerunPage({ query, close }: PageProps) {
