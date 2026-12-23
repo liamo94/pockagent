@@ -14,17 +14,17 @@ and where to read more. Leave it out when a task only taught us about our own co
   read on a page may have asked it to. So Claude Code decides from the command itself, and since
   2.1.347 it asks a person about anything with shell syntax it can't prove harmless: `$(…)` is a
   second command inside the first, and a variable can name any file.
-- **Fewer approvals means doing the proof, not trusting the model more.** pockagent reads such a
-  command the way a shell would, every program in it, and lets it run only if each one is a
-  known reader of files inside the folder. That's the three choices every agent host has: ask a
+- **Fewer approvals means doing the proof, not trusting the model more.** A host that lets such a
+  command go has to read it the way a shell would, every program in it, and know that each one
+  only reads files inside the folder. That's the three choices every agent host has: ask a
   person, trust a list, or read what's about to run.
-- **And the proof is hard.** A review found ten ways past the first version: `sort -o$HOME/.zshrc`,
-  `--outp` for `--output`, `for PATH in .`, a link the repository holds, a shell that remembers the
-  last `cd`. A second review found nine more, a third ten more (`cd src` can go anywhere by
-  `CDPATH`; `{"a b",~/.ssh/x}` is two words), and a fourth three (a file named `--output=x.txt`
-  turns `sort *` into a write). A shell is a language, and every flag of every
-  program is part of it, so a list of what's dangerous is never finished; a list of what's
-  allowed is. That's why harnesses keep their lists short and ask about the rest.
+- **And the proof is hard.** pockagent built that reader, and four code reviews found 32 ways past
+  it: `sort -o$HOME/.zshrc`, `--outp` for `--output`, `for PATH in .`, a link the repository
+  holds, `cd src` going anywhere by `CDPATH`, a file named `--output=x.txt` turning `sort *` into a
+  write. A shell is a language, and every flag of every program is part of it, so a list of
+  what's dangerous is never finished; a list of what's allowed can be, but stays long. We parked
+  the reader and left the asking to Claude Code: a card for a loop is a small cost, a hole isn't.
+  That's why harnesses keep their lists short and ask about the rest.
 
 See [harnesses](concepts/harnesses.md) and [the agent loop](concepts/agent-loop.md).
 

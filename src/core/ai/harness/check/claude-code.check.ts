@@ -199,7 +199,7 @@ describe.skipIf(!path)('Claude Code', () => {
     )
   })
 
-  it('asks about a command with shell syntax, which pockagent lets go if it only reads (14.3)', async () => {
+  it('asks about a command with shell syntax, and pockagent shows its card (14.3)', async () => {
     const work = scratch('claude-reads')
     writeFileSync(join(work, 'a.txt'), 'hello\n')
     execFileSync('git', ['init', '-q'], { cwd: work })
@@ -208,7 +208,7 @@ describe.skipIf(!path)('Claude Code', () => {
       'ls',
       'cat a.txt | head -1',
       'git status --short',
-      // Shell syntax, which it asks about since 2.1.347, and pockagent reads through.
+      // Shell syntax, which it asks about since 2.1.347 (`$(…)` could hide another command).
       'for f in *.txt; do wc -l "$f"; done',
       'echo "$HOME"',
       // A read outside the folder, and a write: they ask on the card.
@@ -230,31 +230,11 @@ describe.skipIf(!path)('Claude Code', () => {
     })
     expect(await result.text).toBe('Done.')
     expect(harness.asked.map((call) => [call.input.command, call.allowed])).toEqual([
-      ['for f in *.txt; do wc -l "$f"; done', 'reads'],
-      ['echo "$HOME"', 'reads'],
+      ['for f in *.txt; do wc -l "$f"; done', undefined],
+      ['echo "$HOME"', undefined],
       ['cat /etc/hosts', undefined],
       ['touch made.txt', undefined],
     ])
-  })
-
-  it('starts each command in the chat’s folder, whatever cd the last one did (14.3)', async () => {
-    const work = scratch('claude-cd')
-    mkdirSync(join(work, 'src'))
-    const api = await serve([
-      anthropicToolCall('toolu_cd', 'Bash', { command: 'cd src', description: 'Go in' }),
-      anthropicToolCall('toolu_pwd', 'Bash', { command: 'pwd', description: 'Where' }),
-      anthropicText('Done.'),
-    ])
-    const harness = workIn(work, [true, true])
-    const result = streamText({
-      model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
-      system: 'You are the harness check.',
-      prompt: 'Look around.',
-    })
-    expect(await result.text).toBe('Done.')
-    const last = JSON.stringify(body(api.sent.filter(isMessages).at(-1)!).messages)
-    expect(last).toContain(JSON.stringify(work).slice(1, -1))
-    expect(last).not.toContain(JSON.stringify(join(work, 'src')).slice(1, -1))
   })
 
   it('asks its questions on pockagent’s card, and hears the answers', async () => {

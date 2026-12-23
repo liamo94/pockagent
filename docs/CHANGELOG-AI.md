@@ -4,7 +4,7 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
-## 2026-12-22: the Agent SDK raised, and commands that only read go without a card
+## 2026-12-22: the Agent SDK raised
 
 `@anthropic-ai/claude-agent-sdk` went from 0.3.317 to 0.3.354 (14.3, from the weekly harness
 checks #268 and #406; 0.3.355 and 0.3.356 came out today, inside pnpm's one-day wait). What
@@ -19,14 +19,10 @@ touched us:
 - **Claude Code asks about more commands** (2.1.347; 0.3.325 for git in another repository).
   Tried in the harness check on 2.1.352 and 2.1.356: plain reads (`ls`, `cat a.txt | head`,
   `git status`, `git log`) still run without asking, git ones included; a command with `$`, a
-  loop, a comment or `[ … ]` asks, and so does a read outside the folder. pockagent now reads such
-  a command through and lets it go if it only reads inside the folder (`harness/reads-only.ts`,
-  `allowedBy: 'reads'`); the check covers both sides. Four code reviews found 32 ways a
-  command could look read-only and not be (a flag with its value attached, a shortened long flag,
-  a loop over `PATH`, `tree -R`, zsh's globs, `cd` by `CDPATH`, Claude Code's shell keeping the
-  last `cd`, among them). So each program now has the flags it may have listed, and any other asks; every one
-  found is tested, and each command starts in the chat's folder
-  (`CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR`).
+  loop, a comment or `[ … ]` asks, and so does a read outside the folder; pockagent shows that
+  card, and the check covers which ask. A reader that let the shell-syntax ones go when they only
+  read was built and parked after four code reviews found 32 ways past it (ROADMAP, branch
+  `reads-only-reader`).
 - **A second login's instructions** (2.1.347): with `CLAUDE_CONFIG_DIR` set, Claude Code no longer
   loads `~/.claude/CLAUDE.md` and its rules. Add login says to put `@~/.claude/CLAUDE.md` in the
   login's CLAUDE.md.

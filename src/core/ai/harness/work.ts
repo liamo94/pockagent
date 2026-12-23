@@ -138,10 +138,9 @@ export interface HarnessCall {
   scope?: string
   /**
    * The harness lets it go without asking: an edit in the folder, with edits allowed (`edits`, or
-   * its own setting), or a command that only reads in the folder (`reads`, 14.3). It's said so its
-   * row and the tool log show who let it.
+   * its own setting). It's said so its row and the tool log show who let it.
    */
-  allowed?: 'edits' | 'full' | 'no-ask' | 'reads'
+  allowed?: 'edits' | 'full' | 'no-ask'
   /**
    * Asks again whether the chat's mode lets it go (`allowed`), for when you pick another mode while
    * it waits on its card: Full access, say, lets it go without your answer.

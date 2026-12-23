@@ -94,8 +94,7 @@ Through the Agent SDK, which starts the `claude` you have installed
   `pathToClaudeCodeExecutable`. `mcpServersDelivery` is left as the SDK's `'initialize'`, which
   needs Claude Code 2.1.326 or newer (`tooOld` says so).
 - **What reaches `canUseTool`.** Claude Code runs plain reads itself and asks about a command with
-  shell syntax (2.1.347), which pockagent lets go when it only reads (`harness/reads-only.ts`).
-  `CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR=1` starts each command in the folder it's checked from.
+  shell syntax (2.1.347), which pockagent shows on its card.
 - **`supportedModels()`**: `value`, `displayName`, `description`, `resolvedModel` and the
   effort levels each takes (`listModels`, `thinkingOf`).
 - **`getSettings()`**: `applied.effort`, which the SDK has but doesn't type yet
@@ -185,11 +184,8 @@ HARNESS_CLAUDE=/tmp/cc/node_modules/.bin/claude pnpm harness:check
   - That in a folder it asks before a command, runs the one you allow, and tells the model why
     you said no to the other.
   - Which commands Claude Code asks about (14.3): plain reads it runs itself; one with shell
-    syntax it asks about, and pockagent lets it go if it only reads (`allowed: 'reads'`); a read
-    outside the folder and a write ask on the card. A Claude Code that asks about more, or less,
-    fails it.
-  - That each command starts in the chat's folder, whatever `cd` the last one did
-    (`CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR`), which the check of a command's paths relies on.
+    syntax, a read outside the folder and a write ask on the card. A Claude Code that asks about
+    more, or less, fails it.
   - That it tries to reach no host it didn't before.
 - **When it fails**, its message says what changed. Some failures only mean the check needs
   updating: a new host it reaches, or a new tool plain chat offers. Decide whether pockagent

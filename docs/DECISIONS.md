@@ -2636,48 +2636,16 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     "Allow this command in this chat"), Deny with a reason, which
     Claude Code's model is told. After a page, a search or an MCP result it asks again (9.19). Rules
     you made in Claude Code that allow a call still allow it here.
-  - **A command that only reads goes without its card** (14.3, Liam: "I want as little friction
-    for user"). Claude Code runs plain reads itself (`ls`, `cat a.ts | head`, `git log`); since
-    2.1.347 it asks about one with shell syntax in it (`$`, a loop, a comment, `[ … ]`), since
-    `$(…)` can hide a command that does something. pockagent reads such a command through
-    (`harness/reads-only.ts`), what's inside `$(…)`, backquotes, loops and `if`s included, and lets
-    it go, in every mode, when:
-    - **Each program is on its list, with only the flags listed for it.** `cat`, `head`, `tail`,
-      `wc`, `grep`, `rg`, `ls`, `find` (looking tests only), `sort`, `uniq`, `cut`, `diff` (files,
-      not folders), `du`, and git's reading commands (`branch` and `tag` only to list), plus
-      `echo`, `printf`, `test`, `pwd`, `date` and the like, which read no files. A flag not listed
-      asks: the first version listed risky flags instead, and two code reviews found nineteen ways
-      past it (`sort -o$HOME/.zshrc`, `--outp` for `--output`, `--files0-from`, `tree -R`…). Git has
-      too many long flags to list, so it asks on the ones that write, run something or read outside
-      (`--output`, `--ext-diff`, `--no-index`), however shortened; its short flags are listed
-      (`-S<file>` reads a file). Nothing that waits forever (`tail -f`, `sleep`).
-    - **Every file is inside the folder once links are followed**, a step at a time as the Mac
-      does: a repository can hold a link to `~/.ssh`, and `link/../x` is beside where it goes. A
-      glob is expanded and every match checked; one it can't check asks (`{a,b}`, `.*`, any
-      bracket class but a plain `[ab]`, zsh's `=ls`, `***` and extendedglob's `^x`). So does every
-      file named by another command's output (`$(git ls-files)`, `| xargs`), which could be a
-      link, and every flag value given with `=` to git or a reader. A glob matching a file named
-      like a flag (`-o`, `--output=x.txt`) asks, since the shell hands the program that name as
-      one, and a pattern or a flag's value must be written plainly: braces, a glob or `$(…)`
-      there could become files or flags (`grep {root,/etc/passwd}`).
-    - **Nothing is written but to `/dev/null`,** and no variable the shell reads is set
-      (`for PATH in .`, `printf -v`). Variables: a loop's, in quotes and inside its loop, if every
-      match of what it goes through is inside; `$HOME` and `$PWD` as the paths they are; `$USER`,
-      `$SHELL` and a few more only shown; any other could hold a key, so it asks.
-    - **A `cd` only first,** to a folder inside written as `./src` or a full path, without `..`
-      (`cd src` could go anywhere by `CDPATH`). Claude Code's shell keeps the last `cd` between
-      commands, so pockagent sets `CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR` and each command
-      starts in the chat's folder, where the check reads its paths from (the harness check proves
-      it).
-
-    It shows "Only reads" in the tool log (`allowedBy: 'reads'`), and goes even after a page, as
-    Claude Code's own Read does. A read outside the folder (`cat /etc/hosts`, `ls ~/Desktop`), an
-    ask rule of yours or one of its safety checks, a command in the background, and anything it
-    can't follow (`while`, `case`, a here-document) ask as before. So does every command when the
-    chat's folder is your home folder or one above it, where "inside" would take in `~/.ssh`, and
-    git in a folder below its repository's top, where it reads the rest of the repository. The
-    first idea, letting through the plain reads in that list, turned out to change nothing: the
-    harness check showed Claude Code already runs them, `git status` included.
+  - **Commands ask as Claude Code decides** (14.3, Liam: "lets do 2 for now and we can come back
+    to this later"). Claude Code runs plain reads itself (`ls`, `cat a.ts | head`, `git status`);
+    since 2.1.347 it asks about one with shell syntax in it (`$`, a loop, a comment, `[ … ]`),
+    since `$(…)` can hide another command, and pockagent shows that card. The first idea, letting
+    through a wider list of plain reads, turned out to change nothing: Claude Code already runs
+    them. A reader that let shell-syntax commands go when they only read was built
+    (`harness/reads-only.ts`, branch `reads-only-reader`), but four code reviews found 32 ways past
+    it, the last round three, and each card it saves is small. Overriding one of Claude Code's
+    asks makes pockagent prove the command safe, which means knowing the shell and every flag of
+    every program it allows. So it's parked (ROADMAP: "Fewer cards for commands that only read").
 
   - **Edits, as Settings → Tools says** (Liam's list, 17 December 2026, Liam's choice: "lets do 1,
     fall back to 2", a setting of pockagent's that falls back to Claude Code's own). "Edits in a

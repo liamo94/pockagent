@@ -465,10 +465,16 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
   fails on main too: pockagent's approver is asked about neither ExitPlanMode nor the Write after
   it. Still so on 2.1.356 with Agent SDK 0.3.354 (14.3). See what this Claude Code does in plan
   mode before relying on the plan's card.
-- **More commands that only read** (from 14.3). `harness/reads-only.ts` asks about what it can't
-  follow, and programs and flags not on its lists: `while read`, `[[ … ]]`, `case`, here-documents,
-  a second `cd`, `sed -n`, `awk`, `jq`, `stat`, `tree`, `| xargs`. If "Asked you" on such reads
-  shows up often in the tool log, add the ones that come up, each with only the flags that read.
+- **Fewer cards for commands that only read** (from 14.3, parked 23 December 2026). Claude Code
+  asks about a reading command with shell syntax in it (`for f in *.ts; do wc -l "$f"; done`,
+  `echo "$HOME"`). A reader that lets such commands go when every program only reads files inside
+  the folder is on the branch `reads-only-reader` (`harness/reads-only.ts`, its tests, and the
+  fixes from four code reviews, which found 10, 9, 10 and 3 ways past it). Liam: "lets do 2 for
+  now and we can come back to this later". Before bringing it back: see how often "Asked you" on
+  such reads shows up in the tool log, try Claude Code's own sandbox (macOS blocks writes, no
+  parsing; reads outside the folder are still allowed by default, so check that), and review the
+  reader again if it's still the way. It needs `CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR=1`, so
+  that each command's paths are checked from where it runs.
 - **More of ⌘K as tools** (from the tools for your chats). Rename, tag and pin were left out of the
   first set. Add them if asking in words for them turns out to be wanted.
 - **Codex's / commands** (from Claude Code's own / commands). Codex's aren't offered: its

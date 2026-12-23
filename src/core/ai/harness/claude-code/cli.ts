@@ -20,7 +20,6 @@ import { z } from 'zod'
 import type { ModelInfo } from '@shared/types'
 import { SignedOut, type SigningIn } from '../../models/definition'
 import { claudeAnswers, isQuestionTool } from '@shared/questions'
-import { readsOnly } from '../reads-only'
 import { claudeTrusts, folderInstructions } from '../trust'
 import { editableIn, OUR_SERVER, ourTool, worktreeNote, type HarnessWeb, type HarnessWork } from '../work'
 import type { Tool } from '../../tools/tool'
@@ -662,18 +661,9 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         if (now.mode === 'plan' || !(await editsAllowed(now.edits))) return undefined
         return editGoes(toolName, input, asked, work.folder) ? 'edits' : undefined
       }
-      // A command that only reads in the folder goes too (14.3): Claude Code asks about one with
-      // `$`, a loop or `[ … ]` in it, since 2.1.347, and pockagent reads it through. Not when one of
-      // your rules or its safety checks asked, nor one it runs in the background.
-      const reads =
-        !!work &&
-        toolName === 'Bash' &&
-        !mustAsk(asked) &&
-        !input.run_in_background &&
-        readsOnly(String(input.command ?? ''), work.folder)
       // Ours that never ask go without a card too (unless the reply has read outside text).
       const quiet = !!own && !own.needsApproval
-      const allowed = (await lets()) ?? (reads ? ('reads' as const) : quiet ? ('no-ask' as const) : undefined)
+      const allowed = (await lets()) ?? (quiet ? ('no-ask' as const) : undefined)
       const answer = await approve(
         { toolCallId: toolUseID, toolName, input, ...(allowed && { allowed }), ...(work?.now && { lets }) },
         signal,
@@ -725,13 +715,7 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         ...chatOptions(connection),
         // Without it, each run also makes a small Haiku call of its own (about 1,200 tokens in) on
         // your plan. Not for listModels: it also stops the CLI fetching its newest model list.
-        env: {
-          ...claudeEnv(connection.path, connection.folder),
-          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
-          // Each command starts in the chat's folder, not wherever the last `cd` left it, so what
-          // readsOnly checks a command's paths from is where it runs (14.3).
-          ...(work && { CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR: '1' }),
-        },
+        env: { ...claudeEnv(connection.path, connection.folder), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' },
         model: modelId,
         systemPrompt: system,
         ...(effort ? { effort } : {}),

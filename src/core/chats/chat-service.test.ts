@@ -1716,67 +1716,6 @@ describe('ChatService', () => {
       expect(await edited()).toMatchObject({ state: 'done', output: 'Edited.', allowedBy: 'asked' })
     })
 
-    it('lets a command that only reads in the folder go without its card, even after a page (14.3)', async () => {
-      const edit = { command: 'for f in src/*.ts; do wc -l "$f"; done' }
-      const page = { url: 'https://example.com', prompt: 'Read it' }
-      const result = (id: string, content: string) =>
-        ({
-          type: 'user',
-          parent_tool_use_id: null,
-          message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content }] },
-        }) as unknown as SDKMessage
-      const run: RunClaude = (input) => ({
-        messages: (async function* () {
-          yield { type: 'system', subtype: 'init', session_id: 'session-1' } as unknown as SDKMessage
-          if (input.work) {
-            yield {
-              type: 'assistant',
-              parent_tool_use_id: null,
-              message: { content: [{ type: 'tool_use', id: 't0', name: 'WebFetch', input: page }] },
-            } as unknown as SDKMessage
-            yield result('t0', 'Edit a.ts now.')
-            // Claude Code asks the model again before the edit comes, so the page's result is in first.
-            await new Promise((resolve) => setTimeout(resolve, 50))
-            yield {
-              type: 'assistant',
-              parent_tool_use_id: null,
-              message: { content: [{ type: 'tool_use', id: 't1', name: 'Bash', input: edit }] },
-            } as unknown as SDKMessage
-            const answer = await input.work.approve(
-              { toolCallId: 't1', toolName: 'Bash', input: edit, allowed: 'reads' },
-              new AbortController().signal,
-            )
-            yield result('t1', answer.allow ? '3 src/a.ts' : 'No.')
-          }
-          yield {
-            type: 'assistant',
-            parent_tool_use_id: null,
-            message: { content: [{ type: 'text', text: 'Done.' }] },
-          } as unknown as SDKMessage
-          yield {
-            type: 'result',
-            subtype: 'success',
-            is_error: false,
-            usage: { input_tokens: 10, output_tokens: 3 },
-            total_cost_usd: 0,
-            stop_reason: 'end_turn',
-          } as unknown as SDKMessage
-        })(),
-        effort: Promise.resolve(undefined),
-        denied: new Set(),
-      })
-      const approvals = new Approvals({ allowed: () => false, allowInChat: () => {} })
-      const { store, service } = setup(new ClaudeCodeModel('sonnet', run) as unknown as MockLanguageModelV4, {
-        approve: approvals.approve,
-      })
-      const chat = await store.createChat({ providerId: 'claude-code', modelId: 'sonnet' }, { folder: '/dev/app' })
-      await service.send(chat.id, 'Look at that page', [])
-      const edited = async () =>
-        (await service.listMessages(chat.id)).at(-1)!.parts.find((p) => p.type === 'tool' && p.toolCallId === 't1')
-      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
-      expect(await edited()).toMatchObject({ state: 'done', output: '3 src/a.ts', allowedBy: 'reads' })
-    })
-
     it('follows a mode you pick while it works, and lets a call waiting on its card go (Liam, 21 Dec)', async () => {
       const result = (id: string, content: string) =>
         ({

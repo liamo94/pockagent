@@ -1219,10 +1219,9 @@ export class ChatRunner {
       }
       // An edit the harness lets go (Edits in Settings → Tools): no card, but the log says why. Once
       // the reply has read outside text, which could have asked for it, it asks again (9.19).
-      // Full access lets everything go, outside text or not: that's what it says. So does a command
-      // that only reads in the folder (14.3), as Claude Code's own Read tool goes after a page.
+      // Full access lets everything go, outside text or not: that's what it says.
       const outside = readOutside() || (said.allowed === 'no-ask' && earlier)
-      if (said.allowed === 'full' || said.allowed === 'reads' || (said.allowed && !outside)) {
+      if (said.allowed === 'full' || (said.allowed && !outside)) {
         onEvent({ type: 'tool-state', toolCallId, state: 'running', allowedBy: said.allowed })
         return { allow: true }
       }
