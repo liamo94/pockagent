@@ -1674,4 +1674,4 @@ Planned with Liam on 22 December 2026 (ROADMAP.md until the phase ends): A, a so
   folder's reason being replaced by "No embedding model". Tried in the built app with Mock, 10
   checks: a file added indexed and embedded with one call, an edit embedded again, a deleted folder
   forgotten, a picture changing nothing, What's indexed with its size and 31 rows, Remove shrinking
-  the file from 2.4 MB to 24 KB, no watching after. No paid call. PR_NUMBER
+  the file from 2.4 MB to 24 KB, no watching after. No paid call. #473

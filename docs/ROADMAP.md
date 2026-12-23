@@ -708,7 +708,7 @@ limit; 14.8 → 14.9 → 14.10, then the end-of-phase review.
   deleted with it, so an edited file keeps the vectors of its unchanged passages, and removing a
   folder deletes its index and shrinks embeddings.sqlite. Also fixed: a paused folder said "No
   embedding model" in place of why it paused. Tried in the built app with Mock, 10 checks. Concept
-  page: retrieval (keeping it current). PR_NUMBER
+  page: retrieval (keeping it current). #473
   - **Folders on a drive that comes back** aren't watched again until Index again or the next
     launch: the watch ends when the drive goes (`FolderWatcher`).
   - **Changes while pockagent isn't running** are read at launch, which walks every folder; a
