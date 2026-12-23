@@ -292,6 +292,30 @@ export const inHiddenFolder = (path: string): boolean => /(^|\/)\.[^/.]/.test(pa
 export const looksLikePath = (typed: string): boolean => /^(~|\.{1,2})(\/|$)|^\/|\//.test(typed.trim())
 
 /**
+ * A path pasted the way other apps copy one, as Link folder… can browse it: Terminal's quotes
+ * (`'/a b'`) or escapes (`/a\ b`), or a `file://` URL. Pasted after the `~/` it opens with, a
+ * second root starts again (`~//Users/me` is `/Users/me`), as Emacs's find-file does. Anything
+ * else, or what isn't a path once cleaned, comes back as it was, so typing is never changed under you.
+ */
+export function pastedPath(typed: string): string {
+  let path = typed
+  const url = path.lastIndexOf('file:///')
+  if (url >= 0) {
+    try {
+      path = decodeURIComponent(new URL(path.slice(url)).pathname)
+    } catch {
+      return typed
+    }
+  } else {
+    const roots = [...path.matchAll(/(?<!:)\/(?=\/|~(?:\/|$)|['"][~/])/g)]
+    if (roots.length > 0) path = path.slice(roots.at(-1)!.index + 1)
+    const quoted = /^(['"])(.*)\1$/.exec(path)
+    path = quoted ? quoted[2]! : path.replace(/\\([ ()'"&;!$`[\]{}#*?<>|~])/g, '$1')
+  }
+  return path !== typed && looksLikePath(path) ? path : typed
+}
+
+/**
  * Whether the chat's folder changed just before `messages[index]`, the way `cd` would mid-chat:
  * the folder it was written in when that differs from the message before's. A chat linked before
  * its first message hasn't changed.

@@ -20,6 +20,7 @@ import {
   forgetsWithKeys,
   inHiddenFolder,
   looksLikePath,
+  pastedPath,
   shortPath,
 } from '@shared/folders'
 import { pickKey } from '@shared/frecency'
@@ -53,7 +54,8 @@ const ROW = 'py-1.5!'
  * hidden folders (Claude Code's and T3 Code's worktrees), and one click or ↩ links one: you've been
  * there, so there's nothing to browse (Liam's list), though → still goes in. What's typed, after
  * the path or without one, searches every folder you've used, not just the few shown before you
- * type (Liam: liamo.co, not in the top three, took typing its whole path).
+ * type (Liam: liamo.co, not in the top three, took typing its whole path). A whole path to a folder,
+ * typed or pasted, puts Link <folder> on top, so ↩ links it rather than going a level deeper.
  */
 export function FolderPage({ query, setQuery, close, select }: PageProps) {
   const home = useStore((s) => s.home)
@@ -81,6 +83,12 @@ export function FolderPage({ query, setQuery, close, select }: PageProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // A path pasted from Terminal or Finder, quoted, escaped or as a file:// URL, as a plain one.
+  useEffect(() => {
+    const path = pastedPath(query)
+    if (path !== query) setQuery(path)
+  }, [query, setQuery])
+
   const browsing = looksLikePath(query)
   const { dir, filter } = browsePath(query)
   const { here, loading } = useBrowse(browsing ? dir : null, linked)
@@ -88,6 +96,20 @@ export function FolderPage({ query, setQuery, close, select }: PageProps) {
   // last folder's rows, filtered by what's typed, were often none, so the highlight fell to Choose
   // in Finder… and stayed there: a path typed and ↩ opened Finder.
   const settled = browsing && !loading && here !== undefined ? (here?.path ?? null) : undefined
+  // The folder a whole typed path names (`~/dev/app`, no `/` after it), when it's there: its Link
+  // row comes first and is highlighted, so ↩ links what you typed rather than going into it (Liam:
+  // ↩ "can accidentally go a level deeper than intended"). → or its row below still go in.
+  const named =
+    browsing && filter && !loading && here
+      ? (here.folders.find((name) => name === filter) ??
+        here.folders.find((name) => name.toLowerCase() === filter.toLowerCase()))
+      : undefined
+  const exact = named !== undefined && here ? joinPath(here.path, named) : null
+  useEffect(() => {
+    if (!exact) return
+    const frame = requestAnimationFrame(() => select?.(`folder-here:${exact}`))
+    return () => cancelAnimationFrame(frame)
+  }, [exact, select])
   useEffect(() => {
     if (settled === undefined) return
     const frame = requestAnimationFrame(() => {
@@ -145,7 +167,8 @@ export function FolderPage({ query, setQuery, close, select }: PageProps) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
       const highlighted = document.querySelector('[cmdk-item][data-selected="true"]')?.getAttribute('data-value')
-      const [, kind, folder] = highlighted?.match(/^folder-(into|recent):(.*)$/) ?? []
+      // A Link row too, for →: a whole path typed puts one on top (`exact`), and → goes in, as on its folder's row.
+      const [, kind, folder] = highlighted?.match(/^folder-(into|recent|here):(.*)$/) ?? []
       const field = e.target instanceof HTMLInputElement ? e.target : null
       const atEnd = !field || (field.selectionStart === field.value.length && field.selectionEnd === field.value.length)
       if (e.key === 'Enter' && e.metaKey && kind === 'into' && folder) {
@@ -199,7 +222,7 @@ export function FolderPage({ query, setQuery, close, select }: PageProps) {
   // in ~ matches"; when a folder here matches too, the folder you're browsing comes first.
   const noMatch = filter !== '' && !loading && inside.length === 0
   const foundElsewhere = showRecent && recentShown.length > 0
-  const recentFirst = !(filter && inside.length > 0)
+  const recentFirst = !(filter && (inside.length > 0 || exact))
   const where = here && (here.path === home ? 'In your home folder' : `In ${folderName(here.path)}`)
   // A folder you've used has its colour, as in the sidebar, ⌘K's chats and the header (Liam's list);
   // one you haven't stays grey.
@@ -246,7 +269,7 @@ export function FolderPage({ query, setQuery, close, select }: PageProps) {
         {where && `${where}, ${inside.length} folder${inside.length === 1 ? '' : 's'}`}
       </div>
       {recentFirst && recentGroup}
-      {browsing && here && (untouched || inside.length > 0 || (noMatch && !foundElsewhere)) && (
+      {browsing && here && (untouched || exact || inside.length > 0 || (noMatch && !foundElsewhere)) && (
         <CommandGroup heading={where}>
           {untouched && (
             <CommandItem value={`folder-here:${here.path}`} onSelect={() => link(here.path)} className={ROW}>
@@ -256,6 +279,16 @@ export function FolderPage({ query, setQuery, close, select }: PageProps) {
                 {shortPath(here.path, home)}
               </span>
               {here.path === linked && <CheckIcon className="text-foreground" />}
+            </CommandItem>
+          )}
+          {exact && (
+            <CommandItem value={`folder-here:${exact}`} onSelect={() => link(exact)} className={ROW}>
+              <LinkIcon />
+              <span className="truncate">
+                {exact === linked ? 'Linked: ' : 'Link '}
+                {shortPath(exact, home)}
+              </span>
+              {exact === linked && <CheckIcon className="text-foreground" />}
             </CommandItem>
           )}
           {inside.map((name) => {

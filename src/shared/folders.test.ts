@@ -12,6 +12,7 @@ import {
   folderTokenLimit,
   isLockfile,
   looksLikePath,
+  pastedPath,
   mentionAt,
   mentionFor,
   mayHoldSecrets,
@@ -187,6 +188,25 @@ describe('looksLikePath', () => {
   it('tells a path to go to from words to search for', () => {
     for (const path of ['~', '~/dev', '/opt', '..', '../x', './x', 'apps/item']) expect(looksLikePath(path)).toBe(true)
     for (const words of ['pockagent', 'dev mono', '~x', '.env']) expect(looksLikePath(words)).toBe(false)
+  })
+})
+
+describe('pastedPath', () => {
+  it('takes the quotes, escapes and file:// off a pasted path', () => {
+    expect(pastedPath("'/Users/me/My Projects/app'")).toBe('/Users/me/My Projects/app')
+    expect(pastedPath('"~/dev/app"')).toBe('~/dev/app')
+    expect(pastedPath('/Users/me/My\\ Projects/app\\ \\(old\\)')).toBe('/Users/me/My Projects/app (old)')
+    expect(pastedPath('file:///Users/me/My%20Projects/app/')).toBe('/Users/me/My Projects/app/')
+  })
+  it('starts again at a path pasted after the ~/ already there', () => {
+    expect(pastedPath('~//Users/me/app')).toBe('/Users/me/app')
+    expect(pastedPath('~/~/dev/app')).toBe('~/dev/app')
+    expect(pastedPath("~/'/Users/me/My Projects'")).toBe('/Users/me/My Projects')
+    expect(pastedPath('~/file:///Users/me/My%20Projects')).toBe('/Users/me/My Projects')
+  })
+  it('leaves typing alone', () => {
+    for (const typed of ['~/', '~/dev/My ', '~/dev/app', 'pockagent', "'pockagent'", 'file://', ''])
+      expect(pastedPath(typed)).toBe(typed)
   })
 })
 
