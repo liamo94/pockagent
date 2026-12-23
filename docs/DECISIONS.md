@@ -62,7 +62,7 @@ back where you were.
 - **Free and open source** (Liam). No paid tier: you pay your provider, or use a plan you already
   have. The code is MIT; the name and icon aren't (13.5a, Release builds).
 - **Platforms:** macOS 15 Sequoia or later, on Apple silicon (13.1). Windows and Linux come after
-  1.0 (Phase 14), so OS-specific code lives in `src/main/platform/`.
+  1.0 (Phase 15), so OS-specific code lives in `src/main/platform/`.
 - **Name:** pockagent.
 
 ### What it's for, and what it isn't
@@ -5830,11 +5830,11 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     repo was private, pull requests ran on Linux only (Liam): Actions bills a private repo's
     minutes, macOS's at 10× and Windows' at 2×, and all three on every pull request would have
     used the free 2,000 a month in about 40. The workflow still checks, so it would go back to
-    that by itself. Linux keeps `core/` honest for Phase 14; tests that need macOS skip themselves
+    that by itself. Linux keeps `core/` honest for Phase 15; tests that need macOS skip themselves
     there.
   - **Not Windows yet** (Liam): its first run failed 38 tests, from commands run through
     `/bin/zsh`, paths shown with `\`, Unix permissions and the command line's Unix socket. That's
-    Phase 14's work, so Windows joins CI when Phase 14 fixes them, rather than failing every day
+    Phase 15's work, so Windows joins CI when Phase 15 fixes them, rather than failing every day
     until then.
   - **A tag builds the release.** Pushing `v0.9.1` runs `pnpm release` on GitHub's Xcode 27 runner
     (the helper uses the macOS 27 SDK) and makes a draft release with the dmg, the zip (which
@@ -6035,6 +6035,6 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
 
 ## Not yet
 
-- Windows and Linux (Phase 14, after 1.0).
+- Windows and Linux (Phase 15, after 1.0).
 - Accounts and sync across Macs (ROADMAP, Later).
 - Alternate reply branches: Regenerate replaces a reply rather than keeping both.

@@ -38,8 +38,14 @@ to each other. "Concept page" means the change adds or updates a page in
 5. **Phase 12, done, polished what's there before more people see it:** one look (black and
    red), the same sizes, states and components everywhere, motion, onboarding and faster first
    words. It aimed for 9 out of 10 on every page and closed with most pages at 7 and 8; what keeps
-   each below 9 is in [HISTORY.md](HISTORY.md). Phase 13 (below) gets it ready for a public
-   release, so the first public build is the polished one.
+   each below 9 is in [HISTORY.md](HISTORY.md).
+6. **Phase 13, done, released it:** signed and notarized builds, auto-update, a public repo with
+   its licences and guides, crash reports that go through no service, and a pre-release security
+   review. 0.9.0 came out on 21 December 2026 and 0.9.1 the next day, also through Homebrew; the
+   first update through GitHub worked. What it left is under Ongoing: releases.
+7. **Phase 14 (below) makes 0.9 solid, then adds making images and searching your own files.**
+   The other candidates are in [What could come next](#what-could-come-next), at the end of this
+   file. Windows and Linux stay after 1.0 (Phase 15).
 
 The core loop (hotkey in, ask, paste the answer back) stays the priority. If a quick-loop feature
 in a later phase turns out to be cheap, pull it forward.
@@ -417,10 +423,6 @@ Phase 12's 9.
   form shouldn't present it as a consumer service.
 - **Codex stays on `codex app-server` only while pockagent is free and open source** (13.8).
   Selling it means applying for Sign in with ChatGPT.
-- **A log file for bug reports** (from 13.9). Report a problem fills in the version, macOS, the
-  setup and any crash, but no log lines: pockagent keeps no log file. One in the data folder,
-  kept short and free of chat text and keys, would say what happened before a problem. PRIVACY.md
-  would say it's there and that it stays on your Mac.
 - **OpenAI's inline citations** (same check). OpenAI wants sources from its web search shown
   inline, as prominent clickable links, not only in the Sources row at the end. Its model usually
   writes the links into the text; check a few replies, and if they don't, turn its `url_citation`
@@ -553,87 +555,102 @@ The repo is also how we keep up with AI. See [concepts/](concepts/README.md) and
   Run `pnpm harness:check` before upgrading Claude Code, Codex or the Agent SDK (12.6).
   Phase 12's 6 checks the harnesses' release notes every week.
 
-## Phase 13: Release
+## Ongoing: releases
 
-Getting ready for the first public build, agreed with Liam on 20 December 2026. One task per PR,
-a review after each group and at the end. Liam's answers:
+Phase 13 made pockagent something anyone can download: its plan, Liam's answers and every task are
+in [HISTORY.md](HISTORY.md), how the app works now in [DECISIONS.md](DECISIONS.md), and how a
+version gets out in [RELEASING.md](RELEASING.md). Each release is `pnpm changelog release <version>`
+in a pull request, then a tag (Liam's, or his go-ahead to push it) and his publish. Left from the
+phase:
 
-- **Builds and updates come from GitHub releases.** The repo went public on 20 December 2026
-  (13.16), so electron-updater reads its releases without a token.
-- **Apple silicon only** (arm64). The download is smaller, and Apple Intelligence (6.21) needs
-  Apple silicon anyway.
-- **0.9.x first, while early users find what breaks, then 1.0.0.** "Beta" is only what 0.9 is
-  called: no beta builds or Get betas (Liam, at Review 1).
-- **Crash reports go through no service.** A crash is kept on your Mac, and Report a problem
-  opens a GitHub issue with the version and the log filled in, which you read before you send.
-  Nothing goes to a third party.
-- **The 8 to 9 lists (Ongoing: UX and UI polish) don't hold up the release.**
-- **Mac only until 1.0.** Windows and Linux get their own phase after it (Phase 14, below).
-  Meanwhile CI runs the tests on Linux and macOS, so `core/` stays portable. Windows waits for
-  Phase 14 (Liam, 20 December 2026): 38 tests fail there.
+- **How much a second update downloads** (about 5 MB is the guess, 13.14). The first one, 0.9.0 to
+  0.9.1, had nothing to compare against and fetched the whole 120 MB zip; 0.9.1 left its zip in
+  `~/Library/Caches/pockagent-updater`, so 0.9.2 should fetch only the blocks that changed. Check
+  on the next release.
+- **Logging out quits it** (from 13.12). `kill` from Terminal was tried, not a log out with
+  pockagent open, which should quit it too rather than hold the log out up.
+- **The README links to pockagent.com** (13.10). Liam's site is up (22 December 2026); the README
+  still sends people only to GitHub. Add it beside the download, once Liam says the site's
+  download button is where he wants people to go.
+- **pockagent in Homebrew's own casks** (from the Homebrew tap, #443). `brew install --cask
+  pockagent` with no tap or trust step, kept current by Homebrew's bot rather than our workflow.
+  Homebrew turns down GitHub projects with fewer than about 75 stars (or 30 forks or watchers), so
+  this waits until the repo has them. Then open a pull request to Homebrew/homebrew-cask with the
+  cask, then point the tap's README and ours at it.
+- **What 1.0 needs.** 0.9 is a beta in name only (Liam, Review 1 of Phase 13): 1.0 comes when early
+  users stop finding what breaks. Decide with Liam what has to be true first; the candidates are
+  in [What could come next](#what-could-come-next).
 
-**A. Builds that run on any Mac**: done, with its Review 1 ([HISTORY.md](HISTORY.md)).
+## Phase 14: A solid 0.9, then images and your own files
 
-**B. Open source**: done, with its Review 2 ([HISTORY.md](HISTORY.md)). Waiting on Liam: sending the
-question for Anthropic ([PROVIDER-TERMS.md](PROVIDER-TERMS.md#the-question-for-anthropic)), and
-xAI's new name (Ongoing: providers and models).
+Agreed with Liam on 22 December 2026 ("lets do what you suggest - 1,2,3"): first what makes 0.9
+safe for the people now installing it, then the two features that add most, making images and
+searching your own files. One task per PR, a review after each group and one at the end. Windows
+and Linux moved to Phase 15.
 
-**C. Out in the world**
+**A. A solid 0.9.** Then release 0.9.2, which also shows how much a second update downloads
+(Ongoing: releases).
 
-- **13.10 A website and a download page** at pockagent.com, on Cloudflare, which Liam builds
-  himself (21 December 2026). Settings → General already links to it. Once it's up, the README
-  links to it too. Its download button can link to
-  `https://github.com/liamo94/pockagent/releases/latest/download/pockagent-arm64.dmg`, always the
-  newest dmg, since the dmg's name has no version (end-of-phase review).
-- **13.16 Before and after going public** (Liam, 20 December 2026). Making the repo public
-  publishes its whole history and every pull request, not just main.
-  - [x] Check the history, docs/, pull requests, issues and Actions logs for anything private: none
-    but the commit author emails (below).
-  - [x] Delete the 378 branches already in main, and have GitHub delete a branch when its pull
-    request merges.
-  - [x] `pnpm repo:protect` (`scripts/protect-repo.mjs`): main can't be force-pushed or deleted;
-    changes reach it by pull request with Checks (Linux), Tests (macOS) and Changelog green,
-    which Liam can bypass; only Liam can make a `v*` tag; outside pull requests wait for his
-    approval before Actions runs them; secret scanning with push protection; private
-    vulnerability reporting (13.7). GitHub allows these only on a public repo, so it ran
-    right after the switch.
-  - [x] The commit author emails (`lleeum@gmail.com` on 724 commits, `liam094@hotmail.com` on 385
-    merges made on GitHub) go public with the history: Liam leaves them (20 December 2026).
-    Commits since then use GitHub's noreply address, and GitHub refuses pushes that show the
-    private one.
-- [x] **The repo is public** (Liam, 20 December 2026), and `pnpm repo:protect` ran straight after:
-  all three rulesets active, every outside pull request waits for approval, secret scanning and
-  push protection on.
-- **Pre-release security review** (Liam, 21 December 2026: "ensure we have no security issues,
-  and there are no issues around accessing the chat history").
-  - [x] A damaged or locked chats.sqlite never leaves pockagent stuck without a window. #419
-  - [x] Electron’s fuses: no `--inspect` or `NODE_OPTIONS`, app.asar checked against its hash. #420
-  - [x] A release ignores `ELECTRON_RENDERER_URL`, which loaded any page with `window.pockagent`. #421
-  - [x] Crash dumps, copies of memory that can hold chats and keys, are deleted after a week. #423
-  - [x] Chats that won’t open offer Try Again, Show in Finder and Start Fresh…, not only Quit; the
-    unlock window has Try again, and says what to do after telling the Keychain no. #425
-  - [x] A new chat asks you to save the recovery code once you have 3 chats (Later: a week). #426
-  - [x] Vite 8.3.8: 8.3.5's dev server let a page that could reach it run code (development only). #424
-  - [x] A review of #419–#426 by a fresh reviewer, and its fixes: a new recovery key kept while the
-    chats are locked, Try again relaunches, "damaged" only when SQLite says so, focus for each
-    question, the recovery card above the greeting.
-- **End-of-phase review.** The review itself is done (HISTORY.md). What's left is the release:
-  - [x] `pnpm changelog release 0.9.0` in a pull request. #428
-  - [x] v0.9.0 tagged and published (21 December 2026), after Liam tried its dmg. The README's
-    download links work, and `releases/latest` is v0.9.0.
-  - [x] `pnpm changelog release 0.9.1` in a pull request: #430–#434's changes, and the release
-    the update check below needs. #436
-  - [ ] An update through GitHub itself, which nothing has tried yet (13.4 was tried against a
-    local feed, before 13.12 changed how the app quits): v0.9.0 installed from its dmg on a
-    scratch data folder, then v0.9.1 released. Check that 0.9.0 finds and downloads it, that
-    Restart to Update quits, installs and reopens it, and how much a second update downloads
-    (about 5 MB is the guess, 13.14).
-  - [ ] Logging out with pockagent open should quit it too (13.12 tried `kill`, not a log out).
-- [x] **Install with Homebrew** (Liam, 22 December 2026): `brew install --cask pockagent` from
-  [liamo94/homebrew-tap](https://github.com/liamo94/homebrew-tap), which publishing a release
-  updates. Homebrew's own list is in Later. #443
+- **14.1 Codex reading other agents' memory** (from the weekly harness check, #406). Codex 0.179
+  turned on "external agent memory import" by default. If it reads Claude Code's memory into a
+  Codex chat, plain chat sends what we didn't write, and a chat's harness reaches further than
+  pockagent says. Find what it imports and where it's set; if it's a config feature, turn it off in
+  `PLAIN_CHAT`, and add a harness check that nothing from `~/.claude` arrives. Concept page:
+  harnesses.
+- **14.2 Raise the AI SDK, with Claude Opus 5.6 and Sonnet 5.6** (#268, #406; Liam asked for the
+  new models). Opus 5.6 and Sonnet 5.6 came out on 21 December 2026 (`claude-opus-5-6`, $4 and $20
+  a million tokens; `claude-sonnet-5-6`, $2 and $10). Anthropic's model list and models.dev have
+  them already, so they show for an Anthropic key with their prices, but `@ai-sdk/anthropic`
+  4.0.95 doesn't know them: Thinking Off would send `thinking: disabled`, which neither takes
+  (their thinking can't be turned off, and Sonnet 5.6 has no `between_tools`), and they refuse a
+  forced tool choice. 4.0.127 knows them. Raise `ai` and every `@ai-sdk/*` package together,
+  which lets Google and xAI off their pins; fix what the typed `providerOptions` (`ai` 7.1.6)
+  breaks; check `core/ai/retry.ts` against 7.1.5's own retry. Then try the newest model of each
+  provider with one cheap paid call (Opus 5.6, Sonnet 5.6, GPT-6.3 Astra, Gemini 4 Neon and
+  Helium, Grok 4.7; ask Liam first) and Thinking at Off and Max. Concept page: models and
+  providers.
+- **14.3 Raise the Agent SDK, and fewer cards for reading commands** (#268, #406). From ^0.3.317,
+  after `pnpm harness:check`. Claude Code now asks before read-only commands with `$`, brackets
+  and the like (2.1.347), and `git status`, `diff` and `log` outside a trusted repository
+  (2.1.349): decide whether `canUseTool` allows read-only ones itself, and add both to the harness
+  check's "asks before a command". Say where a second login is added (8.16b) that 2.1.347 stopped
+  loading `~/.claude/CLAUDE.md` for it. Close #268 and #406.
+- **14.4 Spending limits** (from What could come next). A monthly limit per key, from the usage
+  log: a toast at 80%, and at 100% background tasks and scheduled prompts stop and a send asks
+  first. Settings → Usage, beside what each key has spent this month. Concept page: tokens and
+  cost (why an agent left running spends most).
+- **14.5 A log file for Report a problem** (from 13.9). What happened before a problem, kept on
+  your Mac, short and free of chat text and keys; Report a problem includes its last lines, which
+  you read before sending. PRIVACY.md says it's there.
+- **Review 1**, then `pnpm changelog release 0.9.2`.
 
-## Phase 14: Windows and Linux (after 1.0)
+**B. Make images.**
+
+- **14.6 Make images** (from What could come next). Ask for a picture, and the reply holds it, with
+  Save and Copy. OpenAI's, Gemini's and xAI's image models go through the AI SDK's
+  `generateImage`; decide with Liam whether the chat model calls it as a tool (so "make me a
+  picture of…" works in any chat) or you pick an image model. The usage log prices it by picture,
+  not by token. Concept page: models and providers (how an image model differs).
+- **14.7 Edit this** (from Make images). Send a picture back with what to change, from a made one
+  or one you attached, where the provider can edit.
+- **Review 2.**
+
+**C. Knowledge folders.**
+
+- **14.8 Embeddings** (from Memory by relevance, Search long documents by meaning and Knowledge
+  folders, which all need them). How pockagent turns text into embeddings and keeps them: on your
+  Mac (Apple's `NLContextualEmbedding` through the helper, or Ollama's and LM Studio's embedding
+  models) or a provider's (OpenAI, Gemini), stored beside the chats in chats.sqlite. Ask Liam
+  which comes first. Concept page: retrieval (new: embeddings, chunking, hybrid search).
+- **14.9 A project's knowledge folder** (from What could come next). Point a project at a folder of
+  notes, PDFs and docs; pockagent cuts them into passages and indexes them, and a
+  `search_knowledge` tool finds the closest passages by meaning and by keyword, so the reply says
+  which file it used. Local-only mode keeps it to local embeddings.
+- **14.10 Keeping it current.** Re-index what changed when the folder changes, show in Settings
+  what's indexed and how big it is, and remove a folder's index with it.
+- **End-of-phase review.**
+
+## Phase 15: Windows and Linux (after 1.0)
 
 Liam, 20 December 2026: a phase of its own once 1.0 is out on the Mac, Windows first, then Linux.
 Chats, providers, tools, MCP, harnesses and the database work on both already (Electron and
@@ -732,16 +749,28 @@ macOS so far". To plan when it starts:
   early step could shrink to its first lines and a note that it was cut, once later steps have
   read it.
 
-**What pockagent is missing** (Liam asked, 19 December 2026, after a look through this file,
-FEATURES.md and DECISIONS.md). Each is its own PR, in an order Liam chooses. Computer use (the
-model clicking around the Mac) was left out: it sits badly with how carefully everything else asks
-first, so it waits for a reason.
+## What could come next
 
-- **Make images.** pockagent reads pictures but can't make or edit one, the biggest gap beside
-  ChatGPT's and Gemini's apps. OpenAI's, Gemini's and xAI's image models all go through the AI
-  SDK's `generateImage`: the reply holds the picture with Save, Copy and Edit this, which sends it
-  back with what to change. The usage log prices it by picture, not by token. Concept page: models
-  and providers.
+The candidates for the phases after Phase 13 (22 December 2026), for Liam to choose from and
+order. Phase 14 took the safety work, Make images and Knowledge folders from here. Most are about
+one pull request; deep research and browser use are a few each. FEATURES.md tags the features
+Later until one is planned into a phase.
+
+**Toward 1.0.** What would make 0.9 hold up for more people, gathered from the sections above,
+beyond what Phase 14's group A does:
+
+- The worst of what Phase 12 left below 9: the segmented control's picked chip at 1.1:1, tables
+  and code outside the expanded window's reading column, Settings' hard sentences (Ongoing: UX
+  and UI polish).
+- VoiceOver tried by a person (Ongoing: accessibility).
+- A long history kept quick: only the sidebar rows on screen drawn, and the repeatable
+  performance check (Ongoing: performance).
+- Logging out quits it (Ongoing: releases).
+
+**What pockagent is missing** (Liam asked, 19 December 2026, after a look through this file,
+FEATURES.md and DECISIONS.md). Computer use (the model clicking around the Mac) was left out: it
+sits badly with how carefully everything else asks first, so it waits for a reason.
+
 - **Deep research.** A mode, run as a background task (9.14), that plans the questions, searches
   and reads many sources at once (the provider's search and `fetch_page`, a few workers on a
   cheaper model, each in its own context) and writes a report that cites each source, with a
@@ -789,8 +818,34 @@ first, so it waits for a reason.
   persona, run on the models you pick, each answer graded by a model against what you said a good
   one has, so a change to the prompt or a new model can be checked before you rely on it. Concept
   page: prompts (evals).
-- **pockagent in Homebrew's own casks** (from the Homebrew tap, #443). `brew install --cask
-  pockagent` with no tap or trust step, kept current by Homebrew's bot rather than our workflow.
-  Homebrew turns down GitHub projects with fewer than about 75 stars (or 30 forks or watchers), so
-  this waits until the repo has them. Then open a pull request to Homebrew/homebrew-cask with the
-  cask, then point the tap's README and ours at it.
+
+**More ideas** (22 December 2026, from a look at what ChatGPT's, Claude's, BoltAI's, Raycast's and
+Msty's Mac apps added this year, and at what pockagent teaches):
+
+- **Browser use, in a window you can see.** ChatGPT's Mac app (Skydive, December 2026) and BoltAI
+  3 let the model click and type in your apps. The half of that which fits pockagent is a
+  browser: a pockagent window the model reads, scrolls, clicks and fills in, with you watching,
+  asking per site as `fetch_page` does, and stopping to ask before it submits a form or buys
+  anything. The hidden window that reads pages (9.20, `main/rendered-page.ts`) is the start.
+  Concept page: tools (a model acting on a page through its accessibility tree or screenshots).
+- **Auto: the model picked for each message.** One model choice, Auto, that sends a short
+  question to a fast cheap model and a hard one (code, maths, long files) to a strong one with
+  thinking on, saying which it picked and why on the reply, with the saving in the usage log.
+  Concept page: models (routing, and why the biggest model isn't always the answer).
+- **Local models without Ollama.** Download an open model inside pockagent and run it with Apple's
+  MLX, saying what fits in this Mac's memory and how fast it will be, so a model on your Mac
+  doesn't need another app first. Concept page: models (weights, quantisation, why memory
+  bandwidth sets the speed).
+- **Triggers.** A saved prompt that runs when something happens, as well as at a time (9.15): a
+  file lands in a folder (Downloads, a scans folder), a calendar event is about to start, a
+  reminder comes due. Each run is a background task with its notification; the same asking
+  rules apply. Concept page: agent loop (agents started by events, not by you).
+- **Keep a reply as a small app.** A reply's HTML preview (Phase 5) lives inside its chat, so a
+  calculator or a converter the model made is lost in the history. Keep one as a small tool of
+  its own, opened from ⌘K in a window, as Claude now installs an artifact as an app. It stays
+  sandboxed, with no `window.pockagent`.
+- **The inspector as a lesson.** The inspector shows the exact request; it doesn't say what each
+  part is for. An Explain view that labels it: the system prompt and where each line came from,
+  the tools and what their definitions cost, the cache breakpoints and what they saved, the
+  history and what compaction did, then each step of the agent loop in order, linking to the
+  concept page for each. It turns any chat into a worked example of docs/concepts/.

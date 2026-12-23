@@ -144,7 +144,7 @@ its own so that adding or removing the label below doesn't run the tests again. 
 Changelog have to pass before a merge. Tests (macOS) doesn't block one, since GitHub sometimes finds
 no macOS runner for it at all and cancels it after 15 minutes; if it fails on main, fix main next. (While the repo was private, pull
 requests ran on Linux only, because macOS minutes cost 10×; the workflow still checks.) Windows
-joins in Phase 14.
+joins in Phase 15.
 
 A pull request that changes nothing people using the app would notice (tests, docs, a refactor)
 gets the **no changelog** label, which skips the changelog check.
