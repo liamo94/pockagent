@@ -1519,9 +1519,9 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   marked the merge commits of #447, #449 and #454 failed. It now runs on pull requests only (and
   by hand); Linux still runs on main. #462
 
-## Phase 14: A solid 0.9, then images and your own files (from 22 December 2026)
+## Phase 14: A solid 0.9, then images and your own files (22 to 23 December 2026)
 
-Planned with Liam on 22 December 2026 (ROADMAP.md until the phase ends): A, a solid 0.9 (14.1 to
+Planned with Liam on 22 December 2026 (in ROADMAP.md until the phase ended): A, a solid 0.9 (14.1 to
 14.5, Review 1, release 0.9.2); B, making images (14.6, 14.7, Review 2); C, knowledge folders
 (14.8 to 14.10, the end-of-phase review). Windows and Linux became Phase 15.
 
@@ -1675,3 +1675,35 @@ Planned with Liam on 22 December 2026 (ROADMAP.md until the phase ends): A, a so
   checks: a file added indexed and embedded with one call, an edit embedded again, a deleted folder
   forgotten, a picture changing nothing, What's indexed with its size and 31 rows, Remove shrinking
   the file from 2.4 MB to 24 KB, no watching after. No paid call. #473
+- **End-of-phase review** of Phase 14, which was group C's review too (14.8 to 14.10, and how they
+  sit with spending limits, the log and `make_image`). Six found, all fixed. Privacy: the folder
+  walk reads hidden folders, so a notes folder holding `.config/gh/hosts.yml` or `.aws/config`
+  would have had its logins cut into passages, sent to an embedding provider and found by searches;
+  hidden files and folders are never read now (`isKnowledgeFile`), and `.git-credentials`,
+  `.pgpass` and `credentials.json` count as files that may hold a key everywhere. It also stops
+  Obsidian's `.obsidian/workspace.json`, rewritten as you type, being embedded again (and paid
+  for) on every save. Keyword only was for good: nothing but another model could ask again; Index
+  again does now. Data: a folder no project used stayed in embeddings.sqlite for good when
+  projects changed while the app wasn't watching (a restored backup, an import, a remove cut short
+  by quitting); the first sync of a launch now removes it (`prune`). Removing a folder while a new
+  embedding model had restarted its indexing read it all back in after the remove. A new recovery
+  code left embeddings.sqlite on the old key when nothing had opened it that launch, so the next
+  open deleted it and what a provider was paid for; it's opened and rekeyed now. Accessibility:
+  the status line announced every progress step (ten a second); it's `aria-busy` while indexing,
+  and Try it's result sits in a live region that's there from the start. Checked and fine: Local
+  only keeps embedding and searching on the Mac, a picked model is never swapped, every provider
+  batch checks the spending limit and is logged as Embeddings, Claude Code gets the tools in a
+  folder and in plain chat while Codex doesn't and isn't told it has them, knowledge results count
+  as outside text (so `make_image` asks after one), and a key the chats don't open makes
+  embeddings.sqlite start empty. Left in ROADMAP (Ongoing: images and knowledge): Stop lasting past
+  a relaunch, a paused folder carrying on when the limit allows, indexing in the log, and asking
+  Ollama for its models less often. Tried in the built app with Mock on a fresh data folder: the
+  question with its tokens, hidden files and `.git-credentials` left out of What's indexed, Keyword
+  only, Index again asking again, embedding after yes, a chat's `search_knowledge` finding the
+  note, and the Settings section's accessibility tree. No paid call. #PRNUM
+
+Phase 14 closed on 23 December 2026, the day after it was planned, with every task done: 0.9.2 out
+and updating in 7 MB, pictures made and changed from any chat, and knowledge folders searched by
+meaning and keyword. What it left (a picture's cost on its reply, Codex getting the tools, scanned
+PDFs, models without tools searching knowledge, and the review's four) moved to ROADMAP's new
+Ongoing: images and knowledge. The next phase comes from What could come next.

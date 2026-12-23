@@ -27,8 +27,10 @@ function setup() {
   }
   const index = {
     index: vi.fn(async () => {}),
+    indexAgain: vi.fn(async () => {}),
     changed: vi.fn(),
     remove: vi.fn(async () => {}),
+    prune: vi.fn<(inUse: () => Set<string>) => Promise<void>>(async () => {}),
     search: vi.fn(async () => ({ passages: [] })),
     files: vi.fn(() => ['a.md']),
     passagesOf: vi.fn(() => []),
@@ -49,6 +51,9 @@ describe('ProjectKnowledge', () => {
     knowledge.sync([project('work', '/u/work', '/u/papers')])
     expect(index.index.mock.calls.at(-1)).toEqual(['/u/papers'])
     expect(index.remove.mock.calls).toEqual([['/u/notes']])
+    // Folders kept from before that no project uses are tidied once, the first time (Review).
+    expect(index.prune).toHaveBeenCalledTimes(1)
+    expect([...index.prune.mock.calls[0]![0]()]).toEqual(['/u/papers'])
   })
 
   it('watches each folder while a project uses it, and reads it again when it changes (14.10)', () => {
@@ -69,6 +74,7 @@ describe('ProjectKnowledge', () => {
       knowledge.sync([])
       knowledge.indexAgain('/u/papers')
       expect([...watched.keys()]).toEqual(['/u/papers'])
+      expect(index.indexAgain).toHaveBeenCalledWith('/u/papers')
       knowledge.close()
       expect(watched.size).toBe(0)
     } finally {

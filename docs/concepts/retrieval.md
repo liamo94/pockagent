@@ -162,15 +162,16 @@ model asks, as often as it needs, in its own words.
 
 **Indexing** (`core/ai/knowledge/knowledge-index.ts`) walks the folder as a linked folder is walked
 (its `.gitignore` too), reads its PDFs, Office, OpenDocument and iWork files and text files, and
-cuts each into the same passages as a long document. Files that may hold a key (`.env`, `*.pem`)
-and lockfiles are left out. Each file's size and time are kept, so indexing again reads only what
+cuts each into the same passages as a long document. Files that may hold a key (`.env`, `*.pem`),
+lockfiles and anything hidden (`.obsidian`, `.ssh`, `.config`: an app's settings and logins, not
+your notes) are left out. Each file's size and time are kept, so indexing again reads only what
 changed. Then the passages are embedded, each with its file's path and heading in front, so
 "kyoto.txt" counts towards meaning too. Up to 5,000 files and 20,000 passages, about 8 million
 tokens: past that, the first ones.
 
 **What it costs is asked first.** A model on the Mac embeds straight away, for nothing. A provider
 would get every passage, so Settings says how many tokens and what they'd cost ("about 140K tokens,
-about $0.003") and waits for **Search by meaning** or **Keyword only**. Embedding checks your
+about $0.003") and waits for **Search by meaning** or **Keyword only** (Index again asks again). Embedding checks your
 spending limit before each batch of 96 and pauses past it, as a background task does. A question's
 own embedding is a few tokens: counted in Usage, never stopped.
 
@@ -197,4 +198,6 @@ read (pictures, `.git`, `node_modules`) are ignored. Since vectors are kept by a
 text, editing one paragraph of a long file re-embeds only that paragraph's passage: the rest hash
 the same and still have their vectors. A vector no passage uses any more is deleted with it, and
 removing a folder deletes its index and gives the space back to the Mac (`VACUUM`). Settings shows
-what's indexed, file by file, and how much space it takes.
+what's indexed, file by file, and how much space it takes. A folder no project uses is forgotten
+when the app starts too (a backup restored, say), and a new recovery code re-encrypts the index
+with the chats rather than losing it.

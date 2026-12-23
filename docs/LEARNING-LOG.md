@@ -8,6 +8,22 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-23: an index decides what every model can see (end-of-phase review)
+
+Reviewing knowledge folders found the folder walk read hidden folders, so a notes folder that
+happened to hold `.config/gh/hosts.yml` (a GitHub login) would have been cut into passages.
+
+- **Indexing is where the privacy decision is made.** Once a file is a passage, it goes to the
+  embedding provider (if it's one) and, whenever a search finds it, to whichever chat model asked,
+  in any chat in the project. Nothing later in the pipeline knows a passage was a login. So what's
+  left out has to be decided by the walk, by name and place, before anything is read.
+- **Embeddings are cheap until a file never stops changing.** Vectors are kept by a hash of the
+  text, so unchanged text is never paid for twice; but a file an app rewrites as you work (Obsidian's
+  `.obsidian/workspace.json`) gets a new hash every save, and a provider is paid to embed it again
+  each time. What to watch and what to index are the same question.
+
+See [retrieval](concepts/retrieval.md#a-projects-knowledge-folder-hybrid-search).
+
 ## 2026-12-23: two searches are better than one (hybrid search)
 
 A project's knowledge folder (14.9) is searched by meaning and by keyword at once, and the two

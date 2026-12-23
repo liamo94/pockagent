@@ -67,6 +67,9 @@ export interface KnowledgeStore extends VectorCache {
   knowledgeEmbedded(folder: string, space: string): number
   knowledgeAnswer(folder: string, space: string): KnowledgeAnswer | null
   setKnowledgeAnswer(folder: string, space: string, answer: KnowledgeAnswer): void
+  forgetKnowledgeAnswer(folder: string, space: string): void
+  /** Every folder it keeps anything of. */
+  knowledgeFolders(): string[]
   removeKnowledge(folder: string): void
   knowledgeContents(folder: string, space: string | null): KnowledgeFileInfo[]
   knowledgeSize(folder: string): number
@@ -78,6 +81,8 @@ export type Embedder = { choice: EmbeddingChoice; provider?: string } | { choice
 export interface KnowledgeDeps {
   /** A getter: main opens embeddings.sqlite the first time, and again after a new key. */
   store: () => KnowledgeStore
+  /** Whether embeddings.sqlite is there yet, so tidying up doesn't make one. Always, if left out. */
+  hasStore?: () => boolean
   readPdf: (name: string, data: Uint8Array) => Promise<{ text: string }>
   readDocument: (name: string, format: DocumentFormat, data: Uint8Array) => Promise<{ text: string }>
   embedder: () => Promise<Embedder>
@@ -93,8 +98,14 @@ export interface KnowledgeDeps {
 export const embedText = (p: Pick<KnowledgePassage, 'path' | 'section' | 'text'>): string =>
   `${p.path}${p.section ? ` · ${p.section}` : ''}\n\n${p.text}`
 
-/** Whether a file in the folder is read: PDFs, documents and text, never one that may hold a key. */
+/**
+ * Whether a file in the folder is read: PDFs, documents and text, never one that may hold a key, and
+ * nothing hidden (a name starting with a dot, or inside such a folder). Hidden folders hold an app's
+ * settings, not your notes: `.obsidian`'s, which change as you work, or `.ssh`, `.aws` and
+ * `.config`'s logins, whose files have names that don't say they hold a key (Review).
+ */
 export function isKnowledgeFile(path: string): boolean {
+  if (path.split('/').some((part) => part.startsWith('.'))) return false
   if (mayHoldSecrets(path) || isLockfile(path)) return false
   if (documentType(path)) return true
   const kind = folderFileKind(path)
@@ -213,6 +224,20 @@ export class KnowledgeIndex {
     return this.deps.store().knowledgeContents(folder, embedder.choice ? vectorSpace(embedder.choice) : null)
   }
 
+  /**
+   * Index again, from Settings: as `index`, and a provider you said keyword only to asks again, so
+   * that answer isn't for good (Review: nothing else could change it but another model).
+   */
+  async indexAgain(folder: string): Promise<void> {
+    const embedder = await this.deps.embedder()
+    if (embedder.choice) {
+      const space = vectorSpace(embedder.choice)
+      const store = this.deps.store()
+      if (store.knowledgeAnswer(folder, space) === 'no') store.forgetKnowledgeAnswer(folder, space)
+    }
+    return this.index(folder)
+  }
+
   /** Your answer to the cost question: embed with the provider, or search by keyword only. */
   async answer(folder: string, yes: boolean): Promise<void> {
     const embedder = await this.deps.embedder()
@@ -228,11 +253,27 @@ export class KnowledgeIndex {
 
   /** Forgets a folder: stops it, and removes its files and passages. */
   async remove(folder: string): Promise<void> {
+    const running = this.running.get(folder)
+    // Not to start again when it ends (a new model, or files changed while it read): it's going.
+    delete running?.again
+    delete running?.more
     this.stop(folder)
     await this.queue
     this.ended.delete(folder)
     this.unload(folder)
     this.deps.store().removeKnowledge(folder)
+  }
+
+  /**
+   * Forgets every folder kept that no project uses now (`inUse`), as the app starts: a backup
+   * restored or projects imported in their place, or a remove the app quit before finishing, would
+   * otherwise leave a folder's passages in embeddings.sqlite for good (Review).
+   */
+  async prune(inUse: () => Set<string>): Promise<void> {
+    if (this.deps.hasStore && !this.deps.hasStore()) return
+    for (const folder of this.deps.store().knowledgeFolders()) {
+      if (!inUse().has(folder) && !this.running.has(folder)) await this.remove(folder)
+    }
   }
 
   private async run(folder: string, signal: AbortSignal): Promise<void> {
@@ -366,7 +407,7 @@ export class KnowledgeIndex {
     if (missing.length === 0) return read
     if (!choice.local) {
       const answer = store.knowledgeAnswer(folder, space)
-      if (answer === 'no') return { ...read, why: 'You chose keyword only.' }
+      if (answer === 'no') return { ...read, why: 'You chose keyword only: Index again asks again.' }
       if (answer !== 'yes') {
         const tokens = missing.reduce((sum, p) => sum + estimateTextTokens(embedText(p)), 0)
         return { ...read, state: 'asking', tokens, cost: (tokens / 1_000_000) * (choice.price?.input ?? 0) }

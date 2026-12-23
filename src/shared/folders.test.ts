@@ -35,7 +35,15 @@ describe('folder files', () => {
   })
 
   it('spots files that may hold secrets', () => {
-    for (const path of ['.env', 'api/.env.local', 'id_ed25519', 'certs/server.pem', '.npmrc'])
+    for (const path of [
+      '.env',
+      'api/.env.local',
+      'id_ed25519',
+      'certs/server.pem',
+      '.npmrc',
+      '.git-credentials',
+      'gcp/credentials.json',
+    ])
       expect(mayHoldSecrets(path), path).toBe(true)
     for (const path of ['.env.example', 'id_ed25519.pub', 'environment.ts', 'keys.ts'])
       expect(mayHoldSecrets(path), path).toBe(false)

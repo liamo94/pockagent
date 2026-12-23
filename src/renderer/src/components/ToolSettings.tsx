@@ -318,15 +318,18 @@ function TryEmbeddings() {
           <Button size="md" type="submit" disabled={busy || !a.trim() || !b.trim()}>
             Compare
           </Button>
-          {result && (
-            <span role="status" className="text-sm">
-              <span className="font-medium tabular-nums">{result.similarity.toFixed(2)}</span>
-              <span className="text-muted-foreground">
-                {' '}
-                · {result.model}, {result.dimensions} numbers a text. What counts as close depends on the model
-              </span>
-            </span>
-          )}
+          {/* There from the start, so VoiceOver reads each result as it comes (Review). */}
+          <span role="status" className="text-sm">
+            {result && (
+              <>
+                <span className="font-medium tabular-nums">{result.similarity.toFixed(2)}</span>
+                <span className="text-muted-foreground">
+                  {' '}
+                  · {result.model}, {result.dimensions} numbers a text. What counts as close depends on the model
+                </span>
+              </>
+            )}
+          </span>
         </div>
         {error && <FieldError>{error}</FieldError>}
       </form>

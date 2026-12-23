@@ -87,7 +87,8 @@ export function mayHoldSecrets(path: string): boolean {
   const name = nameOf(path).toLowerCase()
   if (/^\.env(\..+)?$/.test(name)) return !/\.(example|sample|template|dist)$/.test(name)
   if (/^id_(rsa|dsa|ecdsa|ed25519)$/.test(name)) return true
-  if (['.netrc', '.npmrc', '.pypirc', 'credentials'].includes(name)) return true
+  if (['.netrc', '.npmrc', '.pypirc', '.pgpass', '.git-credentials', 'credentials', 'credentials.json'].includes(name))
+    return true
   return ['pem', 'key', 'p12', 'pfx', 'keystore', 'jks'].includes(extensionOf(name))
 }
 
