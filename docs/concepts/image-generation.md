@@ -9,7 +9,7 @@ Image 2.0 (`core/ai/image-generation.ts`).
 
 - **One prompt, no conversation.** An image model gets a paragraph saying what to draw, and that's
   all it gets. It doesn't see the chat, your earlier messages or the picture it made last time
-  (changing a picture is a separate call that sends it back in, 14.7).
+  (changing a picture sends it back in, below).
 - **Its own call.** The AI SDK has `generateImage` for them, beside `streamText` for chat models,
   with its own model type (`ImageModelV4`). Nothing streams: the picture arrives whole, after several
   seconds. It takes an aspect ratio (1:1, 2:3, 3:2), which every provider understands, rather
@@ -48,6 +48,24 @@ Which image model draws is a setting (Settings → Tools → Make images), by pr
 the first one with a key: OpenAI, then Gemini, then xAI. With no key for any of them, the tool
 isn't offered at all, and the setting says which key to add.
 
+## Changing a picture (14.7)
+
+An image model has no memory of the last picture, so "make it bluer" means sending the picture
+back in with the words: the same `generateImage` call, with the picture beside the prompt
+(`prompt: { text, images }`), which OpenAI and xAI send to their `/images/edits` endpoint and
+Gemini as an image in the request. The prompt then says what to change and what to keep, and the
+new picture keeps the old one's shape unless you ask for another.
+
+The chat model picks the picture by its **ID**, `make_image`'s `edit`. It knows the IDs of the
+pictures it made, from its own earlier results. For a picture you attached it couldn't, since a
+picture reaches it as pixels with no name, so where the chat has the tool each one goes with a
+line naming it: `[Picture “cat.png” (id: …)]` (`pictureLabel`, `core/ai/context/build-context.ts`).
+A model needs a handle like that for anything it should act on later, the way a tool that edits a
+file needs its path. Only a picture in the same chat can be changed.
+
+**Edit this** on a made picture attaches it to the composer, at its own size, so you only have to
+say what to change. The chat model sees the picture it's changing, and its label.
+
 ## Only when asked
 
 Each picture costs money, so the tool's description tells the model to use it only when you ask
@@ -58,12 +76,12 @@ It's a tool group of its own, "Make images", so you can turn it off for a chat o
 
 ## In the code
 
-- `core/ai/image-generation.ts`: `makePicture` calls `generateImage`, logs the cost, and turns a
-  refusal into a sentence.
+- `core/ai/image-generation.ts`: `makePicture` calls `generateImage`, with the picture to change
+  when there is one, logs the cost, and turns a refusal into a sentence.
 - `core/ai/tools/make-image.ts`: the tool the chat model calls.
 - `core/ai/models/definition.ts`: a provider's `images` (its model, name and price), and
   `ProviderRegistry.imageModels()`, the ones you have keys for.
 - `shared/made-images.ts`: what the tool hands back, which the reply shows as a picture
   (`MadeImageCard` in `MessageParts.tsx`).
 - In development, Mock draws a square in a colour from the prompt: send "picture a lighthouse", or
-  add "fail" to see one refused.
+  add "fail" to see one refused. "change make it bluer" changes the newest picture in the chat.

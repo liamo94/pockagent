@@ -21,6 +21,11 @@ provider takes an aspect ratio, not all a size; OpenAI returns the prompt it rew
 (`providerMetadata.openai.images[].revisedPrompt`); a refusal from a safety system is an
 `APICallError` (400) and isn't retried.
 
+Changing a picture (14.7) is `generateImage` with `prompt: { text, images: [picture] }`: OpenAI's
+and xAI's image models then call `/images/edits`, and Gemini's sends the picture in the request.
+All three take a picture in; none of ours uses a mask. OpenAI prices a picture going in at $8 per
+million tokens, against $5 for text, and reports one input count, so the log prices it as text.
+
 ## 2026-12-22: the Agent SDK raised
 
 `@anthropic-ai/claude-agent-sdk` went from 0.3.317 to 0.3.354 (14.3, from the weekly harness

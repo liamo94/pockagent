@@ -140,9 +140,39 @@ describe('the make_image tool (14.6)', () => {
         return 'att-1'
       },
       log: () => {},
+      picture: async (id) =>
+        ({
+          'fox-1': { chatId: 'chat', kind: 'image', mediaType: 'image/png', data: new Uint8Array([9, 9]) },
+          'elsewhere-1': { chatId: 'other', kind: 'image', mediaType: 'image/png', data: new Uint8Array([9]) },
+          'notes-1': { chatId: 'chat', kind: 'text', mediaType: 'text/plain', data: new Uint8Array([9]) },
+        })[id] ?? null,
     })
     return { tool, saved }
   }
+
+  it('changes a picture in the chat, sending it with the prompt and keeping its shape (14.7)', async () => {
+    const { model, calls } = imageModel({ mediaType: 'image/png' })
+    const { tool } = setup(choiceOf(model))
+    const output = await tool.execute({ prompt: 'Make the fox blue', edit: ' fox-1 ' }, { signal, reply })
+    expect(calls[0]).toMatchObject({ prompt: 'Make the fox blue', aspectRatio: undefined })
+    expect(calls[0]!.files).toEqual([{ type: 'file', mediaType: 'image/png', data: new Uint8Array([9, 9]) }])
+    expect(output).toMatchObject({ attachmentId: 'att-1', editedFrom: 'fox-1' })
+    expect(madeImageOf(JSON.stringify(output))).toMatchObject({ editedFrom: 'fox-1' })
+    expect(tool.describe!({ prompt: 'Make the fox blue', edit: 'fox-1' })).toBe('Change a picture: Make the fox blue')
+    // Asked for another shape, it gets it.
+    await tool.execute({ prompt: 'Wider', edit: 'fox-1', shape: 'landscape' }, { signal, reply })
+    expect(calls[1]).toMatchObject({ aspectRatio: '3:2' })
+  })
+
+  it('changes only a picture from this chat', async () => {
+    const { model, calls } = imageModel()
+    const { tool } = setup(choiceOf(model))
+    for (const edit of ['nope', 'elsewhere-1', 'notes-1'])
+      await expect(tool.execute({ prompt: 'Bluer', edit }, { signal, reply })).rejects.toThrow(
+        `There’s no picture with the ID ${edit} in this chat.`,
+      )
+    expect(calls).toEqual([])
+  })
 
   it('keeps the picture with the reply and tells the model only how it was made', async () => {
     const { model } = imageModel({ mediaType: 'image/jpeg', revisedPrompt: 'A red fox, rewritten.' })

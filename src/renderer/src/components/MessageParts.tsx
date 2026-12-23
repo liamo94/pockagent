@@ -32,6 +32,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { api, reportErrors } from '@/lib/api'
+import { editPicture } from '@/lib/attach'
 import { useFold, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { Markdown } from './Markdown'
@@ -969,7 +970,7 @@ function MadeImageCard({ fold, made }: { fold: string; made: MadeImage }) {
   const [open, setOpen] = useFold(fold)
   return (
     <div className="flex flex-col items-start gap-1.5">
-      <KeptPicture id={made.attachmentId} name={madeImageName(made.prompt)} alt={made.prompt} />
+      <KeptPicture id={made.attachmentId} name={madeImageName(made.prompt)} alt={made.prompt} editable />
       <details
         open={open}
         onToggle={(e) => setOpen(e.currentTarget.open)}
@@ -978,7 +979,7 @@ function MadeImageCard({ fold, made }: { fold: string; made: MadeImage }) {
       >
         <summary className="flex cursor-pointer list-none items-center gap-1 hover:text-foreground [&::-webkit-details-marker]:hidden">
           <ImageIcon className="size-3.5 shrink-0" />
-          Made with {made.model}
+          {made.editedFrom ? 'Changed' : 'Made'} with {made.model}
           <ChevronRightIcon className="size-3 shrink-0 transition-transform group-open/fold:rotate-90" />
         </summary>
         <div className="mt-1.5 flex flex-col gap-1.5 rounded-md border bg-card/50 p-2 text-foreground">
@@ -999,7 +1000,18 @@ function MadeImageCard({ fold, made }: { fold: string; made: MadeImage }) {
 }
 
 /** A picture kept with the reply, by its attachment's ID, with Copy and Save. */
-function KeptPicture({ id, name, alt = name }: { id: string; name: string; alt?: string }) {
+function KeptPicture({
+  id,
+  name,
+  alt = name,
+  editable = false,
+}: {
+  id: string
+  name: string
+  alt?: string
+  /** Offers Edit this (14.7): a picture a model made. */
+  editable?: boolean
+}) {
   const [failed, setFailed] = useState(false)
   const url = `pockagent-attachment://${id}`
   // The window can show the address but not fetch it (a file:// page can't fetch another scheme).
@@ -1026,6 +1038,15 @@ function KeptPicture({ id, name, alt = name }: { id: string; name: string; alt?:
         return URL.createObjectURL(new Blob([data as BlobPart], { type: mediaType }))
       }}
       onError={() => setFailed(true)}
+      {...(editable && {
+        onEdit: () =>
+          reportErrors(
+            bytes().then(({ mediaType, data }) => {
+              const extension = mediaType.split('/')[1]?.replace('jpeg', 'jpg') ?? 'png'
+              return editPicture({ name: `${name}.${extension}`, mediaType, data })
+            }),
+          ),
+      })}
     />
   )
 }

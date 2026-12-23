@@ -25,6 +25,13 @@ detailed prompt, and an image model, which sees only that prompt and draws. What
   picture: the chat model already knows what it asked for, and a picture would cost every later
   request its tokens.
 
+- **Changing a picture means sending it back.** An image model keeps nothing between calls, so
+  "make it bluer" is the old picture plus a prompt saying what to change and what to keep (14.7).
+- **A model needs a handle to act on something later.** A picture reaches a chat model as pixels,
+  with no name it could pass to a tool, so pockagent writes one beside it: `[Picture “cat.png” (id:
+  …)]`. It's the same reason a file tool takes a path: the model can only refer to what it was
+  given a name for.
+
 See [image generation](concepts/image-generation.md).
 
 ## 2026-12-23: an agent's error can be the model talking

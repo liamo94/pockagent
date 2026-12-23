@@ -98,9 +98,9 @@ change the tag. Where an item rests on an AI idea, the _Idea_ line says what it 
   with "Run a shortcut": a structured reply is data, so a button can hand it to an app.
   _Idea: structured output is how a model's reply becomes something a program can use, the step
   between chatting and an agent doing things._
-- **Make images** (shipped, 14.6; Edit this is 14.7). Ask for a picture in any chat, or for one
-  changed, and the reply holds it, with Save, Copy and the prompt the model wrote; Settings → Tools
-  picks OpenAI's, Gemini's or xAI's image model.
+- **Make images** (shipped, 14.6 and 14.7). Ask for a picture in any chat, or for one changed (one
+  it made, or one you attached), and the reply holds it, with Save, Copy, Edit this and the prompt
+  the model wrote; Settings → Tools picks OpenAI's, Gemini's or xAI's image model.
   _Idea: an image model isn't a chat model that draws. Some build the picture by taking noise away
   step by step (diffusion), others write it as tokens, as a chat model writes words; either way,
   editing means sending the picture back in with what to change._

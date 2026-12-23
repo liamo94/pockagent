@@ -8,6 +8,9 @@ What's new in each version of pockagent, newest first.
   it, with Copy and Save, and the prompt that was sent. OpenAI's, Gemini's or xAI's image model
   draws it, whichever you have a key for; pick one in Settings → Tools → Make images. Each picture
   costs a few cents and shows in Usage.
+- Ask for a picture changed ("make it bluer", "add a hat"), one the model made or one you attached,
+  and it's sent back to the image model with what to change. Edit this on a made picture attaches
+  it, so you only have to say what's different.
 
 ## 0.9.2 (23 December 2026)
 

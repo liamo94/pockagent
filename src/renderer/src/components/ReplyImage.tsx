@@ -1,6 +1,6 @@
 import { useEffect, useState, type MouseEvent } from 'react'
 import { toast } from 'sonner'
-import { CopyIcon, DownloadIcon, ImageIcon, ImageOffIcon } from 'lucide-react'
+import { CopyIcon, DownloadIcon, ImageIcon, ImageOffIcon, PencilIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
@@ -109,6 +109,7 @@ export function ShownImage({
   fileName,
   className,
   onError,
+  onEdit,
 }: {
   display: string
   alt: string
@@ -121,6 +122,8 @@ export function ShownImage({
   className?: string
   /** It didn't load. */
   onError?: () => void
+  /** Edit this (14.7), on a picture a model made. */
+  onEdit?: () => void
 }) {
   const [enlarged, setEnlarged] = useState(false)
   const current = address ?? (() => Promise.resolve(display))
@@ -172,6 +175,20 @@ export function ShownImage({
         <Button variant="quiet" size="icon-action" aria-label="Save image" title="Save image…" onClick={save}>
           <DownloadIcon className="size-3.5" />
         </Button>
+        {onEdit && (
+          <Button
+            variant="quiet"
+            size="icon-action"
+            aria-label="Edit this"
+            title="Edit this: attach it and say what to change"
+            onClick={(event) => {
+              stop(event)
+              onEdit()
+            }}
+          >
+            <PencilIcon className="size-3.5" />
+          </Button>
+        )}
       </span>
       <Dialog open={enlarged} onOpenChange={setEnlarged}>
         <DialogContent className="gap-2 bg-popover p-3 sm:max-w-[calc(100vw-2rem)]">
