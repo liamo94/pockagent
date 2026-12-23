@@ -87,8 +87,8 @@ change the tag. Where an item rests on an AI idea, the _Idea_ line says what it 
 - **Starred models on keys** (shipped). Star up to nine models in the model menu or ⌘K's model list
   (or ⌘↩ on one in ⌘K), and ⌥⌘1 to ⌥⌘9 switch the chat to them, in the order starred, for when you
   move between more than two.
-- **xAI (Grok)** (shipped, 12.9). Grok with your own xAI key, with its web search, its thinking
-  levels and its prompt cache kept on one server.
+- **SpaceXSI (Grok)** (shipped, 12.9; xAI until its rename). Grok with your own key, with its web
+  search, its thinking levels and its prompt cache kept on one server.
 - **Codex** on your ChatGPT plan (shipped, 9.13): chat through it, and let it work in a chat's
   folder as Claude Code does, through `codex app-server`.
   _Idea: two harnesses, one interface. Claude Code and Codex each run their own agent loop; to
@@ -100,7 +100,7 @@ change the tag. Where an item rests on an AI idea, the _Idea_ line says what it 
   between chatting and an agent doing things._
 - **Make images** (shipped, 14.6 and 14.7). Ask for a picture in any chat, or for one changed (one
   it made, or one you attached), and the reply holds it, with Save, Copy, Edit this and the prompt
-  the model wrote; Settings → Tools picks OpenAI's, Gemini's or xAI's image model.
+  the model wrote; Settings → Tools picks OpenAI's, Gemini's or SpaceXSI's image model.
   _Idea: an image model isn't a chat model that draws. Some build the picture by taking noise away
   step by step (diffusion), others write it as tokens, as a chat model writes words; either way,
   editing means sending the picture back in with what to change._

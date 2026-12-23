@@ -1606,6 +1606,11 @@ Planned with Liam on 22 December 2026 (in ROADMAP.md until the phase ended): A, 
 - **The README links to pockagent.com** (23 December 2026, Liam). A line under its first
   paragraph. The site's Download for Mac button fetches the same dmg as the README's own link, so
   the install steps stay as they were.
+- **xAI is SpaceXSI** (23 December 2026, Liam: "lets go with SpaceXSI", after a look at what
+  others show: OpenRouter and models.dev say SpaceXSI, the AI SDK's docs still xAI). The provider's
+  name, SpaceXSI's own symbol from its brand files, "formerly xAI" in its key note and ⌘K's search,
+  and requests to `api.grok.com`, where its docs moved; its id, keys and model ids are unchanged.
+  The README, PRIVACY and TRADEMARKS say SpaceXSI, and the README that its API is for business use.
 
 - **14.6 Make images.** Ask in any chat and the chat model calls `make_image` with a prompt it
   writes; OpenAI's GPT Image 2.6, Gemini's Nano Banana 3 or xAI's Grok Imagine Image 2.0 draws it

@@ -4,6 +4,20 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-23: xAI is SpaceXSI
+
+The company behind Grok renamed itself twice in 2026: xAI became SpaceXAI in July and SpaceX
+Super Intelligence (SpaceXSI) on 4 October. Its docs moved from docs.x.ai to docs.grok.com, whose
+examples call `https://api.grok.com/v1`; `api.x.ai` still answers. OpenRouter ("Models served by
+SpaceXSI") and models.dev (#13424, merged 9 December) now call it SpaceXSI; the AI SDK's docs
+still say "xAI Grok", and `@ai-sdk/xai` still defaults to `api.x.ai`.
+
+What we did: the provider is "SpaceXSI" (Liam), with SpaceXSI's own symbol from its brand files,
+and "formerly xAI" in its key note and ⌘K's search. Its requests go to `api.grok.com`, passed as
+`baseURL` to `createXai`, as the SDK's default hasn't moved (`providers/xai.ts`). Nothing that
+identifies it changed: the provider id `xai`, the `xai-` keys, `XAI_API_KEY`, the `grok-` model ids
+and models.dev's `xai`, so saved keys and chats carry on.
+
 ## 2026-12-23: embedding models (14.8)
 
 pockagent now calls embedding models, through the AI SDK's `embedMany` (`ai` 7.1.17), in

@@ -37,7 +37,7 @@ export function ProviderPage({ query, close }: PageProps) {
       {fuzzySort(
         providers.filter((p) => p.connected),
         query,
-        (p) => p.name,
+        (p) => `${p.name} ${p.formerly ?? ''}`,
       ).map((p) => (
         <CommandItem key={p.id} value={`provider:${p.id}`} onSelect={() => close(() => void setProvider(p.id))}>
           <ProviderLogo logo={p.logo} className="mt-0.5 size-4! self-start" />

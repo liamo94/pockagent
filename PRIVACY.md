@@ -29,7 +29,7 @@ Export everything (Settings → Data), or delete your chats, whenever you like.
 Only what a feature you use needs, and only to the service doing it.
 
 - **The model you're chatting with** gets your messages, what you attach, your custom
-  instructions and what its tools find. Your key's provider (Anthropic, OpenAI, Google, xAI or
+  instructions and what its tools find. Your key's provider (Anthropic, OpenAI, Google, SpaceXSI or
   OpenRouter) gets them, under its own privacy policy. A model on your Mac (Apple Intelligence,
   Ollama or LM Studio at a local address) sends nothing anywhere.
 - **Claude Code and Codex** are their makers' programs, which pockagent runs for you. They send
@@ -38,7 +38,7 @@ Only what a feature you use needs, and only to the service doing it.
   for a model that can't see, go to one of the models you've connected, usually the chat's own.
 - **Web search** is run by your model's provider, which gets what the model searches for.
 - **Making pictures**: the prompt the model writes, and a picture you ask to change, go to the
-  image model's provider (OpenAI, Google or xAI), picked in Settings → Tools.
+  image model's provider (OpenAI, Google or SpaceXSI), picked in Settings → Tools.
 - **Search by meaning** (Settings → Tools): text to be searched by meaning goes to OpenAI or Google
   when one of theirs is the embedding model; with one in Ollama or LM Studio it stays on your Mac.
   Its vectors are kept in `embeddings.sqlite`, encrypted like your chats.

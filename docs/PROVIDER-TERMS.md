@@ -30,16 +30,16 @@ needs Anthropic's approval. pockagent, MIT and free, sits with Zed, T3 Code and 
 
 ## Where we stand
 
-| Provider                           | How we use it                                                    | For Liam's own use                        | For a public release                             |
-| ---------------------------------- | ---------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------ |
-| Claude Code                        | Your installed `claude`, your Claude plan, through the Agent SDK | Fine                                      | Low: as T3 Code, Happy and Zed do; ask Anthropic |
-| Codex                              | Your installed `codex app-server`, your ChatGPT plan             | Fine                                      | Fine while pockagent is free and open source     |
-| Anthropic, OpenAI, xAI, OpenRouter | Your own API key                                                 | Fine, but check OpenAI's inline citations | Same                                             |
-| Gemini                             | Your own API key                                                 | Fine (Search Suggestions shown)           | 18+ and UK/EEA notes (README)                    |
-| OpenAI's voice                     | Your own key                                                     | Fine: says it's an AI voice               | Fine: on the Realtime API                        |
-| ElevenLabs, Deepgram, Groq         | Your own key, transcription                                      | Fine                                      | Fine                                             |
-| Apple Intelligence                 | On-device, Apple's guardrails on                                 | Fine                                      | Fine                                             |
-| Ollama, LM Studio                  | On this Mac                                                      | Fine                                      | Fine                                             |
+| Provider                                | How we use it                                                    | For Liam's own use                        | For a public release                             |
+| --------------------------------------- | ---------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------ |
+| Claude Code                             | Your installed `claude`, your Claude plan, through the Agent SDK | Fine                                      | Low: as T3 Code, Happy and Zed do; ask Anthropic |
+| Codex                                   | Your installed `codex app-server`, your ChatGPT plan             | Fine                                      | Fine while pockagent is free and open source     |
+| Anthropic, OpenAI, SpaceXSI, OpenRouter | Your own API key                                                 | Fine, but check OpenAI's inline citations | Same                                             |
+| Gemini                                  | Your own API key                                                 | Fine (Search Suggestions shown)           | 18+ and UK/EEA notes (README)                    |
+| OpenAI's voice                          | Your own key                                                     | Fine: says it's an AI voice               | Fine: on the Realtime API                        |
+| ElevenLabs, Deepgram, Groq              | Your own key, transcription                                      | Fine                                      | Fine                                             |
+| Apple Intelligence                      | On-device, Apple's guardrails on                                 | Fine                                      | Fine                                             |
+| Ollama, LM Studio                       | On this Mac                                                      | Fine                                      | Fine                                             |
 
 ## Claude Code (your Claude plan)
 
@@ -167,7 +167,7 @@ is a partner programme for commercial apps, by application.
 free and open source (the licence is still to pick). If it's ever sold, or runs Codex on a server,
 it would need Sign in with ChatGPT instead.
 
-## API keys: Anthropic, OpenAI, xAI, OpenRouter
+## API keys: Anthropic, OpenAI, SpaceXSI, OpenRouter
 
 Each person brings their own key, and requests go from their Mac straight to the provider, so
 they're the provider's customer under its terms, not us. Nothing in these terms stops a desktop
@@ -182,12 +182,12 @@ app doing that. Two display rules apply to web search:
   ([web search](https://developers.openai.com/api/docs/guides/tools-web-search)). Our Sources row
   is at the end, not inline, and hides sites past six behind "+3 more". The model usually writes
   links into its reply as well, but we don't make sure of it. In the roadmap.
-- **xAI** is now SpaceX Super Intelligence: x.ai redirects to spacexsi.com, and the docs moved
-  to docs.grok.com. Its pages refuse automated fetches, so they were read in a browser
-  (21 December 2026). The [API terms](https://x.ai/legal/terms-of-service-enterprise) (last
+- **SpaceXSI** (SpaceX Super Intelligence, formerly xAI; pockagent's name for it since 23 December
+  2026): x.ai redirects to spacexsi.com, and the docs moved to docs.grok.com. Its pages refuse
+  automated fetches, so they were read in a browser (21 December 2026). The [API terms](https://x.ai/legal/terms-of-service-enterprise) (last
   updated 27 October 2026) are "for enterprise (business) users of the SpaceXSI API … who are at
   least 18 years old", for "Customer's business purposes". Each person who makes a key is that
-  customer, using it themselves; a public release shouldn't present xAI as a consumer service,
+  customer, using it themselves; a public release shouldn't present it as a consumer service,
   as with Gemini. The [acceptable use policy](https://x.ai/legal/acceptable-use-policy) (effective
   14 August 2026) asks for being open about using AI, not "providing services that appear to be
   from you, when they are in fact from SpaceXSI": pockagent names the provider and model on every
@@ -258,15 +258,18 @@ publishes them and Lobe Icons (MIT) where it doesn't:
 | Anthropic  | [Trademark guidelines](https://www.anthropic.com/legal/trademark-guidelines): no changes to colour                                                      | Its mark, black or white; Claude's spark in orange |
 | OpenAI     | [Brand](https://openai.com/brand/): no changes to colour                                                                                                | The blossom, black or white (OpenAI and Codex)     |
 | Gemini     | No guidelines found (its branding page is gone)                                                                                                         | The spark in its colours                           |
-| xAI        | [Brand](https://spacexsi.com/brand), for "building with Grok": black or white files, "Use the files as they are. Don't recolor"                         | Its old mark, black or white (see below)           |
+| SpaceXSI   | [Brand](https://spacexsi.com/brand), for "building with Grok": black or white files, "Use the files as they are. Don't recolor"                         | Its symbol from those files, black or white        |
 | OpenRouter | [Brand](https://openrouter.ai/brand): Grape for light backgrounds, Volt for dark; "don't stretch, recolor, or remix the marks"                          | Its current glyph, Grape or Volt                   |
 | Ollama     | None found                                                                                                                                              | The llama, black or white                          |
 | LM Studio  | [Brand](https://lmstudio.ai/brand): colour, monochrome or outline, unchanged; "Use LM Studio logo when referring to LM Studio"; don't imply endorsement | Its colour app icon                                |
 | Apple      | Doesn't let other apps use its logo                                                                                                                     | A chip of our own                                  |
 
-**Still open:** xAI's files are SpaceX Super Intelligence's now, with a new symbol. The mark we
-show is xAI's, which those files no longer have, beside the name "xAI". Whether the provider
-becomes "SpaceX Super Intelligence" (or "Grok") with the new symbol is Liam's call (ROADMAP).
+**SpaceXSI's symbol** (23 December 2026): xAI's old mark, from Lobe Icons, gave way to the symbol
+in SpaceXSI's brand files (`spacex-symbol-black.svg` and `-white.svg`), its path unchanged and in
+its own black or white, beside the name "SpaceXSI" (Liam's choice over "SpaceX Super
+Intelligence" or "Grok"). Its guidelines allow its marks "only to accurately refer to us or our
+services", not in an app's or product's name, and without implying endorsement: the README says
+pockagent isn't affiliated with any provider.
 
 ## pockagent's own terms
 

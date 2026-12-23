@@ -4,8 +4,10 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- xAI is called SpaceXSI now, its new name (SpaceX Super Intelligence), with its new symbol. Your
+  key, models and chats carry on as they were, and ⌘K still finds it if you type xAI.
 - Ask for a picture in any chat ("make me a picture of a lighthouse at dusk") and the reply shows
-  it, with Copy and Save, and the prompt that was sent. OpenAI's, Gemini's or xAI's image model
+  it, with Copy and Save, and the prompt that was sent. OpenAI's, Gemini's or SpaceXSI's image model
   draws it, whichever you have a key for; pick one in Settings → Tools → Make images. Each picture
   costs a few cents and shows in Usage, and past a spending limit none is made, even in a Claude Code
   chat.

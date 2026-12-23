@@ -157,7 +157,7 @@ function ImageModelRow({
         hint={
           localOnly
             ? 'Off while Local only is on: every image model is on the web'
-            : 'Add an OpenAI, Gemini or xAI key in Settings → Keys, and models can make pictures when you ask'
+            : 'Add an OpenAI, Gemini or SpaceXSI key in Settings → Keys, and models can make pictures when you ask'
         }
       />
     )

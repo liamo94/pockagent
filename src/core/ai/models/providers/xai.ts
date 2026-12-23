@@ -5,15 +5,23 @@ import { chatModels } from '../model-lists'
 import { getJson } from './http'
 import { BLACK_AND_WHITE, brandMark } from './logo'
 
-/** xAI's mark, from Lobe Icons (MIT), black or white as xAI's own files are (13.8). */
+/**
+ * SpaceXSI's symbol, from its brand page's files (spacexsi.com/brand, `spacex-symbol-black.svg` and
+ * `-white.svg`), black or white as they come: "Use the files as they are". Its path as drawn there,
+ * in a box round it; a wide mark, so it sits centred in the square with room above and below.
+ */
 const LOGO: ProviderLogo = {
   brand: brandMark(
-    'M6.469 8.776L16.512 23h-4.464L2.005 8.776H6.47zm-.004 7.9l2.233 3.164L6.467 23H2l4.465-6.324zM22 2.582V23h-3.659V7.764L22 2.582zM22 1l-9.952 14.095-2.233-3.163L17.533 1H22z',
+    'M146.805 0.544922V0.561523C141.398 1.00137 120.15 3.63015 105.414 18.4062H99.9458L100.557 17.7988C103.641 14.8268 117.282 2.23051 146.803 0.542969L146.805 0.544922ZM120.998 18.4043H115.584L110.775 14.9082H110.777C111.663 14.2168 112.602 13.5232 113.51 12.9014L120.998 18.4043ZM109.604 9.87891C108.627 10.4554 107.562 11.1202 106.646 11.7334L100.298 7.09863H105.705L109.604 9.87891ZM109.607 9.88086L109.604 9.87891L109.607 9.87793V9.88086Z',
     BLACK_AND_WHITE,
+    { viewBox: '99.9458 -13.9506 46.8592 46.8592', evenOdd: false },
   ),
 }
 
-/** xAI's list has image, video and voice models too; keep the Grok chat models. */
+/** Where the Grok API answers: its docs moved from api.x.ai to api.grok.com, and keys work on both. */
+const API = 'https://api.grok.com/v1'
+
+/** SpaceXSI's list has image, video and voice models too; keep the Grok chat models. */
 export const isXaiChatModel = (id: string): boolean => /^grok-/.test(id) && !/(imagine|image|video|voice|tts)/.test(id)
 
 /**
@@ -52,31 +60,35 @@ export function xaiThinking(modelId: string): ModelCapabilities | undefined {
 }
 
 /**
- * xAI's Grok models, with a key from console.x.ai (12.9). Through the AI SDK's xAI provider, on
- * the Responses API. Prices and the dearer rate past 200K tokens come from models.dev.
+ * SpaceXSI's Grok models, with a key from console.x.ai (12.9). Through the AI SDK's xAI provider, on
+ * the Responses API. Prices and the dearer rate past 200K tokens come from models.dev. The company
+ * was xAI until 2026 (SpaceXAI in July, SpaceX Super Intelligence in October); its id, key prefix,
+ * `XAI_API_KEY` and the SDK's package still say xai.
  */
 export const xai: ApiKeyProvider = {
   id: 'xai',
-  name: 'xAI',
+  name: 'SpaceXSI',
+  formerly: 'xAI',
   logo: LOGO,
   auth: 'api-key',
   billing: 'per-token',
   keyUrl: 'https://console.x.ai',
-  warmUrl: 'https://api.x.ai/v1/models',
+  warmUrl: `${API}/models`,
   billingUrl: 'https://console.x.ai',
   keyPlaceholder: 'xai-…',
+  keyNote: 'SpaceX Super Intelligence, formerly xAI. Its API is for business use by adults, under its own terms.',
   catalogueId: 'xai',
-  // PDFs inline need xAI's Files API (the SDK refuses them as data), so they go as their text.
-  // xAI caches a prompt by itself; `prompt_cache_key` sends a chat's requests to the server that
+  // PDFs inline need SpaceXSI's Files API (the SDK refuses them as data), so they go as their text.
+  // SpaceXSI caches a prompt by itself; `prompt_cache_key` sends a chat's requests to the server that
   // holds its cache, as OpenRouter's session keeps a chat on one host.
   sameHost: (chatId) => ({ xai: { promptCacheKey: chatId } }),
-  // xAI's own web search, $5 per 1,000 calls: https://docs.grok.com/developers/pricing.
+  // SpaceXSI's own web search, $5 per 1,000 calls: https://docs.grok.com/developers/pricing.
   webSearch: {
     tools: () => ({ web_search: xaiSdk.tools.webSearch({}) }),
     price: () => 0.005,
   },
   async listModels(key) {
-    const body = (await getJson('https://api.x.ai/v1/models', {
+    const body = (await getJson(`${API}/models`, {
       Authorization: `Bearer ${key}`,
     })) as { data: { id: string; created: number }[] }
     return chatModels('xai', body.data, isXaiChatModel).map((m): ModelInfo => {
@@ -85,13 +97,13 @@ export const xai: ApiKeyProvider = {
       return thinking ? { ...named, capabilities: thinking } : named
     })
   },
-  languageModel: (key, modelId, fetch) => createXai({ apiKey: key, fetch })(modelId),
-  // Pictures (14.6): Grok Imagine Image 2.0, by the picture: 4 cents at 1K (xAI's price page,
+  languageModel: (key, modelId, fetch) => createXai({ apiKey: key, baseURL: API, fetch })(modelId),
+  // Pictures (14.6): Grok Imagine Image 2.0, by the picture: 4 cents at 1K (SpaceXSI's price page,
   // checked 23 December 2026).
   images: {
     modelId: 'grok-imagine-image-2.0',
     name: 'Grok Imagine Image 2.0',
     price: { input: 0, output: 0, image: 0.04 },
-    model: (key) => createXai({ apiKey: key }).image('grok-imagine-image-2.0'),
+    model: (key) => createXai({ apiKey: key, baseURL: API }).image('grok-imagine-image-2.0'),
   },
 }

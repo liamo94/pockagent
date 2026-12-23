@@ -83,7 +83,7 @@ export const mock: CliProvider<{ connectedAt: number }> = {
   speakers: { modelId: 'mock-speakers', model: () => new MockTranscriptionModel({ speakers: true }) },
   // Only used without an OpenAI key: silence the length of each piece (12.25).
   speech: { modelId: 'mock-speech', model: () => new MockSpeechModel() },
-  // Only used without an OpenAI, Gemini or xAI key: a coloured square with the prompt's first
+  // Only used without an OpenAI, Gemini or SpaceXSI key: a coloured square with the prompt's first
   // words (14.6). Free, like Mock.
   images: { modelId: 'mock-image', name: 'Mock Image', model: () => new MockImageModel() },
   // Only used without another embedding model (14.8): it compares words, not meaning. Free.
@@ -128,7 +128,7 @@ export const mockApi: ApiKeyProvider = {
     ]
   },
   languageModel: (_key, modelId) => new MockModel(modelId),
-  // Priced by the picture, as xAI's are, so made pictures count towards spending (14.6).
+  // Priced by the picture, as SpaceXSI's are, so made pictures count towards spending (14.6).
   images: {
     modelId: 'mock-image',
     name: 'Mock Image',

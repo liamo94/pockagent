@@ -121,8 +121,8 @@ seen a read from the cache. pockagent sends the chat's id as `session_id` on eve
 has been quiet for an hour. It's a random UUID, so nothing about the chat goes with it. It isn't
 `provider.order`, which would pin one host and turn sticky routing off.
 
-**xAI does the same thing for its own servers** (12.9). Grok caches a prompt by itself, but
-each cache lives on one of xAI's servers, so a turn that lands on another finds nothing.
+**SpaceXSI does the same thing for its own servers** (12.9, as xAI). Grok caches a prompt by
+itself, but each cache lives on one of SpaceXSI's servers, so a turn that lands on another finds nothing.
 `prompt_cache_key` sends every request with the same key to the same server, and pockagent sends
 the chat's id there (`ProviderDefinition.sameHost` again). Its usage gives the reads as
 `input_tokens_details.cached_tokens`, at a quarter of the input price or less.

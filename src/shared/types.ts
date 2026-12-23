@@ -37,7 +37,7 @@ export interface ModelPrice {
   /** What one web search by the provider costs, in USD (9.4): its own fee, on top of the tokens. */
   search?: number
   /**
-   * What one picture costs, in USD (14.6), from an image model priced by the picture (xAI's).
+   * What one picture costs, in USD (14.6), from an image model priced by the picture (SpaceXSI's).
    * OpenAI's and Gemini's charge by the token instead, and say how many.
    */
   image?: number
@@ -207,6 +207,8 @@ export interface Licence {
 interface ProviderBase {
   id: ProviderId
   name: string
+  /** The name it went by before, which search still finds: "xAI" for SpaceXSI. */
+  formerly?: string
   logo: ProviderLogo
   billing: 'per-token' | 'plan' | 'local'
   /** Ready to chat with: a key is saved, Claude Code is connected, or a local app was found. */

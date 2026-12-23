@@ -10,7 +10,7 @@ import type { ModelInfo, ModelRef } from './types'
 
 /**
  * Names that mark a provider's small, cheap models, best first. Whole words, so `gemini` isn't a
- * `mini` and neither is `minimax`. xAI's cheap ones are its `fast` models, else one that doesn't
+ * `mini` and neither is `minimax`. SpaceXSI's cheap ones are its `fast` models, else one that doesn't
  * think (`non-reasoning`), which a title doesn't need (12.9).
  */
 const SMALL = ['haiku', 'flash-lite', 'mini', 'nano', 'flash', 'fast', 'non-reasoning'].map(

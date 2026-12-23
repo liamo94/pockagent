@@ -415,8 +415,8 @@ or alongside a phase that changes the same screen.
 
 ## Ongoing: providers and models
 
-Add a provider when it's worth it, each in its own small PR (`core/ai/models/providers/`). xAI is
-Phase 12's 9.
+Add a provider when it's worth it, each in its own small PR (`core/ai/models/providers/`). SpaceXSI
+(then xAI) was Phase 12's 9.
 
 - **Checks Phase 12 left for Liam**, each needing his plan, a key or the Mac itself: Claude
   Code's and Codex's web search tried live (12.22); OpenAI's voice played aloud, and Deepgram,
@@ -429,12 +429,6 @@ Phase 12's 9.
   form: Connect, plain chat and side jobs on your Claude plan. Claude Code stays as it is
   meanwhile, as T3 Code, Happy and Zed's adapter do. If Anthropic objects, plain chat on Claude
   Code goes and working in a folder stays.
-- **xAI is now SpaceX Super Intelligence** (13.8): x.ai redirects to spacexsi.com, the docs are
-  at docs.grok.com, and its brand files have a new symbol. pockagent still says "xAI" with xAI's
-  old mark, and calls `api.x.ai`, which works. Ask Liam whether the provider becomes "SpaceX
-  Super Intelligence" or "Grok", with the new symbol, and move the base URL to `api.grok.com`
-  when its docs say to. Its API terms are for business use by adults; the README and the add-key
-  form shouldn't present it as a consumer service.
 - **Codex stays on `codex app-server` only while pockagent is free and open source** (13.8).
   Selling it means applying for Sign in with ChatGPT.
 - **OpenAI's inline citations** (same check). OpenAI wants sources from its web search shown
@@ -447,8 +441,8 @@ Phase 12's 9.
   login, the API's own wait), then start the CLI when the window opens on a harness chat, if
   that's where it is. What a process kept waiting costs (memory, a stale login) is part of it.
 - **Grok's thinking levels from the AI SDK** (from 14.2). `xaiThinking` (`providers/xai.ts`) copies
-  the AI SDK's table of xAI's models as it was in 5.0.37. 5.0.69 exports it (`xaiModelCapabilities`),
-  but says Grok 4.5 takes Extra high, which ours leaves out. Check against xAI's docs, then use the
+  the AI SDK's table of xAI's (now SpaceXSI's) models as it was in 5.0.37. 5.0.69 exports it (`xaiModelCapabilities`),
+  but says Grok 4.5 takes Extra high, which ours leaves out. Check against SpaceXSI's docs, then use the
   SDK's table, so a new Grok gets its levels without a change here.
 - **Wispr Flow** (Liam's list, 16 December 2026). Make sure the dictation app works with
   pockagent: with "Use your own dictation app" on, Flow's key puts its words in the composer, and

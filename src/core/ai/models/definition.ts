@@ -22,6 +22,8 @@ import type { TokenCounter } from '../count-tokens'
 interface Base {
   id: ProviderId
   name: string
+  /** The name it went by before, which ⌘K's Provider page still finds: "xAI" for SpaceXSI. */
+  formerly?: string
   /** Its logo, shown beside its name in the pickers, Settings and ⌘K (12.8). A new provider brings its own. */
   logo: ProviderLogo
   /** How it's paid for: per token on your API account, covered by a subscription, or free on this Mac. */
@@ -169,7 +171,7 @@ export interface Embeddings<SignIn> {
 /**
  * A provider's image model: which one, what it's called in Settings, and its price. OpenAI and
  * Gemini charge by the token, as chat models do (a picture is about a thousand output tokens), and
- * say how many; xAI charges by the picture (`price.image`).
+ * say how many; SpaceXSI charges by the picture (`price.image`).
  */
 export interface Images<SignIn> {
   modelId: string

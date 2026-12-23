@@ -32,9 +32,9 @@ To ask, open an issue on this repo.
 
 ## Other names and logos
 
-The providers' names and logos (Anthropic, OpenAI, Google, xAI, Apple and the rest) are their
+The providers' names and logos (Anthropic, OpenAI, Google, SpaceXSI, Apple and the rest) are their
 owners' trademarks, shown only to say which provider you're using; most logos are drawn from
-[Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT), and OpenRouter's and LM Studio's from
-their own brand pages. Mangle's icon
-(`src/renderer/src/assets/mangle.png`) belongs to Mangle's maker. None of them is covered by
+[Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT), and OpenRouter's, LM Studio's and
+SpaceXSI's from their own brand pages. Mangle's icon (`src/renderer/src/assets/mangle.png`)
+belongs to Mangle's maker. None of them is covered by
 pockagent's licence.

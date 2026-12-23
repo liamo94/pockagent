@@ -19,7 +19,7 @@ export const TOOL_GROUPS: { id: ToolGroup; name: string; about: string }[] = [
   { id: 'search', name: 'Web search', about: 'The provider’s own search' },
   { id: 'pages', name: 'Read pages', about: 'Reads a link, asking per site' },
   { id: 'code', name: 'Run code', about: 'Python and JavaScript, in a sandbox' },
-  { id: 'images', name: 'Make images', about: 'Pictures from OpenAI, Gemini or xAI, when you ask' },
+  { id: 'images', name: 'Make images', about: 'Pictures from OpenAI, Gemini or SpaceXSI, when you ask' },
   { id: 'memory', name: 'Memory', about: 'Adds to what pockagent remembers' },
   { id: 'chats', name: 'Your chats', about: 'Starts a chat from this one, finds and reads others, marks them done' },
   { id: 'mac', name: 'Mac tools', about: 'Calendar, reminders, shortcuts, links and apps' },
