@@ -1588,3 +1588,15 @@ Planned with Liam on 22 December 2026 (ROADMAP.md until the phase ends): A, a so
   typecheck, lint, the 2,009 tests and a production build (with its licence check) pass; no
   database migration since 0.9.1; every user-facing PR has its note. Liam tags v0.9.2 next; the
   update from 0.9.1 shows how much a second update downloads. #466
+- **0.9.2 out** (23 December 2026). Tagged v0.9.2 on main 92dec2c3. GitHub's `xcode-27` Macs were
+  scarce: attempts 1, 2 and 5 found none in 15 minutes and were cancelled, attempt 3 built and
+  notarized the draft (dmg 94.7 MB, zip 120.6 MB), and a watcher that re-ran on the wrong signal
+  made a second draft from attempt 4, which was deleted. Liam tried the dmg and published it; the
+  Homebrew cask moved to 0.9.2, and the Site workflow failed for want of `SITE_DEPLOY_HOOK`.
+  **A second update is small**: electron-updater's `computeOperations` on 0.9.1's and 0.9.2's
+  blockmaps fetches 6.9 MB in 22 ranges and copies 113.7 MB from the 0.9.1 zip left in
+  `~/Library/Caches/pockagent-updater` (byte for byte the release's). Liam's installed 0.9.1 then
+  updated to 0.9.2 in about a minute; the cache now holds 0.9.2's zip and its blockmap, and #449
+  removed the 120 MB `pending/` copy. The exact bytes weren't measured, since a release doesn't log
+  the updater; ROADMAP has that.
+
