@@ -587,10 +587,18 @@ version gets out in [RELEASING.md](RELEASING.md). Each release is `pnpm changelo
 in a pull request, then a tag (Liam's, or his go-ahead to push it) and his publish. Left from the
 phase:
 
-- **How much a second update downloads** (about 5 MB is the guess, 13.14). The first one, 0.9.0 to
-  0.9.1, had nothing to compare against and fetched the whole 120 MB zip; 0.9.1 left its zip in
-  `~/Library/Caches/pockagent-updater`, so 0.9.2 should fetch only the blocks that changed. Check
-  on the next release.
+- **The log says how an update downloaded** (from releasing 0.9.2). electron-updater's own log is
+  off in a release, so nothing records whether an update fetched only the blocks that changed or
+  fell back to the whole zip, or how many MB it took. 0.9.1 to 0.9.2 was worked out from the
+  blockmaps instead (6.9 of 120.6 MB). Put its download lines ("Download block maps", "Full: …, To
+  download: …", "Cannot download differentially") in pockagent's log (14.5).
+- **pockagent.com rebuilds on a release** (#438). The Site workflow ran when 0.9.2 was published and
+  failed: `SITE_DEPLOY_HOOK` isn't set. Liam makes a Cloudflare deploy hook for the site's main
+  branch and sets it (`gh secret set SITE_DEPLOY_HOOK`).
+- **A release job with no Mac** (from releasing 0.9.2). GitHub's `xcode-27` Macs are scarce: a tag
+  build waiting 15 minutes with none is cancelled ("not acquired by Runner of type hosted"), and
+  0.9.1 and 0.9.2 both needed re-running (0.9.2 three times). Say so in RELEASING.md, or build on
+  Liam's Mac as a self-hosted runner.
 - **Logging out quits it** (from 13.12). `kill` from Terminal was tried, not a log out with
   pockagent open, which should quit it too rather than hold the log out up.
 - **The README links to pockagent.com** (13.10). Liam's site is up (22 December 2026); the README
@@ -617,7 +625,8 @@ and Linux moved to Phase 15.
 
 - [x] **Review 1** (#465, HISTORY.md), then `pnpm changelog release 0.9.2`.
 - [x] `pnpm changelog release 0.9.2` in a pull request: everything since 0.9.1 (#438–#465). #466
-- [ ] v0.9.2 tagged and published, and how much the update from 0.9.1 downloaded (Ongoing: releases).
+- [x] v0.9.2 tagged and published (23 December 2026), and Liam's 0.9.1 updated to it: about 7 MB of
+  120.6 MB, as the blockmaps work out (HISTORY.md).
 
 **B. Make images.**
 
