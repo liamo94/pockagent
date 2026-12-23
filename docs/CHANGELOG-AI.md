@@ -4,6 +4,35 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-22: the Agent SDK raised
+
+`@anthropic-ai/claude-agent-sdk` went from 0.3.317 to 0.3.354 (14.3, from the weekly harness
+checks #268 and #406; 0.3.355 and 0.3.356 came out today, inside pnpm's one-day wait). What
+touched us:
+
+- **Your MCP servers go on Claude Code's input** (0.3.333, `mcpServersDelivery: 'initialize'`),
+  not its command line, where anyone on the Mac could read their keys with `ps`. A Claude Code
+  before 2.1.326 can't read them there: tried with 2.1.319, a chat without MCP servers works and
+  one with them ends at once. pockagent kept the new default and says "Your Claude Code is too old
+  for your MCP servers. Update it" (`tooOld` in `claude-code/cli.ts`) instead of the SDK's words
+  for developers.
+- **Claude Code asks about more commands** (2.1.347; 0.3.325 for git in another repository).
+  Tried in the harness check on 2.1.352 and 2.1.356: plain reads (`ls`, `cat a.txt | head`,
+  `git status`, `git log`) still run without asking, git ones included; a command with `$`, a
+  loop, a comment or `[ … ]` asks, and so does a read outside the folder; pockagent shows that
+  card, and the check covers which ask. A reader that let the shell-syntax ones go when they only
+  read was built and parked after four code reviews found 32 ways past it (ROADMAP, branch
+  `reads-only-reader`).
+- **A second login's instructions** (2.1.347): with `CLAUDE_CONFIG_DIR` set, Claude Code no longer
+  loads `~/.claude/CLAUDE.md` and its rules. Add login says to put `@~/.claude/CLAUDE.md`, and a
+  line like it for each rules file, in the login's CLAUDE.md.
+- Nothing else we use changed: hooks were already arrays (0.3.327), we don't call
+  `setPermissionMode()` (0.3.332), and we use no sandbox or auto mode. The harness check passes on
+  2.1.352 and 2.1.356 bar plan mode (failing on main too), and Codex 0.179 passes. Claude Code
+  2.1.356 points `opus` and `sonnet` at the 5.6 models.
+
+`pnpm harness:check` can now try a Claude Code before you install it: `HARNESS_CLAUDE=<path>`.
+
 ## 2026-12-22: the AI SDK raised together, for Claude Opus 5.6 and Sonnet 5.6
 
 Anthropic released Claude Opus 5.6 (`claude-opus-5-6`, $4 and $20 a million tokens) and Sonnet 5.6

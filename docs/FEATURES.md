@@ -123,6 +123,7 @@ whose scripts run once you ask and whose links open as a reply's do.
 Tables scroll sideways when they don't fit, and copy or paste as Markdown, for a spreadsheet or as
 CSV. Copy and Paste back give a reply formatted and as Markdown at once, for the app to pick, or
 either alone.
+
 - **Keep a reply as a small app** (Later). An HTML preview the model made, a calculator or a
   converter, kept as a tool of its own that ⌘K opens in a window, sandboxed as the preview is.
 

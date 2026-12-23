@@ -599,6 +599,21 @@ async function appliedEffort(session: Query, signal: AbortSignal): Promise<Effor
   }
 }
 
+/**
+ * Since Agent SDK 0.3.333, your MCP servers go to Claude Code on its input, not its command line,
+ * where anyone on the Mac could read their keys. A Claude Code before 2.1.326 (16 November 2026)
+ * can't read them there, and the SDK ends the session with a message for developers: one when it
+ * says its version, another when it doesn't know the flag at all (`--await-initialize`).
+ */
+export function tooOld(error: unknown): unknown {
+  const message = error instanceof Error ? error.message : String(error)
+  if (!/too old to read MCP servers|--await-initialize\), which needs Claude Code/i.test(message)) return error
+  return new Error(
+    'Your Claude Code is too old for your MCP servers. Update it (`claude update`, or `brew upgrade claude-code`), then try again.',
+    { cause: error },
+  )
+}
+
 export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: string): LanguageModelV4 {
   const runClaude: RunClaude = ({ system, content, effort, thinkingOff, showThinking, abortSignal, work, web }) => {
     const abortController = new AbortController()
@@ -723,6 +738,8 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
           }
           yield message
         }
+      } catch (error) {
+        throw tooOld(error)
       } finally {
         session.close()
       }

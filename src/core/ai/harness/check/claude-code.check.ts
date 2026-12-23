@@ -22,7 +22,8 @@ import { hostsOf, isolate, scratch, steering, workIn, working } from './setup'
 /** Where it may go on its own, as checked: its model list. A new one fails, to look at. */
 const KNOWN_HOSTS = ['api.anthropic.com']
 
-const path = await findClaude()
+/** The `claude` you have installed, or another to try before upgrading (`HARNESS_CLAUDE`). */
+const path = process.env.HARNESS_CLAUDE || (await findClaude())
 let net: NoNetwork
 /** Its own config folder, so none of your settings or your login come into it. */
 const folder = scratch('claude-config')
@@ -165,6 +166,30 @@ describe.skipIf(!path)('Claude Code', () => {
     expect(names).toEqual(expect.arrayContaining(['mcp__pockagent__find_chats', 'mcp__pockagent__start_chat']))
   })
 
+  it('takes your MCP servers in a folder, sent on its input (Agent SDK 0.3.333, 14.3)', async () => {
+    // A Claude Code before 2.1.326 can't read them there, and ends the chat (`tooOld` says so).
+    const work = scratch('claude-mcp')
+    const script = join(work, 'echo-server.mjs')
+    writeFileSync(script, ECHO_SERVER)
+    const api = await serve([
+      anthropicToolCall('toolu_echo', 'mcp__check__echo', { text: 'from the check' }),
+      anthropicText('Done.'),
+    ])
+    const harness = {
+      ...workIn(work, [true]),
+      mcpServers: { check: { type: 'stdio', command: process.execPath, args: [script] } },
+    }
+    const result = streamText({
+      model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
+      system: 'You are the harness check.',
+      prompt: 'Echo something.',
+    })
+    expect(await result.text).toBe('Done.')
+    // Its answer went back to the model: the server started, and its tool ran.
+    const last = JSON.stringify(body(api.sent.filter(isMessages).at(-1)!).messages)
+    expect(last).toContain('echoed: from the check')
+  })
+
   it('works in a folder: runs what you allow, and tells the model why you said no', async () => {
     const work = scratch('claude-work')
     const api = await serve([
@@ -196,6 +221,44 @@ describe.skipIf(!path)('Claude Code', () => {
     expect(JSON.stringify(body(api.sent.filter(isMessages)[0]!).system)).toContain(
       'own git worktree, on the branch pockagent/check',
     )
+  })
+
+  it('asks about a command with shell syntax, and pockagent shows its card (14.3)', async () => {
+    const work = scratch('claude-reads')
+    writeFileSync(join(work, 'a.txt'), 'hello\n')
+    execFileSync('git', ['init', '-q'], { cwd: work })
+    const commands = [
+      // Plain reads, which it runs without asking (git ones too, in the SDK).
+      'ls',
+      'cat a.txt | head -1',
+      'git status --short',
+      // Shell syntax, which it asks about since 2.1.347 (`$(…)` could hide another command).
+      'for f in *.txt; do wc -l "$f"; done',
+      'echo "$HOME"',
+      // A read outside the folder, and a write: they ask on the card.
+      'cat /etc/hosts',
+      'touch made.txt',
+    ]
+    await serve([
+      ...commands.map((command, i) => anthropicToolCall(`toolu_${i}`, 'Bash', { command, description: 'Look' })),
+      anthropicText('Done.'),
+    ])
+    const harness = workIn(
+      work,
+      commands.map(() => true as const),
+    )
+    const result = streamText({
+      model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
+      system: 'You are the harness check.',
+      prompt: 'Look around.',
+    })
+    expect(await result.text).toBe('Done.')
+    expect(harness.asked.map((call) => [call.input.command, call.allowed])).toEqual([
+      ['for f in *.txt; do wc -l "$f"; done', undefined],
+      ['echo "$HOME"', undefined],
+      ['cat /etc/hosts', undefined],
+      ['touch made.txt', undefined],
+    ])
   })
 
   it('asks its questions on pockagent’s card, and hears the answers', async () => {
@@ -419,3 +482,22 @@ describe.skipIf(!path)('Claude Code', () => {
     expect(hosts.filter((host) => !KNOWN_HOSTS.includes(host))).toEqual([])
   })
 })
+
+/** The smallest MCP server over stdio: one tool, `echo`, saying back what it's given. */
+const ECHO_SERVER = `
+import { createInterface } from 'node:readline'
+const send = (message) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\\n')
+createInterface({ input: process.stdin }).on('line', (line) => {
+  const { id, method, params } = JSON.parse(line)
+  if (id === undefined) return
+  if (method === 'initialize') {
+    send({ id, result: { protocolVersion: params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'check', version: '1.0.0' } } })
+  } else if (method === 'tools/list') {
+    send({ id, result: { tools: [{ name: 'echo', description: 'Says back what it is given.', inputSchema: { type: 'object', properties: { text: { type: 'string' } } } }] } })
+  } else if (method === 'tools/call') {
+    send({ id, result: { content: [{ type: 'text', text: 'echoed: ' + params.arguments.text }] } })
+  } else {
+    send({ id, result: {} })
+  }
+})
+`

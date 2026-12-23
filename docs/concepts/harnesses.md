@@ -127,6 +127,16 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
     an MCP result, an edit it then makes asks again, since the text could have asked for it (9.19).
   - Codex has no such setting pockagent reads, so "As in Claude Code" asks there, and "Allow"
     lets a file change go when every file it touches qualifies, a rename's new name too.
+- **Reading a command before it runs** (14.3). What Claude Code asks about isn't "commands", it's
+  commands it can't prove harmless. It runs `cat a.ts | head` without asking, but since 2.1.347
+  asks about `for f in *.ts; do wc -l "$f"; done`, because a shell command is a small program: `$(…)`
+  runs another command inside the first, a variable can hold any path, `>` writes a file. A host
+  that wants fewer cards has to do the same proof: parse the command, check every program in it,
+  the ones inside `$(…)` and loops too, against a list of readers with only the flags listed for
+  each, and every file it names against the folder once links are followed. pockagent built that
+  (on the branch `reads-only-reader`) and parked it after four code reviews found 32 ways past
+  it, so it shows Claude Code's card. It's the agent loop's oldest problem in small: a model can
+  write anything, so a host either asks a person, trusts a list, or reads what it's about to run.
 - **Set up like your terminal:** your Claude Code settings, the folder's `CLAUDE.md`, skills and
   permissions (`settingSources`), Claude Code's own system prompt with pockagent's added after it.
   MCP servers are only the ones pockagent's folder answers allow (9.24), passed in.

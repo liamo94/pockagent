@@ -91,7 +91,10 @@ Through the Agent SDK, which starts the `claude` you have installed
   `claude_code` system prompt preset with `append`, `permissionMode`, `canUseTool`, `hooks`
   (`PreToolUse`), `effort`, `thinking` (`{ type: 'adaptive', display: 'summarized' }` and
   `{ type: 'disabled' }`), `includePartialMessages`, `abortController`, `cwd`, `env` and
-  `pathToClaudeCodeExecutable`.
+  `pathToClaudeCodeExecutable`. `mcpServersDelivery` is left as the SDK's `'initialize'`, which
+  needs Claude Code 2.1.326 or newer (`tooOld` says so).
+- **What reaches `canUseTool`.** Claude Code runs plain reads itself and asks about a command with
+  shell syntax (2.1.347), which pockagent shows on its card.
 - **`supportedModels()`**: `value`, `displayName`, `description`, `resolvedModel` and the
   effort levels each takes (`listModels`, `thinkingOf`).
 - **`getSettings()`**: `applied.effort`, which the SDK has but doesn't type yet
@@ -159,6 +162,13 @@ pnpm harness:check
 It runs `src/core/ai/harness/check/*.check.ts` with `vitest.harness.config.ts`. It isn't part of
 `pnpm test`, since it needs the CLIs installed and takes about 20 seconds.
 
+To try a Claude Code before you upgrade, install it in a scratch folder and point the check at it:
+
+```sh
+npm install --prefix /tmp/cc @anthropic-ai/claude-code@latest
+HARNESS_CLAUDE=/tmp/cc/node_modules/.bin/claude pnpm harness:check
+```
+
 - **How it sends nothing.** Each CLI gets its own scratch config folder (`CLAUDE_CONFIG_DIR`,
   `CODEX_HOME`), so none of your settings or logins come into it. Its model API points at a fake
   server on 127.0.0.1 (`ANTHROPIC_BASE_URL`, or a `model_provider` in Codex's `config.toml`), and
@@ -173,6 +183,11 @@ It runs `src/core/ai/harness/check/*.check.ts` with `vitest.harness.config.ts`. 
   - What a chat sends: our system prompt, the effort, and the tools it offers.
   - That in a folder it asks before a command, runs the one you allow, and tells the model why
     you said no to the other.
+  - Which commands Claude Code asks about (14.3): plain reads it runs itself; one with shell
+    syntax, a read outside the folder and a write ask on the card. A Claude Code that asks about
+    more, or less, fails it.
+  - That your MCP servers work in a folder (14.3): a small one over stdio, which the Agent SDK
+    sends on Claude Code's input. A Claude Code before 2.1.326 fails it, with `tooOld`'s message.
   - That it tries to reach no host it didn't before.
 - **When it fails**, its message says what changed. Some failures only mean the check needs
   updating: a new host it reaches, or a new tool plain chat offers. Decide whether pockagent

@@ -140,6 +140,10 @@ back where you were.
   login per config folder (`CLAUDE_CONFIG_DIR`), so each extra login is a config folder of its
   own, and a provider of its own the way a second key is: "Claude Code · Work", ID
   `claude-code~work`. Liam's choices, all as recommended:
+  - **Its instructions are its own** (14.3). Since Claude Code 2.1.347, a login in its own config
+    folder doesn't load `~/.claude/CLAUDE.md` or `~/.claude/rules`, so Add login says to put
+    `@~/.claude/CLAUDE.md`, and a line like it for each rules file, in the login's own CLAUDE.md
+    (`~/.claude-work/CLAUDE.md`).
   - **pockagent runs the sign-in.** Under the Claude Code row, Add login asks for a name, then
     runs `claude auth login --claudeai` for the login's folder. Your browser opens to sign in to
     Claude, and it connects once Claude Code says you have. While it waits, the row offers the
@@ -2633,6 +2637,16 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     "Allow this command in this chat"), Deny with a reason, which
     Claude Code's model is told. After a page, a search or an MCP result it asks again (9.19). Rules
     you made in Claude Code that allow a call still allow it here.
+  - **Commands ask as Claude Code decides** (14.3, Liam: "lets do 2 for now and we can come back
+    to this later"). Claude Code runs plain reads itself (`ls`, `cat a.ts | head`, `git status`);
+    since 2.1.347 it asks about one with shell syntax in it (`$`, a loop, a comment, `[ … ]`),
+    since `$(…)` can hide another command, and pockagent shows that card. The first idea, letting
+    through a wider list of plain reads, turned out to change nothing: Claude Code already runs
+    them. A reader that let shell-syntax commands go when they only read was built
+    (`harness/reads-only.ts`, branch `reads-only-reader`), but four code reviews found 32 ways past
+    it, the last round three, and each card it saves is small. Overriding one of Claude Code's
+    asks makes pockagent prove the command safe, which means knowing the shell and every flag of
+    every program it allows. So it's parked (ROADMAP: "Fewer cards for commands that only read").
   - **Edits, as Settings → Tools says** (Liam's list, 17 December 2026, Liam's choice: "lets do 1,
     fall back to 2", a setting of pockagent's that falls back to Claude Code's own). "Edits in a
     chat's folder" is As in Claude Code (the default), Ask first, or Allow. As in Claude Code goes

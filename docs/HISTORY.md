@@ -1535,3 +1535,17 @@ Planned with Liam on 22 December 2026 (ROADMAP.md until the phase ends): A, a so
   paid call each to Opus 5.6, Sonnet 5.6, GPT-6.3 Astra, Gemini 4 Neon and Helium and Grok 4.7,
   at Thinking Off and Max, all answered: Off went as each model's lowest level (`low`, `minimal`
   for Helium), Max as `max` for Anthropic and OpenAI and `xhigh` for Gemini and Grok.
+- **14.3 The Agent SDK raised** (#454, from the checks #268 and #406). Agent SDK 0.3.317 to
+  0.3.354: MCP servers now go on Claude Code's input, which one before 2.1.326 can't read (tried
+  with 2.1.319), so a chat says to update it. Add login says a second login's instructions are its
+  own (2.1.347). `HARNESS_CLAUDE` points the check at a Claude Code before you install it. Fewer
+  cards for reading commands was the other half: Liam picked "a wider list of read-only commands",
+  then asked whether it was right ("I want as little friction for user"). The harness check showed
+  it would change nothing, since Claude Code 2.1.352 and 2.1.356 already run plain reads, `git
+status` included, and only ask about shell syntax and reads outside the folder. So a reader was
+  built for those (`harness/reads-only.ts`), and Liam asked for a review: four rounds found 10, 9,
+  10 and 3 ways past it (`sort -o$HOME/.zshrc`, `for PATH in .`, `cd src` by `CDPATH`, a file
+  named `--output=x` matched by `sort *`…), and it went from a list of risky flags to a list of
+  allowed ones per program. Liam then asked why it took all this, and chose to leave commands to
+  Claude Code for now: the reader is parked on the branch `reads-only-reader`, with its tests and
+  every round's fix, and in ROADMAP.

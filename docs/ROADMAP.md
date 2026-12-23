@@ -463,7 +463,18 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
 - **Plan mode with Claude Code 2.1.352** (found running the harness check for the tools for your
   chats, 21 December 2026). The check "plans in plan mode, asking to go ahead on the plan’s card"
   fails on main too: pockagent's approver is asked about neither ExitPlanMode nor the Write after
-  it. See what this Claude Code does in plan mode before relying on the plan's card.
+  it. Still so on 2.1.356 with Agent SDK 0.3.354 (14.3). See what this Claude Code does in plan
+  mode before relying on the plan's card.
+- **Fewer cards for commands that only read** (from 14.3, parked 23 December 2026). Claude Code
+  asks about a reading command with shell syntax in it (`for f in *.ts; do wc -l "$f"; done`,
+  `echo "$HOME"`). A reader that lets such commands go when every program only reads files inside
+  the folder is on the branch `reads-only-reader` (`harness/reads-only.ts`, its tests, and the
+  fixes from four code reviews, which found 10, 9, 10 and 3 ways past it). Liam: "lets do 2 for
+  now and we can come back to this later". Before bringing it back: see how often "Asked you" on
+  such reads shows up in the tool log, try Claude Code's own sandbox (macOS blocks writes, no
+  parsing; reads outside the folder are still allowed by default, so check that), and review the
+  reader again if it's still the way. It needs `CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR=1`, so
+  that each command's paths are checked from where it runs.
 - **More of ⌘K as tools** (from the tools for your chats). Rename, tag and pin were left out of the
   first set. Add them if asking in words for them turns out to be wanted.
 - **Codex's / commands** (from Claude Code's own / commands). Codex's aren't offered: its
@@ -595,12 +606,6 @@ and Linux moved to Phase 15.
 **A. A solid 0.9.** Then release 0.9.2, which also shows how much a second update downloads
 (Ongoing: releases).
 
-- **14.3 Raise the Agent SDK, and fewer cards for reading commands** (#268, #406). From ^0.3.317,
-  after `pnpm harness:check`. Claude Code now asks before read-only commands with `$`, brackets
-  and the like (2.1.347), and `git status`, `diff` and `log` outside a trusted repository
-  (2.1.349): decide whether `canUseTool` allows read-only ones itself, and add both to the harness
-  check's "asks before a command". Say where a second login is added (8.16b) that 2.1.347 stopped
-  loading `~/.claude/CLAUDE.md` for it. Close #268 and #406.
 - **14.4 Spending limits** (from What could come next). A monthly limit per key, from the usage
   log: a toast at 80%, and at 100% background tasks and scheduled prompts stop and a send asks
   first. Settings → Usage, beside what each key has spent this month. Concept page: tokens and
