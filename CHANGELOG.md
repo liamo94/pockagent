@@ -4,6 +4,7 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- ⌘K's highlight jumps straight to the next row again instead of sliding there.
 - Claude Code and Codex now work in Full access by default when they work in a chat's folder: they
   edit files and run commands without asking first. Your ask rules, Claude Code's safety checks and
   its questions still ask, and Undo puts files back. If you'd picked a mode before, you keep it.

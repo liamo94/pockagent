@@ -4486,8 +4486,8 @@ all.
   purple for the look, pink for the model, amber for chats, orange for copying and attaching,
   green for folders and data, red for deleting, grey for the rest, chats and settings
   (`commandTile` in `palette/icons.tsx`, in the tags' colours so light and dark both read). The
-  highlight is the usual grey with the brand's thin bar on its left, drawn once and slid from row
-  to row (`palette/highlight.tsx`; no slide with Reduce Motion). A command naming its value
+  highlight is the usual grey with the brand's thin bar on its left. It jumps from row to row: it
+  slid at first, as Raycast's does, and Liam didn't like the effect (23 December 2026). A command naming its value
   ("Appearance: Dark") shows the value on the right, muted. Section names are small capitals; the
   panel has a softer, deeper shadow and in dark a light top edge; the preview's found message is a
   grey card with the brand's bar, not a red wash.
