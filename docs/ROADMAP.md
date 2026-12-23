@@ -630,11 +630,23 @@ and Linux moved to Phase 15.
 
 **B. Make images.**
 
-- **14.6 Make images** (from What could come next). Ask for a picture, and the reply holds it, with
-  Save and Copy. OpenAI's, Gemini's and xAI's image models go through the AI SDK's
-  `generateImage`; decide with Liam whether the chat model calls it as a tool (so "make me a
-  picture of…" works in any chat) or you pick an image model. The usage log prices it by picture,
-  not by token. Concept page: models and providers (how an image model differs).
+- [x] **14.6 Make images** (from What could come next). Ask in any chat and the chat model calls a
+  `make_image` tool with a prompt it writes; OpenAI's, Gemini's or xAI's image model draws it
+  through the AI SDK's `generateImage` (Liam, 23 December: a tool, not an image model you pick).
+  The reply holds the picture, with Save and Copy and the prompt sent. Settings → Tools picks the
+  image model; the usage log prices it by picture or by token. Concept page: image generation.
+  PR_NUMBER
+  - **What a picture cost, on its reply.** The usage log and spending limits count a picture, but a
+    reply's own cost (its row, the inspector's reply total) leaves it out, since it's logged apart
+    from the chat model's call.
+  - **Pictures in the inspector.** The recorder sees chat model calls only, so a picture's request
+    (its prompt, shape and options) and the provider's answer aren't recorded.
+  - **Made pictures in Codex chats.** Codex takes MCP servers only as programs it starts, as for
+    the tools for your chats.
+- **Pick an image model** (Later; Liam, 23 December: "add the suggestion of picking a model
+  later"). Image models in the model menu, so a chat can be one: each message is a prompt and each
+  reply a picture, with no chat model writing the prompt and no tool call. For when you want the
+  image model's own reading of your words, or the same prompt drawn by two (side by side).
 - **14.7 Edit this** (from Make images). Send a picture back with what to change, from a made one
   or one you attached, where the provider can edit.
 - **Review 2.**

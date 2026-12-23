@@ -70,7 +70,9 @@ replies fail, and code that handles errors needs to deal with both.
 ## Model lists, prices and capabilities
 
 Providers' `/models` endpoints tell you which models exist, and not much else. OpenAI's list also
-mixes in audio, image and embedding models, so `providers/openai.ts` filters them out.
+mixes in audio, image and embedding models, so `providers/openai.ts` filters them out. A provider's
+image model is named on its definition instead (`images`), since it isn't one you chat with: see
+[image generation](image-generation.md).
 
 Prices, one-line descriptions, capabilities (can it reason, read images, call tools) and context
 limits (see [tokens and cost](tokens-and-cost.md#the-context-window)) come from

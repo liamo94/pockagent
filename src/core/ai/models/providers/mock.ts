@@ -2,7 +2,7 @@ import { jsonSchema } from 'ai'
 import { KnownError } from '../../errors'
 import type { ProviderLogo } from '@shared/types'
 import type { ApiKeyProvider, CliProvider, WebSearch } from '../definition'
-import { MOCK_LIMITS, MockModel, MockSpeechModel, MockTranscriptionModel } from '../mock-model'
+import { MOCK_LIMITS, MockImageModel, MockModel, MockSpeechModel, MockTranscriptionModel } from '../mock-model'
 
 /**
  * Scripted replies and errors on demand, for trying the app for free. Main only lists it in dev
@@ -76,6 +76,9 @@ export const mock: CliProvider<{ connectedAt: number }> = {
   speakers: { modelId: 'mock-speakers', model: () => new MockTranscriptionModel({ speakers: true }) },
   // Only used without an OpenAI key: silence the length of each piece (12.25).
   speech: { modelId: 'mock-speech', model: () => new MockSpeechModel() },
+  // Only used without an OpenAI, Gemini or xAI key: a coloured square with the prompt's first
+  // words (14.6). Free, like Mock.
+  images: { modelId: 'mock-image', name: 'Mock Image', model: () => new MockImageModel() },
 }
 
 /**
@@ -116,4 +119,11 @@ export const mockApi: ApiKeyProvider = {
     ]
   },
   languageModel: (_key, modelId) => new MockModel(modelId),
+  // Priced by the picture, as xAI's are, so made pictures count towards spending (14.6).
+  images: {
+    modelId: 'mock-image',
+    name: 'Mock Image',
+    price: { input: 0, output: 0, image: 0.04 },
+    model: () => new MockImageModel(),
+  },
 }

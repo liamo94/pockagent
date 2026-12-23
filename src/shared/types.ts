@@ -36,6 +36,11 @@ export interface ModelPrice {
   /** What one web search by the provider costs, in USD (9.4): its own fee, on top of the tokens. */
   search?: number
   /**
+   * What one picture costs, in USD (14.6), from an image model priced by the picture (xAI's).
+   * OpenAI's and Gemini's charge by the token instead, and say how many.
+   */
+  image?: number
+  /**
    * Higher prices for a long prompt (7.23), smallest first: a call whose prompt is over `above`
    * tokens (cache reads and writes included) is charged the tier's price for every token, output
    * too (shared/pricing.ts, priceAt). Claude Haiku 5.5 is five times as much past 100K.
@@ -841,6 +846,8 @@ export interface TokenUsage {
   audioSeconds?: number
   /** Web searches the provider ran (9.4), each charged `price.search` on top of the tokens. */
   searches?: number
+  /** Pictures an image model made (14.6), each charged `price.image` on top of any tokens. */
+  images?: number
 }
 
 /** What a model call was for, and the chat and reply it belongs to. */
@@ -856,6 +863,8 @@ export interface RequestLabel {
     | 'description'
     | 'speech'
     | 'commit-message'
+    /** A picture the make_image tool made (14.6), for 'image': `messageId` is the reply it's in. */
+    | 'image'
   chatId: string
   /** The reply it wrote, for 'reply' and 'continue'; the reply it was sent again for, for 'replay'. */
   messageId?: string

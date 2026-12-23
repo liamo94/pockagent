@@ -149,6 +149,14 @@ export const gemini: ApiKeyProvider = {
     maxBytes: 90 * 1024 * 1024,
     model: (key, fetch) => createGoogleGenerativeAI({ apiKey: key, fetch }).transcription(SPEAKERS_MODEL),
   },
+  // Pictures (14.6): Nano Banana 3, billed by the token, $1.50 a million for the prompt and $30 for
+  // the picture's, about 3.4 cents at 1K (Google's price page, checked 23 December 2026).
+  images: {
+    modelId: 'gemini-nano-banana-3',
+    name: 'Nano Banana 3',
+    price: { input: 1.5, output: 30 },
+    model: (key) => createGoogleGenerativeAI({ apiKey: key }).image('gemini-nano-banana-3'),
+  },
   // Gemini's thoughts come only with `includeThoughts`, beside the level the AI SDK works out.
   showThinking: (params) =>
     params.reasoning === 'none'

@@ -92,6 +92,8 @@ export type AgentEvent =
 
 export interface AgentRun {
   chatId: string
+  /** The reply being written, for tools that keep something with it (make_image's picture, 14.6). */
+  messageId?: string
   model: LanguageModel
   instructions: string | undefined
   messages: ModelMessage[]
@@ -476,7 +478,11 @@ async function runTool(
   onEvent({ type: 'tool-state', toolCallId, state: 'running', allowedBy })
   try {
     // Already checked against the schema by the SDK.
-    const output = await tool.execute(call.input, { signal: run.signal, ...(run.signIn && { signIn: run.signIn }) })
+    const output = await tool.execute(call.input, {
+      signal: run.signal,
+      ...(run.signIn && { signIn: run.signIn }),
+      ...(run.messageId && { reply: { chatId: run.chatId, messageId: run.messageId } }),
+    })
     if (typeof tool.readsOutside === 'function' ? tool.readsOutside(call.input) : tool.readsOutside) read.outside = true
     onEvent({ type: 'tool-state', toolCallId, state: 'done', output })
     return result(

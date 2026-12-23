@@ -8,6 +8,25 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-23: two models make a picture
+
+Making pictures (14.6) took two models: the chat model, which knows the conversation and writes a
+detailed prompt, and an image model, which sees only that prompt and draws. What it shows:
+
+- **An image model has no conversation.** "Make it bluer" means nothing to it alone; the chat model
+  has to turn the chat into one self-contained description each time. That's why the tool's
+  description asks for subject, setting, style, colours and any words in the picture.
+- **Pictures are tokens too, for some.** OpenAI and Gemini price a picture by its output tokens, at
+  $30 a million, and report the count after; xAI charges by the picture. Either way the cost is
+  known only once it's made.
+- **Models rewrite prompts.** An image model may expand what it was given before drawing, and
+  OpenAI's says what it used, so the reply shows both.
+- **What goes back to the model matters.** The tool returns that it worked and the prompt, not the
+  picture: the chat model already knows what it asked for, and a picture would cost every later
+  request its tokens.
+
+See [image generation](concepts/image-generation.md).
+
 ## 2026-12-23: an agent's error can be the model talking
 
 - **A harness's error message is often the model's own words.** When a Claude Code run ends in an

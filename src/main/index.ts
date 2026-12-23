@@ -34,6 +34,7 @@ import createCodeWorker from '@core/ai/tools/code-worker?nodeWorker'
 import { shortcutTools } from '@core/ai/tools/shortcuts'
 import { mockTool } from '@core/ai/tools/mock-tool'
 import { chatTools } from '@core/ai/tools/chat-tools'
+import { makeImageTool } from '@core/ai/tools/make-image'
 import { ToolRegistry, type Tool } from '@core/ai/tools/tool'
 import { oauthName, secretHeaderName, secretName } from '@core/ai/mcp/config'
 import { OAuth, type OAuthState } from '@core/ai/mcp/oauth'
@@ -416,9 +417,27 @@ async function start(): Promise<void> {
     state,
     new ModelCatalogue(join(dataDir, 'models.json'), catalogueIds),
     recorder,
-    () => emit({ type: 'providers-changed' }),
+    () => {
+      emit({ type: 'providers-changed' })
+      checkImageModels()
+    },
     logUsage,
   )
+  // Making pictures (14.6): the tool is only offered while a connected provider has an image model,
+  // checked again whenever keys or local-only mode change.
+  let makesImages = false
+  function checkImageModels(): void {
+    void providers.imageModels().then(
+      (choices) => (makesImages = choices.length > 0),
+      () => (makesImages = false),
+    )
+  }
+  checkImageModels()
+  const imageTool = makeImageTool({
+    choose: () => providers.imageModel(settings.settings.imageModel),
+    save: (messageId, picture) => store.addAttachment(messageId, picture),
+    log: logUsage,
+  })
 
   const tray = new TrayIcon({
     toggleWindow: (bounds) => chatWindow.toggle({ type: 'tray', bounds }),
@@ -599,6 +618,7 @@ async function start(): Promise<void> {
         fullText: async (id) => (await chatAsMarkdown(store, await providers.models(), id)).markdown,
         startTask: (text, start, files) => quick.task(text, start, files),
       }),
+    imageTool: () => (makesImages ? imageTool : null),
     // Code in a sandbox (9.11): JavaScript always, in a worker thread each run; Python when the Mac has it.
     runsCode: { python: findPython(), javascript: inWorker(() => createCodeWorker({})) },
     folderServers: (chat) => mcpSetup.folderQuestion(chat),
@@ -795,6 +815,7 @@ async function start(): Promise<void> {
 
   function applySettings(next: Settings): void {
     nativeTheme.themeSource = next.appearance
+    checkImageModels()
     if (app.isPackaged && app.getLoginItemSettings().openAtLogin !== next.launchAtLogin) {
       app.setLoginItemSettings({ openAtLogin: next.launchAtLogin })
     }

@@ -66,7 +66,7 @@ export const createApi = (ctx: AppContext): ApiGroups => ({
   pins: pinsApi(ctx),
   projects: projectsApi(ctx),
   memory: memoryApi(ctx),
-  images: imagesApi(),
+  images: imagesApi(ctx),
   previews: previewsApi(ctx),
   privacy: privacyApi(ctx),
   shell: shellApi(ctx),

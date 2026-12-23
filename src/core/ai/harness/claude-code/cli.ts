@@ -434,7 +434,11 @@ const WEB_TURNS = 8
  * process, where they run as they would for any model. Each is sent up front (`alwaysLoad`), since
  * plain chat has no tool search to find a deferred one. Null without any.
  */
-export function ourServer(tools: Tool[], signal: AbortSignal): McpServerConfig | null {
+export function ourServer(
+  tools: Tool[],
+  signal: AbortSignal,
+  reply?: { chatId: string; messageId: string },
+): McpServerConfig | null {
   const defined = tools.flatMap((tool) =>
     tool.inputSchema instanceof z.ZodObject
       ? [
@@ -444,7 +448,7 @@ export function ourServer(tools: Tool[], signal: AbortSignal): McpServerConfig |
             tool.inputSchema.shape,
             async (input) => {
               try {
-                const output = await tool.execute(input, { signal })
+                const output = await tool.execute(input, { signal, ...(reply && { reply }) })
                 const text = typeof output === 'string' ? output : JSON.stringify(output)
                 return { content: [{ type: 'text' as const, text }] }
               } catch (error) {
@@ -637,7 +641,7 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
     // Ours (the tools for your chats) go without asking, unless the reply read outside text since;
     // those that only read go regardless. They're shown and asked about by their own names.
     const ours = work?.tools ?? web?.tools ?? []
-    const server = ourServer(ours, abortController.signal)
+    const server = ourServer(ours, abortController.signal, work?.reply ?? web?.reply)
     const canUseTool: CanUseTool = async (asName, input, { signal, toolUseID, ...asked }) => {
       if (!work && asName === 'WebSearch') return { behavior: 'allow', updatedInput: input }
       const own = ours.find((t) => t.name === ourTool(asName))

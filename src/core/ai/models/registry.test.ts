@@ -861,3 +861,47 @@ describe('stopping a new login’s sign-in (8.16b)', () => {
     expect(started).toBe(1)
   })
 })
+
+describe('image models (14.6)', () => {
+  const drawer = (id: string): ApiKeyProvider => ({
+    ...keyed,
+    id,
+    name: id,
+    images: {
+      modelId: `${id}-image`,
+      name: `${id} Image`,
+      price: { input: 0, output: 0, image: 0.04 },
+      model: (key) => ({ key }) as never,
+    },
+  })
+  const mockCli: CliProvider<{ account: string }> = {
+    ...cli,
+    id: 'mock',
+    images: { modelId: 'mock-image', name: 'Mock Image', model: () => ({ mock: true }) as never },
+  }
+
+  it('lists the keyed ones, Mock’s last, and uses the one picked while it’s there', async () => {
+    const { registry, keys, settings } = setup(Date.now, [mockCli, drawer('first'), drawer('second'), keyed])
+    expect(await registry.imageModels()).toEqual([])
+    expect(await registry.imageModel(null)).toBeNull()
+    keys.set('second', 'k2')
+    keys.set('first', 'k1')
+    keys.set('keyed', 'k')
+    vi.mocked(cli.check).mockResolvedValueOnce({ account: 'Pro' })
+    await registry.connect('mock')
+    const listed = await registry.imageModels()
+    expect(listed.map((c) => c.ref)).toEqual([
+      { providerId: 'first', modelId: 'first-image' },
+      { providerId: 'second', modelId: 'second-image' },
+      { providerId: 'mock', modelId: 'mock-image' },
+    ])
+    expect(listed[0]).toMatchObject({ name: 'first Image', price: { image: 0.04 }, model: { key: 'k1' } })
+    expect((await registry.imageModel('second'))?.ref.providerId).toBe('second')
+    // A pick whose key is gone falls back to the first there is.
+    keys.delete('second')
+    expect((await registry.imageModel('second'))?.ref.providerId).toBe('first')
+    // Only on this Mac means no picture leaves for a provider.
+    settings.update({ localOnly: true })
+    expect(await registry.imageModels()).toEqual([])
+  })
+})

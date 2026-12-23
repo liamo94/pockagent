@@ -38,6 +38,11 @@ describe('WithTemporaryChats', () => {
     await store.updateChat(chat.id, { title: 'Secret title' })
 
     expect((await store.listMessages(chat.id)).map((m) => m.parts)).toEqual([textParts('my secret plan, edited')])
+    // A picture made in it (14.6) stays in memory with it.
+    const reply = await store.addMessage({ chatId: chat.id, role: 'assistant', parts: textParts('Drawn.') })
+    const picture = new TextEncoder().encode('secret picture')
+    await store.addAttachment(reply.id, { kind: 'image', name: 'p.png', mediaType: 'image/png', data: picture })
+    expect((await store.listMessages(chat.id)).at(-1)!.attachments).toHaveLength(1)
     expect(await saved.listChats()).toEqual([])
     expect(onDisk()).not.toMatch(/secret/)
   })

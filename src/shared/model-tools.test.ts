@@ -34,6 +34,7 @@ describe('which tools a model gets (12.22)', () => {
     expect(groupOf({ name: 'search_document' })).toBeNull()
     expect(groupOf({ name: 'start_chat' })).toBe('chats')
     expect(groupOf({ name: 'read_chat' })).toBe('chats')
+    expect(groupOf({ name: 'make_image' })).toBe('images')
   })
 
   it('says why a model can’t have a group', () => {

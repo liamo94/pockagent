@@ -1,5 +1,6 @@
 import { providerKind } from './accounts'
 import { CHAT_TOOLS } from './chat-tools'
+import { MAKE_IMAGE_TOOL } from './made-images'
 import type { ModelRef, ProviderInfo } from './types'
 
 /**
@@ -11,13 +12,14 @@ import type { ModelRef, ProviderInfo } from './types'
  * search setting until a provider or model says otherwise. See docs/concepts/tools.md.
  */
 
-export const TOOL_GROUP_IDS = ['search', 'pages', 'code', 'memory', 'chats', 'mac', 'mcp', 'skills'] as const
+export const TOOL_GROUP_IDS = ['search', 'pages', 'code', 'images', 'memory', 'chats', 'mac', 'mcp', 'skills'] as const
 export type ToolGroup = (typeof TOOL_GROUP_IDS)[number]
 
 export const TOOL_GROUPS: { id: ToolGroup; name: string; about: string }[] = [
   { id: 'search', name: 'Web search', about: 'The provider’s own search' },
   { id: 'pages', name: 'Read pages', about: 'Reads a link, asking per site' },
   { id: 'code', name: 'Run code', about: 'Python and JavaScript, in a sandbox' },
+  { id: 'images', name: 'Make images', about: 'Pictures from OpenAI, Gemini or xAI, when you ask' },
   { id: 'memory', name: 'Memory', about: 'Adds to what pockagent remembers' },
   { id: 'chats', name: 'Your chats', about: 'Starts a chat from this one, finds and reads others, marks them done' },
   { id: 'mac', name: 'Mac tools', about: 'Calendar, reminders, shortcuts, links and apps' },
@@ -59,6 +61,7 @@ export function groupOf(tool: { name: string; server?: string }): ToolGroup | nu
   if (tool.server) return 'mcp'
   if (tool.name === 'fetch_page') return 'pages'
   if (tool.name === 'run_code') return 'code'
+  if (tool.name === MAKE_IMAGE_TOOL) return 'images'
   if (tool.name === 'remember') return 'memory'
   if (tool.name === 'skill') return 'skills'
   if (CHAT_TOOLS.includes(tool.name)) return 'chats'

@@ -65,6 +65,11 @@ export interface Tool<Input = unknown, Output = unknown> {
 export interface ToolContext {
   signal: AbortSignal
   signIn?: (server: { id: string; name: string }) => Promise<boolean>
+  /**
+   * The reply the call is in, when it's in one: what make_image (14.6) keeps its picture with.
+   * Missing for a run outside a chat.
+   */
+  reply?: { chatId: string; messageId: string }
 }
 
 /** Keeps the input type when defining a tool, then stores it as a plain Tool. */

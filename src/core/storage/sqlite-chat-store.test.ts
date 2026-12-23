@@ -473,6 +473,20 @@ describe('SqliteChatStore', () => {
     expect(new TextDecoder().decode(data!.data)).toBe('abc')
   })
 
+  it('keeps a picture made mid-reply with the reply, unless the reply is gone (14.6)', async () => {
+    const chat = await store.createChat(model)
+    const reply = await store.addMessage({ chatId: chat.id, role: 'assistant', parts: textParts('Drawing…'), model })
+    const picture = { kind: 'image' as const, name: 'Fox.png', mediaType: 'image/png', data: new Uint8Array([1, 2]) }
+    const id = await store.addAttachment(reply.id, picture)
+    await store.updateMessage(reply.id, { parts: textParts('Here it is.') })
+    const [kept] = await store.listMessages(chat.id)
+    expect(kept!.attachments).toMatchObject([{ id, kind: 'image', name: 'Fox.png', size: 2 }])
+    expect(await store.attachmentOwner(id)).toEqual({ chatId: chat.id, messageId: reply.id, kind: 'image' })
+    await store.deleteMessagesFrom(chat.id, reply.id)
+    await expect(store.addAttachment(reply.id, picture)).rejects.toThrow('That reply is gone')
+    await expect(store.addAttachment('nope', picture)).rejects.toThrow('That reply is gone')
+  })
+
   it('puts a summary just before a message, and leaves it out of search', async () => {
     const chat = await store.createChat(model)
     const first = await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts('first') })

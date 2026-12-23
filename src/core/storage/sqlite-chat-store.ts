@@ -58,6 +58,7 @@ import {
   type ImportPlan,
   type ImportUndo,
   type MessagePatch,
+  type NewAttachment,
   type NewChatSettings,
   type NewMessage,
 } from './chat-store'
@@ -1542,32 +1543,7 @@ export class SqliteChatStore implements ChatStore {
           now,
           now,
         )
-      const insertAttachment = this.db.prepare(
-        `INSERT INTO attachments
-           (id, message_id, kind, name, media_type, size, data, pdf, document, audio, page, chat, skill,
-            extracted_text, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      for (const a of input.attachments ?? []) {
-        insertAttachment.run(
-          randomUUID(),
-          id,
-          a.kind,
-          a.name,
-          a.mediaType,
-          a.data.byteLength,
-          Buffer.from(a.data),
-          a.pdf ? JSON.stringify({ ...a.pdf, asText: !!a.asText }) : null,
-          a.document ? JSON.stringify({ ...a.document, ...(a.noPictures && { noPictures: true }) }) : null,
-          a.audio ? JSON.stringify(audioMeta(a.audio)) : null,
-          a.page ? JSON.stringify(a.page) : null,
-          a.chat ? JSON.stringify(a.chat) : null,
-          a.skill ? JSON.stringify(a.skill) : null,
-          a.text ?? null,
-          now,
-          now,
-        )
-      }
+      for (const a of input.attachments ?? []) this.insertAttachment(id, a, now)
       if (input.attachmentsFrom) this.copyAttachments(input.attachmentsFrom, id, now)
       this.db.prepare('UPDATE chats SET updated_at = ? WHERE id = ?').run(now, input.chatId)
       this.markChangedFiles(input.chatId, input.parts)
@@ -1729,6 +1705,47 @@ export class SqliteChatStore implements ChatStore {
       .run(JSON.stringify(pdf), this.now(), attachmentId)
     this.changed(row.chat_id)
     return { chatId: row.chat_id, messageId: row.message_id }
+  }
+
+  /** Saves one attachment of `messageId`. Resolves to its new ID. */
+  private insertAttachment(messageId: string, a: NewAttachment, now: number): string {
+    const id = randomUUID()
+    this.db
+      .prepare(
+        `INSERT INTO attachments
+           (id, message_id, kind, name, media_type, size, data, pdf, document, audio, page, chat, skill,
+            extracted_text, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        id,
+        messageId,
+        a.kind,
+        a.name,
+        a.mediaType,
+        a.data.byteLength,
+        Buffer.from(a.data),
+        a.pdf ? JSON.stringify({ ...a.pdf, asText: !!a.asText }) : null,
+        a.document ? JSON.stringify({ ...a.document, ...(a.noPictures && { noPictures: true }) }) : null,
+        a.audio ? JSON.stringify(audioMeta(a.audio)) : null,
+        a.page ? JSON.stringify(a.page) : null,
+        a.chat ? JSON.stringify(a.chat) : null,
+        a.skill ? JSON.stringify(a.skill) : null,
+        a.text ?? null,
+        now,
+        now,
+      )
+    return id
+  }
+
+  async addAttachment(messageId: string, attachment: NewAttachment): Promise<string> {
+    const row = this.db.prepare('SELECT chat_id FROM messages WHERE id = ? AND deleted_at IS NULL').get(messageId) as
+      | { chat_id: string }
+      | undefined
+    if (!row) throw new Error('That reply is gone, so the picture couldn’t be kept with it.')
+    const id = this.insertAttachment(messageId, attachment, this.now())
+    this.changed(row.chat_id)
+    return id
   }
 
   async attachmentOwner(

@@ -112,6 +112,8 @@ export function costOf(usage: TokenUsage): number | null {
     total / 1_000_000 +
     ((usage.audioSeconds ?? 0) / 60) * (price.audioMinute ?? 0) +
     // Web searches are charged by the search, on top of the tokens their results add (9.4).
-    (usage.searches ?? 0) * (price.search ?? 0)
+    (usage.searches ?? 0) * (price.search ?? 0) +
+    // A picture from an image model priced by the picture (14.6).
+    (usage.images ?? 0) * (price.image ?? 0)
   )
 }

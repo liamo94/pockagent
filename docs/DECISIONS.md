@@ -2469,6 +2469,27 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     JavaScript.
   - **Doesn't ask:** it can't touch anything. 30 seconds, or Stop. It returns what it printed (and
     the error), cut at 20,000 characters; the row shows the code. Images later (FEATURES).
+- **Making pictures is a tool** (14.6, 23 December 2026, Liam: "yes lets do this, and add the
+  suggestion of picking a model later"). `core/ai/tools/make-image.ts`; see
+  [image generation](concepts/image-generation.md).
+  - **The chat model calls `make_image`**, writing the prompt from the conversation, in any chat
+    whose model takes tools (Claude Code through pockagent's MCP server; Codex later). Not an image
+    model you pick and talk to: that's a later item (ROADMAP, Pick an image model). 14.7's edits
+    become another call of the same kind.
+  - **Which image model:** Settings → Tools → Make images, by provider. With none picked, the first
+    with a key: OpenAI (GPT Image 2.6, medium quality), then Gemini (Nano Banana 3), then xAI (Grok
+    Imagine Image 2.0). With no key for any, the tool isn't offered and the setting says which key
+    to add. Only on this Mac offers none.
+  - **Only when asked:** each picture costs money, so the description says to use it only when you
+    ask for a picture, once per picture. It doesn't ask first, except after outside text
+    (`asksAfterOutside`). Its own tool group, Make images, on by default but for models on this Mac.
+  - **The reply shows it**, kept as an attachment of the reply, with Copy and Save, and "Made with
+    …" folded under it with the prompt (and the image model's rewrite, when it says). The picture
+    isn't sent back to the chat model, then or in later turns: only that it worked and the prompt.
+    A picture kept with a reply whose call doesn't show (Claude Code without a folder) shows at the
+    end of the reply.
+  - **Priced per picture or by token**, as the provider charges (`ModelPrice.image`,
+    `TokenUsage.images`), logged as a Picture in Usage, where spending limits count it.
 - **The remember tool** (9.21, `core/ai/tools/remember.ts`, Liam's choices, all as recommended).
   See [memory](concepts/memory.md).
   - **It saves on its own, with Undo:** a short fact (under 300 characters, first letter capital,

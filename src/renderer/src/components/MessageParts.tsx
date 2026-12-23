@@ -3,6 +3,8 @@ import {
   BrainIcon,
   ChevronRightIcon,
   GlobeIcon,
+  ImageIcon,
+  ImageOffIcon,
   KeyRoundIcon,
   NotebookPenIcon,
   CircleCheckIcon,
@@ -14,6 +16,7 @@ import { formatSeconds } from '@shared/format'
 import { latestLine } from '@shared/message-parts'
 import { foldKey } from '@shared/open-folds'
 import type {
+  AttachmentMeta,
   MessagePart,
   FolderServersPart,
   ReasoningPart,
@@ -42,6 +45,8 @@ import { NeedsHarnessNote } from './NeedsHarness'
 import { withoutMarker } from '@shared/needs-harness'
 import { REMEMBER_TOOL, rememberedOf } from '@shared/memory'
 import { chatActionOf, MARK_DONE_TOOL, START_CHAT_TOOL, type ChatAction } from '@shared/chat-tools'
+import { MAKE_IMAGE_TOOL, madeImageName, madeImageOf, type MadeImage } from '@shared/made-images'
+import { ShownImage } from './ReplyImage'
 import { whyNotRun, type ReplyEnding } from '@shared/tool-endings'
 
 /** How the reply ended early, if it did, and its Try again, for tool calls it left unrun (12.23). */
@@ -62,6 +67,7 @@ export function MessageParts({
   format,
   ending = null,
   onTryAgain,
+  pictures = [],
 }: {
   /** The message's chat, which a tool's card answers in. */
   chatId: string
@@ -74,6 +80,11 @@ export function MessageParts({
   ending?: ReplyEnding | null
   /** Writes the reply again, offered under the first tool call it left unrun. */
   onTryAgain?: () => void
+  /**
+   * Pictures kept with the reply (14.6). One a make_image card shows stays there; any other shows
+   * at the end, as when Claude Code made it in a chat without a folder, whose calls don't show.
+   */
+  pictures?: AttachmentMeta[]
 }) {
   if (format) {
     const text = parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('')
@@ -95,9 +106,11 @@ export function MessageParts({
   // An agent's to-do list (its TodoWrite, Codex's plan) shows once, as its latest checklist.
   const lists = parts.flatMap((p, i) => (p.type === 'tool' && checklistOf(p.toolName, p.input) ? [i] : []))
   const tools = parts.flatMap((p, i) =>
-    p.type === 'tool' && !isRemembered(p) && !actionOf(p) && !lists.includes(i) ? [i] : [],
+    p.type === 'tool' && !isRemembered(p) && !actionOf(p) && !madeOf(p) && !lists.includes(i) ? [i] : [],
   )
   const folded = !streaming && tools.length >= 2
+  const shown = new Set(parts.flatMap((p) => (p.type === 'tool' ? [madeOf(p)?.attachmentId] : [])))
+  const loose = pictures.filter((a) => a.kind === 'image' && !shown.has(a.id))
   const unrun = streaming ? undefined : parts.find((p) => p.type === 'tool' && whyNotRun(p.state, ending))
   return (
     <Ended value={{ ending, tryAgain: onTryAgain, tryAgainOn: unrun?.type === 'tool' ? unrun.toolCallId : undefined }}>
@@ -110,7 +123,8 @@ export function MessageParts({
               <Checklist key={i} items={checklistOf(part.toolName, part.input)!} live={streaming} />
             ) : null
           }
-          if (folded && part.type === 'tool') {
+          // Only the tools in the row: a chip or picture of its own still shows.
+          if (folded && tools.includes(i)) {
             return i === tools[0] ? <ToolsSummary key={i} messageId={messageId} parts={parts} tools={tools} /> : null
           }
           switch (part.type) {
@@ -140,6 +154,8 @@ export function MessageParts({
                 <RememberedChip key={i} fact={rememberedOf(part.output)!} />
               ) : actionOf(part) ? (
                 <ChatActionChip key={i} action={actionOf(part)!} />
+              ) : madeOf(part) ? (
+                <MadeImageCard key={i} fold={foldKey(messageId, i)} made={madeOf(part)!} />
               ) : part.provider ? (
                 <SearchRow key={i} fold={foldKey(messageId, i)} part={part} live={streaming} />
               ) : (
@@ -162,6 +178,9 @@ export function MessageParts({
               return <ChangesRow key={i} chatId={chatId} messageId={messageId} part={part} live={streaming} />
           }
         })}
+        {loose.map((picture) => (
+          <KeptPicture key={picture.id} id={picture.id} name={picture.name.replace(/\.\w+$/, '')} />
+        ))}
         {streaming && tools.length > 0 && <StepLine parts={parts} />}
         <Sources parts={parts} />
         <SearchSuggestions messageId={messageId} />
@@ -934,6 +953,74 @@ function ChatActionChip({ action }: { action: ChatAction }) {
         </button>
       )}
     </div>
+  )
+}
+
+/** The picture a make_image call made (14.6), once it's made: shown as the picture, not a tool row. */
+// By name, as any tool's output could look like one.
+const madeOf = (part: MessagePart): MadeImage | null =>
+  part.type === 'tool' && part.state === 'done' && part.toolName === MAKE_IMAGE_TOOL ? madeImageOf(part.output) : null
+
+/**
+ * A picture the model made (14.6): the picture, with Copy and Save, then which model drew it and
+ * the prompt the chat model wrote for it, folded, so you can see how your words were put.
+ */
+function MadeImageCard({ fold, made }: { fold: string; made: MadeImage }) {
+  const [open, setOpen] = useFold(fold)
+  return (
+    <div className="flex flex-col items-start gap-1.5">
+      <KeptPicture id={made.attachmentId} name={madeImageName(made.prompt)} alt={made.prompt} />
+      <details
+        open={open}
+        onToggle={(e) => setOpen(e.currentTarget.open)}
+        // Below Copy and Save, which hang under the picture on hover.
+        className="group/fold mt-6 max-w-full text-xs text-muted-foreground"
+      >
+        <summary className="flex cursor-pointer list-none items-center gap-1 hover:text-foreground [&::-webkit-details-marker]:hidden">
+          <ImageIcon className="size-3.5 shrink-0" />
+          Made with {made.model}
+          <ChevronRightIcon className="size-3 shrink-0 transition-transform group-open/fold:rotate-90" />
+        </summary>
+        <div className="mt-1.5 flex flex-col gap-1.5 rounded-md border bg-card/50 p-2 text-foreground">
+          <p>
+            <span className="text-muted-foreground">Prompt: </span>
+            <span className="whitespace-pre-wrap select-text">{made.prompt}</span>
+          </p>
+          {made.revisedPrompt && made.revisedPrompt !== made.prompt && (
+            <p>
+              <span className="text-muted-foreground">{made.model} rewrote it: </span>
+              <span className="whitespace-pre-wrap select-text">{made.revisedPrompt}</span>
+            </p>
+          )}
+        </div>
+      </details>
+    </div>
+  )
+}
+
+/** A picture kept with the reply, by its attachment's ID, with Copy and Save. */
+function KeptPicture({ id, name, alt = name }: { id: string; name: string; alt?: string }) {
+  const [failed, setFailed] = useState(false)
+  const url = `pockagent-attachment://${id}`
+  // Its chat's attachments were cleared (Keep chats), or the reply was deleted and brought back.
+  return failed ? (
+    <span className="inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs text-muted-foreground">
+      <ImageOffIcon className="size-3.5" /> The picture is gone
+    </span>
+  ) : (
+    <ShownImage
+      display={url}
+      alt={alt}
+      label={name}
+      fileName={name}
+      bytes={async () => {
+        const response = await fetch(url)
+        if (!response.ok) throw new Error('The picture is gone.')
+        const mediaType = response.headers.get('content-type') ?? 'image/png'
+        return { mediaType, data: new Uint8Array(await response.arrayBuffer()) }
+      }}
+      onError={() => setFailed(true)}
+    />
   )
 }
 
