@@ -1526,3 +1526,12 @@ Planned with Liam on 22 December 2026 (ROADMAP.md until the phase ends): A, a so
   chat is Codex's `memories` feature, which adds its memory summary to every thread. The harness
   check now plants a memory with the feature on: it reached plain chat, so `PLAIN_CHAT` turns
   `memories` off. Plain chat's tools on 0.179 are still only `message_user`.
+- **14.2 The AI SDK raised, for Claude Opus 5.6 and Sonnet 5.6** (Liam asked for the new models;
+  from #268 and #406). Out on 21 December, both showed with an Anthropic key at once, but the SDK
+  we had sent Thinking Off as `disabled`, which they refuse; `@ai-sdk/anthropic` 4.0.127 sends
+  the lowest effort instead. `ai` and every `@ai-sdk/*` package went up together, so Google's
+  and xAI's providers came off their pins, with one `@ai-sdk/provider` left. The typed
+  `providerOptions` found nothing, and the SDK's new retry can't double ours. With Liam's OK, one
+  paid call each to Opus 5.6, Sonnet 5.6, GPT-6.3 Astra, Gemini 4 Neon and Helium and Grok 4.7,
+  at Thinking Off and Max, all answered: Off went as each model's lowest level (`low`, `minimal`
+  for Helium), Max as `max` for Anthropic and OpenAI and `xhigh` for Gemini and Grok.

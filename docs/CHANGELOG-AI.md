@@ -4,6 +4,31 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-22: the AI SDK raised together, for Claude Opus 5.6 and Sonnet 5.6
+
+Anthropic released Claude Opus 5.6 (`claude-opus-5-6`, $4 and $20 a million tokens) and Sonnet 5.6
+(`claude-sonnet-5-6`, $2 and $10) on 21 December 2026. Anthropic's model list and models.dev had
+them the same day, so they showed with a key, but `@ai-sdk/anthropic` 4.0.95 didn't know them:
+Thinking Off went as `thinking: { type: 'disabled' }`, which neither takes (their thinking can't
+be turned off, and Sonnet 5.6, unlike 5.5, has no `between_tools`). 4.0.127 knows them: Off goes
+as effort `low` with adaptive thinking, as for Opus 5.5, and their thinking blocks go with
+`block_binding: { prefix_mismatch_behavior: 'drop_block' }`, so an old block that doesn't match is
+dropped rather than refused. Checked by capturing the request at Off and Max on both versions.
+
+The rest of the AI SDK went up with it (14.2, from the weekly harness checks #268 and #406): `ai`
+7.0.161 to 7.1.17 (7.1.18 came out hours before; pnpm waits a day before taking a release, and
+we kept that rather than excuse it), `@ai-sdk/openai` 4.0.143, `@ai-sdk/google` 4.0.148 and `@ai-sdk/xai` 5.0.69
+(both off their pins: every one is now on `@ai-sdk/provider` 4.0.43, and `pnpm dedupe` leaves one
+copy), `@ai-sdk/openai-compatible` 3.0.111. What the checks warned of didn't happen:
+`providerOptions` type-checked against each model (`ai` 7.1.6) found nothing wrong, and 7.1.5's
+retry of a stream that fails before any output can't double ours, since the agent loop calls with
+`maxRetries: 0` and retries itself (`core/ai/retry.ts`). `ai`'s gateway now brings
+`@vercel/cli-exec` and a few small packages with it. Typecheck, lint, the tests and the harness
+check (bar plan mode, failing on main too) pass.
+
+Claude Code 2.1.354 adds the same two models and points `opus` and `sonnet` at them; pockagent
+lists whatever Claude Code says, so they come with your Claude Code update (14.3 checks it first).
+
 ## 2026-12-22: Codex can import Claude Code's memory, so plain chat turns Codex's memories off
 
 Codex 0.179 made `external_agent_memory_import` stable and on by default (#68286, from the weekly

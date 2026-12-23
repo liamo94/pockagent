@@ -22,6 +22,8 @@ What's new in each version of pockagent, newest first.
 - pockagent no longer keeps a second copy of an update once it's installed, about 120 MB in
   your Caches folder, and gives back the memory it used reading an Office file after a few
   minutes.
+- Claude Opus 5.6 and Sonnet 5.6 work with your Anthropic key at every thinking level. They
+  always think, so Off asks for as little as they'll do; before, Off was refused.
 - A chat on Codex no longer carries the memories you've turned on in Codex itself, which Codex
   can now fill from Claude Code's. It sends only what pockagent shows you; pockagent's own memory
   is the one a chat uses. Working in a folder keeps Codex as you've set it up.
