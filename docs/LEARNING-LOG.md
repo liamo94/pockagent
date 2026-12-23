@@ -8,6 +8,18 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-23: the model decides when a tool spends
+
+- **A tool can spend on a provider the chat isn't using.** Making a picture in a Claude Code chat
+  costs nothing on Claude Code's side and a few cents at OpenAI. Checking a budget when you press
+  Send looks only at the chat's model, so it can't see that cost (Review 2 of Phase 14).
+- **The model picks the moment, so check where the money goes.** You don't send the tool call; the
+  model writes it, any number of times, after reading anything (a page can ask for a hundred
+  pictures). A limit on what tools spend has to be checked when the tool runs, against the
+  provider the tool pays.
+
+See [image generation](concepts/image-generation.md#only-when-asked).
+
 ## 2026-12-23: two models make a picture
 
 Making pictures (14.6) took two models: the chat model, which knows the conversation and writes a
@@ -24,6 +36,13 @@ detailed prompt, and an image model, which sees only that prompt and draws. What
 - **What goes back to the model matters.** The tool returns that it worked and the prompt, not the
   picture: the chat model already knows what it asked for, and a picture would cost every later
   request its tokens.
+
+- **Changing a picture means sending it back.** An image model keeps nothing between calls, so
+  "make it bluer" is the old picture plus a prompt saying what to change and what to keep (14.7).
+- **A model needs a handle to act on something later.** A picture reaches a chat model as pixels,
+  with no name it could pass to a tool, so pockagent writes one beside it: `[Picture “cat.png” (id:
+  …)]`. It's the same reason a file tool takes a path: the model can only refer to what it was
+  given a name for.
 
 See [image generation](concepts/image-generation.md).
 

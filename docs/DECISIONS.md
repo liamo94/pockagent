@@ -2490,6 +2490,23 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     end of the reply.
   - **Priced per picture or by token**, as the provider charges (`ModelPrice.image`,
     `TokenUsage.images`), logged as a Picture in Usage, where spending limits count it.
+  - **Past a spending limit, no picture** (Review 2): past a limit on the image model's provider
+    that you haven't kept going past (14.4's `SpendingGate`), the tool fails with why and the reply
+    says so. The send asks only about the chat's model, which may be a plan (Claude Code), local or
+    on another key, so without this a picture, or a background task's hundred, spent past the limit
+    unseen. Keeping going from the chat covers pictures when the chat's model asked; otherwise only
+    raising the limit does (ROADMAP: Keep going past a spending limit from anywhere).
+  - Claude Code's chats can turn Make images off like any other model's (its chip said Claude Code
+    couldn't use it, though it does, through the MCP server). A fork's pictures are its own copies.
+- **Changing a picture is the same tool** (14.7, as 14.6 planned: "14.7 edits become another call").
+  `make_image` takes `edit`, a picture's ID in the same chat, and sends that picture with the prompt.
+  - **IDs, not "the last one":** the model knows its own pictures' IDs from its results, and each
+    picture you attach goes with a line naming its ID, only where the chat has the tool, so other
+    chats' requests don't change. A picture from another chat, or not a picture, is refused.
+  - **Edit this** on a made picture attaches it to the composer at its own size (not shrunk, so the
+    image model keeps its detail) and puts you there to say what to change; not on pictures you
+    attached, which you can just ask about. A change keeps the picture's shape unless asked.
+  - Priced and logged as any picture; its reply says "Changed with …".
 - **The remember tool** (9.21, `core/ai/tools/remember.ts`, Liam's choices, all as recommended).
   See [memory](concepts/memory.md).
   - **It saves on its own, with Undo:** a short fact (under 300 characters, first letter capital,

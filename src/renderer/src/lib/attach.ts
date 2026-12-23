@@ -238,3 +238,16 @@ export async function attachScreenshot(): Promise<void> {
   const image = await api.attachments.screenshot()
   if (image) await addShrunk(image, to)
 }
+
+/**
+ * Edit this on a made picture (14.7): attaches it to its chat's composer at its own size, since
+ * shrinking it would lose what the image model is asked to keep, and puts you in the composer to
+ * say what to change. The chat model then sees the picture, and its ID, and calls make_image.
+ */
+export async function editPicture(
+  chatId: string,
+  picture: { name: string; mediaType: string; data: Uint8Array },
+): Promise<void> {
+  addToDraft(chatId, draftAttachment({ kind: 'image', ...picture }))
+  useStore.getState().focusComposer()
+}

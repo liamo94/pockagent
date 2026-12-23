@@ -75,6 +75,7 @@ import type { ProviderRegistry } from '../ai/models/registry'
 import { refuseAll, type ApprovalAnswer, type Approver } from '../ai/tools/approval'
 import type { Tool, ToolRegistry } from '../ai/tools/tool'
 import { chatHas, groupOf, type ToolGroup } from '@shared/model-tools'
+import { MAKE_IMAGE_TOOL } from '@shared/made-images'
 import type { Skill } from '../ai/skills/library'
 import type { HarnessWeb, HarnessWork } from '../ai/harness/work'
 import type { Snapshots } from '../ai/harness/snapshot'
@@ -1783,6 +1784,9 @@ export class ChatRunner {
         passages: passagesPerMessage(model?.limits),
       },
       seesImages: seesImages(model),
+      labelsPictures: [...this.toolsFor(chat.model, chat), ...this.harnessChatTools(chat, chat.model)].some(
+        (tool) => tool.name === MAKE_IMAGE_TOOL,
+      ),
       ...(model?.limits?.imageTokens !== undefined && { imageTokens: model.limits.imageTokens }),
       loadPictures: this.deps.loadPictures,
       memory: chat.usesMemory ? await store.listMemories() : [],

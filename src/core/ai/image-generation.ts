@@ -10,7 +10,8 @@ import type { LogUsage } from './usage-meter'
  * (tools/make-image.ts): the chat model writes a detailed prompt from the conversation, and an image
  * model (OpenAI's, Gemini's or xAI's) draws it. An image model has its own AI SDK type and call
  * (`generateImage`), takes no conversation, only the one prompt, and is priced by the picture or by
- * its picture's tokens. See docs/concepts/image-generation.md.
+ * its picture's tokens. Changing a picture (14.7) is the same call with the picture sent in beside
+ * the prompt, which then says what to change. See docs/concepts/image-generation.md.
  */
 
 /** An image model you can use, with what to log its pictures under. */
@@ -42,25 +43,36 @@ export interface MadePicture {
 }
 
 /**
- * Makes one picture of `prompt` with `choice`, and logs what it cost under `chatId` (14.6). Throws
- * a sentence to show: the provider's refusal (a prompt its safety system turned down), or why the
- * call failed.
+ * Makes one picture of `prompt` with `choice`, and logs what it cost under `chatId` (14.6); with
+ * `from`, changes that picture as `prompt` says (14.7), keeping its shape unless `shape` is given.
+ * Throws a sentence to show: the provider's refusal (a prompt its safety system turned down), or
+ * why the call failed.
  */
 export async function makePicture(
-  input: { choice: ImageChoice; prompt: string; shape?: ImageShape; chatId: string; signal?: AbortSignal },
+  input: {
+    choice: ImageChoice
+    prompt: string
+    shape?: ImageShape
+    from?: Uint8Array
+    chatId: string
+    signal?: AbortSignal
+  },
   log: LogUsage,
   now: () => number = Date.now,
 ): Promise<MadePicture> {
-  const { choice, prompt, signal } = input
+  const { choice, prompt, signal, from } = input
+  // A picture being changed keeps its own shape unless asked for another.
+  const shape = input.shape ?? (from ? undefined : 'square')
   let result: Awaited<ReturnType<typeof generateImage>>
   try {
     result = await generateImage({
       model: choice.model,
-      prompt,
-      aspectRatio: RATIOS[input.shape ?? 'square'],
+      prompt: from ? { text: prompt, images: [from] } : prompt,
+      ...(shape && { aspectRatio: RATIOS[shape] }),
       ...(choice.options && { providerOptions: choice.options }),
       ...(signal && { abortSignal: signal }),
-      // A refusal doesn't get better on a second try, and each try that works is charged.
+      // One more try for a busy or failing server (a 429 or 5xx), not two: each try that works is
+      // charged. A refusal (a 400) is never tried again, as it wouldn't get better.
       maxRetries: 1,
     })
   } catch (error) {

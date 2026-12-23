@@ -34,6 +34,8 @@ export interface MadeImage {
   revisedPrompt?: string
   /** The image model that drew it: "GPT Image 2.6". */
   model: string
+  /** The picture it changed (14.7), when it was a change: an attachment's ID. */
+  editedFrom?: string
 }
 
 /** A make_image call's output, saved or as a harness passed it back (JSON text), or null. */
@@ -47,9 +49,15 @@ export function madeImageOf(output: unknown): MadeImage | null {
     }
   }
   if (typeof value !== 'object' || value === null) return null
-  const { attachmentId, prompt, revisedPrompt, model } = value as Partial<MadeImage>
+  const { attachmentId, prompt, revisedPrompt, model, editedFrom } = value as Partial<MadeImage>
   if (typeof attachmentId !== 'string' || typeof prompt !== 'string' || typeof model !== 'string') return null
-  return { attachmentId, prompt, model, ...(typeof revisedPrompt === 'string' && { revisedPrompt }) }
+  return {
+    attachmentId,
+    prompt,
+    model,
+    ...(typeof revisedPrompt === 'string' && { revisedPrompt }),
+    ...(typeof editedFrom === 'string' && { editedFrom }),
+  }
 }
 
 /** A file name for a made picture, from the first words of its prompt: "A red fox in the snow". */

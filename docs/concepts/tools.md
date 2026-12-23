@@ -179,7 +179,8 @@ nearly empty is loaded again with its JavaScript run, without leaving the site (
 `look_up`, and searches on its side when a message starts with "search". The Mac's own (9.10):
 `remember` (9.21) saves a fact to your [memory](memory.md), asking only after outside text, and
 `run_code` (9.11) runs a short program in a sandbox (below). `make_image` (14.6) has an image model
-draw a picture from a prompt the chat model writes; see [image generation](image-generation.md). `search_document` and `read_document`
+draw a picture from a prompt the chat model writes, or change one in the chat (14.7); see
+[image generation](image-generation.md). `search_document` and `read_document`
 (9.18, `documents.ts`) search a long document attached to the chat and read its passages, given only
 when the chat has one; see [retrieval](retrieval.md).
 `list_shortcuts` and `run_shortcut` (`core/ai/tools/shortcuts.ts`) run your Apple Shortcuts through

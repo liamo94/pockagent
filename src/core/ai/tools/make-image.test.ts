@@ -6,7 +6,7 @@ import { costOf } from '@shared/pricing'
 import type { AttachmentInput, UsageEntry } from '@shared/types'
 import { makePicture, pictureUsage, type ImageChoice } from '../image-generation'
 import { MockImageModel } from '../models/mock-model'
-import { makeImageTool } from './make-image'
+import { makeImageTool, type MakeImageDeps } from './make-image'
 
 const signal = new AbortController().signal
 const reply = { chatId: 'chat', messageId: 'reply' }
@@ -131,18 +131,49 @@ describe('making a picture (14.6)', () => {
 })
 
 describe('the make_image tool (14.6)', () => {
-  function setup(choice: ImageChoice | null) {
+  function setup(choice: ImageChoice | null, stops?: MakeImageDeps['stops']) {
     const saved: { messageId: string; picture: AttachmentInput }[] = []
     const tool = makeImageTool({
+      ...(stops && { stops }),
       choose: async () => choice,
       save: async (messageId, picture) => {
         saved.push({ messageId, picture })
         return 'att-1'
       },
       log: () => {},
+      picture: async (id) =>
+        ({
+          'fox-1': { chatId: 'chat', kind: 'image', mediaType: 'image/png', data: new Uint8Array([9, 9]) },
+          'elsewhere-1': { chatId: 'other', kind: 'image', mediaType: 'image/png', data: new Uint8Array([9]) },
+          'notes-1': { chatId: 'chat', kind: 'text', mediaType: 'text/plain', data: new Uint8Array([9]) },
+        })[id] ?? null,
     })
     return { tool, saved }
   }
+
+  it('changes a picture in the chat, sending it with the prompt and keeping its shape (14.7)', async () => {
+    const { model, calls } = imageModel({ mediaType: 'image/png' })
+    const { tool } = setup(choiceOf(model))
+    const output = await tool.execute({ prompt: 'Make the fox blue', edit: ' fox-1 ' }, { signal, reply })
+    expect(calls[0]).toMatchObject({ prompt: 'Make the fox blue', aspectRatio: undefined })
+    expect(calls[0]!.files).toEqual([{ type: 'file', mediaType: 'image/png', data: new Uint8Array([9, 9]) }])
+    expect(output).toMatchObject({ attachmentId: 'att-1', editedFrom: 'fox-1' })
+    expect(madeImageOf(JSON.stringify(output))).toMatchObject({ editedFrom: 'fox-1' })
+    expect(tool.describe!({ prompt: 'Make the fox blue', edit: 'fox-1' })).toBe('Change a picture: Make the fox blue')
+    // Asked for another shape, it gets it.
+    await tool.execute({ prompt: 'Wider', edit: 'fox-1', shape: 'landscape' }, { signal, reply })
+    expect(calls[1]).toMatchObject({ aspectRatio: '3:2' })
+  })
+
+  it('changes only a picture from this chat', async () => {
+    const { model, calls } = imageModel()
+    const { tool } = setup(choiceOf(model))
+    for (const edit of ['nope', 'elsewhere-1', 'notes-1'])
+      await expect(tool.execute({ prompt: 'Bluer', edit }, { signal, reply })).rejects.toThrow(
+        `There’s no picture with the ID ${edit} in this chat.`,
+      )
+    expect(calls).toEqual([])
+  })
 
   it('keeps the picture with the reply and tells the model only how it was made', async () => {
     const { model } = imageModel({ mediaType: 'image/jpeg', revisedPrompt: 'A red fox, rewritten.' })
@@ -185,6 +216,25 @@ describe('the make_image tool (14.6)', () => {
       'isn’t a picture',
     )
     expect(saved).toEqual([])
+  })
+
+  it('doesn’t draw past a spending limit on the image model’s provider (Review 2)', async () => {
+    const { model, calls } = imageModel()
+    const asked: string[] = []
+    const past = { limit: { amount: 5, per: 'day' as const }, spent: 5.2, share: 1.04, level: 'over' as const }
+    const { tool, saved } = setup(choiceOf(model), async (providerId) => {
+      asked.push(providerId)
+      return { ...past, key: 'OpenAI · Work' }
+    })
+    await expect(tool.execute({ prompt: 'A fox' }, { signal, reply })).rejects.toThrow(
+      'OpenAI · Work is past its $5.00 daily limit ($5.20 so far), so the picture wasn’t made. Raise the limit in Settings → Usage to make it.',
+    )
+    expect(asked).toEqual(['openai'])
+    expect(calls).toEqual([])
+    expect(saved).toEqual([])
+    // Kept going past it, or under it, it draws.
+    await setup(choiceOf(model), async () => null).tool.execute({ prompt: 'A fox' }, { signal, reply })
+    expect(calls).toHaveLength(1)
   })
 
   it('names a picture from its prompt’s first words', () => {

@@ -437,6 +437,13 @@ async function start(): Promise<void> {
     choose: () => providers.imageModel(settings.settings.imageModel),
     save: (messageId, picture) => store.addAttachment(messageId, picture),
     log: logUsage,
+    picture: async (id) => {
+      const [owner, stored] = await Promise.all([store.attachmentOwner(id), store.getAttachmentData(id)])
+      return owner && stored
+        ? { chatId: owner.chatId, kind: owner.kind, mediaType: stored.mediaType, data: stored.data }
+        : null
+    },
+    stops: (providerId) => spendingGate.stops(providerId),
   })
 
   const tray = new TrayIcon({

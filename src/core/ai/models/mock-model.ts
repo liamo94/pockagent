@@ -331,6 +331,11 @@ export const SCENARIOS: Record<string, Scenario> = {
     text: 'I’ll make that. ',
     toolCall: { toolName: 'make_image', input: { prompt: 'A small red fox in the snow' } },
   },
+  change: {
+    about: 'changes the latest picture in the chat as the rest of your message says, with make_image (14.7)',
+    text: 'I’ll change it. ',
+    toolCall: { toolName: 'make_image', input: { prompt: 'Make it bluer' } },
+  },
   'new-thread': {
     about: 'carries this chat on in a new one, in the background, with start_chat',
     text: 'I’ll carry this on in a new chat. ',
@@ -687,7 +692,14 @@ export function pickScenario(prompt: LanguageModelV4Prompt, tools: string[] = []
   const fact = message.trim().split(/\s+/).slice(1).join(' ')
   if (scenario?.toolCall?.toolName === 'remember' && fact)
     return { ...scenario, toolCall: { toolName: 'remember', input: { fact } } }
-  // "picture a lighthouse at dusk" makes "a lighthouse at dusk" (14.6).
+  // "picture a lighthouse at dusk" makes "a lighthouse at dusk" (14.6); "change make it bluer"
+  // changes the newest picture in the chat, by the ID its make_image result or label gave (14.7).
+  if (firstWord(message) === 'change') {
+    const ids = [...JSON.stringify(prompt).matchAll(/attachmentId\\?":\\?"([\w-]+)|\(id: ([\w-]+)\)/g)]
+    const id = ids.at(-1)?.slice(1).find(Boolean)
+    if (!id) return { about: '', text: 'There’s no picture in this chat to change.' }
+    return { ...scenario!, toolCall: { toolName: 'make_image', input: { prompt: fact || 'Make it bluer', edit: id } } }
+  }
   if (scenario?.toolCall?.toolName === 'make_image' && fact)
     return { ...scenario, toolCall: { toolName: 'make_image', input: { prompt: fact } } }
   // "search-document notice period" searches for "notice period"; "read-document 3 5" reads 3 to 5 (9.18).

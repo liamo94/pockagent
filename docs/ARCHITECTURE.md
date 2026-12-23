@@ -86,7 +86,7 @@ core/
                   (9.10); remember.ts saves to memory (9.21); run-code.ts runs JavaScript in
                   QuickJS (in code-worker.ts's thread) or Python under sandbox-exec (9.11);
                   documents.ts searches and reads a long document (9.18); make-image.ts has an
-                  image model draw a picture and keeps it with the reply (14.6); mock-tool.ts is
+                  image model draw a picture, or change one, and keeps it with the reply (14.6, 14.7); mock-tool.ts is
                   Mock's, for trying tools in development. A provider's own web search isn't
                   here: it's `webSearch` on its definition, and the provider runs it.
     plugins/      Plugins in Claude Code's format (9.9): library.ts reads yours and Claude Code's,

@@ -32,6 +32,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { api, reportErrors } from '@/lib/api'
+import { editPicture } from '@/lib/attach'
 import { useFold, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { Markdown } from './Markdown'
@@ -68,6 +69,7 @@ export function MessageParts({
   ending = null,
   onTryAgain,
   pictures = [],
+  editsPictures = false,
 }: {
   /** The message's chat, which a tool's card answers in. */
   chatId: string
@@ -85,6 +87,8 @@ export function MessageParts({
    * at the end, as when Claude Code made it in a chat without a folder, whose calls don't show.
    */
   pictures?: AttachmentMeta[]
+  /** Offers Edit this on a made picture (14.7): only where the chat's composer is, not the quick answer view. */
+  editsPictures?: boolean
 }) {
   if (format) {
     const text = parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('')
@@ -155,7 +159,12 @@ export function MessageParts({
               ) : actionOf(part) ? (
                 <ChatActionChip key={i} action={actionOf(part)!} />
               ) : madeOf(part) ? (
-                <MadeImageCard key={i} fold={foldKey(messageId, i)} made={madeOf(part)!} />
+                <MadeImageCard
+                  key={i}
+                  fold={foldKey(messageId, i)}
+                  made={madeOf(part)!}
+                  {...(editsPictures && { editIn: chatId })}
+                />
               ) : part.provider ? (
                 <SearchRow key={i} fold={foldKey(messageId, i)} part={part} live={streaming} />
               ) : (
@@ -965,11 +974,16 @@ const madeOf = (part: MessagePart): MadeImage | null =>
  * A picture the model made (14.6): the picture, with Copy and Save, then which model drew it and
  * the prompt the chat model wrote for it, folded, so you can see how your words were put.
  */
-function MadeImageCard({ fold, made }: { fold: string; made: MadeImage }) {
+function MadeImageCard({ fold, made, editIn }: { fold: string; made: MadeImage; editIn?: string }) {
   const [open, setOpen] = useFold(fold)
   return (
     <div className="flex flex-col items-start gap-1.5">
-      <KeptPicture id={made.attachmentId} name={madeImageName(made.prompt)} alt={made.prompt} />
+      <KeptPicture
+        id={made.attachmentId}
+        name={madeImageName(made.prompt)}
+        alt={made.prompt}
+        {...(editIn && { editIn })}
+      />
       <details
         open={open}
         onToggle={(e) => setOpen(e.currentTarget.open)}
@@ -978,7 +992,7 @@ function MadeImageCard({ fold, made }: { fold: string; made: MadeImage }) {
       >
         <summary className="flex cursor-pointer list-none items-center gap-1 hover:text-foreground [&::-webkit-details-marker]:hidden">
           <ImageIcon className="size-3.5 shrink-0" />
-          Made with {made.model}
+          {made.editedFrom ? 'Changed' : 'Made'} with {made.model}
           <ChevronRightIcon className="size-3 shrink-0 transition-transform group-open/fold:rotate-90" />
         </summary>
         <div className="mt-1.5 flex flex-col gap-1.5 rounded-md border bg-card/50 p-2 text-foreground">
@@ -999,14 +1013,47 @@ function MadeImageCard({ fold, made }: { fold: string; made: MadeImage }) {
 }
 
 /** A picture kept with the reply, by its attachment's ID, with Copy and Save. */
-function KeptPicture({ id, name, alt = name }: { id: string; name: string; alt?: string }) {
+function KeptPicture({
+  id,
+  name,
+  alt = name,
+  editIn,
+}: {
+  id: string
+  name: string
+  alt?: string
+  /** The chat whose composer Edit this (14.7) attaches it to: offered on a picture a model made. */
+  editIn?: string
+}) {
   const [failed, setFailed] = useState(false)
+  // One blob: copy of its bytes for Copy and enlarging, let go with the picture (Review 2: each
+  // click made one that was never let go).
+  const blob = useRef<Promise<string> | null>(null)
+  useEffect(
+    () => () => {
+      void blob.current?.then(
+        (address) => URL.revokeObjectURL(address),
+        () => {},
+      )
+      blob.current = null
+    },
+    [id],
+  )
   const url = `pockagent-attachment://${id}`
   // The window can show the address but not fetch it (a file:// page can't fetch another scheme).
   const bytes = async (): Promise<{ mediaType: string; data: Uint8Array }> => {
     const kept = await api.images.kept(id)
     if (!kept) throw new Error('The picture is gone.')
     return kept
+  }
+  // Copy draws it on a canvas, which a pockagent-attachment:// image would taint, so a copy of its bytes.
+  const address = (): Promise<string> => {
+    blob.current ??= bytes().then(({ mediaType, data }) =>
+      URL.createObjectURL(new Blob([data as BlobPart], { type: mediaType })),
+    )
+    // A failed read is tried again next time.
+    blob.current.catch(() => (blob.current = null))
+    return blob.current
   }
   // Its chat's attachments were cleared (Keep chats), or the reply was deleted and brought back.
   return failed ? (
@@ -1020,12 +1067,17 @@ function KeptPicture({ id, name, alt = name }: { id: string; name: string; alt?:
       label={name}
       fileName={name}
       bytes={bytes}
-      // Copy draws it on a canvas, which a pockagent-attachment:// image would taint, so a copy of its bytes.
-      address={async () => {
-        const { mediaType, data } = await bytes()
-        return URL.createObjectURL(new Blob([data as BlobPart], { type: mediaType }))
-      }}
+      address={address}
       onError={() => setFailed(true)}
+      {...(editIn && {
+        onEdit: () =>
+          reportErrors(
+            bytes().then(({ mediaType, data }) => {
+              const extension = mediaType.split('/')[1]?.replace('jpeg', 'jpg') ?? 'png'
+              return editPicture(editIn, { name: `${name}.${extension}`, mediaType, data })
+            }),
+          ),
+      })}
     />
   )
 }

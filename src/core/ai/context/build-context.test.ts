@@ -190,6 +190,25 @@ describe('buildContext', () => {
         })
       ).messages[0]!.content
 
+    it('labels a picture with its ID where the model can have it changed (14.7)', async () => {
+      const labelled = async (seesImages: boolean) =>
+        (
+          await buildContext({
+            messages: [ask],
+            systemPrompt: '',
+            loadAttachment: async () => ({ mediaType: 'image/png', data }),
+            seesImages,
+            labelsPictures: true,
+          })
+        ).messages[0]!.content
+      expect(await labelled(true)).toEqual([
+        { type: 'text', text: '[Picture “photo.png” (id: p)]' },
+        { type: 'file', data, mediaType: 'image/png' },
+        { type: 'text', text: 'What is this?' },
+      ])
+      expect((await labelled(false)).slice(0, 1)).toEqual([{ type: 'text', text: '[Picture “photo.png” (id: p)]' }])
+    })
+
     it('sends an image as a file, unless the model is known not to see', async () => {
       expect(await sent()).toEqual([
         { type: 'file', data, mediaType: 'image/png' },

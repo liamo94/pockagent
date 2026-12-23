@@ -2275,6 +2275,10 @@ describe('ChatService', () => {
         }),
         save: (messageId, picture) => store.addAttachment(messageId, picture),
         log: (entry) => void store.logUsage(entry),
+        picture: async (id) => {
+          const [owner, stored] = await Promise.all([store.attachmentOwner(id), store.getAttachmentData(id)])
+          return owner && stored ? { ...stored, chatId: owner.chatId } : null
+        },
       })
       const draws = async () => ({
         stream: new ReadableStream<LanguageModelV4StreamPart>({
@@ -2322,12 +2326,45 @@ describe('ChatService', () => {
       expect(prompt).toContain('A lighthouse at dusk, watercolour')
       expect(prompt).not.toContain('"type":"file"')
 
+      // A picture you attach is labelled with its ID, and the model can have it changed (14.7).
+      const mine = { kind: 'image' as const, name: 'cat.png', mediaType: 'image/png', data: fakePng(32, 32) }
+      let label = ''
+      replies.push(
+        async () => {
+          // The call is recorded before its stream is asked for.
+          const sent = JSON.stringify(chatModel.doStreamCalls.at(-1)!.prompt)
+          label = /\[Picture “cat\.png” \(id: ([\w-]+)\)\]/.exec(sent)?.[1] ?? ''
+          const input = JSON.stringify({ prompt: 'The same cat, in blue', edit: label })
+          return {
+            stream: new ReadableStream<LanguageModelV4StreamPart>({
+              start(controller) {
+                controller.enqueue({ type: 'tool-call', toolCallId: 'pic-2', toolName: 'make_image', input })
+                controller.enqueue({ type: 'finish', usage, finishReason: { unified: 'tool-calls', raw: 'tool_use' } })
+                controller.close()
+              },
+            }),
+          }
+        },
+        streamOf(['Bluer.']),
+      )
+      await service.send(chat.id, 'make my cat blue', [mine])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      const asked = (await store.listMessages(chat.id)).findLast((m) => m.role === 'user')!
+      expect(label).toBe(asked.attachments[0]!.id)
+      const changed = await lastMessage(store, chat.id)
+      const part = changed.parts.find((p) => p.type === 'tool')
+      expect(madeImageOf(part && 'output' in part ? part.output : null)).toMatchObject({ editedFrom: label })
+      expect(drawn.at(-1)).toBe('The same cat, in blue')
+      expect(changed.attachments).toHaveLength(1)
+
       // Turned off for the chat, the model isn't offered it.
       await store.updateChat(chat.id, { tools: { images: false } })
       replies.push(streamOf(['OK.']))
       await service.send(chat.id, 'another', [])
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
       expect((chatModel.doStreamCalls.at(-1)!.tools ?? []).map((t) => t.name)).not.toContain('make_image')
+      // Nor are pictures labelled, with nothing to change them.
+      expect(JSON.stringify(chatModel.doStreamCalls.at(-1)!.prompt)).not.toContain('[Picture “cat.png”')
       expect((chatModel.doStreamCalls[0]!.tools ?? []).map((t) => t.name)).toContain('make_image')
     })
 
