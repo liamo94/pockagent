@@ -106,8 +106,73 @@ describe('EmbeddingStore', () => {
       [],
       null,
     ])
-    // Another folder's, and the vectors, stay.
+    // Another folder's stay; the removed folder's vectors go with it (14.10).
     expect(store.knowledgePassages('/other')).toHaveLength(1)
-    expect(store.get('s', ['h3']).size).toBe(1)
+    expect(store.get('s', ['h3']).size).toBe(0)
+  })
+
+  it('deletes the vectors no passage uses any more, in every space, and keeps shared ones (14.10)', () => {
+    const store = new EmbeddingStore(':memory:')
+    const passage = (path: string, number: number, hash: string) => ({ path, number, text: `${path} ${number}`, hash })
+    const v = normalised([1, 0])
+    store.putKnowledgeFile('/k', { path: 'a.md', size: 10, modified: 1 }, [
+      passage('a.md', 1, 'same'),
+      passage('a.md', 2, 'old'),
+    ])
+    store.putKnowledgeFile('/k', { path: 'b.md', size: 10, modified: 1 }, [passage('b.md', 1, 'b')])
+    store.putKnowledgeFile('/other', { path: 'c.md', size: 10, modified: 1 }, [passage('c.md', 1, 'b')])
+    for (const space of ['s', 't'])
+      store.put(
+        space,
+        ['same', 'old', 'b'].map((hash) => ({ hash, vector: v })),
+      )
+    store.put('s?', [{ hash: 'query', vector: v }])
+    // An edit: the passage that didn't change keeps its vector, the one that did loses it.
+    store.putKnowledgeFile('/k', { path: 'a.md', size: 12, modified: 2 }, [
+      passage('a.md', 1, 'same'),
+      passage('a.md', 2, 'new'),
+    ])
+    expect([...store.get('s', ['same', 'old']).keys()]).toEqual(['same'])
+    expect([...store.get('t', ['same', 'old']).keys()]).toEqual(['same'])
+    // A file gone: its vector stays while another folder has the same passage.
+    store.removeKnowledgeFiles('/k', ['b.md'])
+    expect(store.get('s', ['b']).size).toBe(1)
+    store.removeKnowledge('/other')
+    expect(store.get('s', ['b']).size).toBe(0)
+    // Questions' vectors aren't a passage's.
+    expect(store.get('s?', ['query']).size).toBe(1)
+  })
+
+  it('lists what a folder has indexed, file by file, and how much space it takes (14.10)', () => {
+    const store = new EmbeddingStore(':memory:')
+    store.putKnowledgeFile('/k', { path: 'a.md', size: 1200, modified: 1 }, [
+      { path: 'a.md', number: 1, text: 'abcd', hash: 'h1' },
+      { path: 'a.md', number: 2, text: 'éfgh', hash: 'h2' },
+    ])
+    store.putKnowledgeFile('/k', { path: 'b.pdf', size: 50, modified: 1, problem: 'b.pdf is locked.' }, [])
+    expect(store.knowledgeSize('/k')).toBe(9)
+    store.put('s', [{ hash: 'h1', vector: normalised([1, 0, 0, 0]) }])
+    expect(store.knowledgeContents('/k', 's')).toEqual([
+      { path: 'a.md', size: 1200, passages: 2, embedded: 1 },
+      { path: 'b.pdf', size: 50, passages: 0, embedded: 0, problem: 'b.pdf is locked.' },
+    ])
+    expect(store.knowledgeContents('/k', null)[0]).toMatchObject({ passages: 2, embedded: 0 })
+    // Four 32-bit numbers: 16 bytes more.
+    expect(store.knowledgeSize('/k')).toBe(25)
+    expect(store.knowledgeSize('/none')).toBe(0)
+  })
+
+  it('gives the space back when a folder is removed', () => {
+    const path = file()
+    const store = new EmbeddingStore(path)
+    const text = 'x'.repeat(1500)
+    for (let i = 0; i < 40; i++)
+      store.putKnowledgeFile('/k', { path: `${i}.md`, size: 1, modified: 1 }, [
+        { path: `${i}.md`, number: 1, text, hash: `h${i}` },
+      ])
+    const full = store.size()
+    store.removeKnowledge('/k')
+    expect(store.size()).toBeLessThan(full)
+    store.close()
   })
 })

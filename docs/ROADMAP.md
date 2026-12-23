@@ -700,8 +700,19 @@ limit; 14.8 → 14.9 → 14.10, then the end-of-phase review.
     hold the window up while it's read. The office worker could read them too.
   - **The tokens counted for a chat** before sending (`chat-service.ts`, the composer's counter)
     leave out the knowledge tools' descriptions, about 300 tokens.
-- **14.10 Keeping it current.** Re-index what changed when the folder changes, show in Settings
-  what's indexed and how big it is, and remove a folder's index with it.
+- [x] **14.10 Keeping it current.** Each knowledge folder is watched while a project uses it
+  (`core/ai/knowledge/folder-watch.ts`, one FSEvents stream through Node's recursive `fs.watch`):
+  two seconds after the last change, what changed is read and embedded as Index again does, but
+  not after you pressed Stop. Settings → Projects → What's indexed lists each file with its
+  passages and size, and how much space the index takes. A vector no passage uses any more is
+  deleted with it, so an edited file keeps the vectors of its unchanged passages, and removing a
+  folder deletes its index and shrinks embeddings.sqlite. Also fixed: a paused folder said "No
+  embedding model" in place of why it paused. Tried in the built app with Mock, 10 checks. Concept
+  page: retrieval (keeping it current). #473
+  - **Folders on a drive that comes back** aren't watched again until Index again or the next
+    launch: the watch ends when the drive goes (`FolderWatcher`).
+  - **Changes while pockagent isn't running** are read at launch, which walks every folder; a
+    folder of thousands of files takes a few seconds of disk then.
 - **End-of-phase review.**
 
 ## Phase 15: Windows and Linux (after 1.0)

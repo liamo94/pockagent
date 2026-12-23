@@ -1,6 +1,7 @@
 import { existsSync, rmSync } from 'node:fs'
 import Database from 'better-sqlite3-multiple-ciphers'
 import { type VectorCache, vectorBytes, vectorFrom } from '../ai/embeddings'
+import type { KnowledgeFileInfo } from '@shared/knowledge'
 import type { KnowledgeAnswer, KnowledgeFile, KnowledgePassage, KnowledgeStore } from '../ai/knowledge/knowledge-index'
 import { applyKey, checkKey, isNotADatabase, openError } from './encryption'
 import { WAL_SIZE_LIMIT } from './sqlite-chat-store'
@@ -16,7 +17,8 @@ import { WAL_SIZE_LIMIT } from './sqlite-chat-store'
  *
  * Knowledge folders (14.9) keep their files and passages here too: what was read from each file,
  * when, and the passages it was cut into with their hashes, so a file that hasn't changed isn't read
- * again, and a passage's vector is found by its hash in any space.
+ * again, and a passage's vector is found by its hash in any space. A vector no passage uses any more
+ * (its file changed, went or its folder was removed) is deleted with it (14.10).
  */
 
 /** Each entry runs once, in order; `PRAGMA user_version` records how many have run. */
@@ -54,6 +56,10 @@ const MIGRATIONS = [
     answer TEXT NOT NULL,
     PRIMARY KEY (folder, space)
   ) WITHOUT ROWID;
+  `,
+  // 14.10: finding whether any passage still uses a vector's hash, before deleting it.
+  `
+  CREATE INDEX knowledge_passages_hash ON knowledge_passages (hash);
   `,
 ]
 
@@ -132,6 +138,7 @@ export class EmbeddingStore implements VectorCache, KnowledgeStore {
   /** Keeps a file as read now, with the passages it was cut into, in place of what it had. */
   putKnowledgeFile(folder: string, file: KnowledgeFile, passages: KnowledgePassage[]): void {
     this.db.transaction(() => {
+      const before = this.hashesOf('folder = ? AND path = ?', folder, file.path)
       this.db.prepare('DELETE FROM knowledge_passages WHERE folder = ? AND path = ?').run(folder, file.path)
       this.db
         .prepare(
@@ -143,6 +150,7 @@ export class EmbeddingStore implements VectorCache, KnowledgeStore {
       )
       for (const p of passages)
         insert.run(folder, file.path, p.number, p.page ?? null, p.section ?? null, p.text, p.hash)
+      this.dropUnused(before)
     })()
   }
 
@@ -152,8 +160,10 @@ export class EmbeddingStore implements VectorCache, KnowledgeStore {
     const passages = this.db.prepare('DELETE FROM knowledge_passages WHERE folder = ? AND path = ?')
     this.db.transaction(() => {
       for (const path of paths) {
+        const before = this.hashesOf('folder = ? AND path = ?', folder, path)
         files.run(folder, path)
         passages.run(folder, path)
+        this.dropUnused(before)
       }
     })()
   }
@@ -206,12 +216,97 @@ export class EmbeddingStore implements VectorCache, KnowledgeStore {
       .run(folder, space, answer)
   }
 
-  /** Forgets a folder: its files, passages and answers. Vectors stay, as any text's do. */
+  /**
+   * Forgets a folder: its files, passages, answers and the vectors no other folder's passages use,
+   * then gives the space back to the Mac, as deleting rows alone leaves the file its size.
+   */
   removeKnowledge(folder: string): void {
+    let had = 0
     this.db.transaction(() => {
+      const before = this.hashesOf('folder = ?', folder)
       for (const table of ['knowledge_files', 'knowledge_passages', 'knowledge_answers'])
         this.db.prepare(`DELETE FROM ${table} WHERE folder = ?`).run(folder)
+      this.dropUnused(before)
+      had = before.length
     })()
+    if (had === 0) return
+    try {
+      // VACUUM writes the smaller copy into the write-ahead log: the checkpoint moves it into the file.
+      this.db.exec('VACUUM')
+      this.db.pragma('wal_checkpoint(TRUNCATE)')
+    } catch {
+      // The rows are gone either way; the file shrinks next time.
+    }
+  }
+
+  /** The hashes of the passages `where` picks, each once. */
+  private hashesOf(where: string, ...values: string[]): string[] {
+    const rows = this.db.prepare(`SELECT DISTINCT hash FROM knowledge_passages WHERE ${where}`).all(...values) as {
+      hash: string
+    }[]
+    return rows.map((r) => r.hash)
+  }
+
+  /** Deletes the vectors, in every space, of the hashes no passage uses now. Resolves to how many. */
+  private dropUnused(hashes: string[]): number {
+    if (hashes.length === 0) return 0
+    const used = this.db.prepare('SELECT 1 FROM knowledge_passages WHERE hash = ? LIMIT 1')
+    const unused = hashes.filter((hash) => !used.get(hash))
+    const spaces = (this.db.prepare('SELECT DISTINCT space FROM vectors').all() as { space: string }[]).map(
+      (r) => r.space,
+    )
+    let dropped = 0
+    for (let at = 0; at < unused.length; at += IN_LIMIT) {
+      const some = unused.slice(at, at + IN_LIMIT)
+      const statement = this.db.prepare(
+        `DELETE FROM vectors WHERE space = ? AND hash IN (${some.map(() => '?').join(',')})`,
+      )
+      for (const space of spaces) dropped += statement.run(space, ...some).changes
+    }
+    return dropped
+  }
+
+  /** A folder's files as last read, each with its passages, how many of them have a vector in `space`, and why it couldn't be read. */
+  knowledgeContents(folder: string, space: string | null): KnowledgeFileInfo[] {
+    const rows = this.db
+      .prepare(
+        `SELECT f.path, f.size, f.problem, COUNT(p.number) AS passages, COUNT(v.hash) AS embedded
+         FROM knowledge_files f
+         LEFT JOIN knowledge_passages p ON p.folder = f.folder AND p.path = f.path
+         LEFT JOIN vectors v ON v.space = ? AND v.hash = p.hash
+         WHERE f.folder = ? GROUP BY f.path ORDER BY f.path`,
+      )
+      .all(space ?? '', folder) as {
+      path: string
+      size: number
+      problem: string | null
+      passages: number
+      embedded: number
+    }[]
+    return rows.map((r) => ({
+      path: r.path,
+      size: r.size,
+      passages: r.passages,
+      embedded: r.embedded,
+      ...(r.problem && { problem: r.problem }),
+    }))
+  }
+
+  /**
+   * How much of the file a folder's index takes, in bytes: its passages' text and their vectors in
+   * every space (a vector another folder shares counts for both).
+   */
+  knowledgeSize(folder: string): number {
+    const text = this.db
+      .prepare('SELECT COALESCE(SUM(LENGTH(CAST(text AS BLOB))), 0) AS n FROM knowledge_passages WHERE folder = ?')
+      .get(folder) as { n: number }
+    const vectors = this.db
+      .prepare(
+        `SELECT COALESCE(SUM(LENGTH(v.vector)), 0) AS n FROM vectors v
+         WHERE v.hash IN (SELECT hash FROM knowledge_passages WHERE folder = ?)`,
+      )
+      .get(folder) as { n: number }
+    return text.n + vectors.n
   }
 
   /** How many vectors each space has. */

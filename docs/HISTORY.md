@@ -1667,3 +1667,11 @@ Planned with Liam on 22 December 2026 (ROADMAP.md until the phase ends): A, a so
   ready line, Usage, the menu, Index again embedding nothing new, a chat calling the tool and
   finding the right note first and never the `.env`, the question in Usage under the chat, Remove.
   No paid call. #472
+- **14.10 Keeping it current.** Knowledge folders are watched (Node's recursive `fs.watch`, FSEvents
+  on the Mac) and read again two seconds after the last change, but not after Stop; Settings lists
+  what's indexed with each file's passages and size and the index's own size; vectors no passage
+  uses are deleted with it, and removing a folder vacuums embeddings.sqlite. Fixed a paused
+  folder's reason being replaced by "No embedding model". Tried in the built app with Mock, 10
+  checks: a file added indexed and embedded with one call, an edit embedded again, a deleted folder
+  forgotten, a picture changing nothing, What's indexed with its size and 31 rows, Remove shrinking
+  the file from 2.4 MB to 24 KB, no watching after. No paid call. #473

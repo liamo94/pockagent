@@ -186,3 +186,15 @@ now do both.
 
 With no embedding model, before you've said yes, or when the model can't be reached, it searches by
 keyword alone, and the tool's result says so, so the model knows to try other words.
+
+**Keeping it current** (14.10, `core/ai/knowledge/folder-watch.ts`). An index is only as good as
+its last read, so each folder is watched while a project uses it. macOS reports changes to a whole
+folder tree through one FSEvents stream, which Node's recursive `fs.watch` uses, so watching costs
+next to nothing however deep the folder goes. Changes come in bursts (a save writes a file two or
+three times, a copy brings hundreds), so indexing waits until the folder has been quiet for two
+seconds, then reads what changed by size and time as Index again does. Changes to files it doesn't
+read (pictures, `.git`, `node_modules`) are ignored. Since vectors are kept by a hash of their
+text, editing one paragraph of a long file re-embeds only that paragraph's passage: the rest hash
+the same and still have their vectors. A vector no passage uses any more is deleted with it, and
+removing a folder deletes its index and gives the space back to the Mac (`VACUUM`). Settings shows
+what's indexed, file by file, and how much space it takes.

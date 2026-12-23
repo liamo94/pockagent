@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { KnowledgeStatus } from '@shared/knowledge'
 import type { Spending } from '@shared/spending'
 import type { UsageEntry } from '@shared/types'
@@ -41,11 +41,14 @@ function world(choice: EmbeddingChoice | null = mock()) {
     choice,
     past: null as Spending | null,
     pdfs: 0,
+    /** Called as a PDF is read: something happening partway through indexing. */
+    onPdf: null as (() => void) | null,
   }
   const deps: KnowledgeDeps = {
     store: () => store,
     readPdf: async (name) => {
       w.pdfs++
+      w.onPdf?.()
       return { text: `[Page 1]\nThe lease runs for three years.\n\n[Page 2]\nRent is reviewed each April (${name}).` }
     },
     readDocument: async () => ({ text: '# Minutes\n\nThe board approved the budget.' }),
@@ -191,6 +194,64 @@ describe('KnowledgeIndex', () => {
     await index.index(folder)
     expect(w.store.knowledgeFiles(folder).map((f) => f.path)).toEqual(['garden.md', 'lease.pdf', 'minutes.docx'])
     expect(await index.status(folder)).toMatchObject({ state: 'ready', files: 3, why: 'No embedding model.' })
+  })
+
+  it('reads the folder again when it changes, unless you stopped it (14.10)', async () => {
+    notes()
+    const { w, index } = world(null)
+    await index.index(folder)
+    write('trips/peru.md', 'Machu Picchu tickets sell out months ahead.')
+    index.changed(folder)
+    await index.status(folder)
+    await vi.waitFor(async () => expect(await index.status(folder)).toMatchObject({ state: 'ready', files: 5 }))
+    // Stopped, a change waits for Index again.
+    w.onPdf = () => index.stop(folder)
+    write('lease.pdf', 'a new lease')
+    utimesSync(join(folder, 'lease.pdf'), new Date(), new Date(Date.now() + 5000))
+    await index.index(folder)
+    expect(await index.status(folder)).toMatchObject({ state: 'paused', why: 'Stopped.' })
+    w.onPdf = null
+    const heard = w.statuses.length
+    index.changed(folder)
+    expect(w.statuses.length).toBe(heard)
+    expect(await index.status(folder)).toMatchObject({ state: 'paused' })
+    // Index again starts it, and changes count again after.
+    await index.index(folder)
+    expect(await index.status(folder)).toMatchObject({ state: 'ready' })
+    index.changed(folder)
+    expect(w.statuses.at(-1)).toMatchObject({ state: 'reading' })
+    await index.index(folder)
+  })
+
+  it('reads again after, when asked while it was reading', async () => {
+    notes()
+    const { w, index } = world(null)
+    let first = true
+    w.onPdf = () => {
+      if (!first) return
+      first = false
+      write('late.md', 'Written while the folder was being read.')
+      void index.index(folder)
+    }
+    await index.index(folder)
+    await vi.waitFor(() => expect(w.store.knowledgeFiles(folder).map((f) => f.path)).toContain('late.md'))
+  })
+
+  it('lists what it indexed, file by file, with how many passages are embedded (14.10)', async () => {
+    notes()
+    const { w, index } = world(
+      mock({ local: true, price: { input: 0, output: 0 }, ref: { providerId: 'ollama', modelId: 'nomic' } }),
+    )
+    await index.index(folder)
+    expect(await index.contents(folder)).toEqual([
+      { path: 'garden.md', size: expect.any(Number), passages: 1, embedded: 1 },
+      { path: 'lease.pdf', size: 16, passages: 1, embedded: 1 },
+      { path: 'minutes.docx', size: 17, passages: 1, embedded: 1 },
+      { path: 'trips/japan.txt', size: expect.any(Number), passages: 1, embedded: 1 },
+    ])
+    // The passages' text, and a vector for each.
+    const text = w.store.knowledgePassages(folder).reduce((n, p) => n + Buffer.byteLength(p.text), 0)
+    expect((await index.status(folder)).size).toBeGreaterThan(text)
   })
 
   it('reads a file’s passages in order, and lists the files', async () => {

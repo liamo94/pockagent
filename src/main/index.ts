@@ -457,7 +457,8 @@ async function start(): Promise<void> {
   let embeddingStore: EmbeddingStore | null = null
   const embeddings = (): EmbeddingStore =>
     (embeddingStore ??= new EmbeddingStore(join(dataDir, 'embeddings.sqlite'), databaseKey))
-  // Projects' knowledge folders (14.9): read and embedded one at a time, searched from their chats.
+  // Projects' knowledge folders (14.9): read and embedded one at a time, searched from their chats,
+  // and watched so what changes in them is indexed (14.10).
   const knowledge = new KnowledgeIndex({
     store: embeddings,
     readPdf: (name, data) => readPdf(name, data),
@@ -1174,6 +1175,7 @@ async function start(): Promise<void> {
     clipboardHistory.stop()
     void commandLine.close()
     for (const file of watchedMcpFiles) unwatchFile(file)
+    projectKnowledge.close()
     clearInterval(purgeTimer)
     clearInterval(scheduleTimer)
     backups.stop()
