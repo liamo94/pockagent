@@ -4,6 +4,16 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+## 0.9.4 (24 December 2026)
+
+- Claude Code and Codex now work in Full access by default when they work in a chat's folder: they
+  edit files and run commands without asking first. Your ask rules, Claude Code's safety checks and
+  its questions still ask, and Undo puts files back. If you'd picked a mode before, you keep it.
+  To be asked again, pick Ask on the chip by the hammer for one chat, or in Settings → Tools,
+  which now has a row for each: Claude Code in a folder and Codex in a folder. Ask first and Allow
+  are called Ask and Edits now, as on the chip.
+- The mode menu by the hammer lines its rows up with its heading, with a check on the right for
+  the mode in use, and its Default row says which setting it follows.
 - Link folder… now lists every other folder you've used under Earlier, below Choose in Finder…,
   so an old project is a scroll away without typing its name. Click one to link it.
 - When Claude Code needs a token, a password or a one-time code to run a command (publishing your
@@ -36,14 +46,6 @@ What's new in each version of pockagent, newest first.
 - In Link folder…, type or paste a folder's whole path and ↩ links it, rather than going into it.
   A pasted path replaces what's in the search, so there's no need to clear it first, and paths
   copied from Terminal (quoted, or with `\ ` before spaces) or as `file://` links work as they are.
-- Claude Code and Codex now work in Full access by default when they work in a chat's folder: they
-  edit files and run commands without asking first. Your ask rules, Claude Code's safety checks and
-  its questions still ask, and Undo puts files back. If you'd picked a mode before, you keep it.
-  To be asked again, pick Ask on the chip by the hammer for one chat, or in Settings → Tools,
-  which now has a row for each: Claude Code in a folder and Codex in a folder. Ask first and Allow
-  are called Ask and Edits now, as on the chip.
-- The mode menu by the hammer lines its rows up with its heading, with a check on the right for
-  the mode in use, and its Default row says which setting it follows.
 
 ## 0.9.3 (23 December 2026)
 

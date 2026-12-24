@@ -1,6 +1,6 @@
 {
   "name": "pockagent",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "description": "A menu bar chat app for talking to AI models with your own keys.",
   "main": "./out/main/index.js",
   "author": "Liam O'Donnell",
