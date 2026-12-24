@@ -808,8 +808,8 @@ macOS so far". To plan when it starts:
 
 The candidates for the phases after Phase 13 (22 December 2026), for Liam to choose from and
 order. Phase 14 took the safety work, Make images and Knowledge folders from here. Most are about
-one pull request; deep research and browser use are a few each. FEATURES.md tags the features
-Later until one is planned into a phase.
+one pull request; deep research, browser use and agents on another machine are a few each.
+FEATURES.md tags the features Later until one is planned into a phase.
 
 **Toward 1.0.** What would make 0.9 hold up for more people, gathered from the sections above,
 beyond what Phase 14's group A does:
@@ -904,3 +904,77 @@ Msty's Mac apps added this year, and at what pockagent teaches):
   the tools and what their definitions cost, the cache breakpoints and what they saved, the
   history and what compaction did, then each step of the agent loop in order, linking to the
   concept page for each. It turns any chat into a worked example of docs/concepts/.
+
+**Agents on another machine** (Liam, 24 December 2026). A Claude Code or Codex chat working in a
+folder on another computer you reach over SSH: a dev box, a VPS, a Mac mini at home, a cloud VM.
+pockagent stays on this Mac with the chats, the keys, the window and the asking before each step;
+only the harness and the files are over there. This isn't pockagent itself in the cloud, which
+would come with accounts and sync. Models are different again: Ollama or LM Studio on another
+machine on your network already works. A few pull requests.
+
+- **Why.** A faster machine for builds and tests. A repo that only lives there: Linux only, a GPU,
+  behind a company network. Work that carries on with the laptop shut.
+- **Why it's small at the heart.** Both harnesses are already a process pockagent talks to over
+  stdin and stdout. Codex is `codex app-server`, started with `spawn` (`openCodex`,
+  `core/ai/harness/codex/app-server.ts`). Claude Code goes through the Agent SDK, which takes
+  `spawnClaudeCodeProcess`, there "to run Claude Code in VMs, containers, or remote
+  environments". Starting either through `ssh <host>` gives the same stream of messages.
+  Approvals (`canUseTool`), hooks and the tools pockagent serves Claude Code in-process
+  (`start_chat` and the rest) travel over that same pipe, so they keep working. One thing changes:
+  the SDK's spare process waits in a folder of its own, and for a remote harness that folder has
+  to exist on the remote machine (`options.cwd`).
+- **Adding a machine.** Settings → Tools → Machines, Add, by a host from `~/.ssh/config`, so the
+  user, key, port and jump host all come from there. pockagent never holds the key: ssh-agent or
+  1Password's agent does. Check connects with `ssh -o BatchMode=yes` and says whether it answers,
+  what system it runs, whether `claude` and `codex` are installed (on its login shell's PATH, as
+  MCP servers need here) at which versions, and whether each is signed in. An unknown host key
+  stops with what to run in Terminal; pockagent doesn't accept one for you. Chats on one machine
+  share one connection (`ControlMaster`, `ControlPersist`) rather than each opening its own.
+- **Signing in.** Each harness signs in on that machine: Claude Code's login, or `codex login
+  --device-auth`, which gives a code to type on this Mac. Sending your API key from here is
+  harder than it looks: environment variables only cross SSH if the server allows them
+  (`AcceptEnv`), and a key in the command line shows in the box's process list. So either sign in
+  there, or pass the key on stdin to a small wrapper that sets it. Liam to choose.
+- **Linking a folder there.** Link folder… gets a machine picker (This Mac first). The folder
+  browser lists folders over SSH as it does here. The folder chip names the machine
+  (`devbox · api`), and recent folders and Earlier remember which machine each was on.
+- **What reads the folder on this Mac today**, and needs doing over SSH instead:
+  - @ mentions and Find file ⌘P (`core/folders/mention-search.ts`): `git ls-files` or `rg --files`
+    on the box.
+  - The branch and PR chips, Switch branch, Pull, Commit, Push and Open a pull request
+    (`branches.ts`, `git-actions.ts`, `github.ts`): `git` on the box; `gh` there, or here
+    against the repo's remote.
+  - Its own worktree (`worktrees.ts`): made on the box.
+  - Undo of a reply's changes (`core/ai/harness/snapshot.ts`), which copies files before each
+    turn: done on the box, or with git.
+  - Trusting a folder (`trust.ts`), which reads the folder's `.claude/settings.json` and Claude
+    Code's list of trusted folders: the box's copies. Claude Code's user settings, plugins and MCP
+    servers are the box's too, and so are Codex's, since it only runs servers it starts.
+  - CLAUDE.md or AGENTS.md, sent by pockagent for a folder you haven't trusted: read over SSH.
+  - The secret card (`request_secret`), which writes a file only an allowed command can read.
+  - Open in: VS Code and Cursor open `--remote ssh-remote+<host> <path>`, Zed `ssh://<host>/<path>`,
+    Terminal runs `ssh -t <host>` into the folder; Finder has nothing to open.
+  - Attachments and dropped files: copied to a temporary folder there, or sent as content as they
+    are for other models.
+- **A first version** could be the harness with its own tools, mentions, the branch chip and Open
+  in, with Undo, worktrees and the secret card greyed out for remote folders, saying why, until
+  they follow.
+- **When the connection drops** (the Mac sleeps, Wi-Fi changes). Through a plain `ssh`, the harness
+  dies with the connection. Its transcript is on the box, so pockagent can pick the session up
+  again when the connection comes back (Claude Code's `resume`, Codex's thread resume), losing
+  only the step in flight. Working on with the lid shut needs something on the box to hold the
+  process: `tmux` or `systemd-run`, or a small pockagent relay there that keeps the harness
+  running and holds its messages until this Mac reconnects. That's the main choice: resume after
+  a drop first, and the relay if working while the Mac sleeps matters. Background tasks (9.14) and
+  scheduled prompts on a remote folder only run while this Mac is awake until then.
+- **Asking first is unchanged.** Commands run as your user on that machine, under the chat's mode
+  (Ask, Edits, Plan, Full access), and pockagent asks before each one as it does here. Local only
+  treats a remote harness as the internet, as it does any harness.
+- **Testing.** A Linux container with `sshd` (in OrbStack or Docker) for the tests, with the fake
+  `claude` and `codex` scripts the tests already use, and one real run on a box Liam picks. A Linux
+  box doesn't wait for Phase 15: the app stays on the Mac, and both harnesses run on Linux.
+- **Questions for Liam.** Which machine first, which decides Linux or a Mac and how it's reached
+  (Tailscale, a public address, a jump host). Whether work has to carry on while this Mac sleeps,
+  which decides the relay. Sign in on the box, or send keys from here.
+- Concept page: harnesses (a harness is a process speaking a protocol over a pipe; where that
+  process runs doesn't change the agent loop, only who holds the files and runs the commands).
