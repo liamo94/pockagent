@@ -604,6 +604,12 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   reviewed.
   _Idea: two agents in one folder see each other's half-done edits; a worktree gives each its own
   copy of the files sharing one repository._
+- **Agents on another machine** (Later, Liam). A Claude Code or Codex chat working in a folder on
+  a computer you reach over SSH (a dev box, a VPS, a Mac mini at home), with pockagent asking
+  before each step as it does here. Plan in ROADMAP.md, "What could come next".
+  _Idea: a harness is a process pockagent talks to through a pipe. Run it at the other end of an
+  SSH connection and the agent loop is the same; only who holds the files and runs the commands
+  changes._
 - **Commit, push and open a pull request** (shipped, December 17). Commit on the Changed row: a
   message written from the reply's diff to edit, Commit (its files only), Push, and Open a pull
   request with GitHub's `gh`. On `main` there's no Push: a pull request moves its new commits to a
