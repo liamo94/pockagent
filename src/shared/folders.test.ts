@@ -23,7 +23,6 @@ import {
   shortPath,
   splitMentions,
   ticksWithFolder,
-  linkChatMentions,
   writtenWithChats,
 } from './folders'
 
@@ -154,15 +153,6 @@ describe('findMentions', () => {
     expect(splitMentions('@Holiday plan @Holiday plansx', names, write)).toEqual([
       { text: '@Holiday plan @Holiday plansx' },
     ])
-  })
-
-  it('writes a sent message’s linked chats as links to them', () => {
-    const chats = [{ chatId: 'c1', title: 'Fix [the] *bug*' }]
-    expect(linkChatMentions('like @Fix [the] *bug* did', chats)).toBe(
-      'like [Fix \\[the\\] \\*bug\\*](pockagent://chat/c1) did',
-    )
-    expect(linkChatMentions('no mention of it', chats)).toBe('no mention of it')
-    expect(linkChatMentions('@Fix [the] *bug*', [])).toBe('@Fix [the] *bug*')
   })
 
   it('finds lines added after a name that attached, bare or quoted', () => {

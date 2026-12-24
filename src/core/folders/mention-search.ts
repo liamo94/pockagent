@@ -28,8 +28,8 @@ export interface MentionSearchDeps {
   home: string
   /** Folders used lately, newest first (`recentFolders`). */
   recent: () => Promise<string[]>
-  /** Your chats, newest first, which a word can find to link (8.4). */
-  chats?: () => Promise<{ id: string; title: string }[]>
+  /** Your chats, newest first, which a word can find to link (8.4). Done ones have `archivedAt`. */
+  chats?: () => Promise<{ id: string; title: string; archivedAt?: number | null }[]>
   now?: () => number
 }
 
@@ -64,11 +64,14 @@ export function mentionSearch({ home, recent, chats, now = Date.now }: MentionSe
     return entries
   }
 
-  /** Chats to link (8.4): the latest few before you type, or those whose titles match a word. */
+  /**
+   * Chats to link (8.4): the latest few you haven't marked Done before you type, or any whose
+   * titles match a word.
+   */
   const chatsFor = async (query: string, except: string | null): Promise<MentionItem[]> => {
     if (!chats || query.length === 1) return []
     const others = (await chats()).filter((c) => c.id !== except)
-    return (query ? fuzzySort(others, query, (c) => c.title) : others)
+    return (query ? fuzzySort(others, query, (c) => c.title) : others.filter((c) => !c.archivedAt))
       .slice(0, MAX_CHATS)
       .map((c) => ({ path: '', name: c.title, dir: false, where: 'Chat', chat: { id: c.id } }))
   }

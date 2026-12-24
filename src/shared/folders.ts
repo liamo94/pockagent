@@ -1,5 +1,4 @@
 import { audioType } from './audio'
-import { chatLink } from './deep-link'
 import { CHARS_PER_TOKEN, IMAGE_TOKENS, roomToSend } from './token-estimate'
 import type { ModelInfo } from './types'
 
@@ -210,20 +209,6 @@ export function splitMentions(
   }
   if (from < text.length) pieces.push({ text: text.slice(from) })
   return pieces
-}
-
-/**
- * A sent message's text with each `@Its title` of a chat linked into it written as a Markdown link
- * to that chat, so the message shows it as a link that opens the chat, as the composer did.
- */
-export function linkChatMentions(text: string, chats: { chatId: string; title: string }[]): string {
-  if (chats.length === 0) return text
-  const ids = new Map(chats.map((c) => [c.title, c.chatId]))
-  return splitMentions(text, ids.keys(), writtenWithChats(new Set(ids.keys())))
-    .map(({ text: piece, mention }) =>
-      mention === undefined ? piece : `[${mention.replace(/[\\[\]*_`<>]/g, '\\$&')}](${chatLink(ids.get(mention)!)})`,
-    )
-    .join('')
 }
 
 /**

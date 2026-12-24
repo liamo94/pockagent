@@ -34,11 +34,13 @@ export function useMentionMenu({
 }) {
   const at = caret === null ? null : mentionAt(text, caret)
   const from = folderOf(chatId)
-  const [found, setFound] = useState<{ query: string; from: string | null; items: MentionItem[] }>({
-    query: '',
-    from: null,
-    items: [],
-  })
+  // Which chat it was found for too: the list leaves that chat out, so another chat's would offer this one.
+  const [found, setFound] = useState<{
+    query: string
+    from: string | null
+    chatId: string | null
+    items: MentionItem[]
+  }>({ query: '', from: null, chatId: null, items: [] })
   const [index, setIndex] = useState(0)
   // The `@` Esc closed the menu on, so it stays closed until you start another.
   const [closedAt, setClosedAt] = useState<number | null>(null)
@@ -47,9 +49,9 @@ export function useMentionMenu({
     if (query === null) return
     let current = true
     void api.folders.mentions(query, from, { chatId }).then(
-      (items) => current && setFound({ query, from, items }),
+      (items) => current && setFound({ query, from, chatId, items }),
       // An empty list, so ↩ doesn't wait on it.
-      () => current && setFound({ query, from, items: [] }),
+      () => current && setFound({ query, from, chatId, items: [] }),
     )
     return () => {
       current = false
@@ -57,7 +59,7 @@ export function useMentionMenu({
   }, [query, from, chatId])
   // What was found for an earlier key stays until this one's comes, so the menu doesn't flicker,
   // but ↩ and Tab wait for it: they'd pick from the old list.
-  const items = at && at.start !== closedAt && found.from === from ? found.items : []
+  const items = at && at.start !== closedAt && found.from === from && found.chatId === chatId ? found.items : []
   const picked = items[Math.min(index, items.length - 1)]
   const stale = found.query !== query
 

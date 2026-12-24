@@ -115,6 +115,7 @@ describe('mentionSearch', () => {
       { id: 'c3', title: 'Groceries' },
       { id: 'c4', title: 'Taxes' },
     ]
+    const done = async () => [{ id: 'c5', title: 'Done one', archivedAt: 1 }, ...(await chats())]
     const search = mentionSearch({ home: h, recent: async () => [repo, join(h, 'dev', 'titler')], chats })
     const menu = { chatId: 'c0' }
     const items = await search('titler', repo, menu)
@@ -122,6 +123,10 @@ describe('mentionSearch', () => {
     expect(items[2]).toMatchObject({ name: 'Titler ideas', where: 'Chat' })
     expect((await search('', repo, menu)).filter((i) => i.chat).map((i) => i.chat!.id)).toEqual(['c1', 'c2', 'c3'])
     expect((await search('', null, menu)).filter((i) => i.chat).map((i) => i.chat!.id)).toEqual(['c1', 'c2', 'c3'])
+    // Done chats aren't among the latest, but a word still finds them.
+    const withDone = mentionSearch({ home: h, recent: async () => [], chats: done })
+    expect((await withDone('', repo, menu)).filter((i) => i.chat).map((i) => i.chat!.id)).toEqual(['c1', 'c2', 'c3'])
+    expect((await withDone('done', repo, menu)).some((i) => i.chat?.id === 'c5')).toBe(true)
     // Not for one letter, a path, the chat you're in, or outside the composer.
     expect((await search('t', repo, menu)).some((i) => i.chat)).toBe(false)
     expect((await search('src/', repo, menu)).some((i) => i.chat)).toBe(false)

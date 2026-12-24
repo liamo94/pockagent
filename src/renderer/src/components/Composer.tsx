@@ -46,7 +46,9 @@ import {
   renameMentions,
   shortPath,
   splitMentions,
+  type Mention,
 } from '@shared/folders'
+import { chatMentionRanges } from '@shared/chat-mentions'
 import { linkedLines, pathAndLines, pastedLines, rangeLabel } from '@shared/linked-lines'
 import { commandLine } from '@shared/shell-commands'
 import { namedTranscript } from '@shared/audio'
@@ -315,13 +317,15 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
 
   /**
    * Links a chat written in the text as `@title` (8.4), shown there as a link rather than a chip.
-   * One linked already isn't linked twice: its link moves into the text instead.
+   * One linked already isn't linked twice: its link moves into the text instead. A file or folder
+   * mentioned by the same name keeps it, and the chat takes a chip, since a name is one link.
    */
   const linkInline = (linked: string, title: string): void => {
-    const linkedAlready = useStore
-      .getState()
-      .drafts[chatId ?? '']?.attachments.find((a) => a.input.chat?.chatId === linked)
-    if (!linkedAlready) return linkChat(linked, chatId, { mentioned: title })
+    const attachments = useStore.getState().drafts[chatId ?? '']?.attachments ?? []
+    const linkedAlready = attachments.find((a) => a.input.chat?.chatId === linked)
+    const nameTaken = attachments.some((a) => a.mentioned === title && !a.input.chat)
+    if (!linkedAlready) return linkChat(linked, chatId, nameTaken ? {} : { mentioned: title })
+    if (nameTaken) return
     updateDraft(chatId, (draft) => ({
       ...draft,
       attachments: draft.attachments.map((a) => (a.key === linkedAlready.key ? { ...a, mentioned: title } : a)),
@@ -345,8 +349,19 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     // A space or new line typed after `@path` attaches what's there.
     if (caret && value.length === text.length + 1 && /\s/.test(value[caret - 1]!) && !inCommand(value, caret - 1)) {
       const mention = mentionBefore(value, caret - 1, pathsIn(chatId).keys())
-      if (mention) void attachMention(mention.path)
+      if (mention && outsideChats(value, [mention]).length > 0) void attachMention(mention.path)
     }
+  }
+
+  /**
+   * The `@path`s in `value` that aren't the start of a chat linked as `@Its title`: a title like
+   * `src/app is broken` isn't a path to attach.
+   */
+  const outsideChats = (value: string, mentions: Mention[]): Mention[] => {
+    const attachments = useStore.getState().drafts[chatId ?? '']?.attachments ?? []
+    const titles = attachments.flatMap((a) => (a.mentioned && a.input.chat ? [a.mentioned] : []))
+    const chats = chatMentionRanges(value, titles)
+    return mentions.filter((m) => !chats.some(([start, end]) => m.start >= start && m.start < end))
   }
 
   /** A chat's draft's entry in one of the per-draft maps above, made when it has none. */
@@ -436,8 +451,15 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
         const mentions = mentionsWith(draft.text, paths.keys())
         const renamed = renameMentions(draft.text, path, name, input?.selectionStart ?? null, mentions)
         caret = renamed.caret
+        // A chat linked by the same name keeps it, and this takes a chip: a name is one link.
+        const chatHasName = draft.attachments.some((a) => a.input.chat && a.mentioned === name)
         const attachments = draft.attachments.map((a) =>
-          before && !before.has(a.key) && a.input.name === name && LINKED_KINDS.has(a.input.kind) && !a.inFolder
+          before &&
+          !before.has(a.key) &&
+          a.input.name === name &&
+          LINKED_KINDS.has(a.input.kind) &&
+          !a.inFolder &&
+          !chatHasName
             ? { ...a, mentioned: name }
             : a,
         )
@@ -599,7 +621,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     const tried = triedIn(chatId)
     const warned = inDraft(leftAsText.current, chatId, () => new Set<string>())
     const pasted = inDraft(pastedMentions.current, chatId, () => new Set<string>())
-    const mentions = mentionsWith(text, pathsIn(chatId).keys())
+    const mentions = outsideChats(text, mentionsWith(text, pathsIn(chatId).keys()))
     const secrets = new Set(
       mentions.filter((m) => !tried.has(m.path) && !isWebUrl(m.path) && mayHoldSecrets(m.path)).map((m) => m.path),
     )

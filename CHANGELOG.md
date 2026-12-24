@@ -10,6 +10,8 @@ What's new in each version of pockagent, newest first.
 - A chat you link from the `@` menu, or by pasting its link, now sits in your message as a link
   with a chat icon instead of a chip above it. ⌘-click it to open that chat, and your draft is
   still there when you come back. Once sent, the chat's name in your message is a link that opens it.
+- Hold ⌘ over a file, folder or chat link in your message and it underlines with a pointer, so you
+  can see what ⌘-click will open.
 - ⌘K's highlight jumps straight to the next row again instead of sliding there.
 - Link folder… finds any folder you've used when you type part of its name, not just the three
   most recent. Typing `liamo` after `~/` finds `~/Documents/dev/liamo.co`.
