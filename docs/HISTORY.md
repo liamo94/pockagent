@@ -1626,6 +1626,17 @@ Planned with Liam on 22 December 2026 (in ROADMAP.md until the phase ended): A, 
   `SITE_DEPLOY_HOOK`, both on their own. **The first update that migrates the database went
   through**: Liam's installed 0.9.2 downloaded 0.9.3 twelve seconds after it started and relaunched
   as 0.9.3 with his chats. The blockmaps say 6.9 MB of the 120.6 MB zip changed, as for 0.9.2.
+- **Release 0.9.4 named** (24 December 2026, Liam: "yes go ahead, tag it too"). `pnpm changelog
+  release 0.9.4` moved the 13 Unreleased notes (#481 to #489: Full access by default for Claude Code
+  and Codex in a folder, the branch and pull request chips, secret requests, `@` projects and chat
+  links, and Link folder…'s search, whole paths and Earlier) under `## 0.9.4 (24 December 2026)`,
+  with the Full access note first, since anyone who never picked a mode stops being asked when the
+  update lands. Checked on main f7bd9548: typecheck, lint and the 2,137 tests. No database migration
+  and no dependency changes, so no signed build ahead of the tag. #490
+- **0.9.4 out** (24 December 2026). Tagged v0.9.4 on main 5923557b; the Release run built and
+  notarized the draft first time in 13 minutes, most of it waiting for a Mac (dmg 94.7 MB, zip
+  120.6 MB). Liam published it; the Homebrew cask moved to 0.9.4 and pockagent.com rebuilt, both on
+  their own. The blockmaps say 6.8 MB of the 120.6 MB zip changed since 0.9.3.
 
 - **14.6 Make images.** Ask in any chat and the chat model calls `make_image` with a prompt it
   writes; OpenAI's GPT Image 2.6, Gemini's Nano Banana 3 or xAI's Grok Imagine Image 2.0 draws it
