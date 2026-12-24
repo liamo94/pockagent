@@ -9,9 +9,9 @@ import { cn } from '@/lib/utils'
 
 /**
  * The `@` menu (8.2): typing `@` at the start of a word lists files and folders from the chat's
- * folder (core/folders/mention-search.ts), narrowing as you type, and other folders you've used
- * as projects, so "like @pockagent" points at one. ↩ attaches the one picked, as a space after a
- * typed `@path` does; Tab writes its path in, going into a folder; Esc closes it.
+ * folder (core/folders/mention-search.ts), narrowing as you type, then other folders you've used
+ * as projects, so "like @pockagent" points at one, then other chats. ↩ attaches the one picked, as
+ * a space after a typed `@path` does; Tab writes its path in, going into a folder; Esc closes it.
  * Nothing attaches unless you pick, so `@liam` as a name costs one Esc or a space.
  */
 export function useMentionMenu({
@@ -46,7 +46,7 @@ export function useMentionMenu({
   useEffect(() => {
     if (query === null) return
     let current = true
-    void api.folders.mentions(query, from).then(
+    void api.folders.mentions(query, from, { chatId }).then(
       (items) => current && setFound({ query, from, items }),
       // An empty list, so ↩ doesn't wait on it.
       () => current && setFound({ query, from, items: [] }),
@@ -54,11 +54,10 @@ export function useMentionMenu({
     return () => {
       current = false
     }
-  }, [query, from])
+  }, [query, from, chatId])
   // What was found for an earlier key stays until this one's comes, so the menu doesn't flicker,
-  // but ↩ and Tab wait for it: they'd pick from the old list. A chat can't link itself.
-  const items =
-    at && at.start !== closedAt && found.from === from ? found.items.filter((i) => !i.chat || i.chat.id !== chatId) : []
+  // but ↩ and Tab wait for it: they'd pick from the old list.
+  const items = at && at.start !== closedAt && found.from === from ? found.items : []
   const picked = items[Math.min(index, items.length - 1)]
   const stale = found.query !== query
 

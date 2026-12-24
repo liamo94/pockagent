@@ -99,7 +99,7 @@ export const foldersApi = ({ chatWindow, store, state, settings }: AppContext): 
       const folders = path && (await listFolders(path))
       return path && folders ? { path, folders } : null
     },
-    mentions: (query, from) => mentions(query, from),
+    mentions: (query, from, menu) => mentions(query, from, menu),
     code: (path, from) => readCode(path, from, homedir()),
     openInApps,
     openIn,
