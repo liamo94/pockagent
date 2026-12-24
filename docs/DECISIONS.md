@@ -2903,6 +2903,30 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     what you wrote, which the model is told; the harness reads nothing else until then. A secret
     answer (Codex's `isSecret`) goes to Codex but is kept in the reply as dots (`answersKept`).
     Once answered, the row shows the questions, or the plan as you read it.
+  - **It asks for a secret on a card it can't read** (24 December 2026; Liam: "say I want to get
+    claude to publish my app, and the command needs a token, can claude securely request me to
+    paste it in?", as T3 Code's request_secret does). Claude Code at work in a folder gets
+    `request_secret` (label, reason) through our MCP server (`core/ai/tools/request-secret.ts`). Its
+    call shows a card of its own (`SecretCard`): a key, "It asks for npm one-time password to
+    publish", a password field, Give it and Skip. What you type goes from the card to
+    `canUseTool`, which writes it to a file only you can read (`$TMPDIR/pockagent-secrets/<pid>/`,
+    0600, no newline) and lets the call go on with the file's path in its input (`file`), so
+    the tool tells the model where the file is, never what's in it. It's never saved in the
+    chat, the tool log or the database. The harness check runs it against the real Claude Code:
+    the command gets the value and no request to the model has it.
+    - **The model could still `cat` the file.** So any call that names a secret's file, or the
+      secrets folder (a wildcard could reach another chat's), asks on its card, even in Full access,
+      and even for a program you allowed in this chat (`readsSecret`, `always`). That card says it reads a secret you gave and has no Allow in this
+      chat. The tool's description tells the model to use the file only inside the command
+      (`"$(cat <path>)"`, `< <path>`) and never print it.
+    - **The file goes when the reply ends** (and on Stop). A reply's secrets are its own, so the
+      model asks again in a later one. At launch, pockagent removes folders left by a copy that
+      isn't running (a crash), and at quit its own.
+    - **It's always asked:** no allowance covers it, Full access included (`alwaysAsks`). A yes
+      from somewhere with no field to type in (the command line) is a no. The composer doesn't
+      answer it, as it does a question, so a secret never sits in the composer as text.
+    - **Only Claude Code at work gets it,** since that's what runs commands. A chat on your keys has
+      no shell (its code runs in a sandbox with no network), and Codex doesn't get our tools yet.
   - **A mode for each chat** (same review; Liam: "lets tackle these now"). A chip beside the hammer,
     shown while it works, picks the chat's mode (`chats.harness_mode`, `HarnessMode`), as Claude
     Code's Shift-Tab and Codex's `/approvals` do. Default (none picked) is Settings → Tools' row

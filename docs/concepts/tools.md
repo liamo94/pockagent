@@ -226,6 +226,22 @@ from outside is [MCP](mcp.md) servers. So pockagent hands it one that runs insid
 tool runs as it would for any model. The reply shows it by its own name. Codex takes MCP servers
 too, but only as programs it starts, so it waits for a server pockagent runs outside itself.
 
+## A secret the model never sees
+
+An agent publishing your app may need a token or a one-time password that only you have. Pasted
+into the chat, it would be in the model's context: sent to the provider with every later message,
+and kept in the chat. Most of the time the model doesn't need the value at all, only the command
+does. So Claude Code at work gets `request_secret` (`core/ai/tools/request-secret.ts`): it asks on a
+card with a password field, pockagent writes what you type to a file only you can read, and the
+model gets the file's path. It writes `npm publish --otp "$(cat <path>)"`, and the shell puts the
+value in. The value goes from the card to the command and never into the model's context.
+
+It's a reference instead of a value, the way a program passes a file name rather than the file.
+It doesn't make the model trustworthy: it could still run `cat <path>` and read it. So any call
+that names the file asks on its card, even in Full access, the file is gone when the reply ends,
+and the tool's description says to use it only inside the command. The tool is also a question
+only you can answer, so no allowance covers it.
+
 ## Which model gets which tools (12.22)
 
 Every tool definition goes in every request, and costs its tokens in every request, so giving a

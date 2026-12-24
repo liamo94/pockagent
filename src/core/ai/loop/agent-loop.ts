@@ -72,6 +72,8 @@ export type AgentEvent =
       reason?: string
       /** It asks though you'd allowed it: the reply has read outside text since (9.19). */
       askedAgain?: true
+      /** It asks whatever you allowed: it names the file of a secret you gave (request_secret). */
+      readsSecret?: true
       /** What allowing it in the chat covers: fetch's site (9.4). */
       scope?: string
       /** Who let it run, once it does (9.3). */

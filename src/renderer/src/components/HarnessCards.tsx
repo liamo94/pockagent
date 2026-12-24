@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { CheckIcon, CircleIcon, ListChecksIcon, MessageCircleQuestionIcon } from 'lucide-react'
+import { CheckIcon, CircleIcon, KeyRoundIcon, ListChecksIcon, MessageCircleQuestionIcon } from 'lucide-react'
 import type { ChecklistItem } from '@shared/checklist'
 import { questionsOf, type Question } from '@shared/questions'
+import { SECRET_ANSWER, secretRequestOf } from '@shared/secret-request'
 import type { ToolAnswer, ToolPart } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
@@ -137,6 +138,71 @@ export function QuestionCard({ chatId, part }: { chatId: string; part: ToolPart 
         </Button>
       </div>
     </div>
+  )
+}
+
+/**
+ * A secret it needs for a command (request_secret): a token, a password, a one-time code. What you
+ * type goes into a file only you can read, which the command reads; the model only gets the file's
+ * path. It's never kept in the chat, and the composer doesn't answer it, so it never shows as text.
+ */
+export function SecretCard({ chatId, part }: { chatId: string; part: ToolPart }) {
+  const { label, reason } = secretRequestOf(part.toolName, part.input)!
+  const [sent, send] = useAnswer(chatId, part.toolCallId)
+  const [value, setValue] = useState('')
+  const fieldRef = useRef<HTMLInputElement>(null)
+  useEffect(() => fieldRef.current?.focus({ preventScroll: true }), [])
+  const skip = (): void => send({ deny: true, reason: 'The user skipped it.' })
+  return (
+    <form
+      role="group"
+      aria-label={`It asks for ${label}`}
+      className={CARD}
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (value) send({ answers: { [SECRET_ANSWER]: [value] } })
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return
+        e.preventDefault()
+        e.stopPropagation()
+        skip()
+      }}
+    >
+      <div className="flex items-center gap-1.5 px-2.5 py-1.5">
+        <KeyRoundIcon className="size-3.5 text-amber-600 dark:text-amber-400" />
+        <span>
+          It asks for <span className="font-medium">{label}</span>
+          {reason && <span className="text-muted-foreground"> {reason}</span>}
+        </span>
+      </div>
+      <div className="space-y-1.5 border-t px-2.5 py-2">
+        <Input
+          ref={fieldRef}
+          type="password"
+          autoComplete="off"
+          spellCheck={false}
+          disabled={sent}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder={label}
+          aria-label={label}
+          className="h-control-sm text-xs"
+        />
+        <p className="text-muted-foreground">
+          The model never sees it. It goes into a file only commands read, each asking you first, and the file is
+          deleted when this reply ends.
+        </p>
+      </div>
+      <div className="flex items-center gap-1.5 border-t px-2.5 py-2">
+        <Button type="submit" size="sm" disabled={sent || !value}>
+          Give it
+        </Button>
+        <Button type="button" size="sm" variant="ghost" disabled={sent} onClick={skip}>
+          Skip
+        </Button>
+      </div>
+    </form>
   )
 }
 

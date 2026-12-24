@@ -572,6 +572,19 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   (ExitPlanMode) shows with Go ahead and Keep planning.
   _Idea: asking the person is a tool too. The model calls it like any other and waits for the
   result, so the host has to supply the answer: a plain "allowed" gives it nothing to read._
+- **It asks for a secret on a card** (shipped, 24 December, for Claude Code at work). When a
+  command needs a token, a password or a one-time code, Claude Code asks on a card with a password
+  field. What you type goes into a file only you can read, which the command reads; the model gets
+  the file's path, never the value. Every command that names the file asks first, even in Full
+  access, and the file is deleted when the reply ends. Codex later (it doesn't get our tools yet),
+  and hiding a secret a command prints (below).
+  _Idea: keep secrets out of the context window. Anything the model reads goes to the provider and
+  stays in the conversation; a value only the command needs can go around the model, with the
+  model handling a reference to it._
+- **Hide a secret a command prints** (New, from the secret card). A command that prints the secret
+  it read (verbose output, a failed login that echoes it) shows it to Claude Code, and its row
+  keeps it in the chat. Replace a secret given in the reply with dots in each command's output
+  pockagent saves, and say in the row that it was there.
 - **What it's doing, as it goes** (shipped, December 17). Its to-do list or plan as a live
   checklist, and a Codex command's output as it prints.
   _Idea: a to-do tool changes nothing outside; it's the model writing its plan into its own

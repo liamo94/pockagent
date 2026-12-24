@@ -180,6 +180,12 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
   before. pockagent shows a question card instead of Allow and Deny (`shared/questions.ts` reads
   both shapes), and its plan in plan mode (`ExitPlanMode`) shows as the plan, with Go ahead. No
   allowance covers either: they need you each time.
+- **A secret goes around the model.** `request_secret`, one of ours, asks on a card too, but your
+  answer never goes back to the model. `canUseTool` may change a call's input before it runs
+  (`updatedInput`): pockagent writes the secret to a file and changes the input to name the file,
+  so the result the model reads only has the path. Codex's `request_user_input` can mark a
+  question secret (`isSecret`), but that only hides what you type: the answer still goes to the
+  model. See [tools](tools.md#a-secret-the-model-never-sees).
 - **Its to-do list, as it goes.** Codex keeps a plan and sends it whole each time it changes; a
   command's output comes as it prints. pockagent shows the plan's latest state as a checklist and
   the output in the command's row while it runs. Claude Code's to-do tool (`TodoWrite`) shows the

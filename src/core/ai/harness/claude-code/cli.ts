@@ -19,9 +19,12 @@ import type { LanguageModelV4 } from '@ai-sdk/provider'
 import { z } from 'zod'
 import type { ModelInfo } from '@shared/types'
 import { SignedOut, type SigningIn } from '../../models/definition'
-import { claudeAnswers, isQuestionTool } from '@shared/questions'
+import { claudeAnswers } from '@shared/questions'
+import { REQUEST_SECRET_TOOL, SECRET_ANSWER } from '@shared/secret-request'
 import { claudeTrusts, folderInstructions } from '../trust'
 import { editableIn, OUR_SERVER, ourTool, worktreeNote, type HarnessWeb, type HarnessWork } from '../work'
+import { alwaysAsks } from '../../tools/approval'
+import { requestSecretTool, SecretFiles, secretAnswer } from '../../tools/request-secret'
 import type { Tool } from '../../tools/tool'
 import type { HarnessCommand } from '@shared/types'
 import { ClaudeCodeModel, SHOW_THINKING, THINKING_OFF, thinkingOf, type RunClaude } from './model'
@@ -677,14 +680,19 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
     // rather than refusing it (seen in the harness check), so pockagent refuses it.
     let planning = work?.mode === 'plan'
     // Ours (the tools for your chats) go without asking, unless the reply read outside text since;
-    // those that only read go regardless. They're shown and asked about by their own names.
-    const ours = work?.tools ?? web?.tools ?? []
+    // those that only read go regardless. They're shown and asked about by their own names. At work
+    // it can also ask you for a secret a command needs, which goes into a file for this reply.
+    const secrets = new SecretFiles()
+    abortController.signal.addEventListener('abort', () => void secrets.clear(), { once: true })
+    const ours = work ? [...(work.tools ?? []), requestSecretTool()] : (web?.tools ?? [])
     const server = ourServer(ours, abortController.signal, work?.reply ?? web?.reply)
     const canUseTool: CanUseTool = async (asName, input, { signal, toolUseID, ...asked }) => {
       if (!work && asName === 'WebSearch') return { behavior: 'allow', updatedInput: input }
       const own = ours.find((t) => t.name === ourTool(asName))
       if (own && !own.needsApproval && !own.asksAfterOutside) return { behavior: 'allow', updatedInput: input }
       const toolName = own?.name ?? asName
+      // A call that names a secret's file (a command that reads it) always asks: it could print it.
+      const readsSecret = toolName !== REQUEST_SECRET_TOOL && secrets.namesSecret(input)
       if (planning && EDIT_TOOLS.includes(toolName)) {
         denied.add(toolUseID)
         return { behavior: 'deny', message: PLANNING }
@@ -699,7 +707,7 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         // what must ask a person (`mustAsk`).
         // Unless Claude Code's settings turn bypassPermissions off: then as they say.
         const full = now.mode === 'full' && (await fullGoes())
-        if (full && !isQuestionTool(toolName) && toolName !== 'ExitPlanMode' && !mustAsk(asked)) return 'full'
+        if (full && !alwaysAsks(toolName) && !mustAsk(asked)) return 'full'
         // An edit in the folder, with edits allowed (unless the reply has read outside text since:
         // the approver asks then, 9.19).
         // Full access turned off leaves edits to Claude Code's settings (`now.edits` is unset then).
@@ -708,11 +716,25 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
       }
       // Ours that never ask go without a card too (unless the reply has read outside text).
       const quiet = !!own && !own.needsApproval
-      const allowed = (await lets()) ?? (quiet ? ('no-ask' as const) : undefined)
+      const allowed = readsSecret ? undefined : ((await lets()) ?? (quiet ? ('no-ask' as const) : undefined))
       const answer = await approve(
-        { toolCallId: toolUseID, toolName, input, ...(allowed && { allowed }), ...(work?.now && { lets }) },
+        {
+          toolCallId: toolUseID,
+          toolName,
+          input,
+          ...(allowed && { allowed }),
+          ...(work?.now && !readsSecret && { lets }),
+          ...(readsSecret && { readsSecret }),
+        },
         signal,
       )
+      // Your secret goes into a file, and the call goes on with the file's path, never the secret.
+      if (answer.allow && toolName === REQUEST_SECRET_TOOL) {
+        const given = await secretAnswer(input, answer.answers?.[SECRET_ANSWER]?.[0], secrets)
+        if ('input' in given) return { behavior: 'allow', updatedInput: given.input }
+        denied.add(toolUseID)
+        return { behavior: 'deny', message: given.refused }
+      }
       // A question it asked (AskUserQuestion) goes on with what you picked: the SDK leaves asking to us.
       if (answer.allow && answer.answers) {
         return { behavior: 'allow', updatedInput: { ...input, answers: claudeAnswers(answer.answers) } }
@@ -786,6 +808,8 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         throw tooOld(error)
       } finally {
         session.close()
+        // The reply is over: the secrets you gave in it go.
+        void secrets.clear()
       }
     })()
     return {

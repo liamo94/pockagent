@@ -39,9 +39,10 @@ import { Markdown } from './Markdown'
 import { useElapsed } from './Waiting'
 import { StructuredReply } from './StructuredReply'
 import { ChangesRow, Diff, editDiff } from './Changes'
-import { Checklist, PlanCard, QuestionCard } from './HarnessCards'
+import { Checklist, PlanCard, QuestionCard, SecretCard } from './HarnessCards'
 import { checklistOf } from '@shared/checklist'
 import { questionsOf } from '@shared/questions'
+import { REQUEST_SECRET_TOOL } from '@shared/secret-request'
 import { NeedsHarnessNote } from './NeedsHarness'
 import { withoutMarker } from '@shared/needs-harness'
 import { REMEMBER_TOOL, rememberedOf } from '@shared/memory'
@@ -149,6 +150,8 @@ export function MessageParts({
               return streaming && part.state === 'awaiting-approval' ? (
                 questionsOf(part.toolName, part.input) ? (
                   <QuestionCard key={i} chatId={chatId} part={part} />
+                ) : part.harness && part.toolName === REQUEST_SECRET_TOOL ? (
+                  <SecretCard key={i} chatId={chatId} part={part} />
                 ) : part.harness && part.toolName === 'ExitPlanMode' ? (
                   <PlanCard key={i} chatId={chatId} part={part} />
                 ) : (
@@ -761,6 +764,12 @@ function ApprovalCard({ chatId, part }: { chatId: string; part: ToolPart }) {
           )}
         </span>
       </div>
+      {part.readsSecret && (
+        <div className="border-t px-2.5 py-1.5 text-muted-foreground">
+          It reads a secret you gave. Check it only uses it where it needs it: a command that prints it would show it to
+          the model.
+        </div>
+      )}
       {part.askedAgain && (
         // 9.19: what a tool brought back could have asked for this call, so allowed isn't enough.
         <div className="border-t px-2.5 py-1.5 text-muted-foreground">
@@ -804,7 +813,7 @@ function ApprovalCard({ chatId, part }: { chatId: string; part: ToolPart }) {
           <Button size="sm" disabled={sent} ref={allowRef} onClick={() => answer({ allow: 'once' })}>
             Allow once
           </Button>
-          {!part.askedAgain && (
+          {!part.askedAgain && !part.readsSecret && (
             <Button size="sm" variant="outline" disabled={sent} onClick={() => answer({ allow: 'chat' })}>
               {/* A command allowed only as written (9.12) is too long to name on the button. */}
               {part.scope

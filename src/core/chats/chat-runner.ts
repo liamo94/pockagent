@@ -1273,7 +1273,8 @@ export class ChatRunner {
       // the reply has read outside text, which could have asked for it, it asks again (9.19).
       // Full access lets everything go, outside text or not: that's what it says.
       const outside = readOutside() || (said.allowed === 'no-ask' && earlier)
-      if (said.allowed === 'full' || (said.allowed && !outside)) {
+      // A command that reads a secret you gave asks, whatever the mode (request_secret).
+      if (!said.readsSecret && (said.allowed === 'full' || (said.allowed && !outside))) {
         onEvent({ type: 'tool-state', toolCallId, state: 'running', allowedBy: said.allowed })
         return { allow: true }
       }
@@ -1290,7 +1291,7 @@ export class ChatRunner {
       let recheck: (() => void) | undefined
       const modeLets = new Promise<{ allow: true; by: 'edits' | 'full'; answers?: undefined }>((resolve) => {
         const { lets } = said
-        if (!lets) return
+        if (!lets || said.readsSecret) return
         recheck = () =>
           void lets()
             .then((by) => {
@@ -1310,6 +1311,7 @@ export class ChatRunner {
             input,
             ...(outside && { afterOutside: true }),
             ...(scope && { scope }),
+            ...(said.readsSecret && { always: true }),
           },
           asking.signal,
           (again) =>
@@ -1317,7 +1319,8 @@ export class ChatRunner {
               type: 'tool-state',
               toolCallId,
               state: 'awaiting-approval',
-              ...((again || !!said.allowed) && { askedAgain: true }),
+              ...((again || !!said.allowed) && !said.readsSecret && { askedAgain: true }),
+              ...(said.readsSecret && { readsSecret: true as const }),
               ...(scope && { scope }),
             }),
         ),

@@ -148,6 +148,11 @@ export interface HarnessCall {
    * it waits on its card: Full access, say, lets it go without your answer.
    */
   lets?(): Promise<'edits' | 'full' | undefined>
+  /**
+   * It names the file of a secret you gave (request_secret): it asks you whatever the mode or the
+   * chat allows, since a command could print the secret to the model.
+   */
+  readsSecret?: boolean
 }
 
 /**

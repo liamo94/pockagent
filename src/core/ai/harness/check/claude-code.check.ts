@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { streamText } from 'ai'
@@ -294,6 +294,47 @@ describe.skipIf(!path)('Claude Code', () => {
     const answered = JSON.stringify(blocks.find((b) => b.tool_use_id === 'toolu_ask') ?? null)
     console.log(`A question's answer reads: ${answered}`)
     expect(answered).toContain('Luxon')
+  })
+
+  it('asks you for a secret on its card, and only the command sees it, asking first even in Full access', async () => {
+    const work = scratch('claude-secret')
+    const secret = 's3cret-from-the-check'
+    const api = await serve([
+      anthropicToolCall('toolu_secret', 'mcp__pockagent__request_secret', {
+        label: 'npm one-time password',
+        reason: 'to publish',
+      }),
+      // The model writes its command with the path it was given.
+      (sent, res) => {
+        const file = /in (\S+), without a newline/.exec(JSON.stringify(body(sent).messages))?.[1]
+        const command = `printf %s "$(cat ${file})" > got.txt`
+        return anthropicToolCall('toolu_use', 'Bash', { command, description: 'Use it' })(sent, res)
+      },
+      anthropicText('Done.'),
+    ])
+    const harness = { ...workIn(work, [{ answers: { secret: [secret] } }, true]), mode: 'full' as const }
+    const result = streamText({
+      model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
+      system: 'You are the harness check.',
+      prompt: 'Publish it.',
+    })
+    expect(await result.text).toBe('Done.')
+    // Both asked, Full access or not: the secret's card, then the command that reads its file.
+    expect(harness.asked.map((call) => [call.toolName, call.allowed, call.readsSecret])).toEqual([
+      ['request_secret', undefined, undefined],
+      ['Bash', undefined, true],
+    ])
+    // The command got it; the model never did.
+    expect(readFileSync(join(work, 'got.txt'), 'utf8')).toBe(secret)
+    const all = JSON.stringify(api.sent.filter(isMessages).map(body))
+    expect(all).not.toContain(secret)
+    console.log(`The model was told: ${/The user gave[^"]*/.exec(all)?.[0]}`)
+    expect(all).toContain('pockagent-secrets')
+    // The file went with the reply.
+    const file = /printf %s \\"\$\(cat (\S+)\)\\"/.exec(all)?.[1]
+    expect(file).toBeTruthy()
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(existsSync(file!)).toBe(false)
   })
 
   it('takes what you send while it works into the task, before its next step', async () => {

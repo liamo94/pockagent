@@ -517,6 +517,14 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
   when one of your ask rules or its safety checks says so. Codex gets `approvalPolicy: never`, so
   its own rules that would ask (`prompt` in its exec policy) can't: check what it does with them
   and, if it runs them, say so in the mode's line.
+- **Secrets for Codex** (from the secret card, 24 Dec). Claude Code asks for a secret on a card the
+  model can't read (`request_secret`); Codex can't, since it doesn't get our tools yet, and its
+  own `request_user_input` with `isSecret` sends your answer to the model. Give Codex
+  `request_secret` once our tools reach it.
+- **Hide a secret a command prints** (from the secret card, 24 Dec). A command that prints the
+  secret it read shows it to Claude Code, and its row keeps it in the chat. Mask a secret given in
+  the reply in each command's output pockagent saves (Claude Code's own copy can't be changed),
+  and say so in the row.
 - **Modes that can't change mid-reply** (from Full access while it works, 21 Dec). Ask, Edits and
   Full access now count from the next call, but Plan and Codex's sandbox are set when the reply
   starts, and Codex started in Full access never asks, so Ask counts from its next message there.
