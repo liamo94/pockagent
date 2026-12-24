@@ -37,6 +37,7 @@ import {
   CopyIcon,
   GlobeIcon,
   Maximize2Icon,
+  MessagesSquareIcon,
   PlayIcon,
   TriangleAlertIcon,
   WrapTextIcon,
@@ -62,6 +63,7 @@ import { previewUrl, previewUrlNow } from '@/lib/previews'
 import { useFold, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { rehypeCodeLines } from '@shared/code-lines'
+import { parseDeepLink } from '@shared/deep-link'
 import { checkLink, linkKind, rehypeCodeLinks, type LinkCheck } from '@shared/links'
 import { crossesBlocks, MarkdownBlocks } from '@shared/markdown-blocks'
 import { normalizeMath, rehypeMathBlocks, remarkSettleMath } from '@shared/maths'
@@ -851,6 +853,23 @@ function Link({ href = '', children }: ComponentProps<'a'> & ExtraProps) {
   const { follow, dialog } = useOpenLink('reply')
   // A footnote's link, and its way back, move within the reply.
   if (href.startsWith('#')) return <a href={href}>{children}</a>
+  // A link to one of your chats, like one you linked into a message (8.4), opens it here, with no
+  // asking: all it can do is open a chat. The chat you're in keeps its draft.
+  const deep = parseDeepLink(href)
+  if (deep?.kind === 'chat') {
+    const open = (event: MouseEvent): void => {
+      event.preventDefault()
+      const state = useStore.getState()
+      if (!state.chats.some((c) => c.id === deep.id && !c.deletedAt)) toast('That chat isn’t there any more.')
+      else void state.openChat(deep.id)
+    }
+    return (
+      <a href={href} onClick={open} onAuxClick={(event) => event.preventDefault()}>
+        <MessagesSquareIcon aria-hidden className="mr-[0.2em] inline size-[0.8em] align-[-0.05em]" />
+        {children}
+      </a>
+    )
+  }
   const click = (event: MouseEvent): void => {
     event.preventDefault()
     follow(href, check)

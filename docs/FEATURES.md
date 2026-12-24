@@ -414,7 +414,8 @@ pages, and Backspace goes back.
   an action panel on each result, typed arguments ("Rename to …"), asking from ⌘K, every setting
   reachable, scopes (`>`, `@`, `/`, `#`, `,`) and previews.
 - **Link other chats** (shipped). Pick chats to bring into this one, as a summary or the full text.
-  The `@` menu should offer chats too. A linked chat shows as a chip that opens it, the other chat
+  The `@` menu offers chats too, and one linked from it sits in the text as a link with a chat icon
+  (⌘-click opens it). One linked from ⌘K shows as a chip that opens it, the other chat
   lists what links to it, and starting a new chat linked to this one takes one command, so jumping
   between related chats is quick.
   _Idea: another chat as context costs tokens like any text, so a summary of a long chat is often

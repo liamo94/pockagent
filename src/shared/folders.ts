@@ -1,4 +1,5 @@
 import { audioType } from './audio'
+import { chatLink } from './deep-link'
 import { CHARS_PER_TOKEN, IMAGE_TOKENS, roomToSend } from './token-estimate'
 import type { ModelInfo } from './types'
 
@@ -162,12 +163,23 @@ export function findMentions(text: string): Mention[] {
 /** How an attached `@path` is written once renamed: `@name`, or `@"name"` with a space in it. */
 export const writtenMention = (name: string): string => (/\s/.test(name) ? `@"${name}"` : `@${name}`)
 
-/** A pattern for the `@name` written for each of `names` (writtenMention), at a word's start, then `after`. */
+/**
+ * How each mention is written when some are chats the `@` menu linked: a chat as `@Its title`,
+ * spaces and all, with no quotes. Only titles it linked are looked for, so the spaces can't run on
+ * into the words after.
+ */
+export const writtenWithChats =
+  (chats: ReadonlySet<string>) =>
+  (name: string): string =>
+    chats.has(name) ? `@${name}` : writtenMention(name)
+
+/** A pattern for the `@name` written for each of `names` (`write`), at a word's start, then `after`. */
 function namesPattern(
   names: Iterable<string>,
   after: string,
+  write: (name: string) => string = writtenMention,
 ): { pattern: RegExp; written: Map<string, string> } | null {
-  const written = new Map([...names].map((name) => [writtenMention(name), name]))
+  const written = new Map([...names].map((name) => [write(name), name]))
   if (written.size === 0) return null
   const forms = [...written.keys()]
     .sort((a, b) => b.length - a.length)
@@ -176,13 +188,17 @@ function namesPattern(
 }
 
 /**
- * The text in pieces, each `@name` written for one of `names` (writtenMention) a piece of its own
+ * The text in pieces, each `@name` written for one of `names` (`write`) a piece of its own
  * with `mention` set, so the composer can draw what a mention attached as a link in place of a
  * chip. A bare name counts here, `@ROADMAP.md`, since it's one that attached.
  */
-export function splitMentions(text: string, names: Iterable<string>): { text: string; mention?: string }[] {
+export function splitMentions(
+  text: string,
+  names: Iterable<string>,
+  write: (name: string) => string = writtenMention,
+): { text: string; mention?: string }[] {
   // Not followed by a line number: `@README.md:41` is the lines, not the file.
-  const found = namesPattern(names, `(?=$|[\\s\`.,;!?)'\\]]|:(?!\\d))`)
+  const found = namesPattern(names, `(?=$|[\\s\`.,;!?)'\\]]|:(?!\\d))`, write)
   if (!found) return text ? [{ text }] : []
   const pieces: { text: string; mention?: string }[] = []
   let from = 0
@@ -194,6 +210,20 @@ export function splitMentions(text: string, names: Iterable<string>): { text: st
   }
   if (from < text.length) pieces.push({ text: text.slice(from) })
   return pieces
+}
+
+/**
+ * A sent message's text with each `@Its title` of a chat linked into it written as a Markdown link
+ * to that chat, so the message shows it as a link that opens the chat, as the composer did.
+ */
+export function linkChatMentions(text: string, chats: { chatId: string; title: string }[]): string {
+  if (chats.length === 0) return text
+  const ids = new Map(chats.map((c) => [c.title, c.chatId]))
+  return splitMentions(text, ids.keys(), writtenWithChats(new Set(ids.keys())))
+    .map(({ text: piece, mention }) =>
+      mention === undefined ? piece : `[${mention.replace(/[\\[\]*_`<>]/g, '\\$&')}](${chatLink(ids.get(mention)!)})`,
+    )
+    .join('')
 }
 
 /**

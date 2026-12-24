@@ -29,8 +29,8 @@ export function useMentionMenu({
   setText: (text: string, caret: number) => void
   /** Attaches what's at a path, as a typed `@path` does. */
   attach: (path: string) => void
-  /** Links another chat into the draft (8.4). */
-  linkChat: (chatId: string) => void
+  /** Links another chat into the draft (8.4), written in the text as `@title`. */
+  linkChat: (chatId: string, title: string) => void
 }) {
   const at = caret === null ? null : mentionAt(text, caret)
   const from = folderOf(chatId)
@@ -63,13 +63,13 @@ export function useMentionMenu({
 
   const write = (item: MentionItem, attaching: boolean): void => {
     if (!at || caret === null) return
-    // A chat is linked either way, and its title, quoted, takes the place of what you typed.
+    // A chat is linked either way, as `@Its title` in place of what you typed, drawn as a link.
     if (item.chat) {
       const space = /^\s/.test(text.slice(caret)) ? '' : ' '
-      const replaced = replaceMention(text, at.start, caret, `“${item.name}”${space}`)
+      const replaced = replaceMention(text, at.start, caret, `@${item.name}${space}`)
       setText(replaced.text, replaced.caret + (space ? 0 : 1))
       setIndex(0)
-      return linkChat(item.chat.id)
+      return linkChat(item.chat.id, item.name)
     }
     const written = attaching ? mentionFor(item.path) : mentionFor(item.dir ? `${item.path}/` : item.path)
     // Attaching ends the mention with a space, unless one follows already.

@@ -23,6 +23,8 @@ import {
   shortPath,
   splitMentions,
   ticksWithFolder,
+  linkChatMentions,
+  writtenWithChats,
 } from './folders'
 
 describe('folder files', () => {
@@ -137,6 +139,30 @@ describe('findMentions', () => {
     ])
     expect(splitMentions('', names)).toEqual([])
     expect(splitMentions('plain', [])).toEqual([{ text: 'plain' }])
+  })
+
+  it('splits out a chat the @ menu linked, written as @Its title with its spaces', () => {
+    const names = ['Holiday plans', 'My Folder']
+    const write = writtenWithChats(new Set(['Holiday plans']))
+    expect(splitMentions('see @Holiday plans, and @"My Folder"', names, write)).toEqual([
+      { text: 'see ' },
+      { text: '@Holiday plans', mention: 'Holiday plans' },
+      { text: ', and ' },
+      { text: '@"My Folder"', mention: 'My Folder' },
+    ])
+    // Not once you've changed it, or as part of a longer word.
+    expect(splitMentions('@Holiday plan @Holiday plansx', names, write)).toEqual([
+      { text: '@Holiday plan @Holiday plansx' },
+    ])
+  })
+
+  it('writes a sent message’s linked chats as links to them', () => {
+    const chats = [{ chatId: 'c1', title: 'Fix [the] *bug*' }]
+    expect(linkChatMentions('like @Fix [the] *bug* did', chats)).toBe(
+      'like [Fix \\[the\\] \\*bug\\*](pockagent://chat/c1) did',
+    )
+    expect(linkChatMentions('no mention of it', chats)).toBe('no mention of it')
+    expect(linkChatMentions('@Fix [the] *bug*', [])).toBe('@Fix [the] *bug*')
   })
 
   it('finds lines added after a name that attached, bare or quoted', () => {

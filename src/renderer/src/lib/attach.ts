@@ -34,15 +34,17 @@ export function stopWaiting(keys: number[]): void {
  * fetched: a chip saying `waiting` until it's ready, then the attachment. The chip is there as
  * soon as this is called. `make` can change what it says, and its signal is aborted when the chip
  * is removed (stopWaiting). Resolves to the attachment, or null when it failed, with a toast
- * saying why, or when the chip was removed, quietly.
+ * saying why, or when the chip was removed, quietly. `mentioned`: drawn as a link in the text
+ * rather than a chip, throughout.
  */
 export async function addWhile(
   to: string | null,
   placeholder: AttachmentInput,
   waiting: string,
   make: (work: Required<ChipWork>) => Promise<AttachmentInput>,
+  mentioned?: string,
 ): Promise<AttachmentInput | null> {
-  const item: DraftAttachment = { ...draftAttachment(placeholder), waiting }
+  const item: DraftAttachment = { ...draftAttachment(placeholder), waiting, mentioned }
   addToDraft(to, item)
   const stop = new AbortController()
   working.set(item.key, stop)
@@ -54,7 +56,7 @@ export async function addWhile(
     }))
   try {
     const made = await make({ signal: stop.signal, waiting: (text) => swap((p) => [{ ...p, waiting: text }]) })
-    swap(() => [{ ...draftAttachment(made), key: item.key }])
+    swap(() => [{ ...draftAttachment(made), key: item.key, mentioned }])
     return made
   } catch (error) {
     swap(() => [])
