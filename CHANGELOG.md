@@ -4,6 +4,16 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- A chat linked to a folder in a git repo shows its branch beside the folder chip, with ↓ and ↑
+  for commits to pull and to push. Click it to switch branch, pull, or type a name to make a new
+  branch. Branches only on GitHub are listed too, and switching to one makes your own copy. Pull
+  only ever fast-forwards, so it never makes a merge or leaves a conflict. ⌘K has Switch branch…,
+  Pull branch and Copy branch name.
+- When the branch has a pull request, a chip beside it shows its number in GitHub's colours (green
+  open, purple merged, red closed, grey draft) with a dot for its checks. Click it to open the
+  pull request on GitHub. A pull request stacked on others says where it is ("2/3"), and clicking
+  it lists the whole stack. This needs GitHub's `gh` command signed in. In the small window, a new
+  chat's Temporary switch shows just its ghost while these chips are there, to make room.
 - The `@` menu now lists other folders you've used and your other chats below the files, so you
   can point at another project: type `@pock` and pick `pockagent`. Before you type, the latest few
   of each are at the bottom. Files in the chat's folder and typed paths work as before.

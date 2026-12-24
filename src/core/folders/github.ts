@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { checksOf, pullRequestStack, type BranchPullRequests, type RollupEntry } from '@shared/git'
 import { githubRepo, type GitHubPlace, type PullRequestInfo } from '@shared/github'
 
 const run = promisify(execFile)
@@ -51,21 +52,59 @@ export async function githubPlace(folder: string): Promise<GitHubPlace | null> {
   }
 }
 
+/** The fields `gh` is asked for, and turns into a `PullRequestInfo`. */
+const FIELDS = 'number,title,url,state,isDraft,baseRefName,headRefName,isCrossRepository'
+
+interface GhPullRequest {
+  number: number
+  title: string
+  url: string
+  state: PullRequestInfo['state']
+  isDraft: boolean
+  baseRefName: string
+  headRefName: string
+  isCrossRepository: boolean
+  statusCheckRollup?: RollupEntry[]
+}
+
+const info = (pr: GhPullRequest): PullRequestInfo => ({
+  number: pr.number,
+  title: pr.title,
+  url: pr.url,
+  state: pr.state,
+  draft: pr.isDraft,
+  base: pr.baseRefName,
+  head: pr.headRefName,
+  fork: pr.isCrossRepository,
+  checks: checksOf(pr.statusCheckRollup),
+})
+
+const gh = async (path: string, folder: string, args: string[]): Promise<string> =>
+  (await run(path, args, { cwd: folder, timeout: 15_000 })).stdout
+
 /**
- * The checked-out branch's latest pull request, from GitHub's `gh` at `gh`, or null: none, `gh`
- * signed out, or GitHub slow to answer. With no branch named, `gh` finds it as it does in a
- * terminal: through the branch's upstream, on a fork's parent. Slower than `githubPlace`, so ⌘K
- * lists the rest first.
+ * The checked-out branch's latest pull request, from GitHub's `gh` at `ghPath`, with its checks and
+ * the stack of open ones it's in (shared/git.ts), or null: none, `gh` signed out, or GitHub slow to
+ * answer. With no branch named, `gh` finds it as it does in a terminal: through the branch's
+ * upstream, on a fork's parent. Slower than `githubPlace`, so ⌘K lists the rest first.
  */
-export async function branchPullRequest(folder: string, gh: string): Promise<PullRequestInfo | null> {
-  try {
-    const { stdout } = await run(gh, ['pr', 'view', '--json', 'number,title,url,state'], {
-      cwd: folder,
-      timeout: 10_000,
-    })
-    const { number, title, url, state } = JSON.parse(stdout) as PullRequestInfo
-    return { number, title, url, state }
-  } catch {
-    return null
+export async function branchPullRequest(folder: string, ghPath: string): Promise<BranchPullRequests | null> {
+  // Both at once: the open ones are only for the stack, and a stack is rare.
+  const [view, list] = await Promise.allSettled([
+    gh(ghPath, folder, ['pr', 'view', '--json', `${FIELDS},statusCheckRollup`]),
+    gh(ghPath, folder, ['pr', 'list', '--state', 'open', '--limit', '200', '--json', FIELDS]),
+  ])
+  if (view.status === 'rejected') return null
+  const parsed = <T>(json: string): T | null => {
+    try {
+      return JSON.parse(json) as T
+    } catch {
+      return null
+    }
   }
+  const pr = parsed<GhPullRequest>(view.value)
+  if (!pr) return null
+  // A list that didn't come, or came garbled, only loses the stack, not the pull request.
+  const open = (list.status === 'fulfilled' && parsed<GhPullRequest[]>(list.value)) || []
+  return { pr: info(pr), stack: pullRequestStack(info(pr), open.map(info)) }
 }

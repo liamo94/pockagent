@@ -33,6 +33,14 @@ export interface PullRequestInfo {
   title: string
   url: string
   state: 'OPEN' | 'MERGED' | 'CLOSED'
+  draft: boolean
+  /** The branch it merges into, and the branch it's from. */
+  base: string
+  head: string
+  /** From a fork, whose branch names aren't this repo's. */
+  fork: boolean
+  /** How its checks are going (shared/git.ts `checksOf`), or null with none or not asked. */
+  checks: 'passing' | 'failing' | 'pending' | null
 }
 
 /** Whether the branch is one a pull request could come from: on the remote, and not the base. */

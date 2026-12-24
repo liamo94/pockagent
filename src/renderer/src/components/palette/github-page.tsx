@@ -56,7 +56,7 @@ export function GitHubPage({ query, close }: PageProps) {
       if (!current) return
       setFound({ folder, place })
       if (!place || !onPushedBranch(place)) return
-      const pr = await api.folders.pullRequest(folder).catch(() => null)
+      const pr = (await api.folders.pullRequest(folder).catch(() => null))?.pr ?? null
       if (current) setFound({ folder, place, pr })
     })()
     return () => {

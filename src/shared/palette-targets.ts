@@ -74,6 +74,13 @@ export function enterLabel(value: string | null | undefined, page: string | null
     case 'open-in':
     case 'github':
       return 'Open'
+    // Switch branch… (Liam).
+    case 'branch':
+      return 'Switch'
+    case 'branch-new':
+      return 'Make branch'
+    case 'branch-pull':
+      return 'Pull'
     // A tool group in Tools in this chat or Tools for this model (12.22).
     case 'tool-group':
       return 'Turn on or off'

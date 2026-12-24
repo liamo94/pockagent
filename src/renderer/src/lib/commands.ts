@@ -20,6 +20,7 @@ import { markdownToHtml } from '@shared/formatted'
 import { markdownToPlainText } from '@shared/plain-text'
 import { nextTextSize } from '@shared/appearance'
 import { formatTokens, listOf } from '@shared/format'
+import { folderName } from '@shared/folders'
 import { spendingToast } from '@shared/spending'
 import type { TextSwitch } from '@shared/pdf'
 import type { AttachmentMeta, Message, ModelInfo } from '@shared/types'
@@ -36,6 +37,7 @@ import { VOICE_EVENT } from './voice'
 import { newLinkedChat } from './link-chat'
 import { exportEverything, pickImport } from './data'
 import { makeProject } from './projects'
+import { pullFolder } from './git'
 
 /** Bookmarks a message, or takes its bookmark off (11.12), saying which. */
 export function toggleBookmark(message: Message): void {
@@ -321,6 +323,14 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'open-folder-in': () => useStore.getState().openPalette('open-in'),
   'copy-folder-path': (ctx) => copyText(ctx.folder!, 'Folder path copied.'),
   'open-on-github': () => useStore.getState().openPalette('github'),
+  'switch-branch': () => useStore.getState().openPalette('branches'),
+  'pull-branch': (ctx) => void pullFolder(ctx.folder!),
+  // Asked again rather than read off the chip, which may still be another folder's.
+  'copy-branch-name': (ctx) =>
+    void api.folders.branch(ctx.folder!).then((status) => {
+      if (status?.branch) copyText(status.branch, `Copied ${status.branch}.`)
+      else toast.error(status ? 'The repo isn’t on a branch.' : `${folderName(ctx.folder!)} isn’t in a git repo.`)
+    }),
   'find-file': () => useStore.getState().openPalette('files'),
   // Linked as Link folder… links a new chat, so a project's defaults come too.
   'new-chat-in-folder': (ctx) => reportErrors(useStore.getState().newChatInFolder(ctx.folder!)),

@@ -8,7 +8,8 @@ import type { ChatFilter } from './chat-filter'
 import type { Picks } from './frecency'
 import type { HandoffAppId } from './handoff'
 import type { OpenInAppId, OpenInChoice } from './open-in'
-import type { GitHubPlace, PullRequestInfo } from './github'
+import type { BranchPullRequests, BranchRef, BranchStatus } from './git'
+import type { GitHubPlace } from './github'
 import type { ChatPart } from './markdown'
 import type { McpServerInfo, McpServerInput } from './mcp'
 import type { SkillInfo } from './skills'
@@ -520,8 +521,23 @@ export interface PockagentApi {
     openIn(folder: string, appId: OpenInAppId): Promise<void>
     /** Where `folder` sits in its repo on GitHub, for Open on GitHub…. Null outside one. */
     github(folder: string): Promise<GitHubPlace | null>
-    /** The checked-out branch's latest pull request, from GitHub's `gh`, or null (none, or no `gh`). */
-    pullRequest(folder: string): Promise<PullRequestInfo | null>
+    /**
+     * The checked-out branch's latest pull request, from GitHub's `gh`, with the stack of open ones
+     * it's in, or null (none, or no `gh`).
+     */
+    pullRequest(folder: string): Promise<BranchPullRequests | null>
+    /** The folder's branch, for the header's branch chip (shared/git.ts). Null outside a git repo. */
+    branch(folder: string): Promise<BranchStatus | null>
+    /** Its repo's branches, for Switch branch…: the current one, the rest, then ones only on a remote. */
+    branches(folder: string): Promise<BranchRef[]>
+    /** Switches the repo to a branch. Rejects with what git said, as when your changes would be lost. */
+    switchBranch(folder: string, branch: Pick<BranchRef, 'name' | 'remote'>): Promise<void>
+    /** Makes a branch where the repo is and switches to it. */
+    newBranch(folder: string, name: string): Promise<void>
+    /** Fetches the branch's remote, so the chip's "to pull" is up to date. */
+    fetch(folder: string): Promise<void>
+    /** Pulls the branch's upstream by fast-forwarding only. Resolves to what came in. */
+    pull(folder: string): Promise<{ branch: string; upstream: string; commits: number }>
     /**
      * Find file in folder…: a file at a path from the chat's folder `from`, opened in the editor
      * Settings picks ('editor') or in Quick Look on the window ('look'). Rejects with what to say.
@@ -1195,6 +1211,12 @@ export const API_METHODS = {
     openIn: true,
     github: true,
     pullRequest: true,
+    branch: true,
+    branches: true,
+    switchBranch: true,
+    newBranch: true,
+    fetch: true,
+    pull: true,
     openFile: true,
     relist: true,
     check: true,

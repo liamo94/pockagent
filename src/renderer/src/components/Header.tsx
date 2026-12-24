@@ -32,6 +32,7 @@ import { projectOf } from '@shared/projects'
 import { describeTotal, totalLabel, totalUsage } from '@shared/usage-display'
 import { hasAnyProvider, useCurrentChat, useCurrentMessages, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { GitChips, useCrampedBar } from './GitChips'
 import { InlineEdit } from './InlineEdit'
 
 function IconButton({
@@ -174,6 +175,9 @@ function TemporaryChip() {
   const draftTemporary = useStore((s) => s.draftTemporary)
   const setDraftTemporary = useStore((s) => s.setDraftTemporary)
   const hint = useShortcutHint('new-temporary-chat')
+  // With the git chips beside the folder's in the small window there's no room for the word: the
+  // ghost stays, with its tooltip, and VoiceOver still hears "Temporary".
+  const cramped = useCrampedBar()
   const about = 'Kept in memory only, never saved, and gone once you leave it'
   const chip =
     'ml-2 flex shrink-0 items-center gap-1 rounded-full border border-foreground/20 px-2 py-0.5 text-2xs [app-region:no-drag]'
@@ -182,7 +186,7 @@ function TemporaryChip() {
     return (
       <>
         <span title={about} className={cn(chip, 'border-dashed border-brand/60 text-brand')}>
-          <GhostIcon className="size-3" /> Temporary
+          <GhostIcon className="size-3" /> <span className={cn(cramped && 'sr-only')}>Temporary</span>
         </span>
         <IconButton label="Keep this chat: save it to your chats" onClick={() => runCommand('keep-chat')}>
           <HardDriveDownloadIcon className="size-4" />
@@ -205,7 +209,7 @@ function TemporaryChip() {
           : 'text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground',
       )}
     >
-      <GhostIcon className="size-3" /> Temporary
+      <GhostIcon className="size-3" /> <span className={cn(cramped && 'sr-only')}>Temporary</span>
     </button>
   )
 }
@@ -396,6 +400,7 @@ export function Header() {
             <HistoryArrows />
             <Title />
             {showChatControls && <FolderChip />}
+            {showChatControls && <GitChips />}
             {showChatControls && <TemporaryChip />}
             <LocalOnlyChip />
           </>

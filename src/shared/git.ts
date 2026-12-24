@@ -1,0 +1,127 @@
+import type { PullRequestInfo } from './github'
+
+/**
+ * The linked folder's branch (Liam): the header's branch chip and ⌘K's Switch branch…, from git in
+ * core/folders/branches.ts. The branch's pull request, and the stack it's in, come from `gh`.
+ */
+
+/** Where the folder's repo is: its branch, how far it is from its upstream, what's changed. */
+export interface BranchStatus {
+  /** The repo's top folder. */
+  root: string
+  /** The branch checked out, or null when HEAD is detached. */
+  branch: string | null
+  /** The commit checked out, short, or null in a repo with no commits yet. */
+  commit: string | null
+  /** The branch it pulls from and pushes to, as `origin/main`, or null with none. */
+  upstream: string | null
+  /** Commits here that the upstream doesn't have (to push), as of the last fetch. */
+  ahead: number
+  /** Commits on the upstream that aren't here (to pull), as of the last fetch. */
+  behind: number
+  /** Files changed, staged or not, and new ones: what a switch carries with it. */
+  changed: number
+}
+
+/** A branch Switch branch… lists. */
+export interface BranchRef {
+  /** As `git switch` takes it: `feature`, or for one only on a remote, `origin/feature`. */
+  name: string
+  /** Only on a remote, so switching to it makes a local branch that tracks it. */
+  remote: boolean
+  /** The one checked out here. */
+  current: boolean
+  /** Checked out in another worktree, which git won't let this one switch to: that folder. */
+  elsewhere: string | null
+  /** Its latest commit's time, in ms. */
+  at: number
+}
+
+/** The branch's pull request and the open ones it's stacked on and under, bottom first. */
+export interface BranchPullRequests {
+  pr: PullRequestInfo
+  /** Just `[pr]` when it isn't in a stack. */
+  stack: PullRequestInfo[]
+}
+
+/** The short form of a status's place: the branch, or the commit when detached. */
+export const branchLabel = (status: BranchStatus): string =>
+  status.branch ?? (status.commit ? `${status.commit} (detached)` : 'no commits yet')
+
+/**
+ * The stack a pull request is in: the open ones its base branch is the head of, down to one into
+ * the default branch, then the ones on top of it, as Graphite and `gh stack` stack them. A branch
+ * with two on top of it follows the first. Pull requests from forks are left out, since their
+ * branch names are another repo's.
+ */
+export function pullRequestStack(current: PullRequestInfo, open: PullRequestInfo[]): PullRequestInfo[] {
+  const own = open.filter((p) => !p.fork && p.number !== current.number)
+  const seen = new Set([current.head])
+  const below: PullRequestInfo[] = []
+  for (let base = current.base; !seen.has(base);) {
+    const pr = own.find((p) => p.head === base)
+    if (!pr) break
+    below.unshift(pr)
+    seen.add(base)
+    base = pr.base
+  }
+  const above: PullRequestInfo[] = []
+  // A merged or closed one has nothing open on top of it worth showing.
+  for (let head = current.head; current.state === 'OPEN';) {
+    const pr = own.find((p) => p.base === head && !seen.has(p.head))
+    if (!pr) break
+    above.push(pr)
+    seen.add(pr.head)
+    head = pr.head
+  }
+  return [...below, current, ...above]
+}
+
+/** One check on a pull request, as `gh`'s `statusCheckRollup` has it: an Actions run or a status. */
+export interface RollupEntry {
+  status?: string
+  conclusion?: string
+  state?: string
+}
+
+const FAILED = new Set(['FAILURE', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE', 'ERROR'])
+
+/** How a pull request's checks are going, or null with none. */
+export function checksOf(rollup: RollupEntry[] | null | undefined): PullRequestInfo['checks'] {
+  if (!rollup?.length) return null
+  let pending = false
+  for (const check of rollup) {
+    const said = check.conclusion || check.state || ''
+    if (FAILED.has(said)) return 'failing'
+    if ((check.status && check.status !== 'COMPLETED') || said === 'PENDING' || said === 'EXPECTED') pending = true
+  }
+  return pending ? 'pending' : 'passing'
+}
+
+/**
+ * What a branch's pull request chip says about it: state, then checks while it's open. GitHub's
+ * own words, as its page has them.
+ */
+export function pullRequestStatus(pr: PullRequestInfo): string {
+  if (pr.state === 'MERGED') return 'merged'
+  if (pr.state === 'CLOSED') return 'closed'
+  const checks = pr.checks ? `, checks ${pr.checks}` : ''
+  return `${pr.draft ? 'draft' : 'open'}${checks}`
+}
+
+/** "3 to pull, 1 to push", or '' when it's level with its upstream. */
+export function aheadBehind(status: BranchStatus): string {
+  const parts: string[] = []
+  if (status.behind) parts.push(`${status.behind} to pull`)
+  if (status.ahead) parts.push(`${status.ahead} to push`)
+  return parts.join(', ')
+}
+
+/** A new branch's name as git would take it, or the reason it won't. */
+export function branchNameProblem(name: string): string | null {
+  if (!name) return 'Type a name for the branch.'
+  if (/\s/.test(name)) return 'A branch name can’t have spaces.'
+  if (/\.\.|[~^:?*[\\]|@\{|\/\/|^[-/.]|[/.]$|\.lock$/.test(name) || name === '@')
+    return `git won’t take “${name}” as a branch name.`
+  return null
+}

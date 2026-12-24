@@ -24,6 +24,7 @@ import { FolderPage } from './folder-page'
 import { HandoffPage } from './handoff-page'
 import { OpenInPage } from './open-in-page'
 import { GitHubPage } from './github-page'
+import { BranchPage } from './branch-page'
 import { FilesPage } from './files-page'
 import { AskModelPage, PinNotePage, RememberPage, TaskPage } from './argument-pages'
 import { SettingChoicePage } from './settings-page'
@@ -137,6 +138,7 @@ export const PAGES: Record<PalettePage, Page> = {
   continue: { placeholder: 'Continue this chat on…', Body: HandoffPage },
   'open-in': { placeholder: 'Open the folder in…', Body: OpenInPage },
   github: { placeholder: 'Open on GitHub…', Body: GitHubPage },
+  branches: { placeholder: 'Switch to a branch, or name a new one…', Body: BranchPage },
   files: { placeholder: 'Search the folder’s files…', Body: FilesPage, empty: 'No files match.' },
   remember: {
     placeholder: 'A fact to remember…',

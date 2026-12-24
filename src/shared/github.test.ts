@@ -60,7 +60,17 @@ describe('githubLinks', () => {
   })
 
   it('opens the branch’s pull request when it has one, saying when it’s merged', () => {
-    const pr = { number: 452, title: 'Open in', url: 'https://github.com/me/app/pull/452', state: 'OPEN' as const }
+    const pr = {
+      number: 452,
+      title: 'Open in',
+      url: 'https://github.com/me/app/pull/452',
+      state: 'OPEN' as const,
+      draft: false,
+      base: 'main',
+      head: 'open-in',
+      fork: false,
+      checks: null,
+    }
     const links = githubLinks({ ...place, branch: 'open-in' }, pr)
     expect(links.find((l) => l.kind === 'pull-request')).toEqual({
       kind: 'pull-request',
