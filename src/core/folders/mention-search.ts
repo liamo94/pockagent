@@ -2,7 +2,7 @@ import { readdir } from 'node:fs/promises'
 import { basename, dirname } from 'node:path'
 import { walkFolder } from '@core/ai/context/folder'
 import { shortPath } from '@shared/folders'
-import { fuzzySort } from '@shared/fuzzy'
+import { fuzzySort, startsWords } from '@shared/fuzzy'
 import type { MentionItem } from '@shared/types'
 import { folderPath } from './working-folder'
 
@@ -11,7 +11,8 @@ import { folderPath } from './working-folder'
  * fuzzily, following .gitignore, the way Claude Code's `@` and Cursor's ⌘P do: "chatserv" finds
  * `src/core/chats/chat-service.ts`. A path (`src/`, `~/`, `/`, `../`) steps through folders one
  * level at a time instead, like Tab in a shell. Without a folder, a word searches the folders you
- * used lately (working-folder.ts) and your home folder's top level.
+ * used lately (working-folder.ts) and your home folder's top level. With one, those other folders
+ * are offered as projects: a few at the bottom before you type, and first once a word names one.
  */
 
 /** The most the menu lists. */
@@ -33,6 +34,10 @@ export interface MentionSearchDeps {
 
 /** How many chats a word lists, after the files. */
 const MAX_CHATS = 3
+/** How many of the other folders you've used a word lists, before the files. */
+const MAX_PROJECTS = 3
+/** How many of them are listed before you type, after the folder's top level. */
+const MAX_PROJECTS_BEFORE_TYPING = 5
 
 export function mentionSearch({ home, recent, chats, now = Date.now }: MentionSearchDeps) {
   const listings = new Map<string, { at: number; entries: Promise<{ path: string; dir: boolean }[]> }>()
@@ -59,10 +64,33 @@ export function mentionSearch({ home, recent, chats, now = Date.now }: MentionSe
       .map((c) => ({ path: '', name: c.title, dir: false, where: 'Chat', chat: { id: c.id } }))
   }
 
+  /**
+   * Other folders you've used, to point the model at from this chat's folder: "like @pockagent".
+   * Before you type, the latest few; from two letters, those whose name has a word starting with
+   * what you typed, since letters picked out of a name would put an unrelated project above the
+   * files.
+   */
+  const projectsFor = async (query: string, from: string | null): Promise<MentionItem[]> => {
+    if (!from || query.length === 1) return []
+    const others = (await recent()).filter((path) => path !== from && !path.startsWith(`${from}/`))
+    const shown = query
+      ? others.filter((path) => startsWords(query, basename(path))).slice(0, MAX_PROJECTS)
+      : others.slice(0, MAX_PROJECTS_BEFORE_TYPING)
+    return shown.map((path) => {
+      const short = shortPath(path, home)
+      return { path: short, name: basename(path), dir: true, where: dirname(short), project: true }
+    })
+  }
+
   /** What the `@` menu lists for `query` (what's typed after `@`), from the chat's folder `from`. */
   return async function search(query: string, from: string | null): Promise<MentionItem[]> {
     if (isPath(query)) return stepThrough(query, from, home)
-    return [...(await files(query, from)), ...(await chatsFor(query))]
+    const [found, projects, chatsFound] = await Promise.all([
+      files(query, from),
+      projectsFor(query, from),
+      chatsFor(query),
+    ])
+    return query ? [...projects, ...found, ...chatsFound] : [...found, ...projects]
   }
 
   async function files(query: string, from: string | null): Promise<MentionItem[]> {

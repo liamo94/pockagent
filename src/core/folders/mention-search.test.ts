@@ -72,6 +72,37 @@ describe('mentionSearch', () => {
     expect(paths(await search('notes', null))).toEqual(['~/notes.txt'])
   })
 
+  it('offers other folders you’ve used as projects: first once a word names one, else at the bottom', async () => {
+    const { home: h, repo } = home()
+    const other = join(h, 'dev', 'pockagent')
+    const site = join(h, 'dev', 'liamo.co')
+    const inside = join(repo, 'src')
+    const search = mentionSearch({ home: h, recent: async () => [repo, other, inside, site] })
+    const items = await search('pock', repo)
+    expect(items[0]).toMatchObject({
+      path: '~/dev/pockagent',
+      name: 'pockagent',
+      dir: true,
+      where: '~/dev',
+      project: true,
+    })
+    // At the start of a word in the name, not letters picked out of it or a word inside one.
+    expect(paths(await search('co', repo)).filter((p) => p.startsWith('~'))).toEqual(['~/dev/liamo.co'])
+    expect((await search('agent', repo)).some((i) => i.project)).toBe(false)
+    expect((await search('p', repo)).some((i) => i.project)).toBe(false)
+    // Before you type, after the folder's top level; never the chat's own folder or one inside it.
+    expect(paths(await search('', repo))).toEqual([
+      'src',
+      '.env',
+      '.gitignore',
+      'README.md',
+      '~/dev/pockagent',
+      '~/dev/liamo.co',
+    ])
+    expect((await search('app', repo)).some((i) => i.project)).toBe(false)
+    expect((await search('src/', repo)).some((i) => i.project)).toBe(false)
+  })
+
   it('offers a few chats whose titles match a word, after the files', async () => {
     const { home: h, repo } = home()
     const chats = async () => [

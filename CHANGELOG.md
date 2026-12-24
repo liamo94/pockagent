@@ -4,6 +4,9 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- In a chat with a folder, the `@` menu also lists other folders you've used, so you can point
+  at another project: type `@pock` and pick `pockagent`. Your latest few show at the bottom before
+  you type anything. Files in the chat's folder and typed paths work as before.
 - ⌘K's highlight jumps straight to the next row again instead of sliding there.
 - Link folder… finds any folder you've used when you type part of its name, not just the three
   most recent. Typing `liamo` after `~/` finds `~/Documents/dev/liamo.co`.

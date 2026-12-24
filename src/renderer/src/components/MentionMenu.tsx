@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { FolderIcon, MessagesSquareIcon } from 'lucide-react'
+import { FolderClockIcon, FolderIcon, MessagesSquareIcon } from 'lucide-react'
 import { mentionAt, mentionFor, replaceMention } from '@shared/folders'
 import type { MentionItem } from '@shared/types'
 import { FileIcon } from './FileIcon'
@@ -9,8 +9,9 @@ import { cn } from '@/lib/utils'
 
 /**
  * The `@` menu (8.2): typing `@` at the start of a word lists files and folders from the chat's
- * folder (core/folders/mention-search.ts), narrowing as you type. ↩ attaches the one picked, as a
- * space after a typed `@path` does; Tab writes its path in, going into a folder; Esc closes it.
+ * folder (core/folders/mention-search.ts), narrowing as you type, and other folders you've used
+ * as projects, so "like @pockagent" points at one. ↩ attaches the one picked, as a space after a
+ * typed `@path` does; Tab writes its path in, going into a folder; Esc closes it.
  * Nothing attaches unless you pick, so `@liam` as a name costs one Esc or a space.
  */
 export function useMentionMenu({
@@ -132,7 +133,7 @@ export function MentionMenu({
       ref={list}
       id="mention-menu"
       role="listbox"
-      aria-label="Files, folders and chats"
+      aria-label="Files, folders, projects and chats"
       className="absolute right-0 bottom-full left-0 mb-2 max-h-64 origin-bottom animate-in overflow-y-auto rounded-xl border bg-popover p-1 shadow-lg fade-in-0 zoom-in-95 slide-in-from-bottom-1"
     >
       {items.map((item, index) => (
@@ -153,6 +154,8 @@ export function MentionMenu({
         >
           {item.chat ? (
             <MessagesSquareIcon className="size-4 shrink-0 text-muted-foreground" />
+          ) : item.project ? (
+            <FolderClockIcon aria-label="Project" className="size-4 shrink-0 text-muted-foreground" />
           ) : item.dir ? (
             <FolderIcon className="size-4 shrink-0 text-muted-foreground" />
           ) : (
