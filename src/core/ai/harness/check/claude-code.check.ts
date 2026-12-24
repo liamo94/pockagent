@@ -375,6 +375,45 @@ describe.skipIf(!path)('Claude Code', () => {
     expect(existsSync(join(work, 'plain.txt'))).toBe(true)
   })
 
+  it('runs no command in the background beside a secret, and asks for none after one', async () => {
+    const work = scratch('claude-secret-background')
+    const api = await serve([
+      anthropicToolCall('toolu_secret', 'mcp__pockagent__request_secret', { label: 'Token', reason: 'to push' }),
+      anthropicToolCall('toolu_bg', 'Bash', { command: 'sleep 1', description: 'Wait', run_in_background: true }),
+      anthropicText('Done.'),
+    ])
+    const harness = { ...workIn(work, [{ answers: { secret: ['bg-secret'] } }]), mode: 'full' as const }
+    const result = streamText({
+      model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
+      system: 'You are the harness check.',
+      prompt: 'Push it.',
+    })
+    expect(await result.text).toBe('Done.')
+    // Refused before any card: the model hears why.
+    expect(harness.asked.map((call) => call.toolName)).toEqual(['request_secret'])
+    const told = JSON.stringify(body(api.sent.filter(isMessages).at(-1)!).messages)
+    expect(told).toContain('can’t run in the background')
+
+    const later = scratch('claude-background-secret')
+    const api2 = await serve([
+      anthropicToolCall('toolu_bg', 'Bash', { command: 'sleep 1', description: 'Wait', run_in_background: true }),
+      anthropicToolCall('toolu_secret', 'mcp__pockagent__request_secret', { label: 'Token', reason: 'to push' }),
+      anthropicText('Done.'),
+    ])
+    const harness2 = { ...workIn(later, []), mode: 'full' as const }
+    const result2 = streamText({
+      model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness2),
+      system: 'You are the harness check.',
+      prompt: 'Push it.',
+    })
+    expect(await result2.text).toBe('Done.')
+    // No card for the secret: a command it left running could read it.
+    expect(harness2.asked.filter((call) => call.toolName === 'request_secret')).toEqual([])
+    expect(JSON.stringify(body(api2.sent.filter(isMessages).at(-1)!).messages)).toContain(
+      'ran in the background in this reply',
+    )
+  })
+
   it('takes what you send while it works into the task, before its next step', async () => {
     const work = scratch('claude-steer')
     const api = await serve([

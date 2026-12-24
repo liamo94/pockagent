@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdtemp, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -26,7 +26,7 @@ describe('request_secret', () => {
     await secrets.show('call-1', secrets.namedBy(command))
     expect(await readFile(path, 'utf8')).toBe('123456')
     expect((await stat(path)).mode & 0o777).toBe(0o600)
-    expect((await stat(dir)).mode & 0o777).toBe(0o700)
+    expect((await stat(dir)).mode & 0o777).toBe(0o300)
     // While it's there, any other call asks: it could read it.
     expect(secrets.mustAsk({ command: 'ls' })).toBe(true)
     await secrets.hide('call-1')
@@ -131,15 +131,60 @@ describe('request_secret', () => {
 
   it('at launch, clears what a pockagent that ended left, not what a running one has', async () => {
     const dir = await scratch()
-    for (const name of ['111', '222', 'stray']) {
+    // 111 ended; 222 runs; 333's ID went to something else since; an old or stray name goes too.
+    for (const name of ['111-1000', '222-2000', '333-3000', '444', 'stray']) {
       await mkdir(join(dir, name))
       await writeFile(join(dir, name, 'secret-a'), 'x')
+      await chmod(join(dir, name), 0o300)
     }
-    await mkdir(join(dir, String(process.pid)))
-    await sweepSecrets(dir, (pid) => pid === 222 || pid === process.pid)
-    // A folder with this copy's own ID is from one that crashed before it: this one has written nothing yet.
-    expect(await readdir(dir)).toEqual(['222'])
+    await sweepSecrets(dir, async (pid, started) => (pid === 222 && started === 2000) || (pid === 333 && started === 9))
+    expect(await readdir(dir)).toEqual(['222-2000'])
     await sweepSecrets(join(dir, 'missing'))
+  })
+
+  it('knows this pockagent as running, and a process that only has its ID as not', async () => {
+    const dir = await scratch()
+    const started = Math.round(performance.timeOrigin)
+    for (const name of [`${process.pid}-${started}`, `${process.pid}-${started - 60_000}`]) await mkdir(join(dir, name))
+    await sweepSecrets(dir)
+    expect(await readdir(dir)).toEqual([`${process.pid}-${started}`])
+  })
+
+  it('a secret’s folder can’t be listed, so a wildcard finds nothing, but its file opens by name', async () => {
+    const dir = join(await scratch(), 'mine')
+    const secrets = new ReplySecrets(dir)
+    const path = secrets.give('x')
+    await secrets.show('a', [path])
+    expect((await stat(dir)).mode & 0o777).toBe(0o300)
+    await expect(readdir(dir)).rejects.toThrow()
+    expect(await readFile(path, 'utf8')).toBe('x')
+    await secrets.clear()
+  })
+
+  it('while any chat’s secret file is there, every call in every chat asks', async () => {
+    const one = new ReplySecrets(join(await scratch(), 'one'))
+    const other = new ReplySecrets(join(await scratch(), 'other'))
+    const path = one.give('x')
+    expect(other.mustAsk({ command: 'cat $TMPDIR/pockagent-se*/*/*' })).toBe(false)
+    await one.show('a', [path])
+    expect(other.mustAsk({ command: 'cat $TMPDIR/pockagent-se*/*/*' })).toBe(true)
+    await one.hide('a')
+    expect(other.mustAsk({ command: 'ls' })).toBe(false)
+  })
+
+  it('a command can reach it by its file name from the folder', () => {
+    const secrets = new ReplySecrets()
+    const path = secrets.give('x')
+    const name = path.split('/').at(-1)!
+    expect(secrets.namedBy({ command: `cd somewhere && gh auth login --with-token < ${name}` })).toEqual([path])
+  })
+
+  it('knows a reply with a secret, and one that ran a command in the background', () => {
+    const secrets = new ReplySecrets()
+    expect([secrets.held(), secrets.ranInBackground()]).toEqual([false, false])
+    secrets.noteBackground()
+    secrets.give('x')
+    expect([secrets.held(), secrets.ranInBackground()]).toEqual([true, true])
   })
 
   it('reads a call for its card and row', () => {

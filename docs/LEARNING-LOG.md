@@ -22,6 +22,10 @@ Asked whether an agent could take a token without seeing it, as T3 Code's reques
 - **A reference doesn't make the model safe with it.** It can still read the file with another
   command, and matching the path in commands misses a wildcard. What works is the file not being
   there: it's written only for a command you allowed and removed when that command ends.
+- **A secret has to outlast nothing.** A command left running in the background, or another chat
+  working at the same time, can read a file while a command you allowed uses it. So the file's
+  folder can't be listed (only its random name opens it), and no command runs in the background
+  beside a secret.
 - **The host only guards what it's asked about.** Claude Code asks the host about a call only when
   its own rules would ask; a rule of yours allowing `cat` would let a read go past. A hook that
   runs before every call (`PreToolUse`) sees them all.

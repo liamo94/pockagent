@@ -287,6 +287,20 @@ function workOptions(
           hooks: [
             async (input) => {
               const { tool_name, tool_input } = input as { tool_name: string; tool_input: unknown }
+              // A command left running could read a secret's file later, unasked: none beside a
+              // secret, and a reply that ran one can't ask for a secret (canUseTool).
+              if (tool_name === 'Bash' && (tool_input as { run_in_background?: unknown })?.run_in_background) {
+                if (secrets.held()) {
+                  return {
+                    hookSpecificOutput: {
+                      hookEventName: 'PreToolUse' as const,
+                      permissionDecision: 'deny' as const,
+                      permissionDecisionReason: BACKGROUND_REFUSED,
+                    },
+                  }
+                }
+                secrets.noteBackground()
+              }
               if (ourTool(tool_name) !== REQUEST_SECRET_TOOL && !secrets.mustAsk(tool_input)) return {}
               return {
                 hookSpecificOutput: {
@@ -321,6 +335,15 @@ function workOptions(
     },
   }
 }
+
+/** Said to it of a command it tries to run in the background while it has a secret. */
+const BACKGROUND_REFUSED =
+  'While a secret the user gave is in this reply, commands can’t run in the background: run it in the foreground.'
+
+/** Said to it of a secret it asks for after running a command in the background. */
+const SECRET_AFTER_BACKGROUND =
+  'A command you ran in the background in this reply could read the secret while a command uses it, so it ' +
+  'can’t be asked for now. Tell the user, and ask for it in a new reply without running commands in the background.'
 
 /** A hook that removes the files of a secret a call read, once it's over. */
 const hideAfter =
@@ -717,7 +740,8 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
     abortController.signal.addEventListener('abort', () => void secrets.clear(), { once: true })
     const ours = work ? [...(work.tools ?? []), requestSecretTool(secrets)] : (web?.tools ?? [])
     const server = ourServer(ours, abortController.signal, work?.reply ?? web?.reply)
-    const canUseTool: CanUseTool = async (asName, input, { signal, toolUseID, ...asked }) => {
+    const canUseTool: CanUseTool = async (asName, input, options) => {
+      const { signal, toolUseID, ...asked } = options
       if (!work && asName === 'WebSearch') return { behavior: 'allow', updatedInput: input }
       const own = ours.find((t) => t.name === ourTool(asName))
       if (own && !own.needsApproval && !own.asksAfterOutside) return { behavior: 'allow', updatedInput: input }
@@ -727,6 +751,10 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
       if (planning && EDIT_TOOLS.includes(toolName)) {
         denied.add(toolUseID)
         return { behavior: 'deny', message: PLANNING }
+      }
+      if (toolName === REQUEST_SECRET_TOOL && secrets.ranInBackground()) {
+        denied.add(toolUseID)
+        return { behavior: 'deny', message: SECRET_AFTER_BACKGROUND }
       }
       const approve = work?.approve ?? web!.approve
       // What the chat's mode lets go without its card, as the mode is now (you may have picked
@@ -771,6 +799,11 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         return { behavior: 'allow', updatedInput: { ...input, answers: claudeAnswers(answer.answers) } }
       }
       if (answer.allow && toolName === 'ExitPlanMode') planning = false
+      // A secret's file came while it waited on a card that didn't say so (another call's, allowed
+      // first): it asks again, saying so.
+      if (answer.allow && !readsSecret && toolName !== REQUEST_SECRET_TOOL && secrets.mustAsk(input)) {
+        return canUseTool(asName, input, options)
+      }
       // The secrets it names are there for it, until it ends (the PostToolUse hooks).
       if (answer.allow && readsSecret) await secrets.show(toolUseID, secrets.namedBy(input))
       if (answer.allow) return { behavior: 'allow', updatedInput: input }
@@ -830,6 +863,12 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
     const messages = (async function* () {
       try {
         for await (const message of session) {
+          // A call's result: its secrets' files go, if a hook didn't see it end (one that never ran).
+          if (message.type === 'user' && Array.isArray(message.message.content)) {
+            for (const block of message.message.content) {
+              if (block.type === 'tool_result') await secrets.hide(block.tool_use_id)
+            }
+          }
           // The task has its result: no more goes in, so the session can end.
           if (message.type === 'result') {
             finished = true

@@ -239,7 +239,9 @@ to the command and never into the model's context.
 It's a reference instead of a value, the way a program passes a file name rather than the file.
 That doesn't make the model trustworthy: it could try to read the file with another command. So
 the file only exists while a command you allowed runs. pockagent writes it when you say yes and
-removes it when the command ends, and any call that could read it asks first. A host can only
+removes it when the command ends, any call that could read it asks first, and its folder can't be
+listed, so only a command that knows the file's random name can open it. No command runs in the
+background beside a secret, since one left running could read it later. A host can only
 enforce that where it sees every call: Claude Code asks the host only about calls its own rules
 would ask about, so pockagent also adds a hook that runs before every call and answers "ask" for
 these. The tool is also a question only you can answer, so no allowance covers it.
