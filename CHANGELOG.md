@@ -4,6 +4,10 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- The title bar no longer runs its folder, branch and pull request chips under its buttons when
+  the window is narrow. The chat's name shortens first, and goes rather than show a letter or two;
+  then the branch name shortens, the chips drop their words, and the folder's name shortens last.
+
 ## 0.9.4 (24 December 2026)
 
 - Claude Code and Codex now work in Full access by default when they work in a chat's folder: they
