@@ -4,6 +4,8 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- Link folder… now lists every other folder you've used under Earlier, below Choose in Finder…,
+  so an old project is a scroll away without typing its name. Click one to link it.
 - When Claude Code needs a token, a password or a one-time code to run a command (publishing your
   app, say), it asks on a card with a hidden field instead of asking you to paste it into the chat.
   What you type goes straight to the command: Claude Code only learns where to find it, never the
