@@ -1161,6 +1161,31 @@ export const COMMANDS = [
     why: () => 'link a folder first',
     aliases: ['pull request', 'issues', 'remote'],
   },
+  // The folder's git branch (Liam): the header's branch chip opens the first.
+  {
+    id: 'switch-branch',
+    title: 'Switch branch…',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.folder,
+    why: () => 'link a folder first',
+    aliases: ['checkout', 'git switch', 'branches', 'new branch', 'create branch'],
+  },
+  {
+    id: 'pull-branch',
+    title: 'Pull branch',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.folder,
+    why: () => 'link a folder first',
+    aliases: ['git pull', 'pull from origin', 'update branch'],
+  },
+  {
+    id: 'copy-branch-name',
+    title: 'Copy branch name',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.folder,
+    why: () => 'link a folder first',
+    aliases: ['current branch'],
+  },
   // Projects (8.6): a folder with instructions for every chat in it.
   {
     id: 'make-project',

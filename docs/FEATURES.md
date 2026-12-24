@@ -447,6 +447,11 @@ pages, and Backspace goes back.
 - **Open on GitHub…** (shipped, Liam). The linked folder's repo, from its git remote: the repo, the
   folder in it, its branch and that branch's pull request (from `gh`), or a new pull request
   for it, then the repo's pull requests, issues and Actions.
+- **Branch and pull request chips** (shipped, Liam). Beside the folder chip: the repo's branch,
+  with ↓/↑ for commits to pull and push, which opens ⌘K's Switch branch… (local branches, ones
+  only on the remote, Pull that only fast-forwards, and a new branch from what you type); and the
+  branch's pull request from `gh`, in GitHub's colours with a dot for its checks, which opens on
+  GitHub or, for a stacked one, lists the stack. Refreshed on focus, after a reply and every 15 s.
 - **Find file in folder…** (shipped, Liam, ⌘P). The linked folder's files in ⌘K, searched as `@`
   searches them: ↩ opens one in your editor, ⌘↩ attaches it, ⌘Y is Quick Look, and ↩ on a
   folder goes into it.

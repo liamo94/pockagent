@@ -36,6 +36,7 @@ import { VOICE_EVENT } from './voice'
 import { newLinkedChat } from './link-chat'
 import { exportEverything, pickImport } from './data'
 import { makeProject } from './projects'
+import { pullFolder, useGit } from './git'
 
 /** Bookmarks a message, or takes its bookmark off (11.12), saying which. */
 export function toggleBookmark(message: Message): void {
@@ -321,6 +322,13 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'open-folder-in': () => useStore.getState().openPalette('open-in'),
   'copy-folder-path': (ctx) => copyText(ctx.folder!, 'Folder path copied.'),
   'open-on-github': () => useStore.getState().openPalette('github'),
+  'switch-branch': () => useStore.getState().openPalette('branches'),
+  'pull-branch': (ctx) => void pullFolder(ctx.folder!),
+  'copy-branch-name': (ctx) => {
+    const { folder, status } = useGit.getState()
+    if (folder === ctx.folder && status?.branch) copyText(status.branch, `Copied ${status.branch}.`)
+    else toast.error(status ? 'The repo isn’t on a branch.' : `${ctx.folder} isn’t in a git repo.`)
+  },
   'find-file': () => useStore.getState().openPalette('files'),
   // Linked as Link folder… links a new chat, so a project's defaults come too.
   'new-chat-in-folder': (ctx) => reportErrors(useStore.getState().newChatInFolder(ctx.folder!)),

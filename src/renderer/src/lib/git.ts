@@ -1,0 +1,110 @@
+import { useEffect } from 'react'
+import { toast } from 'sonner'
+import { create } from 'zustand'
+import { currentFolder } from '@shared/command-context'
+import { isBusy } from '@shared/chat-status'
+import type { BranchPullRequests, BranchStatus } from '@shared/git'
+import { api } from './api'
+import { useStore } from './store'
+
+/**
+ * The linked folder's branch and its pull request (Liam), for the header's chips and ⌘K's Switch
+ * branch…. git is asked when the folder changes, when the window shows or gets focus, when a reply
+ * finishes (a harness may have switched or committed), and every so often while it shows. `gh` is
+ * slower and talks to GitHub, so its pull request is asked for less often.
+ */
+interface GitState {
+  /** The folder these are for: a chip shows nothing for another. */
+  folder: string | null
+  status: BranchStatus | null
+  /** The branch `prs` is for. */
+  prBranch: string | null
+  prs: BranchPullRequests | null
+}
+
+export const useGit = create<GitState>(() => ({ folder: null, status: null, prBranch: null, prs: null }))
+
+/** git again after this long while the window shows. */
+const POLL_MS = 15_000
+/** `gh` again after this long, unless the branch changed. */
+const PR_MS = 60_000
+/** Branches with no pull request of their own, so not worth asking `gh` about. */
+const TRUNKS = new Set(['main', 'master'])
+
+let prAskedAt = 0
+let asking: Promise<void> | null = null
+
+/** Asks git about `folder` again, and `gh` when the branch changed, it's been a while, or `pr`. */
+export function refreshGit(folder: string | null, { pr = false }: { pr?: boolean } = {}): Promise<void> {
+  if (!folder) {
+    useGit.setState({ folder: null, status: null, prBranch: null, prs: null })
+    return Promise.resolve()
+  }
+  // One at a time: focus and the poll can land together.
+  const run = async (): Promise<void> => {
+    const status = await api.folders.branch(folder).catch(() => null)
+    // Another chat, in another folder, since.
+    if (currentFolder(useStore.getState()) !== folder) return
+    const before = useGit.getState()
+    const branch = status?.branch ?? null
+    const moved = before.folder !== folder || before.prBranch !== branch
+    useGit.setState({ folder, status, ...(moved && { prBranch: branch, prs: null }) })
+    if (!branch || TRUNKS.has(branch)) return
+    if (!moved && !pr && Date.now() - prAskedAt < PR_MS) return
+    prAskedAt = Date.now()
+    const prs = await api.folders.pullRequest(folder).catch(() => null)
+    const now = useGit.getState()
+    if (now.folder === folder && now.prBranch === branch) useGit.setState({ prs })
+  }
+  const next = (asking ?? Promise.resolve()).then(run, run)
+  asking = next
+  return next
+}
+
+/** Keeps `useGit` up to date with the chat's folder. Mounted once, by the header. */
+export function useGitWatch(): void {
+  const folder = useStore(currentFolder)
+  useEffect(() => {
+    void refreshGit(folder, { pr: true })
+    if (!folder) return
+    const again = (): void => {
+      if (document.visibilityState === 'visible') void refreshGit(folder)
+    }
+    const timer = setInterval(again, POLL_MS)
+    window.addEventListener('focus', again)
+    const stopEvents = api.onEvent((event) => {
+      if (event.type === 'window-shown') again()
+    })
+    // A reply finishing in this chat: its harness may have committed, pushed or switched.
+    let busy = false
+    const stopStore = useStore.subscribe((s) => {
+      const now = isBusy(s.currentChatId ? s.statuses[s.currentChatId] : null)
+      if (busy && !now) void refreshGit(folder, { pr: true })
+      busy = now
+    })
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', again)
+      stopEvents()
+      stopStore()
+    }
+  }, [folder])
+}
+
+/** Pulls the folder's branch, saying what came in. */
+export async function pullFolder(folder: string): Promise<void> {
+  const id = toast.loading('Pulling…')
+  try {
+    const { branch, upstream, commits } = await api.folders.pull(folder)
+    toast.success(
+      commits
+        ? `Pulled ${commits} commit${commits === 1 ? '' : 's'} into ${branch}.`
+        : `${branch} is up to date with ${upstream}.`,
+      { id },
+    )
+  } catch (error) {
+    toast.error((error as Error).message, { id })
+  } finally {
+    void refreshGit(folder, { pr: true })
+  }
+}

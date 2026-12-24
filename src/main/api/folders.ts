@@ -5,6 +5,7 @@ import { basename } from 'node:path'
 import { folderFileStamp, folderTree, readFolderFile, walkFolder } from '@core/ai/context/folder'
 import { readCode } from '@core/folders/linked-code'
 import { mentionSearch } from '@core/folders/mention-search'
+import { branchStatus, fetchRemote, listBranches, newBranch, pullBranch, switchBranch } from '@core/folders/branches'
 import { branchPullRequest, githubPlace } from '@core/folders/github'
 import { findFolder, folderPath, listFolders, recentFolders } from '@core/folders/working-folder'
 import type { ApiGroups } from '@shared/api'
@@ -111,6 +112,12 @@ export const foldersApi = ({ chatWindow, store, state, settings }: AppContext): 
       if (!found) gh = null
       return found ? branchPullRequest(folder, found) : null
     },
+    branch: (folder) => branchStatus(folder),
+    branches: (folder) => listBranches(folder),
+    switchBranch: (folder, branch) => switchBranch(folder, branch),
+    newBranch: (folder, name) => newBranch(folder, name),
+    fetch: (folder) => fetchRemote(folder),
+    pull: (folder) => pullBranch(folder),
     openFile: async (path, from, how) => {
       const full = folderPath(path, from, homedir())
       if (how === 'editor') {

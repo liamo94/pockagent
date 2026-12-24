@@ -453,6 +453,29 @@ Add a provider when it's worth it, each in its own small PR (`core/ai/models/pro
 Follow-ups from the review of how pockagent works with Claude Code and Codex (17 December 2026),
 whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
 
+- **More git, after the branch chip** (Liam, 24 December 2026: "advanced stuff we can add to
+  ROADMAP"). The branch and pull request chips cover where you are; these go further:
+  - **Stash and switch.** A switch that would lose your changes is refused with git's reason.
+    Offer "Stash, switch, and bring them back" there, as VS Code does.
+  - **Push from the chip.** Push is on the Changed row only, for a reply's files. Add Push branch
+    to Switch branch… when it's ahead, never on the default branch (`pushBranch` already refuses).
+  - **Pull that can't fast-forward.** Pull stops when both sides moved on. Offer rebase there,
+    with what it would replay, and Abort if it stops on a conflict.
+  - **Behind without fetching.** "To pull" counts from the last fetch, which only Switch branch…
+    and Pull do. Fetch in the background every few minutes while a folder chat is open, quietly.
+  - **The stack's own actions.** Restack after the one below merged (`gh` and `git rebase --onto`),
+    open each pull request's checks, and show a stack that forks into two as two.
+  - **Review state on the pull request chip.** Approved, changes asked for, waiting on review
+    (`reviewDecision`), and unresolved comments, in the tooltip and the stack's list.
+  - **The branch for the model.** The model isn't told the folder's branch or that it has
+    uncommitted changes. Add a line to the folder's context (concept page: context) so "what's on
+    this branch?" works without a command.
+  - **Worktrees from the chip.** Switch branch… marks a branch checked out in another worktree;
+    offer "Link that folder" or "New chat there" for it, and New worktree… beside New branch.
+  - **Diff against the base.** "What's changed on this branch" as a Changes view: `git diff
+    base...HEAD`, the same view the Changed row opens.
+  - **Watch HEAD rather than poll.** The chip asks git every 15 s while the window shows. Watch
+    `.git/HEAD` and the index with `fs.watch` in main and tell the window instead.
 - **The mode in ⌘K and on the keyboard** (from the mode chip). The chip by the hammer is the only
   way to change a chat's mode. Add "Mode: Plan" and the rest to ⌘K, and a key that steps through
   them as Shift-Tab does in Claude Code's terminal (not Shift-Tab itself, which moves focus).
