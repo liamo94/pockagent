@@ -15,6 +15,7 @@ import { chatPlace } from '@shared/chat-filter'
 import { currentFolder } from '@shared/command-context'
 import {
   browsePath,
+  earlierFolders,
   folderAbove,
   folderName,
   forgetsWithKeys,
@@ -137,9 +138,9 @@ export function FolderPage({ query, setQuery, close, select }: PageProps) {
     })
   // From the folder whose rows you see: while the next folder's are on their way, the last ones stay.
   const into = (path: string): void => setQuery(`${shortPath(path, home)}/`)
-  // Out of Recent until it's used again (Liam's list: a folder linked by mistake), with an Undo.
+  // Out of Recent and Earlier until it's used again (Liam's list: a folder linked by mistake), with an Undo.
   const forget = (path: string): void => {
-    // The highlight stays in Recent, on the folder that takes its place.
+    // The highlight stays where it was, on the folder that takes its place.
     const rows = (): string[] =>
       [...document.querySelectorAll('[cmdk-item][data-value^="folder-recent:"]')].map(
         (row) => row.getAttribute('data-value') ?? '',
@@ -154,7 +155,7 @@ export function FolderPage({ query, setQuery, close, select }: PageProps) {
     reportErrors(
       api.folders.forget(path).then(() =>
         toast(`Forgot ${folderName(path)}`, {
-          description: 'It comes back in Recent when you use it again.',
+          description: 'It comes back when you use it again.',
           action: {
             label: 'Undo',
             onClick: () =>
@@ -219,8 +220,9 @@ export function FolderPage({ query, setQuery, close, select }: PageProps) {
     browsing ? folderName : (path) => `${folderName(path)}\n${shortPath(path, home)}`,
     search ? (path) => rank(pickKey.folder(path)) : undefined,
   ).slice(0, search ? FOUND : expanded ? RECENT.expanded : RECENT.small)
-  // The rest of the folders you've used, newest first, once nothing's typed to search them.
-  const earlier = showRecent && !search ? recent.filter((path) => !recentShown.includes(path)) : []
+  const earlier = showRecent
+    ? earlierFolders(recent, recentShown, search !== '', browsing ? here?.path : undefined)
+    : []
   // Hidden folders only once you type a `.`.
   const inside = here
     ? fuzzySort(

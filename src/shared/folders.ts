@@ -301,6 +301,19 @@ export function folderAbove(dir: string, home: string): string {
  */
 export const forgetsWithKeys = (query: string): boolean => query === '' || query.endsWith('/')
 
+/**
+ * Link folder…'s Earlier, below Choose in Finder… (Liam's list): the folders you've used that
+ * Recent doesn't show, newest first, or none while something's typed (typing searches them all).
+ * Not those in the folder you're browsing (`browsed`), which are its rows already: one there goes
+ * in on ↩, one here links, and two rows that look the same shouldn't do different things.
+ */
+export function earlierFolders(used: string[], shown: string[], typed: boolean, browsed?: string): string[] {
+  if (typed) return []
+  const inBrowsed = (path: string): boolean =>
+    browsed !== undefined && path.replace(/\/[^/]+\/?$/, '') === browsed.replace(/\/+$/, '')
+  return used.filter((path) => !shown.includes(path) && !inBrowsed(path))
+}
+
 /** Whether a path is in, or is, a hidden folder (a name starting with `.`), like `~/.t3/worktrees/x`. */
 export const inHiddenFolder = (path: string): boolean => /(^|\/)\.[^/.]/.test(path)
 
