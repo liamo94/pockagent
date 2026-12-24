@@ -40,25 +40,33 @@ export function refreshGit(folder: string | null, { pr = false }: { pr?: boolean
     useGit.setState({ folder: null, status: null, prBranch: null, prs: null })
     return Promise.resolve()
   }
-  // One at a time: focus and the poll can land together.
-  const run = async (): Promise<void> => {
+  // git one at a time, as focus and the poll can land together. `gh` waits for none of it: a
+  // slow GitHub mustn't hold up the chip after a switch, and an answer for a branch since left
+  // is dropped.
+  const read = async (): Promise<string | null | undefined> => {
     const status = await api.folders.branch(folder).catch(() => null)
     // Another chat, in another folder, since.
-    if (currentFolder(useStore.getState()) !== folder) return
+    if (currentFolder(useStore.getState()) !== folder) return undefined
     const before = useGit.getState()
     const branch = status?.branch ?? null
     const moved = before.folder !== folder || before.prBranch !== branch
     useGit.setState({ folder, status, ...(moved && { prBranch: branch, prs: null }) })
-    if (!branch || TRUNKS.has(branch)) return
-    if (!moved && !pr && Date.now() - prAskedAt < PR_MS) return
+    if (!branch || TRUNKS.has(branch)) return undefined
+    if (!moved && !pr && Date.now() - prAskedAt < PR_MS) return undefined
+    return branch
+  }
+  const step = (asking ?? Promise.resolve()).then(read, read)
+  asking = step.then(
+    () => {},
+    () => {},
+  )
+  return step.then(async (branch) => {
+    if (!branch) return
     prAskedAt = Date.now()
     const prs = await api.folders.pullRequest(folder).catch(() => null)
     const now = useGit.getState()
     if (now.folder === folder && now.prBranch === branch) useGit.setState({ prs })
-  }
-  const next = (asking ?? Promise.resolve()).then(run, run)
-  asking = next
-  return next
+  })
 }
 
 /** Keeps `useGit` up to date with the chat's folder. Mounted once, by the header. */

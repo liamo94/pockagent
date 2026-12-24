@@ -112,7 +112,7 @@ function PullRequestChip({ pr, stack }: { pr: PullRequestInfo; stack: PullReques
   const { Icon, color } = look(pr)
   const expanded = useStore((s) => s.expanded)
   const cramped = useCrampedBar()
-  const place = stack.length > 1 ? ` ${stack.indexOf(pr) + 1}/${stack.length}` : ''
+  const place = stack.length > 1 ? ` ${stack.findIndex((p) => p.number === pr.number) + 1}/${stack.length}` : ''
   const said = `Pull request #${pr.number}, ${pullRequestStatus(pr)}${place ? `, ${place.trim()} in a stack` : ''}`
   const face = (
     <>

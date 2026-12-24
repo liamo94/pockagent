@@ -30,7 +30,8 @@ export function BranchPage({ query, close }: PageProps) {
   const folder = useStore(currentFolder)
   const home = useStore((s) => s.home)
   const status = useGit((s) => (s.folder === folder ? s.status : null))
-  const [branches, setBranches] = useState<{ folder: string; list: BranchRef[] } | null>(null)
+  // `error`: git couldn't list them, which isn't the same as there being no repo.
+  const [branches, setBranches] = useState<{ folder: string; list: BranchRef[]; error?: string } | null>(null)
   // The folder fetched for: until then, "Fetching…".
   const [fetched, setFetched] = useState<string | null>(null)
   const fetching = fetched !== folder
@@ -38,8 +39,11 @@ export function BranchPage({ query, close }: PageProps) {
     if (!folder) return
     let current = true
     const load = async (): Promise<void> => {
-      const list = await api.folders.branches(folder).catch(() => [])
-      if (current) setBranches({ folder, list })
+      const found = await api.folders.branches(folder).then(
+        (list) => ({ list }),
+        (error: Error) => ({ list: [], error: error.message }),
+      )
+      if (current) setBranches({ folder, ...found })
     }
     void load()
     // Quietly: offline, or a remote that wants a password, leaves the list as it was.
@@ -69,7 +73,7 @@ export function BranchPage({ query, close }: PageProps) {
       <CommandGroup heading={heading}>
         <CommandItem value="branch-none:" disabled>
           <GitBranchIcon />
-          <span className="truncate">{folderName(folder)} isn’t in a git repo.</span>
+          <span className="truncate">{branches.error ?? `${folderName(folder)} isn’t in a git repo.`}</span>
         </CommandItem>
       </CommandGroup>
     )
@@ -78,7 +82,8 @@ export function BranchPage({ query, close }: PageProps) {
   const shown = fuzzySort(branches.list, typed, (b) => b.name)
   const local = shown.filter((b) => !b.remote)
   const remote = shown.filter((b) => b.remote)
-  const exists = branches.list.some((b) => b.name === typed || (b.remote && b.name.endsWith(`/${typed}`)))
+  // A remote's branch is the same name without its remote: `origin/team/x` is `team/x`, not `x`.
+  const exists = branches.list.some((b) => (b.remote ? b.name.slice(b.name.indexOf('/') + 1) : b.name) === typed)
   const canMake = typed && !exists && !branchNameProblem(typed)
   const pull = status?.branch && status.upstream ? status : null
   const pullMatches = pull && (!typed || 'pull'.startsWith(typed.toLowerCase()))

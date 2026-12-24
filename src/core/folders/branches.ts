@@ -22,14 +22,28 @@ function gitSaid(stderr: string): string | null {
   if (lines.some((l) => /Not possible to fast-forward|Diverging branches/i.test(l)))
     return 'This branch and its upstream have both moved on, so it can’t just catch up. Merge or rebase it in a terminal.'
   const line = lines.find((l) => /^(error|fatal):/.test(l))
-  return line ? line.replace(/^(error|fatal):\s*/, '') : (lines.filter(Boolean).at(-1) ?? null)
+  if (line) return line.replace(/^(error|fatal):\s*/, '')
+  // Not a `hint:`, which says what to try next rather than what went wrong.
+  return lines.filter((l) => l && !l.startsWith('hint:')).at(-1) ?? null
 }
+
+/**
+ * Without the repo's own `core.fsmonitor`, a command its config names that `git status` would run:
+ * linking a folder you downloaded mustn't run its code, and the chip asks every 15 seconds.
+ */
+const SAFE = ['-c', 'core.fsmonitor=false']
+
+/**
+ * No prompt for a password: with no terminal to ask in, a fetch that needs one fails instead. No
+ * optional locks, as VS Code asks: the chip's `git status` would otherwise take index.lock now and
+ * then, and a harness committing in the same repo at that moment would fail.
+ */
+const ENV = { GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0' }
 
 async function git(cwd: string, args: string[], timeout = QUICK): Promise<string> {
   try {
-    // No prompt for a password: with no terminal to ask in, a fetch that needs one fails instead.
-    const env = { ...process.env, GIT_TERMINAL_PROMPT: '0' }
-    return (await run('git', args, { cwd, timeout, env, maxBuffer: 8 * 1024 * 1024 })).stdout
+    const env = { ...process.env, ...ENV }
+    return (await run('git', [...SAFE, ...args], { cwd, timeout, env, maxBuffer: 8 * 1024 * 1024 })).stdout
   } catch (error) {
     const said = gitSaid((error as { stderr?: string }).stderr ?? '')
     throw new Error(said ? `git ${args[0]}: ${said}` : `git ${args[0]} failed.`, { cause: error })
@@ -89,13 +103,22 @@ const MAX_BRANCHES = 300
 
 /**
  * The repo's branches, the one checked out first, then the rest newest first, then the ones only on
- * a remote (newest first) that switching to makes a local branch of. Empty outside a repo.
+ * a remote (newest first) that switching to makes a local branch of. Empty outside a repo; rejects
+ * when git can't list them (a huge repo past the time limit), rather than saying there's no repo.
  */
 export async function listBranches(folder: string): Promise<BranchRef[]> {
-  const [root, out] = await Promise.all([
-    git(folder, ['rev-parse', '--show-toplevel']).then((r) => r.trim()),
-    git(folder, ['for-each-ref', '--sort=-committerdate', `--format=${FORMAT}`, 'refs/heads', 'refs/remotes']),
-  ]).catch(() => ['', ''])
+  const root = await git(folder, ['rev-parse', '--show-toplevel']).then(
+    (r) => r.trim(),
+    () => null,
+  )
+  if (root === null) return []
+  const out = await git(folder, [
+    'for-each-ref',
+    '--sort=-committerdate',
+    `--format=${FORMAT}`,
+    'refs/heads',
+    'refs/remotes',
+  ])
   const rows = out
     .split('\n')
     .filter(Boolean)

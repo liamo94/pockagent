@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -86,6 +86,19 @@ describe('the folder’s branch', () => {
   it('is null outside a repo', async () => {
     expect(await branchStatus(temp('plain'))).toBeNull()
     expect(await listBranches(temp('plain'))).toEqual([])
+  })
+
+  it('never runs a command the repo’s own config names as its fsmonitor', async () => {
+    const { dir } = repo()
+    const ran = join(temp('marker'), 'ran')
+    git(dir, 'config', 'core.fsmonitor', `touch ${ran}; false`)
+    // git itself runs it, which is what linking a downloaded repo mustn't do.
+    execFileSync('git', ['status'], { cwd: dir, stdio: 'ignore' })
+    expect(existsSync(ran)).toBe(true)
+    rmSync(ran)
+    expect(await branchStatus(dir)).toMatchObject({ branch: 'main' })
+    await listBranches(dir)
+    expect(existsSync(ran)).toBe(false)
   })
 
   it('counts what’s changed and what’s to push, from a folder inside the repo', async () => {

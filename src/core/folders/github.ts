@@ -95,11 +95,16 @@ export async function branchPullRequest(folder: string, ghPath: string): Promise
     gh(ghPath, folder, ['pr', 'list', '--state', 'open', '--limit', '200', '--json', FIELDS]),
   ])
   if (view.status === 'rejected') return null
-  try {
-    const pr = info(JSON.parse(view.value) as GhPullRequest)
-    const open = list.status === 'fulfilled' ? (JSON.parse(list.value) as GhPullRequest[]).map(info) : []
-    return { pr, stack: pullRequestStack(pr, open) }
-  } catch {
-    return null
+  const parsed = <T>(json: string): T | null => {
+    try {
+      return JSON.parse(json) as T
+    } catch {
+      return null
+    }
   }
+  const pr = parsed<GhPullRequest>(view.value)
+  if (!pr) return null
+  // A list that didn't come, or came garbled, only loses the stack, not the pull request.
+  const open = (list.status === 'fulfilled' && parsed<GhPullRequest[]>(list.value)) || []
+  return { pr: info(pr), stack: pullRequestStack(info(pr), open.map(info)) }
 }
