@@ -139,7 +139,7 @@ function Title() {
   // letter A"). Rename chat… in ⌘K still renames it.
   if (gone)
     return (
-      <span role="heading" aria-level={1} data-fit={chat.title} className="sr-only">
+      <span role="heading" aria-level={1} className="sr-only">
         {chat.title}
       </span>
     )
@@ -147,7 +147,6 @@ function Title() {
     <span
       role="heading"
       aria-level={1}
-      data-fit={chat.title}
       data-fit-min={48}
       title={tooltip}
       // Out of the bar's drag area, which keeps the mouse for macOS: there it got no hover (so no
@@ -171,7 +170,6 @@ function LocalOnlyChip() {
   return (
     <button
       type="button"
-      data-fit="local only"
       title="Only models on this Mac or your network, and nothing sent over the internet. Click to turn it off"
       onClick={() => runCommand('toggle-local-only')}
       className="ml-2 flex shrink-0 items-center gap-1 rounded-full border border-brand/60 px-2 py-0.5 text-2xs text-brand [app-region:no-drag]"
@@ -200,7 +198,7 @@ function TemporaryChip() {
   if (chat)
     return (
       <>
-        <span title={about} data-fit="temporary" className={cn(chip, 'border-dashed border-brand/60 text-brand')}>
+        <span title={about} className={cn(chip, 'border-dashed border-brand/60 text-brand')}>
           <GhostIcon className="size-3" /> <span className={cn(cramped && 'sr-only')}>Temporary</span>
         </span>
         <IconButton label="Keep this chat: save it to your chats" onClick={() => runCommand('keep-chat')}>
@@ -212,7 +210,6 @@ function TemporaryChip() {
     <button
       type="button"
       aria-pressed={draftTemporary}
-      data-fit="temporary switch"
       title={`${about}${hint}`}
       onClick={() => {
         setDraftTemporary(!draftTemporary)
@@ -251,7 +248,6 @@ function FolderChip() {
       <button
         type="button"
         aria-label="Link a folder"
-        data-fit="folder"
         // Said the way Claude Code users know it (Liam): it's the chat's project folder.
         title={'Work in a folder, like a Claude Code project:\nthe model knows its files, and @ finds them'}
         onClick={() => runCommand('link-folder')}
@@ -268,7 +264,6 @@ function FolderChip() {
     <button
       type="button"
       aria-label={`${project ? '' : 'Folder: '}${where}${missing ? ', missing' : ''}`}
-      data-fit={folder}
       title={missing ? `${path} is missing: moved or deleted. Click to link another.` : `${where}. Click to change.`}
       onClick={() => runCommand('link-folder')}
       // It keeps its whole name and the chat's title gives way instead (Liam: "i dont like how the
@@ -416,8 +411,12 @@ export function Header() {
   return (
     <header className="drag-region flex h-11 shrink-0 items-center gap-1 border-b px-3">
       {/* Clipped as a last resort, for a bar too narrow even with every step useBarFit takes: past
-          that, its chips ran under the buttons. The margin keeps focus rings. */}
-      <div ref={bar} className="flex min-w-0 flex-1 items-center overflow-clip [overflow-clip-margin:4px]">
+          that, its chips ran under the buttons. The margin keeps focus rings. A chip past the edge
+          then goes altogether (data-clipped), so Tab can't land on it out of sight. */}
+      <div
+        ref={bar}
+        className="flex min-w-0 flex-1 items-center overflow-clip [overflow-clip-margin:4px] [&>[data-clipped]]:invisible"
+      >
         <FitLevel value={fit}>
           {view !== 'chat' ? (
             <PageTitle title={PAGE_TITLES[view]} />

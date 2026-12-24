@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type RefObject } from 'react'
+import { createContext, useContext, useLayoutEffect, useState, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 
 /**
@@ -33,22 +33,36 @@ export function useFit(step: number): boolean {
 
 /**
  * The fewest steps that fit everything in `ref`'s width, worked out again when the bar's width
- * changes or what's in it does. What's in it is what its `data-fit` attributes say, which stay the
- * same at every step, so the steps don't set it off again. It's done before the page paints, so a
- * step never shows.
+ * changes or what's in it does: its words and labels, or the text size (⌘+ and ⌘−). A step only
+ * hides words (sr-only, so they're still there for VoiceOver and for this), never removes them, so
+ * taking one doesn't count as a change. It's done before the page paints, so a step never shows.
  */
 export function useBarFit(ref: RefObject<HTMLElement | null>): number {
   const [level, setLevel] = useState<number>(Fit.full)
-  useEffect(() => {
+  // A layout effect, so the observer's first look comes before the first paint.
+  useLayoutEffect(() => {
     const bar = ref.current
     if (!bar) return
     let width = -1
     let said = contents(bar)
     const refit = (): void => {
-      flushSync(() => setLevel(Fit.full))
-      for (let step: number = Fit.full; step < Fit.shortFolder && !fits(bar); step++) {
-        const next = step + 1
-        flushSync(() => setLevel(next))
+      for (const child of Array.from(bar.children)) child.removeAttribute('data-clipped')
+      // Each step is narrower than the one before, so a binary search finds the first that fits:
+      // three renders at most, not one per step, which counts while the window is resized.
+      let low: number = Fit.full
+      let high: number = Fit.shortFolder
+      while (low < high) {
+        const middle = Math.floor((low + high) / 2)
+        flushSync(() => setLevel(middle))
+        if (fits(bar)) high = middle
+        else low = middle + 1
+      }
+      flushSync(() => setLevel(low))
+      // Narrower still than the last step: what's past the edge goes altogether, rather than
+      // half-shown and still reached by Tab with its focus ring out of sight.
+      const edge = rightEdge(bar)
+      for (const child of Array.from(bar.children)) {
+        if (child.getBoundingClientRect().right > edge) child.setAttribute('data-clipped', '')
       }
     }
     const resized = new ResizeObserver(([entry]) => {
@@ -62,22 +76,36 @@ export function useBarFit(ref: RefObject<HTMLElement | null>): number {
       said = now
       refit()
     })
+    // A new text size eases in over 150 ms (styles.css), so the change above is measured at the
+    // old one, and again once it's there. With Reduce Motion it doesn't ease, and the change is enough.
+    const root = document.documentElement
+    const eased = (e: TransitionEvent): void => {
+      if (e.target === root && e.propertyName === '--text-scale') refit()
+    }
     resized.observe(bar)
-    changed.observe(bar, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-fit'] })
+    changed.observe(bar, { subtree: true, childList: true, characterData: true, attributeFilter: ['aria-label'] })
+    changed.observe(root, { attributeFilter: ['style'] })
+    root.addEventListener('transitionend', eased)
     return () => {
       resized.disconnect()
       changed.disconnect()
+      root.removeEventListener('transitionend', eased)
     }
   }, [ref])
   return level
 }
 
+/** What decides the bar's width other than its own: its words, its buttons' labels and the text size. */
 function contents(bar: HTMLElement): string {
-  return Array.from(bar.querySelectorAll('[data-fit]'), (el) => el.getAttribute('data-fit')).join('\n')
+  const labels = Array.from(bar.querySelectorAll('[aria-label]'), (el) => el.getAttribute('aria-label'))
+  const scale = document.documentElement.style.getPropertyValue('--text-scale')
+  return [scale, bar.textContent, ...labels].join('\n')
 }
 
+const rightEdge = (bar: HTMLElement): number => bar.getBoundingClientRect().right + 0.5
+
 function fits(bar: HTMLElement): boolean {
-  const edge = bar.getBoundingClientRect().right + 0.5
+  const edge = rightEdge(bar)
   for (const child of Array.from(bar.children)) {
     if (child.classList.contains('sr-only')) continue
     if (child.getBoundingClientRect().right > edge) return false

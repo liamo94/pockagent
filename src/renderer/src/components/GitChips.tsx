@@ -61,7 +61,6 @@ function BranchChip() {
     <button
       type="button"
       aria-label={`Branch: ${label}${counts ? `, ${counts}` : ''}`}
-      data-fit={`${label} ${counts}`}
       title={tip}
       onClick={() => runCommand('switch-branch')}
       // A short name like `main` keeps its own width: a floor on it was empty space (Liam: "why is
@@ -73,15 +72,15 @@ function BranchChip() {
       )}
     >
       <GitBranchIcon className="size-3 shrink-0" />
-      {!icon && (
-        <>
-          <span data-fit-min={shorter ? 28 : undefined} className="min-w-0 max-w-28 truncate">
-            {label}
-          </span>
-          {status.behind > 0 && <span className="shrink-0 tabular-nums">↓{status.behind}</span>}
-          {status.ahead > 0 && <span className="shrink-0 tabular-nums">↑{status.ahead}</span>}
-        </>
-      )}
+      {/* Hidden, not left out, at the icon step: useBarFit counts the words to see what changed. */}
+      <span
+        data-fit-min={shorter && !icon ? 28 : undefined}
+        className={cn('min-w-0 max-w-28 truncate', icon && 'sr-only')}
+      >
+        {label}
+      </span>
+      {status.behind > 0 && <span className={cn('shrink-0 tabular-nums', icon && 'sr-only')}>↓{status.behind}</span>}
+      {status.ahead > 0 && <span className={cn('shrink-0 tabular-nums', icon && 'sr-only')}>↑{status.ahead}</span>}
     </button>
   )
 }
@@ -118,7 +117,7 @@ function PullRequestChip({ pr, stack }: { pr: PullRequestInfo; stack: PullReques
   const face = (
     <>
       <Icon className="size-3 shrink-0" style={{ color }} />
-      {!cramped && <span className="tabular-nums">#{pr.number}</span>}
+      <span className={cn('tabular-nums', cramped && 'sr-only')}>#{pr.number}</span>
       {/* Only where there's room: the small window says it in the tooltip and the stack's list. */}
       {place && expanded && <span className="tabular-nums opacity-70">{place.trim()}</span>}
       <Checks pr={pr} />
@@ -129,7 +128,6 @@ function PullRequestChip({ pr, stack }: { pr: PullRequestInfo; stack: PullReques
       <button
         type="button"
         aria-label={said}
-        data-fit={said}
         title={`#${pr.number} ${pr.title}\n${pullRequestStatus(pr)}\nClick to open it on GitHub`}
         onClick={() => open(pr.url)}
         className={chip}
@@ -145,7 +143,6 @@ function PullRequestChip({ pr, stack }: { pr: PullRequestInfo; stack: PullReques
         <button
           type="button"
           aria-label={said}
-          data-fit={said}
           title={`#${pr.number} ${pr.title}\n${place.trim()} in a stack of pull requests\nClick to list the stack`}
           className={chip}
         >
