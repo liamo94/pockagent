@@ -2903,6 +2903,56 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     what you wrote, which the model is told; the harness reads nothing else until then. A secret
     answer (Codex's `isSecret`) goes to Codex but is kept in the reply as dots (`answersKept`).
     Once answered, the row shows the questions, or the plan as you read it.
+  - **It asks for a secret on a card it can't read** (24 December 2026; Liam: "say I want to get
+    claude to publish my app, and the command needs a token, can claude securely request me to
+    paste it in?", as T3 Code's request_secret does). Claude Code at work in a folder gets
+    `request_secret` (label, reason) through our MCP server (`core/ai/tools/request-secret.ts`). Its
+    call shows a card of its own (`SecretCard`): a key, "It asks for npm one-time password to
+    publish", a password field, Give it and Skip. What you type goes from the card to
+    `canUseTool`, which keeps it in memory for the reply (`ReplySecrets`) and lets the call go on
+    with a path in its input (`file`), so the tool tells the model where it will be, never what it
+    is. It's never saved in the chat, the tool log or the database.
+    - **The file is only there while a command you allowed runs** (from the PR's review). The
+      model names the path in its command; when you allow that command, pockagent writes the file
+      (`$TMPDIR/pockagent-secrets/<pid>-<started>/`, file 0600, no newline), and Claude Code's
+      PostToolUse (or PostToolUseFailure) hook removes it as the command ends, or its result in
+      the stream does for a call that was allowed but never ran. The first version wrote it when
+      you answered and kept it for the reply, and the review found a wildcard
+      (`cat $TMPDIR/pockagent-se*/*/*`) or another chat could read it without naming it. With no
+      file between commands, there's nothing to find.
+    - **While it's there, its folder can't be listed** (0300, execute-only; final review). A
+      command that knows the file's random name opens it (by path, or `cd` there and its name);
+      `ls`, `find` and wildcards get "permission denied". So another chat, Codex, or a loop started
+      earlier can't find it during a command either. Every call in every chat on Claude Code asks
+      while one is there (`showing`, shared by all replies).
+    - **No command in the background beside a secret.** One left running could read the file
+      during a later command, unasked. So while the reply has a secret, a Bash call with
+      `run_in_background` is refused (the PreToolUse hook says why), and a reply that already ran
+      one can't ask for a secret: the model is told to ask in a new reply. pockagent ends the session
+      with the reply, which stops its background commands.
+    - **A call that could read it asks, whatever lets it go otherwise.** One that names the path or
+      the folder (as a path: pockagent's own code saying `'pockagent-secrets'` doesn't count), or any
+      call while a secret's file is there for another, asks on its card, even in Full access, even
+      for a program allowed in this chat (`readsSecret`, `always`). Claude Code only asks the host
+      about a call its own rules would ask about, so a rule of yours like `Bash(cat:*)` would skip
+      `canUseTool`. A PreToolUse hook for every tool answers "ask" for those calls, which sends them
+      to `canUseTool` whatever your rules say (the harness check proves it with a rule allowing
+      every command). The card says it could read a secret you gave and has no Allow in this chat.
+      A call whose card was already waiting when another's file came asks again, saying so, rather
+      than going on its first answer or the mode.
+    - **The secret is forgotten when the reply ends** (and on Stop): a file still there goes, and
+      one being written as it ends is removed once written. At launch, pockagent removes folders
+      whose copy isn't running: the folder is named by process ID and start time, and `ps` must say
+      that ID started then, since macOS gives a crashed copy's ID to whatever starts next. At quit
+      it removes its own.
+    - **It's always asked:** no allowance covers it, Full access included (`alwaysAsks`), and the
+      hook asks about it even if a rule of yours allows `mcp__pockagent__request_secret`. A yes with
+      nothing typed (the command line) is a no, and the tool only accepts a path this reply gave.
+      The composer doesn't answer it, as it does a question, so a secret never sits there as text.
+    - **What it can't stop:** a command you allowed that prints the secret shows it to the model.
+      The card says so; masking it is a follow-up.
+    - **Only Claude Code at work gets it,** since that's what runs commands. A chat on your keys has
+      no shell (its code runs in a sandbox with no network), and Codex doesn't get our tools yet.
   - **A mode for each chat** (same review; Liam: "lets tackle these now"). A chip beside the hammer,
     shown while it works, picks the chat's mode (`chats.harness_mode`, `HarnessMode`), as Claude
     Code's Shift-Tab and Codex's `/approvals` do. Default (none picked) is Settings → Tools' row

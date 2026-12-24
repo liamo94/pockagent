@@ -8,6 +8,30 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-24: a secret can go around the model (request_secret)
+
+Asked whether an agent could take a token without seeing it, as T3 Code's request_secret does.
+
+- **Whatever the model reads stays in its context.** A pasted token goes to the provider with
+  every later request in the conversation, and is in the history the harness keeps. Hiding it on
+  screen (Codex's `isSecret`) doesn't change that: the answer is still a tool result.
+- **The model can work with a reference instead.** It needs to know where the secret is, not what
+  it is: a file path it puts in `"$(cat <path>)"`. The host can change a tool call's input after
+  you answer and before it runs (Claude Code's `canUseTool` returns `updatedInput`), so the value
+  goes into a file and only the path goes into the call.
+- **A reference doesn't make the model safe with it.** It can still read the file with another
+  command, and matching the path in commands misses a wildcard. What works is the file not being
+  there: it's written only for a command you allowed and removed when that command ends.
+- **A secret has to outlast nothing.** A command left running in the background, or another chat
+  working at the same time, can read a file while a command you allowed uses it. So the file's
+  folder can't be listed (only its random name opens it), and no command runs in the background
+  beside a secret.
+- **The host only guards what it's asked about.** Claude Code asks the host about a call only when
+  its own rules would ask; a rule of yours allowing `cat` would let a read go past. A hook that
+  runs before every call (`PreToolUse`) sees them all.
+
+See [tools](concepts/tools.md#a-secret-the-model-never-sees).
+
 ## 2026-12-23: an index decides what every model can see (end-of-phase review)
 
 Reviewing knowledge folders found the folder walk read hidden folders, so a notes folder that

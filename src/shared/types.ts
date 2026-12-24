@@ -722,6 +722,12 @@ export interface ToolPart {
   reason?: string
   /** It asked though you'd allowed it, as the reply had read outside text since (9.19). */
   askedAgain?: true
+  /**
+   * It could read a secret you gave on a request_secret card (it names its path, or comes while
+   * another call reads it): it asks whatever you allowed, even in Full access, and can't be
+   * allowed for the chat.
+   */
+  readsSecret?: true
   /** It ran at the provider, not here: its web search (9.4). Never asks, and isn't sent back later. */
   provider?: true
   /**

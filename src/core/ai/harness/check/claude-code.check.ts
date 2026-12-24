@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { streamText } from 'ai'
@@ -36,6 +36,13 @@ async function serve(replies: Parameters<typeof fakeServer>[1]): Promise<FakeSer
   server = await fakeServer(isMessages, replies)
   process.env.ANTHROPIC_BASE_URL = server.url
   return server
+}
+
+/** The path request_secret's result gave the model, from what was sent to the API. */
+function givenPath(sent: Sent): string {
+  const file = /Name (\S+) in the command that needs it/.exec(JSON.stringify(body(sent).messages))?.[1]
+  if (!file) throw new Error('The model wasn’t given a path.')
+  return file
 }
 
 describe.skipIf(!path)('Claude Code', () => {
@@ -294,6 +301,117 @@ describe.skipIf(!path)('Claude Code', () => {
     const answered = JSON.stringify(blocks.find((b) => b.tool_use_id === 'toolu_ask') ?? null)
     console.log(`A question's answer reads: ${answered}`)
     expect(answered).toContain('Luxon')
+  })
+
+  it('asks you for a secret on its card, and only the command sees it, asking first even in Full access', async () => {
+    const work = scratch('claude-secret')
+    const secret = 's3cret-from-the-check'
+    let fileBefore: boolean | undefined
+    const api = await serve([
+      anthropicToolCall('toolu_secret', 'mcp__pockagent__request_secret', {
+        label: 'npm one-time password',
+        reason: 'to publish',
+      }),
+      // The model writes its command with the path it was given, where nothing is yet.
+      (sent, res) => {
+        const file = givenPath(sent)
+        fileBefore = existsSync(file)
+        const command = `printf %s "$(cat ${file})" > got.txt`
+        return anthropicToolCall('toolu_use', 'Bash', { command, description: 'Use it' })(sent, res)
+      },
+      anthropicText('Done.'),
+    ])
+    const harness = { ...workIn(work, [{ answers: { secret: [secret] } }, true]), mode: 'full' as const }
+    const result = streamText({
+      model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
+      system: 'You are the harness check.',
+      prompt: 'Publish it.',
+    })
+    expect(await result.text).toBe('Done.')
+    // Both asked, Full access or not: the secret's card, then the command that reads it.
+    expect(harness.asked.map((call) => [call.toolName, call.allowed, call.readsSecret])).toEqual([
+      ['request_secret', undefined, undefined],
+      ['Bash', undefined, true],
+    ])
+    // No file until the command was allowed; the command got it; the model never did.
+    expect(fileBefore).toBe(false)
+    expect(readFileSync(join(work, 'got.txt'), 'utf8')).toBe(secret)
+    const all = JSON.stringify(api.sent.filter(isMessages).map(body))
+    console.log(`The model was told: ${/The user gave[^"]*/.exec(all)?.[0]}`)
+    expect(all).not.toContain(secret)
+    // Gone as soon as the command ended.
+    expect(existsSync(givenPath(api.sent.filter(isMessages).at(-1)!))).toBe(false)
+  })
+
+  it('asks before a command reads a secret, though your own Claude Code rules allow it', async () => {
+    const work = scratch('claude-secret-rules')
+    // Your settings allow every command, so Claude Code alone would never ask about one.
+    const own = scratch('claude-config-allows')
+    writeFileSync(join(own, 'settings.json'), JSON.stringify({ permissions: { allow: ['Bash'] } }))
+    const secret = 'token-past-your-rules'
+    await serve([
+      anthropicToolCall('toolu_secret', 'mcp__pockagent__request_secret', { label: 'GitHub token', reason: 'to push' }),
+      (sent, res) =>
+        anthropicToolCall('toolu_use', 'Bash', { command: `cat ${givenPath(sent)} > got.txt`, description: 'Use it' })(
+          sent,
+          res,
+        ),
+      anthropicToolCall('toolu_plain', 'Bash', { command: 'touch plain.txt', description: 'Another' }),
+      anthropicText('Done.'),
+    ])
+    const harness = workIn(work, [{ answers: { secret: [secret] } }, true])
+    const result = streamText({
+      model: working(claudeCodeModel({ path: path!, folder: own, account: 'check' }, 'sonnet'), harness),
+      system: 'You are the harness check.',
+      prompt: 'Push it.',
+    })
+    expect(await result.text).toBe('Done.')
+    // The command naming it came to pockagent's card; the plain one went on your rule, unasked.
+    expect(harness.asked.map((call) => [call.toolName, call.readsSecret])).toEqual([
+      ['request_secret', undefined],
+      ['Bash', true],
+    ])
+    expect(readFileSync(join(work, 'got.txt'), 'utf8')).toBe(secret)
+    expect(existsSync(join(work, 'plain.txt'))).toBe(true)
+  })
+
+  it('runs no command in the background beside a secret, and asks for none after one', async () => {
+    const work = scratch('claude-secret-background')
+    const api = await serve([
+      anthropicToolCall('toolu_secret', 'mcp__pockagent__request_secret', { label: 'Token', reason: 'to push' }),
+      anthropicToolCall('toolu_bg', 'Bash', { command: 'sleep 1', description: 'Wait', run_in_background: true }),
+      anthropicText('Done.'),
+    ])
+    const harness = { ...workIn(work, [{ answers: { secret: ['bg-secret'] } }]), mode: 'full' as const }
+    const result = streamText({
+      model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
+      system: 'You are the harness check.',
+      prompt: 'Push it.',
+    })
+    expect(await result.text).toBe('Done.')
+    // Refused before any card: the model hears why.
+    expect(harness.asked.map((call) => call.toolName)).toEqual(['request_secret'])
+    const told = JSON.stringify(body(api.sent.filter(isMessages).at(-1)!).messages)
+    expect(told).toContain('can’t run in the background')
+
+    const later = scratch('claude-background-secret')
+    const api2 = await serve([
+      anthropicToolCall('toolu_bg', 'Bash', { command: 'sleep 1', description: 'Wait', run_in_background: true }),
+      anthropicToolCall('toolu_secret', 'mcp__pockagent__request_secret', { label: 'Token', reason: 'to push' }),
+      anthropicText('Done.'),
+    ])
+    const harness2 = { ...workIn(later, []), mode: 'full' as const }
+    const result2 = streamText({
+      model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness2),
+      system: 'You are the harness check.',
+      prompt: 'Push it.',
+    })
+    expect(await result2.text).toBe('Done.')
+    // No card for the secret: a command it left running could read it.
+    expect(harness2.asked.filter((call) => call.toolName === 'request_secret')).toEqual([])
+    expect(JSON.stringify(body(api2.sent.filter(isMessages).at(-1)!).messages)).toContain(
+      'ran in the background in this reply',
+    )
   })
 
   it('takes what you send while it works into the task, before its next step', async () => {

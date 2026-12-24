@@ -4,6 +4,12 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- When Claude Code needs a token, a password or a one-time code to run a command (publishing your
+  app, say), it asks on a card with a hidden field instead of asking you to paste it into the chat.
+  What you type goes straight to the command: Claude Code only learns where to find it, never the
+  value, and it's only there while a command you allowed runs. Every command that could read it asks
+  you first, even in Full access or when your own Claude Code settings allow the command, and it's
+  forgotten when the reply ends.
 - A chat linked to a folder in a git repo shows its branch beside the folder chip, with ↓ and ↑
   for commits to pull and to push. Click it to switch branch, pull, or type a name to make a new
   branch. Branches only on GitHub are listed too, and switching to one makes your own copy. Pull

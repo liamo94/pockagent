@@ -1,5 +1,6 @@
 import { relative, isAbsolute } from 'node:path'
 import { describeChatTool, FIND_CHATS_TOOL, READ_CHAT_TOOL } from '@shared/chat-tools'
+import { describeSecretRequest, REQUEST_SECRET_TOOL } from '@shared/secret-request'
 
 /**
  * Claude Code's own tools (9.12), as pockagent shows and allows them. Claude Code runs them; this
@@ -29,6 +30,7 @@ export function describeClaudeTool(name: string, input: Input, folder: string): 
   // Ours, through pockagent's own MCP server: the tools for your chats.
   const ours = describeChatTool(name, input)
   if (ours) return ours
+  if (name === REQUEST_SECRET_TOOL) return describeSecretRequest(input)
   const path = shortPath(str(input.file_path) || str(input.notebook_path) || str(input.path), folder)
   switch (name) {
     case 'Bash':

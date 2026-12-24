@@ -34,6 +34,7 @@ import createCodeWorker from '@core/ai/tools/code-worker?nodeWorker'
 import { shortcutTools } from '@core/ai/tools/shortcuts'
 import { mockTool } from '@core/ai/tools/mock-tool'
 import { chatTools } from '@core/ai/tools/chat-tools'
+import { clearSecretsNow, sweepSecrets } from '@core/ai/tools/request-secret'
 import { makeImageTool } from '@core/ai/tools/make-image'
 import { ToolRegistry, type Tool } from '@core/ai/tools/tool'
 import { oauthName, secretHeaderName, secretName } from '@core/ai/mcp/config'
@@ -201,6 +202,8 @@ async function start(): Promise<void> {
   if (crashes.current()) log.warn('It quit unexpectedly last time')
   // A dump holds memory as it was, chats and keys too: kept a week, for a report (pre-release review).
   removeOldDumps(app.getPath('crashDumps'))
+  // A secret you gave a command (request_secret) that a crash left in its file goes now.
+  void sweepSecrets()
   // Before anything goes online: while local-only mode is on, nothing reaches the internet (7.6).
   guardNetwork(() => settings.settings.localOnly)
   // Connections to providers stay open a minute between requests, not Node's 4 s (12.15).
@@ -1176,6 +1179,7 @@ async function start(): Promise<void> {
     crashes.quitting()
     updates.stop()
     clipboardHistory.stop()
+    clearSecretsNow()
     void commandLine.close()
     for (const file of watchedMcpFiles) unwatchFile(file)
     projectKnowledge.close()

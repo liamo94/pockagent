@@ -1,4 +1,5 @@
 import { isQuestionTool } from '@shared/questions'
+import { REQUEST_SECRET_TOOL } from '@shared/secret-request'
 import type { ToolAnswer } from '@shared/types'
 
 /**
@@ -19,14 +20,17 @@ export interface ApprovalRequest {
   afterOutside?: boolean
   /** What allowing it in the chat covers, when not the whole tool: fetch's site (Tool.scope, 9.4). */
   scope?: string
+  /** It asks whatever you allowed: a command that reads a secret you gave (request_secret). */
+  always?: boolean
 }
 
 /**
- * Calls only you can answer, so no allowance covers them: a harness's questions, and its plan
- * (ExitPlanMode). A chat that allowed one before they had cards of their own would otherwise send
- * the question back unanswered, or go ahead with a plan nobody read.
+ * Calls only you can answer, so no allowance covers them: a harness's questions, its plan
+ * (ExitPlanMode) and a request for a secret. A chat that allowed one before they had cards of their
+ * own would otherwise send the question back unanswered, or go ahead with a plan nobody read.
  */
-export const alwaysAsks = (toolName: string): boolean => isQuestionTool(toolName) || toolName === 'ExitPlanMode'
+export const alwaysAsks = (toolName: string): boolean =>
+  isQuestionTool(toolName) || toolName === 'ExitPlanMode' || toolName === REQUEST_SECRET_TOOL
 
 /** What a chat keeps for an allowed tool: its name, or its name and scope ("fetch_page:example.com"). */
 export const allowanceOf = (toolName: string, scope?: string): string => (scope ? `${toolName}:${scope}` : toolName)
@@ -89,7 +93,9 @@ export class Approvals {
 
   approve: Approver = async (request, signal, waiting) => {
     const allowed =
-      !alwaysAsks(request.toolName) && (await this.deps.allowed(request.chatId, request.toolName, request.scope))
+      !request.always &&
+      !alwaysAsks(request.toolName) &&
+      (await this.deps.allowed(request.chatId, request.toolName, request.scope))
     if (allowed && !request.afterOutside) return { allow: true, by: allowed }
     if (signal.aborted) return { allow: false }
     return new Promise((resolve) => {
@@ -120,7 +126,7 @@ export class Approvals {
       found.settle({ allow: true, by: 'asked', answers: answer.answers })
       return true
     }
-    if (answer.allow === 'chat' && !alwaysAsks(found.request.toolName)) {
+    if (answer.allow === 'chat' && !alwaysAsks(found.request.toolName) && !found.request.always) {
       const { chatId, toolName, scope } = found.request
       await this.deps.allowInChat(chatId, toolName, scope)
     }
