@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   CheckIcon,
   ChevronRightIcon,
@@ -15,6 +15,7 @@ import { chatPlace } from '@shared/chat-filter'
 import { currentFolder } from '@shared/command-context'
 import {
   browsePath,
+  earlierFolders,
   folderAbove,
   folderName,
   forgetsWithKeys,
@@ -56,6 +57,8 @@ const ROW = 'py-1.5!'
  * the path or without one, searches every folder you've used, not just the few shown before you
  * type (Liam: liamo.co, not in the top three, took typing its whole path). A whole path to a folder,
  * typed or pasted, puts Link <folder> on top, so ↩ links it rather than going a level deeper.
+ * Below Choose in Finder…, Earlier lists every other folder you've used (Liam's list), so an old
+ * project is a scroll away without typing.
  */
 export function FolderPage({ query, setQuery, close, select }: PageProps) {
   const home = useStore((s) => s.home)
@@ -135,9 +138,9 @@ export function FolderPage({ query, setQuery, close, select }: PageProps) {
     })
   // From the folder whose rows you see: while the next folder's are on their way, the last ones stay.
   const into = (path: string): void => setQuery(`${shortPath(path, home)}/`)
-  // Out of Recent until it's used again (Liam's list: a folder linked by mistake), with an Undo.
+  // Out of Recent and Earlier until it's used again (Liam's list: a folder linked by mistake), with an Undo.
   const forget = (path: string): void => {
-    // The highlight stays in Recent, on the folder that takes its place.
+    // The highlight stays where it was, on the folder that takes its place.
     const rows = (): string[] =>
       [...document.querySelectorAll('[cmdk-item][data-value^="folder-recent:"]')].map(
         (row) => row.getAttribute('data-value') ?? '',
@@ -152,7 +155,7 @@ export function FolderPage({ query, setQuery, close, select }: PageProps) {
     reportErrors(
       api.folders.forget(path).then(() =>
         toast(`Forgot ${folderName(path)}`, {
-          description: 'It comes back in Recent when you use it again.',
+          description: 'It comes back when you use it again.',
           action: {
             label: 'Undo',
             onClick: () =>
@@ -217,6 +220,9 @@ export function FolderPage({ query, setQuery, close, select }: PageProps) {
     browsing ? folderName : (path) => `${folderName(path)}\n${shortPath(path, home)}`,
     search ? (path) => rank(pickKey.folder(path)) : undefined,
   ).slice(0, search ? FOUND : expanded ? RECENT.expanded : RECENT.small)
+  const earlier = showRecent
+    ? earlierFolders(recent, recentShown, search !== '', browsing ? here?.path : undefined)
+    : []
   // Hidden folders only once you type a `.`.
   const inside = here
     ? fuzzySort(
@@ -240,35 +246,33 @@ export function FolderPage({ query, setQuery, close, select }: PageProps) {
     return color === undefined ? undefined : { color: `var(--tag-${color})` }
   }
 
-  const recentGroup = foundElsewhere && (
-    <CommandGroup heading="Recent">
-      {recentShown.map((path) => (
-        <CommandItem key={path} value={`folder-recent:${path}`} onSelect={() => link(path)} className={`group ${ROW}`}>
-          <FolderIcon style={colored(path)} />
-          <span className="shrink-0">{folderName(path)}</span>
-          <span className="ml-auto min-w-0 truncate pl-3 text-xs text-muted-foreground">
-            {shortPath(parent(path), home)}
-          </span>
-          {path === linked && <CheckIcon className="text-foreground" />}
-          {/* ⌘⌫ from the keyboard; this for the pointer, on the row it's over or the highlighted one. */}
-          <button
-            type="button"
-            // Return here would link the row (cmdk takes it), so Tab skips it: ⌘⌫ is the keyboard's way.
-            tabIndex={-1}
-            aria-label={`Forget ${folderName(path)}`}
-            title="Forget, until you use it again (⌘⌫)"
-            onClick={(e) => {
-              e.stopPropagation()
-              forget(path)
-            }}
-            className="-mr-1 flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground opacity-0 group-hover:opacity-100 group-data-[selected=true]:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100"
-          >
-            <XIcon className="size-3.5" />
-          </button>
-        </CommandItem>
-      ))}
-    </CommandGroup>
+  // Earlier's rows are Recent's: one click links, → goes in, ⌘⌫ or × forgets.
+  const usedRow = (path: string): ReactNode => (
+    <CommandItem key={path} value={`folder-recent:${path}`} onSelect={() => link(path)} className={`group ${ROW}`}>
+      <FolderIcon style={colored(path)} />
+      <span className="shrink-0">{folderName(path)}</span>
+      <span className="ml-auto min-w-0 truncate pl-3 text-xs text-muted-foreground">
+        {shortPath(parent(path), home)}
+      </span>
+      {path === linked && <CheckIcon className="text-foreground" />}
+      {/* ⌘⌫ from the keyboard; this for the pointer, on the row it's over or the highlighted one. */}
+      <button
+        type="button"
+        // Return here would link the row (cmdk takes it), so Tab skips it: ⌘⌫ is the keyboard's way.
+        tabIndex={-1}
+        aria-label={`Forget ${folderName(path)}`}
+        title="Forget, until you use it again (⌘⌫)"
+        onClick={(e) => {
+          e.stopPropagation()
+          forget(path)
+        }}
+        className="-mr-1 flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground opacity-0 group-hover:opacity-100 group-data-[selected=true]:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100"
+      >
+        <XIcon className="size-3.5" />
+      </button>
+    </CommandItem>
   )
+  const recentGroup = foundElsewhere && <CommandGroup heading="Recent">{recentShown.map(usedRow)}</CommandGroup>
 
   return (
     <>
@@ -365,6 +369,7 @@ export function FolderPage({ query, setQuery, close, select }: PageProps) {
           </>
         ) : null}
       </CommandGroup>
+      {earlier.length > 0 && <CommandGroup heading="Earlier">{earlier.map(usedRow)}</CommandGroup>}
     </>
   )
 }

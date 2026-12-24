@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   browsePath,
+  earlierFolders,
   folderAbove,
   inHiddenFolder,
   canTick,
@@ -293,5 +294,22 @@ describe('browsing in Link folder… (Liam’s list)', () => {
     expect(inHiddenFolder('/Users/me/.claude')).toBe(true)
     expect(inHiddenFolder('/Users/me/dev/pockagent')).toBe(false)
     expect(inHiddenFolder('../mangle')).toBe(false)
+  })
+})
+
+describe('earlierFolders', () => {
+  const used = ['/u/dev/a', '/u/dev/b', '/u/notes', '/u/dev/c', '/u/work/d']
+
+  it('lists the used folders Recent leaves out, newest first', () => {
+    expect(earlierFolders(used, ['/u/dev/a', '/u/dev/b'], false)).toEqual(['/u/notes', '/u/dev/c', '/u/work/d'])
+  })
+
+  it('lists none while something is typed', () => {
+    expect(earlierFolders(used, [], true)).toEqual([])
+  })
+
+  it('leaves out folders in the one being browsed, which lists them already', () => {
+    expect(earlierFolders(used, ['/u/dev/a'], false, '/u/dev')).toEqual(['/u/notes', '/u/work/d'])
+    expect(earlierFolders(used, [], false, '/u/dev/')).toEqual(['/u/notes', '/u/work/d'])
   })
 })
