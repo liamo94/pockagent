@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { FolderIcon, MessagesSquareIcon } from 'lucide-react'
+import { FolderClockIcon, FolderIcon, MessagesSquareIcon } from 'lucide-react'
 import { mentionAt, mentionFor, replaceMention } from '@shared/folders'
 import type { MentionItem } from '@shared/types'
 import { FileIcon } from './FileIcon'
@@ -9,8 +9,9 @@ import { cn } from '@/lib/utils'
 
 /**
  * The `@` menu (8.2): typing `@` at the start of a word lists files and folders from the chat's
- * folder (core/folders/mention-search.ts), narrowing as you type. ↩ attaches the one picked, as a
- * space after a typed `@path` does; Tab writes its path in, going into a folder; Esc closes it.
+ * folder (core/folders/mention-search.ts), narrowing as you type, then other folders you've used
+ * as projects, so "like @pockagent" points at one, then other chats. ↩ attaches the one picked, as
+ * a space after a typed `@path` does; Tab writes its path in, going into a folder; Esc closes it.
  * Nothing attaches unless you pick, so `@liam` as a name costs one Esc or a space.
  */
 export function useMentionMenu({
@@ -28,16 +29,18 @@ export function useMentionMenu({
   setText: (text: string, caret: number) => void
   /** Attaches what's at a path, as a typed `@path` does. */
   attach: (path: string) => void
-  /** Links another chat into the draft (8.4). */
-  linkChat: (chatId: string) => void
+  /** Links another chat into the draft (8.4), written in the text as `@title`. */
+  linkChat: (chatId: string, title: string) => void
 }) {
   const at = caret === null ? null : mentionAt(text, caret)
   const from = folderOf(chatId)
-  const [found, setFound] = useState<{ query: string; from: string | null; items: MentionItem[] }>({
-    query: '',
-    from: null,
-    items: [],
-  })
+  // Which chat it was found for too: the list leaves that chat out, so another chat's would offer this one.
+  const [found, setFound] = useState<{
+    query: string
+    from: string | null
+    chatId: string | null
+    items: MentionItem[]
+  }>({ query: '', from: null, chatId: null, items: [] })
   const [index, setIndex] = useState(0)
   // The `@` Esc closed the menu on, so it stays closed until you start another.
   const [closedAt, setClosedAt] = useState<number | null>(null)
@@ -45,31 +48,30 @@ export function useMentionMenu({
   useEffect(() => {
     if (query === null) return
     let current = true
-    void api.folders.mentions(query, from).then(
-      (items) => current && setFound({ query, from, items }),
+    void api.folders.mentions(query, from, { chatId }).then(
+      (items) => current && setFound({ query, from, chatId, items }),
       // An empty list, so ↩ doesn't wait on it.
-      () => current && setFound({ query, from, items: [] }),
+      () => current && setFound({ query, from, chatId, items: [] }),
     )
     return () => {
       current = false
     }
-  }, [query, from])
+  }, [query, from, chatId])
   // What was found for an earlier key stays until this one's comes, so the menu doesn't flicker,
-  // but ↩ and Tab wait for it: they'd pick from the old list. A chat can't link itself.
-  const items =
-    at && at.start !== closedAt && found.from === from ? found.items.filter((i) => !i.chat || i.chat.id !== chatId) : []
+  // but ↩ and Tab wait for it: they'd pick from the old list.
+  const items = at && at.start !== closedAt && found.from === from && found.chatId === chatId ? found.items : []
   const picked = items[Math.min(index, items.length - 1)]
   const stale = found.query !== query
 
   const write = (item: MentionItem, attaching: boolean): void => {
     if (!at || caret === null) return
-    // A chat is linked either way, and its title, quoted, takes the place of what you typed.
+    // A chat is linked either way, as `@Its title` in place of what you typed, drawn as a link.
     if (item.chat) {
       const space = /^\s/.test(text.slice(caret)) ? '' : ' '
-      const replaced = replaceMention(text, at.start, caret, `“${item.name}”${space}`)
+      const replaced = replaceMention(text, at.start, caret, `@${item.name}${space}`)
       setText(replaced.text, replaced.caret + (space ? 0 : 1))
       setIndex(0)
-      return linkChat(item.chat.id)
+      return linkChat(item.chat.id, item.name)
     }
     const written = attaching ? mentionFor(item.path) : mentionFor(item.dir ? `${item.path}/` : item.path)
     // Attaching ends the mention with a space, unless one follows already.
@@ -132,7 +134,7 @@ export function MentionMenu({
       ref={list}
       id="mention-menu"
       role="listbox"
-      aria-label="Files, folders and chats"
+      aria-label="Files, folders, projects and chats"
       className="absolute right-0 bottom-full left-0 mb-2 max-h-64 origin-bottom animate-in overflow-y-auto rounded-xl border bg-popover p-1 shadow-lg fade-in-0 zoom-in-95 slide-in-from-bottom-1"
     >
       {items.map((item, index) => (
@@ -153,6 +155,8 @@ export function MentionMenu({
         >
           {item.chat ? (
             <MessagesSquareIcon className="size-4 shrink-0 text-muted-foreground" />
+          ) : item.project ? (
+            <FolderClockIcon aria-label="Project" className="size-4 shrink-0 text-muted-foreground" />
           ) : item.dir ? (
             <FolderIcon className="size-4 shrink-0 text-muted-foreground" />
           ) : (

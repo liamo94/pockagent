@@ -170,6 +170,10 @@ export function bracketMathRanges(markdown: string, tree: Root): [number, number
     .map(({ index, 0: match }) => [index, index + match.length])
 }
 
+/** Where code is in `markdown`, inline or in blocks, as Markdown reads it: what's left as typed. */
+export const markdownCodeRanges = (markdown: string): [number, number][] =>
+  codeRanges(fromMarkdown(markdown, MARKDOWN_EXTENSIONS))
+
 function codeRanges(node: Nodes): [number, number][] {
   if (node.type === 'code' || node.type === 'inlineCode') {
     const { start, end } = node.position ?? {}

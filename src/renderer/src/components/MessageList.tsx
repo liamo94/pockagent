@@ -48,6 +48,7 @@ import { shapeFieldNames, structuredCopies } from '@shared/structured'
 import { currentMessages, currentModelInfo } from '@shared/command-context'
 import { audioSummary } from '@shared/audio'
 import { latestSummary } from '@shared/compaction'
+import { linkChatMentions } from '@shared/chat-mentions'
 import { folderChangedTo, shortPath } from '@shared/folders'
 import { linkedLines, rangeLabel } from '@shared/linked-lines'
 import { commandOf } from '@shared/shell-commands'
@@ -467,7 +468,7 @@ function UserMessage({
           text && (
             // Markdown, like a reply, keeping the line breaks you typed (styles.css).
             <div className="user-message max-w-full min-w-0 rounded-xl rounded-br-md bg-user-bubble px-3.5 py-2">
-              <Markdown text={text} messageId={message.id} />
+              <Markdown text={linkChatMentions(text, linkedChats(message))} messageId={message.id} />
             </div>
           )
         )}
@@ -487,6 +488,10 @@ function UserMessage({
     </div>
   )
 }
+
+/** The chats linked into a message (8.4), whose `@titles` in its text show as links to them. */
+const linkedChats = (message: Message): { chatId: string; title: string }[] =>
+  message.attachments.flatMap((a) => (a.chat ? [{ chatId: a.chat.chatId, title: a.name }] : []))
 
 /**
  * Who wrote a message, for VoiceOver only (12.32): a heading, so VO-⌘H goes from message to

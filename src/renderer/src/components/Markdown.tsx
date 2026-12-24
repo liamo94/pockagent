@@ -37,6 +37,7 @@ import {
   CopyIcon,
   GlobeIcon,
   Maximize2Icon,
+  MessagesSquareIcon,
   PlayIcon,
   TriangleAlertIcon,
   WrapTextIcon,
@@ -62,6 +63,7 @@ import { previewUrl, previewUrlNow } from '@/lib/previews'
 import { useFold, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { rehypeCodeLines } from '@shared/code-lines'
+import { parseDeepLink } from '@shared/deep-link'
 import { checkLink, linkKind, rehypeCodeLinks, type LinkCheck } from '@shared/links'
 import { crossesBlocks, MarkdownBlocks } from '@shared/markdown-blocks'
 import { normalizeMath, rehypeMathBlocks, remarkSettleMath } from '@shared/maths'
@@ -849,8 +851,44 @@ function Link({ href = '', children }: ComponentProps<'a'> & ExtraProps) {
   const text = textOf(children)
   const check = useMemo(() => checkLink(href, text), [href, text])
   const { follow, dialog } = useOpenLink('reply')
+  const deep = useMemo(() => parseDeepLink(href), [href])
+  const chatId = deep?.kind === 'chat' ? deep.id : null
+  const chatTitle = useStore((s) => (chatId ? s.chats.find((c) => c.id === chatId && !c.deletedAt)?.title : undefined))
   // A footnote's link, and its way back, move within the reply.
   if (href.startsWith('#')) return <a href={href}>{children}</a>
+  // A link to one of your chats, like one you linked into a message (8.4), opens it here, with no
+  // asking: all it can do is open a chat, and the chat you're in keeps its draft. Hovering says
+  // which, and one whose text looks like a web address is marked, as it isn't one.
+  if (chatId) {
+    const open = (event: MouseEvent): void => {
+      event.preventDefault()
+      if (chatTitle === undefined) toast('That chat isn’t there any more.')
+      else void useStore.getState().openChat(chatId)
+    }
+    const looksLikeAddress = /:\/\/|^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(text.trim())
+    return (
+      <Tooltip delayDuration={300}>
+        <TooltipTrigger asChild>
+          <a href={href} onClick={open} onAuxClick={(event) => event.preventDefault()}>
+            <MessagesSquareIcon aria-hidden className="mr-[0.2em] inline size-[0.8em] align-[-0.05em]" />
+            {children}
+            {looksLikeAddress && (
+              <TriangleAlertIcon aria-label="Check where this goes" className="ml-0.5 inline size-3 text-amber-500" />
+            )}
+          </a>
+        </TooltipTrigger>
+        <TooltipContent className="max-w-80">
+          <div className="font-semibold">{chatTitle ?? 'A chat that isn’t there any more'}</div>
+          <div className="opacity-80">Opens this chat in pockagent</div>
+          {looksLikeAddress && (
+            <div className="mt-1 font-medium text-amber-700 dark:text-amber-300">
+              It looks like a web address but opens one of your chats.
+            </div>
+          )}
+        </TooltipContent>
+      </Tooltip>
+    )
+  }
   const click = (event: MouseEvent): void => {
     event.preventDefault()
     follow(href, check)

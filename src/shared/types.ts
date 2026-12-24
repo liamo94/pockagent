@@ -1483,4 +1483,6 @@ export interface MentionItem {
   where: string
   /** A chat to link instead (8.4), whose title is the name. */
   chat?: { id: string }
+  /** Another folder you've used, outside the chat's own: `path` starts `~/` or `/`. */
+  project?: boolean
 }

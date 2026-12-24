@@ -23,6 +23,7 @@ import {
   shortPath,
   splitMentions,
   ticksWithFolder,
+  writtenWithChats,
 } from './folders'
 
 describe('folder files', () => {
@@ -137,6 +138,21 @@ describe('findMentions', () => {
     ])
     expect(splitMentions('', names)).toEqual([])
     expect(splitMentions('plain', [])).toEqual([{ text: 'plain' }])
+  })
+
+  it('splits out a chat the @ menu linked, written as @Its title with its spaces', () => {
+    const names = ['Holiday plans', 'My Folder']
+    const write = writtenWithChats(new Set(['Holiday plans']))
+    expect(splitMentions('see @Holiday plans, and @"My Folder"', names, write)).toEqual([
+      { text: 'see ' },
+      { text: '@Holiday plans', mention: 'Holiday plans' },
+      { text: ', and ' },
+      { text: '@"My Folder"', mention: 'My Folder' },
+    ])
+    // Not once you've changed it, or as part of a longer word.
+    expect(splitMentions('@Holiday plan @Holiday plansx', names, write)).toEqual([
+      { text: '@Holiday plan @Holiday plansx' },
+    ])
   })
 
   it('finds lines added after a name that attached, bare or quoted', () => {

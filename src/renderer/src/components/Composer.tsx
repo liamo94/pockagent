@@ -46,7 +46,9 @@ import {
   renameMentions,
   shortPath,
   splitMentions,
+  type Mention,
 } from '@shared/folders'
+import { chatMentionRanges } from '@shared/chat-mentions'
 import { linkedLines, pathAndLines, pastedLines, rangeLabel } from '@shared/linked-lines'
 import { commandLine } from '@shared/shell-commands'
 import { namedTranscript } from '@shared/audio'
@@ -86,7 +88,7 @@ import {
   readDraftWithApp,
   stopWaiting,
 } from '@/lib/attach'
-import { attachLines, attachPath, dropAttachments, freshenDraft, sentAttachments } from '@/lib/folders'
+import { attachLines, attachPath, dropAttachments, freshenDraft, mentionWriter, sentAttachments } from '@/lib/folders'
 import { linkChat, relinkChat } from '@/lib/link-chat'
 import { runInShell } from '@/lib/shell'
 import { MentionLinks, type MentionLink } from './MentionLinks'
@@ -310,8 +312,25 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       setCaret(at)
     },
     attach: (path) => void attachMention(path),
-    linkChat: (linked) => linkChat(linked, chatId),
+    linkChat: (linked, title) => linkInline(linked, title),
   })
+
+  /**
+   * Links a chat written in the text as `@title` (8.4), shown there as a link rather than a chip.
+   * One linked already isn't linked twice: its link moves into the text instead. A file or folder
+   * mentioned by the same name keeps it, and the chat takes a chip, since a name is one link.
+   */
+  const linkInline = (linked: string, title: string): void => {
+    const attachments = useStore.getState().drafts[chatId ?? '']?.attachments ?? []
+    const linkedAlready = attachments.find((a) => a.input.chat?.chatId === linked)
+    const nameTaken = attachments.some((a) => a.mentioned === title && !a.input.chat)
+    if (!linkedAlready) return linkChat(linked, chatId, nameTaken ? {} : { mentioned: title })
+    if (nameTaken) return
+    updateDraft(chatId, (draft) => ({
+      ...draft,
+      attachments: draft.attachments.map((a) => (a.key === linkedAlready.key ? { ...a, mentioned: title } : a)),
+    }))
+  }
 
   // Each chat has its own draft. Anything that waits (reading a file, sending) passes on the chat
   // it started in, so switching chats meanwhile can't put it in the wrong one.
@@ -330,8 +349,19 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     // A space or new line typed after `@path` attaches what's there.
     if (caret && value.length === text.length + 1 && /\s/.test(value[caret - 1]!) && !inCommand(value, caret - 1)) {
       const mention = mentionBefore(value, caret - 1, pathsIn(chatId).keys())
-      if (mention) void attachMention(mention.path)
+      if (mention && outsideChats(value, [mention]).length > 0) void attachMention(mention.path)
     }
+  }
+
+  /**
+   * The `@path`s in `value` that aren't the start of a chat linked as `@Its title`: a title like
+   * `src/app is broken` isn't a path to attach.
+   */
+  const outsideChats = (value: string, mentions: Mention[]): Mention[] => {
+    const attachments = useStore.getState().drafts[chatId ?? '']?.attachments ?? []
+    const titles = attachments.flatMap((a) => (a.mentioned && a.input.chat ? [a.mentioned] : []))
+    const chats = chatMentionRanges(value, titles)
+    return mentions.filter((m) => !chats.some(([start, end]) => m.start >= start && m.start < end))
   }
 
   /** A chat's draft's entry in one of the per-draft maps above, made when it has none. */
@@ -421,8 +451,15 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
         const mentions = mentionsWith(draft.text, paths.keys())
         const renamed = renameMentions(draft.text, path, name, input?.selectionStart ?? null, mentions)
         caret = renamed.caret
+        // A chat linked by the same name keeps it, and this takes a chip: a name is one link.
+        const chatHasName = draft.attachments.some((a) => a.input.chat && a.mentioned === name)
         const attachments = draft.attachments.map((a) =>
-          before && !before.has(a.key) && a.input.name === name && LINKED_KINDS.has(a.input.kind) && !a.inFolder
+          before &&
+          !before.has(a.key) &&
+          a.input.name === name &&
+          LINKED_KINDS.has(a.input.kind) &&
+          !a.inFolder &&
+          !chatHasName
             ? { ...a, mentioned: name }
             : a,
         )
@@ -505,20 +542,25 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     return actions
   }
 
-  // Each mentioned file or folder, drawn as a link in the text (MentionLinks.tsx). One whose
+  // Each mentioned file, folder or chat, drawn as a link in the text (MentionLinks.tsx). One whose
   // `@name` you've deleted stays in the draft, unseen and not sent, so ⌘Z or typing it again
   // brings it back.
   const links = new Map<string, MentionLink>()
   for (const p of pending) {
     if (!p.mentioned) continue
-    if (p.input.kind === 'folder') {
+    if (p.input.chat) {
+      // Opening it keeps this draft, as every chat keeps its own; ⌘[ comes back to it.
+      const linked = p.input.chat.chatId
+      const open = () => void useStore.getState().openChat(linked)
+      links.set(p.mentioned, { kind: 'chat', onOpen: open, label: 'open it', waiting: !!p.waiting })
+    } else if (p.input.kind === 'folder') {
       const pick = p.folder ? () => setFolderPicker({ draft: chatId ?? '', key: p.key }) : undefined
-      links.set(p.mentioned, { folder: true, onOpen: pick, label: 'pick its files' })
+      links.set(p.mentioned, { kind: 'folder', onOpen: pick, label: 'pick its files' })
     } else {
-      links.set(p.mentioned, { folder: false, onOpen: actionsOf(p).open, label: 'Quick Look it' })
+      links.set(p.mentioned, { kind: 'file', onOpen: actionsOf(p).open, label: 'Quick Look it' })
     }
   }
-  const pieces = links.size > 0 ? splitMentions(text, links.keys()) : []
+  const pieces = links.size > 0 ? splitMentions(text, links.keys(), mentionWriter(pending)) : []
   const linkedNames = pieces.flatMap((piece) => (piece.mention ? [piece.mention] : []))
   const chipCount = pending.filter((p) => p.inFolder === undefined && !p.mentioned).length
   /** ⌘-click on a link opens it, as in an editor; a plain click puts the caret there. */
@@ -579,7 +621,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     const tried = triedIn(chatId)
     const warned = inDraft(leftAsText.current, chatId, () => new Set<string>())
     const pasted = inDraft(pastedMentions.current, chatId, () => new Set<string>())
-    const mentions = mentionsWith(text, pathsIn(chatId).keys())
+    const mentions = outsideChats(text, mentionsWith(text, pathsIn(chatId).keys()))
     const secrets = new Set(
       mentions.filter((m) => !tried.has(m.path) && !isWebUrl(m.path) && mayHoldSecrets(m.path)).map((m) => m.path),
     )
@@ -816,9 +858,17 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     const target = linked && linked !== chatId ? state.chats.find((c) => c.id === linked && !c.temporary) : undefined
     if (target) {
       e.preventDefault()
-      const draft = state.drafts[chatId ?? '']?.attachments ?? []
-      if (draft.some((a) => a.input.chat?.chatId === target.id)) toast(`“${target.title}” is linked already.`)
-      else linkChat(target.id, chatId)
+      // In the text where you pasted, as `@Its title`, as the `@` menu writes it.
+      const input = e.currentTarget as HTMLTextAreaElement
+      const [start, end] = [input.selectionStart, input.selectionEnd]
+      const before = start > 0 && !/\s/.test(text[start - 1]!) ? ' ' : ''
+      const after = /^\s/.test(text.slice(end)) ? '' : ' '
+      const written = `${before}@${target.title}${after}`
+      const at = start + written.length
+      flushSync(() => setText(text.slice(0, start) + written + text.slice(end)))
+      input.setSelectionRange(at, at)
+      setCaret(at)
+      linkInline(target.id, target.title)
       return
     }
     // A link on its own goes in as text, as you pasted it, with an offer to attach its page.

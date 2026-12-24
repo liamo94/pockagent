@@ -48,7 +48,7 @@ export function FilesPage({ query, setQuery, close, select }: PageProps) {
     if (!folder) return
     let current = true
     void api.folders.mentions(query, folder).then(
-      (items) => current && setFound({ query, items: items.filter((i) => !i.chat) }),
+      (items) => current && setFound({ query, items }),
       () => current && setFound({ query, items: [] }),
     )
     return () => {

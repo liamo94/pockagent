@@ -504,8 +504,11 @@ export interface PockagentApi {
     browse(typed: string, from: string | null): Promise<{ path: string; folders: string[] } | null>
     /** Asks for a folder to link with macOS's open dialog. Null if you cancel. */
     pick(): Promise<string | null>
-    /** What the composer's `@` menu lists for what's typed after `@`, from the chat's folder (8.2). */
-    mentions(query: string, from: string | null): Promise<MentionItem[]>
+    /**
+     * What the composer's `@` menu lists for what's typed after `@`, from the chat's folder (8.2).
+     * Files only, unless `menu` asks for projects and other chats too, as the composer does.
+     */
+    mentions(query: string, from: string | null, menu?: { chatId: string | null }): Promise<MentionItem[]>
     /**
      * A text file's lines, for Link code (8.3), at a path from the chat's folder, named by its
      * path in that folder (or its own name outside it). Null when there's no file there.

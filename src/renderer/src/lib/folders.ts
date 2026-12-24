@@ -1,6 +1,6 @@
 import { toast } from 'sonner'
 import { audioType } from '@shared/audio'
-import { splitMentions, type FileStamp, type FolderListing } from '@shared/folders'
+import { splitMentions, writtenWithChats, type FileStamp, type FolderListing } from '@shared/folders'
 import { IMAGE_TYPES } from '@shared/images'
 import { fitRange, numberedLines, rangeText, type LineRange } from '@shared/linked-lines'
 import type { AttachmentInput } from '@shared/types'
@@ -77,17 +77,21 @@ export async function attachPath(
 }
 
 /**
- * What a draft sends: all of it but a file or folder an `@` mention attached whose `@name` is no
- * longer in the text (MentionLinks.tsx), with the files ticked in it. It stays in the draft
+ * What a draft sends: all of it but a file, folder or chat an `@` mention attached whose `@name` is
+ * no longer in the text (MentionLinks.tsx), with the files ticked in it. It stays in the draft
  * meanwhile, so ⌘Z or typing the name again brings it back.
  */
 export function sentAttachments({ text, attachments }: Pick<Draft, 'text' | 'attachments'>): DraftAttachment[] {
   const names = attachments.flatMap((a) => (a.mentioned ? [a.mentioned] : []))
   if (names.length === 0) return attachments
-  const inText = new Set(splitMentions(text, names).flatMap((piece) => piece.mention ?? []))
+  const inText = new Set(splitMentions(text, names, mentionWriter(attachments)).flatMap((piece) => piece.mention ?? []))
   const dropped = new Set(attachments.filter((a) => a.mentioned && !inText.has(a.mentioned)).map((a) => a.key))
   return attachments.filter((a) => !dropped.has(a.key) && !(a.inFolder !== undefined && dropped.has(a.inFolder)))
 }
+
+/** How a draft's mentions are written: a chat the `@` menu linked as `@Its title` (writtenWithChats). */
+export const mentionWriter = (attachments: DraftAttachment[]): ((name: string) => string) =>
+  writtenWithChats(new Set(attachments.flatMap((a) => (a.mentioned && a.input.chat ? [a.mentioned] : []))))
 
 /**
  * Reads the files you ticked in a folder, as attachments named `folder/path`. One that can't be

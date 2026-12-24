@@ -152,7 +152,10 @@ code (closing fences, ↩ and Tab inside a code block).
 - **`@` mentions** (shipped). `@src/core/chats` attaches a file or folder, with path autocomplete
   from a project folder or your home folder, each file with a coloured icon for its kind, as T3
   Code has. A text file, code file or folder it attaches shows as a link in the text, with that icon, not a chip. Later the same menu can mention chats and MCP resources. Exact context beats the model
-  guessing.
+  guessing. Below the files, the menu also lists other folders you've used as projects, so "it's
+  like @pockagent" attaches that one, then your other chats to link. Before you type, it shows the
+  latest few of each. Once you type a word, it shows the projects whose name starts with it and the
+  chats whose title matches it. Paths typed from the chat's folder work as before.
 - **Link code** (shipped). Point at a few lines of a file, not the whole thing. Type
   `@path/to/file:30` for one line or `@path/to/file:30-40` for a range, or paste a path in that form
   and it's recognised. (A dash, not `30:40`, because editors and compilers read `file:30:40` as line
@@ -411,7 +414,8 @@ pages, and Backspace goes back.
   an action panel on each result, typed arguments ("Rename to …"), asking from ⌘K, every setting
   reachable, scopes (`>`, `@`, `/`, `#`, `,`) and previews.
 - **Link other chats** (shipped). Pick chats to bring into this one, as a summary or the full text.
-  The `@` menu should offer chats too. A linked chat shows as a chip that opens it, the other chat
+  The `@` menu offers chats too, and one linked from it sits in the text as a link with a chat icon
+  (⌘-click opens it). One linked from ⌘K shows as a chip that opens it, the other chat
   lists what links to it, and starting a new chat linked to this one takes one command, so jumping
   between related chats is quick.
   _Idea: another chat as context costs tokens like any text, so a summary of a long chat is often

@@ -1877,10 +1877,16 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     the link, so it isn't written again unless you ask. The chip's menu sends the full text
     instead (the chat as Markdown, as Export writes it, up to half the model's room) or writes the
     summary again. The model gets `<chat title="Lisbon plans" form="summary">`.
-  - **Three ways in:** ⌘K's Link a chat… (every chat but this one), the `@` menu (a typed word
-    lists up to three chats whose titles match, after the files; picking one writes its title in
-    quotes where the `@` was), and "New chat linked to this one", which opens a new chat with
-    this one's chip ready and its folder.
+  - **Ways in:** ⌘K's Link a chat… (every chat but this one), the `@` menu (your latest three
+    before you type, or up to three whose titles match a word, below the files and projects),
+    pasting a chat's link, and "New chat linked to this one", which opens a new chat with this
+    one's chip ready and its folder.
+  - **From `@` or a pasted link, it's in the text, not a chip** (Liam, 24 Dec): written as
+    `@Its title`, spaces and all, and drawn as a link with a chat icon, as a mentioned file is.
+    ⌘-click opens the chat, keeping this one's draft. Deleting the text unlinks it, as with files.
+    In the sent message the title is a link that opens the chat in the app, with no asking, as
+    any `pockagent://chat/…` link in a message now does. ⌘K's Link a chat… and "New chat linked
+    to this one" still add a chip, since they don't write anything in the text.
   - **The chip opens the chat.** A linked chat lists what links to it: "Linked from" in Chat info,
     and ⌘K's "Chats that link here (2)…" while there are any (`linkedFrom` in the chat store, from
     each link's `chatId`).

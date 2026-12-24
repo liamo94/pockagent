@@ -28,8 +28,16 @@ async function linkFor(chatId: string, form: ChatLink['form']): Promise<Attachme
 
 const WAITING: Record<ChatLink['form'], string> = { summary: 'Summarising…', full: 'Copying…' }
 
-/** Links `chatId` into a chat's draft (`to`, null for the new chat), as its summary unless `form` says otherwise. */
-export function linkChat(chatId: string, to: string | null, form: ChatLink['form'] = 'summary'): void {
+/**
+ * Links `chatId` into a chat's draft (`to`, null for the new chat), as its summary unless `form`
+ * says otherwise. `mentioned`: the title written as `@Its title` in the text, which shows as a
+ * link there in place of a chip (MentionLinks.tsx).
+ */
+export function linkChat(
+  chatId: string,
+  to: string | null,
+  { form = 'summary', mentioned }: { form?: ChatLink['form']; mentioned?: string } = {},
+): void {
   const title = useStore.getState().chats.find((c) => c.id === chatId)?.title ?? 'Chat'
   const placeholder: AttachmentInput = {
     kind: 'chat',
@@ -38,7 +46,7 @@ export function linkChat(chatId: string, to: string | null, form: ChatLink['form
     data: new Uint8Array(),
     chat: { chatId, title, form },
   }
-  void addWhile(to, placeholder, WAITING[form], () => linkFor(chatId, form))
+  void addWhile(to, placeholder, WAITING[form], () => linkFor(chatId, form), mentioned)
 }
 
 /**
