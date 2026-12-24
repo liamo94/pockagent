@@ -72,9 +72,10 @@ function BranchChip() {
       aria-label={`Branch: ${label}${counts ? `, ${counts}` : ''}`}
       title={tip}
       onClick={() => runCommand('switch-branch')}
-      // The one chip that gives way in the small window: its name shortens before anything runs
-      // under the buttons on the right.
-      className={cn(chip, 'min-w-24 shrink overflow-hidden')}
+      // The one chip that gives way in the small window: a long name shortens, down to a few
+      // letters, before anything runs under the buttons on the right. A short one like `main` keeps
+      // its own width: a floor on it was empty space (Liam: "why is the chip so long?").
+      className={cn(chip, label.length > 8 && 'min-w-24 shrink overflow-hidden')}
     >
       <GitBranchIcon className="size-3 shrink-0" />
       <span className="min-w-0 max-w-28 truncate">{label}</span>
