@@ -20,7 +20,11 @@ Asked whether an agent could take a token without seeing it, as T3 Code's reques
   you answer and before it runs (Claude Code's `canUseTool` returns `updatedInput`), so the value
   goes into a file and only the path goes into the call.
 - **A reference doesn't make the model safe with it.** It can still read the file with another
-  command, so the defence is the host's: every call that names the file asks you.
+  command, and matching the path in commands misses a wildcard. What works is the file not being
+  there: it's written only for a command you allowed and removed when that command ends.
+- **The host only guards what it's asked about.** Claude Code asks the host about a call only when
+  its own rules would ask; a rule of yours allowing `cat` would let a read go past. A hook that
+  runs before every call (`PreToolUse`) sees them all.
 
 See [tools](concepts/tools.md#a-secret-the-model-never-sees).
 

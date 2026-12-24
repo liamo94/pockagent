@@ -232,15 +232,17 @@ An agent publishing your app may need a token or a one-time password that only y
 into the chat, it would be in the model's context: sent to the provider with every later message,
 and kept in the chat. Most of the time the model doesn't need the value at all, only the command
 does. So Claude Code at work gets `request_secret` (`core/ai/tools/request-secret.ts`): it asks on a
-card with a password field, pockagent writes what you type to a file only you can read, and the
-model gets the file's path. It writes `npm publish --otp "$(cat <path>)"`, and the shell puts the
-value in. The value goes from the card to the command and never into the model's context.
+card with a password field, pockagent keeps what you type, and the model gets a path. It writes
+`npm publish --otp "$(cat <path>)"`, and the shell puts the value in. The value goes from the card
+to the command and never into the model's context.
 
 It's a reference instead of a value, the way a program passes a file name rather than the file.
-It doesn't make the model trustworthy: it could still run `cat <path>` and read it. So any call
-that names the file asks on its card, even in Full access, the file is gone when the reply ends,
-and the tool's description says to use it only inside the command. The tool is also a question
-only you can answer, so no allowance covers it.
+That doesn't make the model trustworthy: it could try to read the file with another command. So
+the file only exists while a command you allowed runs. pockagent writes it when you say yes and
+removes it when the command ends, and any call that could read it asks first. A host can only
+enforce that where it sees every call: Claude Code asks the host only about calls its own rules
+would ask about, so pockagent also adds a hook that runs before every call and answers "ask" for
+these. The tool is also a question only you can answer, so no allowance covers it.
 
 ## Which model gets which tools (12.22)
 

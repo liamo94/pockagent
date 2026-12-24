@@ -766,8 +766,8 @@ function ApprovalCard({ chatId, part }: { chatId: string; part: ToolPart }) {
       </div>
       {part.readsSecret && (
         <div className="border-t px-2.5 py-1.5 text-muted-foreground">
-          It reads a secret you gave. Check it only uses it where it needs it: a command that prints it would show it to
-          the model.
+          It could read a secret you gave. Check it only uses it where it needs it: a command that prints it would show
+          it to the model.
         </div>
       )}
       {part.askedAgain && (

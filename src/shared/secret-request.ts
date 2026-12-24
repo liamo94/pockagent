@@ -1,8 +1,8 @@
 /**
  * A harness asking you for a secret it needs to run a command (a token, a password, a one-time
- * code), on a card of its own. What you type never reaches the model: it goes into a file only you
- * can read, and the model gets the file's path, to read inside the command. See
- * core/ai/tools/request-secret.ts.
+ * code), on a card of its own. What you type never reaches the model: pockagent keeps it, and the
+ * model gets a path to name in the command, where the file is only while a command you allowed
+ * runs. See core/ai/tools/request-secret.ts.
  */
 
 /** The tool's name, as the model calls it and pockagent shows it. */

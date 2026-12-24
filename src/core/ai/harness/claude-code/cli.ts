@@ -24,7 +24,7 @@ import { REQUEST_SECRET_TOOL, SECRET_ANSWER } from '@shared/secret-request'
 import { claudeTrusts, folderInstructions } from '../trust'
 import { editableIn, OUR_SERVER, ourTool, worktreeNote, type HarnessWeb, type HarnessWork } from '../work'
 import { alwaysAsks } from '../../tools/approval'
-import { requestSecretTool, SecretFiles, secretAnswer } from '../../tools/request-secret'
+import { ReplySecrets, requestSecretTool, secretAnswer } from '../../tools/request-secret'
 import type { Tool } from '../../tools/tool'
 import type { HarnessCommand } from '@shared/types'
 import { ClaudeCodeModel, SHOW_THINKING, THINKING_OFF, thinkingOf, type RunClaude } from './model'
@@ -258,6 +258,7 @@ function workOptions(
   canUseTool: CanUseTool,
   system: string,
   ours: McpServerConfig | null,
+  secrets: ReplySecrets,
 ): Partial<Options> {
   const append = [system, trusted ? '' : folderInstructions(work.folder, 'CLAUDE.md'), WORK_NOTE, worktreeNote(work)]
     .filter(Boolean)
@@ -278,26 +279,56 @@ function workOptions(
     // Plan mode reads and plans, then asks to go ahead (ExitPlanMode, on its own card).
     permissionMode: work.mode === 'plan' ? 'plan' : 'default',
     canUseTool,
-    // Before its edit tools write a file, pockagent keeps a copy, outside git (9.16).
-    ...(work.beforeEdit && {
-      hooks: {
-        PreToolUse: [
-          {
-            matcher: EDIT_TOOLS.join('|'),
-            hooks: [
-              async (input) => {
-                const tool = (input as { tool_input?: { file_path?: string; notebook_path?: string } }).tool_input
-                const path = tool?.file_path ?? tool?.notebook_path
-                if (path) await work.beforeEdit!(path).catch(() => {})
-                return {}
+    hooks: {
+      PreToolUse: [
+        // A call that could read a secret you gave asks, even one your own rules let go, which
+        // never reaches canUseTool otherwise; and so does asking for one.
+        {
+          hooks: [
+            async (input) => {
+              const { tool_name, tool_input } = input as { tool_name: string; tool_input: unknown }
+              if (ourTool(tool_name) !== REQUEST_SECRET_TOOL && !secrets.mustAsk(tool_input)) return {}
+              return {
+                hookSpecificOutput: {
+                  hookEventName: 'PreToolUse' as const,
+                  permissionDecision: 'ask' as const,
+                  permissionDecisionReason: 'It could read a secret the user gave.',
+                },
+              }
+            },
+          ],
+        },
+        // Before its edit tools write a file, pockagent keeps a copy, outside git (9.16).
+        ...(work.beforeEdit
+          ? [
+              {
+                matcher: EDIT_TOOLS.join('|'),
+                hooks: [
+                  async (input: unknown) => {
+                    const tool = (input as { tool_input?: { file_path?: string; notebook_path?: string } }).tool_input
+                    const path = tool?.file_path ?? tool?.notebook_path
+                    if (path) await work.beforeEdit!(path).catch(() => {})
+                    return {}
+                  },
+                ],
               },
-            ],
-          },
-        ],
-      },
-    }),
+            ]
+          : []),
+      ],
+      // A secret's file goes as soon as the call that reads it ends, however it ends.
+      PostToolUse: [{ hooks: [hideAfter(secrets)] }],
+      PostToolUseFailure: [{ hooks: [hideAfter(secrets)] }],
+    },
   }
 }
+
+/** A hook that removes the files of a secret a call read, once it's over. */
+const hideAfter =
+  (secrets: ReplySecrets) =>
+  async (input: unknown): Promise<Record<string, never>> => {
+    await secrets.hide((input as { tool_use_id: string }).tool_use_id)
+    return {}
+  }
 
 /**
  * Its tools that need the session to outlive the reply, which it doesn't here: pockagent closes it
@@ -682,17 +713,17 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
     // Ours (the tools for your chats) go without asking, unless the reply read outside text since;
     // those that only read go regardless. They're shown and asked about by their own names. At work
     // it can also ask you for a secret a command needs, which goes into a file for this reply.
-    const secrets = new SecretFiles()
+    const secrets = new ReplySecrets()
     abortController.signal.addEventListener('abort', () => void secrets.clear(), { once: true })
-    const ours = work ? [...(work.tools ?? []), requestSecretTool()] : (web?.tools ?? [])
+    const ours = work ? [...(work.tools ?? []), requestSecretTool(secrets)] : (web?.tools ?? [])
     const server = ourServer(ours, abortController.signal, work?.reply ?? web?.reply)
     const canUseTool: CanUseTool = async (asName, input, { signal, toolUseID, ...asked }) => {
       if (!work && asName === 'WebSearch') return { behavior: 'allow', updatedInput: input }
       const own = ours.find((t) => t.name === ourTool(asName))
       if (own && !own.needsApproval && !own.asksAfterOutside) return { behavior: 'allow', updatedInput: input }
       const toolName = own?.name ?? asName
-      // A call that names a secret's file (a command that reads it) always asks: it could print it.
-      const readsSecret = toolName !== REQUEST_SECRET_TOOL && secrets.namesSecret(input)
+      // A call that could read a secret you gave (it names its path) always asks: it could print it.
+      const readsSecret = toolName !== REQUEST_SECRET_TOOL && secrets.mustAsk(input)
       if (planning && EDIT_TOOLS.includes(toolName)) {
         denied.add(toolUseID)
         return { behavior: 'deny', message: PLANNING }
@@ -730,7 +761,7 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
       )
       // Your secret goes into a file, and the call goes on with the file's path, never the secret.
       if (answer.allow && toolName === REQUEST_SECRET_TOOL) {
-        const given = await secretAnswer(input, answer.answers?.[SECRET_ANSWER]?.[0], secrets)
+        const given = secretAnswer(input, answer.answers?.[SECRET_ANSWER]?.[0], secrets)
         if ('input' in given) return { behavior: 'allow', updatedInput: given.input }
         denied.add(toolUseID)
         return { behavior: 'deny', message: given.refused }
@@ -740,6 +771,8 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         return { behavior: 'allow', updatedInput: { ...input, answers: claudeAnswers(answer.answers) } }
       }
       if (answer.allow && toolName === 'ExitPlanMode') planning = false
+      // The secrets it names are there for it, until it ends (the PostToolUse hooks).
+      if (answer.allow && readsSecret) await secrets.show(toolUseID, secrets.namedBy(input))
       if (answer.allow) return { behavior: 'allow', updatedInput: input }
       denied.add(toolUseID)
       return {
@@ -790,7 +823,7 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         ...(thinkingOff ? { thinking: THINKING_OFF } : showThinking ? { thinking: SHOW_THINKING } : {}),
         includePartialMessages: true,
         abortController,
-        ...(work && workOptions(work, trusted, canUseTool, system, server)),
+        ...(work && workOptions(work, trusted, canUseTool, system, server, secrets)),
         ...(!work && web && webOptions(web, canUseTool, server)),
       },
     })

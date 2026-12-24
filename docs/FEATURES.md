@@ -574,9 +574,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   result, so the host has to supply the answer: a plain "allowed" gives it nothing to read._
 - **It asks for a secret on a card** (shipped, 24 December, for Claude Code at work). When a
   command needs a token, a password or a one-time code, Claude Code asks on a card with a password
-  field. What you type goes into a file only you can read, which the command reads; the model gets
-  the file's path, never the value. Every command that names the file asks first, even in Full
-  access, and the file is deleted when the reply ends. Codex later (it doesn't get our tools yet),
+  field. The model gets a path, never the value: the file is only there while a command you
+  allowed runs, and every call that could read it asks first, even in Full access or past your own
+  Claude Code rules. It's forgotten when the reply ends. Codex later (it doesn't get our tools yet),
   and hiding a secret a command prints (below).
   _Idea: keep secrets out of the context window. Anything the model reads goes to the provider and
   stays in the conversation; a value only the command needs can go around the model, with the

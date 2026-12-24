@@ -143,8 +143,8 @@ export function QuestionCard({ chatId, part }: { chatId: string; part: ToolPart 
 
 /**
  * A secret it needs for a command (request_secret): a token, a password, a one-time code. What you
- * type goes into a file only you can read, which the command reads; the model only gets the file's
- * path. It's never kept in the chat, and the composer doesn't answer it, so it never shows as text.
+ * type stays in pockagent, and goes into a file only while a command you allow reads it; the model
+ * only gets the path. It's never kept in the chat, and the composer doesn't answer it, so it never shows as text.
  */
 export function SecretCard({ chatId, part }: { chatId: string; part: ToolPart }) {
   const { label, reason } = secretRequestOf(part.toolName, part.input)!
@@ -190,8 +190,8 @@ export function SecretCard({ chatId, part }: { chatId: string; part: ToolPart })
           className="h-control-sm text-xs"
         />
         <p className="text-muted-foreground">
-          The model never sees it. It goes into a file only commands read, each asking you first, and the file is
-          deleted when this reply ends.
+          The model never sees it. A command that needs it asks you first, and only that command can read it. It’s
+          forgotten when this reply ends.
         </p>
       </div>
       <div className="flex items-center gap-1.5 border-t px-2.5 py-2">

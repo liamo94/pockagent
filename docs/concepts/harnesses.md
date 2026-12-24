@@ -182,8 +182,11 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
   allowance covers either: they need you each time.
 - **A secret goes around the model.** `request_secret`, one of ours, asks on a card too, but your
   answer never goes back to the model. `canUseTool` may change a call's input before it runs
-  (`updatedInput`): pockagent writes the secret to a file and changes the input to name the file,
-  so the result the model reads only has the path. Codex's `request_user_input` can mark a
+  (`updatedInput`): pockagent keeps the secret and changes the input to name a path, so the result
+  the model reads only has the path. The file appears only while a command you allowed runs.
+  `canUseTool` alone can't guard it, since Claude Code skips it for calls your own rules allow; a
+  `PreToolUse` hook runs for every call and can answer "ask", which sends the call to
+  `canUseTool` whatever the rules say. Codex's `request_user_input` can mark a
   question secret (`isSecret`), but that only hides what you type: the answer still goes to the
   model. See [tools](tools.md#a-secret-the-model-never-sees).
 - **Its to-do list, as it goes.** Codex keeps a plan and sends it whole each time it changes; a
