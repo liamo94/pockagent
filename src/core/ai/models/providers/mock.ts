@@ -47,7 +47,8 @@ const mockSearch: WebSearch = {
  * scripts/screenshots/seed.mjs sets it, since it only needs the replies saved.
  */
 function mockSpeed(): number {
-  const speed = Number(process.env.POCKAGENT_MOCK_SPEED)
+  const raw = process.env.POCKAGENT_MOCK_SPEED
+  const speed = raw ? Number(raw) : 1
   return Number.isFinite(speed) && speed >= 0 ? speed : 1
 }
 

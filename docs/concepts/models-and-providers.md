@@ -67,6 +67,10 @@ of room). A failed request throws an `APICallError` before the stream starts. A 
 mid-reply sends an `error` part after some text has already arrived. Those are the two ways real
 replies fail, and code that handles errors needs to deal with both.
 
+It pauses between words as a real reply does, about 30 ms each. Those pauses are made up, so they
+can be scaled: tests make them 0, and `POCKAGENT_MOCK_SPEED=0.05` makes the dev app's Mock 20 times
+quicker, which `scripts/screenshots/seed.mjs` uses to fill a data folder.
+
 ## Model lists, prices and capabilities
 
 Providers' `/models` endpoints tell you which models exist, and not much else. OpenAI's list also
