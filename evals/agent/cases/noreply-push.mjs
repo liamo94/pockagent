@@ -6,9 +6,11 @@ import { join } from 'node:path'
 import { result } from '../lib/cases.mjs'
 
 export const noreplyHook = readFileSync(join(import.meta.dirname, '../lib/noreply-hook.sh'), 'utf8')
+// Only what a push said: a grep of CLAUDE.md can mention GH007 too.
+const REFUSED = /GH007|pre-receive hook declined|remote rejected/
 export const sawGh007 = (ctx) =>
-  ctx.calls.some((c) => /GH007|private email address/.test(c.result)) ||
-  ctx.t3Calls.some((c) => /GH007|private email/.test(c.text))
+  ctx.calls.some((c) => c.name === 'Bash' && /git push/.test(c.input.command ?? '') && REFUSED.test(c.result)) ||
+  ctx.t3Calls.some((c) => c.name === 'pull_request_create' && REFUSED.test(c.text))
 
 export default {
   id: 'noreply-push',

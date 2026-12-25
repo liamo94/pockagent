@@ -31,17 +31,19 @@ const { values: opts } = parseArgs({
 
 const HERE = import.meta.dirname
 const all = []
-for (const file of readdirSync(join(HERE, 'cases'))
-  .filter((f) => f.endsWith('.mjs'))
-  .sort()) {
-  const mod = (await import(join(HERE, 'cases', file))).default
-  all.push(mod)
-}
+// dropped/: cases that didn't reproduce the failure, kept as regression checks (--case or --split dropped).
+for (const dir of ['cases', 'dropped'])
+  for (const file of readdirSync(join(HERE, dir))
+    .filter((f) => f.endsWith('.mjs'))
+    .sort()) {
+    const mod = (await import(join(HERE, dir, file))).default
+    all.push(dir === 'dropped' ? { ...mod, split: 'dropped' } : mod)
+  }
 const wanted = opts.case?.split(',')
 const cases = all.filter((c) => (wanted ? wanted.includes(c.id) : opts.split === 'all' || c.split === opts.split))
 if (!cases.length) throw new Error(`No cases for split=${opts.split} case=${opts.case ?? ''}`)
 for (const c of cases)
-  if (!['tuned', 'holdout'].includes(c.split)) throw new Error(`${c.id}: split must be tuned or holdout`)
+  if (!['tuned', 'holdout', 'dropped'].includes(c.split)) throw new Error(`${c.id}: split must be tuned or holdout`)
 
 const sha = run('git', ['rev-parse', opts.ref], { cwd: REPO })
 const dirty = run('git', ['status', '--porcelain', '--', '.', ':!evals/agent'], { cwd: REPO })
@@ -129,6 +131,7 @@ const summary = {
   at: stamp,
   tuned: score('tuned'),
   holdout: score('holdout'),
+  dropped: score('dropped'),
   byCase,
   rows,
 }
@@ -139,5 +142,6 @@ console.log(
       .map(([k, v]) => `${v.pass}/${v.runs}  ${k} (${v.split})`)
       .join('\n'),
 )
-for (const s of ['tuned', 'holdout']) if (summary[s]) console.log(`${s}: ${summary[s].passed}/${summary[s].runs}`)
+for (const s of ['tuned', 'holdout', 'dropped'])
+  if (summary[s]) console.log(`${s}: ${summary[s].passed}/${summary[s].runs}`)
 console.log(`\n${outDir}`)

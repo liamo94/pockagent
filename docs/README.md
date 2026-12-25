@@ -14,6 +14,9 @@ for.
   going public.
 - [harness-check.md](harness-check.md): `pnpm harness:check`, run before upgrading Claude Code,
   Codex or the Agent SDK.
+- [evals/agent/](../evals/agent/README.md): cases rebuilt from mistakes coding agents made in
+  this repo, run through Claude Code to check that CLAUDE.md steers agents past them, and the
+  [catalogue](../evals/agent/CATALOGUE.md) of those mistakes. Run them after changing CLAUDE.md.
 - The rules for every change (layers, checks, which docs to update) are in
   [CLAUDE.md](../CLAUDE.md). [CONTRIBUTING.md](../CONTRIBUTING.md) is the short version for
   someone sending their first pull request.
