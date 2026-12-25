@@ -14,6 +14,7 @@
     "lint": "eslint . --cache --cache-strategy content --cache-location .cache/eslint/",
     "format": "prettier --write .",
     "test": "vitest run",
+    "check:changed": "node scripts/check-changed.mjs",
     "harness:check": "vitest run -c vitest.harness.config.ts",
     "postinstall": "electron-builder install-app-deps",
     "icons": "python3 scripts/make-icons.py",
