@@ -3923,6 +3923,15 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     of 3,000 chats in the expanded window (five runs each, before and after interleaved): a key
     typed in ⌘K 583 → 158 ms (style work 225 → 3.4 ms a key), a tooltip showing 225 → 4 ms of
     style work, ⌘K opening 605 → 494 ms. `css-rules.test.ts` keeps `group-has-[[data-state` out.
+  - **Dates from kept formatters** (the 10x hunt, 25 December 2026). The sidebar's date headings
+    ("October") and each row's time for VoiceOver ("Mar 4") called `toLocaleDateString`, which
+    makes a new `Intl.DateTimeFormat` every time, about 20 µs: 130 ms each time a list of 3,000
+    chats drew. `dateFormat` in `shared/format.ts` keeps one per locale and options; a formatter
+    keeps the time zone it was made in, so they're made again when the Mac's zone changes (looked
+    at once a minute). The text is the same (tests across locales, zones, midnights, week, month
+    and year boundaries and clock changes). On 3,000 chats in the expanded window (five runs each,
+    interleaved): the sidebar redrawing after a rename 483 → 337 ms of script, switching chats 613
+    → 449 ms.
   - **Rule for new CSS** (ARCHITECTURE.md): no `:has()` on `body` or a container high up with a
     descendant after it, nor on something every row of a list repeats, and no variable that
     changes often on the root.
