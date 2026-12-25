@@ -4,3 +4,4 @@ pnpm-lock.yaml
 src/renderer/src/components/ui
 # Tasks keep their numbers (2.10, 6.13) when earlier ones ship and are deleted; Prettier would renumber them.
 docs/ROADMAP.md
+evals/agent/results
