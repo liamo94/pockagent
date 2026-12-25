@@ -136,8 +136,9 @@ What makes one worth having:
 - **The old prompt as the baseline.** Run it beside the new one on the same cases (see the
   [learning log](../LEARNING-LOG.md#2026-12-17-one-miss-isnt-a-measurement-the-needs-harness-note)).
 
-Running cases through `claude -p` or the Agent SDK bills your subscription rather than an API key,
-which is what pockagent's Claude Code chats already do. pockagent has no evals of its own yet; tests
+Running cases through `claude -p` or the Agent SDK bills your subscription, as long as
+`ANTHROPIC_API_KEY` isn't set; if it is, they bill the key. pockagent's Claude Code chats remove
+that variable before starting the CLI, so they always use the plan. pockagent has no evals of its own yet; tests
 for saved prompts and personas are in ROADMAP.
 
 ## Habits that help

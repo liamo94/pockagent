@@ -105,8 +105,9 @@ alone and in pockagent's own loop:
   Tools, Full access) settle a question once instead of per call. In a prompt it's the same: say
   what may merge (easy wins with no downside, after green CI) and what always waits for a person
   (billing, auth, migrations, deleting data, releases). Ask for keys at the start, not halfway.
-- **Give it a stopping rule.** `maxSteps` stops a confused loop. A prompt for a long hunt needs its
-  own: "stop when two rounds in a row find nothing worth shipping".
+- **Give it a stopping rule.** At `maxSteps` the loop pauses and asks whether to keep going, so a
+  confused model can't run on unseen. A prompt for a long hunt needs a rule of its own: "stop when
+  two rounds in a row find nothing worth shipping".
 - **Report before acting.** An audit shows its findings before changing code, the way plan mode
   reads before writing.
 - **Check bulk actions twice.** Before closing many pull requests or deleting branches, show the

@@ -20,8 +20,10 @@ that agents run on, none of them in pockagent's code:
   `~/.zshenv` passes such words through as typed, for shells that aren't interactive only (the ones
   agents run). pockagent's `!` commands run in `$SHELL` (`core/shell/shell-command.ts`), so they
   read the same file.
-- **`claude -p` and the Agent SDK use your subscription, not an API key**, as pockagent's own
-  Claude Code chats do. That makes running an eval many times cheap enough to do.
+- **`claude -p` and the Agent SDK use your subscription when no API key is set.** With
+  `ANTHROPIC_API_KEY` in the environment, they bill that key instead. pockagent's own Claude Code
+  chats remove it (and `ANTHROPIC_AUTH_TOKEN`) before starting the CLI (`claude-code/cli.ts`), so
+  they always use the plan. Without a key, running an eval many times is cheap enough to do.
 
 ## 2026-12-23: xAI is SpaceXSI
 
