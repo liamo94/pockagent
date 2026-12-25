@@ -40,8 +40,9 @@ What's new in each version of pockagent, newest first.
 - Retry, deleting a version of a reply, Bookmarks, keeping one of two replies side by side and the
   first ↑ in the composer no longer pause with a long history. Retry took over a second with 3,000
   chats; it's instant now.
-- Searching your chats keeps up as you type with a long history: a common word takes about 20 ms
-  with 3,000 chats, not a quarter of a second, and a single letter about 40 ms.
+- Searching your chats keeps up as you type with a long history: a common word takes about 15 ms
+  with 3,000 chats, not a fifth of a second, and a single letter about 40 ms, however many of them
+  are in Done.
 - The title bar no longer runs its folder, branch and pull request chips under its buttons when
   the window is narrow. The chat's name shortens first, and goes rather than show a letter or two;
   then the branch name shortens, the chips drop their words, and the folder's name shortens last.

@@ -2018,15 +2018,35 @@ export class SqliteChatStore implements ChatStore {
         .prepare(`${matches}${only.sql} ORDER BY chats.archived_at IS NOT NULL, rank LIMIT 50`)
         .all(fts, ...only.params) as Match[]
     } else {
-      // Without filters, as two queries ordered by rank alone: FTS5 hands matches over best first and
-      // SQLite stops at the limit, where ordering by archived and then rank had to join, snippet and
-      // sort every match first.
-      const matching = (archived: boolean, limit: number): Match[] =>
-        this.db
-          .prepare(`${matches} AND chats.archived_at IS ${archived ? 'NOT ' : ''}NULL ORDER BY rank LIMIT ?`)
-          .all(fts, limit) as Match[]
-      const active = matching(false, 50)
-      messageMatches = active.length < 50 ? [...active, ...matching(true, 50 - active.length)] : active
+      // Without filters, as two queries ordered by rank alone, active chats' then archived ones':
+      // FTS5 hands matches over best first and SQLite stops at the limit, where ordering by archived
+      // and then rank had to join, snippet and sort every match first.
+      const chats = this.db
+        .prepare(
+          `SELECT COUNT(*) FILTER (WHERE archived_at IS NULL) AS active,
+             COUNT(*) FILTER (WHERE archived_at IS NOT NULL) AS archived
+           FROM chats WHERE deleted_at IS NULL`,
+        )
+        .get() as { active: number; archived: number }
+      // With most chats archived, the active query passes over most matches to find 50, and reading
+      // each one's message and chat to see made it slower than one query. So it's handed a list of
+      // which messages are active ones, from the index on chat_id: the active chats' messages, or
+      // those of the others when they're fewer. `+` keeps SQLite from giving FTS5 the list as rowids
+      // to look up one at a time.
+      const inActiveChat =
+        chats.active <= chats.archived
+          ? `+messages_fts.rowid IN (SELECT rowid FROM messages WHERE chat_id IN
+               (SELECT id FROM chats WHERE archived_at IS NULL AND deleted_at IS NULL))`
+          : `+messages_fts.rowid NOT IN (SELECT rowid FROM messages WHERE chat_id IN
+               (SELECT id FROM chats WHERE archived_at IS NOT NULL OR deleted_at IS NOT NULL))`
+      const best = (where: string, limit: number): Match[] =>
+        this.db.prepare(`${matches} AND ${where} ORDER BY rank LIMIT ?`).all(fts, limit) as Match[]
+      const active = chats.active ? best(`${inActiveChat} AND chats.archived_at IS NULL`, 50) : []
+      // Fewer than 50 active matches: at most those few come before the archived ones it wants.
+      messageMatches =
+        active.length < 50 && chats.archived
+          ? [...active, ...best('chats.archived_at IS NOT NULL', 50 - active.length)]
+          : active
     }
 
     // Archived chats come after active ones in each query, so they can't push those past the limit.

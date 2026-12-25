@@ -1318,10 +1318,11 @@ describe('search, best matches first', () => {
     return [...results.values()].sort((a, b) => Number(a.archived) - Number(b.archived))
   }
 
-  it('finds what it did, in the same order, with the same snippets and filters', async () => {
-    let clock = Date.UTC(2026, 11, 1)
-    const now = clock + 1e9
-    const store = new SqliteChatStore(':memory:', () => (clock += 1000))
+  /** 70 chats of 12 messages from a few words: archived, deleted, tagged, other models, images. */
+  async function generatedStore() {
+    const clock = { at: Date.UTC(2026, 11, 1) }
+    const now = clock.at + 1e9
+    const store = new SqliteChatStore(':memory:', () => (clock.at += 1000))
     // Few words, so many messages match and many rank the same; a word only some chats have.
     const words = ['river', 'stone', 'cloud', 'maple', 'ember', 'harbor', 'lantern', 'meadow', 'quartz', 'willow']
     let seed = 11
@@ -1358,27 +1359,32 @@ describe('search, best matches first', () => {
       'work',
       true,
     )
-    const queries = [
-      'river',
-      'stone cloud',
-      'harbor lantern meadow',
-      'map',
-      'q',
-      'w',
-      'zephyr',
-      'zeph',
-      'maple',
-      'nothinglikethis',
-      'river #work',
-      'stone model:gpt',
-      'ember has:image',
-      'cloud after:2026-12-01',
-      'cloud before:2026-12-01',
-      'zephyr #work model:openai',
-      'willow quartz',
-    ]
-    clock = now
-    for (const query of queries) {
+    return { store, chats, clock, now }
+  }
+  const QUERIES = [
+    'river',
+    'stone cloud',
+    'harbor lantern meadow',
+    'map',
+    'q',
+    'w',
+    'zephyr',
+    'zeph',
+    'maple',
+    'nothinglikethis',
+    'river #work',
+    'stone model:gpt',
+    'ember has:image',
+    'cloud after:2026-12-01',
+    'cloud before:2026-12-01',
+    'zephyr #work model:openai',
+    'willow quartz',
+  ]
+
+  it('finds what it did, in the same order, with the same snippets and filters', async () => {
+    const { store, clock, now } = await generatedStore()
+    clock.at = now
+    for (const query of QUERIES) {
       const found = await store.search(query)
       expect(found, query).toEqual(searchAsBefore(store, query, now))
     }
@@ -1389,6 +1395,34 @@ describe('search, best matches first', () => {
     expect(river.find((r) => r.snippet)?.snippet).toContain('[[river]]')
     const zephyr = await store.search('zephyr')
     expect(zephyr.some((r) => r.archived) && zephyr.some((r) => !r.archived)).toBe(true)
+  })
+
+  it('finds the same with most chats archived, all of them, or none', async () => {
+    // "Move old chats to Done" leaves only the newest few active.
+    const { store, chats, clock, now } = await generatedStore()
+    const saved = chats.filter((_, c) => c % 17 !== 0)
+    const keepActive = async (active: number): Promise<void> => {
+      for (const [i, chat] of saved.entries())
+        await store.setArchived(chat.id, i >= saved.length - active ? false : true)
+    }
+    for (const active of [3, 0, saved.length, 1, Math.floor(saved.length / 2) + 1, Math.floor(saved.length / 2)]) {
+      await keepActive(active)
+      clock.at = now
+      for (const query of QUERIES) {
+        expect(await store.search(query), `${query} with ${active} active`).toEqual(searchAsBefore(store, query, now))
+      }
+    }
+    await keepActive(3)
+    clock.at = now
+    const river = await store.search('river')
+    expect(river.some((r) => !r.archived)).toBe(true)
+    expect(river.filter((r) => r.archived).length).toBeGreaterThan(10)
+    // The active query only reads the active chats' matches: it gets a list of them from the index.
+    const plans = await plansOf(store, () => store.search('river'))
+    const active = plans.find(({ sql }) => sql.includes('messages_fts MATCH') && sql.includes('archived_at IS NULL'))
+    expect(active?.plan.join(' | ')).toContain(
+      'SEARCH messages USING COVERING INDEX messages_by_chat_latest (chat_id=?)',
+    )
   })
 
   it('asks FTS5 for matches best first, so a common word stops at the limit', async () => {

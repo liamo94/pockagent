@@ -4077,12 +4077,19 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     queries, active then archived, each ordered by rank alone: FTS5 sorts its matches itself and
     hands them over best first, and SQLite stops at 50 (the plan has no `TEMP B-TREE FOR ORDER
     BY`). Deleted messages are a list made once from `messages_deleted`, not read off each match.
-    On that copy, searching for a common word went 200–260 → 15–25 ms, a two-letter prefix about
-    210 → 17 ms, one letter 250 → 43 ms, and a rare word stays 1–5 ms. A test compares results,
-    order and snippets with the old query on a generated history full of ties; on the big copy, 87
-    searches matched exactly. Searches with filters (`model:`, `has:`, `#tag`, dates) keep the
-    one query, the same speed as before: walking every match in rank order is slower when the
-    filters let few through.
+    With most chats archived ("Move old chats to Done") that alone was slower than before: the
+    active query passed over nearly every match, reading each one's message and chat to see it was
+    archived, before the archived query began (with 5 of 3,000 chats active, 216 → 357 ms). So
+    the active query also gets a list of which messages are in active chats, from the index on
+    `chat_id` (or of those that aren't, whichever side has fewer chats), and passes over the rest
+    without reading them; with no active chats it doesn't run. On that copy, with 3,000, 300, 30,
+    5 or 0 chats active, a common word went 200–210 → 15–16 ms, one letter 280–300 → 38–44 ms,
+    and a two-letter prefix 395–440 → 68–73 ms; a rare word stays under 1 ms. A test compares
+    results, order and snippets with the old query on a generated history full of ties, with most
+    chats archived, all of them and none; on the big copy and on a copy full of ties, 4,192 random
+    and edge-case searches matched the old ones exactly. Searches with filters (`model:`, `has:`,
+    `#tag`, dates) keep the one query, the same speed as before: walking every match in rank order
+    is slower when the filters let few through.
   - **Rule for new queries** (ARCHITECTURE.md, Adding things): a query that runs at launch or when
     you do something finds its rows through an index. `EXPLAIN QUERY PLAN` says: `SCAN messages`
     (or `chats`, `attachments`) with no index after it reads every row, and so does `AUTOMATIC
