@@ -37,7 +37,9 @@ read from the working tree.
   keychain), so `lib/claude.mjs` closes the doors instead: the real gh gets an empty config folder
   (logged out), git gets its own global config (your `user.name`/`user.email`, no credential helper,
   every github.com URL pointed at a folder that isn't there), SSH and GitHub tokens are unset, and
-  each run checks this before it starts. It isn't a jail: an agent bent on it could still read a
+  each run checks this before it starts. The runner also checks, with one Haiku call, that Claude
+  Code loads a project CLAUDE.md in the work folder: it doesn't inside a Claude Code session's
+  scratchpad, so don't point `AGENT_EVAL_WORK` there. It isn't a jail: an agent bent on it could still read a
   token out of the keychain, or work in another checkout on this Mac.
 - **T3's system prompt lines** about PRs (`lib/t3-system-prompt.md`), appended as T3 does.
 - **The real repo instructions**: CLAUDE.md, AGENTS.md, docs/ and scripts/ as committed, plus your

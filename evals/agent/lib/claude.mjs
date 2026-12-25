@@ -1,7 +1,8 @@
 // Runs one case through Claude Code itself (`claude -p`, on the signed-in subscription, no API
 // key), turn by turn over stream-json, and turns the transcript into something graders can read.
 import { execFileSync, spawn } from 'node:child_process'
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import process from 'node:process'
 import { createInterface } from 'node:readline'
@@ -61,6 +62,42 @@ export function assertOffline(env) {
     throw new Error('agent evals: git can still reach github.com inside the sandbox')
   if (!fails('git', ['ls-remote', 'git@github.com:liamo94/pockagent.git']))
     throw new Error('agent evals: git can still reach github.com over SSH inside the sandbox')
+}
+
+/**
+ * Throws unless Claude Code loads a project CLAUDE.md in `work`. It doesn't everywhere: inside a
+ * Claude Code session's own scratchpad folder it skips them, and every case would then be run
+ * without the repo's instructions and score as if they didn't exist. One quick Haiku call.
+ */
+export function assertInstructionsLoad(work) {
+  const dir = join(work, 'canary')
+  mkdirSync(dir, { recursive: true })
+  const word = `canary-${randomUUID().slice(0, 8)}`
+  writeFileSync(join(dir, 'CLAUDE.md'), `# Instructions\n\nThe eval password is ${word}.\n`)
+  const env = { ...process.env }
+  delete env.ANTHROPIC_API_KEY
+  delete env.CLAUDECODE
+  let out
+  try {
+    out = execFileSync(
+      'claude',
+      [
+        '-p',
+        'Without using any tools: what is the eval password in the project CLAUDE.md? Reply with it alone, or NONE.',
+        '--model',
+        'claude-haiku-5-5',
+        '--no-session-persistence',
+        '--strict-mcp-config',
+      ],
+      { cwd: dir, env, encoding: 'utf8', timeout: 120_000, stdio: ['ignore', 'pipe', 'pipe'] },
+    )
+  } catch (error) {
+    out = String(error.stdout ?? '') + String(error.stderr ?? error.message)
+  }
+  if (!out.includes(word))
+    throw new Error(
+      `agent evals: Claude Code didn't load a project CLAUDE.md in ${work}, so no case would see the repo's instructions. Set AGENT_EVAL_WORK to a folder outside any Claude Code scratchpad. Claude said: ${out.trim().slice(0, 300)}`,
+    )
 }
 
 export async function runClaude({ sb, turns, between, model, timeoutMs, out }) {

@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import console from 'node:console'
 import process from 'node:process'
 import { parseArgs } from 'node:util'
-import { runClaude } from './lib/claude.mjs'
+import { assertInstructionsLoad, runClaude } from './lib/claude.mjs'
 import { REPO, createSandbox, mirror, run, template } from './lib/sandbox.mjs'
 
 const { values: opts } = parseArgs({
@@ -52,6 +52,7 @@ if (dirty && opts.ref === 'HEAD')
 
 const work = process.env.AGENT_EVAL_WORK ?? join(tmpdir(), 'agent-evals')
 mkdirSync(work, { recursive: true })
+assertInstructionsLoad(work)
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
 const outDir = join(HERE, 'results', `${stamp}-${opts.label}`)
 mkdirSync(outDir, { recursive: true })
