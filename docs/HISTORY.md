@@ -1668,7 +1668,7 @@ Planned with Liam on 22 December 2026 (in ROADMAP.md until the phase ended): A, 
 - **10x win hunt: the chat list from an index** (25 December 2026). `messages_by_chat` holds each
   message's `deleted_at` and `created_at`, so finding each chat's newest message reads no message:
   listing 3,000 chats went 80 → 12.5 ms, and 490 → 107 ms the first time after launch. The recovery
-  code card counts saved chats rather than listing them (152 → 0.1 ms). #PR2
+  code card counts saved chats rather than listing them (152 → 0.1 ms). #500
 
 - **14.6 Make images.** Ask in any chat and the chat model calls `make_image` with a prompt it
   writes; OpenAI's GPT Image 2.6, Gemini's Nano Banana 3 or xAI's Grok Imagine Image 2.0 draws it
