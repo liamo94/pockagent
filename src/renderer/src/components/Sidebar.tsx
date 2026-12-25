@@ -607,22 +607,26 @@ interface RowProps {
 }
 
 /**
- * A row draws again only when what it shows changed (10x hunt): its chat (the store keeps a chat's
- * object while it's the same, `keepUnchanged`), its search match or its place. A pinned row's Move
- * up and Move down are made fresh each time, so it always draws.
+ * How `sameRow` compares each of a row's props: a row draws again only when what it shows changed
+ * (10x hunt). Its chat is kept while it's the same (`keepUnchanged`); a place by what it shows; a
+ * pinned row's Move up and Move down are made fresh each time, so it always draws. Every prop has
+ * to be here, or this doesn't compile.
  */
+const SAME_PROP: { [K in keyof Required<RowProps>]: (a: RowProps[K], b: RowProps[K]) => boolean } = {
+  chat: Object.is,
+  searching: Object.is,
+  snippet: Object.is,
+  place: (a, b) => a?.name === b?.name && a?.color === b?.color,
+  move: (a, b) => !a && !b,
+  drag: Object.is,
+  pick: Object.is,
+}
+const ROW_PROPS = Object.keys(SAME_PROP) as (keyof RowProps)[]
+
 function sameRow(a: RowProps, b: RowProps): boolean {
-  return (
-    a.chat === b.chat &&
-    a.searching === b.searching &&
-    a.snippet === b.snippet &&
-    a.place?.name === b.place?.name &&
-    a.place?.color === b.place?.color &&
-    !a.move &&
-    !b.move &&
-    a.drag === b.drag &&
-    a.pick === b.pick
-  )
+  const same = <K extends keyof RowProps>(key: K): boolean =>
+    (SAME_PROP[key] as (x: RowProps[K], y: RowProps[K]) => boolean)(a[key], b[key])
+  return ROW_PROPS.every(same)
 }
 
 /** What every row reads, read once by the list and handed down (ROADMAP: fewer store subscriptions in each row). */
@@ -740,6 +744,21 @@ export function ChatListDialog({ available }: { available: boolean }) {
  * Archived chats fold away at the bottom, under Done (Liam). It can show one project's or folder's
  * chats (8.7), until you clear it.
  */
+/**
+ * A row's box as an item of the list (10x hunt): only the rows near the screen are drawn, so each
+ * says where it is, and VoiceOver reads "3 of 3,000" rather than counting what's drawn. On a box
+ * around the row, so the row itself needn't draw again when its place changes.
+ */
+const listItem = (pos: number, size: number) =>
+  ({ role: 'listitem', 'aria-posinset': pos, 'aria-setsize': size }) as const
+
+/** A row at the top of the sidebar's view (its key), how far it's scrolled past, and for which list. */
+interface Anchor {
+  key: string
+  past: number
+  view: string
+}
+
 export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
   const allChats = useStore((s) => s.chats)
   const projects = useStore((s) => s.projects)
@@ -802,14 +821,22 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
   // Rows slide and fade as chats come and go (12.14), but not as a search or filter swaps them all,
   // nor as scrolling brings rows in and out.
   const listMotion = useScrolledListMotion<HTMLDivElement>(rowMotion, JSON.stringify(filter), results !== null)
+  // The row at the top of what you see, and how far above or below the top it is (see below).
+  const anchor = useRef<Anchor | null>(null)
+  const readAnchor = useRef<() => Anchor | null>(() => null)
+  const quietMotion = listMotion.quiet
   useEffect(() => {
     const el = list.current
     if (!el) return
     // Before the list draws the rows the scroll brings, so they come in still (a capture listener
     // on the list itself runs before the virtualiser's own).
-    el.addEventListener('scroll', listMotion.quiet, { capture: true, passive: true })
-    return () => el.removeEventListener('scroll', listMotion.quiet, { capture: true })
-  }, [listMotion.quiet])
+    const scrolled = (): void => {
+      quietMotion()
+      anchor.current = readAnchor.current()
+    }
+    el.addEventListener('scroll', scrolled, { capture: true, passive: true })
+    return () => el.removeEventListener('scroll', scrolled, { capture: true })
+  }, [quietMotion])
   // A row being dragged (12.14), and where it would land. The ref is for the drag's own events,
   // which can come before the state has drawn.
   const [dragged, setDragged] = useState<Chat | null>(null)
@@ -889,6 +916,8 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
       ),
     [results, found, pinned, unpinned, archived, showArchived],
   )
+  // Each row's place in the list, which it tells VoiceOver.
+  const position = useMemo(() => new Map(shown.map((id, i) => [id, i + 1])), [shown])
   const picked = inOrder(selection.ids, shown).flatMap((id) => chats.find((c) => c.id === id) ?? [])
   // In the small window's list, ↑ and ↓ go through the rows from the search box and Return opens
   // one (Liam), as in ⌘K. Not in the sidebar, where the search box is beside the chat.
@@ -987,6 +1016,42 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
     useFlushSync: false,
   })
 
+  // What you're looking at stays put when rows come or go above it: a new chat, or one a reply
+  // moves to the top. Chromium keeps a list's place itself (scroll anchoring), but not for rows
+  // placed by `top`, so the list does it: it keeps the row at the top of the view and how far
+  // it's scrolled past, and after a change scrolls so that row is where it was. Not at the very
+  // top, where new chats should show, nor across a search or a filter, which change the whole list.
+  const inner = useRef<HTMLDivElement | null>(null)
+  const listView = `${JSON.stringify(filter)} ${results ? 'search' : 'list'}`
+  useLayoutEffect(() => {
+    readAnchor.current = () => {
+      const el = list.current
+      if (!el || !inner.current || el.scrollTop <= 0) return null
+      const top = el.scrollTop - inner.current.offsetTop
+      const item = virtualizer.getVirtualItemForOffset(top)
+      return item ? { key: String(item.key), past: top - item.start, view: listView } : null
+    }
+  })
+  useLayoutEffect(() => {
+    const el = list.current
+    const held = anchor.current
+    const index = held && held.view === listView ? keyIndex.get(held.key) : undefined
+    // Rows drawn just now were measured as they went on the page, which moves the ones below
+    // them: getTotalSize() works the starts out again before they're read.
+    virtualizer.getTotalSize()
+    const item = index === undefined ? undefined : virtualizer.measurementsCache[index]
+    if (el && inner.current && item && held) {
+      const want = inner.current.offsetTop + item.start + held.past
+      if (Math.abs(el.scrollTop - want) >= 1) {
+        // The rows moved under the view, not in it: nothing to slide.
+        listMotion.quiet()
+        el.scrollTop = want
+      }
+    }
+    anchor.current = readAnchor.current()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- after the entries change, not each draw
+  }, [entries])
+
   const renderEntry = (entry: Entry, index: number): ReactNode => {
     switch (entry.kind) {
       case 'pin-here':
@@ -995,6 +1060,7 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
         return (
           <PinnedChats
             chats={pinned}
+            size={shown.length}
             placeOf={placeOf}
             pick={pick}
             drag={drag}
@@ -1035,14 +1101,16 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
                 {entry.heading}
               </div>
             )}
-            <ChatRow
-              chat={entry.chat}
-              searching={entry.searching}
-              snippet={entry.snippet}
-              place={placeOf(entry.chat)}
-              pick={pick}
-              drag={entry.drags ? drag : undefined}
-            />
+            <div {...listItem(position.get(entry.chat.id) ?? 0, shown.length)}>
+              <ChatRow
+                chat={entry.chat}
+                searching={entry.searching}
+                snippet={entry.snippet}
+                place={placeOf(entry.chat)}
+                pick={pick}
+                drag={entry.drags ? drag : undefined}
+              />
+            </div>
           </>
         )
     }
@@ -1178,7 +1246,18 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
                 />
               ))
             )}
-            <div ref={listMotion.ref} className="relative" style={{ height: virtualizer.getTotalSize() }}>
+            <div
+              ref={(el) => {
+                inner.current = el
+                listMotion.ref(el)
+              }}
+              // The chats as a list, for VoiceOver's rotor and "n of 3,000"; headings, Pinned's
+              // title and Done sit between the rows, as they're seen.
+              role={entries.length > 0 ? 'list' : undefined}
+              aria-label={results ? 'Chats found' : 'Chats'}
+              className="relative"
+              style={{ height: virtualizer.getTotalSize() }}
+            >
               {virtualizer.getVirtualItems().map((item) => (
                 <div
                   key={item.key}
@@ -1333,8 +1412,11 @@ function PinnedChats({
   unpinning,
   onTarget,
   onDrop,
+  size,
 }: {
   chats: Chat[]
+  /** How many chats the whole list has, for each row's place in it. */
+  size: number
   placeOf: (chat: Chat) => Place | null
   pick: (chat: Chat, e: MouseEvent) => boolean
   drag: Drag
@@ -1384,6 +1466,7 @@ function PinnedChats({
       {chats.map((chat, i) => (
         <div
           key={chat.id}
+          {...listItem(i + 1, size)}
           {...landing((e) => {
             const box = e.currentTarget.getBoundingClientRect()
             return { id: chat.id, after: e.clientY > box.top + box.height / 2 }

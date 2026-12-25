@@ -3958,13 +3958,20 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     on the way: the row with the keyboard is a ref, not state, because drawing the list again as
     a press focuses a row moved rows between mousedown and right-click, and Chromium sent the
     right-click to the list; and auto-animate is off while the list scrolls (back 700 ms after),
-    or rows scrolling in would fade and slide. The sidebar was never a list to VoiceOver (no
-    `list` role) and still isn't; it now holds the rows near the screen rather than all of them.
+    or rows scrolling in would fade and slide. Chromium keeps your place when rows come above
+    what you're looking at (scroll anchoring), but not for rows placed by `top`, so the list does
+    it: it keeps the row at the top of the view and how far past it you are, and after a new chat,
+    a chat a reply moves to the top or one marked done, scrolls so that row is where it was (0 px,
+    where main moved 17 to 81 px when a reply moved a chat up). Not at the very top, where a new
+    chat should show, nor across a search or filter. As only the rows near the screen are on the
+    page, the chats are a `list` with each row a `listitem` that says its place
+    (`aria-posinset`, `aria-setsize`), so VoiceOver reads "3 of 3,000" rather than counting what's
+    drawn; the headings, Pinned's title and Done sit between the rows, as they're seen.
     On 3,000 chats in the expanded window (five runs each, interleaved): opening the expanded
     window 812 → 169 ms, the sidebar after a rename 138 → 4 ms of script, switching chats 251 →
     62 ms, a key in the sidebar's search 151 → 17 ms, Mock's `huge` reply 64 → 120 frames a
     second with long tasks 665 → 0 ms and its first words 232 → 146 ms, the window's JS heap 164 →
-    12 MB, and 51,136 → 635 elements.
+    12 MB, and 51,136 → 663 elements.
   - **Rule for new CSS** (ARCHITECTURE.md): no `:has()` on `body` or a container high up with a
     descendant after it, nor on something every row of a list repeats, and no variable that
     changes often on the root.
