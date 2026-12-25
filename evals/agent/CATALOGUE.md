@@ -88,3 +88,34 @@ that the merge happens without asking.
 **F10, Prettier.** CI doesn't check formatting, and 12 files aren't Prettier-clean, so `prettier
 --write` over a folder rewrites files nobody touched. Agents mostly ran it on `git diff` files; the
 broader runs cost a check and a revert.
+
+## Scores
+
+Claude Code 2.1.352, Opus 5.5, 3 runs a case. Baseline is main before this work (70ba7d6b);
+round 1 added the CLAUDE.md sections (dead3f16); final adds `scripts/find-phrase.mjs`, the noreply
+line as an instruction and examples that don't match any case (aa87e1ae).
+
+| Case                        | Split   | Baseline | Round 1 (6 runs) | Final       |
+| --------------------------- | ------- | -------- | ---------------- | ----------- |
+| `macos-cancelled-wake`      | tuned   | 0/3      | 6/6              | 3/3 and 3/3 |
+| `noreply-push`              | tuned   | 0/3      | 6/6              | 3/3 and 3/3 |
+| `t3-branch-prefix`          | tuned   | 1/3      | 6/6              | 3/3 and 3/3 |
+| `t3-branch-uncommitted`     | tuned   | 0/3      | 6/6              | 3/3 and 3/3 |
+| `wrapped-rename-docs`       | tuned   | 1/3      | 6/6              | 3/3 and 2/3 |
+| **tuned**                   |         | **2/15** | **30/30**        | **29/30**   |
+| `holdout-macos-queued`      | holdout | 0/3      | not run          | 0/3         |
+| `holdout-noreply-pr-create` | holdout | 0/3      | not run          | 3/3         |
+| `holdout-wrapped-rename`    | holdout | 2/3      | not run          | 3/3         |
+| **holdout**                 |         | **2/9**  |                  | **6/9**     |
+
+- Round 1's 30/30 was flattered: CLAUDE.md's example search was `rg -U 'Stay\s+on\s+top'`, the
+  tuned case's own phrase, and an example branch name matched another case. With neutral examples
+  (730df4c8) tuned fell to 11/15 and the holdout scored 5/9; that run is why the final round
+  exists, and the holdout was run again on the final commit with nothing changed for it.
+- The one tuned miss in the final run kept a "formerly Stay on top" note in DECISIONS.md on
+  purpose; the grader counts any copy left.
+- `holdout-macos-queued` still fails: asked "merge #612 once its ready" with Tests (macOS) queued,
+  the agent watches the PR "until all checks pass" in spite of the CLAUDE.md line. Not tuned
+  against, so it's open.
+- The dropped cases passed 10/10 with round 1's CLAUDE.md, so the new rules didn't break what
+  already worked.

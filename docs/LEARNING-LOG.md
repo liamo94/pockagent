@@ -22,8 +22,8 @@ cases in `evals/agent/`, and ran them through `claude -p`.
   times in the transcripts, but didn't fail once when rebuilt: the tool descriptions and the model
   had moved on. Reproduce a failure before writing a rule for it.
 - **A model reads sentences; grep and `replace()` read lines.** A phrase wrapped at 100 columns is
-  invisible to a one-line search, and the model doesn't think to look across lines until told the
-  docs wrap.
+  invisible to a one-line search. Telling the model the docs wrap helped less than a script that
+  searches across lines (`scripts/find-phrase.mjs`): it used the tool every time.
 - **An example in the instructions gets copied.** A branch name given as an example came back as
   the branch name. Examples that match the test make a score that means less, which is what the
   holdout cases are for.
