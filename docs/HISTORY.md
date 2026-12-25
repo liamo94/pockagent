@@ -1656,12 +1656,14 @@ Planned with Liam on 22 December 2026 (in ROADMAP.md until the phase ended): A, 
   ⌘-click, ⌘A, Done, a replying row and the unread dot, the ⌘\ list's ↑ and ↓ to a row out of sight,
   the view holding still (0 px) as a chat is made, moved up or marked done, and the accessibility
   tree. An independent review then reproduced the numbers. #513
-- **10x win hunt: launch indexes** (25 December 2026; ROADMAP's "The window before the clean-up at
-  launch"). Partial indexes let launch find replies a quit left running and what's due to be
-  purged without reading every message, and launch's purge runs 5 s after the window has loaded.
-  On a scratch copy of 3,000 chats, the composer was ready after 3.1 → 1.1 s from a fresh copy and
-  1.46 → 0.78 s again; with a purge due, 3.9 → 1.2 s. The migration takes about 3 s once there.
-  A test fails if launch's queries read a whole table; `scripts/screenshots/launch.mjs` keeps the
+- **10x win hunt: launch indexes** (25 December 2026). Partial indexes let launch find replies a
+  quit left running and what's due to be purged without reading every message. They're made when
+  the file opens rather than by a migration, so the schema version stays 45 and 0.9.4 still opens
+  exports and backups. On a scratch copy of 3,000 chats, the composer was ready after 2.58 → 0.90 s
+  from a fresh copy and 1.20 → 0.58 s again; with a purge due, 3.34 → 1.82 s. Making the indexes
+  takes about 2 s once there. A purge 5 s after the window loaded was tried and dropped in review;
+  ROADMAP's "The window before the clean-up at launch" became "A due purge off the launch path". A
+  test fails if launch's queries read a whole table; `scripts/screenshots/launch.mjs` keeps the
   timing. #496
 
 - **14.6 Make images.** Ask in any chat and the chat model calls `make_image` with a prompt it

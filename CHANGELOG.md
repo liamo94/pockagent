@@ -34,7 +34,7 @@ What's new in each version of pockagent, newest first.
   new chat fades in.
 - pockagent opens faster with a long history. It no longer reads every message before showing its
   window: with 3,000 chats it's ready in about a second instead of three. The first launch after
-  this update takes a few seconds longer, once, while it sets this up.
+  this update still takes as long as before, while it sets this up.
 - The title bar no longer runs its folder, branch and pull request chips under its buttons when
   the window is narrow. The chat's name shortens first, and goes rather than show a letter or two;
   then the branch name shortens, the chips drop their words, and the folder's name shortens last.

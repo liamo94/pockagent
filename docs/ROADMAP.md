@@ -615,6 +615,13 @@ chats; the two rules that restyled the whole window are fixed (DECISIONS: A chan
 restyles only that corner). What's left only shows with hundreds of chats, so it waits for a
 history that big.
 
+- **A due purge off the launch path.** Launch still erases what's due before it makes the window.
+  With nothing due that's 0.7 ms since the 10x win hunt's indexes; with something due it also
+  merges the search index (`optimize`), about 0.95 s on a scratch copy of 3,000 chats, and the
+  composer is ready after 1.82 s rather than 0.90. Run the DELETEs and the merge in a worker with
+  its own connection, or split them so only the DELETEs wait. Simply running it 5 s after the
+  window loaded was tried and dropped: it then blocked typing for a second, chats past their time
+  showed in the list until then, and a chat open at launch outlived its time by up to a day.
 - **A repeatable performance check.** This review's scripts (Mock chats exported, copied to 501
   chats and imported into a scratch folder, then timed through Chromium's own metrics and
   profiler) were one-off. Keep them under `scripts/`, beside the screenshot ones, so a change

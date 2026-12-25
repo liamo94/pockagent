@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { messageText, textParts } from '@shared/message-parts'
 import type { MessagePart } from '@shared/types'
 import { KEEP_DELETED_FOR } from './chat-store'
-import { MIGRATIONS, SqliteChatStore, toFtsQuery, WAL_SIZE_LIMIT } from './sqlite-chat-store'
+import { INDEXES, MIGRATIONS, SqliteChatStore, toFtsQuery, WAL_SIZE_LIMIT } from './sqlite-chat-store'
 import { promptFiles } from './prompt-files'
 
 const model = { providerId: 'anthropic', modelId: 'claude-test' } as const
@@ -1209,6 +1209,34 @@ describe('query plans', () => {
 })
 
 describe('migrations', () => {
+  it('makes the indexes at open, leaving the schema version, and makes them only once', () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'pockagent-db-')), 'chats.sqlite')
+    // As 0.9.4 left it: every migration, and none of the indexes.
+    const db = new Database(path)
+    MIGRATIONS.forEach((m) => db.exec(m))
+    db.pragma(`user_version = ${MIGRATIONS.length}`)
+    db.close()
+    const names = [...INDEXES.matchAll(/CREATE INDEX IF NOT EXISTS (\w+)/g)].map((m) => m[1]!)
+    expect(names.length).toBeGreaterThan(0)
+    // Never in a migration too: one there would fail on a file that already has it.
+    for (const name of names) expect(MIGRATIONS.filter((m) => new RegExp(`\\b${name}\\b`).test(m))).toEqual([])
+
+    const schema = (store: SqliteChatStore) => ({
+      objects: rawDb(store).prepare('SELECT type, name, sql FROM sqlite_master ORDER BY name').all(),
+      changes: rawDb(store).pragma('schema_version', { simple: true }),
+      version: rawDb(store).pragma('user_version', { simple: true }),
+    })
+    const first = new SqliteChatStore(path)
+    const opened = schema(first)
+    expect(opened.version).toBe(MIGRATIONS.length)
+    const indexes = rawDb(first).prepare("SELECT name FROM sqlite_master WHERE type = 'index'").pluck().all()
+    expect(indexes).toEqual(expect.arrayContaining(names))
+    first.close()
+
+    const again = new SqliteChatStore(path)
+    expect(schema(again)).toEqual(opened)
+    again.close()
+  })
   it('turns v1 text messages into parts and links each to the one before', async () => {
     const path = join(mkdtempSync(join(tmpdir(), 'pockagent-db-')), 'chats.sqlite')
     const v1 = new Database(path)

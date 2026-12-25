@@ -381,20 +381,28 @@ export const MIGRATIONS = [
   `ALTER TABLE chats ADD COLUMN worktree TEXT;`,
   // A project's knowledge folder (14.9): a full path, or null. Its index is in embeddings.sqlite.
   `ALTER TABLE projects ADD COLUMN knowledge TEXT;`,
-  // Launch looks for replies a quit left running and for what's due to be erased. Without these it
-  // read every message, whole: a message's text comes before its status and deleted_at. Each index
-  // holds only the few rows it's for, and its WHERE is the query's, or SQLite won't use it.
-  `
-  CREATE INDEX messages_unfinished ON messages(id)
-    WHERE status = 'streaming' OR (status = 'stopped' AND finish_reason = 'slept');
-  CREATE INDEX messages_deleted ON messages(deleted_at) WHERE deleted_at IS NOT NULL;
-  CREATE INDEX chats_deleted ON chats(deleted_at) WHERE deleted_at IS NOT NULL;
-  CREATE INDEX attachments_deleted ON attachments(deleted_at) WHERE deleted_at IS NOT NULL;
-  CREATE INDEX prompts_deleted ON prompts(deleted_at) WHERE deleted_at IS NOT NULL;
-  CREATE INDEX prompt_attachments_deleted ON prompt_attachments(deleted_at) WHERE deleted_at IS NOT NULL;
-  CREATE INDEX projects_deleted ON projects(deleted_at) WHERE deleted_at IS NOT NULL;
-  `,
 ]
+
+/**
+ * Indexes that only make reads faster, made at every open after the migrations. Not in MIGRATIONS:
+ * a migration raises the schema version, and then a pockagent without it refuses this one's
+ * exports and backups, and a migration added there later never runs here. `IF NOT EXISTS`, so
+ * after the first open it only looks each one up. A new name for an index that changes; never
+ * one of these names in a migration. Each WHERE is its query's, or SQLite won't use the index.
+ */
+export const INDEXES = `
+  -- Launch looks for replies a quit left running and for what's due to be erased. Without these
+  -- it read every message, whole: a message's text comes before its status and deleted_at.
+  CREATE INDEX IF NOT EXISTS messages_unfinished ON messages(id)
+    WHERE status = 'streaming' OR (status = 'stopped' AND finish_reason = 'slept');
+  CREATE INDEX IF NOT EXISTS messages_deleted ON messages(deleted_at) WHERE deleted_at IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS chats_deleted ON chats(deleted_at) WHERE deleted_at IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS attachments_deleted ON attachments(deleted_at) WHERE deleted_at IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS prompts_deleted ON prompts(deleted_at) WHERE deleted_at IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS prompt_attachments_deleted ON prompt_attachments(deleted_at)
+    WHERE deleted_at IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS projects_deleted ON projects(deleted_at) WHERE deleted_at IS NOT NULL;
+`
 
 /**
  * A chat's messages as the tree they are: each has a parent, and an edit adds a sibling beside the
@@ -858,6 +866,7 @@ export class SqliteChatStore implements ChatStore {
     // Tags are the same whatever their case (shared/tags.ts), beyond ASCII too, where SQL's lower() stops.
     this.db.function('same_tag', { deterministic: true }, (a, b) => (sameTag(String(a), String(b)) ? 1 : 0))
     this.migrate()
+    this.db.transaction(() => this.db.exec(INDEXES))()
   }
 
   private toChat = (row: ChatRow): Chat => ({ ...toChat(row), temporary: this.temporary })

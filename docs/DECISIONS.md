@@ -4025,16 +4025,28 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     only the rows those look for: replies still streaming or stopped by sleep, and rows with
     `deleted_at` set. SQLite only uses a partial index when it can tell the query's WHERE implies
     the index's, so `messages_unfinished` has the query's WHERE word for word (a looser
-    `status IN (…)` index wasn't used). On that copy, the window was made after 2.7 s → 0.38 s
-    (fresh copy, nothing cached) and 1.09 → 0.39 s (second launch); the composer was ready after
-    3.1 → 1.1 s and 1.46 → 0.78 s. With 50 chats it's unchanged, about 0.65 s.
+    `status IN (…)` index wasn't used). Marking interrupted replies went from 1.8 s to 0.05 ms,
+    and the purge with nothing due from 180 to 0.7 ms. On that copy, the window was made after
+    2.29 → 0.31 s (fresh copy) and 0.92 → 0.30 s (second launch); the composer was ready after
+    2.58 → 0.90 s and 1.20 → 0.58 s. With 50 chats it's unchanged, about 0.65 s.
     `scripts/screenshots/launch.mjs` times it again on copies of a data folder.
-  - **Launch's purge runs 5 s after the window has loaded,** rather than before the window. When
-    something is due it also merges the search index (`optimize`, so erased words can't be read
-    back), 1 to 1.4 s on that copy. With something due, the composer was ready after 2.2 → 1.2 s.
-    The purge now spares the chat on screen at launch too, since ChatService is there to say.
-  - **The migration builds the indexes once,** about 3 s on that copy at the first launch after
-    the update, and adds 0.1 MB.
+  - **Launch's purge stays before the window.** When something is due it also merges the search
+    index (`optimize`, so erased words can't be read back), about 0.95 s on that copy, so the
+    composer was ready after 3.34 → 1.82 s rather than 0.90. Running it 5 s after the window had
+    loaded was tried and dropped in review: the purge then blocked typing for a second, chats past
+    their time showed in the list until it ran, and a chat open at launch outlived its time by up
+    to a day. Taking it off the launch path is on ROADMAP (A due purge off the launch path).
+  - **The indexes are made when the file opens, not by a migration** (`INDEXES` in
+    `sqlite-chat-store.ts`, `CREATE INDEX IF NOT EXISTS`, after the migrations). A migration
+    raises `user_version`, and then 0.9.4 refuses this version's exports and backups as from a
+    newer pockagent; and if main adds its own migration with that number, a file that already ran
+    this one skips it. An index changes no data, so it needn't be numbered: the schema version
+    stays as it was. Each open after the first only finds them there. Making them reads every
+    message once, about 2 s on that copy at the first launch after the update, and adds 0.1 MB;
+    that launch is no slower than a launch before this change (composer 2.63 → 2.55 s), since it
+    no longer reads every message twice. An index that changes takes a new name and drops the old
+    one, and none of these names may go in a migration, where `CREATE INDEX` without
+    `IF NOT EXISTS` would fail on a file that has it.
   - **Rule for new queries** (ARCHITECTURE.md, Adding things): a query that runs at launch or when
     you do something finds its rows through an index. `EXPLAIN QUERY PLAN` says: `SCAN messages`
     (or `chats`, `attachments`) with no index after it reads every row. The `query plans` tests in
@@ -5078,7 +5090,7 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
   - IDs are UUIDs.
   - Every record has created, updated and deleted timestamps.
   - Deletes are soft, and purged for good (attachments and search index included) 30 days later.
-    The purge runs once a day, and 5 seconds after the window has loaded at launch.
+    The purge runs at launch and once a day.
 - **chats.sqlite is encrypted** (7.4) with SQLCipher 4's scheme, through
   `better-sqlite3-multiple-ciphers` (better-sqlite3 built with SQLite3 Multiple Ciphers, same API,
   same prebuilt Node-API binaries), in place of `better-sqlite3`. Every page is encrypted, the
