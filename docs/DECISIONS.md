@@ -3673,7 +3673,9 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     The retry's limits are capped to what's left of 299 s from the first try's start
     (`retryLimits`): a model that began with something you can't see (tool input, a thinking
     signature) is cut at 120 s and retried, and the retry starts at the 290 s first limit, which
-    alone would end a silent retry at 411 s.
+    alone would end a silent retry at 411 s. With less than a minute left, it isn't retried at all:
+    the first try's error stands ("stopped sending for 2 minutes", text kept), rather than a
+    retry that would give up on a healthy reply within seconds.
   - **The wait starts once the request is sent.** A big request (a PDF goes with every turn) can
     take minutes to upload on a slow connection. While the request's socket still has bytes to
     send, the timer looks again every second rather than firing. Node hands the system its last

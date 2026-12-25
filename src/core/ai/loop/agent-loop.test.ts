@@ -795,6 +795,28 @@ describe('runAgent with a stream watchdog', () => {
       expect(model.doStreamCalls).toHaveLength(2)
     })
 
+    it('doesn’t try again when under a minute of the 300 s would be left', async () => {
+      // 176 s before anything comes back, then the unseen start, then quiet: cut at 296 s, with 2 s
+      // of the 299 left.
+      const model = new MockLanguageModelV4({
+        doStream: (options) => new Promise((resolve) => setTimeout(() => resolve(unseen(options)), 176_000)),
+      })
+      const started = Date.now()
+      const { result, events } = run(model, [], { silence: anthropic })
+      let failedAt = 0
+      const failed = expect(result.finally(() => (failedAt = Date.now() - started))).rejects.toMatchObject({
+        kind: 'dropped',
+        begun: true,
+        message:
+          'The provider stopped sending for 2 minutes, so the connection was probably lost. Retry to get the whole reply.',
+      })
+      await vi.advanceTimersByTimeAsync(296_000)
+      await failed
+      expect(failedAt).toBe(296_000)
+      expect(events).toEqual([])
+      expect(model.doStreamCalls).toHaveLength(1)
+    })
+
     it('still finishes a retry that answers at 150 s', async () => {
       let calls = 0
       const model = new MockLanguageModelV4({

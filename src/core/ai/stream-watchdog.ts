@@ -59,14 +59,19 @@ export function silenceFor(provider: { auth: 'api-key' | 'local' | 'cli'; keepsA
 /** How long a call and its retry after a silence may take together: just under undici's timeout. */
 export const SILENCE_BUDGET = UNDICI_TIMEOUT - 1000
 
+/** The least a retry after a silence is worth starting with: less, and it gives up on a healthy reply. */
+export const LEAST_RETRY = 60_000
+
 /**
- * The limits for a retry after a silence, `elapsed` ms after the first try began: no longer than
- * what's left of `SILENCE_BUDGET`, so a retry that never answers still ends sooner than undici
- * would have ended the first try. (The first try may have been cut at 120 s once the model had
- * begun, unseen, with tool input or a signature; the retry starts again at `first`.)
+ * The limits for a retry after a silence that starts `elapsed` ms after the first try began: no
+ * longer than what's left of `SILENCE_BUDGET`, so a retry that never answers still ends sooner
+ * than undici would have ended the first try. (The first try may have been cut at 120 s once the
+ * model had begun, unseen, with tool input or a signature; the retry starts again at `first`.)
+ * null when less than `LEAST_RETRY` is left: then the first try's error stands.
  */
-export function retryLimits(limits: SilenceLimits, elapsed: number): SilenceLimits {
-  const left = Math.max(1000, SILENCE_BUDGET - elapsed)
+export function retryLimits(limits: SilenceLimits, elapsed: number): SilenceLimits | null {
+  const left = SILENCE_BUDGET - elapsed
+  if (left < LEAST_RETRY) return null
   return { first: Math.min(limits.first, left), between: Math.min(limits.between, left) }
 }
 

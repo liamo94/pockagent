@@ -281,10 +281,9 @@ async function callModel(
   // than the watchdog allows, than the connection.
   let wentQuiet = false
   const started = Date.now()
+  let silence = run.silence
   for (let retries = 0; ; retries++) {
     let heard = false
-    // After a silence, the retry gets only what's left of the budget the first try started.
-    const silence = wentQuiet && run.silence ? retryLimits(run.silence, Date.now() - started) : run.silence
     try {
       return await streamReply(run, context, tools, step, silence, (event) => {
         // The request going out says nothing yet, and nor does thinking starting.
@@ -295,7 +294,13 @@ async function callModel(
       const noRetry = error instanceof SilenceError && (wentQuiet || !error.retries)
       const plan = heard || run.signal.aborted || noRetry ? null : planRetry(error, retries)
       if (!plan) throw error
-      if (error instanceof SilenceError) wentQuiet = true
+      if (error instanceof SilenceError) {
+        wentQuiet = true
+        // The retry gets only what's left of the budget the first try started, if that's enough.
+        const left = silence && retryLimits(silence, Date.now() - started + plan.delay)
+        if (!left) throw error
+        silence = left
+      }
       onEvent({ type: 'retrying', attempt: retries + 1, delay: plan.delay, reason: plan.reason })
       await sleep(plan.delay, undefined, { signal: run.signal }).catch(() => {})
       if (run.signal.aborted) return null

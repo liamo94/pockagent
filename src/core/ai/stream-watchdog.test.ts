@@ -27,12 +27,14 @@ describe('silenceFor', () => {
 })
 
 describe('retryLimits', () => {
-  it('leaves a retry only what’s left of 299 s since the first try began', () => {
+  it('leaves a retry only what’s left of 299 s since the first try began, if a minute is', () => {
     const limits = { first: UNPROVEN, between: KEPT_ALIVE }
     expect(retryLimits(limits, 121_000)).toEqual({ first: 178_000, between: KEPT_ALIVE })
     expect(retryLimits(limits, 200_000)).toEqual({ first: 99_000, between: 99_000 })
     expect(retryLimits(limits, 0)).toEqual({ first: UNPROVEN, between: KEPT_ALIVE })
-    expect(retryLimits(limits, 400_000)).toEqual({ first: 1000, between: 1000 })
+    expect(retryLimits(limits, 239_000)).toEqual({ first: 60_000, between: 60_000 })
+    expect(retryLimits(limits, 239_001)).toBeNull()
+    expect(retryLimits(limits, 400_000)).toBeNull()
   })
 })
 

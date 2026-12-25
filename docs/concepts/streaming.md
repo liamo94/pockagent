@@ -183,9 +183,10 @@ the first limit to the second.
 When the limit passes, it aborts the call and throws a `SilenceError`, a `dropped` kind of error. A
 call that had said nothing is tried again only if two quiet tries would still end sooner than
 undici's 300 s did (after a 120 s limit, not a 290 s one), on a new connection (undici closes one
-aborted mid-answer), and only once, with whatever is left of 299 s since the first try began. A
-reply that had said something keeps it, and says "The provider stopped sending for 2 minutes, so
-the connection was probably lost". The reasoning is in DECISIONS.md (Errors and retries).
+aborted mid-answer), and only once, with whatever is left of 299 s since the first try began (if
+that's at least a minute). A reply that had said something keeps it, and says "The provider
+stopped sending for 2 minutes, so the connection was probably lost". The reasoning is in
+DECISIONS.md (Errors and retries).
 
 The watchdog runs around one model call, so a tool running between calls, or a card waiting for
 your answer, is never silence. A harness (Claude Code, Codex) has none: its model call is the whole
