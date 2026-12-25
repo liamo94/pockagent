@@ -837,7 +837,12 @@ describe('runAgent with a stream watchdog, over HTTP', () => {
   /** Runs the loop on an Anthropic model at a server that answers with `send`. */
   async function anthropicAt(
     send: (res: ServerResponse, req: IncomingMessage) => Promise<void>,
-    { message = 'Hi', limit = 300 } = {},
+    {
+      message = 'Hi',
+      limit = 300,
+      silence = { first: limit, between: limit },
+      events = [] as AgentEvent[],
+    }: { message?: string; limit?: number; silence?: { first: number; between: number }; events?: AgentEvent[] } = {},
   ) {
     server = createServer((req, res) => void send(res, req))
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -845,7 +850,6 @@ describe('runAgent with a stream watchdog, over HTTP', () => {
       apiKey: 'k',
       baseURL: `http://127.0.0.1:${(server.address() as { port: number }).port}/v1`,
     })('c')
-    const events: AgentEvent[] = []
     const result = await runAgent(
       {
         chatId: 'chat',
@@ -855,12 +859,93 @@ describe('runAgent with a stream watchdog, over HTTP', () => {
         tools: [],
         approve: async () => ({ allow: true, by: 'asked' }),
         signal: new AbortController().signal,
-        silence: { first: limit, between: limit },
+        silence,
       },
       (event) => void (event.type === 'text' && events.push(event)),
     )
     return { result, events }
   }
+
+  /** Anthropic's shape: a long wait until the model begins writing, a short one after. */
+  const anthropicLimits = { first: 1000, between: 300 }
+  /** Sends the headers at once, as a provider that answers 200 before it has queued the request. */
+  const headersNow = (res: ServerResponse) => {
+    res.writeHead(200, { 'content-type': 'text/event-stream' })
+    res.flushHeaders()
+  }
+
+  it('waits the first limit after headers come with nothing else', async () => {
+    // Headers, then twice the short limit of silence (the queue, the prompt's reading), then the answer.
+    for (const withStart of [false, true]) {
+      const { result } = await anthropicAt(
+        async (res, req) => {
+          req.resume()
+          headersNow(res)
+          if (withStart) start(res)
+          await wait(600)
+          if (!withStart) start(res)
+          answer(res)
+        },
+        { silence: anthropicLimits },
+      )
+      expect(result.finishReason).toBe('stop')
+      server.closeAllConnections()
+      server.close()
+    }
+  })
+
+  it('waits past the first limit while pings come before the model begins', async () => {
+    // Headers, message_start and pings for two and a half times the first limit, then the words.
+    const { result } = await anthropicAt(
+      async (res, req) => {
+        req.resume()
+        headersNow(res)
+        start(res)
+        for (let i = 0; i < 25; i++) {
+          await wait(100)
+          res.write(sse('ping', { type: 'ping' }))
+        }
+        answer(res)
+      },
+      { silence: anthropicLimits },
+    )
+    expect(result.finishReason).toBe('stop')
+  })
+
+  it('cuts off at the short limit once the model has begun, keeping its words', async () => {
+    const started = Date.now()
+    const events: AgentEvent[] = []
+    const failed = anthropicAt(
+      async (res, req) => {
+        req.resume()
+        headersNow(res)
+        start(res)
+        res.write(
+          sse('content_block_start', {
+            type: 'content_block_start',
+            index: 0,
+            content_block: { type: 'text', text: '' },
+          }),
+        )
+        res.write(
+          sse('content_block_delta', {
+            type: 'content_block_delta',
+            index: 0,
+            delta: { type: 'text_delta', text: 'Half a' },
+          }),
+        )
+        // Then nothing at all, the connection left open.
+      },
+      { silence: anthropicLimits, events },
+    ).catch((error: unknown) => error)
+    const error = await failed
+    expect(error).toMatchObject({
+      begun: true,
+      message: expect.stringContaining('The provider stopped sending'),
+    })
+    expect(Date.now() - started).toBeLessThan(1000)
+    expect(events).toEqual([{ type: 'text', text: 'Half a' }])
+  })
 
   it('waits as long as pings keep coming, and never shows them', async () => {
     const { result, events } = await anthropicAt(async (res, req) => {

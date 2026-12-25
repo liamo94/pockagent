@@ -37,29 +37,40 @@ describe('SilenceError', () => {
 describe('Watchdog', () => {
   afterEach(() => vi.useRealTimers())
 
-  it('gives up once nothing has arrived for the first limit, then the one between', () => {
+  it('uses the first limit until the model begins writing, then the one between', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     const quiet = new Watchdog({ first: 10_000, between: 3000 })
     vi.advanceTimersByTime(9999)
     expect(quiet.signal.aborted).toBe(false)
     vi.advanceTimersByTime(1)
     expect(quiet.signal.reason).toBe(quiet.error)
-    expect(quiet.error).toMatchObject({ heardBefore: false })
+    expect(quiet.error).toMatchObject({ begun: false, message: expect.stringContaining('Nothing came back') })
 
-    // Something arrives at 5 s: from then on, 3 s of quiet is enough.
+    // Headers and keep-alives reset the wait but don't shorten it: the request may still be queued.
+    const waiting = new Watchdog({ first: 10_000, between: 3000 })
+    waiting.heard()
+    vi.advanceTimersByTime(9999)
+    expect(waiting.signal.aborted).toBe(false)
+    waiting.heard()
+    vi.advanceTimersByTime(9999)
+    expect(waiting.signal.aborted).toBe(false)
+    vi.advanceTimersByTime(1)
+    expect(waiting.error).toMatchObject({ begun: false })
+
+    // The model begins at 5 s: from then on, 3 s of quiet is enough, and bytes still reset it.
     const talking = new Watchdog({ first: 10_000, between: 3000 })
     vi.advanceTimersByTime(5000)
-    talking.heard()
+    talking.began()
     vi.advanceTimersByTime(2999)
     talking.heard()
     vi.advanceTimersByTime(2999)
     expect(talking.signal.aborted).toBe(false)
     vi.advanceTimersByTime(1)
-    expect(talking.error).toMatchObject({ heardBefore: true, message: expect.stringContaining('for 3 s') })
+    expect(talking.error).toMatchObject({ begun: true, message: expect.stringContaining('stopped sending for 3 s') })
 
-    // The first limit's timer doesn't hold up the shorter one once something has arrived.
+    // The first limit's timer doesn't hold up the shorter one once the model has begun.
     const early = new Watchdog({ first: 10_000, between: 3000 })
-    early.heard()
+    early.began()
     vi.advanceTimersByTime(3000)
     expect(early.signal.aborted).toBe(true)
   })
@@ -116,7 +127,7 @@ describe('Watchdog', () => {
           res.end('data: {}\n\n')
         }, 50)
       })
-      const watchdog = new Watchdog({ first: 200, between: 100 })
+      const watchdog = new Watchdog({ first: 100, between: 100 })
       expect(await read(watchdog, url)).toBe(true)
       expect(watchdog.error).toBeNull()
     })
@@ -142,7 +153,7 @@ describe('Watchdog', () => {
       const url = await serve((_res, req) => req.resume())
       const watchdog = new Watchdog({ first: 200, between: 200 })
       expect(await read(watchdog, url, 'a'.repeat(1_000_000))).toBe(false)
-      expect(watchdog.error).toMatchObject({ heardBefore: false })
+      expect(watchdog.error).toMatchObject({ begun: false })
     })
 
     it('gives up on a connection that goes quiet', async () => {
@@ -150,11 +161,12 @@ describe('Watchdog', () => {
         res.writeHead(200, { 'content-type': 'text/event-stream' })
         res.write('data: {}\n\n')
       })
-      const watchdog = new Watchdog({ first: 1000, between: 100 })
+      const watchdog = new Watchdog({ first: 300, between: 100 })
       const started = Date.now()
       expect(await read(watchdog, url)).toBe(false)
-      expect(watchdog.error).toMatchObject({ heardBefore: true })
-      expect(Date.now() - started).toBeLessThan(1000)
+      // Bytes came, but no stream part said the model had begun: the first limit, and its message.
+      expect(watchdog.error).toMatchObject({ begun: false })
+      expect(Date.now() - started).toBeGreaterThanOrEqual(300)
     })
 
     it('ignores requests made outside it', async () => {
@@ -164,7 +176,7 @@ describe('Watchdog', () => {
       })
       const watchdog = new Watchdog({ first: 100, between: 100 })
       await fetch(url).then((r) => r.text())
-      expect(watchdog.error).toMatchObject({ heardBefore: false })
+      expect(watchdog.error).toMatchObject({ begun: false })
     })
   })
 })

@@ -103,6 +103,10 @@ telling a dead connection from a model that's thinking, or a request still uploa
 - **A request can be slow on the way out, too.** A chat with a PDF sends the whole PDF with every
   turn, and on a slow uplink that's minutes before the model can even start: the silence to judge
   begins once the request has gone.
+- **A 200 doesn't mean the model has started.** A provider can answer with its headers (and
+  Anthropic with `message_start`) before the request has been queued or its prompt read, then send
+  nothing but pings until the first word. The moment the model is really working is its first
+  output part, so that's where the shorter, mid-reply limit starts.
 - **"Was anything said yet?" decides what a failure costs.** Before any words, a retry is free to
   the reader (it's billed again, but nothing repeats). After, a retry would say it all twice, so
   the reply keeps what it has and offers Retry.

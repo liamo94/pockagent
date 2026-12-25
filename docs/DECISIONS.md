@@ -3652,14 +3652,21 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
   keep-alive event, no SSE comment, no byte (concepts/streaming.md). Before, undici's 300 s
   timeouts were all that ended it, then with a confusing error. The limits (`silenceFor`):
   - **A short limit only where a keep-alive is documented and seen arriving in this SDK.** That's
-    Anthropic's `ping`, once the answer has begun: 120 s (`KEPT_ALIVE`), so a stream that stops
-    mid-reply ends at 2 minutes. OpenAI's 30 s keepalive is only in a forum post, OpenRouter's
-    docs say its comments come "occasionally", and Gemini and xAI document none, so they aren't
-    counted on.
+    Anthropic's `ping`, once the model has begun writing: 120 s (`KEPT_ALIVE`), so a stream that
+    stops mid-reply ends at 2 minutes. OpenAI's 30 s keepalive is only in a forum post,
+    OpenRouter's docs say its comments come "occasionally", and Gemini and xAI document none, so
+    they aren't counted on.
+  - **"Begun" means the model's first text, reasoning or tool-input part, not the headers.** A 200
+    (and Anthropic's `message_start`) can come before the request is queued or its prompt read;
+    then nothing may come but pings, or nothing at all, until the model starts. Main finished a
+    reply that sent headers, then 130 s of nothing, then its answer; an earlier version of this
+    watchdog, starting the 120 s limit at the headers, cut it at 120 s and failed it after a retry.
+    So the short limit waits for the model's own parts. Bytes still reset the timer in both
+    phases.
   - **Everything else waits 290 s (`UNPROVEN`), just under undici's 300 s.** That covers every
-    provider before its answer begins (nobody documents keep-alives before then), and every gap
-    for providers other than Anthropic. So nothing that works today is cut off; the silence ends
-    10 s sooner and says what happened.
+    provider until its model begins writing (nobody documents how long a queue or a long prompt
+    can take), and every gap for providers other than Anthropic. So nothing that works today is
+    cut off; the silence ends 10 s sooner and says what happened.
   - **Retried only when two quiet tries still end sooner than undici did** (`SilenceError.retries`:
     2 × limit + 1 s < 300 s). That's only after a 120 s limit, and only once. Before the first
     word, a 290 s silence isn't retried: a retry would take the wait to nearly 10 minutes.

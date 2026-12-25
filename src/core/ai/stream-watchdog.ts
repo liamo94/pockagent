@@ -12,12 +12,15 @@ import { KnownError } from './errors'
  * words for a long time, and some providers keep the connection busy meanwhile so nothing between
  * cuts it: Anthropic sends `ping` events, OpenRouter SSE comments. The AI SDK shows none of these
  * as stream parts, so the watchdog counts bytes: undici's diagnostics channels, which Node's fetch
- * (and so every provider) reports to, say when a request's answer begins and each piece of its
+ * (and so every provider) reports to, say when a request's answer starts and each piece of its
  * body arrives. Stream parts count too, for a model that isn't fetched (tests). Only a connection
  * that sends nothing at all is quiet. See docs/concepts/streaming.md.
  */
 
-/** How long a reply may go with nothing arriving, before anything has (`first`) and after (`between`). */
+/**
+ * How long a reply may go with nothing arriving: before the model's first words, thinking or tool
+ * input (`first`), and after them (`between`). Bytes reset either; only content moves on to `between`.
+ */
 export interface SilenceLimits {
   first: number
   between: number
@@ -34,14 +37,16 @@ export const UNPROVEN = 290_000
 
 /**
  * For a gap the provider is documented to fill with keep-alives, and seen to in this SDK
- * (`keepsAlive`): four times the longest healthy silence found (see DECISIONS.md).
+ * (`keepsAlive`), once the model has begun writing: by then the request is past the queue and the
+ * reading of the prompt, which can be silent however the stream started (see DECISIONS.md).
  */
 export const KEPT_ALIVE = 120_000
 
 /**
- * Which limits a provider's replies get. A provider on the internet: `UNPROVEN` until its answer
- * begins, since no provider documents a keep-alive before that, and `KEPT_ALIVE` after for one that
- * keeps the stream busy. A local app (Ollama, LM Studio) sends nothing while it loads a model or
+ * Which limits a provider's replies get. A provider on the internet: `UNPROVEN` until the model
+ * begins writing (its 200 can come before the request is even queued, and nobody documents
+ * keep-alives through the queue and the prompt's reading), then `KEPT_ALIVE` for one that keeps the
+ * stream busy. A local app (Ollama, LM Studio) sends nothing while it loads a model or
  * reads a long prompt, which can take minutes on a slow Mac, and is on this Mac or your network,
  * where a connection rarely dies quietly: none. Nor a harness (Claude Code, Codex) or the on-device
  * model: their replies go quiet while their tools run, and they have no connection of ours to watch.
@@ -72,13 +77,13 @@ export class SilenceError extends KnownError {
   readonly retries: boolean
 
   constructor(
-    /** Whether anything had arrived before it went quiet. */
-    readonly heardBefore: boolean,
+    /** Whether the model had begun its reply (words, thinking, tool input) before it went quiet. */
+    readonly begun: boolean,
     ms: number,
   ) {
     super(
       'dropped',
-      heardBefore
+      begun
         ? `The provider stopped sending for ${duration(ms)}, so the connection was probably lost. Retry to get the whole reply.`
         : `Nothing came back from the provider for ${duration(ms)}. Check your connection and retry.`,
     )
@@ -134,7 +139,7 @@ function listen(): void {
 export class Watchdog {
   private readonly controller = new AbortController()
   private last = Date.now()
-  private anything = false
+  private begun = false
   private timer: ReturnType<typeof setTimeout> | undefined
   private readonly sockets = new Set<Sending>()
   /** Why it gave up, once it has. */
@@ -156,14 +161,22 @@ export class Watchdog {
   }
 
   /**
-   * Something arrived. Only the time is noted: the timer, set for the whole limit, checks it when
-   * it goes off, rather than being set again for every part of a fast reply.
+   * Something arrived: a byte, a keep-alive, a part. Only the time is noted: the timer, set for the
+   * whole limit, checks it when it goes off, rather than being set again for every part.
    */
   heard(): void {
     this.last = Date.now()
-    if (this.anything) return
-    this.anything = true
-    // The first thing to arrive: from now on the limit is `between`, which may be the shorter.
+  }
+
+  /**
+   * The model has begun its reply: its first words, thinking or tool input. Headers aren't enough:
+   * a provider can answer 200 before it has even queued the request, let alone read it.
+   */
+  began(): void {
+    this.heard()
+    if (this.begun) return
+    this.begun = true
+    // From now on the limit is `between`, which may be the shorter.
     if (this.timer && this.limits.between < this.limits.first) {
       clearTimeout(this.timer)
       this.arm(this.limits.between)
@@ -187,7 +200,7 @@ export class Watchdog {
   }
 
   private poll(): number {
-    return Math.min(UPLOAD_CHECK, (this.anything ? this.limits.between : this.limits.first) / 4)
+    return Math.min(UPLOAD_CHECK, (this.begun ? this.limits.between : this.limits.first) / 4)
   }
 
   private arm(ms: number): void {
@@ -203,7 +216,7 @@ export class Watchdog {
   }
 
   private check(): void {
-    const limit = this.anything ? this.limits.between : this.limits.first
+    const limit = this.begun ? this.limits.between : this.limits.first
     // Still sending: the wait for an answer starts once it's sent.
     if (this.uploading()) {
       this.last = Date.now()
@@ -212,7 +225,7 @@ export class Watchdog {
     const quiet = Date.now() - this.last
     if (quiet < limit) return this.arm(limit - quiet)
     this.timer = undefined
-    this.error = new SilenceError(this.anything, limit)
+    this.error = new SilenceError(this.begun, limit)
     this.controller.abort(this.error)
   }
 }

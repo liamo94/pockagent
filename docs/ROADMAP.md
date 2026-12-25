@@ -632,8 +632,8 @@ history that big.
 
 From the 10x win hunt's stream watchdog (December 2026; DECISIONS: Errors and retries).
 
-- **Time the real gaps, then tighten the watchdog.** Only Anthropic's gaps once a reply has begun
-  get the short limit (120 s); everything else waits 290 s, just under undici's 300, because no
+- **Time the real gaps, then tighten the watchdog.** Only Anthropic's gaps once the model has begun
+  writing get the short limit (120 s); everything else waits 290 s, just under undici's 300, because no
   gaps were timed: no paid keys were used. With Liam's OK, run a few long thinking replies per
   provider (Claude with thinking hidden, GPT on high with no summary, Gemini 3 Pro on high, Grok, a
   reasoning model through OpenRouter) and log the longest gap between bytes arriving, and how long

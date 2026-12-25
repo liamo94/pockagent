@@ -361,8 +361,16 @@ async function readReply(
   const searchCalls: unknown[] = []
   for await (const part of result.fullStream) {
     // Everything but the SDK's own 'start', which comes before the request has even gone. A fetched
-    // reply's bytes count already; this is for a model that isn't fetched.
-    if (part.type !== 'start') watchdog?.heard()
+    // reply's bytes count already; this is for a model that isn't fetched. The model's own content
+    // (words, thinking, even hidden thinking's empty delta, tool input) says it has begun writing.
+    if (
+      part.type === 'text-delta' ||
+      part.type === 'reasoning-delta' ||
+      part.type === 'tool-input-delta' ||
+      part.type === 'tool-call'
+    )
+      watchdog?.began()
+    else if (part.type !== 'start') watchdog?.heard()
     if (part.type === 'start-step')
       onEvent({ type: 'sent', reasoning: sentReasoning(part.request.body)?.level ?? null })
     else if (part.type === 'text-delta') onEvent({ type: 'text', text: part.text })

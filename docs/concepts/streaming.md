@@ -167,12 +167,18 @@ that; the limits are long enough to cover it.)
 
 How long it waits depends on what's known about the provider (`silenceFor`):
 
-- **Before the answer begins**, 290 s for every provider: no provider documents a keep-alive
-  before then, so nothing gets a shorter wait than undici's 300 s gave it. A connection that never
-  answers ends 10 s sooner, with a message that says what happened.
+- **Until the model begins writing**, 290 s for every provider. "Begins writing" means the first
+  text, reasoning or tool-input part (`began()`); headers, `message_start` and pings don't count.
+  A provider can send its 200 and `message_start` before the request has even been queued or its
+  prompt read, then nothing but pings, or nothing at all, until the model starts. No provider
+  documents how long that can take, so nothing gets a shorter wait than undici's 300 s gave it. A
+  connection that never answers ends 10 s sooner, with a message that says what happened.
 - **Once it has begun**, 120 s for a provider whose keep-alives are documented and seen arriving
   (`keepsAlive`: Anthropic's pings), 290 s for the rest. OpenAI's keepalive is only in a forum post,
   and OpenRouter's docs say its comments come "occasionally", not when.
+
+Every byte resets the timer in both phases (`heard()`); only the model's own parts switch it from
+the first limit to the second.
 
 When the limit passes, it aborts the call and throws a `SilenceError`, a `dropped` kind of error. A
 call that had said nothing is tried again only if two quiet tries would still end sooner than
