@@ -1144,7 +1144,10 @@ describe('SqliteChatStore', () => {
 })
 
 /** Each statement `run` sends to SQLite, with how SQLite plans to run it (EXPLAIN QUERY PLAN). */
-async function plansOf(store: SqliteChatStore, run: () => Promise<unknown>): Promise<{ sql: string; plan: string[] }[]> {
+async function plansOf(
+  store: SqliteChatStore,
+  run: () => Promise<unknown>,
+): Promise<{ sql: string; plan: string[] }[]> {
   const db = rawDb(store)
   const prepare = db.prepare.bind(db)
   const seen: { sql: string; args: unknown[] }[] = []
@@ -1173,9 +1176,13 @@ async function plansOf(store: SqliteChatStore, run: () => Promise<unknown>): Pro
  */
 function fullScans(store: SqliteChatStore, plans: { sql: string; plan: string[] }[]): string[] {
   const partial = new Set(
-    (rawDb(store).prepare("SELECT name, sql FROM sqlite_master WHERE type = 'index' AND sql LIKE '% WHERE %'").all() as {
-      name: string
-    }[]).map((r) => r.name),
+    (
+      rawDb(store)
+        .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'index' AND sql LIKE '% WHERE %'")
+        .all() as {
+        name: string
+      }[]
+    ).map((r) => r.name),
   )
   return plans.flatMap(({ sql, plan }) =>
     plan
