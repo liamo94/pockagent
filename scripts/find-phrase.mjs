@@ -15,7 +15,7 @@ import { pathToFileURL } from 'node:url'
 
 /**
  * The phrase as a pattern: between words, any spaces, line breaks and comment markers. It doesn't
- * match inside a longer word ("Switch branch" isn't in "Switch branches").
+ * match inside a longer word ("Paste back" isn't in "Paste backend").
  */
 export function phrasePattern(phrase, ignoreCase = false) {
   const gap = String.raw`(?:\s|\*(?!\/)|\/\/|#)*\s(?:\s|\*(?!\/)|\/\/|#)*`

@@ -31,7 +31,7 @@ describe('findPhrase', () => {
   })
 
   it("doesn't match inside a longer word", () => {
-    expect(findPhrase('Switch branches', 'Switch branch')).toEqual([])
+    expect(findPhrase('Move windows', 'Move window')).toEqual([])
     expect(findPhrase('the Paste backend', 'Paste back')).toEqual([])
     expect(findPhrase('unPaste back', 'Paste back')).toEqual([])
     expect(findPhrase('(Paste back)', 'Paste back')).toHaveLength(1)
