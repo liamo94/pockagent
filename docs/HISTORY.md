@@ -1673,7 +1673,7 @@ Planned with Liam on 22 December 2026 (in ROADMAP.md until the phase ended): A, 
 - **10x win hunt: actions without a whole-table read** (25 December 2026). Indexes on `parent_id`,
   `bookmarked_at` and `compared_with`, and ↑'s history walking back from the newest message until
   it has 200 texts: Retry 1.2 s → 12 ms, deleting a version 550 → 10 ms, settling side by side
-  195 → 0.04 ms, Bookmarks 197 → 0.2 ms, ↑ 212 → 0.12 ms, on 3,000 chats. #PR3
+  195 → 0.04 ms, Bookmarks 197 → 0.2 ms, ↑ 212 → 0.12 ms, on 3,000 chats. #502
 
 - **14.6 Make images.** Ask in any chat and the chat model calls `make_image` with a prompt it
   writes; OpenAI's GPT Image 2.6, Gemini's Nano Banana 3 or xAI's Grok Imagine Image 2.0 draws it
