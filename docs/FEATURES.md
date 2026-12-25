@@ -809,8 +809,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Faster first words** (Phase 12): warm up connections when the window opens.
 - **Typing and streaming that don't slow with the chat list** (shipped, performance review): a
   keystroke or a streamed word restyles only what it changes, not the whole window.
-- **A sidebar that draws only what's on screen** (Ongoing: performance). With hundreds of
-  chats it holds thousands of elements, which opening ⌘K or a menu restyles.
+- **A sidebar that draws only what's on screen** (shipped, 10x hunt): only the rows near the
+  screen are on the page, so thousands of chats don't slow typing, switching or a streaming reply.
 - **A repeatable performance check** (Ongoing: performance): the same chats, the same
   steps and the same numbers, so a change can be measured against the last one. Memory has one
   (shipped, memory review: `scripts/screenshots/memory.mjs`); speed doesn't yet.

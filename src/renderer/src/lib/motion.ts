@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, type RefCallback } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, type RefCallback } from 'react'
 import autoAnimate, { type AnimationController, type AutoAnimationPlugin } from '@formkit/auto-animate'
 
 /** How long a list's items take to come, go and move (12.14). */
@@ -62,4 +62,44 @@ export function useListMotion<T extends HTMLElement>(
     return () => cancelAnimationFrame(frame)
   }, [view, paused])
   return ref
+}
+
+/**
+ * useListMotion for a list that draws only the rows near the screen (the sidebar, 10x hunt).
+ * Scrolling draws rows and takes others away, which mustn't fade or slide, so `quiet` (called as
+ * the list scrolls) turns it off at once, and it comes back once the list has been still a moment.
+ */
+export function useScrolledListMotion<T extends HTMLElement>(
+  plugin: AutoAnimationPlugin,
+  view = '',
+  paused = false,
+): { ref: RefCallback<T>; quiet: () => void } {
+  const controller = useRef<AnimationController | null>(null)
+  const still = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const held = useRef(paused)
+  const ref = useCallback(
+    (el: T | null) => {
+      controller.current = el ? autoAnimate(el, plugin) : null
+    },
+    [plugin],
+  )
+  useLayoutEffect(() => {
+    held.current = paused
+    const animation = controller.current
+    if (!animation) return
+    animation.disable()
+    if (paused) return
+    const frame = requestAnimationFrame(() => animation.enable())
+    return () => cancelAnimationFrame(frame)
+  }, [view, paused])
+  const quiet = useCallback(() => {
+    controller.current?.disable()
+    clearTimeout(still.current)
+    // auto-animate's idea of where each row is catches up within half a second of a move.
+    still.current = setTimeout(() => {
+      if (!held.current) controller.current?.enable()
+    }, 700)
+  }, [])
+  useEffect(() => () => clearTimeout(still.current), [])
+  return { ref, quiet }
 }

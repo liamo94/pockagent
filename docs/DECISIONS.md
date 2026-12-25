@@ -3943,6 +3943,28 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     keyboard on its first item, with focus back on ⋯ after. On 3,000 chats in the expanded window
     (five runs each, interleaved): 6,007 → 7 listeners, a key in the composer 114 → 31 ms (script
     95 → 13 ms a key), ⌘K opening 621 → 410 ms, a key in ⌘K 177 → 92 ms.
+  - **A sidebar that draws only what's on screen** (the 10x hunt, 25 December 2026). Every chat
+    had its row on the page (51,000 elements with 3,000 chats), each row read 14 things from the
+    store, and every store update ran them all. The list now draws the rows near the screen
+    (`@tanstack/react-virtual`, as `MessageList` does), ten more past each edge so Tab and
+    VoiceOver find the next one. What it draws (`lib/sidebar-entries.ts`): Pinned as one block, so
+    dragging into, out of and within it works as before, each chat under its date heading, Done
+    and its chats, or a search's results. Always drawn wherever they are: the open chat (so it
+    scrolls into view), ↑ and ↓'s row in the ⌘\ list, the row being dragged, and the row with the
+    keyboard, so a rename box stays while you scroll away. Rows draw again only when what they
+    show changed: `loadChats` keeps a chat's object while it's the same (`keepUnchanged`), a row
+    is `memo`ed, reads its own status, selection and whether it's open in one subscription, and
+    gets what every row shares (the models, density, filter) from the list. Two things learned
+    on the way: the row with the keyboard is a ref, not state, because drawing the list again as
+    a press focuses a row moved rows between mousedown and right-click, and Chromium sent the
+    right-click to the list; and auto-animate is off while the list scrolls (back 700 ms after),
+    or rows scrolling in would fade and slide. The sidebar was never a list to VoiceOver (no
+    `list` role) and still isn't; it now holds the rows near the screen rather than all of them.
+    On 3,000 chats in the expanded window (five runs each, interleaved): opening the expanded
+    window 812 → 169 ms, the sidebar after a rename 138 → 4 ms of script, switching chats 251 →
+    62 ms, a key in the sidebar's search 151 → 17 ms, Mock's `huge` reply 64 → 120 frames a
+    second with long tasks 665 → 0 ms and its first words 232 → 146 ms, the window's JS heap 164 →
+    12 MB, and 51,136 → 635 elements.
   - **Rule for new CSS** (ARCHITECTURE.md): no `:has()` on `body` or a container high up with a
     descendant after it, nor on something every row of a list repeats, and no variable that
     changes often on the root.
