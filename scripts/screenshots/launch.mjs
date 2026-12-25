@@ -22,22 +22,25 @@ if (!Number.isInteger(RUNS) || RUNS < 1) throw new Error(USAGE)
 async function composerAfter(dataDir) {
   const start = Date.now()
   const { app, page } = await launch(dataDir)
-  await page.waitForSelector('textarea', { timeout: 120_000 })
-  const ms = Date.now() - start
-  await app.close()
-  return ms
+  try {
+    await page.waitForSelector('textarea', { timeout: 120_000 })
+    return Date.now() - start
+  } finally {
+    await app.close()
+  }
 }
 
 const fresh = []
 const again = []
 for (let run = 1; run <= RUNS; run++) {
-  const dir = join(mkdtempSync(join(tmpdir(), 'pockagent-launch-')), 'data')
-  execFileSync('cp', ['-c', '-R', from, dir])
+  const scratch = mkdtempSync(join(tmpdir(), 'pockagent-launch-'))
+  const dir = join(scratch, 'data')
   try {
+    execFileSync('cp', ['-c', '-R', from, dir])
     fresh.push(await composerAfter(dir))
     again.push(await composerAfter(dir))
   } finally {
-    rmSync(dir, { recursive: true, force: true })
+    rmSync(scratch, { recursive: true, force: true })
   }
   console.log(`run ${run}: fresh copy ${fresh.at(-1)} ms, again ${again.at(-1)} ms`)
 }
