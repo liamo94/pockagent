@@ -26,7 +26,8 @@ async function composerAfter(dataDir) {
     await page.waitForSelector('textarea', { timeout: 120_000 })
     return Date.now() - start
   } finally {
-    await app.close()
+    // Not in the way of the error that got here, if there was one.
+    await app.close().catch(() => {})
   }
 }
 
