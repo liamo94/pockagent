@@ -761,7 +761,7 @@ const listItem = (pos: number, size: number) =>
 /** Scrolled less than this, the list counts as at its top, where a new chat shows rather than the view holding. */
 const NEAR_TOP = 8
 
-/** Each search answer's own number, so a new answer counts as a new list (the view key below). */
+/** Each search answer's own number, so a new answer counts as a new list (`listView`). */
 const answers = new WeakMap<object, number>()
 let lastAnswer = 0
 const answerNumber = (results: object): number => {
@@ -1094,8 +1094,9 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
   // it's scrolled past, and after a change scrolls so that row is where it was (or the row after
   // it, when it's the one that moved: `heldEntry`). Not at the top or within a few pixels of it,
   // where new chats should show, nor across a search or a filter, which change the whole list. Each
-  // search answer is a list of its own, so typing more of a search starts afresh too.
-  const listView = `${JSON.stringify(filter)} ${results ? `search ${answerNumber(results)}` : 'list'}`
+  // search is a list of its own, and each answer to it: a tag or folder that matches shows at once,
+  // the chats whose words match when the answer comes, so editing a search starts afresh both times.
+  const listView = `${JSON.stringify(filter)} ${results ? `search ${JSON.stringify(query)} ${answerNumber(results)}` : 'list'}`
   /** Where the rows start in the list's scrolled content (the search's live region is above them). */
   const rowsStart = (el: HTMLElement, rows: HTMLElement): number =>
     rows.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop
