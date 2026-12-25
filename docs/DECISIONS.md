@@ -3957,14 +3957,17 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     gets what every row shares (the models, density, filter) from the list. Two things learned
     on the way: the row with the keyboard is a ref, not state, because drawing the list again as
     a press focuses a row moved rows between mousedown and right-click, and Chromium sent the
-    right-click to the list; and auto-animate is off while the list scrolls (back 700 ms after),
-    or rows scrolling in would fade and slide. Chromium keeps your place when rows come above
+    right-click to the list; auto-animate is off while the list scrolls (back 700 ms after),
+    or rows scrolling in would fade and slide; and auto-animate doesn't hear of rows the list
+    moves by `top`, so the list tells it where each was drawn (`virtualMotion`), and a row that
+    gains a date heading is measured before it's painted, or headings and rows slid from the
+    wrong place. Chromium keeps your place when rows come above
     what you're looking at (scroll anchoring), but not for rows placed by `top`, so the list
     does it: it keeps the row at the top of the view (measured from the list's own top, not the
     page's), its neighbours and how far past it you are. After a new chat, a chat a reply moves
     to the top or one marked done, it scrolls so that row is where it was, or, when that row is
-    the one that moved (both its neighbours changed), so the row after it takes its place
-    (`heldEntry`). A row moving up from above the view leaves the view still (0 px; main moved
+    the one that moved (both its neighbours changed), so the row after it comes to the top of
+    the view (`heldEntry`). A row moving up from above the view leaves the view still (0 px; main moved
     17 to 81 px); one moving up from inside it closes the gap it leaves. Not within 8 px of
     the top, where a new chat should show, nor across a search or filter. As only the rows near
     the screen are on the page, the chats are a `list` whose items say their place

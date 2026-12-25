@@ -94,7 +94,9 @@ export function anchorAt(entries: Entry[], index: number, past: number, view: st
 /**
  * Which entry to hold the view to after the list changed, so what you see stays put: the anchored
  * row, unless it's the one that moved (to the top, with a reply: both its neighbours changed) or
- * went, when the row after it takes its place. Null when neither is there.
+ * went. Then the row after it comes to the top of the view, where the part of it you could see
+ * began, so the rows below move up by what you saw of it, not its whole height. Null when neither
+ * is there.
  */
 export function heldEntry(
   entries: Entry[],
@@ -107,5 +109,5 @@ export function heldEntry(
     if (!moved) return { index: at, past: held.past }
   }
   const next = held.after === null ? undefined : keyIndex.get(held.after)
-  return next === undefined ? null : { index: next, past: held.past }
+  return next === undefined ? null : { index: next, past: 0 }
 }

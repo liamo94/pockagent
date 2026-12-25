@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type RefCallback } from 'react'
 import autoAnimate, { type AnimationController, type AutoAnimationPlugin } from '@formkit/auto-animate'
 
+type Coordinates = NonNullable<Parameters<AutoAnimationPlugin>[2]>
+
 /** How long a list's items take to come, go and move (12.14). */
 export const LIST_MS = 150
 
@@ -68,6 +70,12 @@ export function useListMotion<T extends HTMLElement>(
  * useListMotion for a list that draws only the rows near the screen (the sidebar, 10x hunt).
  * Scrolling draws rows and takes others away, which mustn't fade or slide, so `quiet` (called as
  * the list scrolls) turns it off at once, and it comes back once the list has been still a moment.
+ *
+ * Its items are placed by `top`, which the list changes as it measures them. auto-animate only
+ * hears of such a move later (an observer on the window, half a second after, and not for items
+ * the list cuts off), so where it thinks an item was can be stale, and the next change would slide
+ * rows from the wrong place. So the list keeps where each item was last drawn, read in the frame
+ * after each change, and moves slide from there (`virtualMotion`).
  */
 export function useScrolledListMotion<T extends HTMLElement>(
   plugin: AutoAnimationPlugin,
@@ -75,11 +83,14 @@ export function useScrolledListMotion<T extends HTMLElement>(
   paused = false,
 ): { ref: RefCallback<T>; quiet: () => void } {
   const controller = useRef<AnimationController | null>(null)
+  const list = useRef<T | null>(null)
   const still = useRef<ReturnType<typeof setTimeout>>(undefined)
   const held = useRef(paused)
+  const drawn = useRef(new WeakMap<Element, number>())
   const ref = useCallback(
     (el: T | null) => {
-      controller.current = el ? autoAnimate(el, plugin) : null
+      list.current = el
+      controller.current = el ? autoAnimate(el, virtualMotion(plugin, drawn.current)) : null
     },
     [plugin],
   )
@@ -92,6 +103,15 @@ export function useScrolledListMotion<T extends HTMLElement>(
     const frame = requestAnimationFrame(() => animation.enable())
     return () => cancelAnimationFrame(frame)
   }, [view, paused])
+  // After every draw, where each item ends up, read in the frame it's painted in.
+  useLayoutEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      for (const item of list.current?.children ?? []) {
+        if (item instanceof HTMLElement) drawn.current.set(item, ownTop(item))
+      }
+    })
+    return () => cancelAnimationFrame(frame)
+  })
   const quiet = useCallback(() => {
     controller.current?.disable()
     clearTimeout(still.current)
@@ -102,4 +122,34 @@ export function useScrolledListMotion<T extends HTMLElement>(
   }, [])
   useEffect(() => () => clearTimeout(still.current), [])
   return { ref, quiet }
+}
+
+/** Marks what sits over an item's own content and can come or go, like the date heading over a row. */
+const MOTION_LEAD = 'data-motion-lead'
+
+/** Where an item's own content starts in its list: below its `MOTION_LEAD`, if it has one. */
+function ownTop(item: HTMLElement): number {
+  const lead = item.querySelector<HTMLElement>(`[${MOTION_LEAD}]`)
+  return item.offsetTop + (lead?.offsetHeight ?? 0)
+}
+
+/**
+ * `plugin` for a list placed by `top`: an item that stays slides from where it was last drawn
+ * (`drawn`, where its own content started), so a row that gains or loses the date heading over it
+ * stays where it was and the heading comes or goes above it, rather than sliding across the rows,
+ * and a row that grows keeps its top. One taken away fades where it was drawn, keeping its `top`.
+ */
+export function virtualMotion(plugin: AutoAnimationPlugin, drawn: WeakMap<Element, number>): AutoAnimationPlugin {
+  return ((el: Element, action: 'add' | 'remove' | 'remain', newCoords?: Coordinates, oldCoords?: Coordinates) => {
+    if (action === 'add') return plugin(el, action, newCoords)
+    if (action === 'remove') {
+      if (el instanceof HTMLElement) el.style.pointerEvents = 'none'
+      return [plugin(el, action, newCoords) as KeyframeEffect, { styleReset: false }]
+    }
+    const was = drawn.get(el)
+    if (was === undefined || !newCoords || !(el instanceof HTMLElement))
+      return plugin(el, action, newCoords, oldCoords && newCoords)
+    const dy = was - ownTop(el)
+    return plugin(el, action, newCoords, { ...newCoords, top: newCoords.top + dy })
+  }) as AutoAnimationPlugin
 }

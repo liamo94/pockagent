@@ -101,9 +101,9 @@ describe('heldEntry', () => {
     expect(hold(['e', 'a', 'b', 'c', 'd', 'f'])).toEqual({ key: 'c', past: 7 })
   })
 
-  it('puts the next row in its place when it’s the one that moved, or went', () => {
-    expect(hold(['c', 'a', 'b', 'd', 'e', 'f'])).toEqual({ key: 'd', past: 7 })
-    expect(hold(['a', 'b', 'd', 'e', 'f'])).toEqual({ key: 'd', past: 7 })
+  it('brings the next row to the top of the view when it’s the one that moved, or went', () => {
+    expect(hold(['c', 'a', 'b', 'd', 'e', 'f'])).toEqual({ key: 'd', past: 0 })
+    expect(hold(['a', 'b', 'd', 'e', 'f'])).toEqual({ key: 'd', past: 0 })
   })
 
   it('holds nothing when neither is there', () => {

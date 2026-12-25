@@ -1041,6 +1041,15 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
     }
   })
   useLayoutEffect(() => {
+    // A row that gained or lost the date heading over it changed size. The virtualiser's own
+    // observer hears of that a frame later, and the rows below would jump then, so the rows drawn
+    // are measured now, before they're painted (only its own: the copies auto-animate fades out
+    // aren't). Its measureElement() would give back the size it has for a row it knows.
+    for (const item of virtualizer.getVirtualItems()) {
+      const node = virtualizer.elementsCache.get(item.key)
+      if (node instanceof HTMLElement && node.isConnected && node.offsetHeight !== item.size)
+        virtualizer.resizeItem(item.index, node.offsetHeight)
+    }
     const el = list.current
     const held = anchor.current && anchor.current.view === listView ? anchor.current : null
     const hold = held ? heldEntry(entries, keyIndex, held) : null
@@ -1113,6 +1122,8 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
           <div {...listItem(position.get(entry.chat.id) ?? 0, shown.length)}>
             {entry.heading && (
               <div
+                // It comes and goes over the row, so a row that gains it slides from its own top (motion.ts).
+                data-motion-lead
                 className={cn('px-2 pb-1 text-2xs font-semibold text-muted-foreground', index === 0 ? 'pt-1' : 'pt-3')}
               >
                 {entry.heading}
@@ -1266,8 +1277,9 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
                 inner.current = el
                 listMotion.ref(el)
               }}
-              // The chats as a list, for VoiceOver's rotor and "n of 3,000"; headings, Pinned's
-              // title and Done sit between the rows, as they're seen.
+              // The chats as a list, for VoiceOver's rotor and "n of 3,000". It holds only items: a
+              // date heading is in its first row's item, Pinned's title and drop line in the first
+              // and last pinned rows', and Done is an item of its own.
               role={entries.length > 0 ? 'list' : undefined}
               aria-label={results ? 'Chats found' : 'Chats'}
               className="relative"
