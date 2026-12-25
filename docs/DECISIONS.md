@@ -4059,9 +4059,20 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     about 2 s on that copy at the first launch after the update, or 0.6 s more than the launch
     indexes alone when it comes with them, since they read the same pages first. It's no bigger
     (3.3 MB).
+  - **Actions that read every message.** On that copy, with 150 images of 1 MB added: Retry and
+    carrying on after sleep (`deleteMessagesFrom`) took 1.2 s → 12 ms (2.5 s → 13 ms the first
+    time), deleting a version 550 → 10 ms, settling two replies side by side 195 → 0.04 ms,
+    Bookmarks 197 → 0.2 ms, and the first ↑ in the composer (`listSentTexts`) 212 → 0.12 ms. The
+    walk down a branch has an index on `parent_id` (without one, SQLite built a temporary index
+    from the whole table on every call); `bookmarked_at` and `compared_with` have partial ones.
+    ↑'s history grouped every message you'd sent by its text. It now walks back from the newest
+    and stops at 200 different texts, which gives the same list (a test checks it against the old
+    query). With fewer than 200 different texts it still reads them all, as before. Making these
+    indexes takes about PR3MIG s once and adds 2.5 MB.
   - **Rule for new queries** (ARCHITECTURE.md, Adding things): a query that runs at launch or when
     you do something finds its rows through an index. `EXPLAIN QUERY PLAN` says: `SCAN messages`
-    (or `chats`, `attachments`) with no index after it reads every row. The `query plans` tests in
+    (or `chats`, `attachments`) with no index after it reads every row, and so does `AUTOMATIC
+    INDEX`, which SQLite builds from the whole table for that one query. The `query plans` tests in
     `sqlite-chat-store.test.ts` run the store's methods and fail on a full scan. A new column goes
     after `content`, so filtering on it needs an index.
 

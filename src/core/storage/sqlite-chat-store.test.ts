@@ -795,6 +795,34 @@ describe('SqliteChatStore', () => {
 
     expect(await store.listSentTexts(10)).toEqual(['Fix grammar', 'Explain this'])
     expect(await store.listSentTexts(1)).toEqual(['Fix grammar'])
+    expect(await store.listSentTexts(0)).toEqual([])
+  })
+
+  it('lists sent text as grouping every message by its text did, stopping once it has enough', async () => {
+    // A history with texts sent again, from chats deleted later, and replies between.
+    const chats = await Promise.all([1, 2, 3, 4].map(() => store.createChat(model)))
+    let seed = 7
+    const random = (n: number): number => (seed = (seed * 48271) % 2147483647) % n
+    for (let i = 0; i < 400; i++) {
+      const chat = chats[random(chats.length)]!
+      const role = random(3) === 0 ? 'assistant' : 'user'
+      const parts = random(10) === 0 ? [] : textParts(`text ${random(60)}`)
+      const message = await store.addMessage({ chatId: chat.id, role, parts })
+      if (random(15) === 0) await store.deleteMessagesFrom(chat.id, message.id)
+    }
+    await store.deleteChat(chats[3]!.id)
+    // The query listSentTexts had before.
+    const grouped = (limit: number): string[] =>
+      rawDb(store)
+        .prepare(
+          `SELECT m.content FROM messages m JOIN chats ON chats.id = m.chat_id
+           WHERE m.role = 'user' AND m.content != '' AND m.deleted_at IS NULL AND chats.deleted_at IS NULL
+           GROUP BY m.content ORDER BY MAX(m.rowid) DESC LIMIT ?`,
+        )
+        .pluck()
+        .all(limit) as string[]
+    for (const limit of [1, 2, 5, 20, 59, 60, 61, 500]) expect(await store.listSentTexts(limit)).toEqual(grouped(limit))
+    expect((await store.listSentTexts(500)).length).toBeGreaterThan(40)
   })
 
   it('finds edited text and forgets the old text', async () => {
@@ -1172,24 +1200,27 @@ async function plansOf(
 
 /**
  * The steps that read a whole table, or a whole index that isn't partial (one that only holds the
- * rows a query is for). Reading every message is slow: its text comes before most columns.
+ * rows a query is for). Reading every message is slow: its text comes before most columns. Not a
+ * WITH query's own rows, or a JSON list's. An automatic index is one SQLite builds for the query
+ * by reading the whole table first.
  */
 function fullScans(store: SqliteChatStore, plans: { sql: string; plan: string[] }[]): string[] {
-  const partial = new Set(
-    (
-      rawDb(store)
-        .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'index' AND sql LIKE '% WHERE %'")
-        .all() as {
-        name: string
-      }[]
-    ).map((r) => r.name),
-  )
-  return plans.flatMap(({ sql, plan }) =>
-    plan
-      .filter((step) => step.startsWith('SCAN ') && !step.includes('VIRTUAL TABLE'))
-      .filter((step) => !partial.has(/USING (?:COVERING )?INDEX (\w+)/.exec(step)?.[1] ?? ''))
-      .map((step) => `${step}  ←  ${sql}`),
-  )
+  const names = (type: string, where = ''): string[] =>
+    rawDb(store).prepare(`SELECT name FROM sqlite_master WHERE type = ? ${where}`).pluck().all(type) as string[]
+  const partial = new Set(names('index', "AND sql LIKE '% WHERE %'"))
+  const tables = names('table')
+  return plans.flatMap(({ sql, plan }) => {
+    // A table, or the name a query gives it (`messages m`, `messages AS latest`).
+    const named = new Set(tables)
+    for (const table of tables) {
+      for (const [, alias] of sql.matchAll(new RegExp(`\\b${table}\\s+(?:AS\\s+)?(\\w+)`, 'gi'))) named.add(alias!)
+    }
+    const scan = (step: string): boolean =>
+      named.has(/^SCAN (\w+)/.exec(step)?.[1] ?? '') &&
+      !step.includes('VIRTUAL TABLE') &&
+      !partial.has(/USING (?:COVERING )?INDEX (\w+)/.exec(step)?.[1] ?? '')
+    return plan.filter((step) => scan(step) || step.includes(' AUTOMATIC ')).map((step) => `${step}  ←  ${sql}`)
+  })
 }
 
 describe('query plans', () => {
@@ -1219,6 +1250,27 @@ describe('query plans', () => {
       expect(plan).toContain('SEARCH latest USING COVERING INDEX messages_by_chat_latest (chat_id=?)')
     // The list reads every chat, but no message.
     expect(fullScans(store, plans).filter((step) => !step.startsWith('SCAN chats '))).toEqual([])
+  })
+
+  it('reads no whole table for Retry, deleting a version, Bookmarks or settling two replies', async () => {
+    const chat = await store.createChat(model)
+    const say = (role: 'user' | 'assistant', text: string, parentId?: string | null) =>
+      store.addMessage({ chatId: chat.id, role, parts: textParts(text), parentId })
+    const q = await say('user', 'Q')
+    const a1 = await say('assistant', 'A1')
+    const a2 = await say('assistant', 'A2', q.id)
+    await say('user', 'Q again')
+    const a3 = await say('assistant', 'A3')
+    await store.setBookmark({ kind: 'message', id: q.id }, true)
+    await store.compare(a1.id, a2.id)
+    const plans = await plansOf(store, async () => {
+      await store.listBookmarks()
+      await store.settleComparison(a1.id)
+      await store.deleteMessagesFrom(chat.id, a3.id)
+      await store.deleteVersion(chat.id, a2.id)
+    })
+    // deleteVersion reads its chat's messages (by chat_id) to find the versions, and that's all.
+    expect(fullScans(store, plans)).toEqual([])
   })
 })
 

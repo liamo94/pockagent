@@ -453,11 +453,12 @@ from when it's made (DECISIONS, the 10x hunt).
 
 **A query or a column.** A query that runs at launch or when you do something finds its rows
 through an index: run it under `EXPLAIN QUERY PLAN`, and `SCAN messages` with no index after it
-means it reads every message. In `messages` the text comes before every column added since, so
-reading one of those reads the whole text too. Add the index to `INDEXES` in
-`sqlite-chat-store.ts`, not as a migration (a partial one, with the query's own WHERE, when only
-a few rows match; a new name when one changes), and the query to the `query plans` tests in
-`sqlite-chat-store.test.ts` (DECISIONS, A query on a user path uses an index).
+means it reads every message (`AUTOMATIC INDEX` too: SQLite reads the table to build it). In
+`messages` the text comes before every column added since, so reading one of those reads the
+whole text too. Add the index to `INDEXES` in `sqlite-chat-store.ts`, not as a migration (a
+partial one, with the query's own WHERE, when only a few rows match; a new name when one
+changes), and the query to the `query plans` tests in `sqlite-chat-store.test.ts` (DECISIONS, A
+query on a user path uses an index).
 
 **A theme.** Copy `renderer/src/themes/pockagent.css`, rename the selector, import it in
 `styles.css`, and add its name to `theme` in `shared/settings.ts`, `THEME_NAMES`

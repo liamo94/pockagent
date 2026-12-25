@@ -37,6 +37,9 @@ What's new in each version of pockagent, newest first.
   this update still takes as long as before, while it sets this up.
 - With thousands of chats, the chat list keeps up faster as replies come in: reading it takes a
   sixth of the time it did.
+- Retry, deleting a version of a reply, Bookmarks, keeping one of two replies side by side and the
+  first ↑ in the composer no longer pause with a long history. Retry took over a second with 3,000
+  chats; it's instant now.
 - The title bar no longer runs its folder, branch and pull request chips under its buttons when
   the window is narrow. The chat's name shortens first, and goes rather than show a letter or two;
   then the branch name shortens, the chips drop their words, and the folder's name shortens last.

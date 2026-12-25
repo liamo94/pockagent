@@ -817,7 +817,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   10x win hunt: `scripts/screenshots/launch.mjs`); the rest of speed doesn't yet.
 - **Opens fast with a long history** (shipped, the 10x win hunt): launch finds what it tidies
   through indexes rather than reading every message. The chat list is read from an index too,
-  without reading any message.
+  without reading any message, and so are Retry, deleting a version, Bookmarks, settling two
+  replies side by side and ↑'s history.
 - **Small on disk and in memory** (shipped, memory review): no second copy of an installed
   update, an idle document reader stops, and SQLite's log shrinks back after a big write.
 - **Each attachment stored once** (Ongoing: performance): editing a message or forking a chat
