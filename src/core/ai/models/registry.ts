@@ -541,7 +541,7 @@ export class ProviderRegistry {
    */
   silence(providerId: ProviderId): SilenceLimits | null {
     const provider = this.lookup(providerId)
-    return provider ? silenceFor(provider.auth) : null
+    return provider ? silenceFor(provider) : null
   }
 
   /**

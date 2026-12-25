@@ -28,7 +28,7 @@ Each step:
 2. Text, thinking and tool calls stream out as `AgentEvent`s. `ChatRunner` turns them into
    message parts. When the call finishes, a `step-usage` event says what it used, so a run that's
    stopped or fails in a later step still keeps the counts of the steps before.
-   A **watchdog** (`core/ai/stream-watchdog.ts`) gives up on a call that goes two minutes with
+   A **watchdog** (`core/ai/stream-watchdog.ts`) gives up on a call that goes too long with
    nothing at all arriving, as a dropped connection; tools run between calls, so a long tool or
    a card waiting for you never counts. See [streaming](streaming.md#when-the-connection-goes-quiet).
 3. If the model asked for tools, `runTool` checks for approval, runs each one, and records the

@@ -148,21 +148,38 @@ timeouts (`timeout: { firstChunkMs, chunkMs }`), but they count only output (tex
 words in it, tool input), so they'd cut off a model thinking in silence too.
 
 So the watchdog (`core/ai/stream-watchdog.ts`) counts **anything at all** that arrives: every
-stream part, the raw chunks the SDK passes on when asked (`include: { rawChunks: true }`, one for
-each event the provider sends, keep-alives included), and every byte of the response, which it
-hears from undici's diagnostics channels (`undici:request:headers` and
-`undici:request:bodyChunkReceived`, as [latency](latency.md) times connections). The call's
+byte of the response, which it hears from undici's diagnostics channels (`undici:request:headers`
+and `undici:request:bodyChunkReceived`, as [latency](latency.md) times connections), and every
+stream part, for a model that isn't fetched. Every provider's request goes through Node's fetch and
+so through undici, so the bytes see every keep-alive: Anthropic's pings, even the ones before
+`message_start` that the provider holds back, OpenAI's events, OpenRouter's comments. The call's
 request is matched to its watchdog the same way latency's are: the call runs inside an
 `AsyncLocalStorage` context, and undici announces each request inside it. Only a connection that
-sends nothing at all, not even a comment, goes quiet.
+sends nothing at all, not even a comment, goes quiet. (The SDK can also pass on each event as a
+"raw chunk", which sees pings but not comments; the bytes see both, and cost nothing per word.)
 
-After two minutes of that (`CLOUD_SILENCE`, before anything arrives and between), it aborts the
-call and throws a `SilenceError`, a `dropped` kind of error. A call that had said nothing is tried
-again, on a new connection (undici closes one aborted mid-answer), but only once: a second silence
-is more likely the provider, or a model thinking for longer than the watchdog allows, than the
-connection. A reply that had said something keeps it, and says "The provider stopped sending for 2
-minutes, so the connection was probably lost". Why two minutes, and why only providers on the
-internet, is in DECISIONS.md (Errors and retries).
+The wait starts once the request is sent. A big one (a PDF goes with every turn) can take minutes to
+upload on a slow connection, and nothing can come back until it has. undici reports the socket each
+request is sent on (`undici:client:sendHeaders`), and while that socket still has bytes waiting to
+go (`writableLength`), the watchdog looks again every second instead of giving up. (Node hands
+the last few MB to the system before they've gone, so the system's send buffer still drains after
+that; the limits are long enough to cover it.)
+
+How long it waits depends on what's known about the provider (`silenceFor`):
+
+- **Before the answer begins**, 290 s for every provider: no provider documents a keep-alive
+  before then, so nothing gets a shorter wait than undici's 300 s gave it. A connection that never
+  answers ends 10 s sooner, with a message that says what happened.
+- **Once it has begun**, 120 s for a provider whose keep-alives are documented and seen arriving
+  (`keepsAlive`: Anthropic's pings), 290 s for the rest. OpenAI's keepalive is only in a forum post,
+  and OpenRouter's docs say its comments come "occasionally", not when.
+
+When the limit passes, it aborts the call and throws a `SilenceError`, a `dropped` kind of error. A
+call that had said nothing is tried again only if two quiet tries would still end sooner than
+undici's 300 s did (after a 120 s limit, not a 290 s one), on a new connection (undici closes one
+aborted mid-answer), and only once. A reply that had said something keeps it, and says "The
+provider stopped sending for 2 minutes, so the connection was probably lost". The reasoning is in
+DECISIONS.md (Errors and retries).
 
 The watchdog runs around one model call, so a tool running between calls, or a card waiting for
 your answer, is never silence. A harness (Claude Code, Codex) has none: its model call is the whole
@@ -173,6 +190,8 @@ The same work found that a connection closing mid-stream didn't read as a droppe
 AI SDK wraps whatever breaks a 200's body in an `APICallError` ("Failed to process successful
 response") with the status the answer began with, and the 200 sent it down the "what did the
 provider say" path. `classifyError` now reads that as `dropped`.
+
+## Why a reply ends
 
 The last part of every model call, `finish-step`, says why the model stopped: its **finish
 reason**. The common ones:

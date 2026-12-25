@@ -1,13 +1,17 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { APICallError, jsonSchema } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
+import { createAnthropic } from '@ai-sdk/anthropic'
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { z } from 'zod'
 import type { ModelContext } from '../context/build-context'
 import type { CountedInput } from '../context/compaction'
 import type { Approver } from '../tools/approval'
 import { defineTool, type Tool } from '../tools/tool'
 import type { ReasoningLevel, TokenUsage } from '@shared/types'
+import { keepConnectionsOpen } from '../latency'
+import { UNPROVEN } from '../stream-watchdog'
 import { runAgent, type AgentEvent, type AgentRun } from './agent-loop'
 
 const usage = {
@@ -690,33 +694,17 @@ describe('runAgent with a stream watchdog', () => {
   beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }))
   afterEach(() => vi.useRealTimers())
 
-  /**
-   * A reply that sends `parts`, then (`then`) waits `ms` sending a raw keep-alive every `every` ms,
-   * finishes, or hangs with the connection open until the call is aborted. Raw chunks only come when
-   * the call asks for them, as a provider's do.
-   */
-  function streams(
-    parts: LanguageModelV4StreamPart[],
-    then: { hang: true } | { pings: number; every: number; after: LanguageModelV4StreamPart[] },
-  ) {
-    return async ({ abortSignal, includeRawChunks }: { abortSignal?: AbortSignal; includeRawChunks?: boolean }) => ({
+  /** A reply that sends `parts`, then hangs with the connection open until the call is aborted. */
+  const hangsAfter =
+    (parts: LanguageModelV4StreamPart[]) =>
+    async ({ abortSignal }: { abortSignal?: AbortSignal }) => ({
       stream: new ReadableStream<LanguageModelV4StreamPart>({
-        async start(controller) {
+        start(controller) {
           abortSignal?.addEventListener('abort', () => controller.error(abortSignal.reason))
           for (const part of parts) controller.enqueue(part)
-          if ('hang' in then) return
-          for (let t = 0; t < then.pings; t += then.every) {
-            await new Promise((resolve) => setTimeout(resolve, then.every))
-            if (abortSignal?.aborted) return
-            if (includeRawChunks) controller.enqueue({ type: 'raw', rawValue: { type: 'ping' } })
-          }
-          for (const part of then.after) controller.enqueue(part)
-          controller.enqueue({ type: 'finish', usage, finishReason: { unified: 'stop', raw: 'stop' } })
-          controller.close()
         },
       }),
     })
-  }
   /** A request no answer ever comes back to, until it's aborted. */
   const neverAnswers = ({ abortSignal }: { abortSignal?: AbortSignal }) =>
     new Promise<never>((_, reject) => abortSignal?.addEventListener('abort', () => reject(abortSignal.reason)))
@@ -752,7 +740,7 @@ describe('runAgent with a stream watchdog', () => {
   })
 
   it('gives up on a reply that goes quiet partway, keeping what it said', async () => {
-    const model = new MockLanguageModelV4({ doStream: streams(say('Half a'), { hang: true }) })
+    const model = new MockLanguageModelV4({ doStream: hangsAfter(say('Half a')) })
     const { result, events } = run(model, [], { silence })
     const failed = expect(result).rejects.toMatchObject({
       kind: 'dropped',
@@ -765,20 +753,14 @@ describe('runAgent with a stream watchdog', () => {
     expect(model.doStreamCalls).toHaveLength(1)
   })
 
-  it('waits as long as keep-alives keep coming, and never shows them', async () => {
-    // Ten minutes of thinking with only a ping every 15 s, then the answer.
-    const model = new MockLanguageModelV4({
-      doStream: streams([{ type: 'stream-start', warnings: [] }], {
-        pings: 600_000,
-        every: 15_000,
-        after: say('Done.'),
-      }),
-    })
-    const { result, events } = run(model, [], { silence })
-    await vi.advanceTimersByTimeAsync(600_000)
-    expect((await result).finishReason).toBe('stop')
-    expect(events).toEqual([{ type: 'text', text: 'Done.' }])
-    expect(model.doStreamCalls[0]!.includeRawChunks).toBe(true)
+  it('doesn’t try again after a long limit, which a retry would take past undici’s', async () => {
+    const model = new MockLanguageModelV4({ doStream: neverAnswers })
+    const { result, events } = run(model, [], { silence: { first: UNPROVEN, between: UNPROVEN } })
+    const failed = expect(result).rejects.toThrow('Nothing came back from the provider for 4 min 50 s.')
+    await vi.advanceTimersByTimeAsync(UNPROVEN)
+    await failed
+    expect(events).toEqual([])
+    expect(model.doStreamCalls).toHaveLength(1)
   })
 
   it('leaves a dropped connection as it was', async () => {
@@ -791,11 +773,135 @@ describe('runAgent with a stream watchdog', () => {
 
   it('doesn’t watch a stopped reply', async () => {
     const controller = new AbortController()
-    const model = new MockLanguageModelV4({ doStream: streams(say('Half a'), { hang: true }) })
+    const model = new MockLanguageModelV4({ doStream: hangsAfter(say('Half a')) })
     const { result } = run(model, [], { silence, signal: controller.signal })
     await vi.advanceTimersByTimeAsync(1000)
     controller.abort()
     expect((await result).finishReason).toBeNull()
     expect(vi.getTimerCount()).toBe(0)
+  })
+})
+
+describe('runAgent with a stream watchdog, over HTTP', () => {
+  // Real bytes from a real server, read by the real provider through the app's own dispatcher.
+  // The limits are short; the server's waits are several times as long.
+  let server: Server
+  beforeAll(() => keepConnectionsOpen())
+  afterEach(() => {
+    server?.closeAllConnections()
+    server?.close()
+  })
+
+  const sse = (type: string, data: unknown): string => `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+  const start = (res: ServerResponse) =>
+    res.write(
+      sse('message_start', {
+        type: 'message_start',
+        message: {
+          id: 'm',
+          type: 'message',
+          role: 'assistant',
+          model: 'c',
+          content: [],
+          stop_reason: null,
+          usage: { input_tokens: 1, output_tokens: 1 },
+        },
+      }),
+    )
+  const answer = (res: ServerResponse) => {
+    res.write(
+      sse('content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }),
+    )
+    res.write(
+      sse('content_block_delta', {
+        type: 'content_block_delta',
+        index: 0,
+        delta: { type: 'text_delta', text: 'Done.' },
+      }),
+    )
+    res.write(sse('content_block_stop', { type: 'content_block_stop', index: 0 }))
+    res.write(
+      sse('message_delta', { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 1 } }),
+    )
+    res.end(sse('message_stop', { type: 'message_stop' }))
+  }
+  /** Sends a ping every 100 ms for 1.5 s: five times the limit. */
+  const pings = async (res: ServerResponse) => {
+    for (let i = 0; i < 15; i++) {
+      await wait(100)
+      res.write(sse('ping', { type: 'ping' }))
+    }
+  }
+
+  /** Runs the loop on an Anthropic model at a server that answers with `send`. */
+  async function anthropicAt(
+    send: (res: ServerResponse, req: IncomingMessage) => Promise<void>,
+    { message = 'Hi', limit = 300 } = {},
+  ) {
+    server = createServer((req, res) => void send(res, req))
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const model = createAnthropic({
+      apiKey: 'k',
+      baseURL: `http://127.0.0.1:${(server.address() as { port: number }).port}/v1`,
+    })('c')
+    const events: AgentEvent[] = []
+    const result = await runAgent(
+      {
+        chatId: 'chat',
+        model,
+        instructions: undefined,
+        messages: [{ role: 'user', content: message }],
+        tools: [],
+        approve: async () => ({ allow: true, by: 'asked' }),
+        signal: new AbortController().signal,
+        silence: { first: limit, between: limit },
+      },
+      (event) => void (event.type === 'text' && events.push(event)),
+    )
+    return { result, events }
+  }
+
+  it('waits as long as pings keep coming, and never shows them', async () => {
+    const { result, events } = await anthropicAt(async (res, req) => {
+      req.resume()
+      res.writeHead(200, { 'content-type': 'text/event-stream' })
+      start(res)
+      await pings(res)
+      answer(res)
+    })
+    expect(result.finishReason).toBe('stop')
+    expect(events).toEqual([{ type: 'text', text: 'Done.' }])
+  })
+
+  it('counts pings that come before the answer begins, which no stream part shows', async () => {
+    // The provider's stream only starts at message_start: pings before it are bytes and nothing more.
+    const { result } = await anthropicAt(async (res, req) => {
+      req.resume()
+      res.writeHead(200, { 'content-type': 'text/event-stream' })
+      await pings(res)
+      start(res)
+      answer(res)
+    })
+    expect(result.finishReason).toBe('stop')
+  })
+
+  it('waits for a big request to finish sending', async () => {
+    // 6 MB read at about 3 MB a second: two seconds of sending, more than the limit. The last of it is in
+    // the system's send buffer, which drains in under the limit.
+    const { result } = await anthropicAt(
+      async (res, req) => {
+        req.on('data', (chunk: Buffer) => {
+          req.pause()
+          setTimeout(() => req.resume(), chunk.length / 3000)
+        })
+        await new Promise((resolve) => req.on('end', resolve))
+        res.writeHead(200, { 'content-type': 'text/event-stream' })
+        start(res)
+        answer(res)
+      },
+      { message: 'a'.repeat(6_000_000), limit: 1500 },
+    )
+    expect(result.finishReason).toBe('stop')
   })
 })

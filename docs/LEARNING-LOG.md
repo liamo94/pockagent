@@ -83,7 +83,7 @@ See [prompts](concepts/prompts.md#checking-a-prompt-works-evals) and
 ## 2026-12-25: a model thinking looks like a dead connection (stream watchdog)
 
 A reply whose connection went quiet stayed "replying" for five minutes. Giving up sooner meant
-telling a dead connection from a model that's thinking.
+telling a dead connection from a model that's thinking, or a request still uploading.
 
 - **From outside, silent thinking and a dead connection look the same.** Both send no words.
   Hidden thinking is now the default (Claude 4.7 and later stream an empty thinking delta, then
@@ -95,8 +95,14 @@ telling a dead connection from a model that's thinking.
   word, so their wait before starting is a gap anything watching has to allow.
 - **The SDK's tidy stream hides exactly those.** A ping makes no stream part, an event type the
   SDK doesn't know is dropped, and SSE comments never leave the parser. Its own idle timeouts count
-  only output, so they'd cut off silent thinking. A watchdog has to look underneath: raw chunks for
-  the events, the HTTP client's own reports for the bytes.
+  only output, so they'd cut off silent thinking. A watchdog has to look underneath, at the bytes:
+  the HTTP client reports every chunk it receives.
+- **Documented isn't the same as known.** Only Anthropic documents its keep-alives in its API
+  reference; OpenAI's is in a forum post and OpenRouter's says "occasionally". A limit shorter
+  than the HTTP client's own is safe only where the gaps are known, so the rest keep theirs.
+- **A request can be slow on the way out, too.** A chat with a PDF sends the whole PDF with every
+  turn, and on a slow uplink that's minutes before the model can even start: the silence to judge
+  begins once the request has gone.
 - **"Was anything said yet?" decides what a failure costs.** Before any words, a retry is free to
   the reader (it's billed again, but nothing repeats). After, a retry would say it all twice, so
   the reply keeps what it has and offers Retry.

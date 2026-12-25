@@ -1,33 +1,35 @@
-import { createServer, type Server, type ServerResponse } from 'node:http'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CLOUD_SILENCE, SilenceError, silenceFor, Watchdog } from './stream-watchdog'
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import { keepConnectionsOpen } from './latency'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { KEPT_ALIVE, SilenceError, silenceFor, UNDICI_TIMEOUT, UNPROVEN, Watchdog } from './stream-watchdog'
 import { classifyError } from './errors'
-import { planRetry } from './retry'
 
 describe('silenceFor', () => {
   it('watches providers on the internet only', () => {
-    expect(silenceFor('api-key')).toBe(CLOUD_SILENCE)
     // A local app can take minutes to load a model; a harness goes quiet while its tools run.
-    expect(silenceFor('local')).toBeNull()
-    expect(silenceFor('cli')).toBeNull()
+    expect(silenceFor({ auth: 'local' })).toBeNull()
+    expect(silenceFor({ auth: 'cli' })).toBeNull()
   })
 
-  it('stays under undici’s own 300 s', () => {
-    expect(CLOUD_SILENCE.first).toBeLessThan(300_000)
-    expect(CLOUD_SILENCE.between).toBeLessThan(300_000)
+  it('cuts sooner only where keep-alives fill the gaps', () => {
+    expect(silenceFor({ auth: 'api-key', keepsAlive: true })).toEqual({ first: UNPROVEN, between: KEPT_ALIVE })
+    expect(silenceFor({ auth: 'api-key' })).toEqual({ first: UNPROVEN, between: UNPROVEN })
+    expect(UNPROVEN).toBeLessThan(UNDICI_TIMEOUT)
   })
 })
 
 describe('SilenceError', () => {
-  it('is a dropped connection, so a reply with nothing yet is tried again', () => {
-    const error = new SilenceError(false, 120_000)
+  it('is a dropped connection, tried again only after a short limit', () => {
+    const error = new SilenceError(false, KEPT_ALIVE)
     expect(classifyError(error)).toEqual({
       kind: 'dropped',
       message: 'Nothing came back from the provider for 2 minutes. Check your connection and retry.',
     })
-    expect(planRetry(error, 0)).toEqual({ delay: 1000, reason: 'Connection dropped' })
-    expect(new SilenceError(true, 90_000).message).toBe(
-      'The provider stopped sending for 90 s, so the connection was probably lost. Retry to get the whole reply.',
+    expect(error.retries).toBe(true)
+    const long = new SilenceError(true, UNPROVEN)
+    expect(long.retries).toBe(false)
+    expect(long.message).toBe(
+      'The provider stopped sending for 4 min 50 s, so the connection was probably lost. Retry to get the whole reply.',
     )
   })
 })
@@ -78,17 +80,22 @@ describe('Watchdog', () => {
       server?.close()
     })
 
+    // The app's own dispatcher (npm undici), whose diagnostics the watchdog hears in the app.
+    beforeAll(() => keepConnectionsOpen())
+
     /** A server that answers with `send`, and its address. */
-    async function serve(send: (res: ServerResponse) => void): Promise<string> {
-      server = createServer((_req, res) => send(res))
+    async function serve(send: (res: ServerResponse, req: IncomingMessage) => void): Promise<string> {
+      server = createServer((req, res) => send(res, req))
       await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
       return `http://127.0.0.1:${(server.address() as { port: number }).port}`
     }
 
     /** Reads `url` inside the watchdog, as the agent loop's request is made: true if it finished. */
-    async function read(watchdog: Watchdog, url: string): Promise<boolean> {
+    async function read(watchdog: Watchdog, url: string, body?: string): Promise<boolean> {
       try {
-        const response = await watchdog.run(() => fetch(url, { signal: watchdog.signal }))
+        const response = await watchdog.run(() =>
+          fetch(url, { signal: watchdog.signal, ...(body && { method: 'POST', body }) }),
+        )
         await response.text()
         return true
       } catch {
@@ -112,6 +119,30 @@ describe('Watchdog', () => {
       const watchdog = new Watchdog({ first: 200, between: 100 })
       expect(await read(watchdog, url)).toBe(true)
       expect(watchdog.error).toBeNull()
+    })
+
+    it('waits for a slow upload to finish before it counts', async () => {
+      // 6 MB read at about 3 MB a second: two seconds of sending, more than the limit. The last MB
+      // or two sit in the system's send buffer, which drains well inside it.
+      const url = await serve((res, req) => {
+        req.on('data', (chunk: Buffer) => {
+          req.pause()
+          setTimeout(() => req.resume(), chunk.length / 3000)
+        })
+        req.on('end', () => res.end('ok'))
+      })
+      const watchdog = new Watchdog({ first: 1500, between: 1500 })
+      const started = Date.now()
+      expect(await read(watchdog, url, 'a'.repeat(6_000_000))).toBe(true)
+      expect(watchdog.error).toBeNull()
+      expect(Date.now() - started).toBeGreaterThan(1700)
+    })
+
+    it('still gives up once the upload is done and nothing comes back', async () => {
+      const url = await serve((_res, req) => req.resume())
+      const watchdog = new Watchdog({ first: 200, between: 200 })
+      expect(await read(watchdog, url, 'a'.repeat(1_000_000))).toBe(false)
+      expect(watchdog.error).toMatchObject({ heardBefore: false })
     })
 
     it('gives up on a connection that goes quiet', async () => {

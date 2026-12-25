@@ -169,9 +169,7 @@ export class RequestRecorder {
           request.body = withoutFiles(result.request?.body)
           const record = new TransformStream<LanguageModelV4StreamPart, LanguageModelV4StreamPart>({
             transform: (part, controller) => {
-              // The provider's events as it sent them, there only for the stream watchdog to see
-              // something arrive: the parts made from them are recorded already.
-              if (part.type !== 'raw') this.add(request, part, info.price)
+              this.add(request, part, info.price)
               controller.enqueue(part)
             },
             flush: () => this.end(request),

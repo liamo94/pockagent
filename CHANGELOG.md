@@ -43,11 +43,11 @@ What's new in each version of pockagent, newest first.
 - Searching your chats keeps up as you type with a long history: a common word takes about 15 ms
   with 3,000 chats, not a fifth of a second, and a single letter about 40 ms, however many of them
   are in Done.
-- A reply whose connection goes quiet no longer sits at "replying" for five minutes. After two
-  minutes with nothing from the provider, pockagent gives up on it as a dropped connection: a
-  reply that hadn't started is tried again, and one that had keeps what it wrote, with Retry to
-  get the rest. A model thinking for a long time isn't cut off while its provider keeps the
-  connection alive.
+- A reply whose connection goes quiet no longer sits at "replying" with nothing to say why. An
+  Anthropic reply that stops partway is given up on after two minutes with nothing from the
+  provider; other providers, and any reply that hasn't started, wait just under five minutes as
+  before. Either way it now says the connection was probably lost, keeps what the reply wrote, and
+  offers Retry. A model thinking for a long time, or a big attachment still uploading, isn't cut off.
 - A connection that drops partway through a reply now says so, with Retry, rather than "Failed to
   process successful response", and one that drops before any words is tried again by itself.
 - The title bar no longer runs its folder, branch and pull request chips under its buttons when

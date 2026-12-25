@@ -276,8 +276,9 @@ async function callModel(
   step: number,
   onEvent: (event: AgentEvent) => void,
 ): Promise<ModelReply | null> {
-  // A call that went quiet is tried again once: a second silence is more likely the provider (or a
-  // model thinking without a word for longer than the watchdog allows) than the connection.
+  // A call that went quiet is tried again once, and only after a short limit (SilenceError.retries):
+  // a second silence is more likely the provider, or a model thinking without a word for longer
+  // than the watchdog allows, than the connection.
   let wentQuiet = false
   for (let retries = 0; ; retries++) {
     let heard = false
@@ -288,8 +289,8 @@ async function callModel(
         onEvent(event)
       })
     } catch (error) {
-      const quietAgain = error instanceof SilenceError && wentQuiet
-      const plan = heard || run.signal.aborted || quietAgain ? null : planRetry(error, retries)
+      const noRetry = error instanceof SilenceError && (wentQuiet || !error.retries)
+      const plan = heard || run.signal.aborted || noRetry ? null : planRetry(error, retries)
       if (!plan) throw error
       if (error instanceof SilenceError) wentQuiet = true
       onEvent({ type: 'retrying', attempt: retries + 1, delay: plan.delay, reason: plan.reason })
@@ -342,9 +343,8 @@ async function readReply(
     reasoning: run.reasoning,
     ...(run.output ? { output: Output.object({ schema: jsonSchema(run.output.schema), name: run.output.name }) } : {}),
     // The body the provider was sent, on 'start-step', to read the thinking level back from.
-    // AI SDK v7 leaves it out unless asked. The watchdog asks for the raw chunks too: every event the
-    // provider sends, its keep-alives (Anthropic's pings, OpenAI's keepalive) among them.
-    include: { requestBody: true, ...(watchdog && { rawChunks: true }) },
+    // AI SDK v7 leaves it out unless asked.
+    include: { requestBody: true },
     abortSignal: watchdog ? AbortSignal.any([run.signal, watchdog.signal]) : run.signal,
     maxRetries: 0, // we retry ourselves, in callModel
     onError: () => {}, // errors arrive as stream parts below
@@ -360,9 +360,9 @@ async function readReply(
   // The inputs of the searches the provider ran as calls, to count what they're charged (9.4).
   const searchCalls: unknown[] = []
   for await (const part of result.fullStream) {
-    // Everything but the SDK's own 'start', which comes before the request has even gone.
+    // Everything but the SDK's own 'start', which comes before the request has even gone. A fetched
+    // reply's bytes count already; this is for a model that isn't fetched.
     if (part.type !== 'start') watchdog?.heard()
-    if (part.type === 'raw') continue
     if (part.type === 'start-step')
       onEvent({ type: 'sent', reasoning: sentReasoning(part.request.body)?.level ?? null })
     else if (part.type === 'text-delta') onEvent({ type: 'text', text: part.text })
