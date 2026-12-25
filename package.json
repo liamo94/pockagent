@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "node scripts/build-helper.mjs && electron-vite dev",
     "build": "electron-vite build && node scripts/build-helper.mjs",
-    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json --incremental --tsBuildInfoFile .cache/tsc/node.tsbuildinfo && tsc --noEmit -p tsconfig.web.json --incremental --tsBuildInfoFile .cache/tsc/web.tsbuildinfo",
     "lint": "eslint . --cache --cache-strategy content --cache-location .cache/eslint/",
     "format": "prettier --write .",
     "test": "vitest run",
