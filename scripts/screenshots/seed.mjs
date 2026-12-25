@@ -25,7 +25,9 @@ const CHATS = [
 ]
 
 // Mock's replies pause between words, as a provider's would; here only the saved replies matter, so
-// they're 20 times quicker (providers/mock.ts). The chats and their text are the same.
+// they're 20 times quicker (providers/mock.ts). The chats and their text are the same. The timings
+// recorded here don't last: the app keeps recorded requests in memory, so the inspector shots show
+// the request capture.mjs makes itself, at real speed.
 process.env.POCKAGENT_MOCK_SPEED ??= '0.05'
 const { app, page } = await launch(dataDir)
 const api = (fn, ...args) => page.evaluate(fn, args)

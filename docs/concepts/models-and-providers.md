@@ -68,7 +68,7 @@ mid-reply sends an `error` part after some text has already arrived. Those are t
 replies fail, and code that handles errors needs to deal with both.
 
 It pauses between words as a real reply does, about 30 ms each. Those pauses are made up, so they
-can be scaled: tests make them 0, and `POCKAGENT_MOCK_SPEED=0.05` makes the dev app's Mock 20 times
+can be scaled, along with the wait before a slow scenario starts: unit tests make them 0, and `POCKAGENT_MOCK_SPEED=0.05` makes the dev app's Mock 20 times
 quicker, which `scripts/screenshots/seed.mjs` uses to fill a data folder.
 
 ## Model lists, prices and capabilities

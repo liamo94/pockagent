@@ -44,12 +44,14 @@ const mockSearch: WebSearch = {
 
 /**
  * How long Mock's replies pause, 1 by default. POCKAGENT_MOCK_SPEED=0.05 makes them 20 times quicker:
- * scripts/screenshots/seed.mjs sets it, since it only needs the replies saved.
+ * scripts/screenshots/seed.mjs sets it, since it only needs the replies saved. Anything but a plain
+ * number, blank included, means 1.
  */
-function mockSpeed(): number {
-  const raw = process.env.POCKAGENT_MOCK_SPEED
-  const speed = raw ? Number(raw) : 1
-  return Number.isFinite(speed) && speed >= 0 ? speed : 1
+export function mockSpeed(raw = process.env.POCKAGENT_MOCK_SPEED): number {
+  const value = raw?.trim() ?? ''
+  // A plain decimal only: Number() would also take '0x10' and '1e3'.
+  if (!/^\d*\.?\d+$/.test(value)) return 1
+  return Number(value)
 }
 
 export const mock: CliProvider<{ connectedAt: number }> = {

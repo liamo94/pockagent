@@ -814,7 +814,7 @@ async function* play(
   const pace = (scenario.pace ?? 30) * speed
   const wait = () => (pace ? sleep(pace, undefined, { signal }) : Promise.resolve())
   yield { type: 'stream-start', warnings: [] }
-  if (scenario.start) await sleep(scenario.start, undefined, { signal })
+  if (scenario.start) await sleep(scenario.start * speed, undefined, { signal })
 
   if (scenario.search) {
     // A server tool: the provider runs it and streams the call and its result itself.
