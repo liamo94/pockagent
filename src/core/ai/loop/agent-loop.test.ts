@@ -11,6 +11,7 @@ import type { Approver } from '../tools/approval'
 import { defineTool, type Tool } from '../tools/tool'
 import type { ReasoningLevel, TokenUsage } from '@shared/types'
 import { keepConnectionsOpen } from '../latency'
+import { classifyError } from '../errors'
 import { KEPT_ALIVE, UNPROVEN } from '../stream-watchdog'
 import { runAgent, type AgentEvent, type AgentRun } from './agent-loop'
 
@@ -815,6 +816,81 @@ describe('runAgent with a stream watchdog', () => {
       expect(failedAt).toBe(296_000)
       expect(events).toEqual([])
       expect(model.doStreamCalls).toHaveLength(1)
+    })
+
+    describe('then a busy provider', () => {
+      const failure = (statusCode: number, headers: Record<string, string> = { 'retry-after-ms': '0' }) =>
+        new APICallError({
+          message: 'failed',
+          url: 'https://example.com',
+          requestBodyValues: {},
+          statusCode,
+          responseHeaders: headers,
+        })
+      /** The first try begins unseen and goes quiet; the rest are `then`, in order. */
+      const tries = (...then: ((options: { abortSignal?: AbortSignal }) => unknown)[]) => {
+        let calls = 0
+        return new MockLanguageModelV4({
+          doStream: (options) => (calls++ === 0 ? unseen(options) : then[calls - 2]!(options)) as never,
+        })
+      }
+
+      it('ends within 299 s when a 503 comes between the silence and a retry that never answers', async () => {
+        // The 503 comes a minute into the retry: the next try gets what's left, not a fresh 178 s.
+        const model = tries(
+          () => new Promise((_, reject) => setTimeout(() => reject(failure(503)), 60_000)),
+          neverAnswers,
+        )
+        const started = Date.now()
+        const { result } = run(model, [], { silence: anthropic })
+        let failedAt = 0
+        const failed = expect(result.finally(() => (failedAt = Date.now() - started))).rejects.toThrow(
+          /^Nothing came back from the provider for 1 min 5\d s\./,
+        )
+        await vi.advanceTimersByTimeAsync(KEPT_ALIVE)
+        await vi.waitFor(() => expect(model.doStreamCalls).toHaveLength(2), { timeout: 3000 })
+        await vi.advanceTimersByTimeAsync(60_000)
+        await vi.waitFor(() => expect(model.doStreamCalls).toHaveLength(3), { timeout: 5000 })
+        await vi.advanceTimersByTimeAsync(UNPROVEN)
+        await failed
+        expect(failedAt).toBeGreaterThan(298_000)
+        expect(failedAt).toBeLessThanOrEqual(299_000)
+      })
+
+      it('fails at once with the rate limit when its retry-after would run past 299 s', async () => {
+        const limited = failure(429, { 'retry-after': '30' })
+        // The 429 comes 160 s into the retry, about 281 s in: 30 s more would end at 311 s.
+        const model = tries(() => new Promise((_, reject) => setTimeout(() => reject(limited), 160_000)))
+        const started = Date.now()
+        const { result, events } = run(model, [], { silence: anthropic })
+        let failedAt = 0
+        const failed = expect(result.finally(() => (failedAt = Date.now() - started))).rejects.toBe(limited)
+        await vi.advanceTimersByTimeAsync(KEPT_ALIVE)
+        await vi.waitFor(() => expect(model.doStreamCalls).toHaveLength(2), { timeout: 3000 })
+        await vi.advanceTimersByTimeAsync(160_000)
+        await failed
+        // At the 429 (the retry began 120 s in, give or take waitFor's steps), not 30 s after it.
+        expect(failedAt).toBeGreaterThanOrEqual(280_000)
+        expect(failedAt).toBeLessThan(282_000)
+        expect(classifyError(limited).kind).toBe('rate-limited')
+        expect(events).toEqual([{ type: 'retrying', attempt: 1, delay: 1000, reason: 'Connection dropped' }])
+        expect(model.doStreamCalls).toHaveLength(2)
+      })
+
+      it('still finishes when the try after the 503 answers', async () => {
+        const model = tries(
+          () => Promise.reject(failure(503)),
+          () => Promise.resolve(reply(say('Hi!'))),
+        )
+        const { result, events } = run(model, [], { silence: anthropic })
+        await vi.advanceTimersByTimeAsync(KEPT_ALIVE)
+        expect((await result).finishReason).toBe('stop')
+        expect(events).toEqual([
+          { type: 'retrying', attempt: 1, delay: 1000, reason: 'Connection dropped' },
+          { type: 'retrying', attempt: 2, delay: 0, reason: 'Provider overloaded' },
+          { type: 'text', text: 'Hi!' },
+        ])
+      })
     })
 
     it('still finishes a retry that answers at 150 s', async () => {

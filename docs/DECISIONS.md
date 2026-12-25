@@ -3676,6 +3676,10 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     alone would end a silent retry at 411 s. With less than a minute left, it isn't retried at all:
     the first try's error stands ("stopped sending for 2 minutes", text kept), rather than a
     retry that would give up on a healthy reply within seconds.
+    The budget is a deadline for everything after the silence: a 503 or a 429's `retry-after`
+    wait counts against it, each try gets what's left after its wait, and a wait that would leave
+    under a minute fails at once with the error that asked for it. Retries with no silence
+    involved are as before.
   - **The wait starts once the request is sent.** A big request (a PDF goes with every turn) can
     take minutes to upload on a slow connection. While the request's socket still has bytes to
     send, the timer looks again every second rather than firing. Node hands the system its last

@@ -19,7 +19,7 @@ import type { Tool } from '../tools/tool'
 import type { ModelContext } from '../context/build-context'
 import type { CountedInput } from '../context/compaction'
 import { planRetry } from '../retry'
-import { retryLimits, SilenceError, Watchdog, type SilenceLimits } from '../stream-watchdog'
+import { LEAST_RETRY, retryLimits, SilenceError, Watchdog, type SilenceLimits } from '../stream-watchdog'
 import { HARNESS_METADATA, type HarnessCallMetadata } from '../harness/work'
 import { chargedPerCall, fromSdkUsage, NO_USAGE, sumUsage } from '../usage'
 
@@ -281,9 +281,15 @@ async function callModel(
   // than the watchdog allows, than the connection.
   let wentQuiet = false
   const started = Date.now()
-  let silence = run.silence
   for (let retries = 0; ; retries++) {
     let heard = false
+    // Once a silence has been retried, each try gets only what's left of the budget the first
+    // try started. (The wait was checked to leave at least LEAST_RETRY; a late timer can't take
+    // the watchdog away.)
+    const silence =
+      wentQuiet && run.silence
+        ? (retryLimits(run.silence, Date.now() - started) ?? { first: LEAST_RETRY, between: LEAST_RETRY })
+        : run.silence
     try {
       return await streamReply(run, context, tools, step, silence, (event) => {
         // The request going out says nothing yet, and nor does thinking starting.
@@ -294,13 +300,10 @@ async function callModel(
       const noRetry = error instanceof SilenceError && (wentQuiet || !error.retries)
       const plan = heard || run.signal.aborted || noRetry ? null : planRetry(error, retries)
       if (!plan) throw error
-      if (error instanceof SilenceError) {
-        wentQuiet = true
-        // The retry gets only what's left of the budget the first try started, if that's enough.
-        const left = silence && retryLimits(silence, Date.now() - started + plan.delay)
-        if (!left) throw error
-        silence = left
-      }
+      if (error instanceof SilenceError) wentQuiet = true
+      // After a silence, the waits (a 503's, a 429's retry-after) come out of that budget too: one
+      // that would leave the next try too little fails now, with the error that asked for it.
+      if (wentQuiet && run.silence && !retryLimits(run.silence, Date.now() - started + plan.delay)) throw error
       onEvent({ type: 'retrying', attempt: retries + 1, delay: plan.delay, reason: plan.reason })
       await sleep(plan.delay, undefined, { signal: run.signal }).catch(() => {})
       if (run.signal.aborted) return null
