@@ -3914,8 +3914,18 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     0.3 s), switching chats about 170 → 70 ms, opening a 400-message chat 304 → 134 ms, five new
     lines in the composer 646 → 10 ms of style work. The small window: a key 5.1 → 1.3 ms, `huge`
     busy 32% → 29%.
+  - **A sidebar row's open menu** (the 10x hunt, 25 December 2026). Each row hid its time and
+    showed Mark done and ⋯ while ⋯'s menu was open with `group-has-[[data-state=open]]`, a
+    `:has()` on every row. Radix sets `data-state` on tooltips, menus, ⌘K's dialog and more, so
+    anything that opened or closed anywhere made Chromium check all the rows again and restyle
+    them. The row now carries `data-options-open`, set from the state it already keeps for the
+    menu, and the same classes read that (`group-data-options-open:`). Measured on a scratch copy
+    of 3,000 chats in the expanded window (five runs each, before and after interleaved): a key
+    typed in ⌘K 583 → 158 ms (style work 225 → 3.4 ms a key), a tooltip showing 225 → 4 ms of
+    style work, ⌘K opening 605 → 494 ms. `css-rules.test.ts` keeps `group-has-[[data-state` out.
   - **Rule for new CSS** (ARCHITECTURE.md): no `:has()` on `body` or a container high up with a
-    descendant after it, and no variable that changes often on the root.
+    descendant after it, nor on something every row of a list repeats, and no variable that
+    changes often on the root.
   - **Looked at and left:** the window keeps its page loaded while hidden, so the hotkey only
     shows it; nothing heavy runs as it opens. A warm launch takes about 600 ms to a composer
     (Electron itself about 190 ms). The UI's bundle isn't minified (4.3 MB), which costs a little

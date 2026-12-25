@@ -443,7 +443,8 @@ a few options side by side, a `Switch` for on and off, Button's `destructive-out
 `Spinner` and `Loading` (`ui/spinner.tsx`), `EmptyState`, and `ErrorBox` or `FieldError`
 (DECISIONS, 12.4 and 12.5). Something that moves stays under 200 ms and only fades under Reduce
 Motion (12.2). Keep style changes local: no `:has()` on `body` or a container high up with a
-descendant after it, and no CSS variable that changes often on the page's root. Either makes
+descendant after it, nor on something every row of a list repeats (set a data attribute from the
+state you have), and no CSS variable that changes often on the page's root. Either makes
 Chromium restyle every element in the window, which with a long chat list cost 30 ms a keystroke
 (DECISIONS, the performance review).
 

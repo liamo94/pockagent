@@ -197,8 +197,10 @@ function ChatRow({
   const renaming = rename.draft !== null
   // The time always ends the row, in one column; in one line (Compact) a tag and a folder come before it.
   const showsTime = !busy && !renaming
-  // ⋯'s menu is open: Mark done's tooltip gives way to it, and doesn't come back as it closes.
+  // ⋯'s menu or right-click's is open: Mark done's tooltip gives way to it, and doesn't come back as it closes.
   const [menuOpen, setMenuOpen] = useState(false)
+  // ⋯'s menu alone, which keeps Mark done and ⋯ showing while it's open.
+  const [optionsOpen, setOptionsOpen] = useState(false)
   const [tipOpen, setTipOpen] = useState(false)
   const row = useRef<HTMLDivElement>(null)
   const rowId = `chat-row-${chat.id}`
@@ -211,7 +213,10 @@ function ChatRow({
     if (highlighted) row.current?.scrollIntoView({ block: 'nearest' })
   }, [highlighted])
   // While you point at the row, its end makes way for Mark done and ⋯ (12.19), and while ⋯'s menu is open.
-  const makesWay = 'group-focus-within:hidden group-hover:hidden group-has-[[data-state=open]]:hidden'
+  // That's the row's own `data-options-open`, not `:has([data-state=open])`: Chromium checked a
+  // `:has()` on every row again whenever anything in the window opened or closed (a tooltip, ⌘K),
+  // and restyled them all (DECISIONS: A change in one corner restyles only that corner).
+  const makesWay = 'group-focus-within:hidden group-hover:hidden group-data-options-open:hidden'
   // Claude Code or Codex changed files in it (12.19). It leads the second line (Liam), with the folder.
   const changed = chat.changedFiles && (
     <CodeXmlIcon aria-label="Changed files" className="size-3 shrink-0 text-muted-foreground" />
@@ -340,6 +345,7 @@ function ChatRow({
           onMouseDown={(e) => (e.shiftKey || e.metaKey) && e.preventDefault()}
           onClick={(e) => pick(chat, e) || void openChat(chat.id)}
           data-picked={picked || undefined}
+          data-options-open={optionsOpen || undefined}
           className={cn(
             // A tint of the text colour, not --muted: the sidebar is itself a tint of the page, and
             // --muted on it was 242 against 241 in light (the blind review).
@@ -449,7 +455,7 @@ function ChatRow({
                 // Shown, it lets their focus rings out.
                 'group-focus-within:ml-2 group-focus-within:w-auto group-focus-within:overflow-visible',
                 'group-hover:ml-2 group-hover:w-auto group-hover:overflow-visible',
-                'group-has-[[data-state=open]]:ml-2 group-has-[[data-state=open]]:w-auto group-has-[[data-state=open]]:overflow-visible',
+                'group-data-options-open:ml-2 group-data-options-open:w-auto group-data-options-open:overflow-visible',
               )}
             >
               {!chat.temporary && !renaming && (
@@ -474,7 +480,12 @@ function ChatRow({
                   <TooltipContent>{chat.archivedAt ? 'Mark not done' : 'Mark done'}</TooltipContent>
                 </Tooltip>
               )}
-              <DropdownMenu onOpenChange={menuOpened}>
+              <DropdownMenu
+                onOpenChange={(open) => {
+                  menuOpened(open)
+                  setOptionsOpen(open)
+                }}
+              >
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"

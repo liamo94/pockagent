@@ -20,6 +20,9 @@ What's new in each version of pockagent, newest first.
   ⌘K: it works on any project, and Make folder a project… is gone. Settings → Projects lists every
   folder your chats use, and New chat in project… offers them all. Typing "folder" in ⌘K still
   finds these commands.
+- With thousands of chats, typing in ⌘K and pointing at a button for its tooltip no longer lag in
+  the expanded window. A key in ⌘K took about half a second with 3,000 chats; now it's about a
+  quarter of that.
 - The title bar no longer runs its folder, branch and pull request chips under its buttons when
   the window is narrow. The chat's name shortens first, and goes rather than show a letter or two;
   then the branch name shortens, the chips drop their words, and the folder's name shortens last.
