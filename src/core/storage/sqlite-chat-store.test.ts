@@ -1206,6 +1206,20 @@ describe('query plans', () => {
     expect(plans.length).toBeGreaterThan(5)
     expect(fullScans(store, plans)).toEqual([])
   })
+
+  it('lists chats by their newest message without reading the messages themselves', async () => {
+    const chat = await store.createChat(model)
+    await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts('Hi') })
+    const plans = await plansOf(store, async () => {
+      await store.listChats()
+      await store.getChat(chat.id)
+    })
+    // Each chat's newest message, from the index alone: no message row is read.
+    for (const { plan } of plans)
+      expect(plan).toContain('SEARCH latest USING COVERING INDEX messages_by_chat_latest (chat_id=?)')
+    // The list reads every chat, but no message.
+    expect(fullScans(store, plans).filter((step) => !step.startsWith('SCAN chats '))).toEqual([])
+  })
 })
 
 describe('migrations', () => {
@@ -1231,6 +1245,8 @@ describe('migrations', () => {
     expect(opened.version).toBe(MIGRATIONS.length)
     const indexes = rawDb(first).prepare("SELECT name FROM sqlite_master WHERE type = 'index'").pluck().all()
     expect(indexes).toEqual(expect.arrayContaining(names))
+    // Replaced by messages_by_chat_latest.
+    expect(indexes).not.toContain('messages_by_chat')
     first.close()
 
     const again = new SqliteChatStore(path)
