@@ -57,9 +57,15 @@ const counts = (db: Database.Database): number[] =>
 /** The plain copy encryptInPlace keeps while it works. */
 const copyOf = (path: string): string => `${path}.encrypting`
 
+/**
+ * How long opening the chats waits for another program's lock (DB Browser writing to them, say)
+ * before saying they're locked: SQLite's own 5 s. Tests of a locked file shorten it.
+ */
+export const lockWait = { ms: 5000 }
+
 /** Opens `path` (with `key`, if given), runs `use`, and closes it whatever happens. */
 function using<T>(path: string, key: string | null, use: (db: Database.Database) => T, readonly = false): T {
-  const db = new Database(path, { readonly, fileMustExist: true })
+  const db = new Database(path, { readonly, fileMustExist: true, timeout: lockWait.ms })
   try {
     if (key) applyKey(db, key)
     return use(db)

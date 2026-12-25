@@ -10,14 +10,24 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { ChatsLocked, recoverKey, replaceKey, setAside, unlockChats, type Keychain } from './database-key'
 import Database from 'better-sqlite3-multiple-ciphers'
-import { applyKey, isPlain, opensWith } from './encryption'
+import { applyKey, isPlain, lockWait, opensWith } from './encryption'
 import { recoveryCode } from './recovery-code'
 import { SqliteChatStore } from './sqlite-chat-store'
 
 const model = { providerId: 'anthropic', modelId: 'claude-test' } as const
+
+// Opening a locked file waits 5 s for the lock before it gives up, so each test of one waited 5 s.
+// A tenth of a second fails the same way: every connection here is in this thread, so the lock
+// never lets go while it waits.
+beforeAll(() => {
+  lockWait.ms = 100
+})
+afterAll(() => {
+  lockWait.ms = 5000
+})
 
 /**
  * A stand-in for the Keychain: "encrypts" with a secret only this Mac has. Another Mac (or a
