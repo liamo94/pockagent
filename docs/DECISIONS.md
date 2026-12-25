@@ -3670,6 +3670,10 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
   - **Retried only when two quiet tries still end sooner than undici did** (`SilenceError.retries`:
     2 × limit + 1 s < 300 s). That's only after a 120 s limit, and only once. Before the first
     word, a 290 s silence isn't retried: a retry would take the wait to nearly 10 minutes.
+    The retry's limits are capped to what's left of 299 s from the first try's start
+    (`retryLimits`): a model that began with something you can't see (tool input, a thinking
+    signature) is cut at 120 s and retried, and the retry starts at the 290 s first limit, which
+    alone would end a silent retry at 411 s.
   - **The wait starts once the request is sent.** A big request (a PDF goes with every turn) can
     take minutes to upload on a slow connection. While the request's socket still has bytes to
     send, the timer looks again every second rather than firing. Node hands the system its last

@@ -11,7 +11,7 @@ import type { Approver } from '../tools/approval'
 import { defineTool, type Tool } from '../tools/tool'
 import type { ReasoningLevel, TokenUsage } from '@shared/types'
 import { keepConnectionsOpen } from '../latency'
-import { UNPROVEN } from '../stream-watchdog'
+import { KEPT_ALIVE, UNPROVEN } from '../stream-watchdog'
 import { runAgent, type AgentEvent, type AgentRun } from './agent-loop'
 
 const usage = {
@@ -761,6 +761,58 @@ describe('runAgent with a stream watchdog', () => {
     await failed
     expect(events).toEqual([])
     expect(model.doStreamCalls).toHaveLength(1)
+  })
+
+  describe('after beginning with something you can’t see', () => {
+    // Tool input, or a thinking block with only its signature: the model has begun, so the short
+    // limit applies, but nothing was shown, so it's tried again. The retry starts again at `first`.
+    const anthropic = { first: UNPROVEN, between: KEPT_ALIVE }
+    const unseen = hangsAfter([
+      { type: 'tool-input-start', id: 'call-1', toolName: 'search' },
+      { type: 'tool-input-delta', id: 'call-1', delta: '{"q' },
+    ])
+
+    it('ends a retry that never answers within undici’s 300 s of the first try', async () => {
+      let calls = 0
+      const model = new MockLanguageModelV4({
+        doStream: (options) => (calls++ === 0 ? unseen(options) : neverAnswers(options)),
+      })
+      const started = Date.now()
+      const { result, events } = run(model, [], { silence: anthropic })
+      let failedAt = 0
+      const failed = expect(result.finally(() => (failedAt = Date.now() - started))).rejects.toThrow(
+        /^Nothing came back from the provider for 2 min 5\d s\./,
+      )
+      await vi.advanceTimersByTimeAsync(KEPT_ALIVE)
+      expect(events).toEqual([{ type: 'retrying', attempt: 1, delay: 1000, reason: 'Connection dropped' }])
+      // (waitFor moves fake time on a little while it waits.)
+      await vi.waitFor(() => expect(model.doStreamCalls).toHaveLength(2), { timeout: 3000 })
+      // Long enough for the retry's own 290 s, which would end it at 410 s.
+      await vi.advanceTimersByTimeAsync(UNPROVEN)
+      await failed
+      expect(failedAt).toBeGreaterThan(298_000)
+      expect(failedAt).toBeLessThanOrEqual(299_000)
+      expect(model.doStreamCalls).toHaveLength(2)
+    })
+
+    it('still finishes a retry that answers at 150 s', async () => {
+      let calls = 0
+      const model = new MockLanguageModelV4({
+        doStream: (options) =>
+          calls++ === 0
+            ? unseen(options)
+            : new Promise((resolve) => setTimeout(() => resolve(reply(say('Hi!'))), 150_000)),
+      })
+      const { result, events } = run(model, [], { silence: anthropic })
+      await vi.advanceTimersByTimeAsync(KEPT_ALIVE)
+      await vi.waitFor(() => expect(model.doStreamCalls).toHaveLength(2), { timeout: 3000 })
+      await vi.advanceTimersByTimeAsync(150_000)
+      expect((await result).finishReason).toBe('stop')
+      expect(events).toEqual([
+        { type: 'retrying', attempt: 1, delay: 1000, reason: 'Connection dropped' },
+        { type: 'text', text: 'Hi!' },
+      ])
+    })
   })
 
   it('leaves a dropped connection as it was', async () => {

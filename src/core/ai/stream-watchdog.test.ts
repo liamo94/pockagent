@@ -1,7 +1,15 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { keepConnectionsOpen } from './latency'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { KEPT_ALIVE, SilenceError, silenceFor, UNDICI_TIMEOUT, UNPROVEN, Watchdog } from './stream-watchdog'
+import {
+  KEPT_ALIVE,
+  retryLimits,
+  SilenceError,
+  silenceFor,
+  UNDICI_TIMEOUT,
+  UNPROVEN,
+  Watchdog,
+} from './stream-watchdog'
 import { classifyError } from './errors'
 
 describe('silenceFor', () => {
@@ -15,6 +23,16 @@ describe('silenceFor', () => {
     expect(silenceFor({ auth: 'api-key', keepsAlive: true })).toEqual({ first: UNPROVEN, between: KEPT_ALIVE })
     expect(silenceFor({ auth: 'api-key' })).toEqual({ first: UNPROVEN, between: UNPROVEN })
     expect(UNPROVEN).toBeLessThan(UNDICI_TIMEOUT)
+  })
+})
+
+describe('retryLimits', () => {
+  it('leaves a retry only what’s left of 299 s since the first try began', () => {
+    const limits = { first: UNPROVEN, between: KEPT_ALIVE }
+    expect(retryLimits(limits, 121_000)).toEqual({ first: 178_000, between: KEPT_ALIVE })
+    expect(retryLimits(limits, 200_000)).toEqual({ first: 99_000, between: 99_000 })
+    expect(retryLimits(limits, 0)).toEqual({ first: UNPROVEN, between: KEPT_ALIVE })
+    expect(retryLimits(limits, 400_000)).toEqual({ first: 1000, between: 1000 })
   })
 })
 

@@ -19,7 +19,7 @@ import type { Tool } from '../tools/tool'
 import type { ModelContext } from '../context/build-context'
 import type { CountedInput } from '../context/compaction'
 import { planRetry } from '../retry'
-import { SilenceError, Watchdog, type SilenceLimits } from '../stream-watchdog'
+import { retryLimits, SilenceError, Watchdog, type SilenceLimits } from '../stream-watchdog'
 import { HARNESS_METADATA, type HarnessCallMetadata } from '../harness/work'
 import { chargedPerCall, fromSdkUsage, NO_USAGE, sumUsage } from '../usage'
 
@@ -280,10 +280,13 @@ async function callModel(
   // a second silence is more likely the provider, or a model thinking without a word for longer
   // than the watchdog allows, than the connection.
   let wentQuiet = false
+  const started = Date.now()
   for (let retries = 0; ; retries++) {
     let heard = false
+    // After a silence, the retry gets only what's left of the budget the first try started.
+    const silence = wentQuiet && run.silence ? retryLimits(run.silence, Date.now() - started) : run.silence
     try {
-      return await streamReply(run, context, tools, step, (event) => {
+      return await streamReply(run, context, tools, step, silence, (event) => {
         // The request going out says nothing yet, and nor does thinking starting.
         if (event.type !== 'sent' && !(event.type === 'reasoning' && !event.text)) heard = true
         onEvent(event)
@@ -305,11 +308,12 @@ async function streamReply(
   context: ModelContext,
   tools: ReturnType<typeof toSdkTools>,
   step: number,
+  silence: SilenceLimits | undefined,
   onEvent: (event: AgentEvent) => void,
 ): Promise<ModelReply | null> {
   // Gives up on a call that goes quiet for too long, counting anything that arrives (see
   // stream-watchdog.ts); its requests are made inside `watchdog.run` so their bytes count too.
-  const watchdog = run.silence ? new Watchdog(run.silence) : null
+  const watchdog = silence ? new Watchdog(silence) : null
   // Gave up on, rather than stopped: then what it threw is only the abort.
   const quiet = (): SilenceError | null => (run.signal.aborted ? null : (watchdog?.error ?? null))
   let reply: ModelReply | null
@@ -322,8 +326,8 @@ async function streamReply(
   } finally {
     watchdog?.stop()
   }
-  const silence = quiet()
-  if (silence) throw silence
+  const wentSilent = quiet()
+  if (wentSilent) throw wentSilent
   return reply
 }
 
