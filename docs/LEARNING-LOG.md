@@ -80,6 +80,25 @@ From a thread of prompts Theo (t3.gg) posted on 24 December, tried against our o
 See [prompts](concepts/prompts.md#checking-a-prompt-works-evals) and
 [the agent loop](concepts/agent-loop.md#leaving-it-to-run).
 
+## 2026-12-25: what makes a coding agent good is mostly outside the model (working with agents)
+
+Read Boris Cherny's thread on how he uses Claude Code and checked it against how this repo is
+built.
+
+- **The check matters more than the prompt.** An agent with tests, screenshots or a number to hit
+  loops until it gets there. Without one, it stops at the first thing that looks finished. That's
+  the agent loop with a better observation step, not a smarter model.
+- **Broad goals beat precise steps.** Steps cap the work at what you thought of. A goal plus where
+  the evidence is ("use the data from CI") lets the model plan with what it knows.
+- **Saying what isn't risky makes a model braver.** Without a threat model it treats everything
+  as dangerous. With one, it saves its caution for what matters.
+- **A fresh context reviews better than the author's.** The same context that wrote the code
+  shares its blind spots.
+- **A model can gate another model's actions.** Auto mode's classifier judges each tool call, which
+  is pockagent's permission card problem solved with a model rather than rules.
+
+See [WORKING-WITH-AGENTS.md](WORKING-WITH-AGENTS.md).
+
 ## 2026-12-24: a secret can go around the model (request_secret)
 
 Asked whether an agent could take a token without seeing it, as T3 Code's request_secret does.
