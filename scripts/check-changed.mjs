@@ -3,6 +3,7 @@
 // branch left origin/main, committed or not, plus new files git doesn't ignore.
 //
 //   pnpm check:changed            the quick check
+//   pnpm check:changed HEAD       against another commit: HEAD is only what isn't committed yet
 //   pnpm check:changed --list     only prints the changed files
 //
 // It can miss things the full checks catch: a test that reads a file instead of importing it, or a
@@ -16,7 +17,10 @@ import process from 'node:process'
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim()
 const lines = (text) => text.split('\n').filter(Boolean)
 
+const asked = process.argv.slice(2).find((arg) => !arg.startsWith('-'))
+
 function base() {
+  if (asked) return git('rev-parse', '--verify', asked)
   for (const ref of ['origin/main', 'main']) {
     try {
       return git('merge-base', 'HEAD', ref)
@@ -39,7 +43,7 @@ if (process.argv.includes('--list')) {
   process.exit(0)
 }
 if (changed.length === 0) {
-  console.log('Nothing changed against origin/main.')
+  console.log(`Nothing changed against ${asked ?? 'origin/main'}.`)
   process.exit(0)
 }
 
@@ -75,7 +79,7 @@ const steps = [
       : []),
 ]
 
-console.log(`${changed.length} changed file${changed.length === 1 ? '' : 's'} against origin/main.`)
+console.log(`${changed.length} changed file${changed.length === 1 ? '' : 's'} against ${asked ?? 'origin/main'}.`)
 const failed = []
 for (const [command, args] of steps) {
   const shown = [command, ...args].join(' ')
