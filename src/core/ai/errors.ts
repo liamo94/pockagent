@@ -71,23 +71,32 @@ export function classifyError(error: unknown): ErrorInfo {
   if (error instanceof KnownError) return { kind: error.kind, message: error.message }
   // An APICallError without a status never got an answer.
   if (APICallError.isInstance(error) && !error.statusCode) return known('offline')
-  // The answer began (a 200), and then reading it failed: the AI SDK wraps whatever broke the stream
-  // partway (the connection closing, undici's body timeout) in this, with the status it had.
-  if (APICallError.isInstance(error) && error.message === 'Failed to process successful response') {
-    return known('dropped')
-  }
+  // The connection closed partway through a reply, which the AI SDK may wrap (with the 200 the
+  // answer began with). An answer that was itself a failure keeps what its status says.
+  const failedAnswer = APICallError.isInstance(error) && (error.statusCode ?? 0) >= 300
+  if (!failedAnswer && cutOff(error)) return known('dropped')
   const problem = readProblem(error)
   if (problem) return classifyProblem(problem)
 
   const message = error instanceof Error ? error.message : String(error)
-  const cause = error instanceof Error && error.cause instanceof Error ? error.cause.message : ''
-  // Node's fetch only says "terminated" when the connection closes partway through a reply.
-  if (/^terminated$/.test(message) || /other side closed|ECONNRESET|socket hang up/i.test(`${message} ${cause}`)) {
-    return known('dropped')
-  }
   if (/fetch failed|ENOTFOUND|ECONNREFUSED|network/i.test(message)) return known('offline')
   // Harnesses like Claude Code report the provider's problem as plain text, with no status.
   return classifyProblem({ message })
+}
+
+/**
+ * Whether the error, or anything down its chain of causes, says the connection closed partway
+ * through a reply. Node's fetch says only "terminated" then, with undici's reason (the other side
+ * closing, its body timeout) as the cause. Read from the causes, not the AI SDK's wrapper wording.
+ */
+function cutOff(error: unknown): boolean {
+  let link = error
+  for (let depth = 0; link instanceof Error && depth < 5; depth++, link = link.cause) {
+    if (link.message === 'terminated' || /other side closed|ECONNRESET|socket hang up/i.test(link.message)) return true
+    const code = (link as { code?: unknown }).code
+    if (code === 'UND_ERR_SOCKET' || code === 'UND_ERR_BODY_TIMEOUT' || code === 'ECONNRESET') return true
+  }
+  return false
 }
 
 /** A short, readable reason for a failed request. */

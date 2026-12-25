@@ -196,7 +196,10 @@ Studio send nothing while they load a model or read a long prompt.
 The same work found that a connection closing mid-stream didn't read as a dropped connection. The
 AI SDK wraps whatever breaks a 200's body in an `APICallError` ("Failed to process successful
 response") with the status the answer began with, and the 200 sent it down the "what did the
-provider say" path. `classifyError` now reads that as `dropped`.
+provider say" path. `classifyError` now reads it as `dropped` when something in its chain of
+causes says the connection closed (Node's `terminated`, undici's socket error or body timeout). It
+goes by the causes, not the wrapper's wording, which an SDK update could change, and that wrapper
+also covers failures that aren't drops, like a 200 with an empty body.
 
 ## Why a reply ends
 

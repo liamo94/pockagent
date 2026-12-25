@@ -1,4 +1,4 @@
-import { APICallError, RetryError, StreamProviderError } from 'ai'
+import { APICallError, EmptyResponseBodyError, RetryError, StreamProviderError } from 'ai'
 import { describe, expect, it } from 'vitest'
 import { classifyError, describeError, errorAction, keyCantUse } from './errors'
 
@@ -205,6 +205,25 @@ describe('classifyError', () => {
       kind: 'dropped',
       message: 'The connection dropped before the reply finished. Retry to get the whole reply.',
     })
+  })
+
+  it('reads a cut-off reply from its causes, whatever the SDK calls its wrapper', () => {
+    const wrapped = (cause: Error, statusCode = 200) =>
+      new APICallError({
+        message: 'Reworded by an SDK update',
+        cause,
+        statusCode,
+        url: 'https://example.com',
+        requestBodyValues: {},
+      })
+    const bodyTimeout = Object.assign(new Error('Body Timeout Error'), { code: 'UND_ERR_BODY_TIMEOUT' })
+    expect(kindOf(wrapped(new TypeError('terminated', { cause: new Error('other side closed') })))).toBe('dropped')
+    expect(kindOf(wrapped(new TypeError('terminated', { cause: bodyTimeout })))).toBe('dropped')
+    expect(kindOf(wrapped(bodyTimeout))).toBe('dropped')
+    // A 200 with nothing in it never dropped: it isn't retried as one.
+    expect(kindOf(wrapped(new EmptyResponseBodyError()))).not.toBe('dropped')
+    // An answer that was a failure keeps what its status says, even if reading its body broke.
+    expect(kindOf(wrapped(new TypeError('terminated'), 503))).not.toBe('dropped')
   })
 
   it('reads the plain-text errors that harnesses like Claude Code throw', () => {
