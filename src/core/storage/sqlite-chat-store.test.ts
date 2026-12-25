@@ -1143,6 +1143,64 @@ describe('SqliteChatStore', () => {
   })
 })
 
+/** Each statement `run` sends to SQLite, with how SQLite plans to run it (EXPLAIN QUERY PLAN). */
+async function plansOf(store: SqliteChatStore, run: () => Promise<unknown>): Promise<{ sql: string; plan: string[] }[]> {
+  const db = rawDb(store)
+  const prepare = db.prepare.bind(db)
+  const seen: { sql: string; args: unknown[] }[] = []
+  ;(db as unknown as { prepare: (sql: string) => Database.Statement }).prepare = (sql: string) => {
+    const statement = prepare(sql)
+    for (const method of ['run', 'get', 'all'] as const) {
+      const call = statement[method].bind(statement) as (...args: unknown[]) => unknown
+      Object.assign(statement, { [method]: (...args: unknown[]) => (seen.push({ sql, args }), call(...args)) })
+    }
+    return statement
+  }
+  try {
+    await run()
+  } finally {
+    Object.assign(db, { prepare })
+  }
+  return seen.map(({ sql, args }) => ({
+    sql: sql.replace(/\s+/g, ' ').trim(),
+    plan: (db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...args) as { detail: string }[]).map((r) => r.detail),
+  }))
+}
+
+/**
+ * The steps that read a whole table, or a whole index that isn't partial (one that only holds the
+ * rows a query is for). Reading every message is slow: its text comes before most columns.
+ */
+function fullScans(store: SqliteChatStore, plans: { sql: string; plan: string[] }[]): string[] {
+  const partial = new Set(
+    (rawDb(store).prepare("SELECT name, sql FROM sqlite_master WHERE type = 'index' AND sql LIKE '% WHERE %'").all() as {
+      name: string
+    }[]).map((r) => r.name),
+  )
+  return plans.flatMap(({ sql, plan }) =>
+    plan
+      .filter((step) => step.startsWith('SCAN ') && !step.includes('VIRTUAL TABLE'))
+      .filter((step) => !partial.has(/USING (?:COVERING )?INDEX (\w+)/.exec(step)?.[1] ?? ''))
+      .map((step) => `${step}  ←  ${sql}`),
+  )
+}
+
+describe('query plans', () => {
+  let store: SqliteChatStore
+  beforeEach(() => {
+    store = new SqliteChatStore(':memory:', () => Date.now())
+  })
+
+  it('reads no whole table at launch: replies a quit left running, and the purge', async () => {
+    const plans = await plansOf(store, async () => {
+      await store.recoverInterrupted()
+      await store.purgeDeleted(null)
+    })
+    expect(plans.length).toBeGreaterThan(5)
+    expect(fullScans(store, plans)).toEqual([])
+  })
+})
+
 describe('migrations', () => {
   it('turns v1 text messages into parts and links each to the one before', async () => {
     const path = join(mkdtempSync(join(tmpdir(), 'pockagent-db-')), 'chats.sqlite')

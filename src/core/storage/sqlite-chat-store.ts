@@ -381,6 +381,19 @@ export const MIGRATIONS = [
   `ALTER TABLE chats ADD COLUMN worktree TEXT;`,
   // A project's knowledge folder (14.9): a full path, or null. Its index is in embeddings.sqlite.
   `ALTER TABLE projects ADD COLUMN knowledge TEXT;`,
+  // Launch looks for replies a quit left running and for what's due to be erased. Without these it
+  // read every message, whole: a message's text comes before its status and deleted_at. Each index
+  // holds only the few rows it's for, and its WHERE is the query's, or SQLite won't use it.
+  `
+  CREATE INDEX messages_unfinished ON messages(id)
+    WHERE status = 'streaming' OR (status = 'stopped' AND finish_reason = 'slept');
+  CREATE INDEX messages_deleted ON messages(deleted_at) WHERE deleted_at IS NOT NULL;
+  CREATE INDEX chats_deleted ON chats(deleted_at) WHERE deleted_at IS NOT NULL;
+  CREATE INDEX attachments_deleted ON attachments(deleted_at) WHERE deleted_at IS NOT NULL;
+  CREATE INDEX prompts_deleted ON prompts(deleted_at) WHERE deleted_at IS NOT NULL;
+  CREATE INDEX prompt_attachments_deleted ON prompt_attachments(deleted_at) WHERE deleted_at IS NOT NULL;
+  CREATE INDEX projects_deleted ON projects(deleted_at) WHERE deleted_at IS NOT NULL;
+  `,
 ]
 
 /**
@@ -2444,7 +2457,8 @@ export class SqliteChatStore implements ChatStore {
   async recoverInterrupted(): Promise<void> {
     // Marked as interrupted, so the reply can say pockagent quit rather than that you stopped it (12.23).
     // One the Mac's sleep stopped (12.26) carries on only in the run of the app that stopped it: quit
-    // before it woke, it's interrupted too, rather than saying it will carry on.
+    // before it woke, it's interrupted too, rather than saying it will carry on. The WHERE is
+    // messages_unfinished's, word for word: SQLite only uses a partial index whose WHERE it can match.
     this.db
       .prepare(
         `UPDATE messages SET status = 'stopped', finish_reason = 'interrupted', updated_at = ?
