@@ -638,6 +638,13 @@ holds.
   one (`copyAttachments`), and so does forking a chat, so a 20 MB PDF edited three times is 80 MB
   in chats.sqlite. Keep the bytes once, by their hash, in a table the attachment rows point at,
   removed with the last row that uses them; export, import and backups follow.
+- **Filtered search reads every message of a matching chat** (from the 10x win hunt). `model:`
+  and `has:` check each matching message's chat with an `EXISTS` over its messages, and
+  `model_id` (like `deleted_at`) comes after a message's text, so `the model:gpt` took about
+  1.1 s on a scratch copy of 3,000 chats and `the has:image` about 0.5 s. Finding the passing
+  chats once per search was slower when few messages matched (2 → 550 ms for a rare word), so
+  it's still per match. An index on `messages(chat_id, role, model_id, provider_id)` and one on
+  `attachments(kind)` would make each check a lookup.
 - **A chats file that shrinks.** The purge deletes chats 30 days after you do (with
   `secure_delete`, so their pages are zeros), but SQLite keeps the freed pages in the file for
   later writes. Once they're a good part of it (a quarter, and more than 50 MB, say), `VACUUM`

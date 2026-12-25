@@ -4071,6 +4071,18 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     indexes reads every message once, about 2.2 s on that copy, or 0.7 s more than the indexes
     above when it comes with them: all of them together take 3.3 s at the first launch after the
     update. They add 2.5 MB.
+  - **Search asks FTS5 for the best matches first.** It wants the 50 best-ranked messages, active
+    chats' before archived ones'. Ordering by archived and then rank made SQLite join every match
+    to its message and chat, write its snippet and sort them all before taking 50. Now it's two
+    queries, active then archived, each ordered by rank alone: FTS5 sorts its matches itself and
+    hands them over best first, and SQLite stops at 50 (the plan has no `TEMP B-TREE FOR ORDER
+    BY`). Deleted messages are a list made once from `messages_deleted`, not read off each match.
+    On that copy, searching for a common word went 200–260 → 15–25 ms, a two-letter prefix about
+    210 → 17 ms, one letter 250 → 43 ms, and a rare word stays 1–5 ms. A test compares results,
+    order and snippets with the old query on a generated history full of ties; on the big copy, 87
+    searches matched exactly. Searches with filters (`model:`, `has:`, `#tag`, dates) keep the
+    one query, the same speed as before: walking every match in rank order is slower when the
+    filters let few through.
   - **Rule for new queries** (ARCHITECTURE.md, Adding things): a query that runs at launch or when
     you do something finds its rows through an index. `EXPLAIN QUERY PLAN` says: `SCAN messages`
     (or `chats`, `attachments`) with no index after it reads every row, and so does `AUTOMATIC

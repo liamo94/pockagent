@@ -2000,16 +2000,34 @@ export class SqliteChatStore implements ChatStore {
          ORDER BY archived_at IS NOT NULL, last_active_at DESC LIMIT 20`,
       )
       .all(`%${text.trim().replace(/[\\%_]/g, '\\$&')}%`, ...only.params) as ChatRow[]
-    const messageMatches = this.db
-      .prepare(
-        `SELECT ${CHAT_COLUMNS}, m.id AS message_id, snippet(messages_fts, 0, '[[', ']]', '…', 12) AS snippet
-         FROM messages_fts
-         JOIN messages m ON m.rowid = messages_fts.rowid
-         JOIN chats ON chats.id = m.chat_id
-         WHERE messages_fts MATCH ? AND m.deleted_at IS NULL AND chats.deleted_at IS NULL${only.sql}
-         ORDER BY chats.archived_at IS NOT NULL, rank LIMIT 50`,
-      )
-      .all(fts, ...only.params) as (ChatRow & { snippet: string; message_id: string })[]
+    // The best 50 messages by rank, active chats' before archived ones'. A message's deleted_at comes
+    // after its text, so deleted ones are a list made once from their index rather than read off
+    // each match.
+    type Match = ChatRow & { snippet: string; message_id: string }
+    const matches = `SELECT ${CHAT_COLUMNS}, m.id AS message_id, snippet(messages_fts, 0, '[[', ']]', '…', 12) AS snippet
+      FROM messages_fts
+      JOIN messages m ON m.rowid = messages_fts.rowid
+      JOIN chats ON chats.id = m.chat_id
+      WHERE messages_fts MATCH ? AND m.rowid NOT IN (SELECT rowid FROM messages WHERE deleted_at IS NOT NULL)
+        AND chats.deleted_at IS NULL`
+    let messageMatches: Match[]
+    if (only.sql) {
+      // With filters, one query. Walking the matches in rank order and stopping at 50 (below) is
+      // slower when the filters pass few of them: it walks them all, and out of the file's order.
+      messageMatches = this.db
+        .prepare(`${matches}${only.sql} ORDER BY chats.archived_at IS NOT NULL, rank LIMIT 50`)
+        .all(fts, ...only.params) as Match[]
+    } else {
+      // Without filters, as two queries ordered by rank alone: FTS5 hands matches over best first and
+      // SQLite stops at the limit, where ordering by archived and then rank had to join, snippet and
+      // sort every match first.
+      const matching = (archived: boolean, limit: number): Match[] =>
+        this.db
+          .prepare(`${matches} AND chats.archived_at IS ${archived ? 'NOT ' : ''}NULL ORDER BY rank LIMIT ?`)
+          .all(fts, limit) as Match[]
+      const active = matching(false, 50)
+      messageMatches = active.length < 50 ? [...active, ...matching(true, 50 - active.length)] : active
+    }
 
     // Archived chats come after active ones in each query, so they can't push those past the limit.
     // One result per chat; a title match wins over a message match.

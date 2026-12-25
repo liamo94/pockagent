@@ -1674,6 +1674,11 @@ Planned with Liam on 22 December 2026 (in ROADMAP.md until the phase ended): A, 
   `bookmarked_at` and `compared_with`, and ↑'s history walking back from the newest message until
   it has 200 texts: Retry 1.2 s → 12 ms, deleting a version 550 → 10 ms, settling side by side
   195 → 0.04 ms, Bookmarks 197 → 0.2 ms, ↑ 212 → 0.12 ms, on 3,000 chats. #502
+- **10x win hunt: search's best matches first** (25 December 2026). Active and archived chats'
+  matches asked apart, each ordered by rank alone, so FTS5 returns the best first and SQLite stops
+  at 50: a common word 200–260 → 15–25 ms on 3,000 chats, one letter 250 → 43 ms, with the same
+  results, order and snippets (a test checks them against the old query). Filtered searches are
+  unchanged; ROADMAP has them. #PR4
 
 - **14.6 Make images.** Ask in any chat and the chat model calls `make_image` with a prompt it
   writes; OpenAI's GPT Image 2.6, Gemini's Nano Banana 3 or xAI's Grok Imagine Image 2.0 draws it
