@@ -80,6 +80,29 @@ From a thread of prompts Theo (t3.gg) posted on 24 December, tried against our o
 See [prompts](concepts/prompts.md#checking-a-prompt-works-evals) and
 [the agent loop](concepts/agent-loop.md#leaving-it-to-run).
 
+## 2026-12-25: a model thinking looks like a dead connection (stream watchdog)
+
+A reply whose connection went quiet stayed "replying" for five minutes. Giving up sooner meant
+telling a dead connection from a model that's thinking.
+
+- **From outside, silent thinking and a dead connection look the same.** Both send no words.
+  Hidden thinking is now the default (Claude 4.7 and later stream an empty thinking delta, then
+  nothing until the answer; OpenAI's reasoning without a summary shows nothing), so a model can go
+  minutes without a word on a perfectly healthy connection.
+- **Providers fill the silence with keep-alives**, for the proxies and load balancers in between
+  as much as for clients: Anthropic's `ping` events, OpenAI's `keepalive` every 30 s, OpenRouter's
+  SSE comments. Gemini and xAI document none, and send nothing until the first thought summary or
+  word, so their wait before starting is a gap anything watching has to allow.
+- **The SDK's tidy stream hides exactly those.** A ping makes no stream part, an event type the
+  SDK doesn't know is dropped, and SSE comments never leave the parser. Its own idle timeouts count
+  only output, so they'd cut off silent thinking. A watchdog has to look underneath: raw chunks for
+  the events, the HTTP client's own reports for the bytes.
+- **"Was anything said yet?" decides what a failure costs.** Before any words, a retry is free to
+  the reader (it's billed again, but nothing repeats). After, a retry would say it all twice, so
+  the reply keeps what it has and offers Retry.
+
+Read more: [streaming](concepts/streaming.md#when-the-connection-goes-quiet).
+
 ## 2026-12-24: a secret can go around the model (request_secret)
 
 Asked whether an agent could take a token without seeing it, as T3 Code's request_secret does.

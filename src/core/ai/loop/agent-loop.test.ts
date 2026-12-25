@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { APICallError, jsonSchema } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
@@ -682,5 +682,120 @@ describe('runAgent retries', () => {
     controller.abort()
     expect((await result).finishReason).toBeNull()
     expect(model.doStreamCalls).toHaveLength(1)
+  })
+})
+
+describe('runAgent with a stream watchdog', () => {
+  const silence = { first: 120_000, between: 120_000 }
+  beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }))
+  afterEach(() => vi.useRealTimers())
+
+  /**
+   * A reply that sends `parts`, then (`then`) waits `ms` sending a raw keep-alive every `every` ms,
+   * finishes, or hangs with the connection open until the call is aborted. Raw chunks only come when
+   * the call asks for them, as a provider's do.
+   */
+  function streams(
+    parts: LanguageModelV4StreamPart[],
+    then: { hang: true } | { pings: number; every: number; after: LanguageModelV4StreamPart[] },
+  ) {
+    return async ({ abortSignal, includeRawChunks }: { abortSignal?: AbortSignal; includeRawChunks?: boolean }) => ({
+      stream: new ReadableStream<LanguageModelV4StreamPart>({
+        async start(controller) {
+          abortSignal?.addEventListener('abort', () => controller.error(abortSignal.reason))
+          for (const part of parts) controller.enqueue(part)
+          if ('hang' in then) return
+          for (let t = 0; t < then.pings; t += then.every) {
+            await new Promise((resolve) => setTimeout(resolve, then.every))
+            if (abortSignal?.aborted) return
+            if (includeRawChunks) controller.enqueue({ type: 'raw', rawValue: { type: 'ping' } })
+          }
+          for (const part of then.after) controller.enqueue(part)
+          controller.enqueue({ type: 'finish', usage, finishReason: { unified: 'stop', raw: 'stop' } })
+          controller.close()
+        },
+      }),
+    })
+  }
+  /** A request no answer ever comes back to, until it's aborted. */
+  const neverAnswers = ({ abortSignal }: { abortSignal?: AbortSignal }) =>
+    new Promise<never>((_, reject) => abortSignal?.addEventListener('abort', () => reject(abortSignal.reason)))
+
+  it('tries again once when nothing at all comes back, then says so', async () => {
+    const model = new MockLanguageModelV4({ doStream: neverAnswers })
+    const { result, events } = run(model, [], { silence })
+    const failed = expect(result).rejects.toThrow('Nothing came back from the provider for 2 minutes.')
+    await vi.advanceTimersByTimeAsync(119_999)
+    expect(events).toEqual([])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(events).toEqual([{ type: 'retrying', attempt: 1, delay: 1000, reason: 'Connection dropped' }])
+    // The wait before retrying is node:timers/promises', which fake timers leave real.
+    await vi.waitFor(() => expect(model.doStreamCalls).toHaveLength(2), { timeout: 3000 })
+    await vi.advanceTimersByTimeAsync(120_000)
+    await failed
+    // A second silence isn't tried again: the wait would be longer than undici's.
+    expect(model.doStreamCalls).toHaveLength(2)
+  })
+
+  it('carries on when the try after a silence answers', async () => {
+    let calls = 0
+    const model = new MockLanguageModelV4({
+      doStream: (options) => (calls++ === 0 ? neverAnswers(options) : Promise.resolve(reply(say('Hi!')))),
+    })
+    const { result, events } = run(model, [], { silence })
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect((await result).finishReason).toBe('stop')
+    expect(events).toEqual([
+      { type: 'retrying', attempt: 1, delay: 1000, reason: 'Connection dropped' },
+      { type: 'text', text: 'Hi!' },
+    ])
+  })
+
+  it('gives up on a reply that goes quiet partway, keeping what it said', async () => {
+    const model = new MockLanguageModelV4({ doStream: streams(say('Half a'), { hang: true }) })
+    const { result, events } = run(model, [], { silence })
+    const failed = expect(result).rejects.toMatchObject({
+      kind: 'dropped',
+      message:
+        'The provider stopped sending for 2 minutes, so the connection was probably lost. Retry to get the whole reply.',
+    })
+    await vi.advanceTimersByTimeAsync(120_000)
+    await failed
+    expect(events).toEqual([{ type: 'text', text: 'Half a' }])
+    expect(model.doStreamCalls).toHaveLength(1)
+  })
+
+  it('waits as long as keep-alives keep coming, and never shows them', async () => {
+    // Ten minutes of thinking with only a ping every 15 s, then the answer.
+    const model = new MockLanguageModelV4({
+      doStream: streams([{ type: 'stream-start', warnings: [] }], {
+        pings: 600_000,
+        every: 15_000,
+        after: say('Done.'),
+      }),
+    })
+    const { result, events } = run(model, [], { silence })
+    await vi.advanceTimersByTimeAsync(600_000)
+    expect((await result).finishReason).toBe('stop')
+    expect(events).toEqual([{ type: 'text', text: 'Done.' }])
+    expect(model.doStreamCalls[0]!.includeRawChunks).toBe(true)
+  })
+
+  it('leaves a dropped connection as it was', async () => {
+    const dropped = new TypeError('terminated', { cause: new Error('other side closed') })
+    const model = new MockLanguageModelV4({ doStream: [reply([...say('Half a'), { type: 'error', error: dropped }])] })
+    const { result } = run(model, [], { silence })
+    await expect(result).rejects.toThrow('terminated')
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('doesn’t watch a stopped reply', async () => {
+    const controller = new AbortController()
+    const model = new MockLanguageModelV4({ doStream: streams(say('Half a'), { hang: true }) })
+    const { result } = run(model, [], { silence, signal: controller.signal })
+    await vi.advanceTimersByTimeAsync(1000)
+    controller.abort()
+    expect((await result).finishReason).toBeNull()
+    expect(vi.getTimerCount()).toBe(0)
   })
 })

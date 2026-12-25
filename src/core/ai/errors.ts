@@ -71,6 +71,11 @@ export function classifyError(error: unknown): ErrorInfo {
   if (error instanceof KnownError) return { kind: error.kind, message: error.message }
   // An APICallError without a status never got an answer.
   if (APICallError.isInstance(error) && !error.statusCode) return known('offline')
+  // The answer began (a 200), and then reading it failed: the AI SDK wraps whatever broke the stream
+  // partway (the connection closing, undici's body timeout) in this, with the status it had.
+  if (APICallError.isInstance(error) && error.message === 'Failed to process successful response') {
+    return known('dropped')
+  }
   const problem = readProblem(error)
   if (problem) return classifyProblem(problem)
 

@@ -3647,6 +3647,27 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
   usage limit isn't retried, since it lasts hours. Checked against the real CLI (6.14): it refuses
   a chat too long for its model before sending anything, in about a second ("Prompt is too long ·
   the request is ~389271 tokens (limit 200000) …"), and that reads as too long.
+- **A reply that goes quiet for two minutes is given up on, as a dropped connection** (10WH, stream
+  watchdog). Quiet means nothing at all arrived: no word, no keep-alive event, no SSE comment, no
+  byte (concepts/streaming.md). Before, undici's 300 s timeouts were all that ended it, then with a
+  confusing error. Two minutes, both before anything arrives and between, because:
+  - Every gap a healthy provider leaves is shorter. Anthropic pings throughout; OpenAI sends a
+    keepalive every 30 s; OpenRouter sends comments while it waits. Gemini and xAI send nothing
+    before their first words, which reasoning models have been seen taking 16 to 34 s (Gemini 3 Pro
+    on high, Google's forum; Grok 3 mini on high, Artificial Analysis): two minutes is four times
+    the longest found. These are from documentation and reports, not timed here: the gaps on real
+    keys are the check that would let the limits come down (ROADMAP, Ongoing: performance).
+  - Anything longer than 300 s would never fire, since undici ends the wait first.
+  - A call that went quiet before saying anything is tried again once, not three times, so a dead
+    connection before the first byte ends in about 4 minutes at worst (two quiet calls and the
+    1 s wait), never more than undici's 5 did. Usually the retry, on a new connection, answers.
+  - Only providers on the internet (`auth: 'api-key'`). A local app (Ollama, LM Studio) sends
+    nothing while it loads a model or reads a long prompt, minutes on a slow Mac, and sits on this
+    Mac or your network, where a connection rarely dies quietly. A harness (Claude Code, Codex)
+    goes quiet while its tools run. The on-device model has no connection to lose.
+  - Tools run between model calls, so a long tool, a card waiting for your answer or a picture
+    being made never counts. A provider's own tools (its web search, code execution) run inside the
+    call, and keep it busy with their own events and pings.
 
 ### The composer
 

@@ -119,7 +119,60 @@ ourselves, so the loop can send a `retrying` event and the UI can show "Rate lim
 4s". Titles still use the SDK's retries; when those all fail, the SDK throws a `RetryError` that
 wraps them.
 
-## Why a reply ends
+## When the connection goes quiet
+
+A connection can die without either end hearing it close: the Wi-Fi changes, a router drops it, a
+proxy times it out. A dropped connection that closes says so (`terminated`), and is handled above.
+One that just stops gives nothing to react to. Before the watchdog, the only thing that ended it
+was undici's (Node's HTTP client's) 300 s body timeout: five minutes of "replying", then "Failed to
+process successful response". If nothing came back at all, the same five minutes and then
+"Couldn't reach the provider".
+
+The obvious fix, a timer that resets on every word, would cut off healthy replies. A model that
+thinks can go minutes without a word, and shows nothing while it does unless the provider sends
+its thinking. So providers keep the connection busy with **keep-alives**, sent only so that
+nothing in between decides it's dead:
+
+- Anthropic sends `ping` events through the whole stream. Claude 4.7 and later hide their
+  thinking by default (`display: "omitted"`): a thinking block arrives as one empty delta and its
+  signature, with pings between.
+- OpenAI's Responses API sends a `keepalive` event every 30 s, for reasoning that shows no
+  summary (said by OpenAI on its forum, February 2026; not in its API reference). With a summary,
+  its pieces arrive as reasoning deltas.
+- OpenRouter sends SSE comments, `: OPENROUTER PROCESSING`, while it waits for the model.
+- Gemini and xAI document none. Gemini sends nothing until its first thought summary or word.
+
+The AI SDK hides all of these: a ping makes no stream part, OpenAI's `keepalive` is an event it
+doesn't know, and the SSE parser drops comments before anything sees them. The SDK has its own
+timeouts (`timeout: { firstChunkMs, chunkMs }`), but they count only output (text, thinking with
+words in it, tool input), so they'd cut off a model thinking in silence too.
+
+So the watchdog (`core/ai/stream-watchdog.ts`) counts **anything at all** that arrives: every
+stream part, the raw chunks the SDK passes on when asked (`include: { rawChunks: true }`, one for
+each event the provider sends, keep-alives included), and every byte of the response, which it
+hears from undici's diagnostics channels (`undici:request:headers` and
+`undici:request:bodyChunkReceived`, as [latency](latency.md) times connections). The call's
+request is matched to its watchdog the same way latency's are: the call runs inside an
+`AsyncLocalStorage` context, and undici announces each request inside it. Only a connection that
+sends nothing at all, not even a comment, goes quiet.
+
+After two minutes of that (`CLOUD_SILENCE`, before anything arrives and between), it aborts the
+call and throws a `SilenceError`, a `dropped` kind of error. A call that had said nothing is tried
+again, on a new connection (undici closes one aborted mid-answer), but only once: a second silence
+is more likely the provider, or a model thinking for longer than the watchdog allows, than the
+connection. A reply that had said something keeps it, and says "The provider stopped sending for 2
+minutes, so the connection was probably lost". Why two minutes, and why only providers on the
+internet, is in DECISIONS.md (Errors and retries).
+
+The watchdog runs around one model call, so a tool running between calls, or a card waiting for
+your answer, is never silence. A harness (Claude Code, Codex) has none: its model call is the whole
+run, tools and all, and it has no connection of ours to watch. Nor does a local app: Ollama and LM
+Studio send nothing while they load a model or read a long prompt.
+
+The same work found that a connection closing mid-stream didn't read as a dropped connection. The
+AI SDK wraps whatever breaks a 200's body in an `APICallError` ("Failed to process successful
+response") with the status the answer began with, and the 200 sent it down the "what did the
+provider say" path. `classifyError` now reads that as `dropped`.
 
 The last part of every model call, `finish-step`, says why the model stopped: its **finish
 reason**. The common ones:

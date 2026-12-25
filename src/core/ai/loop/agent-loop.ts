@@ -19,6 +19,7 @@ import type { Tool } from '../tools/tool'
 import type { ModelContext } from '../context/build-context'
 import type { CountedInput } from '../context/compaction'
 import { planRetry } from '../retry'
+import { SilenceError, Watchdog, type SilenceLimits } from '../stream-watchdog'
 import { HARNESS_METADATA, type HarnessCallMetadata } from '../harness/work'
 import { chargedPerCall, fromSdkUsage, NO_USAGE, sumUsage } from '../usage'
 
@@ -162,6 +163,12 @@ export interface AgentRun {
    * metadata's queries (WebSearch.charged). Without it, one a call.
    */
   searchesCharged?: (calls: unknown[], queries: string[]) => number
+  /**
+   * How long each model call may go with nothing arriving before it's given up on as a dropped
+   * connection (stream-watchdog.ts). None for a provider whose replies go quiet for their own
+   * reasons: a harness running its tools, a local app loading a model.
+   */
+  silence?: SilenceLimits
 }
 
 export interface AgentResult {
@@ -269,6 +276,9 @@ async function callModel(
   step: number,
   onEvent: (event: AgentEvent) => void,
 ): Promise<ModelReply | null> {
+  // A call that went quiet is tried again once: a second silence is more likely the provider (or a
+  // model thinking without a word for longer than the watchdog allows) than the connection.
+  let wentQuiet = false
   for (let retries = 0; ; retries++) {
     let heard = false
     try {
@@ -278,8 +288,10 @@ async function callModel(
         onEvent(event)
       })
     } catch (error) {
-      const plan = heard || run.signal.aborted ? null : planRetry(error, retries)
+      const quietAgain = error instanceof SilenceError && wentQuiet
+      const plan = heard || run.signal.aborted || quietAgain ? null : planRetry(error, retries)
       if (!plan) throw error
+      if (error instanceof SilenceError) wentQuiet = true
       onEvent({ type: 'retrying', attempt: retries + 1, delay: plan.delay, reason: plan.reason })
       await sleep(plan.delay, undefined, { signal: run.signal }).catch(() => {})
       if (run.signal.aborted) return null
@@ -289,10 +301,38 @@ async function callModel(
 
 async function streamReply(
   run: AgentRun,
+  context: ModelContext,
+  tools: ReturnType<typeof toSdkTools>,
+  step: number,
+  onEvent: (event: AgentEvent) => void,
+): Promise<ModelReply | null> {
+  // Gives up on a call that goes quiet for too long, counting anything that arrives (see
+  // stream-watchdog.ts); its requests are made inside `watchdog.run` so their bytes count too.
+  const watchdog = run.silence ? new Watchdog(run.silence) : null
+  // Gave up on, rather than stopped: then what it threw is only the abort.
+  const quiet = (): SilenceError | null => (run.signal.aborted ? null : (watchdog?.error ?? null))
+  let reply: ModelReply | null
+  try {
+    reply = await (watchdog
+      ? watchdog.run(() => readReply(run, context, tools, step, onEvent, watchdog))
+      : readReply(run, context, tools, step, onEvent, null))
+  } catch (error) {
+    throw quiet() ?? error
+  } finally {
+    watchdog?.stop()
+  }
+  const silence = quiet()
+  if (silence) throw silence
+  return reply
+}
+
+async function readReply(
+  run: AgentRun,
   { instructions, messages }: ModelContext,
   tools: ReturnType<typeof toSdkTools>,
   step: number,
   onEvent: (event: AgentEvent) => void,
+  watchdog: Watchdog | null,
 ): Promise<ModelReply | null> {
   const result = streamText({
     model: run.model,
@@ -302,9 +342,10 @@ async function streamReply(
     reasoning: run.reasoning,
     ...(run.output ? { output: Output.object({ schema: jsonSchema(run.output.schema), name: run.output.name }) } : {}),
     // The body the provider was sent, on 'start-step', to read the thinking level back from.
-    // AI SDK v7 leaves it out unless asked.
-    include: { requestBody: true },
-    abortSignal: run.signal,
+    // AI SDK v7 leaves it out unless asked. The watchdog asks for the raw chunks too: every event the
+    // provider sends, its keep-alives (Anthropic's pings, OpenAI's keepalive) among them.
+    include: { requestBody: true, ...(watchdog && { rawChunks: true }) },
+    abortSignal: watchdog ? AbortSignal.any([run.signal, watchdog.signal]) : run.signal,
     maxRetries: 0, // we retry ourselves, in callModel
     onError: () => {}, // errors arrive as stream parts below
   })
@@ -319,6 +360,9 @@ async function streamReply(
   // The inputs of the searches the provider ran as calls, to count what they're charged (9.4).
   const searchCalls: unknown[] = []
   for await (const part of result.fullStream) {
+    // Everything but the SDK's own 'start', which comes before the request has even gone.
+    if (part.type !== 'start') watchdog?.heard()
+    if (part.type === 'raw') continue
     if (part.type === 'start-step')
       onEvent({ type: 'sent', reasoning: sentReasoning(part.request.body)?.level ?? null })
     else if (part.type === 'text-delta') onEvent({ type: 'text', text: part.text })
@@ -408,7 +452,7 @@ async function streamReply(
       reply.finishReason = part.finishReason
     } else if (part.type === 'error') throw part.error
   }
-  if (run.signal.aborted) return null
+  if (run.signal.aborted || watchdog?.error) return null
   reply.messages = (await result.response).messages
   return reply
 }

@@ -191,6 +191,22 @@ describe('classifyError', () => {
     ).toBe('offline')
   })
 
+  it('reads a reply cut off partway as a dropped connection, as the AI SDK wraps it', () => {
+    // What a real connection closing mid-stream throws (found against a local server, 10WH): the
+    // SDK's wrapper around undici's "terminated", with the 200 the answer began with.
+    const cutOff = new APICallError({
+      message: 'Failed to process successful response',
+      cause: new TypeError('terminated', { cause: new Error('other side closed') }),
+      statusCode: 200,
+      url: 'https://example.com',
+      requestBodyValues: {},
+    })
+    expect(classifyError(cutOff)).toEqual({
+      kind: 'dropped',
+      message: 'The connection dropped before the reply finished. Retry to get the whole reply.',
+    })
+  })
+
   it('reads the plain-text errors that harnesses like Claude Code throw', () => {
     expect(kindOf(new Error('Prompt is too long'))).toBe('too-long')
     expect(kindOf(new Error('Claude is overloaded right now. Try again shortly.'))).toBe('overloaded')

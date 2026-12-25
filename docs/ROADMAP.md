@@ -630,6 +630,18 @@ history that big.
   check is kept (`scripts/screenshots/memory.mjs`), and so is a launch check
   (`scripts/screenshots/launch.mjs`, the 10x win hunt); the other timings still aren't.
 
+From the 10x win hunt's stream watchdog (December 2026; DECISIONS: Errors and retries).
+
+- **Time the real gaps, then tighten the watchdog.** Its two minutes come from providers'
+  documentation and reports, not timings: no paid keys were used. With Liam's OK, run a few long
+  thinking replies per provider (Claude with thinking hidden, GPT on high with no summary, Gemini 3
+  Pro on high, Grok, a reasoning model through OpenRouter) and log the longest gap between
+  anything arriving, from the requests the recorder keeps. If every gap is well under a minute,
+  bring `CLOUD_SILENCE` down to match, so a dead connection shows sooner.
+- **A watchdog for the harnesses.** Claude Code and Codex aren't watched, since their tools run
+  inside the model call. They print as they work, so a long quiet spell with no tool running is a
+  signal of their own; the CLIs also have timeouts of their own to check first.
+
 From the memory review (22 December 2026; DECISIONS: Memory and disk). Nothing leaks and the
 app uses about 190 MB; these are about what a heavy history costs on disk, and what an idle app
 holds.
