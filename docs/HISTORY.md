@@ -1662,7 +1662,7 @@ Planned with Liam on 22 December 2026 (in ROADMAP.md until the phase ended): A, 
   On a scratch copy of 3,000 chats, the composer was ready after 3.1 → 1.1 s from a fresh copy and
   1.46 → 0.78 s again; with a purge due, 3.9 → 1.2 s. The migration takes about 3 s once there.
   A test fails if launch's queries read a whole table; `scripts/screenshots/launch.mjs` keeps the
-  timing. #PR1
+  timing. #496
 
 - **14.6 Make images.** Ask in any chat and the chat model calls `make_image` with a prompt it
   writes; OpenAI's GPT Image 2.6, Gemini's Nano Banana 3 or xAI's Grok Imagine Image 2.0 draws it
