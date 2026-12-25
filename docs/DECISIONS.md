@@ -4052,11 +4052,13 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     SQLite read each chat's newest message whole. `messages_by_chat_latest` holds both and answers
     alone (`COVERING INDEX` in the plan); it replaces `messages_by_chat`, under a new name since an
     index made at open can't change in place. Its first columns are the old index's, so every
-    query that used that one still does. On that copy, listing the chats went 80 → 12.5 ms (CPU 69 → 9 ms), and the
-    first time after launch 490 → 107 ms. It runs whenever the list changes, two or three times a
-    reply. The recovery code card counted saved chats by listing them all; it counts them now
-    (`countSavedChats`): 152 → 0.1 ms. Making the index takes about PR2MIG s once, and it's no
-    bigger (3.3 MB).
+    query that used that one still does. On that copy, listing the chats went 80 → 12.5 ms (CPU
+    69 → 9 ms), and the first time after launch 490 → 107 ms. It runs whenever the list changes,
+    two or three times a reply. The recovery code card counted saved chats by listing them all; it
+    counts them now (`countSavedChats`): 152 → 0.1 ms. Making the index reads every message once,
+    about 2 s on that copy at the first launch after the update, or 0.6 s more than the launch
+    indexes alone when it comes with them, since they read the same pages first. It's no bigger
+    (3.3 MB).
   - **Rule for new queries** (ARCHITECTURE.md, Adding things): a query that runs at launch or when
     you do something finds its rows through an index. `EXPLAIN QUERY PLAN` says: `SCAN messages`
     (or `chats`, `attachments`) with no index after it reads every row. The `query plans` tests in
