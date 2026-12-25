@@ -30,9 +30,10 @@ import { pinHelps } from '@shared/commands'
 import { folderName, shortPath } from '@shared/folders'
 import { projectOf } from '@shared/projects'
 import { describeTotal, totalLabel, totalUsage } from '@shared/usage-display'
+import { Fit, FitLevel, useBarFit, useFit } from '@/lib/bar-fit'
 import { hasAnyProvider, useCurrentChat, useCurrentMessages, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
-import { GitChips, useCrampedBar } from './GitChips'
+import { GitChips } from './GitChips'
 import { InlineEdit } from './InlineEdit'
 
 function IconButton({
@@ -108,6 +109,7 @@ function Title() {
   const messages = useCurrentMessages()
   const temporary = useStore((s) => s.draftTemporary)
   const drag = useTitleDrag()
+  const gone = useFit(Fit.noTitle)
   const rename = useInlineEdit(chat?.title ?? '', (title) => {
     if (chat) void api.chats.rename(chat.id, title)
   })
@@ -131,17 +133,27 @@ function Title() {
   const total = totalUsage(messages.map((m) => m.usage))
   const tooltip = totalLabel(total) ? `Double-click to rename\n\n${describeTotal(total)}` : 'Double-click to rename'
   if (rename.draft !== null) {
-    return <InlineEdit edit={rename} autoFocus className="min-w-0 flex-1 px-1.5 py-0.5 font-medium" />
+    return <InlineEdit edit={rename} autoFocus className="min-w-20 flex-1 px-1.5 py-0.5 font-medium" />
   }
+  // Too narrow for a few letters of it, beside the chips, and it goes (Liam: it was "half of the
+  // letter A"). Rename chat… in ⌘K still renames it.
+  if (gone)
+    return (
+      <span role="heading" aria-level={1} className="sr-only">
+        {chat.title}
+      </span>
+    )
   return (
     <span
       role="heading"
       aria-level={1}
+      data-fit-min={48}
       title={tooltip}
       // Out of the bar's drag area, which keeps the mouse for macOS: there it got no hover (so no
       // tooltip) and no double-click. Since it stopped being a button (12.32) only this says so.
       // useTitleDrag moves the window instead.
-      className="truncate font-medium [app-region:no-drag]"
+      // It gives way before any chip does (Liam): the folder's name is worth more than the title's end.
+      className="min-w-0 shrink-[1000] truncate font-medium [app-region:no-drag]"
       onDoubleClick={rename.start}
       {...drag}
     >
@@ -153,6 +165,7 @@ function Title() {
 /** Says local-only mode is on (7.6): only models on this Mac or your network. Clicking it turns it off. */
 function LocalOnlyChip() {
   const on = useStore((s) => s.settings?.localOnly)
+  const icon = useFit(Fit.icons)
   if (!on) return null
   return (
     <button
@@ -161,7 +174,7 @@ function LocalOnlyChip() {
       onClick={() => runCommand('toggle-local-only')}
       className="ml-2 flex shrink-0 items-center gap-1 rounded-full border border-brand/60 px-2 py-0.5 text-2xs text-brand [app-region:no-drag]"
     >
-      <WifiOffIcon className="size-3" /> Local only
+      <WifiOffIcon className="size-3" /> <span className={cn(icon && 'sr-only')}>Local only</span>
     </button>
   )
 }
@@ -175,9 +188,9 @@ function TemporaryChip() {
   const draftTemporary = useStore((s) => s.draftTemporary)
   const setDraftTemporary = useStore((s) => s.setDraftTemporary)
   const hint = useShortcutHint('new-temporary-chat')
-  // With the git chips beside the folder's in the small window there's no room for the word: the
-  // ghost stays, with its tooltip, and VoiceOver still hears "Temporary".
-  const cramped = useCrampedBar()
+  // Short of room beside the folder and git chips, the word goes: the ghost stays, with its
+  // tooltip, and VoiceOver still hears "Temporary".
+  const cramped = useFit(Fit.icons)
   const about = 'Kept in memory only, never saved, and gone once you leave it'
   const chip =
     'ml-2 flex shrink-0 items-center gap-1 rounded-full border border-foreground/20 px-2 py-0.5 text-2xs [app-region:no-drag]'
@@ -228,6 +241,7 @@ function FolderChip() {
   // Its icon in the folder's colour, as in the sidebar and ⌘K (Liam's list).
   const color = useStore((s) => chatPlace({ folder }, s.projects)?.color)
   const missing = useMissingFolder(folder)
+  const short = useFit(Fit.shortFolder)
   if (!folder) {
     if (!isNew) return null
     return (
@@ -253,16 +267,18 @@ function FolderChip() {
       title={missing ? `${path} is missing: moved or deleted. Click to link another.` : `${where}. Click to change.`}
       onClick={() => runCommand('link-folder')}
       // It keeps its whole name and the chat's title gives way instead (Liam: "i dont like how the
-      // folder on the top bar is cut off"). Only a name past max-w-32 ends in an ellipsis.
+      // folder on the top bar is cut off"). Only a name past max-w-32 ends in an ellipsis, or, the
+      // last thing the bar gives up, any name too long for the room left.
       className={cn(
-        'ml-2 flex shrink-0 items-center gap-1 rounded-full border border-foreground/20 px-2 py-0.5 text-2xs [app-region:no-drag]',
+        'ml-2 flex items-center gap-1 rounded-full border border-foreground/20 px-2 py-0.5 text-2xs [app-region:no-drag]',
+        short ? 'min-w-14 shrink' : 'shrink-0',
         missing
           ? 'border-dashed border-destructive/60 text-destructive'
           : 'text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground',
       )}
     >
       <Icon className="size-3 shrink-0" style={missing ? undefined : { color: `var(--tag-${color})` }} />
-      <span className="max-w-32 truncate">{project?.name ?? folderName(folder)}</span>
+      <span className="min-w-0 max-w-32 truncate">{project?.name ?? folderName(folder)}</span>
     </button>
   )
 }
@@ -389,22 +405,32 @@ export function Header() {
   // itself, so it gets a close button (Liam). Esc and ⌘W still work.
   const clickAway = useStore(clickAwayNow)
   const staysUp = pinned || clickAway !== 'hide'
+  const bar = useRef<HTMLDivElement>(null)
+  const fit = useBarFit(bar)
 
   return (
     <header className="drag-region flex h-11 shrink-0 items-center gap-1 border-b px-3">
-      <div className="flex min-w-0 flex-1 items-center">
-        {view !== 'chat' ? (
-          <PageTitle title={PAGE_TITLES[view]} />
-        ) : (
-          <>
-            <HistoryArrows />
-            <Title />
-            {showChatControls && <FolderChip />}
-            {showChatControls && <GitChips />}
-            {showChatControls && <TemporaryChip />}
-            <LocalOnlyChip />
-          </>
-        )}
+      {/* Clipped as a last resort, for a bar too narrow even with every step useBarFit takes: past
+          that, its chips ran under the buttons. The margin keeps focus rings. A chip past the edge
+          then goes altogether (data-clipped), so Tab can't land on it out of sight. */}
+      <div
+        ref={bar}
+        className="flex min-w-0 flex-1 items-center overflow-clip [overflow-clip-margin:4px] [&>[data-clipped]]:invisible"
+      >
+        <FitLevel value={fit}>
+          {view !== 'chat' ? (
+            <PageTitle title={PAGE_TITLES[view]} />
+          ) : (
+            <>
+              <HistoryArrows />
+              <Title />
+              {showChatControls && <FolderChip />}
+              {showChatControls && <GitChips />}
+              {showChatControls && <TemporaryChip />}
+              <LocalOnlyChip />
+            </>
+          )}
+        </FitLevel>
       </div>
       {showChatControls && !expanded && <RunningChats />}
       {showChatControls &&

@@ -18,9 +18,10 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { api, reportErrors } from '@/lib/api'
+import { Fit, useFit } from '@/lib/bar-fit'
 import { runCommand } from '@/lib/commands'
 import { useGit, useGitWatch } from '@/lib/git'
-import { useCurrentChat, useStore } from '@/lib/store'
+import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 
 const chip =
@@ -45,20 +46,6 @@ export function GitChips() {
   )
 }
 
-/**
- * Whether the small window's bar has the git chips and a Temporary chip too, which together run
- * under its buttons: then Temporary is its ghost and the pull request its icon, without words.
- */
-export function useCrampedBar(): boolean {
-  const folder = useStore(currentFolder)
-  const expanded = useStore((s) => s.expanded)
-  const chat = useCurrentChat()
-  const branch = useGit((s) => s.folder === folder && s.status !== null)
-  // A new chat's Temporary switch, or a temporary chat's chip.
-  const temporaryChip = !chat || chat.temporary
-  return !expanded && branch && temporaryChip
-}
-
 function BranchChip() {
   const status = useGit((s) => s.status)!
   const label = branchLabel(status)
@@ -66,21 +53,34 @@ function BranchChip() {
   const changed = status.changed ? `\n${status.changed} changed file${status.changed === 1 ? '' : 's'}` : ''
   const tracking = status.upstream ? ` tracking ${status.upstream}` : ''
   const tip = `On ${label}${tracking}${counts ? `: ${counts}` : ''}${changed}\nClick to switch branch or pull`
+  // Its name gives way in steps (Fit), with the title gone, then with the other chips' words.
+  const short = useFit(Fit.shortBranch)
+  const shorter = useFit(Fit.shorterBranch)
+  const icon = useFit(Fit.branchIcon)
   return (
     <button
       type="button"
       aria-label={`Branch: ${label}${counts ? `, ${counts}` : ''}`}
       title={tip}
       onClick={() => runCommand('switch-branch')}
-      // The one chip that gives way in the small window: a long name shortens, down to a few
-      // letters, before anything runs under the buttons on the right. A short one like `main` keeps
-      // its own width: a floor on it was empty space (Liam: "why is the chip so long?").
-      className={cn(chip, label.length > 8 && 'min-w-24 shrink overflow-hidden')}
+      // A short name like `main` keeps its own width: a floor on it was empty space (Liam: "why is
+      // the chip so long?").
+      className={cn(
+        chip,
+        !icon && short && label.length > 8 && 'shrink overflow-hidden',
+        !icon && short && !shorter && label.length > 8 && 'min-w-24',
+      )}
     >
       <GitBranchIcon className="size-3 shrink-0" />
-      <span className="min-w-0 max-w-28 truncate">{label}</span>
-      {status.behind > 0 && <span className="shrink-0 tabular-nums">↓{status.behind}</span>}
-      {status.ahead > 0 && <span className="shrink-0 tabular-nums">↑{status.ahead}</span>}
+      {/* Hidden, not left out, at the icon step: useBarFit counts the words to see what changed. */}
+      <span
+        data-fit-min={shorter && !icon ? 28 : undefined}
+        className={cn('min-w-0 max-w-28 truncate', icon && 'sr-only')}
+      >
+        {label}
+      </span>
+      {status.behind > 0 && <span className={cn('shrink-0 tabular-nums', icon && 'sr-only')}>↓{status.behind}</span>}
+      {status.ahead > 0 && <span className={cn('shrink-0 tabular-nums', icon && 'sr-only')}>↑{status.ahead}</span>}
     </button>
   )
 }
@@ -111,13 +111,13 @@ const open = (url: string): void => reportErrors(api.window.openLink(url))
 function PullRequestChip({ pr, stack }: { pr: PullRequestInfo; stack: PullRequestInfo[] }) {
   const { Icon, color } = look(pr)
   const expanded = useStore((s) => s.expanded)
-  const cramped = useCrampedBar()
+  const cramped = useFit(Fit.icons)
   const place = stack.length > 1 ? ` ${stack.findIndex((p) => p.number === pr.number) + 1}/${stack.length}` : ''
   const said = `Pull request #${pr.number}, ${pullRequestStatus(pr)}${place ? `, ${place.trim()} in a stack` : ''}`
   const face = (
     <>
       <Icon className="size-3 shrink-0" style={{ color }} />
-      {!cramped && <span className="tabular-nums">#{pr.number}</span>}
+      <span className={cn('tabular-nums', cramped && 'sr-only')}>#{pr.number}</span>
       {/* Only where there's room: the small window says it in the tooltip and the stack's list. */}
       {place && expanded && <span className="tabular-nums opacity-70">{place.trim()}</span>}
       <Checks pr={pr} />
