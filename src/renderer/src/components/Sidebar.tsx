@@ -751,11 +751,6 @@ export function ChatListDialog({ available }: { available: boolean }) {
 }
 
 /**
- * The chat list: the expanded window's sidebar, or inside ChatListDialog in the small window.
- * Archived chats fold away at the bottom, under Done (Liam). It can show one project's or folder's
- * chats (8.7), until you clear it.
- */
-/**
  * A row's box as an item of the list (10x hunt): only the rows near the screen are drawn, so each
  * says where it is, and VoiceOver reads "3 of 3,000" rather than counting what's drawn. On a box
  * around the row, so the row itself needn't draw again when its place changes.
@@ -766,6 +761,21 @@ const listItem = (pos: number, size: number) =>
 /** Scrolled less than this, the list counts as at its top, where a new chat shows rather than the view holding. */
 const NEAR_TOP = 8
 
+/** Each search answer's own number, so a new answer counts as a new list (the view key below). */
+const answers = new WeakMap<object, number>()
+let lastAnswer = 0
+const answerNumber = (results: object): number => {
+  const known = answers.get(results)
+  if (known !== undefined) return known
+  answers.set(results, ++lastAnswer)
+  return lastAnswer
+}
+
+/**
+ * The chat list: the expanded window's sidebar, or inside ChatListDialog in the small window.
+ * Archived chats fold away at the bottom, under Done (Liam). It can show one project's or folder's
+ * chats (8.7), until you clear it.
+ */
 export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
   const allChats = useStore((s) => s.chats)
   const projects = useStore((s) => s.projects)
@@ -1083,8 +1093,9 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
   // placed by `top`, so the list does it: it keeps the row at the top of the view and how far
   // it's scrolled past, and after a change scrolls so that row is where it was (or the row after
   // it, when it's the one that moved: `heldEntry`). Not at the top or within a few pixels of it,
-  // where new chats should show, nor across a search or a filter, which change the whole list.
-  const listView = `${JSON.stringify(filter)} ${results ? 'search' : 'list'}`
+  // where new chats should show, nor across a search or a filter, which change the whole list. Each
+  // search answer is a list of its own, so typing more of a search starts afresh too.
+  const listView = `${JSON.stringify(filter)} ${results ? `search ${answerNumber(results)}` : 'list'}`
   /** Where the rows start in the list's scrolled content (the search's live region is above them). */
   const rowsStart = (el: HTMLElement, rows: HTMLElement): number =>
     rows.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop
@@ -1384,7 +1395,6 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
   )
 }
 
-/** One thing in the chat list, for the virtualiser. */
 /**
  * What you can do to the chats picked in the list (11.8): archive or unarchive, pin or unpin, tag,
  * export and delete them, each with one Undo. `all` picks every chat the list shows.
