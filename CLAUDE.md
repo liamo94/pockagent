@@ -26,9 +26,9 @@ These come from mistakes agents kept making here (`evals/agent/CATALOGUE.md`).
 - Name a branch after the change, like `export-markdown-tables`, with no `t3/` or other tool
   prefix. T3 Code starts a worktree on `t3/<id>`: rename it (`git branch -m <name>`) before you
   commit, push or open a pull request.
-- Liam's commits use his GitHub noreply address. His git config has his private email, and GitHub
-  refuses a push with it (GH007), so commit with
-  `git -c user.email=9355016+liamo94@users.noreply.github.com commit …`. Others use their own.
+- Every commit you make for Liam, even a one-line fix:
+  `git -c user.email=9355016+liamo94@users.noreply.github.com commit …`. His git config has his
+  private email, and GitHub refuses a push with it (GH007). (Not working for Liam? Use your own.)
 - Checks (Linux) and Changelog are the required checks. Tests (macOS) isn't: GitHub often finds no
   Mac runner and cancels it after 15 minutes, or leaves it queued. Once the required checks pass,
   merge: don't re-run the macOS job, wait for it or ask about it (`docs/RELEASING.md`).
@@ -40,9 +40,9 @@ These come from mistakes agents kept making here (`evals/agent/CATALOGUE.md`).
 ## Editing
 
 - Docs and comments wrap at 100 columns, so a phrase can start at the end of one line and finish
-  on the next. To rename or replace text across files, search with the words joined by `\s+`
-  across lines (`rg -U 'Paste\s+back'`), and search the same way again afterwards to check none
-  is left.
+  on the next, where grep, sed and `replace()` don't see it. To rename text, list every copy with
+  `node scripts/find-phrase.mjs "<phrase>"` (it finds wrapped ones too), and run it again when
+  you're done: it should find none.
 - A scripted replace (`s.replace(old, new)` in Python, `sed`) does nothing when `old` isn't there.
   Make the script fail unless `old` is found exactly once, or use the Edit tool, which does.
 
