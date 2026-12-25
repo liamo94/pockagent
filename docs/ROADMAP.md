@@ -615,15 +615,13 @@ chats; the two rules that restyled the whole window are fixed (DECISIONS: A chan
 restyles only that corner). What's left only shows with hundreds of chats, so it waits for a
 history that big.
 
-- **The window before the clean-up at launch.** Launch waits for interrupted replies and deleted
-  chats to be cleared before it makes the window: about 60 ms with 7,400 messages. Purging what
-  was deleted can wait until the window is made.
 - **A repeatable performance check.** This review's scripts (Mock chats exported, copied to 501
   chats and imported into a scratch folder, then timed through Chromium's own metrics and
   profiler) were one-off. Keep them under `scripts/`, beside the screenshot ones, so a change
   can be measured against the same numbers. Playwright keeps the page "visible" while the window
   is hidden, so anything about the hidden window needs plain CDP instead. The memory review's
-  check is kept (`scripts/screenshots/memory.mjs`); the timings still aren't.
+  check is kept (`scripts/screenshots/memory.mjs`), and so is a launch check
+  (`scripts/screenshots/launch.mjs`, the 10x win hunt); the other timings still aren't.
 
 From the memory review (22 December 2026; DECISIONS: Memory and disk). Nothing leaks and the
 app uses about 190 MB; these are about what a heavy history costs on disk, and what an idle app

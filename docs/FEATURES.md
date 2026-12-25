@@ -813,7 +813,10 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   screen are on the page, so thousands of chats don't slow typing, switching or a streaming reply.
 - **A repeatable performance check** (Ongoing: performance): the same chats, the same
   steps and the same numbers, so a change can be measured against the last one. Memory has one
-  (shipped, memory review: `scripts/screenshots/memory.mjs`); speed doesn't yet.
+  (shipped, memory review: `scripts/screenshots/memory.mjs`), and so does launch (shipped, the
+  10x win hunt: `scripts/screenshots/launch.mjs`); the rest of speed doesn't yet.
+- **Opens fast with a long history** (shipped, the 10x win hunt): launch finds what it tidies
+  through indexes rather than reading every message, and purges after the window is up.
 - **Small on disk and in memory** (shipped, memory review): no second copy of an installed
   update, an idle document reader stops, and SQLite's log shrinks back after a big write.
 - **Each attachment stored once** (Ongoing: performance): editing a message or forking a chat

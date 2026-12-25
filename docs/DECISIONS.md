@@ -4013,6 +4013,34 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     edit a message or fork a chat; the chats file never shrinks after the purge; MCP servers run
     until you quit; and OpenRouter's 240 KB model list is rewritten with state.json.
 
+- **A query on a user path uses an index** (the 10x win hunt, 25 December 2026). In `messages`, a
+  message's text (`content`, about 5 KB each in a long history) comes before `status`,
+  `created_at`, `deleted_at`, `parent_id`, `compared_with` and `bookmarked_at`. SQLite keeps a
+  row's columns in order and puts the end of a long row in overflow pages, so reading any column
+  after `content` reads and decrypts the whole text too. A query that filters on one of those
+  columns with no index reads the whole file. On a scratch copy of 3,000 chats and 49,000
+  messages (389 MB), each such query took 0.2 to 2 s.
+  - **Launch waited for two of them before making the window:** marking replies a quit left
+    running (`recoverInterrupted`) and the purge's search for what's due. Partial indexes now hold
+    only the rows those look for: replies still streaming or stopped by sleep, and rows with
+    `deleted_at` set. SQLite only uses a partial index when it can tell the query's WHERE implies
+    the index's, so `messages_unfinished` has the query's WHERE word for word (a looser
+    `status IN (…)` index wasn't used). On that copy, the window was made after 2.7 s → 0.38 s
+    (fresh copy, nothing cached) and 1.09 → 0.39 s (second launch); the composer was ready after
+    3.1 → 1.1 s and 1.46 → 0.78 s. With 50 chats it's unchanged, about 0.65 s.
+    `scripts/screenshots/launch.mjs` times it again on copies of a data folder.
+  - **Launch's purge runs 5 s after the window has loaded,** rather than before the window. When
+    something is due it also merges the search index (`optimize`, so erased words can't be read
+    back), 1 to 1.4 s on that copy. With something due, the composer was ready after 2.2 → 1.2 s.
+    The purge now spares the chat on screen at launch too, since ChatService is there to say.
+  - **The migration builds the indexes once,** about 3 s on that copy at the first launch after
+    the update, and adds 0.1 MB.
+  - **Rule for new queries** (ARCHITECTURE.md, Adding things): a query that runs at launch or when
+    you do something finds its rows through an index. `EXPLAIN QUERY PLAN` says: `SCAN messages`
+    (or `chats`, `attachments`) with no index after it reads every row. The `query plans` tests in
+    `sqlite-chat-store.test.ts` run the store's methods and fail on a full scan. A new column goes
+    after `content`, so filtering on it needs an index.
+
 ### Rendering replies
 
 - **Code blocks can wrap long lines** instead of scrolling sideways. A Wrap button shows in a code
@@ -5050,7 +5078,7 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
   - IDs are UUIDs.
   - Every record has created, updated and deleted timestamps.
   - Deletes are soft, and purged for good (attachments and search index included) 30 days later.
-    The purge runs at launch and once a day.
+    The purge runs once a day, and 5 seconds after the window has loaded at launch.
 - **chats.sqlite is encrypted** (7.4) with SQLCipher 4's scheme, through
   `better-sqlite3-multiple-ciphers` (better-sqlite3 built with SQLite3 Multiple Ciphers, same API,
   same prebuilt Node-API binaries), in place of `better-sqlite3`. Every page is encrypted, the

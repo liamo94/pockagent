@@ -122,6 +122,9 @@ const MODEL_REFRESH_INTERVAL = 6 * 60 * 60 * 1000
 /** How often deleted chats past their 30 days are removed. The app can stay open for weeks. */
 const PURGE_INTERVAL = 24 * 60 * 60 * 1000
 
+/** How long after the window has loaded launch's purge waits, so it isn't in the way of opening. */
+const PURGE_DELAY = 5_000
+
 // For development: run against a separate data folder, e.g. a copy of your chats.
 if (process.env.POCKAGENT_DATA_DIR) app.setPath('userData', process.env.POCKAGENT_DATA_DIR)
 // `pnpm dev` loads the UI from Vite's server, and Chromium would keep each version of each module it
@@ -274,9 +277,10 @@ async function start(): Promise<void> {
   let updatePrefs = updatePrefsOf(settings.settings)
   // A reply, task or recording started or ended: a restart to update waiting for them looks again.
   let onRunningChanged = (): void => {}
-  await purge().catch((error: Error) => (damaged ??= error))
-  // Said once, at launch: a damaged file fails each time.
+  // Launch's purge waits for the window (below): with something to erase it also merges the search
+  // index, a second or more with a long history, and the window waited for it.
   const purgeTimer = setInterval(() => void purge().catch(() => {}), PURGE_INTERVAL)
+  let launchPurge: NodeJS.Timeout | undefined
   const clipboard = new ClipboardOffers()
   const previews = new PreviewPages()
   // Documents only macOS reads (8.11) go through textutil, Spotlight and the iWork apps.
@@ -292,6 +296,13 @@ async function start(): Promise<void> {
     chatWindow.send(event)
     for (const listener of listeners) listener(event)
   }
+  // Said once, at launch: a damaged file fails each time.
+  chatWindow.win.webContents.once('did-finish-load', () => {
+    launchPurge = setTimeout(
+      () => void purge().catch((error: Error) => emit({ type: 'toast', kind: 'error', message: startupProblem(error) })),
+      PURGE_DELAY,
+    )
+  })
   // `pnpm dev` loads the UI from the dev server. Until you choose, it records requests and the installed app doesn't.
   const dev = !!devServerUrl()
   // With the cache off (above), V8 still keeps compiled modules: let each `pnpm dev` start afresh.
@@ -1184,6 +1195,7 @@ async function start(): Promise<void> {
     for (const file of watchedMcpFiles) unwatchFile(file)
     projectKnowledge.close()
     clearInterval(purgeTimer)
+    clearTimeout(launchPurge)
     clearInterval(scheduleTimer)
     backups.stop()
     store.close()
