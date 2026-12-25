@@ -42,6 +42,15 @@ const mockSearch: WebSearch = {
     (metadata as { mock?: { searchSuggestions?: string } } | undefined)?.mock?.searchSuggestions,
 }
 
+/**
+ * How long Mock's replies pause, 1 by default. POCKAGENT_MOCK_SPEED=0.05 makes them 20 times quicker:
+ * scripts/screenshots/seed.mjs sets it, since it only needs the replies saved.
+ */
+function mockSpeed(): number {
+  const speed = Number(process.env.POCKAGENT_MOCK_SPEED)
+  return Number.isFinite(speed) && speed >= 0 ? speed : 1
+}
+
 export const mock: CliProvider<{ connectedAt: number }> = {
   id: 'mock',
   name: 'Mock',
@@ -76,7 +85,7 @@ export const mock: CliProvider<{ connectedAt: number }> = {
       limits: MOCK_LIMITS['mock-mini'],
     },
   ],
-  languageModel: (_connection, modelId) => new MockModel(modelId),
+  languageModel: (_connection, modelId) => new MockModel(modelId, mockSpeed()),
   // Only used without an OpenAI key, which comes first.
   transcription: { modelId: 'mock-transcribe', model: () => new MockTranscriptionModel() },
   // Only used without a Gemini key, which comes first: two scripted speakers, as Gemini answers.
@@ -127,7 +136,7 @@ export const mockApi: ApiKeyProvider = {
       },
     ]
   },
-  languageModel: (_key, modelId) => new MockModel(modelId),
+  languageModel: (_key, modelId) => new MockModel(modelId, mockSpeed()),
   // Priced by the picture, as SpaceXSI's are, so made pictures count towards spending (14.6).
   images: {
     modelId: 'mock-image',
