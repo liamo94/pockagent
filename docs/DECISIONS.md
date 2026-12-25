@@ -4068,7 +4068,9 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     ↑'s history grouped every message you'd sent by its text. It now walks back from the newest
     and stops at 200 different texts, which gives the same list (a test checks it against the old
     query). With fewer than 200 different texts it still reads them all, as before. Making these
-    indexes takes about PR3MIG s once and adds 2.5 MB.
+    indexes reads every message once, about 2.2 s on that copy, or 0.7 s more than the indexes
+    above when it comes with them: all of them together take 3.3 s at the first launch after the
+    update. They add 2.5 MB.
   - **Rule for new queries** (ARCHITECTURE.md, Adding things): a query that runs at launch or when
     you do something finds its rows through an index. `EXPLAIN QUERY PLAN` says: `SCAN messages`
     (or `chats`, `attachments`) with no index after it reads every row, and so does `AUTOMATIC
