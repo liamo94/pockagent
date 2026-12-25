@@ -42,10 +42,25 @@ function zlibDmg(name: string): string {
 }
 
 // hdiutil takes a few seconds for even a small dmg, so it's one test, given time for tries again.
-// At about 11 s it was the slowest file in `pnpm test`, and the whole run waited on it, so it runs on
-// CI's Macs (GitHub sets CI) and, here, with POCKAGENT_SLOW_TESTS=1: run that after changing
-// compress-dmg.mjs. `pnpm release` runs the script on the real dmg too.
-const runs = process.platform === 'darwin' && !!(process.env.CI || process.env.POCKAGENT_SLOW_TESTS)
+// At about 11 s it was the slowest file in `pnpm test`, and the whole run waited on it. So it runs on
+// CI's Macs (GitHub sets CI), with POCKAGENT_SLOW_TESTS=1, and whenever the script or this test
+// differs from origin/main (or git can't say). `pnpm release` checks the real dmg's format and
+// signature after the script too.
+function changed(): boolean {
+  try {
+    execFileSync(
+      'git',
+      ['diff', '--quiet', 'origin/main', '--', 'scripts/compress-dmg.mjs', 'src/main/compress-dmg.test.ts'],
+      {
+        stdio: 'ignore',
+      },
+    )
+    return false
+  } catch {
+    return true
+  }
+}
+const runs = process.platform === 'darwin' && (!!(process.env.CI || process.env.POCKAGENT_SLOW_TESTS) || changed())
 describe.skipIf(!runs)('compress-dmg', () => {
   it('turns a zlib dmg into a signed LZMA one with the same files in it', { timeout: 300_000 }, () => {
     const dmg = zlibDmg('plain')
