@@ -4,6 +4,25 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-25: harness settings found by mining agent history
+
+Going through a month of agent history (see LEARNING-LOG) turned up three settings on the Mac
+that agents run on, none of them in pockagent's code:
+
+- **Claude Code deletes session transcripts after 30 days** unless `cleanupPeriodDays` is set in
+  `~/.claude/settings.json`. Liam set it to 365, since history is what evals and audits are made
+  from. Codex keeps its sessions in `~/.codex/sessions`. It touches pockagent too: a chat working
+  in a folder carries on its Claude Code session (`resume` in `claude-code/cli.ts`), and that
+  session goes with the rest. Its next reply fails once, and the send after starts a new session
+  from the chat (`ChatRunner`). Starting the new one at once is in ROADMAP.
+- **zsh stops a command whose glob matches nothing** ("no matches found"), so an unquoted
+  `grep --include=*.ts` failed about 25 times. `[[ -o interactive ]] || setopt NO_NOMATCH` in
+  `~/.zshenv` passes such words through as typed, for shells that aren't interactive only (the ones
+  agents run). pockagent's `!` commands run in `$SHELL` (`core/shell/shell-command.ts`), so they
+  read the same file.
+- **`claude -p` and the Agent SDK use your subscription, not an API key**, as pockagent's own
+  Claude Code chats do. That makes running an eval many times cheap enough to do.
+
 ## 2026-12-23: xAI is SpaceXSI
 
 The company behind Grok renamed itself twice in 2026: xAI became SpaceXAI in July and SpaceX

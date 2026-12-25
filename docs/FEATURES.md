@@ -1046,6 +1046,9 @@ Follow-ups from code reviews. They're small, and would get lost otherwise.
 - **A new session that knows what the last run did** (from Review 3 of Phase 9). After a failed
   run, the next message starts a new session from the chat, which doesn't carry the harness's tool
   calls; it can't know which files it already changed. Send it the Changed list.
+- **A session Claude Code deleted** (25 December 2026). A folder chat left more than 30 days fails
+  its next reply, because Claude Code deleted the session it carries on. Start a new one from the
+  chat in the same send.
 - **Choose which tools a chat or model gets** (from Review 4 of Phase 9). Turn a tool off in
   Settings → Tools, and leave the Mac tools and running code out for small local models.
   _Idea: every tool's definition is sent with every request, before your messages: about 1,100

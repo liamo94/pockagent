@@ -92,6 +92,32 @@ Plain chat goes through the same loop with no tools, so it always stops after on
 Claude Code working in a folder (9.12), for another reason: it runs its own loop inside that one
 call, and pockagent only shows its steps (see [harnesses](harnesses.md#letting-the-harness-work-912)).
 
+## Leaving it to run
+
+The longer an agent works unattended, the less the model's speed matters. In a month of Claude
+Code history (LEARNING-LOG, 25 December), agents working on pockagent spent hours running tests and
+builds, and across projects about 13 hours waiting for answers to questions, many of them only
+"merge this?". The loop is fast; what it waits on is slow: a person, a build, a secret. So the
+useful work is cutting the waits, and the same ideas appear in prompts for agents left to work
+alone and in pockagent's own loop:
+
+- **Decide up front what it may do.** pockagent's allowances (Allow in this chat, Settings →
+  Tools, Full access) settle a question once instead of per call. In a prompt it's the same: say
+  what may merge (easy wins with no downside, after green CI) and what always waits for a person
+  (billing, auth, migrations, deleting data, releases). Ask for keys at the start, not halfway.
+- **Give it a stopping rule.** `maxSteps` stops a confused loop. A prompt for a long hunt needs its
+  own: "stop when two rounds in a row find nothing worth shipping".
+- **Report before acting.** An audit shows its findings before changing code, the way plan mode
+  reads before writing.
+- **Check bulk actions twice.** Before closing many pull requests or deleting branches, show the
+  totals and the examples it's least sure of, wait for a yes, then recheck each one just before
+  acting, since things change while you read.
+- **Make results easy to judge.** A pull request that starts with the size of the win (with
+  numbers) and the risk (high, medium or low, and why) can be merged or left at a glance.
+- **Have a second agent argue.** Before building an idea or deleting code that looks unused,
+  another agent tries to prove it wrong or prove the code is needed. An agent asked for
+  improvements always finds some.
+
 ## Why we wrote it ourselves
 
 The AI SDK can run this loop for you with `stopWhen`. We wrote it out because it's the part worth

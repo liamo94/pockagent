@@ -360,6 +360,10 @@ or alongside a phase that changes the same screen.
   - **A new session that knows what the last run did** (from Review 3 of Phase 9). A failed run drops
     the session, and the transcript a new one starts from leaves out the harness's tool calls. Add
     the Changed list (or a line per call) to it.
+  - **A session Claude Code deleted** (25 December 2026). Claude Code deletes sessions after 30 days
+    (`cleanupPeriodDays`), so a folder chat left longer fails its next reply with "No conversation
+    found with session ID", and only the send after starts a new session. Start the new one in the
+    same send when that's the error.
   - **Choose which tools a chat or model gets** (from Review 4 of Phase 9). Every request in a chat
     with tools carries pockagent's seven (about 1,100 tokens, `docs/concepts/tools.md`) plus MCP
     servers'. Let Settings → Tools turn one off, and leave the Mac tools and `run_code` out for a
@@ -868,11 +872,13 @@ sits badly with how carefully everything else asks first, so it waits for a reas
   about X last week?". Concept page: MCP, from the server's side.
 - **Canvas.** A pane beside the chat holding one document or file, which the model changes with
   small edits (find and replace) rather than writing it all out again each reply, every version
-  kept with a diff between them. Concept page: tools (edit formats).
+  kept with a diff between them. An edit whose old text isn't there exactly once is refused with
+  the reason, as Claude Code's Edit tool does. Concept page: tools (edit formats).
 - **Tests for saved prompts and personas.** A few example inputs kept with a saved prompt or
   persona, run on the models you pick, each answer graded by a model against what you said a good
-  one has, so a change to the prompt or a new model can be checked before you rely on it. Concept
-  page: prompts (evals).
+  one has, so a change to the prompt or a new model can be checked before you rely on it. Cases
+  from replies that went wrong are the best, with about a third kept out of tuning. Concept page:
+  prompts (evals).
 
 **More ideas** (22 December 2026, from a look at what ChatGPT's, Claude's, BoltAI's, Raycast's and
 Msty's Mac apps added this year, and at what pockagent teaches):
