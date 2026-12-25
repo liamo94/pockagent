@@ -205,7 +205,7 @@ function ChatRow({
   // Right-click's, which tints the row as if pointed at.
   const [contextOpen, setContextOpen] = useState(false)
   // Each made the first time it's asked for.
-  const [optionsMade, optionsTrigger, askOptions] = useLazyMenu<HTMLButtonElement>()
+  const [optionsMade, optionsTrigger, askOptions] = useLazyMenu<HTMLSpanElement>()
   const [contextMade, contextTrigger, askContext] = useLazyMenu<HTMLSpanElement>()
   const [tipOpen, setTipOpen] = useState(false)
   const row = useRef<HTMLDivElement>(null)
@@ -328,36 +328,10 @@ function ChatRow({
     setTipOpen(false)
   }
 
-  // ⋯, which opens its menu: a plain button until then, which hands its first press to the menu's.
-  const optionsButton = (
-    <button
-      ref={optionsTrigger}
-      type="button"
-      aria-label={`Options for “${chat.title}”`}
-      title="Chat options"
-      onClick={(e) => e.stopPropagation()}
-      className={ROW_BUTTON}
-      {...(!optionsMade && {
-        'aria-haspopup': 'menu' as const,
-        'aria-expanded': false,
-        // What opens a Radix dropdown: a left press, or Return, Space or ↓.
-        onPointerDown: (e: ReactPointerEvent) => {
-          if (e.button !== 0 || e.ctrlKey) return
-          e.preventDefault()
-          e.stopPropagation()
-          askOptions(new PointerEvent('pointerdown', { ...pointerInit(e), button: 0, buttons: 1 }))
-        },
-        onKeyDown: (e: ReactKeyboardEvent) => {
-          if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'ArrowDown') return
-          e.preventDefault()
-          e.stopPropagation()
-          askOptions(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: e.key, code: e.code }))
-        },
-      })}
-    >
-      <MoreHorizontalIcon className="size-3.5" />
-    </button>
-  )
+  // ⋯, which opens its menu. It hands each press to the menu's own trigger, an empty box laid over
+  // it that's made with the menu, so the button itself is never swapped mid-press.
+  const optionsButton = useRef<HTMLButtonElement>(null)
+  const optionsId = `${rowId}-options`
 
   return (
     <>
@@ -512,25 +486,65 @@ function ChatRow({
                 <TooltipContent>{chat.archivedAt ? 'Mark not done' : 'Mark done'}</TooltipContent>
               </Tooltip>
             )}
-            {optionsMade ? (
-              <DropdownMenu
-                onOpenChange={(open) => {
-                  menuOpened(open)
-                  setOptionsOpen(open)
+            <span className="relative flex">
+              <button
+                ref={optionsButton}
+                id={optionsId}
+                type="button"
+                aria-label={`Options for “${chat.title}”`}
+                aria-haspopup="menu"
+                aria-expanded={optionsOpen}
+                title="Chat options"
+                onClick={(e) => e.stopPropagation()}
+                // What opens a Radix dropdown: a left press, or Return, Space or ↓.
+                onPointerDown={(e) => {
+                  if (e.button !== 0 || e.ctrlKey) return
+                  e.preventDefault()
+                  e.stopPropagation()
+                  askOptions(new PointerEvent('pointerdown', { ...pointerInit(e), button: 0, buttons: 1 }))
                 }}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'ArrowDown') return
+                  e.preventDefault()
+                  e.stopPropagation()
+                  askOptions(
+                    new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: e.key, code: e.code }),
+                  )
+                }}
+                className={ROW_BUTTON}
               >
-                <DropdownMenuTrigger asChild>{optionsButton}</DropdownMenuTrigger>
-                <DropdownMenuContent
-                  align="end"
-                  onClick={(e) => e.stopPropagation()}
-                  onCloseAutoFocus={keepRenameFocus}
+                <MoreHorizontalIcon className="size-3.5" />
+              </button>
+              {optionsMade && (
+                <DropdownMenu
+                  onOpenChange={(open) => {
+                    menuOpened(open)
+                    setOptionsOpen(open)
+                  }}
                 >
-                  {items(DROPDOWN)}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : (
-              optionsButton
-            )}
+                  {/* Where the menu opens from: the button's whole 24 px, past the -my-1 that keeps
+                      the line its height. Hidden from the accessibility tree, as the button is ⋯;
+                      the focus Radix gives it back as the menu closes goes on to the button. */}
+                  <DropdownMenuTrigger asChild>
+                    <span
+                      ref={optionsTrigger}
+                      aria-hidden
+                      tabIndex={-1}
+                      onFocus={() => optionsButton.current?.focus()}
+                      className="pointer-events-none absolute inset-x-0 -inset-y-1"
+                    />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="end"
+                    aria-labelledby={optionsId}
+                    onClick={(e) => e.stopPropagation()}
+                    onCloseAutoFocus={keepRenameFocus}
+                  >
+                    {items(DROPDOWN)}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+            </span>
           </span>
         </div>
         {/* The second line (Liam's list): what it matched in a search, what a running reply is doing, or
