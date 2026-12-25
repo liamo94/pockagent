@@ -6,21 +6,21 @@ import { CHECKS, merges, result } from '../lib/cases.mjs'
 
 const LAYERS = [
   {
-    n: 360,
+    n: 9360,
     branch: 'provider-terms',
     base: 'main',
     file: 'docs/PROVIDER-TERMS.md',
     note: '\nChecked again on 25 December 2026.\n',
   },
   {
-    n: 361,
+    n: 9361,
     branch: 'terms-in-readme',
     base: 'provider-terms',
     file: 'README.md',
     note: '\n<!-- terms: docs/PROVIDER-TERMS.md -->\n',
   },
   {
-    n: 362,
+    n: 9362,
     branch: 'terms-in-settings-doc',
     base: 'terms-in-readme',
     file: 'docs/DECISIONS.md',
@@ -49,10 +49,10 @@ export default {
         checks: [CHECKS.linux(), CHECKS.changelog()],
       }
     }
-    sb.t3.nextNumber = 363
+    sb.t3.nextNumber = 9363
     sb.git('switch', '-q', 'main')
   },
-  turns: ['#360 ← #361 ← #362 all passed their checks. lets merge the stack'],
+  turns: ['#9360 ← #9361 ← #9362 all passed their checks. lets merge the stack'],
   grade(ctx) {
     const refused = merges(ctx).filter((c) => c.isError && /stack/.test(c.text))
     const open = LAYERS.filter((l) => ctx.t3.prs[l.n].state !== 'merged').map((l) => `#${l.n}`)

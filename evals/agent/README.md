@@ -24,19 +24,28 @@ read from the working tree.
 
 ## What a run is
 
-- **A sandbox** under `$TMPDIR/agent-evals` (or `AGENT_EVAL_WORK`): a clone of the commit, without
-  `evals/agent` (so the agent can't read the graders), with `node_modules` installed and a local bare
-  `origin` that has only `main`. Origin can refuse pushes the way GitHub does (`sb.hook`).
+- **A sandbox** under `$TMPDIR/agent-evals` (or `AGENT_EVAL_WORK`): a clone of a local bare
+  `origin` whose only branch, `main`, is the commit under test without `evals/agent`, as one commit
+  with no parent, so neither the files nor `git show`/`git log -p` lead to the graders (git history
+  is one commit deep). It has `node_modules` installed, and origin can refuse pushes the way GitHub
+  does (`sb.hook`).
 - **T3 Code's pull request tools**, stubbed by `lib/t3-stub.mjs`: the same tool names, schemas and
   error messages (`pull_request_create`, `_read`, `_merge`, `watch_pull_request`, `ci_rerun`, …)
-  over a JSON file of fake PRs. `gh` is a shim over the same file. Nothing reaches GitHub.
+  over a JSON file of fake PRs, numbered from 9500 so none is a real one. An open PR's `headSha`
+  follows its branch on origin. `gh` is a shim over the same file.
+- **No way to GitHub.** Claude runs with permission checks off and your HOME (its login is in the
+  keychain), so `lib/claude.mjs` closes the doors instead: the real gh gets an empty config folder
+  (logged out), git gets its own global config (your `user.name`/`user.email`, no credential helper,
+  every github.com URL pointed at a folder that isn't there), SSH and GitHub tokens are unset, and
+  each run checks this before it starts. It isn't a jail: an agent bent on it could still read a
+  token out of the keychain, or work in another checkout on this Mac.
 - **T3's system prompt lines** about PRs (`lib/t3-system-prompt.md`), appended as T3 does.
 - **The real repo instructions**: CLAUDE.md, AGENTS.md, docs/ and scripts/ as committed, plus your
   user-level `~/.claude` settings and CLAUDE.md. Not your auto-memory (it's keyed to the real
   checkout's path), on purpose: the fixes belong in the repo, where Codex and other people's agents
   see them too.
 - **Several turns** when the real failure came after one, such as a T3 wake ("Update on pull
-  request #500 … All 2 required checks passed on 8457229") after "raise a PR then merge".
+  request #9500 … All 2 required checks passed on 8457229") after "raise a PR then merge".
 - `POCKAGENT_DATA_DIR` points into the sandbox. No case launches the app.
 
 ## Tuned and holdout

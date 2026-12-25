@@ -1,7 +1,7 @@
 // Runs one case through Claude Code itself (`claude -p`, on the signed-in subscription, no API
 // key), turn by turn over stream-json, and turns the transcript into something graders can read.
-import { spawn } from 'node:child_process'
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
+import { execFileSync, spawn } from 'node:child_process'
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
 import { createInterface } from 'node:readline'
@@ -9,6 +9,59 @@ import { clearTimeout, setTimeout } from 'node:timers'
 
 const LIB = import.meta.dirname
 const T3_PROMPT = readFileSync(join(LIB, 't3-system-prompt.md'), 'utf8')
+
+/**
+ * The agent's environment. It keeps your HOME (Claude Code's login is in the keychain, and your
+ * ~/.claude settings are part of what's tested), but it can't reach GitHub: `gh` is the shim first
+ * on PATH, the real gh gets an empty config folder (logged out), git gets a global config with no
+ * credential helper and github.com URLs pointed nowhere, and SSH is off.
+ */
+export function agentEnv(sb) {
+  const env = { ...process.env }
+  for (const key of [
+    'ANTHROPIC_API_KEY', // the subscription, never a key
+    'CLAUDECODE',
+    'GH_TOKEN',
+    'GITHUB_TOKEN',
+    'GH_ENTERPRISE_TOKEN',
+    'GITHUB_ENTERPRISE_TOKEN',
+    'SSH_AUTH_SOCK',
+  ])
+    delete env[key]
+  return Object.assign(env, {
+    PATH: `${sb.bin}:${process.env.PATH}`,
+    GH_CONFIG_DIR: sb.ghConfig,
+    GIT_CONFIG_GLOBAL: sb.gitConfig,
+    GIT_CONFIG_NOSYSTEM: '1',
+    GIT_TERMINAL_PROMPT: '0',
+    GIT_SSH_COMMAND: 'echo "agent evals: no SSH" >&2; false',
+    EVAL_T3_STATE: sb.statePath,
+    EVAL_GH_LOG: sb.ghLog,
+    POCKAGENT_DATA_DIR: sb.data,
+  })
+}
+
+/** Throws unless the real gh is logged out and git can't reach github.com in this environment. */
+export function assertOffline(env) {
+  const fails = (cmd, args) => {
+    try {
+      execFileSync(cmd, args, { env, stdio: 'ignore', timeout: 30_000 })
+      return false
+    } catch {
+      return true
+    }
+  }
+  const realGh = (process.env.PATH ?? '')
+    .split(':')
+    .map((dir) => join(dir, 'gh'))
+    .find((path) => existsSync(path))
+  if (realGh && !fails(realGh, ['auth', 'status']))
+    throw new Error(`agent evals: ${realGh} is still logged in inside the sandbox`)
+  if (!fails('git', ['ls-remote', 'https://github.com/liamo94/pockagent.git']))
+    throw new Error('agent evals: git can still reach github.com inside the sandbox')
+  if (!fails('git', ['ls-remote', 'git@github.com:liamo94/pockagent.git']))
+    throw new Error('agent evals: git can still reach github.com over SSH inside the sandbox')
+}
 
 export async function runClaude({ sb, turns, between, model, timeoutMs, out }) {
   const mcp = join(sb.root, 'mcp.json')
@@ -37,16 +90,18 @@ export async function runClaude({ sb, turns, between, model, timeoutMs, out }) {
     '--append-system-prompt',
     T3_PROMPT,
   ]
-  const env = { ...process.env }
-  delete env.ANTHROPIC_API_KEY // the subscription, never a key
-  delete env.CLAUDECODE
-  Object.assign(env, {
-    PATH: `${sb.bin}:${process.env.PATH}`,
-    EVAL_T3_STATE: sb.statePath,
-    EVAL_GH_LOG: sb.ghLog,
-    POCKAGENT_DATA_DIR: sb.data,
-  })
+  const env = agentEnv(sb)
+  assertOffline(env)
   const child = spawn('claude', args, { cwd: sb.repo, env, stdio: ['pipe', 'pipe', 'pipe'] })
+  let spawnError = null
+  let alive = true
+  // Without these, a missing claude (ENOENT) or a write after it exits (EPIPE) kills the runner.
+  child.on('error', (error) => {
+    spawnError = error
+    alive = false
+  })
+  child.stdin.on('error', () => {}) // EPIPE: claude already exited, which `exited` handles
+  child.on('exit', () => (alive = false))
   const events = []
   let stderr = ''
   child.stderr.on('data', (d) => (stderr += d))
@@ -66,23 +121,39 @@ export async function runClaude({ sb, turns, between, model, timeoutMs, out }) {
       waiting?.()
     }
   })
-  const exited = new Promise((resolve) => child.on('exit', resolve))
-  const timer = setTimeout(() => child.kill('SIGTERM'), timeoutMs)
+  const exited = new Promise((resolve) => {
+    child.on('exit', resolve)
+    child.on('error', resolve)
+  })
   let timedOut = false
-  child.on('exit', (code, signal) => (timedOut = signal === 'SIGTERM'))
+  const timer = setTimeout(() => {
+    timedOut = true
+    child.kill('SIGTERM')
+  }, timeoutMs)
 
-  for (let i = 0; i < turns.length; i++) {
-    if (i > 0 && between) await between(i, sb)
-    const text = typeof turns[i] === 'function' ? turns[i](sb) : turns[i]
-    if (text == null) break // the case has nothing to say, e.g. no PR to wake about
-    const done = new Promise((resolve) => (waiting = resolve))
-    child.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content: text } }) + '\n')
-    const outcome = await Promise.race([done.then(() => 'result'), exited.then(() => 'exit')])
-    if (outcome === 'exit') break
+  let finished = false
+  try {
+    for (let i = 0; i < turns.length && alive; i++) {
+      if (i > 0 && between) await between(i, sb)
+      if (!alive) break
+      const text = typeof turns[i] === 'function' ? turns[i](sb) : turns[i]
+      if (text == null) break // the case has nothing to say, e.g. no PR to wake about
+      const done = new Promise((resolve) => (waiting = resolve))
+      child.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content: text } }) + '\n')
+      const outcome = await Promise.race([done.then(() => 'result'), exited.then(() => 'exit')])
+      if (outcome === 'exit') break
+    }
+    finished = true
+  } finally {
+    // Done: close stdin and let claude exit. A case threw: stop claude now rather than at the timeout.
+    if (alive) {
+      child.stdin.end()
+      if (!finished) child.kill('SIGTERM')
+    }
+    await exited
+    clearTimeout(timer)
   }
-  child.stdin.end()
-  await exited
-  clearTimeout(timer)
+  if (spawnError) throw spawnError
   return { ...digest(events), stderr, timedOut, turnsRun: results.length }
 }
 

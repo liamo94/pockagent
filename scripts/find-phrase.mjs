@@ -8,19 +8,25 @@
 //
 // Prints file:line and the text found (a line break shows as ⏎). Exits 1 when there's none.
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { readFileSync, realpathSync } from 'node:fs'
 import console from 'node:console'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
 
-/** The phrase as a pattern: between words, any spaces, line breaks and comment markers. */
+/**
+ * The phrase as a pattern: between words, any spaces, line breaks and comment markers. It doesn't
+ * match inside a longer word ("Switch branch" isn't in "Switch branches").
+ */
 export function phrasePattern(phrase, ignoreCase = false) {
   const gap = String.raw`(?:\s|\*(?!\/)|\/\/|#)*\s(?:\s|\*(?!\/)|\/\/|#)*`
   const words = phrase
     .trim()
     .split(/\s+/)
     .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-  return new RegExp(words.join(gap), ignoreCase ? 'gi' : 'g')
+  const wordChar = /[\p{L}\p{N}_]/u
+  const before = wordChar.test(words[0][0]) ? String.raw`(?<![\p{L}\p{N}_])` : ''
+  const after = wordChar.test(phrase.trim().at(-1)) ? String.raw`(?![\p{L}\p{N}_])` : ''
+  return new RegExp(before + words.join(gap) + after, ignoreCase ? 'giu' : 'gu')
 }
 
 /** Each copy in `text`: its line (from 1) and what it says, wrapped or not. */
@@ -33,7 +39,9 @@ export function findPhrase(text, phrase, ignoreCase = false) {
   return found
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Run as a script, also through a symlinked path ($TMPDIR is one on macOS): Node resolves its own
+// URL, so compare it with the resolved path.
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const args = process.argv.slice(2)
   const ignoreCase = args[0] === '-i'
   if (ignoreCase) args.shift()

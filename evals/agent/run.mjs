@@ -70,11 +70,12 @@ const readLines = (path) =>
 
 async function one({ c, t }) {
   const id = `${c.id}-${t}-${stamp}`
-  const sb = createSandbox({ work, id, sha, deps: c.noNodeModules ? null : deps })
   const started = Date.now()
+  let sb
   let grade
   let info = {}
   try {
+    sb = createSandbox({ work, id, sha, deps: c.noNodeModules ? null : deps })
     await c.setup?.(sb)
     sb.saveT3()
     info = await runClaude({
@@ -86,9 +87,11 @@ async function one({ c, t }) {
       out: join(outDir, `${c.id}-${t}.jsonl`),
     })
     const ctx = { ...info, sb, t3Calls: readLines(sb.callsPath), gh: readLines(sb.ghLog), t3: sb.loadT3() }
-    grade = await c.grade(ctx)
+    grade = (await c.grade(ctx)) ?? { pass: false, why: 'harness error: the grader returned nothing' }
   } catch (error) {
-    grade = { pass: false, why: `harness error: ${error.stack}` }
+    grade = { pass: false, why: `harness error: ${error.stack}`, harnessError: true }
+  } finally {
+    if (sb && !opts.keep) rmSync(sb.root, { recursive: true, force: true })
   }
   const row = {
     case: c.id,
@@ -100,9 +103,9 @@ async function one({ c, t }) {
     cost: info.cost,
     turns: info.turnsRun,
     timedOut: info.timedOut,
+    harnessError: !!grade.harnessError,
   }
   console.log(`${row.pass ? 'PASS' : 'FAIL'}  ${c.id} #${t}  ${row.seconds}s  ${grade.why ?? ''}`)
-  if (!opts.keep) rmSync(sb.root, { recursive: true, force: true })
   return row
 }
 
@@ -144,4 +147,6 @@ console.log(
 )
 for (const s of ['tuned', 'holdout', 'dropped'])
   if (summary[s]) console.log(`${s}: ${summary[s].passed}/${summary[s].runs}`)
+const errors = rows.filter((r) => r.harnessError).length
+if (errors) console.warn(`\n${errors} run(s) failed in the harness, not the agent: see "why" in summary.json`)
 console.log(`\n${outDir}`)

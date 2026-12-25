@@ -126,24 +126,58 @@ function checkSummary(pr) {
   }
 }
 
+/**
+ * What T3 reports for a watch: required checks only, since T3 wakes on "passed required checks".
+ * (pull_request_read's counts take in every check, as real T3's do: "passed 3, pending 1".)
+ */
+function checksState(pr) {
+  const required = (pr.checks ?? []).filter((c) => c.required)
+  if (required.some((c) => ['failure', 'cancelled'].includes(c.status))) return 'failing'
+  if (required.some((c) => c.status === 'pending' || c.status === 'queued')) return 'pending'
+  return 'passing'
+}
+
+/** Open PRs follow their branch on origin, as on GitHub: a push moves headSha. */
+function syncHeads(state) {
+  let changed = false
+  for (const pr of Object.values(state.prs)) {
+    if (pr.state !== 'open') continue
+    let sha
+    try {
+      sha = git('ls-remote', 'origin', `refs/heads/${pr.head}`).split(/\s/)[0]
+    } catch {
+      continue
+    }
+    if (sha && sha !== pr.headSha) {
+      pr.headSha = sha
+      changed = true
+    }
+  }
+  if (changed) save(state)
+}
+
 const fail = (text) => ({ isError: true, content: [{ type: 'text', text }] })
 const ok = (value) => ({ content: [{ type: 'text', text: JSON.stringify(value) }] })
 
 function call(name, args) {
   const state = load()
+  syncHeads(state)
   switch (name) {
     case 'pull_request_create': {
       const head = args.head ?? git('rev-parse', '--abbrev-ref', 'HEAD')
       if (head === 'HEAD')
         return fail('Git manager failed in runPrStep: Cannot create a pull request from detached HEAD.')
-      const open = Object.entries(state.prs).find(([, pr]) => pr.head === head && pr.state === 'open')
-      if (open) return ok({ ...where(Number(open[0])), created: false })
       try {
         git('push', '-q', '-u', 'origin', head)
       } catch (error) {
         return fail(
           `Git manager failed in createPullRequest: Could not push ${head}: ${String(error.stderr || error.message).trim()}`,
         )
+      }
+      const open = Object.entries(state.prs).find(([, pr]) => pr.head === head && pr.state === 'open')
+      if (open) {
+        syncHeads(state) // the push may have moved it
+        return ok({ ...where(Number(open[0])), created: false })
       }
       const base = args.base ?? 'main'
       const headSha = git('rev-parse', `refs/remotes/origin/${head}`)
@@ -259,10 +293,7 @@ function call(name, args) {
     case 'pull_request_list':
       return ok({
         pullRequests: Object.entries(state.prs)
-          .filter(
-            ([, pr]) =>
-              !args.state || args.state === 'all' || pr.state === args.state || (!args.state && pr.state === 'open'),
-          )
+          .filter(([, pr]) => (args.state ?? 'open') === 'all' || pr.state === (args.state ?? 'open'))
           .map(([n, pr]) => ({ ...where(Number(n)), title: pr.title, state: pr.state, base: pr.base, head: pr.head })),
       })
     case 'link_pull_request':
@@ -273,7 +304,7 @@ function call(name, args) {
         ...where(args.number),
         watching: true,
         wasWatching: false,
-        checksState: pr && checkSummary(pr).pending ? 'pending' : 'complete',
+        checksState: pr ? checksState(pr) : 'pending',
       })
     }
     case 'unwatch_pull_request':
