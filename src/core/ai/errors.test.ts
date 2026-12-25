@@ -223,7 +223,15 @@ describe('classifyError', () => {
     // A 200 with nothing in it never dropped: it isn't retried as one.
     expect(kindOf(wrapped(new EmptyResponseBodyError()))).not.toBe('dropped')
     // An answer that was a failure keeps what its status says, even if reading its body broke.
-    expect(kindOf(wrapped(new TypeError('terminated'), 503))).not.toBe('dropped')
+    expect(kindOf(wrapped(new TypeError('terminated'), 503))).toBe('overloaded')
+    // So does a provider's error partway through a stream.
+    expect(
+      kindOf(
+        new StreamProviderError({ message: 'socket hang up', type: 'api_error', statusCode: 502, isRetryable: true }),
+      ),
+    ).toBe('server-error')
+    // And a thrown string still reads as what it says.
+    expect(kindOf('terminated')).toBe('dropped')
   })
 
   it('reads the plain-text errors that harnesses like Claude Code throw', () => {

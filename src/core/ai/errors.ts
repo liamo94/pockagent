@@ -72,10 +72,10 @@ export function classifyError(error: unknown): ErrorInfo {
   // An APICallError without a status never got an answer.
   if (APICallError.isInstance(error) && !error.statusCode) return known('offline')
   // The connection closed partway through a reply, which the AI SDK may wrap (with the 200 the
-  // answer began with). An answer that was itself a failure keeps what its status says.
-  const failedAnswer = APICallError.isInstance(error) && (error.statusCode ?? 0) >= 300
-  if (!failedAnswer && cutOff(error)) return known('dropped')
+  // answer began with). A failure the provider gave a status, as an answer or partway through a
+  // stream, keeps what its status says.
   const problem = readProblem(error)
+  if ((problem?.status ?? 0) < 300 && cutOff(error)) return known('dropped')
   if (problem) return classifyProblem(problem)
 
   const message = error instanceof Error ? error.message : String(error)
@@ -90,14 +90,17 @@ export function classifyError(error: unknown): ErrorInfo {
  * closing, its body timeout) as the cause. Read from the causes, not the AI SDK's wrapper wording.
  */
 function cutOff(error: unknown): boolean {
+  if (typeof error === 'string') return CUT_OFF.test(error)
   let link = error
   for (let depth = 0; link instanceof Error && depth < 5; depth++, link = link.cause) {
-    if (link.message === 'terminated' || /other side closed|ECONNRESET|socket hang up/i.test(link.message)) return true
+    if (CUT_OFF.test(link.message)) return true
     const code = (link as { code?: unknown }).code
     if (code === 'UND_ERR_SOCKET' || code === 'UND_ERR_BODY_TIMEOUT' || code === 'ECONNRESET') return true
   }
   return false
 }
+
+const CUT_OFF = /^terminated$|other side closed|ECONNRESET|socket hang up/i
 
 /** A short, readable reason for a failed request. */
 export const describeError = (error: unknown): string => classifyError(error).message
