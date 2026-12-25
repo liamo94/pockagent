@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Chat } from '@shared/types'
-import { anchorAt, entryHeight, entryIndex, heldEntry, sidebarEntries } from './sidebar-entries'
+import { anchorAt, cameRows, entryHeight, entryIndex, heldEntry, sidebarEntries } from './sidebar-entries'
 
 const chat = (id: string): Chat => ({ id }) as Chat
 const [a, b, c, d, e] = ['a', 'b', 'c', 'd', 'e'].map(chat) as [Chat, Chat, Chat, Chat, Chat]
@@ -84,7 +84,7 @@ describe('heldEntry', () => {
   const hold = (ids: string[]) => {
     const entries = rows(ids)
     const at = heldEntry(entries, keys(entries), held)
-    return at && { key: entries[at.index]!.key, past: at.past }
+    return at && { key: entries[at.index]!.key, past: at.past, pastHeading: at.pastHeading }
   }
 
   it('remembers the row at the top of the view and its neighbours', () => {
@@ -92,21 +92,35 @@ describe('heldEntry', () => {
   })
 
   it('holds that row when one above it moves to the top, or a new chat comes', () => {
-    expect(hold(['b', 'a', 'c', 'd', 'e', 'f'])).toEqual({ key: 'c', past: 7 })
-    expect(hold(['new', 'a', 'b', 'c', 'd', 'e', 'f'])).toEqual({ key: 'c', past: 7 })
+    expect(hold(['b', 'a', 'c', 'd', 'e', 'f'])).toEqual({ key: 'c', past: 7, pastHeading: false })
+    expect(hold(['new', 'a', 'b', 'c', 'd', 'e', 'f'])).toEqual({ key: 'c', past: 7, pastHeading: false })
   })
 
   it('holds it when one below it moves to the top', () => {
-    expect(hold(['d', 'a', 'b', 'c', 'e', 'f'])).toEqual({ key: 'c', past: 7 })
-    expect(hold(['e', 'a', 'b', 'c', 'd', 'f'])).toEqual({ key: 'c', past: 7 })
+    expect(hold(['d', 'a', 'b', 'c', 'e', 'f'])).toEqual({ key: 'c', past: 7, pastHeading: false })
+    expect(hold(['e', 'a', 'b', 'c', 'd', 'f'])).toEqual({ key: 'c', past: 7, pastHeading: false })
   })
 
-  it('brings the next row to the top of the view when it’s the one that moved, or went', () => {
-    expect(hold(['c', 'a', 'b', 'd', 'e', 'f'])).toEqual({ key: 'd', past: 0 })
-    expect(hold(['a', 'b', 'd', 'e', 'f'])).toEqual({ key: 'd', past: 0 })
+  it('brings the next row, past any heading it took over, to the top of the view when it’s the one that moved, or went', () => {
+    expect(hold(['c', 'a', 'b', 'd', 'e', 'f'])).toEqual({ key: 'd', past: 0, pastHeading: true })
+    expect(hold(['a', 'b', 'd', 'e', 'f'])).toEqual({ key: 'd', past: 0, pastHeading: true })
   })
 
   it('holds nothing when neither is there', () => {
     expect(hold(['a', 'b', 'e', 'f'])).toBeNull()
+  })
+})
+
+describe('cameRows', () => {
+  const rows = (ids: string[], pinned: string[] = []) =>
+    sidebarEntries({ ...base, pinned: pinned.map(chat), archived: [], headings: new Map(), unpinned: ids.map(chat) })
+
+  it('names the chats that just came, not the ones that moved or went', () => {
+    expect(cameRows(rows(['a', 'b', 'c']), rows(['new', 'c', 'a']))).toEqual(['new'])
+    expect(cameRows(rows(['a', 'b']), rows(['b', 'a']))).toEqual([])
+  })
+
+  it('leaves out Pinned, which isn’t a row', () => {
+    expect(cameRows(rows(['a', 'b']), rows(['b'], ['a']))).toEqual([])
   })
 })

@@ -95,19 +95,29 @@ export function anchorAt(entries: Entry[], index: number, past: number, view: st
  * Which entry to hold the view to after the list changed, so what you see stays put: the anchored
  * row, unless it's the one that moved (to the top, with a reply: both its neighbours changed) or
  * went. Then the row after it comes to the top of the view, where the part of it you could see
- * began, so the rows below move up by what you saw of it, not its whole height. Null when neither
- * is there.
+ * began, so the rows below move up by what you saw of it, not its whole height. `pastHeading`:
+ * the row itself, not the date heading it may have taken over, goes there. Null when neither is
+ * there.
  */
 export function heldEntry(
   entries: Entry[],
   keyIndex: Map<string, number>,
   held: Anchor,
-): { index: number; past: number } | null {
+): { index: number; past: number; pastHeading: boolean } | null {
   const at = keyIndex.get(held.key)
   if (at !== undefined) {
     const moved = (entries[at - 1]?.key ?? null) !== held.before && (entries[at + 1]?.key ?? null) !== held.after
-    if (!moved) return { index: at, past: held.past }
+    if (!moved) return { index: at, past: held.past, pastHeading: false }
   }
   const next = held.after === null ? undefined : keyIndex.get(held.after)
-  return next === undefined ? null : { index: next, past: 0 }
+  return next === undefined ? null : { index: next, past: 0, pastHeading: true }
+}
+
+/**
+ * The rows in `after` that weren't in `before`: chats that just came, which fade in. Rows that
+ * only moved, Pinned and Done aren't among them.
+ */
+export function cameRows(before: Entry[], after: Entry[]): string[] {
+  const had = new Set(before.map((entry) => entry.key))
+  return after.filter((entry) => entry.kind === 'row' && !had.has(entry.key)).map((entry) => entry.key)
 }

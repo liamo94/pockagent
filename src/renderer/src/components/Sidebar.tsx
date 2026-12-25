@@ -6,6 +6,7 @@ import {
   useContext,
   useLayoutEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
   type DragEvent,
@@ -17,6 +18,7 @@ import {
   type RefObject,
   useSyncExternalStore,
 } from 'react'
+import { flushSync } from 'react-dom'
 import {
   CircleCheckIcon,
   CircleIcon,
@@ -90,9 +92,10 @@ import { api, reportErrors } from '@/lib/api'
 import { exportChats } from '@/lib/data'
 import { copyText, runCommand, useShortcutHint } from '@/lib/commands'
 import { formatShortcut, groupByDate, shortAgo, timeAgo } from '@/lib/format'
-import { reducedMotion, rowMotion, useListMotion, useScrolledListMotion } from '@/lib/motion'
+import { fadeIn, reducedMotion } from '@/lib/motion'
 import {
   anchorAt,
+  cameRows,
   entryHeight,
   entryIndex,
   heldEntry,
@@ -822,25 +825,18 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
   const selection = useStore((s) => s.chatSelection)
   const setChatSelection = useStore((s) => s.setChatSelection)
   const list = useRef<HTMLDivElement>(null)
-  // Rows slide and fade as chats come and go (12.14), but not as a search or filter swaps them all,
-  // nor as scrolling brings rows in and out.
-  const listMotion = useScrolledListMotion<HTMLDivElement>(rowMotion, JSON.stringify(filter), results !== null)
   // The row at the top of what you see, and how far above or below the top it is (see below).
   const anchor = useRef<Anchor | null>(null)
   const readAnchor = useRef<() => Anchor | null>(() => null)
-  const quietMotion = listMotion.quiet
   useEffect(() => {
     const el = list.current
     if (!el) return
-    // Before the list draws the rows the scroll brings, so they come in still (a capture listener
-    // on the list itself runs before the virtualiser's own).
     const scrolled = (): void => {
-      quietMotion()
       anchor.current = readAnchor.current()
     }
     el.addEventListener('scroll', scrolled, { capture: true, passive: true })
     return () => el.removeEventListener('scroll', scrolled, { capture: true })
-  }, [quietMotion])
+  }, [])
   // A row being dragged (12.14), and where it would land. The ref is for the drag's own events,
   // which can come before the state has drawn.
   const [dragged, setDragged] = useState<Chat | null>(null)
@@ -1019,6 +1015,68 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
     overscan: 10,
     useFlushSync: false,
   })
+  // The rows' own box, inside the scrolled list.
+  const inner = useRef<HTMLDivElement | null>(null)
+  // A row that grows or shrinks by itself (its activity line comes as a reply starts, and goes) is
+  // placed again at once. The virtualiser hears of it before the frame is painted but draws the
+  // list again only after, and for that frame the row would cover the one below it. A change to a
+  // row's own content is caught as it's made (a MutationObserver runs straight after), anything
+  // else, like the text size, before it's painted (a ResizeObserver).
+  const [, redraw] = useReducer((n: number) => n + 1, 0)
+  const drawnSize = useRef(new WeakMap<Element, number>())
+  useLayoutEffect(() => {
+    for (const item of virtualizer.getVirtualItems()) {
+      const node = virtualizer.elementsCache.get(item.key)
+      if (node) drawnSize.current.set(node, item.size)
+    }
+  })
+  const placeAgain = useCallback(
+    (nodes: Iterable<Element>): void => {
+      let stale = false
+      for (const node of nodes) {
+        const drawn = drawnSize.current.get(node)
+        if (!(node instanceof HTMLElement) || !node.isConnected || drawn === undefined) continue
+        if (Math.abs(node.offsetHeight - drawn) < 0.5) continue
+        virtualizer.resizeItem(virtualizer.indexFromElement(node), node.offsetHeight)
+        drawnSize.current.set(node, node.offsetHeight)
+        stale = true
+      }
+      if (stale) flushSync(redraw)
+    },
+    [virtualizer],
+  )
+  const resized = useRef<ResizeObserver | null>(null)
+  useEffect(() => {
+    const rows = inner.current
+    if (!rows) return
+    // Only the items whose content changed: ones coming and going are measured as they're drawn.
+    const changed = new MutationObserver((records) => {
+      const items = new Set<Element>()
+      for (const { target } of records) {
+        let node = target instanceof Element ? target : target.parentElement
+        while (node && node.parentElement !== rows) node = node.parentElement
+        if (node) items.add(node)
+      }
+      placeAgain(items)
+    })
+    changed.observe(rows, { subtree: true, childList: true, characterData: true, attributeFilter: ['class'] })
+    return () => {
+      changed.disconnect()
+      resized.current?.disconnect()
+    }
+  }, [placeAgain])
+  const measureItem = useCallback(
+    (node: HTMLDivElement | null) => {
+      virtualizer.measureElement(node)
+      if (!node) return
+      resized.current ??= new ResizeObserver((seen) => {
+        for (const { target } of seen) if (!target.isConnected) resized.current?.unobserve(target)
+        placeAgain(seen.map(({ target }) => target))
+      })
+      resized.current.observe(node)
+    },
+    [placeAgain, virtualizer],
+  )
 
   // What you're looking at stays put when rows come or go above it: a new chat, or one a reply
   // moves to the top. Chromium keeps a list's place itself (scroll anchoring), but not for rows
@@ -1026,7 +1084,6 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
   // it's scrolled past, and after a change scrolls so that row is where it was (or the row after
   // it, when it's the one that moved: `heldEntry`). Not at the top or within a few pixels of it,
   // where new chats should show, nor across a search or a filter, which change the whole list.
-  const inner = useRef<HTMLDivElement | null>(null)
   const listView = `${JSON.stringify(filter)} ${results ? 'search' : 'list'}`
   /** Where the rows start in the list's scrolled content (the search's live region is above them). */
   const rowsStart = (el: HTMLElement, rows: HTMLElement): number =>
@@ -1040,11 +1097,12 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
       return item ? anchorAt(entries, item.index, top - item.start, listView) : null
     }
   })
+  const shownBefore = useRef<{ view: string; entries: Entry[] }>({ view: '', entries: [] })
   useLayoutEffect(() => {
     // A row that gained or lost the date heading over it changed size. The virtualiser's own
     // observer hears of that a frame later, and the rows below would jump then, so the rows drawn
-    // are measured now, before they're painted (only its own: the copies auto-animate fades out
-    // aren't). Its measureElement() would give back the size it has for a row it knows.
+    // are measured now, before they're painted. Its measureElement() would give back the size it
+    // has for a row it knows.
     for (const item of virtualizer.getVirtualItems()) {
       const node = virtualizer.elementsCache.get(item.key)
       if (node instanceof HTMLElement && node.isConnected && node.offsetHeight !== item.size)
@@ -1058,14 +1116,21 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
     virtualizer.getTotalSize()
     const item = hold ? virtualizer.measurementsCache[hold.index] : undefined
     if (el && inner.current && item && hold) {
-      const want = rowsStart(el, inner.current) + item.start + hold.past
-      if (Math.abs(el.scrollTop - want) >= 1) {
-        // The rows moved under the view, not in it: nothing to slide.
-        listMotion.quiet()
-        el.scrollTop = want
-      }
+      const heading = hold.pastHeading
+        ? virtualizer.elementsCache.get(item.key)?.querySelector<HTMLElement>('[data-heading]')
+        : null
+      const want = rowsStart(el, inner.current) + item.start + hold.past + (heading?.offsetHeight ?? 0)
+      if (Math.abs(el.scrollTop - want) >= 1) el.scrollTop = want
     }
     anchor.current = readAnchor.current()
+    // Chats that just came fade in; rows that moved go straight to their new places (fadeIn). Not
+    // as a search or filter swaps every row.
+    if (shownBefore.current.view === listView)
+      for (const key of cameRows(shownBefore.current.entries, entries)) {
+        const node = virtualizer.elementsCache.get(key)
+        if (node) fadeIn(node)
+      }
+    shownBefore.current = { view: listView, entries }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- after the entries change, not each draw
   }, [entries])
 
@@ -1122,8 +1187,8 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
           <div {...listItem(position.get(entry.chat.id) ?? 0, shown.length)}>
             {entry.heading && (
               <div
-                // It comes and goes over the row, so a row that gains it slides from its own top (motion.ts).
-                data-motion-lead
+                // For the view to skip when a row takes it over at the top (heldEntry).
+                data-heading
                 className={cn('px-2 pb-1 text-2xs font-semibold text-muted-foreground', index === 0 ? 'pt-1' : 'pt-3')}
               >
                 {entry.heading}
@@ -1275,7 +1340,6 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
             <div
               ref={(el) => {
                 inner.current = el
-                listMotion.ref(el)
               }}
               // The chats as a list, for VoiceOver's rotor and "n of 3,000". It holds only items: a
               // date heading is in its first row's item, Pinned's title and drop line in the first
@@ -1290,7 +1354,7 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
                   key={item.key}
                   data-index={item.index}
                   data-entry={entries[item.index]!.key}
-                  ref={virtualizer.measureElement}
+                  ref={measureItem}
                   className="absolute inset-x-0"
                   style={{ top: item.start }}
                 >
@@ -1483,10 +1547,9 @@ function PinnedChats({
       onDrop(where(e))
     },
   })
-  // Its rows slide and fade as they're pinned, moved and unpinned (12.14), as the list's do.
-  const animate = useListMotion<HTMLDivElement>(rowMotion)
+  // Its rows don't slide as they're pinned, moved and unpinned, as the list's don't (fadeIn).
   return (
-    <div ref={animate}>
+    <div>
       {chats.map((chat, i) => (
         // Each row's item holds Pinned's title over the first and the drop line under the last, as
         // a list holds only its items.

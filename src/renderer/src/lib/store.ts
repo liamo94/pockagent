@@ -1586,9 +1586,7 @@ export const useStore = create<StoreState>()((set, get) => {
       set({ requests: [], inspectedRequestId: null, inspectedRequest: null, unrecordedReply: false }),
     // The small window has no room for the sidebar, so ⌘\ opens the list as a modal there.
     toggleSidebar: () =>
-      set((s) =>
-        s.expanded ? { sidebarHidden: !s.sidebarHidden } : { sidebarModal: !s.sidebarModal, view: 'chat' },
-      ),
+      set((s) => (s.expanded ? { sidebarHidden: !s.sidebarHidden } : { sidebarModal: !s.sidebarModal, view: 'chat' })),
     searchChats: () => set({ sidebarHidden: false, view: 'chat', chatSearchWanted: true }),
     openPalette: (page = null, query, messageId) =>
       set({ palette: { page, ...(query ? { query } : {}), ...(messageId ? { messageId } : {}) } }),

@@ -3957,17 +3957,17 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     gets what every row shares (the models, density, filter) from the list. Two things learned
     on the way: the row with the keyboard is a ref, not state, because drawing the list again as
     a press focuses a row moved rows between mousedown and right-click, and Chromium sent the
-    right-click to the list; auto-animate is off while the list scrolls (back 700 ms after),
-    or rows scrolling in would fade and slide; and auto-animate doesn't hear of rows the list
-    moves by `top`, so the list tells it where each was drawn (`virtualMotion`), and a row that
-    gains a date heading is measured before it's painted, or headings and rows slid from the
-    wrong place. Chromium keeps your place when rows come above
+    right-click to the list; and a row that changes size is placed again before it's painted:
+    one that gains a date heading as the list draws, one whose activity line comes as a reply
+    starts as it changes (a MutationObserver), and anything else (a ResizeObserver), or it
+    covered the row below for a frame. The rows no longer slide as they reorder (12.14 below).
+    Chromium keeps your place when rows come above
     what you're looking at (scroll anchoring), but not for rows placed by `top`, so the list
     does it: it keeps the row at the top of the view (measured from the list's own top, not the
     page's), its neighbours and how far past it you are. After a new chat, a chat a reply moves
     to the top or one marked done, it scrolls so that row is where it was, or, when that row is
     the one that moved (both its neighbours changed), so the row after it comes to the top of
-    the view (`heldEntry`). A row moving up from above the view leaves the view still (0 px; main moved
+    the view, not the date heading it may have taken over (`heldEntry`). A row moving up from above the view leaves the view still (0 px; main moved
     17 to 81 px); one moving up from inside it closes the gap it leaves. Not within 8 px of
     the top, where a new chat should show, nor across a search or filter. As only the rows near
     the screen are on the page, the chats are a `list` whose items say their place
@@ -5650,6 +5650,13 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     (`listMotion` in `lib/motion.ts`) sets the movement, since its own options turn everything off
     with Reduce Motion, where we fade. A search or a new filter swaps every row, so the list stays
     still while you search and as the filter changes (`useListMotion`).
+  - **The sidebar's rows don't slide** (10x hunt, #513), changing 12.14 for the sidebar: rows
+    and date headings go straight to their new places as chats are added, marked done, deleted,
+    pinned or reordered, and a chat that comes fades in, opacity only, in 150 ms (nothing with
+    Reduce Motion; `fadeIn`). The sidebar draws only the rows near the screen and places them
+    by `top`, and auto-animate's slides started from places it hadn't heard change: rows and
+    headings slid across each other, by as much as 700 px as a search closed. The attachment
+    chips still move as before.
   - **The composer grows smoothly,** easing to its new height in 120 ms as you type a line, paste
     or add an attachment (`SmoothHeight`, with `overflow: clip`, which the caret can't scroll); a
     long chat stays at its bottom as it grows. With Reduce Motion it changes at once.
