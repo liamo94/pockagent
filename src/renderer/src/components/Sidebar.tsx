@@ -91,7 +91,15 @@ import { exportChats } from '@/lib/data'
 import { copyText, runCommand, useShortcutHint } from '@/lib/commands'
 import { formatShortcut, groupByDate, shortAgo, timeAgo } from '@/lib/format'
 import { reducedMotion, rowMotion, useListMotion, useScrolledListMotion } from '@/lib/motion'
-import { entryHeight, entryIndex, sidebarEntries, type Entry } from '@/lib/sidebar-entries'
+import {
+  anchorAt,
+  entryHeight,
+  entryIndex,
+  heldEntry,
+  sidebarEntries,
+  type Anchor,
+  type Entry,
+} from '@/lib/sidebar-entries'
 import { useStore, type StoreState } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { EmptyState, quoted } from './EmptyState'
@@ -752,12 +760,8 @@ export function ChatListDialog({ available }: { available: boolean }) {
 const listItem = (pos: number, size: number) =>
   ({ role: 'listitem', 'aria-posinset': pos, 'aria-setsize': size }) as const
 
-/** A row at the top of the sidebar's view (its key), how far it's scrolled past, and for which list. */
-interface Anchor {
-  key: string
-  past: number
-  view: string
-}
+/** Scrolled less than this, the list counts as at its top, where a new chat shows rather than the view holding. */
+const NEAR_TOP = 8
 
 export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
   const allChats = useStore((s) => s.chats)
@@ -1019,29 +1023,33 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
   // What you're looking at stays put when rows come or go above it: a new chat, or one a reply
   // moves to the top. Chromium keeps a list's place itself (scroll anchoring), but not for rows
   // placed by `top`, so the list does it: it keeps the row at the top of the view and how far
-  // it's scrolled past, and after a change scrolls so that row is where it was. Not at the very
-  // top, where new chats should show, nor across a search or a filter, which change the whole list.
+  // it's scrolled past, and after a change scrolls so that row is where it was (or the row after
+  // it, when it's the one that moved: `heldEntry`). Not at the top or within a few pixels of it,
+  // where new chats should show, nor across a search or a filter, which change the whole list.
   const inner = useRef<HTMLDivElement | null>(null)
   const listView = `${JSON.stringify(filter)} ${results ? 'search' : 'list'}`
+  /** Where the rows start in the list's scrolled content (the search's live region is above them). */
+  const rowsStart = (el: HTMLElement, rows: HTMLElement): number =>
+    rows.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop
   useLayoutEffect(() => {
     readAnchor.current = () => {
       const el = list.current
-      if (!el || !inner.current || el.scrollTop <= 0) return null
-      const top = el.scrollTop - inner.current.offsetTop
+      if (!el || !inner.current || el.scrollTop < NEAR_TOP) return null
+      const top = el.scrollTop - rowsStart(el, inner.current)
       const item = virtualizer.getVirtualItemForOffset(top)
-      return item ? { key: String(item.key), past: top - item.start, view: listView } : null
+      return item ? anchorAt(entries, item.index, top - item.start, listView) : null
     }
   })
   useLayoutEffect(() => {
     const el = list.current
-    const held = anchor.current
-    const index = held && held.view === listView ? keyIndex.get(held.key) : undefined
+    const held = anchor.current && anchor.current.view === listView ? anchor.current : null
+    const hold = held ? heldEntry(entries, keyIndex, held) : null
     // Rows drawn just now were measured as they went on the page, which moves the ones below
     // them: getTotalSize() works the starts out again before they're read.
     virtualizer.getTotalSize()
-    const item = index === undefined ? undefined : virtualizer.measurementsCache[index]
-    if (el && inner.current && item && held) {
-      const want = inner.current.offsetTop + item.start + held.past
+    const item = hold ? virtualizer.measurementsCache[hold.index] : undefined
+    if (el && inner.current && item && hold) {
+      const want = rowsStart(el, inner.current) + item.start + hold.past
       if (Math.abs(el.scrollTop - want) >= 1) {
         // The rows moved under the view, not in it: nothing to slide.
         listMotion.quiet()
@@ -1055,7 +1063,11 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
   const renderEntry = (entry: Entry, index: number): ReactNode => {
     switch (entry.kind) {
       case 'pin-here':
-        return <PinHere over={target === 'start'} onTarget={setTarget} onDrop={dropOn} />
+        return (
+          <div role="listitem">
+            <PinHere over={target === 'start'} onTarget={setTarget} onDrop={dropOn} />
+          </div>
+        )
       case 'pinned':
         return (
           <PinnedChats
@@ -1074,26 +1086,31 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
         )
       case 'done':
         return (
-          <button
-            ref={archivedHeading}
-            type="button"
-            aria-expanded={showArchived}
-            // Its text alone reads "Done3".
-            aria-label={`Done, ${archived.length} ${archived.length === 1 ? 'chat' : 'chats'}`}
-            onClick={() => setShowArchived(!showArchived)}
-            className="flex w-full items-center justify-between px-2 pt-3 pb-1 text-2xs font-medium text-muted-foreground hover:text-foreground"
-          >
-            Done
-            {/* Its count and chevron at the end (Liam), under the rows' times. */}
-            <span className="flex items-center gap-1 tabular-nums">
-              {archived.length}
-              <ChevronRightIcon className={cn('size-3 transition-transform', showArchived && 'rotate-90')} />
-            </span>
-          </button>
+          // An item of its own, as a list holds only its items; not counted among the chats.
+          <div role="listitem">
+            <button
+              ref={archivedHeading}
+              type="button"
+              aria-expanded={showArchived}
+              // Its text alone reads "Done3".
+              aria-label={`Done, ${archived.length} ${archived.length === 1 ? 'chat' : 'chats'}`}
+              onClick={() => setShowArchived(!showArchived)}
+              className="flex w-full items-center justify-between px-2 pt-3 pb-1 text-2xs font-medium text-muted-foreground hover:text-foreground"
+            >
+              Done
+              {/* Its count and chevron at the end (Liam), under the rows' times. */}
+              <span className="flex items-center gap-1 tabular-nums">
+                {archived.length}
+                <ChevronRightIcon className={cn('size-3 transition-transform', showArchived && 'rotate-90')} />
+              </span>
+            </button>
+          </div>
         )
       case 'row':
         return (
-          <>
+          // The date heading inside the first row's item, as a list holds only its items: it's read
+          // before that row.
+          <div {...listItem(position.get(entry.chat.id) ?? 0, shown.length)}>
             {entry.heading && (
               <div
                 className={cn('px-2 pb-1 text-2xs font-semibold text-muted-foreground', index === 0 ? 'pt-1' : 'pt-3')}
@@ -1101,17 +1118,15 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
                 {entry.heading}
               </div>
             )}
-            <div {...listItem(position.get(entry.chat.id) ?? 0, shown.length)}>
-              <ChatRow
-                chat={entry.chat}
-                searching={entry.searching}
-                snippet={entry.snippet}
-                place={placeOf(entry.chat)}
-                pick={pick}
-                drag={entry.drags ? drag : undefined}
-              />
-            </div>
-          </>
+            <ChatRow
+              chat={entry.chat}
+              searching={entry.searching}
+              snippet={entry.snippet}
+              place={placeOf(entry.chat)}
+              pick={pick}
+              drag={entry.drags ? drag : undefined}
+            />
+          </div>
         )
     }
   }
@@ -1460,46 +1475,52 @@ function PinnedChats({
   const animate = useListMotion<HTMLDivElement>(rowMotion)
   return (
     <div ref={animate}>
-      <div {...landing(() => 'start')} className="px-2 pt-1 pb-1 text-2xs font-semibold text-muted-foreground">
-        Pinned
-      </div>
       {chats.map((chat, i) => (
-        <div
-          key={chat.id}
-          {...listItem(i + 1, size)}
-          {...landing((e) => {
-            const box = e.currentTarget.getBoundingClientRect()
-            return { id: chat.id, after: e.clientY > box.top + box.height / 2 }
-          })}
-          className={cn(
-            'relative',
-            dragged?.id === chat.id && 'opacity-50',
-            line?.id === chat.id &&
-              dragged?.id !== chat.id &&
-              (line.after
-                ? 'after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:bg-brand'
-                : 'after:absolute after:inset-x-2 after:-top-px after:h-0.5 after:bg-brand'),
+        // Each row's item holds Pinned's title over the first and the drop line under the last, as
+        // a list holds only its items.
+        <div key={chat.id} {...listItem(i + 1, size)}>
+          {i === 0 && (
+            <div {...landing(() => 'start')} className="px-2 pt-1 pb-1 text-2xs font-semibold text-muted-foreground">
+              Pinned
+            </div>
           )}
-        >
-          <ChatRow
-            chat={chat}
-            place={placeOf(chat)}
-            pick={pick}
-            drag={drag}
-            move={{
-              up: i > 0 ? () => order(movePinned(ids, chat.id, ids[i - 1]!, false)) : null,
-              down: i < ids.length - 1 ? () => order(movePinned(ids, chat.id, ids[i + 1]!, true)) : null,
-            }}
-          />
+          <div
+            {...landing((e) => {
+              const box = e.currentTarget.getBoundingClientRect()
+              return { id: chat.id, after: e.clientY > box.top + box.height / 2 }
+            })}
+            className={cn(
+              'relative',
+              dragged?.id === chat.id && 'opacity-50',
+              line?.id === chat.id &&
+                dragged?.id !== chat.id &&
+                (line.after
+                  ? 'after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:bg-brand'
+                  : 'after:absolute after:inset-x-2 after:-top-px after:h-0.5 after:bg-brand'),
+            )}
+          >
+            <ChatRow
+              chat={chat}
+              place={placeOf(chat)}
+              pick={pick}
+              drag={drag}
+              move={{
+                up: i > 0 ? () => order(movePinned(ids, chat.id, ids[i - 1]!, false)) : null,
+                down: i < ids.length - 1 ? () => order(movePinned(ids, chat.id, ids[i + 1]!, true)) : null,
+              }}
+            />
+          </div>
+          {i === chats.length - 1 && (
+            <div {...landing(() => 'end')} className="px-2 pt-2">
+              {unpinning ? (
+                <div className="pb-1 text-2xs font-medium text-brand">Drop to unpin</div>
+              ) : (
+                <div className="border-b" />
+              )}
+            </div>
+          )}
         </div>
       ))}
-      <div {...landing(() => 'end')} className="px-2 pt-2">
-        {unpinning ? (
-          <div className="pb-1 text-2xs font-medium text-brand">Drop to unpin</div>
-        ) : (
-          <div className="border-b" />
-        )}
-      </div>
     </div>
   )
 }

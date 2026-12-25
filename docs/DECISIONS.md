@@ -3959,14 +3959,19 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     a press focuses a row moved rows between mousedown and right-click, and Chromium sent the
     right-click to the list; and auto-animate is off while the list scrolls (back 700 ms after),
     or rows scrolling in would fade and slide. Chromium keeps your place when rows come above
-    what you're looking at (scroll anchoring), but not for rows placed by `top`, so the list does
-    it: it keeps the row at the top of the view and how far past it you are, and after a new chat,
-    a chat a reply moves to the top or one marked done, scrolls so that row is where it was (0 px,
-    where main moved 17 to 81 px when a reply moved a chat up). Not at the very top, where a new
-    chat should show, nor across a search or filter. As only the rows near the screen are on the
-    page, the chats are a `list` with each row a `listitem` that says its place
-    (`aria-posinset`, `aria-setsize`), so VoiceOver reads "3 of 3,000" rather than counting what's
-    drawn; the headings, Pinned's title and Done sit between the rows, as they're seen.
+    what you're looking at (scroll anchoring), but not for rows placed by `top`, so the list
+    does it: it keeps the row at the top of the view (measured from the list's own top, not the
+    page's), its neighbours and how far past it you are. After a new chat, a chat a reply moves
+    to the top or one marked done, it scrolls so that row is where it was, or, when that row is
+    the one that moved (both its neighbours changed), so the row after it takes its place
+    (`heldEntry`). A row moving up from above the view leaves the view still (0 px; main moved
+    17 to 81 px); one moving up from inside it closes the gap it leaves. Not within 8 px of
+    the top, where a new chat should show, nor across a search or filter. As only the rows near
+    the screen are on the page, the chats are a `list` whose items say their place
+    (`aria-posinset`, `aria-setsize`), so VoiceOver reads "3 of 3,000" rather than counting
+    what's drawn. A list holds only items, so a date heading is inside the item of the first row
+    under it (read before it), Pinned's title and its drop line inside the first and last pinned
+    rows' items, and Done is an item of its own, not counted among the chats.
     On 3,000 chats in the expanded window (five runs each, interleaved): opening the expanded
     window 812 → 169 ms, the sidebar after a rename 138 → 4 ms of script, switching chats 251 →
     62 ms, a key in the sidebar's search 151 → 17 ms, Mock's `huge` reply 64 → 120 frames a

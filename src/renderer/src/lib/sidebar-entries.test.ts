@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Chat } from '@shared/types'
-import { entryHeight, entryIndex, sidebarEntries } from './sidebar-entries'
+import { anchorAt, entryHeight, entryIndex, heldEntry, sidebarEntries } from './sidebar-entries'
 
 const chat = (id: string): Chat => ({ id }) as Chat
 const [a, b, c, d, e] = ['a', 'b', 'c', 'd', 'e'].map(chat) as [Chat, Chat, Chat, Chat, Chat]
@@ -71,5 +71,42 @@ describe('entryHeight', () => {
     expect(entryHeight(today!, false, 1)).toBe(81)
     expect(entryHeight(plain!, true, 1)).toBe(24)
     expect(entryHeight(pinned!, false, 3)).toBe(24 + 3 * 50 + 17)
+  })
+})
+
+describe('heldEntry', () => {
+  // The list a b c d e f (no Pinned, no headings), scrolled so c is at the top of the view, 7 px past its start.
+  const rows = (ids: string[]) =>
+    sidebarEntries({ ...base, pinned: [], archived: [], headings: new Map(), unpinned: ids.map(chat) })
+  const keys = (entries: ReturnType<typeof rows>) => new Map(entries.map((x, i) => [x.key, i]))
+  const before = rows(['a', 'b', 'c', 'd', 'e', 'f'])
+  const held = anchorAt(before, 2, 7, 'list')!
+  const hold = (ids: string[]) => {
+    const entries = rows(ids)
+    const at = heldEntry(entries, keys(entries), held)
+    return at && { key: entries[at.index]!.key, past: at.past }
+  }
+
+  it('remembers the row at the top of the view and its neighbours', () => {
+    expect(held).toEqual({ key: 'c', before: 'b', after: 'd', past: 7, view: 'list' })
+  })
+
+  it('holds that row when one above it moves to the top, or a new chat comes', () => {
+    expect(hold(['b', 'a', 'c', 'd', 'e', 'f'])).toEqual({ key: 'c', past: 7 })
+    expect(hold(['new', 'a', 'b', 'c', 'd', 'e', 'f'])).toEqual({ key: 'c', past: 7 })
+  })
+
+  it('holds it when one below it moves to the top', () => {
+    expect(hold(['d', 'a', 'b', 'c', 'e', 'f'])).toEqual({ key: 'c', past: 7 })
+    expect(hold(['e', 'a', 'b', 'c', 'd', 'f'])).toEqual({ key: 'c', past: 7 })
+  })
+
+  it('puts the next row in its place when it’s the one that moved, or went', () => {
+    expect(hold(['c', 'a', 'b', 'd', 'e', 'f'])).toEqual({ key: 'd', past: 7 })
+    expect(hold(['a', 'b', 'd', 'e', 'f'])).toEqual({ key: 'd', past: 7 })
+  })
+
+  it('holds nothing when neither is there', () => {
+    expect(hold(['a', 'b', 'e', 'f'])).toBeNull()
   })
 })

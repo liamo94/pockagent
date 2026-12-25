@@ -70,3 +70,42 @@ export function entryHeight(entry: Entry, compact: boolean, pinned: number): num
       return row + (entry.heading ? 31 : 0)
   }
 }
+
+/**
+ * The row at the top of the list's view when it was last still: its key and its neighbours' (to
+ * tell whether it's the one that moved), how far the view is scrolled past its start, and which
+ * list it's in (a search or a filter is another).
+ */
+export interface Anchor {
+  key: string
+  before: string | null
+  after: string | null
+  past: number
+  view: string
+}
+
+/** The anchor for the entry at `index`, `past` pixels from its start. */
+export function anchorAt(entries: Entry[], index: number, past: number, view: string): Anchor | null {
+  const entry = entries[index]
+  if (!entry) return null
+  return { key: entry.key, before: entries[index - 1]?.key ?? null, after: entries[index + 1]?.key ?? null, past, view }
+}
+
+/**
+ * Which entry to hold the view to after the list changed, so what you see stays put: the anchored
+ * row, unless it's the one that moved (to the top, with a reply: both its neighbours changed) or
+ * went, when the row after it takes its place. Null when neither is there.
+ */
+export function heldEntry(
+  entries: Entry[],
+  keyIndex: Map<string, number>,
+  held: Anchor,
+): { index: number; past: number } | null {
+  const at = keyIndex.get(held.key)
+  if (at !== undefined) {
+    const moved = (entries[at - 1]?.key ?? null) !== held.before && (entries[at + 1]?.key ?? null) !== held.after
+    if (!moved) return { index: at, past: held.past }
+  }
+  const next = held.after === null ? undefined : keyIndex.get(held.after)
+  return next === undefined ? null : { index: next, past: held.past }
+}
