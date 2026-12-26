@@ -1,4 +1,4 @@
-import { vi } from 'vitest'
+import { afterAll, vi } from 'vitest'
 
 // vi.waitFor checks again every 50 ms unless told otherwise, so a test that waits for a reply to
 // finish sits idle for most of that 50 ms each time. The 249 waits in our tests added about 12 s to
@@ -17,3 +17,11 @@ if (!marked[WRAPPED]) {
     })) as typeof vi.waitFor
   marked[WRAPPED] = true
 }
+
+// A worker runs file after file (vitest.config.ts), so what a file stubs or fakes and doesn't put back,
+// even after a failed test, is put back before the next file.
+afterAll(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
