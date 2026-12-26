@@ -157,9 +157,16 @@ describe('rehypeCodeLinks', () => {
     })
   })
 
+  it('links inline code that is only a path to code', () => {
+    for (const value of ['pages/index.tsx', 'src/app.ts:42', '/Users/me/app/main.rs:3:9']) {
+      expect(run(code(value))).toEqual({ type: 'root', children: [el('p', link(value, code(value)))] })
+    }
+  })
+
   it('leaves other code alone', () => {
     for (const value of [
-      'pages/index.tsx',
+      'index.tsx',
+      'react@18.3.1',
       'curl https://x.com',
       'javascript:alert(1)',
       'mailto:a@b.co',

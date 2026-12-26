@@ -4,6 +4,11 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- Links to code in a reply open in your editor at that line, however the model writes them: a
+  file and line as code, a link, or a full path. Hovering one says the file, the line and the
+  editor. Pick the editor in Settings → General → Editor, which now also has Windsurf and Xcode. A
+  link to a file used to show it in Finder; it now opens in your editor too, and a folder still
+  shows in Finder.
 - The title bar no longer runs its folder, branch and pull request chips under its buttons when
   the window is narrow. The chat's name shortens first, and goes rather than show a letter or two;
   then the branch name shortens, the chips drop their words, and the folder's name shortens last.

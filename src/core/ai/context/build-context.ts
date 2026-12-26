@@ -249,7 +249,9 @@ export interface FolderContext {
  */
 export function folderText(folder: FolderContext): string {
   const tree = folder.tree.trim()
-  const line = folder.needsHarness ? `${PROMPTS.folder} ${PROMPTS.needsHarness}` : PROMPTS.folder
+  const line = [PROMPTS.folder, PROMPTS.codeLinks, folder.needsHarness ? PROMPTS.needsHarness : '']
+    .filter(Boolean)
+    .join(' ')
   return `${line}\n\n<folder name="${attribute(folder.name)}" path="${attribute(folder.path)}">${tree ? `\n${tree}\n` : ''}</folder>`
 }
 

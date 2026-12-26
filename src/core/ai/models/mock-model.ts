@@ -122,6 +122,7 @@ const LINKS_REPLY = `Links of every kind, to hover and click:
 - Look-alike letters: [Apple ID](https://\u0430pple.com/id)
 - Email: [help@example.com](mailto:help@example.com), and one that isn't who it says: [help@bank.com](mailto:attacker@evil.example)
 - Another app: [open in VS Code](vscode://file/tmp/notes.md), and a file: [notes](file:///tmp/notes.md)
+- Code, which opens in your editor at its line: [app.ts:42](src/app.ts:42), \`src/main/index.ts:12\`, [a full path](/tmp/notes.md:3) and [GitHub's way](src/app.ts#L7)
 - A script, which never opens: [click me](javascript:alert(1))
 `
 
@@ -422,7 +423,7 @@ export const SCENARIOS: Record<string, Scenario> = {
     text: MATHS_REPLY,
   },
   links: {
-    about: 'links of every kind: plain, misleading, email, another app, a file, a script',
+    about: 'links of every kind: plain, misleading, email, another app, a file, code, a script',
     text: LINKS_REPLY,
   },
   tables: {

@@ -60,9 +60,14 @@ import { api, reportErrors } from '@/lib/api'
 import { copyText, pasteBack } from '@/lib/commands'
 import { diagramBackground, diagramPng, drawDiagram, drawnAlready, useDiagramTheme } from '@/lib/mermaid'
 import { previewUrl, previewUrlNow } from '@/lib/previews'
-import { useFold, useStore } from '@/lib/store'
+import { useFold, useStore, type StoreState } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { rehypeCodeLines } from '@shared/code-lines'
+import { codeLinkPlace, parseCodeLink, type CodeLink } from '@shared/code-links'
+import { currentChat, currentFolder } from '@shared/command-context'
+import { EDITORS } from '@shared/editors'
+import { providerKind } from '@shared/accounts'
+import { HARNESSES } from '@shared/needs-harness'
 import { parseDeepLink } from '@shared/deep-link'
 import { checkLink, linkKind, rehypeCodeLinks, type LinkCheck } from '@shared/links'
 import { crossesBlocks, MarkdownBlocks } from '@shared/markdown-blocks'
@@ -844,6 +849,56 @@ function useOpenLink(where: 'reply' | 'preview'): {
 }
 
 /**
+ * Where a link to code in message `messageId` starts when it isn't absolute: the chat's own
+ * worktree when a harness working in the folder wrote it, as it works there, else the chat's folder,
+ * which a chat model is told about. A plan card's id is its tool call's, and only harnesses plan.
+ */
+const linkFolder = (s: StoreState, messageId: string): string | null => {
+  const chat = currentChat(s)
+  const worktree = chat?.worktree
+  if (!chat?.worksInFolder || !worktree || typeof worktree !== 'object') return currentFolder(s)
+  const model = (s.messages[chat.id] ?? []).find((m) => m.id === messageId)?.model
+  const byHarness = model === undefined || (model !== null && HARNESSES.includes(providerKind(model.providerId)))
+  return byHarness ? worktree.path : currentFolder(s)
+}
+
+/**
+ * A link to code (shared/code-links.ts): opens the file at its line in the editor Settings picks,
+ * with no asking, as an editor only shows a file (core/folders/open-with.ts). Hovering says which
+ * file, line and editor.
+ */
+function CodeLinkView({ link, href, children }: { link: CodeLink; href: string; children: ReactNode }) {
+  const messageId = useContext(MessageId)
+  const from = useStore((s) => linkFolder(s, messageId))
+  const editor = useStore((s) => s.settings?.editor ?? 'default')
+  // Not a chat's message (What's New, a preview): a path there isn't one of yours, so it's text.
+  if (!messageId) return <>{children}</>
+  const open = (event: MouseEvent): void => {
+    event.preventDefault()
+    void api.folders
+      .openCode(link.path, from, link.line, link.column)
+      .catch((error: Error) => toast.error(error.message))
+  }
+  return (
+    <Tooltip delayDuration={300}>
+      <TooltipTrigger asChild>
+        <a href={href} onClick={open} onAuxClick={(event) => event.preventDefault()}>
+          {children}
+        </a>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-80">
+        <div className="font-semibold break-all">{codeLinkPlace(link)}</div>
+        <div className="opacity-80">
+          {editor === 'default'
+            ? 'Opens in your editor, or a document in its own app'
+            : `Opens in ${EDITORS[editor].name}`}
+        </div>
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
+/**
  * A link in a reply. Hovering shows where it really goes. One that could mislead (shared/links.ts)
  * is marked ⚠, and it asks before opening, as does a link to another app (`useOpenLink`).
  */
@@ -852,10 +907,17 @@ function Link({ href = '', children }: ComponentProps<'a'> & ExtraProps) {
   const check = useMemo(() => checkLink(href, text), [href, text])
   const { follow, dialog } = useOpenLink('reply')
   const deep = useMemo(() => parseDeepLink(href), [href])
+  const code = useMemo(() => parseCodeLink(href), [href])
   const chatId = deep?.kind === 'chat' ? deep.id : null
   const chatTitle = useStore((s) => (chatId ? s.chats.find((c) => c.id === chatId && !c.deletedAt)?.title : undefined))
   // A footnote's link, and its way back, move within the reply.
   if (href.startsWith('#')) return <a href={href}>{children}</a>
+  if (code)
+    return (
+      <CodeLinkView link={code} href={href}>
+        {children}
+      </CodeLinkView>
+    )
   // A link to one of your chats, like one you linked into a message (8.4), opens it here, with no
   // asking: all it can do is open a chat, and the chat you're in keeps its draft. Hovering says
   // which, and one whose text looks like a web address is marked, as it isn't one.
@@ -943,12 +1005,13 @@ function MathBlock({ node, children }: { children?: ReactNode } & ExtraProps) {
 }
 
 /**
- * Links keep any scheme, so another app's can ask before opening; script and data links go.
+ * Links keep any scheme, so another app's can ask before opening, and a path to code
+ * (`src/app.ts:42`), which opens in your editor; script and data links go.
  * Images keep a `data:` address, which `ReplyImage` shows if it's an image.
  */
 const urlTransform: UrlTransform = (url, key) =>
   key === 'href'
-    ? url.startsWith('#') || linkKind(url) !== 'blocked'
+    ? url.startsWith('#') || parseCodeLink(url) || linkKind(url) !== 'blocked'
       ? url
       : ''
     : key === 'src' && /^data:image\//i.test(url)
@@ -962,7 +1025,7 @@ const remarkPlugins: Options['remarkPlugins'] = [remarkGfm, remarkMath, remarkSe
 // several copies of it KaTeX writes.
 // Guessing a code block's language means trying every grammar, too slow to redo on each streamed
 // token, so a block still streaming only highlights code that names its language.
-// Inline code that's only a web address becomes a link first (rehypeCodeLinks).
+// Inline code that's only a web address or a path to code becomes a link first (rehypeCodeLinks).
 const rehypeStreaming: Options['rehypePlugins'] = [
   rehypeCodeLinks,
   rehypeTableColumns,

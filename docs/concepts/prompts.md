@@ -116,6 +116,12 @@ to change it) rather than two that compete. Asking the model to say so in a fixe
 form is more reliable than guessing from your wording or its code, and it's the model that knows
 whether it answered or only described.
 
+`code-links.md` sits on the folder's line too, between the two, and in Claude Code's and Codex's
+instructions while they work in the folder. It asks for code as a Markdown link with its line,
+`[app.ts:42](src/app.ts:42)`, which pockagent opens in your editor (`shared/code-links.ts`).
+Claude Code's own system prompt already asks for `file_path:line_number` in plain text, so inline
+code that's only a path links too.
+
 **Tool descriptions.** When a model can call tools, it decides when to use each one by reading its
 description and input schema (`core/ai/tools/tool.ts`). A vague description gets a tool misused or
 ignored. Write them for the model, the way you'd brief a colleague.

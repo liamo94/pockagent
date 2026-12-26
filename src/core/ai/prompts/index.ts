@@ -2,6 +2,7 @@
  * Every prompt pockagent writes itself, as plain files so they're easy to read and compare.
  * (Your custom instructions come from Settings, not from here.) See docs/concepts/prompts.md.
  */
+import codeLinks from './code-links.md?raw'
 import commitMessage from './commit-message.md?raw'
 import compacted from './compacted.md?raw'
 import continueReply from './continue.md?raw'
@@ -68,6 +69,11 @@ export const PROMPTS = {
   knowledge: knowledge.trim(),
   /** Goes above the chat's folder, its name, place and files near its top, in the system prompt (Liam's list). */
   folder: folder.trim(),
+  /**
+   * After the folder's note, and in a harness's instructions while it works in the folder: link
+   * code as `[app.ts:42](src/app.ts:42)`, which opens in your editor (shared/code-links.ts).
+   */
+  codeLinks: codeLinks.trim(),
   /**
    * Starts the system prompt while a chat has no tools, so the model doesn't offer to run things or
    * write tool calls as text. First, because it never changes, so the prompt cache keeps working.

@@ -4079,7 +4079,8 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     can ask for your password.
 - **What a link opens:** http(s) in your browser and mailto in your mail app, straight away; any
   other scheme (`vscode:`, `slack:`…) asks first, naming the app macOS would use. A `file:` link
-  only shows the file in Finder: opening it could run it. Script and data links never open.
+  opens in your editor, as a link to code does (below); a folder only shows in Finder. Script and
+  data links never open.
   Opening goes through main (`window.openLink`), which checks the scheme again. Middle-clicking a
   link does nothing, so nothing gets past the check.
 - **Opening a link hides pockagent** (Liam's list, 19 December 2026: "maybe clicking a link auto
@@ -4094,6 +4095,38 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
   (`rehypeCodeLinks` in `shared/links.ts`). It opens like any other link in a reply. Code that
   also holds anything else (`curl https://…`), other schemes and code blocks stay as they are.
   Bare addresses in text were already links (GitHub-flavoured Markdown).
+- **Links to code open in your editor, at their line** (Liam, 26 December 2026: "Can the AI in the
+  reply return a link to code (file and line number), and clicking it can open in your default
+  editor (say vs code). Can we also allow users to change default editor?").
+  - **What counts** (`shared/code-links.ts`): a link to a file's path with no scheme
+    (`[app.ts:42](src/app.ts:42)`, `/Users/me/app/a.ts`, `~/notes.md`), or a `file://` link, with
+    the line as `:42`, `:42:7` (column), `:42-50` (opens at 42) or GitHub's `#L42`. The last part
+    has to be a file's name: an ending that starts with a letter, a dotfile, or Makefile and the
+    like. So a host (`127.0.0.1:8080`, `db.internal:5432`), a web address without its scheme
+    (`npmjs.com/package/zod`) and a page on a site (`/docs/intro`) aren't, and links to folders
+    aren't either. Inline code that's only a path links too, as Claude Code writes
+    `src/app.ts:42`, but only with a folder in it or a line after it, so `react@18.3.1`,
+    `localhost:3000` and `@types/node` stay code. A repo name that ends like a file
+    (`vercel/next.js`) still links, and says it can't find it.
+  - **Where a path starts:** the chat's folder, or its own worktree for a reply a harness wrote
+    while working there (a chat model that answers later is told about the folder, not the
+    worktree). A relative link in a chat with no folder says to link one. Outside a chat's
+    messages (What's New) a path is plain text.
+  - **No asking:** an editor shows a file, it doesn't run it, and Default app keeps to that
+    (`core/folders/open-with.ts`). So a `file:` link, which only showed in Finder for that reason,
+    now opens the same way. The window goes away for the editor, as for any link, unless pinned.
+  - **At the line** (`core/folders/open-at-line.ts`): VS Code, Cursor and Windsurf by the command
+    inside their app (`code --goto path:42:7`), not their `vscode://file/…` link, which asks before
+    opening a local file (`security.promptForLocalFileProtocolHandling`, on by default); Zed by its
+    `zed://file/…` link, sent to the build Settings picks (`open -b`); Sublime Text by the `subl`
+    inside its app; Xcode by `xed --line`. TextEdit has no way, so it opens at the top, as
+    does any editor whose way fails.
+  - **The model is asked to** (`prompts/code-links.md`): on the folder's line for a chat with a
+    folder, and in Claude Code's and Codex's instructions while they work in it.
+  - **Settings → Editor** was already there for Open chat in editor and Find file; it now says it's
+    for links to code too, and has Windsurf and Xcode. Not filtered to installed editors, so a
+    setting synced from another Mac isn't hidden; picking one that isn't installed says so on
+    click.
 
 ### Background replies
 

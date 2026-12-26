@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { basename } from 'node:path'
+import { basename, isAbsolute } from 'node:path'
 import { folderFileStamp, folderTree, readFolderFile, walkFolder } from '@core/ai/context/folder'
 import { readCode } from '@core/folders/linked-code'
 import { mentionSearch } from '@core/folders/mention-search'
@@ -16,6 +16,9 @@ import { MAX_PDF_BYTES } from '../attachments'
 import { openInEditor } from '../editor'
 import { openIn, openInApps } from '../open-in'
 import { findCommand } from './handoff'
+
+/** A line or column the UI sent, if it's one: a whole number from 1. */
+const lineNumber = (n: unknown): number | null => (Number.isSafeInteger(n) && (n as number) > 0 ? (n as number) : null)
 
 /** How many folder handles main keeps. */
 const MAX_OPENED = 100
@@ -127,6 +130,22 @@ export const foldersApi = ({ chatWindow, store, state, settings }: AppContext): 
       }
       if (!(await stat(full).catch(() => null))?.isFile()) throw new Error(`${basename(full)} isn’t there any more.`)
       chatWindow.previewFile(full, basename(full))
+    },
+    openCode: async (path, from, line, column) => {
+      if (typeof path !== 'string' || !path) throw new Error('That link doesn’t name a file.')
+      if (from === null && !isAbsolute(path) && !path.startsWith('~/'))
+        throw new Error(`Link a folder to this chat to open ${basename(path)}: the link starts there.`)
+      const full = folderPath(path, from, homedir())
+      // A model can link a file that was never there, so not "isn't there any more".
+      if (!(await stat(full).catch(() => null)))
+        throw new Error(
+          `Couldn’t find ${path}${isAbsolute(path) || path.startsWith('~/') || !from ? '' : ` in ${basename(from)}`}.`,
+        )
+      const at = { line: lineNumber(line), column: lineNumber(column) }
+      const error = await openInEditor(full, settings.settings.editor, at)
+      if (error) throw new Error(error)
+      // A folder shows in Finder, and the window stays so you can drag it in, as a file link did.
+      if (!(await stat(full).catch(() => null))?.isDirectory()) chatWindow.hideForLink()
     },
     pick: async () => {
       const [path] = await chatWindow.openDialog({
