@@ -250,7 +250,7 @@ function CommandFolders() {
             variant="destructive-outline"
             aria-label={`Remove ${shortPath(folder, home)}`}
             title={`Remove ${shortPath(folder, home)}`}
-            onClick={() => reportErrors(api.shell.allow(folder, false).then(setFolders))}
+            onClick={() => reportErrors(api.shell.forget(folder).then(setFolders))}
           >
             Remove
           </Button>

@@ -298,8 +298,6 @@ interface State {
   linkCodeOpen: boolean
   /** The chats that link each opened chat in (8.4), most recently first. */
   linkedFrom: Record<string, { id: string; title: string }[]>
-  /** The folder a `!` command asks to be allowed to run in (8.5, lib/shell.ts), while it asks. */
-  commandConfirm: string | null
   /**
    * The recovery code (7.17) is showing, from Settings → Privacy or ⌘K: the code ('show'), or
    * asking whether to make a new one ('new', 7.20).
@@ -610,7 +608,6 @@ interface Actions {
   setSystemPromptOpen(open: boolean): void
   /** Opens or closes "Link code…". Opening closes ⌘K. */
   setLinkCodeOpen(open: boolean): void
-  setCommandConfirm(folder: string | null): void
   /** Shows or hides the recovery code. Showing it closes ⌘K. */
   setRecoveryCodeOpen(open: false | 'show' | 'new'): void
   /** Opens the folder picker on a folder in a chat's draft, or closes it (null). */
@@ -1314,7 +1311,6 @@ export const useStore = create<StoreState>()((set, get) => {
     draftTemporary: false,
     systemPromptOpen: false,
     linkCodeOpen: false,
-    commandConfirm: null,
     linkedFrom: {},
     recoveryCodeOpen: false,
     folderPicker: null,
@@ -1894,7 +1890,6 @@ export const useStore = create<StoreState>()((set, get) => {
       if (!picker) get().focusComposer()
     },
 
-    setCommandConfirm: (commandConfirm) => set({ commandConfirm }),
     setLinkCodeOpen(open) {
       set(open ? { linkCodeOpen: true, palette: null } : { linkCodeOpen: false })
     },

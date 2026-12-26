@@ -672,8 +672,14 @@ export interface PockagentApi {
     shell(): Promise<string>
     /** The folders you've allowed commands to run in. */
     allowed(): Promise<string[]>
-    /** Allows commands in `folder`, or with `allowed` false takes that back. Resolves to the folders now. */
-    allow(folder: string, allowed: boolean): Promise<string[]>
+    /**
+     * Asks you, in main's own dialog on the window, whether commands may run in `folder` (your home
+     * folder for null), and remembers a yes. Resolves to true once it's allowed. Only main can allow
+     * a folder, so a script in the window can't (Review 2 of Phase 8).
+     */
+    ask(folder: string | null): Promise<boolean>
+    /** Takes back commands in `folder` (Settings' Remove). Resolves to the folders now. */
+    forget(folder: string): Promise<string[]>
     /**
      * Runs `command` in `folder` (your home folder for null) in your login shell, once you've
      * allowed that folder. `id` names the run, for `stop`. Resolves to what it printed and how it ended.
@@ -1268,7 +1274,7 @@ export const API_METHODS = {
   },
   quick: { ask: true, act: true, followUp: true, task: true },
   commands: { run: true, picks: true, picked: true },
-  shell: { shell: true, allowed: true, allow: true, run: true, stop: true },
+  shell: { shell: true, allowed: true, ask: true, forget: true, run: true, stop: true },
   inspector: { list: true, get: true, replay: true, stopReplay: true, keepReplay: true },
   usage: { list: true, stops: true, keepGoing: true },
   memory: {
