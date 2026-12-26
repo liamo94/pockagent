@@ -1,9 +1,12 @@
 import {
   createContext,
-  Fragment,
+  memo,
   useCallback,
   useEffect,
   useContext,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
   useRef,
   useState,
   type DragEvent,
@@ -15,6 +18,7 @@ import {
   type RefObject,
   useSyncExternalStore,
 } from 'react'
+import { flushSync } from 'react-dom'
 import {
   CircleCheckIcon,
   CircleIcon,
@@ -42,6 +46,8 @@ import {
   TimerIcon,
   XIcon,
 } from 'lucide-react'
+import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
+import { useShallow } from 'zustand/react/shallow'
 import {
   chatPlace,
   filterChoices,
@@ -86,15 +92,25 @@ import { api, reportErrors } from '@/lib/api'
 import { exportChats } from '@/lib/data'
 import { copyText, runCommand, useShortcutHint } from '@/lib/commands'
 import { formatShortcut, groupByDate, shortAgo, timeAgo } from '@/lib/format'
-import { reducedMotion, rowMotion, useListMotion } from '@/lib/motion'
-import { useStore } from '@/lib/store'
+import { fadeIn, reducedMotion } from '@/lib/motion'
+import {
+  anchorAt,
+  cameRows,
+  entryHeight,
+  entryIndex,
+  heldEntry,
+  sidebarEntries,
+  type Anchor,
+  type Entry,
+} from '@/lib/sidebar-entries'
+import { useStore, type StoreState } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { EmptyState, quoted } from './EmptyState'
 import { FilterIcon } from './FilterIcon'
 import { Highlight } from './Highlight'
 import { FilterChips, FilterMenu } from './SearchFilters'
 import { InlineEdit } from './InlineEdit'
-import { ProviderLogo, useProviderLogo } from './ProviderLogo'
+import { ProviderLogo, providerLogo } from './ProviderLogo'
 import { ChatActivity } from './ChatActivity'
 import { StatusDot } from './StatusDot'
 import { TagPill } from './TagPill'
@@ -147,7 +163,7 @@ const CONTEXT: MenuParts = { Item: ContextMenuItem, Separator: ContextMenuSepara
  * tags in their colours and folder. Compact keeps one line, its first tag and folder in the time's
  * place.
  */
-function ChatRow({
+const ChatRow = memo(function ChatRow({
   chat,
   searching = false,
   snippet = null,
@@ -155,46 +171,33 @@ function ChatRow({
   move,
   drag,
   pick,
-}: {
-  chat: Chat
-  searching?: boolean
-  snippet?: string | null
-  place?: Place | null
-  move?: { up: (() => void) | null; down: (() => void) | null }
-  drag?: Drag
-  pick: (chat: Chat, e: MouseEvent) => boolean
-}) {
-  const status = useStore((s) => s.statuses[chat.id])
-  // While chats are picked (11.8), they're what's marked, not the one on screen.
-  const picking = useStore((s) => s.chatSelection.ids.length > 0)
-  const picked = useStore((s) => s.chatSelection.ids.includes(chat.id))
-  const current = useStore((s) => s.currentChatId === chat.id) && !picking
+}: RowProps) {
+  // What's this row's own, in one subscription; what every row shares comes from the list (RowShared).
+  const { status, picking, picked, isOpen } = useStore(
+    useShallow((s) => ({
+      status: s.statuses[chat.id],
+      // While chats are picked (11.8), they're what's marked, not the one on screen.
+      picking: s.chatSelection.ids.length > 0,
+      picked: s.chatSelection.ids.includes(chat.id),
+      isOpen: s.currentChatId === chat.id,
+    })),
+  )
+  const current = isOpen && !picking
   const highlighted = useContext(HighlightedRow) === chat.id
-  const openChat = useStore((s) => s.openChat)
-  const archive = useStore((s) => s.archive)
-  const unarchive = useStore((s) => s.unarchive)
-  const pinChat = useStore((s) => s.pinChat)
-  const unpinChat = useStore((s) => s.unpinChat)
-  const deleteChat = useStore((s) => s.deleteChat)
-  const filter = useStore((s) => s.chatFilter)
+  const { filter, deleteKeys, compact, models, usual, providers, accounts } = useContext(RowShared)
+  const { openChat, archive, unarchive, pinChat, unpinChat, deleteChat } = useStore.getState()
   const tags = chat.tags.filter((t) => filter?.kind !== 'tag' || !sameTag(t, filter.name))
   const rename = useInlineEdit(chat.title, (title) => void api.chats.rename(chat.id, title))
   const renameInput = useRef<HTMLInputElement>(null)
-  const deleteKeys = useStore((s) => s.settings?.windowShortcuts['delete-chat'])
   const now = useMinute()
   const busy = isBusy(status)
-  const compact = useStore((s) => s.settings?.density === 'compact')
-  const models = useStore((s) => s.models)
   // The model is said only where it isn't your default (Liam's list): the same name on every row
   // told rows apart by nothing.
-  const usual = useStore((s) => s.defaultModel)
   const showsModel = !usual || !sameModel(chat.model, usual)
   // With the provider when two you have share the name: Opus 5.5 on Claude Code and on your key
   // look the same otherwise, and only one of them is your default.
-  const providers = useStore((s) => s.providers)
-  const accounts = useStore((s) => s.settings?.accounts)
   const modelLabel = modelNameWithProvider(models, chat.model, providers, accounts ?? {})
-  const logo = useProviderLogo(chat.model.providerId)
+  const logo = providerLogo(providers, chat.model.providerId)
   const renaming = rename.draft !== null
   // The time always ends the row, in one column; in one line (Compact) a tag and a folder come before it.
   const showsTime = !busy && !renaming
@@ -602,7 +605,60 @@ function ChatRow({
       )}
     </>
   )
+}, sameRow)
+
+interface RowProps {
+  chat: Chat
+  searching?: boolean
+  snippet?: string | null
+  place?: Place | null
+  move?: { up: (() => void) | null; down: (() => void) | null }
+  drag?: Drag
+  pick: (chat: Chat, e: MouseEvent) => boolean
 }
+
+/**
+ * How `sameRow` compares each of a row's props: a row draws again only when what it shows changed
+ * (10x hunt). Its chat is kept while it's the same (`keepUnchanged`); a place by what it shows; a
+ * pinned row's Move up and Move down are made fresh each time, so it always draws. Every prop has
+ * to be here, or this doesn't compile.
+ */
+const SAME_PROP: { [K in keyof Required<RowProps>]: (a: RowProps[K], b: RowProps[K]) => boolean } = {
+  chat: Object.is,
+  searching: Object.is,
+  snippet: Object.is,
+  place: (a, b) => a?.name === b?.name && a?.color === b?.color,
+  move: (a, b) => !a && !b,
+  drag: Object.is,
+  pick: Object.is,
+}
+const ROW_PROPS = Object.keys(SAME_PROP) as (keyof RowProps)[]
+
+function sameRow(a: RowProps, b: RowProps): boolean {
+  const same = <K extends keyof RowProps>(key: K): boolean =>
+    (SAME_PROP[key] as (x: RowProps[K], y: RowProps[K]) => boolean)(a[key], b[key])
+  return ROW_PROPS.every(same)
+}
+
+/** What every row reads, read once by the list and handed down (ROADMAP: fewer store subscriptions in each row). */
+interface RowSharing {
+  filter: ChatFilter | null
+  deleteKeys: string | undefined
+  compact: boolean
+  models: StoreState['models']
+  usual: StoreState['defaultModel']
+  providers: StoreState['providers']
+  accounts: NonNullable<StoreState['settings']>['accounts'] | undefined
+}
+const RowShared = createContext<RowSharing>({
+  filter: null,
+  deleteKeys: undefined,
+  compact: false,
+  models: [],
+  usual: null,
+  providers: [],
+  accounts: undefined,
+})
 
 /** A mouse event's place, for one made to stand in for it. */
 const pointerInit = (e: MouseEvent | ReactPointerEvent): PointerEventInit => ({
@@ -695,6 +751,27 @@ export function ChatListDialog({ available }: { available: boolean }) {
 }
 
 /**
+ * A row's box as an item of the list (10x hunt): only the rows near the screen are drawn, so each
+ * says where it is, and VoiceOver reads "3 of 3,000" rather than counting what's drawn. On a box
+ * around the row, so the row itself needn't draw again when its place changes.
+ */
+const listItem = (pos: number, size: number) =>
+  ({ role: 'listitem', 'aria-posinset': pos, 'aria-setsize': size }) as const
+
+/** Scrolled less than this, the list counts as at its top, where a new chat shows rather than the view holding. */
+const NEAR_TOP = 8
+
+/** Each search answer's own number, so a new answer counts as a new list (`listView`). */
+const answers = new WeakMap<object, number>()
+let lastAnswer = 0
+const answerNumber = (results: object): number => {
+  const known = answers.get(results)
+  if (known !== undefined) return known
+  answers.set(results, ++lastAnswer)
+  return lastAnswer
+}
+
+/**
  * The chat list: the expanded window's sidebar, or inside ChatListDialog in the small window.
  * Archived chats fold away at the bottom, under Done (Liam). It can show one project's or folder's
  * chats (8.7), until you clear it.
@@ -758,15 +835,18 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
   const selection = useStore((s) => s.chatSelection)
   const setChatSelection = useStore((s) => s.setChatSelection)
   const list = useRef<HTMLDivElement>(null)
-  // Rows slide and fade as chats come and go (12.14), but not as a search or filter swaps them all.
-  const animateList = useListMotion<HTMLDivElement>(rowMotion, JSON.stringify(filter), results !== null)
-  const listRef = useCallback(
-    (el: HTMLDivElement | null) => {
-      list.current = el
-      animateList(el)
-    },
-    [animateList],
-  )
+  // The row at the top of what you see, and how far above or below the top it is (see below).
+  const anchor = useRef<Anchor | null>(null)
+  const readAnchor = useRef<() => Anchor | null>(() => null)
+  useEffect(() => {
+    const el = list.current
+    if (!el) return
+    const scrolled = (): void => {
+      anchor.current = readAnchor.current()
+    }
+    el.addEventListener('scroll', scrolled, { capture: true, passive: true })
+    return () => el.removeEventListener('scroll', scrolled, { capture: true })
+  }, [])
   // A row being dragged (12.14), and where it would land. The ref is for the drag's own events,
   // which can come before the state has drawn.
   const [dragged, setDragged] = useState<Chat | null>(null)
@@ -774,27 +854,40 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
   const [target, setTarget] = useState<PinTarget | null>(null)
   const pinChat = useStore((s) => s.pinChat)
   const unpinChat = useStore((s) => s.unpinChat)
-  const drag: Drag = {
-    start: (chat) => {
-      draggedRef.current = chat
-      setDragged(chat)
-    },
-    end: () => {
-      draggedRef.current = null
-      setDragged(null)
-      setTarget(null)
-    },
-  }
+  // The same each time, so the rows it's handed to needn't draw again.
+  const drag: Drag = useMemo(
+    () => ({
+      start: (chat) => {
+        draggedRef.current = chat
+        setDragged(chat)
+      },
+      end: () => {
+        draggedRef.current = null
+        setDragged(null)
+        setTarget(null)
+      },
+    }),
+    [],
+  )
   // What's picked goes with what the list shows: a new search or filter starts again, and so does
   // leaving the list (Settings, the small window), so ⌘K's Tag chat… and Esc never act on chats
   // you can't see.
   useEffect(() => () => setChatSelection(NO_SELECTION), [query, filter, setChatSelection])
 
-  const chats = allChats.filter((c) => inFilter(c, filter, projects))
+  // The headings go by the day, so a list drawn before midnight says "Today" for today.
+  const day = new Date(useMinute()).toDateString()
+  const { chats, listed, pinned, unpinned, archived, headings } = useMemo(() => {
+    const chats = allChats.filter((c) => inFilter(c, filter, projects))
+    const listed = sidebarOrder(chats)
+    const pinned = pinnedChats(chats)
+    const unpinned = listed.slice(pinned.length)
+    const archived = chats.filter((c) => c.archivedAt && !c.temporary)
+    // Date headings, keyed by the first chat under each.
+    const headings = new Map(groupByDate(unpinned).map((g) => [g.items[0]!.id, g.label]))
+    return { chats, listed, pinned, unpinned, archived, headings }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `day`, so the headings start again at midnight
+  }, [allChats, filter, projects, day])
   const placeOf = (chat: Chat): Place | null => (filter ? null : chatPlace(chat, projects))
-  const listed = sidebarOrder(chats)
-  const pinned = pinnedChats(chats)
-  const unpinned = listed.slice(pinned.length)
   const dropOn = (where: PinTarget): void => {
     const chat = draggedRef.current
     const ids = pinned.map((c) => c.id)
@@ -806,32 +899,35 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
   }
   // A pinned row dragged out of Pinned unpins as it's dropped on the list below.
   const unpinning = !!dragged && dragged.pinned !== null && target === 'list'
-  const archived = chats.filter((c) => c.archivedAt && !c.temporary)
   // Search results include archived chats; a result for a chat that's just been deleted is skipped.
-  const searched = (results ?? []).flatMap((r) => {
-    const chat = chats.find((c) => c.id === r.chatId)
-    return chat ? [{ chat, snippet: r.snippet }] : []
-  })
   // Chats whose project, folder or tag matches come after (8.7, 11.2): "mangle" finds the ones in
   // ~/dev/mangle. Only by the text searched for, and only those passing its filters (11.3).
-  const { text, filters } = parseSearch(query, search.at)
-  const found = results
-    ? [
-        ...searched,
-        ...listed
-          .filter(
-            (c) =>
-              !searched.some((f) => f.chat.id === c.id) && passesHere(c, filters) && placeMatches(c, text, projects),
-          )
-          .map((chat) => ({ chat, snippet: null })),
-      ]
-    : []
-  // Date headings, keyed by the first chat under each. Search results are by relevance, so none there.
-  const headings = new Map(results ? [] : groupByDate(unpinned).map((g) => [g.items[0]!.id, g.label]))
+  const found = useMemo(() => {
+    if (!results) return []
+    const byId = new Map(chats.map((c) => [c.id, c]))
+    const searched = results.flatMap((r) => {
+      const chat = byId.get(r.chatId)
+      return chat ? [{ chat, snippet: r.snippet }] : []
+    })
+    const { text, filters } = parseSearch(query, search.at)
+    const inSearched = new Set(searched.map((f) => f.chat.id))
+    return [
+      ...searched,
+      ...listed
+        .filter((c) => !inSearched.has(c.id) && passesHere(c, filters) && placeMatches(c, text, projects))
+        .map((chat) => ({ chat, snippet: null })),
+    ]
+  }, [results, chats, listed, query, search.at, projects])
   // The rows in order, for ⇧-click's runs and ⌘A (11.8).
-  const shown = (results ? found.map((f) => f.chat) : [...pinned, ...unpinned, ...(showArchived ? archived : [])]).map(
-    (c) => c.id,
+  const shown = useMemo(
+    () =>
+      (results ? found.map((f) => f.chat) : [...pinned, ...unpinned, ...(showArchived ? archived : [])]).map(
+        (c) => c.id,
+      ),
+    [results, found, pinned, unpinned, archived, showArchived],
   )
+  // Each row's place in the list, which it tells VoiceOver.
+  const position = useMemo(() => new Map(shown.map((id, i) => [id, i + 1])), [shown])
   const picked = inOrder(selection.ids, shown).flatMap((id) => chats.find((c) => c.id === id) ?? [])
   // In the small window's list, ↑ and ↓ go through the rows from the search box and Return opens
   // one (Liam), as in ⌘K. Not in the sidebar, where the search box is beside the chat.
@@ -849,19 +945,278 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
       void openChat(highlighted)
     }
   }
-  /** ⌘-click adds a chat or takes it out, ⇧-click picks a run, as in Finder; a plain click lets go. */
-  const pick = (chat: Chat, e: MouseEvent): boolean => {
+  // ⌘-click adds a chat or takes it out, ⇧-click picks a run, as in Finder; a plain click lets go.
+  // The same function each time, reading the rows as they are when it's called, so rows needn't
+  // draw again for it.
+  const shownNow = useRef(shown)
+  useLayoutEffect(() => {
+    shownNow.current = shown
+  }, [shown])
+  const pick = useCallback((chat: Chat, e: MouseEvent): boolean => {
+    const { chatSelection, currentChatId: current, setChatSelection: select } = useStore.getState()
     if (!e.metaKey && !e.shiftKey) {
-      if (selection.ids.length > 0) setChatSelection(NO_SELECTION)
+      if (chatSelection.ids.length > 0) select(NO_SELECTION)
       return false
     }
-    const current = useStore.getState().currentChatId
-    setChatSelection(
-      e.shiftKey ? selectRun(selection, shown, chat.id, current) : toggleChat(selection, shown, chat.id, current),
+    const rows = shownNow.current
+    select(
+      e.shiftKey ? selectRun(chatSelection, rows, chat.id, current) : toggleChat(chatSelection, rows, chat.id, current),
     )
     // So ⌘A, Esc and ⌘⌫ reach the list.
     list.current?.focus()
     return true
+  }, [])
+
+  // What every row reads, read here once.
+  const deleteKeys = useStore((s) => s.settings?.windowShortcuts['delete-chat'])
+  const compact = useStore((s) => s.settings?.density === 'compact')
+  const models = useStore((s) => s.models)
+  const usual = useStore((s) => s.defaultModel)
+  const providers = useStore((s) => s.providers)
+  const accounts = useStore((s) => s.settings?.accounts)
+  const sharing = useMemo(
+    () => ({ filter, deleteKeys, compact, models, usual, providers, accounts }),
+    [filter, deleteKeys, compact, models, usual, providers, accounts],
+  )
+
+  // The list draws only the rows near the screen (10x hunt), as the message list does: Pinned (as
+  // one block), each chat with the date heading over it, Done and what's under it, or a search's
+  // results.
+  const entries = useMemo(
+    () =>
+      sidebarEntries({
+        found: results ? found : null,
+        pinned,
+        unpinned,
+        archived,
+        headings,
+        dragging: !!dragged,
+        showArchived,
+      }),
+    [results, found, pinned, dragged, unpinned, headings, archived, showArchived],
+  )
+  // The row with the keyboard, kept drawn while you scroll away from it (its rename box too). A ref,
+  // not state: drawing the list again as a press moves the keyboard to a row would move rows
+  // under the pointer between its mousedown and its click or right-click, which Chromium then
+  // sends to the list instead.
+  const focused = useRef<string | null>(null)
+  const indexOf = (id: string | null): number => entryIndex(entries, pinned, id)
+  // Drawn wherever they are: the open chat and ↑ and ↓'s row (so they can scroll into view), the
+  // one being dragged (or its drag would never end) and the one with the keyboard.
+  const kept = [indexOf(currentChatId), indexOf(highlighted), indexOf(dragged?.id ?? null)].filter((i) => i !== -1)
+  const keyIndex = useMemo(() => new Map(entries.map((e, i) => [e.key, i])), [entries])
+  const keptToo = (): number[] => {
+    // Only while it still has the keyboard: a row taken away takes the focus with it, unannounced.
+    const at =
+      focused.current !== null && list.current?.contains(document.activeElement) && keyIndex.get(focused.current)
+    return typeof at === 'number' ? [at] : []
+  }
+  // The React Compiler would skip this component, but the app doesn't use it; the virtualiser
+  // re-renders the list itself when it scrolls or measures a row.
+  // eslint-disable-next-line react-hooks/incompatible-library
+  const virtualizer = useVirtualizer({
+    count: entries.length,
+    getScrollElement: () => list.current,
+    getItemKey: (index) => entries[index]!.key,
+    estimateSize: (index) => entryHeight(entries[index]!, compact, pinned.length),
+    rangeExtractor: (range) =>
+      [...new Set([...defaultRangeExtractor(range), ...kept, ...keptToo()])].sort((a, b) => a - b),
+    // Rows past the edge are drawn ahead, so Tab and VoiceOver find the next one before it's needed.
+    overscan: 10,
+    useFlushSync: false,
+  })
+  // The rows' own box, inside the scrolled list.
+  const inner = useRef<HTMLDivElement | null>(null)
+  // A row that grows or shrinks by itself (its activity line comes as a reply starts, and goes) is
+  // placed again at once. The virtualiser hears of it before the frame is painted but draws the
+  // list again only after, and for that frame the row would cover the one below it. A change to a
+  // row's own content is caught as it's made (a MutationObserver runs straight after), anything
+  // else, like the text size, before it's painted (a ResizeObserver).
+  const [, redraw] = useReducer((n: number) => n + 1, 0)
+  const drawnSize = useRef(new WeakMap<Element, number>())
+  useLayoutEffect(() => {
+    for (const item of virtualizer.getVirtualItems()) {
+      const node = virtualizer.elementsCache.get(item.key)
+      if (node) drawnSize.current.set(node, item.size)
+    }
+  })
+  const placeAgain = useCallback(
+    (nodes: Iterable<Element>): void => {
+      let stale = false
+      for (const node of nodes) {
+        const drawn = drawnSize.current.get(node)
+        if (!(node instanceof HTMLElement) || !node.isConnected || drawn === undefined) continue
+        if (Math.abs(node.offsetHeight - drawn) < 0.5) continue
+        virtualizer.resizeItem(virtualizer.indexFromElement(node), node.offsetHeight)
+        drawnSize.current.set(node, node.offsetHeight)
+        stale = true
+      }
+      if (stale) flushSync(redraw)
+    },
+    [virtualizer],
+  )
+  const resized = useRef<ResizeObserver | null>(null)
+  useEffect(() => {
+    const rows = inner.current
+    if (!rows) return
+    // Only the items whose content changed: ones coming and going are measured as they're drawn.
+    const changed = new MutationObserver((records) => {
+      const items = new Set<Element>()
+      for (const { target } of records) {
+        let node = target instanceof Element ? target : target.parentElement
+        while (node && node.parentElement !== rows) node = node.parentElement
+        if (node) items.add(node)
+      }
+      placeAgain(items)
+    })
+    changed.observe(rows, { subtree: true, childList: true, characterData: true, attributeFilter: ['class'] })
+    return () => {
+      changed.disconnect()
+      resized.current?.disconnect()
+    }
+  }, [placeAgain])
+  const measureItem = useCallback(
+    (node: HTMLDivElement | null) => {
+      virtualizer.measureElement(node)
+      if (!node) return
+      resized.current ??= new ResizeObserver((seen) => {
+        for (const { target } of seen) if (!target.isConnected) resized.current?.unobserve(target)
+        placeAgain(seen.map(({ target }) => target))
+      })
+      resized.current.observe(node)
+    },
+    [placeAgain, virtualizer],
+  )
+
+  // What you're looking at stays put when rows come or go above it: a new chat, or one a reply
+  // moves to the top. Chromium keeps a list's place itself (scroll anchoring), but not for rows
+  // placed by `top`, so the list does it: it keeps the row at the top of the view and how far
+  // it's scrolled past, and after a change scrolls so that row is where it was (or the row after
+  // it, when it's the one that moved: `heldEntry`). Not at the top or within a few pixels of it,
+  // where new chats should show, nor across a search or a filter, which change the whole list. Each
+  // search is a list of its own, and each answer to it: a tag or folder that matches shows at once,
+  // the chats whose words match when the answer comes, so editing a search starts afresh both times.
+  const listView = `${JSON.stringify(filter)} ${results ? `search ${JSON.stringify(query)} ${answerNumber(results)}` : 'list'}`
+  /** Where the rows start in the list's scrolled content (the search's live region is above them). */
+  const rowsStart = (el: HTMLElement, rows: HTMLElement): number =>
+    rows.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop
+  useLayoutEffect(() => {
+    readAnchor.current = () => {
+      const el = list.current
+      if (!el || !inner.current || el.scrollTop < NEAR_TOP) return null
+      const top = el.scrollTop - rowsStart(el, inner.current)
+      const item = virtualizer.getVirtualItemForOffset(top)
+      return item ? anchorAt(entries, item.index, top - item.start, listView) : null
+    }
+  })
+  const shownBefore = useRef<{ view: string; entries: Entry[] }>({ view: '', entries: [] })
+  useLayoutEffect(() => {
+    // A row that gained or lost the date heading over it changed size. The virtualiser's own
+    // observer hears of that a frame later, and the rows below would jump then, so the rows drawn
+    // are measured now, before they're painted. Its measureElement() would give back the size it
+    // has for a row it knows.
+    for (const item of virtualizer.getVirtualItems()) {
+      const node = virtualizer.elementsCache.get(item.key)
+      if (node instanceof HTMLElement && node.isConnected && node.offsetHeight !== item.size)
+        virtualizer.resizeItem(item.index, node.offsetHeight)
+    }
+    const el = list.current
+    const held = anchor.current && anchor.current.view === listView ? anchor.current : null
+    const hold = held ? heldEntry(entries, keyIndex, held) : null
+    // Rows drawn just now were measured as they went on the page, which moves the ones below
+    // them: getTotalSize() works the starts out again before they're read.
+    virtualizer.getTotalSize()
+    const item = hold ? virtualizer.measurementsCache[hold.index] : undefined
+    if (el && inner.current && item && hold) {
+      const heading = hold.pastHeading
+        ? virtualizer.elementsCache.get(item.key)?.querySelector<HTMLElement>('[data-heading]')
+        : null
+      const want = rowsStart(el, inner.current) + item.start + hold.past + (heading?.offsetHeight ?? 0)
+      if (Math.abs(el.scrollTop - want) >= 1) el.scrollTop = want
+    }
+    anchor.current = readAnchor.current()
+    // Chats that just came fade in; rows that moved go straight to their new places (fadeIn). Not
+    // as a search or filter swaps every row.
+    if (shownBefore.current.view === listView)
+      for (const key of cameRows(shownBefore.current.entries, entries)) {
+        const node = virtualizer.elementsCache.get(key)
+        if (node) fadeIn(node)
+      }
+    shownBefore.current = { view: listView, entries }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- after the entries change, not each draw
+  }, [entries])
+
+  const renderEntry = (entry: Entry, index: number): ReactNode => {
+    switch (entry.kind) {
+      case 'pin-here':
+        return (
+          <div role="listitem">
+            <PinHere over={target === 'start'} onTarget={setTarget} onDrop={dropOn} />
+          </div>
+        )
+      case 'pinned':
+        return (
+          <PinnedChats
+            chats={pinned}
+            size={shown.length}
+            placeOf={placeOf}
+            pick={pick}
+            drag={drag}
+            dragged={dragged}
+            dragging={draggedRef}
+            target={target}
+            unpinning={unpinning}
+            onTarget={setTarget}
+            onDrop={dropOn}
+          />
+        )
+      case 'done':
+        return (
+          // An item of its own, as a list holds only its items; not counted among the chats.
+          <div role="listitem">
+            <button
+              ref={archivedHeading}
+              type="button"
+              aria-expanded={showArchived}
+              // Its text alone reads "Done3".
+              aria-label={`Done, ${archived.length} ${archived.length === 1 ? 'chat' : 'chats'}`}
+              onClick={() => setShowArchived(!showArchived)}
+              className="flex w-full items-center justify-between px-2 pt-3 pb-1 text-2xs font-medium text-muted-foreground hover:text-foreground"
+            >
+              Done
+              {/* Its count and chevron at the end (Liam), under the rows' times. */}
+              <span className="flex items-center gap-1 tabular-nums">
+                {archived.length}
+                <ChevronRightIcon className={cn('size-3 transition-transform', showArchived && 'rotate-90')} />
+              </span>
+            </button>
+          </div>
+        )
+      case 'row':
+        return (
+          // The date heading inside the first row's item, as a list holds only its items: it's read
+          // before that row.
+          <div {...listItem(position.get(entry.chat.id) ?? 0, shown.length)}>
+            {entry.heading && (
+              <div
+                // For the view to skip when a row takes it over at the top (heldEntry).
+                data-heading
+                className={cn('px-2 pb-1 text-2xs font-semibold text-muted-foreground', index === 0 ? 'pt-1' : 'pt-3')}
+              >
+                {entry.heading}
+              </div>
+            )}
+            <ChatRow
+              chat={entry.chat}
+              searching={entry.searching}
+              snippet={entry.snippet}
+              place={placeOf(entry.chat)}
+              pick={pick}
+              drag={entry.drags ? drag : undefined}
+            />
+          </div>
+        )
+    }
   }
 
   return (
@@ -870,191 +1225,172 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
       className={cn('flex flex-col', inDialog ? 'min-h-0 flex-1' : 'w-64 shrink-0 border-r bg-sidebar')}
     >
       <HighlightedRow.Provider value={highlighted}>
-        {/* VoiceOver hears the chat ↑ and ↓ reach, as it would a ⌘K row. The region is there from the
+        <RowShared.Provider value={sharing}>
+          {/* VoiceOver hears the chat ↑ and ↓ reach, as it would a ⌘K row. The region is there from the
             start: one that appears with its text is often not read. */}
-        {inDialog && (
-          <div aria-live="polite" className="sr-only">
-            {moved !== null && highlightedTitle}
+          {inDialog && (
+            <div aria-live="polite" className="sr-only">
+              {moved !== null && highlightedTitle}
+            </div>
+          )}
+          {/* In line with the header beside it, and like it drags the window. */}
+          <div className="drag-region flex h-11 shrink-0 items-center gap-1 px-2">
+            <FilterChip filter={filter} />
+            <div className="flex-1" />
+            <NewChatButton filter={filter} />
           </div>
-        )}
-        {/* In line with the header beside it, and like it drags the window. */}
-        <div className="drag-region flex h-11 shrink-0 items-center gap-1 px-2">
-          <FilterChip filter={filter} />
-          <div className="flex-1" />
-          <NewChatButton filter={filter} />
-        </div>
-        <div className="flex flex-col gap-1.5 px-2 pb-2">
-          {/* A filled box with no edge until it has the keyboard (Liam's list); Increase Contrast
+          <div className="flex flex-col gap-1.5 px-2 pb-2">
+            {/* A filled box with no edge until it has the keyboard (Liam's list); Increase Contrast
             gives it one. `/` waits in it, and × clears what's typed. */}
-          <div className="group/search flex items-center gap-1.5 rounded-lg border border-transparent bg-foreground/6 px-2 focus-within:border-foreground/60 contrast-more:border-input">
-            <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" />
-            <input
-              ref={searchBox}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key !== 'Escape') return
-                // Esc clears the search, then goes back to the composer, rather than hiding the window.
-                e.preventDefault()
-                if (query) setQuery('')
-                else useStore.getState().focusComposer()
-              }}
-              aria-keyshortcuts={searchKeys ? `/ ${searchKeys.replace(/Command/g, 'Meta')}` : '/'}
-              placeholder={filter ? `Search ${filterName(filter, projects) ?? 'these'} chats` : 'Search chats'}
-              className="h-7.5 w-full min-w-0 bg-transparent text-xs outline-none placeholder:text-muted-foreground"
-            />
-            {query ? (
-              <button
-                type="button"
-                aria-label="Clear the search"
-                title="Clear the search (Esc)"
-                onClick={() => changeSearch('')}
-                className="rounded-sm p-0.5 text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground"
-              >
-                <XIcon className="size-3" />
-              </button>
-            ) : (
-              <kbd
-                aria-hidden
-                title={searchKeys ? `Search chats (/ or ${formatShortcut(searchKeys)})` : 'Search chats (/)'}
-                className="rounded border px-1 font-sans text-2xs leading-4 text-muted-foreground group-focus-within/search:hidden"
-              >
-                /
-              </kbd>
-            )}
-            <FilterMenu query={query} onChange={setQuery} input={searchBox} />
-          </div>
-          <FilterChips query={query} at={search.at} onChange={changeSearch} />
-        </div>
-        <div
-          ref={listRef}
-          tabIndex={-1}
-          onDragOver={(e) => {
-            if (draggedRef.current?.pinned == null) return
-            e.preventDefault()
-            if (target !== 'list') setTarget('list')
-          }}
-          onDragLeave={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setTarget(null)
-          }}
-          onDrop={(e) => {
-            e.preventDefault()
-            dropOn('list')
-          }}
-          onKeyDown={(e) => {
-            if (e.metaKey && e.key === 'a') setChatSelection({ ids: shown, anchor: shown[0] ?? null })
-            else if (e.key === 'Escape' && picked.length > 0) setChatSelection(NO_SELECTION)
-            else if (e.metaKey && e.key === 'Backspace' && picked.length > 0) useStore.getState().deleteChats(picked)
-            else return
-            e.preventDefault()
-          }}
-          className="flex-1 overflow-y-auto px-2 pb-2 outline-none"
-        >
-          {results ? (
-            <>
-              {/* How many it found, for VoiceOver, as the list changes under the search box. */}
-              <div aria-live="polite" className="sr-only">
-                {found.length === 1 ? '1 chat found' : `${found.length} chats found`}
-              </div>
-              {found.length === 0 && (
-                <EmptyState
-                  icon={SearchXIcon}
-                  title={`No chats match ${quoted(query)}`}
-                  action={
-                    <Button size="sm" variant="outline" onClick={() => changeSearch('')}>
-                      Clear search
-                    </Button>
-                  }
-                />
+            <div className="group/search flex items-center gap-1.5 rounded-lg border border-transparent bg-foreground/6 px-2 focus-within:border-foreground/60 contrast-more:border-input">
+              <SearchIcon className="size-3.5 shrink-0 text-muted-foreground" />
+              <input
+                ref={searchBox}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Escape') return
+                  // Esc clears the search, then goes back to the composer, rather than hiding the window.
+                  e.preventDefault()
+                  if (query) setQuery('')
+                  else useStore.getState().focusComposer()
+                }}
+                aria-keyshortcuts={searchKeys ? `/ ${searchKeys.replace(/Command/g, 'Meta')}` : '/'}
+                placeholder={filter ? `Search ${filterName(filter, projects) ?? 'these'} chats` : 'Search chats'}
+                className="h-7.5 w-full min-w-0 bg-transparent text-xs outline-none placeholder:text-muted-foreground"
+              />
+              {query ? (
+                <button
+                  type="button"
+                  aria-label="Clear the search"
+                  title="Clear the search (Esc)"
+                  onClick={() => changeSearch('')}
+                  className="rounded-sm p-0.5 text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground"
+                >
+                  <XIcon className="size-3" />
+                </button>
+              ) : (
+                <kbd
+                  aria-hidden
+                  title={searchKeys ? `Search chats (/ or ${formatShortcut(searchKeys)})` : 'Search chats (/)'}
+                  className="rounded border px-1 font-sans text-2xs leading-4 text-muted-foreground group-focus-within/search:hidden"
+                >
+                  /
+                </kbd>
               )}
-              {found.map(({ chat, snippet }) => (
-                <ChatRow key={chat.id} chat={chat} searching snippet={snippet} place={placeOf(chat)} pick={pick} />
-              ))}
-            </>
-          ) : (
-            <>
-              {listed.length === 0 &&
-                (filter ? (
+              <FilterMenu query={query} onChange={setQuery} input={searchBox} />
+            </div>
+            <FilterChips query={query} at={search.at} onChange={changeSearch} />
+          </div>
+          <div
+            ref={list}
+            tabIndex={-1}
+            onDragOver={(e) => {
+              if (draggedRef.current?.pinned == null) return
+              e.preventDefault()
+              if (target !== 'list') setTarget('list')
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setTarget(null)
+            }}
+            onDrop={(e) => {
+              e.preventDefault()
+              dropOn('list')
+            }}
+            onKeyDown={(e) => {
+              if (e.metaKey && e.key === 'a') setChatSelection({ ids: shown, anchor: shown[0] ?? null })
+              else if (e.key === 'Escape' && picked.length > 0) setChatSelection(NO_SELECTION)
+              else if (e.metaKey && e.key === 'Backspace' && picked.length > 0) useStore.getState().deleteChats(picked)
+              else return
+              e.preventDefault()
+            }}
+            onFocus={(e) => {
+              focused.current = e.target.closest<HTMLElement>('[data-entry]')?.dataset.entry ?? null
+            }}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) focused.current = null
+            }}
+            className="flex-1 overflow-y-auto px-2 pb-2 outline-none"
+          >
+            {results ? (
+              <>
+                {/* How many it found, for VoiceOver, as the list changes under the search box. */}
+                <div aria-live="polite" className="sr-only">
+                  {found.length === 1 ? '1 chat found' : `${found.length} chats found`}
+                </div>
+                {found.length === 0 && (
                   <EmptyState
-                    title="No chats here yet"
+                    icon={SearchXIcon}
+                    title={`No chats match ${quoted(query)}`}
                     action={
-                      <Button size="sm" variant="outline" onClick={() => setChatFilter(null)}>
-                        Show every chat
+                      <Button size="sm" variant="outline" onClick={() => changeSearch('')}>
+                        Clear search
                       </Button>
                     }
                   />
-                ) : (
-                  <EmptyState
-                    icon={MessageSquareIcon}
-                    title="No chats yet"
-                    hint={newChatKeys && `${formatShortcut(newChatKeys)} starts one.`}
-                  />
-                ))}
-              {pinned.length === 0 && dragged && (
-                <PinHere over={target === 'start'} onTarget={setTarget} onDrop={dropOn} />
-              )}
-              {pinned.length > 0 && (
-                <PinnedChats
-                  chats={pinned}
-                  placeOf={placeOf}
-                  pick={pick}
-                  drag={drag}
-                  dragged={dragged}
-                  dragging={draggedRef}
-                  target={target}
-                  unpinning={unpinning}
-                  onTarget={setTarget}
-                  onDrop={dropOn}
+                )}
+              </>
+            ) : (
+              listed.length === 0 &&
+              (filter ? (
+                <EmptyState
+                  title="No chats here yet"
+                  action={
+                    <Button size="sm" variant="outline" onClick={() => setChatFilter(null)}>
+                      Show every chat
+                    </Button>
+                  }
                 />
-              )}
-              {unpinned.map((chat) => (
-                <Fragment key={chat.id}>
-                  {headings.get(chat.id) && (
-                    <div className="px-2 pt-3 pb-1 text-2xs font-semibold text-muted-foreground first:pt-1">
-                      {headings.get(chat.id)}
-                    </div>
-                  )}
-                  <ChatRow chat={chat} place={placeOf(chat)} pick={pick} drag={drag} />
-                </Fragment>
+              ) : (
+                <EmptyState
+                  icon={MessageSquareIcon}
+                  title="No chats yet"
+                  hint={newChatKeys && `${formatShortcut(newChatKeys)} starts one.`}
+                />
+              ))
+            )}
+            <div
+              ref={(el) => {
+                inner.current = el
+              }}
+              // The chats as a list, for VoiceOver's rotor and "n of 3,000". It holds only items: a
+              // date heading is in its first row's item, Pinned's title and drop line in the first
+              // and last pinned rows', and Done is an item of its own.
+              role={entries.length > 0 ? 'list' : undefined}
+              aria-label={results ? 'Chats found' : 'Chats'}
+              className="relative"
+              style={{ height: virtualizer.getTotalSize() }}
+            >
+              {virtualizer.getVirtualItems().map((item) => (
+                <div
+                  key={item.key}
+                  data-index={item.index}
+                  data-entry={entries[item.index]!.key}
+                  ref={measureItem}
+                  className="absolute inset-x-0"
+                  style={{ top: item.start }}
+                >
+                  {renderEntry(entries[item.index]!, item.index)}
+                </div>
               ))}
-              {archived.length > 0 && (
-                <>
-                  <button
-                    ref={archivedHeading}
-                    type="button"
-                    aria-expanded={showArchived}
-                    // Its text alone reads "Done3".
-                    aria-label={`Done, ${archived.length} ${archived.length === 1 ? 'chat' : 'chats'}`}
-                    onClick={() => setShowArchived(!showArchived)}
-                    className="flex w-full items-center justify-between px-2 pt-3 pb-1 text-2xs font-medium text-muted-foreground hover:text-foreground"
-                  >
-                    Done
-                    {/* Its count and chevron at the end (Liam), under the rows' times. */}
-                    <span className="flex items-center gap-1 tabular-nums">
-                      {archived.length}
-                      <ChevronRightIcon className={cn('size-3 transition-transform', showArchived && 'rotate-90')} />
-                    </span>
-                  </button>
-                  {showArchived &&
-                    archived.map((chat) => <ChatRow key={chat.id} chat={chat} place={placeOf(chat)} pick={pick} />)}
-                </>
-              )}
-            </>
+            </div>
+          </div>
+          {picked.length > 0 && (
+            <SelectionBar
+              picked={picked}
+              all={
+                picked.length < shown.length ? () => setChatSelection({ ids: shown, anchor: shown[0] ?? null }) : null
+              }
+            />
           )}
-        </div>
-        {picked.length > 0 && (
-          <SelectionBar
-            picked={picked}
-            all={picked.length < shown.length ? () => setChatSelection({ ids: shown, anchor: shown[0] ?? null }) : null}
-          />
-        )}
-        <button
-          type="button"
-          onClick={() => runCommand('open-settings')}
-          className="flex items-center gap-2 border-t px-4 py-2.5 text-xs text-muted-foreground hover:text-foreground"
-        >
-          <SettingsIcon className="size-3.5" /> Settings
-        </button>
+          <button
+            type="button"
+            onClick={() => runCommand('open-settings')}
+            className="flex items-center gap-2 border-t px-4 py-2.5 text-xs text-muted-foreground hover:text-foreground"
+          >
+            <SettingsIcon className="size-3.5" /> Settings
+          </button>
+        </RowShared.Provider>
       </HighlightedRow.Provider>
     </aside>
   )
@@ -1178,8 +1514,11 @@ function PinnedChats({
   unpinning,
   onTarget,
   onDrop,
+  size,
 }: {
   chats: Chat[]
+  /** How many chats the whole list has, for each row's place in it. */
+  size: number
   placeOf: (chat: Chat) => Place | null
   pick: (chat: Chat, e: MouseEvent) => boolean
   drag: Drag
@@ -1219,48 +1558,56 @@ function PinnedChats({
       onDrop(where(e))
     },
   })
+  // Its rows don't slide as they're pinned, moved and unpinned, as the list's don't (fadeIn).
   return (
-    <>
-      <div {...landing(() => 'start')} className="px-2 pt-1 pb-1 text-2xs font-semibold text-muted-foreground">
-        Pinned
-      </div>
+    <div>
       {chats.map((chat, i) => (
-        <div
-          key={chat.id}
-          {...landing((e) => {
-            const box = e.currentTarget.getBoundingClientRect()
-            return { id: chat.id, after: e.clientY > box.top + box.height / 2 }
-          })}
-          className={cn(
-            'relative',
-            dragged?.id === chat.id && 'opacity-50',
-            line?.id === chat.id &&
-              dragged?.id !== chat.id &&
-              (line.after
-                ? 'after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:bg-brand'
-                : 'after:absolute after:inset-x-2 after:-top-px after:h-0.5 after:bg-brand'),
+        // Each row's item holds Pinned's title over the first and the drop line under the last, as
+        // a list holds only its items.
+        <div key={chat.id} {...listItem(i + 1, size)}>
+          {i === 0 && (
+            <div {...landing(() => 'start')} className="px-2 pt-1 pb-1 text-2xs font-semibold text-muted-foreground">
+              Pinned
+            </div>
           )}
-        >
-          <ChatRow
-            chat={chat}
-            place={placeOf(chat)}
-            pick={pick}
-            drag={drag}
-            move={{
-              up: i > 0 ? () => order(movePinned(ids, chat.id, ids[i - 1]!, false)) : null,
-              down: i < ids.length - 1 ? () => order(movePinned(ids, chat.id, ids[i + 1]!, true)) : null,
-            }}
-          />
+          <div
+            {...landing((e) => {
+              const box = e.currentTarget.getBoundingClientRect()
+              return { id: chat.id, after: e.clientY > box.top + box.height / 2 }
+            })}
+            className={cn(
+              'relative',
+              dragged?.id === chat.id && 'opacity-50',
+              line?.id === chat.id &&
+                dragged?.id !== chat.id &&
+                (line.after
+                  ? 'after:absolute after:inset-x-2 after:-bottom-px after:h-0.5 after:bg-brand'
+                  : 'after:absolute after:inset-x-2 after:-top-px after:h-0.5 after:bg-brand'),
+            )}
+          >
+            <ChatRow
+              chat={chat}
+              place={placeOf(chat)}
+              pick={pick}
+              drag={drag}
+              move={{
+                up: i > 0 ? () => order(movePinned(ids, chat.id, ids[i - 1]!, false)) : null,
+                down: i < ids.length - 1 ? () => order(movePinned(ids, chat.id, ids[i + 1]!, true)) : null,
+              }}
+            />
+          </div>
+          {i === chats.length - 1 && (
+            <div {...landing(() => 'end')} className="px-2 pt-2">
+              {unpinning ? (
+                <div className="pb-1 text-2xs font-medium text-brand">Drop to unpin</div>
+              ) : (
+                <div className="border-b" />
+              )}
+            </div>
+          )}
         </div>
       ))}
-      <div {...landing(() => 'end')} className="px-2 pt-2">
-        {unpinning ? (
-          <div className="pb-1 text-2xs font-medium text-brand">Drop to unpin</div>
-        ) : (
-          <div className="border-b" />
-        )}
-      </div>
-    </>
+    </div>
   )
 }
 

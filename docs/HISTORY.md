@@ -1644,6 +1644,18 @@ Planned with Liam on 22 December 2026 (in ROADMAP.md until the phase ended): A, 
   their own. The blockmaps say 6.8 MB of the 120.6 MB zip changed since 0.9.3. Liam's installed
   0.9.3 updated to it four minutes after publishing and is running 0.9.4; the updater cache now
   holds 0.9.4's zip, the same size as the release's.
+- **A sidebar that draws only what's on screen and fewer store subscriptions in each row** (25
+  December 2026, the 10x hunt; both from ROADMAP's Ongoing: performance). The sidebar puts only the
+  rows near the screen on the page, as a list whose rows say their place to VoiceOver, keeps your
+  place when chats come or go above it, and a row draws again only when its chat changed. On a
+  scratch copy of 3,000 chats in the expanded window: opening it 812 → 169 ms, switching chats 251 →
+  62 ms, a key in the sidebar's search 151 → 17 ms, Mock's `huge` reply 64 → 120 frames a second,
+  the JS heap 164 → 12 MB. Checked with Playwright on 3,000 and 50 chats in the built app: Pinned
+  and dragging into, out of and within it, a tag filter, the oldest chat at the end and its
+  right-click menu, the open chat scrolled into view, Tab, renaming while scrolling, search,
+  ⌘-click, ⌘A, Done, a replying row and the unread dot, the ⌘\ list's ↑ and ↓ to a row out of sight,
+  the view holding still (0 px) as a chat is made, moved up or marked done, and the accessibility
+  tree. An independent review then reproduced the numbers. #513
 
 - **14.6 Make images.** Ask in any chat and the chat model calls `make_image` with a prompt it
   writes; OpenAI's GPT Image 2.6, Gemini's Nano Banana 3 or xAI's Grok Imagine Image 2.0 draws it

@@ -3943,6 +3943,43 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     keyboard on its first item, with focus back on ⋯ after. On 3,000 chats in the expanded window
     (five runs each, interleaved): 6,007 → 7 listeners, a key in the composer 114 → 31 ms (script
     95 → 13 ms a key), ⌘K opening 621 → 410 ms, a key in ⌘K 177 → 92 ms.
+  - **A sidebar that draws only what's on screen** (the 10x hunt, 25 December 2026). Every chat
+    had its row on the page (51,000 elements with 3,000 chats), each row read 14 things from the
+    store, and every store update ran them all. The list now draws the rows near the screen
+    (`@tanstack/react-virtual`, as `MessageList` does), ten more past each edge so Tab and
+    VoiceOver find the next one. What it draws (`lib/sidebar-entries.ts`): Pinned as one block, so
+    dragging into, out of and within it works as before, each chat under its date heading, Done
+    and its chats, or a search's results. Always drawn wherever they are: the open chat (so it
+    scrolls into view), ↑ and ↓'s row in the ⌘\ list, the row being dragged, and the row with the
+    keyboard, so a rename box stays while you scroll away. Rows draw again only when what they
+    show changed: `loadChats` keeps a chat's object while it's the same (`keepUnchanged`), a row
+    is `memo`ed, reads its own status, selection and whether it's open in one subscription, and
+    gets what every row shares (the models, density, filter) from the list. Two things learned
+    on the way: the row with the keyboard is a ref, not state, because drawing the list again as
+    a press focuses a row moved rows between mousedown and right-click, and Chromium sent the
+    right-click to the list; and a row that changes size is placed again before it's painted:
+    one that gains a date heading as the list draws, one whose activity line comes as a reply
+    starts as it changes (a MutationObserver), and anything else (a ResizeObserver), or it
+    covered the row below for a frame. The rows no longer slide as they reorder (12.14 below).
+    Chromium keeps your place when rows come above
+    what you're looking at (scroll anchoring), but not for rows placed by `top`, so the list
+    does it: it keeps the row at the top of the view (measured from the list's own top, not the
+    page's), its neighbours and how far past it you are. After a new chat, a chat a reply moves
+    to the top or one marked done, it scrolls so that row is where it was, or, when that row is
+    the one that moved (both its neighbours changed), so the row after it comes to the top of
+    the view, not the date heading it may have taken over (`heldEntry`). A row moving up from above the view leaves the view still (0 px; main moved
+    17 to 81 px); one moving up from inside it closes the gap it leaves. Not within 8 px of
+    the top, where a new chat should show, nor across a search or filter. As only the rows near
+    the screen are on the page, the chats are a `list` whose items say their place
+    (`aria-posinset`, `aria-setsize`), so VoiceOver reads "3 of 3,000" rather than counting
+    what's drawn. A list holds only items, so a date heading is inside the item of the first row
+    under it (read before it), Pinned's title and its drop line inside the first and last pinned
+    rows' items, and Done is an item of its own, not counted among the chats.
+    On 3,000 chats in the expanded window (five runs each, interleaved): opening the expanded
+    window 812 → 169 ms, the sidebar after a rename 138 → 4 ms of script, switching chats 251 →
+    62 ms, a key in the sidebar's search 151 → 17 ms, Mock's `huge` reply 64 → 120 frames a
+    second with long tasks 665 → 0 ms and its first words 232 → 146 ms, the window's JS heap 164 →
+    12 MB, and 51,136 → 663 elements.
   - **Rule for new CSS** (ARCHITECTURE.md): no `:has()` on `body` or a container high up with a
     descendant after it, nor on something every row of a list repeats, and no variable that
     changes often on the root.
@@ -5613,6 +5650,13 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     (`listMotion` in `lib/motion.ts`) sets the movement, since its own options turn everything off
     with Reduce Motion, where we fade. A search or a new filter swaps every row, so the list stays
     still while you search and as the filter changes (`useListMotion`).
+  - **The sidebar's rows don't slide** (10x hunt, #513), changing 12.14 for the sidebar: rows
+    and date headings go straight to their new places as chats are added, marked done, deleted,
+    pinned or reordered, and a chat that comes fades in, opacity only, in 150 ms (nothing with
+    Reduce Motion; `fadeIn`). The sidebar draws only the rows near the screen and places them
+    by `top`, and auto-animate's slides started from places it hadn't heard change: rows and
+    headings slid across each other, by as much as 700 px as a search closed. The attachment
+    chips still move as before.
   - **The composer grows smoothly,** easing to its new height in 120 ms as you type a line, paste
     or add an attachment (`SmoothHeight`, with `overflow: clip`, which the caret can't scroll); a
     long chat stays at its bottom as it grows. With Reduce Motion it changes at once.

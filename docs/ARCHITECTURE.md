@@ -446,7 +446,10 @@ Motion (12.2). Keep style changes local: no `:has()` on `body` or a container hi
 descendant after it, nor on something every row of a list repeats (set a data attribute from the
 state you have), and no CSS variable that changes often on the page's root. Either makes
 Chromium restyle every element in the window, which with a long chat list cost 30 ms a keystroke
-(DECISIONS, the performance review).
+(DECISIONS, the performance review). A list that grows with your history draws only what's near
+the screen (`@tanstack/react-virtual`, as `MessageList` and `Sidebar` do), and a menu on each of
+its rows is made when it's first opened (`useLazyMenu`), since a Radix menu listens to every key
+from when it's made (DECISIONS, the 10x hunt).
 
 **A theme.** Copy `renderer/src/themes/pockagent.css`, rename the selector, import it in
 `styles.css`, and add its name to `theme` in `shared/settings.ts`, `THEME_NAMES`

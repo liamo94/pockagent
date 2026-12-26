@@ -615,17 +615,6 @@ chats; the two rules that restyled the whole window are fixed (DECISIONS: A chan
 restyles only that corner). What's left only shows with hundreds of chats, so it waits for a
 history that big.
 
-- **A sidebar that draws only what's on screen.** Every chat has its row on the page: with 500
-  that's about 13,400 elements. Opening ⌘K or a dialog has to restyle them all (Radix changes
-  `body`'s style, which every element inherits), so ⌘K opens in 86 ms in the expanded window
-  against 53 in the small one. Draw the rows near the screen, as the message list does
-  (`@tanstack/react-virtual`), keeping Pinned, the drag into and out of it, search results and
-  the open chat's row kept in view.
-- **Fewer store subscriptions in each row.** A row reads 14 things from the store (its status,
-  the selection, the filter, the models, your default model, the actions…), and every store
-  update runs them all: with 500 rows, about 7,000 a frame while a reply streams, some 300 ms
-  over Mock's `huge` reply (2% of it). Read the shared ones once in `Sidebar` and hand them down.
-  Drawing only the rows on screen does most of this too.
 - **The window before the clean-up at launch.** Launch waits for interrupted replies and deleted
   chats to be cleared before it makes the window: about 60 ms with 7,400 messages. Purging what
   was deleted can wait until the window is made.

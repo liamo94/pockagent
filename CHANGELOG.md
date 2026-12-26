@@ -27,6 +27,11 @@ What's new in each version of pockagent, newest first.
   a reply finishing) take about a quarter less time in the expanded window.
 - With thousands of chats, typing in the composer no longer lags in the expanded window: a key took
   over 100 ms with 3,000 chats, now about 30. ⌘K opens and types faster too.
+- The sidebar draws only the chats you can see, so a long chat list no longer slows the expanded
+  window. With 3,000 chats, opening it takes a fifth of the time, switching chats and searching the
+  list are several times faster, a reply streams smoothly, and the window uses a tenth of the
+  memory. Chats now go straight to their new places in the sidebar instead of sliding there, and a
+  new chat fades in.
 - The title bar no longer runs its folder, branch and pull request chips under its buttons when
   the window is narrow. The chat's name shortens first, and goes rather than show a letter or two;
   then the branch name shortens, the chips drop their words, and the folder's name shortens last.
