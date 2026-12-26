@@ -140,6 +140,8 @@ const ON_MAC = navigator.userAgent.includes('Macintosh')
 const WEBSITE_URL = 'https://pockagent.com'
 /** What's new in each version (13.2), CHANGELOG.md on GitHub. */
 const CHANGELOG_URL = 'https://github.com/liamo94/pockagent/blob/main/CHANGELOG.md'
+/** pockagent's code, issues and releases (Liam, 26 December 2026: a link to it somewhere). */
+const GITHUB_URL = 'https://github.com/liamo94/pockagent'
 
 /** Another app of Liam's, with its icon, at the end of General until its × hides it for good. */
 function AppCard({
@@ -1142,6 +1144,13 @@ export function SettingsView() {
             </a>
           </Button>
         </Row>
+        <Row label="pockagent on GitHub" hint="Its code, open issues and every release">
+          <Button variant="outline" size="sm" asChild>
+            <a href={GITHUB_URL} target="_blank" rel="noreferrer">
+              Open
+            </a>
+          </Button>
+        </Row>
         {/* Always here, for anyone who hid the card at General's foot. */}
         <Row label="VS Code extension" hint="Agent Path sends the lines you’ve selected to pockagent">
           <Button variant="outline" size="sm" asChild>
@@ -1200,6 +1209,10 @@ export function SettingsView() {
             className="underline-offset-2 hover:underline"
           >
             pockagent.com
+          </a>
+          <span aria-hidden> · </span>
+          <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">
+            GitHub
           </a>
         </p>
       )}

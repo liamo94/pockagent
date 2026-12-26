@@ -1386,8 +1386,9 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
   Store), which its × hides for good; then, on any computer, Agent Path's card (the VS Code
   extension that sends selected lines to pockagent, on the Marketplace), with its own ×, its link
   kept for good in About → VS Code extension and named in the Command-line tool's hint; then a
-  link to pockagent.com, its website (Liam, 21 December 2026: it was liamo.co; Agent Path's card
-  22 December 2026).
+  link to pockagent.com, its website, with one to its GitHub repo beside it (Liam, 21 December
+  2026: it was liamo.co; Agent Path's card 22 December 2026; GitHub 26 December 2026, also a row
+  in About).
 - **No Dock icon.** Launch at login is off by default.
 
 ## Chatting
