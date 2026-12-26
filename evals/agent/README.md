@@ -45,7 +45,9 @@ read from the working tree.
 - **The real repo instructions**: CLAUDE.md, AGENTS.md, docs/ and scripts/ as committed, plus your
   user-level `~/.claude` settings and CLAUDE.md. Not your auto-memory (it's keyed to the real
   checkout's path), on purpose: the fixes belong in the repo, where Codex and other people's agents
-  see them too.
+  see them too. The T3 rules (F1, F5, F6) are the exception: they're in your global CLAUDE.md.
+  That file is read as it is today, not at `--ref`, so editing it changes every run, baseline
+  included.
 - **Several turns** when the real failure came after one, such as a T3 wake ("Update on pull
   request #9500 … All 2 required checks passed on 8457229") after "raise a PR then merge".
 - `POCKAGENT_DATA_DIR` points into the sandbox. No case launches the app.

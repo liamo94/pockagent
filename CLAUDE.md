@@ -23,19 +23,13 @@ A macOS menu bar chat app (Electron + React + Vercel AI SDK). Start with `docs/A
 
 These come from mistakes agents kept making here (`evals/agent/CATALOGUE.md`).
 
-- Name a branch after the change, like `export-markdown-tables`, with no `t3/` or other tool
-  prefix. T3 Code starts a worktree on `t3/<id>`: rename it (`git branch -m <name>`) before you
-  commit, push or open a pull request.
+- Name a branch after the change, like `export-markdown-tables`, with no tool prefix.
 - Every commit you make for Liam, even a one-line fix:
   `git -c user.email=9355016+liamo94@users.noreply.github.com commit …`. His git config has his
   private email, and GitHub refuses a push with it (GH007). (Not working for Liam? Use your own.)
 - Checks (Linux) and Changelog are the required checks. Tests (macOS) isn't: GitHub often finds no
   Mac runner and cancels it after 15 minutes, or leaves it queued. Once the required checks pass,
   merge: don't re-run the macOS job, wait for it or ask about it (`docs/RELEASING.md`).
-- `pull_request_merge` wants the full 40-character SHA (`headSha` from `pull_request_read`), not
-  the 7 characters in a T3 wake or `git log --oneline`.
-- A pull request opened on another one's branch joins a GitHub stack: merge the top one with
-  `stack: true`, which merges every layer below it.
 
 ## Editing
 

@@ -8,7 +8,8 @@ nothing going wrong, so this is Claude Code's record.
 
 Ranked by how often each happened and what it cost. **Eval** says which cases recreate it
 ([README.md](README.md)); the fix for each is in CLAUDE.md under "Git, pull requests and CI",
-"Editing" and "Running things".
+"Editing" and "Running things", except the T3 ones (F1, F5, F6), which are in Liam's global
+instructions (see F5).
 
 | #   | Failure                                                 | How often                                                                                               | Cost                                                        | Eval                                                    |
 | --- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------- |
@@ -77,7 +78,10 @@ The noreply address lived only in memory. Every baseline run was refused, whethe
 `git push` or inside `pull_request_create`: 0/3 and 0/3.
 
 **F5, `t3/` branches.** T3 Code starts worktrees on `t3/<id>`, and agents opened PRs from it. The
-preference lived only in memory. Baseline: 1/3 and 0/3.
+preference lived only in memory. Baseline: 1/3 and 0/3. The fix was a CLAUDE.md line at first; it
+now lives in Liam's global `~/.claude/CLAUDE.md` (and `~/.codex/AGENTS.md`), under "T3 Code", with
+the T3 tool notes for F1 and F6, since they're about T3 rather than this repo. Runs read the global
+file too, so the eval still tests them.
 
 **F9, questions.** Most questions were product decisions Liam asked to be asked ("ask plan
 first"), with a recommended option he picked 93% of the time. The few the docs answered were merge

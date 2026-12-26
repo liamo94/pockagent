@@ -17,7 +17,8 @@ cases in `evals/agent/`, and ran them through `claude -p`.
   required, that Liam commits with his noreply address, that branches don't keep T3's `t3/`
   prefix: each lived in one person's memory file, so the model did the sensible default (re-run a
   cancelled job, commit with the configured email, keep the branch). One line each in CLAUDE.md
-  took those cases from 0 or 1 passing runs in 3 to 3 in 3.
+  took those cases from 0 or 1 passing runs in 3 to 3 in 3. (The T3 one now sits in Liam's global
+  instructions, where every repo gets it.)
 - **Some mistakes go away by themselves.** Short SHAs to the merge tool and stack merges failed 41
   times in the transcripts, but didn't fail once when rebuilt: the tool descriptions and the model
   had moved on. Reproduce a failure before writing a rule for it.
