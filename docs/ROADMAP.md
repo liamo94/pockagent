@@ -550,13 +550,6 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
   no tools, with and without liamo.co's project and AGENTS.md; old and new prompt alike). Try it
   with web search on, the default (`web-only.md`, WebSearch and WebFetch, more than one turn), and
   as a later message in a chat, on Liam's plan (ask first). If it still never misses, drop this.
-- **Folder or project: one word** (Liam, 26 December 2026). Today a linked **folder** and a
-  **project** (a folder you named and gave instructions, 8.6) are two words for nearly one thing.
-  The Codex app calls each folder a project, T3 Code does too, and Claude Code keeps its sessions
-  by project. Proposed: every linked folder is a project, with its name, instructions and
-  knowledge folder optional on it, and "Make folder a project…" gone. Only words change, not
-  stored names, so nothing migrates. The catch: Claude's and ChatGPT's Projects are groups of chats,
-  not folders. Before 1.0, since names cost more to change later. Liam to confirm.
 - **Favicons as folder icons** (Liam, 26 December 2026). A folder whose project has an icon
   (`favicon.svg` or `.ico`, `public/`, `app/icon.*`, `apple-touch-icon.png`) shows it in place of
   the coloured folder icon, in the chip, the sidebar, ⌘K and the @ menu, as T3 Code does. Cached

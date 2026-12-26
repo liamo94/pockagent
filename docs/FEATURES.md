@@ -761,8 +761,6 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   _Idea: an agent's loop can pause on the outside world. The wait is outside the model, so it
   costs nothing while it waits._
 - **Favicons as folder icons** (Later). A project's own icon in place of the coloured folder.
-- **One word for folders and projects** (Later, Liam to confirm). Every linked folder is a
-  project, as in the Codex app and T3 Code.
 
 ## Privacy and security
 
