@@ -60,12 +60,14 @@ import { api, reportErrors } from '@/lib/api'
 import { copyText, pasteBack } from '@/lib/commands'
 import { diagramBackground, diagramPng, drawDiagram, drawnAlready, useDiagramTheme } from '@/lib/mermaid'
 import { previewUrl, previewUrlNow } from '@/lib/previews'
-import { useFold, useStore } from '@/lib/store'
+import { useFold, useStore, type StoreState } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { rehypeCodeLines } from '@shared/code-lines'
 import { codeLinkPlace, parseCodeLink, type CodeLink } from '@shared/code-links'
 import { currentChat, currentFolder } from '@shared/command-context'
 import { EDITORS } from '@shared/editors'
+import { providerKind } from '@shared/accounts'
+import { HARNESSES } from '@shared/needs-harness'
 import { parseDeepLink } from '@shared/deep-link'
 import { checkLink, linkKind, rehypeCodeLinks, type LinkCheck } from '@shared/links'
 import { crossesBlocks, MarkdownBlocks } from '@shared/markdown-blocks'
@@ -847,12 +849,17 @@ function useOpenLink(where: 'reply' | 'preview'): {
 }
 
 /**
- * Where a link to code in the chat starts when it isn't absolute: the chat's own worktree while it
- * has one, as its harness works there, else its folder.
+ * Where a link to code in message `messageId` starts when it isn't absolute: the chat's own
+ * worktree when a harness working in the folder wrote it, as it works there, else the chat's folder,
+ * which a chat model is told about. A plan card's id is its tool call's, and only harnesses plan.
  */
-const linkFolder = (s: Parameters<typeof currentFolder>[0]): string | null => {
-  const worktree = currentChat(s)?.worktree
-  return worktree && typeof worktree === 'object' ? worktree.path : currentFolder(s)
+const linkFolder = (s: StoreState, messageId: string): string | null => {
+  const chat = currentChat(s)
+  const worktree = chat?.worktree
+  if (!chat?.worksInFolder || !worktree || typeof worktree !== 'object') return currentFolder(s)
+  const model = (s.messages[chat.id] ?? []).find((m) => m.id === messageId)?.model
+  const byHarness = model === undefined || (model !== null && HARNESSES.includes(providerKind(model.providerId)))
+  return byHarness ? worktree.path : currentFolder(s)
 }
 
 /**
@@ -861,8 +868,11 @@ const linkFolder = (s: Parameters<typeof currentFolder>[0]): string | null => {
  * file, line and editor.
  */
 function CodeLinkView({ link, href, children }: { link: CodeLink; href: string; children: ReactNode }) {
-  const from = useStore(linkFolder)
+  const messageId = useContext(MessageId)
+  const from = useStore((s) => linkFolder(s, messageId))
   const editor = useStore((s) => s.settings?.editor ?? 'default')
+  // Not a chat's message (What's New, a preview): a path there isn't one of yours, so it's text.
+  if (!messageId) return <>{children}</>
   const open = (event: MouseEvent): void => {
     event.preventDefault()
     void api.folders
@@ -879,7 +889,9 @@ function CodeLinkView({ link, href, children }: { link: CodeLink; href: string; 
       <TooltipContent className="max-w-80">
         <div className="font-semibold break-all">{codeLinkPlace(link)}</div>
         <div className="opacity-80">
-          {editor === 'default' ? 'Opens in your editor' : `Opens in ${EDITORS[editor].name}`}
+          {editor === 'default'
+            ? 'Opens in your editor, or a document in its own app'
+            : `Opens in ${EDITORS[editor].name}`}
         </div>
       </TooltipContent>
     </Tooltip>

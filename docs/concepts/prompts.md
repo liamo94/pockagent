@@ -111,14 +111,16 @@ reason, in every chat. In a chat linked to a folder whose model can't change fil
 `needs-harness.md` carries on the folder's own line, straight after "name a file and the user can
 add it with @": it asks the model to end a reply that needed changes there with a marker, which
 pockagent takes out to offer Claude Code or Codex (9.17); not in local-only mode, where neither may
-run. `code-links.md` sits on that line too, and in Claude Code's and Codex's instructions while
-they work in the folder: it asks for code as a Markdown link with its line,
-`[app.ts:42](src/app.ts:42)`, which pockagent opens in your editor (`shared/code-links.ts`).
-Claude Code's own system prompt already asks for `file_path:line_number` in plain text, so inline
-code that's only a path links too. The two are said together so they read as one rule (ask for a file to read it, mark the reply
+run. The two are said together so they read as one rule (ask for a file to read it, mark the reply
 to change it) rather than two that compete. Asking the model to say so in a fixed
 form is more reliable than guessing from your wording or its code, and it's the model that knows
 whether it answered or only described.
+
+`code-links.md` sits on the folder's line too, between the two, and in Claude Code's and Codex's
+instructions while they work in the folder. It asks for code as a Markdown link with its line,
+`[app.ts:42](src/app.ts:42)`, which pockagent opens in your editor (`shared/code-links.ts`).
+Claude Code's own system prompt already asks for `file_path:line_number` in plain text, so inline
+code that's only a path links too.
 
 **Tool descriptions.** When a model can call tools, it decides when to use each one by reading its
 description and input schema (`core/ai/tools/tool.ts`). A vague description gets a tool misused or

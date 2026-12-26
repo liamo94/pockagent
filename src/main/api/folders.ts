@@ -138,7 +138,9 @@ export const foldersApi = ({ chatWindow, store, state, settings }: AppContext): 
       const full = folderPath(path, from, homedir())
       // A model can link a file that was never there, so not "isn't there any more".
       if (!(await stat(full).catch(() => null)))
-        throw new Error(`Couldn’t find ${path}${isAbsolute(path) || !from ? '' : ` in ${basename(from)}`}.`)
+        throw new Error(
+          `Couldn’t find ${path}${isAbsolute(path) || path.startsWith('~/') || !from ? '' : ` in ${basename(from)}`}.`,
+        )
       const at = { line: lineNumber(line), column: lineNumber(column) }
       const error = await openInEditor(full, settings.settings.editor, at)
       if (error) throw new Error(error)

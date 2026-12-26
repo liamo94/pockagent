@@ -23,8 +23,24 @@ const LINE_FRAGMENT = /^L(\d+)(?:C(\d+))?(?:-L?\d+(?:C\d+)?)?$/i
 /** A scheme at the start: `https:`, `vscode:`. `app.ts:42` reads as one too, so it's checked for. */
 const SCHEME = /^([a-z][a-z\d+.-]*):/i
 
-/** Endings that are web addresses, not files: `example.com:8080` isn't line 8080 of a file. */
-const WEB_ENDINGS = new Set(['com', 'org', 'net', 'io', 'dev', 'app', 'ai', 'co', 'uk', 'edu', 'gov', 'local'])
+/**
+ * Endings that are web addresses or hosts, not files: `example.com:8080` isn't line 8080 of a
+ * file, nor `db.internal:5432`.
+ */
+const WEB_ENDINGS = new Set(
+  (
+    'com org net io dev app ai co uk edu gov local internal lan home corp localhost test example svc ' +
+    'cluster intranet'
+  ).split(' '),
+)
+
+/**
+ * A file's name: an ending that starts with a letter (`app.ts`, `clip.mp4`, never `127.0.0.1`), a
+ * dotfile (`.env`), or one of the files that have no ending.
+ */
+const FILE_NAME = /^[^\s:<>"`]+\.[A-Za-z][A-Za-z\d]{0,9}$/
+const DOTFILE = /^\.\w[\w.-]*$/
+const NO_ENDING = new Set(['Makefile', 'Dockerfile', 'Gemfile', 'Rakefile', 'Procfile', 'Justfile', 'LICENSE'])
 
 const number = (text: string | undefined): number | null => {
   const n = text === undefined ? NaN : Number(text)
@@ -39,16 +55,20 @@ function splitLine(written: string): CodeLink | null {
   return { path, line: number(match?.[1]), column: match ? number(match[2]) : null }
 }
 
-/** `src/app.ts`, `/a/b`, `~/x.md`, `./run.sh`, `app.ts`: something that reads as a path, not a word. */
-function looksLikePath(path: string): boolean {
-  if (/[\s<>"`]/.test(path) || path.startsWith('//')) return false
-  if (/^(\/|~\/|\.\.?\/)/.test(path)) return true
-  const last = path.split('/').at(-1) ?? ''
-  return path.includes('/') ? last !== '' : /^[\w@+-][\w.@+-]*\.[A-Za-z\d]{1,10}$/.test(last)
+/**
+ * Whether `path` names a file (`src/app.ts`, `/a/b.md`, `~/x.md`, `./run.sh`, `.env`), not a word,
+ * a folder, a host (`127.0.0.1`, `db.internal`) or a web address without its scheme
+ * (`npmjs.com/package/zod`). A link to a folder or a page on a site (`/docs/intro`) isn't one.
+ */
+function namesFile(path: string): boolean {
+  if (!path || /[\s<>"`]/.test(path) || path.startsWith('//')) return false
+  const parts = path.split('/')
+  const last = parts.at(-1)!
+  if (!FILE_NAME.test(last) && !DOTFILE.test(last) && !NO_ENDING.has(last)) return false
+  // The host at the start: the name itself (`example.com`), or its first folder (`npmjs.com/…`).
+  const host = /^(\/|~\/|\.\.?\/)/.test(path) ? '' : parts[0]!
+  return !(/^[\w-]+(\.[\w-]+)+$/.test(host) && WEB_ENDINGS.has(host.split('.').at(-1)!.toLowerCase()))
 }
-
-/** The ending of a name with no folder before it, `example.com` → `com`. */
-const ending = (path: string): string => (path.includes('/') ? '' : (path.split('.').at(-1) ?? '').toLowerCase())
 
 /**
  * The code a reply's link points at, or null when it isn't a link to a file: a web page, another
@@ -60,8 +80,9 @@ export function parseCodeLink(href: string): CodeLink | null {
   if (!written || written.startsWith('#')) return null
   const scheme = SCHEME.exec(written)?.[1]?.toLowerCase()
   if (scheme === 'file') return fileUrl(written)
-  // `app.ts:42` parses as the scheme `app.ts`; a real scheme has no `.` followed by only digits.
-  if (scheme && !(scheme.includes('.') && /^[^:]+:\d+(:\d+|-\d+)?$/.test(written))) return null
+  // `app.ts:42` and `Makefile:12` parse as schemes; what follows a real one isn't only a line.
+  // (`tel:123` is, but `tel` isn't a file's name, so namesFile turns it away.)
+  if (scheme && !/^[^:/]+:\d+(:\d+|-\d+)?$/.test(written)) return null
   const [beforeHash, hash] = splitHash(written)
   const fromHash = hash === null ? null : LINE_FRAGMENT.exec(hash)
   // Any other `#…` is a heading in a Markdown file, opened at the top.
@@ -70,7 +91,7 @@ export function parseCodeLink(href: string): CodeLink | null {
     : splitLine(beforeHash)
   if (!link) return null
   // Checked as written, where a space is `%20`: a bare space means it's prose, not a path.
-  if (!looksLikePath(link.path) || (link.line !== null && WEB_ENDINGS.has(ending(link.path)))) return null
+  if (!namesFile(link.path)) return null
   return { ...link, path: decode(link.path) }
 }
 
@@ -106,7 +127,7 @@ function decode(path: string): string {
 /**
  * The code inline code names when that's all it holds, as Claude Code writes `src/app.ts:42`, or
  * null. Stricter than a link's address, as most inline code isn't a path: it needs a folder in it
- * or a line after it (`app.ts:42`), and a file ending, so `react@18.3.1`, `localhost:3000` and
+ * or a line after it (`app.ts:42`), so `react@18.3.1`, `localhost:3000`, `127.0.0.1:8080` and
  * `@types/node` stay code.
  */
 export function codeLinkIn(text: string): CodeLink | null {
@@ -114,13 +135,6 @@ export function codeLinkIn(text: string): CodeLink | null {
   if (!said || /\s|:\/\//.test(said)) return null
   const link = splitLine(said)
   if (!link || (!link.path.includes('/') && link.line === null)) return null
-  // A file with an ending (`app.ts`) or a dotfile (`.env`).
-  const last = link.path.split('/').at(-1) ?? ''
-  if (!/^[\w@+-][\w.@+-]*\.[A-Za-z\d]{1,10}$/.test(last) && !/^\.[\w.-]+$/.test(last)) return null
-  // `docs.example.com/page.html` is a web address without its scheme.
-  const first = link.path.split('/')[0] ?? ''
-  if (link.path.includes('/') && /^[\w-]+(\.[\w-]+)+$/.test(first) && WEB_ENDINGS.has(first.split('.').at(-1)!))
-    return null
   return parseCodeLink(said)
 }
 

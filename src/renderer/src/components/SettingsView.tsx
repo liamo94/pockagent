@@ -1097,7 +1097,7 @@ export function SettingsView() {
         <Row label="Launch at login" hint="Only applies to the installed app">
           <Switch checked={settings.launchAtLogin} onCheckedChange={(launchAtLogin) => update({ launchAtLogin })} />
         </Row>
-        <Row label="Editor" hint="Where links to code in replies open, at their line, and Find file">
+        <Row label="Editor" hint="Where links to code in replies, Find file and Open chat in editor open files">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <MenuButton>{EDITORS[settings.editor].name}</MenuButton>
