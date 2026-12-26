@@ -128,7 +128,7 @@ export const SETTING_ENTRIES: SettingEntry[] = [
   {
     kind: 'choice',
     key: 'harnessEdits',
-    label: 'Claude Code in a folder',
+    label: 'Claude Code in a project',
     section: 'Tools',
     words: ['mode', 'accept edits', 'ask first', 'permissions', 'allow edits', 'full access', 'bypass'],
     options: options(HARNESS_EDITS, (e) => HARNESS_EDITS_NAMES[e]),
@@ -136,7 +136,7 @@ export const SETTING_ENTRIES: SettingEntry[] = [
   {
     kind: 'choice',
     key: 'codexEdits',
-    label: 'Codex in a folder',
+    label: 'Codex in a project',
     section: 'Tools',
     words: ['mode', 'approvals', 'ask first', 'permissions', 'allow edits', 'full access', 'sandbox'],
     options: options(CODEX_EDITS, (e) => HARNESS_EDITS_NAMES[e]),

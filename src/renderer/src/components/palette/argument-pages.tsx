@@ -177,7 +177,7 @@ function argumentRow(id: ArgumentCommand, text: string, chatOpen: boolean, close
     case 'link-folder':
       return (
         <Run value={value} icon={<FolderIcon />} run={() => close(() => reportErrors(linkTypedFolder(text)))}>
-          Link folder {text}
+          Link project {text}
         </Run>
       )
   }

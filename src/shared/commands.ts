@@ -7,6 +7,7 @@ import { pickKey } from './frecency'
 import { fuzzySort, startsWords } from './fuzzy'
 import { lastCodeBlock } from './markdown'
 import { messageActions } from './message-actions'
+import { projectName } from './projects'
 import { sidebarOrder } from './recent-chats'
 import { THEMES } from './themes'
 import type { NudgeDirection } from './window-move'
@@ -1077,21 +1078,18 @@ export const COMMANDS = [
     when: (ctx) => ctx.view === 'chat',
     aliases: ['bring in chat', 'other chat', 'reference chat'],
   },
-  // A new chat in the same folder: new chats start with none, and New chat in project… needs a
-  // project. Before New chat linked to this one, which "new chat in" matches as well.
+  // A new chat in the same project: new chats start with none. Before New chat linked to this
+  // one, which "new chat in" matches as well.
   {
     id: 'new-chat-in-folder',
-    title: 'New chat in folder',
-    label: (ctx) =>
-      !ctx.folder
-        ? 'New chat in folder'
-        : `New chat in ${ctx.project?.folder === ctx.folder ? ctx.project.name : folderName(ctx.folder)}`,
+    title: 'New chat in this project',
+    label: (ctx) => (!ctx.folder ? 'New chat in this project' : `New chat in ${projectName(ctx.folder, ctx.project)}`),
     runsIn: 'window',
     // On a new chat already linked to it, there's nothing new to start.
     when: (ctx) => !!ctx.folder && !!ctx.chat,
     // Linking one to a new chat wouldn't make it apply, so only a saved chat is told to.
-    why: (ctx) => (ctx.chat && !ctx.folder ? 'link a folder first' : null),
-    aliases: ['new chat here', 'same folder'],
+    why: (ctx) => (ctx.chat && !ctx.folder ? 'link a project first' : null),
+    aliases: ['new chat here', 'same folder', 'new chat in folder', 'same project'],
   },
   {
     id: 'new-linked-chat',
@@ -1112,44 +1110,51 @@ export const COMMANDS = [
   },
   // A few lines of a file, with their numbers (8.3).
   { id: 'link-code', title: 'Link code…', runsIn: 'window', aliases: ['attach lines', 'snippet', 'line numbers'] },
-  // The chat's working folder (8.1): where @ paths and ! commands start. Nothing is sent.
+  // The chat's project (8.1): a folder, where @ paths and ! commands start. Nothing is sent. Every
+  // linked folder is a project (Liam, 26 December 2026); the ids still say folder.
   {
     id: 'link-folder',
-    title: 'Link folder…',
-    label: (ctx) => (ctx.folder ? `Folder: ${folderName(ctx.folder)}` : 'Link folder…'),
+    title: 'Link project…',
+    label: (ctx) => (ctx.folder ? `Project: ${projectName(ctx.folder, ctx.project)}` : 'Link project…'),
     runsIn: 'window',
     when: (ctx) => ctx.view === 'chat',
-    aliases: ['working directory', 'cwd', 'cd', 'repo', 'project folder'],
+    aliases: ['link folder', 'folder', 'working directory', 'cwd', 'cd', 'repo', 'project folder'],
   },
-  { id: 'unlink-folder', title: 'Unlink folder', runsIn: 'window', when: (ctx) => !!ctx.folder },
-  // The folder in an editor, Finder or a terminal (shared/open-in.ts), as T3 Code's Open in does.
   {
-    id: 'open-folder-in',
-    title: 'Open folder in…',
-    label: (ctx) => (ctx.folder ? `Open ${folderName(ctx.folder)} in…` : 'Open folder in…'),
+    id: 'unlink-folder',
+    title: 'Unlink project',
     runsIn: 'window',
     when: (ctx) => !!ctx.folder,
-    why: () => 'link a folder first',
+    aliases: ['unlink folder'],
+  },
+  // The project's folder in an editor, Finder or a terminal (shared/open-in.ts), as T3 Code's Open in does.
+  {
+    id: 'open-folder-in',
+    title: 'Open project in…',
+    label: (ctx) => (ctx.folder ? `Open ${projectName(ctx.folder, ctx.project)} in…` : 'Open project in…'),
+    runsIn: 'window',
+    when: (ctx) => !!ctx.folder,
+    why: () => 'link a project first',
     aliases: ['open in', 'reveal in finder', 'show in finder', 'open in terminal', 'open in vs code'],
   },
   {
     id: 'copy-folder-path',
-    title: 'Copy folder path',
+    title: 'Copy project path',
     runsIn: 'window',
     when: (ctx) => !!ctx.folder,
-    why: () => 'link a folder first',
-    aliases: ['copy path', 'pwd'],
+    why: () => 'link a project first',
+    aliases: ['copy path', 'copy folder path', 'pwd'],
   },
   // The linked folder's files, searched as `@` searches them, to open, attach or Quick Look (Liam).
   {
     id: 'find-file',
-    title: 'Find file in folder…',
-    label: (ctx) => (ctx.folder ? `Find file in ${folderName(ctx.folder)}…` : 'Find file in folder…'),
+    title: 'Find file in project…',
+    label: (ctx) => (ctx.folder ? `Find file in ${projectName(ctx.folder, ctx.project)}…` : 'Find file in project…'),
     runsIn: 'window',
     // As in VS Code, Cursor and Zed.
     shortcut: 'Command+P',
     when: (ctx) => !!ctx.folder,
-    why: () => 'link a folder first',
+    why: () => 'link a project first',
     aliases: ['open file', 'go to file', 'quick open', 'search files'],
   },
   // The folder's repo on GitHub (shared/github.ts): it, its branch and pull request, issues, Actions.
@@ -1158,7 +1163,7 @@ export const COMMANDS = [
     title: 'Open on GitHub…',
     runsIn: 'window',
     when: (ctx) => !!ctx.folder,
-    why: () => 'link a folder first',
+    why: () => 'link a project first',
     aliases: ['pull request', 'issues', 'remote'],
   },
   // The folder's git branch (Liam): the header's branch chip opens the first.
@@ -1167,7 +1172,7 @@ export const COMMANDS = [
     title: 'Switch branch…',
     runsIn: 'window',
     when: (ctx) => !!ctx.folder,
-    why: () => 'link a folder first',
+    why: () => 'link a project first',
     aliases: ['checkout', 'git switch', 'branches', 'new branch', 'create branch'],
   },
   {
@@ -1175,7 +1180,7 @@ export const COMMANDS = [
     title: 'Pull branch',
     runsIn: 'window',
     when: (ctx) => !!ctx.folder,
-    why: () => 'link a folder first',
+    why: () => 'link a project first',
     aliases: ['git pull', 'pull from origin', 'update branch'],
   },
   {
@@ -1183,25 +1188,31 @@ export const COMMANDS = [
     title: 'Copy branch name',
     runsIn: 'window',
     when: (ctx) => !!ctx.folder,
-    why: () => 'link a folder first',
+    why: () => 'link a project first',
     aliases: ['current branch'],
   },
-  // Projects (8.6): a folder with instructions for every chat in it.
+  // Projects (8.6): every linked folder is one; its settings (a name, instructions for every chat
+  // in it, a knowledge folder) are made the first time you open them. A folder inside a project is
+  // in that project, unless you make it its own.
   {
     id: 'make-project',
-    title: 'Make folder a project…',
+    title: 'Make this folder its own project…',
+    label: (ctx) =>
+      ctx.folder ? `Make ${folderName(ctx.folder)} its own project…` : 'Make this folder its own project…',
     runsIn: 'window',
-    when: (ctx) => !!ctx.folder && ctx.project?.folder !== ctx.folder,
-    why: (ctx) => (ctx.folder ? null : 'link a folder first'),
+    when: (ctx) => !!ctx.folder && !!ctx.project && ctx.project.folder !== ctx.folder,
+    why: (ctx) => (ctx.folder ? null : 'link a project first'),
   },
   {
     id: 'project-settings',
     title: 'Project settings…',
-    label: (ctx) => (ctx.project ? `Project settings: ${ctx.project.name}` : 'Project settings…'),
+    // The settings it opens: the project it's in, which for a folder inside one is that one's.
+    label: (ctx) =>
+      ctx.folder ? `Project settings: ${ctx.project?.name ?? folderName(ctx.folder)}` : 'Project settings…',
     runsIn: 'window',
-    when: (ctx) => !!ctx.project,
-    why: () => 'link a folder that’s a project',
-    aliases: ['project instructions'],
+    when: (ctx) => !!ctx.folder,
+    why: () => 'link a project first',
+    aliases: ['project instructions', 'make folder a project', 'make project'],
   },
   // Hands the chat to another app (8.8): Claude Code, Codex, Claude, ChatGPT, T3 Code, a terminal.
   {
@@ -1214,18 +1225,18 @@ export const COMMANDS = [
   },
   {
     id: 'chats-in-folder',
-    title: 'Chats in folder…',
+    title: 'Chats in project…',
     runsIn: 'window',
     when: (ctx) => ctx.folderChats || ctx.projects > 0,
-    why: () => 'link a chat to a folder first',
-    aliases: ['filter chats', 'chats in project'],
+    why: () => 'link a chat to a project first',
+    aliases: ['filter chats', 'chats in folder'],
   },
   {
     id: 'new-chat-in-project',
     title: 'New chat in project…',
     runsIn: 'window',
-    when: (ctx) => ctx.projects > 0,
-    why: () => 'make a folder a project first',
+    when: (ctx) => ctx.folderChats || ctx.projects > 0,
+    why: () => 'link a chat to a project first',
   },
   // The shape the reply to the message you're writing has to fit, from your saved prompts' (6.34).
   { id: 'choose-shape', title: 'Reply shape…', runsIn: 'window' },

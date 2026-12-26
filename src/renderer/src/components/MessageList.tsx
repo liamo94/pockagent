@@ -929,21 +929,19 @@ function AssistantMessage({
   // The composer already shows the chat's model; only name one that differs.
   // A tool it left unrun says why under it ("…when you stopped the reply"), so the row doesn't say
   // Stopped as well.
-  const toolSaysWhy = message.parts.some(
-    (p) => p.type === 'tool' && whyNotRun(p.state, replyEnding(message)) !== null,
-  )
+  const toolSaysWhy = message.parts.some((p) => p.type === 'tool' && whyNotRun(p.state, replyEnding(message)) !== null)
   const maybeNotes: (Note | false | null | undefined)[] = [
     message.status === 'stopped' &&
       !toolSaysWhy && {
-      // Stopped by sleep (12.26), it carries on when the Mac wakes; shown only until it does.
-      text: message.finishReason === 'slept' ? 'Stopped when your Mac slept' : 'Stopped',
-      hint:
-        message.finishReason === 'interrupted'
-          ? 'pockagent quit while it was replying'
-          : message.finishReason === 'slept'
-            ? 'It carries on by itself once your Mac is awake and online'
-            : undefined,
-    },
+        // Stopped by sleep (12.26), it carries on when the Mac wakes; shown only until it does.
+        text: message.finishReason === 'slept' ? 'Stopped when your Mac slept' : 'Stopped',
+        hint:
+          message.finishReason === 'interrupted'
+            ? 'pockagent quit while it was replying'
+            : message.finishReason === 'slept'
+              ? 'It carries on by itself once your Mac is awake and online'
+              : undefined,
+      },
     ending && { text: ending.label, hint: ending.hint, warn: true },
     message.model &&
       !sameModel(message.model, chatModel) && {
@@ -1146,7 +1144,7 @@ function FolderLine({ folder }: { folder: string | null }) {
         title="Where @ paths and ! commands start from here on"
       >
         <FolderIcon className="size-3 shrink-0" />
-        <span className="truncate">{folder ? `Folder: ${shortPath(folder, home)}` : 'No folder'}</span>
+        <span className="truncate">{folder ? `Project: ${shortPath(folder, home)}` : 'No project'}</span>
       </span>
       <div className="h-px flex-1 bg-border" />
     </div>
@@ -1258,7 +1256,8 @@ function estimateHeight(row: Row): number {
  */
 /** How the list fades into the composer: 24 px at the bottom, 56 px scrolled up (MessageList). */
 const FADE_AT_BOTTOM = 'linear-gradient(to bottom, black calc(100% - 24px), transparent)'
-const FADE_SCROLLED_UP = 'linear-gradient(to bottom, black calc(100% - 56px), rgb(0 0 0 / 0.2) calc(100% - 28px), transparent)'
+const FADE_SCROLLED_UP =
+  'linear-gradient(to bottom, black calc(100% - 56px), rgb(0 0 0 / 0.2) calc(100% - 28px), transparent)'
 
 export function MessageList({ messages }: { messages: Message[] }) {
   const { toasts } = useSonner()

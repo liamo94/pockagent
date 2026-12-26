@@ -41,7 +41,7 @@ export const claudeCode: CliProvider<ClaudeCodeConnection> = {
   // The CLI takes Anthropic's message blocks, PDFs among them (harness/claude-code/model.ts).
   readsPdf: true,
   about:
-    'Chat with your Claude subscription through the Claude Code app on this Mac. In a chat linked to a folder, it can work there with its own tools.',
+    'Chat with your Claude subscription through the Claude Code app on this Mac. In a chat linked to a project, it can work there with its own tools.',
   async connect(folder, first) {
     // Another login runs the same Claude Code as the first.
     const path = first?.path ?? (await findClaude())

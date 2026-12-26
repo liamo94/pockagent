@@ -29,14 +29,14 @@ describe('chats by folder', () => {
       { filter: { kind: 'project', id: 'p1' }, name: 'mangle', where: '~/dev/mangle', chats: 2 },
       { filter: { kind: 'project', id: 'p2' }, name: 'Empty', where: '~/empty', chats: 0 },
       { filter: { kind: 'folder', path: '/u/docs/taxes' }, name: 'taxes', where: '~/docs/taxes', chats: 2 },
-      { filter: { kind: 'no-folder' }, name: 'No folder', where: '', chats: 1 },
+      { filter: { kind: 'no-folder' }, name: 'No project', where: '', chats: 1 },
     ])
     // A temporary chat's folder isn't offered, and it isn't counted.
     const temporary = { ...chat('t', '/u/secret', 10), temporary: true }
     expect(filterChoices([...chats, temporary, { ...temporary, folder: '/u/dev/mangle' }], [mangle], '/u')).toEqual([
       { filter: { kind: 'project', id: 'p1' }, name: 'mangle', where: '~/dev/mangle', chats: 2 },
       { filter: { kind: 'folder', path: '/u/docs/taxes' }, name: 'taxes', where: '~/docs/taxes', chats: 2 },
-      { filter: { kind: 'no-folder' }, name: 'No folder', where: '', chats: 1 },
+      { filter: { kind: 'no-folder' }, name: 'No project', where: '', chats: 1 },
     ])
   })
 
@@ -67,7 +67,7 @@ describe('chats by folder', () => {
       { filter: { kind: 'project', id: 'p1' }, name: 'mangle', where: '~/dev/mangle', chats: 1 },
       { filter: { kind: 'tag', name: 'Work' }, name: '#Work', where: 'Tag', chats: 2 },
       { filter: { kind: 'tag', name: 'tax' }, name: '#tax', where: 'Tag', chats: 1 },
-      { filter: { kind: 'no-folder' }, name: 'No folder', where: '', chats: 2 },
+      { filter: { kind: 'no-folder' }, name: 'No project', where: '', chats: 2 },
     ])
     expect(filterName(work, [])).toBe('#work')
     expect(placeMatches(tagged[1]!, '#tax', [])).toBe(true)
@@ -79,7 +79,7 @@ describe('chats by folder', () => {
     const changed = { ...chat('x', '/u/dev/mangle', 3), changedFiles: true }
     const list = [...chats, changed]
     expect(filterChoices(list, [mangle], '/u').slice(-2)).toEqual([
-      { filter: { kind: 'no-folder' }, name: 'No folder', where: '', chats: 1 },
+      { filter: { kind: 'no-folder' }, name: 'No project', where: '', chats: 1 },
       { filter: { kind: 'changed' }, name: 'Changed files', where: '', chats: 1 },
     ])
     expect(list.filter((c) => inFilter(c, { kind: 'no-folder' }, [mangle])).map((c) => c.id)).toEqual(['d'])

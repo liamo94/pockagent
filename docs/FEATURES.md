@@ -31,7 +31,8 @@ change the tag. Where an item rests on an AI idea, the _Idea_ line says what it 
 - **Safari's private windows** (Ongoing, from 10.1). Offer nothing from one, as for Chrome and Arc.
 - **Projects** (shipped, 8.6). A folder with instructions, pinned notes and defaults for new
   chats, sent to every chat linked to it or a folder inside it; a folder Claude Code or Codex
-  works in becomes one when you link it.
+  works in becomes one when you link it. Since 26 December 2026 every linked folder is called a
+  project, and Project settings… sets up any of them.
 - **CLAUDE.md files further down** (Ongoing). A chat in a project's subfolder could get that
   folder's CLAUDE.md too, as Claude Code does.
 - **A project's notes in the pin strip** (Ongoing), beside the chat's own pins.

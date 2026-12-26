@@ -14,7 +14,7 @@ export const ARGUMENT_COMMANDS: Record<ArgumentCommand, { chip: string; words: s
   remember: { chip: 'Remember', words: ['remember that', 'remember'] },
   'pin-note': { chip: 'Pin note', words: ['pin a note', 'pin note', 'pin'] },
   'attach-page': { chip: 'Attach page', words: ['attach page', 'attach'] },
-  'link-folder': { chip: 'Link folder', words: ['link folder', 'cd'] },
+  'link-folder': { chip: 'Link project', words: ['link project', 'link folder', 'cd'] },
   'background-task': { chip: 'In the background', words: ['do in the background', 'in the background', 'background'] },
 }
 

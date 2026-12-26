@@ -237,7 +237,7 @@ function CommandFolders() {
   useEffect(() => {
     void api.shell.allowed().then(setFolders, () => {})
   }, [])
-  const hint = 'What you type after ! in a message runs in your login shell, in the chat’s folder'
+  const hint = 'What you type after ! in a message runs in your login shell, in the chat’s project folder'
   if (folders.length === 0)
     return <Row label="Folders that can run ! commands" hint={`None yet. ${hint}; the first time in a folder asks`} />
   return (

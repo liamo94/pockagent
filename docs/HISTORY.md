@@ -1518,6 +1518,11 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   (macOS) on main never ran a step: GitHub found no runner and cancelled it after 15 minutes, which
   marked the merge commits of #447, #449 and #454 failed. It now runs on pull requests only (and
   by hand); Linux still runs on main. #462
+- **Folders are projects** (Liam, 26 December 2026: "yes, rename folders to projects", after his
+  list of ideas that day). Every linked folder is called a project in the app, Project settings…
+  works on any of them (Make folder a project… is gone), Settings → Projects and New chat in
+  project… list every folder your chats use, and the home folder can't be a project at all. Words
+  only: no stored names or ids changed. PR on `folders-to-projects`
 
 ## Phase 14: A solid 0.9, then images and your own files (22 to 23 December 2026)
 
