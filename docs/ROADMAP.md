@@ -658,6 +658,34 @@ holds.
   state.json is written whole whenever something in it changes (a ⌘K pick, the window's place).
   Keep the lists in a file of their own, as models.json keeps the catalogue.
 
+From the 10x win hunt (25 December 2026), measured on a generated history of 3,000 chats and
+49,000 messages (389 MB). Its wins are their own PRs (launch and action indexes, search, the
+sidebar, the stream watchdog); these were measured and left, as small or not about speed.
+
+- **Tool definitions in the context estimate.** With 20 MCP servers of 30 tools, every request
+  carries 832 KB of tool definitions (about 204,000 estimated tokens), but the context size and
+  compaction's estimate leave them out, so a request can be judged to fit when it's far over.
+  Count them, and say so on the context meter (see Tools by need, from 9.6).
+- **The drag watcher without polling.** The helper's drag watch is the one helper kept running,
+  and it polls every 100 ms (30 while the mouse is down, `native/helper/drags.swift`): 9.6
+  wake-ups a second, 0.05% CPU. Listen for mouse events instead, or watch only while the window
+  is showing or was clicked away from.
+- **A hidden window that counts as hidden.** The window is a panel, so after hiding it the page
+  stays `visible` and `requestAnimationFrame` keeps running at 120 a second; checks of
+  `document.hidden` (the mascot's blink, Move old chats to Done, the git poll) never see it
+  hidden. The cost measured tiny (Chromium's GPU process wakes 74 times a second either way), so
+  this is for correctness more than battery.
+- **One read of the chat per reply.** A reply in a 400-message chat lists its messages six times
+  and reads its message four more, about 120 ms of synchronous SQLite per reply. Read once and
+  pass it along.
+- **A bigger page cache, maybe.** SQLite's page cache is 16 MB, against a 389 MB file at this
+  size. 256 MB made warm queries 8 to 40 times faster (search 200 → 28 ms) but costs about
+  170 MB more, against the memory review; the indexes got most of the gain without it.
+- **The generated history, kept.** The hunt made its big profile by reading the database key
+  through `safeStorage` in a launched app, then writing chats with `SqliteChatStore` directly
+  (about 45 s for 3,000 chats). Keep that generator beside the screenshot scripts, for
+  the repeatable performance check above.
+
 ## Ongoing: code health
 
 Left from the architecture review of 4 December 2026 (HISTORY.md, The architecture review).
