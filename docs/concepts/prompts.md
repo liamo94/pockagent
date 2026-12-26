@@ -120,6 +120,27 @@ whether it answered or only described.
 description and input schema (`core/ai/tools/tool.ts`). A vague description gets a tool misused or
 ignored. Write them for the model, the way you'd brief a colleague.
 
+## Checking a prompt works (evals)
+
+A reply is a sample, so one good or bad answer says little about a prompt. An **eval** is a fixed
+set of cases you run a prompt against, often several times each, to see whether a change helped.
+What makes one worth having:
+
+- **Cases from real failures.** The best cases are mistakes the model actually made, taken from
+  chats or agent history. Run each one before changing anything and make sure it still fails;
+  otherwise a "fix" may just be luck.
+- **A holdout.** Keep about a third of the cases out of tuning, and score them only before you
+  start and when you finish. Tune against all of them and the prompt learns the test rather than
+  the job: overfitting, the same mistake as training a model on its test set. This applies to any
+  text a model reads as instructions: system prompts, CLAUDE.md, skills and tool descriptions.
+- **The old prompt as the baseline.** Run it beside the new one on the same cases (see the
+  [learning log](../LEARNING-LOG.md#2026-12-17-one-miss-isnt-a-measurement-the-needs-harness-note)).
+
+Running cases through `claude -p` or the Agent SDK bills your subscription, as long as
+`ANTHROPIC_API_KEY` isn't set; if it is, they bill the key. pockagent's Claude Code chats remove
+that variable before starting the CLI, so they always use the plan. pockagent has no evals of its own yet; tests
+for saved prompts and personas are in ROADMAP.
+
 ## Habits that help
 
 - Say what you want, not what you don't. "Reply in plain text" works better than "don't use Markdown".

@@ -51,6 +51,20 @@ A reply can ask for **several tools at once**, say three searches. Each gets its
 the results go back together before the next call. `runAgent` runs them one after another, so an
 approval can't be asked twice at once; running them side by side would be faster.
 
+## A tool should fail loudly
+
+The model knows only what a result says, so a tool that quietly does nothing is worse than one
+that fails. A find-and-replace that finds nothing replaces nothing, and if the result doesn't say
+so, the model carries on as if the file had changed. Agents working on this repo made about 4,300
+edits that way, with `python3` and `s.replace(a, b)` (LEARNING-LOG, 25 December). Claude Code's Edit
+tool refuses unless the old text appears exactly once: missing and ambiguous are both errors, and
+both say why.
+
+pockagent's tools do the same. `read_chat` with an ID that doesn't exist throws "There's no chat
+with the ID … Use find_chats." (`chat-tools.ts`), and the loop sends that as the result, so the model
+knows it failed and what to try next. A Canvas (ROADMAP) that edits by find and replace should
+refuse the same way.
+
 ## Choosing whether to call one
 
 By default the model decides: it can answer, or call a tool, or both. The API also has
