@@ -129,7 +129,7 @@ export function ThinkingPage({ query, close }: PageProps) {
   const currentReasoning = levelToSend(useCurrentReasoning(), currentModelInfo ?? undefined)
   return (
     <CommandGroup heading="Thinking">
-      {fuzzySort(thinkingLevels(currentModelInfo), query, thinkingName).map((level) => (
+      {fuzzySort(thinkingLevels(currentModelInfo, currentReasoning), query, thinkingName).map((level) => (
         <CommandItem key={level} value={`thinking:${level}`} onSelect={() => close(() => void setReasoning(level))}>
           <ThinkingRow level={level} selected={level === currentReasoning} />
         </CommandItem>

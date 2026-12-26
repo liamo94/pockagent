@@ -33,6 +33,28 @@ describe('thinkingLevels', () => {
   it('leaves out what the provider says the model doesn’t take', () => {
     expect(thinkingLevels(takes('low', 'high'))).toEqual(['provider-default', 'low', 'high'])
   })
+
+  it('adds the level being sent when the short list leaves it out, in its place', () => {
+    // A chat at Max on a model that tops out at Extra high sends Extra high (levelToSend).
+    const grok = takes('low', 'medium', 'high', 'xhigh')
+    expect(thinkingLevels(grok, levelToSend('max', grok))).toEqual([
+      'provider-default',
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+    ])
+    expect(thinkingLevels(thinks, 'minimal')).toEqual([
+      'provider-default',
+      'none',
+      'minimal',
+      'low',
+      'medium',
+      'high',
+      'max',
+    ])
+    expect(thinkingLevels(thinks, 'high')).toEqual(['provider-default', 'none', 'low', 'medium', 'high', 'max'])
+  })
 })
 
 describe('levelToSend', () => {

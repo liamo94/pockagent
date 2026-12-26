@@ -449,9 +449,11 @@ back where you were.
     and the provider, on one line where the preview beside the list (the expanded window) shows
     its description; the small window keeps the description under the name.
 - **Each chat has a thinking level** (6.1): a row of levels at the foot of the model menu (since
-  Liam's one picker, 26 December; a lightbulb button of its own before), and a ⌘K page ("Thinking: …", or
-  Choose thinking level…). It offers Default, Off, Low, Medium, High and Max, each with a line on what it's for; Minimal and Extra high are left out,
-  since they barely differ from their neighbours. The AI SDK's `reasoning` option turns the level
+  Liam's one picker, 26 December; a lightbulb button of its own before), and a ⌘K page
+  ("Thinking: …", or Choose thinking level…). It offers Default, Off, Low, Medium, High and Max,
+  each with a line on what it's for; Minimal and Extra high are left out, since they barely differ
+  from their neighbours. Either shows in the list when it's the level sent: a chat at Max on a
+  model that tops out at Extra high sends Extra high (`thinkingLevels`' `sent`). The AI SDK's `reasoning` option turns the level
   into each provider's own setting (`shared/reasoning.ts`, `docs/concepts/reasoning.md`).
   - It only shows for a model the catalogue says can think. A chat keeps its level while it uses
     a model that can't, which is sent no level, and the level applies again on switching back.
@@ -5725,11 +5727,17 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   after the model ("Opus 5.5 · High" with a lightbulb; nothing at Default), and the lightbulb
   button is gone.
   - **A tab for each connected provider** along the top of the menu, in Settings' order so each
-    keeps its place: logos, so a row holds them in the small window, with the open tab's name
-    beside its logo. Tabs that share a logo (Codex and an OpenAI key) keep their names on, to tell
-    apart. A dot marks the chat's own. The heading under them keeps only what the models share
-    (billing, tools). Clicking one, or ← and →, shows its models without switching; picking a
-    model switches the provider and model together. It opens on the chat's provider.
+    keeps its place: logos, so a row holds them in the small window, and the heading under them
+    names the open one. Tabs that share a logo (Codex and an OpenAI key) have their names on, to
+    tell apart. A dot marks the chat's own. Clicking one, or ← and →, shows its models without
+    switching; picking a model switches the provider and model together. It opens on the chat's
+    provider.
+  - **Nothing moves as you switch** (Liam: "I HATE the way the size of it is jumping around").
+    The open tab's name beside its logo wrapped the row differently for each tab, and the menu
+    took each list's height, half as tall for Apple Intelligence's one model. Now a tab is the
+    same width open or not, and with more than one provider the menu has one height (60% of the
+    window, or the room above the button), the list scrolling inside it. It's 22rem wide, for a
+    row of eight tabs with two named.
   - **The thinking levels at the foot**, nearest the button, as one row (Default, Off, Low,
     Medium, High, Max, less the ones the model doesn't take). The tabs and the levels stay put
     while the models between them scroll. Picking a level leaves the menu open, to pick a model

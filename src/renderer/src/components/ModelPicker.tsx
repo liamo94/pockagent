@@ -129,29 +129,24 @@ export function sharedInGroup(
   return { billing, tools: said.size === 1 ? models[0]! : null }
 }
 
-/**
- * A provider's heading over its models: logo and name, then what all its models share. `named`
- * false leaves out the logo and name, for the model menu, whose open tab says them.
- */
+/** A provider's heading over its models: logo and name, then what all its models share. */
 export function GroupHeading({
   provider,
   models,
   suffix = '',
-  named = true,
 }: {
   provider: ProviderInfo
   models: ModelInfo[]
   suffix?: string
-  named?: boolean
 }) {
   const settings = useStore((s) => s.settings)
   const shared = sharedInGroup(models, provider, settings)
   return (
     <span className="flex min-w-0 items-center gap-1.5">
-      {named && <ProviderLogo logo={provider.logo} className="size-3" />}
+      <ProviderLogo logo={provider.logo} className="size-3" />
       <span className="flex-1 truncate">
-        {named && provider.name}
-        {named && suffix}
+        {provider.name}
+        {suffix}
       </span>
       {shared.tools && <ToolIcons model={shared.tools} />}
       {shared.billing && <span className="shrink-0 font-normal">{billingNote(provider)}</span>}
@@ -363,9 +358,12 @@ export function PersonaPicker() {
 const THINKING_ABOUT: Partial<Record<ReasoningLevel, string>> = {
   'provider-default': 'Whatever the model does by default',
   none: 'Answers straight away',
+  // Only when it's the level sent, which the row then shows (thinkingLevels).
+  minimal: 'Barely, for quick answers',
   low: 'A little, for simple questions',
   medium: 'For most questions',
   high: 'For maths, code and anything with steps. Slower, and thinking is billed as output',
+  xhigh: 'More than High: as much as this model takes. Slower, and thinking is billed as output',
   max: 'As much as the model can. Slowest and dearest',
 }
 
@@ -396,7 +394,7 @@ function ThinkingLevels({ model, elsewhere, keyed }: { model: ModelInfo; elsewhe
   const known = useStore((s) => s.models)
   // A level the model doesn't list (Off from another model, on Claude Code) shows as the one sent.
   const level = levelToSend(useCurrentReasoning(), model)
-  const levels = thinkingLevels(model)
+  const levels = thinkingLevels(model, level)
   const [pointed, setPointed] = useState<ReasoningLevel | null>(null)
   const group = useRef<HTMLDivElement>(null)
   const pick = (option: ReasoningLevel, focus = false): void => {
@@ -809,7 +807,8 @@ export function ModelPicker() {
   const fit = useModelFit()
   const reasoning = levelToSend(useCurrentReasoning(), currentInfo ?? undefined)
   const thinks = canThink(currentInfo)
-  // The providers with a tab: every connected one with models, in Settings' order so each keeps its place.
+  // The providers with a tab: every connected one with models, in Settings' order so each keeps
+  // its place.
   const tabs = providers.filter((p) => p.id === provider?.id || (p.connected && p.models.length > 0))
   // How many tabs share each logo: those keep their names on, to tell apart.
   const logoKey = (p: ProviderInfo): string => JSON.stringify(p.logo)
@@ -829,6 +828,10 @@ export function ModelPicker() {
   const name = modelName(known, current)
   // A named key says which (12.10): two Anthropic keys would otherwise look the same.
   const keyName = provider && provider.auth !== 'local' ? provider.keyName : undefined
+  // A removed Claude Code or Codex login (8.16b) is a login, not a key.
+  const login = useStore((s) =>
+    s.providers.some((p) => p.auth === 'cli' && p.id === providerKind(current?.providerId ?? '')),
+  )
   const settings = useStore((s) => s.settings)
   const shared = sharedInGroup(models, shown, settings)
   const shortcut = useShortcutHint('choose-model')
@@ -871,10 +874,12 @@ export function ModelPicker() {
     return () => cancelAnimationFrame(frame)
   }, [open])
   useEffect(() => {
+    // Each tab's list from its top (or its model in use), clicked or ← and →.
+    list.current?.scrollTo({ top: 0 })
+    inUse.current?.scrollIntoView({ block: 'nearest' })
     const was = tabbed.current
     tabbed.current = null
     if (!was) return
-    list.current?.scrollTo({ top: 0 })
     if (was === 'tab') {
       document.querySelector<HTMLElement>(`[data-provider-tab="${CSS.escape(shown?.id ?? '')}"]`)?.focus()
       return
@@ -901,8 +906,9 @@ export function ModelPicker() {
         setOpen(next)
       }}
     >
-      {/* The provider, its model and the thinking level in one button (12.10, then Liam's one picker):
-          the logo says which provider. Every model main knows, so a chat on a removed key still shows its name. */}
+      {/* The provider, its model and the thinking level in one button (12.10, then Liam's one
+          picker): the logo says which provider. Every model main knows, so a chat on a removed key
+          still shows its name. */}
       <DropdownMenuTrigger asChild>
         <button
           type="button"
@@ -913,7 +919,8 @@ export function ModelPicker() {
         >
           <ProviderLogo logo={logo} className="size-3.5" />
           <span className="truncate">{keyName ? `${name} · ${keyName}` : name}</span>
-          {/* The level, unless it's the model's own (Default): a lightbulb said it beside the button till now. */}
+          {/* The level, unless it's the model's own (Default): a lightbulb button of its own said
+              it till Liam's one picker. */}
           {thinks && reasoning !== 'provider-default' && (
             <span className="flex shrink-0 items-center gap-0.5">
               <LightbulbIcon aria-hidden className="size-3" />
@@ -926,8 +933,16 @@ export function ModelPicker() {
       <DropdownMenuContent
         side="top"
         align="start"
-        // The tabs and the thinking levels stay put; the models between them scroll.
-        className="flex max-h-[min(60vh,var(--radix-dropdown-menu-content-available-height))] w-80 flex-col overflow-y-hidden"
+        // The tabs and the thinking levels stay put; the models between them scroll. With tabs, one
+        // height for every provider's list, so the menu doesn't grow and shrink as you switch (one
+        // model, Apple Intelligence's, left it half as tall). Wide enough for a row of eight tabs,
+        // two of them named.
+        className={cn(
+          'flex w-88 flex-col overflow-y-hidden',
+          tabs.length > 1
+            ? 'h-[min(60vh,var(--radix-dropdown-menu-content-available-height))]'
+            : 'max-h-[min(60vh,var(--radix-dropdown-menu-content-available-height))]',
+        )}
         // Opened from ⇧⌘M: back to where the keyboard was (the composer, if nowhere), not the button.
         // Not when an item opened ⌘K (Side by side with…), which has the keyboard now.
         onCloseAutoFocus={(e) => {
@@ -941,7 +956,8 @@ export function ModelPicker() {
         onKeyDown={(e) => {
           setKeyed(true)
           const arrow = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0
-          // ⇧⌘M again closes it: the window's shortcuts stand aside while a menu is open (useShortcuts).
+          // ⇧⌘M again closes it: the window's shortcuts stand aside while a menu is open
+          // (useShortcuts).
           if (keys && toAccelerator(e) === keys) {
             e.preventDefault()
             setViewing(null)
@@ -960,7 +976,7 @@ export function ModelPicker() {
           } else if (arrow && e.shiftKey && thinks && currentInfo) {
             // ⇧← and ⇧→ step the level from anywhere in the menu, the keyboard staying put.
             e.preventDefault()
-            const levels = thinkingLevels(currentInfo)
+            const levels = thinkingLevels(currentInfo, reasoning)
             const next = levels[levels.indexOf(reasoning) + arrow]
             if (next) void setReasoning(next)
           } else if (arrow && tabs.length > 1) {
@@ -970,13 +986,16 @@ export function ModelPicker() {
         }}
       >
         {tabs.length > 1 && (
-          // Logos, so a row holds them all in the small window, and the open one's name. Choices in
-          // the menu, so VoiceOver says each and which is open; picking one only shows its models.
+          // Logos, so a row holds them all in the small window; the heading under them names the open
+          // one. Each tab keeps its width whichever is open, so none moves as you switch: the open
+          // one's name beside its logo wrapped the row differently for each (Liam: "I HATE the way
+          // the size of it is jumping around"). Choices in the menu, so VoiceOver says each and
+          // which is open; picking one only shows its models.
           <div role="group" aria-label="Providers" className="flex shrink-0 flex-wrap gap-0.5 border-b px-1 pb-1">
             {tabs.map((p) => {
               const open = p.id === shown?.id
-              // Codex and an OpenAI key share a logo, so those keep their names on.
-              const named = open || logoCount.get(logoKey(p))! > 1
+              // Codex and an OpenAI key share a logo, so those have their names on, open or not.
+              const named = logoCount.get(logoKey(p))! > 1
               return (
                 <DropdownMenuItem
                   key={p.id}
@@ -1011,12 +1030,9 @@ export function ModelPicker() {
         )}
         <div ref={list} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pt-1">
           {shown ? (
-            // Under tabs, only what its models share, since the open tab names it.
-            (tabs.length < 2 || shared.billing || shared.tools) && (
-              <DropdownMenuLabel className="text-xs text-muted-foreground">
-                <GroupHeading provider={shown} models={models} named={tabs.length < 2} />
-              </DropdownMenuLabel>
-            )
+            <DropdownMenuLabel className="text-xs text-muted-foreground">
+              <GroupHeading provider={shown} models={models} />
+            </DropdownMenuLabel>
           ) : (
             <DropdownMenuLabel className="text-xs text-muted-foreground">
               Nothing connected: add a key first
@@ -1024,8 +1040,7 @@ export function ModelPicker() {
           )}
           {!provider && current && (
             <DropdownMenuLabel className="text-2xs font-normal text-muted-foreground">
-              This chat’s {providerKind(current.providerId) === 'claude-code' ? 'login' : 'key'} was removed: pick
-              another model.
+              This chat’s {login ? 'login' : 'key'} was removed: pick another model.
             </DropdownMenuLabel>
           )}
           {models.map((model) => {
