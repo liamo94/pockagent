@@ -12,7 +12,10 @@ import { errorSummary, log } from '../../problems/log'
  * The MCP servers you've added, on this Mac (9.6) or on the web (9.7), each started (or, on the
  * web, connected to) when it's first needed: a chat that has it sends, a tool of its own is
  * called, or Settings lists its tools. It keeps running after, and stops when you quit. One that
- * crashes is started again, a few times, waiting longer each time. One on the web that wants a
+ * crashes is started again, a few times, waiting longer each time. One that fails to start isn't
+ * tried again on every send: it waits a minute, then 5, then 15, unless you press Restart, so a
+ * missing command doesn't toast each time and one that never answers doesn't hold each reply up.
+ * One on the web that wants a
  * sign-in waits for it (`sign-in`). Their tools go to the ToolRegistry while they run.
  * See docs/concepts/mcp.md.
  */
@@ -21,6 +24,8 @@ import { errorSummary, log } from '../../problems/log'
 const RESTART_DELAYS_MS = [1_000, 5_000, 30_000]
 /** A server that ran this long before it crashed starts its count of crashes again. */
 const STEADY_MS = 60_000
+/** Waits before a need tries a server that failed to start again; the last repeats. */
+export const START_RETRY_MS = [60_000, 5 * 60_000, 15 * 60_000]
 
 interface Running {
   config: McpServerConfig
@@ -39,6 +44,11 @@ interface Running {
   /** When it last started. */
   startedAt: number
   restartTimer: ReturnType<typeof setTimeout> | null
+  /** Starts that failed in a row, and when a need may try again (0: any time). */
+  failedStarts: number
+  retryAt: number
+  /** When its last start failed. */
+  failedAt: number
   /** It's being stopped on purpose, so its exit isn't a crash. */
   stopping: boolean
   /** How it's reached, once it has been. */
@@ -63,6 +73,8 @@ export interface McpServersDeps {
   /** Reaches the server; stdio or HTTP in the app, a fake in tests. */
   transport?: (config: McpServerConfig, secrets: ServerSecrets, auth?: HttpAuth) => Transport
   version?: string
+  /** The time, for tests. */
+  now?: () => number
 }
 
 /** A server that couldn't start, and whether signing in would fix it. */
@@ -80,6 +92,10 @@ export class McpServers {
 
   constructor(private readonly deps: McpServersDeps) {}
 
+  private now(): number {
+    return this.deps.now?.() ?? Date.now()
+  }
+
   /** The tools of every server that's running and on. */
   tools(): Tool[] {
     return [...this.servers.values()].flatMap((s) => (s.state === 'running' && s.config.enabled ? s.tools : []))
@@ -87,17 +103,19 @@ export class McpServers {
 
   /**
    * Starts these servers, if they're on and not running, and resolves once each has started or
-   * failed, with the ones that failed and why.
+   * failed, with the ones that failed and why. One still waiting to be tried again after a failed
+   * start isn't tried, nor listed again: you were told when it failed.
    */
   async ensure(ids: string[]): Promise<McpFailure[]> {
     const configs = this.deps.configs().filter((c) => c.enabled && ids.includes(c.id))
+    const asked = this.now()
     await Promise.all(configs.map((config) => this.start(config)))
     return configs.flatMap((config): McpFailure[] => {
       const server = this.servers.get(config.id)
       if (server?.state === 'sign-in') {
         return [{ id: config.id, name: config.name, error: 'It needs you to sign in.', signIn: true }]
       }
-      return server?.state === 'error'
+      return server?.state === 'error' && server.failedAt >= asked
         ? [{ id: config.id, name: config.name, error: server.error ?? 'It failed.' }]
         : []
     })
@@ -197,6 +215,9 @@ export class McpServers {
         } else if (!now.enabled || JSON.stringify(now) !== JSON.stringify(server.config)) {
           await this.stop(server.config.id)
           server.config = now
+        } else if (server.state === 'error') {
+          // Something changed that the config doesn't show, like a key: one that failed tries again.
+          server.retryAt = 0
         }
       }),
     )
@@ -219,6 +240,8 @@ export class McpServers {
       if (server.restartTimer) clearTimeout(server.restartTimer)
       server.restartTimer = null
       server.crashes = 0
+      server.failedStarts = 0
+      server.retryAt = 0
       if (server.starting) {
         // A start still going is cut short: quitting, or a change, shouldn't wait on a slow server.
         await server.opening?.close().catch(() => {})
@@ -253,6 +276,9 @@ export class McpServers {
         crashes: 0,
         startedAt: 0,
         restartTimer: null,
+        failedStarts: 0,
+        retryAt: 0,
+        failedAt: 0,
         stopping: false,
         transport: null,
       }
@@ -260,6 +286,8 @@ export class McpServers {
     }
     if (server.state === 'running') return Promise.resolve()
     if (server.starting) return server.starting
+    // It failed to start a moment ago: it waits (Restart, or a change in Settings, tries at once).
+    if (server.state === 'error' && server.retryAt > this.now()) return Promise.resolve()
     const running = server
     running.config = config
     running.starting = this.connect(running).finally(() => (running.starting = null))
@@ -296,11 +324,18 @@ export class McpServers {
       )
       server.state = 'running'
       server.startedAt = Date.now()
+      server.failedStarts = 0
+      server.retryAt = 0
       server.transport = (transport as Partial<HttpTransport>).kind?.() ?? (config.type === 'stdio' ? 'stdio' : null)
     } catch (error) {
       const signIn = error instanceof McpError && error.code === NEEDS_SIGN_IN
       server.state = signIn ? 'sign-in' : 'error'
       server.error = signIn ? null : (error as Error).message
+      if (!signIn && !server.stopping) {
+        server.failedAt = this.now()
+        server.retryAt = server.failedAt + START_RETRY_MS[Math.min(server.failedStarts, START_RETRY_MS.length - 1)]!
+        server.failedStarts++
+      }
       // Its type, not the name you gave it, and the first line, not what it printed after (14.5).
       if (!signIn) log.warn(`An MCP server (${config.type}) didn’t start: ${errorSummary(error).split('\n')[0]}`)
       server.client = null
