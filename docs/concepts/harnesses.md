@@ -92,8 +92,11 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
   reads Claude Code's own `defaultMode` for the folder (`claudeEditsGo`), so the chip never just
   says "Default". Plan is the interesting one: the same model, told it's planning
   and with its write tools refused, so it reads and proposes before anything changes. Claude Code's
-  `plan` mode ends with `ExitPlanMode`, a tool call carrying the plan, which pockagent shows as a
-  card: Go ahead lets it out of plan mode and it carries on in the same reply. Codex plans in a
+  `plan` mode ends with `ExitPlanMode`, which pockagent shows as a card: Go ahead lets it out of
+  plan mode and it carries on in the same reply. By 2.1.352 the model writes the plan to a file
+  first (`plans/<name>.md` in Claude Code's config folder, the one file it may write while
+  planning, without asking), and `ExitPlanMode` shows that file: the host is asked with the file's
+  text as `plan`, so the card is the same. Codex plans in a
   read-only sandbox. Full access lets everything go, as Claude Code's `bypassPermissions` and
   Codex's full access do, but what Claude Code says a person must decide: when it asks, it says
   why (`decisionReasonType`), and an ask rule of yours or one of its safety checks (a write to its

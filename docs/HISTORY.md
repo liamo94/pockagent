@@ -1828,3 +1828,9 @@ Ongoing follow-ups, each its own PR, stacked.
   adds them (`toolTokens`, also the knowledge folder's tools, which the composer's count left
   out), and leaving old messages out treats them as fixed; a provider's count has them already.
   PR on `fix-tool-tokens`
+- **Plan mode with Claude Code 2.1.352** (found running the harness check, 21 December 2026). The
+  check's plan-mode case failed because Claude Code's `ExitPlanMode` now shows a plan file the
+  model writes first (`plans/<slug>.md` in its config folder), and the check's fake model passed
+  the plan in the call instead, which Claude Code refused before asking pockagent. Run the real
+  way, the plan file is written without asking and the card gets the file's text as `plan`, so
+  plan mode works in the app; only the check changed (CHANGELOG-AI). PR on `fix-plan-mode`

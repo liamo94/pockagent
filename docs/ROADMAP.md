@@ -533,11 +533,6 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
   pockagent; Codex only takes servers it starts, so its "carry this on in another thread" does
   nothing yet. Serve the same tools as a local MCP server (over the command-line tool's socket, say)
   and give it to Codex's plain chat and folder work. Concept page: tools.
-- **Plan mode with Claude Code 2.1.352** (found running the harness check for the tools for your
-  chats, 21 December 2026). The check "plans in plan mode, asking to go ahead on the plan’s card"
-  fails on main too: pockagent's approver is asked about neither ExitPlanMode nor the Write after
-  it. Still so on 2.1.356 with Agent SDK 0.3.354 (14.3). See what this Claude Code does in plan
-  mode before relying on the plan's card.
 - **Fewer cards for commands that only read** (from 14.3, parked 23 December 2026). Claude Code
   asks about a reading command with shell syntax in it (`for f in *.ts; do wc -l "$f"; done`,
   `echo "$HOME"`). A reader that lets such commands go when every program only reads files inside

@@ -8,7 +8,7 @@ import { SignedOut } from '../../models/definition'
 import type { ClaudeCodeModel } from '../claude-code/model'
 import { claudeCodeModel, findClaude, listCommands, listModels, OUTLIVES_REPLY, readAccount } from '../claude-code/cli'
 import { anthropicText, anthropicToolCall, isMessages } from './anthropic'
-import { fakeServer, type FakeServer, type NoNetwork, type Sent } from './fake-servers'
+import { fakeServer, type FakeServer, type NoNetwork, type Reply, type Sent } from './fake-servers'
 import { hostsOf, isolate, scratch, steering, workIn, working } from './setup'
 
 /**
@@ -447,13 +447,24 @@ describe.skipIf(!path)('Claude Code', () => {
 
   it('plans in plan mode, asking to go ahead on the plan’s card, then works', async () => {
     const work = scratch('claude-plan')
+    // By 2.1.352 ExitPlanMode shows a plan file the model writes first, at a path the plan-mode
+    // note names, not a plan in its input.
+    let planFile = ''
+    const writePlan: Reply = (sent, res) => {
+      planFile = /create your plan at (\S+?\.md) using the Write tool/.exec(JSON.stringify(sent.body))?.[1] ?? ''
+      return anthropicToolCall('toolu_planfile', 'Write', { file_path: planFile, content: '1. Write notes.md.' })(
+        sent,
+        res,
+      )
+    }
     const api = await serve([
       anthropicToolCall('toolu_early', 'Write', { file_path: join(work, 'early.md'), content: 'No' }),
-      anthropicToolCall('toolu_plan', 'ExitPlanMode', { plan: '1. Write notes.md.' }),
+      writePlan,
+      anthropicToolCall('toolu_plan', 'ExitPlanMode', {}),
       anthropicToolCall('toolu_write', 'Write', { file_path: join(work, 'notes.md'), content: 'Hi' }),
       anthropicText('Done.'),
     ])
-    const harness = { ...workIn(work, [true, true]), mode: 'plan' as const }
+    const harness = { ...workIn(work, [true, true, true]), mode: 'plan' as const }
     const result = streamText({
       model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
       system: 'You are the harness check.',
@@ -462,8 +473,12 @@ describe.skipIf(!path)('Claude Code', () => {
     expect(await result.text).toBe('Done.')
     const asked = harness.asked.map((call) => call.toolName)
     console.log(`In plan mode it asked about: ${asked.join(', ')}`)
-    // An edit before the plan is agreed is refused without asking; after, it asks and goes.
+    // An edit before the plan is agreed is refused without asking; its plan file is written without
+    // asking (Claude Code lets it), and the plan's card gets the file's text as `plan`. After, it
+    // asks about the edit and goes.
     expect(asked).toEqual(['ExitPlanMode', 'Write'])
+    expect(harness.asked[0]!.input).toMatchObject({ plan: '1. Write notes.md.' })
+    expect(existsSync(planFile)).toBe(true)
     expect(existsSync(join(work, 'early.md'))).toBe(false)
     expect(existsSync(join(work, 'notes.md'))).toBe(true)
     const early = JSON.stringify(body(api.sent.filter(isMessages)[1]!).messages)
