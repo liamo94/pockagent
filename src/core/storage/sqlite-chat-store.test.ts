@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { messageText, textParts } from '@shared/message-parts'
 import type { MessagePart } from '@shared/types'
 import { KEEP_DELETED_FOR } from './chat-store'
-import { MIGRATIONS, SqliteChatStore, toFtsQuery, WAL_SIZE_LIMIT } from './sqlite-chat-store'
+import { INDEXES, MIGRATIONS, SqliteChatStore, toFtsQuery, WAL_SIZE_LIMIT } from './sqlite-chat-store'
 import { promptFiles } from './prompt-files'
 
 const model = { providerId: 'anthropic', modelId: 'claude-test' } as const
@@ -1143,7 +1143,100 @@ describe('SqliteChatStore', () => {
   })
 })
 
+/** Each statement `run` sends to SQLite, with how SQLite plans to run it (EXPLAIN QUERY PLAN). */
+async function plansOf(
+  store: SqliteChatStore,
+  run: () => Promise<unknown>,
+): Promise<{ sql: string; plan: string[] }[]> {
+  const db = rawDb(store)
+  const prepare = db.prepare.bind(db)
+  const seen: { sql: string; args: unknown[] }[] = []
+  ;(db as unknown as { prepare: (sql: string) => Database.Statement }).prepare = (sql: string) => {
+    const statement = prepare(sql)
+    for (const method of ['run', 'get', 'all'] as const) {
+      const call = statement[method].bind(statement) as (...args: unknown[]) => unknown
+      Object.assign(statement, { [method]: (...args: unknown[]) => (seen.push({ sql, args }), call(...args)) })
+    }
+    return statement
+  }
+  try {
+    await run()
+  } finally {
+    Object.assign(db, { prepare })
+  }
+  return seen.map(({ sql, args }) => ({
+    sql: sql.replace(/\s+/g, ' ').trim(),
+    plan: (db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...args) as { detail: string }[]).map((r) => r.detail),
+  }))
+}
+
+/**
+ * The steps that read a whole table, or a whole index that isn't partial (one that only holds the
+ * rows a query is for). Reading every message is slow: its text comes before most columns.
+ */
+function fullScans(store: SqliteChatStore, plans: { sql: string; plan: string[] }[]): string[] {
+  const partial = new Set(
+    (
+      rawDb(store)
+        .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'index' AND sql LIKE '% WHERE %'")
+        .all() as {
+        name: string
+      }[]
+    ).map((r) => r.name),
+  )
+  return plans.flatMap(({ sql, plan }) =>
+    plan
+      .filter((step) => step.startsWith('SCAN ') && !step.includes('VIRTUAL TABLE'))
+      .filter((step) => !partial.has(/USING (?:COVERING )?INDEX (\w+)/.exec(step)?.[1] ?? ''))
+      .map((step) => `${step}  ←  ${sql}`),
+  )
+}
+
+describe('query plans', () => {
+  let store: SqliteChatStore
+  beforeEach(() => {
+    store = new SqliteChatStore(':memory:', () => Date.now())
+  })
+
+  it('reads no whole table at launch: replies a quit left running, and the purge', async () => {
+    const plans = await plansOf(store, async () => {
+      await store.recoverInterrupted()
+      await store.purgeDeleted(null)
+    })
+    expect(plans.length).toBeGreaterThan(5)
+    expect(fullScans(store, plans)).toEqual([])
+  })
+})
+
 describe('migrations', () => {
+  it('makes the indexes at open, leaving the schema version, and makes them only once', () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'pockagent-db-')), 'chats.sqlite')
+    // As 0.9.4 left it: every migration, and none of the indexes.
+    const db = new Database(path)
+    MIGRATIONS.forEach((m) => db.exec(m))
+    db.pragma(`user_version = ${MIGRATIONS.length}`)
+    db.close()
+    const names = [...INDEXES.matchAll(/CREATE INDEX IF NOT EXISTS (\w+)/g)].map((m) => m[1]!)
+    expect(names.length).toBeGreaterThan(0)
+    // Never in a migration too: one there would fail on a file that already has it.
+    for (const name of names) expect(MIGRATIONS.filter((m) => new RegExp(`\\b${name}\\b`).test(m))).toEqual([])
+
+    const schema = (store: SqliteChatStore) => ({
+      objects: rawDb(store).prepare('SELECT type, name, sql FROM sqlite_master ORDER BY name').all(),
+      changes: rawDb(store).pragma('schema_version', { simple: true }),
+      version: rawDb(store).pragma('user_version', { simple: true }),
+    })
+    const first = new SqliteChatStore(path)
+    const opened = schema(first)
+    expect(opened.version).toBe(MIGRATIONS.length)
+    const indexes = rawDb(first).prepare("SELECT name FROM sqlite_master WHERE type = 'index'").pluck().all()
+    expect(indexes).toEqual(expect.arrayContaining(names))
+    first.close()
+
+    const again = new SqliteChatStore(path)
+    expect(schema(again)).toEqual(opened)
+    again.close()
+  })
   it('turns v1 text messages into parts and links each to the one before', async () => {
     const path = join(mkdtempSync(join(tmpdir(), 'pockagent-db-')), 'chats.sqlite')
     const v1 = new Database(path)

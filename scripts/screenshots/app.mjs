@@ -41,45 +41,51 @@ export async function launch(dataDir, extraArgs = []) {
     cwd: REPO,
     env: { ...process.env, POCKAGENT_DATA_DIR: dataDir },
   })
-  await app.evaluate(
-    async ({ ipcMain }, blocked) => {
-      // Main registers it once the chats are open, a moment after launch.
-      for (let i = 0; i < 200 && !ipcMain._invokeHandlers.has('pockagent:invoke'); i++)
-        await new Promise((resolve) => setTimeout(resolve, 50))
-      const handler = ipcMain._invokeHandlers.get('pockagent:invoke')
-      if (!handler) throw new Error('no pockagent:invoke handler')
-      const skip = new Set(blocked)
-      globalThis.__seen = []
-      ipcMain._invokeHandlers.set('pockagent:invoke', (event, path, ...args) => {
-        globalThis.__seen.push(path)
-        return skip.has(String(path)) ? undefined : handler(event, path, ...args)
-      })
-    },
-    [...BLOCKED],
-  )
-  const page = await app.firstWindow()
-  await page.waitForLoadState('domcontentloaded')
-  // A harmless call has to come through the wrapper before anything that could paste. A locked
-  // app's window serves only the unlock API (7.17); unlocking registers the handler again, without
-  // the wrapper, so never unlock in a script. The page can take a moment to answer at launch.
-  let seen = []
-  for (let i = 0; i < 20 && !seen.length; i++) {
-    await page
-      .evaluate(() =>
-        location.hash === '#unlock' ? window.pockagent.unlock.problem() : window.pockagent.settings.get(),
-      )
-      .catch(() => {})
-    seen = await app.evaluate(() => globalThis.__seen)
-    if (!seen.length) await page.waitForTimeout(100)
+  // An app that started but failed a check below is closed, rather than left running.
+  try {
+    await app.evaluate(
+      async ({ ipcMain }, blocked) => {
+        // Main registers it once the chats are open, a moment after launch.
+        for (let i = 0; i < 200 && !ipcMain._invokeHandlers.has('pockagent:invoke'); i++)
+          await new Promise((resolve) => setTimeout(resolve, 50))
+        const handler = ipcMain._invokeHandlers.get('pockagent:invoke')
+        if (!handler) throw new Error('no pockagent:invoke handler')
+        const skip = new Set(blocked)
+        globalThis.__seen = []
+        ipcMain._invokeHandlers.set('pockagent:invoke', (event, path, ...args) => {
+          globalThis.__seen.push(path)
+          return skip.has(String(path)) ? undefined : handler(event, path, ...args)
+        })
+      },
+      [...BLOCKED],
+    )
+    const page = await app.firstWindow()
+    await page.waitForLoadState('domcontentloaded')
+    // A harmless call has to come through the wrapper before anything that could paste. A locked
+    // app's window serves only the unlock API (7.17); unlocking registers the handler again, without
+    // the wrapper, so never unlock in a script. The page can take a moment to answer at launch.
+    let seen = []
+    for (let i = 0; i < 20 && !seen.length; i++) {
+      await page
+        .evaluate(() =>
+          location.hash === '#unlock' ? window.pockagent.unlock.problem() : window.pockagent.settings.get(),
+        )
+        .catch(() => {})
+      seen = await app.evaluate(() => globalThis.__seen)
+      if (!seen.length) await page.waitForTimeout(100)
+    }
+    if (!seen.length) throw new Error('The paste guard sees no calls; stopping before anything pastes.')
+    await app.evaluate(({ BrowserWindow }) => {
+      // Not the see-through window ⌘⇧E's morph draws in (main/morph.ts), which never takes the keyboard.
+      const win = BrowserWindow.getAllWindows().find((w) => w.isFocusable())
+      win.show()
+      win.focus()
+    })
+    return { app, page }
+  } catch (error) {
+    await app.close().catch(() => {})
+    throw error
   }
-  if (!seen.length) throw new Error('The paste guard sees no calls; stopping before anything pastes.')
-  await app.evaluate(({ BrowserWindow }) => {
-    // Not the see-through window ⌘⇧E's morph draws in (main/morph.ts), which never takes the keyboard.
-    const win = BrowserWindow.getAllWindows().find((w) => w.isFocusable())
-    win.show()
-    win.focus()
-  })
-  return { app, page }
 }
 
 /** Runs a command from shared/commands.ts, in main or the window. */
