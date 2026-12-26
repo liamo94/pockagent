@@ -10,6 +10,7 @@ import {
   type ComponentType,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type RefObject,
   useSyncExternalStore,
@@ -201,6 +202,11 @@ function ChatRow({
   const [menuOpen, setMenuOpen] = useState(false)
   // ⋯'s menu alone, which keeps Mark done and ⋯ showing while it's open.
   const [optionsOpen, setOptionsOpen] = useState(false)
+  // Right-click's, which tints the row as if pointed at.
+  const [contextOpen, setContextOpen] = useState(false)
+  // Each made the first time it's asked for.
+  const [optionsMade, optionsTrigger, askOptions] = useLazyMenu<HTMLSpanElement>()
+  const [contextMade, contextTrigger, askContext] = useLazyMenu<HTMLSpanElement>()
   const [tipOpen, setTipOpen] = useState(false)
   const row = useRef<HTMLDivElement>(null)
   const rowId = `chat-row-${chat.id}`
@@ -322,227 +328,320 @@ function ChatRow({
     setTipOpen(false)
   }
 
+  // ⋯, which opens its menu. It hands each press to the menu's own trigger, an empty box laid over
+  // it that's made with the menu, so the button itself is never swapped mid-press.
+  const optionsButton = useRef<HTMLButtonElement>(null)
+  const optionsId = `${rowId}-options`
+
   return (
-    // Right-click (or ⌃-click) opens the same menu as ⋯, where you point (Liam's list).
-    <ContextMenu
-      onOpenChange={(open) => {
-        menuOpened(open)
-        // Its items act on this chat alone, so picked chats let go, rather than look included.
-        if (open && picking) useStore.getState().setChatSelection(NO_SELECTION)
-      }}
-    >
-      <ContextMenuTrigger asChild disabled={renaming}>
-        <div
-          ref={row}
-          title={busy ? statusLabel(status) : undefined}
-          draggable={!!drag && !renaming}
-          onDragStart={(e) => {
-            e.dataTransfer.effectAllowed = 'move'
-            drag?.start(chat)
-          }}
-          onDragEnd={drag?.end}
-          // ⇧-click would select the rows' text on its way.
-          onMouseDown={(e) => (e.shiftKey || e.metaKey) && e.preventDefault()}
-          onClick={(e) => pick(chat, e) || void openChat(chat.id)}
-          data-picked={picked || undefined}
-          data-options-open={optionsOpen || undefined}
-          className={cn(
-            // A tint of the text colour, not --muted: the sidebar is itself a tint of the page, and
-            // --muted on it was 242 against 241 in light (the blind review).
-            'group flex cursor-pointer flex-col gap-0.5 rounded-lg px-2 py-1.5 hover:bg-foreground/4 active:bg-foreground/8 compact:rounded-md compact:py-0.5',
-            // The row shows the focus of the title's button, which opens it from the keyboard (12.32).
-            'has-[[data-open-chat]:focus-visible]:outline-2 has-[[data-open-chat]:focus-visible]:outline-ring',
-            // The open chat: grey like any selection, its title in medium. Its red bar (12.27) went with
-            // two-line rows, where it read as a stray edge (Liam).
-            // Three times a hovered row's tint, so the open chat isn't mistaken for the one you point at.
-            // While its right-click menu is open, as if pointed at; a marked row keeps its own tint.
-            !current && !picked && !highlighted && 'data-[state=open]:bg-foreground/4',
-            current && 'bg-foreground/12 hover:bg-foreground/12',
-            picked && 'bg-foreground/12 hover:bg-foreground/14',
-            // ↑ and ↓'s row, as ⌘K marks its own.
-            highlighted && 'bg-accent text-accent-foreground hover:bg-accent',
-          )}
-        >
-          {/* Spaced by margins, not a gap, so Mark done and ⋯ take no room at all until they show. */}
-          <div className="flex min-h-5 items-center compact:min-h-0">
-            {renaming ? (
-              <InlineEdit
-                edit={rename}
-                ref={renameInput}
-                onClick={(e) => e.stopPropagation()}
-                className="min-w-0 flex-1 px-1 text-xs"
-              />
-            ) : (
-              // A button, so Tab and VoiceOver reach the chat and Return or Space opens it (12.32): a click
-              // on it is the row's.
-              <button
-                type="button"
-                data-open-chat
-                aria-current={current ? 'page' : undefined}
-                // VoiceOver reads the rest of the row with its title: how long ago, then changed files, the model,
-                // tags and folder, which sit outside the button.
-                aria-describedby={`${rowId}-time ${rowId}-more`}
-                className={cn(
-                  'flex min-w-0 flex-1 cursor-pointer items-center gap-1 text-left text-xs text-foreground/90 outline-none',
-                  // Only the open chat's title is bold (Liam's list), so it stands out from the rest.
-                  current && 'font-medium text-foreground',
-                )}
-              >
-                {/* Started as a background task (9.14). */}
-                {chat.task && (
-                  <TimerIcon aria-label="Background task" className="size-3 shrink-0 text-muted-foreground" />
-                )}
-                {/* Without a second line (Compact, or a search's match), it says so beside the title. */}
-                {(compact || snippet) && changed}
-                <span className="truncate">{chat.title}</span>
-                {picked && <span className="sr-only">(selected)</span>}
-              </button>
-            )}
-            {/* In one line, its folder and first tag sit at its end (Compact). */}
-            {compact && !renaming && folder && (
-              <span className={cn('ml-2 flex max-w-20 shrink-0 text-2xs text-muted-foreground', makesWay)}>
-                {folder}
-              </span>
-            )}
-            {compact && !renaming && tags.length > 0 && (
-              <span
-                title={tags.map((t) => `#${t}`).join(' ')}
-                className={cn('ml-2 flex shrink-0 items-center gap-1 text-2xs text-muted-foreground', makesWay)}
-              >
-                <TagPill tag={tags[0]!} className="max-w-24" />
-                {tags.length > 1 && (
-                  <span>
-                    <span className="sr-only">and </span>+{tags.length - 1}
-                    <span className="sr-only"> more</span>
-                  </span>
-                )}
-              </span>
-            )}
-            {/* A search's result says it's done or pinned before the time, which keeps its column. */}
-            {searching && chat.archivedAt && (
-              <CircleCheckIcon
-                aria-label="Done"
-                className={cn('ml-2 size-3 shrink-0 text-muted-foreground', makesWay)}
-              />
-            )}
-            {searching && !chat.archivedAt && chat.pinned !== null && (
-              <PinIcon aria-label="Pinned" className={cn('ml-2 size-3 shrink-0 text-muted-foreground', makesWay)} />
-            )}
-            {status && (
-              <span className={cn('ml-2 flex shrink-0', makesWay)}>
-                <StatusDot status={status} />
-              </span>
-            )}
-            {/* How long its reply has run (12.19), beside the spinner. */}
-            {busy && status.since !== undefined && (
-              <RunningTime since={status.since} className={cn('ml-1.5', makesWay)} />
-            )}
-            {showsTime && (
-              <span
-                id={`${rowId}-time`}
-                className={cn('ml-2 shrink-0 text-2xs text-muted-foreground tabular-nums', makesWay)}
-              >
-                <span aria-hidden>{shortAgo(chat.lastActiveAt, now)}</span>
-                <span className="sr-only">{timeAgo(chat.lastActiveAt, now)}</span>
-              </span>
-            )}
-            {/* Mark done in one click (12.19), Mark not done on a done row, and ⋯: there while you point
-            at the row or reach it with Tab, in the time's place. No width otherwise, but still there
-            for VoiceOver and Tab. */}
-            <span
+    <>
+      <div
+        ref={row}
+        title={busy ? statusLabel(status) : undefined}
+        draggable={!!drag && !renaming}
+        onDragStart={(e) => {
+          e.dataTransfer.effectAllowed = 'move'
+          drag?.start(chat)
+        }}
+        onDragEnd={drag?.end}
+        // Right-click (or ⌃-click) opens the same menu as ⋯, where you point (Liam's list); while
+        // renaming, the text's own.
+        onContextMenu={(e) => {
+          if (renaming) return
+          e.preventDefault()
+          askContext(new MouseEvent('contextmenu', pointerInit(e)))
+        }}
+        // ⇧-click would select the rows' text on its way.
+        onMouseDown={(e) => (e.shiftKey || e.metaKey) && e.preventDefault()}
+        onClick={(e) => pick(chat, e) || void openChat(chat.id)}
+        data-picked={picked || undefined}
+        data-options-open={optionsOpen || undefined}
+        data-context-open={contextOpen || undefined}
+        className={cn(
+          // A tint of the text colour, not --muted: the sidebar is itself a tint of the page, and
+          // --muted on it was 242 against 241 in light (the blind review).
+          'group flex cursor-pointer flex-col gap-0.5 rounded-lg px-2 py-1.5 hover:bg-foreground/4 active:bg-foreground/8 compact:rounded-md compact:py-0.5',
+          // The row shows the focus of the title's button, which opens it from the keyboard (12.32).
+          'has-[[data-open-chat]:focus-visible]:outline-2 has-[[data-open-chat]:focus-visible]:outline-ring',
+          // The open chat: grey like any selection, its title in medium. Its red bar (12.27) went with
+          // two-line rows, where it read as a stray edge (Liam).
+          // Three times a hovered row's tint, so the open chat isn't mistaken for the one you point at.
+          // While its right-click menu is open, as if pointed at; a marked row keeps its own tint.
+          !current && !picked && !highlighted && 'data-context-open:bg-foreground/4',
+          current && 'bg-foreground/12 hover:bg-foreground/12',
+          picked && 'bg-foreground/12 hover:bg-foreground/14',
+          // ↑ and ↓'s row, as ⌘K marks its own.
+          highlighted && 'bg-accent text-accent-foreground hover:bg-accent',
+        )}
+      >
+        {/* Spaced by margins, not a gap, so Mark done and ⋯ take no room at all until they show. */}
+        <div className="flex min-h-5 items-center compact:min-h-0">
+          {renaming ? (
+            <InlineEdit
+              edit={rename}
+              ref={renameInput}
+              onClick={(e) => e.stopPropagation()}
+              className="min-w-0 flex-1 px-1 text-xs"
+            />
+          ) : (
+            // A button, so Tab and VoiceOver reach the chat and Return or Space opens it (12.32): a click
+            // on it is the row's.
+            <button
+              type="button"
+              data-open-chat
+              aria-current={current ? 'page' : undefined}
+              // VoiceOver reads the rest of the row with its title: how long ago, then changed files, the model,
+              // tags and folder, which sit outside the button.
+              aria-describedby={`${rowId}-time ${rowId}-more`}
               className={cn(
-                'flex w-0 shrink-0 items-center gap-0.5 overflow-hidden',
-                // Shown, it lets their focus rings out.
-                'group-focus-within:ml-2 group-focus-within:w-auto group-focus-within:overflow-visible',
-                'group-hover:ml-2 group-hover:w-auto group-hover:overflow-visible',
-                'group-data-options-open:ml-2 group-data-options-open:w-auto group-data-options-open:overflow-visible',
+                'flex min-w-0 flex-1 cursor-pointer items-center gap-1 text-left text-xs text-foreground/90 outline-none',
+                // Only the open chat's title is bold (Liam's list), so it stands out from the rest.
+                current && 'font-medium text-foreground',
               )}
             >
-              {!chat.temporary && !renaming && (
-                // The app's own tooltip (Liam's list): a `title` was slow and often didn't show at all.
-                // It waits a little longer than others (800 ms, not 500), so passing over rows doesn't flash it.
-                // Above, as the app's other tooltips are (Liam: not on the left).
-                <Tooltip delayDuration={800} open={tipOpen && !menuOpen} onOpenChange={setTipOpen}>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      aria-label={`${chat.archivedAt ? 'Mark not done' : 'Mark done'}: “${chat.title}”`}
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        if (chat.archivedAt) unarchive(chat)
-                        else archive(chat)
-                      }}
-                      className={ROW_BUTTON}
-                    >
-                      {chat.archivedAt ? <CircleIcon className="size-3.5" /> : <CircleCheckIcon className="size-3.5" />}
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent>{chat.archivedAt ? 'Mark not done' : 'Mark done'}</TooltipContent>
-                </Tooltip>
+              {/* Started as a background task (9.14). */}
+              {chat.task && (
+                <TimerIcon aria-label="Background task" className="size-3 shrink-0 text-muted-foreground" />
               )}
-              <DropdownMenu
-                onOpenChange={(open) => {
-                  menuOpened(open)
-                  setOptionsOpen(open)
-                }}
-              >
-                <DropdownMenuTrigger asChild>
+              {/* Without a second line (Compact, or a search's match), it says so beside the title. */}
+              {(compact || snippet) && changed}
+              <span className="truncate">{chat.title}</span>
+              {picked && <span className="sr-only">(selected)</span>}
+            </button>
+          )}
+          {/* In one line, its folder and first tag sit at its end (Compact). */}
+          {compact && !renaming && folder && (
+            <span className={cn('ml-2 flex max-w-20 shrink-0 text-2xs text-muted-foreground', makesWay)}>{folder}</span>
+          )}
+          {compact && !renaming && tags.length > 0 && (
+            <span
+              title={tags.map((t) => `#${t}`).join(' ')}
+              className={cn('ml-2 flex shrink-0 items-center gap-1 text-2xs text-muted-foreground', makesWay)}
+            >
+              <TagPill tag={tags[0]!} className="max-w-24" />
+              {tags.length > 1 && (
+                <span>
+                  <span className="sr-only">and </span>+{tags.length - 1}
+                  <span className="sr-only"> more</span>
+                </span>
+              )}
+            </span>
+          )}
+          {/* A search's result says it's done or pinned before the time, which keeps its column. */}
+          {searching && chat.archivedAt && (
+            <CircleCheckIcon aria-label="Done" className={cn('ml-2 size-3 shrink-0 text-muted-foreground', makesWay)} />
+          )}
+          {searching && !chat.archivedAt && chat.pinned !== null && (
+            <PinIcon aria-label="Pinned" className={cn('ml-2 size-3 shrink-0 text-muted-foreground', makesWay)} />
+          )}
+          {status && (
+            <span className={cn('ml-2 flex shrink-0', makesWay)}>
+              <StatusDot status={status} />
+            </span>
+          )}
+          {/* How long its reply has run (12.19), beside the spinner. */}
+          {busy && status.since !== undefined && (
+            <RunningTime since={status.since} className={cn('ml-1.5', makesWay)} />
+          )}
+          {showsTime && (
+            <span
+              id={`${rowId}-time`}
+              className={cn('ml-2 shrink-0 text-2xs text-muted-foreground tabular-nums', makesWay)}
+            >
+              <span aria-hidden>{shortAgo(chat.lastActiveAt, now)}</span>
+              <span className="sr-only">{timeAgo(chat.lastActiveAt, now)}</span>
+            </span>
+          )}
+          {/* Mark done in one click (12.19), Mark not done on a done row, and ⋯: there while you point
+            at the row or reach it with Tab, in the time's place. No width otherwise, but still there
+            for VoiceOver and Tab. */}
+          <span
+            className={cn(
+              'flex w-0 shrink-0 items-center gap-0.5 overflow-hidden',
+              // Shown, it lets their focus rings out.
+              'group-focus-within:ml-2 group-focus-within:w-auto group-focus-within:overflow-visible',
+              'group-hover:ml-2 group-hover:w-auto group-hover:overflow-visible',
+              'group-data-options-open:ml-2 group-data-options-open:w-auto group-data-options-open:overflow-visible',
+            )}
+          >
+            {!chat.temporary && !renaming && (
+              // The app's own tooltip (Liam's list): a `title` was slow and often didn't show at all.
+              // It waits a little longer than others (800 ms, not 500), so passing over rows doesn't flash it.
+              // Above, as the app's other tooltips are (Liam: not on the left).
+              <Tooltip delayDuration={800} open={tipOpen && !menuOpen} onOpenChange={setTipOpen}>
+                <TooltipTrigger asChild>
                   <button
                     type="button"
-                    aria-label={`Options for “${chat.title}”`}
-                    title="Chat options"
-                    onClick={(e) => e.stopPropagation()}
+                    aria-label={`${chat.archivedAt ? 'Mark not done' : 'Mark done'}: “${chat.title}”`}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      if (chat.archivedAt) unarchive(chat)
+                      else archive(chat)
+                    }}
                     className={ROW_BUTTON}
                   >
-                    <MoreHorizontalIcon className="size-3.5" />
+                    {chat.archivedAt ? <CircleIcon className="size-3.5" /> : <CircleCheckIcon className="size-3.5" />}
                   </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  align="end"
-                  onClick={(e) => e.stopPropagation()}
-                  onCloseAutoFocus={keepRenameFocus}
-                >
-                  {items(DROPDOWN)}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </span>
-          </div>
-          {/* The second line (Liam's list): what it matched in a search, what a running reply is doing, or
-          changed files, its model, tags and folder. Compact leaves it off but for a search's match. */}
-          {snippet ? (
-            <div className="truncate text-2xs text-muted-foreground">
-              <Highlight snippet={snippet} />
-            </div>
-          ) : busy ? (
-            !compact && <ChatActivity id={`${rowId}-more`} status={status} />
-          ) : (
-            !compact &&
-            (changed || showsModel || tags.length > 0 || folder) && (
-              <div
-                id={`${rowId}-more`}
-                className="flex min-w-0 items-center gap-2 overflow-hidden text-2xs text-muted-foreground"
+                </TooltipTrigger>
+                <TooltipContent>{chat.archivedAt ? 'Mark not done' : 'Mark done'}</TooltipContent>
+              </Tooltip>
+            )}
+            <span className="relative flex">
+              <button
+                ref={optionsButton}
+                id={optionsId}
+                type="button"
+                aria-label={`Options for “${chat.title}”`}
+                aria-haspopup="menu"
+                aria-expanded={optionsOpen}
+                title="Chat options"
+                onClick={(e) => e.stopPropagation()}
+                // What opens a Radix dropdown: a left press, or Return, Space or ↓.
+                onPointerDown={(e) => {
+                  if (e.button !== 0 || e.ctrlKey) return
+                  e.preventDefault()
+                  e.stopPropagation()
+                  askOptions(new PointerEvent('pointerdown', { ...pointerInit(e), button: 0, buttons: 1 }))
+                }}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'ArrowDown') return
+                  e.preventDefault()
+                  e.stopPropagation()
+                  askOptions(
+                    new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: e.key, code: e.code }),
+                  )
+                }}
+                className={ROW_BUTTON}
               >
-                {changed}
-                {showsModel && (
-                  <span className="flex shrink-0 items-center gap-1">
-                    <ProviderLogo logo={logo} className="size-3" />
-                    {modelLabel}
-                  </span>
-                )}
-                {tags.map((tag) => (
-                  <TagPill key={tag} tag={tag} className="max-w-28 shrink-0" />
-                ))}
-                {folder}
-              </div>
-            )
-          )}
+                <MoreHorizontalIcon className="size-3.5" />
+              </button>
+              {optionsMade && (
+                <DropdownMenu
+                  onOpenChange={(open) => {
+                    menuOpened(open)
+                    setOptionsOpen(open)
+                  }}
+                >
+                  {/* Where the menu opens from: the button's whole 24 px, past the -my-1 that keeps
+                      the line its height. Hidden from the accessibility tree, as the button is ⋯;
+                      the focus Radix gives it back as the menu closes goes on to the button. */}
+                  <DropdownMenuTrigger asChild>
+                    <span
+                      ref={optionsTrigger}
+                      aria-hidden
+                      tabIndex={-1}
+                      onFocus={() => optionsButton.current?.focus()}
+                      className="pointer-events-none absolute inset-x-0 -inset-y-1"
+                    />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="end"
+                    aria-labelledby={optionsId}
+                    onClick={(e) => e.stopPropagation()}
+                    onCloseAutoFocus={keepRenameFocus}
+                  >
+                    {items(DROPDOWN)}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+            </span>
+          </span>
         </div>
-      </ContextMenuTrigger>
-      <ContextMenuContent className="min-w-40" onClick={(e) => e.stopPropagation()} onCloseAutoFocus={keepRenameFocus}>
-        {items(CONTEXT)}
-      </ContextMenuContent>
-    </ContextMenu>
+        {/* The second line (Liam's list): what it matched in a search, what a running reply is doing, or
+          changed files, its model, tags and folder. Compact leaves it off but for a search's match. */}
+        {snippet ? (
+          <div className="truncate text-2xs text-muted-foreground">
+            <Highlight snippet={snippet} />
+          </div>
+        ) : busy ? (
+          !compact && <ChatActivity id={`${rowId}-more`} status={status} />
+        ) : (
+          !compact &&
+          (changed || showsModel || tags.length > 0 || folder) && (
+            <div
+              id={`${rowId}-more`}
+              className="flex min-w-0 items-center gap-2 overflow-hidden text-2xs text-muted-foreground"
+            >
+              {changed}
+              {showsModel && (
+                <span className="flex shrink-0 items-center gap-1">
+                  <ProviderLogo logo={logo} className="size-3" />
+                  {modelLabel}
+                </span>
+              )}
+              {tags.map((tag) => (
+                <TagPill key={tag} tag={tag} className="max-w-28 shrink-0" />
+              ))}
+              {folder}
+            </div>
+          )
+        )}
+      </div>
+      {contextMade && (
+        <ContextMenu
+          onOpenChange={(open) => {
+            menuOpened(open)
+            setContextOpen(open)
+            // Its items act on this chat alone, so picked chats let go, rather than look included.
+            if (open && picking) useStore.getState().setChatSelection(NO_SELECTION)
+          }}
+        >
+          {/* It opens where the row was right-clicked, from the event the row hands it, which goes
+              no further. */}
+          <ContextMenuTrigger asChild>
+            <span ref={contextTrigger} hidden onContextMenu={(e) => e.stopPropagation()} />
+          </ContextMenuTrigger>
+          <ContextMenuContent
+            className="min-w-40"
+            onClick={(e) => e.stopPropagation()}
+            onCloseAutoFocus={keepRenameFocus}
+          >
+            {items(CONTEXT)}
+          </ContextMenuContent>
+        </ContextMenu>
+      )}
+    </>
   )
+}
+
+/** A mouse event's place, for one made to stand in for it. */
+const pointerInit = (e: MouseEvent | ReactPointerEvent): PointerEventInit => ({
+  bubbles: true,
+  cancelable: true,
+  clientX: e.clientX,
+  clientY: e.clientY,
+  screenX: e.screenX,
+  screenY: e.screenY,
+  pointerType: 'pointerType' in e ? e.pointerType : 'mouse',
+})
+
+/**
+ * A row's menu, made the first time it's asked for (the 10x hunt, 25 December 2026). A Radix menu
+ * listens to every key typed on the page from when it's made, open or not, and adds two listeners
+ * more each time: with a ⋯ menu and a right-click menu on each of 3,000 rows, a key typed anywhere
+ * went through 6,000 of them. `ask` makes the menu and hands its trigger the event that asked once
+ * it's there, so the first press opens it as it always did (from the keyboard, on its first item);
+ * after that, events go straight to the trigger.
+ */
+function useLazyMenu<T extends HTMLElement>() {
+  const [mounted, setMounted] = useState(false)
+  const trigger = useRef<T>(null)
+  const waiting = useRef<Event | null>(null)
+  // After the menu's own effects, so it's listening for keys when the event comes.
+  useEffect(() => {
+    const event = waiting.current
+    waiting.current = null
+    if (event) trigger.current?.dispatchEvent(event)
+  }, [mounted])
+  const ask = (event: Event): void => {
+    if (mounted) {
+      trigger.current?.dispatchEvent(event)
+      return
+    }
+    waiting.current = event
+    setMounted(true)
+  }
+  return [mounted, trigger, ask] as const
 }
 
 /**

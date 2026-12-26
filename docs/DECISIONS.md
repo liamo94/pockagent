@@ -3932,6 +3932,17 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     and year boundaries and clock changes). On 3,000 chats in the expanded window (five runs each,
     interleaved): the sidebar redrawing after a rename 483 → 337 ms of script, switching chats 613
     → 449 ms.
+  - **A row's menus are made when first opened** (the 10x hunt, 25 December 2026). Each row had
+    a ⋯ dropdown and a right-click menu, and a Radix menu listens to every key typed on the page
+    from when it's made, open or not (to know whether you're using the keyboard), adding two
+    listeners more each time: 6,007 keydown listeners on `document` with 3,000 chats, and 12,000
+    `addEventListener` calls per key typed anywhere. Now ⋯ is a plain button until its first
+    press, Return, Space or ↓, and right-click goes to a hidden trigger made beside the row. The
+    event that asked is handed to the new menu's trigger once it's there (`useLazyMenu` in
+    Sidebar.tsx), so the first press opens it as before: under ⋯ or at the pointer, from the
+    keyboard on its first item, with focus back on ⋯ after. On 3,000 chats in the expanded window
+    (five runs each, interleaved): 6,007 → 7 listeners, a key in the composer 114 → 31 ms (script
+    95 → 13 ms a key), ⌘K opening 621 → 410 ms, a key in ⌘K 177 → 92 ms.
   - **Rule for new CSS** (ARCHITECTURE.md): no `:has()` on `body` or a container high up with a
     descendant after it, nor on something every row of a list repeats, and no variable that
     changes often on the root.
