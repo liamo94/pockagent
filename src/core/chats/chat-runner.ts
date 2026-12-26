@@ -1288,9 +1288,14 @@ export class ChatRunner {
       // A call it asks about before its row arrived (still on its way, or a subagent's): the row
       // goes in first, and the row arriving later only fills it in. The harness may say what the
       // call does and what allowing it covers (Codex does); else Claude Code's names are read.
-      if (!this.toolPart(live, toolCallId)) {
+      const row = this.toolPart(live, toolCallId)
+      if (!row) {
         const summary = said.summary ?? describeClaudeTool(toolName, input, folder)
         onEvent({ type: 'tool-call', toolCallId, toolName, input, state: 'running', harness: true, step: 1, summary })
+      } else if (toolName === 'ExitPlanMode' && hasPlan(input) && !hasPlan(row.input)) {
+        // Claude Code's call carries no plan since 2.1.352: it reads the plan file and hands the
+        // plan over with the question, so the row (and the plan's card) gets it from here.
+        onEvent({ type: 'tool-state', toolCallId, state: row.state, input })
       }
       // An edit the harness lets go (Edits in Settings → Tools): no card, but the log says why. Once
       // the reply has read outside text, which could have asked for it, it asks again (9.19).
@@ -1511,8 +1516,9 @@ export class ChatRunner {
         const { toolCallId, ...change } = event
         send(parts.updateTool(toolCallId, { ...change, type: 'tool' }))
         const known = reply.tools.get(toolCallId)
-        // What a running command has printed so far (a harness's, as it prints) isn't a new start.
-        if (event.state === 'running' && known && event.output === undefined) {
+        // What a running command has printed so far (a harness's, as it prints) isn't a new start,
+        // nor is the input filled in later (Claude Code's plan, as it asks).
+        if (event.state === 'running' && known && event.output === undefined && event.input === undefined) {
           known.startedAt = Date.now()
           if (event.allowedBy) known.allowedBy = event.allowedBy
         }
@@ -2025,3 +2031,7 @@ export class ChatRunner {
     }
   }
 }
+
+/** Whether a harness's ExitPlanMode input has its plan in words (PlanCard shows `input.plan`). */
+const hasPlan = (input: unknown): boolean =>
+  typeof (input as { plan?: unknown } | null)?.plan === 'string' && !!(input as { plan: string }).plan.trim()

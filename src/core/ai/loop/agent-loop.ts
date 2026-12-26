@@ -79,6 +79,11 @@ export type AgentEvent =
       scope?: string
       /** Who let it run, once it does (9.3). */
       allowedBy?: AllowedBy
+      /**
+       * Its input as the harness asked about it, when that says more than the call did: Claude
+       * Code's ExitPlanMode reads its plan from the plan file (2.1.352), so only the question has it.
+       */
+      input?: unknown
     }
   /** A model call failed before saying anything; trying again after `delay` ms. */
   | { type: 'retrying'; attempt: number; delay: number; reason: string }

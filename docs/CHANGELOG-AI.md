@@ -4,6 +4,20 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-26: Claude Code's plan lives in a file
+
+The harness check's plan-mode case had failed since Claude Code 2.1.352 (ROADMAP: Plan mode with
+Claude Code 2.1.352). The cause was the check's fake model, not pockagent: `ExitPlanMode` no longer
+takes the plan in its input. The plan-mode note names a file (`plans/<slug>.md` in Claude Code's
+config folder) for the model to write the plan to, with the Write tool, and that's the one write
+Claude Code lets go in plan mode without asking the host. `ExitPlanMode` called without that file
+is refused ("The user was not shown your plan"). With it, `canUseTool` is asked about
+`ExitPlanMode` with `{ plan, planFilePath }`, the plan read from the file, but the call's own
+input (the row pockagent shows, made before the question) is `{}`. So the plan card said "It
+didn't write one out" (found by the stack's code review). `harnessApprover` now fills the row in
+from the question's input (a `tool-state` event with `input`), and the check writes the file
+first (`harness/check/claude-code.check.ts`).
+
 ## 2026-12-25: harness settings found by mining agent history
 
 Going through a month of agent history (see LEARNING-LOG) turned up three settings on the Mac
@@ -13,8 +27,8 @@ that agents run on, none of them in pockagent's code:
   `~/.claude/settings.json`. Liam set it to 365, since history is what evals and audits are made
   from. Codex keeps its sessions in `~/.codex/sessions`. It touches pockagent too: a chat working
   in a folder carries on its Claude Code session (`resume` in `claude-code/cli.ts`), and that
-  session goes with the rest. Its next reply fails once, and the send after starts a new session
-  from the chat (`ChatRunner`). Starting the new one at once is in ROADMAP.
+  session goes with the rest. Its next reply failed once and the send after started a new
+  session; since 26 December the same send starts one (`sessionGone`, `ChatRunner`).
 - **zsh stops a command whose glob matches nothing** ("no matches found"), so an unquoted
   `grep --include=*.ts` failed about 25 times. `[[ -o interactive ]] || setopt NO_NOMATCH` in
   `~/.zshenv` passes such words through as typed, for shells that aren't interactive only (the ones

@@ -4,6 +4,8 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- Claude Code's plan in plan mode shows on its card again. Newer Claude Code keeps the plan in a
+  file, and the card was left saying it didn't write one out.
 - How full a chat is now counts the tools each request carries, from MCP servers, skills and a
   project's knowledge folder. With several servers on, a chat used to look like it had room when
   it didn't, and the request failed; now it's summarised in time.
