@@ -306,15 +306,15 @@ function SearchRow({ fold, part, live }: { fold: string; part: ToolPart; live: b
     : []
   return (
     <Fold fold={fold}>
-      <summary className="flex cursor-pointer items-center gap-1.5 px-2.5 py-1.5 text-muted-foreground select-none">
-        <ChevronRightIcon className="size-3.5 transition-transform group-open/fold:rotate-90" />
-        {searching ? <Spinner className="size-3.5" /> : <GlobeIcon className="size-3.5" />}
+      <summary className={cn(FOLD_ROW, 'items-center')}>
+        <ChevronRightIcon className="size-3.5 shrink-0 transition-transform group-open/fold:rotate-90" />
+        {searching ? <Spinner className="size-3.5 shrink-0" /> : <GlobeIcon className="size-3.5 shrink-0" />}
         <span className="truncate">
           {searching ? 'Searching' : 'Searched'}
           {typeof query === 'string' && query ? `: ${query}` : ' the web'}
         </span>
       </summary>
-      <div className="selectable space-y-1 border-t px-3 py-2">
+      <div className={cn(FOLD_BODY, 'selectable space-y-1')}>
         {results.length > 0
           ? results.map((r) => (
               <div key={r.url as string} className="truncate">
@@ -390,13 +390,13 @@ function ToolsSummary({ messageId, parts, tools }: { messageId: string; parts: M
   }).length
   return (
     <Fold fold={foldKey(messageId, tools[0]!)}>
-      <summary className="flex cursor-pointer items-center gap-1.5 px-2.5 py-1.5 text-muted-foreground select-none">
-        <ChevronRightIcon className="size-3.5 transition-transform group-open/fold:rotate-90" />
-        <WrenchIcon className="size-3.5" />
+      <summary className={cn(FOLD_ROW, 'items-center')}>
+        <ChevronRightIcon className="size-3.5 shrink-0 transition-transform group-open/fold:rotate-90" />
+        <WrenchIcon className="size-3.5 shrink-0" />
         Used {tools.length} tools in {steps} {steps === 1 ? 'step' : 'steps'}
         {failed > 0 && <span className="ml-auto">{failed} didn’t run</span>}
       </summary>
-      <div className="flex flex-col gap-1.5 border-t p-2">
+      <div className="flex flex-col gap-0.5 pl-5">
         {tools.map((i) => {
           const part = parts[i]
           if (part?.type !== 'tool') return null
@@ -574,7 +574,7 @@ function Reasoning({ fold, part, active }: { fold: string; part: ReasoningPart; 
     return (
       <div
         title="The model kept its thinking to itself"
-        className="flex items-center gap-1.5 rounded-lg border bg-card/50 px-2.5 py-1.5 text-xs text-muted-foreground"
+        className="flex items-center gap-1.5 py-1 text-xs text-muted-foreground"
       >
         {/* Where a thought you can open has its chevron, so the icons line up. */}
         <span className="size-3.5 shrink-0" />
@@ -585,7 +585,7 @@ function Reasoning({ fold, part, active }: { fold: string; part: ReasoningPart; 
   }
   return (
     <Fold fold={fold}>
-      <summary className="flex cursor-pointer flex-col gap-0.5 px-2.5 py-1.5 text-muted-foreground select-none">
+      <summary className={cn(FOLD_ROW, 'flex-col gap-0.5')}>
         <span className="flex items-center gap-1.5">
           <ChevronRightIcon className="size-3.5 shrink-0 transition-transform group-open/fold:rotate-90" />
           {heading}
@@ -593,7 +593,7 @@ function Reasoning({ fold, part, active }: { fold: string; part: ReasoningPart; 
         {/* Under the label; open, the whole thought shows instead. */}
         {latest && <span className="truncate pl-10 group-open/fold:hidden">{latest}</span>}
       </summary>
-      <div className="selectable border-t px-3 py-2 whitespace-pre-wrap text-muted-foreground wrap-anywhere">
+      <div className={cn(FOLD_BODY, 'selectable whitespace-pre-wrap text-muted-foreground wrap-anywhere')}>
         {part.text}
       </div>
     </Fold>
@@ -634,12 +634,12 @@ function ToolCall({ fold, part, live }: { fold: string; part: ToolPart; live: bo
   const why = live ? null : whyNotRun(part.state, ending)
   const call = (
     <Fold fold={fold}>
-      <summary className="flex cursor-pointer items-center gap-1.5 px-2.5 py-1.5 select-none">
-        <ChevronRightIcon className="size-3.5 text-muted-foreground transition-transform group-open/fold:rotate-90" />
+      <summary className={cn(FOLD_ROW, 'items-center')}>
+        <ChevronRightIcon className="size-3.5 shrink-0 transition-transform group-open/fold:rotate-90" />
         {part.state === 'running' && live ? (
-          <Spinner className="size-3.5 text-muted-foreground" />
+          <Spinner className="size-3.5 shrink-0" />
         ) : (
-          <WrenchIcon className="size-3.5 text-muted-foreground" />
+          <WrenchIcon className="size-3.5 shrink-0" />
         )}
         {/* Claude Code's calls (9.12) say what they do: "Edit src/app.ts", "Run `pnpm test`". */}
         {part.harness && part.summary ? (
@@ -649,12 +649,12 @@ function ToolCall({ fold, part, live }: { fold: string; part: ToolPart; live: bo
         ) : (
           <span className="font-mono">{part.toolName}</span>
         )}
-        <span className={cn('ml-auto shrink-0 text-muted-foreground', part.state === 'error' && 'text-destructive')}>
+        <span className={cn('ml-auto shrink-0', part.state === 'error' && 'text-destructive')}>
           {label}
         </span>
       </summary>
       {/* A long path or link breaks where it has to, rather than running past the card. */}
-      <div className="selectable space-y-2 border-t px-3 py-2 font-mono wrap-anywhere">
+      <div className={cn(FOLD_BODY, 'selectable space-y-2 font-mono wrap-anywhere')}>
         {/* Claude Code's edits show as the lines they change (9.16). */}
         {part.harness && planOf(part) !== null ? (
           // Its plan, as you read it on its card.
@@ -691,7 +691,7 @@ function ToolCall({ fold, part, live }: { fold: string; part: ToolPart; live: bo
   return (
     <div className="flex flex-col gap-1">
       {call}
-      <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground">
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <span className="min-w-0 flex-1">{why}</span>
         {tryAgain && tryAgainOn === part.toolCallId && (
           <Button size="xs" variant="outline" onClick={tryAgain} title="Write this reply again, keeping this one">
@@ -854,13 +854,22 @@ function focusUnlessTyping(button: HTMLButtonElement): void {
 }
 
 /** A `<details>` whose open state is kept in the store under `fold`. */
+/**
+ * Tool calls, thoughts and searches are quiet grey lines, not cards (Liam, 26 December 2026): they
+ * are how the reply got there, not the reply. A card with a border is kept for what needs you.
+ */
+const FOLD_ROW =
+  'flex cursor-pointer gap-1.5 py-1 text-muted-foreground select-none hover:text-foreground'
+/** What a row opens to: indented under its icon, on a faint panel so it reads as one block. */
+const FOLD_BODY = 'mt-0.5 ml-5 rounded-md bg-muted/40 px-3 py-2'
+
 function Fold({ fold, children }: { fold: string; children: ReactNode }) {
   const [open, setOpen] = useFold(fold)
   return (
     <details
       open={open}
       onToggle={(e) => setOpen(e.currentTarget.open)}
-      className="group/fold rounded-lg border bg-card/50 text-xs"
+      className="group/fold text-xs"
     >
       {children}
     </details>

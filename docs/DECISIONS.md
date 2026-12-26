@@ -2413,6 +2413,11 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **Its tool calls fold into one row once it's done**, where the first was: "Used 4 tools in 3
     steps", with "1 didn't run" when one failed, was refused or never ran; it opens to each call.
     Its text stays where it was. One tool call stays a row of its own.
+  - **Tool calls, thoughts and searches are grey lines, not cards** (Liam, 26 December 2026): no
+    border or background, lined up with the reply's text, its words grey until you point at them
+    (`FOLD_ROW` in `MessageParts.tsx`). Open, what's inside sits indented on a faint panel
+    (`FOLD_BODY`). They're how the reply got there, not the reply, so they shouldn't look like
+    it. What needs you (asking before a tool runs, the 20-step question) keeps its amber card.
   - **A message sent while its tools run joins before the next step.** While a tool waits, runs or
     is about to, ↩ sends the message to the running reply (`messages.steer`) rather than queueing
     it; the composer says "Add to its next step…" and a "Next step" chip shows it until the model
