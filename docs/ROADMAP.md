@@ -476,6 +476,47 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
     this branch?" works without a command.
   - **Worktrees from the chip.** Switch branch… marks a branch checked out in another worktree;
     offer "Link that folder" or "New chat there" for it, and New worktree… beside New branch.
+  - **Agents' worktrees and branches, kept in hand** (Liam, 26 December 2026: "any worktrees
+    that agents spin up … we can easily manage them (so we can check them out, clean them up,
+    etc). Same for branches"). Agents leave worktrees and branches behind: a chat's own worktree
+    (`pockagent/<id>`, in the data folder, whose branch stays after `Worktrees.remove`), Claude
+    Code's and Codex's worktrees, T3 Code's under `~/.t3/worktrees`. Nothing lists them, so they
+    pile up (Liam's recent folders had 56, from 8.1).
+    - **One list for the repo.** "Worktrees…" in ⌘K and Switch branch… lists every worktree of
+      the folder's repo (`git worktree list --porcelain`), whoever made it. Each row says who made
+      it (from its path; a chat's worktree names the chat and opens it), its branch, its last
+      commit and when, changed files not committed, ahead and behind, and its pull request (open,
+      merged, closed or none).
+    - **Its actions.** Check out its branch in the folder (git refuses a branch checked out in
+      another worktree, so offer to remove that worktree first when it's clean), Link that folder,
+      New chat there, Open in (Finder, editor, terminal, as the folder commands do), Copy path,
+      and Remove, which asks when it has changes and never forces without saying what goes.
+    - **Branches the same way.** Branches… lists local branches with their last commit, whether
+      they're merged into the default branch, their pull request and the worktree using them, if
+      any. Agents' branches (`pockagent/*` and the like) are grouped first. Check out, Delete
+      (`git branch -d`; an unmerged one shows the commits that would go before `-D`), and Delete
+      on GitHub too once its pull request merged.
+    - **Clean up merged.** One action for the repo: remove the clean worktrees and delete the
+      branches whose pull request merged (or that are in the default branch), after a list with
+      the totals and the ones it's least sure of (unpushed commits, changes, no pull request).
+      Those it leaves. `git worktree prune` for worktree folders deleted by hand.
+    - **In the window too.** The folder chip's tooltip counts them ("4 worktrees, 2 merged"), so
+      a pile shows before it's 56. Erasing a chat already asks about its worktree (the item below).
+    - **Mark done tidies up** (Liam, 26 December 2026: "auto remove them on settling"). Marking a
+      chat done, by hand or by "Move old chats to Done", removes its own worktree when it's clean
+      and everything on it is pushed, and deletes its `pockagent/<id>` branch too once that's
+      merged. A worktree with changes or unpushed commits stays, listed under Worktrees…, with
+      "Kept: 2 changed files" on the done chat. Bringing the chat back from Done makes the worktree
+      again from its branch, as turning it back on does now (`Worktrees.create`), so only a merged
+      branch is ever deleted. A setting in Settings → Tools turns it off.
+    - **Merged, so mark it done?** (Liam, same day: "watch PRs maybe and suggest to the user to
+      settle the thread since its merged"). For a chat whose worktree branch has a pull request,
+      or that opened one (`openPullRequest`), check its state (`branchPullRequest`) when the
+      window shows and every few minutes while any is open. Only chats with an open pull request
+      are asked about, so `gh` isn't called for every chat. Once it merges, the chat shows a quiet
+      line: "#518 merged. Mark done? Its worktree and branch go too", with Mark done and Not now,
+      and the sidebar row gets a merged mark. It suggests, never marks a chat done on its own,
+      since you may still be talking in it. A closed pull request asks nothing.
   - **Diff against the base.** "What's changed on this branch" as a Changes view: `git diff
     base...HEAD`, the same view the Changed row opens.
   - **Watch HEAD rather than poll.** The chip asks git every 15 s while the window shows. Watch
