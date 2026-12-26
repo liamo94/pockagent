@@ -34,8 +34,14 @@ const MAX_TEXT_BYTES = 2 * 1024 * 1024
 const BATCH = 96
 /** A search's two rankings each give this many before they're merged. */
 const RANKED = 50
-/** Why indexing ended when you pressed Stop: changes to the folder don't start it again. */
-const STOPPED = 'Stopped.'
+/**
+ * Why indexing ended when you pressed Stop. It stays stopped, past a relaunch too, until Index again:
+ * changes to the folder, a new embedding model or the next launch don't start it (end-of-phase
+ * review of Phase 14), so Stop is a way to stop spending.
+ */
+export const STOPPED = 'Stopped. Index again to carry on.'
+/** How often a folder paused at a spending limit checks whether the limit allows it now. */
+export const LIMIT_RECHECK_MS = 10 * 60_000
 /** How long a folder's passages and vectors stay in memory after its last search. */
 const KEEP_MS = 10 * 60_000
 
@@ -91,6 +97,8 @@ export interface KnowledgeDeps {
   log: LogUsage
   /** A folder's status changed: what Settings shows. */
   onStatus: (status: KnowledgeStatus) => void
+  /** The folders you pressed Stop on, kept across launches (state.json). In memory if left out. */
+  stopped?: { has(folder: string): boolean; set(folder: string, stopped: boolean): void }
   now?: () => number
 }
 
@@ -147,8 +155,23 @@ export class KnowledgeIndex {
   /** How each folder's last indexing ended, while the app runs. */
   private ended = new Map<string, KnowledgeStatus>()
   private loaded = new Map<string, Loaded>()
+  /** Folders paused at a spending limit, by the provider whose limit it was. */
+  private pausedFor = new Map<string, ProviderId>()
+  /** Checks those now and then: a new day or month lets them carry on. */
+  private recheck: ReturnType<typeof setInterval> | null = null
+  private readonly stoppedHere = new Set<string>()
 
   constructor(private readonly deps: KnowledgeDeps) {}
+
+  private isStopped(folder: string): boolean {
+    return this.deps.stopped ? this.deps.stopped.has(folder) : this.stoppedHere.has(folder)
+  }
+
+  private setStopped(folder: string, stopped: boolean): void {
+    if (this.deps.stopped) this.deps.stopped.set(folder, stopped)
+    else if (stopped) this.stoppedHere.add(folder)
+    else this.stoppedHere.delete(folder)
+  }
 
   private get now(): number {
     return (this.deps.now ?? Date.now)()
@@ -160,6 +183,7 @@ export class KnowledgeIndex {
     if (running) return running.status
     const ended = this.ended.get(folder)
     const counted = await this.counts(folder)
+    if (!ended && this.isStopped(folder)) return { ...counted, state: 'paused', why: STOPPED }
     if (!ended) return { state: 'ready', ...counted }
     // Paused or failed, why it stopped says more than why there's no model now.
     const kept = ended.state === 'paused' || ended.state === 'failed'
@@ -190,9 +214,14 @@ export class KnowledgeIndex {
 
   /**
    * Reads what changed in the folder, then embeds what has no vector. Waits for any folder before
-   * it. Already indexing, it carries on, or with `again` stops and starts afresh.
+   * it. Already indexing, it carries on, or with `again` stops and starts afresh. A folder you
+   * stopped stays stopped: only Index again (`indexAgain`) or answering the cost question goes on.
    */
   index(folder: string, again = false): Promise<void> {
+    if (this.isStopped(folder)) {
+      if (!this.ended.has(folder)) void this.showStopped(folder)
+      return this.queue
+    }
     const running = this.running.get(folder)
     if (running) {
       if (again) {
@@ -214,8 +243,43 @@ export class KnowledgeIndex {
    * embeds it, as Index again does, unless you stopped it. Then it waits for Index again.
    */
   changed(folder: string): void {
-    if (this.ended.get(folder)?.why === STOPPED) return
+    if (this.isStopped(folder)) return
     void this.index(folder)
+  }
+
+  /**
+   * Your spending limits may allow more now (raised, kept going past, or a new day or month): a
+   * folder paused at one carries on if its provider can go. Also checked every LIMIT_RECHECK_MS.
+   */
+  async limitsChanged(): Promise<void> {
+    for (const [folder, providerId] of [...this.pausedFor]) {
+      if (this.running.has(folder) || this.isStopped(folder)) continue
+      if (await this.deps.stops(providerId)) continue
+      this.pausedFor.delete(folder)
+      void this.index(folder)
+    }
+    this.watchPaused()
+  }
+
+  /** Stops checking paused folders, as the app quits. */
+  close(): void {
+    if (this.recheck) clearInterval(this.recheck)
+    this.recheck = null
+  }
+
+  /** Checks paused folders now and then while there are any. */
+  private watchPaused(): void {
+    if (this.pausedFor.size === 0) return this.close()
+    if (this.recheck) return
+    this.recheck = setInterval(() => void this.limitsChanged().catch(() => {}), LIMIT_RECHECK_MS)
+    this.recheck.unref?.()
+  }
+
+  /** Says a folder is stopped, with what it has: at launch, a folder you stopped before. */
+  private async showStopped(folder: string): Promise<void> {
+    const status: KnowledgeStatus = { ...(await this.counts(folder)), state: 'paused', why: STOPPED }
+    this.ended.set(folder, status)
+    this.deps.onStatus(status)
   }
 
   /** What's indexed of a folder, file by file, for Settings (14.10). */
@@ -229,6 +293,7 @@ export class KnowledgeIndex {
    * that answer isn't for good (Review: nothing else could change it but another model).
    */
   async indexAgain(folder: string): Promise<void> {
+    this.setStopped(folder, false)
     const embedder = await this.deps.embedder()
     if (embedder.choice) {
       const space = vectorSpace(embedder.choice)
@@ -243,12 +308,24 @@ export class KnowledgeIndex {
     const embedder = await this.deps.embedder()
     if (!embedder.choice) return
     this.deps.store().setKnowledgeAnswer(folder, vectorSpace(embedder.choice), yes ? 'yes' : 'no')
+    this.setStopped(folder, false)
     await this.index(folder)
   }
 
-  /** Stops indexing a folder; what's read and embedded so far stays. */
+  /**
+   * Stops indexing a folder, for good until Index again; what's read and embedded so far stays, and
+   * searches use it.
+   */
   stop(folder: string): void {
-    this.running.get(folder)?.controller.abort()
+    this.setStopped(folder, true)
+    this.pausedFor.delete(folder)
+    this.watchPaused()
+    const running = this.running.get(folder)
+    if (!running) return void this.showStopped(folder)
+    // Nor starting again when it ends (a new model): that would find it stopped and say nothing.
+    delete running.again
+    delete running.more
+    running.controller.abort()
   }
 
   /** Forgets a folder: stops it, and removes its files and passages. */
@@ -257,8 +334,11 @@ export class KnowledgeIndex {
     // Not to start again when it ends (a new model, or files changed while it read): it's going.
     delete running?.again
     delete running?.more
-    this.stop(folder)
+    running?.controller.abort()
     await this.queue
+    this.setStopped(folder, false)
+    this.pausedFor.delete(folder)
+    this.watchPaused()
     this.ended.delete(folder)
     this.unload(folder)
     this.deps.store().removeKnowledge(folder)
@@ -279,6 +359,7 @@ export class KnowledgeIndex {
   private async run(folder: string, signal: AbortSignal): Promise<void> {
     const running = this.running.get(folder)!
     running.started = true
+    this.pausedFor.delete(folder)
     const set = (next: Partial<KnowledgeStatus>): void => {
       running.status = { ...running.status, ...next }
       this.deps.onStatus(running.status)
@@ -300,6 +381,7 @@ export class KnowledgeIndex {
     this.running.delete(folder)
     this.ended.set(folder, ended)
     this.unload(folder)
+    this.watchPaused()
     if (running.again || (running.more && !signal.aborted)) void this.index(folder)
     else this.deps.onStatus(ended)
   }
@@ -419,6 +501,7 @@ export class KnowledgeIndex {
       if (!choice.local) {
         const past = await this.deps.stops(choice.ref.providerId)
         if (past) {
+          this.pausedFor.set(folder, choice.ref.providerId)
           return { ...read, ...(await this.counts(folder)), state: 'paused', why: pastLimitMessage(past, true) }
         }
       }

@@ -4,6 +4,10 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- Stopping a project's knowledge folder now lasts until you press Index again, even after
+  pockagent restarts, so Stop really stops the spending. A folder paused at a spending limit
+  carries on by itself once the limit allows: when you raise it, keep going past it, or a new day
+  or month starts.
 - Quitting while a background task runs asks first, since quitting stops it. A message you send
   in a finished task's chat is an ordinary reply now: it no longer shows in the menu bar's task
   count or gets a task's 50 steps.

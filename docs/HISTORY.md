@@ -1815,3 +1815,10 @@ Ongoing follow-ups, each its own PR, stacked.
   doesn't ask. A task's chat stays a task's, so a message you sent there later also got 50 steps
   and the menu bar's count; now only the reply to the task's own message does. PR on
   `fix-tasks-quit`
+- **Knowledge folders: Stop that lasts, and a paused folder carries on** (both from Phase 14's
+  end-of-phase review). Stop only held until the next launch, which read the folder and went on
+  embedding with a provider you'd said yes to; it's now kept in state.json and only Index again
+  (or answering the cost question) goes on. A folder paused at a spending limit used to wait for
+  a change, Index again or a relaunch; it now carries on when the limit is raised, when you keep
+  going from a chat, or at a check every 10 minutes (a new day or month). PR on
+  `fix-knowledge-stop`

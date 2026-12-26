@@ -8,7 +8,14 @@ import type { UsageEntry } from '@shared/types'
 import { EmbeddingStore } from '../../storage/embedding-store'
 import type { EmbeddingChoice } from '../embeddings'
 import { MockEmbeddingModel } from '../models/mock-model'
-import { embedText, isKnowledgeFile, KnowledgeIndex, type KnowledgeDeps } from './knowledge-index'
+import {
+  embedText,
+  isKnowledgeFile,
+  KnowledgeIndex,
+  LIMIT_RECHECK_MS,
+  STOPPED,
+  type KnowledgeDeps,
+} from './knowledge-index'
 
 let folder: string
 beforeEach(() => {
@@ -30,7 +37,7 @@ const mock = (extra: Partial<EmbeddingChoice> = {}): EmbeddingChoice => ({
   ...extra,
 })
 
-function world(choice: EmbeddingChoice | null = mock()) {
+function world(choice: EmbeddingChoice | null = mock(), stopped?: Set<string>) {
   const store = new EmbeddingStore(':memory:')
   const statuses: KnowledgeStatus[] = []
   const usage: UsageEntry[] = []
@@ -57,8 +64,15 @@ function world(choice: EmbeddingChoice | null = mock()) {
     stops: async () => w.past,
     log: (entry) => usage.push(entry),
     onStatus: (status) => statuses.push(status),
+    ...(stopped && {
+      stopped: {
+        has: (f: string) => stopped.has(f),
+        set: (f: string, on: boolean) => void (on ? stopped.add(f) : stopped.delete(f)),
+      },
+    }),
   }
-  return { w, index: new KnowledgeIndex(deps) }
+  const index = new KnowledgeIndex(deps)
+  return { w, index, deps }
 }
 
 const notes = (): void => {
@@ -175,6 +189,28 @@ describe('KnowledgeIndex', () => {
     expect(w.usage).toEqual([])
   })
 
+  it('carries on by itself once the limit allows, when told or every few minutes', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      notes()
+      const { w, index } = world()
+      w.past = { limit: { amount: 5, per: 'month' }, spent: 6, share: 1.2, level: 'over' }
+      await index.index(folder)
+      await index.answer(folder, true)
+      expect(await index.status(folder)).toMatchObject({ state: 'paused' })
+      // Told the limits changed while still past, it stays paused.
+      await index.limitsChanged()
+      expect(await index.status(folder)).toMatchObject({ state: 'paused' })
+      // A new month: the next check finds it can go, and it embeds.
+      w.past = null
+      vi.advanceTimersByTime(LIMIT_RECHECK_MS)
+      await vi.waitFor(async () => expect(await index.status(folder)).toMatchObject({ state: 'ready', embedded: 4 }))
+      index.close()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('pauses with the model’s own words when it fails', async () => {
     write('a.md', 'This one will fail to embed.')
     const { index } = world()
@@ -247,18 +283,54 @@ describe('KnowledgeIndex', () => {
     write('lease.pdf', 'a new lease')
     utimesSync(join(folder, 'lease.pdf'), new Date(), new Date(Date.now() + 5000))
     await index.index(folder)
-    expect(await index.status(folder)).toMatchObject({ state: 'paused', why: 'Stopped.' })
+    expect(await index.status(folder)).toMatchObject({ state: 'paused', why: STOPPED })
     w.onPdf = null
     const heard = w.statuses.length
     index.changed(folder)
     expect(w.statuses.length).toBe(heard)
     expect(await index.status(folder)).toMatchObject({ state: 'paused' })
+    // Nor does a new model (index again, as main asks for one).
+    await index.index(folder, true)
+    expect(await index.status(folder)).toMatchObject({ state: 'paused', why: STOPPED })
     // Index again starts it, and changes count again after.
-    await index.index(folder)
+    await index.indexAgain(folder)
     expect(await index.status(folder)).toMatchObject({ state: 'ready' })
     index.changed(folder)
     expect(w.statuses.at(-1)).toMatchObject({ state: 'reading' })
     await index.index(folder)
+  })
+
+  it('says it stopped when you stop it as a new model was starting it again', async () => {
+    notes()
+    write('deed.pdf', 'a deed')
+    const { w, index } = world(null)
+    w.onPdf = () => {
+      w.onPdf = null
+      void index.index(folder, true)
+      index.stop(folder)
+    }
+    await index.index(folder)
+    await vi.waitFor(() => expect(w.statuses.at(-1)).toMatchObject({ state: 'paused', why: STOPPED }))
+  })
+
+  it('stays stopped after a relaunch, until Index again', async () => {
+    notes()
+    const stopped = new Set<string>()
+    const first = world(mock(), stopped)
+    await first.index.index(folder)
+    await first.index.answer(folder, true)
+    expect(await first.index.status(folder)).toMatchObject({ state: 'ready', embedded: 4 })
+    write('trips/peru.md', 'Machu Picchu tickets sell out months ahead.')
+    first.index.stop(folder)
+    expect(stopped.has(folder)).toBe(true)
+    // The next launch: the same store and saved stops, a new index. Launch indexes every folder.
+    const again = new KnowledgeIndex({ ...first.deps, onStatus: () => {} })
+    await again.index(folder)
+    expect(await again.status(folder)).toMatchObject({ state: 'paused', why: STOPPED, files: 4 })
+    expect(first.w.usage).toHaveLength(1)
+    await again.indexAgain(folder)
+    expect(await again.status(folder)).toMatchObject({ state: 'ready', files: 5 })
+    expect(stopped.has(folder)).toBe(false)
   })
 
   it('reads again after, when asked while it was reading', async () => {

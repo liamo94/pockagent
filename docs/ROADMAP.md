@@ -804,12 +804,6 @@ the phase:
   launch: the watch ends when the drive goes (`FolderWatcher`).
 - **Changes while pockagent isn't running** are read at launch, which walks every folder; a
   folder of thousands of files takes a few seconds of disk then.
-- **Stop that lasts** (end-of-phase review). After Stop, changes wait for Index again, but the next
-  launch reads the folder and goes on embedding with a provider you'd said yes to. Keep a stopped
-  folder stopped until Index again, so Stop is a way to stop spending.
-- **A paused folder carries on by itself** (end-of-phase review). Past a spending limit, indexing
-  pauses, and only a change in the folder, Index again or the next launch tries again; raising the
-  limit, a new day or month, or keeping going from a chat doesn't. Try again when the limit allows.
 - **Knowledge in the log** (end-of-phase review). Indexing that fails or pauses isn't in the log
   (14.5): add its kind and the error's (not the file's name or words) as a failed reply's is.
 - **Models on the Mac asked less often** (end-of-phase review). Each status, search and indexing
