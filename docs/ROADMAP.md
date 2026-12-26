@@ -615,26 +615,39 @@ chats; the two rules that restyled the whole window are fixed (DECISIONS: A chan
 restyles only that corner). What's left only shows with hundreds of chats, so it waits for a
 history that big.
 
-- **A sidebar that draws only what's on screen.** Every chat has its row on the page: with 500
-  that's about 13,400 elements. Opening ⌘K or a dialog has to restyle them all (Radix changes
-  `body`'s style, which every element inherits), so ⌘K opens in 86 ms in the expanded window
-  against 53 in the small one. Draw the rows near the screen, as the message list does
-  (`@tanstack/react-virtual`), keeping Pinned, the drag into and out of it, search results and
-  the open chat's row kept in view.
-- **Fewer store subscriptions in each row.** A row reads 14 things from the store (its status,
-  the selection, the filter, the models, your default model, the actions…), and every store
-  update runs them all: with 500 rows, about 7,000 a frame while a reply streams, some 300 ms
-  over Mock's `huge` reply (2% of it). Read the shared ones once in `Sidebar` and hand them down.
-  Drawing only the rows on screen does most of this too.
-- **The window before the clean-up at launch.** Launch waits for interrupted replies and deleted
-  chats to be cleared before it makes the window: about 60 ms with 7,400 messages. Purging what
-  was deleted can wait until the window is made.
+- **A due purge off the launch path.** Launch still erases what's due before it makes the window.
+  With nothing due that's 0.7 ms since the 10x win hunt's indexes; with something due it also
+  merges the search index (`optimize`), about 0.95 s on a scratch copy of 3,000 chats, and the
+  composer is ready after 1.82 s rather than 0.90. Run the DELETEs and the merge in a worker with
+  its own connection, or split them so only the DELETEs wait. Simply running it 5 s after the
+  window loaded was tried and dropped: it then blocked typing for a second, chats past their time
+  showed in the list until then, and a chat open at launch outlived its time by up to a day.
 - **A repeatable performance check.** This review's scripts (Mock chats exported, copied to 501
   chats and imported into a scratch folder, then timed through Chromium's own metrics and
   profiler) were one-off. Keep them under `scripts/`, beside the screenshot ones, so a change
   can be measured against the same numbers. Playwright keeps the page "visible" while the window
   is hidden, so anything about the hidden window needs plain CDP instead. The memory review's
-  check is kept (`scripts/screenshots/memory.mjs`); the timings still aren't.
+  check is kept (`scripts/screenshots/memory.mjs`), and so is a launch check
+  (`scripts/screenshots/launch.mjs`, the 10x win hunt); the other timings still aren't.
+
+From the 10x win hunt's stream watchdog (December 2026; DECISIONS: Errors and retries).
+
+- **Time the real gaps, then tighten the watchdog.** Only Anthropic's gaps once the model has begun
+  writing get the short limit (120 s); everything else waits 290 s, just under undici's 300, because no
+  gaps were timed: no paid keys were used. With Liam's OK, run a few long thinking replies per
+  provider (Claude with thinking hidden, GPT on high with no summary, Gemini 3 Pro on high, Grok, a
+  reasoning model through OpenRouter) and log the longest gap between bytes arriving, and how long
+  each takes to send its headers. Where a keep-alive shows up reliably (OpenAI's `keepalive`,
+  OpenRouter's comments), give that provider `keepsAlive` and the 120 s limit.
+- **Uploads longer than five minutes.** undici's headers timeout (300 s) starts once a request's
+  body is handed to the socket, not once it has gone, and fires if the socket still needs to drain
+  at that moment: a 32 MB request at 100 KB/s failed with "Headers Timeout Error" in one of four
+  runs, and every time at a 3 s timeout on a small copy. The watchdog now covers silent replies,
+  so the dispatcher in `latency.ts` could give `headersTimeout` more room (or none) for requests
+  the watchdog watches.
+- **A watchdog for the harnesses.** Claude Code and Codex aren't watched, since their tools run
+  inside the model call. They print as they work, so a long quiet spell with no tool running is a
+  signal of their own; the CLIs also have timeouts of their own to check first.
 
 From the memory review (22 December 2026; DECISIONS: Memory and disk). Nothing leaks and the
 app uses about 190 MB; these are about what a heavy history costs on disk, and what an idle app
@@ -644,6 +657,13 @@ holds.
   one (`copyAttachments`), and so does forking a chat, so a 20 MB PDF edited three times is 80 MB
   in chats.sqlite. Keep the bytes once, by their hash, in a table the attachment rows point at,
   removed with the last row that uses them; export, import and backups follow.
+- **Filtered search reads every message of a matching chat** (from the 10x win hunt). `model:`
+  and `has:` check each matching message's chat with an `EXISTS` over its messages, and
+  `model_id` (like `deleted_at`) comes after a message's text, so `the model:gpt` took about
+  1.1 s on a scratch copy of 3,000 chats and `the has:image` about 0.5 s. Finding the passing
+  chats once per search was slower when few messages matched (2 → 550 ms for a rare word), so
+  it's still per match. An index on `messages(chat_id, role, model_id, provider_id)` and one on
+  `attachments(kind)` would make each check a lookup.
 - **A chats file that shrinks.** The purge deletes chats 30 days after you do (with
   `secure_delete`, so their pages are zeros), but SQLite keeps the freed pages in the file for
   later writes. Once they're a good part of it (a quarter, and more than 50 MB, say), `VACUUM`

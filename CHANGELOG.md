@@ -20,6 +20,36 @@ What's new in each version of pockagent, newest first.
   ⌘K: it works on any project, and Make folder a project… is gone. Settings → Projects lists every
   folder your chats use, and New chat in project… offers them all. Typing "folder" in ⌘K still
   finds these commands.
+- With thousands of chats, typing in ⌘K and pointing at a button for its tooltip no longer lag in
+  the expanded window. A key in ⌘K took about half a second with 3,000 chats; now it's about a
+  quarter of that.
+- With thousands of chats, switching chats and the sidebar catching up after a change (a rename,
+  a reply finishing) take about a quarter less time in the expanded window.
+- With thousands of chats, typing in the composer no longer lags in the expanded window: a key took
+  over 100 ms with 3,000 chats, now about 30. ⌘K opens and types faster too.
+- The sidebar draws only the chats you can see, so a long chat list no longer slows the expanded
+  window. With 3,000 chats, opening it takes a fifth of the time, switching chats and searching the
+  list are several times faster, a reply streams smoothly, and the window uses a tenth of the
+  memory. Chats now go straight to their new places in the sidebar instead of sliding there, and a
+  new chat fades in.
+- pockagent opens faster with a long history. It no longer reads every message before showing its
+  window: with 3,000 chats it's ready in about a second instead of three. The first launch after
+  this update still takes as long as before, while it sets this up.
+- With thousands of chats, the chat list keeps up faster as replies come in: reading it takes a
+  sixth of the time it did.
+- Retry, deleting a version of a reply, Bookmarks, keeping one of two replies side by side and the
+  first ↑ in the composer no longer pause with a long history. Retry took over a second with 3,000
+  chats; it's instant now.
+- Searching your chats keeps up as you type with a long history: a common word takes about 15 ms
+  with 3,000 chats, not a fifth of a second, and a single letter about 40 ms, however many of them
+  are in Done.
+- A reply whose connection goes quiet no longer sits at "replying" with nothing to say why. An
+  Anthropic reply that stops partway is given up on after two minutes with nothing from the
+  provider; other providers, and any reply that hasn't started, wait just under five minutes as
+  before. Either way it now says the connection was probably lost, keeps what the reply wrote, and
+  offers Retry. A model thinking for a long time, or a big attachment still uploading, isn't cut off.
+- A connection that drops partway through a reply now says so, with Retry, rather than "Failed to
+  process successful response", and one that drops before any words is tried again by itself.
 - The title bar no longer runs its folder, branch and pull request chips under its buttons when
   the window is narrow. The chat's name shortens first, and goes rather than show a letter or two;
   then the branch name shortens, the chips drop their words, and the folder's name shortens last.

@@ -34,6 +34,7 @@ export class WithTemporaryChats implements ChatStore {
     const chats = [...(await this.temporary.listChats()), ...(await this.saved.listChats())]
     return chats.sort((a, b) => b.lastActiveAt - a.lastActiveAt)
   }
+  countSavedChats = (): Promise<number> => this.saved.countSavedChats()
   getChat = (id: string): Promise<Chat | null> => this.chat(id).getChat(id)
   createChat(model: ModelRef, settings: NewChatSettings = {}): Promise<Chat> {
     return (settings.temporary ? this.temporary : this.saved).createChat(model, settings)

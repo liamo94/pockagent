@@ -108,6 +108,8 @@ core/
                   instruction and the selected text together.
     errors.ts     Sorts provider errors by kind, with one readable sentence and a fix.
     retry.ts      Which failed model calls to try again, and how long to wait first.
+    stream-watchdog.ts  Gives up on a model call that goes quiet (no part, keep-alive or byte) for
+                  too long, as a dropped connection. The agent loop runs each call inside one.
     usage.ts      Token counts: converts the AI SDK's, adds them up across steps, saves the
                   price with them, and estimates a call that broke off.
     recorder.ts   Records each model request and its reply in memory, when that's on.
@@ -443,9 +445,22 @@ a few options side by side, a `Switch` for on and off, Button's `destructive-out
 `Spinner` and `Loading` (`ui/spinner.tsx`), `EmptyState`, and `ErrorBox` or `FieldError`
 (DECISIONS, 12.4 and 12.5). Something that moves stays under 200 ms and only fades under Reduce
 Motion (12.2). Keep style changes local: no `:has()` on `body` or a container high up with a
-descendant after it, and no CSS variable that changes often on the page's root. Either makes
+descendant after it, nor on something every row of a list repeats (set a data attribute from the
+state you have), and no CSS variable that changes often on the page's root. Either makes
 Chromium restyle every element in the window, which with a long chat list cost 30 ms a keystroke
-(DECISIONS, the performance review).
+(DECISIONS, the performance review). A list that grows with your history draws only what's near
+the screen (`@tanstack/react-virtual`, as `MessageList` and `Sidebar` do), and a menu on each of
+its rows is made when it's first opened (`useLazyMenu`), since a Radix menu listens to every key
+from when it's made (DECISIONS, the 10x hunt).
+
+**A query or a column.** A query that runs at launch or when you do something finds its rows
+through an index: run it under `EXPLAIN QUERY PLAN`, and `SCAN messages` with no index after it
+means it reads every message (`AUTOMATIC INDEX` too: SQLite reads the table to build it). In
+`messages` the text comes before every column added since, so reading one of those reads the
+whole text too. Add the index to `INDEXES` in `sqlite-chat-store.ts`, not as a migration (a
+partial one, with the query's own WHERE, when only a few rows match; a new name when one
+changes), and the query to the `query plans` tests in `sqlite-chat-store.test.ts` (DECISIONS, A
+query on a user path uses an index).
 
 **A theme.** Copy `renderer/src/themes/pockagent.css`, rename the selector, import it in
 `styles.css`, and add its name to `theme` in `shared/settings.ts`, `THEME_NAMES`

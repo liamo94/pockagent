@@ -32,9 +32,19 @@ export function listMotion(scale: number): AutoAnimationPlugin {
   }
 }
 
-/** Sidebar rows fade without growing, which would blur their text; attachment chips grow from 95%, as menus do. */
-export const rowMotion = listMotion(1)
+/** Attachment chips grow from 95%, as menus do. */
 export const chipMotion = listMotion(0.95)
+
+/**
+ * Fades in a sidebar row that just came (a new chat, one marked not done), opacity only, with
+ * nothing under Reduce Motion. The sidebar's rows don't slide as they reorder: they're placed by
+ * `top` and only the ones near the screen are drawn, so a slide (auto-animate's FLIP) started
+ * from stale places and carried rows and headings across each other (10x hunt).
+ */
+export function fadeIn(el: Element): void {
+  if (reducedMotion()) return
+  el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: LIST_MS, easing: 'ease-out' })
+}
 
 /**
  * Animates the list the returned ref is on (12.14), but not while `paused`, nor as `view` changes:

@@ -384,6 +384,41 @@ export const MIGRATIONS = [
 ]
 
 /**
+ * Indexes that only make reads faster, made at every open after the migrations. Not in MIGRATIONS:
+ * a migration raises the schema version, and then a pockagent without it refuses this one's
+ * exports and backups, and a migration added there later never runs here. `IF NOT EXISTS`, so
+ * after the first open it only looks each one up. A new name for an index that changes; never
+ * one of these names in a migration. Each WHERE is its query's, or SQLite won't use the index.
+ */
+export const INDEXES = `
+  -- Launch looks for replies a quit left running and for what's due to be erased. Without these
+  -- it read every message, whole: a message's text comes before its status and deleted_at.
+  CREATE INDEX IF NOT EXISTS messages_unfinished ON messages(id)
+    WHERE status = 'streaming' OR (status = 'stopped' AND finish_reason = 'slept');
+  CREATE INDEX IF NOT EXISTS messages_deleted ON messages(deleted_at) WHERE deleted_at IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS chats_deleted ON chats(deleted_at) WHERE deleted_at IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS attachments_deleted ON attachments(deleted_at) WHERE deleted_at IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS prompts_deleted ON prompts(deleted_at) WHERE deleted_at IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS prompt_attachments_deleted ON prompt_attachments(deleted_at)
+    WHERE deleted_at IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS projects_deleted ON projects(deleted_at) WHERE deleted_at IS NOT NULL;
+  -- The chat list sorts by each chat's newest message (CHAT_COLUMNS). messages_by_chat found it,
+  -- then read the message itself, whole, for deleted_at and created_at; with both in the index,
+  -- the index answers alone. Its first columns are the old one's, so every query that used that
+  -- one still can.
+  DROP INDEX IF EXISTS messages_by_chat;
+  CREATE INDEX IF NOT EXISTS messages_by_chat_latest ON messages(chat_id, position, deleted_at, created_at);
+  -- Retry, a version's delete and carrying on after sleep walk down from a message to the ones
+  -- under it (parent_id); Bookmarks lists what's bookmarked; settling two replies side by side
+  -- finds the other. Each read every message, whole, for a column after its text.
+  CREATE INDEX IF NOT EXISTS messages_by_parent ON messages(parent_id);
+  CREATE INDEX IF NOT EXISTS messages_bookmarked ON messages(bookmarked_at) WHERE bookmarked_at IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS attachments_bookmarked ON attachments(bookmarked_at)
+    WHERE bookmarked_at IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS messages_compared ON messages(compared_with) WHERE compared_with IS NOT NULL;
+`
+
+/**
  * A chat's messages as the tree they are: each has a parent, and an edit adds a sibling beside the
  * message it edits. A summary (compaction) sits between a message and its parent without being
  * a branch of its own, so siblings are counted past it.
@@ -845,6 +880,7 @@ export class SqliteChatStore implements ChatStore {
     // Tags are the same whatever their case (shared/tags.ts), beyond ASCII too, where SQL's lower() stops.
     this.db.function('same_tag', { deterministic: true }, (a, b) => (sameTag(String(a), String(b)) ? 1 : 0))
     this.migrate()
+    this.db.transaction(() => this.db.exec(INDEXES))()
   }
 
   private toChat = (row: ChatRow): Chat => ({ ...toChat(row), temporary: this.temporary })
@@ -873,6 +909,11 @@ export class SqliteChatStore implements ChatStore {
       .prepare(`SELECT ${CHAT_COLUMNS} FROM chats WHERE deleted_at IS NULL ORDER BY last_active_at DESC`)
       .all() as ChatRow[]
     return rows.map(this.toChat)
+  }
+
+  async countSavedChats(): Promise<number> {
+    if (this.temporary) return 0
+    return this.db.prepare('SELECT COUNT(*) FROM chats WHERE deleted_at IS NULL').pluck().get() as number
   }
 
   async getChat(id: string): Promise<Chat | null> {
@@ -1959,16 +2000,54 @@ export class SqliteChatStore implements ChatStore {
          ORDER BY archived_at IS NOT NULL, last_active_at DESC LIMIT 20`,
       )
       .all(`%${text.trim().replace(/[\\%_]/g, '\\$&')}%`, ...only.params) as ChatRow[]
-    const messageMatches = this.db
-      .prepare(
-        `SELECT ${CHAT_COLUMNS}, m.id AS message_id, snippet(messages_fts, 0, '[[', ']]', '…', 12) AS snippet
-         FROM messages_fts
-         JOIN messages m ON m.rowid = messages_fts.rowid
-         JOIN chats ON chats.id = m.chat_id
-         WHERE messages_fts MATCH ? AND m.deleted_at IS NULL AND chats.deleted_at IS NULL${only.sql}
-         ORDER BY chats.archived_at IS NOT NULL, rank LIMIT 50`,
-      )
-      .all(fts, ...only.params) as (ChatRow & { snippet: string; message_id: string })[]
+    // The best 50 messages by rank, active chats' before archived ones'. A message's deleted_at comes
+    // after its text, so deleted ones are a list made once from their index rather than read off
+    // each match.
+    type Match = ChatRow & { snippet: string; message_id: string }
+    const matches = `SELECT ${CHAT_COLUMNS}, m.id AS message_id, snippet(messages_fts, 0, '[[', ']]', '…', 12) AS snippet
+      FROM messages_fts
+      JOIN messages m ON m.rowid = messages_fts.rowid
+      JOIN chats ON chats.id = m.chat_id
+      WHERE messages_fts MATCH ? AND m.rowid NOT IN (SELECT rowid FROM messages WHERE deleted_at IS NOT NULL)
+        AND chats.deleted_at IS NULL`
+    let messageMatches: Match[]
+    if (only.sql) {
+      // With filters, one query. Walking the matches in rank order and stopping at 50 (below) is
+      // slower when the filters pass few of them: it walks them all, and out of the file's order.
+      messageMatches = this.db
+        .prepare(`${matches}${only.sql} ORDER BY chats.archived_at IS NOT NULL, rank LIMIT 50`)
+        .all(fts, ...only.params) as Match[]
+    } else {
+      // Without filters, as two queries ordered by rank alone, active chats' then archived ones':
+      // FTS5 hands matches over best first and SQLite stops at the limit, where ordering by archived
+      // and then rank had to join, snippet and sort every match first.
+      const chats = this.db
+        .prepare(
+          `SELECT COUNT(*) FILTER (WHERE archived_at IS NULL) AS active,
+             COUNT(*) FILTER (WHERE archived_at IS NOT NULL) AS archived
+           FROM chats WHERE deleted_at IS NULL`,
+        )
+        .get() as { active: number; archived: number }
+      // With most chats archived, the active query passes over most matches to find 50, and reading
+      // each one's message and chat to see made it slower than one query. So it's handed a list of
+      // which messages are active ones, from the index on chat_id: the active chats' messages, or
+      // those of the others when they're fewer. `+` keeps SQLite from giving FTS5 the list as rowids
+      // to look up one at a time.
+      const inActiveChat =
+        chats.active <= chats.archived
+          ? `+messages_fts.rowid IN (SELECT rowid FROM messages WHERE chat_id IN
+               (SELECT id FROM chats WHERE archived_at IS NULL AND deleted_at IS NULL))`
+          : `+messages_fts.rowid NOT IN (SELECT rowid FROM messages WHERE chat_id IN
+               (SELECT id FROM chats WHERE archived_at IS NOT NULL OR deleted_at IS NOT NULL))`
+      const best = (where: string, limit: number): Match[] =>
+        this.db.prepare(`${matches} AND ${where} ORDER BY rank LIMIT ?`).all(fts, limit) as Match[]
+      const active = chats.active ? best(`${inActiveChat} AND chats.archived_at IS NULL`, 50) : []
+      // Fewer than 50 active matches: at most those few come before the archived ones it wants.
+      messageMatches =
+        active.length < 50 && chats.archived
+          ? [...active, ...best('chats.archived_at IS NOT NULL', 50 - active.length)]
+          : active
+    }
 
     // Archived chats come after active ones in each query, so they can't push those past the limit.
     // One result per chat; a title match wins over a message match.
@@ -2056,15 +2135,24 @@ export class SqliteChatStore implements ChatStore {
   }
 
   async listSentTexts(limit: number): Promise<string[]> {
-    // `content` is the message's text; one sent with only attachments has none.
+    if (limit === 0) return []
+    // `content` is the message's text; one sent with only attachments has none. Each text once, at
+    // its newest: walking back from the newest message stops once there are `limit`, where grouping
+    // every message by its text read them all. CROSS JOIN keeps SQLite walking messages, not chats.
     const rows = this.db
       .prepare(
-        `SELECT m.content FROM messages m JOIN chats ON chats.id = m.chat_id
+        `SELECT m.content FROM messages m CROSS JOIN chats ON chats.id = m.chat_id
          WHERE m.role = 'user' AND m.content != '' AND m.deleted_at IS NULL AND chats.deleted_at IS NULL
-         GROUP BY m.content ORDER BY MAX(m.rowid) DESC LIMIT ?`,
+         ORDER BY m.rowid DESC`,
       )
-      .all(limit) as { content: string }[]
-    return rows.map((row) => row.content)
+      .pluck()
+      .iterate() as IterableIterator<string>
+    const texts = new Set<string>()
+    for (const text of rows) {
+      texts.add(text)
+      if (texts.size === limit) break
+    }
+    return [...texts]
   }
 
   async listPrompts(): Promise<SavedPrompt[]> {
@@ -2444,7 +2532,8 @@ export class SqliteChatStore implements ChatStore {
   async recoverInterrupted(): Promise<void> {
     // Marked as interrupted, so the reply can say pockagent quit rather than that you stopped it (12.23).
     // One the Mac's sleep stopped (12.26) carries on only in the run of the app that stopped it: quit
-    // before it woke, it's interrupted too, rather than saying it will carry on.
+    // before it woke, it's interrupted too, rather than saying it will carry on. The WHERE is
+    // messages_unfinished's, word for word: SQLite only uses a partial index whose WHERE it can match.
     this.db
       .prepare(
         `UPDATE messages SET status = 'stopped', finish_reason = 'interrupted', updated_at = ?

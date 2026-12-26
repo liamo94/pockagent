@@ -1644,6 +1644,42 @@ Planned with Liam on 22 December 2026 (in ROADMAP.md until the phase ended): A, 
   their own. The blockmaps say 6.8 MB of the 120.6 MB zip changed since 0.9.3. Liam's installed
   0.9.3 updated to it four minutes after publishing and is running 0.9.4; the updater cache now
   holds 0.9.4's zip, the same size as the release's.
+- **A sidebar that draws only what's on screen and fewer store subscriptions in each row** (25
+  December 2026, the 10x hunt; both from ROADMAP's Ongoing: performance). The sidebar puts only the
+  rows near the screen on the page, as a list whose rows say their place to VoiceOver, keeps your
+  place when chats come or go above it, and a row draws again only when its chat changed. On a
+  scratch copy of 3,000 chats in the expanded window: opening it 812 → 169 ms, switching chats 251 →
+  62 ms, a key in the sidebar's search 151 → 17 ms, Mock's `huge` reply 64 → 120 frames a second,
+  the JS heap 164 → 12 MB. Checked with Playwright on 3,000 and 50 chats in the built app: Pinned
+  and dragging into, out of and within it, a tag filter, the oldest chat at the end and its
+  right-click menu, the open chat scrolled into view, Tab, renaming while scrolling, search,
+  ⌘-click, ⌘A, Done, a replying row and the unread dot, the ⌘\ list's ↑ and ↓ to a row out of sight,
+  the view holding still (0 px) as a chat is made, moved up or marked done, and the accessibility
+  tree. An independent review then reproduced the numbers. #513
+- **10x win hunt: launch indexes** (25 December 2026). Partial indexes let launch find replies a
+  quit left running and what's due to be purged without reading every message. They're made when
+  the file opens rather than by a migration, so the schema version stays 45 and 0.9.4 still opens
+  exports and backups. On a scratch copy of 3,000 chats, the composer was ready after 2.58 → 0.90 s
+  from a fresh copy and 1.20 → 0.58 s again; with a purge due, 3.34 → 1.82 s. Making the indexes
+  takes about 2 s once there. A purge 5 s after the window loaded was tried and dropped in review;
+  ROADMAP's "The window before the clean-up at launch" became "A due purge off the launch path". A
+  test fails if launch's queries read a whole table; `scripts/screenshots/launch.mjs` keeps the
+  timing. #496
+- **10x win hunt: the chat list from an index** (25 December 2026). `messages_by_chat_latest`, made
+  at open in place of `messages_by_chat`, holds each message's `deleted_at` and `created_at` too,
+  so finding each chat's newest message reads no message: listing 3,000 chats went 80 → 12.5 ms,
+  and 490 → 107 ms the first time after launch. The recovery code card counts saved chats rather
+  than listing them (152 → 0.1 ms). #500
+- **10x win hunt: actions without a whole-table read** (25 December 2026). Indexes on `parent_id`,
+  `bookmarked_at` and `compared_with`, and ↑'s history walking back from the newest message until
+  it has 200 texts: Retry 1.2 s → 12 ms, deleting a version 550 → 10 ms, settling side by side
+  195 → 0.04 ms, Bookmarks 197 → 0.2 ms, ↑ 212 → 0.12 ms, on 3,000 chats. #502
+- **10x win hunt: search's best matches first** (25 December 2026). Active and archived chats'
+  matches asked apart, each ordered by rank alone, so FTS5 returns the best first and SQLite stops
+  at 50, and the active query skips archived chats' matches from a list rather than reading each:
+  on 3,000 chats a common word 200–210 → 15–16 ms and one letter 280–300 → 38–44 ms, however many
+  are archived, with the same results, order and snippets (a test checks them against the old
+  query). Filtered searches are unchanged; ROADMAP has them. #511
 
 - **14.6 Make images.** Ask in any chat and the chat model calls `make_image` with a prompt it
   writes; OpenAI's GPT Image 2.6, Gemini's Nano Banana 3 or xAI's Grok Imagine Image 2.0 draws it

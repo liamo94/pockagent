@@ -3647,6 +3647,58 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
   usage limit isn't retried, since it lasts hours. Checked against the real CLI (6.14): it refuses
   a chat too long for its model before sending anything, in about a second ("Prompt is too long ·
   the request is ~389271 tokens (limit 200000) …"), and that reads as too long.
+- **A reply that goes quiet is given up on, as a dropped connection, never sooner than a healthy
+  reply could go quiet** (10WH, stream watchdog). Quiet means nothing at all arrived: no word, no
+  keep-alive event, no SSE comment, no byte (concepts/streaming.md). Before, undici's 300 s
+  timeouts were all that ended it, then with a confusing error. The limits (`silenceFor`):
+  - **A short limit only where a keep-alive is documented and seen arriving in this SDK.** That's
+    Anthropic's `ping`, once the model has begun writing: 120 s (`KEPT_ALIVE`), so a stream that
+    stops mid-reply ends at 2 minutes. OpenAI's 30 s keepalive is only in a forum post,
+    OpenRouter's docs say its comments come "occasionally", and Gemini and xAI document none, so
+    they aren't counted on.
+  - **"Begun" means the model's first text, reasoning or tool-input part, not the headers.** A 200
+    (and Anthropic's `message_start`) can come before the request is queued or its prompt read;
+    then nothing may come but pings, or nothing at all, until the model starts. Main finished a
+    reply that sent headers, then 130 s of nothing, then its answer; an earlier version of this
+    watchdog, starting the 120 s limit at the headers, cut it at 120 s and failed it after a retry.
+    So the short limit waits for the model's own parts. Bytes still reset the timer in both
+    phases.
+  - **Everything else waits 290 s (`UNPROVEN`), just under undici's 300 s.** That covers every
+    provider until its model begins writing (nobody documents how long a queue or a long prompt
+    can take), and every gap for providers other than Anthropic. So nothing that works today is
+    cut off; the silence ends 10 s sooner and says what happened.
+  - **Retried only when two quiet tries still end sooner than undici did** (`SilenceError.retries`:
+    2 × limit + 1 s < 300 s). That's only after a 120 s limit, and only once. Before the first
+    word, a 290 s silence isn't retried: a retry would take the wait to nearly 10 minutes.
+    The retry's limits are capped to what's left of 299 s from the first try's start
+    (`retryLimits`): a model that began with something you can't see (tool input, a thinking
+    signature) is cut at 120 s and retried, and the retry starts at the 290 s first limit, which
+    alone would end a silent retry at 411 s. With less than a minute left, it isn't retried at all:
+    the first try's error stands ("stopped sending for 2 minutes", text kept), rather than a
+    retry that would give up on a healthy reply within seconds.
+    The budget is a deadline for everything after the silence: a 503 or a 429's `retry-after`
+    wait counts against it, each try gets what's left after its wait, and a wait that would leave
+    under a minute fails at once with the error that asked for it. Retries with no silence
+    involved are as before.
+  - **The wait starts once the request is sent.** A big request (a PDF goes with every turn) can
+    take minutes to upload on a slow connection. While the request's socket still has bytes to
+    send, the timer looks again every second rather than firing. Node hands the system its last
+    few MB before they've gone, so those count as waiting: at a slow uplink's 100 KB/s, a 4 MB
+    send buffer is 40 s, well inside the 290 s first limit. (undici's own headers timeout is
+    cruder: it starts when the body is handed to the socket, so an upload over 300 s can fail
+    with "Headers Timeout Error", before this change as after. ROADMAP has it.)
+  - **Bytes, not raw chunks.** Every provider fetches through Node's fetch, so undici's diagnostics
+    see every byte, comments included. Asking the SDK for raw chunks as well cost about 3 µs per
+    word, for nothing the bytes miss.
+  - **Only providers on the internet** (`auth: 'api-key'`). A local app (Ollama, LM Studio) sends
+    nothing while it loads a model or reads a long prompt, minutes on a slow Mac, and sits on this
+    Mac or your network, where a connection rarely dies quietly. A harness (Claude Code, Codex)
+    goes quiet while its tools run. The on-device model has no connection to lose.
+  - **Tools run between model calls**, so a long tool, a card waiting for your answer or a picture
+    being made never counts. A provider's own tools (its web search, code execution) run inside the
+    call and keep it busy with their own events and pings.
+  - Nobody has timed the real gaps on paid keys. Doing that is how the 290 s limits could come down
+    (ROADMAP, Ongoing: performance).
 
 ### The composer
 
@@ -3914,8 +3966,75 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     0.3 s), switching chats about 170 → 70 ms, opening a 400-message chat 304 → 134 ms, five new
     lines in the composer 646 → 10 ms of style work. The small window: a key 5.1 → 1.3 ms, `huge`
     busy 32% → 29%.
+  - **A sidebar row's open menu** (the 10x hunt, 25 December 2026). Each row hid its time and
+    showed Mark done and ⋯ while ⋯'s menu was open with `group-has-[[data-state=open]]`, a
+    `:has()` on every row. Radix sets `data-state` on tooltips, menus, ⌘K's dialog and more, so
+    anything that opened or closed anywhere made Chromium check all the rows again and restyle
+    them. The row now carries `data-options-open`, set from the state it already keeps for the
+    menu, and the same classes read that (`group-data-options-open:`). Measured on a scratch copy
+    of 3,000 chats in the expanded window (five runs each, before and after interleaved): a key
+    typed in ⌘K 583 → 158 ms (style work 225 → 3.4 ms a key), a tooltip showing 225 → 4 ms of
+    style work, ⌘K opening 605 → 494 ms. `css-rules.test.ts` keeps `group-has-[[data-state` out.
+  - **Dates from kept formatters** (the 10x hunt, 25 December 2026). The sidebar's date headings
+    ("October") and each row's time for VoiceOver ("Mar 4") called `toLocaleDateString`, which
+    makes a new `Intl.DateTimeFormat` every time, about 20 µs: 130 ms each time a list of 3,000
+    chats drew. `dateFormat` in `shared/format.ts` keeps one per locale and options; a formatter
+    keeps the time zone it was made in, so they're made again when the Mac's zone changes (looked
+    at once a minute). The text is the same (tests across locales, zones, midnights, week, month
+    and year boundaries and clock changes). On 3,000 chats in the expanded window (five runs each,
+    interleaved): the sidebar redrawing after a rename 483 → 337 ms of script, switching chats 613
+    → 449 ms.
+  - **A row's menus are made when first opened** (the 10x hunt, 25 December 2026). Each row had
+    a ⋯ dropdown and a right-click menu, and a Radix menu listens to every key typed on the page
+    from when it's made, open or not (to know whether you're using the keyboard), adding two
+    listeners more each time: 6,007 keydown listeners on `document` with 3,000 chats, and 12,000
+    `addEventListener` calls per key typed anywhere. Now ⋯ is a plain button until its first
+    press, Return, Space or ↓, and right-click goes to a hidden trigger made beside the row. The
+    event that asked is handed to the new menu's trigger once it's there (`useLazyMenu` in
+    Sidebar.tsx), so the first press opens it as before: under ⋯ or at the pointer, from the
+    keyboard on its first item, with focus back on ⋯ after. On 3,000 chats in the expanded window
+    (five runs each, interleaved): 6,007 → 7 listeners, a key in the composer 114 → 31 ms (script
+    95 → 13 ms a key), ⌘K opening 621 → 410 ms, a key in ⌘K 177 → 92 ms.
+  - **A sidebar that draws only what's on screen** (the 10x hunt, 25 December 2026). Every chat
+    had its row on the page (51,000 elements with 3,000 chats), each row read 14 things from the
+    store, and every store update ran them all. The list now draws the rows near the screen
+    (`@tanstack/react-virtual`, as `MessageList` does), ten more past each edge so Tab and
+    VoiceOver find the next one. What it draws (`lib/sidebar-entries.ts`): Pinned as one block, so
+    dragging into, out of and within it works as before, each chat under its date heading, Done
+    and its chats, or a search's results. Always drawn wherever they are: the open chat (so it
+    scrolls into view), ↑ and ↓'s row in the ⌘\ list, the row being dragged, and the row with the
+    keyboard, so a rename box stays while you scroll away. Rows draw again only when what they
+    show changed: `loadChats` keeps a chat's object while it's the same (`keepUnchanged`), a row
+    is `memo`ed, reads its own status, selection and whether it's open in one subscription, and
+    gets what every row shares (the models, density, filter) from the list. Two things learned
+    on the way: the row with the keyboard is a ref, not state, because drawing the list again as
+    a press focuses a row moved rows between mousedown and right-click, and Chromium sent the
+    right-click to the list; and a row that changes size is placed again before it's painted:
+    one that gains a date heading as the list draws, one whose activity line comes as a reply
+    starts as it changes (a MutationObserver), and anything else (a ResizeObserver), or it
+    covered the row below for a frame. The rows no longer slide as they reorder (12.14 below).
+    Chromium keeps your place when rows come above
+    what you're looking at (scroll anchoring), but not for rows placed by `top`, so the list
+    does it: it keeps the row at the top of the view (measured from the list's own top, not the
+    page's), its neighbours and how far past it you are. After a new chat, a chat a reply moves
+    to the top or one marked done, it scrolls so that row is where it was, or, when that row is
+    the one that moved (both its neighbours changed), so the row after it comes to the top of
+    the view, not the date heading it may have taken over (`heldEntry`). A row moving up from above the view leaves the view still (0 px; main moved
+    17 to 81 px); one moving up from inside it closes the gap it leaves. Not within 8 px of
+    the top, where a new chat should show, nor across a search or filter. As only the rows near
+    the screen are on the page, the chats are a `list` whose items say their place
+    (`aria-posinset`, `aria-setsize`), so VoiceOver reads "3 of 3,000" rather than counting
+    what's drawn. A list holds only items, so a date heading is inside the item of the first row
+    under it (read before it), Pinned's title and its drop line inside the first and last pinned
+    rows' items, and Done is an item of its own, not counted among the chats.
+    On 3,000 chats in the expanded window (five runs each, interleaved): opening the expanded
+    window 812 → 169 ms, the sidebar after a rename 138 → 4 ms of script, switching chats 251 →
+    62 ms, a key in the sidebar's search 151 → 17 ms, Mock's `huge` reply 64 → 120 frames a
+    second with long tasks 665 → 0 ms and its first words 232 → 146 ms, the window's JS heap 164 →
+    12 MB, and 51,136 → 663 elements.
   - **Rule for new CSS** (ARCHITECTURE.md): no `:has()` on `body` or a container high up with a
-    descendant after it, and no variable that changes often on the root.
+    descendant after it, nor on something every row of a list repeats, and no variable that
+    changes often on the root.
   - **Looked at and left:** the window keeps its page loaded while hidden, so the hotkey only
     shows it; nothing heavy runs as it opens. A warm launch takes about 600 ms to a composer
     (Electron itself about 190 ms). The UI's bundle isn't minified (4.3 MB), which costs a little
@@ -3945,6 +4064,90 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
   - **Left for later** (ROADMAP, Ongoing: performance): attachments are copied whole when you
     edit a message or fork a chat; the chats file never shrinks after the purge; MCP servers run
     until you quit; and OpenRouter's 240 KB model list is rewritten with state.json.
+
+- **A query on a user path uses an index** (the 10x win hunt, 25 December 2026). In `messages`, a
+  message's text (`content`, about 5 KB each in a long history) comes before `status`,
+  `created_at`, `deleted_at`, `parent_id`, `compared_with` and `bookmarked_at`. SQLite keeps a
+  row's columns in order and puts the end of a long row in overflow pages, so reading any column
+  after `content` reads and decrypts the whole text too. A query that filters on one of those
+  columns with no index reads the whole file. On a scratch copy of 3,000 chats and 49,000
+  messages (389 MB), each such query took 0.2 to 2 s.
+  - **Launch waited for two of them before making the window:** marking replies a quit left
+    running (`recoverInterrupted`) and the purge's search for what's due. Partial indexes now hold
+    only the rows those look for: replies still streaming or stopped by sleep, and rows with
+    `deleted_at` set. SQLite only uses a partial index when it can tell the query's WHERE implies
+    the index's, so `messages_unfinished` has the query's WHERE word for word (a looser
+    `status IN (…)` index wasn't used). Marking interrupted replies went from 1.8 s to 0.05 ms,
+    and the purge with nothing due from 180 to 0.7 ms. On that copy, the window was made after
+    2.29 → 0.31 s (fresh copy) and 0.92 → 0.30 s (second launch); the composer was ready after
+    2.58 → 0.90 s and 1.20 → 0.58 s. With 50 chats it's unchanged, about 0.65 s.
+    `scripts/screenshots/launch.mjs` times it again on copies of a data folder.
+  - **Launch's purge stays before the window.** When something is due it also merges the search
+    index (`optimize`, so erased words can't be read back), about 0.95 s on that copy, so the
+    composer was ready after 3.34 → 1.82 s rather than 0.90. Running it 5 s after the window had
+    loaded was tried and dropped in review: the purge then blocked typing for a second, chats past
+    their time showed in the list until it ran, and a chat open at launch outlived its time by up
+    to a day. Taking it off the launch path is on ROADMAP (A due purge off the launch path).
+  - **The indexes are made when the file opens, not by a migration** (`INDEXES` in
+    `sqlite-chat-store.ts`, `CREATE INDEX IF NOT EXISTS`, after the migrations). A migration
+    raises `user_version`, and then 0.9.4 refuses this version's exports and backups as from a
+    newer pockagent; and if main adds its own migration with that number, a file that already ran
+    this one skips it. An index changes no data, so it needn't be numbered: the schema version
+    stays as it was. Each open after the first only finds them there. Making them reads every
+    message once, about 2 s on that copy at the first launch after the update, and adds 0.1 MB;
+    that launch is no slower than a launch before this change (composer 2.63 → 2.55 s), since it
+    no longer reads every message twice. An index that changes takes a new name and drops the old
+    one, and none of these names may go in a migration, where `CREATE INDEX` without
+    `IF NOT EXISTS` would fail on a file that has it.
+  - **The chat list reads no message.** It sorts by each chat's newest message, found through
+    `messages_by_chat`, but that index didn't hold the message's `deleted_at` and `created_at`, so
+    SQLite read each chat's newest message whole. `messages_by_chat_latest` holds both and answers
+    alone (`COVERING INDEX` in the plan); it replaces `messages_by_chat`, under a new name since an
+    index made at open can't change in place. Its first columns are the old index's, so every
+    query that used that one still does. On that copy, listing the chats went 80 → 12.5 ms (CPU
+    69 → 9 ms), and the first time after launch 490 → 107 ms. It runs whenever the list changes,
+    two or three times a reply. The recovery code card counted saved chats by listing them all; it
+    counts them now (`countSavedChats`): 152 → 0.1 ms. Making the index reads every message once,
+    about 2 s on that copy at the first launch after the update, or 0.6 s more than the launch
+    indexes alone when it comes with them, since they read the same pages first. It's no bigger
+    (3.3 MB).
+  - **Actions that read every message.** On that copy, with 150 images of 1 MB added: Retry and
+    carrying on after sleep (`deleteMessagesFrom`) took 1.2 s → 12 ms (2.5 s → 13 ms the first
+    time), deleting a version 550 → 10 ms, settling two replies side by side 195 → 0.04 ms,
+    Bookmarks 197 → 0.2 ms, and the first ↑ in the composer (`listSentTexts`) 212 → 0.12 ms. The
+    walk down a branch has an index on `parent_id` (without one, SQLite built a temporary index
+    from the whole table on every call); `bookmarked_at` and `compared_with` have partial ones.
+    ↑'s history grouped every message you'd sent by its text. It now walks back from the newest
+    and stops at 200 different texts, which gives the same list (a test checks it against the old
+    query). With fewer than 200 different texts it still reads them all, as before. Making these
+    indexes reads every message once, about 2.2 s on that copy, or 0.7 s more than the indexes
+    above when it comes with them: all of them together take 3.3 s at the first launch after the
+    update. They add 2.5 MB.
+  - **Search asks FTS5 for the best matches first.** It wants the 50 best-ranked messages, active
+    chats' before archived ones'. Ordering by archived and then rank made SQLite join every match
+    to its message and chat, write its snippet and sort them all before taking 50. Now it's two
+    queries, active then archived, each ordered by rank alone: FTS5 sorts its matches itself and
+    hands them over best first, and SQLite stops at 50 (the plan has no `TEMP B-TREE FOR ORDER
+    BY`). Deleted messages are a list made once from `messages_deleted`, not read off each match.
+    With most chats archived ("Move old chats to Done") that alone was slower than before: the
+    active query passed over nearly every match, reading each one's message and chat to see it was
+    archived, before the archived query began (with 5 of 3,000 chats active, 216 → 357 ms). So
+    the active query also gets a list of which messages are in active chats, from the index on
+    `chat_id` (or of those that aren't, whichever side has fewer chats), and passes over the rest
+    without reading them; with no active chats it doesn't run. On that copy, with 3,000, 300, 30,
+    5 or 0 chats active, a common word went 200–210 → 15–16 ms, one letter 280–300 → 38–44 ms,
+    and a two-letter prefix 395–440 → 68–73 ms; a rare word stays under 1 ms. A test compares
+    results, order and snippets with the old query on a generated history full of ties, with most
+    chats archived, all of them and none; on the big copy and on a copy full of ties, 4,192 random
+    and edge-case searches matched the old ones exactly. Searches with filters (`model:`, `has:`,
+    `#tag`, dates) keep the one query, the same speed as before: walking every match in rank order
+    is slower when the filters let few through.
+  - **Rule for new queries** (ARCHITECTURE.md, Adding things): a query that runs at launch or when
+    you do something finds its rows through an index. `EXPLAIN QUERY PLAN` says: `SCAN messages`
+    (or `chats`, `attachments`) with no index after it reads every row, and so does `AUTOMATIC
+    INDEX`, which SQLite builds from the whole table for that one query. The `query plans` tests in
+    `sqlite-chat-store.test.ts` run the store's methods and fail on a full scan. A new column goes
+    after `content`, so filtering on it needs an index.
 
 ### Rendering replies
 
@@ -5583,6 +5786,13 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     (`listMotion` in `lib/motion.ts`) sets the movement, since its own options turn everything off
     with Reduce Motion, where we fade. A search or a new filter swaps every row, so the list stays
     still while you search and as the filter changes (`useListMotion`).
+  - **The sidebar's rows don't slide** (10x hunt, #513), changing 12.14 for the sidebar: rows
+    and date headings go straight to their new places as chats are added, marked done, deleted,
+    pinned or reordered, and a chat that comes fades in, opacity only, in 150 ms (nothing with
+    Reduce Motion; `fadeIn`). The sidebar draws only the rows near the screen and places them
+    by `top`, and auto-animate's slides started from places it hadn't heard change: rows and
+    headings slid across each other, by as much as 700 px as a search closed. The attachment
+    chips still move as before.
   - **The composer grows smoothly,** easing to its new height in 120 ms as you type a line, paste
     or add an attachment (`SmoothHeight`, with `overflow: clip`, which the caret can't scroll); a
     long chat stays at its bottom as it grows. With Reduce Motion it changes at once.

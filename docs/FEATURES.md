@@ -809,11 +809,16 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Faster first words** (Phase 12): warm up connections when the window opens.
 - **Typing and streaming that don't slow with the chat list** (shipped, performance review): a
   keystroke or a streamed word restyles only what it changes, not the whole window.
-- **A sidebar that draws only what's on screen** (Ongoing: performance). With hundreds of
-  chats it holds thousands of elements, which opening ⌘K or a menu restyles.
+- **A sidebar that draws only what's on screen** (shipped, 10x hunt): only the rows near the
+  screen are on the page, so thousands of chats don't slow typing, switching or a streaming reply.
 - **A repeatable performance check** (Ongoing: performance): the same chats, the same
   steps and the same numbers, so a change can be measured against the last one. Memory has one
-  (shipped, memory review: `scripts/screenshots/memory.mjs`); speed doesn't yet.
+  (shipped, memory review: `scripts/screenshots/memory.mjs`), and so does launch (shipped, the
+  10x win hunt: `scripts/screenshots/launch.mjs`); the rest of speed doesn't yet.
+- **Opens fast with a long history** (shipped, the 10x win hunt): launch finds what it tidies
+  through indexes rather than reading every message. The chat list is read from an index too,
+  without reading any message, and so are Retry, deleting a version, Bookmarks, settling two
+  replies side by side and ↑'s history. Search gets its best matches first and stops at the limit.
 - **Small on disk and in memory** (shipped, memory review): no second copy of an installed
   update, an idle document reader stops, and SQLite's log shrinks back after a big write.
 - **Each attachment stored once** (Ongoing: performance): editing a message or forking a chat

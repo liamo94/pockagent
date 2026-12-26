@@ -80,6 +80,39 @@ From a thread of prompts Theo (t3.gg) posted on 24 December, tried against our o
 See [prompts](concepts/prompts.md#checking-a-prompt-works-evals) and
 [the agent loop](concepts/agent-loop.md#leaving-it-to-run).
 
+## 2026-12-25: a model thinking looks like a dead connection (stream watchdog)
+
+A reply whose connection went quiet stayed "replying" for five minutes. Giving up sooner meant
+telling a dead connection from a model that's thinking, or a request still uploading.
+
+- **From outside, silent thinking and a dead connection look the same.** Both send no words.
+  Hidden thinking is now the default (Claude 4.7 and later stream an empty thinking delta, then
+  nothing until the answer; OpenAI's reasoning without a summary shows nothing), so a model can go
+  minutes without a word on a perfectly healthy connection.
+- **Providers fill the silence with keep-alives**, for the proxies and load balancers in between
+  as much as for clients: Anthropic's `ping` events, OpenAI's `keepalive` every 30 s, OpenRouter's
+  SSE comments. Gemini and xAI document none, and send nothing until the first thought summary or
+  word, so their wait before starting is a gap anything watching has to allow.
+- **The SDK's tidy stream hides exactly those.** A ping makes no stream part, an event type the
+  SDK doesn't know is dropped, and SSE comments never leave the parser. Its own idle timeouts count
+  only output, so they'd cut off silent thinking. A watchdog has to look underneath, at the bytes:
+  the HTTP client reports every chunk it receives.
+- **Documented isn't the same as known.** Only Anthropic documents its keep-alives in its API
+  reference; OpenAI's is in a forum post and OpenRouter's says "occasionally". A limit shorter
+  than the HTTP client's own is safe only where the gaps are known, so the rest keep theirs.
+- **A request can be slow on the way out, too.** A chat with a PDF sends the whole PDF with every
+  turn, and on a slow uplink that's minutes before the model can even start: the silence to judge
+  begins once the request has gone.
+- **A 200 doesn't mean the model has started.** A provider can answer with its headers (and
+  Anthropic with `message_start`) before the request has been queued or its prompt read, then send
+  nothing but pings until the first word. The moment the model is really working is its first
+  output part, so that's where the shorter, mid-reply limit starts.
+- **"Was anything said yet?" decides what a failure costs.** Before any words, a retry is free to
+  the reader (it's billed again, but nothing repeats). After, a retry would say it all twice, so
+  the reply keeps what it has and offers Retry.
+
+Read more: [streaming](concepts/streaming.md#when-the-connection-goes-quiet).
+
 ## 2026-12-25: what makes a coding agent good is mostly outside the model (working with agents)
 
 Read Boris Cherny's thread on how he uses Claude Code and checked it against how this repo is
