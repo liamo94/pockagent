@@ -23,7 +23,6 @@ import { CommandPalette } from './components/CommandPalette'
 import { Composer, TOASTS_ID } from './components/Composer'
 import { FindBar } from './components/FindBar'
 import { FolderPicker } from './components/FolderPicker'
-import { CommandConfirm } from './components/CommandConfirm'
 import { LinkCodeDialog } from './components/LinkCodeDialog'
 import { Header } from './components/Header'
 import { InspectorView } from './components/InspectorView'
@@ -265,7 +264,6 @@ export function App() {
       <ChatListDialog available={!expanded && !welcoming && view === 'chat'} />
       <SystemPromptDialog />
       <LinkCodeDialog />
-      <CommandConfirm />
       <RecoveryCodeDialog />
       <PinDialog />
       <RememberDialog />

@@ -10,6 +10,7 @@ import {
   type OpenDialogOptions,
   type Point,
   type Rectangle,
+  type MessageBoxOptions,
   type SaveDialogOptions,
 } from 'electron'
 import { IPC } from '@shared/api'
@@ -224,6 +225,12 @@ export class ChatWindow {
   async openDialog(options: OpenDialogOptions): Promise<string[]> {
     const { canceled, filePaths } = await this.whileAsking(() => dialog.showOpenDialog(this.win, options))
     return canceled ? [] : filePaths
+  }
+
+  /** Shows a message box on the window, which stays open behind it. Resolves to the button picked. */
+  async messageBox(options: MessageBoxOptions): Promise<number> {
+    const { response } = await this.whileAsking(() => dialog.showMessageBox(this.win, options))
+    return response
   }
 
   /**

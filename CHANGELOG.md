@@ -4,6 +4,8 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- The question before the first `!` command in a folder is now a macOS dialog, asked by the app
+  itself rather than its window, so nothing in the window can allow a folder without you.
 - Links to code in a reply open in your editor at that line, however the model writes them: a
   file and line as code, a link, or a full path. Hovering one says the file, the line and the
   editor. Pick the editor in Settings → General → Editor, which now also has Windsurf and Xcode. A

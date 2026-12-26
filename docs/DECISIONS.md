@@ -1910,10 +1910,10 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     codes stripped), no input.
   - **Asked once per folder.** The first command in a folder asks "Run commands in ~/dev/app?",
     saying it can change files there as Terminal can. Yes is remembered in `state.json`;
-    Settings → Privacy lists the folders, each with Remove. Main refuses a folder that isn't on
-    the list, so a slip in the UI can't run one elsewhere. The question is the window's, though,
-    as is adding to the list (`shell.allow`), so this doesn't hold against a window that's been
-    taken over: ROADMAP has asking from main instead.
+    Settings → Privacy lists the folders, each with Remove. Main asks, in a macOS dialog on the
+    window (`shell.ask`), and only main adds to the list: the window can take a folder off it
+    (`shell.forget`) but not put one on, and main refuses to run in a folder that isn't on it. So
+    a window that's been taken over still can't run a command where you haven't clicked Allow.
   - **Limits:** stopped after 30 seconds (the chip says so, with what it printed so far), and
     its process group goes with it, so `npm run` and its children stop too, even ones left
     running in the background after the shell itself has finished (`npm run dev &`), which

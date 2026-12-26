@@ -1788,3 +1788,14 @@ and updating in 7 MB, pictures made and changed from any chat, and knowledge fol
 meaning and keyword. What it left (a picture's cost on its reply, Codex getting the tools, scanned
 PDFs, models without tools searching knowledge, and the review's four) moved to ROADMAP's new
 Ongoing: images and knowledge. The next phase comes from What could come next.
+
+## Fixing what's broken (26 December 2026)
+
+Liam, after a walk through ROADMAP: "Lets fix whats actually broken". The bugs hiding among the
+Ongoing follow-ups, each its own PR, stacked.
+
+- **`!` folders asked from main** (from Review 2 of Phase 8). The "Run commands in …?" question was
+  the window's, and so was adding a folder to the list (`shell.allow`), so script running in the
+  window could allow a folder and run there. Main asks now, in a macOS dialog on the window
+  (`shell.ask`, one question per folder at a time); the window can only take a folder off the list
+  (`shell.forget`, Settings' Remove). `CommandConfirm.tsx` is gone. PR on `fix-shell-allow-main`
