@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { messageText, textParts } from '@shared/message-parts'
-import type { MessagePart } from '@shared/types'
+import { parseSearch, type SearchFilters } from '@shared/search-filters'
+import type { MessagePart, SearchResult } from '@shared/types'
 import { KEEP_DELETED_FOR } from './chat-store'
 import { INDEXES, MIGRATIONS, SqliteChatStore, toFtsQuery, WAL_SIZE_LIMIT } from './sqlite-chat-store'
 import { promptFiles } from './prompt-files'
@@ -1271,6 +1272,171 @@ describe('query plans', () => {
     })
     // deleteVersion reads its chat's messages (by chat_id) to find the versions, and that's all.
     expect(fullScans(store, plans)).toEqual([])
+  })
+})
+
+describe('search, best matches first', () => {
+  // As search() was before it asked for active and archived chats' matches apart (10x win hunt).
+  const CHAT_COLUMNS = `chats.*, COALESCE(
+    (SELECT latest.created_at FROM messages latest
+     WHERE latest.chat_id = chats.id AND latest.deleted_at IS NULL ORDER BY latest.position DESC LIMIT 1),
+    chats.created_at) AS last_active_at`
+  type Row = { id: string; title: string; last_active_at: number; archived_at: number | null }
+  function searchAsBefore(store: SqliteChatStore, query: string, now: number): SearchResult[] {
+    const { text, filters } = parseSearch(query, now)
+    const only = (
+      store as unknown as { filterSql(f: SearchFilters): { sql: string; params: (string | number)[] } }
+    ).filterSql(filters)
+    const db = rawDb(store)
+    const titles = db
+      .prepare(
+        `SELECT ${CHAT_COLUMNS} FROM chats WHERE deleted_at IS NULL AND title LIKE ? ESCAPE '\\'${only.sql}
+         ORDER BY archived_at IS NOT NULL, last_active_at DESC LIMIT 20`,
+      )
+      .all(`%${text.trim().replace(/[\\%_]/g, '\\$&')}%`, ...only.params) as Row[]
+    const messages = db
+      .prepare(
+        `SELECT ${CHAT_COLUMNS}, m.id AS message_id, snippet(messages_fts, 0, '[[', ']]', '…', 12) AS snippet
+         FROM messages_fts
+         JOIN messages m ON m.rowid = messages_fts.rowid
+         JOIN chats ON chats.id = m.chat_id
+         WHERE messages_fts MATCH ? AND m.deleted_at IS NULL AND chats.deleted_at IS NULL${only.sql}
+         ORDER BY chats.archived_at IS NOT NULL, rank LIMIT 50`,
+      )
+      .all(toFtsQuery(text), ...only.params) as (Row & { snippet: string; message_id: string })[]
+    const results = new Map<string, SearchResult>()
+    const result = (row: Row, snippet: string | null, messageId: string | null): SearchResult => ({
+      chatId: row.id,
+      title: row.title,
+      snippet,
+      messageId,
+      lastActiveAt: row.last_active_at,
+      archived: row.archived_at !== null,
+    })
+    for (const row of titles) results.set(row.id, result(row, null, null))
+    for (const row of messages) if (!results.has(row.id)) results.set(row.id, result(row, row.snippet, row.message_id))
+    return [...results.values()].sort((a, b) => Number(a.archived) - Number(b.archived))
+  }
+
+  /** 70 chats of 12 messages from a few words: archived, deleted, tagged, other models, images. */
+  async function generatedStore() {
+    const clock = { at: Date.UTC(2026, 11, 1) }
+    const now = clock.at + 1e9
+    const store = new SqliteChatStore(':memory:', () => (clock.at += 1000))
+    // Few words, so many messages match and many rank the same; a word only some chats have.
+    const words = ['river', 'stone', 'cloud', 'maple', 'ember', 'harbor', 'lantern', 'meadow', 'quartz', 'willow']
+    let seed = 11
+    const random = (n: number): number => (seed = (seed * 48271) % 2147483647) % n
+    const sentence = (): string => Array.from({ length: 2 + random(6) }, () => words[random(words.length)]).join(' ')
+    const chats = []
+    for (let c = 0; c < 70; c++) {
+      const chat = await store.createChat(c % 9 === 0 ? { providerId: 'openai', modelId: 'gpt-test' } : model)
+      await store.updateChat(chat.id, { title: c % 10 === 0 ? `Maple notes ${c}` : `Chat ${c}` })
+      chats.push(chat)
+      for (let i = 0; i < 12; i++) {
+        const role = i % 2 ? 'assistant' : 'user'
+        const parts = textParts(`${sentence()}${c % 13 === 0 ? ' zephyr' : ''}`)
+        const message = await store.addMessage({
+          chatId: chat.id,
+          role,
+          parts,
+          ...(role === 'assistant'
+            ? { model: c % 9 === 0 ? { providerId: 'openai', modelId: 'gpt-test' } : model }
+            : {}),
+          ...(i === 2 && c % 8 === 0
+            ? { attachments: [{ kind: 'image', name: 'a.png', mediaType: 'image/png', data: new Uint8Array(1) }] }
+            : {}),
+        } as Parameters<typeof store.addMessage>[0])
+        if (random(20) === 0) await store.deleteMessagesFrom(chat.id, message.id)
+      }
+    }
+    for (const [c, chat] of chats.entries()) {
+      if (c % 4 === 0) await store.setArchived(chat.id, true)
+      if (c % 17 === 0) await store.deleteChat(chat.id)
+    }
+    await store.tagChats(
+      chats.filter((_, c) => c % 3 === 0).map((chat) => chat.id),
+      'work',
+      true,
+    )
+    return { store, chats, clock, now }
+  }
+  const QUERIES = [
+    'river',
+    'stone cloud',
+    'harbor lantern meadow',
+    'map',
+    'q',
+    'w',
+    'zephyr',
+    'zeph',
+    'maple',
+    'nothinglikethis',
+    'river #work',
+    'stone model:gpt',
+    'ember has:image',
+    'cloud after:2026-12-01',
+    'cloud before:2026-12-01',
+    'zephyr #work model:openai',
+    'willow quartz',
+  ]
+
+  it('finds what it did, in the same order, with the same snippets and filters', async () => {
+    const { store, clock, now } = await generatedStore()
+    clock.at = now
+    for (const query of QUERIES) {
+      const found = await store.search(query)
+      expect(found, query).toEqual(searchAsBefore(store, query, now))
+    }
+    // A common word fills the limit with active chats; a rarer one runs out of them and goes on to
+    // archived ones. Both with snippets.
+    const river = await store.search('river')
+    expect(river.filter((r) => r.messageId).length).toBeGreaterThan(30)
+    expect(river.find((r) => r.snippet)?.snippet).toContain('[[river]]')
+    const zephyr = await store.search('zephyr')
+    expect(zephyr.some((r) => r.archived) && zephyr.some((r) => !r.archived)).toBe(true)
+  })
+
+  it('finds the same with most chats archived, all of them, or none', async () => {
+    // "Move old chats to Done" leaves only the newest few active.
+    const { store, chats, clock, now } = await generatedStore()
+    const saved = chats.filter((_, c) => c % 17 !== 0)
+    const keepActive = async (active: number): Promise<void> => {
+      for (const [i, chat] of saved.entries())
+        await store.setArchived(chat.id, i >= saved.length - active ? false : true)
+    }
+    for (const active of [3, 0, saved.length, 1, Math.floor(saved.length / 2) + 1, Math.floor(saved.length / 2)]) {
+      await keepActive(active)
+      clock.at = now
+      for (const query of QUERIES) {
+        expect(await store.search(query), `${query} with ${active} active`).toEqual(searchAsBefore(store, query, now))
+      }
+    }
+    await keepActive(3)
+    clock.at = now
+    const river = await store.search('river')
+    expect(river.some((r) => !r.archived)).toBe(true)
+    expect(river.filter((r) => r.archived).length).toBeGreaterThan(10)
+    // The active query only reads the active chats' matches: it gets a list of them from the index.
+    const plans = await plansOf(store, () => store.search('river'))
+    const active = plans.find(({ sql }) => sql.includes('messages_fts MATCH') && sql.includes('archived_at IS NULL'))
+    expect(active?.plan.join(' | ')).toContain(
+      'SEARCH messages USING COVERING INDEX messages_by_chat_latest (chat_id=?)',
+    )
+  })
+
+  it('asks FTS5 for matches best first, so a common word stops at the limit', async () => {
+    const store = new SqliteChatStore(':memory:', () => Date.now())
+    const chat = await store.createChat(model)
+    await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts('river stone') })
+    const plans = await plansOf(store, () => store.search('river'))
+    const messageQueries = plans.filter(({ sql }) => sql.includes('messages_fts MATCH'))
+    expect(messageQueries.length).toBeGreaterThan(0)
+    for (const { plan } of messageQueries) {
+      // FTS5 does the ordering itself: nothing sorts every match afterwards.
+      expect(plan.join(' | ')).not.toContain('USE TEMP B-TREE FOR ORDER BY')
+      expect(plan.join(' | ')).toContain('SEARCH messages USING COVERING INDEX messages_deleted')
+    }
   })
 })
 
