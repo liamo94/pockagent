@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import {
   CheckIcon,
@@ -846,6 +846,28 @@ export function ModelPicker() {
   const returnTo = useRef<Element | null>(null)
   const inUse = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
+  // Where the menu goes: over the composer and its width, as the @ and / menus are, rather than out
+  // from the button (Liam: "change size/placement at different widths"). Measured as it opens,
+  // before it's drawn, and again if the window changes size.
+  const trigger = useRef<HTMLButtonElement>(null)
+  const [place, setPlace] = useState<{ side: number; align: number; width: number } | null>(null)
+  useLayoutEffect(() => {
+    if (!open) return
+    const measure = (): void => {
+      const button = trigger.current
+      const box = button?.closest('[data-composer-box]')
+      if (!button || !box) return setPlace(null)
+      const at = button.getBoundingClientRect()
+      const over = box.getBoundingClientRect()
+      setPlace({ side: at.top - over.top + 8, align: over.left - at.left, width: over.width })
+    }
+    measure()
+    addEventListener('resize', measure)
+    return () => removeEventListener('resize', measure)
+  }, [open])
+  // The expanded window's composer (30rem, the reading width) has room for the providers down the
+  // side, each named; the small window's (about 21 to 26rem) keeps them as a row of logos on top.
+  const wide = tabs.length > 1 && (place?.width ?? 0) >= 460
   // ← or → switched tabs: the keyboard goes to the new tab, if it was on one, else its models.
   const tabbed = useRef<'tab' | 'models' | null>(null)
   useEffect(() => {
@@ -911,6 +933,7 @@ export function ModelPicker() {
           still shows its name. */}
       <DropdownMenuTrigger asChild>
         <button
+          ref={trigger}
           type="button"
           aria-label={`Model: ${name} on ${providerName ?? 'a removed key'}${thinks ? `, thinking: ${thinkingName(reasoning)}` : ''}`}
           // ⇧⌘M opens it (Liam asked if there was a shortcut: the button didn't say).
@@ -937,8 +960,12 @@ export function ModelPicker() {
         // height for every provider's list, so the menu doesn't grow and shrink as you switch (one
         // model, Apple Intelligence's, left it half as tall). Wide enough for a row of eight tabs,
         // two of them named.
+        sideOffset={place?.side ?? 4}
+        alignOffset={place?.align ?? 0}
+        style={place ? { width: place.width } : undefined}
         className={cn(
-          'flex w-88 flex-col overflow-y-hidden',
+          'flex flex-col overflow-y-hidden rounded-xl',
+          !place && 'w-88',
           tabs.length > 1
             ? 'h-[min(60vh,var(--radix-dropdown-menu-content-available-height))]'
             : 'max-h-[min(60vh,var(--radix-dropdown-menu-content-available-height))]',
@@ -985,96 +1012,112 @@ export function ModelPicker() {
           }
         }}
       >
-        {tabs.length > 1 && (
-          // Logos, so a row holds them all in the small window; the heading under them names the open
-          // one. Each tab keeps its width whichever is open, so none moves as you switch: the open
-          // one's name beside its logo wrapped the row differently for each (Liam: "I HATE the way
-          // the size of it is jumping around"). Choices in the menu, so VoiceOver says each and
-          // which is open; picking one only shows its models.
-          <div role="group" aria-label="Providers" className="flex shrink-0 flex-wrap gap-0.5 border-b px-1 pb-1">
-            {tabs.map((p) => {
-              const open = p.id === shown?.id
-              // Codex and an OpenAI key share a logo, so those have their names on, open or not.
-              const named = logoCount.get(logoKey(p))! > 1
+        {/* The providers beside the models in the expanded window, above them in the small one. */}
+        <div className={cn('flex min-h-0 flex-1', wide ? 'flex-row' : 'flex-col')}>
+          {tabs.length > 1 && (
+            // In the small window, logos, so a row holds them all; the heading under them names the
+            // open one. Each tab keeps its width whichever is open, so none moves as you switch: the
+            // open one's name beside its logo wrapped the row differently for each (Liam: "I HATE the
+            // way the size of it is jumping around"). In the expanded window, a list down the side,
+            // each named. Choices in the menu, so VoiceOver says each and which is open; picking one
+            // only shows its models.
+            <div
+              role="group"
+              aria-label="Providers"
+              className={cn(
+                'flex shrink-0 gap-0.5',
+                wide ? 'w-40 flex-col overflow-y-auto border-r pr-1' : 'flex-wrap border-b px-0.5 pb-1',
+              )}
+            >
+              {tabs.map((p) => {
+                const open = p.id === shown?.id
+                // Codex and an OpenAI key share a logo, so those have their names on, open or not.
+                const named = wide || logoCount.get(logoKey(p))! > 1
+                return (
+                  <DropdownMenuItem
+                    key={p.id}
+                    role="menuitemradio"
+                    aria-checked={open}
+                    aria-label={`${p.name}${p.id === provider?.id ? ', this chat’s' : ''}`}
+                    data-provider-tab={p.id}
+                    title={`${p.name}${p.id === provider?.id ? ' (this chat’s)' : ''}. ← and → switch.`}
+                    onSelect={(e) => {
+                      e.preventDefault()
+                      setViewing(p.id)
+                    }}
+                    className={cn(
+                      'relative gap-1.5 py-0 text-xs',
+                      // Not bolder when open: a named tab would widen, and the row shift.
+                      wide ? 'h-8 shrink-0 px-2' : 'h-7 px-1.5',
+                      open
+                        ? 'bg-foreground/12 text-foreground focus:bg-foreground/16'
+                        : 'text-muted-foreground focus:bg-muted focus:text-foreground',
+                    )}
+                  >
+                    <ProviderLogo logo={p.logo} className={cn('size-4', !open && 'opacity-70')} />
+                    {named && <span className={cn('truncate', wide ? 'flex-1' : 'max-w-32')}>{p.name}</span>}
+                    {p.id === provider?.id && (
+                      <span
+                        aria-hidden
+                        className={cn(
+                          'size-1 shrink-0 rounded-full bg-foreground',
+                          !named && 'absolute right-1 bottom-1',
+                        )}
+                      />
+                    )}
+                  </DropdownMenuItem>
+                )
+              })}
+            </div>
+          )}
+          <div ref={list} className={cn('min-h-0 flex-1 overflow-x-hidden overflow-y-auto', wide ? 'pl-1' : 'pt-1')}>
+            {shown ? (
+              <DropdownMenuLabel className="text-xs text-muted-foreground">
+                <GroupHeading provider={shown} models={models} />
+              </DropdownMenuLabel>
+            ) : (
+              <DropdownMenuLabel className="text-xs text-muted-foreground">
+                Nothing connected: add a key first
+              </DropdownMenuLabel>
+            )}
+            {!provider && current && (
+              <DropdownMenuLabel className="text-2xs font-normal text-muted-foreground">
+                This chat’s {login ? 'login' : 'key'} was removed: pick another model.
+              </DropdownMenuLabel>
+            )}
+            {models.map((model) => {
+              const selected = sameModel(model, current)
               return (
                 <DropdownMenuItem
-                  key={p.id}
-                  role="menuitemradio"
-                  aria-checked={open}
-                  aria-label={`${p.name}${p.id === provider?.id ? ', this chat’s' : ''}`}
-                  data-provider-tab={p.id}
-                  title={`${p.name}${p.id === provider?.id ? ' (this chat’s)' : ''}. ← and → switch.`}
-                  onSelect={(e) => {
-                    e.preventDefault()
-                    setViewing(p.id)
-                  }}
-                  className={cn(
-                    'relative h-7 gap-1.5 px-1.5 py-0 text-xs',
-                    open
-                      ? 'bg-foreground/12 font-medium text-foreground focus:bg-foreground/16'
-                      : 'text-muted-foreground focus:bg-muted focus:text-foreground',
-                  )}
+                  key={model.modelId}
+                  ref={selected ? inUse : undefined}
+                  onSelect={() => void setModel(model)}
+                  className={cn(selected && IN_USE_ROW)}
                 >
-                  <ProviderLogo logo={p.logo} className={cn('size-4', !open && 'opacity-70')} />
-                  {named && <span className="max-w-32 truncate">{p.name}</span>}
-                  {p.id === provider?.id && (
-                    <span
-                      aria-hidden
-                      className={cn('size-1 rounded-full bg-foreground', !named && 'absolute right-1 bottom-1')}
-                    />
-                  )}
+                  <ModelRow
+                    model={model}
+                    selected={selected}
+                    note={fit(model)}
+                    unlisted={model === unlisted}
+                    tier={!shared.billing}
+                    tools={!shared.tools}
+                    star
+                  />
                 </DropdownMenuItem>
               )
             })}
-          </div>
-        )}
-        <div ref={list} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pt-1">
-          {shown ? (
-            <DropdownMenuLabel className="text-xs text-muted-foreground">
-              <GroupHeading provider={shown} models={models} />
-            </DropdownMenuLabel>
-          ) : (
-            <DropdownMenuLabel className="text-xs text-muted-foreground">
-              Nothing connected: add a key first
-            </DropdownMenuLabel>
-          )}
-          {!provider && current && (
-            <DropdownMenuLabel className="text-2xs font-normal text-muted-foreground">
-              This chat’s {login ? 'login' : 'key'} was removed: pick another model.
-            </DropdownMenuLabel>
-          )}
-          {models.map((model) => {
-            const selected = sameModel(model, current)
-            return (
-              <DropdownMenuItem
-                key={model.modelId}
-                ref={selected ? inUse : undefined}
-                onSelect={() => void setModel(model)}
-                className={cn(selected && IN_USE_ROW)}
-              >
-                <ModelRow
-                  model={model}
-                  selected={selected}
-                  note={fit(model)}
-                  unlisted={model === unlisted}
-                  tier={!shared.billing}
-                  tools={!shared.tools}
-                  star
-                />
-              </DropdownMenuItem>
-            )
-          })}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => runCommand('side-by-side')}>
-            <ColumnsIcon className="size-3.5" />
-            Side by side with…
-          </DropdownMenuItem>
-          {missing.length > 0 && (
-            <DropdownMenuItem onSelect={() => runCommand('open-settings')}>
-              <KeyRoundIcon className="size-3.5" />
-              <span className="truncate">Add {missing.map((p) => p.name).join(', ')}</span>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => runCommand('side-by-side')}>
+              <ColumnsIcon className="size-3.5" />
+              Side by side with…
             </DropdownMenuItem>
-          )}
+            {missing.length > 0 && (
+              <DropdownMenuItem onSelect={() => runCommand('open-settings')}>
+                <KeyRoundIcon className="size-3.5" />
+                <span className="truncate">Add {missing.map((p) => p.name).join(', ')}</span>
+              </DropdownMenuItem>
+            )}
+          </div>
         </div>
         {thinks && currentInfo && (
           <ThinkingLevels model={currentInfo} elsewhere={shown?.id !== provider?.id} keyed={keyed} />

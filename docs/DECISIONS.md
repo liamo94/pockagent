@@ -5736,8 +5736,14 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     The open tab's name beside its logo wrapped the row differently for each tab, and the menu
     took each list's height, half as tall for Apple Intelligence's one model. Now a tab is the
     same width open or not, and with more than one provider the menu has one height (60% of the
-    window, or the room above the button), the list scrolling inside it. It's 22rem wide, for a
-    row of eight tabs with two named.
+    window, or the room above the button), the list scrolling inside it. An open tab isn't bolder
+    either, which widened a named one.
+  - **Over the composer, its width** (Liam: "change size/placement at different widths"), as the
+    @ and / menus are: its left edge and width are the composer's, 8 pt above it, measured as it
+    opens. Out from the button, it was a 22rem box that ran past the small window's composer and
+    sat narrow in the expanded one. Where the composer is 460 pt or wider (the expanded window's
+    is 30rem), the providers are a named list down the side of the models rather than a row of
+    logos on top, so two with the same logo are told apart at a glance.
   - **The thinking levels at the foot**, nearest the button, as one row (Default, Off, Low,
     Medium, High, Max, less the ones the model doesn't take). The tabs and the levels stay put
     while the models between them scroll. Picking a level leaves the menu open, to pick a model
