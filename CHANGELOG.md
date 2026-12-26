@@ -12,6 +12,8 @@ What's new in each version of pockagent, newest first.
 - Tool calls, thinking and web searches in a reply are quiet grey lines now, not boxes, so the
   answer stands out. Opening one shows what's inside on a faint panel. A long command no longer
   shrinks its row's icon. Anything that needs your answer still comes in a box.
+- Settings → About has a link to pockagent on GitHub, and so does the foot of General, beside
+  pockagent.com.
 - The title bar no longer runs its folder, branch and pull request chips under its buttons when
   the window is narrow. The chat's name shortens first, and goes rather than show a letter or two;
   then the branch name shortens, the chips drop their words, and the folder's name shortens last.
