@@ -448,8 +448,8 @@ back where you were.
   - **A model's row in ⌘K** is its provider's logo, its name, the globe and wrench, its price tier
     and the provider, on one line where the preview beside the list (the expanded window) shows
     its description; the small window keeps the description under the name.
-- **Each chat has a thinking level** (6.1): a picker in the composer after the model's (a lightbulb
-  and the level since 12.10, only the lightbulb at Default), and a ⌘K page ("Thinking: …", or
+- **Each chat has a thinking level** (6.1): a row of levels at the foot of the model menu (since
+  Liam's one picker, 26 December; a lightbulb button of its own before), and a ⌘K page ("Thinking: …", or
   Choose thinking level…). It offers Default, Off, Low, Medium, High and Max, each with a line on what it's for; Minimal and Extra high are left out,
   since they barely differ from their neighbours. The AI SDK's `reasoning` option turns the level
   into each provider's own setting (`shared/reasoning.ts`, `docs/concepts/reasoning.md`).
@@ -5713,12 +5713,26 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     menu lists this provider's models under its name, then each other connected provider, whose
     models open in place under it: a submenu beside the menu didn't fit in the small window.
     Picking one switches the provider and model together. Side by side with… and "Add …" end it.
+    Tabs took the other providers' place on 26 December (One picker, below).
   - **Thinking is a lightbulb** and the level ("High"), only the lightbulb at Default, with
-    "Thinking: Default" as its tooltip and name.
+    "Thinking: Default" as its tooltip and name. Folded into the model menu on 26 December.
   - **Describe only when it can work:** the composer chip's Describe button and the ⋯ item show
     only when a connected model sees (`useCanDescribe`, asking the same `pickDescriber` as main,
     now in `shared/model-picks.ts` with `pickSmallModel`). A saved prompt's new image is saved
     as it is when none can, rather than trying and toasting for each.
+- **One picker for the model and thinking** (Liam, 26 December: two pickers, and switching from
+  Claude Code to Codex meant scrolling to the foot of the menu). The model button says the level
+  after the model ("Opus 5.5 · High" with a lightbulb; nothing at Default), and the lightbulb
+  button is gone.
+  - **A tab for each connected provider** along the top of the menu, as logos so a row holds them
+    in the small window, in Settings' order so each keeps its place. A dot marks the chat's own.
+    The heading under them names the one open. Clicking one, or ← and →, shows its models without
+    switching; picking a model switches the provider and model together. It opens on the chat's
+    provider.
+  - **The thinking levels at the foot**, nearest the button, as one row (Default, Off, Low,
+    Medium, High, Max, less the ones the model doesn't take). The tabs and the levels stay put
+    while the models between them scroll. Picking a level leaves the menu open, to pick a model
+    too. It's one menu item, so ↑ and ↓ reach it and ← and → there step the level.
 - **One set of sizes** (12.4a, Liam's choices, all as recommended). Every size comes from a scale
   written at the top of `styles.css`, so pages match:
   - **Type:** `text-2xs` (11px: hints, counts, badges), `text-xs` (12px), `text-sm` (14px: the

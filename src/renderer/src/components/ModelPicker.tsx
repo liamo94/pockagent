@@ -3,7 +3,6 @@ import { toast } from 'sonner'
 import {
   CheckIcon,
   ChevronDownIcon,
-  ChevronRightIcon,
   ColumnsIcon,
   GlobeIcon,
   GlobeOffIcon,
@@ -379,34 +378,58 @@ export function ThinkingRow({ level, selected }: { level: ReasoningLevel; select
 }
 
 /**
- * How hard the chat's model thinks before answering. Only for a model that can: the level stays
- * saved while the chat uses one that can't, and applies again when it's back.
+ * How hard the chat's model thinks, as a row of levels at the foot of the model menu (Liam: one
+ * picker for both). Only for a model that can think: the level stays saved while the chat uses one
+ * that can't, and applies again when it's back. A menu item, so ↑ and ↓ reach it; ← and → step
+ * through the levels there, and clicking one picks it. The menu stays open, to pick a model too.
  */
-export function ThinkingPicker() {
+function ThinkingLevels({ model }: { model: ModelInfo }) {
   const setReasoning = useStore((s) => s.setReasoning)
-  const model = useCurrentModelInfo()
   // A level the model doesn't list (Off from another model, on Claude Code) shows as the one sent.
-  const level = levelToSend(useCurrentReasoning(), model ?? undefined)
-  if (!canThink(model)) return null
-
+  const level = levelToSend(useCurrentReasoning(), model)
+  const levels = thinkingLevels(model)
+  const step = (by: number): void => {
+    const next = levels[levels.indexOf(level) + by]
+    if (next) void setReasoning(next)
+  }
   return (
-    <DropdownMenu>
-      {/* A lightbulb and the level (12.10), only the lightbulb at Default; the tooltip and VoiceOver say it in full. */}
-      <PickerButton
-        label={`Thinking: ${thinkingName(level)}`}
-        title={`Thinking: ${thinkingName(level)}`}
-        icon={<LightbulbIcon className={cn('size-3.5', level !== 'provider-default' && 'text-foreground')} />}
+    <DropdownMenuItem
+      aria-label={`Thinking: ${thinkingName(level)}. Left and right arrows change it.`}
+      title={`Thinking: ${THINKING_ABOUT[level] ?? thinkingName(level)}`}
+      onSelect={(e) => e.preventDefault()}
+      onKeyDown={(e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+        // Not the provider tabs' ← and →.
+        e.preventDefault()
+        e.stopPropagation()
+        step(e.key === 'ArrowLeft' ? -1 : 1)
+      }}
+      className="gap-1.5 px-1.5 focus:bg-transparent"
+    >
+      <LightbulbIcon aria-hidden className={cn('size-3.5', level !== 'provider-default' && 'text-foreground')} />
+      <span
+        aria-hidden
+        className="flex flex-1 rounded-md bg-muted p-0.5 in-data-highlighted:ring-1 in-data-highlighted:ring-ring/60"
       >
-        {level !== 'provider-default' && thinkingName(level)}
-      </PickerButton>
-      <DropdownMenuContent side="top" align="start" className="w-64">
-        {thinkingLevels(model).map((option) => (
-          <DropdownMenuItem key={option} onSelect={() => void setReasoning(option)}>
-            <ThinkingRow level={option} selected={option === level} />
-          </DropdownMenuItem>
+        {levels.map((option) => (
+          <button
+            key={option}
+            type="button"
+            tabIndex={-1}
+            title={THINKING_ABOUT[option]}
+            onClick={() => void setReasoning(option)}
+            className={cn(
+              'flex-1 truncate rounded-sm px-1 py-0.5 text-xs whitespace-nowrap',
+              option === level
+                ? 'bg-background font-medium text-foreground shadow-xs'
+                : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {thinkingName(option)}
+          </button>
         ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </span>
+    </DropdownMenuItem>
   )
 }
 
@@ -701,37 +724,42 @@ export function useModelFit(): (model: ModelInfo) => string | null {
 export const IN_USE_ROW = 'bg-foreground/12 focus:bg-foreground/16'
 
 /**
- * The current provider's models, with cost labels. A chat on one you've since left out of the
- * pickers (Settings → Choose models) has it first, marked, so you see what it's on (7.24).
+ * The chat's model and thinking level in one menu (Liam: one picker for both). A tab for each
+ * connected provider along the top, so Claude Code to Codex is one click (or ←/→), not a scroll to
+ * the foot of a long list; the provider's models under it; the thinking levels at the foot, nearest
+ * the button. A chat on a model you've since left out of the pickers (Settings → Choose models) has
+ * it first, marked, so you see what it's on (7.24).
  */
 export function ModelPicker() {
   const setModel = useStore((s) => s.setModel)
   const current = useCurrentModel()
+  const currentInfo = useCurrentModelInfo()
   const provider = useCurrentProvider()
   const providers = useStore((s) => s.providers)
   const providerName = useCurrentProviderName()
   const logo = useProviderLogo(current?.providerId)
-  const listed = provider?.models ?? []
+  const known = useStore((s) => s.models)
+  const fit = useModelFit()
+  const reasoning = levelToSend(useCurrentReasoning(), currentInfo ?? undefined)
+  const thinks = canThink(currentInfo)
+  // The providers with a tab: every connected one with models, in Settings' order so each keeps its place.
+  const tabs = providers.filter((p) => p.id === provider?.id || (p.connected && p.models.length > 0))
+  // The provider whose models show: the chat's, till you pick another tab.
+  const [viewing, setViewing] = useState<ProviderId | null>(null)
+  const shown = tabs.find((p) => p.id === viewing) ?? provider ?? tabs[0] ?? null
+  const listed = shown?.models ?? []
   const unlisted = useStore((s) =>
-    listed.some((m) => sameModel(m, current)) ? undefined : s.models.find((m) => sameModel(m, current)),
+    shown?.id !== provider?.id || listed.some((m) => sameModel(m, current))
+      ? undefined
+      : s.models.find((m) => sameModel(m, current)),
   )
   const models = unlisted ? [unlisted, ...listed] : listed
-  const known = useStore((s) => s.models)
-  const openPalette = useStore((s) => s.openPalette)
-  const fit = useModelFit()
-  // A removed Claude Code login (8.16b) is a login, not a key.
-  const login = useStore((s) =>
-    s.providers.some((p) => p.auth === 'cli' && p.id === providerKind(current?.providerId ?? '')),
-  )
-  const others = providers.filter((p) => p.connected && p.id !== provider?.id && p.models.length > 0)
-  // The other provider whose models are open in the menu.
-  const [opened, setOpened] = useState<ProviderId | null>(null)
   const missing = providers.filter((p) => !p.connected)
   const name = modelName(known, current)
   // A named key says which (12.10): two Anthropic keys would otherwise look the same.
   const keyName = provider && provider.auth !== 'local' ? provider.keyName : undefined
   const settings = useStore((s) => s.settings)
-  const shared = sharedInGroup(models, provider, settings)
+  const shared = sharedInGroup(models, shown, settings)
   const shortcut = useShortcutHint('choose-model')
   const keys = settings?.windowShortcuts['choose-model']
   // Open from ⇧⌘M as well as a click. From the keyboard, it starts on the model in use, so ↑ and ↓
@@ -741,10 +769,13 @@ export function ModelPicker() {
   // Where the keyboard was when ⇧⌘M opened it, to go back to.
   const returnTo = useRef<Element | null>(null)
   const inUse = useRef<HTMLDivElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  // ← or → switched tabs, so the keyboard goes to the new tab's models.
+  const tabbed = useRef(false)
   useEffect(() => {
     const toggle = (): void => {
-      // Another provider's models fold away again, however the menu closed.
-      setOpened(null)
+      // Back on the chat's provider, however the menu closed.
+      setViewing(null)
       setOpen((was) => {
         fromKeys.current = !was
         if (!was) returnTo.current = document.activeElement
@@ -764,30 +795,58 @@ export function ModelPicker() {
     })
     return () => cancelAnimationFrame(frame)
   }, [open])
+  useEffect(() => {
+    if (!tabbed.current) return
+    tabbed.current = false
+    list.current?.scrollTo({ top: 0 })
+    const first = inUse.current ?? list.current?.querySelector<HTMLElement>('[role="menuitem"]')
+    first?.scrollIntoView({ block: 'nearest' })
+    first?.focus()
+  }, [shown?.id])
+  const switchTab = (by: number): void => {
+    const at = tabs.findIndex((p) => p.id === shown?.id)
+    const next = tabs[(at + by + tabs.length) % tabs.length]
+    if (!next || next.id === shown?.id) return
+    tabbed.current = true
+    setViewing(next.id)
+  }
 
   return (
     <DropdownMenu
       open={open}
       onOpenChange={(next) => {
         if (next) fromKeys.current = false
-        else setOpened(null)
+        else setViewing(null)
         setOpen(next)
       }}
     >
-      {/* The provider and its model in one button (12.10): the logo says which provider, and the
-          menu holds the others. Every model main knows, so a chat on a removed key still shows its name. */}
-      <PickerButton
-        label={`Model: ${name} on ${providerName ?? 'a removed key'}`}
-        // ⇧⌘M opens it (Liam asked if there was a shortcut: the button didn't say).
-        title={`${providerName ?? 'A removed key'} · ${name}${shortcut}`}
-        icon={<ProviderLogo logo={logo} className="size-3.5" />}
-      >
-        {keyName ? `${name} · ${keyName}` : name}
-      </PickerButton>
+      {/* The provider, its model and the thinking level in one button (12.10, then Liam's one picker):
+          the logo says which provider. Every model main knows, so a chat on a removed key still shows its name. */}
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={`Model: ${name} on ${providerName ?? 'a removed key'}${thinks ? `, thinking: ${thinkingName(reasoning)}` : ''}`}
+          // ⇧⌘M opens it (Liam asked if there was a shortcut: the button didn't say).
+          title={`${providerName ?? 'A removed key'} · ${name}${thinks ? ` · Thinking: ${thinkingName(reasoning)}` : ''}${shortcut}`}
+          className="flex max-w-56 min-w-0 items-center gap-1 rounded-md px-1.5 py-1 text-xs whitespace-nowrap text-muted-foreground hover:bg-muted hover:text-foreground active:bg-pressed"
+        >
+          <ProviderLogo logo={logo} className="size-3.5" />
+          <span className="truncate">{keyName ? `${name} · ${keyName}` : name}</span>
+          {/* The level, unless it's the model's own (Default): a lightbulb said it beside the button till now. */}
+          {thinks && reasoning !== 'provider-default' && (
+            <span className="flex shrink-0 items-center gap-0.5">
+              <LightbulbIcon aria-hidden className="size-3" />
+              {thinkingName(reasoning)}
+            </span>
+          )}
+          <ChevronDownIcon className="size-3 shrink-0" />
+        </button>
+      </DropdownMenuTrigger>
       <DropdownMenuContent
         side="top"
         align="start"
-        className="max-h-[60vh] w-80 overflow-y-auto"
+        // The tabs and the thinking levels stay put; the models between them scroll.
+        className="flex max-h-[min(60vh,var(--radix-dropdown-menu-content-available-height))] w-80 flex-col overflow-y-hidden"
         // Opened from ⇧⌘M: back to where the keyboard was (the composer, if nowhere), not the button.
         // Not when an item opened ⌘K (Side by side with…), which has the keyboard now.
         onCloseAutoFocus={(e) => {
@@ -798,84 +857,96 @@ export function ModelPicker() {
           if (back instanceof HTMLElement && back !== document.body && back.isConnected) back.focus()
           else useStore.getState().focusComposer()
         }}
-        // ⇧⌘M again closes it: the window's shortcuts stand aside while a menu is open (useShortcuts).
         onKeyDown={(e) => {
+          // ⇧⌘M again closes it: the window's shortcuts stand aside while a menu is open (useShortcuts).
           if (keys && toAccelerator(e) === keys) {
             e.preventDefault()
-            setOpened(null)
+            setViewing(null)
             setOpen(false)
+          } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && tabs.length > 1) {
+            e.preventDefault()
+            switchTab(e.key === 'ArrowLeft' ? -1 : 1)
           }
         }}
       >
-        {provider ? (
-          <DropdownMenuLabel className="text-xs text-muted-foreground">
-            <GroupHeading provider={provider} models={models} />
-          </DropdownMenuLabel>
-        ) : (
-          <DropdownMenuItem onSelect={() => openPalette('model')}>
-            <KeyRoundIcon className="size-3.5" />
-            Switch to another {login ? 'login' : 'key'}…
-          </DropdownMenuItem>
-        )}
-        {models.map((model) => {
-          const selected = sameModel(model, current)
-          return (
-            <DropdownMenuItem
-              key={model.modelId}
-              ref={selected ? inUse : undefined}
-              onSelect={() => void setModel(model)}
-              className={cn(selected && IN_USE_ROW)}
-            >
-              <ModelRow
-                model={model}
-                selected={selected}
-                note={fit(model)}
-                unlisted={model === unlisted}
-                tier={!shared.billing}
-                tools={!shared.tools}
-                star
-              />
-            </DropdownMenuItem>
-          )
-        })}
-        {others.length > 0 && <DropdownMenuSeparator />}
-        {/* Another provider's models open in place under it (12.10): a submenu beside this one doesn't
-            fit in the small window. Picking one switches the chat to that provider too. */}
-        {others.map((p) => (
-          <div key={p.id}>
-            <DropdownMenuItem
-              aria-expanded={opened === p.id}
-              onSelect={(e) => {
-                e.preventDefault()
-                setOpened(opened === p.id ? null : p.id)
-              }}
-            >
-              <ProviderLogo logo={p.logo} />
-              <span className="flex-1 truncate">{p.name}</span>
-              <span className="text-2xs text-muted-foreground">{billingNote(p)}</span>
-              <ChevronRightIcon
-                className={cn('size-3.5 text-muted-foreground transition-transform', opened === p.id && 'rotate-90')}
-              />
-            </DropdownMenuItem>
-            {opened === p.id &&
-              p.models.map((model) => (
-                <DropdownMenuItem key={model.modelId} className="pl-8" onSelect={() => void setModel(model)}>
-                  {/* Its billing is on the provider's row above, so not on each model's. */}
-                  <ModelRow model={model} selected={false} note={fit(model)} tier={p.billing === 'per-token'} star />
-                </DropdownMenuItem>
-              ))}
+        {tabs.length > 1 && (
+          // Logos, so a row holds them all in the small window; the heading under them names the one open.
+          <div className="flex shrink-0 flex-wrap gap-0.5 border-b px-1 pb-1">
+            {tabs.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                tabIndex={-1}
+                aria-pressed={p.id === shown?.id}
+                aria-label={p.name}
+                title={`${p.name}${p.id === provider?.id ? ' (this chat’s)' : ''}. ← and → switch.`}
+                onClick={() => setViewing(p.id)}
+                className={cn(
+                  'relative flex size-7 items-center justify-center rounded-md hover:bg-muted',
+                  p.id === shown?.id ? 'bg-foreground/12 hover:bg-foreground/16' : 'opacity-70 hover:opacity-100',
+                )}
+              >
+                <ProviderLogo logo={p.logo} className="size-4" />
+                {p.id === provider?.id && (
+                  <span aria-hidden className="absolute right-1 bottom-1 size-1 rounded-full bg-foreground" />
+                )}
+              </button>
+            ))}
           </div>
-        ))}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => runCommand('side-by-side')}>
-          <ColumnsIcon className="size-3.5" />
-          Side by side with…
-        </DropdownMenuItem>
-        {missing.length > 0 && (
-          <DropdownMenuItem onSelect={() => runCommand('open-settings')}>
-            <KeyRoundIcon className="size-3.5" />
-            <span className="truncate">Add {missing.map((p) => p.name).join(', ')}</span>
+        )}
+        <div ref={list} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pt-1">
+          {shown ? (
+            <DropdownMenuLabel className="text-xs text-muted-foreground">
+              <GroupHeading provider={shown} models={models} />
+            </DropdownMenuLabel>
+          ) : (
+            <DropdownMenuLabel className="text-xs text-muted-foreground">
+              Nothing connected: add a key first
+            </DropdownMenuLabel>
+          )}
+          {!provider && current && (
+            <DropdownMenuLabel className="text-2xs font-normal text-muted-foreground">
+              This chat’s {providerKind(current.providerId) === 'claude-code' ? 'login' : 'key'} was removed: pick
+              another model.
+            </DropdownMenuLabel>
+          )}
+          {models.map((model) => {
+            const selected = sameModel(model, current)
+            return (
+              <DropdownMenuItem
+                key={model.modelId}
+                ref={selected ? inUse : undefined}
+                onSelect={() => void setModel(model)}
+                className={cn(selected && IN_USE_ROW)}
+              >
+                <ModelRow
+                  model={model}
+                  selected={selected}
+                  note={fit(model)}
+                  unlisted={model === unlisted}
+                  tier={!shared.billing}
+                  tools={!shared.tools}
+                  star
+                />
+              </DropdownMenuItem>
+            )
+          })}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => runCommand('side-by-side')}>
+            <ColumnsIcon className="size-3.5" />
+            Side by side with…
           </DropdownMenuItem>
+          {missing.length > 0 && (
+            <DropdownMenuItem onSelect={() => runCommand('open-settings')}>
+              <KeyRoundIcon className="size-3.5" />
+              <span className="truncate">Add {missing.map((p) => p.name).join(', ')}</span>
+            </DropdownMenuItem>
+          )}
+        </div>
+        {thinks && currentInfo && (
+          <div className="shrink-0 border-t pt-1">
+            <ThinkingLevels model={currentInfo} />
+          </div>
         )}
       </DropdownMenuContent>
     </DropdownMenu>

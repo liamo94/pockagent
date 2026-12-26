@@ -4,6 +4,10 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- The model and thinking level are one picker now. Its button shows the model and, unless it's
+  Default, the thinking level. The menu has a tab for each provider along the top, so going from
+  Claude Code to Codex is one click (or ← and →) rather than a scroll to the bottom, and the
+  thinking levels sit at its foot.
 - Claude Code's plan in plan mode shows on its card again. Newer Claude Code keeps the plan in a
   file, and the card was left saying it didn't write one out.
 - How full a chat is now counts the tools each request carries, from MCP servers, skills and a

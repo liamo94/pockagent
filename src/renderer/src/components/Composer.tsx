@@ -124,16 +124,7 @@ import { SpendingBar } from './SpendingBar'
 import type { Spending } from '@shared/spending'
 import { SmoothHeight } from './SmoothHeight'
 import { Markdown } from './Markdown'
-import {
-  AlongsidePicker,
-  McpPicker,
-  ModelPicker,
-  PersonaPicker,
-  ThinkingPicker,
-  WebToggle,
-  WorkToggle,
-  ModeChip,
-} from './ModelPicker'
+import { AlongsidePicker, McpPicker, ModelPicker, PersonaPicker, WebToggle, WorkToggle, ModeChip } from './ModelPicker'
 
 /** The box around the toasts (App.tsx), which holds the composer's place for them. */
 export const TOASTS_ID = 'toasts'
@@ -1282,7 +1273,6 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
             <PersonaPicker />
             <ModelPicker />
             <AlongsidePicker />
-            <ThinkingPicker />
             <WebToggle />
             <WorkToggle />
             <ModeChip />
