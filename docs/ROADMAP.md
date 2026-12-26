@@ -502,6 +502,21 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
       Those it leaves. `git worktree prune` for worktree folders deleted by hand.
     - **In the window too.** The folder chip's tooltip counts them ("4 worktrees, 2 merged"), so
       a pile shows before it's 56. Erasing a chat already asks about its worktree (the item below).
+    - **Mark done tidies up** (Liam, 26 December 2026: "auto remove them on settling"). Marking a
+      chat done, by hand or by "Move old chats to Done", removes its own worktree when it's clean
+      and everything on it is pushed, and deletes its `pockagent/<id>` branch too once that's
+      merged. A worktree with changes or unpushed commits stays, listed under Worktrees…, with
+      "Kept: 2 changed files" on the done chat. Bringing the chat back from Done makes the worktree
+      again from its branch, as turning it back on does now (`Worktrees.create`), so only a merged
+      branch is ever deleted. A setting in Settings → Tools turns it off.
+    - **Merged, so mark it done?** (Liam, same day: "watch PRs maybe and suggest to the user to
+      settle the thread since its merged"). For a chat whose worktree branch has a pull request,
+      or that opened one (`openPullRequest`), check its state (`branchPullRequest`) when the
+      window shows and every few minutes while any is open. Only chats with an open pull request
+      are asked about, so `gh` isn't called for every chat. Once it merges, the chat shows a quiet
+      line: "#518 merged. Mark done? Its worktree and branch go too", with Mark done and Not now,
+      and the sidebar row gets a merged mark. It suggests, never marks a chat done on its own,
+      since you may still be talking in it. A closed pull request asks nothing.
   - **Diff against the base.** "What's changed on this branch" as a Changes view: `git diff
     base...HEAD`, the same view the Changed row opens.
   - **Watch HEAD rather than poll.** The chip asks git every 15 s while the window shows. Watch
