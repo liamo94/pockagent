@@ -88,7 +88,8 @@ MCP over stdio (9.6) and HTTP (9.7) are built, in `core/ai/mcp/`:
   its log, and the end of it says why it stopped.
 - **`servers.ts`**, `McpServers`: each server starts the first time it's needed (a chat that has it
   sends, or Settings lists it), keeps running, starts again after a crash (after 1, 5, then 30
-  seconds), and stops when you quit. A server runs in a process group of its own, so when it
+  seconds), and stops when you quit. One that fails to start waits before a send tries it again
+  (a minute, 5, then 15), so a broken server costs one toast and one wait, not one per reply. A server runs in a process group of its own, so when it
   stops or crashes, what it started (`npx`'s child) goes too; quitting doesn't wait for one still
   starting.
 - **`mcp-tool.ts`**: each server tool becomes one of ours, named `mcp__<server>__<tool>` as Claude

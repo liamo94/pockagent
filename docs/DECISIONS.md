@@ -3471,7 +3471,10 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     runs in a process group of its own, which is stopped with it or when it crashes, and quitting
     cuts short a start still going (Review 2). One
     that can't start is left out of that reply, with a toast saying why; Settings shows its state
-    and the end of its log.
+    and the end of its log. It isn't tried again on the next send, but after a minute, then 5,
+    then every 15 (`START_RETRY_MS`), and only a try says so again: a missing command used to
+    toast on every send, and one that never answered held each reply for 30 seconds. Restart, a
+    sign-in or a change in Settings tries at once.
   - **Started through your login shell**, so `npx`, `uvx` and the rest are on its PATH as in your
     terminal, in your home folder unless you give one.
   - **Our own client,** about 200 lines of JSON-RPC (`McpClient`), rather than the official SDK

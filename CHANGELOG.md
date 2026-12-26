@@ -4,6 +4,9 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- An MCP server that can't start no longer slows every reply or shows the same toast each time.
+  It's tried again after a minute, then 5, then 15; Restart in Settings → MCP servers tries at
+  once.
 - A Claude Code chat in a project you come back to after a month answers again first time. Claude
   Code deletes its sessions after 30 days, which used to fail that reply; it now starts a new
   session from the chat by itself.

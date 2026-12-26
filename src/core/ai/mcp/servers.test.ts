@@ -29,9 +29,14 @@ afterEach(async () => {
   await Promise.all(closers.splice(0).map((close) => close()))
 })
 
-function servers(configs: McpServerConfig[], secrets: Record<string, string> = {}) {
+function servers(configs: McpServerConfig[], secrets: Record<string, string> = {}, now?: () => number) {
   const onChange = vi.fn()
-  const mcp = new McpServers({ configs: () => configs, secrets: async () => ({ env: secrets, headers: {} }), onChange })
+  const mcp = new McpServers({
+    configs: () => configs,
+    secrets: async () => ({ env: secrets, headers: {} }),
+    onChange,
+    ...(now && { now }),
+  })
   closers.push(() => mcp.stopAll())
   return { mcp, onChange }
 }
@@ -98,6 +103,40 @@ describe('McpServers (9.6)', () => {
     const failed = await mcp.ensure(['demo', 'off'])
     expect(failed).toEqual([{ id: 'demo', name: 'Demo', error: expect.stringContaining('wasn’t found') }])
     expect(mcp.info().map((s) => s.state)).toEqual(['error', 'stopped'])
+  })
+
+  it('waits longer each time before trying a server that failed to start, unless you restart it', async () => {
+    let now = 1_000_000
+    const tried = vi.fn()
+    const configs = [demo({ command: 'pockagent-no-such-server', args: [] })]
+    const { mcp } = servers(configs, {}, () => now)
+    const ensure = async () => {
+      const failed = await mcp.ensure(['demo'])
+      if (failed.length) tried()
+      return failed
+    }
+    expect(await ensure()).toHaveLength(1)
+    // The next sends within the minute neither try it nor say so again.
+    now += 30_000
+    expect(await ensure()).toEqual([])
+    expect(mcp.info()[0]).toMatchObject({ state: 'error', error: expect.stringContaining('wasn’t found') })
+    // After a minute it's tried (and said) again, then waits 5 minutes, then 15.
+    now += 31_000
+    expect(await ensure()).toHaveLength(1)
+    now += 4 * 60_000
+    expect(await ensure()).toEqual([])
+    now += 61_000
+    expect(await ensure()).toHaveLength(1)
+    now += 14 * 60_000
+    expect(await ensure()).toEqual([])
+    expect(tried).toHaveBeenCalledTimes(3)
+    // A change in Settings that leaves the config as it was (a key, kept apart) tries at once.
+    await mcp.sync()
+    expect(await ensure()).toHaveLength(1)
+    // Restart tries at once, and the waits start again from a minute.
+    configs[0] = demo()
+    await mcp.restart('demo')
+    expect(mcp.info()[0]!.state).toBe('running')
   })
 
   it('starts a crashed server again when it’s next needed', async () => {

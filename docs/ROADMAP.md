@@ -394,10 +394,6 @@ or alongside a phase that changes the same screen.
     says when an MCP server now runs something else (`PluginLibrary.update`), but the new one starts
     on the next send. Fetch first, show what would change (commands, skills, what each server
     runs), and pull on your yes, as adding does.
-  - **Don't retry a server that just failed to start** (from Review 2 of Phase 9). `McpServers`
-    restarts a crashed server after 1, 5 and 30 seconds, but one that fails to start is tried again
-    on every send: a missing command adds a toast each time, and one that never answers holds each
-    reply for 30 seconds. Wait a while before trying again, unless you press Restart.
   - **Claude Code's `${VAR}`s from your shell** (from Review 2 of Phase 9). pockagent fills in
     `${GITHUB_TOKEN}` in Claude Code's config from its own environment, which an app opened from
     the Dock doesn't share with your terminal, so it comes out empty. Read the variables from the
