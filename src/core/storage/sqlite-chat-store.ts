@@ -402,6 +402,12 @@ export const INDEXES = `
   CREATE INDEX IF NOT EXISTS prompt_attachments_deleted ON prompt_attachments(deleted_at)
     WHERE deleted_at IS NOT NULL;
   CREATE INDEX IF NOT EXISTS projects_deleted ON projects(deleted_at) WHERE deleted_at IS NOT NULL;
+  -- The chat list sorts by each chat's newest message (CHAT_COLUMNS). messages_by_chat found it,
+  -- then read the message itself, whole, for deleted_at and created_at; with both in the index,
+  -- the index answers alone. Its first columns are the old one's, so every query that used that
+  -- one still can.
+  DROP INDEX IF EXISTS messages_by_chat;
+  CREATE INDEX IF NOT EXISTS messages_by_chat_latest ON messages(chat_id, position, deleted_at, created_at);
 `
 
 /**
@@ -895,6 +901,11 @@ export class SqliteChatStore implements ChatStore {
       .prepare(`SELECT ${CHAT_COLUMNS} FROM chats WHERE deleted_at IS NULL ORDER BY last_active_at DESC`)
       .all() as ChatRow[]
     return rows.map(this.toChat)
+  }
+
+  async countSavedChats(): Promise<number> {
+    if (this.temporary) return 0
+    return this.db.prepare('SELECT COUNT(*) FROM chats WHERE deleted_at IS NULL').pluck().get() as number
   }
 
   async getChat(id: string): Promise<Chat | null> {
