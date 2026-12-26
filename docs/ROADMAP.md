@@ -60,6 +60,12 @@ Check these with every phase, not at the end.
 - **VoiceOver run by a person** (from 12.32). 12.32 checked what VoiceOver reads, not how it
   sounds: the reply announcements, the menus and the welcome are still untried with it on.
 
+- **A keyboard walk, checked by a test** (Liam, 26 December 2026). Tab from the composer through
+  the sidebar, the header and a reply, in both windows, and check by script that the focus ring
+  always shows, that the sidebar scrolls to the row in focus, and that ↑↓ move within a list
+  rather than each row being its own Tab stop. Liam won't run it by hand, so it's an ariaSnapshot
+  and focus-order test, not a checklist.
+
 - VoiceOver labels on everything, and a finished reply announced through a polite live region.
 - Respect Reduce Motion and Increase Contrast.
 - Follow the system text size.
@@ -412,6 +418,16 @@ or alongside a phase that changes the same screen.
     Plus the window's opacity.
   - Choose the title model, notification style and menu bar icon style.
   - Default model per provider and per persona.
+- **Tool rows, the next step** (Liam, 26 December 2026; his screenshot of a PR being merged). Tool
+  calls, thoughts and searches became grey lines without a border (PR on `quieter-tool-rows`).
+  Still loud in a long run: "Done" on every row (show only Failed, Running and the like); every
+  call a row while it runs (show the last three, the rest folded into "and 6 more"); the step line
+  under the reply repeating the row that's running; a whole command as the label (`Run gh pr view 7
+  --json body -q .body | sed …`: name the program and cut the rest). Compare T3 Code's and Claude
+  Code's.
+- **The question card's look** (Liam, 26 December 2026). Look again at how Claude Code's
+  AskUserQuestion card looks and feels next to T3 Code's and Claude Code's own, with its keys
+  (under working in a folder) in the same PR.
 
 ## Ongoing: providers and models
 
@@ -534,6 +550,25 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
   no tools, with and without liamo.co's project and AGENTS.md; old and new prompt alike). Try it
   with web search on, the default (`web-only.md`, WebSearch and WebFetch, more than one turn), and
   as a later message in a chat, on Liam's plan (ask first). If it still never misses, drop this.
+- **Folder or project: one word** (Liam, 26 December 2026). Today a linked **folder** and a
+  **project** (a folder you named and gave instructions, 8.6) are two words for nearly one thing.
+  The Codex app calls each folder a project, T3 Code does too, and Claude Code keeps its sessions
+  by project. Proposed: every linked folder is a project, with its name, instructions and
+  knowledge folder optional on it, and "Make folder a project…" gone. Only words change, not
+  stored names, so nothing migrates. The catch: Claude's and ChatGPT's Projects are groups of chats,
+  not folders. Before 1.0, since names cost more to change later. Liam to confirm.
+- **Favicons as folder icons** (Liam, 26 December 2026). A folder whose project has an icon
+  (`favicon.svg` or `.ico`, `public/`, `app/icon.*`, `apple-touch-icon.png`) shows it in place of
+  the coloured folder icon, in the chip, the sidebar, ⌘K and the @ menu, as T3 Code does. Cached
+  per folder, shown only as an `<img>` (never inlined SVG), and small files only.
+- **How `!` works and feels** (Liam, 26 December 2026). ↩ runs it and puts its output on a chip,
+  and the next ↩ sends; in Claude Code the output goes into the conversation, so the model sees it
+  without being asked. Try ten everyday commands next to Claude Code and T3 Code and fix what
+  feels off, with the follow-ups already here (longer commands, asking from main, the worktree).
+- **Send now** (Liam, 26 December 2026). During a reply, ↩ adds to its next step while tools run
+  and queues while it only writes. There's no way to say "stop and take this instead": a Send now
+  on the Queued chip, or ⌘↩, that stops the reply and sends. Compare how T3 Code lets you pick steer
+  or queue per message.
 
 ## Ongoing: performance
 
@@ -608,6 +643,21 @@ The repo is also how we keep up with AI. See [concepts/](concepts/README.md) and
 - When upgrading the AI SDK or Agent SDK, read their changelogs and note what's new and worth trying.
   Run `pnpm harness:check` before upgrading Claude Code, Codex or the Agent SDK (12.6).
   Phase 12's 6 checks the harnesses' release notes every week.
+- **Artifacts, as a concept page** (Liam, 26 December 2026). What Claude's artifacts are (a page,
+  a document or a small app made by Claude that lives outside the chat, kept in versions, shared,
+  published or installed as an app), how they compare with a reply's HTML preview (Phase 5) and
+  the Canvas and "Keep a reply as a small app" ideas, and whether a Claude Code chat in pockagent
+  can make or read one through the artifacts MCP server (it needs a claude.ai sign-in: try it, don't
+  assume).
+- **Start here, for someone new to AI at work** (Liam, 26 December 2026: a product manager just
+  starting to use Claude). The concept pages explain our code, so they start too deep. A short
+  track with no code: what a model is and why it makes things up; context and why it forgets;
+  asking well; picking a model; what it costs; tools and agents in plain words; what's private;
+  checking an answer; when not to use AI; and a PM's uses (research, specs, reviewing a PRD,
+  numbers, with care). Each page links to its concept page for the next step.
+- **Concept pages we're missing** (same). Hallucination and grounding; evals (how you know a
+  prompt or model is good enough, `evals/`); sampling and temperature (with that idea, above);
+  prompting, retrieval or fine-tuning, and when each fits.
 
 ## Ongoing: releases
 
@@ -904,6 +954,37 @@ Msty's Mac apps added this year, and at what pockagent teaches):
   the tools and what their definitions cost, the cache breakpoints and what they saved, the
   history and what compaction did, then each step of the agent loop in order, linking to the
   concept page for each. It turns any chat into a worked example of docs/concepts/.
+
+**The full app** (Liam, 26 December 2026). pockagent as a real Mac app when you want one, and
+the menu bar window when you don't. Liam's pick for the next phase is still open; this is the
+proposed order. A few pull requests each.
+
+- **First, how it works as an agent orchestrator.** A report-first review, as the CLI and
+  compaction reviews were, against T3 Code, Claude Code and Codex. What's there: background tasks,
+  scheduled prompts, the tools for your chats (`start_chat`, `find_chats`, `read_chat`,
+  `mark_chat_done`), Claude Code's subagents, a worktree per chat, Active in the menu bar. Gaps
+  seen so far: a chat can start another but can't wait for it or get its answer back; nothing
+  shows everything running at once; a Claude chat can't hand work to Codex; nothing waits past the
+  end of a reply. Its answers decide what the right panel shows.
+- **Full app mode.** A Dock icon, ⌘Tab, a normal window you can resize and make full screen, and a
+  way back to the menu bar window, switched while it runs (`app.setActivationPolicy`). What has to
+  be decided: which window the hotkey shows, what clicking away does (nothing, in a full app),
+  where it opens, and its title bar and vibrancy. Today it's one window that grows (⌘⇧E, at most
+  1240×860) and has no Dock icon (DECISIONS).
+- **A right panel.** Beside the chat, shown past a width in every kind of window and hidden below
+  it, with a key to toggle it. What it holds: the branch's changes (below), the pull request and
+  its stack, what's running (from the review), the inspector, and later the Canvas.
+- **Diffs in the app.** Review already shows a reply's diff. The panel adds the branch against its
+  base (`git diff base...HEAD`, "Diff against the base" under working in a folder) and changes no
+  reply made, with the same line comments.
+- **Carry on when done.** pockagent closes Claude Code's session at a reply's end, so `Monitor` and
+  `ScheduleWakeup` are off and background commands stop: waiting on CI or a merge either holds a
+  reply open in one long command or doesn't happen. A tool pockagent serves (as it serves
+  `start_chat`) waits instead: it checks a command or a pull request's checks now and then, the
+  reply ends, the chat shows "Waiting on #123's checks" with Cancel, and when it settles a new turn
+  starts with the result and a notification. On a reply sitting in a wait, a "Carry on when done"
+  button does the same. Builds on scheduled prompts (9.15) and the PR chip's polling; Triggers
+  (above) are the same idea for files and calendars. Concept page: agent loop.
 
 **Agents on another machine** (Liam, 24 December 2026). A Claude Code or Codex chat working in a
 folder on another computer you reach over SSH: a dev box, a VPS, a Mac mini at home, a cloud VM.

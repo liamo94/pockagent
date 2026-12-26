@@ -193,6 +193,8 @@ code (closing fences, ↩ and Tab inside a code block).
 - **Ask from the Services and Share menus** (Later). "Ask pockagent" on selected text in any
   app's Services menu, without Accessibility access, and Share → pockagent from Finder, Safari or
   Photos.
+- **Send now** (Later). Stop the running reply and send what you typed instead, rather than
+  adding it to the next step or queueing it.
 
 ## Attachments
 
@@ -754,6 +756,13 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   folder, a meeting is about to start, a reminder comes due.
   _Idea: an agent doesn't have to wait for you. Started by an event, it runs the same loop, but
   no one is watching, so what it may do without asking matters more._
+- **Carry on when done** (Later). The model hands a wait (CI, a merge, a long build) to pockagent
+  and its reply ends; the chat picks up again with the result when it's over.
+  _Idea: an agent's loop can pause on the outside world. The wait is outside the model, so it
+  costs nothing while it waits._
+- **Favicons as folder icons** (Later). A project's own icon in place of the coloured folder.
+- **One word for folders and projects** (Later, Liam to confirm). Every linked folder is a
+  project, as in the Codex app and T3 Code.
 
 ## Privacy and security
 
@@ -789,7 +798,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   fades and borders.
 - **Font size** (Ongoing). Also follow the system text size.
 - **Keyboard reach** (Ongoing). Everything you can do with the mouse works from the keyboard,
-  including buttons that only appear on hover, like removing an attachment.
+  including buttons that only appear on hover, like removing an attachment. A test walks it with
+  Tab (Later).
 
 ## Performance
 
@@ -924,6 +934,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   enough for it (Later).
 - **Quits when macOS asks** (shipped, 13.12). `kill` from Terminal quits it after it has tidied
   up, as the Quit menu does, instead of closing the window and running on.
+- **The full app** (Later). A Dock icon and a normal window you can make full screen, and back to
+  the menu bar window, with a right panel past a width for the branch's diff, the pull request
+  and what's running.
 
 ## Developer and learning
 
@@ -954,6 +967,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **The inspector as a lesson** (Later). An Explain view that labels each part of a request
   (system prompt, tools, cache breakpoints, history, compaction) and each step of the agent loop,
   with what it cost and a link to its concept page.
+- **Start here** (Later). AI at work for someone new to it, with no code, before the concept pages;
+  and pages on artifacts, hallucination, evals, sampling and fine-tuning.
 
 ## Loose ends
 
