@@ -382,7 +382,7 @@ describe('buildContext', () => {
         PROMPTS.outsideContent,
         PROMPTS.project,
         '<project name="app">\n<instructions>\nAnswer as a maintainer.\n</instructions>\n</project>',
-        PROMPTS.folder,
+        `${PROMPTS.folder} ${PROMPTS.codeLinks}`,
         '<folder name="app" path="~/dev/app">\nsrc/\n  a.ts\nREADME.md\n</folder>',
         PROMPTS.memory,
         '<memory>\n- I use pnpm.\n</memory>',
@@ -390,7 +390,7 @@ describe('buildContext', () => {
     )
     // An empty folder still says what the chat is about.
     expect(folderText({ name: 'new"app', path: '~/new', tree: '' })).toBe(
-      `${PROMPTS.folder}\n\n<folder name="new&quot;app" path="~/new"></folder>`,
+      `${PROMPTS.folder} ${PROMPTS.codeLinks}\n\n<folder name="new&quot;app" path="~/new"></folder>`,
     )
   })
 
@@ -404,13 +404,13 @@ describe('buildContext', () => {
     expect(context.instructions).toBe(
       [
         PROMPTS.outsideContent,
-        `${PROMPTS.folder} ${PROMPTS.needsHarness}`,
+        `${PROMPTS.folder} ${PROMPTS.codeLinks} ${PROMPTS.needsHarness}`,
         '<folder name="app" path="~/dev/app">\na.ts\n</folder>',
       ].join('\n\n'),
     )
     // A folder that can't be read still carries it, without its files.
     expect(folderText({ name: 'app', path: '~/dev/app', tree: '', needsHarness: true })).toBe(
-      `${PROMPTS.folder} ${PROMPTS.needsHarness}\n\n<folder name="app" path="~/dev/app"></folder>`,
+      `${PROMPTS.folder} ${PROMPTS.codeLinks} ${PROMPTS.needsHarness}\n\n<folder name="app" path="~/dev/app"></folder>`,
     )
   })
 

@@ -17,6 +17,12 @@ export interface Platform {
   /** Opens a file in the app with this ID (macOS: bundle ID), wherever it's installed. Rejects if it can't. */
   openWith(path: string, appId: string): Promise<void>
   /**
+   * Opens a file at a line (and column) in the editor with this ID, for a link to code in a reply.
+   * False when that editor has no way to go to a line (core/folders/open-at-line.ts); rejects if it
+   * can't open it.
+   */
+  openAtLine(path: string, line: number, column: number | null, appId: string): Promise<boolean>
+  /**
    * Starts an app: runs `command` if it's given and works, else opens the app by its name (Ollama),
    * wherever it's installed. Rejects if there's none.
    */
@@ -85,6 +91,7 @@ const fallback: Platform = {
   openApp: async () => {
     throw new Error('Opening an app only works on macOS so far.')
   },
+  openAtLine: async () => false,
   selectedText: notYet,
   canCaptureScreen: () => false,
   requestScreenPermission: () => {},

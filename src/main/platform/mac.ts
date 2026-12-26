@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { app, clipboard, ClipboardItem, desktopCapturer, systemPreferences } from 'electron'
+import { openAtLine } from '@core/folders/open-at-line'
 import { withAudioFile, withAudioFolder } from '@core/lib/audio-files'
 import { copySelection, type Copied, type SelectionClipboard } from '@core/selection/copy-selection'
 import { afinfoSeconds } from '@shared/audio'
@@ -159,6 +160,19 @@ export const mac: Platform = {
   },
   openWith: async (path, bundleId) => {
     await run('open', ['-b', bundleId, path])
+  },
+  openAtLine: async (path, line, column, bundleId) => {
+    const how = openAtLine(bundleId, path, line, column)
+    if (!how) return false
+    // The link goes to the build Settings picks, not whichever registered the scheme last.
+    if ('url' in how) await run('open', ['-b', bundleId, how.url])
+    else if ('file' in how) await run(how.file, how.args)
+    else {
+      const app = await mac.appPath(bundleId)
+      if (!app) throw new Error(`No app for ${bundleId}`)
+      await run(join(app, how.inApp), how.args)
+    }
+    return true
   },
   // In the background (-g), so pockagent keeps the keyboard.
   openApp: async (name, command) => {

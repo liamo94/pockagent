@@ -325,6 +325,10 @@ code (closing fences, ↩ and Tab inside a code block).
   done's tooltip sits above it, as the others do.
 - **Addresses in code are links** (shipped, Liam's list). A reply that writes a web address as
   inline code (`` `https://…` ``) links it, and it opens like any other link in a reply.
+- **Links to code open in your editor** (shipped, Liam). `` `src/app.ts:42` ``,
+  `[app.ts:42](src/app.ts:42)`, a full path, `#L42` or a `file://` link opens the file at that line
+  in the editor Settings → Editor picks (VS Code, Cursor, Windsurf, Zed, Sublime Text, Xcode,
+  TextEdit or Default app). The model is asked to write them while a chat has a folder.
 - **Tag pills in ⌘K** (shipped, Liam's list). ⌘K's chat rows show the first tag as the sidebar's
   pill, the folder by its icon and "2m" for how long ago.
 - **Replies across sleep** (shipped, 12.26). A reply running when the Mac sleeps stops cleanly and

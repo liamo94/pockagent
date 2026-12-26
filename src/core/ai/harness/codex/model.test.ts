@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { streamText } from 'ai'
 import { errorSummary } from '../../../problems/log'
+import { PROMPTS } from '../../prompts'
 import { connectOver } from './app-server'
 import { refusal, threadSettings } from './cli'
 import { CodexModel, codexModelInfo, turnCount, type CodexEvent, type RunCodex } from './model'
@@ -280,7 +281,8 @@ describe('Codex’s thread settings (Review 3)', () => {
         config?: unknown
       }
       expect(trusted.config).toBeUndefined()
-      expect(trusted.developerInstructions).toBe('SYS')
+      // Not the folder's AGENTS.md, which Codex reads itself; how to link code (shared/code-links.ts).
+      expect(trusted.developerInstructions).toBe(`SYS\n\n${PROMPTS.codeLinks}`)
     } finally {
       rmSync(folder, { recursive: true, force: true })
     }

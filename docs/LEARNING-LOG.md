@@ -8,6 +8,19 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-26: models write links in the shape they're asked for
+
+- **There's no standard way for a model to point at code.** Claude Code's own system prompt asks
+  for `file_path:line_number` as plain text; Codex writes Markdown links to full paths; chat
+  models copy GitHub's `#L42` from what they've read. A model writes whatever its system prompt,
+  and then its training, says. So pockagent asks for one shape in its prompt
+  (`[app.ts:42](src/app.ts:42)`) and still reads the others.
+- **The app has to turn text into an action.** A model can only write text; the link opening VS
+  Code at line 42 is the app reading that text and calling the editor. The same idea as a tool
+  call, in the other direction: the model writes a structured thing, and code acts on it.
+
+See [prompts](concepts/prompts.md).
+
 ## 2026-12-25: an agent mostly waits (30 days of agent history)
 
 Liam's Claude Code history from 24 November to 25 December: 238 sessions, about 29,000 shell
