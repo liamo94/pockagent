@@ -25,8 +25,8 @@ that agents run on, none of them in pockagent's code:
   `~/.claude/settings.json`. Liam set it to 365, since history is what evals and audits are made
   from. Codex keeps its sessions in `~/.codex/sessions`. It touches pockagent too: a chat working
   in a folder carries on its Claude Code session (`resume` in `claude-code/cli.ts`), and that
-  session goes with the rest. Its next reply fails once, and the send after starts a new session
-  from the chat (`ChatRunner`). Starting the new one at once is in ROADMAP.
+  session goes with the rest. Its next reply failed once and the send after started a new
+  session; since 26 December the same send starts one (`sessionGone`, `ChatRunner`).
 - **zsh stops a command whose glob matches nothing** ("no matches found"), so an unquoted
   `grep --include=*.ts` failed about 25 times. `[[ -o interactive ]] || setopt NO_NOMATCH` in
   `~/.zshenv` passes such words through as typed, for shells that aren't interactive only (the ones
