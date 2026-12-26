@@ -1532,6 +1532,79 @@ describe('ChatService', () => {
       expect(runs[2]!.work!.sessionId).toBeNull()
     })
 
+    it('shows the plan on its card when Claude Code reads it from its plan file (2.1.352)', async () => {
+      const seen: unknown[] = []
+      let events: AppEvent[] = []
+      let rowFirst = false
+      // The row reached the window: an update naming the call.
+      const rowThere = (): boolean => events.some((e) => JSON.stringify(e).includes('"toolCallId":"t1"'))
+      const run: RunClaude = (input) => ({
+        messages: (async function* () {
+          yield { type: 'system', subtype: 'init', session_id: 'session-1' } as unknown as SDKMessage
+          // The call itself carries nothing: the plan is in plans/<slug>.md, which Claude Code reads
+          // and hands the host with the question.
+          yield {
+            type: 'assistant',
+            parent_tool_use_id: null,
+            message: { content: [{ type: 'tool_use', id: 't1', name: 'ExitPlanMode', input: {} }] },
+          } as unknown as SDKMessage
+          // Claude Code asks once the call is whole, so its row is there first.
+          for (let i = 0; i < 50 && !rowThere(); i++) await new Promise((r) => setTimeout(r, 10))
+          rowFirst = rowThere()
+          const answer = await input.work!.approve(
+            {
+              toolCallId: 't1',
+              toolName: 'ExitPlanMode',
+              input: { plan: '1. Write notes.md.', planFilePath: '/c/plans/p.md' },
+            },
+            new AbortController().signal,
+          )
+          yield {
+            type: 'user',
+            parent_tool_use_id: null,
+            message: {
+              role: 'user',
+              content: [{ type: 'tool_result', tool_use_id: 't1', content: answer.allow ? 'Go.' : 'No.' }],
+            },
+          } as unknown as SDKMessage
+          yield {
+            type: 'result',
+            subtype: 'success',
+            is_error: false,
+            usage: { input_tokens: 10, output_tokens: 3 },
+            total_cost_usd: 0,
+            stop_reason: 'end_turn',
+          } as unknown as SDKMessage
+        })(),
+        effort: Promise.resolve(undefined),
+        denied: new Set(),
+      })
+      // The approver runs before setup returns, so it finds the service through this.
+      const late: { service?: ChatService } = {}
+      let chatId = ''
+      const approve = vi.fn<Approver>(async () => {
+        // What the card shows while it asks: the row's own input.
+        const reply = (await late.service!.listMessages(chatId)).at(-1)!
+        seen.push(reply.parts.find((p) => p.type === 'tool')?.input)
+        return { allow: true, by: 'asked' }
+      })
+      const made = setup(new ClaudeCodeModel('sonnet', run) as unknown as MockLanguageModelV4, { approve })
+      const service = made.service
+      late.service = service
+      events = made.events
+      const chat = await made.store.createChat(
+        { providerId: 'claude-code', modelId: 'sonnet' },
+        { folder: '/dev/app', worksInFolder: true, harnessMode: 'plan' },
+      )
+      chatId = chat.id
+      await service.send(chat.id, 'Plan it', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(rowFirst).toBe(true)
+      expect(seen).toEqual([{ plan: '1. Write notes.md.', planFilePath: '/c/plans/p.md' }])
+      const tool = (await lastMessage(made.store, chat.id)).parts.find((p) => p.type === 'tool')
+      expect(tool).toMatchObject({ toolName: 'ExitPlanMode', input: { plan: '1. Write notes.md.' } })
+    })
+
     it('lets an edit go without its card when Settings allows edits, and says so (Liam’s list)', async () => {
       const runs: Parameters<RunClaude>[0][] = []
       const run: RunClaude = (input) => {

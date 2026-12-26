@@ -12,9 +12,11 @@ takes the plan in its input. The plan-mode note names a file (`plans/<slug>.md` 
 config folder) for the model to write the plan to, with the Write tool, and that's the one write
 Claude Code lets go in plan mode without asking the host. `ExitPlanMode` called without that file
 is refused ("The user was not shown your plan"). With it, `canUseTool` is asked about
-`ExitPlanMode` with `{ plan, planFilePath }`, the plan read from the file, so pockagent's plan card
-(`input.plan`) works as before. The check now writes the file first
-(`harness/check/claude-code.check.ts`); no change to the app.
+`ExitPlanMode` with `{ plan, planFilePath }`, the plan read from the file, but the call's own
+input (the row pockagent shows, made before the question) is `{}`. So the plan card said "It
+didn't write one out" (found by the stack's code review). `harnessApprover` now fills the row in
+from the question's input (a `tool-state` event with `input`), and the check writes the file
+first (`harness/check/claude-code.check.ts`).
 
 ## 2026-12-25: harness settings found by mining agent history
 

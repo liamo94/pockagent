@@ -1798,39 +1798,39 @@ Ongoing follow-ups, each its own PR, stacked.
   the window's, and so was adding a folder to the list (`shell.allow`), so script running in the
   window could allow a folder and run there. Main asks now, in a macOS dialog on the window
   (`shell.ask`, one question per folder at a time); the window can only take a folder off the list
-  (`shell.forget`, Settings' Remove). `CommandConfirm.tsx` is gone. PR on `fix-shell-allow-main`
+  (`shell.forget`, Settings' Remove). `CommandConfirm.tsx` is gone. #526
 - **A session Claude Code deleted** (25 December 2026). Claude Code deletes sessions after 30 days,
   so a folder chat left longer failed its next reply with "No conversation found with session ID"
   and only the send after worked. That error (and Codex's "no rollout found" or "thread not found:") now starts a new
   session from the chat in the same send (`sessionGone`, tried once, only before anything
-  streamed). PR on `fix-lost-session`
+  streamed). #527
 - **MCP servers that failed to start wait** (from Review 2 of Phase 9). One that failed to start
   was tried again on every send, so a missing command toasted each time and one that never
   answered held each reply for 30 seconds. It now waits a minute, then 5, then 15 before a send
   tries it (`START_RETRY_MS`), and only a try toasts; Restart, a sign-in or a change in Settings
-  tries at once. PR on `fix-mcp-start-backoff`
+  tries at once. #528
 - **Background tasks: asked before quitting, and only the task counts** (both from Review 4 of
   Phase 9). ⌘Q and the menu bar's Quit pockagent now ask while tasks run ("2 background tasks are
   still running", Quit Anyway), since quitting stopped them without a word; a quit macOS starts
   doesn't ask. A task's chat stays a task's, so a message you sent there later also got 50 steps
-  and the menu bar's count; now only the reply to the task's own message does. PR on
-  `fix-tasks-quit`
+  and the menu bar's count; now only the reply to the task's own message does. #529
 - **Knowledge folders: Stop that lasts, and a paused folder carries on** (both from Phase 14's
   end-of-phase review). Stop only held until the next launch, which read the folder and went on
   embedding with a provider you'd said yes to; it's now kept in state.json and only Index again
   (or answering the cost question) goes on. A folder paused at a spending limit used to wait for
   a change, Index again or a relaunch; it now carries on when the limit is raised, when you keep
-  going from a chat, or at a check every 10 minutes (a new day or month). PR on
-  `fix-knowledge-stop`
+  going from a chat, or at a check every 10 minutes (a new day or month).
+  #530
 - **Tool definitions in the context estimate** (from the 10x win hunt). With many MCP servers,
   every request carried hundreds of KB of tool definitions that the chat's size and compaction's
   estimate left out, so a request could be judged to fit when it was far over. An estimate now
   adds them (`toolTokens`, also the knowledge folder's tools, which the composer's count left
   out), and leaving old messages out treats them as fixed; a provider's count has them already.
-  PR on `fix-tool-tokens`
+  #531
 - **Plan mode with Claude Code 2.1.352** (found running the harness check, 21 December 2026). The
   check's plan-mode case failed because Claude Code's `ExitPlanMode` now shows a plan file the
   model writes first (`plans/<slug>.md` in its config folder), and the check's fake model passed
   the plan in the call instead, which Claude Code refused before asking pockagent. Run the real
-  way, the plan file is written without asking and the card gets the file's text as `plan`, so
-  plan mode works in the app; only the check changed (CHANGELOG-AI). PR on `fix-plan-mode`
+  way, the plan file is written without asking, and only the question about `ExitPlanMode` has
+  the plan: the call's row was `{}`, so the card showed no plan. The row now takes the plan from
+  the question (`harnessApprover`), and the check follows the real flow (CHANGELOG-AI). #532

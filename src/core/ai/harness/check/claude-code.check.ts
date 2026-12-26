@@ -452,6 +452,7 @@ describe.skipIf(!path)('Claude Code', () => {
     let planFile = ''
     const writePlan: Reply = (sent, res) => {
       planFile = /create your plan at (\S+?\.md) using the Write tool/.exec(JSON.stringify(sent.body))?.[1] ?? ''
+      if (!planFile) throw new Error('The plan-mode note changed: it no longer names a plan file to write.')
       return anthropicToolCall('toolu_planfile', 'Write', { file_path: planFile, content: '1. Write notes.md.' })(
         sent,
         res,
@@ -464,7 +465,8 @@ describe.skipIf(!path)('Claude Code', () => {
       anthropicToolCall('toolu_write', 'Write', { file_path: join(work, 'notes.md'), content: 'Hi' }),
       anthropicText('Done.'),
     ])
-    const harness = { ...workIn(work, [true, true, true]), mode: 'plan' as const }
+    // Two answers: an ask about the plan file itself would be refused, and show at once.
+    const harness = { ...workIn(work, [true, true]), mode: 'plan' as const }
     const result = streamText({
       model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
       system: 'You are the harness check.',
@@ -474,8 +476,8 @@ describe.skipIf(!path)('Claude Code', () => {
     const asked = harness.asked.map((call) => call.toolName)
     console.log(`In plan mode it asked about: ${asked.join(', ')}`)
     // An edit before the plan is agreed is refused without asking; its plan file is written without
-    // asking (Claude Code lets it), and the plan's card gets the file's text as `plan`. After, it
-    // asks about the edit and goes.
+    // asking (Claude Code lets it), and the question about ExitPlanMode brings the file's text as
+    // `plan`, which the row takes (harnessApprover). After, it asks about the edit and goes.
     expect(asked).toEqual(['ExitPlanMode', 'Write'])
     expect(harness.asked[0]!.input).toMatchObject({ plan: '1. Write notes.md.' })
     expect(existsSync(planFile)).toBe(true)
