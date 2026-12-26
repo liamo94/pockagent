@@ -132,6 +132,30 @@ built.
 
 See [WORKING-WITH-AGENTS.md](WORKING-WITH-AGENTS.md).
 
+## 2026-12-25: agents do what they can see (agent evals)
+
+Mined a month of Claude Code transcripts for mistakes agents kept making here, rebuilt them as
+test cases run through `claude -p`, and changed the instructions until they passed (PR #512 has
+the numbers; the eval itself wasn't kept).
+
+- **Most repeated mistakes were missing context, not bad reasoning.** That the macOS check isn't
+  required, that Liam commits with his noreply address, that branches don't keep T3's `t3/`
+  prefix: each lived in one person's memory file, so the model did the sensible default (re-run a
+  cancelled job, commit with the configured email, keep the branch). One line each in the
+  instructions took those cases from 0 or 1 passing runs in 3 to 3 in 3. (The email and T3 lines
+  sit in Liam's global instructions, where every repo gets them.)
+- **Some mistakes go away by themselves.** Short SHAs to the merge tool and stack merges failed 41
+  times in the transcripts, but didn't fail once when rebuilt: the tool descriptions and the model
+  had moved on. Reproduce a failure before writing a rule for it.
+- **A model reads sentences; grep and `replace()` read lines.** A phrase wrapped at 100 columns is
+  invisible to a one-line search. Telling the model the docs wrap helped less than a script that
+  searches across lines (`scripts/find-phrase.mjs`): it used the tool every time.
+- **An example in the instructions gets copied.** A branch name given as an example came back as
+  the branch name. Examples that match the test make a score that means less, which is why some
+  cases were held back and never tuned against.
+
+See [harnesses](concepts/harnesses.md) for what Claude Code adds around the model.
+
 ## 2026-12-24: a secret can go around the model (request_secret)
 
 Asked whether an agent could take a token without seeing it, as T3 Code's request_secret does.
