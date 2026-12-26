@@ -3331,6 +3331,13 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
   - **Finished:** the usual reply notification, titled with the task's text (its title until a model
     writes one), and an unread chat in the sidebar with a timer mark. The menu bar shows how many
     tasks are running beside its icon.
+  - **Only the task's own reply is a task:** its 50 steps, its stop at a spending limit and the
+    menu bar's count go with the reply that answers the task's message (carried on, retried or
+    written again too). A message you send in its chat later is an ordinary reply, with 20 steps.
+  - **Quitting asks while one runs:** ⌘Q and the menu bar's Quit pockagent say how many tasks are
+    still running and offer Quit Anyway, since quitting stops them and they don't carry on at the
+    next launch. A quit macOS starts (logging out, `kill`) doesn't ask, so it never holds a log out
+    up.
 - **Mac tools, first part** (9.10, `core/ai/tools/shortcuts.ts`, `open-on-mac.ts`, Liam's choices,
   all as recommended). See [tools](concepts/tools.md#a-tool-that-lists-and-one-that-acts-910).
   - **Shortcuts:** every shortcut is offered. `list_shortcuts` reads their names and doesn't ask;

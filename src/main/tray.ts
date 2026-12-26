@@ -33,6 +33,8 @@ interface Actions {
   /** Local-only mode (7.6), which the menu shows and switches. */
   localOnly: () => boolean
   setLocalOnly: (on: boolean) => void
+  /** Quit pockagent…, which asks first while background tasks run. */
+  quit: () => void
 }
 
 /** Packaged apps keep icons in Resources/; in development they're in the repo. */
@@ -229,7 +231,7 @@ export class TrayIcon {
       // Bugs and feedback go to GitHub issues (13.9): the bug form, filled in, in your browser.
       command('Report a Problem…', 'report-problem'),
       { label: 'About pockagent', click: () => this.actions.showAbout() },
-      { label: 'Quit pockagent', accelerator: 'Command+Q', click: () => app.quit() },
+      { label: 'Quit pockagent', accelerator: 'Command+Q', click: () => this.actions.quit() },
     )
     this.tray.popUpContextMenu(Menu.buildFromTemplate(items))
   }
