@@ -4,6 +4,9 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- A Claude Code chat in a project you come back to after a month answers again first time. Claude
+  Code deletes its sessions after 30 days, which used to fail that reply; it now starts a new
+  session from the chat by itself.
 - The question before the first `!` command in a folder is now a macOS dialog, asked by the app
   itself rather than its window, so nothing in the window can allow a folder without you.
 - Links to code in a reply open in your editor at that line, however the model writes them: a

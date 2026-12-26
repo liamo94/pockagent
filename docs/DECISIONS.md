@@ -2889,7 +2889,9 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     (`chats.harness_session`); a message after that reply resumes it and sends only what you typed.
     An edit, a Retry, a reply from another model in between, or another folder starts a new one from
     the chat as a transcript. A run that fails while resuming drops the session; one you stop keeps
-    it. It's kept with the harness and login it's in (`provider`), so another doesn't try it
+    it. A session the harness deleted (Claude Code's after 30 days, "No conversation found with
+    session ID"; Codex's "no rollout found") is tried again in the same send as a new session from
+    the chat, so the reply comes rather than an error. It's kept with the harness and login it's in (`provider`), so another doesn't try it
     (Review 3). Sessions show in
     Claude Code's `/resume`, as the terminal's do. Its would-have-cost note is the run's own share:
     Claude Code reports a resumed session's running total, so the total so far is kept (`spent`)

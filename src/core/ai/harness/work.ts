@@ -72,6 +72,27 @@ export interface HarnessWork {
  */
 export const OUR_SERVER = 'pockagent'
 
+/**
+ * Whether a run failed because the session it was told to carry on isn't there any more: Claude
+ * Code deletes sessions after 30 days (`cleanupPeriodDays`) and says "No conversation found with
+ * session ID"; Codex says "no rollout found for thread id" or "thread not found:" (its 0.179
+ * binary). The send can start a new one from the chat rather than fail. Reads the error's causes
+ * too, as the agent loop may wrap it.
+ */
+export function sessionGone(error: unknown): boolean {
+  for (let e: unknown = error, depth = 0; e && depth < 5; depth++) {
+    const message = e instanceof Error ? e.message : typeof e === 'string' ? e : ''
+    if (
+      /no conversation found with session id|no rollout found for (thread|conversation) id|thread not found:/i.test(
+        message,
+      )
+    )
+      return true
+    e = e instanceof Error ? e.cause : undefined
+  }
+  return false
+}
+
 /** Our tool's own name for a harness's name for it, or null for any other tool. */
 export function ourTool(name: string): string | null {
   const prefix = `mcp__${OUR_SERVER}__`

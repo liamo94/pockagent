@@ -3739,6 +3739,63 @@ describe('ChatService', () => {
       expect((await store.getChat(chat.id))!.harnessSession).toMatchObject({ id: 'session-2' })
     })
 
+    it('starts a new Claude Code session in the same send when its old one was deleted', async () => {
+      const sessions: (string | null)[] = []
+      const run: RunClaude = (input) => {
+        const working = input.work!
+        sessions.push(working.sessionId)
+        // Claude Code deleted session-1 (after 30 days): resuming it fails before anything comes.
+        const gone = working.sessionId === 'session-1'
+        const session = sessions.length > 1 ? 'session-2' : 'session-1'
+        return {
+          messages: (async function* () {
+            if (gone) {
+              yield {
+                type: 'result',
+                subtype: 'error_during_execution',
+                is_error: true,
+                errors: ['No conversation found with session ID: session-1'],
+                usage: { input_tokens: 0, output_tokens: 0 },
+                total_cost_usd: 0,
+              } as unknown as SDKMessage
+              return
+            }
+            yield { type: 'system', subtype: 'init', session_id: session } as unknown as SDKMessage
+            yield {
+              type: 'assistant',
+              parent_tool_use_id: null,
+              message: { content: [{ type: 'text', text: 'Done.' }] },
+            } as unknown as SDKMessage
+            yield {
+              type: 'result',
+              subtype: 'success',
+              is_error: false,
+              usage: { input_tokens: 1, output_tokens: 1 },
+              total_cost_usd: 0,
+              stop_reason: 'end_turn',
+            } as unknown as SDKMessage
+          })(),
+          effort: Promise.resolve(undefined),
+          denied: new Set(),
+        }
+      }
+      const { store, service } = setup(new ClaudeCodeModel('sonnet', run) as unknown as MockLanguageModelV4, {
+        claudeCode: true,
+      })
+      const chat = await store.createChat(
+        { providerId: 'claude-code', modelId: 'sonnet' },
+        { folder: '/dev/app', worksInFolder: true },
+      )
+      await exchange(service, chat.id, 'First')
+      await exchange(service, chat.id, 'Second')
+      // Tried the old session, then a new one in the same send, which answered.
+      expect(sessions).toEqual([null, 'session-1', null])
+      const messages = await store.listMessages(chat.id)
+      expect(messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user', 'assistant'])
+      expect(messages.at(-1)).toMatchObject({ status: 'complete', error: null })
+      expect((await store.getChat(chat.id))!.harnessSession).toMatchObject({ id: 'session-2' })
+    })
+
     it('folds the summary into Copy summary, so it covers the whole chat', async () => {
       const { store, service, titler } = setup(new MockLanguageModelV4({ doStream: streamOf(['ok']) }))
       const chat = await store.createChat(model)

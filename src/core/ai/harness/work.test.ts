@@ -2,7 +2,26 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { defaultMode, editableIn, searchLinks } from './work'
+import { defaultMode, editableIn, searchLinks, sessionGone } from './work'
+
+describe('sessionGone (a session the harness deleted)', () => {
+  it('knows Claude Code’s and Codex’s words, in the error or its causes', () => {
+    expect(sessionGone(new Error('No conversation found with session ID: 0b8f1c2e-1111-2222-3333-444455556666'))).toBe(
+      true,
+    )
+    expect(sessionGone(new Error('no rollout found for thread id 019a-…'))).toBe(true)
+    expect(
+      sessionGone(new Error('Stream failed', { cause: new Error('No conversation found with session ID: x') })),
+    ).toBe(true)
+    expect(sessionGone('No conversation found with session ID: x')).toBe(true)
+  })
+
+  it('is false for other failures', () => {
+    expect(sessionGone(new Error('Prompt is too long'))).toBe(false)
+    expect(sessionGone(new Error('Claude Code couldn’t answer.'))).toBe(false)
+    expect(sessionGone(null)).toBe(false)
+  })
+})
 
 describe('defaultMode (the mode button’s Default)', () => {
   it('is Settings’ row for the harness, and left to Claude Code, what its settings say', async () => {

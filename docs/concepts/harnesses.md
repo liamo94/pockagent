@@ -170,7 +170,7 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
   only what you typed: Claude Code still has every file it read and every command's output. An edit
   or a Retry before its last reply starts a new session from the chat, since the old one has a
   history the chat no longer does. A reply you stop keeps its session; one that fails while carrying
-  on drops it. The session belongs to one harness and login: on Codex, or Claude Code's other login,
+  on drops it, and one the harness has deleted is started again from the chat in the same send. The session belongs to one harness and login: on Codex, or Claude Code's other login,
   the chat starts a new one.
 - **Its questions are tools too.** Claude Code can stop and ask you something with options
   (`AskUserQuestion`), and Codex the same (`request_user_input`). To the model it's a tool call like
@@ -381,8 +381,10 @@ reaches both.
 A harness also keeps its history on your disk, and decides how long. Claude Code deletes session
 transcripts after 30 days unless `cleanupPeriodDays` says otherwise. That history is what evals and
 audits are made from ([prompts](prompts.md#checking-a-prompt-works-evals)), and it's also the
-session a folder chat carries on: one left for longer fails its next reply with "No conversation
-found", and the send after starts a new session from the chat.
+session a folder chat carries on: one left for longer is gone when you come back ("No conversation
+found with session ID"). pockagent then starts a new session from the chat in the same send
+(`sessionGone` in `core/ai/harness/work.ts`), so you don't see the failure; Codex's "no rollout
+found" for a thread it lost gets the same.
 
 ## Keeping up with them (12.6)
 
