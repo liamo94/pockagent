@@ -62,7 +62,7 @@ import {
   type NewChatSettings,
   type NewMessage,
 } from './chat-store'
-import { applyKey, checkKey } from './encryption'
+import { applyKey, checkKey, lockWait } from './encryption'
 
 /** The most the write-ahead log keeps on disk between writes, in bytes (`journal_size_limit`). */
 export const WAL_SIZE_LIMIT = 4 * 1024 * 1024
@@ -820,7 +820,7 @@ export class SqliteChatStore implements ChatStore {
     { key, temporary = false }: { key?: string; temporary?: boolean } = {},
   ) {
     this.temporary = temporary
-    this.db = new Database(path)
+    this.db = new Database(path, { timeout: lockWait.ms })
     try {
       this.setUp(key)
     } catch (error) {
