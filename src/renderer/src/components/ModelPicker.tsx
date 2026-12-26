@@ -391,7 +391,7 @@ export function ThinkingRow({ level, selected }: { level: ReasoningLevel; select
  * the lines the thinking menu had. `elsewhere`: another provider's tab is open, whose models
  * these levels aren't for until you pick one.
  */
-function ThinkingLevels({ model, elsewhere }: { model: ModelInfo; elsewhere: boolean }) {
+function ThinkingLevels({ model, elsewhere, keyed }: { model: ModelInfo; elsewhere: boolean; keyed: boolean }) {
   const setReasoning = useStore((s) => s.setReasoning)
   const known = useStore((s) => s.models)
   // A level the model doesn't list (Off from another model, on Claude Code) shows as the one sent.
@@ -403,11 +403,16 @@ function ThinkingLevels({ model, elsewhere }: { model: ModelInfo; elsewhere: boo
     void setReasoning(option)
     if (focus) group.current?.querySelector<HTMLElement>(`[data-level="${option}"]`)?.focus()
   }
-  const line = pointed
-    ? THINKING_ABOUT[pointed]
-    : elsewhere
-      ? `For ${modelName(known, model)}, this chat’s model. A model you pick here keeps it.`
-      : THINKING_ABOUT[level]
+  const line = pointed ? (
+    THINKING_ABOUT[pointed]
+  ) : keyed ? (
+    // From the keyboard (⇧⌘M), the keys that work here, till you reach the levels.
+    <KeysHint />
+  ) : elsewhere ? (
+    `For ${modelName(known, model)}, this chat’s model. A model you pick here keeps it.`
+  ) : (
+    THINKING_ABOUT[level]
+  )
   return (
     <div className="shrink-0 border-t pt-1">
       <div className="flex items-center gap-1.5 px-1.5">
@@ -464,6 +469,16 @@ function ThinkingLevels({ model, elsewhere }: { model: ModelInfo; elsewhere: boo
         {line}
       </p>
     </div>
+  )
+}
+
+/** The model menu's keys, under the levels while you use it from the keyboard. */
+function KeysHint() {
+  const key = (k: string): ReactNode => <kbd className="font-sans text-foreground">{k}</kbd>
+  return (
+    <>
+      {key('↑↓')} model · {key('←→')} provider · {key('Tab')} or {key('⇧←→')} thinking · {key('↩')} pick
+    </>
   )
 }
 
@@ -766,6 +781,7 @@ export const IN_USE_ROW = 'bg-foreground/12 focus:bg-foreground/16'
  */
 export function ModelPicker() {
   const setModel = useStore((s) => s.setModel)
+  const setReasoning = useStore((s) => s.setReasoning)
   const current = useCurrentModel()
   const currentInfo = useCurrentModelInfo()
   const provider = useCurrentProvider()
@@ -804,6 +820,8 @@ export function ModelPicker() {
   // go from there; a click leaves the keyboard on the menu, as Radix does.
   const [open, setOpen] = useState(false)
   const fromKeys = useRef(false)
+  // Used from the keyboard this time (⇧⌘M, or a key once open): the levels' line lists the keys.
+  const [keyed, setKeyed] = useState(false)
   // Where the keyboard was when ⇧⌘M opened it, to go back to.
   const returnTo = useRef<Element | null>(null)
   const inUse = useRef<HTMLDivElement>(null)
@@ -829,7 +847,9 @@ export function ModelPicker() {
     // After Radix has put the keyboard on the menu itself.
     const frame = requestAnimationFrame(() => {
       inUse.current?.scrollIntoView({ block: 'nearest' })
-      if (fromKeys.current) inUse.current?.focus()
+      if (!fromKeys.current) return
+      inUse.current?.focus()
+      setKeyed(true)
     })
     return () => cancelAnimationFrame(frame)
   }, [open])
@@ -860,6 +880,7 @@ export function ModelPicker() {
       onOpenChange={(next) => {
         if (next) fromKeys.current = false
         else setViewing(null)
+        setKeyed(false)
         setOpen(next)
       }}
     >
@@ -901,14 +922,33 @@ export function ModelPicker() {
           else useStore.getState().focusComposer()
         }}
         onKeyDown={(e) => {
+          setKeyed(true)
+          const arrow = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0
           // ⇧⌘M again closes it: the window's shortcuts stand aside while a menu is open (useShortcuts).
           if (keys && toAccelerator(e) === keys) {
             e.preventDefault()
             setViewing(null)
             setOpen(false)
-          } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && tabs.length > 1) {
+          } else if (e.key === 'Tab' && thinks) {
+            // Between the models and the thinking levels, so both are a key away after ⇧⌘M. (Radix
+            // keeps Tab in a menu, doing nothing with it.)
             e.preventDefault()
-            switchTab(e.key === 'ArrowLeft' ? -1 : 1)
+            const menu = e.currentTarget
+            const onLevel = (document.activeElement as HTMLElement | null)?.closest('[data-level]')
+            const to = onLevel
+              ? (inUse.current ?? list.current?.querySelector<HTMLElement>('[role="menuitem"]'))
+              : menu.querySelector<HTMLElement>('[data-level][aria-checked="true"]')
+            to?.focus()
+            to?.scrollIntoView({ block: 'nearest' })
+          } else if (arrow && e.shiftKey && thinks && currentInfo) {
+            // ⇧← and ⇧→ step the level from anywhere in the menu, the keyboard staying put.
+            e.preventDefault()
+            const levels = thinkingLevels(currentInfo)
+            const next = levels[levels.indexOf(reasoning) + arrow]
+            if (next) void setReasoning(next)
+          } else if (arrow && tabs.length > 1) {
+            e.preventDefault()
+            switchTab(arrow)
           }
         }}
       >
@@ -1004,7 +1044,9 @@ export function ModelPicker() {
             </DropdownMenuItem>
           )}
         </div>
-        {thinks && currentInfo && <ThinkingLevels model={currentInfo} elsewhere={shown?.id !== provider?.id} />}
+        {thinks && currentInfo && (
+          <ThinkingLevels model={currentInfo} elsewhere={shown?.id !== provider?.id} keyed={keyed} />
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )

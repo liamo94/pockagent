@@ -5739,6 +5739,11 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **VoiceOver:** each tab and each level is a choice of its own (`menuitemradio`), named and
     marked when picked. ↑ and ↓ go through them with the models; ← and → on a tab switch tabs and
     stay on the tabs, and on a level pick the one beside.
+  - **All of it from ⇧⌘M** (Liam: open it from the shortcut and change the thinking and the model,
+    in this provider or another). It opens on the model in use. ↑ and ↓ pick the model, ← and →
+    the provider (onto its models), Tab goes between the models and the levels, ⇧← and ⇧→ step
+    the level from anywhere in the menu, and ↩ picks the model and closes it. Used from the
+    keyboard, the line under the levels lists those keys till you reach the levels.
 - **One set of sizes** (12.4a, Liam's choices, all as recommended). Every size comes from a scale
   written at the top of `styles.css`, so pages match:
   - **Type:** `text-2xs` (11px: hints, counts, badges), `text-xs` (12px), `text-sm` (14px: the
