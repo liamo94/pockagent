@@ -5743,7 +5743,9 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     in this provider or another). It opens on the model in use. ↑ and ↓ pick the model, ← and →
     the provider (onto its models), Tab goes between the models and the levels, ⇧← and ⇧→ step
     the level from anywhere in the menu, and ↩ picks the model and closes it. Used from the
-    keyboard, the line under the levels lists those keys till you reach the levels.
+    keyboard, the line under the levels shows Model ↑↓, Provider ←→ and Thinking ⇧←→ as labels
+    and keycaps, the way ⌘K's footer does, till you reach the levels. Tab and ↩ are left out for
+    room; plain text with every key looked cramped (Liam).
 - **One set of sizes** (12.4a, Liam's choices, all as recommended). Every size comes from a scale
   written at the top of `styles.css`, so pages match:
   - **Type:** `text-2xs` (11px: hints, counts, badges), `text-xs` (12px), `text-sm` (14px: the

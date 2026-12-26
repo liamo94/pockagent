@@ -403,16 +403,11 @@ function ThinkingLevels({ model, elsewhere, keyed }: { model: ModelInfo; elsewhe
     void setReasoning(option)
     if (focus) group.current?.querySelector<HTMLElement>(`[data-level="${option}"]`)?.focus()
   }
-  const line = pointed ? (
-    THINKING_ABOUT[pointed]
-  ) : keyed ? (
-    // From the keyboard (⇧⌘M), the keys that work here, till you reach the levels.
-    <KeysHint />
-  ) : elsewhere ? (
-    `For ${modelName(known, model)}, this chat’s model. A model you pick here keeps it.`
-  ) : (
-    THINKING_ABOUT[level]
-  )
+  const line = pointed
+    ? THINKING_ABOUT[pointed]
+    : elsewhere
+      ? `For ${modelName(known, model)}, this chat’s model. A model you pick here keeps it.`
+      : THINKING_ABOUT[level]
   return (
     <div className="shrink-0 border-t pt-1">
       <div className="flex items-center gap-1.5 px-1.5">
@@ -461,24 +456,46 @@ function ThinkingLevels({ model, elsewhere, keyed }: { model: ModelInfo; elsewhe
           ))}
         </div>
       </div>
-      {/* Room for two lines whatever it says, so the menu doesn't jump as you point along the row. */}
-      <p
-        aria-hidden
-        className="line-clamp-2 min-h-[calc(2lh+0.375rem)] px-1.5 pt-1 pb-0.5 text-2xs text-muted-foreground"
-      >
-        {line}
-      </p>
+      {/* From the keyboard (⇧⌘M), the keys that work here, till you reach the levels. Room for two
+          lines whatever it says, so the menu doesn't jump as you point along the row. */}
+      {keyed && !pointed ? (
+        <KeysHint />
+      ) : (
+        <p
+          aria-hidden
+          className="line-clamp-2 min-h-[calc(2lh+0.375rem)] px-1.5 pt-1 pb-0.5 text-2xs text-muted-foreground"
+        >
+          {line}
+        </p>
+      )}
     </div>
   )
 }
 
-/** The model menu's keys, under the levels while you use it from the keyboard. */
+/**
+ * The model menu's keys, under the levels while you use it from the keyboard: labels and keycaps
+ * as ⌘K's footer has them. Tab (to the levels) and ↩ work too, left out for room: they're the keys
+ * you'd try anyway.
+ */
 function KeysHint() {
-  const key = (k: string): ReactNode => <kbd className="font-sans text-foreground">{k}</kbd>
+  const hint = (label: string, keys: string): ReactNode => (
+    <span className="flex items-center gap-1.5 whitespace-nowrap">
+      <span className="text-foreground">{label}</span>
+      <kbd className="rounded-sm border bg-muted px-1 font-sans text-2xs">{keys}</kbd>
+    </span>
+  )
+  const divider = <span aria-hidden className="h-3 w-px bg-border" />
   return (
-    <>
-      {key('↑↓')} model · {key('←→')} provider · {key('Tab')} or {key('⇧←→')} thinking · {key('↩')} pick
-    </>
+    <div
+      aria-hidden
+      className="flex min-h-[calc(2lh+0.375rem)] items-center justify-between gap-2 px-1.5 pt-1 pb-0.5 text-2xs text-muted-foreground"
+    >
+      {hint('Model', '↑↓')}
+      {divider}
+      {hint('Provider', '←→')}
+      {divider}
+      {hint('Thinking', '⇧←→')}
+    </div>
   )
 }
 
