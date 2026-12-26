@@ -20,7 +20,7 @@ export const codex: CliProvider<CodexSetup> = {
   catalogueId: 'openai',
   holdsToSchema: false,
   about:
-    'Chat with your ChatGPT plan through Codex on this Mac. In a chat linked to a folder, it can work there with its own tools.',
+    'Chat with your ChatGPT plan through Codex on this Mac. In a chat linked to a project, it can work there with its own tools.',
   async connect() {
     const path = await findCodex()
     if (!path) throw new Error('Codex isn’t installed. Install it (brew install codex), sign in, then try again.')

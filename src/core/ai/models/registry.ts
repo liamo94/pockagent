@@ -27,6 +27,7 @@ import type { TranscriptionChoice } from '../transcription'
 import { classifyError, describeError, keyCantUse, KnownError } from '../errors'
 import { CacheDiagnoser } from '../cache-diagnosis'
 import { warmConnection } from '../latency'
+import { silenceFor, type SilenceLimits } from '../stream-watchdog'
 import { repeats, withCacheBreakpoints, withSession } from '../prompt-caching'
 import { withThinkingShown } from '../show-thinking'
 import type { RequestRecorder } from '../recorder'
@@ -532,6 +533,15 @@ export class ProviderRegistry {
 
   billingUrl(providerId: ProviderId): string | null {
     return this.lookup(providerId)?.billingUrl ?? null
+  }
+
+  /**
+   * How long a reply on the provider may go with nothing arriving before it's given up on as a
+   * dropped connection (core/ai/stream-watchdog.ts), or null for one that's never cut off.
+   */
+  silence(providerId: ProviderId): SilenceLimits | null {
+    const provider = this.lookup(providerId)
+    return provider ? silenceFor(provider) : null
   }
 
   /**

@@ -21,6 +21,7 @@ import type { ModelInfo } from '@shared/types'
 import { SignedOut, type SigningIn } from '../../models/definition'
 import { claudeAnswers } from '@shared/questions'
 import { REQUEST_SECRET_TOOL, SECRET_ANSWER } from '@shared/secret-request'
+import { PROMPTS } from '../../prompts'
 import { claudeTrusts, folderInstructions } from '../trust'
 import { editableIn, OUR_SERVER, ourTool, worktreeNote, type HarnessWeb, type HarnessWork } from '../work'
 import { alwaysAsks } from '../../tools/approval'
@@ -260,7 +261,13 @@ function workOptions(
   ours: McpServerConfig | null,
   secrets: ReplySecrets,
 ): Partial<Options> {
-  const append = [system, trusted ? '' : folderInstructions(work.folder, 'CLAUDE.md'), WORK_NOTE, worktreeNote(work)]
+  const append = [
+    system,
+    trusted ? '' : folderInstructions(work.folder, 'CLAUDE.md'),
+    WORK_NOTE,
+    PROMPTS.codeLinks,
+    worktreeNote(work),
+  ]
     .filter(Boolean)
     .join('\n\n')
   return {

@@ -52,14 +52,14 @@ export function ToolSettings({ settings, update }: { settings: Settings; update:
         <Switch checked={settings.pageScripts} onCheckedChange={(pageScripts) => update({ pageScripts })} />
       </Row>
       <ModeRow
-        label="Claude Code in a folder"
+        label="Claude Code in a project"
         modes={HARNESS_EDITS}
         picked={settings.harnessEdits}
         hint={CLAUDE_HINTS[settings.harnessEdits]}
         onPick={(harnessEdits) => update({ harnessEdits })}
       />
       <ModeRow
-        label="Codex in a folder"
+        label="Codex in a project"
         modes={CODEX_EDITS}
         picked={settings.codexEdits}
         hint={CODEX_HINTS[settings.codexEdits]}
@@ -387,7 +387,7 @@ const UNDO = 'Undo puts files back'
 const CLAUDE_HINTS: Record<HarnessEdits, string> = {
   'claude-code': 'Claude Code’s own default mode decides: Edits where it lets edits go, else Ask',
   ask: 'Each edit and command asks first',
-  allow: `Edits in the folder go without asking. Commands still ask, and ${UNDO}`,
+  allow: `Edits in the project go without asking. Commands still ask, and ${UNDO}`,
   full: `Nothing asks, even after it reads a page, except your ask rules and its safety checks. ${UNDO}`,
 }
 const CODEX_HINTS: Record<(typeof CODEX_EDITS)[number], string> = {

@@ -106,8 +106,8 @@ import type { Titler } from './titler'
 export interface RunnerDeps {
   store: ChatStore
   providers: Pick<ProviderRegistry, 'languageModel' | 'models' | 'billingUrl' | 'counting' | 'holdsToSchema'> &
-    // Missing (in tests) means every model takes tools, and none searches.
-    Partial<Pick<ProviderRegistry, 'webSearch' | 'takesTools' | 'searchPrice'>>
+    // Missing (in tests) means every model takes tools, none searches, and none is watched for silence.
+    Partial<Pick<ProviderRegistry, 'webSearch' | 'takesTools' | 'searchPrice' | 'silence'>>
   settings: SettingsStore
   tools: ToolRegistry
   approve: Approver
@@ -1045,6 +1045,7 @@ export class ChatRunner {
     run: Run,
     onEvent: (event: AgentEvent) => void,
   ): Promise<Attempt> {
+    const silence = this.deps.providers.silence?.(model.providerId)
     try {
       const result = await runAgent(
         {
@@ -1072,6 +1073,8 @@ export class ChatRunner {
           ...(maxSteps ? { maxSteps } : {}),
           ...(takeSteers ? { takeSteers } : {}),
           ...(askSignIn ? { signIn: askSignIn } : {}),
+          // A reply whose connection goes quiet is given up on, as a dropped one (stream-watchdog.ts).
+          ...(silence ? { silence } : {}),
         },
         onEvent,
       )

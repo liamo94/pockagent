@@ -40,6 +40,8 @@ export const anthropic: ApiKeyProvider = {
   catalogueId: 'anthropic',
   cacheBreakpoints: true,
   cacheDiagnostics: true,
+  // Pings through the whole stream: https://platform.claude.com/docs/en/build-with-claude/streaming
+  keepsAlive: true,
   readsPdf: true,
   // Anthropic searches on its side and charges $10 per 1,000 searches, plus the results' tokens:
   // https://docs.anthropic.com/en/docs/about-claude/pricing. Five searches a call at most.

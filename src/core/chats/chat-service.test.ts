@@ -2143,7 +2143,7 @@ describe('ChatService', () => {
         doStream: streamOf(['Change line 3 to return early.\n\n', '[[needs-harness]]']),
       })
       const { store, service } = setup(chatModel)
-      const asked = JSON.stringify(`${PROMPTS.folder} ${PROMPTS.needsHarness}`).slice(1, -1)
+      const asked = JSON.stringify(`${PROMPTS.folder} ${PROMPTS.codeLinks} ${PROMPTS.needsHarness}`).slice(1, -1)
       const folder = mkdtempSync(join(tmpdir(), 'needs-harness-'))
       try {
         const chat = await store.createChat(model, { folder })

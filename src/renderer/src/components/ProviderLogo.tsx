@@ -1,16 +1,19 @@
 import { useId } from 'react'
 import { providerKind } from '@shared/accounts'
-import type { ProviderLogo as Logo, ProviderId } from '@shared/types'
+import type { ProviderInfo, ProviderLogo as Logo, ProviderId } from '@shared/types'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 
 /** The logo of the provider a model came from, also for a key you've since removed (by its kind). */
 export function useProviderLogo(providerId: ProviderId | undefined): Logo | undefined {
-  return useStore((s) => {
-    if (!providerId) return undefined
-    const kind = providerKind(providerId)
-    return (s.providers.find((p) => p.id === providerId) ?? s.providers.find((p) => providerKind(p.id) === kind))?.logo
-  })
+  return useStore((s) => providerLogo(s.providers, providerId))
+}
+
+/** useProviderLogo from a list of providers you already have. */
+export function providerLogo(providers: ProviderInfo[], providerId: ProviderId | undefined): Logo | undefined {
+  if (!providerId) return undefined
+  const kind = providerKind(providerId)
+  return (providers.find((p) => p.id === providerId) ?? providers.find((p) => providerKind(p.id) === kind))?.logo
 }
 
 /**

@@ -24,6 +24,11 @@ const CHATS = [
   ['hello there', 'Quarterly report summary'],
 ]
 
+// Mock's replies pause between words, as a provider's would; here only the saved replies matter, so
+// they're 20 times quicker (providers/mock.ts). The chats and their text are the same. The timings
+// recorded here don't last: the app keeps recorded requests in memory, so the inspector shots show
+// the request capture.mjs makes itself, at real speed.
+process.env.POCKAGENT_MOCK_SPEED ??= '0.05'
 const { app, page } = await launch(dataDir)
 const api = (fn, ...args) => page.evaluate(fn, args)
 const failed = await api(() => window.pockagent.providers.connect('mock'))
@@ -37,6 +42,8 @@ for (const [text, title] of CHATS) {
   for (let i = 0; i < 120; i++) {
     const last = (await api(([id]) => window.pockagent.messages.list(id), chat.id)).at(-1)
     if (last?.role === 'assistant' && last.status !== 'streaming') break
+    // Mock's own tool asks first, and the card is left waiting, as the screenshots show it.
+    if (last?.parts.some((part) => part.state === 'awaiting-approval')) break
     await page.waitForTimeout(250)
   }
   await api(([id, t]) => window.pockagent.chats.rename(id, t), chat.id, title)

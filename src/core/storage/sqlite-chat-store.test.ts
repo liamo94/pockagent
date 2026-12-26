@@ -4,9 +4,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { messageText, textParts } from '@shared/message-parts'
-import type { MessagePart } from '@shared/types'
+import { parseSearch, type SearchFilters } from '@shared/search-filters'
+import type { MessagePart, SearchResult } from '@shared/types'
 import { KEEP_DELETED_FOR } from './chat-store'
-import { MIGRATIONS, SqliteChatStore, toFtsQuery, WAL_SIZE_LIMIT } from './sqlite-chat-store'
+import { INDEXES, MIGRATIONS, SqliteChatStore, toFtsQuery, WAL_SIZE_LIMIT } from './sqlite-chat-store'
 import { promptFiles } from './prompt-files'
 
 const model = { providerId: 'anthropic', modelId: 'claude-test' } as const
@@ -795,6 +796,34 @@ describe('SqliteChatStore', () => {
 
     expect(await store.listSentTexts(10)).toEqual(['Fix grammar', 'Explain this'])
     expect(await store.listSentTexts(1)).toEqual(['Fix grammar'])
+    expect(await store.listSentTexts(0)).toEqual([])
+  })
+
+  it('lists sent text as grouping every message by its text did, stopping once it has enough', async () => {
+    // A history with texts sent again, from chats deleted later, and replies between.
+    const chats = await Promise.all([1, 2, 3, 4].map(() => store.createChat(model)))
+    let seed = 7
+    const random = (n: number): number => (seed = (seed * 48271) % 2147483647) % n
+    for (let i = 0; i < 400; i++) {
+      const chat = chats[random(chats.length)]!
+      const role = random(3) === 0 ? 'assistant' : 'user'
+      const parts = random(10) === 0 ? [] : textParts(`text ${random(60)}`)
+      const message = await store.addMessage({ chatId: chat.id, role, parts })
+      if (random(15) === 0) await store.deleteMessagesFrom(chat.id, message.id)
+    }
+    await store.deleteChat(chats[3]!.id)
+    // The query listSentTexts had before.
+    const grouped = (limit: number): string[] =>
+      rawDb(store)
+        .prepare(
+          `SELECT m.content FROM messages m JOIN chats ON chats.id = m.chat_id
+           WHERE m.role = 'user' AND m.content != '' AND m.deleted_at IS NULL AND chats.deleted_at IS NULL
+           GROUP BY m.content ORDER BY MAX(m.rowid) DESC LIMIT ?`,
+        )
+        .pluck()
+        .all(limit) as string[]
+    for (const limit of [1, 2, 5, 20, 59, 60, 61, 500]) expect(await store.listSentTexts(limit)).toEqual(grouped(limit))
+    expect((await store.listSentTexts(500)).length).toBeGreaterThan(40)
   })
 
   it('finds edited text and forgets the old text', async () => {
@@ -1143,7 +1172,305 @@ describe('SqliteChatStore', () => {
   })
 })
 
+/** Each statement `run` sends to SQLite, with how SQLite plans to run it (EXPLAIN QUERY PLAN). */
+async function plansOf(
+  store: SqliteChatStore,
+  run: () => Promise<unknown>,
+): Promise<{ sql: string; plan: string[] }[]> {
+  const db = rawDb(store)
+  const prepare = db.prepare.bind(db)
+  const seen: { sql: string; args: unknown[] }[] = []
+  ;(db as unknown as { prepare: (sql: string) => Database.Statement }).prepare = (sql: string) => {
+    const statement = prepare(sql)
+    for (const method of ['run', 'get', 'all'] as const) {
+      const call = statement[method].bind(statement) as (...args: unknown[]) => unknown
+      Object.assign(statement, { [method]: (...args: unknown[]) => (seen.push({ sql, args }), call(...args)) })
+    }
+    return statement
+  }
+  try {
+    await run()
+  } finally {
+    Object.assign(db, { prepare })
+  }
+  return seen.map(({ sql, args }) => ({
+    sql: sql.replace(/\s+/g, ' ').trim(),
+    plan: (db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...args) as { detail: string }[]).map((r) => r.detail),
+  }))
+}
+
+/**
+ * The steps that read a whole table, or a whole index that isn't partial (one that only holds the
+ * rows a query is for). Reading every message is slow: its text comes before most columns. Not a
+ * WITH query's own rows, or a JSON list's. An automatic index is one SQLite builds for the query
+ * by reading the whole table first.
+ */
+function fullScans(store: SqliteChatStore, plans: { sql: string; plan: string[] }[]): string[] {
+  const names = (type: string, where = ''): string[] =>
+    rawDb(store).prepare(`SELECT name FROM sqlite_master WHERE type = ? ${where}`).pluck().all(type) as string[]
+  const partial = new Set(names('index', "AND sql LIKE '% WHERE %'"))
+  const tables = names('table')
+  return plans.flatMap(({ sql, plan }) => {
+    // A table, or the name a query gives it (`messages m`, `messages AS latest`).
+    const named = new Set(tables)
+    for (const table of tables) {
+      for (const [, alias] of sql.matchAll(new RegExp(`\\b${table}\\s+(?:AS\\s+)?(\\w+)`, 'gi'))) named.add(alias!)
+    }
+    const scan = (step: string): boolean =>
+      named.has(/^SCAN (\w+)/.exec(step)?.[1] ?? '') &&
+      !step.includes('VIRTUAL TABLE') &&
+      !partial.has(/USING (?:COVERING )?INDEX (\w+)/.exec(step)?.[1] ?? '')
+    return plan.filter((step) => scan(step) || step.includes(' AUTOMATIC ')).map((step) => `${step}  ←  ${sql}`)
+  })
+}
+
+describe('query plans', () => {
+  let store: SqliteChatStore
+  beforeEach(() => {
+    store = new SqliteChatStore(':memory:', () => Date.now())
+  })
+
+  it('reads no whole table at launch: replies a quit left running, and the purge', async () => {
+    const plans = await plansOf(store, async () => {
+      await store.recoverInterrupted()
+      await store.purgeDeleted(null)
+    })
+    expect(plans.length).toBeGreaterThan(5)
+    expect(fullScans(store, plans)).toEqual([])
+  })
+
+  it('lists chats by their newest message without reading the messages themselves', async () => {
+    const chat = await store.createChat(model)
+    await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts('Hi') })
+    const plans = await plansOf(store, async () => {
+      await store.listChats()
+      await store.getChat(chat.id)
+    })
+    // Each chat's newest message, from the index alone: no message row is read.
+    for (const { plan } of plans)
+      expect(plan).toContain('SEARCH latest USING COVERING INDEX messages_by_chat_latest (chat_id=?)')
+    // The list reads every chat, but no message.
+    expect(fullScans(store, plans).filter((step) => !step.startsWith('SCAN chats '))).toEqual([])
+  })
+
+  it('reads no whole table for Retry, deleting a version, Bookmarks or settling two replies', async () => {
+    const chat = await store.createChat(model)
+    const say = (role: 'user' | 'assistant', text: string, parentId?: string | null) =>
+      store.addMessage({ chatId: chat.id, role, parts: textParts(text), parentId })
+    const q = await say('user', 'Q')
+    const a1 = await say('assistant', 'A1')
+    const a2 = await say('assistant', 'A2', q.id)
+    await say('user', 'Q again')
+    const a3 = await say('assistant', 'A3')
+    await store.setBookmark({ kind: 'message', id: q.id }, true)
+    await store.compare(a1.id, a2.id)
+    const plans = await plansOf(store, async () => {
+      await store.listBookmarks()
+      await store.settleComparison(a1.id)
+      await store.deleteMessagesFrom(chat.id, a3.id)
+      await store.deleteVersion(chat.id, a2.id)
+    })
+    // deleteVersion reads its chat's messages (by chat_id) to find the versions, and that's all.
+    expect(fullScans(store, plans)).toEqual([])
+  })
+})
+
+describe('search, best matches first', () => {
+  // As search() was before it asked for active and archived chats' matches apart (10x win hunt).
+  const CHAT_COLUMNS = `chats.*, COALESCE(
+    (SELECT latest.created_at FROM messages latest
+     WHERE latest.chat_id = chats.id AND latest.deleted_at IS NULL ORDER BY latest.position DESC LIMIT 1),
+    chats.created_at) AS last_active_at`
+  type Row = { id: string; title: string; last_active_at: number; archived_at: number | null }
+  function searchAsBefore(store: SqliteChatStore, query: string, now: number): SearchResult[] {
+    const { text, filters } = parseSearch(query, now)
+    const only = (
+      store as unknown as { filterSql(f: SearchFilters): { sql: string; params: (string | number)[] } }
+    ).filterSql(filters)
+    const db = rawDb(store)
+    const titles = db
+      .prepare(
+        `SELECT ${CHAT_COLUMNS} FROM chats WHERE deleted_at IS NULL AND title LIKE ? ESCAPE '\\'${only.sql}
+         ORDER BY archived_at IS NOT NULL, last_active_at DESC LIMIT 20`,
+      )
+      .all(`%${text.trim().replace(/[\\%_]/g, '\\$&')}%`, ...only.params) as Row[]
+    const messages = db
+      .prepare(
+        `SELECT ${CHAT_COLUMNS}, m.id AS message_id, snippet(messages_fts, 0, '[[', ']]', '…', 12) AS snippet
+         FROM messages_fts
+         JOIN messages m ON m.rowid = messages_fts.rowid
+         JOIN chats ON chats.id = m.chat_id
+         WHERE messages_fts MATCH ? AND m.deleted_at IS NULL AND chats.deleted_at IS NULL${only.sql}
+         ORDER BY chats.archived_at IS NOT NULL, rank LIMIT 50`,
+      )
+      .all(toFtsQuery(text), ...only.params) as (Row & { snippet: string; message_id: string })[]
+    const results = new Map<string, SearchResult>()
+    const result = (row: Row, snippet: string | null, messageId: string | null): SearchResult => ({
+      chatId: row.id,
+      title: row.title,
+      snippet,
+      messageId,
+      lastActiveAt: row.last_active_at,
+      archived: row.archived_at !== null,
+    })
+    for (const row of titles) results.set(row.id, result(row, null, null))
+    for (const row of messages) if (!results.has(row.id)) results.set(row.id, result(row, row.snippet, row.message_id))
+    return [...results.values()].sort((a, b) => Number(a.archived) - Number(b.archived))
+  }
+
+  /** 70 chats of 12 messages from a few words: archived, deleted, tagged, other models, images. */
+  async function generatedStore() {
+    const clock = { at: Date.UTC(2026, 11, 1) }
+    const now = clock.at + 1e9
+    const store = new SqliteChatStore(':memory:', () => (clock.at += 1000))
+    // Few words, so many messages match and many rank the same; a word only some chats have.
+    const words = ['river', 'stone', 'cloud', 'maple', 'ember', 'harbor', 'lantern', 'meadow', 'quartz', 'willow']
+    let seed = 11
+    const random = (n: number): number => (seed = (seed * 48271) % 2147483647) % n
+    const sentence = (): string => Array.from({ length: 2 + random(6) }, () => words[random(words.length)]).join(' ')
+    const chats = []
+    for (let c = 0; c < 70; c++) {
+      const chat = await store.createChat(c % 9 === 0 ? { providerId: 'openai', modelId: 'gpt-test' } : model)
+      await store.updateChat(chat.id, { title: c % 10 === 0 ? `Maple notes ${c}` : `Chat ${c}` })
+      chats.push(chat)
+      for (let i = 0; i < 12; i++) {
+        const role = i % 2 ? 'assistant' : 'user'
+        const parts = textParts(`${sentence()}${c % 13 === 0 ? ' zephyr' : ''}`)
+        const message = await store.addMessage({
+          chatId: chat.id,
+          role,
+          parts,
+          ...(role === 'assistant'
+            ? { model: c % 9 === 0 ? { providerId: 'openai', modelId: 'gpt-test' } : model }
+            : {}),
+          ...(i === 2 && c % 8 === 0
+            ? { attachments: [{ kind: 'image', name: 'a.png', mediaType: 'image/png', data: new Uint8Array(1) }] }
+            : {}),
+        } as Parameters<typeof store.addMessage>[0])
+        if (random(20) === 0) await store.deleteMessagesFrom(chat.id, message.id)
+      }
+    }
+    for (const [c, chat] of chats.entries()) {
+      if (c % 4 === 0) await store.setArchived(chat.id, true)
+      if (c % 17 === 0) await store.deleteChat(chat.id)
+    }
+    await store.tagChats(
+      chats.filter((_, c) => c % 3 === 0).map((chat) => chat.id),
+      'work',
+      true,
+    )
+    return { store, chats, clock, now }
+  }
+  const QUERIES = [
+    'river',
+    'stone cloud',
+    'harbor lantern meadow',
+    'map',
+    'q',
+    'w',
+    'zephyr',
+    'zeph',
+    'maple',
+    'nothinglikethis',
+    'river #work',
+    'stone model:gpt',
+    'ember has:image',
+    'cloud after:2026-12-01',
+    'cloud before:2026-12-01',
+    'zephyr #work model:openai',
+    'willow quartz',
+  ]
+
+  it('finds what it did, in the same order, with the same snippets and filters', async () => {
+    const { store, clock, now } = await generatedStore()
+    clock.at = now
+    for (const query of QUERIES) {
+      const found = await store.search(query)
+      expect(found, query).toEqual(searchAsBefore(store, query, now))
+    }
+    // A common word fills the limit with active chats; a rarer one runs out of them and goes on to
+    // archived ones. Both with snippets.
+    const river = await store.search('river')
+    expect(river.filter((r) => r.messageId).length).toBeGreaterThan(30)
+    expect(river.find((r) => r.snippet)?.snippet).toContain('[[river]]')
+    const zephyr = await store.search('zephyr')
+    expect(zephyr.some((r) => r.archived) && zephyr.some((r) => !r.archived)).toBe(true)
+  })
+
+  it('finds the same with most chats archived, all of them, or none', async () => {
+    // "Move old chats to Done" leaves only the newest few active.
+    const { store, chats, clock, now } = await generatedStore()
+    const saved = chats.filter((_, c) => c % 17 !== 0)
+    const keepActive = async (active: number): Promise<void> => {
+      for (const [i, chat] of saved.entries())
+        await store.setArchived(chat.id, i >= saved.length - active ? false : true)
+    }
+    for (const active of [3, 0, saved.length, 1, Math.floor(saved.length / 2) + 1, Math.floor(saved.length / 2)]) {
+      await keepActive(active)
+      clock.at = now
+      for (const query of QUERIES) {
+        expect(await store.search(query), `${query} with ${active} active`).toEqual(searchAsBefore(store, query, now))
+      }
+    }
+    await keepActive(3)
+    clock.at = now
+    const river = await store.search('river')
+    expect(river.some((r) => !r.archived)).toBe(true)
+    expect(river.filter((r) => r.archived).length).toBeGreaterThan(10)
+    // The active query only reads the active chats' matches: it gets a list of them from the index.
+    const plans = await plansOf(store, () => store.search('river'))
+    const active = plans.find(({ sql }) => sql.includes('messages_fts MATCH') && sql.includes('archived_at IS NULL'))
+    expect(active?.plan.join(' | ')).toContain(
+      'SEARCH messages USING COVERING INDEX messages_by_chat_latest (chat_id=?)',
+    )
+  })
+
+  it('asks FTS5 for matches best first, so a common word stops at the limit', async () => {
+    const store = new SqliteChatStore(':memory:', () => Date.now())
+    const chat = await store.createChat(model)
+    await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts('river stone') })
+    const plans = await plansOf(store, () => store.search('river'))
+    const messageQueries = plans.filter(({ sql }) => sql.includes('messages_fts MATCH'))
+    expect(messageQueries.length).toBeGreaterThan(0)
+    for (const { plan } of messageQueries) {
+      // FTS5 does the ordering itself: nothing sorts every match afterwards.
+      expect(plan.join(' | ')).not.toContain('USE TEMP B-TREE FOR ORDER BY')
+      expect(plan.join(' | ')).toContain('SEARCH messages USING COVERING INDEX messages_deleted')
+    }
+  })
+})
+
 describe('migrations', () => {
+  it('makes the indexes at open, leaving the schema version, and makes them only once', () => {
+    const path = join(mkdtempSync(join(tmpdir(), 'pockagent-db-')), 'chats.sqlite')
+    // As 0.9.4 left it: every migration, and none of the indexes.
+    const db = new Database(path)
+    MIGRATIONS.forEach((m) => db.exec(m))
+    db.pragma(`user_version = ${MIGRATIONS.length}`)
+    db.close()
+    const names = [...INDEXES.matchAll(/CREATE INDEX IF NOT EXISTS (\w+)/g)].map((m) => m[1]!)
+    expect(names.length).toBeGreaterThan(0)
+    // Never in a migration too: one there would fail on a file that already has it.
+    for (const name of names) expect(MIGRATIONS.filter((m) => new RegExp(`\\b${name}\\b`).test(m))).toEqual([])
+
+    const schema = (store: SqliteChatStore) => ({
+      objects: rawDb(store).prepare('SELECT type, name, sql FROM sqlite_master ORDER BY name').all(),
+      changes: rawDb(store).pragma('schema_version', { simple: true }),
+      version: rawDb(store).pragma('user_version', { simple: true }),
+    })
+    const first = new SqliteChatStore(path)
+    const opened = schema(first)
+    expect(opened.version).toBe(MIGRATIONS.length)
+    const indexes = rawDb(first).prepare("SELECT name FROM sqlite_master WHERE type = 'index'").pluck().all()
+    expect(indexes).toEqual(expect.arrayContaining(names))
+    // Replaced by messages_by_chat_latest.
+    expect(indexes).not.toContain('messages_by_chat')
+    first.close()
+
+    const again = new SqliteChatStore(path)
+    expect(schema(again)).toEqual(opened)
+    again.close()
+  })
   it('turns v1 text messages into parts and links each to the one before', async () => {
     const path = join(mkdtempSync(join(tmpdir(), 'pockagent-db-')), 'chats.sqlite')
     const v1 = new Database(path)

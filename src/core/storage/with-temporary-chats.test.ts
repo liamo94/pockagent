@@ -29,6 +29,21 @@ describe('WithTemporaryChats', () => {
   const onDisk = (): string =>
     [path, `${path}-wal`].map((p) => readFileSync(p, { encoding: 'latin1', flag: 'a+' })).join('')
 
+  it('counts the saved chats listChats has, archived ones too, without temporary or deleted ones', async () => {
+    const kept = await store.createChat(model)
+    const archived = await store.createChat(model)
+    await store.setArchived(archived.id, true)
+    await store.deleteChat((await store.createChat(model)).id)
+    await store.createChat(model, { temporary: true })
+    expect(await store.countSavedChats()).toBe(2)
+    expect(
+      (await store.listChats())
+        .filter((c) => !c.temporary)
+        .map((c) => c.id)
+        .sort(),
+    ).toEqual([kept.id, archived.id].sort())
+  })
+
   it('keeps a temporary chat in memory, never on disk', async () => {
     const chat = await store.createChat(model, { temporary: true })
     expect(chat.temporary).toBe(true)

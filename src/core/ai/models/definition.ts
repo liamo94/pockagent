@@ -59,6 +59,12 @@ interface Base {
    */
   cacheDiagnostics?: boolean
   /**
+   * The provider fills every gap in a streamed reply with keep-alives, documented and seen arriving
+   * (Anthropic's `ping` events), so a reply on it that goes quiet once the model has begun writing
+   * is given up on sooner (core/ai/stream-watchdog.ts).
+   */
+  keepsAlive?: true
+  /**
    * False when the provider can't hold its models to a JSON Schema (Claude Code): a structured
    * reply is asked for in the instructions instead, and checked after (loop/structured.ts).
    */

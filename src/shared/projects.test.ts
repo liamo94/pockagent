@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isWithin, projectOf, projectSettings } from './projects'
+import { canBeProject, isWithin, projectName, projectOf, projectSettings } from './projects'
 import type { ModelInfo, Persona, Project } from './types'
 
 const project = (folder: string, patch: Partial<Project> = {}): Project => ({
@@ -50,5 +50,21 @@ describe('projects', () => {
       settings: { reasoning: 'high' },
       missingModel: { providerId: 'anthropic~work', modelId: 'opus', name: 'Opus' },
     })
+  })
+})
+
+describe('every linked folder is a project (26 December 2026)', () => {
+  it('is called by its settings’ name, or the folder’s', () => {
+    expect(projectName('/Users/me/dev/app', null)).toBe('app')
+    expect(projectName('/Users/me/dev/app', project('/Users/me/dev/app', { name: 'App' }))).toBe('App')
+    // A folder inside a project goes by its own name: it's the folder that's linked.
+    expect(projectName('/Users/me/dev/app/site', project('/Users/me/dev/app', { name: 'App' }))).toBe('site')
+  })
+
+  it('never makes your home folder, or one it’s in, a project', () => {
+    expect(canBeProject('/Users/me/dev/app', '/Users/me')).toBe(true)
+    expect(canBeProject('/Users/me', '/Users/me')).toBe(false)
+    expect(canBeProject('/Users', '/Users/me')).toBe(false)
+    expect(canBeProject('/Users/meg', '/Users/me')).toBe(true)
   })
 })

@@ -1,6 +1,7 @@
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { getGlobalDispatcher, setGlobalDispatcher } from 'undici'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { ConnectionTiming } from '@shared/types'
 import { keepConnectionsOpen, timeConnection, warmConnection } from './latency'
 
@@ -40,7 +41,10 @@ const started = async (): ReturnType<typeof server> => {
   return s
 }
 
+// The worker runs other files after this one (vitest.config.ts), so they get Node's own back.
+const before = getGlobalDispatcher()
 beforeAll(() => keepConnectionsOpen())
+afterAll(() => setGlobalDispatcher(before))
 afterEach(() => {
   for (const s of servers.splice(0)) s.close()
 })

@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { toast } from 'sonner'
 import type { CameFrom } from '@shared/came-from'
 import type { UpdateStatus } from '@shared/updates'
+import { keepUnchanged } from '@shared/keep-unchanged'
 import type { HarnessMode } from '@shared/types'
 import type { McpServerInfo } from '@shared/mcp'
 import type {
@@ -740,7 +741,12 @@ function moveKey<T>(record: Record<string, T>, from: string, to: string): Record
 }
 
 export const useStore = create<StoreState>()((set, get) => {
-  const loadChats = async (): Promise<void> => set({ chats: await api.chats.list() })
+  // Chats that didn't change keep their objects (and the list its own, when none did), so the
+  // sidebar redraws only the rows that did: it reloads on every chats-changed, a few times a reply.
+  const loadChats = async (): Promise<void> => {
+    const chats = await api.chats.list()
+    set((s) => ({ chats: keepUnchanged(s.chats, chats) }))
+  }
   const loadPrompts = async (): Promise<void> => set({ prompts: await api.prompts.list() })
   const loadPersonas = async (): Promise<void> => set({ personas: await api.personas.list() })
   const loadProjects = async (): Promise<void> => set({ projects: await api.projects.list() })

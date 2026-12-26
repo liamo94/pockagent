@@ -194,6 +194,8 @@ export interface ChatPatch {
  */
 export interface ChatStore {
   listChats(): Promise<Chat[]>
+  /** How many chats listChats has that aren't temporary, without reading them. */
+  countSavedChats(): Promise<number>
   getChat(id: string): Promise<Chat | null>
   /** Settings left out are none: your custom instructions, the model's default level, no persona. */
   createChat(model: ModelRef, settings?: NewChatSettings): Promise<Chat>

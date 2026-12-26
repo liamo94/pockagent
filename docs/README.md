@@ -42,6 +42,8 @@ deleted from ROADMAP.
 - [LEARNING-LOG.md](LEARNING-LOG.md): what each task taught about how models behave, not just about
   our code.
 - [CHANGELOG-AI.md](CHANGELOG-AI.md): changes in the SDKs, providers and models that affected us.
+- [WORKING-WITH-AGENTS.md](WORKING-WITH-AGENTS.md): what building pockagent with coding agents
+  taught about getting good work out of them: checks, goals, context files, reviews.
 
 ## Other
 

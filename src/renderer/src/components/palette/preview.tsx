@@ -254,8 +254,8 @@ function LinkHerePreview({ path }: { path: string }) {
     <>
       <Title about={shortPath(path, home)}>Link {folderName(path)}</Title>
       <p className="text-muted-foreground">
-        It becomes the chat's folder: @ paths and ! commands start here, and the model is told its name and the names of
-        the files near its top.
+        It becomes the chat's project: @ paths and ! commands start here, and the model is told its name and the names
+        of the files near its top.
       </p>
     </>
   )

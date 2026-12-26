@@ -140,6 +140,8 @@ const ON_MAC = navigator.userAgent.includes('Macintosh')
 const WEBSITE_URL = 'https://pockagent.com'
 /** What's new in each version (13.2), CHANGELOG.md on GitHub. */
 const CHANGELOG_URL = 'https://github.com/liamo94/pockagent/blob/main/CHANGELOG.md'
+/** pockagent's code, issues and releases (Liam, 26 December 2026: a link to it somewhere). */
+const GITHUB_URL = 'https://github.com/liamo94/pockagent'
 
 /** Another app of Liam's, with its icon, at the end of General until its × hides it for good. */
 function AppCard({
@@ -235,7 +237,7 @@ function CommandFolders() {
   useEffect(() => {
     void api.shell.allowed().then(setFolders, () => {})
   }, [])
-  const hint = 'What you type after ! in a message runs in your login shell, in the chat’s folder'
+  const hint = 'What you type after ! in a message runs in your login shell, in the chat’s project folder'
   if (folders.length === 0)
     return <Row label="Folders that can run ! commands" hint={`None yet. ${hint}; the first time in a folder asks`} />
   return (
@@ -1097,7 +1099,7 @@ export function SettingsView() {
         <Row label="Launch at login" hint="Only applies to the installed app">
           <Switch checked={settings.launchAtLogin} onCheckedChange={(launchAtLogin) => update({ launchAtLogin })} />
         </Row>
-        <Row label="Editor" hint="Where “Open chat in editor” opens a chat">
+        <Row label="Editor" hint="Where links to code in replies, Find file and Open chat in editor open files">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <MenuButton>{EDITORS[settings.editor].name}</MenuButton>
@@ -1138,6 +1140,13 @@ export function SettingsView() {
         <Row label="What’s new" hint="Every version’s changes, newest first">
           <Button variant="outline" size="sm" asChild>
             <a href={CHANGELOG_URL} target="_blank" rel="noreferrer">
+              Open
+            </a>
+          </Button>
+        </Row>
+        <Row label="pockagent on GitHub" hint="Its code, open issues and every release">
+          <Button variant="outline" size="sm" asChild>
+            <a href={GITHUB_URL} target="_blank" rel="noreferrer">
               Open
             </a>
           </Button>
@@ -1200,6 +1209,10 @@ export function SettingsView() {
             className="underline-offset-2 hover:underline"
           >
             pockagent.com
+          </a>
+          <span aria-hidden> · </span>
+          <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">
+            GitHub
           </a>
         </p>
       )}

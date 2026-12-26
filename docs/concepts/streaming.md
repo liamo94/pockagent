@@ -119,6 +119,88 @@ ourselves, so the loop can send a `retrying` event and the UI can show "Rate lim
 4s". Titles still use the SDK's retries; when those all fail, the SDK throws a `RetryError` that
 wraps them.
 
+## When the connection goes quiet
+
+A connection can die without either end hearing it close: the Wi-Fi changes, a router drops it, a
+proxy times it out. A dropped connection that closes says so (`terminated`), and is handled above.
+One that just stops gives nothing to react to. Before the watchdog, the only thing that ended it
+was undici's (Node's HTTP client's) 300 s body timeout: five minutes of "replying", then "Failed to
+process successful response". If nothing came back at all, the same five minutes and then
+"Couldn't reach the provider".
+
+The obvious fix, a timer that resets on every word, would cut off healthy replies. A model that
+thinks can go minutes without a word, and shows nothing while it does unless the provider sends
+its thinking. So providers keep the connection busy with **keep-alives**, sent only so that
+nothing in between decides it's dead:
+
+- Anthropic sends `ping` events through the whole stream. Claude 4.7 and later hide their
+  thinking by default (`display: "omitted"`): a thinking block arrives as one empty delta and its
+  signature, with pings between.
+- OpenAI's Responses API sends a `keepalive` event every 30 s, for reasoning that shows no
+  summary (said by OpenAI on its forum, February 2026; not in its API reference). With a summary,
+  its pieces arrive as reasoning deltas.
+- OpenRouter sends SSE comments, `: OPENROUTER PROCESSING`, while it waits for the model.
+- Gemini and xAI document none. Gemini sends nothing until its first thought summary or word.
+
+The AI SDK hides all of these: a ping makes no stream part, OpenAI's `keepalive` is an event it
+doesn't know, and the SSE parser drops comments before anything sees them. The SDK has its own
+timeouts (`timeout: { firstChunkMs, chunkMs }`), but they count only output (text, thinking with
+words in it, tool input), so they'd cut off a model thinking in silence too.
+
+So the watchdog (`core/ai/stream-watchdog.ts`) counts **anything at all** that arrives: every
+byte of the response, which it hears from undici's diagnostics channels (`undici:request:headers`
+and `undici:request:bodyChunkReceived`, as [latency](latency.md) times connections), and every
+stream part, for a model that isn't fetched. Every provider's request goes through Node's fetch and
+so through undici, so the bytes see every keep-alive: Anthropic's pings, even the ones before
+`message_start` that the provider holds back, OpenAI's events, OpenRouter's comments. The call's
+request is matched to its watchdog the same way latency's are: the call runs inside an
+`AsyncLocalStorage` context, and undici announces each request inside it. Only a connection that
+sends nothing at all, not even a comment, goes quiet. (The SDK can also pass on each event as a
+"raw chunk", which sees pings but not comments; the bytes see both, and cost nothing per word.)
+
+The wait starts once the request is sent. A big one (a PDF goes with every turn) can take minutes to
+upload on a slow connection, and nothing can come back until it has. undici reports the socket each
+request is sent on (`undici:client:sendHeaders`), and while that socket still has bytes waiting to
+go (`writableLength`), the watchdog looks again every second instead of giving up. (Node hands
+the last few MB to the system before they've gone, so the system's send buffer still drains after
+that; the limits are long enough to cover it.)
+
+How long it waits depends on what's known about the provider (`silenceFor`):
+
+- **Until the model begins writing**, 290 s for every provider. "Begins writing" means the first
+  text, reasoning or tool-input part (`began()`); headers, `message_start` and pings don't count.
+  A provider can send its 200 and `message_start` before the request has even been queued or its
+  prompt read, then nothing but pings, or nothing at all, until the model starts. No provider
+  documents how long that can take, so nothing gets a shorter wait than undici's 300 s gave it. A
+  connection that never answers ends 10 s sooner, with a message that says what happened.
+- **Once it has begun**, 120 s for a provider whose keep-alives are documented and seen arriving
+  (`keepsAlive`: Anthropic's pings), 290 s for the rest. OpenAI's keepalive is only in a forum post,
+  and OpenRouter's docs say its comments come "occasionally", not when.
+
+Every byte resets the timer in both phases (`heard()`); only the model's own parts switch it from
+the first limit to the second.
+
+When the limit passes, it aborts the call and throws a `SilenceError`, a `dropped` kind of error. A
+call that had said nothing is tried again only if two quiet tries would still end sooner than
+undici's 300 s did (after a 120 s limit, not a 290 s one), on a new connection (undici closes one
+aborted mid-answer), and only once, with whatever is left of 299 s since the first try began (if
+that's at least a minute; a 503 or rate-limit wait after it comes out of the same 299 s). A reply
+that had said something keeps it, and says "The provider stopped sending for 2 minutes, so the
+connection was probably lost". The reasoning is in DECISIONS.md (Errors and retries).
+
+The watchdog runs around one model call, so a tool running between calls, or a card waiting for
+your answer, is never silence. A harness (Claude Code, Codex) has none: its model call is the whole
+run, tools and all, and it has no connection of ours to watch. Nor does a local app: Ollama and LM
+Studio send nothing while they load a model or read a long prompt.
+
+The same work found that a connection closing mid-stream didn't read as a dropped connection. The
+AI SDK wraps whatever breaks a 200's body in an `APICallError` ("Failed to process successful
+response") with the status the answer began with, and the 200 sent it down the "what did the
+provider say" path. `classifyError` now reads it as `dropped` when something in its chain of
+causes says the connection closed (Node's `terminated`, undici's socket error or body timeout). It
+goes by the causes, not the wrapper's wording, which an SDK update could change, and that wrapper
+also covers failures that aren't drops, like a 200 with an empty body.
+
 ## Why a reply ends
 
 The last part of every model call, `finish-step`, says why the model stopped: its **finish

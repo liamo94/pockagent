@@ -26,10 +26,10 @@ import {
 } from '@shared/folders'
 import { pickKey } from '@shared/frecency'
 import { fuzzyScore, fuzzySort } from '@shared/fuzzy'
-import { projectOf } from '@shared/projects'
+import { canBeProject, projectOf } from '@shared/projects'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { api, reportErrors } from '@/lib/api'
-import { makeProject } from '@/lib/projects'
+import { makeProject, openProjectSettings } from '@/lib/projects'
 import { useStore } from '@/lib/store'
 import type { PageProps } from './pages'
 import { usePickRank } from './picks'
@@ -66,7 +66,6 @@ export function FolderPage({ query, setQuery, close, select }: PageProps) {
   const linked = useStore(currentFolder)
   const projects = useStore((s) => s.projects)
   const project = projectOf(linked, projects)
-  const editProject = useStore((s) => s.editProject)
   const setFolder = useStore((s) => s.setFolder)
   const addPick = useStore((s) => s.addPick)
   const rank = usePickRank()
@@ -347,20 +346,27 @@ export function FolderPage({ query, setQuery, close, select }: PageProps) {
         {untouched || !browsing ? (
           <>
             {linked &&
-              project?.folder !== linked &&
-              fuzzyScore(browsing ? '' : query, 'Make folder a project') !== null && (
-                <CommandItem value="folder-project" onSelect={() => close(() => reportErrors(makeProject(linked)))}>
-                  <FolderPlusIcon />
-                  Make {folderName(linked)} a project…
+              (project || canBeProject(linked, home)) &&
+              fuzzyScore(browsing ? '' : query, 'Project settings') !== null && (
+                <CommandItem
+                  value="folder-project-settings"
+                  onSelect={() => close(() => reportErrors(openProjectSettings(linked, project)))}
+                >
+                  <FolderCogIcon />
+                  Project settings: {project?.name ?? folderName(linked)}…
                 </CommandItem>
               )}
-            {project && fuzzyScore(browsing ? '' : query, 'Project settings') !== null && (
-              <CommandItem value="folder-project-settings" onSelect={() => close(() => editProject(project.id))}>
-                <FolderCogIcon />
-                Project settings: {project.name}…
-              </CommandItem>
-            )}
-            {linked && fuzzyScore(browsing ? '' : query, 'Unlink folder') !== null && (
+            {/* A folder inside a project is in it, unless it's made a project of its own. */}
+            {linked &&
+              project &&
+              project.folder !== linked &&
+              fuzzyScore(browsing ? '' : query, 'Make its own project') !== null && (
+                <CommandItem value="folder-project" onSelect={() => close(() => reportErrors(makeProject(linked)))}>
+                  <FolderPlusIcon />
+                  Make {folderName(linked)} its own project…
+                </CommandItem>
+              )}
+            {linked && fuzzyScore(browsing ? '' : query, 'Unlink project') !== null && (
               <CommandItem value="folder-unlink" onSelect={() => close(() => reportErrors(setFolder(null)))}>
                 <FolderXIcon />
                 Unlink {folderName(linked)}

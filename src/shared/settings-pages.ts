@@ -21,7 +21,7 @@ export const SETTINGS_PAGES = [
   {
     id: 'projects',
     title: 'Projects',
-    about: 'Folders of chats with instructions of their own, your tags, and where notes are saved.',
+    about: 'Your projects and their instructions, your tags, and where notes are saved.',
     sections: ['Projects', 'Tags', 'Vault'],
   },
   {

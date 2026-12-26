@@ -1,13 +1,18 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { APICallError, jsonSchema } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
+import { createAnthropic } from '@ai-sdk/anthropic'
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { z } from 'zod'
 import type { ModelContext } from '../context/build-context'
 import type { CountedInput } from '../context/compaction'
 import type { Approver } from '../tools/approval'
 import { defineTool, type Tool } from '../tools/tool'
 import type { ReasoningLevel, TokenUsage } from '@shared/types'
+import { keepConnectionsOpen } from '../latency'
+import { classifyError } from '../errors'
+import { KEPT_ALIVE, UNPROVEN } from '../stream-watchdog'
 import { runAgent, type AgentEvent, type AgentRun } from './agent-loop'
 
 const usage = {
@@ -682,5 +687,456 @@ describe('runAgent retries', () => {
     controller.abort()
     expect((await result).finishReason).toBeNull()
     expect(model.doStreamCalls).toHaveLength(1)
+  })
+})
+
+describe('runAgent with a stream watchdog', () => {
+  const silence = { first: 120_000, between: 120_000 }
+  beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }))
+  afterEach(() => vi.useRealTimers())
+
+  /** A reply that sends `parts`, then hangs with the connection open until the call is aborted. */
+  const hangsAfter =
+    (parts: LanguageModelV4StreamPart[]) =>
+    async ({ abortSignal }: { abortSignal?: AbortSignal }) => ({
+      stream: new ReadableStream<LanguageModelV4StreamPart>({
+        start(controller) {
+          abortSignal?.addEventListener('abort', () => controller.error(abortSignal.reason))
+          for (const part of parts) controller.enqueue(part)
+        },
+      }),
+    })
+  /** A request no answer ever comes back to, until it's aborted. */
+  const neverAnswers = ({ abortSignal }: { abortSignal?: AbortSignal }) =>
+    new Promise<never>((_, reject) => abortSignal?.addEventListener('abort', () => reject(abortSignal.reason)))
+
+  it('tries again once when nothing at all comes back, then says so', async () => {
+    const model = new MockLanguageModelV4({ doStream: neverAnswers })
+    const { result, events } = run(model, [], { silence })
+    const failed = expect(result).rejects.toThrow('Nothing came back from the provider for 2 minutes.')
+    await vi.advanceTimersByTimeAsync(119_999)
+    expect(events).toEqual([])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(events).toEqual([{ type: 'retrying', attempt: 1, delay: 1000, reason: 'Connection dropped' }])
+    // The wait before retrying is node:timers/promises', which fake timers leave real.
+    await vi.waitFor(() => expect(model.doStreamCalls).toHaveLength(2), { timeout: 3000 })
+    await vi.advanceTimersByTimeAsync(120_000)
+    await failed
+    // A second silence isn't tried again: the wait would be longer than undici's.
+    expect(model.doStreamCalls).toHaveLength(2)
+  })
+
+  it('carries on when the try after a silence answers', async () => {
+    let calls = 0
+    const model = new MockLanguageModelV4({
+      doStream: (options) => (calls++ === 0 ? neverAnswers(options) : Promise.resolve(reply(say('Hi!')))),
+    })
+    const { result, events } = run(model, [], { silence })
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect((await result).finishReason).toBe('stop')
+    expect(events).toEqual([
+      { type: 'retrying', attempt: 1, delay: 1000, reason: 'Connection dropped' },
+      { type: 'text', text: 'Hi!' },
+    ])
+  })
+
+  it('gives up on a reply that goes quiet partway, keeping what it said', async () => {
+    const model = new MockLanguageModelV4({ doStream: hangsAfter(say('Half a')) })
+    const { result, events } = run(model, [], { silence })
+    const failed = expect(result).rejects.toMatchObject({
+      kind: 'dropped',
+      message:
+        'The provider stopped sending for 2 minutes, so the connection was probably lost. Retry to get the whole reply.',
+    })
+    await vi.advanceTimersByTimeAsync(120_000)
+    await failed
+    expect(events).toEqual([{ type: 'text', text: 'Half a' }])
+    expect(model.doStreamCalls).toHaveLength(1)
+  })
+
+  it('doesn’t try again after a long limit, which a retry would take past undici’s', async () => {
+    const model = new MockLanguageModelV4({ doStream: neverAnswers })
+    const { result, events } = run(model, [], { silence: { first: UNPROVEN, between: UNPROVEN } })
+    const failed = expect(result).rejects.toThrow('Nothing came back from the provider for 4 min 50 s.')
+    await vi.advanceTimersByTimeAsync(UNPROVEN)
+    await failed
+    expect(events).toEqual([])
+    expect(model.doStreamCalls).toHaveLength(1)
+  })
+
+  describe('after beginning with something you can’t see', () => {
+    // Tool input, or a thinking block with only its signature: the model has begun, so the short
+    // limit applies, but nothing was shown, so it's tried again. The retry starts again at `first`.
+    const anthropic = { first: UNPROVEN, between: KEPT_ALIVE }
+    const unseen = hangsAfter([
+      { type: 'tool-input-start', id: 'call-1', toolName: 'search' },
+      { type: 'tool-input-delta', id: 'call-1', delta: '{"q' },
+    ])
+
+    it('ends a retry that never answers within undici’s 300 s of the first try', async () => {
+      let calls = 0
+      const model = new MockLanguageModelV4({
+        doStream: (options) => (calls++ === 0 ? unseen(options) : neverAnswers(options)),
+      })
+      const started = Date.now()
+      const { result, events } = run(model, [], { silence: anthropic })
+      let failedAt = 0
+      const failed = expect(result.finally(() => (failedAt = Date.now() - started))).rejects.toThrow(
+        /^Nothing came back from the provider for 2 min 5\d s\./,
+      )
+      await vi.advanceTimersByTimeAsync(KEPT_ALIVE)
+      expect(events).toEqual([{ type: 'retrying', attempt: 1, delay: 1000, reason: 'Connection dropped' }])
+      // (waitFor moves fake time on a little while it waits.)
+      await vi.waitFor(() => expect(model.doStreamCalls).toHaveLength(2), { timeout: 3000 })
+      // Long enough for the retry's own 290 s, which would end it at 410 s.
+      await vi.advanceTimersByTimeAsync(UNPROVEN)
+      await failed
+      expect(failedAt).toBeGreaterThan(298_000)
+      expect(failedAt).toBeLessThanOrEqual(299_000)
+      expect(model.doStreamCalls).toHaveLength(2)
+    })
+
+    it('doesn’t try again when under a minute of the 300 s would be left', async () => {
+      // 176 s before anything comes back, then the unseen start, then quiet: cut at 296 s, with 2 s
+      // of the 299 left.
+      const model = new MockLanguageModelV4({
+        doStream: (options) => new Promise((resolve) => setTimeout(() => resolve(unseen(options)), 176_000)),
+      })
+      const started = Date.now()
+      const { result, events } = run(model, [], { silence: anthropic })
+      let failedAt = 0
+      const failed = expect(result.finally(() => (failedAt = Date.now() - started))).rejects.toMatchObject({
+        kind: 'dropped',
+        begun: true,
+        message:
+          'The provider stopped sending for 2 minutes, so the connection was probably lost. Retry to get the whole reply.',
+      })
+      await vi.advanceTimersByTimeAsync(296_000)
+      await failed
+      expect(failedAt).toBe(296_000)
+      expect(events).toEqual([])
+      expect(model.doStreamCalls).toHaveLength(1)
+    })
+
+    describe('then a busy provider', () => {
+      const failure = (statusCode: number, headers: Record<string, string> = { 'retry-after-ms': '0' }) =>
+        new APICallError({
+          message: 'failed',
+          url: 'https://example.com',
+          requestBodyValues: {},
+          statusCode,
+          responseHeaders: headers,
+        })
+      /** The first try begins unseen and goes quiet; the rest are `then`, in order. */
+      const tries = (...then: ((options: { abortSignal?: AbortSignal }) => unknown)[]) => {
+        let calls = 0
+        return new MockLanguageModelV4({
+          doStream: (options) => (calls++ === 0 ? unseen(options) : then[calls - 2]!(options)) as never,
+        })
+      }
+
+      it('ends within 299 s when a 503 comes between the silence and a retry that never answers', async () => {
+        // The 503 comes a minute into the retry: the next try gets what's left, not a fresh 178 s.
+        const model = tries(
+          () => new Promise((_, reject) => setTimeout(() => reject(failure(503)), 60_000)),
+          neverAnswers,
+        )
+        const started = Date.now()
+        const { result } = run(model, [], { silence: anthropic })
+        let failedAt = 0
+        const failed = expect(result.finally(() => (failedAt = Date.now() - started))).rejects.toThrow(
+          /^Nothing came back from the provider for 1 min 5\d s\./,
+        )
+        await vi.advanceTimersByTimeAsync(KEPT_ALIVE)
+        await vi.waitFor(() => expect(model.doStreamCalls).toHaveLength(2), { timeout: 3000 })
+        await vi.advanceTimersByTimeAsync(60_000)
+        await vi.waitFor(() => expect(model.doStreamCalls).toHaveLength(3), { timeout: 5000 })
+        await vi.advanceTimersByTimeAsync(UNPROVEN)
+        await failed
+        expect(failedAt).toBeGreaterThan(298_000)
+        expect(failedAt).toBeLessThanOrEqual(299_000)
+      })
+
+      it('fails at once with the rate limit when its retry-after would run past 299 s', async () => {
+        const limited = failure(429, { 'retry-after': '30' })
+        // The 429 comes 160 s into the retry, about 281 s in: 30 s more would end at 311 s.
+        const model = tries(() => new Promise((_, reject) => setTimeout(() => reject(limited), 160_000)))
+        const started = Date.now()
+        const { result, events } = run(model, [], { silence: anthropic })
+        let failedAt = 0
+        const failed = expect(result.finally(() => (failedAt = Date.now() - started))).rejects.toBe(limited)
+        await vi.advanceTimersByTimeAsync(KEPT_ALIVE)
+        await vi.waitFor(() => expect(model.doStreamCalls).toHaveLength(2), { timeout: 3000 })
+        await vi.advanceTimersByTimeAsync(160_000)
+        await failed
+        // At the 429 (the retry began 120 s in, give or take waitFor's steps), not 30 s after it.
+        expect(failedAt).toBeGreaterThanOrEqual(280_000)
+        expect(failedAt).toBeLessThan(282_000)
+        expect(classifyError(limited).kind).toBe('rate-limited')
+        expect(events).toEqual([{ type: 'retrying', attempt: 1, delay: 1000, reason: 'Connection dropped' }])
+        expect(model.doStreamCalls).toHaveLength(2)
+      })
+
+      it('still finishes when the try after the 503 answers', async () => {
+        const model = tries(
+          () => Promise.reject(failure(503)),
+          () => Promise.resolve(reply(say('Hi!'))),
+        )
+        const { result, events } = run(model, [], { silence: anthropic })
+        await vi.advanceTimersByTimeAsync(KEPT_ALIVE)
+        expect((await result).finishReason).toBe('stop')
+        expect(events).toEqual([
+          { type: 'retrying', attempt: 1, delay: 1000, reason: 'Connection dropped' },
+          { type: 'retrying', attempt: 2, delay: 0, reason: 'Provider overloaded' },
+          { type: 'text', text: 'Hi!' },
+        ])
+      })
+    })
+
+    it('still finishes a retry that answers at 150 s', async () => {
+      let calls = 0
+      const model = new MockLanguageModelV4({
+        doStream: (options) =>
+          calls++ === 0
+            ? unseen(options)
+            : new Promise((resolve) => setTimeout(() => resolve(reply(say('Hi!'))), 150_000)),
+      })
+      const { result, events } = run(model, [], { silence: anthropic })
+      await vi.advanceTimersByTimeAsync(KEPT_ALIVE)
+      await vi.waitFor(() => expect(model.doStreamCalls).toHaveLength(2), { timeout: 3000 })
+      await vi.advanceTimersByTimeAsync(150_000)
+      expect((await result).finishReason).toBe('stop')
+      expect(events).toEqual([
+        { type: 'retrying', attempt: 1, delay: 1000, reason: 'Connection dropped' },
+        { type: 'text', text: 'Hi!' },
+      ])
+    })
+  })
+
+  it('leaves a dropped connection as it was', async () => {
+    const dropped = new TypeError('terminated', { cause: new Error('other side closed') })
+    const model = new MockLanguageModelV4({ doStream: [reply([...say('Half a'), { type: 'error', error: dropped }])] })
+    const { result } = run(model, [], { silence })
+    await expect(result).rejects.toThrow('terminated')
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('doesn’t watch a stopped reply', async () => {
+    const controller = new AbortController()
+    const model = new MockLanguageModelV4({ doStream: hangsAfter(say('Half a')) })
+    const { result } = run(model, [], { silence, signal: controller.signal })
+    await vi.advanceTimersByTimeAsync(1000)
+    controller.abort()
+    expect((await result).finishReason).toBeNull()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+})
+
+describe('runAgent with a stream watchdog, over HTTP', () => {
+  // Real bytes from a real server, read by the real provider through the app's own dispatcher.
+  // The limits are short; the server's waits are several times as long.
+  let server: Server
+  beforeAll(() => keepConnectionsOpen())
+  afterEach(() => {
+    server?.closeAllConnections()
+    server?.close()
+  })
+
+  const sse = (type: string, data: unknown): string => `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+  const start = (res: ServerResponse) =>
+    res.write(
+      sse('message_start', {
+        type: 'message_start',
+        message: {
+          id: 'm',
+          type: 'message',
+          role: 'assistant',
+          model: 'c',
+          content: [],
+          stop_reason: null,
+          usage: { input_tokens: 1, output_tokens: 1 },
+        },
+      }),
+    )
+  const answer = (res: ServerResponse) => {
+    res.write(
+      sse('content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }),
+    )
+    res.write(
+      sse('content_block_delta', {
+        type: 'content_block_delta',
+        index: 0,
+        delta: { type: 'text_delta', text: 'Done.' },
+      }),
+    )
+    res.write(sse('content_block_stop', { type: 'content_block_stop', index: 0 }))
+    res.write(
+      sse('message_delta', { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 1 } }),
+    )
+    res.end(sse('message_stop', { type: 'message_stop' }))
+  }
+  /** Sends a ping every 100 ms for 1.5 s: five times the limit. */
+  const pings = async (res: ServerResponse) => {
+    for (let i = 0; i < 15; i++) {
+      await wait(100)
+      res.write(sse('ping', { type: 'ping' }))
+    }
+  }
+
+  /** Runs the loop on an Anthropic model at a server that answers with `send`. */
+  async function anthropicAt(
+    send: (res: ServerResponse, req: IncomingMessage) => Promise<void>,
+    {
+      message = 'Hi',
+      limit = 300,
+      silence = { first: limit, between: limit },
+      events = [] as AgentEvent[],
+    }: { message?: string; limit?: number; silence?: { first: number; between: number }; events?: AgentEvent[] } = {},
+  ) {
+    server = createServer((req, res) => void send(res, req))
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const model = createAnthropic({
+      apiKey: 'k',
+      baseURL: `http://127.0.0.1:${(server.address() as { port: number }).port}/v1`,
+    })('c')
+    const result = await runAgent(
+      {
+        chatId: 'chat',
+        model,
+        instructions: undefined,
+        messages: [{ role: 'user', content: message }],
+        tools: [],
+        approve: async () => ({ allow: true, by: 'asked' }),
+        signal: new AbortController().signal,
+        silence,
+      },
+      (event) => void (event.type === 'text' && events.push(event)),
+    )
+    return { result, events }
+  }
+
+  /** Anthropic's shape: a long wait until the model begins writing, a short one after. */
+  const anthropicLimits = { first: 1000, between: 300 }
+  /** Sends the headers at once, as a provider that answers 200 before it has queued the request. */
+  const headersNow = (res: ServerResponse) => {
+    res.writeHead(200, { 'content-type': 'text/event-stream' })
+    res.flushHeaders()
+  }
+
+  it('waits the first limit after headers come with nothing else', async () => {
+    // Headers, then twice the short limit of silence (the queue, the prompt's reading), then the answer.
+    for (const withStart of [false, true]) {
+      const { result } = await anthropicAt(
+        async (res, req) => {
+          req.resume()
+          headersNow(res)
+          if (withStart) start(res)
+          await wait(600)
+          if (!withStart) start(res)
+          answer(res)
+        },
+        { silence: anthropicLimits },
+      )
+      expect(result.finishReason).toBe('stop')
+      server.closeAllConnections()
+      server.close()
+    }
+  })
+
+  it('waits past the first limit while pings come before the model begins', async () => {
+    // Headers, message_start and pings for two and a half times the first limit, then the words.
+    const { result } = await anthropicAt(
+      async (res, req) => {
+        req.resume()
+        headersNow(res)
+        start(res)
+        for (let i = 0; i < 25; i++) {
+          await wait(100)
+          res.write(sse('ping', { type: 'ping' }))
+        }
+        answer(res)
+      },
+      { silence: anthropicLimits },
+    )
+    expect(result.finishReason).toBe('stop')
+  })
+
+  it('cuts off at the short limit once the model has begun, keeping its words', async () => {
+    const started = Date.now()
+    const events: AgentEvent[] = []
+    const failed = anthropicAt(
+      async (res, req) => {
+        req.resume()
+        headersNow(res)
+        start(res)
+        res.write(
+          sse('content_block_start', {
+            type: 'content_block_start',
+            index: 0,
+            content_block: { type: 'text', text: '' },
+          }),
+        )
+        res.write(
+          sse('content_block_delta', {
+            type: 'content_block_delta',
+            index: 0,
+            delta: { type: 'text_delta', text: 'Half a' },
+          }),
+        )
+        // Then nothing at all, the connection left open.
+      },
+      { silence: anthropicLimits, events },
+    ).catch((error: unknown) => error)
+    const error = await failed
+    expect(error).toMatchObject({
+      begun: true,
+      message: expect.stringContaining('The provider stopped sending'),
+    })
+    expect(Date.now() - started).toBeLessThan(1000)
+    expect(events).toEqual([{ type: 'text', text: 'Half a' }])
+  })
+
+  it('waits as long as pings keep coming, and never shows them', async () => {
+    const { result, events } = await anthropicAt(async (res, req) => {
+      req.resume()
+      res.writeHead(200, { 'content-type': 'text/event-stream' })
+      start(res)
+      await pings(res)
+      answer(res)
+    })
+    expect(result.finishReason).toBe('stop')
+    expect(events).toEqual([{ type: 'text', text: 'Done.' }])
+  })
+
+  it('counts pings that come before the answer begins, which no stream part shows', async () => {
+    // The provider's stream only starts at message_start: pings before it are bytes and nothing more.
+    const { result } = await anthropicAt(async (res, req) => {
+      req.resume()
+      res.writeHead(200, { 'content-type': 'text/event-stream' })
+      await pings(res)
+      start(res)
+      answer(res)
+    })
+    expect(result.finishReason).toBe('stop')
+  })
+
+  it('waits for a big request to finish sending', async () => {
+    // 6 MB read at about 3 MB a second: two seconds of sending, more than the limit. The last of it is in
+    // the system's send buffer, which drains in under the limit.
+    const { result } = await anthropicAt(
+      async (res, req) => {
+        req.on('data', (chunk: Buffer) => {
+          req.pause()
+          setTimeout(() => req.resume(), chunk.length / 3000)
+        })
+        await new Promise((resolve) => req.on('end', resolve))
+        res.writeHead(200, { 'content-type': 'text/event-stream' })
+        start(res)
+        answer(res)
+      },
+      { message: 'a'.repeat(6_000_000), limit: 1500 },
+    )
+    expect(result.finishReason).toBe('stop')
   })
 })

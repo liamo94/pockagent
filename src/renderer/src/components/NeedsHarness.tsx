@@ -34,7 +34,7 @@ export function NeedsHarnessNote({ chatId, messageId }: { chatId: string; messag
         <HammerIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
         <span>
           This model can’t change the files in {folder}.{' '}
-          {model ? `${harness} can: ${model.name} works in the folder, asking before it changes anything.` : ''}
+          {model ? `${harness} can: ${model.name} works in the project, asking before it changes anything.` : ''}
         </span>
       </div>
       {latest && (

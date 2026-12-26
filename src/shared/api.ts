@@ -543,6 +543,12 @@ export interface PockagentApi {
      * Settings picks ('editor') or in Quick Look on the window ('look'). Rejects with what to say.
      */
     openFile(path: string, from: string | null, how: 'editor' | 'look'): Promise<void>
+    /**
+     * A link to code in a reply (shared/code-links.ts): the file at `path`, from the chat's folder
+     * `from` when it isn't absolute, opened at `line` in the editor Settings picks. The window goes
+     * away for the editor, as for any link, unless it's pinned. Rejects with what to say.
+     */
+    openCode(path: string, from: string | null, line: number | null, column: number | null): Promise<void>
   }
   clipboard: {
     /** Reads the clipboard as an attachment, or null when it's empty. */
@@ -1218,6 +1224,7 @@ export const API_METHODS = {
     fetch: true,
     pull: true,
     openFile: true,
+    openCode: true,
     relist: true,
     check: true,
   },

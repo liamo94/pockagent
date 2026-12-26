@@ -343,6 +343,8 @@ being wrong.
 
 A project (8.6, `shared/projects.ts`) is what makes a folder send something: instructions and
 notes you wrote for every chat in it, and optionally the folder's `CLAUDE.md` and `AGENTS.md`.
+The app calls every linked folder a project; only one whose Project settings you've filled in
+sends this block.
 It's a folder rather than a group, so a chat is in a project because of where it's linked, the
 way Claude Code's instructions come from the folder it starts in. A chat linked to
 `~/dev/mangle/src` is in the `~/dev/mangle` project.

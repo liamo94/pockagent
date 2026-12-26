@@ -2,6 +2,8 @@
 node_modules
 out/
 dist/
+# pnpm lint's and pnpm typecheck's caches, one per checkout.
+.cache/
 *.log
 .DS_Store
 integrations/*.alfredworkflow

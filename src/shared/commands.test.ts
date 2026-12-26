@@ -152,7 +152,7 @@ describe('COMMANDS', () => {
       'Attach folder…',
       'Link a chat…',
       'Link code…',
-      'Link folder…',
+      'Link project…',
       'Reply shape…',
     ])
   })
@@ -254,7 +254,7 @@ describe('COMMANDS', () => {
       'Link a chat…',
       'New chat linked to this one',
       'Link code…',
-      'Link folder…',
+      'Link project…',
       'Continue on…',
       'Reply shape…',
       'Rename chat…',
@@ -455,11 +455,12 @@ describe('paletteCommands', () => {
     expect(paletteCommands({ ...base, linkedFrom: 2 }, 'link here')[0]?.label).toBe('Chats that link here (2)…')
   })
 
-  it('links a folder, and names the one linked', () => {
-    expect(labels([], 'cwd')[0]).toBe('Link folder…')
+  it('links a project, and names the one linked', () => {
+    expect(labels([], 'cwd')[0]).toBe('Link project…')
     const ctx = { ...base, folder: '/Users/me/dev/pockagent' }
+    // Every linked folder is a project; "folder" still finds them.
     expect(paletteCommands(ctx, 'folder').map((c) => c.label)).toEqual(
-      expect.arrayContaining(['Folder: pockagent', 'Unlink folder']),
+      expect.arrayContaining(['Project: pockagent', 'Unlink project']),
     )
     expect(paletteCommands({ ...base, view: 'settings' }, 'link folder').map((c) => c.id)).not.toContain('link-folder')
   })
@@ -468,19 +469,35 @@ describe('paletteCommands', () => {
     const folder = '/Users/me/dev/pockagent'
     const labelsFor = (ctx: CommandContext) => paletteCommands(ctx, '').map((c) => c.label)
     expect(labelsFor({ ...base, folder, chat })).toEqual(
-      expect.arrayContaining(['Open pockagent in…', 'Copy folder path', 'New chat in pockagent']),
+      expect.arrayContaining(['Open pockagent in…', 'Copy project path', 'New chat in pockagent']),
     )
     // A project's name, when the folder is the project's own.
     const project = { id: 'p1', name: 'Pocket', folder }
     expect(labelsFor({ ...base, folder, chat, project })).toContain('New chat in Pocket')
     // A new chat already in it has nothing new to start.
     expect(labelsFor({ ...base, folder })).not.toContain('New chat in pockagent')
-    expect(paletteCommands(base, 'copy folder path')[0]).toMatchObject({ reason: 'link a folder first' })
+    expect(paletteCommands(base, 'copy folder path')[0]).toMatchObject({ reason: 'link a project first' })
     // Linking one to a new chat wouldn't help, so a new chat isn't told to.
     expect(paletteCommands(base, 'new chat in folder').find((c) => c.id === 'new-chat-in-folder')).toBeUndefined()
     expect(
       paletteCommands({ ...base, chat }, 'new chat in folder').find((c) => c.id === 'new-chat-in-folder'),
-    ).toMatchObject({ label: 'New chat in folder', reason: 'link a folder first' })
+    ).toMatchObject({ label: 'New chat in this project', reason: 'link a project first' })
+  })
+
+  it('opens any linked folder’s project settings, and makes a folder inside a project its own', () => {
+    const folder = '/Users/me/dev/pockagent'
+    const labelsFor = (ctx: CommandContext) => paletteCommands(ctx, '').map((c) => c.label)
+    // No settings yet: named after the folder, made when opened.
+    expect(labelsFor({ ...base, folder, chat })).toContain('Project settings: pockagent')
+    expect(labelsFor({ ...base, folder, chat })).not.toContain('Make pockagent its own project…')
+    const project = { id: 'p1', name: 'Pocket', folder }
+    expect(labelsFor({ ...base, folder, chat, project })).toContain('Project settings: Pocket')
+    // A folder inside it is in it, unless made its own.
+    const inside = `${folder}/site`
+    expect(labelsFor({ ...base, folder: inside, chat, project })).toEqual(
+      expect.arrayContaining(['Project settings: Pocket', 'Make site its own project…']),
+    )
+    expect(paletteCommands(base, 'project settings')[0]).toMatchObject({ reason: 'link a project first' })
   })
 
   it('finds a command by its name when its label says something else', () => {

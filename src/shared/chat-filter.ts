@@ -52,7 +52,7 @@ export interface FilterChoice {
 
 /**
  * What the sidebar's filter offers: your projects, then the other folders chats are linked to,
- * then your tags (11.2), each most recently active first, then No folder and Changed files
+ * then your tags (11.2), each most recently active first, then No project and Changed files
  * (12.19), when they'd show something and aren't every chat. A project with no chats yet is
  * listed too, last of the projects. Archived chats count; temporary ones don't.
  */
@@ -102,7 +102,7 @@ export function filterChoices(chats: Chat[], projects: Project[], home: string):
   const lastChoices = [
     // Only once some chats have a folder: before that, it's every chat.
     ...(noFolder > 0 && noFolder < listed.length
-      ? [{ filter: { kind: 'no-folder' as const }, name: 'No folder', where: '', chats: noFolder }]
+      ? [{ filter: { kind: 'no-folder' as const }, name: 'No project', where: '', chats: noFolder }]
       : []),
     ...(changed > 0
       ? [{ filter: { kind: 'changed' as const }, name: 'Changed files', where: '', chats: changed }]
@@ -117,7 +117,7 @@ export function filterChoices(chats: Chat[], projects: Project[], home: string):
  */
 export function filterName(filter: ChatFilter, projects: Project[]): string | null {
   if (filter.kind === 'tag') return `#${filter.name}`
-  if (filter.kind === 'no-folder') return 'No folder'
+  if (filter.kind === 'no-folder') return 'No project'
   if (filter.kind === 'changed') return 'Changed files'
   if (filter.kind === 'folder') return folderName(filter.path)
   return projects.find((p) => p.id === filter.id)?.name ?? null

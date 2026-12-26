@@ -369,6 +369,21 @@ what that call used (`last`) and what the thread has used (`total`); a turn that
 several calls, so a reply's count is what the total grew by. It has no hook before an edit, so
 outside git pockagent keeps its copy when you allow the edit on the card.
 
+## The machine it runs on
+
+A harness's commands run in your shell, with your settings, so the shell is part of the harness
+too. zsh stops a command whose glob matches nothing, and agents writing an unquoted
+`grep --include=*.ts` hit "no matches found" about 25 times in a month (CHANGELOG-AI, 25 December).
+The model wrote a sensible command; the shell refused it. Claude Code working in a folder runs its
+commands that way, and so do pockagent's own `!` commands (`$SHELL`), so a fix in `~/.zshenv`
+reaches both.
+
+A harness also keeps its history on your disk, and decides how long. Claude Code deletes session
+transcripts after 30 days unless `cleanupPeriodDays` says otherwise. That history is what evals and
+audits are made from ([prompts](prompts.md#checking-a-prompt-works-evals)), and it's also the
+session a folder chat carries on: one left for longer fails its next reply with "No conversation
+found", and the send after starts a new session from the chat.
+
 ## Keeping up with them (12.6)
 
 A harness is someone else's program, and it changes every week or two: a flag, a message's shape,

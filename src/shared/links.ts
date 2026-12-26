@@ -1,4 +1,5 @@
 import type { Element, Root } from 'hast'
+import { codeLinkIn } from './code-links'
 
 /**
  * Links in replies: where one really goes, and whether to warn before opening it. A model can be
@@ -166,13 +167,15 @@ function parse(href: string): URL | null {
 /**
  * A rehype plugin that makes inline code holding only a web address (`https://example.com/`,
  * `www.example.com`) a link, as Markdown never links code (Liam's list). The link then says where
- * it goes and opens like any other in a reply. A code block's code is left alone.
+ * it goes and opens like any other in a reply. Inline code that's only a path to code
+ * (`src/app.ts:42`, as Claude Code writes it) links to that file, which opens in your editor
+ * (shared/code-links.ts). A code block's code is left alone.
  */
 export function rehypeCodeLinks() {
   const visit = (node: Root | Element): void => {
     for (const child of node.children) {
       if (child.type !== 'element' || child.tagName === 'pre' || child.tagName === 'a') continue
-      const href = child.tagName === 'code' ? webAddressIn(child) : null
+      const href = child.tagName === 'code' ? (webAddressIn(child) ?? codePathIn(child)) : null
       if (!href) {
         visit(child)
         continue
@@ -183,6 +186,13 @@ export function rehypeCodeLinks() {
     }
   }
   return (tree: Root): void => visit(tree)
+}
+
+/** The path a code element holds when that's all it holds and it names code (codeLinkIn). */
+function codePathIn(code: Element): string | null {
+  const [only] = code.children
+  if (code.children.length !== 1 || only?.type !== 'text') return null
+  return codeLinkIn(only.value) ? only.value.trim() : null
 }
 
 /** The address a code element holds when that's all it holds, with `https://` before a bare `www.`. */

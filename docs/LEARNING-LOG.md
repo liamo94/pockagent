@@ -8,6 +8,130 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-26: models write links in the shape they're asked for
+
+- **There's no standard way for a model to point at code.** Claude Code's own system prompt asks
+  for `file_path:line_number` as plain text; Codex writes Markdown links to full paths; chat
+  models copy GitHub's `#L42` from what they've read. A model writes whatever its system prompt,
+  and then its training, says. So pockagent asks for one shape in its prompt
+  (`[app.ts:42](src/app.ts:42)`) and still reads the others.
+- **The app has to turn text into an action.** A model can only write text; the link opening VS
+  Code at line 42 is the app reading that text and calling the editor. The same idea as a tool
+  call, in the other direction: the model writes a structured thing, and code acts on it.
+
+See [prompts](concepts/prompts.md).
+
+## 2026-12-25: an agent mostly waits (30 days of agent history)
+
+Liam's Claude Code history from 24 November to 25 December: 238 sessions, about 29,000 shell
+calls, 99% of them on Opus.
+
+- **The model isn't the slow part.** In this repo, agents spent about 413 minutes running tests
+  (2,686 runs, about 9 s each), 351 building (792 builds, about 27 s), 237 in screenshot loops and
+  125 on typechecks. Across all projects they spent about 13 hours waiting on `AskUserQuestion`
+  (337 questions, many of them "merge this?" or "what next?" rather than real choices), and up to
+  30 minutes at a time waiting for a secret. A faster model only shortens the thinking between
+  those waits. Deciding up front what an agent may merge, which task comes next and which keys it
+  will need, and running only the tests a change touches, saves more.
+- **A tool that quietly does nothing misleads the model.** About 4,300 edits went through
+  `python3` with `s.replace(a, b)`. If `a` isn't there, nothing changes and nothing says so, and
+  the agent carries on as if it had edited the file. A model knows only what a tool's result tells
+  it. Claude Code's Edit tool refuses unless the old text matches exactly once, for that reason.
+- **Agents inherit your shell.** About 25 commands failed because zsh read an unquoted
+  `--include=*.ts` as a glob and stopped with "no matches found". The model wrote a sensible
+  command and the environment broke it. Claude Code working in a folder in pockagent runs commands
+  in your shell too.
+- **History is what you learn from, and it expires.** Claude Code deletes transcripts after 30
+  days by default. This month's numbers came from transcripts that would have gone a week later.
+
+See [the agent loop](concepts/agent-loop.md#leaving-it-to-run),
+[tools](concepts/tools.md#a-tool-should-fail-loudly) and
+[harnesses](concepts/harnesses.md#the-machine-it-runs-on).
+
+## 2026-12-25: how an agent is asked changes how it works (Theo's prompts)
+
+From a thread of prompts Theo (t3.gg) posted on 24 December, tried against our own history.
+
+- **The best evals are failures you already had.** Cases taken from agents' real mistakes test
+  what goes wrong in practice; made-up ones test what you imagined. Check each one still fails
+  before changing anything, or you can't tell a fix from luck. Keep about a third out of tuning
+  and score them only at the start and the end. Without that you tune the system prompt
+  (CLAUDE.md, skills, tool descriptions) until it passes its own test: overfitting, the same as
+  training a model on its test set. See [one miss isn't a measurement](#2026-12-17-one-miss-isnt-a-measurement-the-needs-harness-note)
+  for the other half: compare against the old prompt, several runs each.
+- **A model asked for improvements finds some.** Audit prompts come back full of plausible
+  recommendations; a reply to the thread called it "100 recommendations, maybe 5 relevant". A
+  second agent told to prove each change wrong, or to prove that "dead" code is needed (config,
+  entry points, build scripts and dynamic loading call code too, not only imports), throws most of
+  them out. Generator and critic: checking a claim is a different job from making one, and a fresh
+  context hasn't already argued for it.
+- **No number, no theory.** Asked why something is slow, a model gives a plausible reason without
+  measuring. Asking for numbers before and after turns that into a claim you can check. pockagent's
+  own [latency](concepts/latency.md) work found the connection was the part worth cutting by timing
+  it, not by guessing.
+- **How you frame the task sets how hard it looks.** "A friend found a hidden 10x win; find it"
+  makes an agent search wider and longer than "look for improvements", and "none of these is the
+  one" sets it off again when it stalls. A premise is part of the prompt, and the model takes it as
+  given. But an agent that can read the thread that set its task (T3 Code's thread tools) can see
+  the win was made up, and someone in the replies watched Opus do just that. In pockagent, a chat
+  that `start_chat` begins gets the one that started it as a summary, and `find_chats` and
+  `read_chat` read others, so a model there can check what it was told too.
+
+See [prompts](concepts/prompts.md#checking-a-prompt-works-evals) and
+[the agent loop](concepts/agent-loop.md#leaving-it-to-run).
+
+## 2026-12-25: a model thinking looks like a dead connection (stream watchdog)
+
+A reply whose connection went quiet stayed "replying" for five minutes. Giving up sooner meant
+telling a dead connection from a model that's thinking, or a request still uploading.
+
+- **From outside, silent thinking and a dead connection look the same.** Both send no words.
+  Hidden thinking is now the default (Claude 4.7 and later stream an empty thinking delta, then
+  nothing until the answer; OpenAI's reasoning without a summary shows nothing), so a model can go
+  minutes without a word on a perfectly healthy connection.
+- **Providers fill the silence with keep-alives**, for the proxies and load balancers in between
+  as much as for clients: Anthropic's `ping` events, OpenAI's `keepalive` every 30 s, OpenRouter's
+  SSE comments. Gemini and xAI document none, and send nothing until the first thought summary or
+  word, so their wait before starting is a gap anything watching has to allow.
+- **The SDK's tidy stream hides exactly those.** A ping makes no stream part, an event type the
+  SDK doesn't know is dropped, and SSE comments never leave the parser. Its own idle timeouts count
+  only output, so they'd cut off silent thinking. A watchdog has to look underneath, at the bytes:
+  the HTTP client reports every chunk it receives.
+- **Documented isn't the same as known.** Only Anthropic documents its keep-alives in its API
+  reference; OpenAI's is in a forum post and OpenRouter's says "occasionally". A limit shorter
+  than the HTTP client's own is safe only where the gaps are known, so the rest keep theirs.
+- **A request can be slow on the way out, too.** A chat with a PDF sends the whole PDF with every
+  turn, and on a slow uplink that's minutes before the model can even start: the silence to judge
+  begins once the request has gone.
+- **A 200 doesn't mean the model has started.** A provider can answer with its headers (and
+  Anthropic with `message_start`) before the request has been queued or its prompt read, then send
+  nothing but pings until the first word. The moment the model is really working is its first
+  output part, so that's where the shorter, mid-reply limit starts.
+- **"Was anything said yet?" decides what a failure costs.** Before any words, a retry is free to
+  the reader (it's billed again, but nothing repeats). After, a retry would say it all twice, so
+  the reply keeps what it has and offers Retry.
+
+Read more: [streaming](concepts/streaming.md#when-the-connection-goes-quiet).
+
+## 2026-12-25: what makes a coding agent good is mostly outside the model (working with agents)
+
+Read Boris Cherny's thread on how he uses Claude Code and checked it against how this repo is
+built.
+
+- **The check matters more than the prompt.** An agent with tests, screenshots or a number to hit
+  loops until it gets there. Without one, it stops at the first thing that looks finished. That's
+  the agent loop with a better observation step, not a smarter model.
+- **Broad goals beat precise steps.** Steps cap the work at what you thought of. A goal plus where
+  the evidence is ("use the data from CI") lets the model plan with what it knows.
+- **Saying what isn't risky makes a model braver.** Without a threat model it treats everything
+  as dangerous. With one, it saves its caution for what matters.
+- **A fresh context reviews better than the author's.** The same context that wrote the code
+  shares its blind spots.
+- **A model can gate another model's actions.** Auto mode's classifier judges each tool call, which
+  is pockagent's permission card problem solved with a model rather than rules.
+
+See [WORKING-WITH-AGENTS.md](WORKING-WITH-AGENTS.md).
+
 ## 2026-12-25: agents do what they can see (agent evals)
 
 Mined a month of Claude Code transcripts for mistakes agents kept making here, rebuilt them as

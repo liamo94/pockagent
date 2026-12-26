@@ -104,7 +104,7 @@ function Picker({ close }: { close: () => void }) {
         aria-activedescendant={
           suggestions.length > 0 ? `link-code-file-${Math.min(picked, suggestions.length - 1)}` : undefined
         }
-        placeholder={from ? 'A file in the chat’s folder, or ~/…' : 'A file, like ~/dev/app/src/index.ts'}
+        placeholder={from ? 'A file in the chat’s project, or ~/…' : 'A file, like ~/dev/app/src/index.ts'}
         value={path}
         onChange={(e) => typePath(e.target.value)}
         onKeyDown={onPathKey}

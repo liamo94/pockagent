@@ -177,7 +177,7 @@ export const chatsApi = ({
     if (!chat) return
     if (on) {
       if (!chat.folder || !worktrees.canHave(chat.folder))
-        throw new Error('Only a chat linked to a folder in a git repo can have its own worktree.')
+        throw new Error('Only a chat linked to a project in a git repo can have its own worktree.')
       if (!chat.worktree) await store.updateChat(chatId, { worktree: 'new' })
       return
     }

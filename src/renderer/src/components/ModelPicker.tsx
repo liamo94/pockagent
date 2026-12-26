@@ -514,7 +514,7 @@ export function ModeChip() {
   const shown = !!provider && HARNESSES.includes(providerKind(provider.id)) && !!folder && on
   // Codex and Claude Code each have their row in Settings → Tools.
   const codex = !!provider && providerKind(provider.id) === 'codex'
-  const row = codex ? 'Codex in a folder' : 'Claude Code in a folder'
+  const row = codex ? 'Codex in a project' : 'Claude Code in a project'
   const picked = settings ? (codex ? settings.codexEdits : settings.harnessEdits) : 'claude-code'
   // Kept with the chat, folder and worktree it's for, so another chat's never shows. Until known,
   // the row's own mode; As in Claude Code reads its settings, so Ask till then.
@@ -611,10 +611,10 @@ function WorktreeItem({ chatId, worktree }: { chatId: string; worktree: Chat['wo
         <span>Its own worktree</span>
         <span className="text-xs text-muted-foreground">
           {worktree && worktree !== 'new'
-            ? `On ${worktree.branch}, apart from the folder. Off removes it; the branch stays.`
+            ? `On ${worktree.branch}, apart from the project. Off removes it; the branch stays.`
             : worktree
               ? 'Made on its next reply, on a branch of its own.'
-              : 'Work on a branch of its own, so other chats in the folder don’t see its changes.'}
+              : 'Work on a branch of its own, so other chats in the project don’t see its changes.'}
         </span>
       </div>
     </DropdownMenuCheckboxItem>

@@ -1,6 +1,11 @@
 import js from '@eslint/js'
 import tseslint from 'typescript-eslint'
 import reactHooks from 'eslint-plugin-react-hooks'
+import { createRequire } from 'node:module'
+
+// `pnpm lint` keeps a cache, which starts again when a plugin's version changes. React Hooks says
+// it's 7.0.0 whatever version is installed, so it's given its real one.
+const reactHooksVersion = createRequire(import.meta.url)('eslint-plugin-react-hooks/package.json').version
 
 /** Keeps the layers apart: see docs/ARCHITECTURE.md. */
 const layer = (files, banned, message) => ({
@@ -16,7 +21,7 @@ export default tseslint.config(
   ...tseslint.configs.recommended,
   {
     files: ['src/renderer/**/*.{ts,tsx}'],
-    plugins: { 'react-hooks': reactHooks },
+    plugins: { 'react-hooks': { ...reactHooks, meta: { ...reactHooks.meta, version: reactHooksVersion } } },
     rules: reactHooks.configs.recommended.rules,
   },
   layer(

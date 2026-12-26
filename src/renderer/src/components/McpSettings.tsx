@@ -89,7 +89,7 @@ export function McpSettings({ settings, update }: { settings: Settings; update: 
       {(servers ?? []).some((server) => server.claudeCode) && (
         <Row
           label="From Claude Code"
-          hint="Read from ~/.claude.json and folders’ .mcp.json, never changed. A folder’s go to chats linked to it. Copy one to edit it here"
+          hint="Read from ~/.claude.json and projects’ .mcp.json, never changed. A project’s go to its chats. Copy one to edit it here"
         />
       )}
       {(servers ?? [])
@@ -153,7 +153,7 @@ function ServerRow({
   const from = server.claudeCode
   const home = useStore((s) => s.home)
   const summary = from?.waiting
-    ? 'Waiting for your yes for this folder'
+    ? 'Waiting for your yes for this project'
     : !config.enabled
       ? 'Off'
       : state === 'running'

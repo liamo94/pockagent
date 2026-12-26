@@ -6,6 +6,7 @@ import { promisify } from 'node:util'
 import type { LanguageModelV4 } from '@ai-sdk/provider'
 import type { ModelInfo } from '@shared/types'
 import { codexAnswers, questionsOf } from '@shared/questions'
+import { PROMPTS } from '../../prompts'
 import { claudeToolScope } from '../claude-code/tools'
 import { openCodex, type CodexConnection } from './app-server'
 import { CodexModel, codexModelInfo, type CodexEvent, type RunCodex } from './model'
@@ -212,6 +213,7 @@ export function threadSettings(
     system,
     trusted ? '' : folderInstructions(work.folder, 'AGENTS.md'),
     work.mode === 'plan' ? PLAN_NOTE : '',
+    PROMPTS.codeLinks,
     worktreeNote(work),
   ].filter(Boolean)
   return {

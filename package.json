@@ -10,10 +10,11 @@
   "scripts": {
     "dev": "node scripts/build-helper.mjs && electron-vite dev",
     "build": "electron-vite build && node scripts/build-helper.mjs",
-    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
-    "lint": "eslint .",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json --incremental --tsBuildInfoFile .cache/tsc/node.tsbuildinfo && tsc --noEmit -p tsconfig.web.json --incremental --tsBuildInfoFile .cache/tsc/web.tsbuildinfo",
+    "lint": "eslint . --cache --cache-strategy content --cache-location .cache/eslint/",
     "format": "prettier --write .",
     "test": "vitest run",
+    "check:changed": "node scripts/check-changed.mjs",
     "harness:check": "vitest run -c vitest.harness.config.ts",
     "postinstall": "electron-builder install-app-deps",
     "icons": "python3 scripts/make-icons.py",

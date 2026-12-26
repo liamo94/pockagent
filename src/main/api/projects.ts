@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { agentProject, AGENT_FILES } from '@core/folders/projects'
 import type { ApiGroups } from '@shared/api'
 import { folderName } from '@shared/folders'
-import { projectOf } from '@shared/projects'
+import { canBeProject, projectOf } from '@shared/projects'
 import type { AppContext } from '../app-context'
 
 const exists = (path: string, folder: boolean): Promise<boolean> =>
@@ -30,11 +30,18 @@ export const projectsApi = ({ store, emit }: AppContext): ApiGroups['projects'] 
   return {
     list: () => store.listProjects(),
     // A folder that's a project already stays one project: you get that one back.
-    create: changing(
-      async (folder: string, name?: string) =>
+    // Never your home folder: now that any linked folder's Project settings… make one, it's one
+    // click from a chat linked there (Liam, 26 December 2026).
+    create: changing(async (folder: string, name?: string) => {
+      if (!canBeProject(folder, homedir()))
+        throw new Error(
+          'Your home folder can’t have project settings: every chat in a folder under it would take them.',
+        )
+      return (
         (await store.listProjects()).find((p) => p.folder === folder) ??
-        store.createProject(name?.trim() || folderName(folder), folder),
-    ),
+        store.createProject(name?.trim() || folderName(folder), folder)
+      )
+    }),
     update: changing(async (id: string, patch) => {
       await store.updateProject(
         id,

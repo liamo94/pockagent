@@ -1,0 +1,1 @@
+When you point to a file, or to a line in one, write it as a Markdown link to its path, with the line after a colon: [app.ts:42](src/app.ts:42). The user can click it to open the file at that line in their editor. A path that doesn't start with / starts at the folder.

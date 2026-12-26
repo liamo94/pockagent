@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { ChevronRightIcon, EllipsisIcon, PlusIcon, XIcon } from 'lucide-react'
 import { findPersona } from '@shared/personas'
+import { canBeProject } from '@shared/projects'
+import { filterChoices } from '@shared/chat-filter'
 import { shortPath } from '@shared/folders'
 import { knowledgeLine, type KnowledgeFileInfo, type KnowledgeStatus } from '@shared/knowledge'
 import type { Project, ProjectNote, ProjectPatch } from '@shared/types'
@@ -27,12 +29,21 @@ import { ConfirmButton, Row, Section } from './SettingsParts'
 import { MenuButton } from './MenuButton'
 
 /**
- * Settings → Projects (8.6): folders with instructions and notes for every chat in them, and what
- * new chats in them start with. ⌘K's "Make folder a project…" adds one; linking a folder Claude
- * Code or Codex works in adds one by itself.
+ * Settings → Projects (8.6): every folder a chat is linked to is a project (Liam, 26 December
+ * 2026). The ones with settings (instructions and notes for every chat in them, what new chats
+ * start with, a knowledge folder) come first; then the rest, each set up on a click. ⌘K's Project
+ * settings… sets one up too, and linking a folder Claude Code or Codex works in does by itself.
  */
 export function Projects() {
   const projects = useStore((s) => s.projects)
+  const chats = useStore((s) => s.chats)
+  const home = useStore((s) => s.home)
+  // Folders chats are linked to that aren't in a project with settings, most recently used first.
+  const plain = filterChoices(chats, projects, home).flatMap((c) =>
+    c.filter.kind === 'folder' && canBeProject(c.filter.path, home)
+      ? [{ path: c.filter.path, name: c.name, where: c.where, chats: c.chats }]
+      : [],
+  )
   // Opened from ⌘K's Project settings…, with Settings showing already or not: that project's
   // editor shows, scrolled to.
   const toEdit = useStore((s) => s.projectToEdit)
@@ -47,6 +58,7 @@ export function Projects() {
     const folder = await api.folders.pick()
     if (folder) setOpen((await api.projects.create(folder)).id)
   }
+  const setUp = async (folder: string): Promise<void> => setOpen((await api.projects.create(folder)).id)
 
   return (
     <Section title="Projects">
@@ -57,9 +69,26 @@ export function Projects() {
           <ProjectRow key={project.id} project={project} onOpen={() => setOpen(project.id)} />
         ),
       )}
+      {plain.map((p) => (
+        <button
+          key={p.path}
+          type="button"
+          onClick={() => reportErrors(setUp(p.path))}
+          className="flex items-center gap-3 px-3.5 py-2.5 text-left first:rounded-t-xl hover:bg-muted active:bg-pressed"
+        >
+          <div className="min-w-0 flex-1">
+            <div className="truncate">{p.name}</div>
+            <div className="truncate text-xs text-muted-foreground">
+              {p.where} · {p.chats} chat{p.chats === 1 ? '' : 's'}
+            </div>
+          </div>
+          <span className="shrink-0 text-xs text-muted-foreground">Set up</span>
+          <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
+        </button>
+      ))}
       <Row
-        label={projects.length > 0 ? 'Add another' : 'No projects yet'}
-        hint="A folder whose chats share instructions. ⌘K → New chat in project"
+        label={projects.length + plain.length > 0 ? 'Add another' : 'No projects yet'}
+        hint="Any folder you link to a chat is a project. Give one instructions here, or with ⌘K → Project settings"
       >
         <Button size="md" variant="outline" onClick={() => reportErrors(create())}>
           <PlusIcon /> New project
@@ -132,7 +161,7 @@ function ProjectEditor({ project, close }: { project: Project; close: () => void
           <div className="truncate font-mono text-xs">{shortPath(project.folder, home)}</div>
           <div className={found?.missing ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}>
             {found?.missing
-              ? 'Folder missing: it was moved or deleted. Relink it to where it is now.'
+              ? 'Its folder is missing: moved or deleted. Relink it to where it is now.'
               : 'Chats linked to this folder, or a folder inside it, are in the project'}
           </div>
         </div>

@@ -60,6 +60,12 @@ Check these with every phase, not at the end.
 - **VoiceOver run by a person** (from 12.32). 12.32 checked what VoiceOver reads, not how it
   sounds: the reply announcements, the menus and the welcome are still untried with it on.
 
+- **A keyboard walk, checked by a test** (Liam, 26 December 2026). Tab from the composer through
+  the sidebar, the header and a reply, in both windows, and check by script that the focus ring
+  always shows, that the sidebar scrolls to the row in focus, and that ↑↓ move within a list
+  rather than each row being its own Tab stop. Liam won't run it by hand, so it's an ariaSnapshot
+  and focus-order test, not a checklist.
+
 - VoiceOver labels on everything, and a finished reply announced through a polite live region.
 - Respect Reduce Motion and Increase Contrast.
 - Follow the system text size.
@@ -360,6 +366,10 @@ or alongside a phase that changes the same screen.
   - **A new session that knows what the last run did** (from Review 3 of Phase 9). A failed run drops
     the session, and the transcript a new one starts from leaves out the harness's tool calls. Add
     the Changed list (or a line per call) to it.
+  - **A session Claude Code deleted** (25 December 2026). Claude Code deletes sessions after 30 days
+    (`cleanupPeriodDays`), so a folder chat left longer fails its next reply with "No conversation
+    found with session ID", and only the send after starts a new session. Start the new one in the
+    same send when that's the error.
   - **Choose which tools a chat or model gets** (from Review 4 of Phase 9). Every request in a chat
     with tools carries pockagent's seven (about 1,100 tokens, `docs/concepts/tools.md`) plus MCP
     servers'. Let Settings → Tools turn one off, and leave the Mac tools and `run_code` out for a
@@ -412,6 +422,16 @@ or alongside a phase that changes the same screen.
     Plus the window's opacity.
   - Choose the title model, notification style and menu bar icon style.
   - Default model per provider and per persona.
+- **Tool rows, the next step** (Liam, 26 December 2026; his screenshot of a PR being merged). Tool
+  calls, thoughts and searches became grey lines without a border (PR on `quieter-tool-rows`).
+  Still loud in a long run: "Done" on every row (show only Failed, Running and the like); every
+  call a row while it runs (show the last three, the rest folded into "and 6 more"); the step line
+  under the reply repeating the row that's running; a whole command as the label (`Run gh pr view 7
+  --json body -q .body | sed …`: name the program and cut the rest). Compare T3 Code's and Claude
+  Code's.
+- **The question card's look** (Liam, 26 December 2026). Look again at how Claude Code's
+  AskUserQuestion card looks and feels next to T3 Code's and Claude Code's own, with its keys
+  (under working in a folder) in the same PR.
 
 ## Ongoing: providers and models
 
@@ -472,6 +492,47 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
     this branch?" works without a command.
   - **Worktrees from the chip.** Switch branch… marks a branch checked out in another worktree;
     offer "Link that folder" or "New chat there" for it, and New worktree… beside New branch.
+  - **Agents' worktrees and branches, kept in hand** (Liam, 26 December 2026: "any worktrees
+    that agents spin up … we can easily manage them (so we can check them out, clean them up,
+    etc). Same for branches"). Agents leave worktrees and branches behind: a chat's own worktree
+    (`pockagent/<id>`, in the data folder, whose branch stays after `Worktrees.remove`), Claude
+    Code's and Codex's worktrees, T3 Code's under `~/.t3/worktrees`. Nothing lists them, so they
+    pile up (Liam's recent folders had 56, from 8.1).
+    - **One list for the repo.** "Worktrees…" in ⌘K and Switch branch… lists every worktree of
+      the folder's repo (`git worktree list --porcelain`), whoever made it. Each row says who made
+      it (from its path; a chat's worktree names the chat and opens it), its branch, its last
+      commit and when, changed files not committed, ahead and behind, and its pull request (open,
+      merged, closed or none).
+    - **Its actions.** Check out its branch in the folder (git refuses a branch checked out in
+      another worktree, so offer to remove that worktree first when it's clean), Link that folder,
+      New chat there, Open in (Finder, editor, terminal, as the folder commands do), Copy path,
+      and Remove, which asks when it has changes and never forces without saying what goes.
+    - **Branches the same way.** Branches… lists local branches with their last commit, whether
+      they're merged into the default branch, their pull request and the worktree using them, if
+      any. Agents' branches (`pockagent/*` and the like) are grouped first. Check out, Delete
+      (`git branch -d`; an unmerged one shows the commits that would go before `-D`), and Delete
+      on GitHub too once its pull request merged.
+    - **Clean up merged.** One action for the repo: remove the clean worktrees and delete the
+      branches whose pull request merged (or that are in the default branch), after a list with
+      the totals and the ones it's least sure of (unpushed commits, changes, no pull request).
+      Those it leaves. `git worktree prune` for worktree folders deleted by hand.
+    - **In the window too.** The folder chip's tooltip counts them ("4 worktrees, 2 merged"), so
+      a pile shows before it's 56. Erasing a chat already asks about its worktree (the item below).
+    - **Mark done tidies up** (Liam, 26 December 2026: "auto remove them on settling"). Marking a
+      chat done, by hand or by "Move old chats to Done", removes its own worktree when it's clean
+      and everything on it is pushed, and deletes its `pockagent/<id>` branch too once that's
+      merged. A worktree with changes or unpushed commits stays, listed under Worktrees…, with
+      "Kept: 2 changed files" on the done chat. Bringing the chat back from Done makes the worktree
+      again from its branch, as turning it back on does now (`Worktrees.create`), so only a merged
+      branch is ever deleted. A setting in Settings → Tools turns it off.
+    - **Merged, so mark it done?** (Liam, same day: "watch PRs maybe and suggest to the user to
+      settle the thread since its merged"). For a chat whose worktree branch has a pull request,
+      or that opened one (`openPullRequest`), check its state (`branchPullRequest`) when the
+      window shows and every few minutes while any is open. Only chats with an open pull request
+      are asked about, so `gh` isn't called for every chat. Once it merges, the chat shows a quiet
+      line: "#518 merged. Mark done? Its worktree and branch go too", with Mark done and Not now,
+      and the sidebar row gets a merged mark. It suggests, never marks a chat done on its own,
+      since you may still be talking in it. A closed pull request asks nothing.
   - **Diff against the base.** "What's changed on this branch" as a Changes view: `git diff
     base...HEAD`, the same view the Changed row opens.
   - **Watch HEAD rather than poll.** The chip asks git every 15 s while the window shows. Watch
@@ -534,6 +595,18 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
   no tools, with and without liamo.co's project and AGENTS.md; old and new prompt alike). Try it
   with web search on, the default (`web-only.md`, WebSearch and WebFetch, more than one turn), and
   as a later message in a chat, on Liam's plan (ask first). If it still never misses, drop this.
+- **Favicons as folder icons** (Liam, 26 December 2026). A folder whose project has an icon
+  (`favicon.svg` or `.ico`, `public/`, `app/icon.*`, `apple-touch-icon.png`) shows it in place of
+  the coloured folder icon, in the chip, the sidebar, ⌘K and the @ menu, as T3 Code does. Cached
+  per folder, shown only as an `<img>` (never inlined SVG), and small files only.
+- **How `!` works and feels** (Liam, 26 December 2026). ↩ runs it and puts its output on a chip,
+  and the next ↩ sends; in Claude Code the output goes into the conversation, so the model sees it
+  without being asked. Try ten everyday commands next to Claude Code and T3 Code and fix what
+  feels off, with the follow-ups already here (longer commands, asking from main, the worktree).
+- **Send now** (Liam, 26 December 2026). During a reply, ↩ adds to its next step while tools run
+  and queues while it only writes. There's no way to say "stop and take this instead": a Send now
+  on the Queued chip, or ⌘↩, that stops the reply and sends. Compare how T3 Code lets you pick steer
+  or queue per message.
 
 ## Ongoing: performance
 
@@ -542,26 +615,39 @@ chats; the two rules that restyled the whole window are fixed (DECISIONS: A chan
 restyles only that corner). What's left only shows with hundreds of chats, so it waits for a
 history that big.
 
-- **A sidebar that draws only what's on screen.** Every chat has its row on the page: with 500
-  that's about 13,400 elements. Opening ⌘K or a dialog has to restyle them all (Radix changes
-  `body`'s style, which every element inherits), so ⌘K opens in 86 ms in the expanded window
-  against 53 in the small one. Draw the rows near the screen, as the message list does
-  (`@tanstack/react-virtual`), keeping Pinned, the drag into and out of it, search results and
-  the open chat's row kept in view.
-- **Fewer store subscriptions in each row.** A row reads 14 things from the store (its status,
-  the selection, the filter, the models, your default model, the actions…), and every store
-  update runs them all: with 500 rows, about 7,000 a frame while a reply streams, some 300 ms
-  over Mock's `huge` reply (2% of it). Read the shared ones once in `Sidebar` and hand them down.
-  Drawing only the rows on screen does most of this too.
-- **The window before the clean-up at launch.** Launch waits for interrupted replies and deleted
-  chats to be cleared before it makes the window: about 60 ms with 7,400 messages. Purging what
-  was deleted can wait until the window is made.
+- **A due purge off the launch path.** Launch still erases what's due before it makes the window.
+  With nothing due that's 0.7 ms since the 10x win hunt's indexes; with something due it also
+  merges the search index (`optimize`), about 0.95 s on a scratch copy of 3,000 chats, and the
+  composer is ready after 1.82 s rather than 0.90. Run the DELETEs and the merge in a worker with
+  its own connection, or split them so only the DELETEs wait. Simply running it 5 s after the
+  window loaded was tried and dropped: it then blocked typing for a second, chats past their time
+  showed in the list until then, and a chat open at launch outlived its time by up to a day.
 - **A repeatable performance check.** This review's scripts (Mock chats exported, copied to 501
   chats and imported into a scratch folder, then timed through Chromium's own metrics and
   profiler) were one-off. Keep them under `scripts/`, beside the screenshot ones, so a change
   can be measured against the same numbers. Playwright keeps the page "visible" while the window
   is hidden, so anything about the hidden window needs plain CDP instead. The memory review's
-  check is kept (`scripts/screenshots/memory.mjs`); the timings still aren't.
+  check is kept (`scripts/screenshots/memory.mjs`), and so is a launch check
+  (`scripts/screenshots/launch.mjs`, the 10x win hunt); the other timings still aren't.
+
+From the 10x win hunt's stream watchdog (December 2026; DECISIONS: Errors and retries).
+
+- **Time the real gaps, then tighten the watchdog.** Only Anthropic's gaps once the model has begun
+  writing get the short limit (120 s); everything else waits 290 s, just under undici's 300, because no
+  gaps were timed: no paid keys were used. With Liam's OK, run a few long thinking replies per
+  provider (Claude with thinking hidden, GPT on high with no summary, Gemini 3 Pro on high, Grok, a
+  reasoning model through OpenRouter) and log the longest gap between bytes arriving, and how long
+  each takes to send its headers. Where a keep-alive shows up reliably (OpenAI's `keepalive`,
+  OpenRouter's comments), give that provider `keepsAlive` and the 120 s limit.
+- **Uploads longer than five minutes.** undici's headers timeout (300 s) starts once a request's
+  body is handed to the socket, not once it has gone, and fires if the socket still needs to drain
+  at that moment: a 32 MB request at 100 KB/s failed with "Headers Timeout Error" in one of four
+  runs, and every time at a 3 s timeout on a small copy. The watchdog now covers silent replies,
+  so the dispatcher in `latency.ts` could give `headersTimeout` more room (or none) for requests
+  the watchdog watches.
+- **A watchdog for the harnesses.** Claude Code and Codex aren't watched, since their tools run
+  inside the model call. They print as they work, so a long quiet spell with no tool running is a
+  signal of their own; the CLIs also have timeouts of their own to check first.
 
 From the memory review (22 December 2026; DECISIONS: Memory and disk). Nothing leaks and the
 app uses about 190 MB; these are about what a heavy history costs on disk, and what an idle app
@@ -571,6 +657,13 @@ holds.
   one (`copyAttachments`), and so does forking a chat, so a 20 MB PDF edited three times is 80 MB
   in chats.sqlite. Keep the bytes once, by their hash, in a table the attachment rows point at,
   removed with the last row that uses them; export, import and backups follow.
+- **Filtered search reads every message of a matching chat** (from the 10x win hunt). `model:`
+  and `has:` check each matching message's chat with an `EXISTS` over its messages, and
+  `model_id` (like `deleted_at`) comes after a message's text, so `the model:gpt` took about
+  1.1 s on a scratch copy of 3,000 chats and `the has:image` about 0.5 s. Finding the passing
+  chats once per search was slower when few messages matched (2 → 550 ms for a rare word), so
+  it's still per match. An index on `messages(chat_id, role, model_id, provider_id)` and one on
+  `attachments(kind)` would make each check a lookup.
 - **A chats file that shrinks.** The purge deletes chats 30 days after you do (with
   `secure_delete`, so their pages are zeros), but SQLite keeps the freed pages in the file for
   later writes. Once they're a good part of it (a quarter, and more than 50 MB, say), `VACUUM`
@@ -584,6 +677,34 @@ holds.
 - **OpenRouter's model list out of state.json.** It's 240 KB of the file's 400 KB, and
   state.json is written whole whenever something in it changes (a ⌘K pick, the window's place).
   Keep the lists in a file of their own, as models.json keeps the catalogue.
+
+From the 10x win hunt (25 December 2026), measured on a generated history of 3,000 chats and
+49,000 messages (389 MB). Its wins are their own PRs (launch and action indexes, search, the
+sidebar, the stream watchdog); these were measured and left, as small or not about speed.
+
+- **Tool definitions in the context estimate.** With 20 MCP servers of 30 tools, every request
+  carries 832 KB of tool definitions (about 204,000 estimated tokens), but the context size and
+  compaction's estimate leave them out, so a request can be judged to fit when it's far over.
+  Count them, and say so on the context meter (see Tools by need, from 9.6).
+- **The drag watcher without polling.** The helper's drag watch is the one helper kept running,
+  and it polls every 100 ms (30 while the mouse is down, `native/helper/drags.swift`): 9.6
+  wake-ups a second, 0.05% CPU. Listen for mouse events instead, or watch only while the window
+  is showing or was clicked away from.
+- **A hidden window that counts as hidden.** The window is a panel, so after hiding it the page
+  stays `visible` and `requestAnimationFrame` keeps running at 120 a second; checks of
+  `document.hidden` (the mascot's blink, Move old chats to Done, the git poll) never see it
+  hidden. The cost measured tiny (Chromium's GPU process wakes 74 times a second either way), so
+  this is for correctness more than battery.
+- **One read of the chat per reply.** A reply in a 400-message chat lists its messages six times
+  and reads its message four more, about 120 ms of synchronous SQLite per reply. Read once and
+  pass it along.
+- **A bigger page cache, maybe.** SQLite's page cache is 16 MB, against a 389 MB file at this
+  size. 256 MB made warm queries 8 to 40 times faster (search 200 → 28 ms) but costs about
+  170 MB more, against the memory review; the indexes got most of the gain without it.
+- **The generated history, kept.** The hunt made its big profile by reading the database key
+  through `safeStorage` in a launched app, then writing chats with `SqliteChatStore` directly
+  (about 45 s for 3,000 chats). Keep that generator beside the screenshot scripts, for
+  the repeatable performance check above.
 
 ## Ongoing: code health
 
@@ -608,6 +729,21 @@ The repo is also how we keep up with AI. See [concepts/](concepts/README.md) and
 - When upgrading the AI SDK or Agent SDK, read their changelogs and note what's new and worth trying.
   Run `pnpm harness:check` before upgrading Claude Code, Codex or the Agent SDK (12.6).
   Phase 12's 6 checks the harnesses' release notes every week.
+- **Artifacts, as a concept page** (Liam, 26 December 2026). What Claude's artifacts are (a page,
+  a document or a small app made by Claude that lives outside the chat, kept in versions, shared,
+  published or installed as an app), how they compare with a reply's HTML preview (Phase 5) and
+  the Canvas and "Keep a reply as a small app" ideas, and whether a Claude Code chat in pockagent
+  can make or read one through the artifacts MCP server (it needs a claude.ai sign-in: try it, don't
+  assume).
+- **Start here, for someone new to AI at work** (Liam, 26 December 2026: a product manager just
+  starting to use Claude). The concept pages explain our code, so they start too deep. A short
+  track with no code: what a model is and why it makes things up; context and why it forgets;
+  asking well; picking a model; what it costs; tools and agents in plain words; what's private;
+  checking an answer; when not to use AI; and a PM's uses (research, specs, reviewing a PRD,
+  numbers, with care). Each page links to its concept page for the next step.
+- **Concept pages we're missing** (same). Hallucination and grounding; evals (how you know a
+  prompt or model is good enough, `evals/`); sampling and temperature (with that idea, above);
+  prompting, retrieval or fine-tuning, and when each fits.
 
 ## Ongoing: releases
 
@@ -868,11 +1004,13 @@ sits badly with how carefully everything else asks first, so it waits for a reas
   about X last week?". Concept page: MCP, from the server's side.
 - **Canvas.** A pane beside the chat holding one document or file, which the model changes with
   small edits (find and replace) rather than writing it all out again each reply, every version
-  kept with a diff between them. Concept page: tools (edit formats).
+  kept with a diff between them. An edit whose old text isn't there exactly once is refused with
+  the reason, as Claude Code's Edit tool does. Concept page: tools (edit formats).
 - **Tests for saved prompts and personas.** A few example inputs kept with a saved prompt or
   persona, run on the models you pick, each answer graded by a model against what you said a good
-  one has, so a change to the prompt or a new model can be checked before you rely on it. Concept
-  page: prompts (evals).
+  one has, so a change to the prompt or a new model can be checked before you rely on it. Cases
+  from replies that went wrong are the best, with about a third kept out of tuning. Concept page:
+  prompts (evals).
 
 **More ideas** (22 December 2026, from a look at what ChatGPT's, Claude's, BoltAI's, Raycast's and
 Msty's Mac apps added this year, and at what pockagent teaches):
@@ -904,6 +1042,37 @@ Msty's Mac apps added this year, and at what pockagent teaches):
   the tools and what their definitions cost, the cache breakpoints and what they saved, the
   history and what compaction did, then each step of the agent loop in order, linking to the
   concept page for each. It turns any chat into a worked example of docs/concepts/.
+
+**The full app** (Liam, 26 December 2026). pockagent as a real Mac app when you want one, and
+the menu bar window when you don't. Liam's pick for the next phase is still open; this is the
+proposed order. A few pull requests each.
+
+- **First, how it works as an agent orchestrator.** A report-first review, as the CLI and
+  compaction reviews were, against T3 Code, Claude Code and Codex. What's there: background tasks,
+  scheduled prompts, the tools for your chats (`start_chat`, `find_chats`, `read_chat`,
+  `mark_chat_done`), Claude Code's subagents, a worktree per chat, Active in the menu bar. Gaps
+  seen so far: a chat can start another but can't wait for it or get its answer back; nothing
+  shows everything running at once; a Claude chat can't hand work to Codex; nothing waits past the
+  end of a reply. Its answers decide what the right panel shows.
+- **Full app mode.** A Dock icon, ⌘Tab, a normal window you can resize and make full screen, and a
+  way back to the menu bar window, switched while it runs (`app.setActivationPolicy`). What has to
+  be decided: which window the hotkey shows, what clicking away does (nothing, in a full app),
+  where it opens, and its title bar and vibrancy. Today it's one window that grows (⌘⇧E, at most
+  1240×860) and has no Dock icon (DECISIONS).
+- **A right panel.** Beside the chat, shown past a width in every kind of window and hidden below
+  it, with a key to toggle it. What it holds: the branch's changes (below), the pull request and
+  its stack, what's running (from the review), the inspector, and later the Canvas.
+- **Diffs in the app.** Review already shows a reply's diff. The panel adds the branch against its
+  base (`git diff base...HEAD`, "Diff against the base" under working in a folder) and changes no
+  reply made, with the same line comments.
+- **Carry on when done.** pockagent closes Claude Code's session at a reply's end, so `Monitor` and
+  `ScheduleWakeup` are off and background commands stop: waiting on CI or a merge either holds a
+  reply open in one long command or doesn't happen. A tool pockagent serves (as it serves
+  `start_chat`) waits instead: it checks a command or a pull request's checks now and then, the
+  reply ends, the chat shows "Waiting on #123's checks" with Cancel, and when it settles a new turn
+  starts with the result and a notification. On a reply sitting in a wait, a "Carry on when done"
+  button does the same. Builds on scheduled prompts (9.15) and the PR chip's polling; Triggers
+  (above) are the same idea for files and calendars. Concept page: agent loop.
 
 **Agents on another machine** (Liam, 24 December 2026). A Claude Code or Codex chat working in a
 folder on another computer you reach over SSH: a dev box, a VPS, a Mac mini at home, a cloud VM.
