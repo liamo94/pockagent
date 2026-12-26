@@ -194,7 +194,7 @@ interface Run {
   signIns: Map<string, (signIn: boolean) => void>
   /** Answers the folder's `.mcp.json` question while it's asked (9.24). */
   folderServers?: (allow: boolean) => void
-  /** A background task's (9.14): counted in the menu bar while it runs. */
+  /** A background task's own reply (9.14): counted in the menu bar while it runs. */
   task?: boolean
   /** Stopped because the Mac went to sleep (12.26): saved as such, to carry on after. */
   slept?: boolean
@@ -554,10 +554,6 @@ export class ChatRunner {
     const { signal } = run.controller
     const saved = await store.getChat(chatId)
     if (!saved) return null
-    if (saved.task && !run.task) {
-      run.task = true
-      this.deps.onTasksChanged?.()
-    }
     // Retry on a failed reply whose tools ran: it's in the chat again with only those, so the model
     // is sent them and goes on, and the new text is added to it.
     const resuming =
@@ -576,6 +572,13 @@ export class ChatRunner {
     const chat = writer ? { ...saved, model: writer } : saved
     const branch = await store.listMessages(chatId)
     const question = branch.find((m) => m.role === 'user')
+    // A background task's own reply (9.14), carried on or retried too: its 50 steps, its stop at a
+    // spending limit and the menu bar's count. A message you send in its chat later is an ordinary
+    // reply (Review 4 of Phase 9).
+    if (saved.task && !run.task && branch.filter((m) => m.role === 'user').length <= 1) {
+      run.task = true
+      this.deps.onTasksChanged?.()
+    }
     // The shape your latest message asks its reply to fit, if any. Continuing keeps the reply's own.
     const format = continuing ? continuing.format : (branch.findLast((m) => m.role === 'user')?.format ?? null)
     const model = chat.model
@@ -887,8 +890,8 @@ export class ChatRunner {
       ...(makeRoom && { makeRoom }),
       ...(web && { web }),
       // A background task gets more steps before it asks (9.14), and stops past your limit (14.4).
-      ...(saved.task && { maxSteps: TASK_STEPS }),
-      ...(saved.task && this.deps.spending && { beforeStep: this.pastLimitStops(model) }),
+      ...(run.task && { maxSteps: TASK_STEPS }),
+      ...(run.task && this.deps.spending && { beforeStep: this.pastLimitStops(model) }),
       model,
       reasoning,
       readOutside,

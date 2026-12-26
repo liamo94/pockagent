@@ -2224,6 +2224,29 @@ describe('ChatService', () => {
       expect(counts).toEqual([1, 0])
     })
 
+    it('counts only the task’s own reply as a task, not a message you send in its chat later', async () => {
+      const counts: number[] = []
+      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Done.']) })
+      const { store, service } = setup(chatModel, {
+        onTasksChanged: () => void counts.push(service.runningTasks()),
+      })
+      const exchange = async (text: string) => {
+        await service.send(chat.id, text, [])
+        await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      }
+      const chat = await store.createChat(model, { task: true })
+      await exchange('Go')
+      expect(counts).toEqual([1, 0])
+      // Your follow-up in the task's chat is an ordinary reply: not counted.
+      await exchange('Thanks, and one more thing')
+      expect(counts).toEqual([1, 0])
+      // Writing the task's own reply again still counts, though.
+      const [, first] = await store.listMessages(chat.id)
+      await service.regenerate(chat.id, first!.id)
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(counts).toEqual([1, 0, 1, 0])
+    })
+
     it('past your spending limit, a send waits and saves nothing, and a task stops before its next step (14.4)', async () => {
       const past: Spending = { limit: { amount: 10, per: 'month' }, spent: 10.4, share: 1.04, level: 'over' }
       let over = true

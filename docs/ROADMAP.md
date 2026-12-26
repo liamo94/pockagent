@@ -365,12 +365,6 @@ or alongside a phase that changes the same screen.
     with tools carries pockagent's seven (about 1,100 tokens, `docs/concepts/tools.md`) plus MCP
     servers'. Let Settings → Tools turn one off, and leave the Mac tools and `run_code` out for a
     small local model unless you turn them on for it.
-  - **Ask before quitting with background tasks running** (from Review 4 of Phase 9). Quitting stops
-    them (`chats.stopAll()` in `main/index.ts`) without a word. Say how many are running and offer
-    Quit anyway, as the menu bar already counts them.
-  - **Only the task counts as a task** (from Review 4 of Phase 9). A task's chat stays `task`, so a
-    message you send there later also runs with 50 steps and shows in the menu bar's count. Count a
-    reply as a task only when the task started it (`QuickChats.task`, a schedule).
   - **Undo what the model added to Calendar or Reminders** (from 9.10). `add_calendar_event` and
     `add_reminder` ask first, but once added there's no way back from pockagent, while a card's Add to
     Reminders has Undo. Show "Added: …" with Undo (and Open in Calendar) on the call's row, as

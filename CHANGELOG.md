@@ -4,6 +4,9 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- Quitting while a background task runs asks first, since quitting stops it. A message you send
+  in a finished task's chat is an ordinary reply now: it no longer shows in the menu bar's task
+  count or gets a task's 50 steps.
 - An MCP server that can't start no longer slows every reply or shows the same toast each time.
   It's tried again after a minute, then 5, then 15; Restart in Settings → MCP servers tries at
   once.

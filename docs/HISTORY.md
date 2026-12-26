@@ -1809,3 +1809,9 @@ Ongoing follow-ups, each its own PR, stacked.
   answered held each reply for 30 seconds. It now waits a minute, then 5, then 15 before a send
   tries it (`START_RETRY_MS`), and only a try toasts; Restart, a sign-in or a change in Settings
   tries at once. PR on `fix-mcp-start-backoff`
+- **Background tasks: asked before quitting, and only the task counts** (both from Review 4 of
+  Phase 9). ⌘Q and the menu bar's Quit pockagent now ask while tasks run ("2 background tasks are
+  still running", Quit Anyway), since quitting stopped them without a word; a quit macOS starts
+  doesn't ask. A task's chat stays a task's, so a message you sent there later also got 50 steps
+  and the menu bar's count; now only the reply to the task's own message does. PR on
+  `fix-tasks-quit`

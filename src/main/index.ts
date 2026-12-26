@@ -152,6 +152,11 @@ app.on('child-process-gone', (_event, { type, reason, exitCode }) => {
 // until it's ready to follow them.
 const heldLinks: string[] = []
 let followLink: ((link: string) => void) | null = null
+/**
+ * Quitting from the menu or ⌘Q. Once the chats are open, it asks first while background tasks run
+ * (`quitAsking`): quitting stops them. A quit macOS starts (logging out, `kill`) doesn't ask.
+ */
+let quit: () => void = () => app.quit()
 app.on('open-url', (event, link) => {
   event.preventDefault()
   if (followLink) followLink(link)
@@ -177,7 +182,7 @@ async function start(): Promise<void> {
   // Dates and numbers in your Mac's first language. Chromium's own locale is always English: the
   // app carries only its English strings (13.15).
   setLocale(app.getPreferredSystemLanguages()[0])
-  setAppMenu()
+  setAppMenu(() => quit())
 
   // Opening pockagent again while the chats are being unlocked brings the question forward, rather
   // than doing nothing until the window exists (pre-release review). The window's own comes later.
@@ -507,6 +512,7 @@ async function start(): Promise<void> {
       applySettings(next)
       emit({ type: 'settings-changed', settings: resolveSettings(next, dev) })
     },
+    quit: () => quit(),
   })
   chatWindow.placeBy(
     () => settings.settings.windowOpens,
@@ -1155,6 +1161,7 @@ async function start(): Promise<void> {
   }
   for (const link of heldLinks.splice(0)) followLink(link)
   app.on('activate', () => chatWindow.show()) // clicking the app icon while it's already running
+  quit = () => void quitAsking(chats.runningTasks(), chatWindow)
   // Quitting waits (up to 2 seconds) for LM Studio to unload the model pockagent loaded (7.11).
   let released = false
   app.on('before-quit', (event) => {
@@ -1224,4 +1231,33 @@ function startupProblem(error: Error): string {
 /** The settings auto-update (13.4) follows. */
 function updatePrefsOf(settings: Settings): { auto: boolean; localOnly: boolean } {
   return { auto: settings.checkForUpdates, localOnly: settings.localOnly }
+}
+
+/**
+ * Quit from the menu or ⌘Q: with background tasks running, asks first, since quitting stops them
+ * and they don't carry on at the next launch (Review 4 of Phase 9).
+ */
+async function quitAsking(tasks: number, chatWindow: ChatWindow): Promise<void> {
+  if (tasks === 0) return app.quit()
+  // ⌘Q again while it asks: the one question.
+  if (askingToQuit) return askingToQuit
+  askingToQuit = askToQuit(tasks, chatWindow).finally(() => (askingToQuit = null))
+  return askingToQuit
+}
+let askingToQuit: Promise<void> | null = null
+
+async function askToQuit(tasks: number, chatWindow: ChatWindow): Promise<void> {
+  // There's no Dock icon: pockagent comes forward, or the question opens behind the app you're in.
+  app.focus({ steal: true })
+  const response = await chatWindow.whileAsking(() =>
+    dialog.showMessageBox({
+      type: 'warning',
+      message: tasks === 1 ? 'A background task is still running' : `${tasks} background tasks are still running`,
+      detail: `Quitting stops ${tasks === 1 ? 'it' : 'them'} where ${tasks === 1 ? 'it is' : 'they are'}.`,
+      buttons: ['Quit Anyway', 'Cancel'],
+      defaultId: 1,
+      cancelId: 1,
+    }),
+  )
+  if (response.response === 0) app.quit()
 }
