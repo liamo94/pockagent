@@ -77,7 +77,7 @@ import type { Tool, ToolRegistry } from '../ai/tools/tool'
 import { chatHas, groupOf, type ToolGroup } from '@shared/model-tools'
 import { MAKE_IMAGE_TOOL } from '@shared/made-images'
 import type { Skill } from '../ai/skills/library'
-import type { HarnessWeb, HarnessWork } from '../ai/harness/work'
+import { sessionGone, type HarnessWeb, type HarnessWork } from '../ai/harness/work'
 import type { Snapshots } from '../ai/harness/snapshot'
 import type { Worktrees } from '../folders/worktrees'
 import {
@@ -239,7 +239,8 @@ interface LiveReply {
 
 /** How one go at the agent loop turned out. Whether you stopped it is read from the run's signal. */
 type Attempt =
-  { ok: true; usage: TokenUsage; finishReason: FinishReason | null } | { ok: false; kind: ErrorKind; message: string }
+  | { ok: true; usage: TokenUsage; finishReason: FinishReason | null }
+  | { ok: false; kind: ErrorKind; message: string; sessionGone?: boolean }
 
 /** What's saved about how a reply ended. */
 interface Ending {
@@ -925,6 +926,18 @@ export class ChatRunner {
         attempt = await this.attempt(chatId, how, label, sent, run, onEvent)
       }
     }
+    // The session it was carrying on is gone (Claude Code deletes them after 30 days): a new one
+    // starts from the chat in this same send, rather than failing it and leaving the next to.
+    if (work && !attempt.ok && attempt.sessionGone && !signal.aborted && parts.parts.length === partsBefore) {
+      work.sessionId = null
+      delete work.spentBefore
+      const retry = await this.fitContext(chat, model, run, continuing, false)
+      if (retry && !signal.aborted) {
+        chatPart = retry
+        sent = shaped(retry)
+        attempt = await this.attempt(chatId, how, label, sent, run, onEvent)
+      }
+    }
 
     // What Claude Code changed in the folder (9.16), finished or not: a row at the end, with Undo.
     if (snapshot) await this.addChanges(chatId, live, snapshot)
@@ -1092,7 +1105,9 @@ export class ChatRunner {
           `A reply failed on ${providerKind(model.providerId)}/${model.modelId} (${failed.kind}): ${errorSummary(error)}`,
         )
       }
-      return { ok: false, ...failed }
+      // The harness deleted the session it was told to carry on (Claude Code's, after 30 days).
+      const gone = !!work?.sessionId && !run.controller.signal.aborted && sessionGone(error)
+      return { ok: false, ...failed, ...(gone && { sessionGone: true }) }
     }
   }
 

@@ -1799,3 +1799,8 @@ Ongoing follow-ups, each its own PR, stacked.
   window could allow a folder and run there. Main asks now, in a macOS dialog on the window
   (`shell.ask`, one question per folder at a time); the window can only take a folder off the list
   (`shell.forget`, Settings' Remove). `CommandConfirm.tsx` is gone. PR on `fix-shell-allow-main`
+- **A session Claude Code deleted** (25 December 2026). Claude Code deletes sessions after 30 days,
+  so a folder chat left longer failed its next reply with "No conversation found with session ID"
+  and only the send after worked. That error (and Codex's "no rollout found" or "thread not found:") now starts a new
+  session from the chat in the same send (`sessionGone`, tried once, only before anything
+  streamed). PR on `fix-lost-session`
