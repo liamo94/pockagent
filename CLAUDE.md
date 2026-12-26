@@ -9,6 +9,8 @@ A macOS menu bar chat app (Electron + React + Vercel AI SDK). Start with `docs/A
   `core/` so it can be tested; `main/` only wires it to Electron.
 - The UI only talks to main through `window.pockagent` (`src/shared/api.ts`).
 - Run `pnpm typecheck && pnpm lint && pnpm test` before committing.
+- For a change you can see, look at it in the built app before calling it done. The `verify`
+  skill (`.claude/skills/verify/`) launches it on scratch data and takes screenshots.
 - A change people using the app would notice adds a line under `## Unreleased` in `CHANGELOG.md`,
   written for them (`pnpm changelog pr` checks). HISTORY.md is for us.
 - Run `pnpm harness:check` before upgrading Claude Code, Codex or the Agent SDK
