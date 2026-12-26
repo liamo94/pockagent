@@ -55,6 +55,11 @@ Run the checks CI runs:
 pnpm typecheck && pnpm lint && pnpm test
 ```
 
+While you work, `pnpm check:changed` is quicker: it typechecks, lints only the files you changed
+against `origin/main` and runs only the tests that import them (`vitest related`). It can miss a
+test that reads a file rather than importing it, so run the full checks once before you commit.
+`pnpm lint` and `pnpm typecheck` keep caches in `.cache/`, so a second run is quick too.
+
 Add or update tests for what you changed; most tests sit beside the code they test
 (`thing.test.ts`). Prettier formats the code (`pnpm format`).
 
