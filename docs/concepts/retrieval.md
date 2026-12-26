@@ -172,8 +172,10 @@ tokens: past that, the first ones.
 **What it costs is asked first.** A model on the Mac embeds straight away, for nothing. A provider
 would get every passage, so Settings says how many tokens and what they'd cost ("about 140K tokens,
 about $0.003") and waits for **Search by meaning** or **Keyword only** (Index again asks again). Embedding checks your
-spending limit before each batch of 96 and pauses past it, as a background task does. A question's
-own embedding is a few tokens: counted in Usage, never stopped.
+spending limit before each batch of 96 and pauses past it, as a background task does, then carries
+on once the limit allows (raised, kept going past, or a new day or month). **Stop** stays stopped,
+past a relaunch too, until Index again. A question's own embedding is a few tokens: counted in
+Usage, never stopped.
 
 **Hybrid search.** Each search runs twice over the same passages: once by meaning (the question's
 vector against every passage's) and once by keyword (BM25, as above), 50 from each. The two lists

@@ -274,6 +274,7 @@ async function start(): Promise<void> {
   let keeping = settings.settings.keepChats
   // The embedding model and local-only mode, as knowledge folders were last embedded with (14.9).
   let embedderPrefs: string | null = null
+  let limitPrefs: string | null = null
   let localOnly = settings.settings.localOnly
   // What auto-update (13.4) last heard of the settings that steer it, so a change can say what changed.
   let updatePrefs = updatePrefsOf(settings.settings)
@@ -365,8 +366,14 @@ async function start(): Promise<void> {
     listUsage: (since) => store.listUsage(since),
     charges: (providerId) => providers.charges(providerId),
     keptGoing: (providerId) => state.spendingKeptGoing(providerId),
-    setKeptGoing: (period, providerId) => state.setSpendingKeptGoing(period, providerId),
+    setKeptGoing: (period, providerId) => {
+      state.setSpendingKeptGoing(period, providerId)
+      // Kept going from a chat: a knowledge folder paused at that limit carries on too.
+      limitsChanged()
+    },
   })
+  /** Your limits may allow more now: what paused at one checks again (knowledge folders). */
+  let limitsChanged = (): void => {}
   // Warns as spending nears or passes your limit: a toast with the window showing, else a notification.
   const spending = new SpendingWatcher({
     limit: () => settings.settings.spendingLimit,
@@ -482,7 +489,13 @@ async function start(): Promise<void> {
     stops: (providerId) => spendingGate.stops(providerId),
     log: logUsage,
     onStatus: (status) => emit({ type: 'knowledge-changed', status }),
+    // Stop lasts past a relaunch, so it's a way to stop spending (end-of-phase review of Phase 14).
+    stopped: {
+      has: (folder) => state.knowledgeStopped().includes(folder),
+      set: (folder, stopped) => state.setKnowledgeStopped(folder, stopped),
+    },
   })
+  limitsChanged = () => void knowledge.limitsChanged().catch(() => {})
   const projectKnowledge = new ProjectKnowledge(knowledge)
   const syncKnowledge = (): void =>
     void store.listProjects().then(
@@ -878,6 +891,10 @@ async function start(): Promise<void> {
     if (embedderPrefs !== null && embedder !== embedderPrefs)
       for (const folder of projectKnowledge.folders()) void knowledge.index(folder, true)
     embedderPrefs = embedder
+    // A limit raised or taken off: a knowledge folder paused at it carries on.
+    const limits = JSON.stringify([next.spendingLimit, Object.values(next.accounts).map((a) => a.limit ?? null)])
+    if (limitPrefs !== null && limits !== limitPrefs) limitsChanged()
+    limitPrefs = limits
     if (app.isPackaged && app.getLoginItemSettings().openAtLogin !== next.launchAtLogin) {
       app.setLoginItemSettings({ openAtLogin: next.launchAtLogin })
     }
@@ -1190,6 +1207,7 @@ async function start(): Promise<void> {
     void commandLine.close()
     for (const file of watchedMcpFiles) unwatchFile(file)
     projectKnowledge.close()
+    knowledge.close()
     clearInterval(purgeTimer)
     clearInterval(scheduleTimer)
     backups.stop()

@@ -28,6 +28,8 @@ interface State {
   picks: Picks
   /** Folders you've allowed `!` commands to run in (8.5), as full paths. */
   commandFolders: string[]
+  /** Knowledge folders you pressed Stop on (14.10), which stay stopped until Index again. */
+  knowledgeStopped: string[]
   /** The project or folder the sidebar shows the chats of (8.7), until you clear it. */
   chatFilter: ChatFilter | null
   /** The app Continue on… last handed a chat to (8.8), which it lists first. */
@@ -81,6 +83,7 @@ const DEFAULT_STATE: State = {
   connections: {},
   picks: {},
   commandFolders: [],
+  knowledgeStopped: [],
   chatFilter: null,
   lastHandoff: null,
   spendingWarned: null,
@@ -208,6 +211,20 @@ export class AppState {
   commandFolders(): string[] {
     const saved: unknown = this.state.commandFolders
     return Array.isArray(saved) ? saved.filter((f): f is string => typeof f === 'string') : []
+  }
+
+  /** The knowledge folders you stopped. state.json could hold anything, so only strings count. */
+  knowledgeStopped(): string[] {
+    const saved: unknown = this.state.knowledgeStopped
+    return Array.isArray(saved) ? saved.filter((f): f is string => typeof f === 'string') : []
+  }
+
+  /** Marks a knowledge folder stopped, or (`stopped` false) going again. */
+  setKnowledgeStopped(folder: string, stopped: boolean): void {
+    const rest = this.knowledgeStopped().filter((f) => f !== folder)
+    if (!stopped && rest.length === this.knowledgeStopped().length) return
+    this.state.knowledgeStopped = stopped ? [...rest, folder] : rest
+    this.save()
   }
 
   /** Allows `!` commands in `folder`, or (`allowed` false) takes that back. Returns the folders now. */

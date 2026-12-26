@@ -2574,7 +2574,10 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **A provider asks once per folder and model,** with the tokens and cost; Keyword only is kept as
     an answer too, until Index again, which asks again (end-of-phase review: nothing else could
     change it). A model on the Mac never asks. Past a spending limit, embedding pauses
-    ("…so the task stopped here"); what's embedded stays searchable by meaning.
+    ("…so the task stopped here"); what's embedded stays searchable by meaning. It carries on by
+    itself once that provider may go again: when you raise or remove the limit, keep going past it
+    from a chat, or at a check every 10 minutes (`LIMIT_RECHECK_MS`), which catches a new day or
+    month.
   - **Hybrid search by reciprocal rank fusion** (k = 60) of the 50 best by meaning and the 50 best
     by BM25, 8 returned, grouped by file with each passage's number, page and heading. Keyword only,
     saying why, when there's no model or nothing embedded with it.
@@ -2585,8 +2588,12 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     the Mac for the whole tree), not polling or a new dependency. Read again two seconds after the
     last change that matters (a file it reads, or a folder); `.git`, `node_modules`, builds, caches
     and files it doesn't read are ignored. A change while it's indexing reads again after.
-  - **Stop means stop:** after you press Stop, changes wait for Index again. A watch that ends (the
-    folder or its drive gone) is let go; Index again or the next launch watches it again.
+  - **Stop means stop:** after you press Stop, the folder stays stopped until Index again (or an
+    answer to the cost question): changes, a new embedding model and the next launch don't start
+    it, since a relaunch used to go on embedding with a provider you'd said yes to. The stopped
+    folders are kept in state.json (`knowledgeStopped`); Settings says "Stopped. Index again to
+    carry on." Searches keep using what's read and embedded. A watch that ends (the folder or its
+    drive gone) is let go; Index again or the next launch watches it again.
   - **A provider you said yes to isn't asked again** for what changes: the whole folder at most
     (20,000 passages, about 8 million tokens) costs about $0.16 with OpenAI or $1.20 with Gemini,
     and spending limits still pause it.
