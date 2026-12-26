@@ -108,6 +108,8 @@ core/
                   instruction and the selected text together.
     errors.ts     Sorts provider errors by kind, with one readable sentence and a fix.
     retry.ts      Which failed model calls to try again, and how long to wait first.
+    stream-watchdog.ts  Gives up on a model call that goes quiet (no part, keep-alive or byte) for
+                  too long, as a dropped connection. The agent loop runs each call inside one.
     usage.ts      Token counts: converts the AI SDK's, adds them up across steps, saves the
                   price with them, and estimates a call that broke off.
     recorder.ts   Records each model request and its reply in memory, when that's on.

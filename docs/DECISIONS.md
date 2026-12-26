@@ -3647,6 +3647,58 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
   usage limit isn't retried, since it lasts hours. Checked against the real CLI (6.14): it refuses
   a chat too long for its model before sending anything, in about a second ("Prompt is too long ·
   the request is ~389271 tokens (limit 200000) …"), and that reads as too long.
+- **A reply that goes quiet is given up on, as a dropped connection, never sooner than a healthy
+  reply could go quiet** (10WH, stream watchdog). Quiet means nothing at all arrived: no word, no
+  keep-alive event, no SSE comment, no byte (concepts/streaming.md). Before, undici's 300 s
+  timeouts were all that ended it, then with a confusing error. The limits (`silenceFor`):
+  - **A short limit only where a keep-alive is documented and seen arriving in this SDK.** That's
+    Anthropic's `ping`, once the model has begun writing: 120 s (`KEPT_ALIVE`), so a stream that
+    stops mid-reply ends at 2 minutes. OpenAI's 30 s keepalive is only in a forum post,
+    OpenRouter's docs say its comments come "occasionally", and Gemini and xAI document none, so
+    they aren't counted on.
+  - **"Begun" means the model's first text, reasoning or tool-input part, not the headers.** A 200
+    (and Anthropic's `message_start`) can come before the request is queued or its prompt read;
+    then nothing may come but pings, or nothing at all, until the model starts. Main finished a
+    reply that sent headers, then 130 s of nothing, then its answer; an earlier version of this
+    watchdog, starting the 120 s limit at the headers, cut it at 120 s and failed it after a retry.
+    So the short limit waits for the model's own parts. Bytes still reset the timer in both
+    phases.
+  - **Everything else waits 290 s (`UNPROVEN`), just under undici's 300 s.** That covers every
+    provider until its model begins writing (nobody documents how long a queue or a long prompt
+    can take), and every gap for providers other than Anthropic. So nothing that works today is
+    cut off; the silence ends 10 s sooner and says what happened.
+  - **Retried only when two quiet tries still end sooner than undici did** (`SilenceError.retries`:
+    2 × limit + 1 s < 300 s). That's only after a 120 s limit, and only once. Before the first
+    word, a 290 s silence isn't retried: a retry would take the wait to nearly 10 minutes.
+    The retry's limits are capped to what's left of 299 s from the first try's start
+    (`retryLimits`): a model that began with something you can't see (tool input, a thinking
+    signature) is cut at 120 s and retried, and the retry starts at the 290 s first limit, which
+    alone would end a silent retry at 411 s. With less than a minute left, it isn't retried at all:
+    the first try's error stands ("stopped sending for 2 minutes", text kept), rather than a
+    retry that would give up on a healthy reply within seconds.
+    The budget is a deadline for everything after the silence: a 503 or a 429's `retry-after`
+    wait counts against it, each try gets what's left after its wait, and a wait that would leave
+    under a minute fails at once with the error that asked for it. Retries with no silence
+    involved are as before.
+  - **The wait starts once the request is sent.** A big request (a PDF goes with every turn) can
+    take minutes to upload on a slow connection. While the request's socket still has bytes to
+    send, the timer looks again every second rather than firing. Node hands the system its last
+    few MB before they've gone, so those count as waiting: at a slow uplink's 100 KB/s, a 4 MB
+    send buffer is 40 s, well inside the 290 s first limit. (undici's own headers timeout is
+    cruder: it starts when the body is handed to the socket, so an upload over 300 s can fail
+    with "Headers Timeout Error", before this change as after. ROADMAP has it.)
+  - **Bytes, not raw chunks.** Every provider fetches through Node's fetch, so undici's diagnostics
+    see every byte, comments included. Asking the SDK for raw chunks as well cost about 3 µs per
+    word, for nothing the bytes miss.
+  - **Only providers on the internet** (`auth: 'api-key'`). A local app (Ollama, LM Studio) sends
+    nothing while it loads a model or reads a long prompt, minutes on a slow Mac, and sits on this
+    Mac or your network, where a connection rarely dies quietly. A harness (Claude Code, Codex)
+    goes quiet while its tools run. The on-device model has no connection to lose.
+  - **Tools run between model calls**, so a long tool, a card waiting for your answer or a picture
+    being made never counts. A provider's own tools (its web search, code execution) run inside the
+    call and keep it busy with their own events and pings.
+  - Nobody has timed the real gaps on paid keys. Doing that is how the 290 s limits could come down
+    (ROADMAP, Ongoing: performance).
 
 ### The composer
 

@@ -630,6 +630,25 @@ history that big.
   check is kept (`scripts/screenshots/memory.mjs`), and so is a launch check
   (`scripts/screenshots/launch.mjs`, the 10x win hunt); the other timings still aren't.
 
+From the 10x win hunt's stream watchdog (December 2026; DECISIONS: Errors and retries).
+
+- **Time the real gaps, then tighten the watchdog.** Only Anthropic's gaps once the model has begun
+  writing get the short limit (120 s); everything else waits 290 s, just under undici's 300, because no
+  gaps were timed: no paid keys were used. With Liam's OK, run a few long thinking replies per
+  provider (Claude with thinking hidden, GPT on high with no summary, Gemini 3 Pro on high, Grok, a
+  reasoning model through OpenRouter) and log the longest gap between bytes arriving, and how long
+  each takes to send its headers. Where a keep-alive shows up reliably (OpenAI's `keepalive`,
+  OpenRouter's comments), give that provider `keepsAlive` and the 120 s limit.
+- **Uploads longer than five minutes.** undici's headers timeout (300 s) starts once a request's
+  body is handed to the socket, not once it has gone, and fires if the socket still needs to drain
+  at that moment: a 32 MB request at 100 KB/s failed with "Headers Timeout Error" in one of four
+  runs, and every time at a 3 s timeout on a small copy. The watchdog now covers silent replies,
+  so the dispatcher in `latency.ts` could give `headersTimeout` more room (or none) for requests
+  the watchdog watches.
+- **A watchdog for the harnesses.** Claude Code and Codex aren't watched, since their tools run
+  inside the model call. They print as they work, so a long quiet spell with no tool running is a
+  signal of their own; the CLIs also have timeouts of their own to check first.
+
 From the memory review (22 December 2026; DECISIONS: Memory and disk). Nothing leaks and the
 app uses about 190 MB; these are about what a heavy history costs on disk, and what an idle app
 holds.
