@@ -52,6 +52,14 @@ describe('chatSize', () => {
     expect(await size(chat)).toEqual({ tokens: 900 + 14 + 24, counted: true })
   })
 
+  it('adds the tools’ definitions to an estimate, not to the provider’s count, which has them', async () => {
+    const withTools = async (messages: Message[], countsChat: boolean) =>
+      chatSize({ messages, context: await contextOf(messages), contextOf, model, countsChat, toolTokens: 5000 })
+    expect(await withTools(chat, true)).toEqual(await size(chat))
+    const estimated = await size(chat, false)
+    expect(await withTools(chat, false)).toEqual({ tokens: estimated.tokens + 5000, counted: false })
+  })
+
   it('estimates throughout for a harness, whose count includes its own prompt', async () => {
     // "Be brief." (3 + 4) after the outside-content note (9.19), then each message.
     const note = estimateTextTokens(`${PROMPTS.outsideContent}\n\nBe brief.`) - estimateTextTokens('Be brief.')

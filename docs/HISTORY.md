@@ -1822,3 +1822,9 @@ Ongoing follow-ups, each its own PR, stacked.
   a change, Index again or a relaunch; it now carries on when the limit is raised, when you keep
   going from a chat, or at a check every 10 minutes (a new day or month). PR on
   `fix-knowledge-stop`
+- **Tool definitions in the context estimate** (from the 10x win hunt). With many MCP servers,
+  every request carried hundreds of KB of tool definitions that the chat's size and compaction's
+  estimate left out, so a request could be judged to fit when it was far over. An estimate now
+  adds them (`toolTokens`, also the knowledge folder's tools, which the composer's count left
+  out), and leaving old messages out treats them as fixed; a provider's count has them already.
+  PR on `fix-tool-tokens`

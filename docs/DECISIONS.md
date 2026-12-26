@@ -698,6 +698,13 @@ model can't see]`, and so does every earlier image in the chat, so switching to 
     chat is compacted and a new session starts from it.
   - Leaving messages out partway through a reply says so in one toast, however many steps it
     takes.
+  - **The tools' definitions count.** Every request carries them (pockagent's, MCP servers',
+    skills', the knowledge folder's), and with 20 servers they can outweigh the chat (832 KB in
+    the 10x win hunt). An estimate of the chat's size adds them (`toolTokens` in `chatSize`,
+    `sizeBetweenSteps`), so the bar above the composer and compaction see them, and leaving out
+    old messages knows they can't shrink (`dropOldest`'s `fixed`). A provider's count has them
+    already, so they're added only to an estimate. MCP servers that haven't started yet aren't
+    known until the first send starts them.
   - Stop works while it summarises. It leaves no summary, and a stopped reply with Regenerate, as
     Stop does anywhere else.
   - While it summarises, the last reply hides Regenerate, Continue and Retry, as it does while a

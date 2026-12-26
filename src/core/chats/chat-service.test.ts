@@ -2728,6 +2728,28 @@ describe('ChatService', () => {
     expect(await service.contextSize(unknown.id)).toBeNull()
   })
 
+  it('counts the tools’ definitions in how full a chat is, as each request sends them', async () => {
+    const tools = new ToolRegistry()
+    // An MCP server's tool with a long description: about 700 tokens, sent with every request.
+    tools.register(
+      defineTool({
+        name: 'mcp__big__search',
+        description: 'd'.repeat(2800),
+        inputSchema: z.object({}),
+        needsApproval: false,
+        execute: async () => 'ok',
+      }),
+    )
+    const { store, service } = setup(new MockLanguageModelV4({ doStream: streamOf(['ok']) }), { tools })
+    const chat = await store.createChat(model)
+    await service.send(chat.id, 'Hello', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    // The chat alone is a few tokens; with the tool it's near the 800 left.
+    const size = await service.contextSize(chat.id)
+    expect(size!.tokens).toBeGreaterThan(700)
+    expect(size).toMatchObject({ level: 'near' })
+  })
+
   it('says what pins take of the model’s room, and measures the open chat again when one changes', async () => {
     const { store, service, events } = setup(new MockLanguageModelV4({ doStream: streamOf(['ok']) }))
     const chat = await store.createChat(model)
@@ -3663,6 +3685,46 @@ describe('ChatService', () => {
       expect(third.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'tool', 'assistant', 'tool'])
       const toasts = events.filter((e) => e.type === 'toast' && e.message.includes('oldest messages were left out'))
       expect(toasts).toHaveLength(1)
+      expect(await lastMessage(store, chat.id)).toMatchObject({ status: 'complete' })
+    })
+
+    it('counts the tools’ definitions when it leaves out older messages between steps', async () => {
+      const fetchLong = defineTool({
+        name: 'fetch_long',
+        // A long description (an MCP server's, say): about 300 tokens with every request.
+        description: 'd'.repeat(1200),
+        inputSchema: z.object({}),
+        needsApproval: false,
+        execute: async () => 'z'.repeat(1520),
+      })
+      const tools = new ToolRegistry()
+      tools.register(fetchLong)
+      const callsIt = async () => ({
+        stream: new ReadableStream<LanguageModelV4StreamPart>({
+          start(controller) {
+            controller.enqueue({ type: 'tool-call', toolCallId: 'call-1', toolName: 'fetch_long', input: '{}' })
+            controller.enqueue({ type: 'finish', usage, finishReason: { unified: 'tool-calls', raw: 'tool_use' } })
+            controller.close()
+          },
+        }),
+      })
+      const replies = [streamOf(['ok']), streamOf(['ok']), callsIt, streamOf(['done'])]
+      const chatModel = new MockLanguageModelV4({ doStream: (options) => replies.shift()!(options) })
+      const { store, service, titler } = setup(chatModel, { tools })
+      const chat = await store.createChat(model)
+      await exchange(service, chat.id, 'x'.repeat(400))
+      await exchange(service, chat.id, 'w'.repeat(200))
+      titler.doGenerate = async () => {
+        throw new Error('The small model is down.')
+      }
+      await exchange(service, chat.id, 'Read the page')
+
+      // Both older exchanges fit before the tool's result. After it, leaving out the first was
+      // enough for the messages, but not with the definitions too: the second went as well.
+      expect(JSON.stringify(chatModel.doStreamCalls[2]!.prompt)).toContain('wwww')
+      const after = chatModel.doStreamCalls[3]!.prompt
+      expect(JSON.stringify(after)).not.toContain('xxxx')
+      expect(JSON.stringify(after)).not.toContain('wwww')
       expect(await lastMessage(store, chat.id)).toMatchObject({ status: 'complete' })
     })
 

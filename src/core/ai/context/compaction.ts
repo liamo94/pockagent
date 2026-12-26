@@ -59,12 +59,14 @@ export function planCompaction(messages: Message[]): CompactionPlan | null {
 export function dropOldest(
   context: ModelContext,
   limits: ModelLimits,
-  { keep, tokens }: { keep: number; tokens?: number },
+  { keep, tokens, fixed = 0 }: { keep: number; tokens?: number; fixed?: number },
 ): { context: ModelContext; dropped: number } {
   const room = roomToSend(limits) * COMPACT_AT
-  const estimate = estimateTokens(context)
+  // `fixed`: what goes with every request whatever's left out, the tools' definitions.
+  const estimate = estimateTokens(context) + fixed
   const scale = tokens && estimate > 0 ? Math.max(1, tokens / estimate) : 1
-  const size = (from: number): number => estimateTokens({ ...context, messages: context.messages.slice(from) }) * scale
+  const size = (from: number): number =>
+    (estimateTokens({ ...context, messages: context.messages.slice(from) }) + fixed) * scale
   let from = 0
   while (from < keep && size(from) > room) {
     from++
@@ -76,10 +78,11 @@ export function dropOldest(
 /**
  * The size of a conversation partway through a reply, before its next step: the last model call's
  * input as the provider counted it, plus an estimate of what's been added since (that call's reply,
- * its tools' results, your messages between steps). An estimate throughout when there's no count.
+ * its tools' results, your messages between steps). An estimate throughout when there's no count,
+ * with `toolTokens` for the tools' definitions, which a count has already.
  */
-export function sizeBetweenSteps(context: ModelContext, counted: CountedInput | null): number {
-  if (!counted) return estimateTokens(context)
+export function sizeBetweenSteps(context: ModelContext, counted: CountedInput | null, toolTokens = 0): number {
+  if (!counted) return estimateTokens(context) + toolTokens
   const added = context.messages.slice(counted.through)
   return counted.tokens + (added.length > 0 ? estimateTokens({ instructions: undefined, messages: added }) : 0)
 }
