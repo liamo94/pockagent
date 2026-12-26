@@ -118,7 +118,7 @@ export function groupBlocked(
     // doesn't yet.
     if (group === 'chats' || group === 'images')
       return kind === 'claude-code' ? null : `${provider.name} can’t use these yet`
-    return `${provider.name} uses its own tools, in a chat that works in a folder`
+    return `${provider.name} uses its own tools, in a chat that works in a project`
   }
   if (provider.clientTools === false) return `${provider.name} can’t use tools`
   if (model?.capabilities?.tools === false) return 'This model calls no tools, models.dev says'

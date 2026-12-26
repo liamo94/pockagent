@@ -2040,6 +2040,26 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **Claude Code still runs in its empty folder** (`harness/claude-code/cli.ts`). Running it in
     the linked one would load the repo's own settings, hooks included, and let its tools reach the
     files, so it waits for Phase 9's tools and approvals (9.12).
+- **Every linked folder is called a project** (Liam, 26 December 2026: "rename folders to
+  projects"). The Codex app calls each folder it works in a project, T3 Code does too, and Claude
+  Code keeps its sessions by project; two words for nearly one thing was the confusion. So the
+  app says Link project…, Unlink project, Open project in…, Copy project path, Find file in
+  project…, Chats in project…, the Project chip, No project, and Claude Code and Codex "in a
+  project". Only words changed: ids (`link-folder`), stored fields (`chat.folder`), the CLI's
+  `--folder` and what the model is told stay as they were, so nothing migrated and typing "folder"
+  in ⌘K still finds each one (aliases). A real folder on disk is still a folder: Finder, the
+  knowledge, vault and backup folders, Attach folder…, `has:folder`, and folders you browse in
+  Link project….
+  - **Settings are made when you open them.** ⌘K's Project settings… is on any linked folder; one
+    no one has set up yet gets settings named after it as it opens (`openProjectSettings`), as Make
+    folder a project… did, which is gone. In a folder inside a project it opens that project's,
+    and says its name; "Make site its own project…" is there instead to split it off.
+  - **Every project is listed.** Settings → Projects shows the ones with settings, then every
+    other folder your chats use (most recent first, with its chat count) with Set up. New chat in
+    project… offers both, as Chats in project… already did.
+  - **Never your home folder**, or a folder it's in: `projects.create` refuses it now, not only the
+    agent-folder rule below, since Project settings… on a chat linked to `~` would otherwise make a
+    project of every chat with a folder (`canBeProject`).
 - **Projects are folders** (8.6, `shared/projects.ts`): a folder you named and gave instructions,
   the way Claude Code works on a folder, not a group of chats as in Claude's Projects. A chat
   linked to the folder, or to a folder inside it, is in the project; with one project inside

@@ -247,23 +247,23 @@ function FolderChip() {
     return (
       <button
         type="button"
-        aria-label="Link a folder"
-        // Said the way Claude Code users know it (Liam): it's the chat's project folder.
-        title={'Work in a folder, like a Claude Code project:\nthe model knows its files, and @ finds them'}
+        aria-label="Link a project"
+        // Every linked folder is a project (Liam, 26 December 2026), as in Claude Code and Codex.
+        title={'Work in a project, a folder on your Mac:\nthe model knows its files, and @ finds them'}
         onClick={() => runCommand('link-folder')}
         className="ml-2 flex shrink-0 items-center gap-1 rounded-full border border-foreground/20 px-2 py-0.5 text-2xs text-muted-foreground [app-region:no-drag] hover:bg-muted active:bg-pressed hover:text-foreground"
       >
-        <FolderIcon className="size-3 shrink-0" /> Folder
+        <FolderIcon className="size-3 shrink-0" /> Project
       </button>
     )
   }
   const path = shortPath(folder, home)
   const Icon = project ? FolderOpenIcon : FolderIcon
-  const where = project ? `Project ${project.name}, in ${path}` : path
+  const where = project ? `Project ${project.name}, in ${path}` : `Project ${folderName(folder)}, in ${path}`
   return (
     <button
       type="button"
-      aria-label={`${project ? '' : 'Folder: '}${where}${missing ? ', missing' : ''}`}
+      aria-label={`${where}${missing ? ', missing' : ''}`}
       title={missing ? `${path} is missing: moved or deleted. Click to link another.` : `${where}. Click to change.`}
       onClick={() => runCommand('link-folder')}
       // It keeps its whole name and the chat's title gives way instead (Liam: "i dont like how the

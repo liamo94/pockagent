@@ -21,6 +21,7 @@ import { markdownToPlainText } from '@shared/plain-text'
 import { nextTextSize } from '@shared/appearance'
 import { formatTokens, listOf } from '@shared/format'
 import { folderName } from '@shared/folders'
+import { projectOf } from '@shared/projects'
 import { spendingToast } from '@shared/spending'
 import type { TextSwitch } from '@shared/pdf'
 import type { AttachmentMeta, Message, ModelInfo } from '@shared/types'
@@ -36,7 +37,7 @@ import { composerModelMenu, readAloud, useStore } from './store'
 import { VOICE_EVENT } from './voice'
 import { newLinkedChat } from './link-chat'
 import { exportEverything, pickImport } from './data'
-import { makeProject } from './projects'
+import { makeProject, openProjectSettings } from './projects'
 import { pullFolder } from './git'
 
 /** Bookmarks a message, or takes its bookmark off (11.12), saying which. */
@@ -321,7 +322,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'linked-from': () => useStore.getState().openPalette('linked-from'),
   'unlink-folder': () => reportErrors(useStore.getState().setFolder(null)),
   'open-folder-in': () => useStore.getState().openPalette('open-in'),
-  'copy-folder-path': (ctx) => copyText(ctx.folder!, 'Folder path copied.'),
+  'copy-folder-path': (ctx) => copyText(ctx.folder!, 'Project path copied.'),
   'open-on-github': () => useStore.getState().openPalette('github'),
   'switch-branch': () => useStore.getState().openPalette('branches'),
   'pull-branch': (ctx) => void pullFolder(ctx.folder!),
@@ -335,7 +336,8 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   // Linked as Link folder… links a new chat, so a project's defaults come too.
   'new-chat-in-folder': (ctx) => reportErrors(useStore.getState().newChatInFolder(ctx.folder!)),
   'make-project': (ctx) => reportErrors(makeProject(ctx.folder)),
-  'project-settings': (ctx) => ctx.project && useStore.getState().editProject(ctx.project.id),
+  'project-settings': (ctx) =>
+    reportErrors(openProjectSettings(ctx.folder, projectOf(ctx.folder, useStore.getState().projects))),
   'new-chat-in-project': () => useStore.getState().openPalette('projects'),
   'chats-in-folder': () => useStore.getState().openPalette('folder-chats'),
   'continue-on': () => useStore.getState().openPalette('continue'),

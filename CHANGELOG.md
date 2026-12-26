@@ -14,6 +14,12 @@ What's new in each version of pockagent, newest first.
   shrinks its row's icon. Anything that needs your answer still comes in a box.
 - Settings → About has a link to pockagent on GitHub, and so does the foot of General, beside
   pockagent.com.
+- Folders are called projects now, as in Claude Code and Codex: Link project…, the Project chip
+  in the title bar, Project settings…, Chats in project… Every folder you link is a project. To
+  give one instructions, a knowledge folder or a model for new chats, open Project settings… in
+  ⌘K: it works on any project, and Make folder a project… is gone. Settings → Projects lists every
+  folder your chats use, and New chat in project… offers them all. Typing "folder" in ⌘K still
+  finds these commands.
 - The title bar no longer runs its folder, branch and pull request chips under its buttons when
   the window is narrow. The chat's name shortens first, and goes rather than show a letter or two;
   then the branch name shortens, the chips drop their words, and the folder's name shortens last.

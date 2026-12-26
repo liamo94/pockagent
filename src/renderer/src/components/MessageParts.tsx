@@ -452,7 +452,7 @@ function FolderServersCard({ chatId, part, live }: { chatId: string; part: Folde
         <ShieldQuestionIcon className="mt-0.5 size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
         <span>
           <span className="font-mono">{folder}/.mcp.json</span> adds MCP servers: {names}. They run programs on this
-          Mac. Use them in chats linked to this folder? Their tools still ask before they run.
+          Mac. Use them in this project’s chats? Their tools still ask before they run.
         </span>
       </div>
       <div className="flex gap-1.5 pl-5">
