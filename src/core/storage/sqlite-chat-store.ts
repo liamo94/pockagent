@@ -408,6 +408,14 @@ export const INDEXES = `
   -- one still can.
   DROP INDEX IF EXISTS messages_by_chat;
   CREATE INDEX IF NOT EXISTS messages_by_chat_latest ON messages(chat_id, position, deleted_at, created_at);
+  -- Retry, a version's delete and carrying on after sleep walk down from a message to the ones
+  -- under it (parent_id); Bookmarks lists what's bookmarked; settling two replies side by side
+  -- finds the other. Each read every message, whole, for a column after its text.
+  CREATE INDEX IF NOT EXISTS messages_by_parent ON messages(parent_id);
+  CREATE INDEX IF NOT EXISTS messages_bookmarked ON messages(bookmarked_at) WHERE bookmarked_at IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS attachments_bookmarked ON attachments(bookmarked_at)
+    WHERE bookmarked_at IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS messages_compared ON messages(compared_with) WHERE compared_with IS NOT NULL;
 `
 
 /**
@@ -2089,15 +2097,24 @@ export class SqliteChatStore implements ChatStore {
   }
 
   async listSentTexts(limit: number): Promise<string[]> {
-    // `content` is the message's text; one sent with only attachments has none.
+    if (limit === 0) return []
+    // `content` is the message's text; one sent with only attachments has none. Each text once, at
+    // its newest: walking back from the newest message stops once there are `limit`, where grouping
+    // every message by its text read them all. CROSS JOIN keeps SQLite walking messages, not chats.
     const rows = this.db
       .prepare(
-        `SELECT m.content FROM messages m JOIN chats ON chats.id = m.chat_id
+        `SELECT m.content FROM messages m CROSS JOIN chats ON chats.id = m.chat_id
          WHERE m.role = 'user' AND m.content != '' AND m.deleted_at IS NULL AND chats.deleted_at IS NULL
-         GROUP BY m.content ORDER BY MAX(m.rowid) DESC LIMIT ?`,
+         ORDER BY m.rowid DESC`,
       )
-      .all(limit) as { content: string }[]
-    return rows.map((row) => row.content)
+      .pluck()
+      .iterate() as IterableIterator<string>
+    const texts = new Set<string>()
+    for (const text of rows) {
+      texts.add(text)
+      if (texts.size === limit) break
+    }
+    return [...texts]
   }
 
   async listPrompts(): Promise<SavedPrompt[]> {
