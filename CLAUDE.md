@@ -21,12 +21,7 @@ A macOS menu bar chat app (Electron + React + Vercel AI SDK). Start with `docs/A
 
 ## Git, pull requests and CI
 
-These come from mistakes agents kept making here (`evals/agent/CATALOGUE.md`).
-
 - Name a branch after the change, like `export-markdown-tables`, with no tool prefix.
-- Every commit you make for Liam, even a one-line fix:
-  `git -c user.email=9355016+liamo94@users.noreply.github.com commit …`. His git config has his
-  private email, and GitHub refuses a push with it (GH007). (Not working for Liam? Use your own.)
 - Checks (Linux) and Changelog are the required checks. Tests (macOS) isn't: GitHub often finds no
   Mac runner and cancels it after 15 minutes, or leaves it queued. Once the required checks pass,
   merge: don't re-run the macOS job, wait for it or ask about it (`docs/RELEASING.md`).
