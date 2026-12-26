@@ -23,6 +23,8 @@ What's new in each version of pockagent, newest first.
 - With thousands of chats, typing in ⌘K and pointing at a button for its tooltip no longer lag in
   the expanded window. A key in ⌘K took about half a second with 3,000 chats; now it's about a
   quarter of that.
+- With thousands of chats, switching chats and the sidebar catching up after a change (a rename,
+  a reply finishing) take about a quarter less time in the expanded window.
 - The title bar no longer runs its folder, branch and pull request chips under its buttons when
   the window is narrow. The chat's name shortens first, and goes rather than show a letter or two;
   then the branch name shortens, the chips drop their words, and the folder's name shortens last.

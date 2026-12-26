@@ -33,6 +33,40 @@ export function formatRunning(ms: number): string {
   return `${Math.floor(seconds / 3600)}h`
 }
 
+/**
+ * One `Intl.DateTimeFormat` per locale and options, made the first time they're asked for.
+ * `toLocaleDateString` makes a new one on every call, about 20 µs: with 3,000 chats the sidebar's
+ * date headings and rows' times spent 130 ms on it each time it drew. The same options give the
+ * same text: each caller passes a date field (`month`), so `toLocaleDateString` adds no defaults.
+ * A formatter keeps the time zone it was made in, so the cache starts again when the Mac's time
+ * zone changes (looked at once a minute, which makes one formatter).
+ */
+const formats = new Map<string, Intl.DateTimeFormat>()
+let zone: { name: string; at: number } | undefined
+
+export function dateFormat(locale: string | undefined, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const now = Date.now()
+  if (!zone || now - zone.at > 60_000 || now < zone.at) {
+    const name = new Intl.DateTimeFormat(locale).resolvedOptions().timeZone
+    if (zone && zone.name !== name) formats.clear()
+    zone = { name, at: now }
+  }
+  const key = `${locale ?? ''} ${JSON.stringify(options)}`
+  let format = formats.get(key)
+  if (!format) formats.set(key, (format = new Intl.DateTimeFormat(locale, options)))
+  return format
+}
+
+/** `new Date(time).toLocaleDateString(locale(), options)`, with a kept formatter. */
+function localeDate(time: number, options: Intl.DateTimeFormatOptions): string {
+  // A formatter throws on a date out of range, where toLocaleDateString says so.
+  return Number.isNaN(new Date(time).getTime()) ? 'Invalid Date' : dateFormat(locale(), options).format(time)
+}
+
+const SHORT_DATE: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' }
+const MONTH: Intl.DateTimeFormatOptions = { month: 'long' }
+const MONTH_YEAR: Intl.DateTimeFormatOptions = { month: 'long', year: 'numeric' }
+
 /** "5m ago", "3h ago", "Mar 4". */
 export function timeAgo(time: number, now = Date.now()): string {
   const minutes = Math.floor((now - time) / 60_000)
@@ -42,7 +76,7 @@ export function timeAgo(time: number, now = Date.now()): string {
   if (hours < 24) return `${hours}h ago`
   const days = Math.floor(hours / 24)
   if (days < 7) return `${days}d ago`
-  return new Date(time).toLocaleDateString(locale(), { month: 'short', day: 'numeric' })
+  return localeDate(time, SHORT_DATE)
 }
 
 /** "now", "5m", "3h", "2d", "3w", "4mo", "2y": how long ago, short enough for the end of a sidebar row. */
@@ -71,7 +105,7 @@ export function dateGroup(time: number, now = Date.now()): string {
   if (days < 30) return 'Previous 30 days'
   const date = new Date(time)
   const thisYear = date.getFullYear() === new Date(now).getFullYear()
-  return date.toLocaleDateString(locale(), thisYear ? { month: 'long' } : { month: 'long', year: 'numeric' })
+  return localeDate(time, thisYear ? MONTH : MONTH_YEAR)
 }
 
 /** Splits items that are already newest first into date groups, in the same order. */
