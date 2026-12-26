@@ -4,6 +4,9 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- How full a chat is now counts the tools each request carries, from MCP servers, skills and a
+  project's knowledge folder. With several servers on, a chat used to look like it had room when
+  it didn't, and the request failed; now it's summarised in time.
 - Stopping a project's knowledge folder now lasts until you press Index again, even after
   pockagent restarts, so Stop really stops the spending. A folder paused at a spending limit
   carries on by itself once the limit allows: when you raise it, keep going past it, or a new day

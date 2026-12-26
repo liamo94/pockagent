@@ -663,10 +663,6 @@ From the 10x win hunt (25 December 2026), measured on a generated history of 3,0
 49,000 messages (389 MB). Its wins are their own PRs (launch and action indexes, search, the
 sidebar, the stream watchdog); these were measured and left, as small or not about speed.
 
-- **Tool definitions in the context estimate.** With 20 MCP servers of 30 tools, every request
-  carries 832 KB of tool definitions (about 204,000 estimated tokens), but the context size and
-  compaction's estimate leave them out, so a request can be judged to fit when it's far over.
-  Count them, and say so on the context meter (see Tools by need, from 9.6).
 - **The drag watcher without polling.** The helper's drag watch is the one helper kept running,
   and it polls every 100 ms (30 while the mouse is down, `native/helper/drags.swift`): 9.6
   wake-ups a second, 0.05% CPU. Listen for mouse events instead, or watch only while the window
@@ -798,8 +794,6 @@ the phase:
 - **Scanned PDFs** go as their typed text; Vision reads them only when attached (FEATURES).
 - **PDFs are read on main's thread** (`readPdf`), as attaching one is: a folder of big PDFs could
   hold the window up while it's read. The office worker could read them too.
-- **The tokens counted for a chat** before sending (`chat-service.ts`, the composer's counter)
-  leave out the knowledge tools' descriptions, about 300 tokens.
 - **Folders on a drive that comes back** aren't watched again until Index again or the next
   launch: the watch ends when the drive goes (`FolderWatcher`).
 - **Changes while pockagent isn't running** are read at launch, which walks every folder; a

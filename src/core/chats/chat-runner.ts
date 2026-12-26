@@ -864,10 +864,12 @@ export class ChatRunner {
     let dropped = false
     const limits = (await this.infoOf(model))?.limits
     const counts = this.deps.providers.counting(model.providerId).chatSize
+    // The tools' definitions go with every step, and an estimate leaves them out.
+    const definitions = estimateToolTokens(tools)
     const makeRoom =
       limits &&
       (async (now: ModelContext, counted: CountedInput | null): Promise<ModelContext | null> => {
-        const tokens = counts ? sizeBetweenSteps(now, counted) : estimateTokens(now)
+        const tokens = counts ? sizeBetweenSteps(now, counted, definitions) : estimateTokens(now) + definitions
         if (!shouldCompact(tokens, limits)) return null
         const steps = now.messages.slice(chatPart.messages.length)
         const made = await this.fitRequest(chat, run, continuing, {
@@ -877,6 +879,7 @@ export class ChatRunner {
           limits,
           summarise,
           quiet: dropped,
+          fixed: definitions,
         })
         // Once is enough: what's older than your message is summarised by then, or can't be.
         summarise = false
@@ -955,7 +958,6 @@ export class ChatRunner {
     // that broke off after words arrived: the provider charged for it but never counted it. Tool
     // definitions aren't in `sent`, so they're added (9.4), as the usage log's guess does.
     const { finished, written } = live
-    const definitions = estimateToolTokens(tools)
     const partial = written ? estimateUsage(estimateTokens(sent) + definitions, written) : null
     const brokeOff = finished && partial ? sumUsage(finished, partial) : (finished ?? partial)
     const ended = this.ending(attempt, signal.aborted, model, brokeOff, continuing, resuming?.usage)
@@ -1900,7 +1902,19 @@ export class ChatRunner {
       contextOf: (some) => this.contextOf(chat, some),
       model,
       countsChat: this.deps.providers.counting(model.providerId).chatSize,
+      toolTokens: this.toolTokens(chat, model),
     })
+  }
+
+  /**
+   * What the chat's tools' definitions add to each request, by estimate: with 20 MCP servers that
+   * can be more than the chat itself (the 10x win hunt measured 832 KB). Servers not started yet
+   * aren't known until the first send starts them.
+   */
+  private toolTokens(chat: Chat, model: ModelRef): number {
+    const tools = this.toolsFor(model, chat)
+    if (tools.length === 0) return 0
+    return estimateToolTokens([...tools, ...(this.deps.knowledgeTools?.(chat) ?? [])])
   }
 
   /** The size of the next request in `chat`, which sends `context`. */
@@ -1924,7 +1938,8 @@ export class ChatRunner {
     if (!limits) return context
     const tokens = await this.tokensIn(chat, model, context)
     if (!shouldCompact(tokens, limits)) return context
-    const made = await this.fitRequest(chat, run, continuing, { context, tokens, limits, summarise: mayCompact })
+    const fixed = this.toolTokens(chat, model)
+    const made = await this.fitRequest(chat, run, continuing, { context, tokens, limits, summarise: mayCompact, fixed })
     return made && made.context
   }
 
@@ -1946,9 +1961,11 @@ export class ChatRunner {
       limits: ModelLimits
       summarise: boolean
       quiet?: boolean
+      /** The tools' definitions, which go with the request whatever's left out. */
+      fixed?: number
     },
   ): Promise<{ context: BuiltContext; dropped: number } | null> {
-    const { limits, steps = [] } = input
+    const { limits, steps = [], fixed = 0 } = input
     let { context, tokens } = input
     const whole = (): ModelContext => ({
       instructions: context.instructions,
@@ -1960,7 +1977,7 @@ export class ChatRunner {
       if (smaller) {
         context = smaller
         // There's no count of the request since: it changed.
-        tokens = estimateTokens(whole())
+        tokens = estimateTokens(whole()) + fixed
       }
     } catch (error) {
       if (run.controller.signal.aborted) return null
@@ -1968,7 +1985,7 @@ export class ChatRunner {
     }
     if (!shouldCompact(tokens, limits)) return { context, dropped: 0 }
 
-    const { dropped } = dropOldest(whole(), limits, { keep: context.latest, tokens })
+    const { dropped } = dropOldest(whole(), limits, { keep: context.latest, tokens, fixed })
     if (dropped === 0) return { context, dropped }
     if (!input.quiet)
       this.deps.emit({

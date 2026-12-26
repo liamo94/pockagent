@@ -41,6 +41,9 @@ sent:                               summary  +  you (latest)
   size starts from the provider's count of the last reply, where there is one, and estimates the
   rest (see [tokens and cost](tokens-and-cost.md#starting-from-the-providers-count)). It's below
   100% because the estimate runs low for code, and a summary costs less than a failed request.
+  The estimate includes the tools' definitions, which go with every request and can be more than
+  the chat itself once a few MCP servers are on; a summary can't shrink them, so leaving messages
+  out counts them as fixed.
 - **Between the steps of a reply.** Each tool result is added to the conversation, so a reply that
   started at 85% can pass the limit after a page or two fetched. Before each step after the first,
   the [agent loop](agent-loop.md) asks `makeRoom` whether the conversation still fits: its size is

@@ -142,6 +142,19 @@ describe('dropOldest', () => {
     expect(dropOldest(context, limits, { keep: 2 }).dropped).toBe(0)
     expect(dropOldest(context, limits, { keep: 2, tokens: 400 }).dropped).toBe(2)
   })
+
+  it('counts what goes with every request, the tools’ definitions, which leaving messages out can’t shrink', () => {
+    const context: ModelContext = {
+      instructions: undefined,
+      messages: [
+        { role: 'user', content: 'x'.repeat(100) },
+        { role: 'assistant', content: 'ok' },
+        { role: 'user', content: 'latest' },
+      ],
+    }
+    // About 40 tokens of chat fits alone; with 60 of tools it's past 90.
+    expect(dropOldest(context, limits, { keep: 2, fixed: 60 }).dropped).toBe(2)
+  })
 })
 
 describe('sizeBetweenSteps', () => {
@@ -159,7 +172,9 @@ describe('sizeBetweenSteps', () => {
     expect(sizeBetweenSteps(context, { tokens: 500, through: 2 })).toBe(500)
   })
 
-  it('estimates throughout without a count', () => {
+  it('estimates throughout without a count, with the tools’ definitions, which a count has already', () => {
     expect(sizeBetweenSteps(context, null)).toBeGreaterThan(100)
+    expect(sizeBetweenSteps(context, null, 300)).toBe(sizeBetweenSteps(context, null) + 300)
+    expect(sizeBetweenSteps(context, { tokens: 500, through: 2 }, 300)).toBe(500)
   })
 })

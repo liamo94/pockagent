@@ -50,10 +50,15 @@ export async function chatSize(input: {
   model: ModelRef
   /** False for a harness: its count includes its own prompt and how it wraps the chat. */
   countsChat: boolean
+  /**
+   * What the tools' definitions add (estimateToolTokens), sent with every request. A provider's
+   * count has them already, so they're added only to an estimate.
+   */
+  toolTokens?: number
 }): Promise<ChatSize> {
   const estimate = estimateTokens(input.context)
   const index = input.countsChat ? countedReply(input.messages, input.model) : -1
-  if (index < 0) return { tokens: estimate, counted: false }
+  if (index < 0) return { tokens: estimate + (input.toolTokens ?? 0), counted: false }
 
   // The reply's last call was sent everything up to the reply, and the reply's earlier steps: all
   // of it but its final words. Both estimates use today's system prompt, so an edit to it since
