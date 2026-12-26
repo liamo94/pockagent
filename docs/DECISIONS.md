@@ -5724,15 +5724,21 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   Claude Code to Codex meant scrolling to the foot of the menu). The model button says the level
   after the model ("Opus 5.5 · High" with a lightbulb; nothing at Default), and the lightbulb
   button is gone.
-  - **A tab for each connected provider** along the top of the menu, as logos so a row holds them
-    in the small window, in Settings' order so each keeps its place. A dot marks the chat's own.
-    The heading under them names the one open. Clicking one, or ← and →, shows its models without
-    switching; picking a model switches the provider and model together. It opens on the chat's
-    provider.
+  - **A tab for each connected provider** along the top of the menu, in Settings' order so each
+    keeps its place: logos, so a row holds them in the small window, with the open tab's name
+    beside its logo. Tabs that share a logo (Codex and an OpenAI key) keep their names on, to tell
+    apart. A dot marks the chat's own. The heading under them keeps only what the models share
+    (billing, tools). Clicking one, or ← and →, shows its models without switching; picking a
+    model switches the provider and model together. It opens on the chat's provider.
   - **The thinking levels at the foot**, nearest the button, as one row (Default, Off, Low,
     Medium, High, Max, less the ones the model doesn't take). The tabs and the levels stay put
     while the models between them scroll. Picking a level leaves the menu open, to pick a model
-    too. It's one menu item, so ↑ and ↓ reach it and ← and → there step the level.
+    too. Under the row, the line on what a level is for (the old thinking menu had one under
+    each): the one you point at, else the one picked. While another provider's tab is open, it
+    says the levels are for the chat's model and a model you pick keeps the level.
+  - **VoiceOver:** each tab and each level is a choice of its own (`menuitemradio`), named and
+    marked when picked. ↑ and ↓ go through them with the models; ← and → on a tab switch tabs and
+    stay on the tabs, and on a level pick the one beside.
 - **One set of sizes** (12.4a, Liam's choices, all as recommended). Every size comes from a scale
   written at the top of `styles.css`, so pages match:
   - **Type:** `text-2xs` (11px: hints, counts, badges), `text-xs` (12px), `text-sm` (14px: the
