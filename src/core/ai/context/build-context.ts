@@ -6,7 +6,7 @@ import { messageText } from '@shared/message-parts'
 import { pdfsAsFiles, sentPdfs } from '@shared/pdf'
 import { isSearched } from '@shared/retrieval'
 import { appText } from '@shared/came-from'
-import type { AttachmentMeta, ChatLink, Memory, Message, PageInfo, Pin, ToolPart } from '@shared/types'
+import type { AttachmentMeta, ChatLink, Memory, Message, ModelRef, PageInfo, Pin, ToolPart } from '@shared/types'
 import { PROMPTS } from '../prompts'
 import { deniedText } from '../tools/approval'
 import { documentText, indexOf, outlineOf, passageLabel, searchedNote, type SearchIndex } from './retrieval'
@@ -105,6 +105,12 @@ export async function buildContext(input: {
    * 9.23): noted on each image for the token estimate, as a PDF's pages are.
    */
   imageTokens?: number
+  /**
+   * The model replying now, and each model's name: a reply another model wrote starts with a line
+   * saying which, so a model that takes over a chat doesn't take earlier replies for its own.
+   * Models with the same name (Sonnet on a key and in Claude Code) count as one.
+   */
+  writers?: { now: ModelRef; nameOf: (model: ModelRef) => string }
 }): Promise<BuiltContext> {
   // A summary stands in for everything before it (see compaction.ts).
   const from = latestSummary(input.messages)
@@ -150,7 +156,8 @@ export async function buildContext(input: {
           input.labelsPictures,
         ),
       )
-    } else if (message.role === 'assistant') add(message.id, ...assistantMessages(message))
+    } else if (message.role === 'assistant')
+      add(message.id, ...assistantMessages(message, writtenBy(message, input.writers)))
   }
   // It goes in the system prompt rather than as a message, so the conversation still starts with
   // one of yours and takes turns, which some providers require.
@@ -500,7 +507,7 @@ const pdfFile = (a: AttachmentMeta, data: Uint8Array): Exclude<UserContent, stri
  * tool calls, and your messages between its steps: the model shouldn't see half an answer as
  * something it said.
  */
-function assistantMessages(message: Message): ModelMessage[] {
+function assistantMessages(message: Message, by = ''): ModelMessage[] {
   // A failed reply's text is half an answer, but its tool calls happened: what they fetched or
   // did, the model should know (9.2). One cut off while running says it was interrupted. What you
   // sent between its steps is yours, so it stays too (9.5).
@@ -509,7 +516,9 @@ function assistantMessages(message: Message): ModelMessage[] {
       ? message.parts.filter((p) => (p.type === 'tool' && !p.provider && !p.harness) || p.type === 'steer')
       : message.parts
   const result: ModelMessage[] = []
-  let said: Exclude<AssistantContent, string> = []
+  let said: Exclude<AssistantContent, string> = by
+    ? [{ type: 'text', text: `[pockagent’s note: ${by} wrote this reply.]` }]
+    : []
   let results: ToolContent = []
   const flush = (): void => {
     if (said.length > 0) result.push({ role: 'assistant', content: said })
@@ -534,9 +543,58 @@ function assistantMessages(message: Message): ModelMessage[] {
       results.push(toolResult(part))
     }
   }
+  // What a harness did in the folder, in a line: its calls stay in its session, but a model that
+  // takes over (another model, or the harness starting a new session) should know.
+  const worked = harnessWork(message)
+  if (worked) {
+    if (results.length > 0) flush()
+    said.push({ type: 'text', text: worked })
+  }
   flush()
   return result
 }
+
+/** Who wrote `message`, when it isn't the model replying now (by name), or ''. */
+function writtenBy(
+  message: Message,
+  writers: { now: ModelRef; nameOf: (model: ModelRef) => string } | undefined,
+): string {
+  if (!writers || !message.model) return ''
+  const name = writers.nameOf(message.model)
+  return name && name !== writers.nameOf(writers.now) ? name : ''
+}
+
+/** The most commands harnessWork names; past it, how many more. */
+const COMMANDS_NAMED = 10
+
+/**
+ * What Claude Code or Codex changed and ran in the folder in `message`, as a line for the model
+ * that reads the chat next, or '' when it did neither. The changed files come from the reply's
+ * changes (9.16), or its edit calls when it has none; commands from its shell calls.
+ */
+export function harnessWork(message: Pick<Message, 'parts'>): string {
+  const calls = message.parts.filter((p): p is ToolPart => p.type === 'tool' && !!p.harness && p.state !== 'denied')
+  if (calls.length === 0) return ''
+  const changes = message.parts.find((p) => p.type === 'changes')
+  const files = changes
+    ? changes.files.map((f) => (f.status === 'modified' ? f.path : `${f.path} (${f.status})`))
+    : [...new Set(calls.flatMap((c) => (EDITS.has(c.toolName) && c.summary ? [c.summary.replace(/^Edit /, '')] : [])))]
+  const commands = calls.flatMap((c) => {
+    const command = (c.input as { command?: unknown } | null)?.command
+    return (c.toolName === 'Bash' || c.toolName === 'shell') && typeof command === 'string' && command.trim()
+      ? [`\`${command.trim().split('\n')[0]}\``]
+      : []
+  })
+  const ran =
+    commands.length > COMMANDS_NAMED
+      ? `${commands.slice(0, COMMANDS_NAMED).join(', ')} and ${commands.length - COMMANDS_NAMED} more`
+      : commands.join(', ')
+  const did = [files.length ? `changed ${files.join(', ')}` : '', ran ? `ran ${ran}` : ''].filter(Boolean)
+  return did.length ? `[pockagent’s note: in the folder, this reply ${did.join(' and ')}.]` : ''
+}
+
+/** A harness's tools that change files: Claude Code's, then Codex's. */
+const EDITS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'apply_patch'])
 
 function toolResult(part: ToolPart): ToolResultPart {
   const base = { type: 'tool-result' as const, toolCallId: part.toolCallId, toolName: part.toolName }

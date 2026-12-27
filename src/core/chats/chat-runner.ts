@@ -1829,10 +1829,12 @@ export class ChatRunner {
    */
   async contextOf(chat: Chat, messages: Message[]): Promise<BuiltContext> {
     const { store, settings, providers } = this.deps
-    const model = (await providers.models()).find((m) => sameModel(m, chat.model))
+    const models = await providers.models()
+    const model = models.find((m) => sameModel(m, chat.model))
     const project = projectOf(chat.folder, await store.listProjects())
     return buildContext({
       messages,
+      writers: { now: chat.model, nameOf: (ref) => models.find((m) => sameModel(m, ref))?.name ?? ref.modelId },
       systemPrompt: chat.systemPrompt ?? settings.settings.systemPrompt,
       loadAttachment: (id) => store.getAttachmentData(id),
       noTools: this.noTools(chat, chat.model),

@@ -145,7 +145,9 @@ function transcriptTurns(prompt: LanguageModelV4Prompt): { role: 'user' | 'assis
   for (const message of prompt) {
     const last = turns.at(-1)
     if (message.role === 'tool') {
-      const blocks = message.content.flatMap((part) => (part.type === 'tool-result' ? [text(toolResultText(part))] : []))
+      const blocks = message.content.flatMap((part) =>
+        part.type === 'tool-result' ? [text(toolResultText(part))] : [],
+      )
       if (last?.role === 'assistant') last.blocks.push(...blocks)
       else turns.push({ role: 'assistant', blocks })
       afterTools = true

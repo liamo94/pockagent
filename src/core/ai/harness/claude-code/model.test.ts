@@ -124,7 +124,12 @@ describe('toClaudeInput', () => {
       {
         role: 'tool',
         content: [
-          { type: 'tool-result', toolCallId: 'c1', toolName: 'fetch_page', output: { type: 'text', value: 'Example Domain.' } },
+          {
+            type: 'tool-result',
+            toolCallId: 'c1',
+            toolName: 'fetch_page',
+            output: { type: 'text', value: 'Example Domain.' },
+          },
         ],
       },
       { role: 'assistant', content: [{ type: 'text', text: 'It says Example Domain.' }] },
@@ -156,7 +161,12 @@ describe('toClaudeInput', () => {
       {
         role: 'tool',
         content: [
-          { type: 'tool-result', toolCallId: 'a', toolName: 'run_code', output: { type: 'error-text', value: 'Boom.' } },
+          {
+            type: 'tool-result',
+            toolCallId: 'a',
+            toolName: 'run_code',
+            output: { type: 'error-text', value: 'Boom.' },
+          },
           {
             type: 'tool-result',
             toolCallId: 'b',
