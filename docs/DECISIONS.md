@@ -6700,14 +6700,17 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
 - **The README is for people installing it** (13.6, Liam's choices): what it is, two screenshots,
   how to install, what it does (in the words of CHANGELOG.md's first notes), the main shortcuts,
   your providers and their terms, then how to build it and where the docs are.
-  - **The screenshots are real chats**, not Mock's: six short questions to Claude Haiku 5.5 in a
-    scratch data folder with a copy of `keys.json`, a few cents
-    (`scripts/screenshots/readme.mjs`), with thinking, skills and MCP servers off so no tool row
-    shows. Mock's would say "Mock" on the model button.
-  - **The small window and the expanded one, light and dark**, chosen by the reader's own theme
-    (`<picture>`). `scripts/screenshots/frame.py` makes the window opaque (its background is a
-    little see-through, for macOS's vibrancy), adds a shadow and runs pngquant: about 40 KB for a
-    small window, 95 KB for an expanded one, in `docs/images/`.
+  - **The screenshots have code in them** (Liam, 27 December 2026: people reading a GitHub README
+    are probably developers). First the expanded window, on Claude Code fixing a bug in a small
+    made-up project the script writes, with its diff open: the project and branch chips, and
+    Review, Commit and Undo. Further down the small window, on a git command in a code block.
+  - **Real chats**, not Mock's, which would say "Mock" on the model button: Claude Haiku 5.5 with
+    a copy of `keys.json`, a few cents, and Claude Code on your plan
+    (`scripts/screenshots/readme.mjs`), with skills and MCP servers off.
+  - **Light and dark**, chosen by the reader's own theme (`<picture>`).
+    `scripts/screenshots/frame.py` makes the window opaque (its background is a little
+    see-through, for macOS's vibrancy), adds a shadow and runs pngquant: about 40 KB for a small
+    window, 105 KB for an expanded one, in `docs/images/`.
 - **Homebrew** (Liam, 22 December 2026). `brew install --cask pockagent` from our own tap,
   [liamo94/homebrew-tap](https://github.com/liamo94/homebrew-tap), which holds one file,
   `Casks/pockagent.rb`.
