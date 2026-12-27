@@ -1229,8 +1229,8 @@ export class SqliteChatStore implements ChatStore {
    * What isn't here yet, by ID: new chats, and new messages (with their files, pins and tool runs)
    * in chats that are here, so importing the same export twice adds nothing. A chat you deleted
    * here (waiting for Undo or the purge) comes back, as it would once purged. A project for a
-   * folder that has one here, and a memory with the same words, are left out too. Pinned chats go
-   * after yours, in their order.
+   * folder that has one here, and a memory with the same words, are left out too. Bookmarked chats
+   * (`pinned`) go after yours, in their order.
    */
   planImport(rows: ExportRows): ImportPlan {
     const statements = new Map<ExportTable, Database.Statement>()

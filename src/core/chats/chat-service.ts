@@ -821,7 +821,7 @@ export class ChatService {
     return (await store.getChat(moved.id))!
   }
 
-  /** A pinned chat's place in Pinned (11.1) goes to `to`, which carries on from it. */
+  /** A bookmarked chat's place (`pinned`) goes to `to`, which carries on from it. */
   private async movePin(from: string, to: string): Promise<void> {
     const { store } = this.deps
     await store.setPinned(to, true)

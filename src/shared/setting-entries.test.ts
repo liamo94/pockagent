@@ -29,8 +29,8 @@ describe('shortcuts as settings (12.19)', () => {
   it('has an entry per row in Settings, labelled as the row is', () => {
     const shortcuts = SETTING_ENTRIES.filter((e) => e.kind === 'shortcut')
     expect(shortcuts.find((e) => e.label === 'New chat' && e.section === 'Shortcuts in pockagent')).toBeTruthy()
-    expect(shortcuts.find((e) => e.label === 'Go to chat 1–9')).toBeTruthy()
-    expect(shortcuts.some((e) => e.label.startsWith('Go to chat 2'))).toBe(false)
+    expect(shortcuts.find((e) => e.label === 'Go to bookmarked chat 1–9')).toBeTruthy()
+    expect(shortcuts.some((e) => e.label.startsWith('Go to bookmarked chat 2'))).toBe(false)
     expect(shortcuts.some((e) => e.section === 'Shortcuts anywhere')).toBe(true)
   })
 })

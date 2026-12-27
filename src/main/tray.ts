@@ -11,7 +11,7 @@ import {
 } from 'electron'
 import { isBusy, needsYou, statusLabel, type ChatStatus } from '@shared/chat-status'
 import { timeAgo } from '@shared/format'
-import { sidebarOrder } from '@shared/recent-chats'
+import { bookmarksFirst } from '@shared/recent-chats'
 import type { CommandId } from '@shared/commands'
 import type { Chat } from '@shared/types'
 import type { UpdateStatus } from '@shared/updates'
@@ -178,22 +178,23 @@ export class TrayIcon {
       items.push({ type: 'separator' })
     }
 
-    // As the sidebar lists them, pinned first, so 1–9 here are the window's ⌘1–⌘9.
-    const recent = sidebarOrder(chats).slice(0, 9)
+    // Bookmarked chats first, in their order, numbered 1–9 as the window's ⌘1–⌘9 open them; then
+    // the newest of the rest, nine rows in all.
+    const recent = bookmarksFirst(chats).slice(0, 9)
+    const bookmarked = recent.filter((c) => c.pinned !== null).length
     const rows = recent.map((chat, i): MenuItemConstructorOptions => ({
       label: chat.title,
       sublabel: timeAgo(chat.lastActiveAt),
-      accelerator: String(i + 1),
+      accelerator: i < bookmarked ? String(i + 1) : undefined,
       click: () => this.actions.openChat(chat.id),
     }))
-    const pinned = recent.filter((c) => c.pinned !== null).length
     const chatRows: MenuItemConstructorOptions[] =
-      pinned === 0
+      bookmarked === 0
         ? rows
         : [
-            { label: 'Pinned', enabled: false },
-            ...rows.slice(0, pinned),
-            ...(pinned < rows.length ? [{ type: 'separator' as const }, ...rows.slice(pinned)] : []),
+            { label: 'Bookmarks', enabled: false },
+            ...rows.slice(0, bookmarked),
+            ...(bookmarked < rows.length ? [{ type: 'separator' as const }, ...rows.slice(bookmarked)] : []),
           ]
     const command = (label: string, id: CommandId): MenuItemConstructorOptions => ({
       label,

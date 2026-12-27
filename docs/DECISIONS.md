@@ -75,8 +75,8 @@ back where you were.
   or many-file work, and has no file-editing tools of its own. When a chat turns into that work,
   Claude Code or Codex does it in the chat's folder (9.12, 9.13), with pockagent showing what
   changed and offering Undo, or Continue on… hands the chat to one of them (8.8).
-- **Not a full ChatGPT or Claude.ai replacement.** It keeps enough history and organising (pins,
-  tags, search, the vault) to find a chat again, not a filing system.
+- **Not a full ChatGPT or Claude.ai replacement.** It keeps enough history and organising
+  (bookmarks, tags, search, the vault) to find a chat again, not a filing system.
 - **What sets it apart** from Raycast AI, the ChatGPT and Claude desktop apps, BoltAI and Apple's
   Writing Tools:
   - Paste back is the product, not an extra.
@@ -592,7 +592,8 @@ back where you were.
   - Move to a new chat (⌘K, Chat info) summarises the chat, starts a new one with that summary
     (shown as Summarised, as compaction's is) and the same settings and pins, opens it, and
     archives the old one, which stays searchable. It's only as a summary: not the last few turns.
-    Both keep the chat's tags (11.2), and a pinned chat's new one takes its place in Pinned (11.1).
+    Both keep the chat's tags (11.2), and a bookmarked chat's new one takes its place among
+    bookmarks.
   - Your messages and replies both keep their less used actions under ⋯: Pin to chat, Remember…
     and Fork from here.
 - **Model lists** come from each provider's API and are filtered down to chat models, newest first.
@@ -1114,8 +1115,9 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     - **Active chats**, only while one is running, unread, waiting for you or failed.
     - **New Chat, New Temporary Chat and Recent Chats ▸.** From the menu, New Temporary Chat always
       starts one: in a temporary chat ⇧⌘N takes you back out, but the menu can't show you're in
-      one. Recent Chats lists them as the sidebar does, pinned first under a Pinned heading, so
-      its 1–9 are the window's ⌘1–⌘9, and ends with Search Chats… (⌘K's chat list).
+      one. Recent Chats lists bookmarked chats first under a Bookmarks heading, numbered 1–9 as
+      the window's ⌘1–⌘9, then the newest of the rest, nine in all, and ends with Search Chats…
+      (⌘K's chat list).
     - **Quick Answer, Ask About a Screenshot and Act on Selected Text,** the commands that work
       from other apps and not from ⌘K, so you can find them (the last two have no keys by default). Opening the menu doesn't bring
       pockagent to the front, so Act on Selected Text still reads the app you were in.
@@ -2201,7 +2203,8 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     it. Search searches within it ("Search mangle chats"), and × goes back to all.
   - **It lasts until you clear it,** across restarts (state.json `chatFilter`). Opening a chat
     from elsewhere (⌘K, ⌃Tab) leaves it on. While it shows a project, "New chat in mangle" sat
-    under the search; since Liam's list, the sidebar's New starts one there. ⌘1 to ⌘9 still go by the whole list, as a search doesn't change them either.
+    under the search; since Liam's list, the sidebar's New starts one there. ⌘1 to ⌘9 still go by
+    every bookmarked chat.
   - **Rows say where a chat is:** its project's name, else its folder's, small and grey, in the
     sidebar and ⌘K's chat lists. Left off while the sidebar is filtered, where every row would say
     the same.
@@ -3828,7 +3831,7 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     time set has passed since it last did (3 hours on 1 day, at most once a day): so a chat goes
     at most an eighth late, and a run of chats doesn't toast one at a time.
   - **In the window, not main's purge:** drafts and queued messages live only in the window's
-    memory, so it's the one that knows which chats to leave: pinned ones, the chat on screen,
+    memory, so it's the one that knows which chats to leave: bookmarked ones, the chat on screen,
     and any with a draft, a queued message or a reply running (`shared/auto-archive.ts`).
     Temporary chats are in no list. It waits for the chats to load, so a window shown at launch
     doesn't count as the day's run.
@@ -3841,37 +3844,44 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     toast, notes when (`chats.unarchived_at`), and the time counts from then if that's later than
     its last message. Without that, a chat you'd just brought back was archived again the next
     day, with the same toast.
-- **Pinned chats** (11.1, Liam's choices, all as recommended):
-  - **Pin, not star.** One mark: a pinned chat sits in a Pinned section at the top of the sidebar.
-    A star alone would have been a second mark doing little more, so it was dropped. "Pin chat"
-    pins the chat itself; "Pin a note…" (6.3) is still how text goes with every message.
-  - **In the order you pin them,** each new one at the end, and they stay put however you chat,
-    so ⌘1 to ⌘9 keep meaning the same chats. Drag a row to reorder them, or use Move up and Move
-    down in its ⋯ menu (from the keyboard, or VoiceOver). The order is a number on the chat
-    (`chats.pinned`), lowest first. A reorder moves only the chats it's given, among the places
-    they hold, so pinned chats it can't see (archived, deleted for Undo, or outside the sidebar's
-    filter) keep theirs (Review 1). A row being renamed doesn't drag, so the mouse can select its
-    text.
-  - **Drag a chat in or out** (12.14, Liam's choice). Any row in the list drags. Dropped on
-    Pinned, it's pinned where the red line shows, its heading taking the first place and the line
-    under the section the last; with nothing pinned, a "Drop here to pin" area shows at the top
-    while you drag. A pinned row dropped on the list below is unpinned, and the line under Pinned
-    says "Drop to unpin" while it's over it. Each gives the same Undo toast as Pin and Unpin;
-    dropping outside the sidebar does nothing (`pinDrop` in `shared/recent-chats.ts`). Search
-    results don't drag, since Pinned isn't there.
-  - **Pin and Unpin** are in a sidebar row's ⋯ menu, ⌘K ("Pin chat", "Unpin chat", with "star"
-    and "favourite" as aliases) and a chat result's action panel, each with Undo; undoing Unpin
-    puts the chat back where it was. No default shortcut and no hover button.
-  - **Pinned rows carry a pin mark** in search results (the sidebar's and ⌘K's) and in ⌘K's chat
-    lists. "Open chat…" lists pinned chats first, as the sidebar does; ⌘K's top level still shows
-    the newest few.
-  - **Archiving keeps the pin** without showing it: an archived chat isn't in the Pinned section,
-    and comes back to it when unarchived. Pin isn't offered on an archived chat; Unpin is. A
-    temporary chat can't be pinned, as no list shows it. The sidebar's project or folder filter
-    (8.7) shows its own pinned chats.
-  - **Keep chats never erases a pinned chat** (Liam's choice): pinning means you want it. The
-    purge skips it, "Erase 42 chats?" doesn't count it, and the setting's note says so. A pinned
-    chat you delete still goes, as any deleted chat does.
+- **Bookmarked chats** (27 Dec 2026, Liam's choices, all as recommended; until then pinned chats,
+  11.1): a chat you mark to find again, the same mark as a message's or an image's bookmark.
+  - **Why not Pinned any more** (Liam): a Pinned section at the top of the sidebar grew hard to
+    manage as more chats were pinned, and "pin" meant three things (a chat, a note sent with every
+    message, the window). Bookmarks already marked messages and images, so chats joined them and
+    "pin" kept the other two. "Bookmark" everywhere, not "pin" for chats and "bookmark" for
+    messages, which would have kept the confusion.
+  - **The sidebar is one list.** A bookmarked chat stays where it falls by date, with a filled
+    bookmark before its time; done ones keep their bookmark without showing it. The Pinned
+    section, its drag in and out (12.14) and Move up and Move down went (Liam: remove it
+    completely), so ⌥⌘↑ and ⌥⌘↓ and ⌃Tab's "rest of the sidebar" go newest first.
+  - **⌘B opens Bookmarks…** (⌘K's page, as before): the chats first, in the order you put them,
+    then messages and images, newest first, one list rather than tabs. Typing searches both. ⌘⌫
+    or a row's × takes a bookmark off, with Undo; ⌥↑ and ⌥↓, or dragging a row, move a chat while
+    nothing's typed (a search's order isn't yours). The footer says so. It lists every bookmarked
+    chat, not only the sidebar's project or folder, so its numbers match ⌘1 to ⌘9.
+  - **⌘1 to ⌘9 open the first nine bookmarked chats,** each row showing its key. With fewer, the
+    rest do nothing: filling them with the newest chats would make ⌘4 mean a different chat as you
+    chat. Settings calls them "Go to bookmarked chat 1–9".
+  - **In the order you bookmark them,** each new one at the end, and they stay put however you
+    chat. The order is a number on the chat (`chats.pinned`, lowest first; the column, the API's
+    `pin`, `unpin` and `orderPinned`, and exports kept their names, so nothing moved in the
+    database). A reorder moves only the chats it's given, among the places they hold, so
+    bookmarked chats it can't see (done, deleted for Undo) keep theirs (Review 1 of Phase 11).
+  - **Bookmark and Remove bookmark** are in a sidebar row's ⋯ and right-click menus, the bar for
+    several chats (Remove bookmarks), ⌘K ("Bookmark chat", "Remove chat’s bookmark", with "pin
+    chat", "star" and "favourite" as aliases) and a chat result's action panel, each with Undo;
+    undoing Remove puts the chat back where it was. The toast says where to find it (⌘B).
+  - **Rows carry a bookmark** in the sidebar, ⌘K's chat lists and search results. "Open chat…"
+    and the menu bar's Recent Chats list bookmarked chats first, the menu under a Bookmarks
+    heading with their 1–9.
+  - **A done chat keeps its bookmark** without showing it: it isn't in Bookmarks or on ⌘1 to ⌘9,
+    and comes back to them when it's not done. Bookmark isn't offered on a done chat; Remove is.
+    A temporary chat can't be bookmarked, as no list shows it.
+  - **Keep chats never erases a bookmarked chat** (Liam's choice in 11.1), and Move old chats to
+    Done skips it: bookmarking means you want it. The purge skips it, "Erase 42 chats?" doesn't
+    count it, and the settings' notes say so. A bookmarked chat you delete still goes, as any
+    deleted chat does.
 - **Several chats at once** (11.8, Liam's choices, all as recommended, `shared/chat-selection.ts`):
   - **Picked in the sidebar, as in Finder:** ⌘-click adds a chat or takes it out (the first adds
     the chat on screen too, which is already marked), ⇧-click picks the run from the last ⌘-click,
@@ -3879,15 +3889,16 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     go. Not in ⌘K's Open chat…: picking several in a search list is awkward. So it's the expanded
     window's, which has the sidebar. A new search or filter starts again.
   - **A bar under the list** says how many, with Select all, and acts on them: Archive or
-    Unarchive, Pin or Unpin (in the order shown; archived chats aren't pinned, as from a row),
+    Unarchive, Bookmark or Remove bookmarks (in the order shown; done chats aren't bookmarked, as
+    from a row),
     Tags… (⌘K's Tag chat… for all of them: a tag some have shows a dash, and picking it gives it
     to the rest), Export… and Delete. Each has one Undo. ⌘⌫ deletes them while the list has the
     keyboard (after a ⌘- or ⇧-click), as Finder does; Delete chat itself still has no keys.
   - **Export…** makes Markdown files, one per chat in a folder you choose ("Tax.md", "Tax 2.md"),
     to read or keep in Obsidian, or a pockagent export (11.4) of just those chats, without your
     setup, to import elsewhere.
-  - **Delete all chats** is in Settings → Data: it asks once ("Delete all 412 chats?", archived
-    and pinned ones too), then deletes them as one chat is deleted, with Undo, and the purge erases
+  - **Delete all chats** is in Settings → Data: it asks once ("Delete all 412 chats?", done and
+    bookmarked ones too), then deletes them as one chat is deleted, with Undo, and the purge erases
     them later. Prompts, personas, projects and memory stay. Settings stays open.
   - **What's picked goes with the list:** leaving it (Settings, the small window) lets go, as a
     new search does, so ⌘K's Tag chat… and Esc never act on chats you can't see (end-of-phase
@@ -3910,7 +3921,7 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     the sidebar and ⌘K's chat lists, apart from the tag the list is filtered to. Since Liam's list
     the sidebar shows the first as a pill in its colour (see "A livelier sidebar").
   - **The sidebar's filter** (8.7) lists your tags after projects and folders, each with its count,
-    and shows one thing at a time. The Pinned section, ⌥⌘↑ and ⌥⌘↓ follow it as they do a folder.
+    and shows one thing at a time. ⌥⌘↑ and ⌥⌘↓ follow it as they do a folder.
     Open chat… and the sidebar's search find chats by a tag's name too, with or without the `#`.
   - **Settings → Tags** lists each with its count, to rename (into another tag merges them, and a
     sidebar showing it follows) or delete, with Undo. Renaming and deleting reach deleted chats
@@ -5039,8 +5050,8 @@ all.
     16", "attach example.com/post", "cd ~/dev/mangle" and "ask haiku what's a monad?" put a row at
     the top that runs it ("Rename chat to “Tax notes”"); Tab on that row carries the text into
     the chip. While what you've typed is still part of a longer name ("rename ch"), it waits, and
-    so it does while it's part of another command's name: "pin chat" is Pin chat (11.1) and "pin
-    window" Pin window, not notes saying "chat" and "window". A model is named by a word of its
+    so it does while it's part of another command's name: "pin window" is Pin window, not a note
+    saying "window". A model is named by a word of its
     name or ID, the one you pick most winning a tie.
   - **Ask:** once you've typed something, the last row is "Ask: <what you typed>". ↩ sends it as
     a new chat on your default model; ⌘↩ offers a quick answer (the compact answer view) or
@@ -5135,8 +5146,8 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
     (Review 3 of Phase 11), so the window sends only which part (`ChatPart`, `shared/markdown.ts`).
     Linking a chat in full (8.4) and handing it on (8.8) take the branch the model sees.
 - **Bookmarks** (11.12, Liam's choices, all as recommended): a message, or an image in one, you
-  mark to find again. A pointer into the chat, where the vault (11.11) keeps a copy outside it;
-  pinning (11.1) is for whole chats.
+  mark to find again. A pointer into the chat, where the vault (11.11) keeps a copy outside it.
+  Whole chats joined them on 27 Dec 2026 (see Bookmarked chats), and ⌘B lists both.
   - **From:** a message's ⋯ (Bookmark / Remove bookmark), B on a message selected with ⌥↑ (with C,
     E, R, P and O), ⌘K's Bookmark message (the selected message, else the last reply), and an
     image's menu (Bookmark image). No button on every message. A bookmarked message shows a filled
@@ -5152,9 +5163,10 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
   - **On the row:** `messages.bookmarked_at` and `attachments.bookmarked_at`, so deleting, Undo,
     the purge and keeping a temporary chat carry them with no more code. A temporary chat's are
     listed while it lasts and kept with it.
-  - **⌘K's Bookmarks…** lists them newest first (an image with its thumbnail), searched by their
-    words, the image's name or the chat's title, archived chats included; picking one opens the
-    chat at the message, and an image in Quick Look.
+  - **Bookmarks… (⌘B)** lists them newest first under the bookmarked chats (an image with its
+    thumbnail), searched by their words, the image's name or the chat's title, done chats
+    included; picking one opens the chat at the message, and an image in Quick Look. ⌘⌫ or ×
+    takes one off, with Undo.
 - **The vault** (11.11, `core/vault/vault.ts`; Liam's choices, all as recommended): a folder of
   Markdown files, one for each thing you save from Export… → Save to your vault.
   - **One file per save,** named after the chat and the day ("Tax 2026-12-14.md", then "… 2.md"),
@@ -5189,23 +5201,21 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
     isn't saved: after a restart, the sidebar's order is close enough. Archived chats are skipped.
   - It opens each chat as you pass it rather than showing a list first, so it works the same in
     the small window, which has no sidebar.
-- **⌘1 to ⌘9 open the first nine chats in the sidebar's order:** the most recently active,
-  skipping archived ones. A search in the sidebar doesn't change which is which, and they work the
-  same in the small window, which has no sidebar. Not the ⌃Tab order: that changes every time you
-  switch, so ⌘2 wouldn't stay put.
-  - **Pinned chats come first** (11.1), in their order, then the newest fill the rest, so every key
-    still opens a chat. With nothing pinned, nothing changes. ⌃Tab's "rest of the sidebar" goes
-    in the sidebar's order too, pinned first.
-  - They're nine commands, but Settings shows them as one row, "Go to chat 1–9": the keys you press
-    for chat 1 (⌃1, say) set all nine. ⌘K leaves them out, as it does ⌃Tab.
+- **⌘1 to ⌘9 open the first nine bookmarked chats** (see Bookmarked chats), in the order you put
+  them, skipping done ones. Until 27 Dec 2026 they opened the sidebar's first nine, pinned chats
+  first and then the newest; once the sidebar had no Pinned section, the newest moved too much to
+  give a key. They work the same in the small window, which has no sidebar. Not the ⌃Tab order:
+  that changes every time you switch, so ⌘2 wouldn't stay put.
+  - They're nine commands, but Settings shows them as one row, "Go to bookmarked chat 1–9": the
+    keys you press for chat 1 (⌃1, say) set all nine. ⌘K leaves them out, as it does ⌃Tab.
   - If their keys stop following on (changed in settings.json, or by an older version that listed
     them one by one), Settings lists all nine. Keys for chat 1 that end in 1 join them up again.
 - **⌥⌘↓ and ⌥⌘↑ go down and up the sidebar** (11.6, Liam's choices, all as recommended), one chat
   at a time, and keep going while held. ⌃Tab goes by when you used chats; these go by where they
   sit. The keys pair with ⌥↓ and ⌥↑, which do the same for messages.
-  - **They follow what the sidebar shows:** pinned chats, then the rest, within its project or
-    folder filter (8.7). Its search doesn't change them, as it doesn't ⌘1 to ⌘9. The small window,
-    which has no sidebar, goes by the same list.
+  - **They follow what the sidebar shows:** newest first, bookmarked chats where they fall, within
+    its project or folder filter (8.7). Its search doesn't change them. The small window, which has
+    no sidebar, goes by the same list.
   - **They stop at either end** rather than wrapping round, so holding the keys can't race back to
     the top. From a new chat, or one not in the list (archived, or outside the filter), ⌥⌘↓
     starts at the top and ⌥⌘↑ does nothing: a new chat sits above the list.
@@ -5405,7 +5415,7 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
 legacy = 4; PRAGMA key = "x'<key>'"`.
 - **Keep chats for a set time** (7.3, Settings → Privacy → Keep chats): Forever (the default), 30
   days, 90 days or 1 year, counted from a chat's last message, so a chat you still use is never
-  erased however old it is. Pinned chats (11.1) are never erased by it.
+  erased however old it is. Bookmarked chats are never erased by it.
   - **Past that, a chat is erased for good** at the next purge, archived ones too, with its
     attachments, pins and search entry. Its usage log stays (no text), so what was spent still counts.
   - **What you delete goes sooner too:** with a period set, deleted chats and messages are erased
@@ -5444,7 +5454,7 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **Importing adds what isn't here, by ID,** so importing the same export twice adds nothing:
     new chats, and the new messages of a chat that went on elsewhere (with their files, pins and
     tool runs), which then shows the export's newest. A project for a folder that has one here,
-    and a memory with the same words, are left out too. Pinned chats go after yours, in their
+    and a memory with the same words, are left out too. Bookmarked chats go after yours, in their
     order. Nothing here is changed or replaced. A chat you deleted here, still waiting for Undo
     or the purge, comes back, as it would once purged (end-of-phase review: after Delete all
     chats, importing your own export said everything in it was here already).

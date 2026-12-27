@@ -192,7 +192,7 @@ export const NUMBERED_FAMILIES = Object.keys(NUMBERED_COMMANDS) as NumberedFamil
 /** The `n`th command of a set of nine, like "go-to-chat-3". */
 export const numberedId = (family: NumberedFamily, n: number): string => `${family}-${n}`
 
-/** A set of nine's name as one row: "Go to chat 1–9". */
+/** A set of nine's name as one row: "Go to bookmarked chat 1–9". */
 export const numberedTitle = (family: NumberedFamily): string => `${NUMBERED_COMMANDS[family]} 1–9`
 
 /** The set of nine a command is in, with its number, or null. */

@@ -7,7 +7,7 @@ import {
   CHAT_NUMBERS,
   commandApplies,
   findCommand,
-  listedChats,
+  bookmarkedChatsOf,
   starredModel,
   type CommandContext,
   type CommandId,
@@ -33,7 +33,7 @@ import { chooseFolder } from './folders'
 import { formatShortcut, modelName, sameModel } from './format'
 import { restoreSecrets } from './secrets'
 import { setStarred, toggleStar } from './starred'
-import { composerModelMenu, readAloud, useStore } from './store'
+import { bookmarksHint, composerModelMenu, readAloud, useStore } from './store'
 import { VOICE_EVENT } from './voice'
 import { newLinkedChat } from './link-chat'
 import { exportEverything, pickImport } from './data'
@@ -44,7 +44,7 @@ import { pullFolder } from './git'
 export function toggleBookmark(message: Message): void {
   const on = !message.bookmarked
   api.bookmarks.set({ kind: 'message', id: message.id }, on).then(
-    () => toast(on ? 'Bookmarked. ⌘K → Bookmarks… finds it.' : 'Bookmark removed.'),
+    () => toast(on ? `Bookmarked.${bookmarksHint()}` : 'Bookmark removed.'),
     (error: Error) => toast.error(error.message),
   )
 }
@@ -53,7 +53,7 @@ export function toggleBookmark(message: Message): void {
 export function toggleImageBookmark(image: AttachmentMeta): void {
   const on = !image.bookmarked
   api.bookmarks.set({ kind: 'image', id: image.id }, on).then(
-    () => toast(on ? 'Image bookmarked. ⌘K → Bookmarks… finds it.' : 'Bookmark removed.'),
+    () => toast(on ? `Image bookmarked.${bookmarksHint()}` : 'Bookmark removed.'),
     (error: Error) => toast.error(error.message),
   )
 }
@@ -257,7 +257,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   ...(Object.fromEntries(
     CHAT_NUMBERS.map((n) => [
       `go-to-chat-${n}`,
-      (ctx: CommandContext) => void useStore.getState().openChat(listedChats(ctx)[n - 1]!.id),
+      (ctx: CommandContext) => void useStore.getState().openChat(bookmarkedChatsOf(ctx)[n - 1]!.id),
     ]),
   ) as Record<GoToChatId, (ctx: CommandContext) => void>),
   'next-unread-chat': (ctx) => void useStore.getState().openChat(ctx.nextUnreadChatId),
@@ -441,8 +441,8 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'new-temporary-chat': () => useStore.getState().newTemporaryChat(),
   'keep-chat': (ctx) => reportErrors(useStore.getState().keepChat(ctx.chat!)),
   'unarchive-chat': (ctx) => useStore.getState().unarchive(ctx.chat!),
-  'pin-chat': (ctx) => useStore.getState().pinChat(ctx.chat!),
-  'unpin-chat': (ctx) => useStore.getState().unpinChat(ctx.chat!),
+  'bookmark-chat': (ctx) => useStore.getState().bookmarkChat(ctx.chat!),
+  'remove-chat-bookmark': (ctx) => useStore.getState().unbookmarkChat(ctx.chat!),
   'tag-chat': () => useStore.getState().openPalette('tags'),
   'costly-chats': () => useStore.getState().openPalette('costs'),
   'saved-notes': () => useStore.getState().openPalette('saved'),

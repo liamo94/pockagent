@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { CircleCheckIcon, FolderIcon, FunnelIcon, MessageSquareIcon, PinIcon } from 'lucide-react'
+import { useState, type ComponentProps, type ReactNode } from 'react'
+import { BookmarkIcon, CircleCheckIcon, FolderIcon, FunnelIcon, MessageSquareIcon } from 'lucide-react'
 import {
   chatPlace,
   filterChoices,
@@ -13,7 +13,7 @@ import { isBusy } from '@shared/chat-status'
 import { pickKey } from '@shared/frecency'
 import { fuzzySort } from '@shared/fuzzy'
 import type { SearchResult } from '@shared/types'
-import { isListed, sidebarOrder } from '@shared/recent-chats'
+import { bookmarksFirst, isListed } from '@shared/recent-chats'
 import { filterSuggestions, finishFilter, parseSearch, passesHere, searchIn } from '@shared/search-filters'
 import { allTags, sameTag } from '@shared/tags'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
@@ -50,7 +50,7 @@ interface ChatRow {
   messageId?: string | null
   lastActiveAt: number
   archived?: boolean
-  pinned?: boolean
+  bookmarked?: boolean
   /** Its project's or folder's name (8.7). */
   place?: Place | null
   /** Its tags (11.2), apart from the one the list is filtered to. */
@@ -80,7 +80,7 @@ function byPicks(results: SearchResult[], rank: (key: string) => number): Search
 
 /**
  * Chats matching the search (titles and messages), else the newest: a few at the top level, all
- * of them on the "Open chat…" page (`all`), in the sidebar's order there (pinned first, 11.1).
+ * of them on the "Open chat…" page (`all`), bookmarked chats first there, in Bookmarks' order.
  */
 export function ChatList({
   query,
@@ -111,7 +111,7 @@ export function ChatList({
     const chat = !filter && chats.find((c) => c.id === id)
     return chat ? chatPlace(chat, projects) : null
   }
-  const isPinned = (id: string): boolean => chats.some((c) => c.id === id && c.pinned !== null)
+  const isBookmarked = (id: string): boolean => chats.some((c) => c.id === id && c.pinned !== null)
   const tagsOf = (id: string): string[] =>
     (chats.find((c) => c.id === id)?.tags ?? []).filter((t) => filter?.kind !== 'tag' || !sameTag(t, filter.name))
   const row = (c: (typeof chats)[number]): ChatRow => ({
@@ -119,7 +119,7 @@ export function ChatList({
     title: c.title,
     snippet: null,
     lastActiveAt: c.lastActiveAt,
-    pinned: c.pinned !== null,
+    bookmarked: c.pinned !== null,
     place: placeOf(c.id),
     tags: tagsOf(c.id),
   })
@@ -132,7 +132,7 @@ export function ChatList({
       messageId: r.messageId,
       lastActiveAt: r.lastActiveAt,
       archived: r.archived,
-      pinned: isPinned(r.chatId),
+      bookmarked: isBookmarked(r.chatId),
       place: placeOf(r.chatId),
       tags: tagsOf(r.chatId),
     }))
@@ -151,7 +151,7 @@ export function ChatList({
           )
           .map(row),
       ]
-    : (all ? sidebarOrder(chats) : chats.filter(isListed)).map(row)
+    : (all ? bookmarksFirst(chats) : chats.filter(isListed)).map(row)
   const listed = rows.filter((r) => r.id !== leaveOut)
   const shown = listed.slice(0, all ? PAGE_CHATS : TOP_LEVEL_CHATS)
   if (shown.length === 0) return filter ? <FilteredEmpty /> : null
@@ -296,7 +296,7 @@ export function RunningPage({ query, close }: PageProps) {
       {running.map((c) => (
         <ChatItem
           key={c.id}
-          chat={{ ...c, snippet: null, pinned: c.pinned !== null }}
+          chat={{ ...c, snippet: null, bookmarked: c.pinned !== null }}
           query={query}
           onSelect={() => close(() => void openChat(c.id))}
         />
@@ -305,11 +305,24 @@ export function RunningPage({ query, close }: PageProps) {
   )
 }
 
-function ChatItem({ chat, query, onSelect }: { chat: ChatRow; query: string; onSelect: () => void }) {
+/**
+ * A chat's row. `children` go at its end, after the time (Bookmarks' ⌘1 and ×); the rest of the
+ * props go to the row itself, like a drag's.
+ */
+export function ChatItem({
+  chat,
+  query,
+  onSelect,
+  children,
+  ...rest
+}: { chat: ChatRow; query: string; onSelect: () => void; children?: ReactNode } & Omit<
+  ComponentProps<typeof CommandItem>,
+  'value' | 'onSelect' | 'children'
+>) {
   const status = useChatStatus(chat.id)
   return (
     // A search hit names its message too (`@<message>`), for the preview (8.15g).
-    <CommandItem value={`chat:${chat.id}${chat.messageId ? `@${chat.messageId}` : ''}`} onSelect={onSelect}>
+    <CommandItem value={`chat:${chat.id}${chat.messageId ? `@${chat.messageId}` : ''}`} onSelect={onSelect} {...rest}>
       <MessageSquareIcon />
       <div className="min-w-0 flex-1">
         <div className="truncate">
@@ -340,7 +353,7 @@ function ChatItem({ chat, query, onSelect }: { chat: ChatRow; query: string; onS
       {chat.archived ? (
         <CircleCheckIcon aria-label="Done" className="size-3 text-muted-foreground" />
       ) : (
-        chat.pinned && <PinIcon aria-label="Pinned" className="size-3 text-muted-foreground" />
+        chat.bookmarked && <BookmarkIcon aria-label="Bookmarked" className="size-3 text-muted-foreground" />
       )}
       <StatusDot status={status ?? undefined} />
       {isBusy(status) && status.since !== undefined && <RunningTime since={status.since} className="text-xs" />}
@@ -355,6 +368,7 @@ function ChatItem({ chat, query, onSelect }: { chat: ChatRow; query: string; onS
           </>
         )}
       </span>
+      {children}
     </CommandItem>
   )
 }

@@ -195,7 +195,7 @@ describe('shortcutRows', () => {
     expect(rows.map((r) => r.title)).toContain('Command palette')
     expect(rows.map((r) => r.title)).not.toContain('Rename chat…')
     expect(rows.filter((r) => r.id.startsWith('go-to-chat-'))).toEqual([
-      { id: 'go-to-chat-1', title: 'Go to chat 1–9', keys: 'Command+1', to: 'Command+9' },
+      { id: 'go-to-chat-1', title: 'Go to bookmarked chat 1–9', keys: 'Command+1', to: 'Command+9' },
     ])
     expect(rows.filter((r) => r.id.startsWith('starred-model-'))).toEqual([
       { id: 'starred-model-1', title: 'Starred model 1–9', keys: 'Alt+Command+1', to: 'Alt+Command+9' },

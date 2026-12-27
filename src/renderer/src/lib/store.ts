@@ -76,7 +76,7 @@ import { chatCreated, NO_HISTORY, stepHistory, visit, type ChatHistory } from '@
 import {
   chatsToKeep,
   finishChatCycle,
-  pinnedChats,
+  bookmarkedChats,
   stepChatCycle,
   touchRecent,
   type ChatCycle,
@@ -86,6 +86,7 @@ import { pageToShow, type SettingsPageId } from '@shared/settings-pages'
 import { sameTag } from '@shared/tags'
 import { HIDE_MS, OPEN_MS } from '@shared/window-motion'
 import { api, reportErrors } from './api'
+import { formatShortcut } from './format'
 import { shrinkImage } from './attachments'
 import { keepMasks, maskForNewChat, moveMasks } from './secrets'
 
@@ -623,8 +624,11 @@ interface Actions {
   setChatSelection(selection: ChatSelection): void
   /** Archives several chats, or takes them out of Done (11.8), with one Undo. */
   archiveChats(chats: Chat[], archived: boolean): void
-  /** Pins several chats, after the pinned ones in the order given, or unpins them, with one Undo. */
-  pinChats(chats: Chat[], pinned: boolean): void
+  /**
+   * Bookmarks several chats, after the bookmarked ones in the order given, or takes their bookmarks
+   * off, with one Undo.
+   */
+  bookmarkChats(chats: Chat[], on: boolean): void
   /** Deletes several chats (11.8, Delete all chats), with one Undo. */
   deleteChats(chats: Chat[]): void
   /** Switches provider, picking the model you last used with it (or its best one). */
@@ -648,11 +652,10 @@ interface Actions {
   archive(chat: Chat): void
   /** Brings an archived chat back to the list, with Undo. */
   unarchive(chat: Chat): void
-  /** Pins a chat at the end of the sidebar's Pinned section (11.1), with Undo. */
-  /** `order`: the pinned chats' order with it in, when it was dropped into Pinned (12.14). */
-  pinChat(chat: Chat, order?: string[]): void
-  /** Unpins a chat, with Undo, which puts it back where it was. */
-  unpinChat(chat: Chat): void
+  /** Bookmarks a chat, at the end of Bookmarks' chats (⌘B), with Undo. */
+  bookmarkChat(chat: Chat): void
+  /** Takes a chat's bookmark off, with Undo, which puts it back where it was. */
+  unbookmarkChat(chat: Chat): void
   /** Calls a tag something else on every chat (11.2), keeping the sidebar on it if it showed it. */
   renameTag(from: string, to: string): void
   /** Takes a tag off every chat, with Undo. */
@@ -710,6 +713,15 @@ interface Actions {
 
 /** The composer's text box, set through its ref, so opening a chat or showing the window can focus it. */
 let composerInput: HTMLTextAreaElement | null = null
+/**
+ * Where a new bookmark is found, for its toast: " ⌘B finds it.", or ⌘K's way when Bookmarks… has
+ * no keys.
+ */
+export function bookmarksHint(): string {
+  const keys = useStore.getState().settings?.windowShortcuts.bookmarks
+  return keys ? ` ${formatShortcut(keys)} finds it.` : ' ⌘K → Bookmarks… finds it.'
+}
+
 export const composerRef = (element: HTMLTextAreaElement | null): void => {
   composerInput = element
 }
@@ -1833,21 +1845,23 @@ export const useStore = create<StoreState>()((set, get) => {
       })
     },
 
-    pinChats(chats, pinned) {
+    bookmarkChats(chats, on) {
       set({ chatSelection: NO_SELECTION })
-      // Archived chats can't be pinned, as from a row's menu.
-      const changing = chats.filter((c) => (c.pinned !== null) !== pinned && (!pinned || !c.archivedAt))
+      // Done chats can't be bookmarked, as from a row's menu.
+      const changing = chats.filter((c) => (c.pinned !== null) !== on && (!on || !c.archivedAt))
       if (changing.length === 0) return
-      const order = pinnedChats(get().chats).map((c) => c.id)
-      // One at a time, so they're pinned in the order shown.
-      const each = async (pin: boolean): Promise<void> => {
-        for (const c of changing) await (pin ? api.chats.pin(c.id) : api.chats.unpin(c.id))
+      const order = bookmarkedChats(get().chats).map((c) => c.id)
+      // One at a time, so they're bookmarked in the order shown. (A bookmarked chat is `pinned` in
+      // the API and the database, as it was before bookmarks took the Pinned section's place.)
+      const each = async (add: boolean): Promise<void> => {
+        for (const c of changing) await (add ? api.chats.pin(c.id) : api.chats.unpin(c.id))
       }
-      reportErrors(each(pinned))
-      toast(`${pinned ? 'Pinned' : 'Unpinned'} ${countOf(changing.length, 'chat')}.`, {
+      reportErrors(each(on))
+      const count = countOf(changing.length, 'chat')
+      toast(on ? `Bookmarked ${count}.${bookmarksHint()}` : `Removed the bookmarks from ${count}.`, {
         action: {
           label: 'Undo',
-          onClick: () => reportErrors(pinned ? each(false) : each(true).then(() => api.chats.orderPinned(order))),
+          onClick: () => reportErrors(on ? each(false) : each(true).then(() => api.chats.orderPinned(order))),
         },
       })
     },
@@ -2006,19 +2020,17 @@ export const useStore = create<StoreState>()((set, get) => {
       })
     },
 
-    pinChat(chat, order) {
-      const pinning = api.chats.pin(chat.id)
-      // Dropped into Pinned (12.14): where it landed, rather than at the end.
-      reportErrors(order ? pinning.then(() => api.chats.orderPinned(order)) : pinning)
-      toast(`Pinned “${chat.title}”.`, {
+    bookmarkChat(chat) {
+      reportErrors(api.chats.pin(chat.id))
+      toast(`Bookmarked “${chat.title}”.${bookmarksHint()}`, {
         action: { label: 'Undo', onClick: () => reportErrors(api.chats.unpin(chat.id)) },
       })
     },
 
-    unpinChat(chat) {
-      const order = pinnedChats(get().chats).map((c) => c.id)
+    unbookmarkChat(chat) {
+      const order = bookmarkedChats(get().chats).map((c) => c.id)
       reportErrors(api.chats.unpin(chat.id))
-      toast(`Unpinned “${chat.title}”.`, {
+      toast(`Removed the bookmark from “${chat.title}”.`, {
         action: {
           label: 'Undo',
           onClick: () => reportErrors(api.chats.pin(chat.id).then(() => api.chats.orderPinned(order))),

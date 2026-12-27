@@ -3,16 +3,23 @@ import type { Chat } from './types'
 /** In the chat list: not archived, and not a temporary chat (7.2), which no list shows. */
 export const isListed = (chat: Chat): boolean => !chat.archivedAt && !chat.temporary
 
-/** The pinned chats in the chat list (11.1), in their order. */
-export const pinnedChats = (chats: Chat[]): Chat[] =>
+/**
+ * The bookmarked chats in the chat list, in the order you put them (⌘B's Bookmarks): ⌘1 to ⌘9 open
+ * the first nine. A chat's place is `chat.pinned`, named for the Pinned section they had until
+ * they joined bookmarks.
+ */
+export const bookmarkedChats = (chats: Chat[]): Chat[] =>
   chats.filter((c) => isListed(c) && c.pinned !== null).sort((a, b) => a.pinned! - b.pinned!)
 
+/** The chat list in the sidebar's order: newest first, as the store lists them in `chats`. */
+export const sidebarOrder = (chats: Chat[]): Chat[] => chats.filter(isListed)
+
 /**
- * The chat list in the sidebar's order: pinned chats first, then the rest in the order `chats`
- * has them (newest first, as the store lists them).
+ * The chat list with bookmarked chats first, in their order, as Open chat… and the menu bar's menu
+ * list them.
  */
-export const sidebarOrder = (chats: Chat[]): Chat[] => [
-  ...pinnedChats(chats),
+export const bookmarksFirst = (chats: Chat[]): Chat[] => [
+  ...bookmarkedChats(chats),
   ...chats.filter((c) => isListed(c) && c.pinned === null),
 ]
 
@@ -28,37 +35,14 @@ export function stepDown(order: string[], currentChatId: string | null, step: 1 
 }
 
 /**
- * The pinned chats' order after moving `id` to just before `target`, or just after with `after`
- * (a drag in the sidebar, 11.1). Unchanged if either isn't in `ids`.
+ * The bookmarked chats' order after moving `id` to just before `target`, or just after with
+ * `after` (a drag, ⌥↑ or ⌥↓ in Bookmarks). Unchanged if either isn't in `ids`.
  */
-export function movePinned(ids: string[], id: string, target: string, after: boolean): string[] {
+export function moveBookmark(ids: string[], id: string, target: string, after: boolean): string[] {
   if (!ids.includes(id) || !ids.includes(target) || id === target) return ids
   const rest = ids.filter((x) => x !== id)
   const at = rest.indexOf(target) + (after ? 1 : 0)
   return [...rest.slice(0, at), id, ...rest.slice(at)]
-}
-
-/** Where a dragged chat is over in the sidebar (12.14): a pinned row's top or bottom half, the Pinned section's start (its heading, or the drop area when nothing is pinned) or end, or the list below. */
-export type PinTarget = { id: string; after: boolean } | 'start' | 'end' | 'list'
-
-/** What dropping a chat does: reorder Pinned, pin it into Pinned in this order, or unpin it. */
-export type PinDrop = { type: 'order'; ids: string[] } | { type: 'pin'; ids: string[] } | { type: 'unpin' }
-
-/**
- * What dropping chat `id` on `target` does (12.14), given the pinned chats' order. A chat dropped
- * into Pinned is pinned where it lands; a pinned one dropped on the list below is unpinned. Null
- * when nothing would change: a chat that isn't pinned dropped on the list, or a pinned one
- * dropped where it already is.
- */
-export function pinDrop(pinned: string[], id: string, target: PinTarget): PinDrop | null {
-  const isPinned = pinned.includes(id)
-  if (target === 'list') return isPinned ? { type: 'unpin' } : null
-  const ids = isPinned ? pinned : [...pinned, id]
-  const [over, after] =
-    target === 'start' ? [ids[0], false] : target === 'end' ? [ids.at(-1), true] : [target.id, target.after]
-  const next = over ? movePinned(ids, id, over, after) : ids
-  if (!isPinned) return { type: 'pin', ids: next }
-  return next.some((x, i) => x !== pinned[i]) ? { type: 'order', ids: next } : null
 }
 
 /** Moves a chat to the front of a list of chat IDs, most recently opened first. */
@@ -69,7 +53,8 @@ export const touchRecent = (recent: string[], chatId: string): string[] => [
 
 /**
  * The order ⌃Tab goes through chats: the ones you opened this session, latest first, then the
- * rest of the sidebar, in its order (pinned first). Archived, deleted and temporary chats are left out.
+ * rest of the sidebar, in its order (newest first). Archived, deleted and temporary chats are left
+ * out.
  */
 export function chatsByUse(chats: Chat[], recent: string[]): string[] {
   const listed = sidebarOrder(chats).map((c) => c.id)

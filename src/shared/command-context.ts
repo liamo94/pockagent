@@ -123,8 +123,8 @@ export function webSearchOn(s: CommandState): boolean | null {
 }
 
 /**
- * The chats ⌥⌘↓ and ⌥⌘↑ go to (11.6): one down and one up the list the sidebar shows, pinned chats
- * first and within its project or folder. Its search doesn't count, as for ⌘1 to ⌘9.
+ * The chats ⌥⌘↓ and ⌥⌘↑ go to (11.6): one down and one up the list the sidebar shows, newest
+ * first and within its project or folder. Its search doesn't count.
  */
 function sidebarSteps(s: CommandState): { chatBelow: string | null; chatAbove: string | null } {
   const order = sidebarOrder(s.chats.filter((c) => inFilter(c, s.chatFilter, s.projects))).map((c) => c.id)

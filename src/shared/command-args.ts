@@ -22,8 +22,8 @@ export const isArgumentCommand = (id: string): id is ArgumentCommand => id in AR
 
 /**
  * What you typed after a command's name and a space, or null when the search doesn't start with
- * one. `names` are what ⌘K calls the other commands it lists: typing one of those is that command,
- * so "pin chat" is Pin chat (11.1), not a note saying "chat".
+ * one. `names` are what ⌘K calls the other commands it lists, and their aliases: typing one of
+ * those is that command, so "pin window" is Pin window, not a note saying "window".
  */
 export function typedArgument(query: string, names: string[] = []): { id: ArgumentCommand; text: string } | null {
   const lower = query.trimStart().toLowerCase()
