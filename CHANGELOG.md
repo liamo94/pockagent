@@ -4,6 +4,8 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- The chat list you open with ⌘\ in the small window is wider and taller, with more space
+  around its edges, so long titles have room.
 - Pinned chats are bookmarks now, alongside bookmarked messages and images. The Pinned section is
   gone from the top of the chat list: a bookmarked chat stays where it falls by date, with a small
   bookmark on its row. ⌘B opens your bookmarks, chats first in your order, then messages and
