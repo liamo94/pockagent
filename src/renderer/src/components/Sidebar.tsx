@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
   type ComponentType,
+  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent,
   type PointerEvent as ReactPointerEvent,
@@ -1080,9 +1081,12 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
 
   // While Done is held at the bottom of the view, rather than under the last chat, it has a line
   // above it, and the rows are cut off at its top: the window is see-through (vibrancy), so no
-  // colour behind Done would hide the rows scrolling under it. Set on the elements, so scrolling
-  // doesn't draw the list again. In the list's own pixels (it's the rows' offsetParent), not the
-  // screen's, which are smaller while the small window's list zooms in.
+  // colour behind Done would hide the rows scrolling under it. The cut is a scroll-driven animation
+  // (styles.css, .done-cut), which the compositor keeps in step with the scroll; set from the scroll
+  // event, it fell a frame or more behind a fast scroll. It runs from `--done-from`, how far the
+  // list is scrolled when the rows' top reaches Done's top, for as long as the rows are. Set on the
+  // elements, so scrolling doesn't draw the list again. In the list's own pixels (it's the rows'
+  // offsetParent), not the screen's, which are smaller while the small window's list zooms in.
   const doneBox = useRef<HTMLDivElement | null>(null)
   // The same each time, or React would take it off and put it back on every draw.
   const doneRef = useCallback(
@@ -1099,8 +1103,10 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
     if (!rows || !el) return
     const under = box ? rows.offsetTop + rows.offsetHeight - (el.scrollTop + el.clientHeight - box.offsetHeight) : 0
     const stuck = under > 0.5
-    // Not at the sides, where a row's focus ring reaches past the box.
-    rows.style.clipPath = stuck ? `inset(-8px -8px ${under}px -8px)` : ''
+    if (box) {
+      const from = `${rows.offsetTop - el.clientHeight + box.offsetHeight}px`
+      if (rows.style.getPropertyValue('--done-from') !== from) rows.style.setProperty('--done-from', from)
+    }
     if (box && stuck !== box.hasAttribute('data-stuck')) box.toggleAttribute('data-stuck', stuck)
   }, [])
   useLayoutEffect(markStuck)
@@ -1390,10 +1396,20 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
                 ref={(el) => {
                   inner.current = el
                 }}
-                className="relative shrink-0 grow"
-                style={{ height: done?.start ?? totalSize }}
+                className={cn('relative shrink-0 grow', done && 'done-cut-on')}
+                // The rows' height, not this box's, which grows to fill the list when there are few.
+                style={
+                  { height: done?.start ?? totalSize, '--done-rows': `${done?.start ?? totalSize}px` } as CSSProperties
+                }
               >
-                {before.map((item) => drawItem(item, 0))}
+                {/* Cut off at Done's top while it's held at the bottom (styles.css, .done-cut). */}
+                <div className="done-cut absolute inset-x-0">
+                  <div className="done-cut-clip absolute inset-0">
+                    <div className="done-cut-back absolute inset-x-0">
+                      <div className="done-cut-rows absolute inset-0">{before.map((item) => drawItem(item, 0))}</div>
+                    </div>
+                  </div>
+                </div>
               </div>
               {done && (
                 <div

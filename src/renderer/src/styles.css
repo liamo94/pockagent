@@ -340,6 +340,56 @@ body:has(> [role='dialog'], > [data-radix-popper-content-wrapper] > :is([role='m
   app-region: no-drag;
 }
 
+/*
+ * The chat list's rows are cut off at the top of Done while it's held at the bottom of the list
+ * (Sidebar.tsx). The cut is the bottom edge of .done-cut-clip, in a tall box (.done-cut) that a
+ * scroll-driven animation keeps on Done's top; .done-cut-rows moves the rows back by as much, so
+ * they stay put. Chromium runs these on the compositor, in step with the scroll, where a clip set
+ * from the scroll event fell a frame or more behind. It runs from the rows' top reaching Done's
+ * top (--done-from, set by the list) to their bottom doing so, less a pixel that Done's line
+ * covers; in the last pixel the cut drops 9px (.done-cut-clip, and .done-cut-back moves the rows
+ * back), so with Done where it sits in the list the last row's focus ring shows. Each box is drawn
+ * as at the end without the animation, as when there's no Done: every row shows.
+ *
+ * Measured in Electron 45: with `fill-mode: backwards` Chromium restarted the animations on each
+ * step of a mouse wheel, and a view timeline on the rows fell a frame behind; both cut too late.
+ */
+@keyframes done-cut {
+  from {
+    transform: none;
+  }
+}
+.done-cut {
+  /* Over the rows, from a screen's height above them. */
+  bottom: 100%;
+  height: calc(100% + 100vh);
+  transform: translateY(calc(var(--done-rows) - 1px));
+}
+.done-cut-clip {
+  overflow-x: visible;
+  overflow-y: clip;
+  transform: translateY(9px);
+}
+.done-cut-back {
+  top: 100%;
+  height: var(--done-rows);
+  transform: translateY(-9px);
+}
+.done-cut-rows {
+  transform: translateY(calc(1px - 100%));
+}
+.done-cut-on :is(.done-cut, .done-cut-clip, .done-cut-back, .done-cut-rows) {
+  /* Longhands: the build folds a timeline into the animation shorthand, which Chromium rejects. */
+  animation-name: done-cut;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  animation-timeline: scroll(nearest block);
+  animation-range: var(--done-from) calc(var(--done-from) + var(--done-rows) - 1px);
+}
+.done-cut-on :is(.done-cut-clip, .done-cut-back) {
+  animation-range: calc(var(--done-from) + var(--done-rows) - 1px) calc(var(--done-from) + var(--done-rows));
+}
+
 /* Markdown in replies. Messages stay at 14px while the UI around them is 13px (12.7). */
 .markdown {
   @apply text-md leading-relaxed;

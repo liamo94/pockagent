@@ -22,7 +22,8 @@ What's new in each version of pockagent, newest first.
   The chats you'd pinned are bookmarked, in the same order.
 - Done stays at the bottom of the chat list while you scroll, so it's always one click away,
   even with a long list. With only a few chats, it sits at the bottom of the sidebar. When it's
-  open and you've scrolled up, clicking it takes you down to its chats.
+  open and you've scrolled up, clicking it takes you down to its chats. Chats scrolling under it
+  are cut off right at its line, however fast you scroll.
 - A message after a reply that used tools now reads that reply from Claude's prompt cache instead
   of paying for it again. After a reply that read two web pages, sending the chat again cost a
   fifteenth of what it did on Haiku 5.5, and about a thirtieth on Opus 5.5. A reply that thought
