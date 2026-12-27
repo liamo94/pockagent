@@ -4,6 +4,11 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- Each chat's second line in the chat list starts with its project, or "No project", so the rows
+  line up. Its icons come after the project, then the model and tags. A chat another chat started
+  has an arrow pointing up and back, the same one as its "Started from" line, in place of the
+  timer: point at it to see which chat. Other background tasks keep the timer, which now says
+  "Background task" when you point at it. Filtering by a tag now shows each chat's project too.
 - The chat list you open with ⌘\ in the small window is wider and taller, with more space
   around its edges, so long titles have room.
 - Pinned chats are bookmarks now, alongside bookmarked messages and images. The Pinned section is
