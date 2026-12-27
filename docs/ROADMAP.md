@@ -433,6 +433,17 @@ Add a provider when it's worth it, each in its own small PR (`core/ai/models/pro
   what show-thinking sets, retry once without thinking on a signature 400, count the blocks in the
   size estimate, and measure how much longer chats get first.
 
+  Left for now (Liam, 27 December 2026). What we worked out before parking it:
+  - The miss is paid once per reply that both thought and used tools, about the size of what its
+    tools brought in. The message after that matches again. Replies with no tools, and Claude Code
+    chats (it keeps its own cache), lose nothing.
+  - It's all or nothing: keeping only the latest reply's thinking breaks the cache at the same
+    place a turn later, when it's dropped.
+  - Start with no paid calls: count, across saved chats, how many replies thought and used tools
+    and how much thinking they hold. If they're rare, or the thinking would bring compaction
+    noticeably sooner, stop there. Otherwise build it as above and run the paid Sonnet check again
+    for before and after.
+
 - **Checks Phase 12 left for Liam**, each needing his plan, a key or the Mac itself: Claude
   Code's and Codex's web search tried live (12.22); OpenAI's voice played aloud, and Deepgram,
   Groq and ElevenLabs on an attached recording transcribing with real keys (12.25; ElevenLabs
