@@ -84,7 +84,7 @@ describe('the tools for your chats', () => {
   it('starts a chat from this one in the background, with its summary and as this chat is set up', async () => {
     const { run, started, chats } = setup()
     const out = await run('start_chat', { message: '  Book the hotels we listed.  ', title: 'Hotels' })
-    expect(out).toEqual({ action: 'started', chatId: 'new', title: 'Hotels' })
+    expect(out).toEqual({ action: 'started', chatId: 'new', title: 'Hotels', link: 'pockagent://chat/new' })
     expect(started).toHaveLength(1)
     expect(started[0]!.text).toBe('Book the hotels we listed.')
     expect(started[0]!.start).toMatchObject({ folder: '/dev/trip', webSearch: true, reasoning: 'medium' })

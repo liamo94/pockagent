@@ -18,6 +18,8 @@ export interface ChatAction {
   title: string
   /** The model a chat was started on, by name, when one was named for it. */
   model?: string
+  /** A started chat's pockagent://chat/… link, for the model to name it with in its reply. */
+  link?: string
 }
 
 /**

@@ -4,6 +4,8 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- When the model starts a chat for you in the background, its reply names the new chat as a link
+  you can click to open it.
 - A chat that another chat started in the background now says where it came from: "Started from
   “…”" above its first message, which opens that chat. Its row in the chat list says so when you
   point at it, and ⌘K has "Open the chat it came from".
