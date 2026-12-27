@@ -1857,3 +1857,5 @@ new thread and use codex" as the case to make work.
   Ask before another model (off) puts a card first. The tool's result names the model it picked.
   Two reviews' findings were fixed before merging, among them "Claude Opus" picking a key's Opus
   rather than Claude Code's. Chat tools for Codex stay in ROADMAP. #536
+- **The README shows code.** The first screenshot is Claude Code fixing a bug in a small made-up
+  project, with its diff open, and the small window shows a git command. #551
