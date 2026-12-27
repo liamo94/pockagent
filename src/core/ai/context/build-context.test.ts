@@ -727,14 +727,16 @@ describe('replies another model wrote', () => {
       loadAttachment: async () => null,
       writers: writersFor(opusKey),
     })
-    expect(marked.instructions).toContain(PROMPTS.otherModels)
+    // It names the model replying now, so a note can't pass for one it wrote.
+    expect(marked.instructions).toContain(PROMPTS.otherModels.replace('{{model}}', 'Opus 5.5'))
+    expect(marked.instructions).toMatch(/^You are Opus 5\.5\. Not every earlier reply/m)
     const one = await buildContext({
       messages: [chat[0]!, chat[1]!],
       systemPrompt: '',
       loadAttachment: async () => null,
       writers: writersFor(gpt),
     })
-    expect(one.instructions).not.toContain(PROMPTS.otherModels)
+    expect(one.instructions).not.toContain('pockagent’s note')
   })
 
   it('sends nothing for a failed reply another model wrote that did nothing', async () => {
@@ -746,7 +748,7 @@ describe('replies another model wrote', () => {
       writers: writersFor(opusKey),
     })
     expect(context.messages.map((m) => m.role)).toEqual(['user', 'user'])
-    expect(context.instructions).not.toContain(PROMPTS.otherModels)
+    expect(context.instructions).not.toContain('pockagent’s note')
   })
 
   it('changes nothing in a chat one model wrote, so its cache holds', async () => {

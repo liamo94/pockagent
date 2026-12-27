@@ -15,6 +15,12 @@ and where to read more. Leave it out when a task only taught us about our own co
   reads GPT's replies as things it said itself. Nothing in the request says otherwise unless the
   app writes it in, so pockagent marks a reply another model wrote. It matters most for a review:
   a model is easier on work it thinks is its own.
+- **A label in an assistant turn can read as the model's own words.** In a live test, Haiku took
+  the note "[pockagent’s note: GPT-6.3-Astra wrote this reply.]" for a line it had written itself,
+  since it sat in an assistant turn, and apologised for it. The prompt now gives the model its own
+  name ("You are Haiku 5.5") and says a reply with the note isn't its own. Measured on a short
+  chat, Haiku named itself 0 times in 3 before and 3 in 3 after, and the same long chat got its
+  answer right.
 - **Tool use is structure, and text loses it.** On an API, a tool call and its result are typed
   parts of the conversation. Claude Code and Codex take one message of text, so whatever isn't
   written into that text is gone: before this, a page an earlier model fetched never reached them.

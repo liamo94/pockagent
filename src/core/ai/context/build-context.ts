@@ -184,7 +184,10 @@ export async function buildContext(input: {
     memoryText(input.memory ?? []),
     pinnedText(input.pinned ?? []),
     // Late, so a chat that switches model keeps the start of its prompt in the cache.
-    byOthers ? PROMPTS.otherModels : '',
+    // Naming the model replying now: without it, a model read another's note as one it wrote itself.
+    byOthers && input.writers
+      ? PROMPTS.otherModels.replaceAll('{{model}}', input.writers.nameOf(input.writers.now))
+      : '',
     summary ? `${PROMPTS.compacted}\n\n<summary>\n${messageText(summary)}\n</summary>` : '',
   ]
   return {

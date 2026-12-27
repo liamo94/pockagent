@@ -508,8 +508,9 @@ Two more things go with the chat, so the model taking over knows what happened b
   pockagent's MCP server (read_chat, say) go back as ours do.
 - **Which model wrote a reply.** Every earlier reply is an `assistant` turn, and a model takes those
   for its own. So when another model wrote one, it starts with `[pockagent’s note: GPT-5.5 wrote
-  this reply.]`, and the system prompt says the note is pockagent's and not to write one
-  (`other-models.md`). Models with the same name count as one, so Opus on a key and Opus through
+  this reply.]`, and the system prompt names the model replying now and says the note is
+  pockagent's (`other-models.md`). Without the name, Haiku read GPT's note as one it had written
+  itself, in a live test. Models with the same name count as one, so Opus on a key and Opus through
   Claude Code are the same. A chat one model wrote has no "wrote this" notes, so they don't change
   it and its cache holds; the line in the system prompt goes late, after the pins, for the same
   reason.
