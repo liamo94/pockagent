@@ -225,10 +225,13 @@ rest.
   background", with Open and Undo (which stops and deletes it). A chat started this way doesn't get
   `start_chat` itself, so one request can't set off a chain of chats.
 - **The reply links the new chat** (27 December 2026). `start_chat` returns the new chat's
-  `pockagent://chat/…` link with its ID and title, and its description asks the model to name the
-  chat as a Markdown link to it, so "I've started **“What's left in the roadmap”**" is one click
-  away. The reply's Markdown already opens chat links in place (8.4). It's a request in the tool's
-  description, not a guarantee: the model writes the reply, so a model can still leave the link out.
+  `pockagent://chat/…` link with its ID and title, and its description asks the model to give the
+  chat a title and name it as a Markdown link with it, so "I've started **“What's left in the
+  roadmap”**" is one click away. The reply's Markdown already opens chat links in place (8.4). It's
+  a request in the tool's description, not a guarantee: the model writes the reply, so a model can
+  still leave the link out. It asks for a title because without one the chat is first named after
+  the start of `message`, cut at 50 characters, until the titler renames it, and the reply would
+  keep that cut-off name.
 - **The new chat knows where it came from** (27 December 2026). It keeps the chat that started it
   (`chats.started_from`, `Chat.startedFrom`), and shows "Started from “…”" above its first message,
   which opens that chat. Its title in the chat list says so when you point at it, and ⌘K has "Open

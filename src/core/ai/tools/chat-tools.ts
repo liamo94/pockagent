@@ -120,9 +120,9 @@ export function chatTools(chat: Chat, deps: ChatToolDeps): Tool[] {
     description:
       'Starts a new chat that carries on from this one, when the user asks to continue in another chat or ' +
       'thread, or to hand a task off to run on its own. The new chat gets a summary of this chat and your ' +
-      '`message` as its first message, and starts replying in the background while this chat goes on. When you ' +
-      'tell the user about it, name it as a Markdown link to the `link` it returns, like [its title](link): ' +
-      'clicking that opens it. Write `message` as the user’s request to the new chat, with what it ' +
+      '`message` as its first message, and starts replying in the background while this chat goes on. Give it a ' +
+      '`title`, and when you tell the user about it, name it as a Markdown link to the `link` it returns, like ' +
+      '[that title](link): clicking that opens it. Write `message` as the user’s request to the new chat, with what it ' +
       'needs to know that the summary may miss. Use it once per request. It has this chat’s model unless the ' +
       'user names another for it ("in Codex", "ask GPT-5.5"): put that in `model`, as they said it. Working in ' +
       'this chat’s folder, it works on a copy of the files on a branch of its own, changes included (outside ' +
