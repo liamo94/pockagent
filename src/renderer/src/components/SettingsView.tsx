@@ -262,7 +262,7 @@ function CommandFolders() {
 
 /**
  * Settings → Privacy → Keep chats (7.3): erase chats this long after their last message, apart from
- * pinned ones (11.1). A shorter time that would erase chats now says how many and asks first, since
+ * bookmarked ones. A shorter time that would erase chats now says how many and asks first, since
  * they can't come back.
  */
 /** What clicking into another app does to the small or the expanded window (Liam's list). */
@@ -310,7 +310,7 @@ function KeepChatsRow({ keep, onChange }: { keep: KeepChats; onChange: (keep: Ke
   }
   const chats = (n: number): string => `${n} ${n === 1 ? 'chat' : 'chats'}`
   return (
-    <Row label="Keep chats" hint="Erases chats with no message for this long. Pinned ones stay">
+    <Row label="Keep chats" hint="Erases chats with no message for this long. Bookmarked ones stay">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <MenuButton>{KEEP_CHATS_NAMES[keep]}</MenuButton>
@@ -521,7 +521,7 @@ function BackupsRow() {
 }
 
 /**
- * Delete all chats (11.8): archived and pinned ones too, asked once, then with Undo. They're
+ * Delete all chats (11.8): done and bookmarked ones too, asked once, then with Undo. They're
  * deleted as one chat is, so the purge erases them later. Prompts, personas, projects and memory
  * stay.
  */
@@ -529,7 +529,7 @@ function DeleteAllRow() {
   const chats = useStore((s) => s.chats).filter((c) => !c.temporary && !c.deletedAt)
   if (chats.length === 0) return null
   return (
-    <Row label="Delete all chats" hint="Done and pinned ones too, with Undo. Prompts and personas stay">
+    <Row label="Delete all chats" hint="Done and bookmarked ones too, with Undo. Prompts and personas stay">
       <ConfirmButton
         label="Delete all…"
         confirm={`Delete all ${chats.length} chat${chats.length === 1 ? '' : 's'}?`}
@@ -541,7 +541,7 @@ function DeleteAllRow() {
 
 /** The first of a set of nine, for the toast asking you to press its keys. */
 const FIRST_OF: Record<NumberedFamily, string> = {
-  'go-to-chat': 'chat 1, like ⌘1',
+  'go-to-chat': 'bookmarked chat 1, like ⌘1',
   'starred-model': 'starred model 1, like ⌥⌘1',
 }
 
@@ -807,7 +807,10 @@ export function SettingsView() {
             none="Same as new chats"
           />
         </Row>
-        <Row label="Move old chats to Done" hint="Chats with no message for this long move to Done. Pinned ones stay">
+        <Row
+          label="Move old chats to Done"
+          hint="Chats with no message for this long move to Done. Bookmarked ones stay"
+        >
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <MenuButton>{ARCHIVE_CHATS_NAMES[settings.archiveChats]}</MenuButton>

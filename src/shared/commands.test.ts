@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   COMMANDS,
+  bookmarkedChatsOf,
   commandApplies,
   findCommand,
   listedChats,
@@ -259,7 +260,7 @@ describe('COMMANDS', () => {
       'Reply shape…',
       'Rename chat…',
       'Mark chat done',
-      'Pin chat',
+      'Bookmark chat',
       'Tag chat…',
       'Delete chat',
       'Copy summary of chat',
@@ -332,9 +333,12 @@ describe('COMMANDS', () => {
     expect(applies('cycle-chats', { ...base, chat, chats: [chat] })).toBe(false)
     expect(applies('cycle-chats', { ...base, chat, chats: two })).toBe(true)
     expect(applies('cycle-chats-back', { ...base, chats: [chat] })).toBe(true)
-    expect(applies('go-to-chat-2', { ...base, chats: two })).toBe(true)
-    expect(applies('go-to-chat-3', { ...base, chats: two })).toBe(false)
-    expect(applies('go-to-chat-2', { ...base, chats: [chat, { ...chat, id: 'c2', archivedAt: 1 }] })).toBe(false)
+    // ⌘1 to ⌘9 open bookmarked chats only, so a key always means the same chat.
+    expect(applies('go-to-chat-1', { ...base, chats: two })).toBe(false)
+    const marked = two.map((c, i) => ({ ...c, pinned: i }))
+    expect(applies('go-to-chat-2', { ...base, chats: marked })).toBe(true)
+    expect(applies('go-to-chat-3', { ...base, chats: marked })).toBe(false)
+    expect(applies('go-to-chat-2', { ...base, chats: [marked[0]!, { ...marked[1]!, archivedAt: 1 }] })).toBe(false)
   })
 
   it('switch to starred models from any connected provider, listed or not', () => {
@@ -351,20 +355,22 @@ describe('COMMANDS', () => {
     expect([1, 2, 3, 4].map(applies)).toEqual([true, true, true, false])
   })
 
-  it('go to pinned chats first, then the newest (11.1)', () => {
+  it('go to bookmarked chats in their order, and list the rest newest first', () => {
     const chats = [chat, { ...chat, id: 'c2' }, { ...chat, id: 'c3', pinned: 4 }, { ...chat, id: 'c4', pinned: 1 }]
-    expect(listedChats({ ...base, chats }).map((c) => c.id)).toEqual(['c4', 'c3', 'c1', 'c2'])
-    // An archived chat keeps its pin, but isn't in the list.
+    expect(bookmarkedChatsOf({ ...base, chats }).map((c) => c.id)).toEqual(['c4', 'c3'])
+    expect(listedChats({ ...base, chats }).map((c) => c.id)).toEqual(['c1', 'c2', 'c3', 'c4'])
+    // A done chat keeps its bookmark, but isn't in either list.
     const archived = { ...chat, id: 'c5', pinned: 0, archivedAt: 1 }
-    expect(listedChats({ ...base, chats: [...chats, archived] }).map((c) => c.id)).toEqual(['c4', 'c3', 'c1', 'c2'])
+    expect(bookmarkedChatsOf({ ...base, chats: [...chats, archived] }).map((c) => c.id)).toEqual(['c4', 'c3'])
   })
 
-  it('pin a saved chat in the list, and unpin a pinned one even once archived', () => {
-    const titles = (c: Chat): string[] => shown({ ...base, chat: c }).filter((t) => /pin chat/i.test(t))
-    expect(titles(chat)).toEqual(['Pin chat'])
-    expect(titles({ ...chat, pinned: 0 })).toEqual(['Unpin chat'])
+  it('bookmark a saved chat in the list, and take a bookmark off even once done', () => {
+    const titles = (c: Chat): string[] =>
+      shown({ ...base, chat: c }).filter((t) => /chat’?s? bookmark|bookmark chat/i.test(t))
+    expect(titles(chat)).toEqual(['Bookmark chat'])
+    expect(titles({ ...chat, pinned: 0 })).toEqual(['Remove chat’s bookmark'])
     expect(titles({ ...chat, archivedAt: 1 })).toEqual([])
-    expect(titles({ ...chat, archivedAt: 1, pinned: 0 })).toEqual(['Unpin chat'])
+    expect(titles({ ...chat, archivedAt: 1, pinned: 0 })).toEqual(['Remove chat’s bookmark'])
     expect(titles({ ...chat, temporary: true })).toEqual([])
   })
 

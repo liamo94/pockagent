@@ -8,7 +8,7 @@ import { fuzzySort, startsWords } from './fuzzy'
 import { lastCodeBlock } from './markdown'
 import { messageActions } from './message-actions'
 import { projectName } from './projects'
-import { sidebarOrder } from './recent-chats'
+import { bookmarkedChats, sidebarOrder } from './recent-chats'
 import { THEMES } from './themes'
 import type { NudgeDirection } from './window-move'
 import { DENSITY_NAMES, MESSAGE_FONT_NAMES, type Density, type MessageFont } from './appearance'
@@ -221,22 +221,27 @@ const noCode = (ctx: CommandContext): string =>
 /** Why a command for the chat's messages doesn't apply: a new chat has none. */
 const noMessages = (): string => 'no messages yet'
 
-/** The chats in the sidebar, in its order: pinned ones (11.1), then the rest newest first. */
+/** The chats in the sidebar, in its order: newest first. */
 export const listedChats = (ctx: CommandContext): Chat[] => sidebarOrder(ctx.chats)
+/** The bookmarked chats, in the order you put them in Bookmarks (⌘B). */
+export const bookmarkedChatsOf = (ctx: CommandContext): Chat[] => bookmarkedChats(ctx.chats)
 /** Somewhere ⌃Tab can go: a chat in the sidebar other than this one. */
 const canSwitchChat = (ctx: CommandContext): boolean => listedChats(ctx).some((c) => c.id !== ctx.chat?.id)
 
 export const CHAT_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const
 export type GoToChatId = `go-to-chat-${(typeof CHAT_NUMBERS)[number]}`
 
-/** ⌘1 to ⌘9 open the sidebar's first nine chats: pinned ones first (11.1), then the newest. */
+/**
+ * ⌘1 to ⌘9 open the first nine bookmarked chats, in Bookmarks' order (⌘B), so each keeps meaning
+ * the same chat however you chat. Not the newest when there are fewer: those move as you chat.
+ */
 const goToChat = <N extends (typeof CHAT_NUMBERS)[number]>(n: N) =>
   ({
     id: `go-to-chat-${n}`,
-    title: `Go to chat ${n}`,
+    title: `Go to bookmarked chat ${n}`,
     runsIn: 'window',
     shortcut: `Command+${n}`,
-    when: (ctx: CommandContext) => !!listedChats(ctx)[n - 1],
+    when: (ctx: CommandContext) => !!bookmarkedChatsOf(ctx)[n - 1],
     inPalette: false,
   }) as const
 
@@ -244,10 +249,10 @@ export type StarredModelId = `starred-model-${(typeof CHAT_NUMBERS)[number]}`
 
 /**
  * The commands that come in nines, keyed 1 to 9 on one set of modifiers, which Settings and the
- * shortcut list show as one row ("Go to chat 1–9").
+ * shortcut list show as one row ("Go to bookmarked chat 1–9").
  */
 export const NUMBERED_COMMANDS = {
-  'go-to-chat': 'Go to chat',
+  'go-to-chat': 'Go to bookmarked chat',
   'starred-model': 'Starred model',
 } as const
 export type NumberedFamily = keyof typeof NUMBERED_COMMANDS
@@ -709,7 +714,15 @@ export const COMMANDS = [
     runsIn: 'window',
     aliases: ['cost', 'spend', 'billing', 'tokens used', 'dashboard'],
   },
-  { id: 'bookmarks', title: 'Bookmarks…', runsIn: 'window', aliases: ['bookmarked', 'find bookmark'] },
+  // ⌘B, as a browser's bookmarks: the chats, messages and images you bookmarked (they took the
+  // sidebar's Pinned section's place, Liam).
+  {
+    id: 'bookmarks',
+    title: 'Bookmarks…',
+    runsIn: 'window',
+    shortcut: 'Command+B',
+    aliases: ['bookmarked', 'find bookmark', 'pinned chats', 'favourites', 'favorites', 'starred chats'],
+  },
   {
     id: 'saved-notes',
     title: 'Saved…',
@@ -1277,14 +1290,20 @@ export const COMMANDS = [
     aliases: ['unarchive', 'reopen'],
   },
   {
-    id: 'pin-chat',
-    title: 'Pin chat',
+    id: 'bookmark-chat',
+    title: 'Bookmark chat',
     runsIn: 'window',
-    // An archived chat keeps a pin it had, but pinning one wouldn't show anywhere.
+    // A done chat keeps a bookmark it had, but bookmarking one wouldn't show anywhere.
     when: (ctx) => !!ctx.chat && ctx.chat.pinned === null && !ctx.chat.archivedAt && !ctx.chat.temporary,
-    aliases: ['star', 'favourite', 'favorite', 'keep on top'],
+    aliases: ['pin chat', 'star', 'favourite', 'favorite', 'save chat'],
   },
-  { id: 'unpin-chat', title: 'Unpin chat', runsIn: 'window', when: (ctx) => !!ctx.chat && ctx.chat.pinned !== null },
+  {
+    id: 'remove-chat-bookmark',
+    title: 'Remove chat’s bookmark',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.chat && ctx.chat.pinned !== null,
+    aliases: ['unbookmark chat', 'unpin chat'],
+  },
   {
     id: 'tag-chat',
     title: 'Tag chat…',

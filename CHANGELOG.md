@@ -4,6 +4,12 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- Pinned chats are bookmarks now, alongside bookmarked messages and images. The Pinned section is
+  gone from the top of the chat list: a bookmarked chat stays where it falls by date, with a small
+  bookmark on its row. ⌘B opens your bookmarks, chats first in your order, then messages and
+  images. Move a chat with ⌥↑ and ⌥↓ or by dragging, and take a bookmark off with ⌘⌫. ⌘1 to ⌘9
+  open your first nine bookmarked chats. Bookmark a chat from its ⋯ or right-click menu, or ⌘K.
+  The chats you'd pinned are bookmarked, in the same order.
 - Done stays at the bottom of the chat list while you scroll, so it's always one click away,
   even with a long list. With only a few chats, it sits at the bottom of the sidebar. When it's
   open and you've scrolled up, clicking it takes you down to its chats.

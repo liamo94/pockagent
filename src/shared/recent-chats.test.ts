@@ -3,8 +3,9 @@ import {
   chatsByUse,
   chatsToKeep,
   finishChatCycle,
-  movePinned,
-  pinDrop,
+  bookmarkedChats,
+  bookmarksFirst,
+  moveBookmark,
   sidebarOrder,
   stepChatCycle,
   stepDown,
@@ -39,15 +40,24 @@ describe('chatsByUse', () => {
     expect(chatsByUse(chats, ['old', 'gone', 'b'])).toEqual(['b', 'a', 'c', 'd'])
   })
 
-  it('goes through pinned chats first after the ones opened this session (11.1)', () => {
-    expect(chatsByUse([chat('a'), chat('b'), chat('c', false, 0)], ['b'])).toEqual(['b', 'c', 'a'])
+  it('goes through the rest newest first, bookmarked or not', () => {
+    expect(chatsByUse([chat('a'), chat('b'), chat('c', false, 0)], ['b'])).toEqual(['b', 'a', 'c'])
   })
 })
 
-describe('sidebarOrder', () => {
-  it('puts pinned chats first in their order, then the rest as they come', () => {
-    const chats = [chat('a'), chat('b', false, 2), chat('c'), chat('d', false, 0), chat('e', true, 1)]
-    expect(sidebarOrder(chats).map((c) => c.id)).toEqual(['d', 'b', 'a', 'c'])
+describe('sidebarOrder, bookmarkedChats and bookmarksFirst', () => {
+  const chats = [chat('a'), chat('b', false, 2), chat('c'), chat('d', false, 0), chat('e', true, 1)]
+
+  it('keeps the sidebar newest first, bookmarked chats among the rest', () => {
+    expect(sidebarOrder(chats).map((c) => c.id)).toEqual(['a', 'b', 'c', 'd'])
+  })
+
+  it('lists bookmarked chats in their order, leaving out done ones', () => {
+    expect(bookmarkedChats(chats).map((c) => c.id)).toEqual(['d', 'b'])
+  })
+
+  it('puts bookmarked chats first, then the rest as they come', () => {
+    expect(bookmarksFirst(chats).map((c) => c.id)).toEqual(['d', 'b', 'a', 'c'])
   })
 })
 
@@ -60,20 +70,20 @@ describe('stepDown', () => {
   })
 })
 
-describe('movePinned', () => {
+describe('moveBookmark', () => {
   const ids = ['a', 'b', 'c', 'd']
 
   it('moves a chat before or after another', () => {
-    expect(movePinned(ids, 'd', 'b', false)).toEqual(['a', 'd', 'b', 'c'])
-    expect(movePinned(ids, 'a', 'c', true)).toEqual(['b', 'c', 'a', 'd'])
-    expect(movePinned(ids, 'b', 'a', false)).toEqual(['b', 'a', 'c', 'd'])
-    expect(movePinned(ids, 'c', 'd', true)).toEqual(['a', 'b', 'd', 'c'])
+    expect(moveBookmark(ids, 'd', 'b', false)).toEqual(['a', 'd', 'b', 'c'])
+    expect(moveBookmark(ids, 'a', 'c', true)).toEqual(['b', 'c', 'a', 'd'])
+    expect(moveBookmark(ids, 'b', 'a', false)).toEqual(['b', 'a', 'c', 'd'])
+    expect(moveBookmark(ids, 'c', 'd', true)).toEqual(['a', 'b', 'd', 'c'])
   })
 
   it('leaves the order alone for itself or a chat not in it', () => {
-    expect(movePinned(ids, 'b', 'b', true)).toBe(ids)
-    expect(movePinned(ids, 'z', 'b', true)).toBe(ids)
-    expect(movePinned(ids, 'b', 'z', true)).toBe(ids)
+    expect(moveBookmark(ids, 'b', 'b', true)).toBe(ids)
+    expect(moveBookmark(ids, 'z', 'b', true)).toBe(ids)
+    expect(moveBookmark(ids, 'b', 'z', true)).toBe(ids)
   })
 })
 
@@ -144,28 +154,5 @@ describe('chatsToKeep', () => {
       'old',
       'quick',
     ])
-  })
-})
-
-describe('pinDrop', () => {
-  const pinned = ['a', 'b', 'c']
-
-  it('pins a chat from the list where it lands', () => {
-    expect(pinDrop(pinned, 'x', { id: 'b', after: false })).toEqual({ type: 'pin', ids: ['a', 'x', 'b', 'c'] })
-    expect(pinDrop(pinned, 'x', 'start')).toEqual({ type: 'pin', ids: ['x', 'a', 'b', 'c'] })
-    expect(pinDrop(pinned, 'x', 'end')).toEqual({ type: 'pin', ids: ['a', 'b', 'c', 'x'] })
-    // Nothing pinned yet: the drop area.
-    expect(pinDrop([], 'x', 'start')).toEqual({ type: 'pin', ids: ['x'] })
-  })
-
-  it('reorders a pinned chat, and does nothing where it already is', () => {
-    expect(pinDrop(pinned, 'c', 'start')).toEqual({ type: 'order', ids: ['c', 'a', 'b'] })
-    expect(pinDrop(pinned, 'a', { id: 'b', after: false })).toBeNull()
-    expect(pinDrop(pinned, 'b', { id: 'b', after: true })).toBeNull()
-  })
-
-  it('unpins a pinned chat dropped on the list, and leaves one that isn’t pinned', () => {
-    expect(pinDrop(pinned, 'b', 'list')).toEqual({ type: 'unpin' })
-    expect(pinDrop(pinned, 'x', 'list')).toBeNull()
   })
 })

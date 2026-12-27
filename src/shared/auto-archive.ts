@@ -13,7 +13,7 @@ export const autoArchiveEvery = (after: number): number => Math.min(24 * HOUR, a
 export const AUTO_ARCHIVE_LOOK = 10 * 60 * 1000
 
 /**
- * The chats to archive by themselves (11.13): in the list, not pinned, and without a message for
+ * The chats to archive by themselves (11.13): in the list, not bookmarked, and without a message for
  * `after`, counted from when one came back from Archived if that's later, so one you unarchive (or
  * Undo brings back) isn't archived again the next day. `busy` are the ones the window still has
  * something for (on screen, a draft, a queued message, a reply running), which stay.

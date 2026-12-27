@@ -3,6 +3,8 @@ import { toast } from 'sonner'
 import {
   CircleCheckIcon,
   CircleIcon,
+  BookmarkIcon,
+  BookmarkXIcon,
   BookTextIcon,
   BrainIcon,
   ClipboardPasteIcon,
@@ -17,7 +19,6 @@ import {
   PencilIcon,
   PencilLineIcon,
   PinIcon,
-  PinOffIcon,
   RotateCcwIcon,
   ScrollTextIcon,
   SettingsIcon,
@@ -120,10 +121,10 @@ function useActions(target: ActionTarget, close: PageProps['close']): { title: s
           ? []
           : [act('tags', 'Tags…', <TagIcon />, () => void s.openChat(chat.id).then(() => s.openPalette('tags')))]),
         ...(chat.pinned !== null
-          ? [act('unpin', 'Unpin', <PinOffIcon />, () => s.unpinChat(chat))]
+          ? [act('unbookmark', 'Remove bookmark', <BookmarkXIcon />, () => s.unbookmarkChat(chat))]
           : chat.archivedAt || chat.temporary
             ? []
-            : [act('pin', 'Pin', <PinIcon />, () => s.pinChat(chat))]),
+            : [act('bookmark', 'Bookmark', <BookmarkIcon />, () => s.bookmarkChat(chat))]),
         chat.archivedAt
           ? act('unarchive', 'Mark not done', <CircleIcon />, () => s.unarchive(chat))
           : act('archive', 'Mark done', <CircleCheckIcon />, () => s.archive(chat)),

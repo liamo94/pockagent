@@ -293,7 +293,10 @@ export interface Chat extends Timestamps {
   archivedAt: number | null
   /** When it last came back from Archived, or null: archiving by itself (11.13) counts from then. */
   unarchivedAt: number | null
-  /** Its place among pinned chats (11.1), lowest first, or null when it isn't pinned. */
+  /**
+   * Its place among bookmarked chats, lowest first, or null when it isn't bookmarked. Named for the
+   * Pinned section bookmarked chats had until they joined bookmarks; the column kept its name.
+   */
   pinned: number | null
   /** Labels you gave it (11.2, shared/tags.ts), in the order you added them. */
   tags: string[]

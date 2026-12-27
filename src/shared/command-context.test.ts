@@ -233,13 +233,13 @@ describe('commandContext', () => {
       const ctx = commandContext({ ...base, chats, currentChatId, ...more })
       return [ctx.chatAbove, ctx.chatBelow]
     }
-    // Pinned c3 first, then c1 and c2; archived c4 isn't in it.
-    expect(steps('c3')).toEqual([null, 'c1'])
-    expect(steps('c1')).toEqual(['c3', 'c2'])
-    expect(steps('c2')).toEqual(['c1', null])
+    // Newest first, bookmarked c3 where it falls; archived c4 isn't in it.
+    expect(steps('c1')).toEqual([null, 'c2'])
+    expect(steps('c2')).toEqual(['c1', 'c3'])
+    expect(steps('c3')).toEqual(['c2', null])
     // From a new or archived chat, down starts at the top.
-    expect(steps(null)).toEqual([null, 'c3'])
-    expect(steps('c4')).toEqual([null, 'c3'])
+    expect(steps(null)).toEqual([null, 'c1'])
+    expect(steps('c4')).toEqual([null, 'c1'])
     // Within the sidebar's folder.
     const inMangle = chats.map((c) => (c.id === 'c1' || c.id === 'c2' ? { ...c, folder: '/dev/mangle' } : c))
     const filter = { kind: 'folder' as const, path: '/dev/mangle' }

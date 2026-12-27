@@ -284,7 +284,7 @@ code (closing fences, ↩ and Tab inside a code block).
 ## Chats
 
 - **Quick switching** (shipped). ⌃Tab cycles chats in the order you used them, and ⌘1 to ⌘9 jump
-  to pinned chats, then the newest.
+  to your first nine bookmarked chats.
 - **Next and previous chat** (shipped, 11.6). ⌥⌘↓ and ⌥⌘↑ move down and up the sidebar, and
   keep going while held, for when you want the chat below rather than the one you used last.
 - **Chats by folder** (shipped, 8.7). The sidebar shows one project's or folder's chats, rows say
@@ -356,11 +356,11 @@ code (closing fences, ↩ and Tab inside a code block).
   500 newer notes of your own, drops out. Look through subfolders, reading only front matter to
   find pockagent's.
 - **Find in this chat** (shipped). ⌘F opens a find bar over the chat.
-- **Pinned chats** (shipped, 11.1). Pin a chat to keep it in a Pinned section at the top of the
-  sidebar, in the order you choose (drag to reorder), on ⌘1 to ⌘9, and safe from Keep chats. A
-  separate star was dropped: it would only have been a second mark.
-- **Drag a chat into Pinned** (Phase 12, from 11.1). Dragging a row from the list onto the Pinned
-  section pins it there, and dragging one out unpins it.
+- **Bookmarked chats** (shipped, 11.1 as pinned chats; bookmarks since 27 Dec 2026). Bookmark a
+  chat to find it in ⌘B's Bookmarks, in the order you choose (drag, or ⌥↑ and ⌥↓), on ⌘1 to ⌘9,
+  and safe from Keep chats and Move old chats to Done. Its row in the sidebar shows a bookmark
+  and stays where it falls by date: the Pinned section at the top of the sidebar, and dragging
+  chats into it, went, as it grew hard to manage.
 - **Tags** (shipped, 11.2). Give a chat tags ("tax", "travel") from ⌘K's Tag chat… or its ⋯ menu;
   rows show them, the sidebar's filter shows one tag's chats, search finds them, and Settings →
   Tags renames and deletes them. Hand-filed folders were left out: "folder" already means a chat's
@@ -371,11 +371,11 @@ code (closing fences, ↩ and Tab inside a code block).
 - **Active chats first in search** (shipped). Archived chats stay searchable but come after the
   ones you use, so an old archived match can't push them down or past the 50 results.
 - **Archive by itself** (shipped, 11.13). Chats without a message for 1, 3 or 7 days move to
-  Archived when you open pockagent, set in Settings and off by default, skipping pinned chats and
+  Archived when you open pockagent, set in Settings and off by default, skipping bookmarked chats and
   ones with a draft, with Undo.
 - **Bookmarks** (shipped, 11.12). Bookmark a reply, a message or an image, from its ⋯ (or B on a
-  message selected with ⌥↑, or ⌘K), and jump back to it from ⌘K's Bookmarks…. A pointer into the
-  chat, where the vault keeps a copy.
+  message selected with ⌥↑, or ⌘K), and jump back to it from Bookmarks… (⌘B), under your
+  bookmarked chats. A pointer into the chat, where the vault keeps a copy. ⌘⌫ takes one off.
 - **Export everything** (shipped, 11.4). Your chats and setup as one zip, from Settings → Data or
   ⌘K, and imported again here or on another Mac, adding only what isn't there, with Undo.
 - **Import a big export** (Ongoing, from the end-of-phase review of Phase 11). Importing holds
@@ -487,7 +487,7 @@ pages, and Backspace goes back.
 - **Paste last reply as plain text, and Paste last code block** (shipped). Next to Paste last reply
   into previous app.
 - **Find in chat** (shipped). The ⌘K entry for ⌘F (Chats).
-- **Pin chat and Unpin chat** (shipped, 11.1).
+- **Bookmark chat and Remove chat’s bookmark** (shipped, 11.1 as Pin chat and Unpin chat).
 - **New temporary chat and Keep this chat** (shipped). ⇧⌘N, kept in memory until you leave it;
   ⇧⌘N again takes you back out.
 - **Attach…** (shipped). Attach clipboard, Attach file…, Attach screenshot, Attach page… and Attach
