@@ -52,7 +52,10 @@ async function askedFor(tool: Tool, mode?: HarnessWork['mode']): Promise<Harness
     now: async () => ({ ...(mode && { mode }) }),
     tools: [tool],
   }
-  run({ system: '', content: [{ type: 'text', text: 'Review it' }], work })
+  const before = seen.length
+  void run({ system: '', content: [{ type: 'text', text: 'Review it' }], work })
+  // The run reaches the SDK after a few awaits of its own: on a busy machine, not yet here.
+  await vi.waitFor(() => expect(seen).toHaveLength(before + 1))
   const canUseTool = seen.at(-1)!.canUseTool as CanUseTool
   const signal = new AbortController().signal
   const answer = await canUseTool('mcp__pockagent__start_chat', { message: 'Review', model: 'Codex' }, {
