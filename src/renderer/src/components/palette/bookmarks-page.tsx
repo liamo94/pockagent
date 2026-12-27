@@ -1,4 +1,4 @@
-import { useEffect, useState, type DragEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { toast } from 'sonner'
 import { CircleCheckIcon, BookmarkIcon, XIcon } from 'lucide-react'
 import { fuzzySort } from '@shared/fuzzy'
@@ -33,8 +33,9 @@ const rowValues = (): string[] =>
  * Bookmarks… (⌘B): the chats you bookmarked, in the order you put them (⌘1 to ⌘9 open the first
  * nine), then the messages and images, newest first. They took the sidebar's Pinned section's
  * place (Liam: it grew hard to manage), so the sidebar stays one list. Searched by title, words,
- * the image's name or the chat's title. ⌘⌫ (or ×) takes a bookmark off, with Undo; ⌥↑ and ⌥↓, or
- * a drag, move a chat.
+ * the image's name or the chat's title. With nothing typed, ⌘⌫ takes a bookmark off, with Undo
+ * (with text typed it's the search box's: delete to the start); × does too, and ⌥↑ and ⌥↓, or a
+ * drag, move a chat.
  */
 export function BookmarksPage({ query, close, select }: PageProps) {
   const [bookmarks, setBookmarks] = useState<Bookmark[] | null>(null)
@@ -54,15 +55,24 @@ export function BookmarksPage({ query, close, select }: PageProps) {
     if (next.some((id, i) => id !== ids[i])) reportErrors(api.chats.orderPinned(next))
   }
 
-  // The highlight goes to the row that takes the removed one's place, as Forget does in Link folder….
+  // The highlight goes to the row that takes the removed one's place, as Forget does in Link
+  // folder…, once that row has gone: a message's at once, a chat's when the chat list comes back
+  // from main, which can take more than a frame.
+  const leaving = useRef<{ value: string; at: number } | null>(null)
   const keepPlace = (value: string): void => {
-    const at = rowValues().indexOf(value)
+    leaving.current = { value, at: rowValues().indexOf(value) }
+  }
+  useEffect(() => {
+    const left = leaving.current
+    if (!left || rowValues().includes(left.value)) return
+    leaving.current = null
+    // A frame later, after ⌘K has highlighted its first row in place of the one that went.
     requestAnimationFrame(() => {
       const now = rowValues()
-      const next = at < 0 ? undefined : now[Math.min(at, now.length - 1)]
+      const next = left.at < 0 ? undefined : now[Math.min(left.at, now.length - 1)]
       if (next) select?.(next)
     })
-  }
+  })
   const removeChat = (chat: Chat): void => {
     keepPlace(`chat:${chat.id}`)
     useStore.getState().unbookmarkChat(chat)
@@ -88,13 +98,13 @@ export function BookmarksPage({ query, close, select }: PageProps) {
     )
   }
 
-  // ⌘⌫ takes the highlighted row's bookmark off; ⌥↑ and ⌥↓ move a chat while nothing's typed
-  // (a search's order isn't yours).
+  // While nothing's typed (a search's order isn't yours, and ⌘⌫ there clears the box), ⌘⌫ takes the
+  // highlighted row's bookmark off and ⌥↑ and ⌥↓ move a chat.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
       const value = document.querySelector('[cmdk-item][data-selected="true"]')?.getAttribute('data-value') ?? ''
       const [, kind, id] = value.match(/^(chat|bookmark):(.*)$/) ?? []
-      if (!kind || !id) return
+      if (!kind || !id || query.trim()) return
       if (e.key === 'Backspace' && e.metaKey && !e.altKey && !e.shiftKey) {
         const chat = kind === 'chat' && chats.find((c) => c.id === id)
         const bookmark = kind === 'bookmark' && bookmarks?.find((b) => b.target.id === id)
@@ -104,7 +114,6 @@ export function BookmarksPage({ query, close, select }: PageProps) {
         if (chat) removeChat(chat)
         else if (bookmark) removeBookmark(bookmark)
       } else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && e.altKey && !e.metaKey && kind === 'chat') {
-        if (query.trim()) return
         e.preventDefault()
         e.stopPropagation()
         const at = ids.indexOf(id)
@@ -149,23 +158,6 @@ export function BookmarksPage({ query, close, select }: PageProps) {
           },
         }
       : {}
-  const removeButton = (label: string, remove: () => void): ReactNode => (
-    <button
-      type="button"
-      // Return here would open the row (cmdk takes it), so Tab skips it: ⌘⌫ is the keyboard's way.
-      tabIndex={-1}
-      aria-label={label}
-      title={`${label} (⌘⌫)`}
-      onClick={(e) => {
-        e.stopPropagation()
-        remove()
-      }}
-      className="-mr-1 flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground opacity-0 group-hover:opacity-100 group-data-[selected=true]:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100"
-    >
-      <XIcon className="size-3.5" />
-    </button>
-  )
-
   return (
     <>
       {chatsShown.length > 0 && (
@@ -197,7 +189,7 @@ export function BookmarksPage({ query, close, select }: PageProps) {
                 {...dragProps(c)}
               >
                 {keys && <CommandShortcut>{formatShortcut(keys)}</CommandShortcut>}
-                {removeButton('Remove bookmark', () => removeChat(c))}
+                <RemoveButton keys={!search} onRemove={() => removeChat(c)} />
               </ChatItem>
             )
           })}
@@ -230,11 +222,31 @@ export function BookmarksPage({ query, close, select }: PageProps) {
               </div>
               {b.archived && <CircleCheckIcon aria-label="Done" className="size-3 text-muted-foreground" />}
               <span className="shrink-0 text-xs text-muted-foreground">{timeAgo(b.bookmarkedAt)}</span>
-              {removeButton('Remove bookmark', () => removeBookmark(b))}
+              <RemoveButton keys={!search} onRemove={() => removeBookmark(b)} />
             </CommandItem>
           ))}
         </CommandGroup>
       )}
     </>
+  )
+}
+
+/** A row's ×, which takes its bookmark off; `keys` says ⌘⌫ does too (only with nothing typed). */
+function RemoveButton({ keys, onRemove }: { keys: boolean; onRemove: () => void }) {
+  return (
+    <button
+      type="button"
+      // Return here would open the row (cmdk takes it), so Tab skips it: ⌘⌫ is the keyboard's way.
+      tabIndex={-1}
+      aria-label="Remove bookmark"
+      title={keys ? 'Remove bookmark (⌘⌫)' : 'Remove bookmark'}
+      onClick={(e) => {
+        e.stopPropagation()
+        onRemove()
+      }}
+      className="-mr-1 flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground opacity-0 group-hover:opacity-100 group-data-[selected=true]:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100"
+    >
+      <XIcon className="size-3.5" />
+    </button>
   )
 }

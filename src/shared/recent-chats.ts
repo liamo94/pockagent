@@ -11,10 +11,13 @@ export const isListed = (chat: Chat): boolean => !chat.archivedAt && !chat.tempo
 export const bookmarkedChats = (chats: Chat[]): Chat[] =>
   chats.filter((c) => isListed(c) && c.pinned !== null).sort((a, b) => a.pinned! - b.pinned!)
 
-/** The chat list in the sidebar's order: the order `chats` has them (newest first, as the store lists them). */
+/** The chat list in the sidebar's order: newest first, as the store lists them in `chats`. */
 export const sidebarOrder = (chats: Chat[]): Chat[] => chats.filter(isListed)
 
-/** The chat list with bookmarked chats first, in their order, as Open chat… and the menu bar's menu list them. */
+/**
+ * The chat list with bookmarked chats first, in their order, as Open chat… and the menu bar's menu
+ * list them.
+ */
 export const bookmarksFirst = (chats: Chat[]): Chat[] => [
   ...bookmarkedChats(chats),
   ...chats.filter((c) => isListed(c) && c.pinned === null),
@@ -50,7 +53,8 @@ export const touchRecent = (recent: string[], chatId: string): string[] => [
 
 /**
  * The order ⌃Tab goes through chats: the ones you opened this session, latest first, then the
- * rest of the sidebar, in its order (newest first). Archived, deleted and temporary chats are left out.
+ * rest of the sidebar, in its order (newest first). Archived, deleted and temporary chats are left
+ * out.
  */
 export function chatsByUse(chats: Chat[], recent: string[]): string[] {
   const listed = sidebarOrder(chats).map((c) => c.id)

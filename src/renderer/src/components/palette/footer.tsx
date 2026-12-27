@@ -30,9 +30,9 @@ export function PaletteFooter({
   const links = highlighted.startsWith('folder-into:')
   // A recent one: ↩ links it, ⌘⌫ forgets it (Liam's list).
   const forgets = highlighted.startsWith('folder-recent:') && forgetsWithKeys(query)
-  // Bookmarks… (⌘B): ⌘⌫ takes a bookmark off, and ⌥↑↓ moves a chat while nothing's typed.
-  const bookmark = page === 'bookmarks' && /^(chat|bookmark):/.test(highlighted)
-  const moves = page === 'bookmarks' && highlighted.startsWith('chat:') && !query.trim()
+  // Bookmarks… (⌘B), while nothing's typed: ⌘⌫ takes a bookmark off, and ⌥↑↓ moves a chat.
+  const bookmark = page === 'bookmarks' && /^(chat|bookmark):/.test(highlighted) && !query.trim()
+  const moves = bookmark && highlighted.startsWith('chat:')
   // A file in Find file in folder…: ⌘↩ attaches it, ⌘Y shows it in Quick Look.
   const file = highlighted.startsWith('file:')
   return (

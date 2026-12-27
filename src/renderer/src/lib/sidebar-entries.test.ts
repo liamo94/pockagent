@@ -65,7 +65,8 @@ describe('entryHeight', () => {
 })
 
 describe('heldEntry', () => {
-  // The list a b c d e f (no headings), scrolled so c is at the top of the view, 7 px past its start.
+  // The list a b c d e f (no headings), scrolled so c is at the top of the view, 7 px past its
+  // start.
   const rows = (ids: string[]) => sidebarEntries({ ...base, archived: [], headings: new Map(), listed: ids.map(chat) })
   const keys = (entries: ReturnType<typeof rows>) => new Map(entries.map((x, i) => [x.key, i]))
   const before = rows(['a', 'b', 'c', 'd', 'e', 'f'])

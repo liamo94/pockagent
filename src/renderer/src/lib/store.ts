@@ -624,7 +624,10 @@ interface Actions {
   setChatSelection(selection: ChatSelection): void
   /** Archives several chats, or takes them out of Done (11.8), with one Undo. */
   archiveChats(chats: Chat[], archived: boolean): void
-  /** Bookmarks several chats, after the bookmarked ones in the order given, or takes their bookmarks off, with one Undo. */
+  /**
+   * Bookmarks several chats, after the bookmarked ones in the order given, or takes their bookmarks
+   * off, with one Undo.
+   */
   bookmarkChats(chats: Chat[], on: boolean): void
   /** Deletes several chats (11.8, Delete all chats), with one Undo. */
   deleteChats(chats: Chat[]): void
@@ -710,7 +713,10 @@ interface Actions {
 
 /** The composer's text box, set through its ref, so opening a chat or showing the window can focus it. */
 let composerInput: HTMLTextAreaElement | null = null
-/** Where a new bookmark is found, for its toast: " ⌘B finds it.", or ⌘K's way with no keys for Bookmarks…. */
+/**
+ * Where a new bookmark is found, for its toast: " ⌘B finds it.", or ⌘K's way when Bookmarks… has
+ * no keys.
+ */
 export function bookmarksHint(): string {
   const keys = useStore.getState().settings?.windowShortcuts.bookmarks
   return keys ? ` ${formatShortcut(keys)} finds it.` : ' ⌘K → Bookmarks… finds it.'

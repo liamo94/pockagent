@@ -89,7 +89,7 @@ export const PAGES: Record<PalettePage, Page> = {
   bookmarks: {
     placeholder: 'Search bookmarks…',
     Body: BookmarksPage,
-    empty: 'No bookmarks yet. Bookmark in a chat’s ⋯ or a message’s adds one.',
+    empty: 'No bookmarks yet. Bookmark a chat or a message from its ⋯ menu.',
   },
   saved: {
     placeholder: 'Search your vault…',

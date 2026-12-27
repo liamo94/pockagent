@@ -70,7 +70,7 @@ pockagent is a beta (0.9). What changed in each version is in [CHANGELOG.md](CHA
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/expanded-dark.png">
-    <img alt="pockagent's expanded window: the chat list on the left, with pinned and today's chats, and a chat comparing TCP and UDP in a table" src="docs/images/expanded-light.png" width="840">
+    <img alt="pockagent's expanded window: the chat list on the left, and a chat comparing TCP and UDP in a table" src="docs/images/expanded-light.png" width="840">
   </picture>
 </p>
 

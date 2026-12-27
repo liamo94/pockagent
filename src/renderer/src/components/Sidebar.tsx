@@ -430,8 +430,8 @@ const ChatRow = memo(function ChatRow({ chat, searching = false, snippet = null,
               )}
             </span>
           )}
-          {/* A search's result says it's done before the time, which keeps its column; any row says it's
-            bookmarked. A done chat keeps its bookmark without showing it, as ⌘B doesn't list it. */}
+          {/* A search's result says it's done before the time, which keeps its column; any row says
+            it's bookmarked. A done chat keeps its bookmark without showing it, as ⌘B doesn't list it. */}
           {searching && chat.archivedAt && (
             <CircleCheckIcon aria-label="Done" className={cn('ml-2 size-3 shrink-0 text-muted-foreground', makesWay)} />
           )}
@@ -1400,8 +1400,8 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
 }
 
 /**
- * What you can do to the chats picked in the list (11.8): archive or unarchive, bookmark or not, tag,
- * export and delete them, each with one Undo. `all` picks every chat the list shows.
+ * What you can do to the chats picked in the list (11.8): archive or unarchive, bookmark or not,
+ * tag, export and delete them, each with one Undo. `all` picks every chat the list shows.
  */
 function SelectionBar({ picked, all }: { picked: Chat[]; all: (() => void) | null }) {
   const { archiveChats, bookmarkChats, deleteChats, openPalette, setChatSelection } = useStore.getState()
