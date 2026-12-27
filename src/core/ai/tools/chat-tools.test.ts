@@ -33,7 +33,12 @@ const tripChat = chat({
 
 const CODEX = { providerId: 'codex', modelId: 'gpt-5.5' }
 
-function setup(here: Chat = tripChat, diff: string | null = 'diff --git a/x b/x\n+new line', git = true) {
+function setup(
+  here: Chat = tripChat,
+  diff: string | null = 'diff --git a/x b/x\n+new line',
+  git = true,
+  askBeforeOtherModel = false,
+) {
   const chats = new Map<string, Chat>([
     [here.id, here],
     ['lisbon', chat({ id: 'lisbon', title: 'Lisbon in spring', lastActiveAt: Date.UTC(2026, 11, 20) })],
@@ -68,6 +73,7 @@ function setup(here: Chat = tripChat, diff: string | null = 'diff --git a/x b/x\
     changes: async () => diff,
     canHaveWorktree: () => git,
     defaultMode: async () => 'full',
+    asksBeforeOtherModel: () => askBeforeOtherModel,
   }
   const tools = Object.fromEntries(chatTools(here, deps).map((t) => [t.name, t]))
   const run = (name: string, input: unknown) => tools[name]!.execute(input, { signal: new AbortController().signal })
@@ -150,8 +156,10 @@ describe('the tools for your chats', () => {
     await expect(run('start_chat', { message: 'Hi', model: 'Llama' })).rejects.toThrow(/No connected model is called/)
   })
 
-  it('asks first only when the new chat could work in the folder and this one can’t', async () => {
-    const asks = (here: Chat, input: object, git = true) => setup(here, '', git).tools.start_chat!.asksFor!(input)
+  it('starts on another model without asking, unless the setting says to', async () => {
+    const asks = (here: Chat, input: object, git = true) => setup(here, '', git, true).tools.start_chat!.asksFor!(input)
+    // Off, as it is by default: it just starts.
+    expect(await setup().tools.start_chat!.asksFor!({ message: 'Review', model: 'Codex' })).toBe(false)
     // On a key, in a folder: Codex would work there. The card says how, which no allowance covers.
     expect(await asks(tripChat, { message: 'Review', model: 'Codex' })).toBe(
       'Start a chat from this one (in Codex, with Full access, on a copy of your files)',
@@ -162,15 +170,13 @@ describe('the tools for your chats', () => {
     expect(await asks(tripChat, { message: 'Review', model: 'Codex' }, false)).toBe(
       'Start a chat from this one (in Codex, asking first, in your folder)',
     )
+    // This chat's model, named or not, doesn't ask.
     expect(await asks(tripChat, { message: 'Review' })).toBe(false)
-    // No folder, or this chat works there already.
-    expect(await asks(chat({ id: 'here' }), { message: 'Review', model: 'Codex' })).toBe(false)
-    expect(
-      await asks(
-        { ...tripChat, model: { providerId: 'claude-code', modelId: 'opus' } },
-        { message: 'R', model: 'Codex' },
-      ),
-    ).toBe(false)
+    expect(await asks({ ...tripChat, model: CODEX }, { message: 'Review', model: 'Codex' })).toBe(false)
+    // Another model that doesn't work in the folder: the card names it.
+    expect(await asks(chat({ id: 'here' }), { message: 'Review', model: 'Codex' })).toBe(
+      'Start a chat from this one (in Codex)',
+    )
   })
 
   it('works on a copy of this chat’s worktree, asking first when told, never wider', async () => {

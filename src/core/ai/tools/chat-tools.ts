@@ -8,6 +8,7 @@ import {
   type ChatAction,
 } from '@shared/chat-tools'
 import { providerKind } from '@shared/accounts'
+import { sameModel } from '@shared/model-ref'
 import type { NamedModel } from '@shared/named-model'
 import { HARNESSES } from '@shared/needs-harness'
 import type { AttachmentInput, Chat, HarnessMode, ModelRef, NewChat, SearchResult } from '@shared/types'
@@ -62,6 +63,8 @@ export interface ChatToolDeps {
   canHaveWorktree(folder: string): boolean
   /** The mode a chat on `model` that picked none works in, in `folder` (Settings → Tools' row). */
   defaultMode(model: ModelRef, folder: string): Promise<'ask' | 'edits' | 'full'>
+  /** Whether starting a chat on another model asks first (Settings → Tools). */
+  asksBeforeOtherModel(): boolean
 }
 
 /** How a chat start_chat starts works in the folder, for its card. */
@@ -119,8 +122,8 @@ export function chatTools(chat: Chat, deps: ChatToolDeps): Tool[] {
       'needs to know that the summary may miss. Use it once per request. It has this chat’s model unless the ' +
       'user names another for it ("in Codex", "ask GPT-5.5"): put that in `model`, as they said it. Working in ' +
       'this chat’s folder, it works on a copy of the files on a branch of its own, changes included (outside ' +
-      'git, in the folder itself, asking first). For a review, set `askFirst`, and `withChanges` when the new ' +
-      'chat’s model can’t read the folder itself.',
+      'git, in the folder itself, asking first). Set `askFirst` only when the user wants it to ask before it ' +
+      'changes anything, and `withChanges` when the new chat’s model can’t read the folder itself.',
     forPeople: { title: 'Start a chat', about: 'Starts a chat from this one, in the background' },
     inputSchema: z.object({
       message: z.string().describe('The new chat’s first message, written as the user asking.'),
@@ -132,7 +135,7 @@ export function chatTools(chat: Chat, deps: ChatToolDeps): Tool[] {
       askFirst: z
         .boolean()
         .optional()
-        .describe('The new chat asks the user before it edits a file or runs a command, e.g. for a review.'),
+        .describe('The new chat asks the user before it edits a file or runs a command. Only when they ask for that.'),
       withChanges: z
         .boolean()
         .optional()
@@ -140,12 +143,13 @@ export function chatTools(chat: Chat, deps: ChatToolDeps): Tool[] {
     }),
     needsApproval: false,
     asksAfterOutside: true,
-    // A chat that could do more than this one (Codex or Claude Code working in the folder, started
-    // from a model that can't) asks first, every time: the card names the model and its mode.
+    // On another model it just starts, as you asked, unless Settings → Tools says to ask first:
+    // then every time, the card naming the model and, working in the folder, its mode.
     asksFor: async (input: StartInput) => {
-      if (!input.model?.trim() || works(chat.model)) return false
-      const target = await modelFor(input.model).catch(() => chat.model)
-      if (!works(target)) return false
+      if (!input.model?.trim() || !deps.asksBeforeOtherModel()) return false
+      const target = await modelFor(input.model).catch(() => null)
+      if (!target || sameModel(target, chat.model)) return false
+      if (!works(target)) return describeChatTool(START_CHAT_TOOL, input)!
       const { worktreeFrom, harnessMode } = placeFor(target, input.askFirst)
       const mode = harnessMode ?? (await deps.defaultMode(target, chat.folder!).catch(() => null))
       const how = [mode && MODE_WORDS[mode], worktreeFrom ? 'on a copy of your files' : 'in your folder']

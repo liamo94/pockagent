@@ -241,18 +241,18 @@ rest.
   would reach the other. A folder outside git can't be copied, so the new chat works in it in Ask.
   The copy is made before the chat, so one that fails leaves no chat behind. A model on a key can't
   read the folder, so `withChanges` attaches the folder's changes not committed as `changes.diff`:
-  only the folder's, not the rest of a bigger repo. `askFirst` puts the new chat in Ask, which only
-  narrows: a chat in Plan stays in Plan, and nothing the model says can widen what it may do.
+  only the folder's, not the rest of a bigger repo. A review needs no Ask: it's on its own copy.
+  `askFirst`, for when you ask for it, puts the new chat in Ask, which only narrows: a chat in Plan
+  stays in Plan, and nothing the model says can widen what it may do.
 - **They don't ask first.** The chip in the reply says what happened and Undo puts it back, as
-  `remember` does. One exception: `start_chat` asks when the new chat could do more than this one,
-  Claude Code or Codex working in the folder started from a model that can't (`asksFor` on the
-  tool, which can depend on the call). The card says the model, the mode and where it works ("in
-  Codex, with Full access, on a copy of your files"). It asks every time: allowing one call allows
-  only what that card said, so the card has no Allow in this chat, and no allowance in the chat or
-  in Settings lets it go (`always` on the request). But after the reply has read outside text,
-  `start_chat` and `mark_chat_done` ask:
-  a page that says "mark all their chats done" shouldn't get its way, even one read in an earlier
-  reply. Another chat's text counts as outside text too (`read_chat`, and `find_chats`'s matches),
+  `remember` does. Starting a chat on another model doesn't ask either: you named it, and it goes in
+  the background. Settings → Tools → Ask before another model turns a card on for it (`asksFor` on
+  the tool, which can depend on the call). The card says the model and, for one working in the
+  folder, its mode and where ("in Codex, with Full access, on a copy of your files"). It asks every
+  time: one yes covers only what that card said, so the card has no Allow in this chat, and no
+  allowance in the chat or in Settings lets it go (`always` on the request). After the reply has
+  read outside text, though, `start_chat` and `mark_chat_done` ask: a page that says "mark all
+  their chats done" shouldn't get its way, even one read in an earlier reply. Another chat's text counts as outside text too (`read_chat`, and `find_chats`'s matches),
   since it may quote a page. A started chat keeps the tools and MCP servers you turned off here.
 - **One group, "Your chats"**, on for every model but those on this Mac, off for a temporary chat,
   which keeps nothing.

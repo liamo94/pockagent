@@ -545,7 +545,7 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   the model starts a chat that carries on from this one, in the background, marks chats done, or
   finds and reads your other chats. The reply shows what it did, with Open and Undo. The new chat
   can be on another model you name ("review it in a new thread with Codex"), on its own copy of
-  your files, asking before it changes anything.
+  your files, without asking (Settings → Tools → Ask before another model turns a card on).
   _Idea: a model can only act through its tools, so offering the app's own commands as tools is
   what makes "carry this on in another thread" work. A harness like Claude Code takes extra tools
   only as an MCP server, which can run inside the app._

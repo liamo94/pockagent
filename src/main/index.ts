@@ -700,6 +700,7 @@ async function start(): Promise<void> {
         changes: (folder) => worktrees.changes(folder),
         canHaveWorktree: (folder) => worktrees.canHave(folder),
         defaultMode: (model, folder) => harnessDefaultMode({ settings, state, store }, model, folder, null),
+        asksBeforeOtherModel: () => settings.settings.askBeforeOtherModel,
       }),
     imageTool: () => (makesImages ? imageTool : null),
     knowledgeTools: (chat) => projectKnowledge.toolsFor(chat),

@@ -65,6 +65,15 @@ export function ToolSettings({ settings, update }: { settings: Settings; update:
         hint={CODEX_HINTS[settings.codexEdits]}
         onPick={(codexEdits) => update({ codexEdits })}
       />
+      <Row
+        label="Ask before another model"
+        hint="When a chat starts one on a model you named, as in “review it in a new chat with Codex”"
+      >
+        <Switch
+          checked={settings.askBeforeOtherModel}
+          onCheckedChange={(askBeforeOtherModel) => update({ askBeforeOtherModel })}
+        />
+      </Row>
       <ImageModelRow picked={settings.imageModel} localOnly={settings.localOnly} update={update} />
       <EmbeddingRows picked={settings.embeddingModel} localOnly={settings.localOnly} update={update} />
       <MacSwitch kind="events" on={settings.macCalendar} update={update} />
