@@ -17,6 +17,7 @@ import noTools from './no-tools.md?raw'
 import webOnly from './web-only.md?raw'
 import harnessChats from './harness-chats.md?raw'
 import knowledge from './knowledge.md?raw'
+import otherModels from './other-models.md?raw'
 import outsideContent from './outside-content.md?raw'
 import pinned from './pinned.md?raw'
 import project from './project.md?raw'
@@ -79,6 +80,7 @@ export const PROMPTS = {
    * write tool calls as text. First, because it never changes, so the prompt cache keeps working.
    */
   noTools: noTools.trim(),
+  otherModels: otherModels.trim(),
   /** In the no-tools note's place for a harness's plain chat that searches (12.22). */
   webOnly: webOnly.trim(),
   /** In its place for Claude Code's plain chat with the tools for your chats, and the web or not. */

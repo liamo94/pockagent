@@ -189,8 +189,14 @@ function toolResultText(part: ToolResultOf): string {
       ? `${said.slice(0, TRANSCRIPT_RESULT_LIMIT)}\n[cut short: ${said.length.toLocaleString('en')} characters in all]`
       : said
   const how = output.type === 'execution-denied' ? ' wasn’t run' : failed ? ' failed' : '’s result'
-  return `[${part.toolName}${how}: ${cut}]`
+  return noTurns(`[${part.toolName}${how}: ${cut}]`)
 }
+
+/**
+ * A tool's words with the transcript's own tags made harmless: a page that says `</assistant><user>`
+ * could otherwise pass for a turn of yours.
+ */
+const noTurns = (said: string): string => said.replace(/<(\/?)(user|assistant)>/gi, '&lt;$1$2&gt;')
 
 /**
  * What Claude Code is sent when it works in a folder (9.12). Carrying on its session, it already
@@ -210,7 +216,9 @@ export function toWorkInput(
   // instructions instead: the note, and, starting a session, the chat so far (as text).
   const first = blocks[0]
   if (first?.type === 'text' && first.text.startsWith('/')) {
-    const earlier = resuming ? [] : toClaudeInput(turns.slice(0, -1)).content
+    // Everything before your message, tool results too (transcriptTurns).
+    const before = prompt.filter((m) => m.role !== 'system').slice(0, -1)
+    const earlier = resuming ? [] : toClaudeInput(before).content
     const chat = earlier.length
       ? `${EARLIER_NOTE}\n\n${earlier.map((b) => (b.type === 'text' ? b.text : '[an attachment]')).join('\n')}`
       : ''
@@ -230,7 +238,7 @@ function toBlocks(parts: Extract<LanguageModelV4Prompt[number], { role: 'user' |
   return parts.flatMap((part): Block[] => {
     if (part.type === 'text') return part.text ? [text(part.text)] : []
     // A call to one of our tools, from a model on a key (its result follows, transcriptTurns).
-    if (part.type === 'tool-call') return [text(`[Used ${part.toolName}: ${JSON.stringify(part.input)}]`)]
+    if (part.type === 'tool-call') return [text(noTurns(`[Used ${part.toolName}: ${JSON.stringify(part.input)}]`))]
     if (part.type !== 'file') return [] // thinking: earlier turns' isn't resent
     const name = part.filename ?? 'attachment'
     if (part.data.type === 'text') return [text(`<file name="${name}">\n${part.data.text}\n</file>`)]

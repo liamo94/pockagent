@@ -8,6 +8,22 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-27: a model takes every assistant turn for its own (switching models)
+
+- **The conversation is the model's only memory, and it has no names in it.** A request is the
+  system prompt, then turns marked user or assistant. Switch a chat from GPT-5.5 to Opus and Opus
+  reads GPT's replies as things it said itself. Nothing in the request says otherwise unless the
+  app writes it in, so pockagent marks a reply another model wrote. It matters most for a review:
+  a model is easier on work it thinks is its own.
+- **Tool use is structure, and text loses it.** On an API, a tool call and its result are typed
+  parts of the conversation. Claude Code and Codex take one message of text, so whatever isn't
+  written into that text is gone: before this, a page an earlier model fetched never reached them.
+- **A paid check, before a fix:** Anthropic does accept earlier tool calls and results in a request
+  that offers no tools (HTTP 200, Haiku 5.5). So a chat that turns its tools off, or switches to a
+  model without them, keeps working.
+
+See [context](concepts/context.md#switching-models-in-a-chat).
+
 ## 2026-12-26: models write links in the shape they're asked for
 
 - **There's no standard way for a model to point at code.** Claude Code's own system prompt asks

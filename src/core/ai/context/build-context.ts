@@ -7,7 +7,10 @@ import { pdfsAsFiles, sentPdfs } from '@shared/pdf'
 import { isSearched } from '@shared/retrieval'
 import { appText } from '@shared/came-from'
 import type { AttachmentMeta, ChatLink, Memory, Message, ModelRef, PageInfo, Pin, ToolPart } from '@shared/types'
+import { CHAT_TOOLS } from '@shared/chat-tools'
+import { MAKE_IMAGE_TOOL } from '@shared/made-images'
 import { PROMPTS } from '../prompts'
+import { SEARCH_KNOWLEDGE_TOOL } from '../tools/knowledge'
 import { deniedText } from '../tools/approval'
 import { documentText, indexOf, outlineOf, passageLabel, searchedNote, type SearchIndex } from './retrieval'
 
@@ -140,6 +143,8 @@ export async function buildContext(input: {
     messageIds.push(...some.map(() => id))
   }
   let latest = -1
+  // Whether another model wrote a reply: the system prompt says what its note is (writers).
+  let byOthers = false
   for (const message of sent) {
     if (message.role === 'user') {
       latest = messages.length
@@ -156,8 +161,11 @@ export async function buildContext(input: {
           input.labelsPictures,
         ),
       )
-    } else if (message.role === 'assistant')
-      add(message.id, ...assistantMessages(message, writtenBy(message, input.writers)))
+    } else if (message.role === 'assistant') {
+      const by = writtenBy(message, input.writers)
+      if (by) byOthers = true
+      add(message.id, ...assistantMessages(message, by))
+    }
   }
   // It goes in the system prompt rather than as a message, so the conversation still starts with
   // one of yours and takes turns, which some providers require.
@@ -173,6 +181,8 @@ export async function buildContext(input: {
     input.skills ?? '',
     memoryText(input.memory ?? []),
     pinnedText(input.pinned ?? []),
+    // Late, so a chat that switches model keeps the start of its prompt in the cache.
+    byOthers ? PROMPTS.otherModels : '',
     summary ? `${PROMPTS.compacted}\n\n<summary>\n${messageText(summary)}\n</summary>` : '',
   ]
   return {
@@ -513,7 +523,7 @@ function assistantMessages(message: Message, by = ''): ModelMessage[] {
   // sent between its steps is yours, so it stays too (9.5).
   const parts =
     message.status === 'error'
-      ? message.parts.filter((p) => (p.type === 'tool' && !p.provider && !p.harness) || p.type === 'steer')
+      ? message.parts.filter((p) => (p.type === 'tool' && sentBack(p)) || p.type === 'steer')
       : message.parts
   const result: ModelMessage[] = []
   let said: Exclude<AssistantContent, string> = by
@@ -535,10 +545,7 @@ function assistantMessages(message: Message, by = ''): ModelMessage[] {
       // Your message from between steps (9.5): the reply splits around it, as it did when sent.
       flush()
       result.push({ role: 'user', content: part.text })
-    } else if (part.type === 'tool' && !part.provider && !part.harness) {
-      // The provider's own searches (9.4) aren't sent back: it ran them, and its answer says what
-      // they found. Nor are their sources, or a harness's own tool calls (9.12): Claude Code keeps
-      // those in its session, and no other model has its tools.
+    } else if (part.type === 'tool' && sentBack(part)) {
       said.push({ type: 'tool-call', toolCallId: part.toolCallId, toolName: part.toolName, input: part.input })
       results.push(toolResult(part))
     }
@@ -553,6 +560,18 @@ function assistantMessages(message: Message, by = ''): ModelMessage[] {
   flush()
   return result
 }
+
+/**
+ * Whether a tool call goes back to the model. The provider's own searches (9.4) don't: it ran them,
+ * and its answer says what they found. Nor do a harness's own calls (9.12): Claude Code keeps those
+ * in its session, no other model has its tools, and harnessWork says what they changed. Ours that a
+ * harness called through pockagent's MCP server do, as ours do: in plain chat there's no session to
+ * keep what read_chat read, and another model should know it too.
+ */
+const sentBack = (part: ToolPart): boolean => !part.provider && (!part.harness || OURS_IN_HARNESS.has(part.toolName))
+
+/** Our tools a harness can call (harnessChatTools), by the names its calls are saved with. */
+const OURS_IN_HARNESS = new Set([...CHAT_TOOLS, SEARCH_KNOWLEDGE_TOOL, MAKE_IMAGE_TOOL])
 
 /** Who wrote `message`, when it isn't the model replying now (by name), or ''. */
 function writtenBy(
@@ -576,9 +595,17 @@ export function harnessWork(message: Pick<Message, 'parts'>): string {
   const calls = message.parts.filter((p): p is ToolPart => p.type === 'tool' && !!p.harness && p.state !== 'denied')
   if (calls.length === 0) return ''
   const changes = message.parts.find((p) => p.type === 'changes')
+  // What you undid of it (9.16) is back as it was, so it isn't a change any more.
+  const undone = new Set(changes?.undone?.files ?? [])
   const files = changes
-    ? changes.files.map((f) => (f.status === 'modified' ? f.path : `${f.path} (${f.status})`))
-    : [...new Set(calls.flatMap((c) => (EDITS.has(c.toolName) && c.summary ? [c.summary.replace(/^Edit /, '')] : [])))]
+    ? changes.files
+        .filter((f) => !undone.has(f.path))
+        .map((f) => (f.status === 'modified' ? f.path : `${f.path} (${f.status})`))
+    : [
+        ...new Set(
+          calls.flatMap((c) => (EDITS.has(c.toolName) && c.summary ? [c.summary.replace(/^(Edit|Write) /, '')] : [])),
+        ),
+      ]
   const commands = calls.flatMap((c) => {
     const command = (c.input as { command?: unknown } | null)?.command
     return (c.toolName === 'Bash' || c.toolName === 'shell') && typeof command === 'string' && command.trim()

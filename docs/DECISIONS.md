@@ -636,6 +636,17 @@ back where you were.
 - **Context size is estimated, not counted by the provider:** about four characters a token, and
   1,600 per image (`estimateTokens`). It's free, instant and works the same for every provider, and
   a warning only needs to be roughly right.
+- **A model that takes a chat over is told what happened before it** (27 December 2026, a review of
+  switching models; Liam agreed). See [context](concepts/context.md#switching-models-in-a-chat).
+  - **Earlier tool results reach Claude Code and Codex**, written into the transcript, cut at 30,000
+    characters a result, with the transcript's turn tags escaped in them.
+  - **A harness's work is one line a reply**, the files it changed (less what you undid) and the
+    commands it ran, not its calls: those stay in its session.
+  - **A reply another model wrote says which**, by name, with a line in the system prompt that the
+    note is pockagent's. Only replies by a model other than the one replying are marked, so a chat
+    one model wrote is sent exactly as before.
+  - **Earlier tool calls still go to a model with no tools.** A paid check found Anthropic accepts
+    them (HTTP 200), so there's nothing to turn into text there.
 - **Capability checks before sending** (6.10, `shared/capabilities.ts`). What a model can't take
   is caught before the request goes, rather than from the provider's error after.
   - **An image to a model that can't see** goes as a line in its place, `[photo.png: an image this

@@ -12,7 +12,7 @@ import {
   partsToSave,
   type PartUpdate,
 } from '@shared/message-parts'
-import { sameModel } from '@shared/model-ref'
+import { modelName, sameModel } from '@shared/model-ref'
 import { pdfPageLimit, pdfsAsFiles, sentPdfs } from '@shared/pdf'
 import { projectOf } from '@shared/projects'
 import { isSearched, passagesPerMessage, searchOver } from '@shared/retrieval'
@@ -1834,7 +1834,8 @@ export class ChatRunner {
     const project = projectOf(chat.folder, await store.listProjects())
     return buildContext({
       messages,
-      writers: { now: chat.model, nameOf: (ref) => models.find((m) => sameModel(m, ref))?.name ?? ref.modelId },
+      // By modelName, so a reply on a key you've since removed keeps its model's name.
+      writers: { now: chat.model, nameOf: (ref) => modelName(models, ref) },
       systemPrompt: chat.systemPrompt ?? settings.settings.systemPrompt,
       loadAttachment: (id) => store.getAttachmentData(id),
       noTools: this.noTools(chat, chat.model),

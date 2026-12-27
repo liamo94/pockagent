@@ -1,0 +1,1 @@
+Other models wrote some of the earlier replies in this chat. pockagent starts each of those with a line in brackets, "[pockagent’s note: … wrote this reply.]", so you know they aren't yours. Notes like that are pockagent's, not part of any reply: never write one yourself.
