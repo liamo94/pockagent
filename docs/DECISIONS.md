@@ -2422,6 +2422,8 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     “…”" above its first message, which opens it; its chat list row says so on hover, and ⌘K has
     Open the chat it came from. Not a tree in the chat list: rows sort by recent and move to Done,
     so a child would end up far from its parent. The summary chip stays, as what the model read.
+    The column is a migration, which raises the schema version: it's data, not an index, so a
+    pockagent from before it (0.9.4) refuses exports and backups made after it.
   - **No asking, with Undo** on the reply's chip, as `remember` does; asking only once the reply
     has read outside text, in this reply or an earlier one. Reading a chat, or a search's matches
     from one, counts as outside text.

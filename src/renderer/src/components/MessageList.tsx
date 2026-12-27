@@ -1130,10 +1130,6 @@ function AssistantMessage({
   )
 }
 
-/**
- * Where a summary stands in for the messages above it: the model is sent the summary instead of
- * them. Shows "Summarising…" while one is being written. See docs/concepts/compaction.md.
- */
 /** Where the chat's folder changed (8.1): what follows was written there, or with none. */
 function FolderLine({ folder }: { folder: string | null }) {
   const home = useStore((s) => s.home)
@@ -1154,13 +1150,14 @@ function FolderLine({ folder }: { folder: string | null }) {
 
 /**
  * Above the first message of a chat another one started (start_chat): which, and a click opens it.
- * Its title as it is now; once it's deleted, only that it was.
+ * Its title as it is now; once it's gone (deleted, or never on this Mac: a chat imported without
+ * it), only that it was there.
  */
 function StartedFromLine({ chatId }: { chatId: string }) {
   const title = useStore((s) => s.chats.find((c) => c.id === chatId)?.title)
   const text =
     title === undefined ? (
-      'Started from a deleted chat'
+      'Started from a chat that’s gone'
     ) : (
       <>
         Started from <span className="text-foreground">“{title}”</span>
@@ -1190,6 +1187,10 @@ function StartedFromLine({ chatId }: { chatId: string }) {
   )
 }
 
+/**
+ * Where a summary stands in for the messages above it: the model is sent the summary instead of
+ * them. Shows "Summarising…" while one is being written. See docs/concepts/compaction.md.
+ */
 function SummaryDivider({ message }: { message?: Message }) {
   const [open, setOpen] = useFold(foldKey(message?.id ?? ''))
   const models = useStore((s) => s.models)
@@ -1277,8 +1278,10 @@ const MESSAGE_BOX =
   'scroll-m-3 rounded-lg outline-none data-selected:ring-2 data-selected:ring-ring/60 data-selected:ring-offset-4 data-selected:ring-offset-background'
 
 /** A guess at a row's height before it's been on the page, from how much text it has. */
-function estimateHeight(row: Row): number {
+function estimateHeight(row: Row, startedFrom: boolean): number {
   if (!row.message) return 24
+  // The first message of a chat another started has "Started from “…”" over it.
+  if (startedFrom && row.index === 0) return 40 + estimateHeight(row, false)
   if (row.message.role === 'summary') return 24
   const length = [row.message, row.partner].reduce(
     (most, m) => Math.max(most, m?.parts.reduce((n, p) => n + (p.type === 'text' ? p.text.length : 0), 0) ?? 0),
@@ -1347,7 +1350,7 @@ export function MessageList({ messages }: { messages: Message[] }) {
     count: rows.length,
     getScrollElement: () => scroller.current,
     getItemKey: (index) => rows[index]!.key,
-    estimateSize: (index) => estimateHeight(rows[index]!),
+    estimateSize: (index) => estimateHeight(rows[index]!, !!startedFrom),
     rangeExtractor: (range) => [...new Set([...defaultRangeExtractor(range), ...kept])].sort((a, b) => a - b),
     overscan: 3,
     // Density: Compact (12.18) brings messages closer.

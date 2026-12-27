@@ -1118,7 +1118,7 @@ export const COMMANDS = [
     },
     runsIn: 'window',
     when: (ctx) => !!ctx.chat?.startedFrom && ctx.chats.some((c) => c.id === ctx.chat!.startedFrom),
-    why: (ctx) => (ctx.chat?.startedFrom ? 'that chat was deleted' : null),
+    why: (ctx) => (ctx.chat?.startedFrom ? 'that chat is gone' : null),
     aliases: ['parent chat', 'started from'],
   },
   // A few lines of a file, with their numbers (8.3).
