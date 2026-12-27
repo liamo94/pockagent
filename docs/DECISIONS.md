@@ -2439,6 +2439,9 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     task, leaving no chat. A review on a copy needs no Ask, so the model only sets `askFirst` when
     you ask; it sets Ask, never wider. `withChanges` attaches the folder's diff, for a model that
     can't read the folder.
+  - **Naming a model can give the new chat more than this one has.** It works in that model's own
+    default mode, so a chat on a key can start Codex with Full access, on its copy. Accepted: you
+    named the model, the copy keeps it off your files, and the setting above shows a card first.
 
 - **A chat with no tools is told so.** Its system prompt starts with `core/ai/prompts/no-tools.md`:
   the model can only reply with text, and gives you the commands to run instead. It's first,

@@ -244,7 +244,10 @@ rest.
   read the folder, so `withChanges` attaches the folder's changes not committed as `changes.diff`:
   only the folder's, not the rest of a bigger repo. A review needs no Ask: it's on its own copy.
   `askFirst`, for when you ask for it, puts the new chat in Ask, which only narrows: a chat in Plan
-  stays in Plan, and nothing the model says can widen what it may do.
+  stays in Plan. Naming another model can widen it, though: the new chat works in that model's
+  own default (Settings → Tools' row for it, Full access unless you changed it), so a chat on a
+  key, which can't touch files, can start Codex with Full access on a copy. You named the model,
+  and the copy keeps it off your files; Ask before another model (below) shows a card first.
 - **They don't ask first.** The chip in the reply says what happened and Undo puts it back, as
   `remember` does. Starting a chat on another model doesn't ask either: you named it, and it goes in
   the background. Settings → Tools → Ask before another model turns a card on for it (`asksFor` on
@@ -253,8 +256,9 @@ rest.
   time: one yes covers only what that card said, so the card has no Allow in this chat, and no
   allowance in the chat or in Settings lets it go (`always` on the request). After the reply has
   read outside text, though, `start_chat` and `mark_chat_done` ask: a page that says "mark all
-  their chats done" shouldn't get its way, even one read in an earlier reply. Another chat's text counts as outside text too (`read_chat`, and `find_chats`'s matches),
-  since it may quote a page. A started chat keeps the tools and MCP servers you turned off here.
+  their chats done" shouldn't get its way, even one read in an earlier reply. Another chat's text
+  counts as outside text too (`read_chat`, and `find_chats`'s matches), since it may quote a page.
+  A started chat keeps the tools and MCP servers you turned off here.
 - **One group, "Your chats"**, on for every model but those on this Mac, off for a temporary chat,
   which keeps nothing.
 
