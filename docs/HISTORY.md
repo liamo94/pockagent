@@ -1834,3 +1834,26 @@ Ongoing follow-ups, each its own PR, stacked.
   way, the plan file is written without asking, and only the question about `ExitPlanMode` has
   the plan: the call's row was `{}`, so the card showed no plan. The row now takes the plan from
   the question (`harnessApprover`), and the check follows the real flow (CHANGELOG-AI). #532
+
+## Choosing and switching models (26 to 27 December 2026)
+
+Liam: "If I want to change from claude to codex, I have to scroll all the way to the bottom", then
+"can we review how pockagent works when changing models mid threads?", with "review my code in a
+new thread and use codex" as the case to make work.
+
+- **One picker for the model and thinking.** The model button opens one menu with the models,
+  provider tabs (a list down the side in the expanded window) and the thinking levels, all
+  reachable from the keyboard after ⇧⌘M. The menu keeps its size and every tab its place when you
+  switch provider. #533
+- **The next model knows what happened before it.** Claude Code and Codex transcripts now carry
+  earlier tool calls and results; a note says what a harness changed in the folder and ran; a
+  reply another model wrote starts with a note naming it, and the system prompt says those notes
+  are pockagent's and names the model replying now. The live test found Haiku taking another
+  model's note as its own in a long chat, which a short test had missed, until the prompt named
+  it (LEARNING-LOG). #535
+- **`start_chat` on a model you name.** "Review it in a new chat with Codex" starts the new chat
+  on that model (`pickNamedModel`: a provider, a model, both, or a word of a name, as in "with
+  astra"), on a copy of this chat's files, in the background with no card. Settings → Tools →
+  Ask before another model (off) puts a card first. The tool's result names the model it picked.
+  Two reviews' findings were fixed before merging, among them "Claude Opus" picking a key's Opus
+  rather than Claude Code's. Chat tools for Codex stay in ROADMAP. #536
