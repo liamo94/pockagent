@@ -21,6 +21,7 @@ import { flushSync } from 'react-dom'
 import {
   CircleCheckIcon,
   CircleIcon,
+  CornerLeftUpIcon,
   ArrowUpRightIcon,
   FolderIcon,
   HashIcon,
@@ -240,15 +241,20 @@ const ChatRow = memo(function ChatRow({ chat, searching = false, snippet = null,
       : startedFromTitle === null
         ? 'Started from a chat that’s gone'
         : `Started from “${startedFromTitle}”`
-  // Started as a background task (9.14), as start_chat's are: named, with the chat that started
-  // it, when you point at it or at the title.
-  const task = chat.task && (
+  // Started by another chat (start_chat): the arrow the chat's own "Started from" line has, as a
+  // timer didn't say it (Liam), naming that chat when you point at it or at the title. Another
+  // background task (9.14), one you started or a scheduled prompt's, keeps the timer.
+  const iconClass = 'size-3 shrink-0 text-muted-foreground'
+  const task = startedFrom ? (
     <StartedFromTip text={startedFrom}>
-      <TimerIcon
-        aria-label={startedFrom ? `Background task. ${startedFrom}` : 'Background task'}
-        className="size-3 shrink-0 text-muted-foreground"
-      />
+      <CornerLeftUpIcon aria-label={startedFrom} className={iconClass} />
     </StartedFromTip>
+  ) : (
+    chat.task && (
+      <StartedFromTip text="Background task">
+        <TimerIcon aria-label="Background task" className={iconClass} />
+      </StartedFromTip>
+    )
   )
   // Claude Code or Codex changed files in it (12.19). It follows the project (Liam).
   const changed = chat.changedFiles && (
