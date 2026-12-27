@@ -3809,6 +3809,10 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
   fold away under "Done" at the bottom of the sidebar, stay in search, and are never purged.
   Sending a message in one brings it back to the list. Opening Done scrolls the list to it, so
   its chats come into view.
+  - **Done stays in view** (Liam, 27 Dec): held at the bottom of the list while you scroll, and at
+    the bottom of the sidebar when there are only a few chats. Open and held there, with its chats
+    out of sight below, clicking it goes down to them rather than closing it. The window is
+    see-through, so the rows are cut off at Done's top edge, not hidden behind a colour.
   - **Why "Done", not "Archived"** (Liam, 18 Dec): "Archived" felt like the chats were lost, and he
     wants people to come back and search them. "Done" reads like finished tasks in Reminders: put
     away, and easy to reopen. The marks are a check (Mark done) and an empty circle (Mark not

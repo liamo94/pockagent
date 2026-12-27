@@ -47,7 +47,7 @@ import {
   TimerIcon,
   XIcon,
 } from 'lucide-react'
-import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
+import { defaultRangeExtractor, useVirtualizer, type VirtualItem } from '@tanstack/react-virtual'
 import { useShallow } from 'zustand/react/shallow'
 import {
   chatPlace,
@@ -857,11 +857,17 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
   }
   const [showArchived, setShowArchived] = useState(false)
   // Opened, Done goes to the list's top, so its chats show rather than open out of sight (Liam).
-  const archivedHeading = useRef<HTMLButtonElement>(null)
+  // To where it sits in the list, under the last chat: it may be held at the bottom of the view,
+  // where scrollIntoView() would take it as it is. The list is the rows' offsetParent.
+  const scrollToDone = useCallback((): void => {
+    const el = list.current
+    const rows = inner.current
+    if (!el || !rows) return
+    el.scrollTo({ top: rows.offsetTop + rows.offsetHeight, behavior: reducedMotion() ? 'auto' : 'smooth' })
+  }, [])
   useEffect(() => {
-    if (showArchived)
-      archivedHeading.current?.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' })
-  }, [showArchived])
+    if (showArchived) scrollToDone()
+  }, [showArchived, scrollToDone])
   const selection = useStore((s) => s.chatSelection)
   const setChatSelection = useStore((s) => s.setChatSelection)
   const list = useRef<HTMLDivElement>(null)
@@ -1033,7 +1039,11 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
   const indexOf = (id: string | null): number => entryIndex(entries, pinned, id)
   // Drawn wherever they are: the open chat and ↑ and ↓'s row (so they can scroll into view), the
   // one being dragged (or its drag would never end) and the one with the keyboard.
-  const kept = [indexOf(currentChatId), indexOf(highlighted), indexOf(dragged?.id ?? null)].filter((i) => i !== -1)
+  // Done too, which stays in view at the bottom of the list.
+  const doneIndex = entries.findIndex((e) => e.kind === 'done')
+  const kept = [indexOf(currentChatId), indexOf(highlighted), indexOf(dragged?.id ?? null), doneIndex].filter(
+    (i) => i !== -1,
+  )
   const keyIndex = useMemo(() => new Map(entries.map((e, i) => [e.key, i])), [entries])
   const keptToo = (): number[] => {
     // Only while it still has the keyboard: a row taken away takes the focus with it, unannounced.
@@ -1055,8 +1065,10 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
     overscan: 10,
     useFlushSync: false,
   })
-  // The rows' own box, inside the scrolled list.
+  // The rows' own box, inside the scrolled list: the rows above Done (or all of them), and the
+  // box that holds those, Done and the rows under it.
   const inner = useRef<HTMLDivElement | null>(null)
+  const allRows = useRef<HTMLDivElement | null>(null)
   // A row that grows or shrinks by itself (its activity line comes as a reply starts, and goes) is
   // placed again at once. The virtualiser hears of it before the frame is painted but draws the
   // list again only after, and for that frame the row would cover the one below it. A change to a
@@ -1087,15 +1099,14 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
   )
   const resized = useRef<ResizeObserver | null>(null)
   useEffect(() => {
-    const rows = inner.current
+    const rows = allRows.current
     if (!rows) return
     // Only the items whose content changed: ones coming and going are measured as they're drawn.
     const changed = new MutationObserver((records) => {
       const items = new Set<Element>()
       for (const { target } of records) {
-        let node = target instanceof Element ? target : target.parentElement
-        while (node && node.parentElement !== rows) node = node.parentElement
-        if (node) items.add(node)
+        const node = (target instanceof Element ? target : target.parentElement)?.closest('[data-index]')
+        if (node && rows.contains(node)) items.add(node)
       }
       placeAgain(items)
     })
@@ -1117,6 +1128,44 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
     },
     [placeAgain, virtualizer],
   )
+
+  // While Done is held at the bottom of the view, rather than under the last chat, it has a line
+  // above it, and the rows are cut off at its top: the window is see-through (vibrancy), so no
+  // colour behind Done would hide the rows scrolling under it. Set on the elements, so scrolling
+  // doesn't draw the list again. In the list's own pixels (it's the rows' offsetParent), not the
+  // screen's, which are smaller while the small window's list zooms in.
+  const doneBox = useRef<HTMLDivElement | null>(null)
+  // The same each time, or React would take it off and put it back on every draw.
+  const doneRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      doneBox.current = node
+      measureItem(node)
+    },
+    [measureItem],
+  )
+  const markStuck = useCallback((): void => {
+    const box = doneBox.current
+    const rows = inner.current
+    const el = list.current
+    if (!rows || !el) return
+    const under = box ? rows.offsetTop + rows.offsetHeight - (el.scrollTop + el.clientHeight - box.offsetHeight) : 0
+    const stuck = under > 0.5
+    // Not at the sides, where a row's focus ring reaches past the box.
+    rows.style.clipPath = stuck ? `inset(-8px -8px ${under}px -8px)` : ''
+    if (box && stuck !== box.hasAttribute('data-stuck')) box.toggleAttribute('data-stuck', stuck)
+  }, [])
+  useLayoutEffect(markStuck)
+  useEffect(() => {
+    const el = list.current
+    if (!el) return
+    const seen = new ResizeObserver(markStuck)
+    seen.observe(el)
+    el.addEventListener('scroll', markStuck, { passive: true })
+    return () => {
+      seen.disconnect()
+      el.removeEventListener('scroll', markStuck)
+    }
+  }, [markStuck])
 
   // What you're looking at stays put when rows come or go above it: a new chat, or one a reply
   // moves to the top. Chromium keeps a list's place itself (scroll anchoring), but not for rows
@@ -1205,13 +1254,17 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
           // An item of its own, as a list holds only its items; not counted among the chats.
           <div role="listitem">
             <button
-              ref={archivedHeading}
               type="button"
               aria-expanded={showArchived}
               // Its text alone reads "Done3".
               aria-label={`Done, ${archived.length} ${archived.length === 1 ? 'chat' : 'chats'}`}
-              onClick={() => setShowArchived(!showArchived)}
-              className="flex w-full items-center justify-between px-2 pt-3 pb-1 text-2xs font-medium text-muted-foreground hover:text-foreground"
+              // Open and held at the bottom, with its chats out of sight below, it goes to them rather
+              // than closing (Liam): that's what you'd click it for there.
+              onClick={() => {
+                if (showArchived && doneBox.current?.hasAttribute('data-stuck')) scrollToDone()
+                else setShowArchived(!showArchived)
+              }}
+              className="flex w-full items-center justify-between px-2 pt-3 pb-3 text-2xs font-medium text-muted-foreground hover:text-foreground"
             >
               Done
               {/* Its count and chevron at the end (Liam), under the rows' times. */}
@@ -1248,6 +1301,25 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
         )
     }
   }
+
+  // The rows the virtualiser draws, split at Done (see the list below).
+  const items = virtualizer.getVirtualItems()
+  const totalSize = virtualizer.getTotalSize()
+  const done = items.find((item) => item.index === doneIndex)
+  const before = done ? items.filter((item) => item.index < done.index) : items
+  const after = done ? items.filter((item) => item.index > done.index) : []
+  const drawItem = (item: VirtualItem, offset: number): ReactNode => (
+    <div
+      key={item.key}
+      data-index={item.index}
+      data-entry={entries[item.index]!.key}
+      ref={measureItem}
+      className="absolute inset-x-0"
+      style={{ top: item.start - offset }}
+    >
+      {renderEntry(entries[item.index]!, item.index)}
+    </div>
+  )
 
   return (
     <aside
@@ -1340,7 +1412,10 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
             onBlur={(e) => {
               if (!e.currentTarget.contains(e.relatedTarget as Node | null)) focused.current = null
             }}
-            className="flex-1 overflow-y-auto px-2 pb-2 outline-none"
+            // Its own scroll anchoring only (above), which the boxes in the flow could set off.
+            className="relative flex flex-1 flex-col overflow-y-auto px-2 outline-none [overflow-anchor:none]"
+            // A row scrolled into view (the open chat, ↑ and ↓'s, Tab's) stops above Done, not under it.
+            style={{ scrollPaddingBottom: done?.size }}
           >
             {results ? (
               <>
@@ -1380,29 +1455,45 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
               ))
             )}
             <div
-              ref={(el) => {
-                inner.current = el
-              }}
+              ref={allRows}
               // The chats as a list, for VoiceOver's rotor and "n of 3,000". It holds only items: a
               // date heading is in its first row's item, Pinned's title and drop line in the first
               // and last pinned rows', and Done is an item of its own.
               role={entries.length > 0 ? 'list' : undefined}
               aria-label={results ? 'Chats found' : 'Chats'}
-              className="relative"
-              style={{ height: virtualizer.getTotalSize() }}
+              // With few chats, Done sits at the bottom of the list all the same: the box fills what's
+              // left of it (under "No chats here yet" when every chat here is done).
+              className={cn('flex shrink-0 flex-col', done ? 'grow' : 'pb-2', showArchived && 'pb-2')}
             >
-              {virtualizer.getVirtualItems().map((item) => (
+              {/* The rows above Done, then Done in the flow, held at the bottom of the view while it's
+                below it (sticky, which a row placed by `top` can't be), then the rows under it. The
+                boxes are as tall as their rows, so every row is where the virtualiser has it. */}
+              <div
+                ref={(el) => {
+                  inner.current = el
+                }}
+                className="relative shrink-0 grow"
+                style={{ height: done?.start ?? totalSize }}
+              >
+                {before.map((item) => drawItem(item, 0))}
+              </div>
+              {done && (
                 <div
-                  key={item.key}
-                  data-index={item.index}
-                  data-entry={entries[item.index]!.key}
-                  ref={measureItem}
-                  className="absolute inset-x-0"
-                  style={{ top: item.start }}
+                  ref={doneRef}
+                  data-index={done.index}
+                  data-entry={entries[done.index]!.key}
+                  // Out to the list's edges, with a line above while it's held at the bottom: there all
+                  // along, so Done's height doesn't change as it's held and let go.
+                  className="sticky bottom-0 z-10 -mx-2 shrink-0 border-t border-transparent px-2 data-stuck:border-border"
                 >
-                  {renderEntry(entries[item.index]!, item.index)}
+                  {renderEntry(entries[done.index]!, done.index)}
                 </div>
-              ))}
+              )}
+              {done && (
+                <div className="relative shrink-0" style={{ height: totalSize - done.end }}>
+                  {after.map((item) => drawItem(item, done.end))}
+                </div>
+              )}
             </div>
           </div>
           {picked.length > 0 && (
