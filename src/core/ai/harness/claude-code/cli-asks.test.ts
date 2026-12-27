@@ -2,10 +2,9 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { CanUseTool, Options } from '@anthropic-ai/claude-agent-sdk'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Tool } from '../../tools/tool'
 import type { HarnessCall, HarnessWork } from '../work'
-import { claudeCodeModel } from './cli'
 import type { RunClaude } from './model'
 
 // The options each run hands the Agent SDK, its permission callback among them. The run itself
@@ -18,6 +17,18 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (original) => ({
     return { async *[Symbol.asyncIterator]() {}, close() {} }
   },
 }))
+
+// Test files share a worker's modules (`isolate: false`, vitest.config.ts), so another file may
+// have loaded cli.ts with the real SDK already: this one loads a fresh copy, which gets the mock,
+// and leaves a fresh start for the files after it.
+let claudeCodeModel: typeof import('./cli').claudeCodeModel
+beforeAll(async () => {
+  vi.resetModules()
+  ;({ claudeCodeModel } = await import('./cli'))
+})
+afterAll(() => {
+  vi.resetModules()
+})
 
 const folders: string[] = []
 afterEach(() => {
@@ -52,10 +63,7 @@ async function askedFor(tool: Tool, mode?: HarnessWork['mode']): Promise<Harness
     now: async () => ({ ...(mode && { mode }) }),
     tools: [tool],
   }
-  const before = seen.length
-  void run({ system: '', content: [{ type: 'text', text: 'Review it' }], work })
-  // The run reaches the SDK after a few awaits of its own: on a busy machine, not yet here.
-  await vi.waitFor(() => expect(seen).toHaveLength(before + 1))
+  run({ system: '', content: [{ type: 'text', text: 'Review it' }], work })
   const canUseTool = seen.at(-1)!.canUseTool as CanUseTool
   const signal = new AbortController().signal
   const answer = await canUseTool('mcp__pockagent__start_chat', { message: 'Review', model: 'Codex' }, {
