@@ -7,6 +7,7 @@ import { answersKept } from '@shared/questions'
 import {
   finishedTools,
   keptOfFailed,
+  lastStep,
   messageText,
   PartsBuilder,
   partsToSave,
@@ -647,7 +648,8 @@ export class ChatRunner {
     run.replies.push(live)
     await options.onStarted?.(message.id)
     // A Retry's steps go on from the ones it picked up after, so its tools' steps don't repeat them.
-    const stepsBefore = Math.max(0, ...message.parts.map((p) => (p.type === 'tool' ? (p.step ?? 1) : 0)))
+    // A cut-off reply carries on its last step, so its words go on in the same part.
+    const stepsBefore = continuing && !resuming ? Math.max(0, lastStep(message.parts) - 1) : lastStep(message.parts)
     const onEvent = this.streamTo(chatId, live, stepsBefore)
 
     // A web MCP server that wants you to sign in (9.7): a card in the reply, and the chat needs you,
@@ -1498,7 +1500,7 @@ export class ChatRunner {
       if (event.type !== 'reasoning') send(parts.endThought())
       if (event.type === 'text' || event.type === 'reasoning') {
         reply.written += event.text
-        send(parts.append(event.type, event.text))
+        send(parts.append(event.type, event.text, event.step === undefined ? undefined : event.step + stepsBefore))
       } else if (event.type === 'tool-call' && event.harness && this.toolPart(reply, event.toolCallId)) {
         // Claude Code asked about it before its row came (9.12): the row is there, and may be waiting.
         return

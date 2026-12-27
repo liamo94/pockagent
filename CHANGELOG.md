@@ -4,6 +4,10 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- A message after a reply that used tools now reads that reply from Claude's prompt cache instead
+  of paying for it again. After a reply that read two web pages, sending the chat again cost a
+  fifteenth of what it did on Haiku 5.5, and about a thirtieth on Opus 5.5. A reply that thought
+  between its tool calls still isn't read back past its thinking.
 - In a chat with no folder, a chat the model starts for you in the background no longer goes
   looking for a codebase that isn't there, and the reply no longer says it's reading your code.
 - When the model starts a chat for you in the background, its reply names the new chat as a link

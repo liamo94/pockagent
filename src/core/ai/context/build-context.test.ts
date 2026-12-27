@@ -535,6 +535,85 @@ describe('buildContext', () => {
     ])
   })
 
+  describe('a reply of several model calls, sent back as it went (the prompt cache)', () => {
+    const opus = { providerId: 'anthropic', modelId: 'claude-opus-5-5' }
+    const lookup = (id: string, step: number, extra: Partial<MessagePart> = {}): MessagePart =>
+      ({
+        type: 'tool',
+        toolCallId: id,
+        toolName: 'lookup',
+        input: {},
+        state: 'done',
+        output: 'x',
+        step,
+        ...extra,
+      }) as MessagePart
+    const result = (id: string) => ({
+      type: 'tool-result',
+      toolCallId: id,
+      toolName: 'lookup',
+      output: { type: 'text', value: 'x' },
+    })
+    const reply = message(
+      'assistant',
+      [
+        { type: 'text', text: 'Let me look.', step: 1 },
+        lookup('c1', 1, { caller: { type: 'direct' } }),
+        lookup('c2', 2, { caller: { type: 'direct' } }),
+        lookup('c3', 3),
+        lookup('c4', 3),
+        { type: 'reasoning', text: 'Got it.', step: 4 },
+        { type: 'text', text: 'Done.', step: 4 },
+      ],
+      { model: opus },
+    )
+    const sent = (now: typeof opus) =>
+      buildContext({
+        messages: [message('user', [{ type: 'text', text: 'hi' }]), reply],
+        systemPrompt: '',
+        loadAttachment: async () => null,
+        writers: { now, nameOf: (m) => m.modelId },
+      })
+
+    it('gives each call its own assistant and tool messages, its tool calls together', async () => {
+      const { messages } = await sent(opus)
+      const call = (id: string) => ({
+        type: 'tool-call',
+        toolCallId: id,
+        toolName: 'lookup',
+        input: {},
+        ...(id === 'c1' || id === 'c2' ? { providerOptions: { anthropic: { caller: { type: 'direct' } } } } : {}),
+      })
+      expect(messages.slice(1)).toEqual([
+        { role: 'assistant', content: [{ type: 'text', text: 'Let me look.' }, call('c1')] },
+        { role: 'tool', content: [result('c1')] },
+        { role: 'assistant', content: [call('c2')] },
+        { role: 'tool', content: [result('c2')] },
+        { role: 'assistant', content: [call('c3'), call('c4')] },
+        { role: 'tool', content: [result('c3'), result('c4')] },
+        { role: 'assistant', content: [{ type: 'text', text: 'Done.' }] },
+      ])
+    })
+
+    it('sends Anthropic’s caller back only to the model that wrote the reply', async () => {
+      const { messages } = await sent({ providerId: 'anthropic', modelId: 'claude-sonnet-5-5' })
+      expect(JSON.stringify(messages)).not.toContain('caller')
+    })
+
+    it('keeps an older reply, whose words don’t say their call, split where words follow results', async () => {
+      const { messages } = await build([
+        message('user', [{ type: 'text', text: 'hi' }]),
+        message('assistant', [
+          { type: 'text', text: 'Let me look.' },
+          lookup('c1', 1),
+          lookup('c2', 2),
+          { type: 'text', text: 'Done.' },
+        ]),
+      ])
+      expect(messages.map((m) => m.role)).toEqual(['user', 'assistant', 'tool', 'assistant', 'tool', 'assistant'])
+    })
+  })
+
   it('leaves out failed replies, even with some text in them', async () => {
     const { messages } = await build([
       message('user', [{ type: 'text', text: 'hi' }]),

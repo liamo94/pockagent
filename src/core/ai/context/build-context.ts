@@ -3,6 +3,7 @@ import { unseenImageText } from '@shared/capabilities'
 import { latestSummary } from '@shared/compaction'
 import { documentRuns, pictureMarker, picturePlan, type PictureGoing } from '@shared/documents'
 import { messageText } from '@shared/message-parts'
+import { sameModel } from '@shared/model-ref'
 import { pdfsAsFiles, sentPdfs } from '@shared/pdf'
 import { isSearched } from '@shared/retrieval'
 import { appText } from '@shared/came-from'
@@ -164,7 +165,9 @@ export async function buildContext(input: {
       )
     } else if (message.role === 'assistant') {
       const by = writtenBy(message, input.writers)
-      const sent = assistantMessages(message, by)
+      // What the provider added to a call goes back only to the model that wrote it.
+      const own = !!input.writers && !!message.model && sameModel(message.model, input.writers.now)
+      const sent = assistantMessages(message, by, own)
       // Marked, when it said anything: what it said starts with the note.
       if (by && sent.some((m) => m.role === 'assistant')) byOthers = true
       add(message.id, ...sent)
@@ -515,14 +518,20 @@ const pdfFile = (a: AttachmentMeta, data: Uint8Array): Exclude<UserContent, stri
 /**
  * One saved reply can become several model messages. Models expect tool use as a back-and-forth:
  * the assistant asks for tools, a `tool` message answers with results, then the assistant
- * continues. We store a reply as one list of parts, so this splits it at each round of tools.
+ * continues. We store a reply as one list of parts, so this sends it back a model call at a time:
+ * each call's words and tool calls as one assistant message and their results as one tool message,
+ * as the agent loop sent them while the reply was written. The next request then starts with
+ * exactly what the reply's last call did, and reads it from the prompt cache
+ * (docs/concepts/prompt-caching.md). Replies saved before parts said which call they came from
+ * split only where words follow results. `own`: the model replying now wrote it, so each call goes
+ * with what its provider added to it (Anthropic's `caller`).
  *
- * Thinking from earlier turns is left out: providers don't need it once the turn is over, and
- * it would cost tokens on every request. Empty replies are left out too. A failed one sends only its
- * tool calls, and your messages between its steps: the model shouldn't see half an answer as
- * something it said.
+ * Thinking from earlier turns is left out: it would cost tokens on every request, though a reply
+ * that thought between its tool calls then misses the cache past its thinking. Empty replies are
+ * left out too. A failed one sends only its tool calls, and your messages between its steps: the
+ * model shouldn't see half an answer as something it said.
  */
-function assistantMessages(message: Message, by = ''): ModelMessage[] {
+function assistantMessages(message: Message, by = '', own = false): ModelMessage[] {
   // A failed reply's text is half an answer, but its tool calls happened: what they fetched or
   // did, the model should know (9.2). One cut off while running says it was interrupted. What you
   // sent between its steps is yours, so it stays too (9.5).
@@ -533,6 +542,8 @@ function assistantMessages(message: Message, by = ''): ModelMessage[] {
   const result: ModelMessage[] = []
   let said: Exclude<AssistantContent, string> = []
   let results: ToolContent = []
+  // The model call the parts being gathered came from, once one says.
+  let step: number | undefined
   // Who wrote it goes before the first thing it said, so a reply that said nothing has no note.
   let noted = !by
   const say = (part: Exclude<AssistantContent, string>[number]): void => {
@@ -547,8 +558,15 @@ function assistantMessages(message: Message, by = ''): ModelMessage[] {
     results = []
   }
 
+  // A part from another model call than the ones before it starts a message of its own.
+  const from = (partStep: number | undefined): void => {
+    if (partStep === undefined) return
+    if (step !== undefined && partStep !== step) flush()
+    step = partStep
+  }
   for (const part of parts) {
     if (part.type === 'text' && part.text.trim()) {
+      from(part.step)
       if (results.length > 0) flush()
       say({ type: 'text', text: part.text })
     } else if (part.type === 'steer') {
@@ -556,7 +574,10 @@ function assistantMessages(message: Message, by = ''): ModelMessage[] {
       flush()
       result.push({ role: 'user', content: part.text })
     } else if (part.type === 'tool' && sentBack(part)) {
-      say({ type: 'tool-call', toolCallId: part.toolCallId, toolName: part.toolName, input: part.input })
+      from(part.step)
+      const caller =
+        own && part.caller !== undefined ? { providerOptions: { anthropic: { caller: part.caller as JSONValue } } } : {}
+      say({ type: 'tool-call', toolCallId: part.toolCallId, toolName: part.toolName, input: part.input, ...caller })
       results.push(toolResult(part))
     }
   }

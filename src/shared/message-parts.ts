@@ -48,19 +48,21 @@ export class PartsBuilder {
   }
 
   /**
-   * Text and thinking stream in pieces: a piece joins the last part if it's the same kind. Sources
-   * that arrived meanwhile don't count: they show at the end (9.4), so text around them stays one.
+   * Text and thinking stream in pieces: a piece joins the last part if it's the same kind, from the
+   * same model call (`step`). Sources that arrived meanwhile don't count: they show at the end
+   * (9.4), so text around them stays one.
    */
-  append(type: 'text' | 'reasoning', text: string): PartUpdate {
+  append(type: 'text' | 'reasoning', text: string, step?: number): PartUpdate {
     let index = this.parts.length - 1
     while (this.parts[index]?.type === 'source') index--
     const last = this.parts[index]
-    if (last?.type === type) {
+    if (last?.type === type && last.step === step) {
       this.parts[index] = { ...last, text: last.text + text }
       return { index, append: text }
     }
+    const at = step === undefined ? {} : { step }
     // A thought is timed from when it starts (12.13), until endThought.
-    return this.add(type === 'reasoning' ? { type, text, startedAt: this.now() } : { type, text })
+    return this.add(type === 'reasoning' ? { type, text, startedAt: this.now(), ...at } : { type, text, ...at })
   }
 
   /**
@@ -134,6 +136,17 @@ export function messageText(message: Pick<Message, 'parts'>): string {
 }
 
 export const textParts = (text: string): MessagePart[] => (text ? [{ type: 'text', text }] : [])
+
+/**
+ * The last model call a reply's parts came from, or 0 with none. A tool saved before calls were
+ * numbered counts as the first; words and thinking saved before then don't count.
+ */
+export function lastStep(parts: MessagePart[]): number {
+  const steps = parts.map((p) =>
+    p.type === 'tool' ? (p.step ?? 1) : p.type === 'text' || p.type === 'reasoning' ? (p.step ?? 0) : 0,
+  )
+  return Math.max(0, ...steps)
+}
 
 /**
  * A reply's tool calls that finished (ran, failed or were refused), which a failed reply keeps

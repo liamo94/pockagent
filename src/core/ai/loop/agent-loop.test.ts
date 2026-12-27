@@ -89,7 +89,7 @@ describe('runAgent', () => {
       usage: { inputTokens: 10, outputTokens: 5, contextTokens: 10 },
       finishReason: 'stop',
     })
-    expect(events).toEqual([{ type: 'text', text: 'Hi!' }])
+    expect(events).toEqual([{ type: 'text', text: 'Hi!', step: 1 }])
     expect(model.doStreamCalls[0]!.tools).toBeUndefined()
   })
 
@@ -124,9 +124,9 @@ describe('runAgent', () => {
     const { result, events } = run(model, [])
     await result
     expect(events).toEqual([
-      { type: 'reasoning', text: '' },
-      { type: 'reasoning', text: 'Two and three.' },
-      { type: 'text', text: '5' },
+      { type: 'reasoning', text: '', step: 1 },
+      { type: 'reasoning', text: 'Two and three.', step: 1 },
+      { type: 'text', text: '5', step: 1 },
     ])
   })
 
@@ -169,7 +169,7 @@ describe('runAgent', () => {
       { type: 'tool-call', toolCallId: 'call-1', toolName: 'add', input: { a: 2, b: 3 }, state: 'queued', step: 1 },
       { type: 'tool-state', toolCallId: 'call-1', state: 'running', allowedBy: 'no-ask' },
       { type: 'tool-state', toolCallId: 'call-1', state: 'done', output: { sum: 5 } },
-      { type: 'text', text: 'It is 5.' },
+      { type: 'text', text: 'It is 5.', step: 2 },
     ])
 
     // The model saw the tool's schema, then its own call and the result on the second step.
@@ -427,7 +427,7 @@ describe('runAgent', () => {
         },
         { type: 'tool-state', toolCallId: 's1', state: 'done', output: [{ url: 'https://a.example' }] },
         { type: 'source', url: 'https://a.example', title: 'A' },
-        { type: 'text', text: 'Otters hold hands.' },
+        { type: 'text', text: 'Otters hold hands.', step: 1 },
       ])
       expect(usages[0]).toMatchObject({ searches: 1 })
     })
@@ -680,7 +680,7 @@ describe('runAgent retries', () => {
     expect(events).toEqual([
       { type: 'retrying', attempt: 1, delay: 0, reason: 'Provider overloaded' },
       { type: 'retrying', attempt: 2, delay: 0, reason: 'Provider overloaded' },
-      { type: 'text', text: 'Hi!' },
+      { type: 'text', text: 'Hi!', step: 1 },
     ])
   })
 
@@ -704,7 +704,7 @@ describe('runAgent retries', () => {
     const { result, events } = run(model, [])
     await expect(result).rejects.toThrow('terminated')
     expect(model.doStreamCalls).toHaveLength(1)
-    expect(events).toEqual([{ type: 'text', text: 'Half a' }])
+    expect(events).toEqual([{ type: 'text', text: 'Half a', step: 1 }])
   })
 
   it('stops while waiting to retry', async () => {
@@ -765,7 +765,7 @@ describe('runAgent with a stream watchdog', () => {
     expect((await result).finishReason).toBe('stop')
     expect(events).toEqual([
       { type: 'retrying', attempt: 1, delay: 1000, reason: 'Connection dropped' },
-      { type: 'text', text: 'Hi!' },
+      { type: 'text', text: 'Hi!', step: 1 },
     ])
   })
 
@@ -779,7 +779,7 @@ describe('runAgent with a stream watchdog', () => {
     })
     await vi.advanceTimersByTimeAsync(120_000)
     await failed
-    expect(events).toEqual([{ type: 'text', text: 'Half a' }])
+    expect(events).toEqual([{ type: 'text', text: 'Half a', step: 1 }])
     expect(model.doStreamCalls).toHaveLength(1)
   })
 
@@ -917,7 +917,7 @@ describe('runAgent with a stream watchdog', () => {
         expect(events).toEqual([
           { type: 'retrying', attempt: 1, delay: 1000, reason: 'Connection dropped' },
           { type: 'retrying', attempt: 2, delay: 0, reason: 'Provider overloaded' },
-          { type: 'text', text: 'Hi!' },
+          { type: 'text', text: 'Hi!', step: 1 },
         ])
       })
     })
@@ -937,7 +937,7 @@ describe('runAgent with a stream watchdog', () => {
       expect((await result).finishReason).toBe('stop')
       expect(events).toEqual([
         { type: 'retrying', attempt: 1, delay: 1000, reason: 'Connection dropped' },
-        { type: 'text', text: 'Hi!' },
+        { type: 'text', text: 'Hi!', step: 1 },
       ])
     })
   })
@@ -1123,7 +1123,7 @@ describe('runAgent with a stream watchdog, over HTTP', () => {
       message: expect.stringContaining('The provider stopped sending'),
     })
     expect(Date.now() - started).toBeLessThan(1000)
-    expect(events).toEqual([{ type: 'text', text: 'Half a' }])
+    expect(events).toEqual([{ type: 'text', text: 'Half a', step: 1 }])
   })
 
   it('waits as long as pings keep coming, and never shows them', async () => {
@@ -1135,7 +1135,7 @@ describe('runAgent with a stream watchdog, over HTTP', () => {
       answer(res)
     })
     expect(result.finishReason).toBe('stop')
-    expect(events).toEqual([{ type: 'text', text: 'Done.' }])
+    expect(events).toEqual([{ type: 'text', text: 'Done.', step: 1 }])
   })
 
   it('counts pings that come before the answer begins, which no stream part shows', async () => {

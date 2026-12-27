@@ -419,6 +419,20 @@ or alongside a phase that changes the same screen.
 Add a provider when it's worth it, each in its own small PR (`core/ai/models/providers/`). SpaceXSI
 (then xAI) was Phase 12's 9.
 
+- **Send thinking back to the model that wrote it** (from the review of reopening chats, 27
+  December 2026). A reply that thought in a tool call had that thinking in the requests after it,
+  and we leave old thinking out, so the next message misses the cache from there: Sonnet 5.5
+  wrote 27,870 tokens again after a reply that read two pages (prompt-caching.md: A reply goes back
+  as it went). Anthropic recommends sending thinking back unchanged, and Claude 5 models keep it.
+  The catch: every chat gets longer by its thinking, a block signed for one account fails with a
+  400 on another (a key swapped under the same provider, a chat imported on another Mac), and a
+  changed system prompt or tool list invalidates later blocks. If we do it: Anthropic keys only
+  (OpenRouter has no way to drop a bad block), only to the model the request goes to, save each
+  thought's `signature` and keep empty thoughts that have one (hidden as now), set
+  `thinking.blockBinding.prefixMismatchBehavior: 'drop_block'` through `providerOptions` beside
+  what show-thinking sets, retry once without thinking on a signature 400, count the blocks in the
+  size estimate, and measure how much longer chats get first.
+
 - **Checks Phase 12 left for Liam**, each needing his plan, a key or the Mac itself: Claude
   Code's and Codex's web search tried live (12.22); OpenAI's voice played aloud, and Deepgram,
   Groq and ElevenLabs on an attached recording transcribing with real keys (12.25; ElevenLabs
@@ -758,6 +772,12 @@ the phase:
 
 **Pictures**
 
+- **Pictures a tool returns** (from the review of reopening chats, 27 December 2026). An MCP
+  tool's image is replaced by a line saying pockagent doesn't pass it on (`mcp-tool.ts`), and a
+  picture in a Claude Code tool's result (a screenshot it read, Playwright's) shows as "[image]"
+  in its row (`resultText` in `claude-code/model.ts`). Neither is kept, so reopening the chat
+  shows nothing more. Keep it as an attachment of the reply, show it in the tool's row, and send
+  it back to our own models with the result.
 - **What a picture cost, on its reply.** The usage log and spending limits count a picture, but a
   reply's own cost (its row, the inspector's reply total) leaves it out, since it's logged apart
   from the chat model's call.

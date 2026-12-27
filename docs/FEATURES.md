@@ -36,6 +36,9 @@ change the tag. Where an item rests on an AI idea, the _Idea_ line says what it 
 - **CLAUDE.md files further down** (Ongoing). A chat in a project's subfolder could get that
   folder's CLAUDE.md too, as Claude Code does.
 - **A project's notes in the pin strip** (Ongoing), beside the chat's own pins.
+- **Thinking sent back to the model that wrote it** (Ongoing, from the review of reopening chats).
+  Claude 5 models keep earlier thinking, and a reply that thought in a tool call misses the prompt
+  cache on the next message without it; the cost is longer chats.
 - **Compacting between a reply's steps** (shipped, compaction review). A reply whose tools' results
   fill the model partway through summarises the chat's older messages before its next step.
 - **A reply whose own steps outgrow the model** (Later): trim its earlier tool
@@ -105,6 +108,9 @@ change the tag. Where an item rests on an AI idea, the _Idea_ line says what it 
   _Idea: an image model isn't a chat model that draws. Some build the picture by taking noise away
   step by step (diffusion), others write it as tokens, as a chat model writes words; either way,
   editing means sending the picture back in with what to change._
+- **Pictures a tool returns** (Ongoing, from the review of reopening chats). A screenshot an MCP
+  tool or Claude Code's tools return is kept with the reply, shown in the tool's row, and sent back
+  with the result. Today an MCP tool's picture becomes a note and Claude Code's shows as "[image]".
 - **Pictures from the command line** (Later, from Phase 14 Review 2). `pockagent ask` can have a
   picture made, and says where it's kept or saves it to a folder you name.
 - **Pick an image model** (Later, Liam). An image model in the model menu, so each message you send

@@ -36,6 +36,8 @@ In pockagent, these change the start of a chat's request and so start the cache 
 - A [reply shape](structured-output.md) on Claude Code, which can't hold a model to a schema, so
   the schema goes at the end of the system prompt for that message. The message after it goes
   back to the old system prompt, which Claude Code's hour-long cache still has.
+- A new file near the top of a chat's linked folder. The folder's files go in the system prompt
+  (see [context](context.md)), listed again at most once a minute.
 - Changing the thinking level, says Anthropic: it keeps the system prompt's cache but not the
   messages'. In group E, though, Haiku 5.5 changed from Low to High effort still read the whole
   chat, so it depends on the model.
@@ -50,7 +52,8 @@ OpenAI caches the longest start it has seen before, without being asked. Anthrop
 here". A request can have up to four. The next request reads from the cache when it has the same
 tokens up to a breakpoint an earlier request wrote. Anthropic looks back up to 20 blocks from each
 of this request's breakpoints for one, so a breakpoint at the end of the chat finds the one the
-last reply left a turn earlier.
+last reply left a turn earlier, as long as the chat comes back exactly as it went (see
+[a reply goes back as it went](#a-reply-goes-back-as-it-went)).
 
 pockagent marks two (`core/ai/prompt-caching.ts`):
 
@@ -219,6 +222,47 @@ summary model write a recap (`recap.md`). The recap is shown, not saved or sent 
 little too, since writing it reads the whole chat. While the chat is nearly too long for its model,
 that warning shows instead: it offers Compact too, and two bars would crowd the composer. Once a
 chat is too long to send as it is, the note stays away, since the next message compacts first.
+
+## A reply goes back as it went
+
+The cache only helps the next message if its request starts with exactly what the last one sent.
+Inside a reply that's easy: the [agent loop](agent-loop.md) adds each call's reply to the
+conversation as the provider sent it. The next message is different. Its request is built again
+from the saved chat (`buildContext`), and a saved reply has to come out the same as it went.
+
+Until 27 December 2026 it didn't, in two ways (both found by diffing the requests the inspector
+recorded):
+
+- **Its calls were merged.** A reply that looked something up, then looked up something else,
+  then answered, was three model calls: words and a tool call, its result, another tool call, its
+  result, the answer. Saved, it came back as one assistant turn with both calls and one turn with
+  both results, as if the model had asked for them together.
+- **What the provider added was lost.** Anthropic marks each tool call with who made it
+  (`"caller": {"type": "direct"}`, there for programmatic tool calling, where code the model wrote
+  calls a tool). The loop sent it back; the saved copy didn't have it.
+
+Either one was enough to change the request after your previous message. That much was still
+read from the cache, but the whole reply (every tool call and everything it read) was written to
+the cache again, at twice the input price for the hour's cache, where reading it costs a twentieth.
+Now each part says which call it came from (`step`), a reply goes back a call at a time, and a
+tool call goes back with its `caller` when the model it goes to is the one that wrote it. Tried on
+Haiku 5.5, a reply that read two web pages, then a one-line follow-up:
+
+| The follow-up's request      | Read from the cache | Written again | Anthropic's diagnosis |
+| ---------------------------- | ------------------: | ------------: | --------------------- |
+| Before (merged, no `caller`) |               8,229 |        25,392 | `messages_changed`    |
+| After                        |              33,510 |            74 | matched               |
+
+On Opus 5.5 that's about 20 cents a follow-up after a reply that read 25K tokens, against under a
+cent.
+
+**Thinking still breaks it.** A model that thinks in a tool call (Sonnet and Opus 5.5 often
+do) had its thinking block, signed, in the requests after that call. We don't send old thinking
+back ([reasoning](reasoning.md#two-details-that-matter)), so the next message differs from that
+block on. Sonnet 5.5 on the same test thought in its first call, and the follow-up read 8,222
+tokens and wrote 27,870 again. Sending thinking back to the model that wrote it would fix it, and
+it's what Anthropic recommends, but it makes every chat longer, and a block signed for one account
+fails outright on another (ROADMAP: Send thinking back).
 
 ## Too short to cache
 

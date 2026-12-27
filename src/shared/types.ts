@@ -591,6 +591,11 @@ export interface SourcePart {
 export interface TextPart {
   type: 'text'
   text: string
+  /**
+   * Which of the reply's model calls wrote it, from 1, so the reply goes back to the model a call
+   * at a time, as it went while it was written (the prompt cache). Missing on replies saved before.
+   */
+  step?: number
 }
 
 /** The model's thinking before it answers, when reasoning is on. */
@@ -601,6 +606,8 @@ export interface ReasoningPart {
   startedAt?: number
   /** How long it thought, once the reply moved on: "Thought for 12s". Older replies have none. */
   ms?: number
+  /** Which of the reply's model calls thought it, from 1, as TextPart's. */
+  step?: number
 }
 
 /**
@@ -753,9 +760,15 @@ export interface ToolPart {
   allowedBy?: AllowedBy
   /**
    * Which of the reply's model calls asked for it, from 1, so "Used 4 tools in 3 steps" can count
-   * steps that wrote nothing between them (Review 1). Missing on replies saved before.
+   * steps that wrote nothing between them (Review 1). Missing on replies saved before. Later
+   * requests send the reply back a step at a time by it, as the reply went (the prompt cache).
    */
   step?: number
+  /**
+   * Anthropic's `caller` on the call, as the provider sent it, sent back with the call to the same
+   * model so the next request starts the same as this reply's did (the prompt cache).
+   */
+  caller?: unknown
 }
 
 /**
