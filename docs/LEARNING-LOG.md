@@ -8,6 +8,22 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-27: a tool's description is part of the model's world (tools)
+
+- **What a tool says about the app, the model takes as true of this chat.** `start_chat`'s
+  description always explained how a new chat works on a copy of "this chat's folder", and its
+  inputs offered to attach "the changes in this chat's folder". In a chat with no folder, Sonnet
+  and Haiku both wrote the new chat's message as "look at the codebase in this folder", and Haiku
+  told the user the new chat was reading their code. Nothing else in the request mentioned a
+  folder: the tool's description was enough to make one up.
+- **Leaving words out works better than adding a warning.** The tools are built for each chat, so
+  a chat with no folder now gets a description with no folder sentences and no folder inputs, and
+  one line saying the new chat can't see files or code. On the same request, both models wrote
+  "it has no access to your files" and asked for assumptions to be stated. A chat with a folder
+  still got the folder wording, and Haiku had the new chat read the folder's two files first.
+
+See [tools](concepts/tools.md#tools-that-act-on-the-app-itself).
+
 ## 2026-12-27: a model takes every assistant turn for its own (switching models)
 
 - **The conversation is the model's only memory, and it has no names in it.** A request is the

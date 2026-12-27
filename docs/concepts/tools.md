@@ -224,6 +224,15 @@ rest.
   message. It starts replying while this reply goes on, and the reply shows "Started “…” in the
   background", with Open and Undo (which stops and deletes it). A chat started this way doesn't get
   `start_chat` itself, so one request can't set off a chain of chats.
+- **Its description depends on the chat** (27 December 2026). A chat with no folder starts one
+  with none, so there `start_chat` doesn't mention folders: no sentence on copies of the files,
+  and no `askFirst` or `withChanges`. Its description says instead that the new chat can't see
+  any files or code. With the folder wording in it, Sonnet and Haiku wrote `message` as "look at
+  the codebase in this folder", and Haiku told the user the new chat was reading their code: a
+  model takes a tool's description as a description of its world, so a word about a folder it
+  doesn't have reads as a folder it does. The tools are built for each reply in a chat (Claude
+  Code's MCP server gets the same ones), so this costs nothing; the description only changes, and
+  the prompt cache with it, when a folder is linked or unlinked.
 - **The reply links the new chat** (27 December 2026). `start_chat` returns the new chat's
   `pockagent://chat/…` link with its ID and title, and its description asks the model to give the
   chat a title and name it as a Markdown link with it, so "I've started **“What's left in the
