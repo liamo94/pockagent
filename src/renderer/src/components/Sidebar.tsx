@@ -858,14 +858,16 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
   const [showArchived, setShowArchived] = useState(false)
   // Opened, Done goes to the list's top, so its chats show rather than open out of sight (Liam).
   // To where it sits in the list, under the last chat: it may be held at the bottom of the view,
-  // where scrollIntoView() would take it as it is.
-  useEffect(() => {
+  // where scrollIntoView() would take it as it is. The list is the rows' offsetParent.
+  const scrollToDone = useCallback((): void => {
     const el = list.current
     const rows = inner.current
-    if (!showArchived || !el || !rows) return
-    const top = rows.getBoundingClientRect().bottom - el.getBoundingClientRect().top + el.scrollTop
-    el.scrollTo({ top, behavior: reducedMotion() ? 'auto' : 'smooth' })
-  }, [showArchived])
+    if (!el || !rows) return
+    el.scrollTo({ top: rows.offsetTop + rows.offsetHeight, behavior: reducedMotion() ? 'auto' : 'smooth' })
+  }, [])
+  useEffect(() => {
+    if (showArchived) scrollToDone()
+  }, [showArchived, scrollToDone])
   const selection = useStore((s) => s.chatSelection)
   const setChatSelection = useStore((s) => s.setChatSelection)
   const list = useRef<HTMLDivElement>(null)
@@ -1248,7 +1250,12 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
               aria-expanded={showArchived}
               // Its text alone reads "Done3".
               aria-label={`Done, ${archived.length} ${archived.length === 1 ? 'chat' : 'chats'}`}
-              onClick={() => setShowArchived(!showArchived)}
+              // Open and held at the bottom, with its chats out of sight below, it goes to them rather
+              // than closing (Liam): that's what you'd click it for there.
+              onClick={() => {
+                if (showArchived && doneBox.current?.hasAttribute('data-stuck')) scrollToDone()
+                else setShowArchived(!showArchived)
+              }}
               className="flex w-full items-center justify-between px-2 pt-3 pb-3 text-2xs font-medium text-muted-foreground hover:text-foreground"
             >
               Done
