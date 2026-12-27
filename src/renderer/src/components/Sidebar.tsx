@@ -1085,8 +1085,11 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
   // (styles.css, .done-cut), which the compositor keeps in step with the scroll; set from the scroll
   // event, it fell a frame or more behind a fast scroll. It runs from `--done-from`, how far the
   // list is scrolled when the rows' top reaches Done's top, for as long as the rows are. Set on the
-  // elements, so scrolling doesn't draw the list again. In the list's own pixels (it's the rows'
-  // offsetParent), not the screen's, which are smaller while the small window's list zooms in.
+  // elements, so scrolling doesn't draw the list again. Measured with rects, which keep the
+  // fractions that offsetTop and offsetHeight round away (Done is 40.23px tall at 100%), and put
+  // in the list's own pixels, not the screen's, which are smaller while the small window's list
+  // zooms in. Rounded to Chromium's layout unit, 1/64px, so a scroll doesn't change it by a hair
+  // of float error, which would restart the animations.
   const doneBox = useRef<HTMLDivElement | null>(null)
   // The same each time, or React would take it off and put it back on every draw.
   const doneRef = useCallback(
@@ -1100,14 +1103,16 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
     const box = doneBox.current
     const rows = inner.current
     const el = list.current
-    if (!rows || !el) return
-    const under = box ? rows.offsetTop + rows.offsetHeight - (el.scrollTop + el.clientHeight - box.offsetHeight) : 0
-    const stuck = under > 0.5
-    if (box) {
-      const from = `${rows.offsetTop - el.clientHeight + box.offsetHeight}px`
-      if (rows.style.getPropertyValue('--done-from') !== from) rows.style.setProperty('--done-from', from)
-    }
-    if (box && stuck !== box.hasAttribute('data-stuck')) box.toggleAttribute('data-stuck', stuck)
+    if (!rows || !el || !box) return
+    const view = el.getBoundingClientRect()
+    const scale = view.height / parseFloat(getComputedStyle(el).height) || 1
+    const rowsRect = rows.getBoundingClientRect()
+    const top = (rowsRect.top - view.top) / scale + el.scrollTop
+    const room = (view.height - box.getBoundingClientRect().height) / scale
+    const from = `${Math.round((top - room) * 64) / 64}px`
+    if (rows.style.getPropertyValue('--done-from') !== from) rows.style.setProperty('--done-from', from)
+    const stuck = top + rowsRect.height / scale - (el.scrollTop + room) > 0.5
+    if (stuck !== box.hasAttribute('data-stuck')) box.toggleAttribute('data-stuck', stuck)
   }, [])
   useLayoutEffect(markStuck)
   useEffect(() => {
