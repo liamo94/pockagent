@@ -171,7 +171,10 @@ export interface PockagentApi {
     unarchive(chatId: string): Promise<void>
     /** Archives or unarchives several chats at once: archiving by itself (11.13) and its Undo. */
     setArchived(chatIds: string[], archived: boolean): Promise<void>
-    /** Bookmarks a chat, at the end of Bookmarks' chats (⌘B), or takes its bookmark off. Named for the Pinned section they replaced. */
+    /**
+     * Bookmarks a chat, at the end of Bookmarks' chats (⌘B), or takes its bookmark off. Named for the
+     * Pinned section they replaced.
+     */
     pin(chatId: string): Promise<void>
     unpin(chatId: string): Promise<void>
     /** Puts the bookmarked chats in this order, after a drag or ⌥↑ and ⌥↓ in Bookmarks. */

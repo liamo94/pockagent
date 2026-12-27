@@ -9,6 +9,8 @@ What's new in each version of pockagent, newest first.
   has an arrow pointing up and back, the same one as its "Started from" line, in place of the
   timer: point at it to see which chat. Other background tasks keep the timer, which now says
   "Background task" when you point at it. Filtering by a tag now shows each chat's project too.
+- The chat list you open with ⌘\ in the small window is wider and taller, with more space
+  around its edges, so long titles have room.
 - Pinned chats are bookmarks now, alongside bookmarked messages and images. The Pinned section is
   gone from the top of the chat list: a bookmarked chat stays where it falls by date, with a small
   bookmark on its row. ⌘B opens your bookmarks, chats first in your order, then messages and

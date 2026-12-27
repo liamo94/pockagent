@@ -1372,9 +1372,15 @@ export const commandApplies = (command: CommandDefinition, ctx: CommandContext):
 export const commandLabel = (command: CommandDefinition, ctx: CommandContext): string =>
   command.label?.(ctx) ?? command.title
 
-/** What ⌘K calls each command it lists now, for telling a command's name from a typed argument. */
+/**
+ * What ⌘K calls each command it lists now, and its aliases, for telling a command's name from a
+ * typed argument: "pin chat" is Bookmark chat's old name, not a note saying "chat".
+ */
 export const commandNames = (ctx: CommandContext): string[] =>
-  PALETTE_COMMANDS.filter((c) => commandApplies(c, ctx)).map((c) => commandLabel(c, ctx))
+  PALETTE_COMMANDS.filter((c) => commandApplies(c, ctx)).flatMap((c: CommandDefinition) => [
+    commandLabel(c, ctx),
+    ...(c.aliases ?? []),
+  ])
 
 /**
  * The commands ⌘K lists for `query`: those that apply, the best match first. A command matches by

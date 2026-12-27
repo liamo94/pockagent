@@ -770,6 +770,10 @@ phase:
   Homebrew turns down GitHub projects with fewer than about 75 stars (or 30 forks or watchers), so
   this waits until the repo has them. Then open a pull request to Homebrew/homebrew-cask with the
   cask, then point the tap's README and ours at it.
+- **README's expanded window again** (from bookmarked chats, #546). `docs/images/expanded-*.png`
+  still shows the Pinned section at the top of the chat list, which went when pinned chats became
+  bookmarks. Re-take it with `scripts/screenshots/readme.mjs`, which asks real models, so it
+  costs a little and wants Liam's go-ahead.
 - **What 1.0 needs.** 0.9 is a beta in name only (Liam, Review 1 of Phase 13): 1.0 comes when early
   users stop finding what breaks. Decide with Liam what has to be true first; the candidates are
   in [What could come next](#what-could-come-next).

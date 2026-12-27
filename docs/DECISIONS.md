@@ -592,7 +592,8 @@ back where you were.
   - Move to a new chat (⌘K, Chat info) summarises the chat, starts a new one with that summary
     (shown as Summarised, as compaction's is) and the same settings and pins, opens it, and
     archives the old one, which stays searchable. It's only as a summary: not the last few turns.
-    Both keep the chat's tags (11.2), and a bookmarked chat's new one takes its place among bookmarks.
+    Both keep the chat's tags (11.2), and a bookmarked chat's new one takes its place among
+    bookmarks.
   - Your messages and replies both keep their less used actions under ⋯: Pin to chat, Remember…
     and Fork from here.
 - **Model lists** come from each provider's API and are filtered down to chat models, newest first.
@@ -2202,7 +2203,8 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     it. Search searches within it ("Search mangle chats"), and × goes back to all.
   - **It lasts until you clear it,** across restarts (state.json `chatFilter`). Opening a chat
     from elsewhere (⌘K, ⌃Tab) leaves it on. While it shows a project, "New chat in mangle" sat
-    under the search; since Liam's list, the sidebar's New starts one there. ⌘1 to ⌘9 still go by every bookmarked chat.
+    under the search; since Liam's list, the sidebar's New starts one there. ⌘1 to ⌘9 still go by
+    every bookmarked chat.
   - **Rows say where a chat is:** its project's name, else its folder's, small and grey, in the
     sidebar and ⌘K's chat lists. Left off while the sidebar is filtered, where every row would say
     the same.
@@ -3839,7 +3841,7 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     time set has passed since it last did (3 hours on 1 day, at most once a day): so a chat goes
     at most an eighth late, and a run of chats doesn't toast one at a time.
   - **In the window, not main's purge:** drafts and queued messages live only in the window's
-    memory, so it's the one that knows which chats to leave: pinned ones, the chat on screen,
+    memory, so it's the one that knows which chats to leave: bookmarked ones, the chat on screen,
     and any with a draft, a queued message or a reply running (`shared/auto-archive.ts`).
     Temporary chats are in no list. It waits for the chats to load, so a window shown at launch
     doesn't count as the day's run.
@@ -3905,8 +3907,8 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
   - **Export…** makes Markdown files, one per chat in a folder you choose ("Tax.md", "Tax 2.md"),
     to read or keep in Obsidian, or a pockagent export (11.4) of just those chats, without your
     setup, to import elsewhere.
-  - **Delete all chats** is in Settings → Data: it asks once ("Delete all 412 chats?", archived
-    and pinned ones too), then deletes them as one chat is deleted, with Undo, and the purge erases
+  - **Delete all chats** is in Settings → Data: it asks once ("Delete all 412 chats?", done and
+    bookmarked ones too), then deletes them as one chat is deleted, with Undo, and the purge erases
     them later. Prompts, personas, projects and memory stay. Settings stays open.
   - **What's picked goes with the list:** leaving it (Settings, the small window) lets go, as a
     new search does, so ⌘K's Tag chat… and Esc never act on chats you can't see (end-of-phase
@@ -5221,9 +5223,9 @@ Reload (⇧⌘R) and DevTools in development. Electron's default menu was active
 - **⌥⌘↓ and ⌥⌘↑ go down and up the sidebar** (11.6, Liam's choices, all as recommended), one chat
   at a time, and keep going while held. ⌃Tab goes by when you used chats; these go by where they
   sit. The keys pair with ⌥↓ and ⌥↑, which do the same for messages.
-  - **They follow what the sidebar shows:** pinned chats, then the rest, within its project or
-    folder filter (8.7). Its search doesn't change them, as it doesn't ⌘1 to ⌘9. The small window,
-    which has no sidebar, goes by the same list.
+  - **They follow what the sidebar shows:** newest first, bookmarked chats where they fall, within
+    its project or folder filter (8.7). Its search doesn't change them. The small window, which has
+    no sidebar, goes by the same list.
   - **They stop at either end** rather than wrapping round, so holding the keys can't race back to
     the top. From a new chat, or one not in the list (archived, or outside the filter), ⌥⌘↓
     starts at the top and ⌥⌘↑ does nothing: a new chat sits above the list.

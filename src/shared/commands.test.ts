@@ -3,6 +3,7 @@ import {
   COMMANDS,
   bookmarkedChatsOf,
   commandApplies,
+  commandNames,
   findCommand,
   listedChats,
   paletteCommands,
@@ -11,6 +12,7 @@ import {
   type CommandContext,
   type CommandDefinition,
 } from './commands'
+import { typedArgument } from './command-args'
 import type { Chat, Message, ModelInfo, ProviderInfo } from './types'
 
 const chat = { id: 'c1', title: 'Chat', archivedAt: null, pinned: null, tags: [] as string[] } as Chat
@@ -372,6 +374,13 @@ describe('COMMANDS', () => {
     expect(titles({ ...chat, archivedAt: 1 })).toEqual([])
     expect(titles({ ...chat, archivedAt: 1, pinned: 0 })).toEqual(['Remove chat’s bookmark'])
     expect(titles({ ...chat, temporary: true })).toEqual([])
+  })
+
+  it('count aliases as names, so "pin chat" bookmarks the chat rather than pinning a note', () => {
+    const names = commandNames({ ...base, chat })
+    expect(names).toContain('pin chat')
+    expect(typedArgument('pin chat', names)).toBeNull()
+    expect(typedArgument('pin Postgres 16', names)).toEqual({ id: 'pin-note', text: 'Postgres 16' })
   })
 
   it('tag a saved chat, saying the tags it has (11.2)', () => {
