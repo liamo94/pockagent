@@ -1414,6 +1414,8 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
             }}
             // Its own scroll anchoring only (above), which the boxes in the flow could set off.
             className="relative flex flex-1 flex-col overflow-y-auto px-2 outline-none [overflow-anchor:none]"
+            // A row scrolled into view (the open chat, ↑ and ↓'s, Tab's) stops above Done, not under it.
+            style={{ scrollPaddingBottom: done?.size }}
           >
             {results ? (
               <>
@@ -1459,8 +1461,9 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
               // and last pinned rows', and Done is an item of its own.
               role={entries.length > 0 ? 'list' : undefined}
               aria-label={results ? 'Chats found' : 'Chats'}
-              // With few chats, Done sits at the bottom of the list all the same.
-              className={cn('flex shrink-0 flex-col', done ? 'min-h-full' : 'pb-2', showArchived && 'pb-2')}
+              // With few chats, Done sits at the bottom of the list all the same: the box fills what's
+              // left of it (under "No chats here yet" when every chat here is done).
+              className={cn('flex shrink-0 flex-col', done ? 'grow' : 'pb-2', showArchived && 'pb-2')}
             >
               {/* The rows above Done, then Done in the flow, held at the bottom of the view while it's
                 below it (sticky, which a row placed by `top` can't be), then the rows under it. The
@@ -1479,8 +1482,9 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
                   ref={doneRef}
                   data-index={done.index}
                   data-entry={entries[done.index]!.key}
-                  // Out to the list's edges, with a line above while it's held at the bottom.
-                  className="sticky bottom-0 z-10 -mx-2 shrink-0 px-2 data-stuck:border-t"
+                  // Out to the list's edges, with a line above while it's held at the bottom: there all
+                  // along, so Done's height doesn't change as it's held and let go.
+                  className="sticky bottom-0 z-10 -mx-2 shrink-0 border-t border-transparent px-2 data-stuck:border-border"
                 >
                   {renderEntry(entries[done.index]!, done.index)}
                 </div>
