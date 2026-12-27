@@ -16,6 +16,8 @@ export interface ChatAction {
   action: 'started' | 'done' | 'not-done'
   chatId: string
   title: string
+  /** The model a chat was started on, by name, when one was named for it. */
+  model?: string
 }
 
 /**

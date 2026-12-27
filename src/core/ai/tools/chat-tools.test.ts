@@ -69,7 +69,7 @@ function setup(
       return 'new'
     },
     pickModel: async (name) =>
-      /codex/i.test(name) ? { model: CODEX } : { error: `No connected model is called “${name}”.` },
+      /codex/i.test(name) ? { model: CODEX, name: 'GPT-5.5' } : { error: `No connected model is called “${name}”.` },
     changes: async () => diff,
     canHaveWorktree: () => git,
     defaultMode: async () => 'full',
@@ -151,7 +151,11 @@ describe('the tools for your chats', () => {
 
   it('starts it on the model the user named, or says what there is', async () => {
     const { run, started } = setup()
-    await run('start_chat', { message: 'Review my code.', model: 'Codex' })
+    // It says which model it picked, so the reply can tell you.
+    expect(await run('start_chat', { message: 'Review my code.', model: 'Codex' })).toMatchObject({
+      action: 'started',
+      model: 'GPT-5.5',
+    })
     expect(started[0]!.start.model).toEqual(CODEX)
     await expect(run('start_chat', { message: 'Hi', model: 'Llama' })).rejects.toThrow(/No connected model is called/)
   })

@@ -10,8 +10,8 @@ export interface NamedProvider {
   models: ModelInfo[]
 }
 
-/** What naming a model finds: it, or why not, with the models there are to name. */
-export type NamedModel = { model: ModelRef } | { error: string }
+/** What naming a model finds: it and its name, or why not, with the models there are to name. */
+export type NamedModel = { model: ModelRef; name: string } | { error: string }
 
 /** Letters and digits only, lower case: "GPT-5.5" and "gpt 5.5" are both `gpt55`. */
 const squash = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g, '')
@@ -59,7 +59,7 @@ export function pickNamedModel(
       found.find((m) => m.billing === 'plan') ??
       found.find((m) => recent.some((r) => sameModel(r, m))) ??
       found[0]!
-    return { model: { providerId: best.providerId, modelId: best.modelId } }
+    return { model: { providerId: best.providerId, modelId: best.modelId }, name: best.name }
   }
   // A model's whole name first: "Gemini 3 Pro" is a model, though it starts with a provider's name.
   // The chat's own provider still comes first: on an Anthropic key, "sonnet" is its Sonnet, not
@@ -75,7 +75,7 @@ export function pickNamedModel(
   const inText = names.filter(({ n }) => n && wanted.includes(n)).toSorted((a, b) => b.n.length - a.n.length)[0]
   const switchTo = (p: NamedProvider): NamedModel | null => {
     const model = pickModelForProvider(p.models, recent, defaultModel)
-    return model ? { model } : null
+    return model ? { model, name: p.models.find((m) => sameModel(m, model))?.name ?? model.modelId } : null
   }
   if (inText) {
     const rest = wanted.replace(inText.n, '')

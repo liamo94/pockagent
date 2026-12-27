@@ -231,9 +231,10 @@ rest.
   by its name, the start of it ("sonnet") or a part ("mini"); and both together ("Sonnet on
   Anthropic"). Words around the name are left out ("the Codex model"). Two providers with that
   model: the chat's own, then the one your plan pays for. A Very expensive model only by its whole
-  name. No match fails with what's
-  connected, so the model can ask you; the list isn't in the tool's description, which goes with
-  every request and would break the cache each time a model came or went.
+  name. The result names the model it picked ("GPT-6.3-Astra"), so the reply can tell you. No
+  match fails with what's connected, so the model can ask you; the list isn't in the tool's
+  description, which goes with every request and would break the cache each time a model came or
+  went.
 - **It works on a copy of this chat's files.** A new chat that works in the folder gets a copy:
   of this chat's own worktree (`Worktrees.fork`, as forking a chat does), or of the folder itself
   when this chat works there (`Worktrees.forkFolder`), changes not committed included. The new chat

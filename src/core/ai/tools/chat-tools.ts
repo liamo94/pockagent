@@ -92,11 +92,13 @@ export function chatTools(chat: Chat, deps: ChatToolDeps): Tool[] {
   // Claude Code or Codex working in the chat's folder, as the runner decides (worksIn).
   const works = (model: ModelRef): boolean =>
     chat.worksInFolder && !!chat.folder && HARNESSES.includes(providerKind(model.providerId))
-  const modelFor = async (name: string | undefined): Promise<ModelRef> => {
-    if (!name?.trim()) return chat.model
+  const modelFor = async (name: string | undefined): Promise<ModelRef> => (await namedFor(name)).model
+  // The model a name picks, with its own name, which the reply can tell you ("on GPT-6.3-Astra").
+  const namedFor = async (name: string | undefined): Promise<{ model: ModelRef; name?: string }> => {
+    if (!name?.trim()) return { model: chat.model }
     const named = await deps.pickModel(name, chat)
     if ('error' in named) throw new Error(named.error)
-    return named.model
+    return named
   }
   /**
    * Where a chat on `target` works and how much it may do there. Working in the folder, it gets a
@@ -159,7 +161,7 @@ export function chatTools(chat: Chat, deps: ChatToolDeps): Tool[] {
     execute: async ({ message, title, model, askFirst, withChanges }: StartInput): Promise<ChatAction> => {
       const text = message.trim()
       if (!text) throw new Error('Say what the new chat should do first.')
-      const target = await modelFor(model)
+      const { model: target, name: picked } = await namedFor(model)
       const files: AttachmentInput[] = [
         {
           kind: 'chat',
@@ -192,7 +194,12 @@ export function chatTools(chat: Chat, deps: ChatToolDeps): Tool[] {
       )
       const named = title?.trim()
       if (named) await deps.setTitle(id, named)
-      return { action: 'started', chatId: id, title: named || (await deps.getChat(id))?.title || 'New chat' }
+      const action: ChatAction = {
+        action: 'started',
+        chatId: id,
+        title: named || (await deps.getChat(id))?.title || 'New chat',
+      }
+      return picked ? { ...action, model: picked } : action
     },
   })
 

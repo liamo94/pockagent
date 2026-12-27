@@ -46,43 +46,43 @@ const pick = (name: string, options = onClaudeCode) => pickNamedModel(name, prov
 
 describe('pickNamedModel', () => {
   it('takes a provider alone as the model switching to it would pick', () => {
-    expect(pick('Codex')).toEqual({ model: { providerId: 'codex', modelId: 'gpt-5.5' } })
+    expect(pick('Codex')).toMatchObject({ model: { providerId: 'codex', modelId: 'gpt-5.5' } })
     const recent = [{ providerId: 'codex', modelId: 'gpt-5.5-mini' }]
-    expect(pick('codex', { ...onClaudeCode, recent })).toEqual({ model: recent[0] })
+    expect(pick('codex', { ...onClaudeCode, recent })).toMatchObject({ model: recent[0] })
   })
 
   it('finds a model by its name or the start of it, in any case and spacing', () => {
-    expect(pick('gemini 3 pro')).toEqual({ model: { providerId: 'gemini', modelId: 'gemini-3-pro' } })
-    expect(pick('Sonnet')).toEqual({ model: { providerId: 'claude-code', modelId: 'sonnet' } })
+    expect(pick('gemini 3 pro')).toMatchObject({ model: { providerId: 'gemini', modelId: 'gemini-3-pro' } })
+    expect(pick('Sonnet')).toMatchObject({ model: { providerId: 'claude-code', modelId: 'sonnet' } })
   })
 
   it('prefers the chat’s own provider, then the plan, when two have the name', () => {
-    expect(pick('GPT-5.5')).toEqual({ model: { providerId: 'codex', modelId: 'gpt-5.5' } })
+    expect(pick('GPT-5.5')).toMatchObject({ model: { providerId: 'codex', modelId: 'gpt-5.5' } })
     const onKey = { ...onClaudeCode, current: { providerId: 'anthropic', modelId: 'claude-opus-5-5' } }
-    expect(pick('sonnet', onKey)).toEqual({ model: { providerId: 'anthropic', modelId: 'claude-sonnet-5-5' } })
+    expect(pick('sonnet', onKey)).toMatchObject({ model: { providerId: 'anthropic', modelId: 'claude-sonnet-5-5' } })
   })
 
   it('takes a provider and a model together', () => {
-    expect(pick('Sonnet on Anthropic')).toEqual({ model: { providerId: 'anthropic', modelId: 'claude-sonnet-5-5' } })
-    expect(pick('GPT-5.5 through OpenAI')).toEqual({ model: { providerId: 'openai', modelId: 'gpt-5.5' } })
+    expect(pick('Sonnet on Anthropic')).toMatchObject({ model: { providerId: 'anthropic', modelId: 'claude-sonnet-5-5' } })
+    expect(pick('GPT-5.5 through OpenAI')).toMatchObject({ model: { providerId: 'openai', modelId: 'gpt-5.5' } })
   })
 
   it('picks a Very expensive model only by its whole name', () => {
     const onOpenAI = { ...onClaudeCode, current: { providerId: 'openai', modelId: 'gpt-5.5' } }
     expect(pick('gpt-5.5-p', onOpenAI)).toMatchObject({ error: expect.any(String) })
-    expect(pick('GPT-5.5 Pro', onOpenAI)).toEqual({ model: { providerId: 'openai', modelId: 'gpt-5.5-pro' } })
+    expect(pick('GPT-5.5 Pro', onOpenAI)).toMatchObject({ model: { providerId: 'openai', modelId: 'gpt-5.5-pro' } })
   })
 
   it('leaves out the words around a name, and keeps a name’s own ending', () => {
-    expect(pick('the Codex model')).toEqual({ model: { providerId: 'codex', modelId: 'gpt-5.5' } })
-    expect(pick('Codex mini')).toEqual({ model: { providerId: 'codex', modelId: 'gpt-5.5-mini' } })
-    expect(pick('mini')).toEqual({ model: { providerId: 'codex', modelId: 'gpt-5.5-mini' } })
+    expect(pick('the Codex model')).toMatchObject({ model: { providerId: 'codex', modelId: 'gpt-5.5' } })
+    expect(pick('Codex mini')).toMatchObject({ model: { providerId: 'codex', modelId: 'gpt-5.5-mini' } })
+    expect(pick('mini')).toMatchObject({ model: { providerId: 'codex', modelId: 'gpt-5.5-mini' } })
   })
 
   it('finds a model by a word in its name: “with astra” is Codex’s GPT-6.3-Astra', () => {
     const astra = model('codex', 'gpt-6.3-astra', 'GPT-6.3-Astra', { billing: 'plan' })
     const withAstra = providers.map((p) => (p.id === 'codex' ? { ...p, models: [...p.models, astra] } : p))
-    expect(pickNamedModel('astra', withAstra, onClaudeCode)).toEqual({
+    expect(pickNamedModel('astra', withAstra, onClaudeCode)).toMatchObject({
       model: { providerId: 'codex', modelId: 'gpt-6.3-astra' },
     })
     expect(pickNamedModel('Astra', withAstra, onClaudeCode)).toMatchObject({ model: { modelId: 'gpt-6.3-astra' } })
@@ -91,6 +91,11 @@ describe('pickNamedModel', () => {
   it('takes the start of a provider’s name as that provider', () => {
     const onKey = { ...onClaudeCode, current: { providerId: 'openai', modelId: 'gpt-5.5' } }
     expect(pick('Claude', onKey)).toMatchObject({ model: { providerId: 'claude-code' } })
+  })
+
+  it('gives the model’s own name, for the reply to say', () => {
+    expect(pick('Codex')).toMatchObject({ name: 'GPT-5.5' })
+    expect(pick('mini')).toMatchObject({ name: 'GPT-5.5 mini' })
   })
 
   it('says what is connected when nothing matches', () => {
