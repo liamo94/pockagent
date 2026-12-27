@@ -21,6 +21,14 @@ and where to read more. Leave it out when a task only taught us about our own co
   name ("You are Haiku 5.5") and says a reply with the note isn't its own. Measured on a short
   chat, Haiku named itself 0 times in 3 before and 3 in 3 after, and the same long chat got its
   answer right.
+- **A short test can miss what a long chat shows.** On the old prompt, three short chats (a fruit,
+  a colour, then the question) got the credit right every time. The failure only came in the long
+  chat, with a folder, edits, tool calls and harness notes in it. The short runs measured the fix's
+  other effect, the model knowing its name; the long chat was the real check.
+- **A tool's result is all the model knows of what it did.** `start_chat` turned "astra" into
+  GPT-6.3-Astra but returned only the new chat's ID and title, so the model told the user it
+  "hadn't confirmed that name matches an available model". Returning the model it picked fixed
+  it. A tool should hand back what it decided, not only that it worked.
 - **Tool use is structure, and text loses it.** On an API, a tool call and its result are typed
   parts of the conversation. Claude Code and Codex take one message of text, so whatever isn't
   written into that text is gone: before this, a page an earlier model fetched never reached them.
