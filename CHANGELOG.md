@@ -4,6 +4,8 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- Making the text bigger or smaller (⌘+, ⌘−) keeps a chat at its latest message. It used to
+  leave an empty gap under the reply, with the jump button showing, until you scrolled.
 - The model and thinking level are one picker now. Its button shows the model and, unless it's
   Default, the thinking level. The menu has a tab for each provider along the top, so going from
   Claude Code to Codex is one click (or ← and →) rather than a scroll to the bottom, and the
