@@ -518,21 +518,18 @@ const pdfFile = (a: AttachmentMeta, data: Uint8Array): Exclude<UserContent, stri
 /**
  * One saved reply can become several model messages. Models expect tool use as a back-and-forth:
  * the assistant asks for tools, a `tool` message answers with results, then the assistant
- * continues. We store a reply as one list of parts, so this splits it at each round of tools.
+ * continues. We store a reply as one list of parts, so this sends it back a model call at a time:
+ * each call's words and tool calls as one assistant message and their results as one tool message,
+ * as the agent loop sent them while the reply was written. The next request then starts with
+ * exactly what the reply's last call did, and reads it from the prompt cache
+ * (docs/concepts/prompt-caching.md). Replies saved before parts said which call they came from
+ * split only where words follow results. `own`: the model replying now wrote it, so each call goes
+ * with what its provider added to it (Anthropic's `caller`).
  *
- * Thinking from earlier turns is left out: providers don't need it once the turn is over, and
- * it would cost tokens on every request. Empty replies are left out too. A failed one sends only its
- * tool calls, and your messages between its steps: the model shouldn't see half an answer as
- * something it said.
- */
-/**
- * A saved reply as the model is sent it: a model call at a time, each call's words and tool calls
- * as one assistant message and their results as one tool message, as the agent loop sent them
- * while the reply was written. The next request then starts with exactly what the reply's last
- * call did, and reads it from the prompt cache (docs/concepts/prompt-caching.md). Replies saved
- * before parts said which call they came from split only where words follow results. `own`: the
- * model replying now wrote it, so each call goes with what its provider added to it (Anthropic's
- * `caller`).
+ * Thinking from earlier turns is left out: it would cost tokens on every request, though a reply
+ * that thought between its tool calls then misses the cache past its thinking. Empty replies are
+ * left out too. A failed one sends only its tool calls, and your messages between its steps: the
+ * model shouldn't see half an answer as something it said.
  */
 function assistantMessages(message: Message, by = '', own = false): ModelMessage[] {
   // A failed reply's text is half an answer, but its tool calls happened: what they fetched or
