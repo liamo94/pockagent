@@ -1,6 +1,7 @@
 import { SearchIcon, XIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { settingKey, settingValue } from '@shared/setting-entries'
+import { toAccelerator } from '@shared/shortcuts'
 import { searchSettings, type SettingsSearchResult } from '@shared/settings-search'
 import { pageOfSection, SETTINGS_PAGES } from '@shared/settings-pages'
 import { formatShortcut } from '@/lib/format'
@@ -12,11 +13,10 @@ import { PageTile } from './SettingsPageTile'
 const LIST_ID = 'settings-search-results'
 const optionId = (at: number): string => `settings-search-${at}`
 
-/** What the search field and its results share: what's typed, what it found, the highlighted row. */
+/** What the field and its results share: what's typed, what it found, the highlighted row. */
 export interface SettingsSearch {
   query: string
   setQuery: (query: string) => void
-  search: string
   results: SettingsSearchResult[]
   active: number
   setActive: (at: number) => void
@@ -26,24 +26,31 @@ export interface SettingsSearch {
 /**
  * Settings' search (Liam, 27 December 2026). It has the keyboard when Settings opens, unless
  * Settings opened at something (⌘K's jump to a setting, Add key, a prompt's or project's editor),
- * and ⌘F gives it back. Picking a page opens it; picking a setting opens its page at its row.
+ * and Find in chat's keys (⌘F) give it back. Picking a page opens it; picking a setting opens its
+ * page at its row.
  */
 export function useSettingsSearch(): {
   search: SettingsSearch
   /** The field's `ref`: the expanded window and the small one each draw their own. */
   setInput: (input: HTMLInputElement | null) => void
 } {
-  const [query, setQueryState] = useState('')
-  const [active, setActive] = useState(0)
+  // In the store, so going to a page or a setting (here, from ⌘K or a button) empties it.
+  const query = useStore((s) => s.settingsQuery)
+  const setQuery = useStore((s) => s.setSettingsQuery)
+  // The highlighted row, back to the first whenever the search changes.
+  const [highlight, setHighlight] = useState({ query, at: 0 })
+  const active = highlight.query === query ? highlight.at : 0
+  const setActive = (at: number): void => setHighlight({ query, at })
   const [input, setInput] = useState<HTMLInputElement | null>(null)
+  // Read as Settings first draws: the effects that handle these clear them before the field is set.
+  const [focusOnOpen] = useState(() => {
+    const s = useStore.getState()
+    return !s.settingToShow && !s.addingKey && !s.promptToEdit && !s.projectToEdit
+  })
   const opened = useRef(false)
-  const { search, results } = useMemo(() => searchSettings(query), [query])
-  const setQuery = (next: string): void => {
-    setQueryState(next)
-    setActive(0)
-  }
+  const results = useMemo(() => searchSettings(query), [query])
   const pick = (result: SettingsSearchResult): void => {
-    setQuery('')
+    // Each empties the search.
     const { setSettingsPage, showSetting } = useStore.getState()
     if (result.kind === 'page') setSettingsPage(result.id)
     else showSetting(settingKey(result.entry))
@@ -52,14 +59,14 @@ export function useSettingsSearch(): {
   useEffect(() => {
     if (!input || opened.current) return
     opened.current = true
-    const s = useStore.getState()
-    if (!s.settingToShow && !s.addingKey && !s.promptToEdit && !s.projectToEdit) input.focus()
-  }, [input])
+    if (focusOnOpen) input.focus()
+  }, [input, focusOnOpen])
   useEffect(() => {
     if (!input) return
-    // Before the window's own shortcuts, where ⌘F is Find in chat.
+    // Before the window's own shortcuts, where these keys are Find in chat.
     const onKeyDown = (e: globalThis.KeyboardEvent): void => {
-      if (!e.metaKey || e.altKey || e.ctrlKey || e.shiftKey || e.key.toLowerCase() !== 'f') return
+      const keys = useStore.getState().settings?.windowShortcuts['find-in-chat']
+      if (!keys || toAccelerator(e) !== keys) return
       if (document.querySelector('[role="dialog"], [role="menu"]')) return
       e.preventDefault()
       input.focus()
@@ -68,10 +75,10 @@ export function useSettingsSearch(): {
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
   }, [input])
-  return { search: { query, setQuery, search, results, active, setActive, pick }, setInput }
+  return { search: { query, setQuery, results, active, setActive, pick }, setInput }
 }
 
-/** The field: ↑↓ move through what it found, ↩ opens it, Esc empties it (then goes back to the chat). */
+/** The field: ↑↓ move through what it found, ↩ opens it, Esc empties it, then leaves. */
 export function SettingsSearchField({
   search: s,
   inputRef,
@@ -141,7 +148,7 @@ export function SettingsSearchField({
   )
 }
 
-/** What the search found, in place of the page: each page, or setting with its section and value. */
+/** What it found, in place of the page: pages, and settings with where they are and their value. */
 export function SettingsSearchResults({ search: s }: { search: SettingsSearch }) {
   const settings = useStore((st) => st.settings)
   const count = s.results.length
@@ -184,7 +191,7 @@ export function SettingsSearchResults({ search: s }: { search: SettingsSearch })
               >
                 <PageTile id={page.id} />
                 <span className="min-w-0 flex-1 truncate">
-                  <Matched text={result.kind === 'page' ? page.title : result.entry.label} query={s.search} />{' '}
+                  <Matched text={result.kind === 'page' ? page.title : result.entry.label} query={result.match} />{' '}
                   <span className="text-xs text-muted-foreground">
                     · {result.kind === 'page' ? 'Page' : sectionName(result.entry.section, page.title)}
                   </span>

@@ -1239,9 +1239,17 @@ function SettingsPages({ children }: { children: ReactNode }) {
   // What the search found shows in place of the page, which stays mounted (hidden) so a form
   // half filled in keeps what's in it.
   const searching = search.query.trim() !== ''
+  // Where the page was scrolled to, kept while it's showing: once it's hidden it has no height.
+  const pageScroll = useRef(0)
+  // Results start at the top; emptying the search puts the page back where it was.
   useLayoutEffect(() => {
+    scroller.current?.scrollTo({ top: searching ? 0 : pageScroll.current })
+  }, [searching])
+  // After that, so going to another page from the results starts it at its top.
+  useLayoutEffect(() => {
+    pageScroll.current = 0
     scroller.current?.scrollTo({ top: 0 })
-  }, [page, searching])
+  }, [page])
   const step = (e: KeyboardEvent<HTMLElement>): void => {
     const by = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
     if (!by) return
@@ -1282,7 +1290,13 @@ function SettingsPages({ children }: { children: ReactNode }) {
       )}
       {/* Relative, so a row's hidden VoiceOver line (sr-only, absolute) is placed in here and not
           against the window, which made the whole window scroll on Privacy. */}
-      <div ref={scroller} className="relative min-w-0 flex-1 overflow-y-auto">
+      <div
+        ref={scroller}
+        onScroll={(e) => {
+          if (!searching) pageScroll.current = e.currentTarget.scrollTop
+        }}
+        className="relative min-w-0 flex-1 overflow-y-auto"
+      >
         <div className="mx-auto flex max-w-xl flex-col gap-6 p-4">
           {!expanded && <SettingsSearchField search={search} inputRef={setInput} className="-mb-2" />}
           {searching && <SettingsSearchResults search={search} />}

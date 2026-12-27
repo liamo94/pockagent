@@ -408,6 +408,11 @@ interface State {
   settingToShow: string | null
   /** The page Settings shows (12.20), kept until pockagent quits. */
   settingsPage: SettingsPageId
+  /**
+   * What's typed in Settings' search (27 December 2026). Going to a page or a setting empties it,
+   * in the same render, so what you went to isn't hidden under the results.
+   */
+  settingsQuery: string
   /** The setting whose choices ⌘K lists (8.15f), by label. */
   settingChoice: string | null
   /**
@@ -503,6 +508,7 @@ interface Actions {
   openSettings(addingKey?: boolean): void
   /** Goes to one of Settings' pages (12.20). */
   setSettingsPage(page: SettingsPageId): void
+  setSettingsQuery(query: string): void
   /** Opens Settings with a saved prompt's editor showing (⌘K's actions), or null once it shows. */
   editPrompt(promptId: string | null): void
   /** Opens Settings with a project's editor showing (8.6), or null once it shows. */
@@ -1364,6 +1370,7 @@ export const useStore = create<StoreState>()((set, get) => {
     askModel: null,
     settingToShow: null,
     settingsPage: 'providers',
+    settingsQuery: '',
     settingChoice: null,
     pins: {},
     pinEditor: null,
@@ -1529,24 +1536,37 @@ export const useStore = create<StoreState>()((set, get) => {
     // Settings opens without the add-key form; only "Add API key…" opens it straight away.
     // Adding a key is on Providers; otherwise Settings opens on the page it was last on (12.20).
     openSettings: (addingKey = false) =>
-      set({ view: 'settings', palette: null, addingKey, ...(addingKey ? { settingsPage: 'providers' as const } : {}) }),
-    setSettingsPage: (settingsPage) => set({ settingsPage }),
+      set({
+        view: 'settings',
+        palette: null,
+        addingKey,
+        settingsQuery: '',
+        ...(addingKey ? { settingsPage: 'providers' as const } : {}),
+      }),
+    setSettingsPage: (settingsPage) => set({ settingsPage, settingsQuery: '' }),
+    setSettingsQuery: (settingsQuery) => set({ settingsQuery }),
     editPrompt: (promptId) =>
       set(
         promptId
-          ? { view: 'settings', palette: null, promptToEdit: promptId, settingsPage: 'chat' }
+          ? { view: 'settings', palette: null, promptToEdit: promptId, settingsPage: 'chat', settingsQuery: '' }
           : { promptToEdit: null },
       ),
     editProject: (projectId) =>
       set(
         projectId
-          ? { view: 'settings', palette: null, projectToEdit: projectId, settingsPage: 'projects' }
+          ? { view: 'settings', palette: null, projectToEdit: projectId, settingsPage: 'projects', settingsQuery: '' }
           : { projectToEdit: null },
       ),
     showSetting: (label) =>
       set(
         label
-          ? { view: 'settings', palette: null, settingToShow: label, settingsPage: pageToShow(label) }
+          ? {
+              view: 'settings',
+              palette: null,
+              settingToShow: label,
+              settingsPage: pageToShow(label),
+              settingsQuery: '',
+            }
           : { settingToShow: null },
       ),
     chooseSetting: (settingChoice) => set({ settingChoice, palette: { page: 'setting' } }),
@@ -1568,7 +1588,7 @@ export const useStore = create<StoreState>()((set, get) => {
       set({ ...settledDraft(), draftPreviousModel: null })
       await get().setFolder(folder)
     },
-    setAddingKey: (addingKey) => set({ addingKey }),
+    setAddingKey: (addingKey) => set(addingKey ? { addingKey, settingsQuery: '' } : { addingKey }),
     openUsage: () => set({ view: 'usage', palette: null }),
     openToolLog: (focus) =>
       set(focus ? { view: 'tool-log', palette: null, toolLogFocus: focus } : { toolLogFocus: null }),
