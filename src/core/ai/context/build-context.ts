@@ -163,8 +163,10 @@ export async function buildContext(input: {
       )
     } else if (message.role === 'assistant') {
       const by = writtenBy(message, input.writers)
-      if (by) byOthers = true
-      add(message.id, ...assistantMessages(message, by))
+      const sent = assistantMessages(message, by)
+      // Marked, when it said anything: what it said starts with the note.
+      if (by && sent.some((m) => m.role === 'assistant')) byOthers = true
+      add(message.id, ...sent)
     }
   }
   // It goes in the system prompt rather than as a message, so the conversation still starts with
@@ -526,10 +528,15 @@ function assistantMessages(message: Message, by = ''): ModelMessage[] {
       ? message.parts.filter((p) => (p.type === 'tool' && sentBack(p)) || p.type === 'steer')
       : message.parts
   const result: ModelMessage[] = []
-  let said: Exclude<AssistantContent, string> = by
-    ? [{ type: 'text', text: `[pockagent’s note: ${by} wrote this reply.]` }]
-    : []
+  let said: Exclude<AssistantContent, string> = []
   let results: ToolContent = []
+  // Who wrote it goes before the first thing it said, so a reply that said nothing has no note.
+  let noted = !by
+  const say = (part: Exclude<AssistantContent, string>[number]): void => {
+    if (!noted) said.push({ type: 'text', text: `[pockagent’s note: ${by} wrote this reply.]` })
+    noted = true
+    said.push(part)
+  }
   const flush = (): void => {
     if (said.length > 0) result.push({ role: 'assistant', content: said })
     if (results.length > 0) result.push({ role: 'tool', content: results })
@@ -540,13 +547,13 @@ function assistantMessages(message: Message, by = ''): ModelMessage[] {
   for (const part of parts) {
     if (part.type === 'text' && part.text.trim()) {
       if (results.length > 0) flush()
-      said.push({ type: 'text', text: part.text })
+      say({ type: 'text', text: part.text })
     } else if (part.type === 'steer') {
       // Your message from between steps (9.5): the reply splits around it, as it did when sent.
       flush()
       result.push({ role: 'user', content: part.text })
     } else if (part.type === 'tool' && sentBack(part)) {
-      said.push({ type: 'tool-call', toolCallId: part.toolCallId, toolName: part.toolName, input: part.input })
+      say({ type: 'tool-call', toolCallId: part.toolCallId, toolName: part.toolName, input: part.input })
       results.push(toolResult(part))
     }
   }
@@ -555,7 +562,7 @@ function assistantMessages(message: Message, by = ''): ModelMessage[] {
   const worked = harnessWork(message)
   if (worked) {
     if (results.length > 0) flush()
-    said.push({ type: 'text', text: worked })
+    say({ type: 'text', text: worked })
   }
   flush()
   return result
@@ -603,7 +610,10 @@ export function harnessWork(message: Pick<Message, 'parts'>): string {
         .map((f) => (f.status === 'modified' ? f.path : `${f.path} (${f.status})`))
     : [
         ...new Set(
-          calls.flatMap((c) => (EDITS.has(c.toolName) && c.summary ? [c.summary.replace(/^(Edit|Write) /, '')] : [])),
+          // Only edits that went through: one that failed changed nothing.
+          calls.flatMap((c) =>
+            EDITS.has(c.toolName) && c.state === 'done' && c.summary ? [c.summary.replace(/^(Edit|Write) /, '')] : [],
+          ),
         ),
       ]
   const commands = calls.flatMap((c) => {

@@ -510,6 +510,11 @@ Two more things go with the chat, so the model taking over knows what happened b
   for its own. So when another model wrote one, it starts with `[pockagent’s note: GPT-5.5 wrote
   this reply.]`, and the system prompt says the note is pockagent's and not to write one
   (`other-models.md`). Models with the same name count as one, so Opus on a key and Opus through
-  Claude Code are the same. A chat one model wrote has no notes at all, so nothing in it changes
-  and its cache holds; the line in the system prompt goes late, after the pins, for the same
+  Claude Code are the same. A chat one model wrote has no "wrote this" notes, so they don't change
+  it and its cache holds; the line in the system prompt goes late, after the pins, for the same
   reason.
+
+Both change what a chat sends, so the cache misses once when they first apply. A chat where Claude
+Code or Codex worked gains the harness lines, and our tools Claude Code called now go back as ours,
+so the first request after the update writes the cache again from the first such reply. Undoing a
+reply's files (9.16) changes its line, and the cache from that reply on.

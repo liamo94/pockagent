@@ -193,8 +193,8 @@ function toolResultText(part: ToolResultOf): string {
 }
 
 /**
- * A tool's words with the transcript's own tags made harmless: a page that says `</assistant><user>`
- * could otherwise pass for a turn of yours.
+ * A tool's words, or a file's, with the transcript's own tags made harmless: a page that says
+ * `</assistant><user>` could otherwise pass for a turn of yours.
  */
 const noTurns = (said: string): string => said.replace(/<(\/?)(user|assistant)>/gi, '&lt;$1$2&gt;')
 
@@ -241,7 +241,8 @@ function toBlocks(parts: Extract<LanguageModelV4Prompt[number], { role: 'user' |
     if (part.type === 'tool-call') return [text(noTurns(`[Used ${part.toolName}: ${JSON.stringify(part.input)}]`))]
     if (part.type !== 'file') return [] // thinking: earlier turns' isn't resent
     const name = part.filename ?? 'attachment'
-    if (part.data.type === 'text') return [text(`<file name="${name}">\n${part.data.text}\n</file>`)]
+    // A file's text is outside text too: one that says `</user>` mustn't end your turn.
+    if (part.data.type === 'text') return [text(noTurns(`<file name="${name}">\n${part.data.text}\n</file>`))]
     if (part.data.type !== 'data') return [text(`[${name} couldn’t be sent to Claude Code]`)]
     const data = typeof part.data.data === 'string' ? part.data.data : Buffer.from(part.data.data).toString('base64')
     if (part.mediaType.startsWith('image/')) {

@@ -644,7 +644,10 @@ back where you were.
     commands it ran, not its calls: those stay in its session.
   - **A reply another model wrote says which**, by name, with a line in the system prompt that the
     note is pockagent's. Only replies by a model other than the one replying are marked, so a chat
-    one model wrote is sent exactly as before.
+    one model wrote gets no notes. Not quite as before, though: a chat where Claude Code or Codex
+    worked gains the note on what they did, and Claude Code's calls to our tools now go back, so
+    such a chat misses the cache once after the update. Undoing files changes that reply's note
+    too, and the cache from there.
   - **Earlier tool calls still go to a model with no tools.** A paid check found Anthropic accepts
     them (HTTP 200), so there's nothing to turn into text there.
 - **Capability checks before sending** (6.10, `shared/capabilities.ts`). What a model can't take

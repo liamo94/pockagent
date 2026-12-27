@@ -616,6 +616,19 @@ describe('what a harness did, for the model after it', () => {
     expect(context.messages[3]!.content).toEqual([{ type: 'text', text: 'It’s fine.' }])
   })
 
+  it('leaves out an edit that failed, which changed nothing', async () => {
+    const reply = message('assistant', [
+      { ...harnessCall('Edit', {}, 'Edit a.ts'), state: 'error', error: 'old_string not found' },
+      harnessCall('Edit', {}, 'Edit b.ts'),
+      { type: 'text', text: 'Done.' },
+    ])
+    const context = await build([message('user', [{ type: 'text', text: 'a' }]), reply])
+    expect(context.messages[1]!.content).toContainEqual({
+      type: 'text',
+      text: '[pockagent’s note: in the folder, this reply changed b.ts.]',
+    })
+  })
+
   it('leaves out what you undid, and names a Write by its file', async () => {
     const reply = message('assistant', [harnessCall('Write', {}, 'Write notes.md'), { type: 'text', text: 'Done.' }])
     const undone = message('assistant', [
@@ -722,6 +735,18 @@ describe('replies another model wrote', () => {
       writers: writersFor(gpt),
     })
     expect(one.instructions).not.toContain(PROMPTS.otherModels)
+  })
+
+  it('sends nothing for a failed reply another model wrote that did nothing', async () => {
+    const failed = message('assistant', [{ type: 'text', text: 'Half an ans' }], { model: gpt, status: 'error' })
+    const context = await buildContext({
+      messages: [chat[0]!, failed, chat[2]!],
+      systemPrompt: '',
+      loadAttachment: async () => null,
+      writers: writersFor(opusKey),
+    })
+    expect(context.messages.map((m) => m.role)).toEqual(['user', 'user'])
+    expect(context.instructions).not.toContain(PROMPTS.otherModels)
   })
 
   it('changes nothing in a chat one model wrote, so its cache holds', async () => {
