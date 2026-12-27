@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AttachmentInput, Chat, NewChat } from '@shared/types'
 import { chatTools, MAX_READ, type ChatToolDeps } from './chat-tools'
+import { jsonSchemaOf } from './tool'
 
 const chat = (patch: Partial<Chat> & { id: string }): Chat =>
   ({
@@ -95,6 +96,26 @@ describe('the tools for your chats', () => {
     expect(linked).toMatchObject({ kind: 'chat', chat: { chatId: 'here', title: 'Trip planning', form: 'summary' } })
     expect(new TextDecoder().decode(linked!.data)).toBe('Summary of here.')
     expect(chats.get('new')!.title).toBe('Hotels')
+  })
+
+  it('says nothing of folders or files to a chat with none, so the new chat isn’t told to read code', () => {
+    const fields = (here: Chat) => {
+      const schema = jsonSchemaOf(setup(here).tools.start_chat!) as { properties: Record<string, unknown> }
+      return Object.keys(schema.properties)
+    }
+    const plain = setup(chat({ id: 'here' })).tools.start_chat!
+    expect(plain.description).not.toMatch(/askFirst|withChanges|copy of the files/)
+    expect(plain.description).toMatch(/no folder, and neither will the new one/)
+    expect(fields(chat({ id: 'here' }))).toEqual(['message', 'title', 'model'])
+    // In a folder, it says how the new chat works there, and offers both.
+    const inFolder = setup().tools.start_chat!
+    expect(inFolder.description).toMatch(/copy of the files/)
+    expect(inFolder.description).not.toMatch(/no folder/)
+    expect(fields(tripChat)).toEqual(['message', 'title', 'model', 'askFirst', 'withChanges'])
+    // The other tools for your chats never spoke of one.
+    for (const tool of Object.values(setup(chat({ id: 'here' })).tools)) {
+      if (tool.name !== 'start_chat') expect(tool.description).not.toMatch(/folder|codebase/)
+    }
   })
 
   it('needs something for the new chat to do', async () => {

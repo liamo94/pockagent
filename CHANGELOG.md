@@ -4,6 +4,8 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- In a chat with no folder, a chat the model starts for you in the background no longer goes
+  looking for a codebase that isn't there, and the reply no longer says it's reading your code.
 - When the model starts a chat for you in the background, its reply names the new chat as a link
   you can click to open it.
 - A chat that another chat started in the background now says where it came from: "Started from

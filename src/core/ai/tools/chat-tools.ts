@@ -115,6 +115,16 @@ export function chatTools(chat: Chat, deps: ChatToolDeps): Tool[] {
     return { worktreeFrom: copy, harnessMode: narrow ? ('ask' as const) : chat.harnessMode }
   }
 
+  // A chat with no folder starts one with none: no word of folders, files or their changes, or
+  // the model writes `message` as if there were a codebase to look at, and tells you so.
+  const basics = {
+    message: z.string().describe('The new chat’s first message, written as the user asking.'),
+    title: z.string().optional().describe('A short title for the new chat, a few words.'),
+    model: z
+      .string()
+      .optional()
+      .describe('The model or app the user named for the new chat, e.g. "Codex" or "Sonnet". Left out, this chat’s.'),
+  }
   const start = defineTool({
     name: START_CHAT_TOOL,
     description:
@@ -124,27 +134,29 @@ export function chatTools(chat: Chat, deps: ChatToolDeps): Tool[] {
       '`title`, and when you tell the user about it, name it as a Markdown link to the `link` it returns, like ' +
       '[that title](link): clicking that opens it. Write `message` as the user’s request to the new chat, with what it ' +
       'needs to know that the summary may miss. Use it once per request. It has this chat’s model unless the ' +
-      'user names another for it ("in Codex", "ask GPT-5.5"): put that in `model`, as they said it. Working in ' +
-      'this chat’s folder, it works on a copy of the files on a branch of its own, changes included (outside ' +
-      'git, in the folder itself, asking first). Set `askFirst` only when the user wants it to ask before it ' +
-      'changes anything, and `withChanges` when the new chat’s model can’t read the folder itself.',
+      'user names another for it ("in Codex", "ask GPT-5.5"): put that in `model`, as they said it. ' +
+      (chat.folder
+        ? 'Working in this chat’s folder, it works on a copy of the files on a branch of its own, changes included ' +
+          '(outside git, in the folder itself, asking first). Set `askFirst` only when the user wants it to ask ' +
+          'before it changes anything, and `withChanges` when the new chat’s model can’t read the folder itself.'
+        : 'This chat has no folder, and neither will the new one: it can’t see any files or code, so don’t ask it ' +
+          'to look at them, and don’t tell the user it will.'),
     forPeople: { title: 'Start a chat', about: 'Starts a chat from this one, in the background' },
-    inputSchema: z.object({
-      message: z.string().describe('The new chat’s first message, written as the user asking.'),
-      title: z.string().optional().describe('A short title for the new chat, a few words.'),
-      model: z
-        .string()
-        .optional()
-        .describe('The model or app the user named for the new chat, e.g. "Codex" or "Sonnet". Left out, this chat’s.'),
-      askFirst: z
-        .boolean()
-        .optional()
-        .describe('The new chat asks the user before it edits a file or runs a command. Only when they ask for that.'),
-      withChanges: z
-        .boolean()
-        .optional()
-        .describe('Attach the changes not committed yet in this chat’s folder, as a diff.'),
-    }),
+    inputSchema: chat.folder
+      ? z.object({
+          ...basics,
+          askFirst: z
+            .boolean()
+            .optional()
+            .describe(
+              'The new chat asks the user before it edits a file or runs a command. Only when they ask for that.',
+            ),
+          withChanges: z
+            .boolean()
+            .optional()
+            .describe('Attach the changes not committed yet in this chat’s folder, as a diff.'),
+        })
+      : z.object(basics),
     needsApproval: false,
     asksAfterOutside: true,
     // On another model it just starts, as you asked, unless Settings → Tools says to ask first:
