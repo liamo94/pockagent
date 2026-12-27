@@ -889,7 +889,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Settings in pages** (shipped, 12.20). Ten pages, listed on the left in the expanded window and
   in a menu in the small one, hints of two lines at most, and Review 1's odd rows fixed: Add
   another key near the top, no title said twice, Skills searchable, the recovery code a warning
-  until it's saved.
+  until it's saved. A search at the top finds pages, settings and shortcuts, ready to type in as
+  Settings opens (shipped, 27 December 2026).
 - **The usage dashboard, the inspector and the tool log** (shipped, 12.21). A chart with values on
   its axis, tables whose columns line up with Cost apart from tokens, a tool log that fills its
   page, and an inspector that matches the rest.

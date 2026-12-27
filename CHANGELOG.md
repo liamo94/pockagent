@@ -4,6 +4,9 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- Settings has a search. It's ready to type in as soon as Settings opens (⌘F gets back to it):
+  type a setting's name or a word about it, like "cache" or "dark", and pick a result with ↑↓ and
+  Return, or click it, to go to that setting. Pages and shortcuts are found too. Esc clears it.
 - Each chat's second line in the chat list starts with its project, or "No project", so the rows
   line up. Its icons come after the project, then the model and tags. A chat another chat started
   has an arrow pointing up and back, the same one as its "Started from" line, in place of the
