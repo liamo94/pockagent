@@ -4,6 +4,9 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- A chat that another chat started in the background now says where it came from: "Started from
+  “…”" above its first message, which opens that chat. Its row in the chat list says so when you
+  point at it, and ⌘K has "Open the chat it came from".
 - "Review my code in a new thread with Codex" now does that: the model starts the new chat on the
   model you name, by provider or model ("Codex", "Astra", "GPT-5.5"), straight away in the
   background. It works on its own copy of your files, your changes included. To be asked first,

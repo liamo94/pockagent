@@ -455,6 +455,19 @@ describe('paletteCommands', () => {
     expect(paletteCommands({ ...base, linkedFrom: 2 }, 'link here')[0]?.label).toBe('Chats that link here (2)…')
   })
 
+  it('opens the chat this one came from while it’s there, and says why not once it’s deleted', () => {
+    const from = { ...chat, id: 'from', title: 'Trip planning' }
+    const started = { ...chat, id: 'started', startedFrom: 'from' }
+    const ids = (ctx: CommandContext): string[] => paletteCommands(ctx, 'came from').map((c) => c.id)
+    expect(ids({ ...base, chat })).not.toContain('open-started-from')
+    expect(paletteCommands({ ...base, chat: started, chats: [from, started] }, 'parent chat')[0]?.label).toBe(
+      'Open the chat it came from, “Trip planning”',
+    )
+    expect(reasons({ ...base, chat: started, chats: [started] }, 'came from')).toContain(
+      'Open the chat it came from · that chat was deleted',
+    )
+  })
+
   it('links a project, and names the one linked', () => {
     expect(labels([], 'cwd')[0]).toBe('Link project…')
     const ctx = { ...base, folder: '/Users/me/dev/pockagent' }

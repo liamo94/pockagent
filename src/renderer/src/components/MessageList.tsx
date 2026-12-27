@@ -20,6 +20,7 @@ import {
   ChevronRightIcon,
   ChevronsRightIcon,
   ClipboardPasteIcon,
+  CornerLeftUpIcon,
   CopyIcon,
   EllipsisIcon,
   BookmarkIcon,
@@ -1151,6 +1152,44 @@ function FolderLine({ folder }: { folder: string | null }) {
   )
 }
 
+/**
+ * Above the first message of a chat another one started (start_chat): which, and a click opens it.
+ * Its title as it is now; once it's deleted, only that it was.
+ */
+function StartedFromLine({ chatId }: { chatId: string }) {
+  const title = useStore((s) => s.chats.find((c) => c.id === chatId)?.title)
+  const text =
+    title === undefined ? (
+      'Started from a deleted chat'
+    ) : (
+      <>
+        Started from <span className="text-foreground">“{title}”</span>
+      </>
+    )
+  return (
+    <div className="flex items-center gap-3 pb-6 text-xs text-muted-foreground">
+      <div className="h-px flex-1 bg-border" />
+      {title === undefined ? (
+        <span className="flex items-center gap-1.5">
+          <CornerLeftUpIcon className="size-3 shrink-0" />
+          {text}
+        </span>
+      ) : (
+        <button
+          type="button"
+          className="flex max-w-[75%] min-w-0 items-center gap-1.5 rounded-full px-2 py-0.5 hover:bg-muted hover:text-foreground active:bg-pressed"
+          title="Open the chat that started this one"
+          onClick={() => void useStore.getState().openChat(chatId)}
+        >
+          <CornerLeftUpIcon className="size-3 shrink-0" />
+          <span className="truncate">{text}</span>
+        </button>
+      )}
+      <div className="h-px flex-1 bg-border" />
+    </div>
+  )
+}
+
 function SummaryDivider({ message }: { message?: Message }) {
   const [open, setOpen] = useFold(foldKey(message?.id ?? ''))
   const models = useStore((s) => s.models)
@@ -1279,6 +1318,8 @@ export function MessageList({ messages }: { messages: Message[] }) {
   const [listing, setListing] = useState<string | null>(null)
   // Messages above the latest summary are only on screen; the model gets the summary instead.
   const summaryIndex = latestSummary(messages)
+  // The chat that started this one (start_chat), named above its first message.
+  const startedFrom = useStore((s) => s.chats.find((c) => c.id === messages[0]?.chatId)?.startedFrom ?? null)
 
   const rows: Row[] = []
   messages.forEach((message, index) => {
@@ -1439,12 +1480,15 @@ export function MessageList({ messages }: { messages: Message[] }) {
       clearSelected(false),
   })
 
-  // Where the chat's folder changed (8.1), a quiet line says so above the message.
+  // Where the chat's folder changed (8.1), a quiet line says so above the message; above the first,
+  // the chat that started this one.
   const renderRow = (row: Row) => {
     const moved = row.message ? folderChangedTo(messages, row.index) : null
-    return moved ? (
+    const from = row.message && row.index === 0 ? startedFrom : null
+    return moved || from ? (
       <>
-        <FolderLine folder={moved.folder} />
+        {from && <StartedFromLine chatId={from} />}
+        {moved && <FolderLine folder={moved.folder} />}
         {renderMessage(row)}
       </>
     ) : (

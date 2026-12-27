@@ -109,6 +109,11 @@ describe('QuickChats', () => {
     // A chat the model started keeps the tools and servers turned off where it came from.
     const kept = await quick.task('Go on', { ...defaults, tools: { code: false }, mcpOff: ['github'] })
     expect(await store.getChat(kept)).toMatchObject({ tools: { code: false }, mcpOff: ['github'] })
+    // And remembers which chat that was, to say so and open it; one started any other way, none.
+    expect((await store.getChat(await quick.task('Go on', { ...defaults, startedFrom: 'here' })))?.startedFrom).toBe(
+      'here',
+    )
+    expect((await store.getChat(chatId))?.startedFrom).toBeNull()
     // A quick answer isn't one.
     expect((await store.getChat(await quick.ask('Hi', defaults)))?.task).toBe(false)
     await expect(quick.task('  ', defaults)).rejects.toThrow(/what it should do/)

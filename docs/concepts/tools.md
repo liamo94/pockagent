@@ -224,6 +224,12 @@ rest.
   message. It starts replying while this reply goes on, and the reply shows "Started “…” in the
   background", with Open and Undo (which stops and deletes it). A chat started this way doesn't get
   `start_chat` itself, so one request can't set off a chain of chats.
+- **The new chat knows where it came from** (27 December 2026). It keeps the chat that started it
+  (`chats.started_from`, `Chat.startedFrom`), and shows "Started from “…”" above its first message,
+  which opens that chat. Its row in the chat list says so when you point at it, and ⌘K has "Open
+  the chat it came from". The summary chip on its first message stays: that's what the model read,
+  and this line is for you. Once the first chat is deleted, the line says "Started from a deleted
+  chat".
 - **It can start on another model** (27 December 2026): "review my code in a new thread with
   Codex". The model puts the name in `model` as you said it, and `pickNamedModel`
   (`shared/named-model.ts`) finds it among the models the pickers list: a provider alone ("Codex")

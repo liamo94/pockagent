@@ -89,6 +89,8 @@ describe('the tools for your chats', () => {
     expect(started[0]!.text).toBe('Book the hotels we listed.')
     expect(started[0]!.start).toMatchObject({ folder: '/dev/trip', webSearch: true, reasoning: 'medium' })
     expect(started[0]!.start).toMatchObject({ tools: { code: false }, mcpOff: ['github'] })
+    // So the new chat can say it came from this one, and open it.
+    expect(started[0]!.start.startedFrom).toBe('here')
     const [linked] = started[0]!.files
     expect(linked).toMatchObject({ kind: 'chat', chat: { chatId: 'here', title: 'Trip planning', form: 'summary' } })
     expect(new TextDecoder().decode(linked!.data)).toBe('Summary of here.')

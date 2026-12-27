@@ -50,6 +50,16 @@ describe('SqliteChatStore', () => {
     expect((await store.createChat(model)).harnessMode).toBeNull()
   })
 
+  it('keeps the chat a chat was started from (start_chat), or none', async () => {
+    const from = await store.createChat(model)
+    const started = await store.createChat(model, { task: true, startedFrom: from.id })
+    expect((await store.getChat(started.id))?.startedFrom).toBe(from.id)
+    // Still there once that chat is deleted: the new one says so.
+    await store.deleteChat(from.id)
+    expect((await store.getChat(started.id))?.startedFrom).toBe(from.id)
+    expect((await store.createChat(model)).startedFrom).toBeNull()
+  })
+
   it('marks a chat where a reply changed files, and finds it with has:changes (12.19)', async () => {
     const plain = await store.createChat(model)
     const coding = await store.createChat(model)

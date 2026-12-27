@@ -1108,6 +1108,19 @@ export const COMMANDS = [
     when: (ctx) => ctx.linkedFrom > 0,
     aliases: ['backlinks'],
   },
+  // The chat that started this one (start_chat), while it's still there.
+  {
+    id: 'open-started-from',
+    title: 'Open the chat it came from',
+    label: (ctx) => {
+      const from = ctx.chats.find((c) => c.id === ctx.chat?.startedFrom)
+      return from ? `Open the chat it came from, “${from.title}”` : 'Open the chat it came from'
+    },
+    runsIn: 'window',
+    when: (ctx) => !!ctx.chat?.startedFrom && ctx.chats.some((c) => c.id === ctx.chat!.startedFrom),
+    why: (ctx) => (ctx.chat?.startedFrom ? 'that chat was deleted' : null),
+    aliases: ['parent chat', 'started from'],
+  },
   // A few lines of a file, with their numbers (8.3).
   { id: 'link-code', title: 'Link code…', runsIn: 'window', aliases: ['attach lines', 'snippet', 'line numbers'] },
   // The chat's project (8.1): a folder, where @ paths and ! commands start. Nothing is sent. Every

@@ -320,6 +320,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'link-chat': () => useStore.getState().openPalette('link-chat'),
   'new-linked-chat': () => reportErrors(newLinkedChat()),
   'linked-from': () => useStore.getState().openPalette('linked-from'),
+  'open-started-from': (ctx) => void useStore.getState().openChat(ctx.chat!.startedFrom!),
   'unlink-folder': () => reportErrors(useStore.getState().setFolder(null)),
   'open-folder-in': () => useStore.getState().openPalette('open-in'),
   'copy-folder-path': (ctx) => copyText(ctx.folder!, 'Project path copied.'),

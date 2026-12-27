@@ -226,6 +226,16 @@ const ChatRow = memo(function ChatRow({
   // `:has()` on every row again whenever anything in the window opened or closed (a tooltip, ⌘K),
   // and restyled them all (DECISIONS: A change in one corner restyles only that corner).
   const makesWay = 'group-focus-within:hidden group-hover:hidden group-data-options-open:hidden'
+  // The chat that started it (start_chat), named when you point at the row; or that it's gone.
+  const startedFromTitle = useStore((s) =>
+    chat.startedFrom ? (s.chats.find((c) => c.id === chat.startedFrom)?.title ?? null) : undefined,
+  )
+  const startedFrom =
+    startedFromTitle === undefined
+      ? undefined
+      : startedFromTitle === null
+        ? 'Started from a deleted chat'
+        : `Started from “${startedFromTitle}”`
   // Claude Code or Codex changed files in it (12.19). It leads the second line (Liam), with the folder.
   const changed = chat.changedFiles && (
     <CodeXmlIcon aria-label="Changed files" className="size-3 shrink-0 text-muted-foreground" />
@@ -340,7 +350,7 @@ const ChatRow = memo(function ChatRow({
     <>
       <div
         ref={row}
-        title={busy ? statusLabel(status) : undefined}
+        title={busy ? statusLabel(status) : startedFrom}
         draggable={!!drag && !renaming}
         onDragStart={(e) => {
           e.dataTransfer.effectAllowed = 'move'
@@ -404,7 +414,10 @@ const ChatRow = memo(function ChatRow({
             >
               {/* Started as a background task (9.14). */}
               {chat.task && (
-                <TimerIcon aria-label="Background task" className="size-3 shrink-0 text-muted-foreground" />
+                <TimerIcon
+                  aria-label={startedFrom ? `Background task, ${startedFrom.toLowerCase()}` : 'Background task'}
+                  className="size-3 shrink-0 text-muted-foreground"
+                />
               )}
               {/* Without a second line (Compact, or a search's match), it says so beside the title. */}
               {(compact || snippet) && changed}

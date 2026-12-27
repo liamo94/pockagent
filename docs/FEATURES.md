@@ -543,7 +543,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 - **Tools for your chats** (shipped for keys and Claude Code, Liam; Codex later). Ask in words and
   the model starts a chat that carries on from this one, in the background, marks chats done, or
-  finds and reads your other chats. The reply shows what it did, with Open and Undo. The new chat
+  finds and reads your other chats. The reply shows what it did, with Open and Undo, and the new
+  chat says "Started from “…”" above its first message, which opens the first one. The new chat
   can be on another model you name ("review it in a new thread with Codex"), on its own copy of
   your files, without asking (Settings → Tools → Ask before another model turns a card on).
   _Idea: a model can only act through its tools, so offering the app's own commands as tools is
