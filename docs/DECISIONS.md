@@ -6703,7 +6703,7 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **The screenshots have code in them** (Liam, 27 December 2026: people reading a GitHub README
     are probably developers). First the expanded window, on Claude Code fixing a bug in a small
     made-up project the script writes, with its diff open: the project and branch chips, and
-    Review, Commit and Undo. Further down the small window, on a git command in a code block.
+    Review, Commit and Undo. Further down the small window, on a short SQL query in a code block.
   - **Real chats**, not Mock's, which would say "Mock" on the model button: Claude Haiku 5.5 with
     a copy of `keys.json`, a few cents, and Claude Code on your plan
     (`scripts/screenshots/readme.mjs`), with skills and MCP servers off.

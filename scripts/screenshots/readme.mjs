@@ -1,5 +1,5 @@
 // The README's screenshots (13.6): real chats, then the expanded window on Claude Code fixing a bug
-// in a small made-up project, and the small one on a quick command, in light and dark. Real replies
+// in a small made-up project, and the small one on a quick query, in light and dark. Real replies
 // cost a few cents, so it needs an API key: copy keys.json (only that file) from your own data folder
 // into an empty one first. Claude Code has to be installed and signed in; it uses your plan.
 //
@@ -58,7 +58,7 @@ const CHATS = [
   'A regex for a UK postcode. Just the regex.',
   'Fix this SQL and say what was wrong in one line: SELECT name, COUNT(*) FROM orders GROUP BY customer_id',
   'Compare TCP and UDP in a small table: reliability, speed, ordering and typical uses, a few words a cell.',
-  'Undo my last commit but keep the changes. The command in a bash block, then one line on what it does.',
+  'SQL for my top 5 customers by spend, from orders(customer_id, total). Just the query.',
 ]
 const CODE = 'Splitting £10 three ways loses a penny. Fix it and run the test. Keep your answer to two sentences.'
 

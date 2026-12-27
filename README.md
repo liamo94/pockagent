@@ -70,7 +70,7 @@ pockagent is a beta (0.9). What changed in each version is in [CHANGELOG.md](CHA
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/small-dark.png">
-    <img alt="pockagent's small window: a question about undoing the last git commit, and Claude Haiku's answer, a git reset command in a code block with Copy and Paste on it" src="docs/images/small-light.png" width="420">
+    <img alt="pockagent's small window: a request for the SQL for the top 5 customers by spend, and Claude Haiku's query in a code block, with Copy and Paste on it" src="docs/images/small-light.png" width="420">
   </picture>
 </p>
 
