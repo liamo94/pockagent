@@ -14,6 +14,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent,
   type PointerEvent as ReactPointerEvent,
+  type ReactElement,
   type ReactNode,
   type RefObject,
   useSyncExternalStore,
@@ -163,6 +164,20 @@ const CONTEXT: MenuParts = { Item: ContextMenuItem, Separator: ContextMenuSepara
  * tags in their colours and folder. Compact keeps one line, its first tag and folder in the time's
  * place.
  */
+/**
+ * "Started from “…”" over a row's title, for a chat another started (start_chat): the app's own
+ * tooltip, as Mark done's is, after the same 800 ms. Without `text`, just the title.
+ */
+function StartedFromTip({ text, children }: { text: string | undefined; children: ReactElement }) {
+  if (!text) return children
+  return (
+    <Tooltip delayDuration={800}>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent>{text}</TooltipContent>
+    </Tooltip>
+  )
+}
+
 const ChatRow = memo(function ChatRow({
   chat,
   searching = false,
@@ -173,13 +188,15 @@ const ChatRow = memo(function ChatRow({
   pick,
 }: RowProps) {
   // What's this row's own, in one subscription; what every row shares comes from the list (RowShared).
-  const { status, picking, picked, isOpen } = useStore(
+  const { status, picking, picked, isOpen, startedFromTitle } = useStore(
     useShallow((s) => ({
       status: s.statuses[chat.id],
       // While chats are picked (11.8), they're what's marked, not the one on screen.
       picking: s.chatSelection.ids.length > 0,
       picked: s.chatSelection.ids.includes(chat.id),
       isOpen: s.currentChatId === chat.id,
+      // The title of the chat that started it (start_chat), null once that's gone; none for most.
+      startedFromTitle: chat.startedFrom ? (s.chats.find((c) => c.id === chat.startedFrom)?.title ?? null) : undefined,
     })),
   )
   const current = isOpen && !picking
@@ -226,6 +243,14 @@ const ChatRow = memo(function ChatRow({
   // `:has()` on every row again whenever anything in the window opened or closed (a tooltip, ⌘K),
   // and restyled them all (DECISIONS: A change in one corner restyles only that corner).
   const makesWay = 'group-focus-within:hidden group-hover:hidden group-data-options-open:hidden'
+  // The chat that started it (start_chat), named when you point at the title; or that it's gone
+  // (deleted, or never on this Mac: a chat imported without it).
+  const startedFrom =
+    startedFromTitle === undefined
+      ? undefined
+      : startedFromTitle === null
+        ? 'Started from a chat that’s gone'
+        : `Started from “${startedFromTitle}”`
   // Claude Code or Codex changed files in it (12.19). It leads the second line (Liam), with the folder.
   const changed = chat.changedFiles && (
     <CodeXmlIcon aria-label="Changed files" className="size-3 shrink-0 text-muted-foreground" />
@@ -387,30 +412,35 @@ const ChatRow = memo(function ChatRow({
               className="min-w-0 flex-1 px-1 text-xs"
             />
           ) : (
-            // A button, so Tab and VoiceOver reach the chat and Return or Space opens it (12.32): a click
-            // on it is the row's.
-            <button
-              type="button"
-              data-open-chat
-              aria-current={current ? 'page' : undefined}
-              // VoiceOver reads the rest of the row with its title: how long ago, then changed files, the model,
-              // tags and folder, which sit outside the button.
-              aria-describedby={`${rowId}-time ${rowId}-more`}
-              className={cn(
-                'flex min-w-0 flex-1 cursor-pointer items-center gap-1 text-left text-xs text-foreground/90 outline-none',
-                // Only the open chat's title is bold (Liam's list), so it stands out from the rest.
-                current && 'font-medium text-foreground',
-              )}
-            >
-              {/* Started as a background task (9.14). */}
-              {chat.task && (
-                <TimerIcon aria-label="Background task" className="size-3 shrink-0 text-muted-foreground" />
-              )}
-              {/* Without a second line (Compact, or a search's match), it says so beside the title. */}
-              {(compact || snippet) && changed}
-              <span className="truncate">{chat.title}</span>
-              {picked && <span className="sr-only">(selected)</span>}
-            </button>
+            <StartedFromTip text={startedFrom}>
+              {/* A button, so Tab and VoiceOver reach the chat and Return or Space opens it (12.32): a click
+                on it is the row's. */}
+              <button
+                type="button"
+                data-open-chat
+                aria-current={current ? 'page' : undefined}
+                // VoiceOver reads the rest of the row with its title: how long ago, then changed files, the model,
+                // tags and folder, which sit outside the button.
+                aria-describedby={`${rowId}-time ${rowId}-more`}
+                className={cn(
+                  'flex min-w-0 flex-1 cursor-pointer items-center gap-1 text-left text-xs text-foreground/90 outline-none',
+                  // Only the open chat's title is bold (Liam's list), so it stands out from the rest.
+                  current && 'font-medium text-foreground',
+                )}
+              >
+                {/* Started as a background task (9.14). */}
+                {chat.task && (
+                  <TimerIcon
+                    aria-label={startedFrom ? `Background task. ${startedFrom}` : 'Background task'}
+                    className="size-3 shrink-0 text-muted-foreground"
+                  />
+                )}
+                {/* Without a second line (Compact, or a search's match), it says so beside the title. */}
+                {(compact || snippet) && changed}
+                <span className="truncate">{chat.title}</span>
+                {picked && <span className="sr-only">(selected)</span>}
+              </button>
+            </StartedFromTip>
           )}
           {/* In one line, its folder and first tag sit at its end (Compact). */}
           {compact && !renaming && folder && (

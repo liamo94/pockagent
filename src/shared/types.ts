@@ -352,6 +352,11 @@ export interface Chat extends Timestamps {
    */
   task: boolean
   /**
+   * The chat it was started from (start_chat), by ID, so it can say where it came from and open
+   * it. That chat may be gone since. Null for a chat started any other way.
+   */
+  startedFrom: string | null
+  /**
    * The Claude Code session it works in (9.12), to carry on, and the reply it got to: a send that
    * follows that reply carries on; an edit or a retry before it starts a new one.
    */
@@ -1375,6 +1380,8 @@ export interface NewChat {
    * a chat working in the folder itself: a worktree of the folder's repo, with the folder's changes.
    */
   worktreeFrom?: ChatWorktree | 'new' | 'folder' | null
+  /** The chat that started it (start_chat): a background task says where it came from. */
+  startedFrom?: string | null
 }
 
 /** The steps a background task (9.14) takes before asking whether to go on; a chat reply takes 20. */

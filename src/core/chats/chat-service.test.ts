@@ -3486,6 +3486,18 @@ describe('ChatService', () => {
     expect(moved.tags).toEqual(['trips'])
   })
 
+  it('keeps where a chat came from (start_chat) when it moves to a new chat, not when it’s forked', async () => {
+    const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok']) })
+    const { store, service } = setup(chatModel)
+    const from = await store.createChat(model)
+    const chat = await store.createChat(model, { task: true, startedFrom: from.id })
+    await service.send(chat.id, 'plan the trip', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    expect((await service.moveToNewChat(chat.id)).startedFrom).toBe(from.id)
+    const last = (await store.listMessages(chat.id)).at(-1)!
+    expect((await service.fork(chat.id, last.id)).startedFrom).toBeNull()
+  })
+
   it('replays the chat as the request sent it, without a summary written since', async () => {
     const chatModel = new MockLanguageModelV4({ doStream: streamOf(['ok']) })
     const { store, service } = setup(chatModel)

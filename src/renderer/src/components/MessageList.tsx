@@ -20,6 +20,7 @@ import {
   ChevronRightIcon,
   ChevronsRightIcon,
   ClipboardPasteIcon,
+  CornerLeftUpIcon,
   CopyIcon,
   EllipsisIcon,
   BookmarkIcon,
@@ -1129,10 +1130,6 @@ function AssistantMessage({
   )
 }
 
-/**
- * Where a summary stands in for the messages above it: the model is sent the summary instead of
- * them. Shows "Summarising…" while one is being written. See docs/concepts/compaction.md.
- */
 /** Where the chat's folder changed (8.1): what follows was written there, or with none. */
 function FolderLine({ folder }: { folder: string | null }) {
   const home = useStore((s) => s.home)
@@ -1151,6 +1148,49 @@ function FolderLine({ folder }: { folder: string | null }) {
   )
 }
 
+/**
+ * Above the first message of a chat another one started (start_chat): which, and a click opens it.
+ * Its title as it is now; once it's gone (deleted, or never on this Mac: a chat imported without
+ * it), only that it was there.
+ */
+function StartedFromLine({ chatId }: { chatId: string }) {
+  const title = useStore((s) => s.chats.find((c) => c.id === chatId)?.title)
+  const text =
+    title === undefined ? (
+      'Started from a chat that’s gone'
+    ) : (
+      <>
+        Started from <span className="text-foreground">“{title}”</span>
+      </>
+    )
+  return (
+    <div className="flex items-center gap-3 pb-6 text-xs text-muted-foreground">
+      <div className="h-px flex-1 bg-border" />
+      {title === undefined ? (
+        <span className="flex items-center gap-1.5">
+          <CornerLeftUpIcon className="size-3 shrink-0" />
+          {text}
+        </span>
+      ) : (
+        <button
+          type="button"
+          className="flex max-w-[75%] min-w-0 items-center gap-1.5 rounded-full px-2 py-0.5 hover:bg-muted hover:text-foreground active:bg-pressed"
+          title="Open the chat that started this one"
+          onClick={() => void useStore.getState().openChat(chatId)}
+        >
+          <CornerLeftUpIcon className="size-3 shrink-0" />
+          <span className="truncate">{text}</span>
+        </button>
+      )}
+      <div className="h-px flex-1 bg-border" />
+    </div>
+  )
+}
+
+/**
+ * Where a summary stands in for the messages above it: the model is sent the summary instead of
+ * them. Shows "Summarising…" while one is being written. See docs/concepts/compaction.md.
+ */
 function SummaryDivider({ message }: { message?: Message }) {
   const [open, setOpen] = useFold(foldKey(message?.id ?? ''))
   const models = useStore((s) => s.models)
@@ -1238,8 +1278,10 @@ const MESSAGE_BOX =
   'scroll-m-3 rounded-lg outline-none data-selected:ring-2 data-selected:ring-ring/60 data-selected:ring-offset-4 data-selected:ring-offset-background'
 
 /** A guess at a row's height before it's been on the page, from how much text it has. */
-function estimateHeight(row: Row): number {
+function estimateHeight(row: Row, startedFrom: boolean): number {
   if (!row.message) return 24
+  // The first message of a chat another started has "Started from “…”" over it.
+  if (startedFrom && row.index === 0) return 40 + estimateHeight(row, false)
   if (row.message.role === 'summary') return 24
   const length = [row.message, row.partner].reduce(
     (most, m) => Math.max(most, m?.parts.reduce((n, p) => n + (p.type === 'text' ? p.text.length : 0), 0) ?? 0),
@@ -1279,6 +1321,8 @@ export function MessageList({ messages }: { messages: Message[] }) {
   const [listing, setListing] = useState<string | null>(null)
   // Messages above the latest summary are only on screen; the model gets the summary instead.
   const summaryIndex = latestSummary(messages)
+  // The chat that started this one (start_chat), named above its first message.
+  const startedFrom = useStore((s) => s.chats.find((c) => c.id === messages[0]?.chatId)?.startedFrom ?? null)
 
   const rows: Row[] = []
   messages.forEach((message, index) => {
@@ -1306,7 +1350,7 @@ export function MessageList({ messages }: { messages: Message[] }) {
     count: rows.length,
     getScrollElement: () => scroller.current,
     getItemKey: (index) => rows[index]!.key,
-    estimateSize: (index) => estimateHeight(rows[index]!),
+    estimateSize: (index) => estimateHeight(rows[index]!, !!startedFrom),
     rangeExtractor: (range) => [...new Set([...defaultRangeExtractor(range), ...kept])].sort((a, b) => a - b),
     overscan: 3,
     // Density: Compact (12.18) brings messages closer.
@@ -1439,12 +1483,15 @@ export function MessageList({ messages }: { messages: Message[] }) {
       clearSelected(false),
   })
 
-  // Where the chat's folder changed (8.1), a quiet line says so above the message.
+  // Where the chat's folder changed (8.1), a quiet line says so above the message; above the first,
+  // the chat that started this one.
   const renderRow = (row: Row) => {
     const moved = row.message ? folderChangedTo(messages, row.index) : null
-    return moved ? (
+    const from = row.message && row.index === 0 ? startedFrom : null
+    return moved || from ? (
       <>
-        <FolderLine folder={moved.folder} />
+        {from && <StartedFromLine chatId={from} />}
+        {moved && <FolderLine folder={moved.folder} />}
         {renderMessage(row)}
       </>
     ) : (

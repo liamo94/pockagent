@@ -2417,6 +2417,13 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **A started chat runs in the background:** it's made and starts replying without switching you
     over, as a background task (9.14), with this chat linked as its summary and its model, folder
     and settings; the reply's chip links to it. A chat started that way can't start another.
+  - **The started chat links back** (27 December 2026, Liam: "thread B should show it came from
+    thread A"). It keeps the chat that started it (`chats.started_from`) and says "Started from
+    “…”" above its first message, which opens it; its chat list row says so on hover, and ⌘K has
+    Open the chat it came from. Not a tree in the chat list: rows sort by recent and move to Done,
+    so a child would end up far from its parent. The summary chip stays, as what the model read.
+    The column is a migration, which raises the schema version: it's data, not an index, so a
+    pockagent from before it (0.9.4) refuses exports and backups made after it.
   - **No asking, with Undo** on the reply's chip, as `remember` does; asking only once the reply
     has read outside text, in this reply or an earlier one. Reading a chat, or a search's matches
     from one, counts as outside text.

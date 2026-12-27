@@ -807,7 +807,8 @@ export class ChatService {
     const chat = await store.getChat(chatId)
     if (!chat) throw new Error('That chat no longer exists.')
     const summary = await this.summaryOf(chat)
-    const moved = await this.copyChat(chat, chat.title)
+    // Carrying on, it still came from where this one did (start_chat); a fork says its own source.
+    const moved = await this.copyChat(chat, chat.title, chat.startedFrom)
     await store.addMessage({
       chatId: moved.id,
       role: 'summary',
@@ -836,7 +837,7 @@ export class ChatService {
    * A new chat with `chat`'s model, level, system prompt, persona, folder, whether Claude Code
    * works in it, its mode and its own worktree (forked), tags, memory switch and pins.
    */
-  private async copyChat(chat: Chat, title: string): Promise<Chat> {
+  private async copyChat(chat: Chat, title: string, startedFrom: string | null = null): Promise<Chat> {
     const { store } = this.deps
     const { systemPrompt, reasoning, personaId, folder, worksInFolder, harnessMode, tags } = chat
     const copy = await store.createChat(chat.model, {
@@ -847,6 +848,7 @@ export class ChatService {
       worksInFolder,
       harnessMode,
       tags,
+      startedFrom,
     })
     await store.updateChat(copy.id, { title, titleSource: 'user', usesMemory: chat.usesMemory })
     // In its own worktree, the copy gets one of its own with the same files, its replies' changes

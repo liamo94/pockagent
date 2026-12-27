@@ -381,6 +381,9 @@ export const MIGRATIONS = [
   `ALTER TABLE chats ADD COLUMN worktree TEXT;`,
   // A project's knowledge folder (14.9): a full path, or null. Its index is in embeddings.sqlite.
   `ALTER TABLE projects ADD COLUMN knowledge TEXT;`,
+  // The chat a chat was started from (start_chat), by ID; null for any other. Not a foreign key:
+  // that chat can be deleted, and this one then says so.
+  `ALTER TABLE chats ADD COLUMN started_from TEXT;`,
 ]
 
 /**
@@ -531,6 +534,7 @@ interface ChatRow {
   harness_mode: string | null
   worktree: string | null
   task: number
+  started_from: string | null
   harness_session: string | null
   changed_files: number
   last_active_at: number
@@ -743,6 +747,7 @@ const toChat = (row: ChatRow): Omit<Chat, 'temporary'> => ({
   harnessMode: (row.harness_mode as HarnessMode | null) ?? null,
   worktree: row.worktree === 'new' ? 'new' : row.worktree ? (JSON.parse(row.worktree) as ChatWorktree) : null,
   task: row.task === 1,
+  startedFrom: row.started_from,
   harnessSession: row.harness_session ? (JSON.parse(row.harness_session) as HarnessSession) : null,
   changedFiles: row.changed_files === 1,
 })
@@ -930,8 +935,8 @@ export class SqliteChatStore implements ChatStore {
         `INSERT INTO chats
            (id, title, title_source, provider_id, model_id, system_prompt, reasoning, persona_id,
             previous_provider_id, previous_model_id, folder, web_search, mcp_off, tools, works_in_folder, harness_mode,
-            task, tags, worktree, created_at, updated_at)
-         VALUES (?, 'New chat', 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            task, started_from, tags, worktree, created_at, updated_at)
+         VALUES (?, 'New chat', 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -949,6 +954,7 @@ export class SqliteChatStore implements ChatStore {
         settings.worksInFolder === false ? 0 : 1,
         settings.harnessMode ?? null,
         settings.task ? 1 : 0,
+        settings.startedFrom ?? null,
         JSON.stringify(settings.tags ?? []),
         settings.worktree === 'new' ? 'new' : settings.worktree ? JSON.stringify(settings.worktree) : null,
         now,

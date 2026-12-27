@@ -189,6 +189,8 @@ export function chatTools(chat: Chat, deps: ChatToolDeps): Tool[] {
           // It runs while you aren't looking, so it gets no tool or server you turned off here.
           tools: chat.tools,
           mcpOff: chat.mcpOff,
+          // So it can say where it came from, and open this one.
+          startedFrom: chat.id,
         },
         files,
       )

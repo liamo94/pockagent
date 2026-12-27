@@ -241,6 +241,7 @@ export class QuickChats {
       tools,
       mcpOff,
       worktreeFrom,
+      startedFrom,
     }: NewChat,
     extra: { task?: boolean; temporary?: boolean; folder?: string | null } = {},
   ): Promise<string> {
@@ -267,6 +268,7 @@ export class QuickChats {
         // A chat the model started keeps the tools and servers turned off in the one it came from.
         ...(tools && { tools }),
         ...(mcpOff && { mcpOff }),
+        ...(startedFrom && { startedFrom }),
       }),
     }
     if (!(extra.task && worktreeFrom)) return (await this.deps.store.createChat(chosen, settings)).id
