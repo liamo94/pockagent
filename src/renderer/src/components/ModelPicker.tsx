@@ -389,7 +389,18 @@ export function ThinkingRow({ level, selected }: { level: ReasoningLevel; select
  * the lines the thinking menu had. `elsewhere`: another provider's tab is open, whose models
  * these levels aren't for until you pick one.
  */
-function ThinkingLevels({ model, elsewhere, keyed }: { model: ModelInfo; elsewhere: boolean; keyed: boolean }) {
+function ThinkingLevels({
+  model,
+  elsewhere,
+  keyed,
+  tabs,
+}: {
+  model: ModelInfo
+  elsewhere: boolean
+  keyed: boolean
+  /** More than one provider's tab, so ← and → do something. */
+  tabs: boolean
+}) {
   const setReasoning = useStore((s) => s.setReasoning)
   const known = useStore((s) => s.models)
   // A level the model doesn't list (Off from another model, on Claude Code) shows as the one sent.
@@ -457,7 +468,7 @@ function ThinkingLevels({ model, elsewhere, keyed }: { model: ModelInfo; elsewhe
       {/* From the keyboard (⇧⌘M), the keys that work here, till you reach the levels. Room for two
           lines whatever it says, so the menu doesn't jump as you point along the row. */}
       {keyed && !pointed ? (
-        <KeysHint />
+        <KeysHint tabs={tabs} />
       ) : (
         <p
           aria-hidden
@@ -475,7 +486,7 @@ function ThinkingLevels({ model, elsewhere, keyed }: { model: ModelInfo; elsewhe
  * as ⌘K's footer has them. Tab (to the levels) and ↩ work too, left out for room: they're the keys
  * you'd try anyway.
  */
-function KeysHint() {
+function KeysHint({ tabs }: { tabs: boolean }) {
   const hint = (label: string, keys: string): ReactNode => (
     <span className="flex items-center gap-1.5 whitespace-nowrap">
       <span className="text-foreground">{label}</span>
@@ -490,8 +501,8 @@ function KeysHint() {
     >
       {hint('Model', '↑↓')}
       {divider}
-      {hint('Provider', '←→')}
-      {divider}
+      {tabs && hint('Provider', '←→')}
+      {tabs && divider}
       {hint('Thinking', '⇧←→')}
     </div>
   )
@@ -832,6 +843,10 @@ export function ModelPicker() {
   const login = useStore((s) =>
     s.providers.some((p) => p.auth === 'cli' && p.id === providerKind(current?.providerId ?? '')),
   )
+  // A chat on a removed key or login: its model first on every tab, marked as in use, with the way
+  // to another key (7.24). Every model main knows, so it still has its name.
+  const orphan = useStore((s) => (provider || !current ? undefined : s.models.find((m) => sameModel(m, current))))
+  const openPalette = useStore((s) => s.openPalette)
   const settings = useStore((s) => s.settings)
   const shared = sharedInGroup(models, shown, settings)
   const shortcut = useShortcutHint('choose-model')
@@ -870,6 +885,12 @@ export function ModelPicker() {
   const wide = tabs.length > 1 && (place?.width ?? 0) >= 460
   // ← or → switched tabs: the keyboard goes to the new tab, if it was on one, else its models.
   const tabbed = useRef<'tab' | 'models' | null>(null)
+  // The level ⇧← or ⇧→ last asked for, till the chat has it: setReasoning waits on main, so the
+  // level at the last render is behind when keys come quickly.
+  const stepping = useRef<ReasoningLevel | null>(null)
+  useEffect(() => {
+    if (stepping.current === reasoning) stepping.current = null
+  }, [reasoning])
   useEffect(() => {
     const toggle = (): void => {
       // Back on the chat's provider, however the menu closed.
@@ -885,6 +906,7 @@ export function ModelPicker() {
   }, [])
   useEffect(() => {
     if (!open) return
+    stepping.current = null
     // Open, the model in use in view, for a provider with a long list; from ⇧⌘M, the keyboard on it.
     // After Radix has put the keyboard on the menu itself.
     const frame = requestAnimationFrame(() => {
@@ -1000,12 +1022,18 @@ export function ModelPicker() {
               : menu.querySelector<HTMLElement>('[data-level][aria-checked="true"]')
             to?.focus()
             to?.scrollIntoView({ block: 'nearest' })
-          } else if (arrow && e.shiftKey && thinks && currentInfo) {
-            // ⇧← and ⇧→ step the level from anywhere in the menu, the keyboard staying put.
+          } else if (arrow && e.shiftKey) {
+            // ⇧← and ⇧→ step the level from anywhere in the menu, the keyboard staying put. Never
+            // the tabs, for a model that can't think. From the level last asked for, so pressed
+            // quickly or held, each press is a step.
             e.preventDefault()
-            const levels = thinkingLevels(currentInfo, reasoning)
-            const next = levels[levels.indexOf(reasoning) + arrow]
-            if (next) void setReasoning(next)
+            if (!thinks || !currentInfo) return
+            const from = stepping.current ?? reasoning
+            const levels = thinkingLevels(currentInfo, from)
+            const next = levels[levels.indexOf(from) + arrow]
+            if (!next) return
+            stepping.current = next
+            void setReasoning(next)
           } else if (arrow && tabs.length > 1) {
             e.preventDefault()
             switchTab(arrow)
@@ -1071,6 +1099,23 @@ export function ModelPicker() {
             </div>
           )}
           <div ref={list} className={cn('min-h-0 flex-1 overflow-x-hidden overflow-y-auto', wide ? 'pl-1' : 'pt-1')}>
+            {!provider && current && (
+              <>
+                <DropdownMenuLabel className="text-2xs font-normal text-muted-foreground">
+                  This chat’s {login ? 'login' : 'key'} was removed: pick another model.
+                </DropdownMenuLabel>
+                {orphan && (
+                  <DropdownMenuItem ref={inUse} onSelect={() => void setModel(orphan)} className={IN_USE_ROW}>
+                    <ModelRow model={orphan} selected note={fit(orphan)} />
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem onSelect={() => openPalette('model')}>
+                  <KeyRoundIcon className="size-3.5" />
+                  Switch to another {login ? 'login' : 'key'}…
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+              </>
+            )}
             {shown ? (
               <DropdownMenuLabel className="text-xs text-muted-foreground">
                 <GroupHeading provider={shown} models={models} />
@@ -1078,11 +1123,6 @@ export function ModelPicker() {
             ) : (
               <DropdownMenuLabel className="text-xs text-muted-foreground">
                 Nothing connected: add a key first
-              </DropdownMenuLabel>
-            )}
-            {!provider && current && (
-              <DropdownMenuLabel className="text-2xs font-normal text-muted-foreground">
-                This chat’s {login ? 'login' : 'key'} was removed: pick another model.
               </DropdownMenuLabel>
             )}
             {models.map((model) => {
@@ -1120,7 +1160,12 @@ export function ModelPicker() {
           </div>
         </div>
         {thinks && currentInfo && (
-          <ThinkingLevels model={currentInfo} elsewhere={shown?.id !== provider?.id} keyed={keyed} />
+          <ThinkingLevels
+            model={currentInfo}
+            elsewhere={shown?.id !== provider?.id}
+            keyed={keyed}
+            tabs={tabs.length > 1}
+          />
         )}
       </DropdownMenuContent>
     </DropdownMenu>

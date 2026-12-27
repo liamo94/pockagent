@@ -452,8 +452,9 @@ back where you were.
   Liam's one picker, 26 December; a lightbulb button of its own before), and a ⌘K page
   ("Thinking: …", or Choose thinking level…). It offers Default, Off, Low, Medium, High and Max,
   each with a line on what it's for; Minimal and Extra high are left out, since they barely differ
-  from their neighbours. Either shows in the list when it's the level sent: a chat at Max on a
-  model that tops out at Extra high sends Extra high (`thinkingLevels`' `sent`). The AI SDK's `reasoning` option turns the level
+  from their neighbours. Either shows in the list when it's the level sent (a chat at Minimal from
+  another model), and Extra high when it's the model's highest, in Max's place: stepping down from
+  it mustn't leave no way back (`thinkingLevels`). The AI SDK's `reasoning` option turns the level
   into each provider's own setting (`shared/reasoning.ts`, `docs/concepts/reasoning.md`).
   - It only shows for a model the catalogue says can think. A chat keeps its level while it uses
     a model that can't, which is sent no level, and the level applies again on switching back.
