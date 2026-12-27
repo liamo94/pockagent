@@ -2339,6 +2339,14 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     the second line also tried the last message (Messages and Mail do), with tags as a dot, and how
     many messages: Liam picked model, tags and folder, which needs nothing new stored. A search's
     match takes the second line's place.
+  - **The project leads the second line** (Liam, 27 Dec): its project or folder, or "No project"
+    (dimmer, so it doesn't read as a project of that name), then the background task and changed
+    files icons, then the model and tags. The project used to come last, after the model and tags,
+    so it moved from row to row, and a chat with neither had one line. Now every row's second line
+    starts in the same place and every row is two lines. The project takes up to half the line;
+    the model and tags shorten after it. The task icon (it was before the title) has the "Started
+    from" tooltip too. While the list shows one project or folder, no row names it; a tag filter
+    still does (before, any filter hid it).
   - **Compact keeps one line** (Settings → Appearance → Density): the first tag and the folder
     before the time, "+1" for more tags (all of them on hover). The time stays in one column at
     the end; at first a tag took its place, so the column switched between times and pills.

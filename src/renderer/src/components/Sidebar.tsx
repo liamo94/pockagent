@@ -150,14 +150,16 @@ const CONTEXT: MenuParts = { Item: ContextMenuItem, Separator: ContextMenuSepara
 
 /**
  * One chat in the list. Search results pass the matching text (if it wasn't the title) as
- * `snippet`. `place` is its project's or folder's name (8.7), left off while the list is filtered,
- * and its tags follow (11.2), apart from the one the list is filtered to.
+ * `snippet`. `place` is its project's or folder's name (8.7), null for a chat in neither, and
+ * left off (undefined) while the list shows one project or folder. Its tags follow (11.2), apart
+ * from the one the list is filtered to.
  * A bookmarked chat has a bookmark before its time: bookmarked chats stay in the list where they
  * fall, and ⌘B lists them in your order (they took the Pinned section's place, Liam).
  * `pick` takes a ⌘-click or ⇧-click (11.8), saying whether it did, so the click doesn't open it.
- * Two lines (Liam's list): its title and how long ago it was last used ("2d"), then its model,
- * tags in their colours and folder. Compact keeps one line, its first tag and folder in the time's
- * place.
+ * Two lines (Liam's list): its title and how long ago it was last used ("2d"), then its project
+ * (or "No project") on the left, so every row's second line starts the same way, then the started
+ * from and changed files icons, its model and tags in their colours. Compact keeps one line, its
+ * first tag and folder in the time's place.
  */
 /**
  * "Started from “…”" over a row's title, for a chat another started (start_chat): the app's own
@@ -173,7 +175,7 @@ function StartedFromTip({ text, children }: { text: string | undefined; children
   )
 }
 
-const ChatRow = memo(function ChatRow({ chat, searching = false, snippet = null, place = null, pick }: RowProps) {
+const ChatRow = memo(function ChatRow({ chat, searching = false, snippet = null, place, pick }: RowProps) {
   // What's this row's own, in one subscription; what every row shares comes from the list (RowShared).
   const { status, picking, picked, isOpen, startedFromTitle } = useStore(
     useShallow((s) => ({
@@ -238,16 +240,27 @@ const ChatRow = memo(function ChatRow({ chat, searching = false, snippet = null,
       : startedFromTitle === null
         ? 'Started from a chat that’s gone'
         : `Started from “${startedFromTitle}”`
-  // Claude Code or Codex changed files in it (12.19). It leads the second line (Liam), with the folder.
+  // Started as a background task (9.14), as start_chat's are: named, with the chat that started
+  // it, when you point at it or at the title.
+  const task = chat.task && (
+    <StartedFromTip text={startedFrom}>
+      <TimerIcon
+        aria-label={startedFrom ? `Background task. ${startedFrom}` : 'Background task'}
+        className="size-3 shrink-0 text-muted-foreground"
+      />
+    </StartedFromTip>
+  )
+  // Claude Code or Codex changed files in it (12.19). It follows the project (Liam).
   const changed = chat.changedFiles && (
     <CodeXmlIcon aria-label="Changed files" className="size-3 shrink-0 text-muted-foreground" />
   )
-  const folder = place && (
-    <span className="flex min-w-0 items-center gap-1">
-      <FolderIcon aria-hidden className="size-3 shrink-0" style={{ color: `var(--tag-${place.color})` }} />
-      <span className="truncate">{place.name}</span>
-    </span>
-  )
+  const folder = (className: string) =>
+    place && (
+      <span className={cn('flex min-w-0 items-center gap-1', className)}>
+        <FolderIcon aria-hidden className="size-3 shrink-0" style={{ color: `var(--tag-${place.color})` }} />
+        <span className="truncate">{place.name}</span>
+      </span>
+    )
 
   // ⋯'s menu and right-click's (Liam's list) are the same items.
   const items = ({ Item, Separator, Shortcut }: MenuParts): ReactNode => (
@@ -398,14 +411,8 @@ const ChatRow = memo(function ChatRow({ chat, searching = false, snippet = null,
                   current && 'font-medium text-foreground',
                 )}
               >
-                {/* Started as a background task (9.14). */}
-                {chat.task && (
-                  <TimerIcon
-                    aria-label={startedFrom ? `Background task. ${startedFrom}` : 'Background task'}
-                    className="size-3 shrink-0 text-muted-foreground"
-                  />
-                )}
-                {/* Without a second line (Compact, or a search's match), it says so beside the title. */}
+                {/* Without a second line (Compact, or a search's match), these go beside the title. */}
+                {(compact || snippet) && task}
                 {(compact || snippet) && changed}
                 <span className="truncate">{chat.title}</span>
                 {picked && <span className="sr-only">(selected)</span>}
@@ -413,8 +420,10 @@ const ChatRow = memo(function ChatRow({ chat, searching = false, snippet = null,
             </StartedFromTip>
           )}
           {/* In one line, its folder and first tag sit at its end (Compact). */}
-          {compact && !renaming && folder && (
-            <span className={cn('ml-2 flex max-w-20 shrink-0 text-2xs text-muted-foreground', makesWay)}>{folder}</span>
+          {compact && !renaming && place && (
+            <span className={cn('ml-2 flex max-w-20 shrink-0 text-2xs text-muted-foreground', makesWay)}>
+              {folder('')}
+            </span>
           )}
           {compact && !renaming && tags.length > 0 && (
             <span
@@ -555,7 +564,8 @@ const ChatRow = memo(function ChatRow({ chat, searching = false, snippet = null,
           </span>
         </div>
         {/* The second line (Liam's list): what it matched in a search, what a running reply is doing, or
-          changed files, its model, tags and folder. Compact leaves it off but for a search's match. */}
+          its project, started from and changed files, its model and tags. Compact leaves it off but
+          for a search's match. */}
         {snippet ? (
           <div className="truncate text-2xs text-muted-foreground">
             <Highlight snippet={snippet} />
@@ -564,22 +574,32 @@ const ChatRow = memo(function ChatRow({ chat, searching = false, snippet = null,
           !compact && <ChatActivity id={`${rowId}-more`} status={status} />
         ) : (
           !compact &&
-          (changed || showsModel || tags.length > 0 || folder) && (
+          (place !== undefined || task || changed || showsModel || tags.length > 0) && (
             <div
               id={`${rowId}-more`}
               className="flex min-w-0 items-center gap-2 overflow-hidden text-2xs text-muted-foreground"
             >
+              {/* The project always leads (Liam), up to half the line so the rest still shows; a chat in
+                none says so, dimmer, so it doesn't read as a project of that name. */}
+              {place
+                ? folder('max-w-[50%] shrink-0')
+                : place === null && (
+                    <span className="flex shrink-0 items-center gap-1 text-muted-foreground/60">
+                      <FolderIcon aria-hidden className="size-3 shrink-0" />
+                      No project
+                    </span>
+                  )}
+              {task}
               {changed}
               {showsModel && (
-                <span className="flex shrink-0 items-center gap-1">
-                  <ProviderLogo logo={logo} className="size-3" />
-                  {modelLabel}
+                <span className="flex min-w-0 items-center gap-1">
+                  <ProviderLogo logo={logo} className="size-3 shrink-0" />
+                  <span className="truncate">{modelLabel}</span>
                 </span>
               )}
               {tags.map((tag) => (
-                <TagPill key={tag} tag={tag} className="max-w-28 shrink-0" />
+                <TagPill key={tag} tag={tag} className="max-w-28 min-w-0" />
               ))}
-              {folder}
             </div>
           )
         )}
@@ -628,7 +648,8 @@ const SAME_PROP: { [K in keyof Required<RowProps>]: (a: RowProps[K], b: RowProps
   chat: Object.is,
   searching: Object.is,
   snippet: Object.is,
-  place: (a, b) => a?.name === b?.name && a?.color === b?.color,
+  // Null (no project) and undefined (not shown) draw differently.
+  place: (a, b) => a === b || (!!a && !!b && a.name === b.name && a.color === b.color),
   pick: Object.is,
 }
 const ROW_PROPS = Object.keys(SAME_PROP) as (keyof RowProps)[]
@@ -868,7 +889,10 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
     return { chats, listed, archived, headings }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `day`, so the headings start again at midnight
   }, [allChats, filter, projects, day])
-  const placeOf = (chat: Chat): Place | null => (filter ? null : chatPlace(chat, projects))
+  // Every row would say the same while the list shows one project or folder, so none do; a tag
+  // filter still shows each chat's project.
+  const placeOf = (chat: Chat): Place | null | undefined =>
+    filter?.kind === 'project' || filter?.kind === 'folder' ? undefined : chatPlace(chat, projects)
   // Search results include archived chats; a result for a chat that's just been deleted is skipped.
   // Chats whose project, folder or tag matches come after (8.7, 11.2): "mangle" finds the ones in
   // ~/dev/mangle. Only by the text searched for, and only those passing its filters (11.3).
