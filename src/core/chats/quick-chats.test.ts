@@ -22,6 +22,7 @@ function setup({
   }),
 } = {}) {
   const store = new SqliteChatStore(':memory:')
+  const remove = vi.fn<(worktree: ChatWorktree, force?: boolean, branchToo?: boolean) => Promise<void>>(async () => {})
   const events: AppEvent[] = []
   const settings = new SettingsStore(null)
   settings.update({ translateTo: 'French' })
@@ -52,10 +53,10 @@ function setup({
         branch: `pockagent/${chatId}`,
         repo: folder,
       }),
-      remove: async () => {},
+      remove,
     },
   })
-  return { store, send, quick, events, clipboardText, settings }
+  return { store, send, quick, events, clipboardText, settings, remove }
 }
 
 describe('QuickChats', () => {
@@ -130,6 +131,17 @@ describe('QuickChats', () => {
     )
     // Not even a deleted one, which Reopen deleted chat would bring back.
     expect(created).not.toHaveBeenCalled()
+  })
+
+  it('removes the copy and its branch when the chat for it can’t be saved', async () => {
+    const worktree = { path: '/wt/app', top: '/wt', branch: 'pockagent/parent', repo: '/dev/app' }
+    const { store, quick, remove } = setup()
+    vi.spyOn(store, 'createChat').mockRejectedValueOnce(new Error('disk full'))
+    await expect(quick.task('Review', { ...defaults, folder: '/dev/app', worktreeFrom: worktree })).rejects.toThrow(
+      'disk full',
+    )
+    expect(remove).toHaveBeenCalledWith(expect.objectContaining({ top: '/wt' }), true, true)
+    expect(await store.listChats()).toEqual([])
   })
 
   it('past your spending limit, makes no chat for a scheduled prompt or a task (14.4)', async () => {

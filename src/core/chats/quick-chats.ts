@@ -273,15 +273,12 @@ export class QuickChats {
     // Its copy first, named for the chat it's for: one that can't be copied leaves no chat behind.
     const id = randomUUID()
     const worktree = await this.copyWorktree(id, worktreeFrom, folder ?? null)
-    let made = false
     try {
-      await this.deps.store.createChat(chosen, { ...settings, id })
-      made = true
-      await this.deps.store.updateChat(id, { worktree })
+      // Made with its worktree, so there's never a chat (or one in Recently deleted) without it.
+      await this.deps.store.createChat(chosen, { ...settings, id, worktree })
       return id
     } catch (error) {
-      if (made) await this.deps.store.deleteChat(id).catch(() => {})
-      if (worktree !== 'new') await this.deps.worktrees?.remove(worktree, true).catch(() => {})
+      if (worktree !== 'new') await this.deps.worktrees?.remove(worktree, true, true).catch(() => {})
       throw error
     }
   }

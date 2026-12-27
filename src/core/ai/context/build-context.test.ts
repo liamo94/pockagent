@@ -739,6 +739,16 @@ describe('replies another model wrote', () => {
     expect(one.instructions).not.toContain('pockagent’s note')
   })
 
+  it('puts a model’s name in the prompt as it is, even with a $ in it', async () => {
+    const context = await buildContext({
+      messages: chat,
+      systemPrompt: '',
+      loadAttachment: async () => null,
+      writers: { now: opusKey, nameOf: (m) => (m.modelId === 'gpt-5.5' ? 'GPT-5.5' : 'Big $& Model $1') },
+    })
+    expect(context.instructions).toMatch(/^You are Big \$& Model \$1\. Not every/m)
+  })
+
   it('sends nothing for a failed reply another model wrote that did nothing', async () => {
     const failed = message('assistant', [{ type: 'text', text: 'Half an ans' }], { model: gpt, status: 'error' })
     const context = await buildContext({

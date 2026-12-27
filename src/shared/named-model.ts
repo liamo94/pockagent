@@ -19,15 +19,18 @@ const squash = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g
 /** Words said around a name that aren't part of it: "the Codex model", "Sonnet on Claude Code". */
 const FILLER = new Set(['the', 'a', 'an', 'model', 'app', 'use', 'using', 'on', 'in', 'with', 'through', 'via'])
 
+/** The words `name` says, without the words around them. */
+const wordsOf = (name: string): string[] =>
+  name
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((word) => word && !FILLER.has(word))
+
 /** What `name` says, squashed, without the words around it. */
-const named = (name: string): string =>
-  squash(
-    name
-      .toLowerCase()
-      .split(/\s+/)
-      .filter((word) => !FILLER.has(word))
-      .join(''),
-  )
+const named = (name: string): string => squash(wordsOf(name).join(''))
+
+/** The fewest letters that match a name by its start or a part of it: "o" or "op" names nothing. */
+const SHORTEST_PART = 3
 
 /**
  * The model `name` names, as a person would say it: a provider ("Codex", "Claude Code"), a model
@@ -37,7 +40,7 @@ const named = (name: string): string =>
  * - Words around the name are left out: "the Codex model" is Codex.
  * - A provider alone gets the model switching to it would: the one you used last with it, then your
  *   default, then its best (pickModelForProvider), never a Very expensive one. The start of a
- *   provider's name is enough: "Claude" is Claude Code.
+ *   provider's name is enough: "Claude" is Claude Code, and "Claude Opus" is Claude Code's Opus.
  * - A model's name or ID matches whole first, then by its start ("sonnet" is "Sonnet 5.5"), then by
  *   a part of it ("mini"). One that is Very expensive only matches whole, so "gpt" never picks
  *   GPT-5.5 Pro.
@@ -83,8 +86,27 @@ export function pickNamedModel(
     const picked = rest ? (found.length ? prefer(found) : null) : switchTo(inText.p)
     if (picked) return picked
   }
+  // Then a provider named by the start of its name, then a model of it: "Claude Opus" is Claude
+  // Code's Opus, not an Anthropic key's `claude-opus-…`, unless this chat is on that key.
+  const words = wordsOf(name)
+  const byStart = words.slice(1).flatMap((_, i) => {
+    const lead = squash(words.slice(0, i + 1).join(''))
+    const rest = squash(words.slice(i + 1).join(''))
+    if (lead.length < SHORTEST_PART || !rest) return []
+    const ps = [...new Set(names.filter(({ n }) => n.startsWith(lead)).map(({ p }) => p))]
+    return ps.flatMap((p) => matching(p.models, rest))
+  })
+  if (byStart.length) return prefer([...mine, ...byStart])
   // Then the start of a provider's name: "Claude" is Claude Code, before Anthropic's `claude-…` IDs.
-  const started = names.filter(({ n }) => wanted.length >= 3 && n.startsWith(wanted)).map(({ p }) => p)
+  const started = [
+    ...new Set(names.filter(({ n }) => wanted.length >= SHORTEST_PART && n.startsWith(wanted)).map(({ p }) => p)),
+  ]
+  // One that's also inside another's name says neither: "code" could be Codex or Claude Code.
+  const also = names.filter(({ p, n }) => started.length && !started.includes(p) && n.includes(wanted))
+  if (also.length) {
+    const could = [...new Set([...started, ...also.map(({ p }) => p)].map((p) => p.name))]
+    return { error: `“${name.trim()}” could be ${could.join(' or ')}. Name the one you mean.` }
+  }
   const first = started.find((p) => p.id === current.providerId) ?? started[0]
   const provider = first && switchTo(first)
   if (provider) return provider
@@ -97,11 +119,11 @@ const ids = (m: ModelInfo): string[] => [squash(m.name), squash(m.modelId), squa
 
 /**
  * `models` called `wanted`: whole, else by their start, else having it in their name ("mini" is
- * GPT-5.5 mini). A Very expensive one only matches whole.
+ * GPT-5.5 mini). A Very expensive one only matches whole, and so does a name under three letters.
  */
 function matching(models: ModelInfo[], wanted: string): ModelInfo[] {
   const whole = models.filter((m) => ids(m).includes(wanted))
-  if (whole.length) return whole
+  if (whole.length || wanted.length < SHORTEST_PART) return whole
   const cheap = models.filter((m) => !isVeryExpensive(m))
   const started = cheap.filter((m) => ids(m).some((id) => id.startsWith(wanted)))
   return started.length ? started : cheap.filter((m) => ids(m).some((id) => id.includes(wanted)))

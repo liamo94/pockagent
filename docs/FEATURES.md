@@ -828,6 +828,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **A chats file that shrinks** (Ongoing: performance): after deleted chats are purged, the space
   stays in the file.
 - **MCP servers that stop when idle** (Ongoing: performance): each one you use runs until you quit.
+- **Quick copies in a big repo** (Ongoing: performance): starting a chat on a copy of your files
+  hashes every file in the repo again.
 
 ## Polish
 

@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
@@ -22,9 +22,19 @@ export class Worktrees {
     return path.startsWith(`${this.dir}/`)
   }
 
-  /** Whether `folder` is in a git repo, so it can have a worktree. */
+  /**
+   * Whether `folder` is in a git repo with a commit, so it can have a worktree: a worktree starts
+   * from a commit, and a repo made with `git init` has none until its first.
+   */
   canHave(folder: string): boolean {
-    return repoRootOf(folder) !== null
+    const root = repoRootOf(folder)
+    if (!root) return false
+    try {
+      execFileSync('git', ['rev-parse', '--verify', '--quiet', 'HEAD'], { cwd: root, stdio: 'ignore', timeout: 5_000 })
+      return true
+    } catch {
+      return false
+    }
   }
 
   /**
@@ -60,17 +70,22 @@ export class Worktrees {
     const top = join(this.dir, `${basename(from.repo)}-${id}`)
     await mkdir(this.dir, { recursive: true })
     await git(from.repo, ['worktree', 'add', '-b', branch, top, from.branch])
-    const patch = await uncommitted(from.top, true)
-    if (patch) {
-      const scratch = await mkdtemp(join(tmpdir(), 'pockagent-fork-'))
-      try {
+    const made = { path: join(top, from.path.slice(from.top.length)), top, branch, repo: from.repo }
+    const scratch = await mkdtemp(join(tmpdir(), 'pockagent-fork-'))
+    try {
+      const patch = await uncommitted(from.top, true)
+      if (patch) {
         await writeFile(join(scratch, 'changes.patch'), patch)
         await git(top, ['apply', '--binary', join(scratch, 'changes.patch')])
-      } finally {
-        await rm(scratch, { recursive: true, force: true })
       }
+    } catch (error) {
+      // A fork without the changes isn't the fork asked for: nothing of it stays.
+      await this.remove(made, true, true).catch(() => {})
+      throw error
+    } finally {
+      await rm(scratch, { recursive: true, force: true })
     }
-    return { path: join(top, from.path.slice(from.top.length)), top, branch, repo: from.repo }
+    return made
   }
 
   /**
@@ -93,10 +108,10 @@ export class Worktrees {
   }
 
   /**
-   * Removes a worktree. Its branch stays, with every commit on it. One with changes not committed is
-   * refused, saying so, unless `force`.
+   * Removes a worktree. Its branch stays, with every commit on it, unless `branchToo` (a copy that
+   * was never used). One with changes not committed is refused, saying so, unless `force`.
    */
-  async remove(worktree: ChatWorktree, force = false): Promise<void> {
+  async remove(worktree: ChatWorktree, force = false, branchToo = false): Promise<void> {
     if (!force) {
       const changed = (await git(worktree.top, ['status', '--porcelain'])).trim()
       if (changed) {
@@ -105,6 +120,7 @@ export class Worktrees {
       }
     }
     await git(worktree.repo, ['worktree', 'remove', ...(force ? ['--force'] : []), worktree.top])
+    if (branchToo) await git(worktree.repo, ['branch', '-D', worktree.branch])
   }
 }
 

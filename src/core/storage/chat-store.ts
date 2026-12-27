@@ -106,6 +106,8 @@ export type NewChatSettings = Omit<ChatSettings, 'model'> & {
   harnessMode?: HarnessMode | null
   /** Started as a background task (9.14). */
   task?: boolean
+  /** Its own worktree, made before it (a task's copy), or `new` to make one. */
+  worktree?: ChatWorktree | 'new' | null
 }
 
 /**

@@ -63,7 +63,9 @@ describe('pickNamedModel', () => {
   })
 
   it('takes a provider and a model together', () => {
-    expect(pick('Sonnet on Anthropic')).toMatchObject({ model: { providerId: 'anthropic', modelId: 'claude-sonnet-5-5' } })
+    expect(pick('Sonnet on Anthropic')).toMatchObject({
+      model: { providerId: 'anthropic', modelId: 'claude-sonnet-5-5' },
+    })
     expect(pick('GPT-5.5 through OpenAI')).toMatchObject({ model: { providerId: 'openai', modelId: 'gpt-5.5' } })
   })
 
@@ -91,6 +93,28 @@ describe('pickNamedModel', () => {
   it('takes the start of a provider’s name as that provider', () => {
     const onKey = { ...onClaudeCode, current: { providerId: 'openai', modelId: 'gpt-5.5' } }
     expect(pick('Claude', onKey)).toMatchObject({ model: { providerId: 'claude-code' } })
+  })
+
+  it('takes “Claude Opus” as Claude Code’s Opus, unless the chat is on a key', () => {
+    const onCodex = { ...onClaudeCode, current: { providerId: 'codex', modelId: 'gpt-5.5' } }
+    expect(pick('Claude Opus', onCodex)).toMatchObject({ model: { providerId: 'claude-code', modelId: 'opus' } })
+    expect(pick('claude sonnet')).toMatchObject({ model: { providerId: 'claude-code', modelId: 'sonnet' } })
+    const onKey = { ...onClaudeCode, current: { providerId: 'anthropic', modelId: 'claude-sonnet-5-5' } }
+    expect(pick('Claude Opus', onKey)).toMatchObject({ model: { providerId: 'anthropic', modelId: 'claude-opus-5-5' } })
+    // Without Claude Code, it's the key's.
+    const keyOnly = providers.filter((p) => p.id !== 'claude-code')
+    expect(pickNamedModel('Claude Opus', keyOnly, onCodex)).toMatchObject({ model: { providerId: 'anthropic' } })
+    // With only the plans, it still finds one.
+    const plans = providers.filter((p) => p.id === 'claude-code' || p.id === 'codex')
+    expect(pickNamedModel('Claude Sonnet', plans, onCodex)).toMatchObject({ model: { providerId: 'claude-code' } })
+  })
+
+  it('names nothing with one or two letters, and asks which for a name inside two providers’', () => {
+    expect(pick('o')).toMatchObject({ error: expect.any(String) })
+    expect(pick('op')).toMatchObject({ error: expect.any(String) })
+    expect(pick('a')).toMatchObject({ error: expect.any(String) })
+    expect(pick('code')).toEqual({ error: '“code” could be Codex or Claude Code. Name the one you mean.' })
+    expect(pick('opu')).toMatchObject({ model: { providerId: 'claude-code', modelId: 'opus' } })
   })
 
   it('gives the model’s own name, for the reply to say', () => {

@@ -229,9 +229,12 @@ rest.
   (`shared/named-model.ts`) finds it among the models the pickers list: a provider alone ("Codex")
   gets the model switching to it would pick, and so does the start of its name ("Claude"); a model
   by its name, the start of it ("sonnet") or a part ("mini"); and both together ("Sonnet on
-  Anthropic"). Words around the name are left out ("the Codex model"). Two providers with that
-  model: the chat's own, then the one your plan pays for. A Very expensive model only by its whole
-  name. The result names the model it picked ("GPT-6.3-Astra"), so the reply can tell you. No
+  Anthropic", or "Claude Opus", Claude Code's Opus rather than a key's `claude-opus-…`). Words
+  around the name are left out ("the Codex model"). Two providers with that model: the chat's own,
+  then the one your plan pays for. A Very expensive model only by its whole name, and a name under
+  three letters only whole, so "o" names nothing. A name inside two providers' names ("code":
+  Codex or Claude Code?) asks which. The result names the model it picked ("GPT-6.3-Astra"), so
+  the reply can tell you. No
   match fails with what's connected, so the model can ask you; the list isn't in the tool's
   description, which goes with every request and would break the cache each time a model came or
   went.
@@ -239,8 +242,10 @@ rest.
   of this chat's own worktree (`Worktrees.fork`, as forking a chat does), or of the folder itself
   when this chat works there (`Worktrees.forkFolder`), changes not committed included. The new chat
   works on the same files without the two sharing one checkout, where removing it or Undo in one
-  would reach the other. A folder outside git can't be copied, so the new chat works in it in Ask.
-  The copy is made before the chat, so one that fails leaves no chat behind. A model on a key can't
+  would reach the other. A folder outside git can't be copied, nor a repo with no commit yet (a
+  worktree starts from one), so the new chat works in it in Ask. The copy is made before the chat,
+  and the chat is saved with it in one step: a copy that fails leaves no chat, and a chat that
+  can't be saved takes its copy and the copy's branch with it. A model on a key can't
   read the folder, so `withChanges` attaches the folder's changes not committed as `changes.diff`:
   only the folder's, not the rest of a bigger repo. A review needs no Ask: it's on its own copy.
   `askFirst`, for when you ask for it, puts the new chat in Ask, which only narrows: a chat in Plan

@@ -677,6 +677,10 @@ sidebar, the stream watchdog); these were measured and left, as small or not abo
   through `safeStorage` in a launched app, then writing chats with `SqliteChatStore` directly
   (about 45 s for 3,000 chats). Keep that generator beside the screenshot scripts, for
   the repeatable performance check above.
+- **A faster copy of a big repo's changes.** start_chat's copy of a chat's files (and forking a
+  chat with a worktree) diffs what isn't committed through an index of its own, which hashes every
+  file again: 0.08 s for 1,028 files, not measured on a big repo. Start that index from the repo's
+  own (copy `.git/index`), so only changed files are hashed. Measure on a big repo first.
 
 ## Ongoing: code health
 

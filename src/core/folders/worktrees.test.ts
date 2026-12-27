@@ -108,6 +108,39 @@ describe('a chat’s own worktree', () => {
     expect(store().canHave(dir)).toBe(false)
   })
 
+  it('says a repo with no commit yet can’t have one, as a worktree starts from a commit', () => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), 'worktrees-empty-')))
+    made.push(dir)
+    execFileSync('git', ['init', '-q'], { cwd: dir })
+    writeFileSync(join(dir, 'a.txt'), 'one')
+    expect(store().canHave(dir)).toBe(false)
+    expect(store().canHave(repo())).toBe(true)
+  })
+
+  it('leaves nothing of a fork whose changes don’t apply: no worktree, no branch', async () => {
+    const root = repo()
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' })
+    git('switch', '-qc', 'other')
+    writeFileSync(join(root, 'app', 'a.txt'), 'elsewhere')
+    git('commit', '-qam', 'Other')
+    git('switch', '-q', '-')
+    writeFileSync(join(root, 'app', 'a.txt'), 'two')
+    const worktrees = store()
+    const from = { path: root, top: root, branch: 'other', repo: root }
+    await expect(worktrees.fork(from, '24681357-0000')).rejects.toThrow(/git apply/)
+    expect(git('branch', '--list', 'pockagent/*')).toBe('')
+    expect(git('worktree', 'list')).not.toContain('24681357')
+  })
+
+  it('removes a copy’s branch with it when asked', async () => {
+    const root = repo()
+    const worktrees = store()
+    const fork = await worktrees.forkFolder(root, '11112222-0000')
+    await worktrees.remove(fork, true, true)
+    expect(existsSync(fork.top)).toBe(false)
+    expect(execFileSync('git', ['branch', '--list', 'pockagent/*'], { cwd: root, encoding: 'utf8' })).toBe('')
+  })
+
   it('hands over the changes not committed, new files too, without touching what’s staged', async () => {
     const root = repo()
     const worktrees = store()

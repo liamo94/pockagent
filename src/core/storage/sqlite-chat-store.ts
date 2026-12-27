@@ -930,8 +930,8 @@ export class SqliteChatStore implements ChatStore {
         `INSERT INTO chats
            (id, title, title_source, provider_id, model_id, system_prompt, reasoning, persona_id,
             previous_provider_id, previous_model_id, folder, web_search, mcp_off, tools, works_in_folder, harness_mode,
-            task, tags, created_at, updated_at)
-         VALUES (?, 'New chat', 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            task, tags, worktree, created_at, updated_at)
+         VALUES (?, 'New chat', 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -950,6 +950,7 @@ export class SqliteChatStore implements ChatStore {
         settings.harnessMode ?? null,
         settings.task ? 1 : 0,
         JSON.stringify(settings.tags ?? []),
+        settings.worktree === 'new' ? 'new' : settings.worktree ? JSON.stringify(settings.worktree) : null,
         now,
         now,
       )
