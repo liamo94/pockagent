@@ -1509,18 +1509,24 @@ export function MessageList({ messages }: { messages: Message[] }) {
         style={{ maskImage: atBottom ? FADE_AT_BOTTOM : FADE_SCROLLED_UP }}
         onScroll={(e) => {
           const el = e.currentTarget
-          // From the rows' new heights: when they change (a text size step, a narrower window) the
-          // virtualiser moves the scroll before the list's own height catches up, and that stale
-          // height made a scroll at the bottom look like one far from it, so the list stopped
-          // following and left a gap under the reply (Liam, 27 December).
+          const top = el.scrollTop
+          const fromEnd = el.scrollHeight - top - el.clientHeight
+          // From the rows' new heights too: when they change (a text size step, a narrower window)
+          // the virtualiser moves the scroll before the list's own height catches up, and that
+          // stale height made a scroll at the bottom look like one far from it, so the list
+          // stopped following and left a gap under the reply (Liam, 27 December).
           const behind = virtualizer.getTotalSize() - (list.current?.offsetHeight ?? 0)
-          const near = el.scrollHeight + behind - el.scrollTop - el.clientHeight < 40
-          // Moving up near the bottom keeps what it was: the wheel says whether you left. Moving
-          // down never leaves it.
-          const up = el.scrollTop < lastTop.current
-          lastTop.current = el.scrollTop
-          setAtBottom((was) => (near ? (up ? was : true) : up ? false : was))
-          if (chatId) scrollPlaces.set(chatId, near ? 'bottom' : el.scrollTop)
+          const near = fromEnd + behind < 40
+          const up = top < lastTop.current
+          lastTop.current = top
+          // Following, only moving up away from the bottom leaves it: the wheel says whether you
+          // left. Not following, reaching it takes moving down to where both heights say it is,
+          // so a row collapsing above you doesn't pull you down to the latest message.
+          setAtBottom((was) => {
+            const next = was ? !(up && !near) : !up && near && fromEnd < 40
+            if (chatId) scrollPlaces.set(chatId, next ? 'bottom' : top)
+            return next
+          })
         }}
         // Scrolling up means you want to read: stop following at once, not only 40px up, or new
         // text pulls you back down mid-step.
