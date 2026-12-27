@@ -4998,6 +4998,16 @@ all.
     jump to a setting, Add key, a saved prompt's or a project's editor open their own page. A
     `Section` draws itself only on its page, so the sections and ⌘K's names for them are as they
     were.
+  - **A search** (Liam, 27 December 2026): at the top of the page list in the expanded window, above
+    the page in the small one. It has the keyboard as Settings opens, unless Settings opened at
+    something (⌘K's jump, Add key, a prompt's or project's editor); ⌘F in Settings gives it back.
+    It searches the list ⌘K's settings use (`shared/settings-search.ts`): pages by name, then
+    settings, then shortcuts, or only shortcuts for "shortcut for …". What it finds replaces the
+    page, which stays mounted so a half-filled form keeps its text; each row has its page's tile,
+    where it is ("Tools › MCP servers") and what it's set to. ↑↓ and ↩, or a click, open the page
+    or the setting's row, and the keyboard goes to the row's control (from ⌘K too). Esc empties
+    the field first, then leaves Settings as before. Picking doesn't flip a switch, as ⌘K does:
+    you're in Settings to see it.
   - **Hints are two lines at most** in the small window, rewritten rather than hidden. The detail
     that went is in these decisions.
   - **Tools for people:** each of pockagent's tools has a plain name and a line (`forPeople` on its

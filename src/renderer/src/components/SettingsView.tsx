@@ -1,21 +1,4 @@
-import {
-  AudioLinesIcon,
-  ChartColumnIcon,
-  ChevronDownIcon,
-  FolderKanbanIcon,
-  InfoIcon,
-  KeyboardIcon,
-  KeyRoundIcon,
-  LockIcon,
-  MessageSquareIcon,
-  MinusIcon,
-  PaletteIcon,
-  PlusIcon,
-  Settings2Icon,
-  TriangleAlertIcon,
-  WrenchIcon,
-  XIcon,
-} from 'lucide-react'
+import { ChevronDownIcon, MinusIcon, PlusIcon, TriangleAlertIcon, XIcon } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
@@ -124,6 +107,8 @@ import { MenuButton } from './MenuButton'
 import { ReaderSettings } from './ReaderSettings'
 import { Segmented } from './Segmented'
 import { ConfirmButton, ConnectedBadge, Row, Section } from './SettingsParts'
+import { PageTile } from './SettingsPageTile'
+import { SettingsSearchField, SettingsSearchResults, useSettingsSearch } from './SettingsSearch'
 import { ThemeRows } from './ThemePicker'
 import { ShortcutRecorder } from './ShortcutRecorder'
 import { SpendingLimitRow } from './SpendingLimitRow'
@@ -450,6 +435,7 @@ function RecoveryWarning() {
 /** How long a row ⌘K jumped to stays highlighted. */
 const SHOWN_MS = 1600
 const SHOWN = ['ring-2', 'ring-inset', 'ring-brand/50']
+const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select, [tabindex="0"]'
 
 /**
  * Backups (11.7): off until you choose a folder, then a copy of your chats and settings once a day,
@@ -566,6 +552,8 @@ export function SettingsView() {
       (section ? document.querySelector(`[data-section="${CSS.escape(section)}"]`) : null)
     if (!row) return
     row.scrollIntoView({ block: 'center' })
+    // The keyboard goes with it, to the row's switch, menu or field.
+    row.querySelector<HTMLElement>(FOCUSABLE)?.focus({ preventScroll: true })
     row.classList.add(...SHOWN)
     setTimeout(() => row.classList.remove(...SHOWN), SHOWN_MS)
   }, [settingToShow, settings])
@@ -1236,42 +1224,6 @@ function LicencesRow() {
   )
 }
 
-const PAGE_ICONS: Record<SettingsPageId, ReactNode> = {
-  providers: <KeyRoundIcon />,
-  chat: <MessageSquareIcon />,
-  projects: <FolderKanbanIcon />,
-  appearance: <PaletteIcon />,
-  shortcuts: <KeyboardIcon />,
-  tools: <WrenchIcon />,
-  audio: <AudioLinesIcon />,
-  usage: <ChartColumnIcon />,
-  privacy: <LockIcon />,
-  general: <Settings2Icon />,
-  about: <InfoIcon />,
-}
-
-/**
- * The pages about models, pockagent's own business, in its red; the app's housekeeping in grey
- * (12.29), as System Settings colours its pages' tiles.
- */
-const BRAND_PAGES: SettingsPageId[] = ['providers', 'chat', 'tools', 'audio']
-
-/** A page's icon on a coloured tile (12.29): small in the list, larger at the top of the page. */
-function PageTile({ id, large = false }: { id: SettingsPageId; large?: boolean }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        'flex shrink-0 items-center justify-center text-white [&_svg]:text-white',
-        BRAND_PAGES.includes(id) ? 'bg-brand' : 'bg-zinc-500 dark:bg-zinc-600',
-        large ? 'size-9 rounded-lg [&_svg]:size-5' : 'size-5 rounded-[5px] [&_svg]:size-3.5',
-      )}
-    >
-      {PAGE_ICONS[id]}
-    </span>
-  )
-}
-
 /**
  * Settings' frame (12.20): one page at a time, like System Settings. In the expanded window the
  * pages are listed on the left, ↑ and ↓ moving between them; in the small window a menu at the top
@@ -1283,9 +1235,13 @@ function SettingsPages({ children }: { children: ReactNode }) {
   const expanded = useStore((s) => s.expanded)
   const scroller = useRef<HTMLDivElement>(null)
   const current = SETTINGS_PAGES.find((p) => p.id === page)!
+  const { search, setInput } = useSettingsSearch()
+  // What the search found shows in place of the page, which stays mounted (hidden) so a form
+  // half filled in keeps what's in it.
+  const searching = search.query.trim() !== ''
   useLayoutEffect(() => {
     scroller.current?.scrollTo({ top: 0 })
-  }, [page])
+  }, [page, searching])
   const step = (e: KeyboardEvent<HTMLElement>): void => {
     const by = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
     if (!by) return
@@ -1300,66 +1256,74 @@ function SettingsPages({ children }: { children: ReactNode }) {
     // min-w-0: a skill's one line (12.29) mustn't widen the page past the window.
     <div className="flex min-h-0 min-w-0 flex-1">
       {expanded && (
-        <nav aria-label="Settings pages" className="flex w-48 shrink-0 flex-col gap-0.5 border-r p-2" onKeyDown={step}>
-          {SETTINGS_PAGES.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              data-settings-page={p.id}
-              aria-current={p.id === page ? 'page' : undefined}
-              tabIndex={p.id === page ? 0 : -1}
-              onClick={() => setPage(p.id)}
-              className={cn(
-                'flex items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-muted active:bg-pressed compact:py-1',
-                p.id === page && 'bg-accent text-accent-foreground hover:bg-accent',
-              )}
-            >
-              <PageTile id={p.id} />
-              {p.title}
-            </button>
-          ))}
-        </nav>
+        <div className="flex w-48 shrink-0 flex-col gap-2 border-r p-2">
+          {/* Outside the nav, whose ↑ and ↓ move between pages. */}
+          <SettingsSearchField search={search} inputRef={setInput} />
+          <nav aria-label="Settings pages" className="flex flex-col gap-0.5" onKeyDown={step}>
+            {SETTINGS_PAGES.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                data-settings-page={p.id}
+                aria-current={p.id === page ? 'page' : undefined}
+                tabIndex={p.id === page ? 0 : -1}
+                onClick={() => setPage(p.id)}
+                className={cn(
+                  'flex items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-muted active:bg-pressed compact:py-1',
+                  p.id === page && 'bg-accent text-accent-foreground hover:bg-accent',
+                )}
+              >
+                <PageTile id={p.id} />
+                {p.title}
+              </button>
+            ))}
+          </nav>
+        </div>
       )}
       {/* Relative, so a row's hidden VoiceOver line (sr-only, absolute) is placed in here and not
           against the window, which made the whole window scroll on Privacy. */}
       <div ref={scroller} className="relative min-w-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-xl flex-col gap-6 p-4">
-          {/* The page's tile, title and what's on it (12.29). In the small window the title is also
-              the menu of pages, so it isn't said twice. */}
-          <header className="flex items-center gap-3">
-            <PageTile id={page} large />
-            <div className="min-w-0">
-              <h1 className="text-lg leading-tight font-semibold">
-                {expanded ? (
-                  current.title
-                ) : (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button
-                        type="button"
-                        aria-label={`Settings page: ${current.title}`}
-                        className="-mx-1 inline-flex items-center gap-1 rounded-md px-1 hover:bg-muted active:bg-pressed"
-                      >
-                        {current.title}
-                        <ChevronDownIcon className="size-4 text-muted-foreground" />
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start">
-                      <DropdownMenuRadioGroup value={page} onValueChange={(next) => setPage(next as SettingsPageId)}>
-                        {SETTINGS_PAGES.map((p) => (
-                          <DropdownMenuRadioItem key={p.id} value={p.id}>
-                            {p.title}
-                          </DropdownMenuRadioItem>
-                        ))}
-                      </DropdownMenuRadioGroup>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
-              </h1>
-              <p className="text-xs text-muted-foreground">{current.about}</p>
-            </div>
-          </header>
-          {children}
+          {!expanded && <SettingsSearchField search={search} inputRef={setInput} className="-mb-2" />}
+          {searching && <SettingsSearchResults search={search} />}
+          <div className={searching ? 'hidden' : 'contents'}>
+            {/* The page's tile, title and what's on it (12.29). In the small window the title is
+                also the menu of pages, so it isn't said twice. */}
+            <header className="flex items-center gap-3">
+              <PageTile id={page} large />
+              <div className="min-w-0">
+                <h1 className="text-lg leading-tight font-semibold">
+                  {expanded ? (
+                    current.title
+                  ) : (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button
+                          type="button"
+                          aria-label={`Settings page: ${current.title}`}
+                          className="-mx-1 inline-flex items-center gap-1 rounded-md px-1 hover:bg-muted active:bg-pressed"
+                        >
+                          {current.title}
+                          <ChevronDownIcon className="size-4 text-muted-foreground" />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="start">
+                        <DropdownMenuRadioGroup value={page} onValueChange={(next) => setPage(next as SettingsPageId)}>
+                          {SETTINGS_PAGES.map((p) => (
+                            <DropdownMenuRadioItem key={p.id} value={p.id}>
+                              {p.title}
+                            </DropdownMenuRadioItem>
+                          ))}
+                        </DropdownMenuRadioGroup>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
+                </h1>
+                <p className="text-xs text-muted-foreground">{current.about}</p>
+              </div>
+            </header>
+            {children}
+          </div>
         </div>
       </div>
     </div>
