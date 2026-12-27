@@ -740,7 +740,8 @@ export function ChatListDialog({ available }: { available: boolean }) {
           e.preventDefault()
           close()
         }}
-        className="flex h-[min(34rem,calc(100%-3rem))] w-[min(20rem,calc(100%-2rem))] flex-col gap-0 overflow-hidden rounded-xl bg-popover p-0"
+        // Wider and taller than the sidebar, with more room round the edges, so it breathes (Liam).
+        className="flex h-[min(38rem,calc(100%-5rem))] w-[min(26rem,calc(100%-3rem))] flex-col gap-0 overflow-hidden rounded-xl bg-popover p-0"
       >
         <DialogTitle className="sr-only">Chats</DialogTitle>
         <Sidebar inDialog />
@@ -1231,12 +1232,14 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
             </div>
           )}
           {/* In line with the header beside it, and like it drags the window. */}
-          <div className="drag-region flex h-11 shrink-0 items-center gap-1 px-2">
+          <div
+            className={cn('drag-region flex shrink-0 items-center gap-1', inDialog ? 'h-13 px-3 pt-1' : 'h-11 px-2')}
+          >
             <FilterChip filter={filter} />
             <div className="flex-1" />
             <NewChatButton filter={filter} />
           </div>
-          <div className="flex flex-col gap-1.5 px-2 pb-2">
+          <div className={cn('flex flex-col gap-1.5', inDialog ? 'px-3 pb-3' : 'px-2 pb-2')}>
             {/* A filled box with no edge until it has the keyboard (Liam's list); Increase Contrast
             gives it one. `/` waits in it, and × clears what's typed. */}
             <div className="group/search flex items-center gap-1.5 rounded-lg border border-transparent bg-foreground/6 px-2 focus-within:border-foreground/60 contrast-more:border-input">
@@ -1296,7 +1299,10 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
               if (!e.currentTarget.contains(e.relatedTarget as Node | null)) focused.current = null
             }}
             // Its own scroll anchoring only (above), which the boxes in the flow could set off.
-            className="relative flex flex-1 flex-col overflow-y-auto px-2 outline-none [overflow-anchor:none]"
+            className={cn(
+              'relative flex flex-1 flex-col overflow-y-auto outline-none [overflow-anchor:none]',
+              inDialog ? 'px-3' : 'px-2',
+            )}
             // A row scrolled into view (the open chat, ↑ and ↓'s, Tab's) stops above Done, not under it.
             style={{ scrollPaddingBottom: done?.size }}
           >
@@ -1366,7 +1372,10 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
                   data-entry={entries[done.index]!.key}
                   // Out to the list's edges, with a line above while it's held at the bottom: there all
                   // along, so Done's height doesn't change as it's held and let go.
-                  className="sticky bottom-0 z-10 -mx-2 shrink-0 border-t border-transparent px-2 data-stuck:border-border"
+                  className={cn(
+                    'sticky bottom-0 z-10 shrink-0 border-t border-transparent data-stuck:border-border',
+                    inDialog ? '-mx-3 px-3' : '-mx-2 px-2',
+                  )}
                 >
                   {renderEntry(entries[done.index]!, done.index)}
                 </div>
@@ -1389,7 +1398,11 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
           <button
             type="button"
             onClick={() => runCommand('open-settings')}
-            className="flex items-center gap-2 border-t px-4 py-2.5 text-xs text-muted-foreground hover:text-foreground"
+            // Its icon in line with the rows' text.
+            className={cn(
+              'flex items-center gap-2 border-t text-xs text-muted-foreground hover:text-foreground',
+              inDialog ? 'px-5 py-3' : 'px-4 py-2.5',
+            )}
           >
             <SettingsIcon className="size-3.5" /> Settings
           </button>
