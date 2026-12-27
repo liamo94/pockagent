@@ -22,7 +22,7 @@ export type Entry =
  * The list's items in order. A search shows its results alone, by relevance, with no headings.
  * Otherwise: the place to drop a first pin (while a row is dragged and nothing's pinned), Pinned,
  * every other chat (under its date heading, keyed by the first chat under each), then Done and,
- * opened, its chats.
+ * opened, its chats. Done stays in view at the bottom of the list while you scroll (Liam).
  */
 export function sidebarEntries(list: {
   found: { chat: Chat; snippet: string | null }[] | null
@@ -65,7 +65,7 @@ export function entryHeight(entry: Entry, compact: boolean, pinned: number): num
     case 'pinned':
       return 24 + pinned * row + 17
     case 'done':
-      return 32
+      return 40
     case 'row':
       return row + (entry.heading ? 31 : 0)
   }
