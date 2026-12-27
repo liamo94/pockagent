@@ -9,7 +9,7 @@ See it at work on [pockagent.com](https://pockagent.com).
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/expanded-dark.png">
-    <img alt="pockagent's expanded window: the chat list, and Claude Code fixing a rounding bug in a project, with the diff of split.ts and buttons to review, commit or undo it" src="docs/images/expanded-light.png" width="840">
+    <img alt="pockagent's expanded window: a week of chats in the list, and Claude Code fixing a booking bug in a project, with the diff open and buttons to review, commit or undo it" src="docs/images/expanded-light.png" width="840">
   </picture>
 </p>
 
@@ -70,7 +70,7 @@ pockagent is a beta (0.9). What changed in each version is in [CHANGELOG.md](CHA
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/small-dark.png">
-    <img alt="pockagent's small window: a request for the SQL for the top 5 customers by spend, and Claude Haiku's query in a code block, with Copy and Paste on it" src="docs/images/small-light.png" width="420">
+    <img alt="pockagent's small window: a question about a React snippet that crashes on first load, and Claude Haiku's explanation and fix, with Copy and Paste on the code" src="docs/images/small-light.png" width="420">
   </picture>
 </p>
 
