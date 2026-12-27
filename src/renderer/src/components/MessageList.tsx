@@ -1260,8 +1260,10 @@ const FADE_SCROLLED_UP =
   'linear-gradient(to bottom, black calc(100% - 56px), rgb(0 0 0 / 0.2) calc(100% - 28px), transparent)'
 
 export function MessageList({ messages }: { messages: Message[] }) {
-  const { toasts } = useSonner()
+  // Only the usual toaster's, above the composer: the text size pill sits in the top corner.
+  const toasts = useSonner().toasts.filter((t) => !t.toasterId)
   const scroller = useRef<HTMLDivElement>(null)
+  const list = useRef<HTMLDivElement>(null)
   /** Whether you're at the bottom, so new text should keep it in view. */
   const [atBottom, setAtBottom] = useState(true)
   // From the chat's status rather than the last message, which isn't a streaming reply yet while
@@ -1507,12 +1509,24 @@ export function MessageList({ messages }: { messages: Message[] }) {
         style={{ maskImage: atBottom ? FADE_AT_BOTTOM : FADE_SCROLLED_UP }}
         onScroll={(e) => {
           const el = e.currentTarget
-          const near = el.scrollHeight - el.scrollTop - el.clientHeight < 40
-          // Moving up near the bottom keeps what it was: the wheel says whether you left.
-          const up = el.scrollTop < lastTop.current
-          lastTop.current = el.scrollTop
-          setAtBottom((was) => (near ? (up ? was : true) : false))
-          if (chatId) scrollPlaces.set(chatId, near ? 'bottom' : el.scrollTop)
+          const top = el.scrollTop
+          const fromEnd = el.scrollHeight - top - el.clientHeight
+          // From the rows' new heights too: when they change (a text size step, a narrower window)
+          // the virtualiser moves the scroll before the list's own height catches up, and that
+          // stale height made a scroll at the bottom look like one far from it, so the list
+          // stopped following and left a gap under the reply (Liam, 27 December).
+          const behind = virtualizer.getTotalSize() - (list.current?.offsetHeight ?? 0)
+          const near = fromEnd + behind < 40
+          const up = top < lastTop.current
+          lastTop.current = top
+          // Following, only moving up away from the bottom leaves it: the wheel says whether you
+          // left. Not following, reaching it takes moving down to where both heights say it is,
+          // so a row collapsing above you doesn't pull you down to the latest message.
+          setAtBottom((was) => {
+            const next = was ? !(up && !near) : !up && near && fromEnd < 40
+            if (chatId) scrollPlaces.set(chatId, next ? 'bottom' : top)
+            return next
+          })
         }}
         // Scrolling up means you want to read: stop following at once, not only 40px up, or new
         // text pulls you back down mid-step.
@@ -1526,6 +1540,7 @@ export function MessageList({ messages }: { messages: Message[] }) {
         }}
       >
         <div
+          ref={list}
           data-message-list
           className="relative mx-auto max-w-reading"
           style={{ height: virtualizer.getTotalSize() }}
