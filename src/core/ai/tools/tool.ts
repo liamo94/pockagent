@@ -33,9 +33,11 @@ export interface Tool<Input = unknown, Output = unknown> {
   asksAfterOutside?: boolean
   /**
    * Asks first for this call, though the tool doesn't always: start_chat, when the chat it starts
-   * could do more than this one (a harness working in the folder).
+   * could do more than this one (a harness working in the folder). Such a call asks every time, as
+   * allowing it once covers only what it asked about: no allowance, in the chat or everywhere, lets
+   * it go. A string is what its card says, when that says more than `describe` could (the mode).
    */
-  asksFor?(input: Input): boolean | Promise<boolean>
+  asksFor?(input: Input): boolean | string | Promise<boolean | string>
   /** Only given to these providers' models (by kind): a development tool for Mock, say. */
   onlyFor?: string[]
   /** The MCP server it comes from, by ID (9.6): a chat can turn a server's tools off. */

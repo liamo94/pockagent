@@ -81,7 +81,7 @@ import type { AppEvent, Settings, UsageEntry } from '@shared/types'
 import { justUpdated, restartWaitsFor } from '@shared/updates'
 import { Updates } from '@core/updates/updates'
 import { createApi } from './api'
-import { clearEditorCopies } from './api/chats'
+import { clearEditorCopies, harnessDefaultMode } from './api/chats'
 import { macAccent } from './api/settings'
 import type { AppContext } from './app-context'
 import { clearCopies } from './attachment-copies'
@@ -698,6 +698,8 @@ async function start(): Promise<void> {
             },
           ),
         changes: (folder) => worktrees.changes(folder),
+        canHaveWorktree: (folder) => worktrees.canHave(folder),
+        defaultMode: (model, folder) => harnessDefaultMode({ settings, state, store }, model, folder, null),
       }),
     imageTool: () => (makesImages ? imageTool : null),
     knowledgeTools: (chat) => projectKnowledge.toolsFor(chat),

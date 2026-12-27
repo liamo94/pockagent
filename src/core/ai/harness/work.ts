@@ -174,6 +174,11 @@ export interface HarnessCall {
    * allows, since a command could print the secret to the model.
    */
   readsSecret?: boolean
+  /**
+   * One of ours that asks every time (Tool.asksFor): no mode or allowance lets it go, and its card
+   * can't allow it for the chat.
+   */
+  asksEachTime?: boolean
 }
 
 /**

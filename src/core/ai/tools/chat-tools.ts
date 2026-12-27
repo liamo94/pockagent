@@ -10,7 +10,7 @@ import {
 import { providerKind } from '@shared/accounts'
 import type { NamedModel } from '@shared/named-model'
 import { HARNESSES } from '@shared/needs-harness'
-import type { AttachmentInput, Chat, ModelRef, NewChat, SearchResult } from '@shared/types'
+import type { AttachmentInput, Chat, HarnessMode, ModelRef, NewChat, SearchResult } from '@shared/types'
 import { defineTool, type Tool } from './tool'
 
 /**
@@ -58,6 +58,18 @@ export interface ChatToolDeps {
   pickModel(name: string, chat: Chat): Promise<NamedModel>
   /** The changes not committed in `folder`'s repo, as a diff; null outside git (Worktrees.changes). */
   changes(folder: string): Promise<string | null>
+  /** Whether `folder` is in a git repo, so a chat can have a worktree of it (Worktrees.canHave). */
+  canHaveWorktree(folder: string): boolean
+  /** The mode a chat on `model` that picked none works in, in `folder` (Settings → Tools' row). */
+  defaultMode(model: ModelRef, folder: string): Promise<'ask' | 'edits' | 'full'>
+}
+
+/** How a chat start_chat starts works in the folder, for its card. */
+const MODE_WORDS: Record<HarnessMode, string> = {
+  ask: 'asking first',
+  edits: 'editing files without asking',
+  plan: 'planning only',
+  full: 'with Full access',
 }
 
 /** When a chat was last used, for the model: a date it can say. */
@@ -83,6 +95,19 @@ export function chatTools(chat: Chat, deps: ChatToolDeps): Tool[] {
     if ('error' in named) throw new Error(named.error)
     return named.model
   }
+  /**
+   * Where a chat on `target` works and how much it may do there. Working in the folder, it gets a
+   * copy: of this chat's worktree, else of the folder, changes included, so the two never share
+   * files (and Undo in one never reverts the other). A folder outside git can't be copied: it works
+   * there, asking first. Asking first only ever narrows: Plan, which changes nothing, stays Plan.
+   */
+  const placeFor = (target: ModelRef, askFirst: boolean | undefined) => {
+    const copy = works(target)
+      ? (chat.worktree ?? (deps.canHaveWorktree(chat.folder!) ? ('folder' as const) : null))
+      : null
+    const narrow = chat.harnessMode !== 'plan' && (!!askFirst || (works(target) && !copy))
+    return { worktreeFrom: copy, harnessMode: narrow ? ('ask' as const) : chat.harnessMode }
+  }
 
   const start = defineTool({
     name: START_CHAT_TOOL,
@@ -93,8 +118,9 @@ export function chatTools(chat: Chat, deps: ChatToolDeps): Tool[] {
       'can open it from the chat list. Write `message` as the user’s request to the new chat, with what it ' +
       'needs to know that the summary may miss. Use it once per request. It has this chat’s model unless the ' +
       'user names another for it ("in Codex", "ask GPT-5.5"): put that in `model`, as they said it. Working in ' +
-      'this chat’s folder, it works on a copy of this chat’s files, changes included. For a review, set ' +
-      '`askFirst`, and `withChanges` when the new chat’s model can’t read the folder itself.',
+      'this chat’s folder, it works on a copy of the files on a branch of its own, changes included (outside ' +
+      'git, in the folder itself, asking first). For a review, set `askFirst`, and `withChanges` when the new ' +
+      'chat’s model can’t read the folder itself.',
     forPeople: { title: 'Start a chat', about: 'Starts a chat from this one, in the background' },
     inputSchema: z.object({
       message: z.string().describe('The new chat’s first message, written as the user asking.'),
@@ -115,10 +141,15 @@ export function chatTools(chat: Chat, deps: ChatToolDeps): Tool[] {
     needsApproval: false,
     asksAfterOutside: true,
     // A chat that could do more than this one (Codex or Claude Code working in the folder, started
-    // from a model that can't) asks first: the card names the model.
-    asksFor: async ({ model }: StartInput) => {
-      if (!model?.trim() || works(chat.model)) return false
-      return works(await modelFor(model).catch(() => chat.model))
+    // from a model that can't) asks first, every time: the card names the model and its mode.
+    asksFor: async (input: StartInput) => {
+      if (!input.model?.trim() || works(chat.model)) return false
+      const target = await modelFor(input.model).catch(() => chat.model)
+      if (!works(target)) return false
+      const { worktreeFrom, harnessMode } = placeFor(target, input.askFirst)
+      const mode = harnessMode ?? (await deps.defaultMode(target, chat.folder!).catch(() => null))
+      const how = [mode && MODE_WORDS[mode], worktreeFrom ? 'on a copy of your files' : 'in your folder']
+      return describeChatTool(START_CHAT_TOOL, input, how.filter(Boolean).join(', '))!
     },
     describe: (input: StartInput) => describeChatTool(START_CHAT_TOOL, input)!,
     execute: async ({ message, title, model, askFirst, withChanges }: StartInput): Promise<ChatAction> => {
@@ -135,8 +166,7 @@ export function chatTools(chat: Chat, deps: ChatToolDeps): Tool[] {
         },
       ]
       if (withChanges) files.push(await changesFile())
-      // Its own copy of this chat's worktree, when it works in the folder; else the folder's outline.
-      const worktreeFrom = works(target) ? chat.worktree : null
+      const { worktreeFrom, harnessMode } = placeFor(target, askFirst)
       // As this chat has it: its folder and how it works there, its instructions and web search.
       const id = await deps.startTask(
         text,
@@ -148,8 +178,7 @@ export function chatTools(chat: Chat, deps: ChatToolDeps): Tool[] {
           folder: chat.folder,
           webSearch: chat.webSearch,
           worksInFolder: chat.worksInFolder,
-          // Asking first only ever narrows: Plan, which changes nothing, stays Plan.
-          harnessMode: askFirst && chat.harnessMode !== 'plan' ? 'ask' : chat.harnessMode,
+          harnessMode,
           ...(worktreeFrom && { worktreeFrom }),
           // It runs while you aren't looking, so it gets no tool or server you turned off here.
           tools: chat.tools,

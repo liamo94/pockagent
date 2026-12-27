@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { providerKind } from '@shared/accounts'
 import { sameModel } from '@shared/model-ref'
 import { fillPlaceholders, placeholdersIn } from '@shared/placeholders'
@@ -7,7 +8,16 @@ import { pastLimitMessage } from '@shared/spending'
 import type { SelectionChoice } from '@shared/selection-actions'
 import { replyFormat } from '@shared/structured'
 import { findPersona, personaSettings } from '@shared/personas'
-import type { AppEvent, AttachmentInput, ModelRef, NewChat, Persona, ReplyFormat, SavedPrompt } from '@shared/types'
+import type {
+  AppEvent,
+  AttachmentInput,
+  ChatWorktree,
+  ModelRef,
+  NewChat,
+  Persona,
+  ReplyFormat,
+  SavedPrompt,
+} from '@shared/types'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { savedPromptMessage, selectionInstruction, selectionMessage } from '../ai/prompts/selection'
 import type { SpendingGate } from '../ai/spending-limit'
@@ -35,8 +45,8 @@ interface Deps {
    * scheduled prompt or a task the model starts leaves no empty chat behind.
    */
   spending?: Pick<SpendingGate, 'stops'>
-  /** Copies a chat's worktree for a task started from it (start_chat). */
-  worktrees?: Pick<Worktrees, 'fork'>
+  /** Copies a chat's worktree, or its folder, for a task started from it (start_chat). */
+  worktrees?: Pick<Worktrees, 'fork' | 'forkFolder' | 'remove'>
 }
 
 /**
@@ -259,25 +269,43 @@ export class QuickChats {
         ...(mcpOff && { mcpOff }),
       }),
     }
-    const { id } = await this.deps.store.createChat(chosen, settings)
-    if (extra.task && worktreeFrom) await this.copyWorktree(id, worktreeFrom)
-    return id
+    if (!(extra.task && worktreeFrom)) return (await this.deps.store.createChat(chosen, settings)).id
+    // Its copy first, named for the chat it's for: one that can't be copied leaves no chat behind.
+    const id = randomUUID()
+    const worktree = await this.copyWorktree(id, worktreeFrom, folder ?? null)
+    let made = false
+    try {
+      await this.deps.store.createChat(chosen, { ...settings, id })
+      made = true
+      await this.deps.store.updateChat(id, { worktree })
+      return id
+    } catch (error) {
+      if (made) await this.deps.store.deleteChat(id).catch(() => {})
+      if (worktree !== 'new') await this.deps.worktrees?.remove(worktree, true).catch(() => {})
+      throw error
+    }
   }
 
   /**
-   * A task's copy of the worktree of the chat it came from. One that can't be copied fails the
-   * task, saying why, and leaves no chat behind: working in the folder instead would be on files
-   * without the changes it was started for.
+   * A task's copy of the worktree of the chat it came from, or of the folder that chat works in.
+   * One that can't be copied fails the task, saying why: working in the folder instead would share
+   * its files with the chat it came from.
    */
-  private async copyWorktree(chatId: string, from: NonNullable<NewChat['worktreeFrom']>): Promise<void> {
+  private async copyWorktree(
+    chatId: string,
+    from: NonNullable<NewChat['worktreeFrom']>,
+    folder: string | null,
+  ): Promise<ChatWorktree | 'new'> {
     try {
-      if (from !== 'new' && !this.deps.worktrees) throw new Error('Worktrees can’t be copied here.')
-      const worktree = from === 'new' ? 'new' : await this.deps.worktrees!.fork(from, chatId)
-      await this.deps.store.updateChat(chatId, { worktree })
+      if (from === 'new') return 'new'
+      const worktrees = this.deps.worktrees
+      if (!worktrees) throw new Error('Worktrees can’t be copied here.')
+      if (from !== 'folder') return await worktrees.fork(from, chatId)
+      if (!folder) throw new Error('It has no folder.')
+      return await worktrees.forkFolder(folder, chatId)
     } catch (error) {
-      await this.deps.store.deleteChat(chatId).catch(() => {})
       const said = error instanceof Error ? error.message.replace(/\.?$/, '.') : ''
-      throw new Error(`Couldn’t copy this chat’s worktree for the new chat. ${said}`.trim(), { cause: error })
+      throw new Error(`Couldn’t copy this chat’s files for the new chat. ${said}`.trim(), { cause: error })
     }
   }
 }

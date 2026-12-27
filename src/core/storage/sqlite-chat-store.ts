@@ -924,7 +924,7 @@ export class SqliteChatStore implements ChatStore {
 
   async createChat(model: ModelRef, settings: NewChatSettings = {}): Promise<Chat> {
     const now = this.now()
-    const id = randomUUID()
+    const id = settings.id ?? randomUUID()
     this.db
       .prepare(
         `INSERT INTO chats

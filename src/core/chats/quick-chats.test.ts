@@ -44,7 +44,16 @@ function setup({
     clipboardText,
     date: () => 'Monday, 7 December 2026',
     spending: { stops: async () => past },
-    worktrees: { fork },
+    worktrees: {
+      fork,
+      forkFolder: async (folder: string, chatId: string) => ({
+        path: folder,
+        top: folder,
+        branch: `pockagent/${chatId}`,
+        repo: folder,
+      }),
+      remove: async () => {},
+    },
   })
   return { store, send, quick, events, clipboardText, settings }
 }
@@ -111,11 +120,16 @@ describe('QuickChats', () => {
     expect((await store.getChat(chatId))?.worktree).toEqual({ ...worktree, branch: `pockagent/${chatId}` })
     const later = await quick.task('Review', { ...defaults, folder: '/dev/app', worktreeFrom: 'new' })
     expect((await store.getChat(later))?.worktree).toBe('new')
+    // A chat working in the folder itself: a worktree of the folder.
+    const fromFolder = await quick.task('Build', { ...defaults, folder: '/dev/app', worktreeFrom: 'folder' })
+    expect((await store.getChat(fromFolder))?.worktree).toMatchObject({ branch: `pockagent/${fromFolder}` })
     const failing = setup({ fork: async () => Promise.reject(new Error('git worktree: no')) })
+    const created = vi.spyOn(failing.store, 'createChat')
     await expect(failing.quick.task('Review', { ...defaults, worktreeFrom: worktree })).rejects.toThrow(
-      /Couldn’t copy this chat’s worktree for the new chat\. git worktree: no\./,
+      /Couldn’t copy this chat’s files for the new chat\. git worktree: no\./,
     )
-    expect((await failing.store.listChats()).length).toBe(0)
+    // Not even a deleted one, which Reopen deleted chat would bring back.
+    expect(created).not.toHaveBeenCalled()
   })
 
   it('past your spending limit, makes no chat for a scheduled prompt or a task (14.4)', async () => {

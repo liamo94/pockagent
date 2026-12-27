@@ -74,13 +74,22 @@ export class Worktrees {
   }
 
   /**
-   * The changes not committed yet in `folder`'s repo (a worktree's, or the folder's own), new files
-   * too, as a diff: what start_chat hands a reviewer that can't read the folder itself. '' for
-   * none, and null outside git.
+   * A worktree for `chatId`, a fork of a chat working in `folder` itself: a new branch from the
+   * repo's current commit, with the folder's changes not committed yet copied over.
+   */
+  async forkFolder(folder: string, chatId: string): Promise<ChatWorktree> {
+    const root = repoRootOf(folder)
+    if (!root) throw new Error('The folder isn’t in a git repo, so it can’t have a worktree.')
+    return this.fork({ path: folder, top: root, branch: 'HEAD', repo: root }, chatId)
+  }
+
+  /**
+   * The changes not committed yet in `folder` (a worktree's, or the folder's own), new files too, as
+   * a diff: what start_chat hands a reviewer that can't read the folder itself. Only the folder's,
+   * so a project in a bigger repo doesn't hand over the rest. '' for none, and null outside git.
    */
   async changes(folder: string): Promise<string | null> {
-    const root = repoRootOf(folder)
-    return root ? uncommitted(root, false) : null
+    return repoRootOf(folder) ? uncommitted(folder, false, true) : null
   }
 
   /**
@@ -102,15 +111,17 @@ export class Worktrees {
 /**
  * What's changed in the repo at `top` since its last commit, new files too, as a diff: made from a
  * tree written with an index of its own, so the repo's own index (what you've staged) isn't touched.
+ * `only`: what's changed in `top` and below, where it's a folder inside the repo.
  */
-async function uncommitted(top: string, binary: boolean): Promise<string> {
+async function uncommitted(top: string, binary: boolean, only = false): Promise<string> {
   const scratch = await mkdtemp(join(tmpdir(), 'pockagent-diff-'))
+  const here = only ? ['--', '.'] : []
   try {
     const env = { ...process.env, GIT_INDEX_FILE: join(scratch, 'index') }
     await git(top, ['read-tree', 'HEAD'], env)
-    await git(top, ['add', '-A'], env)
+    await git(top, ['add', '-A', ...here], env)
     const tree = (await git(top, ['write-tree'], env)).trim()
-    return await git(top, ['diff', ...(binary ? ['--binary'] : []), 'HEAD', tree])
+    return await git(top, ['diff', ...(binary ? ['--binary'] : []), 'HEAD', tree, ...here])
   } finally {
     await rm(scratch, { recursive: true, force: true })
   }

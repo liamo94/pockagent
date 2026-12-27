@@ -75,6 +75,10 @@ export type AgentEvent =
       askedAgain?: true
       /** It asks whatever you allowed: it could read a secret you gave (request_secret). */
       readsSecret?: true
+      /** It asks every time, so it can't be allowed for the chat (Tool.asksFor). */
+      asksEachTime?: true
+      /** What its card says, when that's more than its row said (Tool.asksFor). */
+      summary?: string
       /** What allowing it in the chat covers: fetch's site (9.4). */
       scope?: string
       /** Who let it run, once it does (9.3). */
@@ -507,8 +511,10 @@ async function runTool(
   // One that doesn't ask asks after outside text if it says so (remember, 9.21), the chat's earlier
   // replies' too.
   const outside = read.outside || (!!tool.asksAfterOutside && !!run.outsideEarlier)
-  // Or this call asks, though the tool doesn't always (start_chat, for a chat that could do more).
-  const asksForCall = !!(await tool.asksFor?.(call.input))
+  // Or this call asks, though the tool doesn't always (start_chat, for a chat that could do more):
+  // every time, whatever you allowed, saying what it would do.
+  const askedFor = await tool.asksFor?.(call.input)
+  const asksForCall = !!askedFor
   const asks = tool.needsApproval || asksForCall || (!!tool.asksAfterOutside && outside)
   if (asks) {
     // What allowing it in the chat covers; input with nothing to allow fails here, before asking.
@@ -527,6 +533,7 @@ async function runTool(
         input: call.input,
         ...(outside && { afterOutside: true }),
         ...(scope && { scope }),
+        ...(asksForCall && { always: true }),
       },
       run.signal,
       (again) =>
@@ -536,6 +543,8 @@ async function runTool(
           state: 'awaiting-approval',
           // It asks because of the outside text, whether you'd allowed it or it never asks.
           ...((again || (!tool.needsApproval && !asksForCall)) && { askedAgain: true }),
+          ...(asksForCall && { asksEachTime: true as const }),
+          ...(typeof askedFor === 'string' && { summary: askedFor }),
           ...(scope && { scope }),
         }),
     )

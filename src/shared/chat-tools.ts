@@ -37,13 +37,16 @@ export function chatActionOf(output: unknown): ChatAction | null {
   return typeof chatId === 'string' && typeof title === 'string' ? { action, chatId, title } : null
 }
 
-/** One of these calls in a few words, for its row and its card: "Read “Trip to Lisbon”". */
-export function describeChatTool(name: string, input: Record<string, unknown>): string | null {
+/**
+ * One of these calls in a few words, for its row and its card: "Read “Trip to Lisbon”". `works` is
+ * how a chat start_chat starts works in the folder, when its card knows: "with Full access".
+ */
+export function describeChatTool(name: string, input: Record<string, unknown>, works?: string): string | null {
   const text = (key: string): string => (typeof input[key] === 'string' ? (input[key] as string).trim() : '')
   switch (name) {
     case START_CHAT_TOOL: {
       // The model and how much it may do, when they're picked: the card asks about those.
-      const how = [text('model') && `in ${text('model')}`, input.askFirst === true && 'asking first']
+      const how = [text('model') && `in ${text('model')}`, works ?? (input.askFirst === true && 'asking first')]
         .filter(Boolean)
         .join(', ')
       const said = text('title') ? `Start a chat: “${text('title')}”` : 'Start a chat from this one'

@@ -87,6 +87,8 @@ export const KEEP_DELETED_BRIEFLY_FOR = 60 * 60 * 1000
 
 /** A new chat's settings. `temporary`: it's kept in memory, never saved (with-temporary-chats.ts). */
 export type NewChatSettings = Omit<ChatSettings, 'model'> & {
+  /** Its ID, when one was needed before it was made (a task's worktree is named for it). */
+  id?: string
   temporary?: boolean
   previousModel?: ModelRef | null
   /** Its tags (11.2), from the chat it's a copy of. */

@@ -73,6 +73,17 @@ describe('pickNamedModel', () => {
     expect(pick('GPT-5.5 Pro', onOpenAI)).toEqual({ model: { providerId: 'openai', modelId: 'gpt-5.5-pro' } })
   })
 
+  it('leaves out the words around a name, and keeps a name’s own ending', () => {
+    expect(pick('the Codex model')).toEqual({ model: { providerId: 'codex', modelId: 'gpt-5.5' } })
+    expect(pick('Codex mini')).toEqual({ model: { providerId: 'codex', modelId: 'gpt-5.5-mini' } })
+    expect(pick('mini')).toEqual({ model: { providerId: 'codex', modelId: 'gpt-5.5-mini' } })
+  })
+
+  it('takes the start of a provider’s name as that provider', () => {
+    const onKey = { ...onClaudeCode, current: { providerId: 'openai', modelId: 'gpt-5.5' } }
+    expect(pick('Claude', onKey)).toMatchObject({ model: { providerId: 'claude-code' } })
+  })
+
   it('says what is connected when nothing matches', () => {
     expect(pick('Llama')).toEqual({
       error: expect.stringMatching(

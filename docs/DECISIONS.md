@@ -2428,11 +2428,15 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     with what's connected. A provider alone gets the model switching to it picks, and never a Very
     expensive one by part of its name.
   - **Asks when the new chat could do more:** Claude Code or Codex working in the folder, started
-    from a model that can't. The card says which model. Otherwise still no asking.
-  - **A copy of the chat's worktree, not the same one.** Two chats sharing a worktree would each
-    remove it, or undo the other's edits, so the new chat gets its own copy with the changes not
-    committed, as forking does. One that can't be copied fails, leaving no chat. Asking first sets
-    Ask, never wider. `withChanges` attaches the diff, for a model that can't read the folder.
+    from a model that can't. The card says the model, its mode and whether it works on a copy.
+    It asks every time, with no Allow in this chat: one yes covers only what that card said, and a
+    later call could start Claude Code in Full access. Otherwise still no asking.
+  - **A copy of the files, never the same ones.** Two chats sharing a worktree, or both working in
+    the folder itself, would undo each other's edits, so the new chat gets its own copy with the
+    changes not committed: of the chat's worktree, as forking does, or of the folder. A folder
+    outside git can't be copied, so the new chat asks first there. A copy that fails fails the
+    task, leaving no chat. Asking first sets Ask, never wider. `withChanges` attaches the folder's
+    diff, for a model that can't read the folder.
 
 - **A chat with no tools is told so.** Its system prompt starts with `core/ai/prompts/no-tools.md`:
   the model can only reply with text, and gives you the commands to run instead. It's first,

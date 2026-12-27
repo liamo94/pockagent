@@ -813,7 +813,7 @@ function ApprovalCard({ chatId, part }: { chatId: string; part: ToolPart }) {
           <Button size="sm" disabled={sent} ref={allowRef} onClick={() => answer({ allow: 'once' })}>
             Allow once
           </Button>
-          {!part.askedAgain && !part.readsSecret && (
+          {!part.askedAgain && !part.readsSecret && !part.asksEachTime && (
             <Button size="sm" variant="outline" disabled={sent} onClick={() => answer({ allow: 'chat' })}>
               {/* A command allowed only as written (9.12) is too long to name on the button. */}
               {part.scope

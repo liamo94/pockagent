@@ -16,6 +16,7 @@ const chat = (patch: Partial<Chat> & { id: string }): Chat =>
     webSearch: null,
     worksInFolder: true,
     harnessMode: null,
+    worktree: null,
     task: false,
     temporary: false,
     ...patch,
@@ -32,7 +33,7 @@ const tripChat = chat({
 
 const CODEX = { providerId: 'codex', modelId: 'gpt-5.5' }
 
-function setup(here: Chat = tripChat, diff: string | null = 'diff --git a/x b/x\n+new line') {
+function setup(here: Chat = tripChat, diff: string | null = 'diff --git a/x b/x\n+new line', git = true) {
   const chats = new Map<string, Chat>([
     [here.id, here],
     ['lisbon', chat({ id: 'lisbon', title: 'Lisbon in spring', lastActiveAt: Date.UTC(2026, 11, 20) })],
@@ -65,6 +66,8 @@ function setup(here: Chat = tripChat, diff: string | null = 'diff --git a/x b/x\
     pickModel: async (name) =>
       /codex/i.test(name) ? { model: CODEX } : { error: `No connected model is called “${name}”.` },
     changes: async () => diff,
+    canHaveWorktree: () => git,
+    defaultMode: async () => 'full',
   }
   const tools = Object.fromEntries(chatTools(here, deps).map((t) => [t.name, t]))
   const run = (name: string, input: unknown) => tools[name]!.execute(input, { signal: new AbortController().signal })
@@ -148,9 +151,17 @@ describe('the tools for your chats', () => {
   })
 
   it('asks first only when the new chat could work in the folder and this one can’t', async () => {
-    const asks = (here: Chat, input: object) => setup(here).tools.start_chat!.asksFor!(input)
-    // On a key, in a folder: Codex would work there.
-    expect(await asks(tripChat, { message: 'Review', model: 'Codex' })).toBe(true)
+    const asks = (here: Chat, input: object, git = true) => setup(here, '', git).tools.start_chat!.asksFor!(input)
+    // On a key, in a folder: Codex would work there. The card says how, which no allowance covers.
+    expect(await asks(tripChat, { message: 'Review', model: 'Codex' })).toBe(
+      'Start a chat from this one (in Codex, with Full access, on a copy of your files)',
+    )
+    expect(await asks(tripChat, { message: 'Review', model: 'Codex', askFirst: true, title: 'Review' })).toBe(
+      'Start a chat: “Review” (in Codex, asking first, on a copy of your files)',
+    )
+    expect(await asks(tripChat, { message: 'Review', model: 'Codex' }, false)).toBe(
+      'Start a chat from this one (in Codex, asking first, in your folder)',
+    )
     expect(await asks(tripChat, { message: 'Review' })).toBe(false)
     // No folder, or this chat works there already.
     expect(await asks(chat({ id: 'here' }), { message: 'Review', model: 'Codex' })).toBe(false)
@@ -180,6 +191,21 @@ describe('the tools for your chats', () => {
     const onKey = setup({ ...working, model: tripChat.model })
     await onKey.run('start_chat', { message: 'Review' })
     expect(onKey.started[0]!.start.worktreeFrom).toBeUndefined()
+  })
+
+  it('copies the folder itself for a chat working there, or asks first outside git', async () => {
+    const inFolder = {
+      ...tripChat,
+      model: { providerId: 'claude-code', modelId: 'opus' },
+      harnessMode: 'full' as const,
+    }
+    const { run, started } = setup(inFolder)
+    await run('start_chat', { message: 'Build it.', model: 'Codex' })
+    expect(started[0]!.start).toMatchObject({ worktreeFrom: 'folder', harnessMode: 'full' })
+    const outside = setup(inFolder, '', false)
+    await outside.run('start_chat', { message: 'Build it.', model: 'Codex' })
+    expect(outside.started[0]!.start.worktreeFrom).toBeUndefined()
+    expect(outside.started[0]!.start.harnessMode).toBe('ask')
   })
 
   it('attaches the changes not committed when asked, and says when there are none', async () => {

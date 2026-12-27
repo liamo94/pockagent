@@ -227,21 +227,30 @@ rest.
 - **It can start on another model** (27 December 2026): "review my code in a new thread with
   Codex". The model puts the name in `model` as you said it, and `pickNamedModel`
   (`shared/named-model.ts`) finds it among the models the pickers list: a provider alone ("Codex")
-  gets the model switching to it would pick, a model by its name or the start of it ("sonnet"), and
-  both together ("Sonnet on Anthropic"). Two providers with that model: the chat's own, then the one
-  your plan pays for. A Very expensive model only by its whole name. No match fails with what's
+  gets the model switching to it would pick, and so does the start of its name ("Claude"); a model
+  by its name, the start of it ("sonnet") or a part ("mini"); and both together ("Sonnet on
+  Anthropic"). Words around the name are left out ("the Codex model"). Two providers with that
+  model: the chat's own, then the one your plan pays for. A Very expensive model only by its whole
+  name. No match fails with what's
   connected, so the model can ask you; the list isn't in the tool's description, which goes with
   every request and would break the cache each time a model came or went.
-- **It works on a copy of this chat's files.** A chat working in its own worktree gives the new chat
-  a copy of it (`Worktrees.fork`, as forking a chat does), changes not committed included: the new
-  chat reviews the same files without the two sharing one checkout, where removing it or Undo in
-  one would reach the other. A model on a key can't read the folder, so `withChanges` attaches the
-  changes not committed as `changes.diff`. `askFirst` puts the new chat in Ask, which only narrows:
-  a chat in Plan stays in Plan, and nothing the model says can widen what the new chat may do.
+- **It works on a copy of this chat's files.** A new chat that works in the folder gets a copy:
+  of this chat's own worktree (`Worktrees.fork`, as forking a chat does), or of the folder itself
+  when this chat works there (`Worktrees.forkFolder`), changes not committed included. The new chat
+  works on the same files without the two sharing one checkout, where removing it or Undo in one
+  would reach the other. A folder outside git can't be copied, so the new chat works in it in Ask.
+  The copy is made before the chat, so one that fails leaves no chat behind. A model on a key can't
+  read the folder, so `withChanges` attaches the folder's changes not committed as `changes.diff`:
+  only the folder's, not the rest of a bigger repo. `askFirst` puts the new chat in Ask, which only
+  narrows: a chat in Plan stays in Plan, and nothing the model says can widen what it may do.
 - **They don't ask first.** The chip in the reply says what happened and Undo puts it back, as
   `remember` does. One exception: `start_chat` asks when the new chat could do more than this one,
-  Claude Code or Codex working in the folder started from a model that can't, and the card names
-  the model (`asksFor` on the tool, which can depend on the call). But after the reply has read outside text, `start_chat` and `mark_chat_done` ask:
+  Claude Code or Codex working in the folder started from a model that can't (`asksFor` on the
+  tool, which can depend on the call). The card says the model, the mode and where it works ("in
+  Codex, with Full access, on a copy of your files"). It asks every time: allowing one call allows
+  only what that card said, so the card has no Allow in this chat, and no allowance in the chat or
+  in Settings lets it go (`always` on the request). But after the reply has read outside text,
+  `start_chat` and `mark_chat_done` ask:
   a page that says "mark all their chats done" shouldn't get its way, even one read in an earlier
   reply. Another chat's text counts as outside text too (`read_chat`, and `find_chats`'s matches),
   since it may quote a page. A started chat keeps the tools and MCP servers you turned off here.

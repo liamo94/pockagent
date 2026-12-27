@@ -1830,6 +1830,63 @@ describe('ChatService', () => {
       expect(approve.mock.calls[0]![0]).toMatchObject({ toolName: 'start_chat', afterOutside: true })
     })
 
+    it('asks every time for a call of ours that says so, naming on its card what it would do', async () => {
+      const ends = [
+        { type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'text', text: 'Done.' }] } },
+        {
+          type: 'result',
+          subtype: 'success',
+          is_error: false,
+          usage: { input_tokens: 10, output_tokens: 3 },
+          total_cost_usd: 0,
+          stop_reason: 'end_turn',
+        },
+      ] as unknown as SDKMessage[]
+      const card = 'Start a chat from this one (in Codex, with Full access, on a copy of your files)'
+      const input = { message: 'Review', model: 'Codex' }
+      const run: RunClaude = (given) => ({
+        messages: (async function* () {
+          if (given.web) {
+            yield {
+              type: 'assistant',
+              parent_tool_use_id: null,
+              message: { content: [{ type: 'tool_use', id: 't0', name: 'mcp__pockagent__start_chat', input }] },
+            } as unknown as SDKMessage
+            await given.web.approve(
+              { toolCallId: 't0', toolName: 'start_chat', input, asksEachTime: true, summary: card },
+              new AbortController().signal,
+            )
+          }
+          yield* ends
+        })(),
+        effort: Promise.resolve(undefined),
+        denied: new Set(),
+      })
+      const approve = vi.fn<Approver>(async (_request, _signal, waiting) => {
+        waiting?.(false)
+        return { allow: true, by: 'asked' }
+      })
+      const ours: Tool = {
+        name: 'start_chat',
+        description: 'Starts a chat.',
+        inputSchema: z.object({ message: z.string(), model: z.string().optional() }),
+        needsApproval: false,
+        asksAfterOutside: true,
+        execute: async () => 'Started.',
+      }
+      const { store, service } = setup(new ClaudeCodeModel('sonnet', run) as unknown as MockLanguageModelV4, {
+        approve,
+        chatTools: () => [ours],
+      })
+      const chat = await store.createChat({ providerId: 'claude-code', modelId: 'sonnet' })
+      await service.send(chat.id, 'Review it in Codex', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      // No allowance lets it go, and its card can't be allowed for the chat.
+      expect(approve.mock.calls[0]![0]).toMatchObject({ toolName: 'start_chat', always: true })
+      const reply = (await store.listMessages(chat.id)).at(-1)!
+      expect(reply.parts.find((p) => p.type === 'tool')).toMatchObject({ asksEachTime: true, summary: card })
+    })
+
     it('asks about an allowed edit after the reply has read a page, which could have asked for it (9.19)', async () => {
       const edit = { file_path: '/dev/app/src/a.ts', old_string: 'a', new_string: 'b' }
       const page = { url: 'https://example.com', prompt: 'Read it' }
