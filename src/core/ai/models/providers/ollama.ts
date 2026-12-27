@@ -145,7 +145,7 @@ const imagesAsBase64 = (prompt: LanguageModelV4Prompt): LanguageModelV4Prompt =>
           ...message,
           content: message.content.map((part) =>
             part.type === 'file' && part.data.type === 'data' && part.data.data instanceof Uint8Array
-              ? { ...part, data: { type: 'data', data: Buffer.from(part.data.data).toString('base64') } }
+              ? { ...part, data: { type: 'data' as const, data: Buffer.from(part.data.data).toString('base64') } }
               : part,
           ),
         },

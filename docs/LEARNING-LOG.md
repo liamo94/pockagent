@@ -8,6 +8,36 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-27: a model takes every assistant turn for its own (switching models)
+
+- **The conversation is the model's only memory, and it has no names in it.** A request is the
+  system prompt, then turns marked user or assistant. Switch a chat from GPT-5.5 to Opus and Opus
+  reads GPT's replies as things it said itself. Nothing in the request says otherwise unless the
+  app writes it in, so pockagent marks a reply another model wrote. It matters most for a review:
+  a model is easier on work it thinks is its own.
+- **A label in an assistant turn can read as the model's own words.** In a live test, Haiku took
+  the note "[pockagent’s note: GPT-6.3-Astra wrote this reply.]" for a line it had written itself,
+  since it sat in an assistant turn, and apologised for it. The prompt now gives the model its own
+  name ("You are Haiku 5.5") and says a reply with the note isn't its own. Measured on a short
+  chat, Haiku named itself 0 times in 3 before and 3 in 3 after, and the same long chat got its
+  answer right.
+- **A short test can miss what a long chat shows.** On the old prompt, three short chats (a fruit,
+  a colour, then the question) got the credit right every time. The failure only came in the long
+  chat, with a folder, edits, tool calls and harness notes in it. The short runs measured the fix's
+  other effect, the model knowing its name; the long chat was the real check.
+- **A tool's result is all the model knows of what it did.** `start_chat` turned "astra" into
+  GPT-6.3-Astra but returned only the new chat's ID and title, so the model told the user it
+  "hadn't confirmed that name matches an available model". Returning the model it picked fixed
+  it. A tool should hand back what it decided, not only that it worked.
+- **Tool use is structure, and text loses it.** On an API, a tool call and its result are typed
+  parts of the conversation. Claude Code and Codex take one message of text, so whatever isn't
+  written into that text is gone: before this, a page an earlier model fetched never reached them.
+- **A paid check, before a fix:** Anthropic does accept earlier tool calls and results in a request
+  that offers no tools (HTTP 200, Haiku 5.5). So a chat that turns its tools off, or switches to a
+  model without them, keeps working.
+
+See [context](concepts/context.md#switching-models-in-a-chat).
+
 ## 2026-12-26: models write links in the shape they're asked for
 
 - **There's no standard way for a model to point at code.** Claude Code's own system prompt asks

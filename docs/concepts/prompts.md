@@ -122,6 +122,14 @@ instructions while they work in the folder. It asks for code as a Markdown link 
 Claude Code's own system prompt already asks for `file_path:line_number` in plain text, so inline
 code that's only a path links too.
 
+`other-models.md` goes in only when another model wrote some of the chat's earlier replies (see
+[context](context.md#switching-models-in-a-chat)). Each of those starts with "[pockagent’s note:
+GPT-5.5 wrote this reply.]", and the prompt says those notes are pockagent's, not the replies'. It
+starts "You are {{model}}.", filled with the model replying now: every earlier reply comes as an
+assistant turn, and without its own name Haiku 5.5 took GPT's note for a line it had written
+itself, in a live test. It goes late, after the pins, so a chat that switches model keeps the
+start of its prompt in the cache, and a chat one model wrote never has it.
+
 **Tool descriptions.** When a model can call tools, it decides when to use each one by reading its
 description and input schema (`core/ai/tools/tool.ts`). A vague description gets a tool misused or
 ignored. Write them for the model, the way you'd brief a colleague.

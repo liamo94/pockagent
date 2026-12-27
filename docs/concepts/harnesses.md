@@ -25,7 +25,9 @@ installed, through Anthropic's Claude Agent SDK (`core/ai/harness/claude-code/cl
 - API key environment variables are removed, so it can only use your subscription.
 - Each run takes one message, so the chat goes inside it as a transcript of `<user>` and
   `<assistant>` turns (see [Context](context.md)). The inspector's Wire tab shows exactly that
-  message (see [requests](requests.md)).
+  message (see [requests](requests.md)). What an earlier model did with its tools is written in as
+  lines (`[Used fetch_page: …]`, then its result), since text is all a transcript can carry, and a
+  reply another model wrote says so (see [switching models](context.md#switching-models-in-a-chat)).
 - The harness's own instructions go with every call made through it, not just chat. Ours end
   with a note to "continue it naturally and reply to the last <user> turn", even on a title or a
   summary, whose job is something else. That could have made a title call carry on the chat. In
@@ -209,7 +211,10 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
 'next'` goes in at its next step; Codex has `turn/steer`. In the harness check, one sent while a
   command ran reached the model beside that command's result.
 - **What it keeps, it keeps.** Its tool calls stay in the reply for you, but aren't sent to another
-  model later: no other model has its tools, and Claude Code has them in its session.
+  model later: no other model has its tools, and Claude Code has them in its session. Instead the
+  reply ends with one line for the model after it, saying which files it changed and which
+  commands it ran (`harnessWork`), so switching the chat to another model, or starting a new
+  session, doesn't lose what happened in the folder.
 
 ## What it changed, and Undo (9.16)
 

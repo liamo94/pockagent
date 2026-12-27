@@ -480,3 +480,42 @@ goes inside that message as a transcript, each turn wrapped in `<user>` or `<ass
 (`core/ai/harness/claude-code/model.ts`, `toClaudeInput`). Same idea, different packaging. The
 transcript only ever grows at the end, so the CLI can read it back from its cache (see
 [prompt caching](prompt-caching.md#claude-code)).
+
+A transcript is text, so tool use has to be written out in it. A reply where a model on a key used
+our tools comes as one `<assistant>` turn with each call and its result as a line:
+`[Used fetch_page: {"url":…}]`, then `[fetch_page’s result: …]`, cut at 30,000 characters. Without
+them, switching a chat to Claude Code or Codex lost what the earlier model had fetched or read, and
+the harness saw only what that model said about it. A result's own `<user>` or `<assistant>` tags
+are escaped, so a page can't pass for one of your turns. Codex reads the same transcript.
+
+## Switching models in a chat
+
+Every send rebuilds the request from the saved chat (above), so any model can take a chat over.
+What each model can't take is handled for it: images become a line for a model that can't see, PDFs
+go as text, the thinking level is the new model's own, and earlier thinking never goes, which also
+keeps one provider's signed thinking away from another. A harness working in the folder carries on
+its session only when the reply follows the one it last wrote, on the same provider and in the
+same folder (`followsSession` in `core/chats/chat-runner.ts`); otherwise it starts a new session
+from the chat as a transcript (above).
+
+Two more things go with the chat, so the model taking over knows what happened before it:
+
+- **What a harness did in the folder.** Claude Code's and Codex's own calls aren't sent back: they
+  keep them in their session, and no other model has their tools. So each reply that changed files
+  or ran commands ends with one line: `[pockagent’s note: in the folder, this reply changed a.ts,
+  b.ts (added) and ran `pnpm test`.]` (`harnessWork` in `build-context.ts`). The files come from
+  the reply's changes, less any you undid (9.16). Our own tools that Claude Code called through
+  pockagent's MCP server (read_chat, say) go back as ours do.
+- **Which model wrote a reply.** Every earlier reply is an `assistant` turn, and a model takes those
+  for its own. So when another model wrote one, it starts with `[pockagent’s note: GPT-5.5 wrote
+  this reply.]`, and the system prompt names the model replying now and says the note is
+  pockagent's (`other-models.md`). Without the name, Haiku read GPT's note as one it had written
+  itself, in a live test. Models with the same name count as one, so Opus on a key and Opus through
+  Claude Code are the same. A chat one model wrote has no "wrote this" notes, so they don't change
+  it and its cache holds; the line in the system prompt goes late, after the pins, for the same
+  reason.
+
+Both change what a chat sends, so the cache misses once when they first apply. A chat where Claude
+Code or Codex worked gains the harness lines, and our tools Claude Code called now go back as ours,
+so the first request after the update writes the cache again from the first such reply. Undoing a
+reply's files (9.16) changes its line, and the cache from that reply on.

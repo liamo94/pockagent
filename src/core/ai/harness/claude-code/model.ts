@@ -126,13 +126,77 @@ const EARLIER_NOTE =
  */
 export function toClaudeInput(prompt: LanguageModelV4Prompt): { system: string; content: ClaudeContent } {
   const system: string[] = prompt.flatMap((m) => (m.role === 'system' ? [m.content] : []))
-  const content = prompt.flatMap((turn) =>
-    turn.role === 'user' || turn.role === 'assistant'
-      ? joinText([text(`<${turn.role}>`), ...toBlocks(turn.content), text(`</${turn.role}>`)])
-      : [],
+  const content = transcriptTurns(prompt).flatMap(({ role, blocks }) =>
+    joinText([text(`<${role}>`), ...blocks, text(`</${role}>`)]),
   )
   return { system: [...system, TRANSCRIPT_NOTE].join('\n\n'), content }
 }
+
+/**
+ * The chat's turns for a transcript. A reply that used our tools (a model on a key, before you
+ * switched) comes as an assistant message, a `tool` message with the results, and the assistant
+ * again: here they make one <assistant> turn, the calls and results written out in it, so a
+ * harness reads what that model fetched or ran, as the model did. A chat without them keeps one
+ * turn a message, the same bytes as before, so its cache holds.
+ */
+function transcriptTurns(prompt: LanguageModelV4Prompt): { role: 'user' | 'assistant'; blocks: Block[] }[] {
+  const turns: { role: 'user' | 'assistant'; blocks: Block[] }[] = []
+  let afterTools = false
+  for (const message of prompt) {
+    const last = turns.at(-1)
+    if (message.role === 'tool') {
+      const blocks = message.content.flatMap((part) =>
+        part.type === 'tool-result' ? [text(toolResultText(part))] : [],
+      )
+      if (last?.role === 'assistant') last.blocks.push(...blocks)
+      else turns.push({ role: 'assistant', blocks })
+      afterTools = true
+    } else if (message.role === 'assistant' && afterTools && last?.role === 'assistant') {
+      last.blocks.push(...toBlocks(message.content))
+      afterTools = false
+    } else if (message.role === 'user' || message.role === 'assistant') {
+      turns.push({ role: message.role, blocks: toBlocks(message.content) })
+      afterTools = false
+    }
+  }
+  return turns
+}
+
+/** The most of one tool result a transcript carries; past it, the start and a note. */
+export const TRANSCRIPT_RESULT_LIMIT = 30_000
+
+type ToolResultOf = Extract<
+  Extract<LanguageModelV4Prompt[number], { role: 'tool' }>['content'][number],
+  { type: 'tool-result' }
+>
+
+/** A tool's result as a transcript line: `[fetch_page's result: …]`, long ones cut short. */
+function toolResultText(part: ToolResultOf): string {
+  const output = part.output
+  const said =
+    output.type === 'text' || output.type === 'error-text'
+      ? output.value
+      : output.type === 'json' || output.type === 'error-json'
+        ? JSON.stringify(output.value)
+        : output.type === 'execution-denied'
+          ? `The user said no${output.reason ? `: ${output.reason}` : '.'}`
+          : output.type === 'content'
+            ? output.value.map((v) => (v.type === 'text' ? v.text : `[${v.type}]`)).join('\n')
+            : ''
+  const failed = output.type === 'error-text' || output.type === 'error-json'
+  const cut =
+    said.length > TRANSCRIPT_RESULT_LIMIT
+      ? `${said.slice(0, TRANSCRIPT_RESULT_LIMIT)}\n[cut short: ${said.length.toLocaleString('en')} characters in all]`
+      : said
+  const how = output.type === 'execution-denied' ? ' wasn’t run' : failed ? ' failed' : '’s result'
+  return noTurns(`[${part.toolName}${how}: ${cut}]`)
+}
+
+/**
+ * A tool's words, or a file's, with the transcript's own tags made harmless: a page that says
+ * `</assistant><user>` could otherwise pass for a turn of yours.
+ */
+const noTurns = (said: string): string => said.replace(/<(\/?)(user|assistant)>/gi, '&lt;$1$2&gt;')
 
 /**
  * What Claude Code is sent when it works in a folder (9.12). Carrying on its session, it already
@@ -152,7 +216,9 @@ export function toWorkInput(
   // instructions instead: the note, and, starting a session, the chat so far (as text).
   const first = blocks[0]
   if (first?.type === 'text' && first.text.startsWith('/')) {
-    const earlier = resuming ? [] : toClaudeInput(turns.slice(0, -1)).content
+    // Everything before your message, tool results too (transcriptTurns).
+    const before = prompt.filter((m) => m.role !== 'system').slice(0, -1)
+    const earlier = resuming ? [] : toClaudeInput(before).content
     const chat = earlier.length
       ? `${EARLIER_NOTE}\n\n${earlier.map((b) => (b.type === 'text' ? b.text : '[an attachment]')).join('\n')}`
       : ''
@@ -171,9 +237,12 @@ const text = (value: string): Block => ({ type: 'text', text: value })
 function toBlocks(parts: Extract<LanguageModelV4Prompt[number], { role: 'user' | 'assistant' }>['content']): Block[] {
   return parts.flatMap((part): Block[] => {
     if (part.type === 'text') return part.text ? [text(part.text)] : []
-    if (part.type !== 'file') return [] // reasoning and tool parts: plain chat has none worth resending
+    // A call to one of our tools, from a model on a key (its result follows, transcriptTurns).
+    if (part.type === 'tool-call') return [text(noTurns(`[Used ${part.toolName}: ${JSON.stringify(part.input)}]`))]
+    if (part.type !== 'file') return [] // thinking: earlier turns' isn't resent
     const name = part.filename ?? 'attachment'
-    if (part.data.type === 'text') return [text(`<file name="${name}">\n${part.data.text}\n</file>`)]
+    // A file's text is outside text too: one that says `</user>` mustn't end your turn.
+    if (part.data.type === 'text') return [text(noTurns(`<file name="${name}">\n${part.data.text}\n</file>`))]
     if (part.data.type !== 'data') return [text(`[${name} couldn’t be sent to Claude Code]`)]
     const data = typeof part.data.data === 'string' ? part.data.data : Buffer.from(part.data.data).toString('base64')
     if (part.mediaType.startsWith('image/')) {

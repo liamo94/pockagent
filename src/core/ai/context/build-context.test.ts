@@ -556,3 +556,209 @@ describe('buildContext', () => {
     expect(messages.at(-1)).toEqual({ role: 'assistant', content: [{ type: 'text', text: 'Hel' }] })
   })
 })
+
+describe('what a harness did, for the model after it', () => {
+  const harnessCall = (toolName: string, input: unknown, summary: string): MessagePart & { type: 'tool' } => ({
+    type: 'tool',
+    toolCallId: `t${nextId++}`,
+    toolName,
+    input,
+    state: 'done',
+    output: 'ok',
+    harness: true,
+    summary,
+  })
+
+  it('names the files it changed and the commands it ran, not its calls', async () => {
+    const reply = message('assistant', [
+      harnessCall('Read', { file_path: '/r/a.ts' }, 'Read a.ts'),
+      harnessCall('Edit', { file_path: '/r/a.ts' }, 'Edit a.ts'),
+      harnessCall('Bash', { command: 'pnpm test\necho done' }, 'Run `pnpm test`'),
+      { type: 'text', text: 'Fixed it.' },
+      {
+        type: 'changes',
+        snapshot: { kind: 'git', root: '/r', before: 'abc' },
+        files: [
+          { path: 'a.ts', status: 'modified', added: 1, removed: 1 },
+          { path: 'b.ts', status: 'added', added: 3, removed: 0 },
+        ],
+      },
+    ])
+    const context = await build([message('user', [{ type: 'text', text: 'Fix it' }]), reply])
+    expect(context.messages[1]).toEqual({
+      role: 'assistant',
+      content: [
+        { type: 'text', text: 'Fixed it.' },
+        {
+          type: 'text',
+          text: '[pockagent’s note: in the folder, this reply changed a.ts, b.ts (added) and ran `pnpm test`.]',
+        },
+      ],
+    })
+  })
+
+  it('names its edits when the reply has no changes, and says nothing for reads alone', async () => {
+    const edited = message('assistant', [
+      harnessCall('apply_patch', { changes: [] }, 'Edit src/x.ts'),
+      { type: 'text', text: 'Done.' },
+    ])
+    const read = message('assistant', [harnessCall('Read', {}, 'Read a.ts'), { type: 'text', text: 'It’s fine.' }])
+    const context = await build([
+      message('user', [{ type: 'text', text: 'a' }]),
+      edited,
+      message('user', [{ type: 'text', text: 'b' }]),
+      read,
+    ])
+    expect(context.messages[1]!.content).toContainEqual({
+      type: 'text',
+      text: '[pockagent’s note: in the folder, this reply changed src/x.ts.]',
+    })
+    expect(context.messages[3]!.content).toEqual([{ type: 'text', text: 'It’s fine.' }])
+  })
+
+  it('leaves out an edit that failed, which changed nothing', async () => {
+    const reply = message('assistant', [
+      { ...harnessCall('Edit', {}, 'Edit a.ts'), state: 'error', error: 'old_string not found' },
+      harnessCall('Edit', {}, 'Edit b.ts'),
+      { type: 'text', text: 'Done.' },
+    ])
+    const context = await build([message('user', [{ type: 'text', text: 'a' }]), reply])
+    expect(context.messages[1]!.content).toContainEqual({
+      type: 'text',
+      text: '[pockagent’s note: in the folder, this reply changed b.ts.]',
+    })
+  })
+
+  it('leaves out what you undid, and names a Write by its file', async () => {
+    const reply = message('assistant', [harnessCall('Write', {}, 'Write notes.md'), { type: 'text', text: 'Done.' }])
+    const undone = message('assistant', [
+      harnessCall('Edit', {}, 'Edit a.ts'),
+      {
+        type: 'changes',
+        snapshot: { kind: 'git', root: '/r', before: 'abc' },
+        files: [
+          { path: 'a.ts', status: 'modified', added: 1, removed: 1 },
+          { path: 'b.ts', status: 'modified', added: 1, removed: 1 },
+        ],
+        undone: { files: ['a.ts'], kept: [] },
+      },
+    ])
+    const context = await build([
+      message('user', [{ type: 'text', text: 'a' }]),
+      reply,
+      message('user', [{ type: 'text', text: 'b' }]),
+      undone,
+    ])
+    expect(context.messages[1]!.content).toContainEqual({
+      type: 'text',
+      text: '[pockagent’s note: in the folder, this reply changed notes.md.]',
+    })
+    expect(context.messages[3]!.content).toEqual([
+      { type: 'text', text: '[pockagent’s note: in the folder, this reply changed b.ts.]' },
+    ])
+  })
+
+  it('sends back our own tools a harness called, as ours, but not its own', async () => {
+    const reply = message('assistant', [
+      { ...harnessCall('read_chat', { chatId: 'x' }, 'Read a chat’s summary'), output: 'Lisbon, summarised.' },
+      harnessCall('Read', {}, 'Read a.ts'),
+      { type: 'text', text: 'The Lisbon chat says…' },
+    ])
+    const context = await build([message('user', [{ type: 'text', text: 'What did Lisbon say?' }]), reply])
+    expect(context.messages.slice(1)).toMatchObject([
+      { role: 'assistant', content: [{ type: 'tool-call', toolName: 'read_chat', input: { chatId: 'x' } }] },
+      { role: 'tool', content: [{ type: 'tool-result', output: { type: 'text', value: 'Lisbon, summarised.' } }] },
+      { role: 'assistant', content: [{ type: 'text', text: 'The Lisbon chat says…' }] },
+    ])
+  })
+
+  it('still says what a failed reply changed, since that happened', async () => {
+    const failed = message('assistant', [harnessCall('Write', {}, 'Edit c.ts'), { type: 'text', text: 'Half' }], {
+      status: 'error',
+    })
+    const context = await build([message('user', [{ type: 'text', text: 'go' }]), failed])
+    expect(context.messages[1]!.content).toEqual([
+      { type: 'text', text: '[pockagent’s note: in the folder, this reply changed c.ts.]' },
+    ])
+  })
+})
+
+describe('replies another model wrote', () => {
+  const gpt = { providerId: 'openai', modelId: 'gpt-5.5' }
+  const opusKey = { providerId: 'anthropic', modelId: 'claude-opus-5-5' }
+  const opusPlan = { providerId: 'claude-code', modelId: 'opus' }
+  const names: Record<string, string> = { 'gpt-5.5': 'GPT-5.5', 'claude-opus-5-5': 'Opus 5.5', opus: 'Opus 5.5' }
+  const chat = [
+    message('user', [{ type: 'text', text: 'a' }]),
+    message('assistant', [{ type: 'text', text: 'From GPT' }], { model: gpt }),
+    message('user', [{ type: 'text', text: 'b' }]),
+    message('assistant', [{ type: 'text', text: 'From Opus' }], { model: opusKey }),
+  ]
+  const writersFor = (now: typeof gpt) => ({ now, nameOf: (m: typeof gpt) => names[m.modelId]! })
+
+  it('starts each with a line naming its model, and leaves the replying model’s own alone', async () => {
+    const context = await buildContext({
+      messages: chat,
+      systemPrompt: '',
+      loadAttachment: async () => null,
+      writers: writersFor(opusKey),
+    })
+    expect(context.messages[1]!.content).toEqual([
+      { type: 'text', text: '[pockagent’s note: GPT-5.5 wrote this reply.]' },
+      { type: 'text', text: 'From GPT' },
+    ])
+    expect(context.messages[3]!.content).toEqual([{ type: 'text', text: 'From Opus' }])
+  })
+
+  it('counts the same model through Claude Code and a key as one', async () => {
+    const context = await buildContext({
+      messages: chat,
+      systemPrompt: '',
+      loadAttachment: async () => null,
+      writers: writersFor(opusPlan),
+    })
+    expect(context.messages[3]!.content).toEqual([{ type: 'text', text: 'From Opus' }])
+  })
+
+  it('says in the system prompt that the note is pockagent’s, only when there is one', async () => {
+    const marked = await buildContext({
+      messages: chat,
+      systemPrompt: '',
+      loadAttachment: async () => null,
+      writers: writersFor(opusKey),
+    })
+    // It names the model replying now, so a note can't pass for one it wrote.
+    expect(marked.instructions).toContain(PROMPTS.otherModels.replace('{{model}}', 'Opus 5.5'))
+    expect(marked.instructions).toMatch(/^You are Opus 5\.5\. Not every earlier reply/m)
+    const one = await buildContext({
+      messages: [chat[0]!, chat[1]!],
+      systemPrompt: '',
+      loadAttachment: async () => null,
+      writers: writersFor(gpt),
+    })
+    expect(one.instructions).not.toContain('pockagent’s note')
+  })
+
+  it('sends nothing for a failed reply another model wrote that did nothing', async () => {
+    const failed = message('assistant', [{ type: 'text', text: 'Half an ans' }], { model: gpt, status: 'error' })
+    const context = await buildContext({
+      messages: [chat[0]!, failed, chat[2]!],
+      systemPrompt: '',
+      loadAttachment: async () => null,
+      writers: writersFor(opusKey),
+    })
+    expect(context.messages.map((m) => m.role)).toEqual(['user', 'user'])
+    expect(context.instructions).not.toContain('pockagent’s note')
+  })
+
+  it('changes nothing in a chat one model wrote, so its cache holds', async () => {
+    const one = [chat[0]!, chat[1]!]
+    const marked = await buildContext({
+      messages: one,
+      systemPrompt: '',
+      loadAttachment: async () => null,
+      writers: writersFor(gpt),
+    })
+    expect(marked.messages).toEqual((await build(one)).messages)
+  })
+})

@@ -4,6 +4,10 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- Switching a chat to another model now hands it what happened before. Claude Code and Codex see
+  what an earlier model fetched or read with its tools, a model taking over after Claude Code or
+  Codex learns which files they changed and which commands they ran, and a reply another model
+  wrote is marked with that model's name, so the new one doesn't take it for its own.
 - Making the text bigger or smaller (⌘+, ⌘−) keeps a chat at its latest message. It used to
   leave an empty gap under the reply, with the jump button showing, until you scrolled.
 - The model and thinking level are one picker now. Its button shows the model and, unless it's

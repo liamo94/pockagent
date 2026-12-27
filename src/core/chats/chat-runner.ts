@@ -12,7 +12,7 @@ import {
   partsToSave,
   type PartUpdate,
 } from '@shared/message-parts'
-import { sameModel } from '@shared/model-ref'
+import { modelName, sameModel } from '@shared/model-ref'
 import { pdfPageLimit, pdfsAsFiles, sentPdfs } from '@shared/pdf'
 import { projectOf } from '@shared/projects'
 import { isSearched, passagesPerMessage, searchOver } from '@shared/retrieval'
@@ -1829,10 +1829,13 @@ export class ChatRunner {
    */
   async contextOf(chat: Chat, messages: Message[]): Promise<BuiltContext> {
     const { store, settings, providers } = this.deps
-    const model = (await providers.models()).find((m) => sameModel(m, chat.model))
+    const models = await providers.models()
+    const model = models.find((m) => sameModel(m, chat.model))
     const project = projectOf(chat.folder, await store.listProjects())
     return buildContext({
       messages,
+      // By modelName, so a reply on a key you've since removed keeps its model's name.
+      writers: { now: chat.model, nameOf: (ref) => modelName(models, ref) },
       systemPrompt: chat.systemPrompt ?? settings.settings.systemPrompt,
       loadAttachment: (id) => store.getAttachmentData(id),
       noTools: this.noTools(chat, chat.model),
