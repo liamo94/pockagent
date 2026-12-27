@@ -1135,6 +1135,14 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
   // doesn't draw the list again. In the list's own pixels (it's the rows' offsetParent), not the
   // screen's, which are smaller while the small window's list zooms in.
   const doneBox = useRef<HTMLDivElement | null>(null)
+  // The same each time, or React would take it off and put it back on every draw.
+  const doneRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      doneBox.current = node
+      measureItem(node)
+    },
+    [measureItem],
+  )
   const markStuck = useCallback((): void => {
     const box = doneBox.current
     const rows = inner.current
@@ -1468,10 +1476,7 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
               </div>
               {done && (
                 <div
-                  ref={(el) => {
-                    doneBox.current = el
-                    measureItem(el)
-                  }}
+                  ref={doneRef}
                   data-index={done.index}
                   data-entry={entries[done.index]!.key}
                   // Out to the list's edges, with a line above while it's held at the bottom.
