@@ -38,6 +38,7 @@ type SwitchKey =
   | 'clipboardHistory'
   | 'commandLine'
   | 'pageScripts'
+  | 'askBeforeOtherModel'
   | 'checkForUpdates'
 type ChoiceKey =
   | 'appearance'
@@ -140,6 +141,13 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     section: 'Tools',
     words: ['mode', 'approvals', 'ask first', 'permissions', 'allow edits', 'full access', 'sandbox'],
     options: options(CODEX_EDITS, (e) => HARNESS_EDITS_NAMES[e]),
+  },
+  {
+    kind: 'switch',
+    key: 'askBeforeOtherModel',
+    label: 'Ask before another model',
+    section: 'Tools',
+    words: ['start chat', 'new thread', 'codex', 'review', 'approval'],
   },
   { kind: 'jump', label: 'Tool log', section: 'Tools', words: ['history', 'ran'] },
   { kind: 'jump', label: 'Make images', section: 'Tools', words: ['pictures', 'image model', 'draw', 'gpt image'] },

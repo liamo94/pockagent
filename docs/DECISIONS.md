@@ -2423,6 +2423,25 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **Keys and Claude Code first.** Claude Code gets them through an MCP server inside pockagent
     (the Agent SDK's in-process server). Codex only takes servers it starts itself, so it waits for
     a server pockagent runs as a program (ROADMAP).
+  - **On another model, by name** (27 December 2026, the switching-models review; Liam agreed):
+    "review this in a new thread with Codex" starts it on Codex. A name that matches nothing fails
+    with what's connected. A provider alone gets the model switching to it picks, and never a Very
+    expensive one by part of its name.
+  - **No asking, by default** (Liam: "I don't want to see a prompt. Just do it"). You named the
+    model, so it starts in the background. Settings → Tools → Ask before another model (off) puts
+    a card first, naming the model and, working in the folder, its mode and whether it's on a copy.
+    That card asks every time, with no Allow in this chat: one yes covers only what that card said,
+    and a later call could start Claude Code in Full access.
+  - **A copy of the files, never the same ones.** Two chats sharing a worktree, or both working in
+    the folder itself, would undo each other's edits, so the new chat gets its own copy with the
+    changes not committed: of the chat's worktree, as forking does, or of the folder. A folder
+    outside git can't be copied, so the new chat asks first there. A copy that fails fails the
+    task, leaving no chat. A review on a copy needs no Ask, so the model only sets `askFirst` when
+    you ask; it sets Ask, never wider. `withChanges` attaches the folder's diff, for a model that
+    can't read the folder.
+  - **Naming a model can give the new chat more than this one has.** It works in that model's own
+    default mode, so a chat on a key can start Codex with Full access, on its copy. Accepted: you
+    named the model, the copy keeps it off your files, and the setting above shows a card first.
 
 - **A chat with no tools is told so.** Its system prompt starts with `core/ai/prompts/no-tools.md`:
   the model can only reply with text, and gives you the commands to run instead. It's first,

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { providerKind } from '@shared/accounts'
 import { sameModel } from '@shared/model-ref'
 import { fillPlaceholders, placeholdersIn } from '@shared/placeholders'
@@ -7,7 +8,16 @@ import { pastLimitMessage } from '@shared/spending'
 import type { SelectionChoice } from '@shared/selection-actions'
 import { replyFormat } from '@shared/structured'
 import { findPersona, personaSettings } from '@shared/personas'
-import type { AppEvent, AttachmentInput, ModelRef, NewChat, Persona, ReplyFormat, SavedPrompt } from '@shared/types'
+import type {
+  AppEvent,
+  AttachmentInput,
+  ChatWorktree,
+  ModelRef,
+  NewChat,
+  Persona,
+  ReplyFormat,
+  SavedPrompt,
+} from '@shared/types'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { savedPromptMessage, selectionInstruction, selectionMessage } from '../ai/prompts/selection'
 import type { SpendingGate } from '../ai/spending-limit'
@@ -15,6 +25,7 @@ import { log } from '../problems/log'
 import type { SettingsStore } from '../settings/settings-store'
 import type { ChatStore } from '../storage/chat-store'
 import { promptFiles } from '../storage/prompt-files'
+import type { Worktrees } from '../folders/worktrees'
 import type { ChatService } from './chat-service'
 
 interface Deps {
@@ -34,6 +45,8 @@ interface Deps {
    * scheduled prompt or a task the model starts leaves no empty chat behind.
    */
   spending?: Pick<SpendingGate, 'stops'>
+  /** Copies a chat's worktree, or its folder, for a task started from it (start_chat). */
+  worktrees?: Pick<Worktrees, 'fork' | 'forkFolder' | 'remove'>
 }
 
 /**
@@ -227,6 +240,7 @@ export class QuickChats {
       harnessMode,
       tools,
       mcpOff,
+      worktreeFrom,
     }: NewChat,
     extra: { task?: boolean; temporary?: boolean; folder?: string | null } = {},
   ): Promise<string> {
@@ -255,6 +269,40 @@ export class QuickChats {
         ...(mcpOff && { mcpOff }),
       }),
     }
-    return (await this.deps.store.createChat(chosen, settings)).id
+    if (!(extra.task && worktreeFrom)) return (await this.deps.store.createChat(chosen, settings)).id
+    // Its copy first, named for the chat it's for: one that can't be copied leaves no chat behind.
+    const id = randomUUID()
+    const worktree = await this.copyWorktree(id, worktreeFrom, folder ?? null)
+    try {
+      // Made with its worktree, so there's never a chat (or one in Recently deleted) without it.
+      await this.deps.store.createChat(chosen, { ...settings, id, worktree })
+      return id
+    } catch (error) {
+      if (worktree !== 'new') await this.deps.worktrees?.remove(worktree, true, true).catch(() => {})
+      throw error
+    }
+  }
+
+  /**
+   * A task's copy of the worktree of the chat it came from, or of the folder that chat works in.
+   * One that can't be copied fails the task, saying why: working in the folder instead would share
+   * its files with the chat it came from.
+   */
+  private async copyWorktree(
+    chatId: string,
+    from: NonNullable<NewChat['worktreeFrom']>,
+    folder: string | null,
+  ): Promise<ChatWorktree | 'new'> {
+    try {
+      if (from === 'new') return 'new'
+      const worktrees = this.deps.worktrees
+      if (!worktrees) throw new Error('Worktrees can’t be copied here.')
+      if (from !== 'folder') return await worktrees.fork(from, chatId)
+      if (!folder) throw new Error('It has no folder.')
+      return await worktrees.forkFolder(folder, chatId)
+    } catch (error) {
+      const said = error instanceof Error ? error.message.replace(/\.?$/, '.') : ''
+      throw new Error(`Couldn’t copy this chat’s files for the new chat. ${said}`.trim(), { cause: error })
+    }
   }
 }

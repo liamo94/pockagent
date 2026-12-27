@@ -46,6 +46,7 @@ import { SkillLibrary } from '@core/ai/skills/library'
 import { isClaudeCodeServer, isPluginServer } from '@shared/mcp'
 import { PluginLibrary } from '@core/ai/plugins/library'
 import { Snapshots } from '@core/ai/harness/snapshot'
+import { pickNamedModel } from '@shared/named-model'
 import { Worktrees } from '@core/folders/worktrees'
 import { SpendingGate, SpendingWatcher, type KeyLimit } from '@core/ai/spending-limit'
 import { DEV_PROVIDERS, providers as allProviders } from '@core/ai/models/providers'
@@ -80,7 +81,7 @@ import type { AppEvent, Settings, UsageEntry } from '@shared/types'
 import { justUpdated, restartWaitsFor } from '@shared/updates'
 import { Updates } from '@core/updates/updates'
 import { createApi } from './api'
-import { clearEditorCopies } from './api/chats'
+import { clearEditorCopies, harnessDefaultMode } from './api/chats'
 import { macAccent } from './api/settings'
 import type { AppContext } from './app-context'
 import { clearCopies } from './attachment-copies'
@@ -685,6 +686,21 @@ async function start(): Promise<void> {
         summarise: (id): Promise<string> => chats.summarise(id),
         fullText: async (id) => (await chatAsMarkdown(store, await providers.models(), id)).markdown,
         startTask: (text, start, files) => quick.task(text, start, files),
+        // By name, among the models the pickers list, newest chats' models first for "last used".
+        pickModel: async (name, chat) =>
+          pickNamedModel(
+            name,
+            (await providers.list()).filter((p) => p.connected),
+            {
+              current: chat.model,
+              recent: (await store.listChats()).toSorted((a, b) => b.lastActiveAt - a.lastActiveAt).map((c) => c.model),
+              defaultModel: settings.settings.defaultModel ?? null,
+            },
+          ),
+        changes: (folder) => worktrees.changes(folder),
+        canHaveWorktree: (folder) => worktrees.canHave(folder),
+        defaultMode: (model, folder) => harnessDefaultMode({ settings, state, store }, model, folder, null),
+        asksBeforeOtherModel: () => settings.settings.askBeforeOtherModel,
       }),
     imageTool: () => (makesImages ? imageTool : null),
     knowledgeTools: (chat) => projectKnowledge.toolsFor(chat),
@@ -939,6 +955,7 @@ async function start(): Promise<void> {
     date: () => today(new Date(), app.getLocale()),
     readDocument: (name, format, data) => documents.read(name, format, data),
     spending: spendingGate,
+    worktrees,
   })
   // The command-line tool (10.8): a socket and `pockagent` in ~/.local/bin while it's on.
   const commandLine = new CommandLine({

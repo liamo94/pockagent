@@ -253,6 +253,11 @@ export const settingsSchema = z
      */
     codexEdits: z.enum(CODEX_EDITS).nullable().default(null).catch(null),
     /**
+     * Whether a chat asks you before it starts one on another model (start_chat's `model`: "review
+     * it with Codex"). Off: it just starts, in the background, as you asked (27 Dec, Liam).
+     */
+    askBeforeOtherModel: z.boolean().default(false).catch(false),
+    /**
      * Whether new chats' models may search the web with their provider's own search (9.4). Each
      * chat's Web toggle can turn it off or on for that chat.
      */

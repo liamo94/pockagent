@@ -224,11 +224,46 @@ rest.
   message. It starts replying while this reply goes on, and the reply shows "Started “…” in the
   background", with Open and Undo (which stops and deletes it). A chat started this way doesn't get
   `start_chat` itself, so one request can't set off a chain of chats.
+- **It can start on another model** (27 December 2026): "review my code in a new thread with
+  Codex". The model puts the name in `model` as you said it, and `pickNamedModel`
+  (`shared/named-model.ts`) finds it among the models the pickers list: a provider alone ("Codex")
+  gets the model switching to it would pick, and so does the start of its name ("Claude"); a model
+  by its name, the start of it ("sonnet") or a part ("mini"); and both together ("Sonnet on
+  Anthropic", or "Claude Opus", Claude Code's Opus rather than a key's `claude-opus-…`). Words
+  around the name are left out ("the Codex model"). Two providers with that model: the chat's own,
+  then the one your plan pays for. A Very expensive model only by its whole name, and a name under
+  three letters only whole, so "o" names nothing. A name inside two providers' names ("code":
+  Codex or Claude Code?) asks which. The result names the model it picked ("GPT-6.3-Astra"), so
+  the reply can tell you. No
+  match fails with what's connected, so the model can ask you; the list isn't in the tool's
+  description, which goes with every request and would break the cache each time a model came or
+  went.
+- **It works on a copy of this chat's files.** A new chat that works in the folder gets a copy:
+  of this chat's own worktree (`Worktrees.fork`, as forking a chat does), or of the folder itself
+  when this chat works there (`Worktrees.forkFolder`), changes not committed included. The new chat
+  works on the same files without the two sharing one checkout, where removing it or Undo in one
+  would reach the other. A folder outside git can't be copied, nor a repo with no commit yet (a
+  worktree starts from one), so the new chat works in it in Ask. The copy is made before the chat,
+  and the chat is saved with it in one step: a copy that fails leaves no chat, and a chat that
+  can't be saved takes its copy and the copy's branch with it. A model on a key can't
+  read the folder, so `withChanges` attaches the folder's changes not committed as `changes.diff`:
+  only the folder's, not the rest of a bigger repo. A review needs no Ask: it's on its own copy.
+  `askFirst`, for when you ask for it, puts the new chat in Ask, which only narrows: a chat in Plan
+  stays in Plan. Naming another model can widen it, though: the new chat works in that model's
+  own default (Settings → Tools' row for it, Full access unless you changed it), so a chat on a
+  key, which can't touch files, can start Codex with Full access on a copy. You named the model,
+  and the copy keeps it off your files; Ask before another model (below) shows a card first.
 - **They don't ask first.** The chip in the reply says what happened and Undo puts it back, as
-  `remember` does. But after the reply has read outside text, `start_chat` and `mark_chat_done` ask:
-  a page that says "mark all their chats done" shouldn't get its way, even one read in an earlier
-  reply. Another chat's text counts as outside text too (`read_chat`, and `find_chats`'s matches),
-  since it may quote a page. A started chat keeps the tools and MCP servers you turned off here.
+  `remember` does. Starting a chat on another model doesn't ask either: you named it, and it goes in
+  the background. Settings → Tools → Ask before another model turns a card on for it (`asksFor` on
+  the tool, which can depend on the call). The card says the model and, for one working in the
+  folder, its mode and where ("in Codex, with Full access, on a copy of your files"). It asks every
+  time: one yes covers only what that card said, so the card has no Allow in this chat, and no
+  allowance in the chat or in Settings lets it go (`always` on the request). After the reply has
+  read outside text, though, `start_chat` and `mark_chat_done` ask: a page that says "mark all
+  their chats done" shouldn't get its way, even one read in an earlier reply. Another chat's text
+  counts as outside text too (`read_chat`, and `find_chats`'s matches), since it may quote a page.
+  A started chat keeps the tools and MCP servers you turned off here.
 - **One group, "Your chats"**, on for every model but those on this Mac, off for a temporary chat,
   which keeps nothing.
 

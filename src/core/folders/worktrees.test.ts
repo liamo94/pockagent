@@ -90,9 +90,70 @@ describe('a chat’s own worktree', () => {
     expect(readFileSync(join(tree.path, 'a.txt'), 'utf8')).toBe('two')
   })
 
+  it('forks the folder itself: a branch from its commit, with the folder’s changes', async () => {
+    const root = repo()
+    writeFileSync(join(root, 'app', 'a.txt'), 'two')
+    writeFileSync(join(root, 'app', 'new.txt'), 'new')
+    const fork = await store().forkFolder(join(root, 'app'), '13572468-0000')
+    expect(fork).toMatchObject({ branch: 'pockagent/13572468', repo: root, path: join(fork.top, 'app') })
+    expect(readFileSync(join(fork.path, 'a.txt'), 'utf8')).toBe('two')
+    expect(readFileSync(join(fork.path, 'new.txt'), 'utf8')).toBe('new')
+    writeFileSync(join(fork.path, 'a.txt'), 'three')
+    expect(readFileSync(join(root, 'app', 'a.txt'), 'utf8')).toBe('two')
+  })
+
   it('says a folder outside git can’t have one', () => {
     const dir = realpathSync(mkdtempSync(join(tmpdir(), 'worktrees-plain-')))
     made.push(dir)
     expect(store().canHave(dir)).toBe(false)
+  })
+
+  it('says a repo with no commit yet can’t have one, as a worktree starts from a commit', () => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), 'worktrees-empty-')))
+    made.push(dir)
+    execFileSync('git', ['init', '-q'], { cwd: dir })
+    writeFileSync(join(dir, 'a.txt'), 'one')
+    expect(store().canHave(dir)).toBe(false)
+    expect(store().canHave(repo())).toBe(true)
+  })
+
+  it('leaves nothing of a fork whose changes don’t apply: no worktree, no branch', async () => {
+    const root = repo()
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' })
+    git('switch', '-qc', 'other')
+    writeFileSync(join(root, 'app', 'a.txt'), 'elsewhere')
+    git('commit', '-qam', 'Other')
+    git('switch', '-q', '-')
+    writeFileSync(join(root, 'app', 'a.txt'), 'two')
+    const worktrees = store()
+    const from = { path: root, top: root, branch: 'other', repo: root }
+    await expect(worktrees.fork(from, '24681357-0000')).rejects.toThrow(/git apply/)
+    expect(git('branch', '--list', 'pockagent/*')).toBe('')
+    expect(git('worktree', 'list')).not.toContain('24681357')
+  })
+
+  it('removes a copy’s branch with it when asked', async () => {
+    const root = repo()
+    const worktrees = store()
+    const fork = await worktrees.forkFolder(root, '11112222-0000')
+    await worktrees.remove(fork, true, true)
+    expect(existsSync(fork.top)).toBe(false)
+    expect(execFileSync('git', ['branch', '--list', 'pockagent/*'], { cwd: root, encoding: 'utf8' })).toBe('')
+  })
+
+  it('hands over the changes not committed, new files too, without touching what’s staged', async () => {
+    const root = repo()
+    const worktrees = store()
+    writeFileSync(join(root, 'app', 'a.txt'), 'two')
+    writeFileSync(join(root, 'app', 'new.txt'), 'fresh')
+    // Outside the folder: another project in the same repo, or a secret nobody ignored.
+    writeFileSync(join(root, '.env'), 'TOKEN=secret')
+    const diff = await worktrees.changes(join(root, 'app'))
+    expect(diff).toContain('-one')
+    expect(diff).toContain('+two')
+    expect(diff).toContain('+++ b/app/new.txt')
+    expect(diff).not.toContain('TOKEN')
+    expect(execFileSync('git', ['diff', '--cached', '--name-only'], { cwd: root, encoding: 'utf8' })).toBe('')
+    expect(await worktrees.changes(tmpdir())).toBeNull()
   })
 })

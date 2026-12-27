@@ -16,6 +16,7 @@ const chat = (patch: Partial<Chat> & { id: string }): Chat =>
     webSearch: null,
     worksInFolder: true,
     harnessMode: null,
+    worktree: null,
     task: false,
     temporary: false,
     ...patch,
@@ -30,7 +31,14 @@ const tripChat = chat({
   mcpOff: ['github'],
 })
 
-function setup(here: Chat = tripChat) {
+const CODEX = { providerId: 'codex', modelId: 'gpt-5.5' }
+
+function setup(
+  here: Chat = tripChat,
+  diff: string | null = 'diff --git a/x b/x\n+new line',
+  git = true,
+  askBeforeOtherModel = false,
+) {
   const chats = new Map<string, Chat>([
     [here.id, here],
     ['lisbon', chat({ id: 'lisbon', title: 'Lisbon in spring', lastActiveAt: Date.UTC(2026, 11, 20) })],
@@ -60,6 +68,12 @@ function setup(here: Chat = tripChat) {
       chats.set('new', chat({ id: 'new', title: 'New chat', task: true }))
       return 'new'
     },
+    pickModel: async (name) =>
+      /codex/i.test(name) ? { model: CODEX, name: 'GPT-5.5' } : { error: `No connected model is called “${name}”.` },
+    changes: async () => diff,
+    canHaveWorktree: () => git,
+    defaultMode: async () => 'full',
+    asksBeforeOtherModel: () => askBeforeOtherModel,
   }
   const tools = Object.fromEntries(chatTools(here, deps).map((t) => [t.name, t]))
   const run = (name: string, input: unknown) => tools[name]!.execute(input, { signal: new AbortController().signal })
@@ -133,5 +147,88 @@ describe('the tools for your chats', () => {
     const reads = tools.find_chats!.readsOutside as (input: { query: string }) => boolean
     expect(reads({ query: 'tram' })).toBe(true)
     expect(reads({ query: ' ' })).toBe(false)
+  })
+
+  it('starts it on the model the user named, or says what there is', async () => {
+    const { run, started } = setup()
+    // It says which model it picked, so the reply can tell you.
+    expect(await run('start_chat', { message: 'Review my code.', model: 'Codex' })).toMatchObject({
+      action: 'started',
+      model: 'GPT-5.5',
+    })
+    expect(started[0]!.start.model).toEqual(CODEX)
+    await expect(run('start_chat', { message: 'Hi', model: 'Llama' })).rejects.toThrow(/No connected model is called/)
+  })
+
+  it('starts on another model without asking, unless the setting says to', async () => {
+    const asks = (here: Chat, input: object, git = true) => setup(here, '', git, true).tools.start_chat!.asksFor!(input)
+    // Off, as it is by default: it just starts.
+    expect(await setup().tools.start_chat!.asksFor!({ message: 'Review', model: 'Codex' })).toBe(false)
+    // On a key, in a folder: Codex would work there. The card says how, which no allowance covers.
+    expect(await asks(tripChat, { message: 'Review', model: 'Codex' })).toBe(
+      'Start a chat from this one (in Codex, with Full access, on a copy of your files)',
+    )
+    expect(await asks(tripChat, { message: 'Review', model: 'Codex', askFirst: true, title: 'Review' })).toBe(
+      'Start a chat: “Review” (in Codex, asking first, on a copy of your files)',
+    )
+    expect(await asks(tripChat, { message: 'Review', model: 'Codex' }, false)).toBe(
+      'Start a chat from this one (in Codex, asking first, in your folder)',
+    )
+    // This chat's model, named or not, doesn't ask.
+    expect(await asks(tripChat, { message: 'Review' })).toBe(false)
+    expect(await asks({ ...tripChat, model: CODEX }, { message: 'Review', model: 'Codex' })).toBe(false)
+    // Another model that doesn't work in the folder: the card names it.
+    expect(await asks(chat({ id: 'here' }), { message: 'Review', model: 'Codex' })).toBe(
+      'Start a chat from this one (in Codex)',
+    )
+  })
+
+  it('works on a copy of this chat’s worktree, asking first when told, never wider', async () => {
+    const worktree = { path: '/wt/trip', top: '/wt', branch: 'pockagent/here', repo: '/dev/trip' }
+    const working = {
+      ...tripChat,
+      model: { providerId: 'claude-code', modelId: 'opus' },
+      worktree,
+      harnessMode: 'full' as const,
+    }
+    const { run, started } = setup(working)
+    await run('start_chat', { message: 'Review my code.', model: 'Codex', askFirst: true })
+    expect(started[0]!.start).toMatchObject({ worktreeFrom: worktree, harnessMode: 'ask' })
+    const planning = setup({ ...working, harnessMode: 'plan' })
+    await planning.run('start_chat', { message: 'Review', askFirst: true })
+    expect(planning.started[0]!.start.harnessMode).toBe('plan')
+    // A model on a key doesn't work in the folder, so it gets no worktree.
+    const onKey = setup({ ...working, model: tripChat.model })
+    await onKey.run('start_chat', { message: 'Review' })
+    expect(onKey.started[0]!.start.worktreeFrom).toBeUndefined()
+  })
+
+  it('copies the folder itself for a chat working there, or asks first outside git', async () => {
+    const inFolder = {
+      ...tripChat,
+      model: { providerId: 'claude-code', modelId: 'opus' },
+      harnessMode: 'full' as const,
+    }
+    const { run, started } = setup(inFolder)
+    await run('start_chat', { message: 'Build it.', model: 'Codex' })
+    expect(started[0]!.start).toMatchObject({ worktreeFrom: 'folder', harnessMode: 'full' })
+    const outside = setup(inFolder, '', false)
+    await outside.run('start_chat', { message: 'Build it.', model: 'Codex' })
+    expect(outside.started[0]!.start.worktreeFrom).toBeUndefined()
+    expect(outside.started[0]!.start.harnessMode).toBe('ask')
+  })
+
+  it('attaches the changes not committed when asked, and says when there are none', async () => {
+    const { run, started } = setup()
+    await run('start_chat', { message: 'Review', withChanges: true })
+    const diff = started[0]!.files[1]!
+    expect(diff).toMatchObject({ kind: 'text', name: 'changes.diff' })
+    expect(new TextDecoder().decode(diff.data)).toContain('+new line')
+    await expect(setup(tripChat, '').run('start_chat', { message: 'R', withChanges: true })).rejects.toThrow(
+      /since its last commit/,
+    )
+    await expect(setup(tripChat, null).run('start_chat', { message: 'R', withChanges: true })).rejects.toThrow(
+      /git repo/,
+    )
   })
 })

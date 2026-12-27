@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
@@ -22,9 +22,19 @@ export class Worktrees {
     return path.startsWith(`${this.dir}/`)
   }
 
-  /** Whether `folder` is in a git repo, so it can have a worktree. */
+  /**
+   * Whether `folder` is in a git repo with a commit, so it can have a worktree: a worktree starts
+   * from a commit, and a repo made with `git init` has none until its first.
+   */
   canHave(folder: string): boolean {
-    return repoRootOf(folder) !== null
+    const root = repoRootOf(folder)
+    if (!root) return false
+    try {
+      execFileSync('git', ['rev-parse', '--verify', '--quiet', 'HEAD'], { cwd: root, stdio: 'ignore', timeout: 5_000 })
+      return true
+    } catch {
+      return false
+    }
   }
 
   /**
@@ -60,29 +70,48 @@ export class Worktrees {
     const top = join(this.dir, `${basename(from.repo)}-${id}`)
     await mkdir(this.dir, { recursive: true })
     await git(from.repo, ['worktree', 'add', '-b', branch, top, from.branch])
-    // Its changes, new files too, as a tree made with an index of its own, so `from`'s isn't touched.
+    const made = { path: join(top, from.path.slice(from.top.length)), top, branch, repo: from.repo }
     const scratch = await mkdtemp(join(tmpdir(), 'pockagent-fork-'))
     try {
-      const env = { ...process.env, GIT_INDEX_FILE: join(scratch, 'index') }
-      await git(from.top, ['read-tree', 'HEAD'], env)
-      await git(from.top, ['add', '-A'], env)
-      const tree = (await git(from.top, ['write-tree'], env)).trim()
-      const patch = await git(from.top, ['diff', '--binary', 'HEAD', tree])
+      const patch = await uncommitted(from.top, true)
       if (patch) {
         await writeFile(join(scratch, 'changes.patch'), patch)
         await git(top, ['apply', '--binary', join(scratch, 'changes.patch')])
       }
+    } catch (error) {
+      // A fork without the changes isn't the fork asked for: nothing of it stays.
+      await this.remove(made, true, true).catch(() => {})
+      throw error
     } finally {
       await rm(scratch, { recursive: true, force: true })
     }
-    return { path: join(top, from.path.slice(from.top.length)), top, branch, repo: from.repo }
+    return made
   }
 
   /**
-   * Removes a worktree. Its branch stays, with every commit on it. One with changes not committed is
-   * refused, saying so, unless `force`.
+   * A worktree for `chatId`, a fork of a chat working in `folder` itself: a new branch from the
+   * repo's current commit, with the folder's changes not committed yet copied over.
    */
-  async remove(worktree: ChatWorktree, force = false): Promise<void> {
+  async forkFolder(folder: string, chatId: string): Promise<ChatWorktree> {
+    const root = repoRootOf(folder)
+    if (!root) throw new Error('The folder isn’t in a git repo, so it can’t have a worktree.')
+    return this.fork({ path: folder, top: root, branch: 'HEAD', repo: root }, chatId)
+  }
+
+  /**
+   * The changes not committed yet in `folder` (a worktree's, or the folder's own), new files too, as
+   * a diff: what start_chat hands a reviewer that can't read the folder itself. Only the folder's,
+   * so a project in a bigger repo doesn't hand over the rest. '' for none, and null outside git.
+   */
+  async changes(folder: string): Promise<string | null> {
+    return repoRootOf(folder) ? uncommitted(folder, false, true) : null
+  }
+
+  /**
+   * Removes a worktree. Its branch stays, with every commit on it, unless `branchToo` (a copy that
+   * was never used). One with changes not committed is refused, saying so, unless `force`.
+   */
+  async remove(worktree: ChatWorktree, force = false, branchToo = false): Promise<void> {
     if (!force) {
       const changed = (await git(worktree.top, ['status', '--porcelain'])).trim()
       if (changed) {
@@ -91,6 +120,26 @@ export class Worktrees {
       }
     }
     await git(worktree.repo, ['worktree', 'remove', ...(force ? ['--force'] : []), worktree.top])
+    if (branchToo) await git(worktree.repo, ['branch', '-D', worktree.branch])
+  }
+}
+
+/**
+ * What's changed in the repo at `top` since its last commit, new files too, as a diff: made from a
+ * tree written with an index of its own, so the repo's own index (what you've staged) isn't touched.
+ * `only`: what's changed in `top` and below, where it's a folder inside the repo.
+ */
+async function uncommitted(top: string, binary: boolean, only = false): Promise<string> {
+  const scratch = await mkdtemp(join(tmpdir(), 'pockagent-diff-'))
+  const here = only ? ['--', '.'] : []
+  try {
+    const env = { ...process.env, GIT_INDEX_FILE: join(scratch, 'index') }
+    await git(top, ['read-tree', 'HEAD'], env)
+    await git(top, ['add', '-A', ...here], env)
+    const tree = (await git(top, ['write-tree'], env)).trim()
+    return await git(top, ['diff', ...(binary ? ['--binary'] : []), 'HEAD', tree, ...here])
+  } finally {
+    await rm(scratch, { recursive: true, force: true })
   }
 }
 

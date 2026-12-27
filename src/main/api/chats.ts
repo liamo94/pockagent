@@ -8,7 +8,7 @@ import type { ApiGroups } from '@shared/api'
 import { claudeEditsGo, claudeFullOff, listCommands, type ClaudeCodeConnection } from '@core/ai/harness/claude-code/cli'
 import { defaultMode } from '@core/ai/harness/work'
 import { providerKind } from '@shared/accounts'
-import type { HarnessCommand } from '@shared/types'
+import type { HarnessCommand, ModelRef } from '@shared/types'
 import { readFilter } from '@shared/chat-filter'
 import { readChatPart } from '@shared/markdown'
 import { tagName } from '@shared/tags'
@@ -48,6 +48,28 @@ function checkedTag(typed: string): string {
  */
 const commandLists = new Map<string, { at: number; list: HarnessCommand[] }>()
 const COMMANDS_KEPT = 5 * 60_000
+
+/**
+ * The mode a chat on `model` that picked none works in, in `folder` (or `chatId`'s own worktree):
+ * for the mode button, and for start_chat's card.
+ */
+export async function harnessDefaultMode(
+  { settings, state, store }: Pick<AppContext, 'settings' | 'state' | 'store'>,
+  model: ModelRef,
+  folder: string,
+  chatId: string | null,
+): Promise<'ask' | 'edits' | 'full'> {
+  const kind = providerKind(model.providerId)
+  if (kind === 'codex') return defaultMode(settings.settings.codexEdits, null)
+  const connection = kind === 'claude-code' ? state.connection<ClaudeCodeConnection>(model.providerId) : null
+  // In its own worktree it reads the settings there, trusted as the folder is, as the runner does.
+  const tree = chatId ? (await store.getChat(chatId))?.worktree : null
+  const workIn = tree && tree !== 'new' ? tree.path : folder
+  // Full access that Claude Code's settings turn off works as they say, as the runner does.
+  const edits = settings.settings.harnessEdits
+  const off = edits === 'full' && !!connection && (await claudeFullOff(connection, workIn, folder))
+  return defaultMode(off ? 'claude-code' : edits, connection ? () => claudeEditsGo(connection, workIn, folder) : null)
+}
 
 export const chatsApi = ({
   store,
@@ -160,18 +182,7 @@ export const chatsApi = ({
     commandLists.set(key, { at: Date.now(), list })
     return list
   },
-  harnessDefaultMode: async (model, folder, chatId) => {
-    const kind = providerKind(model.providerId)
-    if (kind === 'codex') return defaultMode(settings.settings.codexEdits, null)
-    const connection = kind === 'claude-code' ? state.connection<ClaudeCodeConnection>(model.providerId) : null
-    // In its own worktree it reads the settings there, trusted as the folder is, as the runner does.
-    const tree = chatId ? (await store.getChat(chatId))?.worktree : null
-    const workIn = tree && tree !== 'new' ? tree.path : folder
-    // Full access that Claude Code's settings turn off works as they say, as the runner does.
-    const edits = settings.settings.harnessEdits
-    const off = edits === 'full' && !!connection && (await claudeFullOff(connection, workIn, folder))
-    return defaultMode(off ? 'claude-code' : edits, connection ? () => claudeEditsGo(connection, workIn, folder) : null)
-  },
+  harnessDefaultMode: (model, folder, chatId) => harnessDefaultMode({ settings, state, store }, model, folder, chatId),
   setOwnWorktree: async (chatId, on, force) => {
     const chat = await store.getChat(chatId)
     if (!chat) return

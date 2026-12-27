@@ -4,6 +4,10 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- "Review my code in a new thread with Codex" now does that: the model starts the new chat on the
+  model you name, by provider or model ("Codex", "Astra", "GPT-5.5"), straight away in the
+  background. It works on its own copy of your files, your changes included. To be asked first,
+  turn on Settings → Tools → Ask before another model.
 - Switching a chat to another model now hands it what happened before. Claude Code and Codex see
   what an earlier model fetched or read with its tools, a model taking over after Claude Code or
   Codex learns which files they changed and which commands they ran, and a reply another model

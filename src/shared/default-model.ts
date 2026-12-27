@@ -10,7 +10,7 @@ const isSmall = (id: string): boolean => /(^|[-/.])(haiku|mini|nano|lite)([-.:]|
  * Pro-tier models cost many times more, so you only get one by picking it yourself. Goes by
  * price when the catalogue knows it, otherwise by name (e.g. gpt-5.5-pro, before models.dev lists it).
  */
-const isVeryExpensive = (m: ModelInfo): boolean =>
+export const isVeryExpensive = (m: ModelInfo): boolean =>
   m.price ? costTier(m.price) === 'Very expensive' : /-pro(-|$)/.test(m.modelId)
 
 /**

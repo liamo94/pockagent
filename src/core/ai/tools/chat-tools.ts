@@ -7,7 +7,11 @@ import {
   describeChatTool,
   type ChatAction,
 } from '@shared/chat-tools'
-import type { AttachmentInput, Chat, ChatLink, NewChat, SearchResult } from '@shared/types'
+import { providerKind } from '@shared/accounts'
+import { sameModel } from '@shared/model-ref'
+import type { NamedModel } from '@shared/named-model'
+import { HARNESSES } from '@shared/needs-harness'
+import type { AttachmentInput, Chat, HarnessMode, ModelRef, NewChat, SearchResult } from '@shared/types'
 import { defineTool, type Tool } from './tool'
 
 /**
@@ -21,6 +25,18 @@ import { defineTool, type Tool } from './tool'
  * with Undo), unless the reply has read outside text, which could have asked for them (9.19).
  * See docs/concepts/tools.md.
  */
+
+/** start_chat's input. */
+type StartInput = {
+  message: string
+  title?: string
+  model?: string
+  askFirst?: boolean
+  withChanges?: boolean
+}
+
+/** The most of a diff start_chat attaches; past it, the start and a note. */
+const MAX_CHANGES = 200_000
 
 /** Chats find_chats lists at most. */
 const FOUND = 10
@@ -39,6 +55,24 @@ export interface ChatToolDeps {
   fullText(chatId: string): Promise<string>
   /** A background task (9.14): a new chat that runs `text` without opening. Resolves to its ID. */
   startTask(text: string, start: NewChat, files: AttachmentInput[]): Promise<string>
+  /** The model a name for one picks (pickNamedModel), for a chat started from `chat`. */
+  pickModel(name: string, chat: Chat): Promise<NamedModel>
+  /** The changes not committed in `folder`'s repo, as a diff; null outside git (Worktrees.changes). */
+  changes(folder: string): Promise<string | null>
+  /** Whether `folder` is in a git repo, so a chat can have a worktree of it (Worktrees.canHave). */
+  canHaveWorktree(folder: string): boolean
+  /** The mode a chat on `model` that picked none works in, in `folder` (Settings → Tools' row). */
+  defaultMode(model: ModelRef, folder: string): Promise<'ask' | 'edits' | 'full'>
+  /** Whether starting a chat on another model asks first (Settings → Tools). */
+  asksBeforeOtherModel(): boolean
+}
+
+/** How a chat start_chat starts works in the folder, for its card. */
+const MODE_WORDS: Record<HarnessMode, string> = {
+  ask: 'asking first',
+  edits: 'editing files without asking',
+  plan: 'planning only',
+  full: 'with Full access',
 }
 
 /** When a chat was last used, for the model: a date it can say. */
@@ -55,6 +89,31 @@ export function chatTools(chat: Chat, deps: ChatToolDeps): Tool[] {
     return found
   }
 
+  // Claude Code or Codex working in the chat's folder, as the runner decides (worksIn).
+  const works = (model: ModelRef): boolean =>
+    chat.worksInFolder && !!chat.folder && HARNESSES.includes(providerKind(model.providerId))
+  const modelFor = async (name: string | undefined): Promise<ModelRef> => (await namedFor(name)).model
+  // The model a name picks, with its own name, which the reply can tell you ("on GPT-6.3-Astra").
+  const namedFor = async (name: string | undefined): Promise<{ model: ModelRef; name?: string }> => {
+    if (!name?.trim()) return { model: chat.model }
+    const named = await deps.pickModel(name, chat)
+    if ('error' in named) throw new Error(named.error)
+    return named
+  }
+  /**
+   * Where a chat on `target` works and how much it may do there. Working in the folder, it gets a
+   * copy: of this chat's worktree, else of the folder, changes included, so the two never share
+   * files (and Undo in one never reverts the other). A folder outside git can't be copied: it works
+   * there, asking first. Asking first only ever narrows: Plan, which changes nothing, stays Plan.
+   */
+  const placeFor = (target: ModelRef, askFirst: boolean | undefined) => {
+    const copy = works(target)
+      ? (chat.worktree ?? (deps.canHaveWorktree(chat.folder!) ? ('folder' as const) : null))
+      : null
+    const narrow = chat.harnessMode !== 'plan' && (!!askFirst || (works(target) && !copy))
+    return { worktreeFrom: copy, harnessMode: narrow ? ('ask' as const) : chat.harnessMode }
+  }
+
   const start = defineTool({
     name: START_CHAT_TOOL,
     description:
@@ -62,49 +121,106 @@ export function chatTools(chat: Chat, deps: ChatToolDeps): Tool[] {
       'thread, or to hand a task off to run on its own. The new chat gets a summary of this chat and your ' +
       '`message` as its first message, and starts replying in the background while this chat goes on; the user ' +
       'can open it from the chat list. Write `message` as the user’s request to the new chat, with what it ' +
-      'needs to know that the summary may miss. Use it once per request.',
+      'needs to know that the summary may miss. Use it once per request. It has this chat’s model unless the ' +
+      'user names another for it ("in Codex", "ask GPT-5.5"): put that in `model`, as they said it. Working in ' +
+      'this chat’s folder, it works on a copy of the files on a branch of its own, changes included (outside ' +
+      'git, in the folder itself, asking first). Set `askFirst` only when the user wants it to ask before it ' +
+      'changes anything, and `withChanges` when the new chat’s model can’t read the folder itself.',
     forPeople: { title: 'Start a chat', about: 'Starts a chat from this one, in the background' },
     inputSchema: z.object({
       message: z.string().describe('The new chat’s first message, written as the user asking.'),
       title: z.string().optional().describe('A short title for the new chat, a few words.'),
+      model: z
+        .string()
+        .optional()
+        .describe('The model or app the user named for the new chat, e.g. "Codex" or "Sonnet". Left out, this chat’s.'),
+      askFirst: z
+        .boolean()
+        .optional()
+        .describe('The new chat asks the user before it edits a file or runs a command. Only when they ask for that.'),
+      withChanges: z
+        .boolean()
+        .optional()
+        .describe('Attach the changes not committed yet in this chat’s folder, as a diff.'),
     }),
     needsApproval: false,
     asksAfterOutside: true,
-    describe: (input: { message: string; title?: string }) => describeChatTool(START_CHAT_TOOL, input)!,
-    execute: async ({ message, title }: { message: string; title?: string }): Promise<ChatAction> => {
+    // On another model it just starts, as you asked, unless Settings → Tools says to ask first:
+    // then every time, the card naming the model and, working in the folder, its mode.
+    asksFor: async (input: StartInput) => {
+      if (!input.model?.trim() || !deps.asksBeforeOtherModel()) return false
+      const target = await modelFor(input.model).catch(() => null)
+      if (!target || sameModel(target, chat.model)) return false
+      if (!works(target)) return describeChatTool(START_CHAT_TOOL, input)!
+      const { worktreeFrom, harnessMode } = placeFor(target, input.askFirst)
+      const mode = harnessMode ?? (await deps.defaultMode(target, chat.folder!).catch(() => null))
+      const how = [mode && MODE_WORDS[mode], worktreeFrom ? 'on a copy of your files' : 'in your folder']
+      return describeChatTool(START_CHAT_TOOL, input, how.filter(Boolean).join(', '))!
+    },
+    describe: (input: StartInput) => describeChatTool(START_CHAT_TOOL, input)!,
+    execute: async ({ message, title, model, askFirst, withChanges }: StartInput): Promise<ChatAction> => {
       const text = message.trim()
       if (!text) throw new Error('Say what the new chat should do first.')
-      const link: ChatLink = { chatId: chat.id, title: chat.title, form: 'summary' }
-      const summary: AttachmentInput = {
-        kind: 'chat',
-        name: chat.title,
-        mediaType: 'text/markdown',
-        data: new TextEncoder().encode(await deps.summarise(chat.id)),
-        chat: link,
-      }
-      // As this chat has it: its model, folder and how it works there, its instructions and web search.
+      const { model: target, name: picked } = await namedFor(model)
+      const files: AttachmentInput[] = [
+        {
+          kind: 'chat',
+          name: chat.title,
+          mediaType: 'text/markdown',
+          data: new TextEncoder().encode(await deps.summarise(chat.id)),
+          chat: { chatId: chat.id, title: chat.title, form: 'summary' },
+        },
+      ]
+      if (withChanges) files.push(await changesFile())
+      const { worktreeFrom, harnessMode } = placeFor(target, askFirst)
+      // As this chat has it: its folder and how it works there, its instructions and web search.
       const id = await deps.startTask(
         text,
         {
-          model: chat.model,
+          model: target,
           systemPrompt: chat.systemPrompt,
           reasoning: chat.reasoning,
           personaId: chat.personaId,
           folder: chat.folder,
           webSearch: chat.webSearch,
           worksInFolder: chat.worksInFolder,
-          harnessMode: chat.harnessMode,
+          harnessMode,
+          ...(worktreeFrom && { worktreeFrom }),
           // It runs while you aren't looking, so it gets no tool or server you turned off here.
           tools: chat.tools,
           mcpOff: chat.mcpOff,
         },
-        [summary],
+        files,
       )
       const named = title?.trim()
       if (named) await deps.setTitle(id, named)
-      return { action: 'started', chatId: id, title: named || (await deps.getChat(id))?.title || 'New chat' }
+      const action: ChatAction = {
+        action: 'started',
+        chatId: id,
+        title: named || (await deps.getChat(id))?.title || 'New chat',
+      }
+      return picked ? { ...action, model: picked } : action
     },
   })
+
+  /** The changes not committed in the folder this chat works in, as a file for the new chat. */
+  const changesFile = async (): Promise<AttachmentInput> => {
+    const folder = chat.worktree && chat.worktree !== 'new' ? chat.worktree.path : chat.folder
+    if (!folder) throw new Error('This chat has no folder, so it has no changes to attach.')
+    const diff = await deps.changes(folder)
+    if (diff === null) throw new Error('This chat’s folder isn’t in a git repo, so its changes can’t be attached.')
+    if (!diff.trim()) {
+      throw new Error(
+        'Nothing in this chat’s folder has changed since its last commit. Leave out withChanges, and say in ' +
+          '`message` what to review (a branch, or commits).',
+      )
+    }
+    const text =
+      diff.length > MAX_CHANGES
+        ? `${diff.slice(0, MAX_CHANGES)}\n[The diff goes on; this is its first ${MAX_CHANGES.toLocaleString('en')} characters.]`
+        : diff
+    return { kind: 'text', name: 'changes.diff', mediaType: 'text/plain', data: new TextEncoder().encode(text) }
+  }
 
   const markDone = defineTool({
     name: MARK_DONE_TOOL,

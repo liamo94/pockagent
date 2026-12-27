@@ -1292,6 +1292,9 @@ export class ChatRunner {
       if (!row) {
         const summary = said.summary ?? describeClaudeTool(toolName, input, folder)
         onEvent({ type: 'tool-call', toolCallId, toolName, input, state: 'running', harness: true, step: 1, summary })
+      } else if (said.asksEachTime && said.summary && said.summary !== row.summary) {
+        // One of ours that asks every time says on its card what it would do (start_chat's mode).
+        onEvent({ type: 'tool-state', toolCallId, state: row.state, summary: said.summary })
       } else if (toolName === 'ExitPlanMode' && hasPlan(input) && !hasPlan(row.input)) {
         // Claude Code's call carries no plan since 2.1.352: it reads the plan file and hands the
         // plan over with the question, so the row (and the plan's card) gets it from here.
@@ -1301,8 +1304,10 @@ export class ChatRunner {
       // the reply has read outside text, which could have asked for it, it asks again (9.19).
       // Full access lets everything go, outside text or not: that's what it says.
       const outside = readOutside() || (said.allowed === 'no-ask' && earlier)
-      // A command that reads a secret you gave asks, whatever the mode (request_secret).
-      if (!said.readsSecret && (said.allowed === 'full' || (said.allowed && !outside))) {
+      // A command that reads a secret you gave asks, whatever the mode (request_secret), as one of
+      // ours that asks every time does (Tool.asksFor).
+      const always = !!said.readsSecret || !!said.asksEachTime
+      if (!always && (said.allowed === 'full' || (said.allowed && !outside))) {
         onEvent({ type: 'tool-state', toolCallId, state: 'running', allowedBy: said.allowed })
         return { allow: true }
       }
@@ -1319,7 +1324,7 @@ export class ChatRunner {
       let recheck: (() => void) | undefined
       const modeLets = new Promise<{ allow: true; by: 'edits' | 'full'; answers?: undefined }>((resolve) => {
         const { lets } = said
-        if (!lets || said.readsSecret) return
+        if (!lets || always) return
         recheck = () =>
           void lets()
             .then((by) => {
@@ -1339,7 +1344,7 @@ export class ChatRunner {
             input,
             ...(outside && { afterOutside: true }),
             ...(scope && { scope }),
-            ...(said.readsSecret && { always: true }),
+            ...(always && { always: true }),
           },
           asking.signal,
           (again) =>
@@ -1347,8 +1352,9 @@ export class ChatRunner {
               type: 'tool-state',
               toolCallId,
               state: 'awaiting-approval',
-              ...((again || !!said.allowed) && !said.readsSecret && { askedAgain: true }),
+              ...((again || !!said.allowed) && !always && { askedAgain: true }),
               ...(said.readsSecret && { readsSecret: true as const }),
+              ...(said.asksEachTime && { asksEachTime: true as const }),
               ...(scope && { scope }),
             }),
         ),

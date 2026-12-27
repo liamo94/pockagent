@@ -298,6 +298,35 @@ describe('runAgent', () => {
     )
   })
 
+  it('asks for a call its tool asks about every time, whatever was allowed, saying what it does', async () => {
+    const start = defineTool({
+      ...addTool,
+      name: 'start',
+      needsApproval: false,
+      asksFor: async (input: { a: number; b: number }) => (input.a > 1 ? 'Start it in Codex, with Full access' : false),
+      execute: vi.fn(async () => 'started'),
+    })
+    const approve = vi.fn<Approver>(async (_request, _signal, waiting) => {
+      waiting?.(false)
+      return { allow: true, by: 'asked' }
+    })
+    const model = new MockLanguageModelV4({
+      doStream: [
+        reply([callTool('start', { a: 1, b: 1 }), callTool('start', { a: 2, b: 2 }, 'call-2')], 'tool-calls'),
+        reply(say('Done.')),
+      ],
+    })
+    const { result, events } = run(model, [start], { approve })
+    await result
+    // Only the second asks, and no allowance in the chat or Settings lets it go.
+    expect(approve).toHaveBeenCalledTimes(1)
+    expect(approve.mock.calls[0]![0]).toMatchObject({ toolCallId: 'call-2', always: true })
+    expect(start.execute).toHaveBeenCalledTimes(2)
+    const card = events.find((e) => e.type === 'tool-state' && e.state === 'awaiting-approval')
+    expect(card).toMatchObject({ asksEachTime: true, summary: 'Start it in Codex, with Full access' })
+    expect(card).not.toHaveProperty('askedAgain')
+  })
+
   it('asks for remember after outside text from earlier replies, but not for other tools (Review 4)', async () => {
     const remember = defineTool({ ...addTool, name: 'remember', needsApproval: false, asksAfterOutside: true })
     const send = defineTool({ ...addTool, name: 'send', needsApproval: true })

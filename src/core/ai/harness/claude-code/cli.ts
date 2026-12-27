@@ -716,6 +716,25 @@ export function tooOld(error: unknown): unknown {
   )
 }
 
+/**
+ * How one of ours that Claude Code calls asks: it `goes` without a card (it never asks), is `quiet`
+ * (no card unless the reply has read outside text), or asks `always`, whatever the mode or the
+ * chat allows (Tool.asksFor), with what its card says.
+ */
+export async function howOursAsk(
+  own: Tool,
+  input: Record<string, unknown>,
+): Promise<{ goes: boolean; quiet: boolean; always: boolean; summary?: string }> {
+  const asked = await own.asksFor?.(input)
+  const always = !!asked
+  return {
+    goes: !own.needsApproval && !own.asksAfterOutside && !always,
+    quiet: !own.needsApproval && !always,
+    always,
+    ...(typeof asked === 'string' && { summary: asked }),
+  }
+}
+
 export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: string): LanguageModelV4 {
   const runClaude: RunClaude = ({ system, content, effort, thinkingOff, showThinking, abortSignal, work, web }) => {
     const abortController = new AbortController()
@@ -751,7 +770,8 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
       const { signal, toolUseID, ...asked } = options
       if (!work && asName === 'WebSearch') return { behavior: 'allow', updatedInput: input }
       const own = ours.find((t) => t.name === ourTool(asName))
-      if (own && !own.needsApproval && !own.asksAfterOutside) return { behavior: 'allow', updatedInput: input }
+      const how = own ? await howOursAsk(own, input) : null
+      if (how?.goes) return { behavior: 'allow', updatedInput: input }
       const toolName = own?.name ?? asName
       // A call that could read a secret you gave (it names its path) always asks: it could print it.
       const readsSecret = toolName !== REQUEST_SECRET_TOOL && secrets.mustAsk(input)
@@ -780,17 +800,20 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         if (now.mode === 'plan' || !(await editsAllowed(now.edits))) return undefined
         return editGoes(toolName, input, asked, work.folder) ? 'edits' : undefined
       }
-      // Ours that never ask go without a card too (unless the reply has read outside text).
-      const quiet = !!own && !own.needsApproval
-      const allowed = readsSecret ? undefined : ((await lets()) ?? (quiet ? ('no-ask' as const) : undefined))
+      // Ours that never ask go without a card too (unless the reply has read outside text). One of
+      // ours that asks every time asks whatever the mode, as one that could read a secret does.
+      const always = readsSecret || !!how?.always
+      const allowed = always ? undefined : ((await lets()) ?? (how?.quiet ? ('no-ask' as const) : undefined))
       const answer = await approve(
         {
           toolCallId: toolUseID,
           toolName,
           input,
           ...(allowed && { allowed }),
-          ...(work?.now && !readsSecret && { lets }),
+          ...(work?.now && !always && { lets }),
           ...(readsSecret && { readsSecret }),
+          ...(how?.always && { asksEachTime: true }),
+          ...(how?.summary && { summary: how.summary }),
         },
         signal,
       )

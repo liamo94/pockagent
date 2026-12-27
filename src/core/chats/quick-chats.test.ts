@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { fieldsSchema } from '@shared/structured'
 import { messageText } from '@shared/message-parts'
 import type { Spending } from '@shared/spending'
-import type { AppEvent } from '@shared/types'
+import type { AppEvent, ChatWorktree } from '@shared/types'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { selectionInstruction } from '../ai/prompts/selection'
 import { SettingsStore } from '../settings/settings-store'
@@ -13,8 +13,16 @@ const sonnet = { providerId: 'anthropic', modelId: 'sonnet' } as const
 const opus = { providerId: 'anthropic', modelId: 'opus' } as const
 const defaults = { model: null, systemPrompt: null }
 
-function setup({ clipboard = 'COPIED' as string | null, past = null as Spending | null } = {}) {
+function setup({
+  clipboard = 'COPIED' as string | null,
+  past = null as Spending | null,
+  fork = async (from: ChatWorktree, chatId: string): Promise<ChatWorktree> => ({
+    ...from,
+    branch: `pockagent/${chatId}`,
+  }),
+} = {}) {
   const store = new SqliteChatStore(':memory:')
+  const remove = vi.fn<(worktree: ChatWorktree, force?: boolean, branchToo?: boolean) => Promise<void>>(async () => {})
   const events: AppEvent[] = []
   const settings = new SettingsStore(null)
   settings.update({ translateTo: 'French' })
@@ -37,8 +45,18 @@ function setup({ clipboard = 'COPIED' as string | null, past = null as Spending 
     clipboardText,
     date: () => 'Monday, 7 December 2026',
     spending: { stops: async () => past },
+    worktrees: {
+      fork,
+      forkFolder: async (folder: string, chatId: string) => ({
+        path: folder,
+        top: folder,
+        branch: `pockagent/${chatId}`,
+        repo: folder,
+      }),
+      remove,
+    },
   })
-  return { store, send, quick, events, clipboardText, settings }
+  return { store, send, quick, events, clipboardText, settings, remove }
 }
 
 describe('QuickChats', () => {
@@ -94,6 +112,36 @@ describe('QuickChats', () => {
     // A quick answer isn't one.
     expect((await store.getChat(await quick.ask('Hi', defaults)))?.task).toBe(false)
     await expect(quick.task('  ', defaults)).rejects.toThrow(/what it should do/)
+  })
+
+  it('gives a task started from a chat with a worktree a copy of it, or no chat when it can’t', async () => {
+    const worktree = { path: '/wt/app', top: '/wt', branch: 'pockagent/parent', repo: '/dev/app' }
+    const { store, quick } = setup()
+    const chatId = await quick.task('Review', { ...defaults, folder: '/dev/app', worktreeFrom: worktree })
+    expect((await store.getChat(chatId))?.worktree).toEqual({ ...worktree, branch: `pockagent/${chatId}` })
+    const later = await quick.task('Review', { ...defaults, folder: '/dev/app', worktreeFrom: 'new' })
+    expect((await store.getChat(later))?.worktree).toBe('new')
+    // A chat working in the folder itself: a worktree of the folder.
+    const fromFolder = await quick.task('Build', { ...defaults, folder: '/dev/app', worktreeFrom: 'folder' })
+    expect((await store.getChat(fromFolder))?.worktree).toMatchObject({ branch: `pockagent/${fromFolder}` })
+    const failing = setup({ fork: async () => Promise.reject(new Error('git worktree: no')) })
+    const created = vi.spyOn(failing.store, 'createChat')
+    await expect(failing.quick.task('Review', { ...defaults, worktreeFrom: worktree })).rejects.toThrow(
+      /Couldn’t copy this chat’s files for the new chat\. git worktree: no\./,
+    )
+    // Not even a deleted one, which Reopen deleted chat would bring back.
+    expect(created).not.toHaveBeenCalled()
+  })
+
+  it('removes the copy and its branch when the chat for it can’t be saved', async () => {
+    const worktree = { path: '/wt/app', top: '/wt', branch: 'pockagent/parent', repo: '/dev/app' }
+    const { store, quick, remove } = setup()
+    vi.spyOn(store, 'createChat').mockRejectedValueOnce(new Error('disk full'))
+    await expect(quick.task('Review', { ...defaults, folder: '/dev/app', worktreeFrom: worktree })).rejects.toThrow(
+      'disk full',
+    )
+    expect(remove).toHaveBeenCalledWith(expect.objectContaining({ top: '/wt' }), true, true)
+    expect(await store.listChats()).toEqual([])
   })
 
   it('past your spending limit, makes no chat for a scheduled prompt or a task (14.4)', async () => {

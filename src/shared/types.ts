@@ -728,6 +728,11 @@ export interface ToolPart {
    * allowed for the chat.
    */
   readsSecret?: true
+  /**
+   * It asks every time and can't be allowed for the chat: start_chat for a chat that could do more
+   * than this one (Tool.asksFor).
+   */
+  asksEachTime?: true
   /** It ran at the provider, not here: its web search (9.4). Never asks, and isn't sent back later. */
   provider?: true
   /**
@@ -1363,6 +1368,13 @@ export interface NewChat {
   worksInFolder?: boolean
   /** Its mode at work (HarnessMode), picked before its first message; null for the default. */
   harnessMode?: HarnessMode | null
+  /**
+   * The worktree of the chat it was started from (start_chat): a background task gets a copy of
+   * it, with its changes not committed yet, so it works on the same files without sharing them.
+   * 'new' for one wanted but not made yet: it gets its own, made on its first reply. 'folder' for
+   * a chat working in the folder itself: a worktree of the folder's repo, with the folder's changes.
+   */
+  worktreeFrom?: ChatWorktree | 'new' | 'folder' | null
 }
 
 /** The steps a background task (9.14) takes before asking whether to go on; a chat reply takes 20. */

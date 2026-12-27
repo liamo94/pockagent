@@ -145,6 +145,7 @@ export async function buildContext(input: {
   let latest = -1
   // Whether another model wrote a reply: the system prompt says what its note is (writers).
   let byOthers = false
+  const writers = input.writers
   for (const message of sent) {
     if (message.role === 'user') {
       latest = messages.length
@@ -185,9 +186,8 @@ export async function buildContext(input: {
     pinnedText(input.pinned ?? []),
     // Late, so a chat that switches model keeps the start of its prompt in the cache.
     // Naming the model replying now: without it, a model read another's note as one it wrote itself.
-    byOthers && input.writers
-      ? PROMPTS.otherModels.replaceAll('{{model}}', input.writers.nameOf(input.writers.now))
-      : '',
+    // A function, so a `$` in a model's name isn't read as a replacement pattern.
+    byOthers && writers ? PROMPTS.otherModels.replaceAll('{{model}}', () => writers.nameOf(writers.now)) : '',
     summary ? `${PROMPTS.compacted}\n\n<summary>\n${messageText(summary)}\n</summary>` : '',
   ]
   return {
