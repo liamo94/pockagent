@@ -95,4 +95,17 @@ describe('a chat’s own worktree', () => {
     made.push(dir)
     expect(store().canHave(dir)).toBe(false)
   })
+
+  it('hands over the changes not committed, new files too, without touching what’s staged', async () => {
+    const root = repo()
+    const worktrees = store()
+    writeFileSync(join(root, 'app', 'a.txt'), 'two')
+    writeFileSync(join(root, 'app', 'new.txt'), 'fresh')
+    const diff = await worktrees.changes(join(root, 'app'))
+    expect(diff).toContain('-one')
+    expect(diff).toContain('+two')
+    expect(diff).toContain('+++ b/app/new.txt')
+    expect(execFileSync('git', ['diff', '--cached', '--name-only'], { cwd: root, encoding: 'utf8' })).toBe('')
+    expect(await worktrees.changes(tmpdir())).toBeNull()
+  })
 })

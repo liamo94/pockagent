@@ -507,7 +507,9 @@ async function runTool(
   // One that doesn't ask asks after outside text if it says so (remember, 9.21), the chat's earlier
   // replies' too.
   const outside = read.outside || (!!tool.asksAfterOutside && !!run.outsideEarlier)
-  const asks = tool.needsApproval || (!!tool.asksAfterOutside && outside)
+  // Or this call asks, though the tool doesn't always (start_chat, for a chat that could do more).
+  const asksForCall = !!(await tool.asksFor?.(call.input))
+  const asks = tool.needsApproval || asksForCall || (!!tool.asksAfterOutside && outside)
   if (asks) {
     // What allowing it in the chat covers; input with nothing to allow fails here, before asking.
     let scope: string | undefined
@@ -533,7 +535,7 @@ async function runTool(
           toolCallId,
           state: 'awaiting-approval',
           // It asks because of the outside text, whether you'd allowed it or it never asks.
-          ...((again || !tool.needsApproval) && { askedAgain: true }),
+          ...((again || (!tool.needsApproval && !asksForCall)) && { askedAgain: true }),
           ...(scope && { scope }),
         }),
     )

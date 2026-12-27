@@ -15,6 +15,7 @@ import { log } from '../problems/log'
 import type { SettingsStore } from '../settings/settings-store'
 import type { ChatStore } from '../storage/chat-store'
 import { promptFiles } from '../storage/prompt-files'
+import type { Worktrees } from '../folders/worktrees'
 import type { ChatService } from './chat-service'
 
 interface Deps {
@@ -34,6 +35,8 @@ interface Deps {
    * scheduled prompt or a task the model starts leaves no empty chat behind.
    */
   spending?: Pick<SpendingGate, 'stops'>
+  /** Copies a chat's worktree for a task started from it (start_chat). */
+  worktrees?: Pick<Worktrees, 'fork'>
 }
 
 /**
@@ -227,6 +230,7 @@ export class QuickChats {
       harnessMode,
       tools,
       mcpOff,
+      worktreeFrom,
     }: NewChat,
     extra: { task?: boolean; temporary?: boolean; folder?: string | null } = {},
   ): Promise<string> {
@@ -255,6 +259,25 @@ export class QuickChats {
         ...(mcpOff && { mcpOff }),
       }),
     }
-    return (await this.deps.store.createChat(chosen, settings)).id
+    const { id } = await this.deps.store.createChat(chosen, settings)
+    if (extra.task && worktreeFrom) await this.copyWorktree(id, worktreeFrom)
+    return id
+  }
+
+  /**
+   * A task's copy of the worktree of the chat it came from. One that can't be copied fails the
+   * task, saying why, and leaves no chat behind: working in the folder instead would be on files
+   * without the changes it was started for.
+   */
+  private async copyWorktree(chatId: string, from: NonNullable<NewChat['worktreeFrom']>): Promise<void> {
+    try {
+      if (from !== 'new' && !this.deps.worktrees) throw new Error('Worktrees can’t be copied here.')
+      const worktree = from === 'new' ? 'new' : await this.deps.worktrees!.fork(from, chatId)
+      await this.deps.store.updateChat(chatId, { worktree })
+    } catch (error) {
+      await this.deps.store.deleteChat(chatId).catch(() => {})
+      const said = error instanceof Error ? error.message.replace(/\.?$/, '.') : ''
+      throw new Error(`Couldn’t copy this chat’s worktree for the new chat. ${said}`.trim(), { cause: error })
+    }
   }
 }

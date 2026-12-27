@@ -2423,6 +2423,16 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **Keys and Claude Code first.** Claude Code gets them through an MCP server inside pockagent
     (the Agent SDK's in-process server). Codex only takes servers it starts itself, so it waits for
     a server pockagent runs as a program (ROADMAP).
+  - **On another model, by name** (27 December 2026, the switching-models review; Liam agreed):
+    "review this in a new thread with Codex" starts it on Codex. A name that matches nothing fails
+    with what's connected. A provider alone gets the model switching to it picks, and never a Very
+    expensive one by part of its name.
+  - **Asks when the new chat could do more:** Claude Code or Codex working in the folder, started
+    from a model that can't. The card says which model. Otherwise still no asking.
+  - **A copy of the chat's worktree, not the same one.** Two chats sharing a worktree would each
+    remove it, or undo the other's edits, so the new chat gets its own copy with the changes not
+    committed, as forking does. One that can't be copied fails, leaving no chat. Asking first sets
+    Ask, never wider. `withChanges` attaches the diff, for a model that can't read the folder.
 
 - **A chat with no tools is told so.** Its system prompt starts with `core/ai/prompts/no-tools.md`:
   the model can only reply with text, and gives you the commands to run instead. It's first,

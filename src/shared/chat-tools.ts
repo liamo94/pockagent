@@ -41,8 +41,14 @@ export function chatActionOf(output: unknown): ChatAction | null {
 export function describeChatTool(name: string, input: Record<string, unknown>): string | null {
   const text = (key: string): string => (typeof input[key] === 'string' ? (input[key] as string).trim() : '')
   switch (name) {
-    case START_CHAT_TOOL:
-      return text('title') ? `Start a chat: “${text('title')}”` : 'Start a chat from this one'
+    case START_CHAT_TOOL: {
+      // The model and how much it may do, when they're picked: the card asks about those.
+      const how = [text('model') && `in ${text('model')}`, input.askFirst === true && 'asking first']
+        .filter(Boolean)
+        .join(', ')
+      const said = text('title') ? `Start a chat: “${text('title')}”` : 'Start a chat from this one'
+      return how ? `${said} (${how})` : said
+    }
     case MARK_DONE_TOOL:
       return input.done === false ? 'Mark a chat not done' : 'Mark a chat done'
     case FIND_CHATS_TOOL:

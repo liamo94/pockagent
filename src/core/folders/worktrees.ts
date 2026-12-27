@@ -60,22 +60,27 @@ export class Worktrees {
     const top = join(this.dir, `${basename(from.repo)}-${id}`)
     await mkdir(this.dir, { recursive: true })
     await git(from.repo, ['worktree', 'add', '-b', branch, top, from.branch])
-    // Its changes, new files too, as a tree made with an index of its own, so `from`'s isn't touched.
-    const scratch = await mkdtemp(join(tmpdir(), 'pockagent-fork-'))
-    try {
-      const env = { ...process.env, GIT_INDEX_FILE: join(scratch, 'index') }
-      await git(from.top, ['read-tree', 'HEAD'], env)
-      await git(from.top, ['add', '-A'], env)
-      const tree = (await git(from.top, ['write-tree'], env)).trim()
-      const patch = await git(from.top, ['diff', '--binary', 'HEAD', tree])
-      if (patch) {
+    const patch = await uncommitted(from.top, true)
+    if (patch) {
+      const scratch = await mkdtemp(join(tmpdir(), 'pockagent-fork-'))
+      try {
         await writeFile(join(scratch, 'changes.patch'), patch)
         await git(top, ['apply', '--binary', join(scratch, 'changes.patch')])
+      } finally {
+        await rm(scratch, { recursive: true, force: true })
       }
-    } finally {
-      await rm(scratch, { recursive: true, force: true })
     }
     return { path: join(top, from.path.slice(from.top.length)), top, branch, repo: from.repo }
+  }
+
+  /**
+   * The changes not committed yet in `folder`'s repo (a worktree's, or the folder's own), new files
+   * too, as a diff: what start_chat hands a reviewer that can't read the folder itself. '' for
+   * none, and null outside git.
+   */
+  async changes(folder: string): Promise<string | null> {
+    const root = repoRootOf(folder)
+    return root ? uncommitted(root, false) : null
   }
 
   /**
@@ -91,6 +96,23 @@ export class Worktrees {
       }
     }
     await git(worktree.repo, ['worktree', 'remove', ...(force ? ['--force'] : []), worktree.top])
+  }
+}
+
+/**
+ * What's changed in the repo at `top` since its last commit, new files too, as a diff: made from a
+ * tree written with an index of its own, so the repo's own index (what you've staged) isn't touched.
+ */
+async function uncommitted(top: string, binary: boolean): Promise<string> {
+  const scratch = await mkdtemp(join(tmpdir(), 'pockagent-diff-'))
+  try {
+    const env = { ...process.env, GIT_INDEX_FILE: join(scratch, 'index') }
+    await git(top, ['read-tree', 'HEAD'], env)
+    await git(top, ['add', '-A'], env)
+    const tree = (await git(top, ['write-tree'], env)).trim()
+    return await git(top, ['diff', ...(binary ? ['--binary'] : []), 'HEAD', tree])
+  } finally {
+    await rm(scratch, { recursive: true, force: true })
   }
 }
 

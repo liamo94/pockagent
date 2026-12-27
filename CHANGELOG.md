@@ -4,6 +4,10 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- "Review my code in a new thread with Codex" now does that: the model starts the new chat on the
+  model you name, by provider or model ("Codex", "Sonnet", "GPT-5.5"). It works on a copy of this
+  chat's own worktree, your changes included, and asks before it edits or runs anything when you
+  want a review. It asks you first when the new chat could work in the folder and this one can't.
 - Switching a chat to another model now hands it what happened before. Claude Code and Codex see
   what an earlier model fetched or read with its tools, a model taking over after Claude Code or
   Codex learns which files they changed and which commands they ran, and a reply another model

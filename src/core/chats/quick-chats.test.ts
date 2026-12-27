@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { fieldsSchema } from '@shared/structured'
 import { messageText } from '@shared/message-parts'
 import type { Spending } from '@shared/spending'
-import type { AppEvent } from '@shared/types'
+import type { AppEvent, ChatWorktree } from '@shared/types'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { selectionInstruction } from '../ai/prompts/selection'
 import { SettingsStore } from '../settings/settings-store'
@@ -13,7 +13,14 @@ const sonnet = { providerId: 'anthropic', modelId: 'sonnet' } as const
 const opus = { providerId: 'anthropic', modelId: 'opus' } as const
 const defaults = { model: null, systemPrompt: null }
 
-function setup({ clipboard = 'COPIED' as string | null, past = null as Spending | null } = {}) {
+function setup({
+  clipboard = 'COPIED' as string | null,
+  past = null as Spending | null,
+  fork = async (from: ChatWorktree, chatId: string): Promise<ChatWorktree> => ({
+    ...from,
+    branch: `pockagent/${chatId}`,
+  }),
+} = {}) {
   const store = new SqliteChatStore(':memory:')
   const events: AppEvent[] = []
   const settings = new SettingsStore(null)
@@ -37,6 +44,7 @@ function setup({ clipboard = 'COPIED' as string | null, past = null as Spending 
     clipboardText,
     date: () => 'Monday, 7 December 2026',
     spending: { stops: async () => past },
+    worktrees: { fork },
   })
   return { store, send, quick, events, clipboardText, settings }
 }
@@ -94,6 +102,20 @@ describe('QuickChats', () => {
     // A quick answer isn't one.
     expect((await store.getChat(await quick.ask('Hi', defaults)))?.task).toBe(false)
     await expect(quick.task('  ', defaults)).rejects.toThrow(/what it should do/)
+  })
+
+  it('gives a task started from a chat with a worktree a copy of it, or no chat when it can’t', async () => {
+    const worktree = { path: '/wt/app', top: '/wt', branch: 'pockagent/parent', repo: '/dev/app' }
+    const { store, quick } = setup()
+    const chatId = await quick.task('Review', { ...defaults, folder: '/dev/app', worktreeFrom: worktree })
+    expect((await store.getChat(chatId))?.worktree).toEqual({ ...worktree, branch: `pockagent/${chatId}` })
+    const later = await quick.task('Review', { ...defaults, folder: '/dev/app', worktreeFrom: 'new' })
+    expect((await store.getChat(later))?.worktree).toBe('new')
+    const failing = setup({ fork: async () => Promise.reject(new Error('git worktree: no')) })
+    await expect(failing.quick.task('Review', { ...defaults, worktreeFrom: worktree })).rejects.toThrow(
+      /Couldn’t copy this chat’s worktree for the new chat\. git worktree: no\./,
+    )
+    expect((await failing.store.listChats()).length).toBe(0)
   })
 
   it('past your spending limit, makes no chat for a scheduled prompt or a task (14.4)', async () => {

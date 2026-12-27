@@ -751,7 +751,8 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
       const { signal, toolUseID, ...asked } = options
       if (!work && asName === 'WebSearch') return { behavior: 'allow', updatedInput: input }
       const own = ours.find((t) => t.name === ourTool(asName))
-      if (own && !own.needsApproval && !own.asksAfterOutside) return { behavior: 'allow', updatedInput: input }
+      const asksNow = !!own && !!(await own.asksFor?.(input))
+      if (own && !own.needsApproval && !own.asksAfterOutside && !asksNow) return { behavior: 'allow', updatedInput: input }
       const toolName = own?.name ?? asName
       // A call that could read a secret you gave (it names its path) always asks: it could print it.
       const readsSecret = toolName !== REQUEST_SECRET_TOOL && secrets.mustAsk(input)
@@ -781,7 +782,7 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         return editGoes(toolName, input, asked, work.folder) ? 'edits' : undefined
       }
       // Ours that never ask go without a card too (unless the reply has read outside text).
-      const quiet = !!own && !own.needsApproval
+      const quiet = !!own && !own.needsApproval && !asksNow
       const allowed = readsSecret ? undefined : ((await lets()) ?? (quiet ? ('no-ask' as const) : undefined))
       const answer = await approve(
         {

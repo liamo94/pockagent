@@ -1363,6 +1363,12 @@ export interface NewChat {
   worksInFolder?: boolean
   /** Its mode at work (HarnessMode), picked before its first message; null for the default. */
   harnessMode?: HarnessMode | null
+  /**
+   * The worktree of the chat it was started from (start_chat): a background task gets a copy of
+   * it, with its changes not committed yet, so it works on the same files without sharing them.
+   * 'new' for one wanted but not made yet: it gets its own, made on its first reply.
+   */
+  worktreeFrom?: ChatWorktree | 'new' | null
 }
 
 /** The steps a background task (9.14) takes before asking whether to go on; a chat reply takes 20. */
