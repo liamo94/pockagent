@@ -204,4 +204,7 @@ never at Low, for the same request. Short thinking often gets no summary.
 - Anthropic signs its thinking blocks. While a tool round is in progress, the model needs those
   blocks back unchanged, so `runAgent` adds the provider's own response messages to the
   conversation, not our stored copy.
-- Between turns, old thinking can be dropped, and `buildContext` drops it to save tokens.
+- Between turns, old thinking can be dropped, and `buildContext` drops it to save tokens. It
+  costs the cache, though: a reply that thought in one of its tool calls had that thinking in the
+  requests after it, so the next message's request differs from there and writes the rest of the
+  reply to the cache again (see [prompt caching](prompt-caching.md#a-reply-goes-back-as-it-went)).

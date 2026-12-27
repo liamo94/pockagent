@@ -644,7 +644,7 @@ describe('ChatService', () => {
       price,
     })
     expect(events.flatMap((e) => (e.type === 'message-delta' ? [{ seq: e.seq, update: e.update }] : []))).toEqual([
-      { seq: 1, update: { index: 0, part: { type: 'text', text: 'Hel' } } },
+      { seq: 1, update: { index: 0, part: { type: 'text', text: 'Hel', step: 1 } } },
       { seq: 2, update: { index: 0, append: 'lo!' } },
     ])
     expect(chatModel.doStreamCalls[0]!.prompt[0]).toMatchObject({ role: 'system', content: SYSTEM_PROMPT })
@@ -696,10 +696,13 @@ describe('ChatService', () => {
     await vi.waitFor(async () => expect((await lastMessage(store, chat.id)).status).toBe('complete'))
 
     const updates = events.flatMap((e) => (e.type === 'message-delta' ? [e.update] : []))
-    expect(updates[0]).toEqual({ index: 0, part: { type: 'reasoning', text: '', startedAt: expect.any(Number) } })
+    expect(updates[0]).toEqual({
+      index: 0,
+      part: { type: 'reasoning', text: '', startedAt: expect.any(Number), step: 1 },
+    })
     // Ended as the text came, in well under a second, so it isn't kept to say how long it took.
-    expect(updates[1]).toEqual({ index: 0, part: { type: 'reasoning', text: '', ms: expect.any(Number) } })
-    expect((await lastMessage(store, chat.id)).parts).toEqual([{ type: 'text', text: 'Hi' }])
+    expect(updates[1]).toEqual({ index: 0, part: { type: 'reasoning', text: '', ms: expect.any(Number), step: 1 } })
+    expect((await lastMessage(store, chat.id)).parts).toEqual([{ type: 'text', text: 'Hi', step: 1 }])
   })
 
   it('sends your memory with a chat that uses it, and not with one that’s turned it off', async () => {
@@ -1131,6 +1134,59 @@ describe('ChatService', () => {
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
       expect(await lastMessage(store, chat.id)).toMatchObject({ status: 'complete', finishReason: 'length' })
     })
+  })
+
+  it('starts the next request with what a reply’s last call sent, so it reads from the prompt cache', async () => {
+    const lookup = defineTool({
+      name: 'lookup',
+      description: 'Looks something up.',
+      inputSchema: z.object({}),
+      needsApproval: false,
+      execute: async () => ({ found: true }),
+    })
+    const tools = new ToolRegistry()
+    tools.register(lookup)
+    const call = (id: string): LanguageModelV4StreamPart => ({
+      type: 'tool-call',
+      toolCallId: id,
+      toolName: 'lookup',
+      input: '{}',
+      providerMetadata: { anthropic: { caller: { type: 'direct' } } },
+    })
+    const words = (id: string, text: string): LanguageModelV4StreamPart[] => [
+      { type: 'text-start', id },
+      { type: 'text-delta', id, delta: text },
+      { type: 'text-end', id },
+    ]
+    const step = (parts: LanguageModelV4StreamPart[], finish: 'tool-calls' | 'stop') => async () => ({
+      stream: new ReadableStream<LanguageModelV4StreamPart>({
+        start(controller) {
+          for (const part of parts) controller.enqueue(part)
+          controller.enqueue({ type: 'finish', usage, finishReason: { unified: finish, raw: finish } })
+          controller.close()
+        },
+      }),
+    })
+    // Words and a call, a call on its own, then the answer; then the next message's reply.
+    const replies = [
+      step([...words('1', 'Let me look.'), call('c1')], 'tool-calls'),
+      step([call('c2')], 'tool-calls'),
+      step(words('2', 'Done.'), 'stop'),
+      step(words('3', 'Ok.'), 'stop'),
+    ]
+    const chatModel = new MockLanguageModelV4({ doStream: () => replies.shift()!() })
+    const { store, service } = setup(chatModel, { tools })
+    const chat = await store.createChat(model)
+    await service.send(chat.id, 'hi', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    await service.send(chat.id, 'next', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    // Breakpoints move from request to request; what's under them has to be the same.
+    const unmarked = (prompt: unknown) =>
+      JSON.parse(JSON.stringify(prompt, (key, value) => (key === 'cacheControl' ? undefined : value)))
+    const last = unmarked(chatModel.doStreamCalls[2]!.prompt)
+    const next = unmarked(chatModel.doStreamCalls[3]!.prompt)
+    expect(next.slice(0, last.length)).toEqual(last)
   })
 
   describe('a reply that uses tools', () => {
@@ -2283,7 +2339,7 @@ describe('ChatService', () => {
         expect(JSON.stringify(chatModel.doStreamCalls[0]!.prompt[0])).toContain(asked)
         const reply = await lastMessage(store, chat.id)
         expect(reply.parts).toEqual([
-          { type: 'text', text: 'Change line 3 to return early.' },
+          { type: 'text', text: 'Change line 3 to return early.', step: 1 },
           { type: 'needs-harness' },
         ])
       } finally {
@@ -2310,7 +2366,7 @@ describe('ChatService', () => {
         await service.send(chat.id, 'Fix it', [])
         await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
         expect(JSON.stringify(chatModel.doStreamCalls[0]!.prompt[0])).toContain('[[needs-harness]]')
-        expect((await lastMessage(store, chat.id)).parts).toEqual([{ type: 'text', text: 'Change line 3.' }])
+        expect((await lastMessage(store, chat.id)).parts).toEqual([{ type: 'text', text: 'Change line 3.', step: 1 }])
         // Local-only: neither harness can run, so nothing is offered, though the folder still goes.
         settings.update({ localOnly: true })
         await service.send(chat.id, 'And again', [])

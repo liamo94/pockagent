@@ -4,6 +4,19 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-27: a reply goes back to the model as it went
+
+A follow-up after a reply that used tools wasn't read from Anthropic's cache past your previous
+message (found reviewing how old chats reopen). `buildContext` merged a saved reply's model calls
+into one assistant turn, and dropped the `caller` that `@ai-sdk/anthropic` reads from each
+`tool_use` (`"caller": {"type": "direct"}`, from programmatic tool calling) and sends back inside
+the loop. Text and thinking parts now carry `step`, as tool parts did, a reply is rebuilt a call
+at a time, and a tool part keeps Anthropic's `caller` (`ToolPart.caller`), sent back to the model
+that wrote the reply. Haiku 5.5's follow-up went from 8,229 read and 25,392 written to 33,510
+read and 74 written. Thinking still isn't sent back, so a reply that thought in a tool call
+misses from that block (Sonnet 5.5: 27,870 written again); see
+[prompt caching](concepts/prompt-caching.md#a-reply-goes-back-as-it-went).
+
 ## 2026-12-26: Claude Code's plan lives in a file
 
 The harness check's plan-mode case had failed since Claude Code 2.1.352 (ROADMAP: Plan mode with

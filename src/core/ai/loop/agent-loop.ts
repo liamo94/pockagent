@@ -37,9 +37,10 @@ import { chargedPerCall, fromSdkUsage, NO_USAGE, sumUsage } from '../usage'
 
 /** What happens during a run, in order. ChatRunner turns these into message parts. */
 export type AgentEvent =
-  | { type: 'text'; text: string }
+  /** A piece of the reply's words. `step`: which of the run's model calls wrote it, from 1. */
+  | { type: 'text'; text: string; step?: number }
   /** A piece of thinking. Empty when the model starts thinking, before any of it arrives. */
-  | { type: 'reasoning'; text: string }
+  | { type: 'reasoning'; text: string; step?: number }
   | {
       type: 'tool-call'
       toolCallId: string
@@ -57,6 +58,12 @@ export type AgentEvent =
       summary?: string
       /** Which of the run's model calls asked for it, from 1. */
       step: number
+      /**
+       * Anthropic's `caller` on the call (the model called it directly, or its code did), kept to
+       * send back as it came: a later request that leaves it out no longer starts the same, and
+       * misses the prompt cache from there.
+       */
+      caller?: unknown
     }
   /** A page the provider's search drew on (9.4). */
   | { type: 'source'; url: string; title?: string }
@@ -394,11 +401,11 @@ async function readReply(
     else if (part.type !== 'start') watchdog?.heard()
     if (part.type === 'start-step')
       onEvent({ type: 'sent', reasoning: sentReasoning(part.request.body)?.level ?? null })
-    else if (part.type === 'text-delta') onEvent({ type: 'text', text: part.text })
+    else if (part.type === 'text-delta') onEvent({ type: 'text', text: part.text, step })
     // Thinking can take a while to arrive (Claude Code sends its summary in one go at the end), so
     // its start already opens a thought that says it's thinking.
-    else if (part.type === 'reasoning-start') onEvent({ type: 'reasoning', text: '' })
-    else if (part.type === 'reasoning-delta') onEvent({ type: 'reasoning', text: part.text })
+    else if (part.type === 'reasoning-start') onEvent({ type: 'reasoning', text: '', step })
+    else if (part.type === 'reasoning-delta') onEvent({ type: 'reasoning', text: part.text, step })
     else if (part.type === 'tool-call' && part.providerExecuted && part.dynamic) {
       // A harness's own tool (Claude Code working in a folder, 9.12): it runs there, asking you
       // first through the harness when it needs to; here it only shows.
@@ -436,10 +443,19 @@ async function readReply(
     } else if (part.type === 'tool-call') {
       reply.askedForTools = true
       const { toolCallId, toolName, input } = part
+      const caller = part.providerMetadata?.anthropic?.caller
       // The SDK checks input against the tool's schema. When it doesn't fit, it answers the
       // model with the error itself (the tool-error part below), so the model can try again.
       if (part.invalid) {
-        onEvent({ type: 'tool-call', toolCallId, toolName, input, state: 'error', step })
+        onEvent({
+          type: 'tool-call',
+          toolCallId,
+          toolName,
+          input,
+          state: 'error',
+          step,
+          ...(caller !== undefined && { caller }),
+        })
         continue
       }
       reply.calls.push({ toolCallId, toolName, input })
@@ -453,6 +469,7 @@ async function readReply(
         state: 'queued',
         ...(summary && { summary }),
         step,
+        ...(caller !== undefined && { caller }),
       })
     } else if (part.type === 'tool-error') {
       onEvent({ type: 'tool-state', toolCallId: part.toolCallId, state: 'error', error: errorText(part.error) })

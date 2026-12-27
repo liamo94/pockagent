@@ -8,6 +8,22 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-27: the cache needs the conversation back exactly as it went (prompt caching)
+
+- **A request rebuilt from saved messages isn't the request that was sent.** Inside a reply, the
+  agent loop sends each model call's reply back as the provider gave it. The next message's
+  request was rebuilt from the saved chat, which had merged the reply's calls into one turn and
+  lost a field Anthropic puts on every tool call. The model read the same conversation either
+  way, but the cache matches tokens, not meaning, so a follow-up after a reply that read two web
+  pages wrote all 25K tokens of them to the cache again. Anthropic's cache diagnostics said
+  `messages_changed`; diffing two recorded requests showed where.
+- **Thinking is part of the conversation the cache sees.** Claude 5 models keep earlier thinking
+  in context, and a thinking block from a tool call is in every request after it. Leave it out
+  later, to save tokens, and the cache misses from there. Keeping a chat short and keeping it
+  cached pull against each other.
+
+See [prompt caching](concepts/prompt-caching.md#a-reply-goes-back-as-it-went).
+
 ## 2026-12-27: a tool's description is part of the model's world (tools)
 
 - **What a tool says about the app, the model takes as true of this chat.** `start_chat`'s
