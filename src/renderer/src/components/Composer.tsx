@@ -124,16 +124,7 @@ import { SpendingBar } from './SpendingBar'
 import type { Spending } from '@shared/spending'
 import { SmoothHeight } from './SmoothHeight'
 import { Markdown } from './Markdown'
-import {
-  AlongsidePicker,
-  McpPicker,
-  ModelPicker,
-  PersonaPicker,
-  ThinkingPicker,
-  WebToggle,
-  WorkToggle,
-  ModeChip,
-} from './ModelPicker'
+import { AlongsidePicker, McpPicker, ModelPicker, PersonaPicker, WebToggle, WorkToggle, ModeChip } from './ModelPicker'
 
 /** The box around the toasts (App.tsx), which holds the composer's place for them. */
 export const TOASTS_ID = 'toasts'
@@ -1066,6 +1057,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
 
       {/* Focused nearly always, so a grey border rather than the brand colour, which read as an error in red (12.7). */}
       <div
+        // The model menu sits over it, its width (ModelPicker).
+        data-composer-box
         className={cn(
           'relative mx-auto max-w-reading rounded-xl border border-input bg-card shadow-sm transition-colors focus-within:border-foreground/70',
           dragging && 'border-brand bg-accent',
@@ -1282,7 +1275,6 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
             <PersonaPicker />
             <ModelPicker />
             <AlongsidePicker />
-            <ThinkingPicker />
             <WebToggle />
             <WorkToggle />
             <ModeChip />

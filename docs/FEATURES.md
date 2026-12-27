@@ -831,6 +831,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 - **A shorter composer row** (shipped, 12.10). One model button with its provider's logo, whose
   menu holds the other providers' models, and thinking as a lightbulb with its level.
+- **One picker for the model and thinking** (shipped, Liam, 26 December). The model menu has a tab
+  for each provider along the top (← and → switch) and the thinking levels at its foot.
 - **Sent PDFs beside the draft's** (Ongoing). A sent PDF's chip and Chat info say how it goes in
   the next request, but leave out PDFs in the composer. Those go first, so once you send, an older
   PDF they push past the page limit goes as text though its chip said the file.

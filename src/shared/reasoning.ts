@@ -35,11 +35,20 @@ export const canThink = (model: Pick<ModelInfo, 'capabilities'> | null | undefin
 /**
  * The levels to offer for a model: the picker's list, less any the provider says the model doesn't
  * take. Claude Code says (Off only for models that can stop thinking); for the rest, the SDK steps
- * a missing level down itself.
+ * a missing level down itself. Two more join the list in their place when it leaves them out: the
+ * model's highest, so a model that tops out at Extra high offers it where Max would be, and
+ * `sent`, the level the chat sends it (levelToSend), so the picker can show it picked and step
+ * from it (a chat at Minimal from another model).
  */
-export function thinkingLevels(model: Pick<ModelInfo, 'capabilities'> | null | undefined): ReasoningLevel[] {
+export function thinkingLevels(
+  model: Pick<ModelInfo, 'capabilities'> | null | undefined,
+  sent?: ReasoningLevel,
+): ReasoningLevel[] {
   const takes = model?.capabilities?.reasoningLevels
-  return THINKING_LEVELS.filter((level) => level === 'provider-default' || !takes || takes.includes(level))
+  const offered = THINKING_LEVELS.filter((level) => level === 'provider-default' || !takes || takes.includes(level))
+  const highest = takes && ORDER.findLast((level) => takes.includes(level))
+  const extra = [sent, highest].filter((level) => level && !offered.includes(level))
+  return extra.length ? REASONING_LEVELS.filter((level) => extra.includes(level) || offered.includes(level)) : offered
 }
 
 /**

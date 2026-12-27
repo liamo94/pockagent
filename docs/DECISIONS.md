@@ -448,10 +448,13 @@ back where you were.
   - **A model's row in ⌘K** is its provider's logo, its name, the globe and wrench, its price tier
     and the provider, on one line where the preview beside the list (the expanded window) shows
     its description; the small window keeps the description under the name.
-- **Each chat has a thinking level** (6.1): a picker in the composer after the model's (a lightbulb
-  and the level since 12.10, only the lightbulb at Default), and a ⌘K page ("Thinking: …", or
-  Choose thinking level…). It offers Default, Off, Low, Medium, High and Max, each with a line on what it's for; Minimal and Extra high are left out,
-  since they barely differ from their neighbours. The AI SDK's `reasoning` option turns the level
+- **Each chat has a thinking level** (6.1): a row of levels at the foot of the model menu (since
+  Liam's one picker, 26 December; a lightbulb button of its own before), and a ⌘K page
+  ("Thinking: …", or Choose thinking level…). It offers Default, Off, Low, Medium, High and Max,
+  each with a line on what it's for; Minimal and Extra high are left out, since they barely differ
+  from their neighbours. Either shows in the list when it's the level sent (a chat at Minimal from
+  another model), and Extra high when it's the model's highest, in Max's place: stepping down from
+  it mustn't leave no way back (`thinkingLevels`). The AI SDK's `reasoning` option turns the level
   into each provider's own setting (`shared/reasoning.ts`, `docs/concepts/reasoning.md`).
   - It only shows for a model the catalogue says can think. A chat keeps its level while it uses
     a model that can't, which is sent no level, and the level applies again on switching back.
@@ -5713,12 +5716,51 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     menu lists this provider's models under its name, then each other connected provider, whose
     models open in place under it: a submenu beside the menu didn't fit in the small window.
     Picking one switches the provider and model together. Side by side with… and "Add …" end it.
+    Tabs took the other providers' place on 26 December (One picker, below).
   - **Thinking is a lightbulb** and the level ("High"), only the lightbulb at Default, with
-    "Thinking: Default" as its tooltip and name.
+    "Thinking: Default" as its tooltip and name. Folded into the model menu on 26 December.
   - **Describe only when it can work:** the composer chip's Describe button and the ⋯ item show
     only when a connected model sees (`useCanDescribe`, asking the same `pickDescriber` as main,
     now in `shared/model-picks.ts` with `pickSmallModel`). A saved prompt's new image is saved
     as it is when none can, rather than trying and toasting for each.
+- **One picker for the model and thinking** (Liam, 26 December: two pickers, and switching from
+  Claude Code to Codex meant scrolling to the foot of the menu). The model button says the level
+  after the model ("Opus 5.5 · High" with a lightbulb; nothing at Default), and the lightbulb
+  button is gone.
+  - **A tab for each connected provider** along the top of the menu, in Settings' order so each
+    keeps its place: logos, so a row holds them in the small window, and the heading under them
+    names the open one. Tabs that share a logo (Codex and an OpenAI key) have their names on, to
+    tell apart. A dot marks the chat's own. Clicking one, or ← and →, shows its models without
+    switching; picking a model switches the provider and model together. It opens on the chat's
+    provider.
+  - **Nothing moves as you switch** (Liam: "I HATE the way the size of it is jumping around").
+    The open tab's name beside its logo wrapped the row differently for each tab, and the menu
+    took each list's height, half as tall for Apple Intelligence's one model. Now a tab is the
+    same width open or not, and with more than one provider the menu has one height (60% of the
+    window, or the room above the button), the list scrolling inside it. An open tab isn't bolder
+    either, which widened a named one.
+  - **Over the composer, its width** (Liam: "change size/placement at different widths"), as the
+    @ and / menus are: its left edge and width are the composer's, 8 pt above it, measured as it
+    opens. Out from the button, it was a 22rem box that ran past the small window's composer and
+    sat narrow in the expanded one. Where the composer is 460 pt or wider (the expanded window's
+    is 30rem), the providers are a named list down the side of the models rather than a row of
+    logos on top, so two with the same logo are told apart at a glance.
+  - **The thinking levels at the foot**, nearest the button, as one row (Default, Off, Low,
+    Medium, High, Max, less the ones the model doesn't take). The tabs and the levels stay put
+    while the models between them scroll. Picking a level leaves the menu open, to pick a model
+    too. Under the row, the line on what a level is for (the old thinking menu had one under
+    each): the one you point at, else the one picked. While another provider's tab is open, it
+    says the levels are for the chat's model and a model you pick keeps the level.
+  - **VoiceOver:** each tab and each level is a choice of its own (`menuitemradio`), named and
+    marked when picked. ↑ and ↓ go through them with the models; ← and → on a tab switch tabs and
+    stay on the tabs, and on a level pick the one beside.
+  - **All of it from ⇧⌘M** (Liam: open it from the shortcut and change the thinking and the model,
+    in this provider or another). It opens on the model in use. ↑ and ↓ pick the model, ← and →
+    the provider (onto its models), Tab goes between the models and the levels, ⇧← and ⇧→ step
+    the level from anywhere in the menu, and ↩ picks the model and closes it. Used from the
+    keyboard, the line under the levels shows Model ↑↓, Provider ←→ and Thinking ⇧←→ as labels
+    and keycaps, the way ⌘K's footer does, till you reach the levels. Tab and ↩ are left out for
+    room; plain text with every key looked cramped (Liam).
 - **One set of sizes** (12.4a, Liam's choices, all as recommended). Every size comes from a scale
   written at the top of `styles.css`, so pages match:
   - **Type:** `text-2xs` (11px: hints, counts, badges), `text-xs` (12px), `text-sm` (14px: the
