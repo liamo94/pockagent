@@ -6713,8 +6713,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     (`scripts/screenshots/readme.mjs`), with skills and MCP servers off.
   - **Light and dark**, chosen by the reader's own theme (`<picture>`).
     `scripts/screenshots/frame.py` makes the window opaque (its background is a little
-    see-through, for macOS's vibrancy), adds a shadow and runs pngquant: about 40 KB for a small
-    window, 105 KB for an expanded one, in `docs/images/`.
+    see-through, for macOS's vibrancy), adds a shadow and runs pngquant: about 60 KB for a small
+    window, 135 KB for an expanded one, in `docs/images/`.
 - **Homebrew** (Liam, 22 December 2026). `brew install --cask pockagent` from our own tap,
   [liamo94/homebrew-tap](https://github.com/liamo94/homebrew-tap), which holds one file,
   `Casks/pockagent.rb`.
