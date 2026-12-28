@@ -821,14 +821,22 @@ D last because its tools use what A to C build.
 ### A. No loose ends
 
 - **15.1 The rest of a chat's worktree** (moved from Ongoing: working in a folder). `!` commands,
-  the `@` menu and Link code read the folder, not the chat's worktree: point them at the
-  worktree. The project's new switch, "New chats get their own worktree" (project settings and
-  ⌘K), makes it on the first send, `!` or `@`, never on opening a chat, so chats you open and
-  leave don't make worktrees (the 56 folders again). A project setting "When a worktree is made,
-  run" (`pnpm install --frozen-lockfile`, say), since a fresh worktree has no `node_modules`, and
-  the files to copy into it (`.env`), listed in the chat so you can see they went. Erasing a chat
-  asks about its worktree when the chat is purged, not when it's deleted, since deleting has
-  Undo (`chat-store.ts`).
+  the `@` menu and Link code read the folder, not the chat's worktree: point them at the worktree.
+  The project's new switch, "New chats get their own worktree" (project settings and ⌘K), makes it
+  on the first send, `!` or `@`, never on opening a chat, so chats you open and leave don't make
+  worktrees (the 56 folders again). A project setting "When a worktree is made, run" (`pnpm install
+  --frozen-lockfile`, say), since a fresh worktree has no `node_modules`, and the files to copy into
+  it (`.env`), listed in the chat so you can see they went. Erasing a chat asks about its worktree
+  when the chat is purged, not when it's deleted, since deleting has Undo (`chat-store.ts`). **Five
+  chats at once** (Liam, 28 December 2026: "say 5 threads can work on the same project and not
+  overwrite each other"): with the switch on, they're five checkouts on five branches, and git won't
+  check one branch out in two of them, so none sees another's edits. What a worktree doesn't keep
+  apart is outside the repo: a dev server's port, a database or data folder, global caches. The
+  setup command and each chat's commands get the chat's short id (`POCKAGENT_CHAT_ID`) and a free
+  port of its own (`PORT`), so `pnpm dev` in two chats doesn't fight over 5173. With the switch off,
+  a chat that starts changing files while another is changing the same folder gets a line, "Another
+  chat is changing files here", with Give this one its own worktree (from its next reply, its
+  changes so far carried over, as a fork does).
 - **15.2 What's safe to remove** (`core/folders/settled.ts`, new). One answer, tested on its own,
   for Mark done, Clean up merged and the lists, so none of them guesses differently:
   - **Merged** means its pull request merged and the branch's tip is the one that merged
@@ -891,6 +899,10 @@ D last because its tools use what A to C build.
   - **Stacks:** a chain of pull requests merges from the bottom, each one after the one below has
     merged and GitHub has moved the next onto the base, restacked by 15.10 when it needs it.
     GitHub's own stacks (one merge for the lot) once the API or `gh` extension is checked.
+  - **One at a time:** five chats asking to merge into one repo merge in turn, in the order
+    asked. Each merge moves the base, so the next is updated onto it (15.8, and 15.9 when the
+    two touched the same lines) and waits for its checks again before it merges. The cards say
+    where each is in the line ("2nd to merge, after #571").
 - **15.7 Red checks, fixed in the chat.** A failed required check puts "Fix it" on the card and
   chip: the failing lines (`gh run view --log-failed`, trimmed to the error and its context, with
   the job's name and link) go into the chat as the next message, in the chat's worktree. A merge
