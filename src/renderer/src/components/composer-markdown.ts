@@ -89,6 +89,9 @@ function decorate(view: EditorView): DecorationSet {
       to,
       enter(node) {
         if (mentions.some((m) => m.from <= node.from && node.to <= m.to)) return false
+        // A fence you're still typing, with no line after it yet, is just text: the block starts
+        // when ↩ or ⇧↩ gives it a line (Liam, 28 Dec: "why do I still see ``` the first time?").
+        if (node.name === 'FencedCode' && doc.lineAt(node.from).number === doc.lineAt(node.to).number) return false
         // A web address on its own (`https://…`, `<https://…>`) is a link, not a mark.
         if (node.name === 'URL' && node.node.parent?.name !== 'Link' && node.node.parent?.name !== 'Image') {
           ranges.push(mark('cm-md-link').range(node.from, node.to))

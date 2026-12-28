@@ -3844,7 +3844,9 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
   - **The marks hide until you edit them** (Liam, 28 Dec: "why do I still see the ```?"), as in
     Obsidian: ` `` `, `**`, `~~`, a link's brackets and URL show, faded, only while the cursor is
     in what they mark; a fence, `#` or `>` only while it's on that line. An unfocused composer shows
-    none. A hidden fence's line is a thin edge of the block, with its language as a small label;
+    none. A fence you're still typing, with no line after it yet, is plain text: the block starts
+    when ↩ or ⇧↩ gives it one (Liam, 28 Dec: "why do I still see ``` the first time I type?").
+    A hidden fence's line is a thin edge of the block, with its language as a small label;
     ⌫ at the start of the block's first line goes up to the fence, which shows it, rather than
     joining the code onto a line you can't see (an empty block goes, fences and all). A `---`
     rule is drawn as a line, and a heading underlined with `===` or `---` is a heading. A list's
