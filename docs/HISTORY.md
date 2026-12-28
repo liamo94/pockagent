@@ -1884,4 +1884,4 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
 - **15.1c Another chat in the same folder.** While another chat's Claude Code or Codex replies in
   the same folder, neither in a worktree of its own, a note above the composer says so, with Open
   it and Give this one its own worktree. A `!` in a new, unsent chat of a project with the switch
-  on says it runs in the project itself. #PRNUM
+  on says it runs in the project itself. #572
