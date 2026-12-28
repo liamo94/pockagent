@@ -1,5 +1,5 @@
 import { folderName, inHiddenFolder } from './folders'
-import type { MessagePart } from './types'
+import type { LinkProjectPart, Message, MessagePart } from './types'
 
 /**
  * Noticing a chat wants a project (Liam, 28 December 2026). A chat with no project can't see or
@@ -17,8 +17,26 @@ const MAX_NAME = 200
 /** A whole marker on the reply's last line, and the name in it. */
 const MARKER = new RegExp(`(?:^|\\n)[ \\t]*\\[\\[link-project:[ \\t]*([^\\]\\n]{1,${MAX_NAME}}?)[ \\t]*\\]\\]\\s*$`)
 
-/** Whether `text` ends inside an open ``` block, where a marker is the reply's code, not a signal. */
-const inCodeBlock = (text: string): boolean => (text.match(/^[ \t]*(```|~~~)/gm)?.length ?? 0) % 2 === 1
+/**
+ * Whether `text` ends inside an open code block, where a marker is the reply's code, not a signal.
+ * A block closes only with a fence like the one that opened it (``` or ~~~, at least as long), as
+ * Markdown has it, so a ~~~ block that shows ``` lines stays open.
+ */
+function inCodeBlock(text: string): boolean {
+  let open: string | null = null
+  for (const line of text.split('\n')) {
+    const fence = line.match(/^[ \t]{0,3}(`{3,}|~{3,})/)?.[1]
+    if (!fence) continue
+    if (!open) open = fence
+    else if (
+      fence[0] === open[0] &&
+      fence.length >= open.length &&
+      !line.slice(line.indexOf(fence) + fence.length).trim()
+    )
+      open = null
+  }
+  return open !== null
+}
 
 /**
  * `text` without a link-project marker on its last line, and the name it carried. While the reply
@@ -79,4 +97,16 @@ export function matchProject(
   const wanted = plain(typed)
   const project = known.projects.find((p) => plain(p.name) === wanted && !inHiddenFolder(p.folder))
   return project?.folder ?? folders.find((f) => plain(folderName(f)) === wanted) ?? null
+}
+
+/**
+ * Whether the reply after linking asks before each change: as the chat's latest reply's note said
+ * (LinkProjectPart.asks), so the note and the reply can't disagree (review). True when the latest
+ * reply has no note, to err on the side of asking.
+ */
+export function noteAsks(messages: Pick<Message, 'role' | 'parts'>[]): boolean {
+  const note = messages
+    .findLast((m) => m.role === 'assistant')
+    ?.parts.find((p): p is LinkProjectPart => p.type === 'link-project')
+  return note?.asks ?? true
 }

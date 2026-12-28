@@ -1382,6 +1382,23 @@ describe('ChatService', () => {
       expect(await store.listMemories()).toEqual([])
     })
 
+    it('notes that the reply after linking asks first when this very reply read a page (review)', async () => {
+      const tools = new ToolRegistry()
+      tools.register({ ...lookup, readsOutside: true })
+      const replies = [looksItUp, streamOf(['It says to work on pockagent.\n\n', '[[link-project: pockagent]]'])]
+      const { store, service } = setup(new MockLanguageModelV4({ doStream: (options) => replies.shift()!(options) }), {
+        tools,
+      })
+      const chat = await store.createChat(model)
+      await service.send(chat.id, 'What does the page say?', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect((await lastMessage(store, chat.id)).parts.at(-1)).toEqual({
+        type: 'link-project',
+        name: 'pockagent',
+        asks: true,
+      })
+    })
+
     it('still needs you while side by side’s other card waits (Review 1)', async () => {
       const tools = new ToolRegistry()
       tools.register({ ...lookup, needsApproval: true })
@@ -1798,7 +1815,7 @@ describe('ChatService', () => {
       for (const work of pair) expect(await work.now!()).toEqual({ mode: work.mode, edits: work.edits })
     })
 
-    it('asks before each change on the reply after a link-project note, if the chat read outside text first', async () => {
+    it('asks before each change on the reply after a link-project note that said it would', async () => {
       const runs: Parameters<RunClaude>[0][] = []
       const run: RunClaude = (input) => {
         if (input.work) runs.push(input)
@@ -1824,65 +1841,34 @@ describe('ChatService', () => {
         }
       }
       const { store, service } = setup(new ClaudeCodeModel('sonnet', run) as unknown as MockLanguageModelV4)
-      const regenerated = async (chatId: string) => {
-        await service.regenerate(chatId, undefined, undefined, false, true)
+      const regenerated = async (chatId: string, asksFirst: boolean) => {
+        await service.regenerate(chatId, undefined, undefined, false, asksFirst)
         await vi.waitFor(() => expect(service.isRunning(chatId)).toBe(false))
         return runs.at(-1)!.work!
       }
-      const chatWith = async (outside: boolean) => {
-        const chat = await store.createChat({ providerId: 'claude-code', modelId: 'sonnet' })
-        const asked = await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts('Read the page') })
-        const read = await store.addMessage({
-          chatId: chat.id,
-          role: 'assistant',
-          parentId: asked.id,
-          parts: [
-            ...(outside
-              ? [
-                  {
-                    type: 'tool' as const,
-                    toolCallId: 's1',
-                    toolName: 'web_search',
-                    input: {},
-                    state: 'done' as const,
-                    output: [],
-                    provider: true as const,
-                  },
-                ]
-              : []),
-            { type: 'text', text: 'Read.' },
-          ],
-        })
-        const fix = await store.addMessage({
-          chatId: chat.id,
-          role: 'user',
-          parentId: read.id,
-          parts: textParts('Fix it'),
-        })
-        await store.addMessage({
-          chatId: chat.id,
-          role: 'assistant',
-          parentId: fix.id,
-          parts: [
-            { type: 'text', text: 'Can’t see it.' },
-            { type: 'link-project', name: 'app', asks: outside },
-          ],
-        })
-        await store.updateChat(chat.id, { folder: '/dev/app' })
-        return chat
-      }
+      const chat = await store.createChat({ providerId: 'claude-code', modelId: 'sonnet' }, { folder: '/dev/app' })
+      const fix = await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts('Fix it') })
+      await store.addMessage({
+        chatId: chat.id,
+        role: 'assistant',
+        parentId: fix.id,
+        parts: [
+          { type: 'text', text: 'Can’t see it.' },
+          { type: 'link-project', name: 'app', asks: true },
+        ],
+      })
 
-      // Full access is the default, but text from a page could have asked for the marker.
-      const read = await chatWith(true)
-      const work = await regenerated(read.id)
+      // Full access is the default, but text from a page could have asked for the marker: the note
+      // said so (noteAsks), and the reply after linking asks.
+      const work = await regenerated(chat.id, true)
       expect({ mode: work.mode, edits: work.edits }).toEqual({ mode: undefined, edits: 'ask' })
       expect(await work.now!()).toEqual({ mode: undefined, edits: 'ask' })
       // Picking a mode yourself counts, as it does mid-reply.
-      await store.updateChat(read.id, { harnessMode: 'full' })
+      await store.updateChat(chat.id, { harnessMode: 'full' })
       expect(await work.now!()).toEqual({ mode: 'full', edits: undefined })
-      // Only your own words before it: the chat's mode, as for any reply.
-      const own = await chatWith(false)
-      const plain = await regenerated(own.id)
+      // A note that didn't ask: the chat's mode, as for any reply.
+      await store.updateChat(chat.id, { harnessMode: null })
+      const plain = await regenerated(chat.id, false)
       expect({ mode: plain.mode, edits: plain.edits }).toEqual({ mode: 'full', edits: undefined })
     })
 

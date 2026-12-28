@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { matchProject, takeLinkMarker, withoutLinkMarker } from './link-project'
+import { matchProject, noteAsks, takeLinkMarker, withoutLinkMarker } from './link-project'
 
 describe('the link-project marker', () => {
   it('comes off the last line, with the name it carried', () => {
@@ -15,6 +15,10 @@ describe('the link-project marker', () => {
     expect(withoutLinkMarker(quoted)).toEqual({ text: quoted, name: null })
     const block = 'The prompt asks for:\n\n```\n[[link-project: NAME]]'
     expect(withoutLinkMarker(block)).toEqual({ text: block, name: null })
+    const tilde = 'Fences:\n\n~~~\n```\n[[link-project: NAME]]'
+    expect(withoutLinkMarker(tilde)).toEqual({ text: tilde, name: null })
+    expect(withoutLinkMarker('```js\nx()\n```\n\n[[link-project: app]]').name).toBe('app')
+    expect(withoutLinkMarker('Ok.\r\n\r\n[[link-project: app]]\r\n')).toEqual({ text: 'Ok.', name: 'app' })
     const after = '[[link-project: a]]\n\nMore text.'
     expect(withoutLinkMarker(after)).toEqual({ text: after, name: null })
   })
@@ -73,5 +77,23 @@ describe('matching its name to a folder', () => {
     expect(matchProject('app', known, home)).toBeNull()
     expect(matchProject('~/.t3/worktrees/app', known, home)).toBeNull()
     expect(matchProject('  ', known, home)).toBeNull()
+  })
+})
+
+describe('whether the reply after linking asks first', () => {
+  const reply = (asks?: boolean) => ({
+    role: 'assistant' as const,
+    parts: [
+      { type: 'text' as const, text: 'Ok.' },
+      ...(asks === undefined ? [] : [{ type: 'link-project' as const, name: 'app', asks }]),
+    ],
+  })
+  const mine = { role: 'user' as const, parts: [{ type: 'text' as const, text: 'Fix it' }] }
+
+  it('goes by the latest reply’s note, and asks when there’s none to go by', () => {
+    expect(noteAsks([mine, reply(false)])).toBe(false)
+    expect(noteAsks([mine, reply(true)])).toBe(true)
+    expect(noteAsks([mine, reply(false), mine, reply()])).toBe(true)
+    expect(noteAsks([])).toBe(true)
   })
 })

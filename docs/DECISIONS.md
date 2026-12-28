@@ -3280,7 +3280,9 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
   repo, in Full access by default, so a click does it. As for 9.17, the model gives the signal:
   in a chat with no project, the system prompt has one line where the folder's would go, asking
   it to end a reply with `[[link-project: NAME]]` when you clearly want to work on a folder on
-  your Mac. About 100 tokens, the same on every request, so the cache keeps it.
+  your Mac. About 100 tokens, the same on every request until the note shows, so the cache keeps
+  it; leaving it out after costs the cache once. The size bar and Chat info count it even where a
+  quick answer, a background task or a shaped reply leaves it out: a few tokens off.
   - **The note** names the folder NAME matches among the ones you've used (Link project…'s list,
     leaving out hidden folders) and your projects, by name, ignoring case and dashes, the most
     recent first. A path counts only if it's one of those, so a page can't get a button for any
@@ -3294,10 +3296,13 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
   - **It asks first after outside text.** If the chat read a page, a search or an MCP server's
     answer before that reply, the text could have asked for the marker, and the reply after
     linking gets the whole chat. So that one reply asks before each change, even in Full access,
-    and the note says so (`Run.linked`, `asks` on the part). Picking a mode while it works counts,
+    and the note says so (`asks` on the part, `Run.asksFirst`). It counts the reply's own searches
+    and pages too, the likeliest way in (review), and the reply after linking goes by what the
+    note said (`noteAsks`), so the two can't disagree. Picking a mode while it works counts,
     as always. With only your words before it, your mode stands: the marker came from them.
   - **Once a chat.** Offered, it isn't asked for again, so it doesn't nag on every reply; the
-    Project chip is still there. Not in local-only mode, quick answers, background tasks or a
+    Project chip is still there. "Once" is per branch: a Retry of the note's reply, or an edit
+    before it, asks again, since the note isn't on the branch you're on. Not in local-only mode, quick answers, background tasks or a
     reply with a set shape, where no one would see the note or it would break the shape.
   - **Only where it was asked for.** A finished reply's marker comes off only on its own last
     line, outside a code block, and only in a reply whose prompt asked for it, so a chat about

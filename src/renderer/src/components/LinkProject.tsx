@@ -31,6 +31,8 @@ export function LinkProjectNote({
   const [folder, setFolder] = useState<string | null | undefined>()
   const [harness, setHarness] = useState<Pick<ModelInfo, 'providerId' | 'name'> | null | undefined>()
   const [busy, setBusy] = useState(false)
+  // Linked, but carrying on failed (a reply running, Claude Code gone): the note stays, with Continue.
+  const [stuck, setStuck] = useState<'here' | 'harness' | null>(null)
   useEffect(() => {
     let current = true
     reportErrors(api.folders.matchProject(part.name).then((f) => current && setFolder(f)))
@@ -40,27 +42,36 @@ export function LinkProjectNote({
     }
   }, [part.name])
   // Once the chat has a project, the folder line in the chat says so.
-  if (folder === undefined || harness === undefined || !chat || chat.folder) return null
+  if (folder === undefined || harness === undefined || !chat || (chat.folder && !stuck)) return null
   const name = folder ? folderName(folder) : part.name
   const works = HARNESSES.includes(providerKind(chat.model.providerId))
   const agent = harness && providerKind(harness.providerId) === 'codex' ? 'Codex' : 'Claude Code'
   const store = useStore.getState()
-  const link = (then: 'here' | 'harness' | null): void => {
-    if (!folder) return
+  const go = async (then: 'here' | 'harness' | null): Promise<void> => {
+    if (!folder || busy) return
     setBusy(true)
-    reportErrors(
-      store
-        .setFolder(folder)
-        .then(() => (then ? api.chats.continueAfterLink(chatId, then === 'harness') : undefined))
-        .finally(() => setBusy(false)),
-    )
+    let linked = !!chat.folder
+    try {
+      if (!linked) await store.setFolder(folder)
+      linked = true
+      if (then) await api.chats.continueAfterLink(chatId, then === 'harness')
+      setStuck(null)
+    } catch (error) {
+      if (linked && then) setStuck(then)
+      throw error
+    } finally {
+      setBusy(false)
+    }
   }
+  const link = (then: 'here' | 'harness' | null): void => reportErrors(go(then))
   return (
     <div className="flex flex-col gap-1.5 rounded-lg border px-2.5 py-2 text-xs">
       <div className="flex items-start gap-1.5">
         <FolderIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
         <span>
-          {folder ? (
+          {stuck ? (
+            <>Linked {name}, but the reply couldn’t carry on there. </>
+          ) : folder ? (
             <>
               This chat isn’t linked to a project, so it can’t see {name}’s files.{' '}
               <span className="text-muted-foreground">{shortPath(folder, home)}</span>
@@ -71,12 +82,19 @@ export function LinkProjectNote({
               its files.
             </>
           )}
-          {folder && part.asks && (works || harness) && (
+          {folder && part.asks && (stuck || works || harness) && (
             <> The reply after linking asks before each change, as this chat read outside text, like a page.</>
           )}
         </span>
       </div>
-      {latest && (
+      {latest && stuck && (
+        <div className="flex flex-wrap gap-1.5 pl-5">
+          <Button size="sm" disabled={busy} onClick={() => link(stuck)}>
+            Continue
+          </Button>
+        </div>
+      )}
+      {latest && !stuck && (
         <div className="flex flex-wrap gap-1.5 pl-5">
           {folder &&
             (works ? (
@@ -92,7 +110,7 @@ export function LinkProjectNote({
                 Link {name}
               </Button>
             ))}
-          <Button size="sm" variant="ghost" onClick={() => store.openPalette('folder', part.name)}>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => store.openPalette('folder', part.name)}>
             {folder ? 'Choose another…' : 'Link project…'}
           </Button>
         </div>

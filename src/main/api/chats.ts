@@ -9,6 +9,7 @@ import { claudeEditsGo, claudeFullOff, listCommands, type ClaudeCodeConnection }
 import { defaultMode } from '@core/ai/harness/work'
 import { providerKind } from '@shared/accounts'
 import type { HarnessCommand, ModelRef } from '@shared/types'
+import { noteAsks } from '@shared/link-project'
 import { readFilter } from '@shared/chat-filter'
 import { readChatPart } from '@shared/markdown'
 import { tagName } from '@shared/tags'
@@ -73,12 +74,12 @@ export async function harnessDefaultMode(
 
 /**
  * The chat moves to Claude Code working in its folder, and your last message goes again there (9.17).
- * `linked`: after the link-project note's link (ChatService.regenerate).
+ * `asksFirst`: after a link-project note whose reply read outside text (ChatService.regenerate).
  */
 async function continueInHarness(
   { store, chats, providers }: Pick<AppContext, 'store' | 'chats' | 'providers'>,
   chatId: string,
-  linked: boolean,
+  asksFirst: boolean,
 ): Promise<void> {
   const model = harnessModel(await store.listChats(), await providers.models())
   if (!model) throw new Error('Connect Claude Code or Codex first, in Settings → Providers.')
@@ -88,7 +89,7 @@ async function continueInHarness(
     model: { providerId: model.providerId, modelId: model.modelId },
     worksInFolder: true,
   })
-  await chats.regenerate(chatId, undefined, undefined, false, linked)
+  await chats.regenerate(chatId, undefined, undefined, false, asksFirst)
 }
 
 export const chatsApi = ({
@@ -186,8 +187,12 @@ export const chatsApi = ({
   continueAfterLink: async (chatId, inHarness) => {
     const chat = await store.getChat(chatId)
     if (!chat?.folder) throw new Error('Link the chat to a project first.')
-    if (inHarness) return continueInHarness({ store, chats, providers }, chatId, true)
-    await chats.regenerate(chatId, undefined, undefined, false, true)
+    if (chats.isRunning(chatId)) throw new Error('Wait for the reply, or stop it, first.')
+    const asks = noteAsks(await store.listMessages(chatId))
+    if (inHarness) return continueInHarness({ store, chats, providers }, chatId, asks)
+    // The button said it would carry on working in the project, so its tools go on.
+    await store.updateChat(chatId, { worksInFolder: true })
+    await chats.regenerate(chatId, undefined, undefined, false, asks)
   },
   setWorksInFolder: async (chatId, worksInFolder) => {
     await store.updateChat(chatId, { worksInFolder })

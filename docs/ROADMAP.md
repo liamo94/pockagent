@@ -498,9 +498,9 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
   tokens, and outside text can't trigger it. Beside the link-project note, not instead of it.
 - **Working in more than one folder** (Liam's question, 28 December 2026: "what happens if claude
   acts on multiple projects"). "Also in: …" folders on a chat, passed to Claude Code as
-  `additionalDirectories` and to Codex as extra writable folders, each snapshotted for Undo and listed in
-  the changed files. Until then edits outside the project ask in Ask and Edits but go in Full
-  access, and aren't in Undo.
+  `additionalDirectories` and to Codex as extra writable folders, each snapshotted for Undo and
+  listed in the changed files. Until then edits outside the project ask in Ask and Edits but go in
+  Full access, and aren't in Undo.
 - **More git, after the branch chip** (Liam, 24 December 2026: "advanced stuff we can add to
   ROADMAP"). The branch and pull request chips cover where you are; these go further (the
   worktree, stack, stash and branch-for-the-model items moved to Phase 15):

@@ -203,10 +203,11 @@ interface Run {
   /** Its system prompt asked for the link-project marker (contextFor), so a reply's is taken out. */
   offersLink?: boolean
   /**
-   * Carrying on after you linked the project its note offered (shared/link-project.ts): working in
-   * the folder, it asks before each change if the chat had read outside text, even in Full access.
+   * Carrying on after you linked the project a note offered, whose reply or the chat before it read
+   * outside text (LinkProjectPart.asks): working in the folder, it asks before each change, even in
+   * Full access.
    */
-  linked?: boolean
+  asksFirst?: boolean
 }
 
 /** How one reply of a run goes. */
@@ -463,20 +464,20 @@ export class ChatRunner {
       quick,
       model,
       alongside,
-      linked,
+      asksFirst,
     }: {
       continuing?: Message
       resuming?: Message
       quick?: boolean
       model?: ModelRef
       alongside?: ModelRef
-      linked?: boolean
+      asksFirst?: boolean
     } = {},
   ): void {
     const run = this.begin(chatId, { type: 'replying' })
     run.quick = quick
     run.model = model
-    run.linked = linked
+    run.asksFirst = asksFirst
     const replying = alongside
       ? this.sideBySide(chatId, run, alongside)
       : this.reply(chatId, run, { continuing, ...(resuming && { resuming }) })
@@ -852,7 +853,7 @@ export class ChatRunner {
           onEvent,
           !!(continuing || resuming),
           earlierOutside,
-          !!run.linked && earlierOutside,
+          !!run.asksFirst,
         )
       : { work: null, snapshot: null }
     // What you send while it works goes into its running task, and shows where it went in.
@@ -1003,11 +1004,12 @@ export class ChatRunner {
       ? [...marked.parts.filter((p) => p.type !== 'needs-harness'), { type: 'needs-harness' as const }]
       : marked.parts
     // Or that the chat wants a project it isn't linked to (shared/link-project.ts): a note offering
-    // to link it. It asks before changes if outside text came before this reply, which could have
-    // asked for the marker.
+    // to link it. The reply after linking asks before changes if outside text came before the marker,
+    // in the chat or in this reply's own searches and pages, which could have asked for it (review).
     const linking = run.offersLink ? takeLinkMarker(flagged) : { parts: flagged, name: null }
+    const asks = outsideEarlier || readOutside || parts.parts.some(broughtOutside)
     const kept = linking.name
-      ? [...linking.parts, { type: 'link-project' as const, name: linking.name, asks: outsideEarlier }]
+      ? [...linking.parts, { type: 'link-project' as const, name: linking.name, asks }]
       : linking.parts
     // A finished structured reply is checked against its shape, without the marker; one that
     // stopped or failed isn't.
@@ -1205,7 +1207,7 @@ export class ChatRunner {
     earlier: boolean,
     asksFirst = false,
   ): Promise<{ work: HarnessWork; snapshot: TurnSnapshot | null }> {
-    // Linked from a note after the chat read outside text (Run.linked): this reply asks before each
+    // Linked from a note after outside text was read (Run.asksFirst): this reply asks before each
     // change, whatever the chat's mode, until you pick another. Plan mode already asks for more.
     const started = chat.harnessMode
     const modeNow = (now: Pick<Chat, 'harnessMode' | 'model'>): Pick<HarnessWork, 'mode' | 'edits'> => {
