@@ -146,7 +146,7 @@ Changelog have to pass before a merge. Tests (macOS) doesn't block one, since Gi
 no macOS runner for it at all and cancels it after 15 minutes; if it fails, fix it before the
 next merge. (While the repo was private, pull
 requests ran on Linux only, because macOS minutes cost 10×; the workflow still checks.) Windows
-joins in Phase 15.
+joins in Phase 16.
 
 A pull request that changes nothing people using the app would notice (tests, docs, a refactor)
 gets the **no changelog** label, which skips the changelog check.

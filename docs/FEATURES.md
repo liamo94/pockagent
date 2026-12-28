@@ -633,6 +633,23 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   branch of their own first.
   _Idea: a commit message is a summary of a diff, a job a small, cheap model does well, as it
   does titles._
+- **No loose ends** (Phase 15, 15.1 to 15.4). A project can give every new chat its own worktree;
+  marking the chat done removes it once nothing is lost (merged, pushed, nothing kept only there),
+  and Worktrees… and Branches… list every agent's, with Clean up merged.
+  _Idea: a worktree is a second checkout sharing one repository, so the only work a removed one
+  can lose is what isn't in a commit some remote has; "merged" has to be judged by the pull
+  request's commit, since a squash merge leaves the branch looking unmerged._
+- **Pull requests that finish** (Phase 15, 15.5 to 15.7). Ask to merge when CI is green and
+  pockagent waits on the required checks, merges the commit that passed, and puts a failed
+  check's log into the chat to fix.
+- **Conflicts the agent fixes** (Phase 15, 15.8 to 15.10). Update branch rebases onto the base;
+  when it stops on a conflict the model resolves the files, pockagent runs the checks, carries on
+  and pushes with a lease, then says what it did.
+  _Idea: the model only edits files and pockagent runs git, so a sandbox that can't write `.git`
+  or a mode that can't run commands doesn't stop it, and a push can't overwrite one it didn't
+  see._
+- **Git in words** (Phase 15, 15.11, 15.12). The model knows the branch and can move the chat
+  into a worktree, switch branch or start a chat on a pull request, in Claude Code and Codex.
 - **The whole reply's diff, with comments** (shipped, December 17). Review on the Changed row: every
   file's changes in one view, numbered, where + on a line adds a comment, and the comments go into
   your message saying where each is (`src/a.ts:12`).

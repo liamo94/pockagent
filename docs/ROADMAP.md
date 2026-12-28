@@ -46,9 +46,12 @@ to each other. "Concept page" means the change adds or updates a page in
 7. **Phase 14, done, made 0.9 solid, then added making pictures and searching your own files:**
    spending limits that stop, a log file for Report a problem, 0.9.2, `make_image` and Edit this,
    embeddings and a project's knowledge folder, searched by meaning and by keyword. What it left is
-   under Ongoing: images and knowledge. The next phase comes from
-   [What could come next](#what-could-come-next), at the end of this file; Windows and Linux stay
-   after 1.0 (Phase 15).
+   under Ongoing: images and knowledge.
+8. **Phase 15 makes git finish the job:** a worktree for each chat that goes when the chat is
+   done, every worktree and branch in one list, pull requests that merge themselves when their
+   checks pass, conflicts the agent fixes, and git you can ask for in words. The phase after comes
+   from [What could come next](#what-could-come-next), at the end of this file; Windows and Linux
+   stay after 1.0 (Phase 16).
 
 The core loop (hotkey in, ask, paste the answer back) stays the priority. If a quick-loop feature
 in a later phase turns out to be cheap, pull it forward.
@@ -490,65 +493,16 @@ Follow-ups from the review of how pockagent works with Claude Code and Codex (17
 whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
 
 - **More git, after the branch chip** (Liam, 24 December 2026: "advanced stuff we can add to
-  ROADMAP"). The branch and pull request chips cover where you are; these go further:
-  - **Stash and switch.** A switch that would lose your changes is refused with git's reason.
-    Offer "Stash, switch, and bring them back" there, as VS Code does.
+  ROADMAP"). The branch and pull request chips cover where you are; these go further (the
+  worktree, stack, stash and branch-for-the-model items moved to Phase 15):
   - **Push from the chip.** Push is on the Changed row only, for a reply's files. Add Push branch
     to Switch branch… when it's ahead, never on the default branch (`pushBranch` already refuses).
-  - **Pull that can't fast-forward.** Pull stops when both sides moved on. Offer rebase there,
-    with what it would replay, and Abort if it stops on a conflict.
   - **Behind without fetching.** "To pull" counts from the last fetch, which only Switch branch…
     and Pull do. Fetch in the background every few minutes while a folder chat is open, quietly.
-  - **The stack's own actions.** Restack after the one below merged (`gh` and `git rebase --onto`),
-    open each pull request's checks, and show a stack that forks into two as two.
   - **Review state on the pull request chip.** Approved, changes asked for, waiting on review
     (`reviewDecision`), and unresolved comments, in the tooltip and the stack's list.
-  - **The branch for the model.** The model isn't told the folder's branch or that it has
-    uncommitted changes. Add a line to the folder's context (concept page: context) so "what's on
-    this branch?" works without a command.
   - **Worktrees from the chip.** Switch branch… marks a branch checked out in another worktree;
     offer "Link that folder" or "New chat there" for it, and New worktree… beside New branch.
-  - **Agents' worktrees and branches, kept in hand** (Liam, 26 December 2026: "any worktrees
-    that agents spin up … we can easily manage them (so we can check them out, clean them up,
-    etc). Same for branches"). Agents leave worktrees and branches behind: a chat's own worktree
-    (`pockagent/<id>`, in the data folder, whose branch stays after `Worktrees.remove`), Claude
-    Code's and Codex's worktrees, T3 Code's under `~/.t3/worktrees`. Nothing lists them, so they
-    pile up (Liam's recent folders had 56, from 8.1).
-    - **One list for the repo.** "Worktrees…" in ⌘K and Switch branch… lists every worktree of
-      the folder's repo (`git worktree list --porcelain`), whoever made it. Each row says who made
-      it (from its path; a chat's worktree names the chat and opens it), its branch, its last
-      commit and when, changed files not committed, ahead and behind, and its pull request (open,
-      merged, closed or none).
-    - **Its actions.** Check out its branch in the folder (git refuses a branch checked out in
-      another worktree, so offer to remove that worktree first when it's clean), Link that folder,
-      New chat there, Open in (Finder, editor, terminal, as the folder commands do), Copy path,
-      and Remove, which asks when it has changes and never forces without saying what goes.
-    - **Branches the same way.** Branches… lists local branches with their last commit, whether
-      they're merged into the default branch, their pull request and the worktree using them, if
-      any. Agents' branches (`pockagent/*` and the like) are grouped first. Check out, Delete
-      (`git branch -d`; an unmerged one shows the commits that would go before `-D`), and Delete
-      on GitHub too once its pull request merged.
-    - **Clean up merged.** One action for the repo: remove the clean worktrees and delete the
-      branches whose pull request merged (or that are in the default branch), after a list with
-      the totals and the ones it's least sure of (unpushed commits, changes, no pull request).
-      Those it leaves. `git worktree prune` for worktree folders deleted by hand.
-    - **In the window too.** The folder chip's tooltip counts them ("4 worktrees, 2 merged"), so
-      a pile shows before it's 56. Erasing a chat already asks about its worktree (the item below).
-    - **Mark done tidies up** (Liam, 26 December 2026: "auto remove them on settling"). Marking a
-      chat done, by hand or by "Move old chats to Done", removes its own worktree when it's clean
-      and everything on it is pushed, and deletes its `pockagent/<id>` branch too once that's
-      merged. A worktree with changes or unpushed commits stays, listed under Worktrees…, with
-      "Kept: 2 changed files" on the done chat. Bringing the chat back from Done makes the worktree
-      again from its branch, as turning it back on does now (`Worktrees.create`), so only a merged
-      branch is ever deleted. A setting in Settings → Tools turns it off.
-    - **Merged, so mark it done?** (Liam, same day: "watch PRs maybe and suggest to the user to
-      settle the thread since its merged"). For a chat whose worktree branch has a pull request,
-      or that opened one (`openPullRequest`), check its state (`branchPullRequest`) when the
-      window shows and every few minutes while any is open. Only chats with an open pull request
-      are asked about, so `gh` isn't called for every chat. Once it merges, the chat shows a quiet
-      line: "#518 merged. Mark done? Its worktree and branch go too", with Mark done and Not now,
-      and the sidebar row gets a merged mark. It suggests, never marks a chat done on its own,
-      since you may still be talking in it. A closed pull request asks nothing.
   - **Diff against the base.** "What's changed on this branch" as a Changes view: `git diff
     base...HEAD`, the same view the Changed row opens.
   - **Watch HEAD rather than poll.** The chip asks git every 15 s while the window shows. Watch
@@ -556,18 +510,9 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
 - **The mode in ⌘K and on the keyboard** (from the mode chip). The chip by the hammer is the only
   way to change a chat's mode. Add "Mode: Plan" and the rest to ⌘K, and a key that steps through
   them as Shift-Tab does in Claude Code's terminal (not Shift-Tab itself, which moves focus).
-- **The rest of a chat's worktree** (from its own worktree). `!` commands, the `@` menu and Link
-  code still read the folder, not the worktree; a new chat can't ask for one before its first
-  message; erasing a chat leaves its worktree. Point them at the worktree, offer it on the new
-  chat's chip, and remove a clean one when its chat is erased (asking when it has changes).
 - **Undo after a commit** (from Commit on the Changed row). Undo puts the files back in the working
   tree, but a reply already committed keeps its commit, so the undo shows as a new change. Offer a
   revert commit instead once its files are committed, and say so.
-- **The tools for your chats in Codex** (from the tools for your chats, 21 December 2026). Claude
-  Code gets `start_chat`, `mark_chat_done`, `find_chats` and `read_chat` through an MCP server inside
-  pockagent; Codex only takes servers it starts, so its "carry this on in another thread" does
-  nothing yet. Serve the same tools as a local MCP server (over the command-line tool's socket, say)
-  and give it to Codex's plain chat and folder work. Concept page: tools.
 - **Fewer cards for commands that only read** (from 14.3, parked 23 December 2026). Claude Code
   asks about a reading command with shell syntax in it (`for f in *.ts; do wc -l "$f"; done`,
   `echo "$HOME"`). A reader that lets such commands go when every program only reads files inside
@@ -592,7 +537,7 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
 - **Secrets for Codex** (from the secret card, 24 Dec). Claude Code asks for a secret on a card the
   model can't read (`request_secret`); Codex can't, since it doesn't get our tools yet, and its
   own `request_user_input` with `isSecret` sends your answer to the model. Give Codex
-  `request_secret` once our tools reach it.
+  `request_secret` once our tools reach it (15.12).
 - **Hide a secret a command prints** (from the secret card, 24 Dec). A command that prints the
   secret it read shows it to Claude Code, and its row keeps it in the chat. Mask a secret given in
   the reply in each command's output pockagent saves (Claude Code's own copy can't be changed),
@@ -844,7 +789,162 @@ the phase:
   step works out the embedding model again, which asks Ollama for every pulled model
   (`/api/tags`, then `/api/show` for each) or LM Studio for its list. Keep the answer a few seconds.
 
-## Phase 15: Windows and Linux (after 1.0)
+## Phase 15: Git that finishes the job
+
+Liam, 28 December 2026: "super powering git with pockagent": worktrees for a project, "no loose
+ends. Link a worktree to a thread, when thread is settled the worktree should go", asking Claude
+Code or Codex to check out branches, "merge say when ci is green", and handling conflicts. It
+builds the design agreed on 26 December (#518) and moves here the worktree and git items that were
+under Ongoing: working in a folder. A separate agent tried to pick the plan apart first; its 11
+findings are folded in below.
+
+Liam's answers:
+
+- **Worktrees:** a switch per project, "New chats get their own worktree", off by default. The
+  mode menu's "Its own worktree" still turns it on or off for one chat.
+- **Merge when green:** pockagent watches and merges itself, not GitHub's auto-merge (off on
+  pockagent's own repo, and it handles stacks badly). It only runs while pockagent does, and picks
+  up again after a restart.
+- **Conflicts:** the agent fixes them and carries on (the checks run, the rebase continues, the
+  push goes), then says what it did. It doesn't wait for you to approve.
+- **Live tests:** a private sandbox repo on Liam's GitHub (`pockagent-git-sandbox`), used only for
+  this phase's merge, checks and conflict tests, with a small required check of its own. Liam can
+  delete it after.
+
+Rules for the whole phase: nothing is merged or force-pushed without a card saying so, the default
+branch is never pushed or rewritten, and nothing is removed that has work only it holds. Groups:
+A, no loose ends (15.1 to 15.4, Review 1); B, pull requests that finish (15.5 to 15.7, Review 2);
+C, conflicts and keeping up (15.8 to 15.10, Review 3); D, git in words (15.11, 15.12, the
+end-of-phase review). A before B because cleanup has to work before the rest makes more branches;
+D last because its tools use what A to C build.
+
+### A. No loose ends
+
+- **15.1 The rest of a chat's worktree** (moved from Ongoing: working in a folder). `!` commands,
+  the `@` menu and Link code read the folder, not the chat's worktree: point them at the
+  worktree. The project's new switch, "New chats get their own worktree" (project settings and
+  ⌘K), makes it on the first send, `!` or `@`, never on opening a chat, so chats you open and
+  leave don't make worktrees (the 56 folders again). A project setting "When a worktree is made,
+  run" (`pnpm install --frozen-lockfile`, say), since a fresh worktree has no `node_modules`, and
+  the files to copy into it (`.env`), listed in the chat so you can see they went. Erasing a chat
+  asks about its worktree when the chat is purged, not when it's deleted, since deleting has
+  Undo (`chat-store.ts`).
+- **15.2 What's safe to remove** (`core/folders/settled.ts`, new). One answer, tested on its own,
+  for Mark done, Clean up merged and the lists, so none of them guesses differently:
+  - **Merged** means its pull request merged and the branch's tip is the one that merged
+    (`headRefOid`), so a squash or rebase merge counts and a commit added after it doesn't. With
+    no pull request, the tip is in the default branch.
+  - **Pushed** means the tip is on a remote branch (`git branch -r --contains`). An upstream
+    GitHub deleted on merge (`delete_branch_on_merge`, on in pockagent's repo) is fine when the tip
+    is the one that merged. Today's check (`rev-list @{upstream}..HEAD`) reads that as unknown.
+  - **Kept** for any of these, saying which: changes not committed, commits only it has, a stash
+    made there, a rebase or merge stopped part-way (`rebase-merge`, `MERGE_HEAD`), submodules,
+    or ignored files newer than the worktree, other than the setup command's (a `.env`, a local
+    database). `git worktree remove` deletes ignored files without asking. Never `--force`.
+  - `branchPullRequest` says null for signed out, slow and no pull request alike. Tell them apart,
+    so a watcher can say "gh is signed out" rather than waiting for ever.
+- **15.3 Mark done tidies up** (the design under #518, now built). Marking a chat done removes its
+  own worktree when 15.2 says it's safe, and deletes its `pockagent/<id>` branch once merged.
+  One kept stays, with "Kept: 2 changed files" on the done chat and a Remove that says what goes.
+  It happens in main once the Undo toast has gone, so Undo never has to rebuild anything; "Move
+  old chats to Done" does the same, a batch at a time. Back from Done makes the worktree again at
+  the same path, so the saved session carries on: from its branch, or from the default branch
+  after a fetch when the branch went (not from whatever the folder has checked out). Settings →
+  Tools turns it off. With it: **merged, so mark it done?** For a chat with an open pull request,
+  its state is asked when the window shows, every few minutes while one is open, and on waking
+  from sleep. When it merges, a quiet line: "#518 merged. Mark done? Its worktree and branch go
+  too", with Mark done and Not now, and a merged mark on the row. It never marks a chat done
+  itself. A closed pull request asks nothing.
+- **15.4 Every worktree and branch in one place.** "Worktrees…" and "Branches…" in ⌘K and Switch
+  branch… list them for the folder's repo, whoever made them (pockagent, Claude Code, Codex, T3 Code
+  under `~/.t3/worktrees`): who, branch, last commit and when, changes, ahead and behind, pull
+  request, and 15.2's answer. Check out, Link that folder, New chat there, Open in, Copy path,
+  Remove, Delete branch (an unmerged one shows the commits that would go first), Delete on GitHub
+  once merged. **Clean up merged** shows the totals and the ones it's least sure of before it does
+  anything, and only touches pockagent's own (`pockagent/*`) unless you tick the others: other tools
+  may have an agent working in theirs right now, so it skips any with a file changed in the last
+  hour. `git worktree prune` for folders deleted by hand. The folder chip's tooltip counts them ("4
+  worktrees, 2 merged").
+- **Review 1.**
+
+### B. Pull requests that finish
+
+- **15.5 Watching a chat's pull request.** The checks on the chip and in the stack's list, from
+  GitHub's `bucket` (pass, fail, pending, skipping, cancel), with the required ones marked (`gh
+  pr checks --required`, which reads rulesets as well as branch protection, without admin). A
+  notice when they all pass or a required one fails. A cancelled or failed check that isn't
+  required doesn't turn the chip red: today `checksOf` does, so pockagent's own pull requests,
+  whose macOS job is often cancelled, would always look red. Uses 15.3's polling.
+- **15.6 Merge when green.** "Merge it when CI is green", in words (a `merge_when_green` chat
+  tool for keys and Claude Code; Codex in 15.12) or on the pull request chip. A card in the chat:
+  "Merges #563 when Checks (Linux) and Changelog pass · Cancel", and a mark on the chip.
+  - **When:** from `mergeStateStatus`: CLEAN or UNSTABLE merges, BLOCKED waits, BEHIND offers
+    15.8's update, DIRTY goes to 15.9. A required check listed but never started gives up after
+    an hour, saying so, rather than polling for ever. With no required checks, every check that
+    started has to pass.
+  - **What:** the commit that went green, with `--match-head-commit`. A push from anyone else
+    cancels it and says so; only a push pockagent made itself (15.8, 15.9) moves it on, and the
+    card says that too. A merge queue counts as queued, not merged.
+  - **How:** the merge method the repo allows, when it allows one; else asked once per repo and
+    remembered. Kept in `state.json` (no migration), so it survives a restart; a Mac asleep picks
+    up on waking. With the merge, 15.3's line offers Mark done.
+  - **Stacks:** a chain of pull requests merges from the bottom, each one after the one below has
+    merged and GitHub has moved the next onto the base, restacked by 15.10 when it needs it.
+    GitHub's own stacks (one merge for the lot) once the API or `gh` extension is checked.
+- **15.7 Red checks, fixed in the chat.** A failed required check puts "Fix it" on the card and
+  chip: the failing lines (`gh run view --log-failed`, trimmed to the error and its context, with
+  the job's name and link) go into the chat as the next message, in the chat's worktree. A merge
+  waiting from 15.6 waits on the fix's push.
+- **Review 2.** Live on the sandbox repo: a pull request with a required check that passes, one
+  that fails then is fixed, one with a check that never starts, and a chain of two.
+
+### C. Conflicts and keeping up
+
+- **15.8 Update branch.** When the branch is behind its base or its pull request can't merge, Update
+  branch rebases it onto the base in the chat's worktree (stacked branches with `--update-refs`).
+  pockagent runs git, not the agent: Codex in its default sandbox can't write to the repo's
+  `.git`, where a worktree's git folder lives, and Plan can't write at all. Pushed with
+  `--force-with-lease=<branch>:<the tip it fetched>`, so a background fetch can't make the lease
+  pass. Refused on the default branch, and on a branch whose remote has someone else's commits
+  (it's shared: rebasing would rewrite their work). Undo puts the branch back (`ORIG_HEAD`) and
+  says what that means for the push.
+- **15.9 Conflicts, fixed by the agent.** When the rebase stops, the chat's model gets the
+  conflicted files, what each side meant (the pull request's description and the base's
+  commits), and edits only those files, in Edits for this step whatever the chat's mode (Plan and
+  Ask chats say so on the card). pockagent then checks no conflict markers are left, runs the
+  project's check command (a project setting next to 15.1's setup command; none set, nothing
+  runs), continues the rebase, pushes as 15.8 does, and reports: what conflicted, how each was
+  resolved, the checks' result, with the diff on the Changed row. Checks that fail stop before the
+  push: the branch stays rebased, the failure is in the chat, and Undo is there. A merge waiting
+  from 15.6 goes on with the new commit, as the card says.
+- **15.10 Stacks and switching** (moved from More git, after the branch chip). Restack after the
+  pull request below merged (`git rebase --onto`, then 15.8's push), show a stack that forks into
+  two as two; Stash, switch, and bring them back when a switch would lose changes; and offer
+  rebase when Pull can't fast-forward, with what it would replay and Abort.
+- **Review 3.** Live on the sandbox repo: a conflict the agent resolves, one where the checks fail
+  after, and a restack.
+
+### D. Git in words
+
+- **15.11 Branches and worktrees for the model.** The folder's context says the branch and whether
+  it has changes not committed (moved from More git), so "what's on this branch?" needs no
+  command. Chat tools for keys and Claude Code: `use_worktree` (this chat into a worktree of its
+  own, from a branch or a pull request: "check out #512 and review it"), `checkout_branch` (in the
+  chat's worktree; refused with changes, offering stash), and `branch` or `pr` on `start_chat`.
+  A switch counts from the next reply and says so: a session carries on only in the folder it
+  started in (`chat-runner.ts`), so the rest of this reply stays where it is. DECISIONS and
+  `worktreeNote` change with it ("it can't leave itself" stops being true). Claude Code's own
+  `EnterWorktree` stays off.
+- **15.12 Our tools for Codex** (moved from Ongoing: working in a folder). `start_chat`,
+  `mark_chat_done`, `find_chats`, `read_chat`, 15.6's and 15.11's tools, then `request_secret`.
+  Two ways to try: Codex's app-server `dynamicTools` (in-process, as Claude Code's are, but
+  experimental, so `experimentalApi` goes on and the harness check watches it), or the
+  `mcp_servers` entry we already pass each thread, pointing at a small stdio bridge. Not the
+  command-line tool's socket, which is there only while Settings → Command-line tool is on.
+  `pnpm harness:check` either way.
+- **End-of-phase review.**
+
+## Phase 16: Windows and Linux (after 1.0)
 
 Liam, 20 December 2026: a phase of its own once 1.0 is out on the Mac, Windows first, then Linux.
 Chats, providers, tools, MCP, harnesses and the database work on both already (Electron and
@@ -1150,7 +1250,7 @@ machine on your network already works. A few pull requests.
   treats a remote harness as the internet, as it does any harness.
 - **Testing.** A Linux container with `sshd` (in OrbStack or Docker) for the tests, with the fake
   `claude` and `codex` scripts the tests already use, and one real run on a box Liam picks. A Linux
-  box doesn't wait for Phase 15: the app stays on the Mac, and both harnesses run on Linux.
+  box doesn't wait for Phase 16: the app stays on the Mac, and both harnesses run on Linux.
 - **Questions for Liam.** Which machine first, which decides Linux or a Mac and how it's reached
   (Tailscale, a public address, a jump host). Whether work has to carry on while this Mac sleeps,
   which decides the relay. Sign in on the box, or send keys from here.
