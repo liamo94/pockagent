@@ -1881,3 +1881,7 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   Claude Code and Codex are told it and what setup did. A toast says when one is ready or why its
   setup failed. The plan gained a code review of their own for 15.6, 15.8 and 15.9 (Liam); the
   another-chat warning became 15.1c. #571
+- **15.1c Another chat in the same folder.** While another chat's Claude Code or Codex replies in
+  the same folder, neither in a worktree of its own, a note above the composer says so, with Open
+  it and Give this one its own worktree. A `!` in a new, unsent chat of a project with the switch
+  on says it runs in the project itself. #PRNUM

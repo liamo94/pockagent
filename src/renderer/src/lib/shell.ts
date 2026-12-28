@@ -1,5 +1,6 @@
 import { folderName, shortPath } from '@shared/folders'
 import { commandName, commandText } from '@shared/shell-commands'
+import { projectOf } from '@shared/projects'
 import { inOwnWorktree } from '@shared/worktrees'
 import { api } from './api'
 import { addWhile } from './attach'
@@ -25,7 +26,14 @@ export async function runInShell(command: string, to: string | null): Promise<bo
   // In the chat's own worktree, when it has one or wants one (15.1): main runs it there.
   const chat = to ? useStore.getState().chats.find((c) => c.id === to) : null
   const place = folder ? folderName(folder) : shortPath(cwd, useStore.getState().home)
-  const where = chat && inOwnWorktree(chat) ? `${place}, in this chat’s own worktree` : place
+  // A new chat's, before it's sent, runs in the project: its worktree comes with the chat (15.1c).
+  const later = !to && !!folder && !!projectOf(folder, useStore.getState().projects)?.worktrees.own
+  const where =
+    chat && inOwnWorktree(chat)
+      ? `${place}, in this chat’s own worktree`
+      : later
+        ? `${place}, in the project itself: this chat’s own worktree is made when it’s sent`
+        : place
   void addWhile(
     to,
     { kind: 'text', name, mediaType: 'text/plain', data: new Uint8Array() },

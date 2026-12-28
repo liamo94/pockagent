@@ -3231,6 +3231,19 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
       reply starts its own). The agent is told the port and to start any server on it, since many
       dev servers (Vite's, say) don't read `PORT` themselves. Five chats' dev servers then don't
       fight over 5173.
+    - **Two chats in one folder** (15.1c). Without the switch, while another chat's Claude Code or
+      Codex replies in the folder this one works in (the same folder, or one inside the other),
+      neither in a worktree of its own, a note above the composer says so: "Another chat is working
+      in repo: “Fix the login redirect”. Its edits and this chat's land in the same files." Open it,
+      or Give this one its own worktree, from its next reply (`busyAlongside` in
+      `shared/worktrees.ts`). Only in a git repo, and gone once the other stops. What both changed
+      so far stays in the folder, unlike a fork, which copies the folder's changes: here they
+      can't be told apart by chat, so copying them would take the other's half-done edits too.
+      It shows whether or not this chat has replied yet: a worktree from its next reply still keeps
+      its next edits apart.
+    - **A new chat before it's sent** (15.1c): a `!` command in a project that gives its chats
+      worktrees runs in the project, as there's no chat to make one for yet, and its chip says so
+      ("in the project itself: this chat's own worktree is made when it's sent").
     - **Made once** (15.1): a reply and a `!` asking at the same moment get the same worktree
       (`Worktrees.ensure` keeps the one being made by chat), rather than the second `git worktree
       add` failing on a folder that's there by then. One that can't be made fails a `!` and a reply

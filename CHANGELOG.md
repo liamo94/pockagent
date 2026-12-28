@@ -49,6 +49,8 @@ What's new in each version of pockagent, newest first.
   (like `pnpm install`) in its Project settings, under the worktree switch. A toast says when a
   worktree is ready, or why its setup failed. Each worktree also gets a port of its own, and Claude
   Code and Codex are told to start dev servers on it, so several chats' servers don't clash.
+- When another chat's Claude Code or Codex is working in the same project folder, a note above the
+  composer says so, with Give this one its own worktree, so the two don't edit the same files.
 
 ## 0.9.5 (28 December 2026)
 
