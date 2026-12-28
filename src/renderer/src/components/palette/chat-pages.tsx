@@ -10,14 +10,14 @@ import { fuzzyScore, fuzzySort } from '@shared/fuzzy'
 import { siteOf, typedUrl } from '@shared/pages'
 import { sameShape, shapeChoices, shapeFieldNames } from '@shared/structured'
 import type { Appearance, ReplyFormat, SavedPrompt, WindowOpens } from '@shared/types'
-import { WINDOW_PLACE_NAMES, type WindowPlace } from '@shared/window-move'
+import { placeWords, WINDOW_PLACE_NAMES, type WindowPlace } from '@shared/window-move'
 import { PRESET_NAMES, WINDOW_PRESETS, WINDOW_SHARES, windowSizeName, type WindowSize } from '@shared/window-size'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { api, reportErrors } from '@/lib/api'
 import { addLink } from '@/lib/attach'
 import { addMessageFont } from '@/lib/fonts'
 import { useCurrentChat, useStore } from '@/lib/store'
-import { APPEARANCE_ICONS, themeDot } from './icons'
+import { APPEARANCE_ICONS, PlaceIcon, themeDot } from './icons'
 import type { PageProps } from './pages'
 import { usePickRank } from './picks'
 
@@ -229,16 +229,21 @@ export function WindowSizePage({ query, close }: PageProps) {
 }
 
 /**
- * Move window… (Liam): an edge, a corner or the middle of the screen it's on. ⌃⌘ and the arrows
- * nudge it a little instead.
+ * Move window… (Liam): one of the nine places on the screen it's on, each with a picture of where.
+ * ⌥⌃⌘ and the arrows step between them, and ⌃⌘ and the arrows nudge it a little.
  */
 export function WindowPlacePage({ query, close }: PageProps) {
-  const places = fuzzySort(Object.entries(WINDOW_PLACE_NAMES) as [WindowPlace, string][], query, ([, name]) => name)
+  const places = fuzzySort(
+    Object.entries(WINDOW_PLACE_NAMES) as [WindowPlace, string][],
+    query,
+    ([place, name]) => `${name} ${placeWords(place)}`,
+  )
   if (places.length === 0) return null
   return (
     <CommandGroup heading="Move window">
       {places.map(([place, name]) => (
         <CommandItem key={place} value={`window-place:${place}`} onSelect={() => close(() => api.window.move(place))}>
+          <PlaceIcon place={place} />
           {name}
         </CommandItem>
       ))}

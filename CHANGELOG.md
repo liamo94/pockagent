@@ -4,6 +4,14 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+### The window
+
+- ⌥⌃⌘ and an arrow snap the window to the next of nine places on the screen: the corners, the
+  middle of each edge and the centre. From the centre, ⌥⌃⌘← goes to the middle of the left edge,
+  and ⌥⌃⌘↑ after it to the top left corner. Past the last place on a side it goes onto the screen
+  beside it. "Move window…" in ⌘K lists the same nine places, each with a picture of where it is.
+  Its edges are now the middle of each edge, where before they kept the window at its height.
+
 ### Models and agents
 
 - When it becomes clear in a chat with no project that you want to work on one, the reply can

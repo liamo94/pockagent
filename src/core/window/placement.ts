@@ -1,4 +1,4 @@
-import type { WindowPlace } from '@shared/window-move'
+import { placeCell, type NudgeDirection, type WindowPlace } from '@shared/window-move'
 
 /** Where the window goes on screen. Pure, so it can be tested; main/window.ts does the moving. */
 
@@ -102,26 +102,117 @@ export function nudged(current: Rect, dx: number, dy: number, areas: Rect[]): Re
   return current
 }
 
+/** The three places along one side of `area`: its start, middle and end, `margin` clear of the edges. */
+function stops(start: number, length: number, size: number, margin: number): [number, number, number] {
+  const near = start + margin
+  const far = Math.max(near, start + length - margin - size)
+  return [near, Math.round(near + (far - near) / 2), far]
+}
+
+/** Which of `stops` `value` is nearest. */
+const nearest = (value: number, at: number[]): number =>
+  at.reduce((best, stop, i) => (Math.abs(value - stop) < Math.abs(value - at[best]!) ? i : best), 0)
+
+/** Its size, shrunk to fit inside `area` if it's too big, as `clamp` does. */
+const fitted = (current: Rect, area: Rect, margin: number): Rect => ({
+  ...current,
+  width: Math.min(current.width, area.width - 2 * margin),
+  height: Math.min(current.height, area.height - 2 * margin),
+})
+
+/** The window in column `column` and row `row` (0 to 2) of the 3 × 3 places on `area`. */
+function cell(current: Rect, column: number, row: number, area: Rect, margin: number): Rect {
+  const size = fitted(current, area, margin)
+  return {
+    ...size,
+    x: stops(area.x, area.width, size.width, margin)[column]!,
+    y: stops(area.y, area.height, size.height, margin)[row]!,
+  }
+}
+
 /**
  * The window at `place` on its screen (⌘K's "Move window…"), keeping its size, `margin` clear of
- * the edges as when it opens. An edge keeps it where it is along that edge; Centre is the middle.
+ * the edges as when it opens. An edge is the middle of that edge (Liam: "middle left"), so it's
+ * one of the nine places ⌥⌃⌘ and an arrow step between (`snapped`).
  */
 export function placedAt(current: Rect, place: WindowPlace, area: Rect, margin = EDGE_MARGIN): Rect {
-  const x = place.endsWith('left')
-    ? area.x + margin
-    : place.endsWith('right')
-      ? area.x + area.width - margin - current.width
-      : place === 'centre'
-        ? Math.round(area.x + (area.width - current.width) / 2)
-        : current.x
-  const y = place.startsWith('top')
-    ? area.y + margin
-    : place.startsWith('bottom')
-      ? area.y + area.height - margin - current.height
-      : place === 'centre'
-        ? Math.round(area.y + (area.height - current.height) / 2)
-        : current.y
-  return clamp({ ...current, x, y }, area, margin)
+  const [column, row] = placeCell(place)
+  return cell(current, column, row, area, margin)
+}
+
+/** The screen it's mostly on, or the nearest when it's on none. */
+function screenOf(rect: Rect, areas: Rect[]): Rect | undefined {
+  const centre = (r: Rect): [number, number] => [r.x + r.width / 2, r.y + r.height / 2]
+  const distance = (area: Rect): number => {
+    const [ax, ay] = centre(area)
+    const [rx, ry] = centre(rect)
+    return Math.hypot(ax - rx, ay - ry)
+  }
+  return [...areas].sort((a, b) => overlap(rect, b) - overlap(rect, a) || distance(a) - distance(b))[0]
+}
+
+/**
+ * ⌥⌃⌘ and an arrow (Liam): the next of the screen's nine places that way, 3 × 3 like
+ * `placedAt`'s, keeping its size. From somewhere else (a drag, a nudge) it goes to the nearest
+ * place that way, never back the other way, and lines up with the nearest row or column across.
+ * From the last place on that side it goes onto the screen beyond, at the place on its near side
+ * in the same row or column; with no screen there it stays.
+ */
+export function snapped(current: Rect, direction: NudgeDirection, areas: Rect[], margin = EDGE_MARGIN): Rect {
+  const area = screenOf(current, areas)
+  if (!area) return current
+  const across = direction === 'left' || direction === 'right'
+  const forward = direction === 'right' || direction === 'down'
+  const size = fitted(current, area, margin)
+  const columns = stops(area.x, area.width, size.width, margin)
+  const rows = stops(area.y, area.height, size.height, margin)
+  // Where it is along the way it's going, and which row or column it's nearest across it.
+  const along = across ? columns : rows
+  const at = across ? current.x : current.y
+  const line = across ? nearest(current.y, rows) : nearest(current.x, columns)
+  const place = (index: number, onto: Rect): Rect =>
+    across ? cell(current, index, line, onto, margin) : cell(current, line, index, onto, margin)
+  // A point's slack, for a place rounded to the middle.
+  const next = forward ? along.findIndex((stop) => stop > at + 1) : along.findLastIndex((stop) => stop < at - 1)
+  if (next >= 0) return place(next, area)
+  const beyond = areas
+    .filter((other) => other !== area && carriesOn(area, other, direction))
+    .sort((a, b) => gap(area, a, direction) - gap(area, b, direction))[0]
+  if (beyond) return place(forward ? 0 : 2, beyond)
+  return place(forward ? 2 : 0, area)
+}
+
+/** Whether `other` carries on past `area`'s edge that way, beside it rather than above or below. */
+function carriesOn(area: Rect, other: Rect, direction: NudgeDirection): boolean {
+  const across = direction === 'left' || direction === 'right'
+  const side = across
+    ? Math.min(area.y + area.height, other.y + other.height) - Math.max(area.y, other.y)
+    : Math.min(area.x + area.width, other.x + other.width) - Math.max(area.x, other.x)
+  return side > 0 && gap(area, other, direction) >= 0
+}
+
+/** How far past `area`'s edge that way `other` starts, in points, give or take one; below 0 when it isn't past it. */
+function gap(area: Rect, other: Rect, direction: NudgeDirection): number {
+  if (direction === 'right') return other.x - (area.x + area.width) + 1
+  if (direction === 'left') return area.x - (other.x + other.width) + 1
+  if (direction === 'down') return other.y - (area.y + area.height) + 1
+  return area.y - (other.y + other.height) + 1
+}
+
+/**
+ * The window `t` of the way (0 to 1) through a glide from `from` to `to`, easing out, as a jump
+ * (⌥⌃⌘ and an arrow, or ⌘K's "Move window…") slides it so you can see where it went.
+ */
+export function glidedTo(from: Rect, to: Rect, t: number): Rect {
+  const p = Math.min(1, Math.max(0, t))
+  const eased = 1 - (1 - p) ** 3
+  const at = (a: number, b: number): number => Math.round(a + (b - a) * eased)
+  return {
+    x: at(from.x, to.x),
+    y: at(from.y, to.y),
+    width: at(from.width, to.width),
+    height: at(from.height, to.height),
+  }
 }
 
 /**

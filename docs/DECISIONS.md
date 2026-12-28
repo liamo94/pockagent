@@ -1195,10 +1195,26 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     crosses onto another screen where one carries on past that edge (`nudged` in
     `core/window/placement.ts`). One you've dragged partly off a screen can come back on or slide
     along the edge, but goes no further off; it doesn't jump back on, which could move it the
-    opposite way to the arrow (review of #363). ⌘K lists the four small steps, and "Move window…" sends it to an
-    edge, a corner or the middle of the screen it's on, 24 pt clear of the edges as when it opens
-    (`placedAt`), keeping its size. Hiding it keeps the place for "Where you left it", as after a
-    drag.
+    opposite way to the arrow (review of #363). ⌘K lists the four small steps. Hiding it keeps the
+    place for "Where you left it", as after a drag.
+  - **Snap it to one of nine places** (Liam: "snap it to certain areas of screen"). Each screen
+    has nine places in a 3 × 3 grid: the corners, the middle of each edge and the centre, 24 pt
+    clear of the edges as when it opens, keeping the window's size. ⌥⌃⌘ and an arrow go to the
+    next place that way (`snapped` in `core/window/placement.ts`), so from the centre ← is middle
+    left, and ← then ↑ is top left. ⌥ because ⌃⌘ already nudges and ⇧ nudges further, so the
+    keys you know with one more for a jump; checked free of macOS (its tiling is fn⌃) and of window
+    managers like Rectangle on Liam's Mac. Arrows rather than a key per place (U I O / J K L /
+    M , . was the other idea): four keys to learn, not nine, and nine letters move about on other
+    keyboard layouts. From somewhere off the grid (a drag, a nudge) it goes to the nearest place
+    that way, never back the other way, lining up with the nearest row or column across; from the
+    last place on a side it crosses to the screen beside it, at the place on its near side in the
+    same row or column, or stays put with none. Not held: a held key would race across the
+    screens. "Move window…" in ⌘K offers the same nine (`placedAt`), each with a picture of where
+    it is; its edges went from "Left edge", which kept the height it was at, to the middle of that
+    edge, so both ways land on the same places. A jump glides there in 120 ms, easing out, so you
+    see where it went (at once with Reduce Motion), where a nudge moves at once to keep up with a
+    held key; pressing again while it glides goes on from where it's going, and a nudge, drag or
+    resize stops the glide.
   - **Drag it by the header,** the chat's title included. The title can't be part of the drag
     area, since that would swallow the double-click that renames the chat, so it moves the window
     itself once the pointer has gone a few points (`useTitleDrag`): main follows the cursor from

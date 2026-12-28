@@ -17,7 +17,7 @@ import { IPC } from '@shared/api'
 import { localeSwitch } from '@shared/locale'
 import type { AppEvent } from '@shared/types'
 import type { AppState } from '@core/settings/app-state'
-import { clamp, nudged, placedAt, resized, screensKey, stepped } from '@core/window/placement'
+import { clamp, glidedTo, nudged, placedAt, resized, screensKey, snapped, stepped } from '@core/window/placement'
 import { ClickAway } from '@core/window/click-away'
 import type { RunHelper } from '@core/ai/harness/helper/helper'
 import { PREVIEW_SCHEME } from '@shared/html-preview'
@@ -42,6 +42,8 @@ const QUICK_MAX_SHARE = 0.6
 const FADE_OUT_MS = 70
 /** How often a fade sets the window's opacity: a frame on a 120 Hz screen. */
 const FRAME_MS = 8
+/** How long a jump (⌥⌃⌘ and an arrow, ⌘K's "Move window…") slides the window, so you see where it went. */
+const GLIDE_MS = 120
 /** How long the morph waits to read the page's panel before changing size without it. */
 const LOOK_MS = 250
 
@@ -81,6 +83,9 @@ export class ChatWindow {
   /** Where the next opening grows from, on screen: the cursor or the menu bar icon; null for the centre. */
   private growFrom: Point | null = null
   private fadeTimer: NodeJS.Timeout | undefined
+  private glideTimer: NodeJS.Timeout | undefined
+  /** Where a glide is going, so a second jump while it slides starts from there: ← then ↑ is a corner. */
+  private gliding: Rectangle | undefined
   /** While it fades out to hide: finishes hiding at once. */
   private hiding: (() => void) | undefined
   /** Growing from the answer view into the usual window waits for the view to fade out. */
@@ -409,19 +414,54 @@ export class ChatWindow {
    */
   nudge(direction: NudgeDirection, further: boolean): void {
     if (this.quick) return
+    this.stopGlide()
     const [dx, dy] = nudgeStep(direction, further)
     const areas = screen.getAllDisplays().map((d) => d.workArea)
     this.win.setBounds(nudged(this.win.getBounds(), dx, dy, areas))
   }
 
+  /**
+   * ⌥⌃⌘ and an arrow (Liam): the next of its screen's nine places that way, or onto the screen
+   * beyond. Hiding it remembers the place, as after a nudge.
+   */
+  snap(direction: NudgeDirection): void {
+    if (this.quick) return
+    const areas = screen.getAllDisplays().map((d) => d.workArea)
+    this.glide(snapped(this.gliding ?? this.win.getBounds(), direction, areas))
+  }
+
   /** ⌘K's "Move window…": an edge, a corner or the middle of the screen it's on. */
   moveTo(place: WindowPlace): void {
     if (this.quick) return
-    this.resizeWith((current, area) => placedAt(current, place, area))
+    const current = this.gliding ?? this.win.getBounds()
+    this.glide(placedAt(current, place, screen.getDisplayMatching(current).workArea))
+  }
+
+  /** Slides it to `to`, easing out, or puts it there at once with Reduce Motion. */
+  private glide(to: Rectangle): void {
+    this.stopGlide()
+    if (systemPreferences.getAnimationSettings().prefersReducedMotion) return this.win.setBounds(to)
+    const from = this.win.getBounds()
+    const start = performance.now()
+    this.gliding = to
+    this.glideTimer = setInterval(() => {
+      if (this.win.isDestroyed()) return this.stopGlide()
+      const t = (performance.now() - start) / GLIDE_MS
+      this.win.setBounds(glidedTo(from, to, t))
+      if (t >= 1) this.stopGlide()
+    }, FRAME_MS)
+  }
+
+  /** A nudge, a resize or a drag takes over from a glide where it's got to. */
+  private stopGlide(): void {
+    clearInterval(this.glideTimer)
+    this.glideTimer = undefined
+    this.gliding = undefined
   }
 
   /** At once, not animated, so a held key keeps up; the resize listener keeps the size for this mode. */
   private resizeWith(next: (current: Rectangle, area: Rectangle) => Rectangle): void {
+    this.stopGlide()
     const current = this.win.getBounds()
     this.win.setBounds(next(current, screen.getDisplayMatching(current).workArea))
   }
@@ -574,6 +614,7 @@ export class ChatWindow {
 
   /** The window as the answer view: as wide as Spotlight, a fifth of the way down the screen. */
   private enterQuick(): void {
+    this.stopGlide()
     this.growFrom = null
     this.quick = true
     this.win.setMinimumSize(MIN_SIZE[0], QUICK_MIN_HEIGHT)
@@ -627,6 +668,7 @@ export class ChatWindow {
 
   /** Dragging by the title (api.window.startDrag): moves with the cursor from where it is now. */
   startDrag(): void {
+    this.stopGlide()
     const [x, y] = this.win.getPosition()
     this.dragFrom = { window: { x: x!, y: y! }, cursor: screen.getCursorScreenPoint() }
   }
@@ -665,6 +707,7 @@ export class ChatWindow {
    * frame, so text rewrapped as it grew and the sidebar popped in partway.
    */
   toggleExpanded(): void {
+    this.stopGlide()
     if (this.morphing) {
       this.toggleAgain = !this.toggleAgain
       return
@@ -800,6 +843,7 @@ export class ChatWindow {
   }
 
   private place(anchor: Anchor): void {
+    this.stopGlide()
     this.growFrom = null
     // A hotkey opens it where Settings says (12.17); the menu bar icon always opens under itself.
     const opens = anchor.type === 'cursor' ? this.opens() : null

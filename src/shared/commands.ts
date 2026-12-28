@@ -306,6 +306,19 @@ const moveWindow = <D extends NudgeDirection>(direction: D) =>
   ] as const
 
 /**
+ * ⌥⌃⌘ and an arrow jump to the next of the screen's nine places that way: the corners, the middle
+ * of each edge and the centre, as "Move window…" offers (Liam: "snap it to certain areas"). Not
+ * held: a held key would race across the screens.
+ */
+const snapWindow = <D extends NudgeDirection>(direction: D) =>
+  ({
+    id: `snap-window-${direction}`,
+    title: `Snap window ${direction}`,
+    runsIn: 'main',
+    shortcut: `Control+Alt+Command+${ARROW_KEYS[direction]}`,
+  }) as const
+
+/**
  * Everything you can do, in the order ⌘K and Settings list it. Shortcuts, Settings and ⌘K read
  * this list; main runs the 'main' commands (core/commands) and the UI the 'window' ones.
  */
@@ -507,6 +520,10 @@ export const COMMANDS = [
   ...moveWindow('right'),
   ...moveWindow('up'),
   ...moveWindow('down'),
+  snapWindow('left'),
+  snapWindow('right'),
+  snapWindow('up'),
+  snapWindow('down'),
   {
     id: 'choose-window-opens',
     title: 'Window opens…',
