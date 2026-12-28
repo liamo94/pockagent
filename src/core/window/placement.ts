@@ -175,9 +175,14 @@ export function snapped(current: Rect, direction: NudgeDirection, areas: Rect[],
   // A point's slack, for a place rounded to the middle.
   const next = forward ? along.findIndex((stop) => stop > at + 1) : along.findLastIndex((stop) => stop < at - 1)
   if (next >= 0) return place(next, area)
+  // The nearest, and of two side by side past the edge, the one most level with the window.
   const beyond = areas
     .filter((other) => other !== area && carriesOn(area, other, direction))
-    .sort((a, b) => gap(area, a, direction) - gap(area, b, direction))[0]
+    .sort(
+      (a, b) =>
+        gap(area, a, direction) - gap(area, b, direction) ||
+        level(current, b, direction) - level(current, a, direction),
+    )[0]
   if (beyond) return place(forward ? 0 : 2, beyond)
   return place(forward ? 2 : 0, area)
 }
@@ -189,6 +194,13 @@ function carriesOn(area: Rect, other: Rect, direction: NudgeDirection): boolean 
     ? Math.min(area.y + area.height, other.y + other.height) - Math.max(area.y, other.y)
     : Math.min(area.x + area.width, other.x + other.width) - Math.max(area.x, other.x)
   return side > 0 && gap(area, other, direction) >= 0
+}
+
+/** How much of the window's height (going across) or width (going up or down) `other` spans. */
+function level(rect: Rect, other: Rect, direction: NudgeDirection): number {
+  return direction === 'left' || direction === 'right'
+    ? Math.min(rect.y + rect.height, other.y + other.height) - Math.max(rect.y, other.y)
+    : Math.min(rect.x + rect.width, other.x + other.width) - Math.max(rect.x, other.x)
 }
 
 /** How far past `area`'s edge that way `other` starts, in points, give or take one; below 0 when it isn't past it. */

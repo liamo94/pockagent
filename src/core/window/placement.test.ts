@@ -213,6 +213,16 @@ describe('snapped', () => {
     expect(snapped(at('top', monitor), 'up', [laptop, monitor])).toEqual(at('top', monitor))
   })
 
+  it('of two screens stacked past the edge, crosses to the one most level with it', () => {
+    const upper = { x: 1440, y: -500, width: 1920, height: 1000 }
+    const lower = { x: 1440, y: 500, width: 1920, height: 1000 }
+    // At the laptop's bottom right, from y 296 to 876: mostly beside the lower one, whatever the order.
+    expect(snapped(at('bottom-right'), 'right', [laptop, upper, lower])).toEqual(at('bottom-left', lower))
+    expect(snapped(at('bottom-right'), 'right', [laptop, lower, upper])).toEqual(at('bottom-left', lower))
+    // At its top right, from y 49 to 629: more of it is beside the upper one.
+    expect(snapped(at('top-right'), 'right', [laptop, lower, upper])).toEqual(at('top-left', upper))
+  })
+
   it("doesn't count a screen above or below as beside it", () => {
     const above = { x: 3000, y: -1000, width: 1920, height: 1025 }
     expect(snapped(at('right'), 'right', [laptop, above])).toEqual(at('right'))

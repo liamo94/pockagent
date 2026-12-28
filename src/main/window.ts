@@ -198,6 +198,8 @@ export class ChatWindow {
         this.hide(true)
       }
     })
+    // Dragging by the header (the native drag area) takes over from a glide, as a nudge does.
+    this.win.on('will-move', () => this.stopGlide())
     this.win.on('resize', () => {
       // The answer view's size follows what it shows, so it isn't one to remember.
       if (this.quick) return
@@ -425,16 +427,24 @@ export class ChatWindow {
    * beyond. Hiding it remembers the place, as after a nudge.
    */
   snap(direction: NudgeDirection): void {
-    if (this.quick) return
+    if (this.quick || this.changingSize()) return
     const areas = screen.getAllDisplays().map((d) => d.workArea)
     this.glide(snapped(this.gliding ?? this.win.getBounds(), direction, areas))
   }
 
   /** ⌘K's "Move window…": an edge, a corner or the middle of the screen it's on. */
   moveTo(place: WindowPlace): void {
-    if (this.quick) return
+    if (this.quick || this.changingSize()) return
     const current = this.gliding ?? this.win.getBounds()
     this.glide(placedAt(current, place, screen.getDisplayMatching(current).workArea))
+  }
+
+  /**
+   * ⌘⇧E is changing its size: a glide started now would put back the old size at the end, and
+   * the resize listener would keep it for the new mode (review of #574).
+   */
+  private changingSize(): boolean {
+    return this.morphing || this.expandTimer !== undefined
   }
 
   /** Slides it to `to`, easing out, or puts it there at once with Reduce Motion. */
@@ -452,7 +462,7 @@ export class ChatWindow {
     }, FRAME_MS)
   }
 
-  /** A nudge, a resize or a drag takes over from a glide where it's got to. */
+  /** A nudge, a resize, a drag or ⌘⇧E takes over from a glide where it's got to. */
   private stopGlide(): void {
     clearInterval(this.glideTimer)
     this.glideTimer = undefined
@@ -533,7 +543,8 @@ export class ChatWindow {
       this.stopFade()
       // For "Where you left it" (12.17); the answer view's place isn't the window's.
       if (!this.quick) {
-        const { x, y } = this.win.getBounds()
+        // Where a glide is going, not where it's got to: hiding at once can catch it partway.
+        const { x, y } = this.gliding ?? this.win.getBounds()
         this.state.setWindowPlace(this.mode, this.screens(), [x, y])
       }
       this.win.hide()
@@ -816,6 +827,7 @@ export class ChatWindow {
   }
 
   private applyExpanded(expanded = this.expandTo ?? this.expanded, bounds?: Rectangle): void {
+    this.stopGlide()
     this.expandTimer = undefined
     this.expandTo = undefined
     if (expanded !== this.expanded) {

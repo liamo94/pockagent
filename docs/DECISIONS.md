@@ -1213,8 +1213,12 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     it is; its edges went from "Left edge", which kept the height it was at, to the middle of that
     edge, so both ways land on the same places. A jump glides there in 120 ms, easing out, so you
     see where it went (at once with Reduce Motion), where a nudge moves at once to keep up with a
-    held key; pressing again while it glides goes on from where it's going, and a nudge, drag or
-    resize stops the glide.
+    held key; pressing again while it glides goes on from where it's going, and a nudge, a drag
+    (the header's native one too, `will-move`), a resize or ⌘⇧E stops the glide. A jump while ⌘⇧E
+    is changing the size does nothing: the glide would end at the old size, which would then be
+    kept for the new mode. Hiding mid-glide keeps the place it was going to, for "Where you left
+    it". Of two screens stacked past an edge, it crosses to the one most level with the window,
+    whatever order macOS lists them in (review of #574).
   - **Drag it by the header,** the chat's title included. The title can't be part of the drag
     area, since that would swallow the double-click that renames the chat, so it moves the window
     itself once the pointer has gone a few points (`useTitleDrag`): main follows the cursor from
