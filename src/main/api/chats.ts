@@ -125,7 +125,14 @@ export const chatsApi = ({
   countOn: async (providerId) => (await chatsOn(store, providerId)).length,
   moveAll: (from, to) => moveChats(store, from, to),
   setFolder: async (chatId, folder) => {
-    await store.updateChat(chatId, { folder })
+    const chat = await store.getChat(chatId)
+    if (!chat || chat.folder === folder) return
+    // Its own worktree follows the project (Worktrees.moveTo), which can remove it: not from under a
+    // reply working there.
+    if (chat.worktree && chat.worktree !== 'new' && chats.isRunning(chatId))
+      throw new Error('Wait for the reply, or stop it, before changing the project.')
+    const worktree = await worktrees.moveTo(chat.worktree, folder)
+    await store.updateChat(chatId, { folder, worktree })
   },
   linkText: async (chatId, form) => {
     const chat = await store.getChat(chatId)

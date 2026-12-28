@@ -108,6 +108,30 @@ export class Worktrees {
   }
 
   /**
+   * A chat's worktree once its project changes to `folder` (or it's unlinked, null). A folder in the
+   * same repo keeps the worktree and works in that folder inside it, as `create` places one. A folder
+   * in another repo, or none, can't use it: it's removed (its branch stays), refused as `remove`
+   * refuses one with changes not committed, and the chat gets a new one there on its next working
+   * reply if the folder can have one. Before, the chat kept working in the old repo's worktree while
+   * its chip named the new project.
+   */
+  async moveTo(worktree: ChatWorktree | 'new' | null, folder: string | null): Promise<ChatWorktree | 'new' | null> {
+    if (!worktree) return null
+    if (worktree !== 'new') {
+      if (folder && repoRootOf(folder) === worktree.repo) {
+        return { ...worktree, path: join(worktree.top, folder.slice(worktree.repo.length)) }
+      }
+      await this.remove(worktree).catch((error: Error) => {
+        throw new Error(
+          `${error.message.replace(/\.?$/, '.')} Commit them, or turn off Its own worktree, before changing the project.`,
+          { cause: error },
+        )
+      })
+    }
+    return folder && this.canHave(folder) ? 'new' : null
+  }
+
+  /**
    * Removes a worktree. Its branch stays, with every commit on it, unless `branchToo` (a copy that
    * was never used). One with changes not committed is refused, saying so, unless `force`.
    */

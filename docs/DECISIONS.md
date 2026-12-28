@@ -3134,6 +3134,14 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
       of working in a folder): before, it worked in the folder quietly, changing the very files you
       asked it to keep apart from, and turning a worktree off and on again always did that, since
       `git worktree add -b` refused the branch that stayed.
+    - **Changing the project moves it** (Liam, 28 December 2026: found while asking what happens
+      when a chat changes project). Before, the chat kept its worktree of the old repo, so Claude
+      Code went on working there while the chip named the new project (`Worktrees.moveTo`). A
+      folder in the same repo keeps the worktree and works in that folder inside it. Another repo,
+      or no project, removes it as Off does (the branch stays), and the switch stays on, so the
+      next working reply makes one in the new repo; a folder outside git turns it off. One with
+      changes not committed is refused, saying to commit them or turn the switch off first, and so
+      is any change while a reply is working in it.
     - **It's told** (Liam, at the review): its instructions say it's in the chat's own worktree, on
       which branch, not in your folder, and that you turn it off in the mode menu, since it can't
       leave itself (`worktreeNote` in `work.ts`, for Claude Code and Codex, in the harness check).
