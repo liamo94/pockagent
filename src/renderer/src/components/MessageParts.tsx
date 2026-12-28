@@ -33,7 +33,7 @@ import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { api, reportErrors } from '@/lib/api'
 import { editPicture } from '@/lib/attach'
-import { useFold, useStore } from '@/lib/store'
+import { typingInComposer, useFold, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { Markdown } from './Markdown'
 import { useElapsed } from './Waiting'
@@ -849,7 +849,7 @@ function ApprovalCard({ chatId, part }: { chatId: string; part: ToolPart }) {
 /** Takes focus for the card, unless you're in the middle of typing a message. */
 function focusUnlessTyping(button: HTMLButtonElement): void {
   const active = document.activeElement
-  const typing = active instanceof HTMLTextAreaElement && active.value.trim() !== ''
+  const typing = (active instanceof HTMLTextAreaElement && active.value.trim() !== '') || typingInComposer(active)
   if (!typing && active !== button) button.focus({ preventScroll: true })
 }
 

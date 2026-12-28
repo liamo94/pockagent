@@ -23,7 +23,7 @@ async function composerAfter(dataDir) {
   const start = Date.now()
   const { app, page } = await launch(dataDir)
   try {
-    await page.waitForSelector('textarea', { timeout: 120_000 })
+    await page.waitForSelector('[data-composer-input]', { timeout: 120_000 })
     return Date.now() - start
   } finally {
     // Not in the way of the error that got here, if there was one.

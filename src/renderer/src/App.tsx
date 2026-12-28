@@ -102,7 +102,7 @@ function useTyping(): boolean {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>
     const onInput = (event: Event): void => {
-      if (!event.isTrusted || event.target !== composerElement()) return
+      if (!event.isTrusted || !(event.target instanceof Node) || !composerElement()?.element.contains(event.target)) return
       setTyping(true)
       clearTimeout(timer)
       timer = setTimeout(() => setTyping(false), 1000)

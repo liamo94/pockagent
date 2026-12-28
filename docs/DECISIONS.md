@@ -1797,7 +1797,7 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
       reads as a path rather than a name. While the list for what you just typed is on its way,
       ↩ and Tab wait rather than pick from the one before.
     - **A text file, code file or folder it attached is a link in the text, not a chip** (Liam's
-      list, as T3 Code has; `MentionLinks.tsx`): its icon where the `@` is, then its name, in blue
+      list, as T3 Code has; `composer-mentions.tsx`): its icon where the `@` is, then its name, in blue
       (`--mention`). Not the red underline the app's links had then: beside spelling's red
       squiggle it read as a mistake (Liam's list).
       - **A plain click puts the caret there; ⌘-click opens it**, as in an editor: Quick Look for
@@ -3812,6 +3812,25 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     Slack and Notes. Before the marker, ↩ adds a line above. Tab and ⇧Tab nest every selected item
     by its own marker's width (`- ` two spaces, `1. ` three, so it sits under the text above), a
     nested numbered item starting at 1. ⇧↩ is still a plain line break.
+- **The text box is a CodeMirror editor** (Liam, 28 Dec; `ComposerEditor.tsx`), not a
+  `<textarea>`, so Markdown can show as you type it: a textarea has one font, so it can't draw a
+  code block in monospace or bold in bold. Liam chose it over drawing a coloured copy of the text
+  over the textarea (as the `@` links were), which could only tint, and over a rich-text editor
+  (Lexical, TipTap) that hides the Markdown and turns it back on sending, where what you see and
+  what's sent can part. The text is still the draft's Markdown, exactly as typed.
+  - **It stands in for the textarea:** `ComposerInput` (`lib/store.ts`) is what the app used of
+    it (the text, the selection, focus, typing over the selection), so ↑ history, the `@` and `/`
+    menus, pasting a chat's link, dictation and saved prompts work as before. A change the app
+    makes to the draft goes into the editor as the smallest edit, outside undo, as setting a
+    textarea's value was. Each chat has its own undo.
+  - **The composer's keys come first** (`Prec.highest`), then the editor's own: moving,
+    selecting, deleting, ⌘A, ⌘Z. Not ⌘↩, ⌘[ or the editor's other defaults, which are the app's
+    shortcuts. Spelling, autocorrect and text replacements are on, as in the textarea.
+  - **`@` links are decorations:** the icon replaces the `@`, the name is in the link colour, and
+    ⌘ over one underlines it. The text is still `@name`.
+  - **What it costs:** the window's script grew 268 KB (86 KB compressed), and the composer is on
+    screen 5–10 ms later at launch (511–514 → 514–519 ms medians, 3 rounds taking turns,
+    `scripts/screenshots/launch.mjs`).
 - **How the box looks** (Liam, 28 Dec: "10/10 for cleanness"): a quiet edge (the text colour at
   12%, 22% while you type in it) and a soft shadow, rather than a form field's outline, which
   focused was near white in dark. Increase Contrast keeps the strong outline. Its corners follow

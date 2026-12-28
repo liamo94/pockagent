@@ -31,7 +31,7 @@ const WAITING: Record<ChatLink['form'], string> = { summary: 'Summarising…', f
 /**
  * Links `chatId` into a chat's draft (`to`, null for the new chat), as its summary unless `form`
  * says otherwise. `mentioned`: the title written as `@Its title` in the text, which shows as a
- * link there in place of a chip (MentionLinks.tsx).
+ * link there in place of a chip (composer-mentions.tsx).
  */
 export function linkChat(
   chatId: string,
