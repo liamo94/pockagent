@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { clamp, EDGE_MARGIN, morphFrame, nudged, placedAt, resized, screensKey, stepped } from './placement'
+import {
+  clamp,
+  EDGE_MARGIN,
+  glidedTo,
+  morphFrame,
+  nudged,
+  placedAt,
+  resized,
+  screensKey,
+  snapped,
+  stepped,
+} from './placement'
 
 const screen = { x: 0, y: 25, width: 1000, height: 700 }
 
@@ -143,16 +154,99 @@ describe('placedAt', () => {
   const area = { x: 0, y: 25, width: 1440, height: 875 }
   const window = { x: 500, y: 200, width: 440, height: 580 }
 
-  it('takes an edge, staying where it is along it', () => {
-    expect(placedAt(window, 'left', area)).toEqual({ ...window, x: EDGE_MARGIN })
-    expect(placedAt(window, 'right', area)).toEqual({ ...window, x: 1440 - EDGE_MARGIN - 440 })
-    expect(placedAt(window, 'top', area)).toEqual({ ...window, y: 25 + EDGE_MARGIN })
-    expect(placedAt(window, 'bottom', area)).toEqual({ ...window, y: 900 - EDGE_MARGIN - 580 })
+  it('takes the middle of an edge (Liam: "middle left")', () => {
+    expect(placedAt(window, 'left', area)).toEqual({ ...window, x: EDGE_MARGIN, y: 173 })
+    expect(placedAt(window, 'right', area)).toEqual({ ...window, x: 1440 - EDGE_MARGIN - 440, y: 173 })
+    expect(placedAt(window, 'top', area)).toEqual({ ...window, x: 500, y: 25 + EDGE_MARGIN })
+    expect(placedAt(window, 'bottom', area)).toEqual({ ...window, x: 500, y: 900 - EDGE_MARGIN - 580 })
   })
 
   it('takes a corner or the middle', () => {
     expect(placedAt(window, 'bottom-right', area)).toEqual({ ...window, x: 976, y: 296 })
     expect(placedAt(window, 'top-left', area)).toEqual({ ...window, x: EDGE_MARGIN, y: 25 + EDGE_MARGIN })
     expect(placedAt(window, 'centre', area)).toEqual({ ...window, x: 500, y: 173 })
+  })
+
+  it('shrinks one too big for the screen', () => {
+    const big = { ...window, height: 2000 }
+    expect(placedAt(big, 'top-left', area)).toEqual({ ...big, x: EDGE_MARGIN, y: 25 + EDGE_MARGIN, height: 875 - 48 })
+  })
+})
+
+describe('snapped', () => {
+  // The laptop's usable screen under the menu bar, and a monitor to its right, lower down.
+  const laptop = { x: 0, y: 25, width: 1440, height: 875 }
+  const monitor = { x: 1440, y: 200, width: 1920, height: 1080 }
+  const window = { x: 0, y: 0, width: 440, height: 580 }
+  const at = (place: Parameters<typeof placedAt>[1], area = laptop) => placedAt(window, place, area)
+
+  it('steps from the middle to the middle of an edge, then on round to a corner', () => {
+    expect(snapped(at('centre'), 'left', [laptop])).toEqual(at('left'))
+    expect(snapped(at('left'), 'up', [laptop])).toEqual(at('top-left'))
+    expect(snapped(at('top-left'), 'right', [laptop])).toEqual(at('top'))
+    expect(snapped(at('top'), 'right', [laptop])).toEqual(at('top-right'))
+    expect(snapped(at('top-right'), 'down', [laptop])).toEqual(at('right'))
+    expect(snapped(at('right'), 'down', [laptop])).toEqual(at('bottom-right'))
+    expect(snapped(at('bottom-right'), 'left', [laptop])).toEqual(at('bottom'))
+    expect(snapped(at('bottom'), 'up', [laptop])).toEqual(at('centre'))
+  })
+
+  it('stays at the last place on a side with no screen past it', () => {
+    expect(snapped(at('left'), 'left', [laptop])).toEqual(at('left'))
+    expect(snapped(at('top-right'), 'up', [laptop])).toEqual(at('top-right'))
+  })
+
+  it("from somewhere else goes to the nearest place that way, lining up across, and doesn't go back", () => {
+    // Just left of the middle, a little high: right goes to the middle, not past it.
+    expect(snapped({ ...window, x: 480, y: 160 }, 'right', [laptop])).toEqual(at('centre'))
+    // Just right of the middle: right goes on to the right edge.
+    expect(snapped({ ...window, x: 520, y: 160 }, 'right', [laptop])).toEqual(at('right'))
+    // Flush right after nudges, past the last place: right lines it up there, 24 pt in.
+    expect(snapped({ ...window, x: 1000, y: 320 }, 'right', [laptop])).toEqual(at('bottom-right'))
+  })
+
+  it('crosses onto the screen beyond, at the place on its near side in the same row', () => {
+    expect(snapped(at('top-right'), 'right', [laptop, monitor])).toEqual(at('top-left', monitor))
+    expect(snapped(at('right'), 'right', [laptop, monitor])).toEqual(at('left', monitor))
+    expect(snapped(at('left', monitor), 'left', [laptop, monitor])).toEqual(at('right'))
+    // Nothing above the monitor, so up from its top stays.
+    expect(snapped(at('top', monitor), 'up', [laptop, monitor])).toEqual(at('top', monitor))
+  })
+
+  it('of two screens stacked past the edge, crosses to the one most level with it', () => {
+    const upper = { x: 1440, y: -500, width: 1920, height: 1000 }
+    const lower = { x: 1440, y: 500, width: 1920, height: 1000 }
+    // At the laptop's bottom right, from y 296 to 876: mostly beside the lower one, whatever the order.
+    expect(snapped(at('bottom-right'), 'right', [laptop, upper, lower])).toEqual(at('bottom-left', lower))
+    expect(snapped(at('bottom-right'), 'right', [laptop, lower, upper])).toEqual(at('bottom-left', lower))
+    // At its top right, from y 49 to 629: more of it is beside the upper one.
+    expect(snapped(at('top-right'), 'right', [laptop, lower, upper])).toEqual(at('top-left', upper))
+  })
+
+  it("doesn't count a screen above or below as beside it", () => {
+    const above = { x: 3000, y: -1000, width: 1920, height: 1025 }
+    expect(snapped(at('right'), 'right', [laptop, above])).toEqual(at('right'))
+  })
+
+  it('works out its screen from where most of it is, or the nearest', () => {
+    // Mostly on the laptop, a little on the monitor: left goes to the laptop's right edge.
+    expect(snapped({ ...at('right'), x: 1100 }, 'left', [laptop, monitor])).toEqual(at('right'))
+    // Mostly on the monitor, left of its first place: left goes over to the laptop.
+    expect(snapped({ ...at('right'), x: 1300 }, 'left', [laptop, monitor])).toEqual(at('top-right'))
+    // On no screen, off the laptop's left: right brings it on at the left.
+    const off = { ...window, x: -900, y: 180 }
+    expect(snapped(off, 'right', [laptop, monitor])).toEqual(at('left'))
+  })
+})
+
+describe('glidedTo', () => {
+  const from = { x: 0, y: 0, width: 400, height: 500 }
+  const to = { x: 1000, y: 200, width: 400, height: 500 }
+
+  it('starts and ends in place, easing out', () => {
+    expect(glidedTo(from, to, 0)).toEqual(from)
+    expect(glidedTo(from, to, 1)).toEqual(to)
+    expect(glidedTo(from, to, 2)).toEqual(to)
+    expect(glidedTo(from, to, 0.5).x).toBe(875)
   })
 })
