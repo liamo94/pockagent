@@ -4,98 +4,70 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
-- Thinking in the model menu is one tidier line: it says "Thinking" in words before the levels,
-  and the level you picked stands out lighter rather than as a dark gap. Point at a level to see
-  what it's for.
-- The stop button, shown while a reply comes in, is solid white (black in light mode) instead of
-  grey, so it no longer looks switched off like an empty Send button.
-- The preview button (the eye by Send) and ⌘⇧P are gone: the box you type in shows your message
-  as it'll look, like Slack, so there's nothing to preview. Bulleted lists show bullets as you
-  type them.
+### What works differently
+
+- Pinned chats are bookmarks now, alongside bookmarked messages and images. The chats you'd
+  pinned are bookmarked, in the same order. The Pinned section is gone from the top of the chat
+  list: a bookmarked chat stays where it falls by date, with a small bookmark on its row. ⌘B opens
+  your bookmarks, chats first in your order, then messages and images. Move a chat with ⌥↑ and ⌥↓
+  or by dragging, and take a bookmark off with ⌘⌫. ⌘1 to ⌘9 open your first nine bookmarked
+  chats. Bookmark a chat from its ⋯ or right-click menu, or ⌘K.
+- Folders are called projects now, as in Claude Code and Codex: Link project…, the Project chip
+  in the title bar, Project settings…, Chats in project… Every folder you link is a project. To
+  give one instructions, a knowledge folder or a model for new chats, open Project settings… in
+  ⌘K: it works on any project, and Make folder a project… is gone. Settings → Projects lists every
+  folder your chats use, and New chat in project… offers them all. Typing "folder" in ⌘K still
+  finds these commands.
+- The model and thinking level are one picker now. Its button shows the model and, unless it's
+  Default, the thinking level. The menu has a tab for each provider along the top, so going from
+  Claude Code to Codex is one click (or ← and →) rather than a scroll to the bottom. Thinking sits
+  at its foot as one line: it says "Thinking" before the levels, the level you picked stands out
+  lighter, and pointing at a level says what it's for. All of it works from the keyboard after
+  ⇧⌘M: ↑↓ for the model, ←→ for the provider, and Tab or ⇧←→ for thinking. The menu sits over the
+  composer at its width, and in the expanded window lists the providers down its side by name.
+- The preview button (the eye by Send) and ⌘⇧P are gone: the box you type in now shows your
+  message as it'll look, like Slack, so there's nothing to preview.
+
+### Writing a message
+
 - Markdown shows as you type it. Code between ``` marks turns into a monospace block, `code` gets
   a soft pill, **bold** is bold, *italics* lean, headings are bigger and links are blue. The marks
   themselves are hidden until you put the cursor in what they mark, so you can still change them.
   What gets sent is what you typed. Code isn't spell-checked. Return on an empty last line of a
   code block takes you out of it.
+- Lists carry on as you type them, and show bullets. Return after "- eggs" starts the next item, a
+  numbered list counts on, and a checklist item gets an empty box. Return on an empty item ends
+  the list (or moves a nested one back out), so the next Return sends. Tab nests an item and
+  Shift-Tab brings it back.
 - Undo (⌘Z) takes back a message you brought back with ↑, a pick from the @ or / menu, or a
   pasted chat link, in one go, and everything you dictated in one go too. Text you type after
   dictating now goes after the dictated words.
-- Lists carry on as you type them. Return after "- eggs" starts the next item, a numbered list
-  counts on, and a checklist item gets an empty box. Return on an empty item ends the list (or
-  moves a nested one back out), so the next Return sends. Tab nests an item and Shift-Tab brings
-  it back.
 - The box you type in looks calmer: a softer edge in place of the bright outline, rounder corners
   that match the Send button, and a little more room around your text. The buttons along its
   bottom are all the same size and grey, and one that's on, like the hammer, sits in a soft
   filled circle.
-- Settings has a search. It's ready to type in as soon as Settings opens (⌘F gets back to it):
-  type a setting's name or a word about it, like "cache" or "dark", and pick a result with ↑↓ and
-  Return, or click it, to go to that setting. Pages and shortcuts are found too. Esc clears it.
-- Each chat's second line in the chat list starts with its project, or "No project", so the rows
-  line up. Its icons come after the project, then the model and tags. A chat another chat started
-  has an arrow pointing up and back, the same one as its "Started from" line, in place of the
-  timer: point at it to see which chat. Other background tasks keep the timer, which now says
-  "Background task" when you point at it. Filtering by a tag now shows each chat's project too.
-- The chat list you open with ⌘\ in the small window is wider and taller, with more space
-  around its edges, so long titles have room.
-- Pinned chats are bookmarks now, alongside bookmarked messages and images. The Pinned section is
-  gone from the top of the chat list: a bookmarked chat stays where it falls by date, with a small
-  bookmark on its row. ⌘B opens your bookmarks, chats first in your order, then messages and
-  images. Move a chat with ⌥↑ and ⌥↓ or by dragging, and take a bookmark off with ⌘⌫. ⌘1 to ⌘9
-  open your first nine bookmarked chats. Bookmark a chat from its ⋯ or right-click menu, or ⌘K.
-  The chats you'd pinned are bookmarked, in the same order.
-- Done stays at the bottom of the chat list while you scroll, so it's always one click away,
-  even with a long list. With only a few chats, it sits at the bottom of the sidebar. When it's
-  open and you've scrolled up, clicking it takes you down to its chats. Chats scrolling under it
-  are cut off right at its line, however fast you scroll.
-- A message after a reply that used tools now reads that reply from Claude's prompt cache instead
-  of paying for it again. After a reply that read two web pages, sending the chat again cost a
-  fifteenth of what it did on Haiku 5.5, and about a thirtieth on Opus 5.5. A reply that thought
-  between its tool calls still isn't read back past its thinking.
-- In a chat with no folder, a chat the model starts for you in the background no longer goes
-  looking for a codebase that isn't there, and the reply no longer says it's reading your code.
-- When the model starts a chat for you in the background, its reply names the new chat as a link
-  you can click to open it.
-- A chat that another chat started in the background now says where it came from: "Started from
-  “…”" above its first message, which opens that chat. Its row in the chat list says so when you
-  point at it, and ⌘K has "Open the chat it came from".
+- The stop button, shown while a reply comes in, is solid white (black in light mode) instead of
+  grey, so it no longer looks switched off like an empty Send button.
+
+### Models and agents
+
 - "Review my code in a new thread with Codex" now does that: the model starts the new chat on the
   model you name, by provider or model ("Codex", "Astra", "GPT-5.5"), straight away in the
   background. It works on its own copy of your files, your changes included. To be asked first,
   turn on Settings → Tools → Ask before another model.
+- When the model starts a chat for you in the background, its reply names the new chat as a link
+  you can click to open it. The new chat says where it came from: "Started from “…”" above its
+  first message, which opens that chat. Its row in the chat list says so when you point at it, and
+  ⌘K has "Open the chat it came from". In a chat with no folder, the new chat no longer goes
+  looking for a codebase that isn't there, and the reply no longer says it's reading your code.
 - Switching a chat to another model now hands it what happened before. Claude Code and Codex see
   what an earlier model fetched or read with its tools, a model taking over after Claude Code or
   Codex learns which files they changed and which commands they ran, and a reply another model
   wrote is marked with that model's name, so the new one doesn't take it for its own.
-- Making the text bigger or smaller (⌘+, ⌘−) keeps a chat at its latest message. It used to
-  leave an empty gap under the reply, with the jump button showing, until you scrolled.
-- The model and thinking level are one picker now. Its button shows the model and, unless it's
-  Default, the thinking level. The menu has a tab for each provider along the top, so going from
-  Claude Code to Codex is one click (or ← and →) rather than a scroll to the bottom, and the
-  thinking levels sit at its foot, with a line on what each one is for. All of it works from the
-  keyboard after ⇧⌘M: ↑↓ for the model, ←→ for the provider, and Tab or ⇧←→ for thinking. The
-  menu sits over the composer at its width, and in the expanded window lists the providers down
-  its side by name.
-- Claude Code's plan in plan mode shows on its card again. Newer Claude Code keeps the plan in a
-  file, and the card was left saying it didn't write one out.
-- How full a chat is now counts the tools each request carries, from MCP servers, skills and a
-  project's knowledge folder. With several servers on, a chat used to look like it had room when
-  it didn't, and the request failed; now it's summarised in time.
-- Stopping a project's knowledge folder now lasts until you press Index again, even after
-  pockagent restarts, so Stop really stops the spending. A folder paused at a spending limit
-  carries on by itself once the limit allows: when you raise it, keep going past it, or a new day
-  or month starts.
-- Quitting while a background task runs asks first, since quitting stops it. A message you send
-  in a finished task's chat is an ordinary reply now: it no longer shows in the menu bar's task
-  count or gets a task's 50 steps.
-- An MCP server that can't start no longer slows every reply or shows the same toast each time.
-  It's tried again after a minute, then 5, then 15; Restart in Settings → MCP servers tries at
-  once.
-- A Claude Code chat in a project you come back to after a month answers again first time. Claude
-  Code deletes its sessions after 30 days, which used to fail that reply; it now starts a new
-  session from the chat by itself.
-- The question before the first `!` command in a folder is now a macOS dialog, asked by the app
-  itself rather than its window, so nothing in the window can allow a folder without you.
+- A message after a reply that used tools now reads that reply from Claude's prompt cache instead
+  of paying for it again. After a reply that read two web pages, sending the chat again cost a
+  fifteenth of what it did on Haiku 5.5, and about a thirtieth on Opus 5.5. A reply that thought
+  between its tool calls still isn't read back past its thinking.
 - Links to code in a reply open in your editor at that line, however the model writes them: a
   file and line as code, a link, or a full path. Hovering one says the file, the line and the
   editor. Pick the editor in Settings → General → Editor, which now also has Windsurf and Xcode. A
@@ -104,47 +76,82 @@ What's new in each version of pockagent, newest first.
 - Tool calls, thinking and web searches in a reply are quiet grey lines now, not boxes, so the
   answer stands out. Opening one shows what's inside on a faint panel. A long command no longer
   shrinks its row's icon. Anything that needs your answer still comes in a box.
+
+### Chat list, Settings and the window
+
+- Each chat's second line in the chat list starts with its project, or "No project", so the rows
+  line up. Its icons come after the project, then the model and tags. A chat another chat started
+  has an arrow pointing up and back, the same one as its "Started from" line, in place of the
+  timer: point at it to see which chat. Other background tasks keep the timer, which now says
+  "Background task" when you point at it. Filtering by a tag now shows each chat's project too.
+- Done stays at the bottom of the chat list while you scroll, so it's always one click away,
+  even with a long list. With only a few chats, it sits at the bottom of the sidebar. When it's
+  open and you've scrolled up, clicking it takes you down to its chats. Chats scrolling under it
+  are cut off right at its line, however fast you scroll.
+- Settings has a search. It's ready to type in as soon as Settings opens (⌘F gets back to it):
+  type a setting's name or a word about it, like "cache" or "dark", and pick a result with ↑↓ and
+  Return, or click it, to go to that setting. Pages and shortcuts are found too. Esc clears it.
+- The chat list you open with ⌘\ in the small window is wider and taller, with more space
+  around its edges, so long titles have room.
 - Settings → About has a link to pockagent on GitHub, and so does the foot of General, beside
   pockagent.com.
-- Folders are called projects now, as in Claude Code and Codex: Link project…, the Project chip
-  in the title bar, Project settings…, Chats in project… Every folder you link is a project. To
-  give one instructions, a knowledge folder or a model for new chats, open Project settings… in
-  ⌘K: it works on any project, and Make folder a project… is gone. Settings → Projects lists every
-  folder your chats use, and New chat in project… offers them all. Typing "folder" in ⌘K still
-  finds these commands.
-- With thousands of chats, typing in ⌘K and pointing at a button for its tooltip no longer lag in
-  the expanded window. A key in ⌘K took about half a second with 3,000 chats; now it's about a
-  quarter of that.
-- With thousands of chats, switching chats and the sidebar catching up after a change (a rename,
-  a reply finishing) take about a quarter less time in the expanded window.
-- With thousands of chats, typing in the composer no longer lags in the expanded window: a key took
-  over 100 ms with 3,000 chats, now about 30. ⌘K opens and types faster too.
+
+### Faster with a long history
+
+- pockagent opens faster. It no longer reads every message before showing its window: with 3,000
+  chats it's ready in about a second instead of three. The first launch after this update takes a
+  moment longer, once, while it sets this up.
 - The sidebar draws only the chats you can see, so a long chat list no longer slows the expanded
   window. With 3,000 chats, opening it takes a fifth of the time, switching chats and searching the
   list are several times faster, a reply streams smoothly, and the window uses a tenth of the
   memory. Chats now go straight to their new places in the sidebar instead of sliding there, and a
   new chat fades in.
-- pockagent opens faster with a long history. It no longer reads every message before showing its
-  window: with 3,000 chats it's ready in about a second instead of three. The first launch after
-  this update still takes as long as before, while it sets this up.
-- With thousands of chats, the chat list keeps up faster as replies come in: reading it takes a
-  sixth of the time it did.
+- Typing keeps up with thousands of chats. In the expanded window with 3,000, a key in the
+  composer took over 100 ms and now takes about 30, and a key in ⌘K took about half a second and
+  now takes a quarter of that. ⌘K opens faster, tooltips no longer lag, and switching chats and
+  the sidebar catching up after a rename or a finished reply take about a quarter less time.
+- Searching your chats keeps up as you type: a common word takes about 15 ms with 3,000 chats, not
+  a fifth of a second, and a single letter about 40 ms, however many of them are in Done. The chat
+  list keeps up faster as replies come in, reading it in a sixth of the time.
 - Retry, deleting a version of a reply, Bookmarks, keeping one of two replies side by side and the
   first ↑ in the composer no longer pause with a long history. Retry took over a second with 3,000
   chats; it's instant now.
-- Searching your chats keeps up as you type with a long history: a common word takes about 15 ms
-  with 3,000 chats, not a fifth of a second, and a single letter about 40 ms, however many of them
-  are in Done.
+
+### Fixes
+
 - A reply whose connection goes quiet no longer sits at "replying" with nothing to say why. An
   Anthropic reply that stops partway is given up on after two minutes with nothing from the
   provider; other providers, and any reply that hasn't started, wait just under five minutes as
   before. Either way it now says the connection was probably lost, keeps what the reply wrote, and
-  offers Retry. A model thinking for a long time, or a big attachment still uploading, isn't cut off.
+  offers Retry. A model thinking for a long time, or a big attachment still uploading, isn't cut
+  off.
 - A connection that drops partway through a reply now says so, with Retry, rather than "Failed to
   process successful response", and one that drops before any words is tried again by itself.
-- The title bar no longer runs its folder, branch and pull request chips under its buttons when
+- A Claude Code chat in a project you come back to after a month answers again first time. Claude
+  Code deletes its sessions after 30 days, which used to fail that reply; it now starts a new
+  session from the chat by itself.
+- Claude Code's plan in plan mode shows on its card again. Newer Claude Code keeps the plan in a
+  file, and the card was left saying it didn't write one out.
+- How full a chat is now counts the tools each request carries, from MCP servers, skills and a
+  project's knowledge folder. With several servers on, a chat used to look like it had room when
+  it didn't, and the request failed; now it's summarised in time.
+- An MCP server that can't start no longer slows every reply or shows the same toast each time.
+  It's tried again after a minute, then 5, then 15; Restart in Settings → MCP servers tries at
+  once.
+- Stopping a project's knowledge folder now lasts until you press Index again, even after
+  pockagent restarts, so Stop really stops the spending. A folder paused at a spending limit
+  carries on by itself once the limit allows: when you raise it, keep going past it, or a new day
+  or month starts.
+- Quitting while a background task runs asks first, since quitting stops it. A message you send
+  in a finished task's chat is an ordinary reply now: it no longer shows in the menu bar's task
+  count or gets a task's 50 steps.
+- The question before the first `!` command in a folder is now a macOS dialog, asked by the app
+  itself rather than its window, so nothing in the window can allow a folder without you.
+- Making the text bigger or smaller (⌘+, ⌘−) keeps a chat at its latest message. It used to
+  leave an empty gap under the reply, with the jump button showing, until you scrolled.
+- The title bar no longer runs its project, branch and pull request chips under its buttons when
   the window is narrow. The chat's name shortens first, and goes rather than show a letter or two;
-  then the branch name shortens, the chips drop their words, and the folder's name shortens last.
+  then the branch name shortens, the chips drop their words, and the project's name shortens last.
 
 ## 0.9.4 (24 December 2026)
 
