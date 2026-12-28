@@ -669,6 +669,11 @@ export interface ChatWorktree {
   port?: number
   /** What setting it up did, when its project says to (15.1b). */
   setup?: WorktreeSetup
+  /**
+   * When it was made and set up, in ms: an ignored file changed after this (an edited `.env`)
+   * keeps the worktree when the chat is done (15.2); what setup made is older.
+   */
+  readyAt?: number
 }
 
 /** What setting up a new worktree did (15.1b): the project's files copied in, then its command. */

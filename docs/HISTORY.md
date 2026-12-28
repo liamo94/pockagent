@@ -1885,3 +1885,9 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   the same folder, neither in a worktree of its own, a note above the composer says so, with Open
   it and Give this one its own worktree. A `!` in a new, unsent chat of a project with the switch
   on says it runs in the project itself. #572
+- **15.2 What's safe to remove.** `core/folders/settled.ts` answers whether a chat's worktree can
+  go and its branch with it: merged (by the pull request's tip, so squash merges count, or in the
+  default branch), pushed, or kept and why (changes, commits only it has, a stash, a rebase
+  stopped part-way, submodules, an ignored file like `.env` changed). `gh` failing now says why
+  (signed out, slow, offline) rather than "no pull request". Nothing uses it yet: 15.3 and 15.4
+  do. #PRNUM
