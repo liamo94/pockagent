@@ -3,10 +3,11 @@ import { useEffect } from 'react'
 import { isCommandId } from '@shared/commands'
 import { commandForKeys, editsText, toAccelerator } from '@shared/shortcuts'
 import { runCommand } from '@/lib/commands'
-import { showsQuickAnswer, useStore } from '@/lib/store'
+import { showsQuickAnswer, typingInComposer, useStore } from '@/lib/store'
 
 const hasText = (target: EventTarget | null): boolean =>
-  (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) && target.value !== ''
+  ((target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) && target.value !== '') ||
+  typingInComposer(target)
 
 /** ⌘K, or a dropdown menu, is open over the window. */
 const overlayOpen = (): boolean => !!document.querySelector('[role="dialog"], [role="menu"]')

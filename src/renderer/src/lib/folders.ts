@@ -78,7 +78,7 @@ export async function attachPath(
 
 /**
  * What a draft sends: all of it but a file, folder or chat an `@` mention attached whose `@name` is
- * no longer in the text (MentionLinks.tsx), with the files ticked in it. It stays in the draft
+ * no longer in the text (composer-mentions.tsx), with the files ticked in it. It stays in the draft
  * meanwhile, so ⌘Z or typing the name again brings it back.
  */
 export function sentAttachments({ text, attachments }: Pick<Draft, 'text' | 'attachments'>): DraftAttachment[] {

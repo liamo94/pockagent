@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { FolderClockIcon, FolderIcon, MessagesSquareIcon } from 'lucide-react'
 import { mentionAt, mentionFor, replaceMention } from '@shared/folders'
 import type { MentionItem } from '@shared/types'
@@ -6,6 +6,16 @@ import { FileIcon } from './FileIcon'
 import { api } from '@/lib/api'
 import { folderOf } from '@/lib/folders'
 import { cn } from '@/lib/utils'
+
+/** A key pressed in the composer, as the menu reads it (ComposerEditor.tsx's `ComposerKey`). */
+interface MenuKey {
+  key: string
+  shiftKey: boolean
+  altKey: boolean
+  metaKey: boolean
+  ctrlKey: boolean
+  preventDefault(): void
+}
 
 /**
  * The `@` menu (8.2): typing `@` at the start of a word lists files and folders from the chat's
@@ -83,7 +93,7 @@ export function useMentionMenu({
   }
 
   /** Handles a key while the menu is open. True if it was the menu's. */
-  const onKey = (e: KeyboardEvent): boolean => {
+  const onKey = (e: MenuKey): boolean => {
     if (items.length === 0 || e.metaKey || e.altKey || e.ctrlKey) return false
     const move = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
     if (move) setIndex((items.indexOf(picked!) + move + items.length) % items.length)

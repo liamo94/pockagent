@@ -177,7 +177,7 @@ export interface DraftAttachment {
   pdfText?: string
   /**
    * A file or folder an `@` mention attached: the name it's written as in the text, where it shows
-   * as a link in place of a chip (MentionLinks.tsx). It goes only while that name is in the text
+   * as a link in place of a chip (composer-mentions.tsx). It goes only while that name is in the text
    * (lib/folders.ts, sentAttachments).
    */
   mentioned?: string
@@ -717,8 +717,25 @@ interface Actions {
   addPick(key: string): void
 }
 
-/** The composer's text box, set through its ref, so opening a chat or showing the window can focus it. */
-let composerInput: HTMLTextAreaElement | null = null
+/**
+ * The composer's text box (ComposerEditor.tsx), as the app uses it: what it used of the textarea
+ * it replaced. Set through `composerRef`, so opening a chat or showing the window can focus it.
+ */
+export interface ComposerInput {
+  /** Where its text is edited: the target of its key and input events. */
+  readonly element: HTMLElement
+  readonly value: string
+  readonly selectionStart: number
+  readonly selectionEnd: number
+  setSelectionRange(start: number, end: number): void
+  focus(): void
+  /** Types `text` over the selection, as typing would, so ⌘Z takes it back. */
+  insertText(text: string): void
+  /** Puts `insert` in place of `from`–`to` and selects `selectStart`–`selectEnd`, as typing. */
+  replace(from: number, to: number, insert: string, selectStart: number, selectEnd: number): void
+}
+
+let composerInput: ComposerInput | null = null
 /**
  * Where a new bookmark is found, for its toast: " ⌘B finds it.", or ⌘K's way when Bookmarks… has
  * no keys.
@@ -728,10 +745,15 @@ export function bookmarksHint(): string {
   return keys ? ` ${formatShortcut(keys)} finds it.` : ' ⌘K → Bookmarks… finds it.'
 }
 
-export const composerRef = (element: HTMLTextAreaElement | null): void => {
-  composerInput = element
+export const composerRef = (input: ComposerInput | null): void => {
+  composerInput = input
 }
-export const composerElement = (): HTMLTextAreaElement | null => composerInput
+export const composerElement = (): ComposerInput | null => composerInput
+
+/** Whether `target` is in the composer with something written in it: you're mid-message. */
+export const typingInComposer = (target: EventTarget | null): boolean =>
+  !!composerInput && target instanceof Node && composerInput.element.contains(target) && composerInput.value.trim() !== ''
+
 
 /** Opens or closes the composer's model menu (ModelPicker), so ⇧⌘M can; null while none is on screen. */
 let modelMenuToggle: (() => void) | null = null

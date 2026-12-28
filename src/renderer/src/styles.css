@@ -124,7 +124,7 @@
   --tag-5: #ff8b3e;
   --tag-6: #f76ab4;
 }
-/* A file or folder an `@` mention attached, as a link in the composer (MentionLinks.tsx). */
+/* A file or folder an `@` mention attached, as a link in the composer (composer-mentions.tsx). */
 [data-theme] {
   --mention: #1667b8;
 }

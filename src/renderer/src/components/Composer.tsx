@@ -1,13 +1,4 @@
-import {
-  useEffect,
-  useEffectEvent,
-  useMemo,
-  useRef,
-  useState,
-  type ClipboardEvent,
-  type DragEvent,
-  type RefObject,
-} from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type DragEvent, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import {
   ArrowUpIcon,
@@ -91,7 +82,8 @@ import {
 import { attachLines, attachPath, dropAttachments, freshenDraft, mentionWriter, sentAttachments } from '@/lib/folders'
 import { linkChat, relinkChat } from '@/lib/link-chat'
 import { runInShell } from '@/lib/shell'
-import { MentionLinks, type MentionLink } from './MentionLinks'
+import type { DrawnMention, MentionLink } from './composer-mentions'
+import { ComposerEditor, type ComposerKey } from './ComposerEditor'
 import { MentionMenu, mentionOptionId, useMentionMenu } from './MentionMenu'
 import { replaceSelection, runCommand, useShortcutHint } from '@/lib/commands'
 import { maskDraft, secretsIn, sendSignature, useSecretsStop } from '@/lib/secrets'
@@ -101,6 +93,7 @@ import { providerKind } from '@shared/accounts'
 import {
   composerElement,
   composerRef,
+  type ComposerInput,
   copyDraftAttachments,
   revokeUrls,
   useCanDescribe,
@@ -426,7 +419,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
 
   /**
    * Writes `@path` as `@name` in a chat's draft, keeping the caret where it was. A file or folder
-   * that wasn't in the draft `before` shows as a link from now on, not a chip (MentionLinks.tsx).
+   * that wasn't in the draft `before` shows as a link from now on, not a chip (composer-mentions.tsx).
    */
   const renameMention = (path: string, name: string, to: string | null, before?: Set<number>): void => {
     // A quoted name is a mention too, of a path from your home folder; it's not one to look up.
@@ -534,7 +527,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     return actions
   }
 
-  // Each mentioned file, folder or chat, drawn as a link in the text (MentionLinks.tsx). One whose
+  // Each mentioned file, folder or chat, drawn as a link in the text (composer-mentions.tsx). One whose
   // `@name` you've deleted stays in the draft, unseen and not sent, so ⌘Z or typing it again
   // brings it back.
   const links = new Map<string, MentionLink>()
@@ -554,6 +547,13 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   }
   const pieces = links.size > 0 ? splitMentions(text, links.keys(), mentionWriter(pending)) : []
   const linkedNames = pieces.flatMap((piece) => (piece.mention ? [piece.mention] : []))
+  const drawnMentions: DrawnMention[] = []
+  for (let i = 0, at = 0; i < pieces.length; at += pieces[i]!.text.length, i++) {
+    const { mention, text: written } = pieces[i]!
+    const link = mention === undefined ? undefined : links.get(mention)
+    if (link)
+      drawnMentions.push({ from: at, to: at + written.length, kind: link.kind, name: mention!, waiting: link.waiting })
+  }
   const chipCount = pending.filter((p) => p.inFolder === undefined && !p.mentioned).length
   /** ⌘-click on a link opens it, as in an editor; a plain click puts the caret there. */
   const openLinkAt = (at: number): void => {
@@ -772,7 +772,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     })
   }
 
-  const moveInHistory = async (input: HTMLTextAreaElement, step: HistoryStep): Promise<void> => {
+  const moveInHistory = async (input: ComposerInput, step: HistoryStep): Promise<void> => {
     const to = chatId
     let browse: HistoryBrowse | null
     if (isBrowsing(history.current, text)) {
@@ -835,7 +835,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     }
   }
 
-  const onPaste = (e: ClipboardEvent): void => {
+  const onPaste = (e: ClipboardEvent, input: ComposerInput): void => {
+    if (!e.clipboardData) return
     const files = [...e.clipboardData.files]
     if (files.length > 0) {
       e.preventDefault()
@@ -851,7 +852,6 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     if (target) {
       e.preventDefault()
       // In the text where you pasted, as `@Its title`, as the `@` menu writes it.
-      const input = e.currentTarget as HTMLTextAreaElement
       const [start, end] = [input.selectionStart, input.selectionEnd]
       const before = start > 0 && !/\s/.test(text[start - 1]!) ? ' ' : ''
       const after = /^\s/.test(text.slice(end)) ? '' : ' '
@@ -1150,7 +1150,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
                   if (!input) return
                   input.focus()
                   input.setSelectionRange(input.value.length, input.value.length)
-                  document.execCommand('insertText', false, e.key)
+                  input.insertText(e.key)
                 }
               }}
               className="user-message max-h-[200px] cursor-text overflow-y-auto px-4 pt-3.5 pb-1.5 outline-none"
@@ -1159,11 +1159,10 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
             </div>
           )}
           <div className="relative">
-            <textarea
-              ref={composerRef}
+            <ComposerEditor
+              session={chatId ?? ''}
+              inputRef={composerRef}
               hidden={previewing}
-              autoFocus
-              rows={1}
               value={text}
               placeholder={
                 dragging
@@ -1178,20 +1177,31 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
                         : 'Queue a message…'
                     : 'Ask anything…'
               }
-              onChange={(e) => typed(e.target.value, e.target.selectionStart)}
-              onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
+              onChange={typed}
+              onSelect={setCaret}
               onPaste={onPaste}
-              role="combobox"
-              aria-expanded={mention.open || slashMenu.length > 0}
-              aria-controls={mention.open ? 'mention-menu' : slashMenu.length > 0 ? 'slash-menu' : undefined}
-              aria-activedescendant={
-                mention.open && mention.picked
-                  ? mentionOptionId(mention.items.indexOf(mention.picked))
+              attributes={{
+                role: 'combobox',
+                'aria-label': 'Message',
+                'aria-multiline': 'true',
+                'aria-expanded': String(mention.open || slashMenu.length > 0),
+                ...(mention.open
+                  ? { 'aria-controls': 'mention-menu' }
+                  : slashMenu.length > 0
+                    ? { 'aria-controls': 'slash-menu' }
+                    : {}),
+                ...(mention.open && mention.picked
+                  ? { 'aria-activedescendant': mentionOptionId(mention.items.indexOf(mention.picked)) }
                   : slashPicked
-                    ? slashOptionId(slashPicked)
-                    : undefined
-              }
-              onKeyDown={(e) => {
+                    ? { 'aria-activedescendant': slashOptionId(slashPicked) }
+                    : {}),
+                ...(linkedNames.length > 0 ? { 'aria-describedby': 'mention-links' } : {}),
+              }}
+              mentions={drawnMentions}
+              onClick={(at, metaKey) => {
+                if (metaKey && linkedNames.length > 0) openLinkAt(at)
+              }}
+              onKeyDown={(e: ComposerKey) => {
                 if (e.nativeEvent.isComposing) return
                 // The `@` menu has the arrows, ↩, Tab and Esc while it's open.
                 if (mention.onKey(e)) return
@@ -1219,9 +1229,9 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
                 const input = e.currentTarget
                 const change =
                   e.key === 'Enter' && !e.shiftKey && plain
-                    ? enterEdit(text, input.selectionStart, input.selectionEnd)
+                    ? enterEdit(input.value, input.selectionStart, input.selectionEnd)
                     : e.key === 'Tab' && plain
-                      ? indentEdit(text, input.selectionStart, input.selectionEnd, e.shiftKey)
+                      ? indentEdit(input.value, input.selectionStart, input.selectionEnd, e.shiftKey)
                       : null
                 if (change) {
                   e.preventDefault()
@@ -1239,28 +1249,14 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
                 }
                 const step = e.key === 'ArrowUp' ? 'older' : e.key === 'ArrowDown' ? 'newer' : null
                 if (step && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey) {
-                  const input = e.currentTarget
                   const selection = { start: input.selectionStart, end: input.selectionEnd }
-                  if (takesArrow(step, text, selection, history.current)) {
+                  if (takesArrow(step, input.value, selection, history.current)) {
                     e.preventDefault()
                     void moveInHistory(input, step)
                   }
                 }
               }}
-              // Grows with the text (field-sizing), up to max-h.
-              className={cn(
-                'message-font block field-sizing-content max-h-[200px] w-full resize-none bg-transparent text-md px-4 pt-3.5 pb-1.5 outline-none placeholder:text-muted-foreground',
-                // MentionLinks draws the text instead.
-                linkedNames.length > 0 && 'text-transparent caret-foreground',
-              )}
-              onClick={(e) => {
-                if (e.metaKey && linkedNames.length > 0) openLinkAt(e.currentTarget.selectionStart)
-              }}
-              aria-describedby={linkedNames.length > 0 ? 'mention-links' : undefined}
             />
-            {linkedNames.length > 0 && !previewing && (
-              <MentionLinks pieces={pieces} links={links} input={composerElement} />
-            )}
             {linkedNames.length > 0 && (
               // What the links show, for VoiceOver: the text box reads only `@ROADMAP.md`.
               <span id="mention-links" className="sr-only">
@@ -1774,11 +1770,8 @@ function usePdfSending(attachments: DraftAttachment[]): {
 }
 
 /** Makes a composer edit (shared/composer-code.ts) as typing, so ⌘Z undoes it. */
-function applyEdit(input: HTMLTextAreaElement, change: ComposerEdit): void {
-  input.setSelectionRange(change.from, change.to)
-  if (change.insert) document.execCommand('insertText', false, change.insert)
-  else document.execCommand('delete')
-  input.setSelectionRange(change.selectStart, change.selectEnd)
+function applyEdit(input: ComposerInput, change: ComposerEdit): void {
+  input.replace(change.from, change.to, change.insert, change.selectStart, change.selectEnd)
 }
 
 /**
