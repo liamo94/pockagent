@@ -3828,9 +3828,18 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     shortcuts. Spelling, autocorrect and text replacements are on, as in the textarea.
   - **`@` links are decorations:** the icon replaces the `@`, the name is in the link colour, and
     ⌘ over one underlines it. The text is still `@name`.
+  - **Markdown shows as you type it** (`composer-markdown.ts`, parsed as GitHub Markdown, as the
+    sent message renders): code blocks in monospace on the code colour, rounded at their first
+    and last line; inline code in a pill; bold, italics, strikethrough, headings (1.3, 1.15 and
+    1.05 times the size), links in the link colour, quotes with a bar. The marks (` ``` `, `**`,
+    `#`, `-`, a link's URL) are faded, not hidden, so the text is always what you typed and the
+    caret never jumps over something you can't see. No spelling or autocorrect in code. Only the
+    Markdown language, not `markdown()`, which adds HTML, CSS and JavaScript (233 KB) and its
+    own list keys.
   - **What it costs:** the window's script grew 268 KB (86 KB compressed), and the composer is on
     screen 5–10 ms later at launch (511–514 → 514–519 ms medians, 3 rounds taking turns,
-    `scripts/screenshots/launch.mjs`).
+    `scripts/screenshots/launch.mjs`). The Markdown styling added 40 KB more; with it, 495–505 →
+    504–511 ms.
 - **How the box looks** (Liam, 28 Dec: "10/10 for cleanness"): a quiet edge (the text colour at
   12%, 22% while you type in it) and a soft shadow, rather than a form field's outline, which
   focused was near white in dark. Increase Contrast keeps the strong outline. Its corners follow

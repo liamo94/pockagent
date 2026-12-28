@@ -4,6 +4,7 @@ import { EditorView, keymap, placeholder as placeholderText } from '@codemirror/
 import { history, historyKeymap, insertNewline, standardKeymap } from '@codemirror/commands'
 import type { ComposerInput } from '@/lib/store'
 import { mentionLinks, setMentions, type DrawnMention } from './composer-mentions'
+import { composerMarkdown } from './composer-markdown'
 
 /**
  * The composer's text box: a CodeMirror editor (Liam, 28 Dec), so Markdown can show as you type
@@ -161,6 +162,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
           }),
           attributes.current.of(EditorView.contentAttributes.of(latest.current.attributes)),
           placeholder.current.of(placeholderText(latest.current.placeholder)),
+          composerMarkdown(),
           mentionLinks(),
           EditorView.updateListener.of((update) => {
             const typed = update.transactions.some((t) => t.docChanged && !t.annotation(fromApp))

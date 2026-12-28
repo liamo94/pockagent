@@ -38,6 +38,7 @@
     "@ai-sdk/provider": "^4.0.43",
     "@ai-sdk/xai": "^5.0.69",
     "@codemirror/commands": "6.11.2",
+    "@codemirror/lang-markdown": "^6.5.3",
     "@codemirror/language": "6.13.1",
     "@codemirror/state": "6.7.6",
     "@codemirror/view": "6.44.5",
