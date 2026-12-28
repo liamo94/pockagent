@@ -2022,6 +2022,65 @@ describe('ChatService', () => {
       expect(reply.parts.find((p) => p.type === 'tool')).toMatchObject({ asksEachTime: true, summary: card })
     })
 
+    it('gives plain chat with no project its mode: Full access lets pages go, a project chat still asks', async () => {
+      const seen: { full?: boolean; now?: boolean }[] = []
+      const run: RunClaude = (given) => ({
+        messages: (async function* () {
+          // The reply's run, not its title's.
+          if (given.web) seen.push({ full: given.web.full, now: await given.web.now?.() })
+          yield {
+            type: 'assistant',
+            parent_tool_use_id: null,
+            message: { content: [{ type: 'text', text: 'Done.' }] },
+          } as unknown as SDKMessage
+          yield {
+            type: 'result',
+            subtype: 'success',
+            is_error: false,
+            usage: { input_tokens: 10, output_tokens: 3 },
+            total_cost_usd: 0,
+            stop_reason: 'end_turn',
+          } as unknown as SDKMessage
+        })(),
+        effort: Promise.resolve(undefined),
+        denied: new Set(),
+      })
+      const ours: Tool = {
+        name: 'find_chats',
+        description: 'Finds chats.',
+        inputSchema: z.object({}),
+        needsApproval: false,
+        execute: async () => 'None.',
+      }
+      const { store, service, settings } = setup(new ClaudeCodeModel('sonnet', run) as unknown as MockLanguageModelV4, {
+        chatTools: () => [ours],
+      })
+      const reply = async (chatId: string) => {
+        const before = seen.length
+        await service.send(chatId, 'Read that page', [])
+        await vi.waitFor(() => expect(service.isRunning(chatId)).toBe(false))
+        expect(seen).toHaveLength(before + 1)
+        return seen.at(-1)
+      }
+      const plain = await store.createChat({ providerId: 'claude-code', modelId: 'sonnet' })
+      // Default: Settings → Tools' row, Full access unless you changed it.
+      settings.update({ harnessEdits: 'full' })
+      expect(await reply(plain.id)).toEqual({ full: true, now: true })
+      settings.update({ harnessEdits: 'allow' })
+      expect(await reply(plain.id)).toEqual({ full: false, now: false })
+      // Its own: Full access, and Ask (or Edits, picked before the project went) asks.
+      await store.updateChat(plain.id, { harnessMode: 'full' })
+      expect(await reply(plain.id)).toEqual({ full: true, now: true })
+      await store.updateChat(plain.id, { harnessMode: 'edits' })
+      expect(await reply(plain.id)).toEqual({ full: false, now: false })
+      // A project chat with the hammer off is plain chat, and its mode is for the folder.
+      const project = await store.createChat(
+        { providerId: 'claude-code', modelId: 'sonnet' },
+        { folder: '/dev/app', worksInFolder: false, harnessMode: 'full' },
+      )
+      expect(await reply(project.id)).toEqual({ full: false, now: false })
+    })
+
     it('asks about an allowed edit after the reply has read a page, which could have asked for it (9.19)', async () => {
       const edit = { file_path: '/dev/app/src/a.ts', old_string: 'a', new_string: 'b' }
       const page = { url: 'https://example.com', prompt: 'Read it' }

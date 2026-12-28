@@ -20,7 +20,7 @@ import {
   WrenchIcon,
   XIcon,
 } from 'lucide-react'
-import { groupBlocked, modelHas, TOOL_GROUPS } from '@shared/model-tools'
+import { chatHas, groupBlocked, modelHas, TOOL_GROUPS } from '@shared/model-tools'
 import { toAccelerator } from '@shared/shortcuts'
 import {
   DropdownMenu,
@@ -59,7 +59,7 @@ import { canThink, levelToSend, thinkingLevels, thinkingName } from '@shared/rea
 import { providerKind } from '@shared/accounts'
 import { isLocalAddress } from '@shared/local-only'
 import { HARNESSES } from '@shared/needs-harness'
-import { HARNESS_MODES, harnessModeName } from '@shared/harness-mode'
+import { HARNESS_MODES, PLAIN_MODES, harnessModeName, plainMode } from '@shared/harness-mode'
 import { HARNESS_EDITS_NAMES } from '@shared/settings'
 import type { Chat, HarnessMode, ModelInfo, Persona, ProviderId, ProviderInfo, ReasoningLevel } from '@shared/types'
 import { ProviderLogo, useProviderLogo } from './ProviderLogo'
@@ -586,7 +586,8 @@ const MODE_ICONS: Record<HarnessMode, typeof HammerIcon> = {
  * The chat's mode while Claude Code or Codex works in its folder, beside the hammer: Ask, Edits, Plan
  * or Full access, as their own modes are. A chat without its own (Default) shows the one it works in,
  * as Settings → Tools' row for its harness gives it there (`harnessDefaultMode`), muted so a mode
- * you picked stands out. Shown while it works.
+ * you picked stands out. Shown while it works, and in a Claude Code chat with no project, where only
+ * Ask and Full access mean anything: whether its page reading asks per site (PLAIN_MODES).
  */
 export function ModeChip() {
   const provider = useCurrentProvider()
@@ -600,7 +601,13 @@ export function ModeChip() {
   const showSetting = useStore((s) => s.showSetting)
   const folder = chat ? chat.folder : draftFolder
   const on = chat ? chat.worksInFolder : draftOn
-  const shown = !!provider && HARNESSES.includes(providerKind(provider.id)) && !!folder && on
+  const kind = provider ? providerKind(provider.id) : null
+  // No project: Claude Code's plain chat, when it reads pages (as the runner's harnessWeb has it).
+  // Codex's only searches: nothing to ask.
+  const plain = !folder
+  const readsPages =
+    kind === 'claude-code' && !!settings && !!model && !settings.localOnly && chatHas('pages', model, settings, chat)
+  const shown = !!kind && HARNESSES.includes(kind) && (plain ? readsPages : on)
   // Codex and Claude Code each have their row in Settings → Tools.
   const codex = !!provider && providerKind(provider.id) === 'codex'
   const row = codex ? 'Codex in a project' : 'Claude Code in a project'
@@ -609,14 +616,15 @@ export function ModeChip() {
   // the row's own mode; As in Claude Code reads its settings, so Ask till then.
   const key = `${chat?.id}\n${model?.providerId}\n${folder}\n${chat?.worktree && chat.worktree !== 'new' ? chat.worktree.path : ''}`
   const [known, setKnown] = useState<{ key: string; mode: 'ask' | 'edits' | 'full' } | null>(null)
-  const fallback = known?.key === key ? known.mode : picked === 'full' ? 'full' : picked === 'allow' ? 'edits' : 'ask'
+  const fallback =
+    known?.key === key ? known.mode : picked === 'full' ? 'full' : picked === 'allow' && !plain ? 'edits' : 'ask'
   // Asked again when the menu opens, so a change to Claude Code's own settings shows.
   const [asked, setAsked] = useState(0)
   useEffect(() => {
-    if (!shown || !model || !folder) return
+    if (!shown || !model) return
     let current = true
     api.chats
-      .harnessDefaultMode(model, folder, chat?.id ?? null)
+      .harnessDefaultMode(model, folder ?? null, chat?.id ?? null)
       // Not known: the row's own mode stands (`fallback`), not a guess that says less than it does.
       .then((mode) => current && setKnown({ key, mode }))
       .catch(() => current && setKnown(null))
@@ -626,10 +634,12 @@ export function ModeChip() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown, key, settings?.harnessEdits, settings?.codexEdits, asked])
   if (!shown) return null
-  const mode = chat ? chat.harnessMode : draftMode
+  const picks = chat ? chat.harnessMode : draftMode
+  const mode = picks && plain ? plainMode(picks) : picks
   const working = mode ?? fallback
+  const modes = plain ? PLAIN_MODES : HARNESS_MODES
   const Icon = MODE_ICONS[working]
-  const about = HARNESS_MODES.find((m) => m.mode === working)!.about
+  const about = modes.find((m) => m.mode === working)!.about
   const from = settings ? HARNESS_EDITS_NAMES[picked] : null
   return (
     <DropdownMenu onOpenChange={(open) => open && setAsked((n) => n + 1)}>
@@ -644,7 +654,7 @@ export function ModeChip() {
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" className="w-72">
         <DropdownMenuLabel className="text-xs text-muted-foreground">
-          While it works in {folder.split('/').filter(Boolean).at(-1)}
+          {folder ? `While it works in ${folder.split('/').filter(Boolean).at(-1)}` : 'When it reads the web'}
         </DropdownMenuLabel>
         <DropdownMenuRadioGroup
           value={mode ?? ''}
@@ -654,14 +664,24 @@ export function ModeChip() {
             <div className="flex flex-col">
               <span>Default</span>
               <span className="text-xs text-muted-foreground">
-                {!from || from === harnessModeName(fallback)
-                  ? `Settings → ${row}: ${harnessModeName(fallback)}.`
-                  : `Settings → ${row}: ${from}, so ${harnessModeName(fallback)} here.`}
+                {plain
+                  ? `Settings → ${row}: ${from ?? harnessModeName(fallback)}, which sets chats with no project too${from && from !== harnessModeName(fallback) ? `, so ${harnessModeName(fallback)} here` : ''}.`
+                  : !from || from === harnessModeName(fallback)
+                    ? `Settings → ${row}: ${harnessModeName(fallback)}.`
+                    : `Settings → ${row}: ${from}, so ${harnessModeName(fallback)} here.`}
               </span>
             </div>
           </DropdownMenuRadioItem>
-          {HARNESS_MODES.map((m) => (
-            <DropdownMenuRadioItem key={m.mode} value={m.mode} end className="items-start">
+          {modes.map((m) => (
+            <DropdownMenuRadioItem
+              key={m.mode}
+              value={m.mode}
+              // Edits or Plan, kept from a project, shows as Ask here: picking Ask saves it, though
+              // the radio sees no change, so linking a project again doesn't bring Edits back.
+              onSelect={() => plain && picks && picks !== m.mode && mode === m.mode && void setHarnessMode(m.mode)}
+              end
+              className="items-start"
+            >
               <div className="flex flex-col">
                 <span>{m.name}</span>
                 <span className="text-xs text-muted-foreground">{m.about}</span>
@@ -670,7 +690,7 @@ export function ModeChip() {
           ))}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
-        {chat && <WorktreeItem chatId={chat.id} worktree={chat.worktree} />}
+        {chat && folder && <WorktreeItem chatId={chat.id} worktree={chat.worktree} />}
         <DropdownMenuItem onSelect={() => showSetting(row)}>Default for new chats…</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

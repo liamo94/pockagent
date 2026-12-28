@@ -879,6 +879,10 @@ export class ChatRunner {
         ? {
             search: plainWeb?.search ?? false,
             fetch: plainWeb?.fetch ?? false,
+            // With no project, the chat's mode: Full access lets its pages go without the card.
+            full: this.plainFull(chat),
+            now: async () =>
+              this.plainFull({ ...((await this.deps.store.getChat(chat.id)) ?? chat), model: chat.model }),
             ...(chatTools.length > 0 && { tools: chatTools, reply }),
             approve: this.harnessApprover(chat, live, onEvent, '', earlierOutside),
           }
@@ -1289,6 +1293,17 @@ export class ChatRunner {
     const edits = providerKind(chat.model.providerId) === 'codex' ? settings.codexEdits : settings.harnessEdits
     if (edits === 'full') return { mode: 'full' }
     return edits === 'claude-code' ? {} : { edits }
+  }
+
+  /**
+   * Whether a chat with no project is in Full access: its own mode, else Settings → Tools' row for
+   * its harness. Ask, Edits and Plan all ask there, as plain chat always did. A project chat with
+   * the hammer off is plain chat too, and still asks: its mode is for working in the folder.
+   */
+  private plainFull(chat: Pick<Chat, 'harnessMode' | 'model' | 'folder'>): boolean {
+    if (chat.folder) return false
+    if (chat.harnessMode) return chat.harnessMode === 'full'
+    return this.modeOf({ harnessMode: null, model: chat.model }).mode === 'full'
   }
 
   /**

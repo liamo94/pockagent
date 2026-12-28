@@ -299,6 +299,13 @@ export interface HarnessWeb {
   search: boolean
   /** Claude Code's WebFetch. */
   fetch: boolean
+  /**
+   * Full access, in a chat with no project: what would ask (a page, one of ours after outside text)
+   * goes without its card, but what asks every time. Otherwise Ask, as plain chat always was.
+   */
+  full?: boolean
+  /** `full` as the chat has it now, read at each call it asks about, as HarnessWork's `now`. */
+  now?(): Promise<boolean>
   /** Tools of ours it gets as well (HarnessWork's `tools`). */
   tools?: Tool[]
   /** The reply it's writing, for our tools that keep something with it (make_image's picture, 14.6). */

@@ -397,7 +397,7 @@ const CLAUDE_HINTS: Record<HarnessEdits, string> = {
   'claude-code': 'Claude Code’s own default mode decides: Edits where it lets edits go, else Ask',
   ask: 'Each edit and command asks first',
   allow: `Edits in the project go without asking. Commands still ask, and ${UNDO}`,
-  full: `Nothing asks, even after it reads a page, except your ask rules and its safety checks. ${UNDO}`,
+  full: `Nothing asks, even after it reads a page, except your ask rules and its safety checks. ${UNDO}. Chats with no project read pages without asking`,
 }
 const CODEX_HINTS: Record<(typeof CODEX_EDITS)[number], string> = {
   ask: CLAUDE_HINTS.ask,
