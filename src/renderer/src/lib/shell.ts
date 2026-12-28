@@ -1,5 +1,6 @@
 import { folderName, shortPath } from '@shared/folders'
 import { commandName, commandText } from '@shared/shell-commands'
+import { inOwnWorktree } from '@shared/worktrees'
 import { api } from './api'
 import { addWhile } from './attach'
 import { folderOf } from './folders'
@@ -21,7 +22,10 @@ export async function runInShell(command: string, to: string | null): Promise<bo
   const cwd = folder ?? useStore.getState().home
   if (!(await api.shell.allowed()).includes(cwd) && !(await api.shell.ask(folder))) return false
   const name = commandName(command)
-  const where = folder ? folderName(folder) : shortPath(cwd, useStore.getState().home)
+  // In the chat's own worktree, when it has one or wants one (15.1): main runs it there.
+  const chat = to ? useStore.getState().chats.find((c) => c.id === to) : null
+  const place = folder ? folderName(folder) : shortPath(cwd, useStore.getState().home)
+  const where = chat && inOwnWorktree(chat) ? `${place}, in this chat’s own worktree` : place
   void addWhile(
     to,
     { kind: 'text', name, mediaType: 'text/plain', data: new Uint8Array() },
@@ -29,7 +33,7 @@ export async function runInShell(command: string, to: string | null): Promise<bo
     async ({ signal }) => {
       const id = crypto.randomUUID()
       signal.addEventListener('abort', () => void api.shell.stop(id), { once: true })
-      const run = await api.shell.run(command, folder, id)
+      const run = await api.shell.run(command, folder, id, to)
       if (signal.aborted) throw new Error('Stopped.')
       return {
         kind: 'text',

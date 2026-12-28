@@ -10,7 +10,7 @@ import {
   PlayIcon,
   type LucideIcon,
 } from 'lucide-react'
-import { currentFolder } from '@shared/command-context'
+import { currentFilesFolder } from '@shared/command-context'
 import { folderName } from '@shared/folders'
 import { fuzzySort } from '@shared/fuzzy'
 import {
@@ -46,7 +46,7 @@ type Found = { folder: string; place: GitHubPlace | null; pr?: PullRequestInfo |
  * waits on `gh`, so its row comes in after.
  */
 export function GitHubPage({ query, close }: PageProps) {
-  const folder = useStore(currentFolder)
+  const folder = useStore(currentFilesFolder)
   const [found, setFound] = useState<Found | null>(null)
   useEffect(() => {
     if (!folder) return

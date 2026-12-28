@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { toast } from 'sonner'
 import { create } from 'zustand'
-import { currentFolder } from '@shared/command-context'
+import { currentFilesFolder } from '@shared/command-context'
 import { isBusy } from '@shared/chat-status'
 import type { BranchPullRequests, BranchStatus } from '@shared/git'
 import { api } from './api'
@@ -46,7 +46,7 @@ export function refreshGit(folder: string | null, { pr = false }: { pr?: boolean
   const read = async (): Promise<string | null | undefined> => {
     const status = await api.folders.branch(folder).catch(() => null)
     // Another chat, in another folder, since.
-    if (currentFolder(useStore.getState()) !== folder) return undefined
+    if (currentFilesFolder(useStore.getState()) !== folder) return undefined
     const before = useGit.getState()
     const branch = status?.branch ?? null
     const moved = before.folder !== folder || before.prBranch !== branch
@@ -71,7 +71,7 @@ export function refreshGit(folder: string | null, { pr = false }: { pr?: boolean
 
 /** Keeps `useGit` up to date with the chat's folder. Mounted once, by the header. */
 export function useGitWatch(): void {
-  const folder = useStore(currentFolder)
+  const folder = useStore(currentFilesFolder)
   useEffect(() => {
     void refreshGit(folder, { pr: true })
     if (!folder) return

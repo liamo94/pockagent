@@ -4,9 +4,19 @@ import { splitMentions, writtenWithChats, type FileStamp, type FolderListing } f
 import { IMAGE_TYPES } from '@shared/images'
 import { fitRange, numberedLines, rangeText, type LineRange } from '@shared/linked-lines'
 import type { AttachmentInput } from '@shared/types'
+import { useEffect } from 'react'
+import { filesFolder, inOwnWorktree } from '@shared/worktrees'
 import { api } from './api'
 import { fileToAttachment } from './attachments'
-import { addToDraft, draftAttachment, revokeUrls, useStore, type Draft, type DraftAttachment } from './store'
+import {
+  addToDraft,
+  draftAttachment,
+  revokeUrls,
+  useStore,
+  type Draft,
+  type DraftAttachment,
+  type StoreState,
+} from './store'
 
 /**
  * Folders in the composer (shared/folders.ts). A folder is an attachment of its own, its file tree,
@@ -52,6 +62,44 @@ export function folderOf(chatId: string | null): string | null {
 }
 
 /**
+ * Where a chat's files are (the new chat's draft for null): its own worktree once it's made, where
+ * a harness works in it (15.1), else its folder. `@` paths, the `@` menu and Link code start there.
+ */
+export const filesOf = (chatId: string | null): string | null => filesIn(useStore.getState(), chatId)
+
+const filesIn = (s: Pick<StoreState, 'chats' | 'draftFolder'>, chatId: string | null): string | null => {
+  const chat = chatId ? s.chats.find((c) => c.id === chatId) : null
+  return chat ? filesFolder(chat) : chatId ? null : s.draftFolder
+}
+
+/**
+ * `filesOf`, kept up to date, for the `@` menu and Link code: while `making`, a worktree the chat
+ * wants and hasn't made yet is made (`madeFilesOf`), and its folder comes in once it is.
+ */
+export function useFilesOf(chatId: string | null, making: boolean): string | null {
+  const files = useStore((s) => filesIn(s, chatId))
+  const wanted = useStore((s) => {
+    const chat = chatId ? s.chats.find((c) => c.id === chatId) : null
+    return !!chat && chat.worktree === 'new' && inOwnWorktree(chat)
+  })
+  useEffect(() => {
+    if (making && wanted) void madeFilesOf(chatId)
+  }, [making, wanted, chatId])
+  return files
+}
+
+/**
+ * `filesOf`, making the chat's own worktree first when it wants one not made yet: its first `@` or
+ * Link code makes it, as its first send would. One that can't be made leaves the folder's files,
+ * which are the same commit's; the reply that needs it says why it can't.
+ */
+export async function madeFilesOf(chatId: string | null): Promise<string | null> {
+  const chat = chatId ? useStore.getState().chats.find((c) => c.id === chatId) : null
+  if (!chat || chat.worktree !== 'new' || !inOwnWorktree(chat)) return filesOf(chatId)
+  return api.chats.filesFolder(chat.id).catch(() => chat.folder)
+}
+
+/**
  * Attaches what's at a path you dropped or typed after `@`, from the chat's folder: a folder,
  * opening the picker if `pick`, or a file. Resolves to the name it attached as, or null when there's nothing there. Audio isn't
  * attached here: it comes back as a file, for the composer to transcribe with a chip saying so.
@@ -61,7 +109,7 @@ export async function attachPath(
   chatId: string | null,
   { pick = false } = {},
 ): Promise<{ name: string } | { audio: File } | { video: { name: string; path: string } } | null> {
-  const found = await api.folders.open(path, folderOf(chatId))
+  const found = await api.folders.open(path, await madeFilesOf(chatId))
   if (!found) return null
   if ('folder' in found) {
     addFolder(found.folder, chatId, { pick })
@@ -151,7 +199,7 @@ export async function attachLines(
   range: LineRange,
   chatId: string | null,
 ): Promise<{ name: string } | null> {
-  const code = await api.folders.code(path, folderOf(chatId))
+  const code = await api.folders.code(path, await madeFilesOf(chatId))
   return code && addLines(code, range, chatId)
 }
 

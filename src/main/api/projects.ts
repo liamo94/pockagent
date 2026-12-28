@@ -13,7 +13,7 @@ const exists = (path: string, folder: boolean): Promise<boolean> =>
     () => false,
   )
 
-export const projectsApi = ({ store, emit }: AppContext): ApiGroups['projects'] => {
+export const projectsApi = ({ store, emit, worktrees }: AppContext): ApiGroups['projects'] => {
   /** Runs a change, then tells the UI to reload the projects. */
   const changing =
     <A extends unknown[], R>(change: (...args: A) => Promise<R>) =>
@@ -60,7 +60,11 @@ export const projectsApi = ({ store, emit }: AppContext): ApiGroups['projects'] 
     async check(id) {
       const { folder } = await project(id)
       const found = await Promise.all(AGENT_FILES.map((name) => exists(join(folder, name), false)))
-      return { missing: !(await exists(folder, true)), agentFiles: AGENT_FILES.filter((_, i) => found[i]) }
+      return {
+        missing: !(await exists(folder, true)),
+        agentFiles: AGENT_FILES.filter((_, i) => found[i]),
+        git: worktrees.canHave(folder),
+      }
     },
   }
 }

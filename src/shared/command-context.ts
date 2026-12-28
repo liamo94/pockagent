@@ -11,6 +11,7 @@ import { messageText } from './message-parts'
 import { availableModel, modelName, sameModel } from './model-ref'
 import { findPersona, personaForApp, personaSettings } from './personas'
 import { projectOf } from './projects'
+import { filesFolder } from './worktrees'
 import { canThink, levelToSend, thinkingName } from './reasoning'
 import { sidebarOrder, stepDown } from './recent-chats'
 import type {
@@ -253,6 +254,15 @@ export const currentModelInfo = (s: CurrentState): ModelInfo | null =>
 export const currentFolder = (s: Pick<CommandState, 'chats' | 'currentChatId' | 'draftFolder'>): string | null => {
   const chat = currentChat(s)
   return chat ? chat.folder : s.draftFolder
+}
+
+/**
+ * Where the open chat's files are: its own worktree once it's made, where a harness works in it
+ * (15.1), else its folder. The branch chip and ⌘P go by it; linking and the folder chip by the folder.
+ */
+export const currentFilesFolder = (s: Pick<CommandState, 'chats' | 'currentChatId' | 'draftFolder'>): string | null => {
+  const chat = currentChat(s)
+  return chat ? filesFolder(chat) : s.draftFolder
 }
 
 /** The thinking level the composer shows: the chat's, the one picked for a new chat, or Settings'. */

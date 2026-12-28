@@ -2,13 +2,14 @@ import { stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename } from 'node:path'
 import { app } from 'electron'
+import { chatFilesFolder } from '@core/folders/worktrees'
 import { runShellCommand } from '@core/shell/shell-command'
 import { shortPath } from '@shared/folders'
 import type { ApiGroups } from '@shared/api'
 import type { AppContext } from '../app-context'
 
 /** `!` commands (8.5): run only in a folder you've allowed, and stopped when their chip goes. */
-export const shellApi = ({ state, chatWindow }: AppContext): ApiGroups['shell'] => {
+export const shellApi = ({ state, chatWindow, store, worktrees }: AppContext): ApiGroups['shell'] => {
   /** The questions open now, by folder. */
   const asking = new Map<string, Promise<boolean>>()
   /**
@@ -54,14 +55,23 @@ export const shellApi = ({ state, chatWindow }: AppContext): ApiGroups['shell'] 
       }
     },
     forget: async (folder) => state.allowCommands(folder, false),
-    run: async (command, folder, id) => {
-      const cwd = folder ?? homedir()
+    run: async (command, folder, id, chatId) => {
+      const allowed = folder ?? homedir()
       // The UI asks first; this is the backstop, so nothing runs where you haven't said yes.
-      if (!state.commandFolders().includes(cwd)) throw new Error(`Commands aren’t allowed in ${basename(cwd)} yet.`)
+      if (!state.commandFolders().includes(allowed))
+        throw new Error(`Commands aren’t allowed in ${basename(allowed)} yet.`)
       // Kept before anything waits, so removing the chip meanwhile still stops it.
       const stop = new AbortController()
       running.set(id, stop)
       try {
+        // In the chat's own worktree, when it has one: the folder's files there (15.1). Only for
+        // the chat linked to the folder you allowed, so the worktree is as allowed as it is.
+        const chat = chatId ? await store.getChat(chatId) : null
+        const cwd =
+          chat && folder && chat.folder === folder
+            ? ((await chatFilesFolder(chat, worktrees, (made) => store.updateChat(chat.id, { worktree: made }))) ??
+              allowed)
+            : allowed
         if (!(await stat(cwd).catch(() => null))?.isDirectory())
           throw new Error(`${basename(cwd)} isn’t there any more.`)
         if (stop.signal.aborted) return { output: '', exitCode: null, timedOut: false, truncated: false }

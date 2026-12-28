@@ -37,7 +37,7 @@ import { bookmarksHint, composerModelMenu, readAloud, useStore } from './store'
 import { VOICE_EVENT } from './voice'
 import { newLinkedChat } from './link-chat'
 import { exportEverything, pickImport } from './data'
-import { makeProject, openProjectSettings } from './projects'
+import { makeProject, openProjectSettings, toggleProjectWorktrees } from './projects'
 import { pullFolder } from './git'
 
 /** Bookmarks a message, or takes its bookmark off (11.12), saying which. */
@@ -339,6 +339,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'make-project': (ctx) => reportErrors(makeProject(ctx.folder)),
   'project-settings': (ctx) =>
     reportErrors(openProjectSettings(ctx.folder, projectOf(ctx.folder, useStore.getState().projects))),
+  'project-worktrees': (ctx) => reportErrors(toggleProjectWorktrees(ctx.folder)),
   'new-chat-in-project': () => useStore.getState().openPalette('projects'),
   'chats-in-folder': () => useStore.getState().openPalette('folder-chats'),
   'continue-on': () => useStore.getState().openPalette('continue'),

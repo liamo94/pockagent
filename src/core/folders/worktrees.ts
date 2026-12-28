@@ -4,7 +4,8 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { promisify } from 'node:util'
-import type { ChatWorktree } from '@shared/types'
+import type { Chat, ChatWorktree } from '@shared/types'
+import { inOwnWorktree } from '@shared/worktrees'
 import { repoRootOf } from '../ai/harness/trust'
 
 const run = promisify(execFile)
@@ -16,7 +17,35 @@ const run = promisify(execFile)
  * pockagent keeps them in its data folder, one folder per chat, and removes one only when you say.
  */
 export class Worktrees {
+  /** Worktrees being made, by chat, so two asking at once (a reply and a `!`) get the same one. */
+  private readonly making = new Map<string, Promise<ChatWorktree>>()
+
   constructor(private readonly dir: string) {}
+
+  /**
+   * `chat`'s own worktree, made now if it's wanted (`new`) and `save`d to the chat once it is. Asked
+   * again while it's being made, the same one comes back, rather than `git worktree add` failing on
+   * a folder that's there by then.
+   */
+  async ensure(
+    chat: Pick<Chat, 'id' | 'folder' | 'worktree'>,
+    save: (made: ChatWorktree) => Promise<unknown>,
+  ): Promise<ChatWorktree | null> {
+    if (!chat.worktree) return null
+    if (chat.worktree !== 'new') return chat.worktree
+    const making = this.making.get(chat.id)
+    if (making) return making
+    const made = this.create(chat.folder!, chat.id).then(async (tree) => {
+      await save(tree)
+      return tree
+    })
+    this.making.set(chat.id, made)
+    try {
+      return await made
+    } finally {
+      this.making.delete(chat.id)
+    }
+  }
 
   /** Whether `path` is in one of these worktrees (or where one was). */
   holds(path: string): boolean {
@@ -162,6 +191,25 @@ export class Worktrees {
 
 /** `remove` refused: the worktree has changes not committed. */
 class UncommittedChanges extends Error {}
+
+/**
+ * Where `chat`'s files are for `!` commands, the `@` menu and Link code (15.1): its own worktree,
+ * made now if it's wanted and a harness works in it, else its folder. Null with no folder.
+ */
+export async function chatFilesFolder(
+  chat: Chat,
+  worktrees: Worktrees,
+  save: (made: ChatWorktree) => Promise<unknown>,
+): Promise<string | null> {
+  if (!inOwnWorktree(chat)) return chat.folder
+  const made = await worktrees.ensure(chat, save).catch((error: Error) => {
+    throw new Error(
+      `Couldn’t make this chat’s own worktree: ${error.message.replace(/\.?$/, '.')} Turn off Its own worktree in the mode menu to work in the folder.`,
+      { cause: error },
+    )
+  })
+  return made?.path ?? chat.folder
+}
 
 /**
  * What's changed in the repo at `top` since its last commit, new files too, as a diff: made from a

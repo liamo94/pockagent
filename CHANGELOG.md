@@ -38,6 +38,14 @@ What's new in each version of pockagent, newest first.
   worktree if the new folder is in the same repo. If the old worktree has changes you haven't
   committed, pockagent asks you to commit them first.
 
+### Projects and git
+
+- A project can give every new chat its own worktree: turn on "New chats get their own worktree"
+  in its Project settings, or in ⌘K. Claude Code and Codex then work on a branch of their own in a
+  copy of the project, so five chats on one project don't change each other's files. In such a
+  chat, `!` commands, the @ menu, Link code, ⌘P and the branch chip use its worktree too, where
+  before they showed the project's own files.
+
 ## 0.9.5 (28 December 2026)
 
 ### What works differently

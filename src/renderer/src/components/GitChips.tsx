@@ -7,7 +7,7 @@ import {
   GitPullRequestIcon,
   type LucideIcon,
 } from 'lucide-react'
-import { currentFolder } from '@shared/command-context'
+import { currentFilesFolder } from '@shared/command-context'
 import { aheadBehind, branchLabel, pullRequestStatus } from '@shared/git'
 import type { PullRequestInfo } from '@shared/github'
 import {
@@ -34,7 +34,7 @@ const chip =
  */
 export function GitChips() {
   useGitWatch()
-  const folder = useStore(currentFolder)
+  const folder = useStore(currentFilesFolder)
   const status = useGit((s) => (s.folder === folder ? s.status : null))
   const prs = useGit((s) => (s.folder === folder && s.prBranch === status?.branch ? s.prs : null))
   if (!folder || !status) return null

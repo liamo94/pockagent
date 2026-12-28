@@ -15,6 +15,8 @@ import { readChatPart } from '@shared/markdown'
 import { tagName } from '@shared/tags'
 import { keepChatsFor } from '@shared/settings'
 import { harnessModel } from '@shared/needs-harness'
+import { projectOf } from '@shared/projects'
+import { chatFilesFolder } from '@core/folders/worktrees'
 import type { AppContext } from '../app-context'
 import { MAX_TEXT_BYTES } from '../attachments'
 import { openInEditor } from '../editor'
@@ -123,7 +125,12 @@ export const chatsApi = ({
       worksInFolder,
       harnessMode,
     } = start ?? {}
+    // A project that gives its new chats their own worktree (15.1): wanted now, made on its first
+    // send, `!` or `@` where a harness works in it, so a chat opened and left makes none.
+    const project = folder ? projectOf(folder, await store.listProjects()) : null
+    const worktree = project?.worktrees.own && worktrees.canHave(folder!) ? ('new' as const) : undefined
     return store.createChat(chosen, {
+      ...(worktree && { worktree }),
       systemPrompt,
       reasoning,
       personaId,
@@ -229,6 +236,11 @@ export const chatsApi = ({
     if (chat.worktree && chat.worktree !== 'new') await worktrees.remove(chat.worktree, force)
     // Its session was in the worktree: the next reply starts one in the folder.
     await store.updateChat(chatId, { worktree: null, harnessSession: null })
+  },
+  filesFolder: async (chatId) => {
+    const chat = await store.getChat(chatId)
+    if (!chat) return null
+    return chatFilesFolder(chat, worktrees, (made) => store.updateChat(chatId, { worktree: made }))
   },
   setTool: async (chatId, group, on) => {
     if (group === 'search') return void (await store.updateChat(chatId, { webSearch: on }))

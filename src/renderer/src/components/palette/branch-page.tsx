@@ -8,7 +8,7 @@ import {
   GitBranchPlusIcon,
   LoaderCircleIcon,
 } from 'lucide-react'
-import { currentFolder } from '@shared/command-context'
+import { currentFilesFolder } from '@shared/command-context'
 import { folderName, shortPath } from '@shared/folders'
 import { shortAgo } from '@shared/format'
 import { fuzzySort } from '@shared/fuzzy'
@@ -27,7 +27,7 @@ import type { PageProps } from './pages'
  * pull" is up to date by the time you've read the list.
  */
 export function BranchPage({ query, close }: PageProps) {
-  const folder = useStore(currentFolder)
+  const folder = useStore(currentFilesFolder)
   const home = useStore((s) => s.home)
   const status = useGit((s) => (s.folder === folder ? s.status : null))
   // `error`: git couldn't list them, which isn't the same as there being no repo.

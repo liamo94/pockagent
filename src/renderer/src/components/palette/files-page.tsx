@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { FolderIcon, LoaderCircleIcon } from 'lucide-react'
-import { currentFolder } from '@shared/command-context'
+import { currentFilesFolder } from '@shared/command-context'
 import { folderName } from '@shared/folders'
 import type { MentionItem } from '@shared/types'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
@@ -42,7 +42,7 @@ async function attach(path: string): Promise<void> {
  * on a folder goes into it.
  */
 export function FilesPage({ query, setQuery, close, select }: PageProps) {
-  const folder = useStore(currentFolder)
+  const folder = useStore(currentFilesFolder)
   const [found, setFound] = useState<{ query: string; items: MentionItem[] } | null>(null)
   useEffect(() => {
     if (!folder) return

@@ -142,6 +142,11 @@ export interface PockagentApi {
      */
     setOwnWorktree(chatId: string, on: boolean, force?: boolean): Promise<void>
     /**
+     * Where the chat's files are (15.1): its own worktree, made now if it's wanted and not made yet,
+     * else its folder. Null with no folder. Rejects, saying why, when the worktree can't be made.
+     */
+    filesFolder(chatId: string): Promise<string | null>
+    /**
      * Claude Code's own `/` commands for working in `folder` with `model` (its built-in prompts like
      * /init and /code-review, and yours and the folder's); none for another provider.
      */
@@ -698,8 +703,10 @@ export interface PockagentApi {
     /**
      * Runs `command` in `folder` (your home folder for null) in your login shell, once you've
      * allowed that folder. `id` names the run, for `stop`. Resolves to what it printed and how it ended.
+     * For chat `chatId` linked to `folder`, it runs where the chat's files are: its own worktree
+     * (made now if it's wanted), as allowed as the folder it was made from (15.1).
      */
-    run(command: string, folder: string | null, id: string): Promise<CommandRun>
+    run(command: string, folder: string | null, id: string, chatId?: string | null): Promise<CommandRun>
     /** Stops the run `id`, as removing its chip does. */
     stop(id: string): Promise<void>
   }
@@ -849,8 +856,11 @@ export interface PockagentApi {
      * Code or Codex works in becomes a project here by itself.
      */
     linked(folder: string): Promise<Project | null>
-    /** Whether its folder is still there, and which of CLAUDE.md and AGENTS.md it has. */
-    check(id: string): Promise<{ missing: boolean; agentFiles: string[] }>
+    /**
+     * Whether its folder is still there, which of CLAUDE.md and AGENTS.md it has, and whether it's
+     * in a git repo with a commit, so its chats can have their own worktrees (15.1).
+     */
+    check(id: string): Promise<{ missing: boolean; agentFiles: string[]; git: boolean }>
   }
   /** Facts sent with every chat that uses memory (shared/memory.ts). */
   memory: {
@@ -1126,6 +1136,7 @@ export const API_METHODS = {
     setWorksInFolder: true,
     setHarnessMode: true,
     setOwnWorktree: true,
+    filesFolder: true,
     harnessCommands: true,
     harnessDefaultMode: true,
     harnessModel: true,
