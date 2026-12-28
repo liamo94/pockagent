@@ -1327,8 +1327,9 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
           {busy ? (
             <Button
               size="icon-sm"
-              variant="secondary"
-              className="rounded-full"
+              // Solid in the text colour, not grey: grey is how Send looks with nothing to send,
+              // and red would sit beside the reply as an alarm the whole time it streams.
+              className="rounded-full bg-foreground text-background hover:bg-foreground/85 active:bg-foreground/75"
               aria-label={`Stop${stopHint}`}
               title={`Stop${stopHint}`}
               onClick={() => runCommand('stop-reply')}
