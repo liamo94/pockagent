@@ -123,6 +123,56 @@ function ProjectRow({ project, onOpen }: { project: Project; onOpen: () => void 
 }
 
 /** One project, open for editing. Each field saves when you leave it, as the rest of Settings does. */
+/**
+ * How a new worktree is set up (15.1b): files git doesn't have, copied in from the project, and a
+ * command run there once it's made, with its own `$PORT`. Saved when you leave the field.
+ */
+function WorktreeSetupFields({ project, update }: { project: Project; update: (patch: ProjectPatch) => void }) {
+  const [setup, setSetup] = useState(project.worktrees.setup)
+  const [copy, setCopy] = useState(project.worktrees.copy.join(', '))
+  const files = (typed: string): string[] =>
+    typed
+      .split(/[,\n]/)
+      .map((path) => path.trim())
+      .filter(Boolean)
+  return (
+    <div className="-mt-1 flex flex-col gap-2 border-l-2 border-border pl-3">
+      <label className="flex flex-col gap-1">
+        <span className="text-xs text-muted-foreground">Copy into each new worktree</span>
+        <Input
+          value={copy}
+          onChange={(e) => setCopy(e.target.value)}
+          onBlur={() => {
+            const paths = files(copy)
+            setCopy(paths.join(', '))
+            if (paths.join() !== project.worktrees.copy.join())
+              update({ worktrees: { ...project.worktrees, copy: paths } })
+          }}
+          placeholder=".env, .env.local"
+          className="font-mono text-xs"
+        />
+      </label>
+      <label className="flex flex-col gap-1">
+        <span className="text-xs text-muted-foreground">Then run, in the new worktree</span>
+        <Input
+          value={setup}
+          onChange={(e) => setSetup(e.target.value)}
+          onBlur={() =>
+            setup.trim() !== project.worktrees.setup &&
+            update({ worktrees: { ...project.worktrees, setup: setup.trim() } })
+          }
+          placeholder="pnpm install --frozen-lockfile"
+          className="font-mono text-xs"
+        />
+      </label>
+      <p className="text-xs text-muted-foreground">
+        A fresh worktree has only what git has. Each gets a port of its own as $PORT, and Claude Code and Codex are told
+        to start servers on it.
+      </p>
+    </div>
+  )
+}
+
 function ProjectEditor({ project, close }: { project: Project; close: () => void }) {
   const home = useStore((s) => s.home)
   const [name, setName] = useState(project.name)
@@ -218,6 +268,7 @@ function ProjectEditor({ project, close }: { project: Project; close: () => void
           onCheckedChange={(own) => update({ worktrees: { ...project.worktrees, own } })}
         />
       </div>
+      {project.worktrees.own && <WorktreeSetupFields project={project} update={update} />}
 
       <KnowledgeFolder folder={project.knowledge} update={update} />
 

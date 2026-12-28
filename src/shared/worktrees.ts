@@ -1,6 +1,6 @@
 import { providerKind } from './accounts'
 import { HARNESSES } from './needs-harness'
-import type { Chat } from './types'
+import type { Chat, WorktreeSetup } from './types'
 
 /**
  * A chat's own worktree (shared by main and the window): whether it's where the chat's files are,
@@ -17,7 +17,30 @@ export const inOwnWorktree = (chat: WorktreeChat): boolean =>
 /**
  * Where `chat`'s files are, for `!` commands, the `@` menu, Link code and the branch chip: its own
  * worktree's folder once it's made, else its folder. A worktree still to make (`new`) is the
- * folder's until it is: `chats.ownWorktree` makes it.
+ * folder's until it is: `chats.filesFolder` makes it.
  */
 export const filesFolder = (chat: WorktreeChat): string | null =>
   inOwnWorktree(chat) && chat.worktree && chat.worktree !== 'new' ? chat.worktree.path : chat.folder
+
+/**
+ * What setting up a chat's new worktree did (15.1b), in a line: "Copied .env, then ran pnpm
+ * install". `failed` when its command didn't succeed, so the line can say so in red.
+ */
+export function setupSummary(setup: WorktreeSetup): { text: string; failed: boolean } {
+  const copied = setup.copied.length ? `Copied ${setup.copied.join(', ')}` : ''
+  const failed = !!setup.command && setup.exitCode !== 0
+  const ended =
+    setup.exitCode === 0
+      ? ''
+      : setup.timedOut
+        ? ', which timed out'
+        : setup.exitCode == null
+          ? ', which was stopped'
+          : `, which failed (exit ${setup.exitCode})`
+  // A long command shortened: the line says what ran, not every flag.
+  const command = setup.command && setup.command.length > 40 ? `${setup.command.slice(0, 39)}…` : setup.command
+  const how = command ? `ran ${command}${ended}` : ''
+  const first = copied && how ? `${copied}, then ${how}` : copied || (how && `R${how.slice(1)}`)
+  const text = [first, setup.missing.length ? `Not found: ${setup.missing.join(', ')}` : ''].filter(Boolean).join('. ')
+  return { text, failed }
+}

@@ -846,21 +846,22 @@ C, conflicts and keeping up (15.8 to 15.10, Review 3); D, git in words (15.11, 1
 end-of-phase review). A before B because cleanup has to work before the rest makes more branches;
 D last because its tools use what A to C build.
 
+Reviews: each group ends with one, as above, over the group's PRs together; every PR has its tests
+and, for what you can see, a look in the built app first. **15.6, 15.8 and 15.9 also get a code
+review of their own before Liam merges each** (Liam, 28 December 2026): they act on GitHub
+without asking each time (merging, force-pushing, pushing the agent's conflict fixes), so a bug
+there reaches the repo before the group's review would find it.
+
 ### A. No loose ends
 
-- **15.1b Setting a worktree up, and five chats at once** (15.1's rest; the switch and the files
-  in the worktree shipped in #569). A project setting "When a worktree is made, run" (`pnpm
-  install --frozen-lockfile`, say), since a fresh worktree has no `node_modules`, and the files to
-  copy into it (`.env`), listed in the chat so you can see they went; both are kept already, in
-  `projects.worktrees`. **Five chats at once** (Liam, 28 December 2026: "say 5 threads can work on
-  the same project and not overwrite each other"): what a worktree doesn't keep apart is outside
-  the repo: a dev server's port, a database or data folder, global caches. The setup command and
-  each chat's commands get the chat's short id (`POCKAGENT_CHAT_ID`) and a free port of its own
-  (`PORT`), so `pnpm dev` in two chats doesn't fight over 5173. With the switch off, a chat that
-  starts changing files while another is changing the same folder gets a line, "Another chat is
-  changing files here", with Give this one its own worktree (from its next reply, its changes so
-  far carried over, as a fork does). A new chat's `!` and `@` before its first send still read the
-  folder, since there's no chat to make a worktree for yet: say so on the chip, or make the chat.
+- **15.1c Another chat in the same folder** (15.1's rest; the switch shipped in #569, setting a
+  worktree up and its port in #PRNUM). With the switch off, a chat that starts changing files while
+  another is changing the same folder gets a line, "Another chat is changing files here", with
+  Give this one its own worktree, from its next reply. What both changed so far stays in the
+  folder: the folder's changes can't be told apart by chat, so carrying them over (as a fork does)
+  would copy the other chat's half-done edits too. A new chat's `!` and `@` before its first send
+  still read the folder, since there's no chat to make a worktree for yet: say so on the chip, or
+  make the chat.
 - **15.2 What's safe to remove** (`core/folders/settled.ts`, new). One answer, tested on its own,
   for Mark done, Clean up merged and the lists, so none of them guesses differently:
   - **Merged** means its pull request merged and the branch's tip is the one that merged

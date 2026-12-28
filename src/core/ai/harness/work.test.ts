@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { defaultMode, editableIn, searchLinks, sessionGone } from './work'
+import { defaultMode, editableIn, searchLinks, sessionGone, worktreeNote } from './work'
 
 describe('sessionGone (a session the harness deleted)', () => {
   it('knows Claude Code’s and Codex’s words, in the error or its causes', () => {
@@ -112,5 +112,21 @@ describe('editableIn (Liam’s list)', () => {
     expect(editableIn(folder, join(folder, 'notes.md'), folder)).toBe(false)
     expect(editableIn(base, join(base, 'notes.md'), folder)).toBe(false)
     expect(editableIn(folder, join(folder, 'notes.md'), base)).toBe(true)
+  })
+})
+
+describe('what the harness is told about its worktree (15.1b)', () => {
+  it('names its port, and what its setup did when that failed', () => {
+    const plain = worktreeNote({ worktreeBranch: 'pockagent/abcdef12' })
+    expect(plain).not.toContain('port')
+    const note = worktreeNote({
+      worktreeBranch: 'pockagent/abcdef12',
+      worktreePort: 4123,
+      worktreeSetup: { copied: ['.env'], missing: [], command: 'pnpm install', exitCode: 1, output: 'ERR_PNPM' },
+    })
+    expect(note).toContain('own port is 4123 (also in $PORT)')
+    expect(note).toContain('copied .env from the user’s folder'.replace('’', "'"))
+    expect(note).toContain('ran `pnpm install`, which failed (exit 1)')
+    expect(note).toContain('ERR_PNPM')
   })
 })

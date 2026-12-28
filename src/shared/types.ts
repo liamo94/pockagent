@@ -662,6 +662,27 @@ export interface ChatWorktree {
   branch: string
   /** The repo it's a worktree of: the top of the chat's folder's repo. */
   repo: string
+  /**
+   * A port of its own, free when it was made (15.1b): its commands get it as `PORT`, and the
+   * harness is told to start servers on it, so five chats' dev servers don't fight over one.
+   */
+  port?: number
+  /** What setting it up did, when its project says to (15.1b). */
+  setup?: WorktreeSetup
+}
+
+/** What setting up a new worktree did (15.1b): the project's files copied in, then its command. */
+export interface WorktreeSetup {
+  /** The paths copied in from the project, as its settings name them. */
+  copied: string[]
+  /** The paths it names that the project doesn't have. */
+  missing: string[]
+  /** The command it ran, if any, and how that ended. */
+  command?: string
+  exitCode?: number | null
+  timedOut?: boolean
+  /** The end of what it printed, enough to see why it failed. */
+  output?: string
 }
 
 /** One of Claude Code's own `/` commands, for the menu of a chat it works in. */

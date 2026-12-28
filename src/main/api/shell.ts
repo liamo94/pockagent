@@ -2,7 +2,8 @@ import { stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename } from 'node:path'
 import { app } from 'electron'
-import { chatFilesFolder } from '@core/folders/worktrees'
+import { chatFiles } from '@core/folders/worktrees'
+import { preparerFor, worktreeEnv } from '@core/folders/worktree-setup'
 import { runShellCommand } from '@core/shell/shell-command'
 import { shortPath } from '@shared/folders'
 import type { ApiGroups } from '@shared/api'
@@ -67,15 +68,22 @@ export const shellApi = ({ state, chatWindow, store, worktrees }: AppContext): A
         // In the chat's own worktree, when it has one: the folder's files there (15.1). Only for
         // the chat linked to the folder you allowed, so the worktree is as allowed as it is.
         const chat = chatId ? await store.getChat(chatId) : null
-        const cwd =
+        const files =
           chat && folder && chat.folder === folder
-            ? ((await chatFilesFolder(chat, worktrees, (made) => store.updateChat(chat.id, { worktree: made }))) ??
-              allowed)
-            : allowed
+            ? await chatFiles(
+                chat,
+                worktrees,
+                (made) => store.updateChat(chat.id, { worktree: made }),
+                preparerFor(chat, () => store.listProjects()),
+              )
+            : null
+        const cwd = files?.folder ?? allowed
+        // Its port and chat (15.1b), as the harness's commands get them.
+        const env = chat && files?.tree ? worktreeEnv(chat.id, files.tree) : undefined
         if (!(await stat(cwd).catch(() => null))?.isDirectory())
           throw new Error(`${basename(cwd)} isn’t there any more.`)
         if (stop.signal.aborted) return { output: '', exitCode: null, timedOut: false, truncated: false }
-        return await runShellCommand(command, cwd, { signal: stop.signal })
+        return await runShellCommand(command, cwd, { signal: stop.signal, ...(env && { env }) })
       } finally {
         running.delete(id)
       }

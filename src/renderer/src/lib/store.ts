@@ -1,6 +1,7 @@
 import type { ToolChoices, ToolGroup } from '@shared/model-tools'
 import { create } from 'zustand'
 import { toast } from 'sonner'
+import { setupSummary } from '@shared/worktrees'
 import type { CameFrom } from '@shared/came-from'
 import type { UpdateStatus } from '@shared/updates'
 import { keepUnchanged } from '@shared/keep-unchanged'
@@ -799,12 +800,32 @@ function moveKey<T>(record: Record<string, T>, from: string, to: string): Record
   return { ...rest, [to]: value! }
 }
 
+/**
+ * Says what setting up a chat's new worktree did (15.1b), once, as it's made: a project's files
+ * copied in and its command run, or that the command failed, with the end of what it printed.
+ */
+function announceSetUp(before: Chat[], after: Chat[]): void {
+  for (const chat of after) {
+    const tree = chat.worktree
+    if (!tree || tree === 'new' || !tree.setup) continue
+    if (before.find((c) => c.id === chat.id)?.worktree !== 'new') continue
+    const { text, failed } = setupSummary(tree.setup)
+    if (failed)
+      toast.error(`Setting up ${tree.branch} failed`, {
+        description: [text, tree.setup.output?.split('\n').slice(-3).join('\n')].filter(Boolean).join('\n'),
+      })
+    else toast(`Worktree ready on ${tree.branch}`, { description: text })
+  }
+}
+
 export const useStore = create<StoreState>()((set, get) => {
   // Chats that didn't change keep their objects (and the list its own, when none did), so the
   // sidebar redraws only the rows that did: it reloads on every chats-changed, a few times a reply.
   const loadChats = async (): Promise<void> => {
     const chats = await api.chats.list()
+    const before = get().chats
     set((s) => ({ chats: keepUnchanged(s.chats, chats) }))
+    announceSetUp(before, chats)
   }
   const loadPrompts = async (): Promise<void> => set({ prompts: await api.prompts.list() })
   const loadPersonas = async (): Promise<void> => set({ personas: await api.personas.list() })
@@ -1655,9 +1676,7 @@ export const useStore = create<StoreState>()((set, get) => {
       set({ requests: [], inspectedRequestId: null, inspectedRequest: null, unrecordedReply: false }),
     // The small window has no room for the sidebar, so ⌘\ opens the list as a modal there.
     toggleSidebar: () =>
-      set((s) =>
-        s.expanded ? { sidebarHidden: !s.sidebarHidden } : { sidebarModal: !s.sidebarModal, view: 'chat' },
-      ),
+      set((s) => (s.expanded ? { sidebarHidden: !s.sidebarHidden } : { sidebarModal: !s.sidebarModal, view: 'chat' })),
     searchChats: () => set({ sidebarHidden: false, view: 'chat', chatSearchWanted: true }),
     openPalette: (page = null, query, messageId) =>
       set({ palette: { page, ...(query ? { query } : {}), ...(messageId ? { messageId } : {}) } }),

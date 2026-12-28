@@ -2,6 +2,7 @@ import { realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { LanguageModelV4 } from '@ai-sdk/provider'
+import type { WorktreeSetup } from '@shared/types'
 import type { Tool } from '../tools/tool'
 
 /**
@@ -18,6 +19,12 @@ export interface HarnessWork {
   trustFrom?: string
   /** The chat's own worktree's branch, when `folder` is in one: it's told (`worktreeNote`). */
   worktreeBranch?: string
+  /** The worktree's own port (15.1b): it's told to start servers there. */
+  worktreePort?: number
+  /** What setting the worktree up did (15.1b): it's told, so a failed install isn't a mystery. */
+  worktreeSetup?: WorktreeSetup
+  /** More environment for the harness and the commands it runs: `PORT`, `POCKAGENT_CHAT_ID`. */
+  env?: Record<string, string>
   /** Its session to carry on (it remembers what it read and ran), or null to start one. */
   sessionId: string | null
   /** The session it ran in, once it says, to carry on next time. */
@@ -118,14 +125,36 @@ export async function defaultMode(
   return claudeGoes && (await claudeGoes().catch(() => false)) ? 'edits' : 'ask'
 }
 
-export function worktreeNote(work: Pick<HarnessWork, 'worktreeBranch' | 'trustFrom'>): string {
+export function worktreeNote(
+  work: Pick<HarnessWork, 'worktreeBranch' | 'trustFrom' | 'worktreePort' | 'worktreeSetup'>,
+): string {
   if (!work.worktreeBranch) return ''
-  return (
+  const lines = [
     `You are working in this chat's own git worktree, on the branch ${work.worktreeBranch}, not in the ` +
-    `user's folder${work.trustFrom ? ` (${work.trustFrom})` : ''}: your changes are only on that branch until ` +
-    'they are merged. You cannot leave it yourself. If the user wants you to work in their folder instead, ' +
-    'tell them to turn off "Its own worktree" in the mode menu by the hammer in pockagent.'
-  )
+      `user's folder${work.trustFrom ? ` (${work.trustFrom})` : ''}: your changes are only on that branch until ` +
+      'they are merged. You cannot leave it yourself. If the user wants you to work in their folder instead, ' +
+      'tell them to turn off "Its own worktree" in the mode menu by the hammer in pockagent.',
+  ]
+  if (work.worktreePort)
+    lines.push(
+      `Other chats may be working in their own worktrees of the same project at the same time. This worktree's ` +
+        `own port is ${work.worktreePort} (also in $PORT): start any dev server or other server on it, not the ` +
+        "project's usual port, so it doesn't clash with theirs.",
+    )
+  const setup = work.worktreeSetup
+  if (setup) {
+    const done = [
+      setup.copied.length ? `copied ${setup.copied.join(', ')} from the user's folder` : '',
+      setup.command
+        ? `ran \`${setup.command}\`, which ${setup.exitCode === 0 ? 'succeeded' : setup.timedOut ? 'timed out' : `failed (exit ${setup.exitCode ?? 'stopped'})`}`
+        : '',
+    ].filter(Boolean)
+    if (done.length) lines.push(`When this worktree was made, pockagent ${done.join(' and ')}.`)
+    if (setup.command && setup.exitCode !== 0 && setup.output)
+      lines.push(`The end of what it printed:\n${setup.output}`)
+    if (setup.missing.length) lines.push(`These files it was asked to copy weren't there: ${setup.missing.join(', ')}.`)
+  }
+  return lines.join('\n\n')
 }
 
 /**

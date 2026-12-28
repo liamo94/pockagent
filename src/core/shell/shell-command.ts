@@ -25,6 +25,8 @@ export interface ShellOptions {
   maxChars?: number
   /** Stops it, as removing its chip does. */
   signal?: AbortSignal
+  /** More environment, over yours: a chat's worktree's `PORT` and `POCKAGENT_CHAT_ID` (15.1b). */
+  env?: Record<string, string>
 }
 
 export const SHELL_TIMEOUT_MS = 30_000
@@ -48,6 +50,7 @@ export function runShellCommand(
     timeoutMs = SHELL_TIMEOUT_MS,
     maxChars = MAX_OUTPUT_CHARS,
     signal,
+    env,
   }: ShellOptions = {},
 ): Promise<ShellResult> {
   return new Promise((resolve, reject) => {
@@ -57,7 +60,7 @@ export function runShellCommand(
       detached: true,
       stdio: ['ignore', 'pipe', 'pipe'],
       // No pager to wait on, and no colours to strip.
-      env: { ...process.env, PAGER: 'cat', GIT_PAGER: 'cat', NO_COLOR: '1', FORCE_COLOR: '0', TERM: 'dumb' },
+      env: { ...process.env, ...env, PAGER: 'cat', GIT_PAGER: 'cat', NO_COLOR: '1', FORCE_COLOR: '0', TERM: 'dumb' },
     })
     let output = ''
     let timedOut = false
