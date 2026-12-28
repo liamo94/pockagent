@@ -173,7 +173,11 @@ export function arrowEdit(text: string, start: number, end: number, down: boolea
     return below ? caret(start, start, '', below.body) : null
   }
   const above = blocks.find(
-    (b) => b.close !== null && b.close > b.body && text.indexOf('\n', b.close) + 1 === lineStart,
+    (b) =>
+      b.close !== null &&
+      b.close > b.body &&
+      text.indexOf('\n', b.close) !== -1 &&
+      text.indexOf('\n', b.close) + 1 === lineStart,
   )
   return above ? caret(start, start, '', above.close! - 1) : null
 }

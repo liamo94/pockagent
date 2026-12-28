@@ -192,5 +192,7 @@ describe('arrowEdit', () => {
     expect(down('plain|\ntext')).toBeNull()
     expect(up('plain\nte|xt')).toBeNull()
     expect(down('```\n[one]\n```')).toBeNull()
+    // A block ending the text isn't "just above" the first line.
+    expect(up('he|llo\n```\ncode\n```')).toBeNull()
   })
 })

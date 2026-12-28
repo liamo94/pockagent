@@ -124,10 +124,11 @@ function inputFor(view: EditorView): ComposerInput {
     },
     focus: () => view.focus(),
     leavesLine(down) {
+      // On the last row of a wrapped line (or the first, going up), wherever the caret is in it.
       const { main } = view.state.selection
-      const moved = view.moveVertically(main, down)
-      const line = (at: number) => view.state.doc.lineAt(at).number
-      return moved.head === main.head || line(moved.head) !== line(main.head)
+      const line = view.state.doc.lineAt(main.head)
+      const edge = view.moveToLineBoundary(main, down).head
+      return down ? edge >= line.to : edge <= line.from
     },
     replace(from, to, insert, selectStart, selectEnd) {
       view.dispatch({
