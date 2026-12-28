@@ -3108,6 +3108,18 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
       - **Kept as they are** (review): Go ahead on a plan goes back to Default, so Full access by
         default (go ahead means go ahead); and changing Claude Code's row leaves Codex's as it was,
         Full access too, as the rows are separate and both show in Settings.
+    - **In a chat with no project, Ask or Full access** (28 Dec; Liam: "I want to be able to have
+      set full access here, but im not in a folder"). The chip shows in a Claude Code chat with no
+      project too, where its plain chat reads pages (12.22). There it has only Ask, a page asks per
+      site as before, and Full access, pages go without the card, even after a search, and so do
+      our chat tools after outside text (`HarnessWeb.full`); what asks every time still does. The
+      menu's label says "When it reads the web". Default follows Settings → Tools' "Claude Code in
+      a project" row: Full access there is Full access here, anything else is Ask, as is a mode
+      picked before the project was unlinked other than Full access. Claude Code's settings that
+      turn bypassPermissions off count here too, yours and your organisation's (no folder's).
+      - **Not for Codex,** whose plain chat only searches and has nothing to ask about, and not for
+        a project chat with the hammer off: it's plain chat too and still asks per site, as the
+        chip there would mean the folder.
     - **The mode menu has no indent** (23 Dec; Liam: "I don't like the indentation"). Its rows'
       text lines up with the menu's label and Default for new chats…, with the check at the end
       (`end` on the radio and checkbox items) rather than a dot in a column of its own. The

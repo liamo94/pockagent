@@ -52,17 +52,22 @@ const COMMANDS_KEPT = 5 * 60_000
 
 /**
  * The mode a chat on `model` that picked none works in, in `folder` (or `chatId`'s own worktree):
- * for the mode button, and for start_chat's card.
+ * for the mode button, and for start_chat's card. With no folder, Full access or Ask: plain chat has
+ * nothing to edit.
  */
 export async function harnessDefaultMode(
   { settings, state, store }: Pick<AppContext, 'settings' | 'state' | 'store'>,
   model: ModelRef,
-  folder: string,
+  folder: string | null,
   chatId: string | null,
 ): Promise<'ask' | 'edits' | 'full'> {
   const kind = providerKind(model.providerId)
   if (kind === 'codex') return defaultMode(settings.settings.codexEdits, null)
   const connection = kind === 'claude-code' ? state.connection<ClaudeCodeConnection>(model.providerId) : null
+  if (!folder) {
+    const full = settings.settings.harnessEdits === 'full'
+    return full && !(connection && (await claudeFullOff(connection, null))) ? 'full' : 'ask'
+  }
   // In its own worktree it reads the settings there, trusted as the folder is, as the runner does.
   const tree = chatId ? (await store.getChat(chatId))?.worktree : null
   const workIn = tree && tree !== 'new' ? tree.path : folder

@@ -21,5 +21,17 @@ export const HARNESS_MODES: { mode: HarnessMode; name: string; about: string }[]
   },
 ]
 
+/**
+ * The chip's modes in a Claude Code chat with no project, which has only the web to ask about (its
+ * page reading, per site): Ask, as plain chat always was, or Full access.
+ */
+export const PLAIN_MODES: typeof HARNESS_MODES = [
+  { mode: 'ask', name: 'Ask', about: 'Asks before it reads a web page, once for each site in the chat.' },
+  { mode: 'full', name: 'Full access', about: 'Reads web pages without asking, even after a search.' },
+]
+
+/** A mode in a chat with no project, where Edits and Plan (picked before the project went) ask. */
+export const plainMode = (mode: HarnessMode): 'ask' | 'full' => (mode === 'full' ? 'full' : 'ask')
+
 export const harnessModeName = (mode: HarnessMode | null): string =>
   HARNESS_MODES.find((m) => m.mode === mode)?.name ?? 'Default'

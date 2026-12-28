@@ -20,6 +20,10 @@ What's new in each version of pockagent, newest first.
   only for folders you've used. If the chat had read a page or a search first, the reply after
   linking asks before each change, even in Full access. Choose another… picks a different
   folder. Before, only you could link a project, from the Project chip or ⌘K.
+- A Claude Code chat with no project has the mode button too, with Ask and Full access. In Full
+  access, it reads web pages without asking you about each site first. Its default follows
+  Settings → Tools → Claude Code in a project, which is Full access unless you changed it, so
+  these chats now read pages without asking. Pick Ask on the button to be asked again.
 
 ### Chat list, Settings and the window
 

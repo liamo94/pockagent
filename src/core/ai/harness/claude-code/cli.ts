@@ -482,14 +482,17 @@ export function claudeEditsGo(
   return editsGo(connection.folder ?? join(homedir(), '.claude'), { folder }, trusted).catch(() => false)
 }
 
-/** Whether Claude Code's settings turn Full access off in `folder` (`bypassOff`), for the mode button. */
+/**
+ * Whether Claude Code's settings turn Full access off in `folder` (`bypassOff`), for the mode button.
+ * With no folder (a chat with no project), only yours and your organisation's count, as the runner has it.
+ */
 export function claudeFullOff(
   connection: Pick<ClaudeCodeConnection, 'folder'>,
-  folder: string,
+  folder: string | null,
   trustFrom = folder,
 ): Promise<boolean> {
-  const trusted = claudeTrusts(join(connection.folder ?? homedir(), '.claude.json'), trustFrom)
-  return bypassOff(connection.folder ?? join(homedir(), '.claude'), folder, trusted).catch(() => false)
+  const trusted = !!trustFrom && claudeTrusts(join(connection.folder ?? homedir(), '.claude.json'), trustFrom)
+  return bypassOff(connection.folder ?? join(homedir(), '.claude'), folder ?? homedir(), trusted).catch(() => false)
 }
 
 /**
@@ -755,7 +758,7 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
     // Full access with bypassPermissions turned off in Claude Code's settings works as they say.
     let fullOff: Promise<boolean> | undefined
     const fullGoes = (): Promise<boolean> =>
-      (fullOff ??= bypassOff(configDir, work!.folder, trusted).catch(() => false)).then((off) => !off)
+      (fullOff ??= bypassOff(configDir, work?.folder ?? homedir(), trusted).catch(() => false)).then((off) => !off)
     // In plan mode, until you agree to its plan: Claude Code asks the host about an edit there
     // rather than refusing it (seen in the harness check), so pockagent refuses it.
     let planning = work?.mode === 'plan'
@@ -787,7 +790,11 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
       // What the chat's mode lets go without its card, as the mode is now (you may have picked
       // another since it started).
       const lets = async (): Promise<'edits' | 'full' | undefined> => {
-        if (!work) return undefined
+        // Plain chat with no project: Full access or Ask, nothing between.
+        if (!work) {
+          const full = (await web?.now?.().catch(() => undefined)) ?? !!web?.full
+          return full && (await fullGoes()) && !alwaysAsks(toolName) && !mustAsk(asked) ? 'full' : undefined
+        }
         const now = (await work.now?.().catch(() => undefined)) ?? work
         // Full access: everything goes but what only you can answer (its questions and plan), and
         // what must ask a person (`mustAsk`).
@@ -810,7 +817,7 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
           toolName,
           input,
           ...(allowed && { allowed }),
-          ...(work?.now && !always && { lets }),
+          ...((work?.now ?? web?.now) && !always && { lets }),
           ...(readsSecret && { readsSecret }),
           ...(how?.always && { asksEachTime: true }),
           ...(how?.summary && { summary: how.summary }),
