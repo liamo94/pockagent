@@ -8,8 +8,8 @@ See it at work on [pockagent.com](https://pockagent.com).
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/small-dark.png">
-    <img alt="pockagent's small window: a message asking for a friendlier way to say &quot;I can't do Thursday&quot;, and Claude Haiku's two suggestions, with Copy, Regenerate and Paste under them" src="docs/images/small-light.png" width="420">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/expanded-dark.png">
+    <img alt="pockagent's expanded window: a week of chats in the list, and Claude Code fixing a booking bug in a project, with the diff open and buttons to review, commit or undo it" src="docs/images/expanded-light.png" width="840">
   </picture>
 </p>
 
@@ -69,8 +69,8 @@ pockagent is a beta (0.9). What changed in each version is in [CHANGELOG.md](CHA
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/expanded-dark.png">
-    <img alt="pockagent's expanded window: the chat list on the left, and a chat comparing TCP and UDP in a table" src="docs/images/expanded-light.png" width="840">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/small-dark.png">
+    <img alt="pockagent's small window: a question about a React snippet that crashes on first load, and Claude Haiku's explanation and fix, with Copy and Paste on the code" src="docs/images/small-light.png" width="420">
   </picture>
 </p>
 

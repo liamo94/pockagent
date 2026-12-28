@@ -33,11 +33,14 @@ function electronPath() {
   throw new Error('No Electron found: set POCKAGENT_ELECTRON')
 }
 
-/** `extraArgs`: Chromium switches too, like a WAV in place of the microphone (12.25). */
-export async function launch(dataDir, extraArgs = []) {
+/**
+ * `extraArgs`: Chromium switches too, like a WAV in place of the microphone (12.25). `requires`:
+ * scripts for main to load before the app, like clock.cjs.
+ */
+export async function launch(dataDir, extraArgs = [], requires = []) {
   const app = await _electron.launch({
     executablePath: electronPath(),
-    args: [REPO, ...extraArgs],
+    args: [...requires.flatMap((file) => ['-r', file]), REPO, ...extraArgs],
     cwd: REPO,
     env: { ...process.env, POCKAGENT_DATA_DIR: dataDir },
   })

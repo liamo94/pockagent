@@ -76,6 +76,10 @@ The goal is for pockagent to feel like one native Mac app. Phase 12 took the loo
 motion, onboarding and the loose ends on the same screens; pick the rest from here between phases,
 or alongside a phase that changes the same screen.
 
+- **A shell command labelled "css"** (from retaking the README's screenshots, 27 December 2026).
+  A finished code block that names no language has one guessed (`detect: true` in
+  `Markdown.tsx`), and Haiku's bare `git reset --soft HEAD~1` came out as css, coloured as css.
+  Guess among fewer languages, or show no label and no colour below some confidence.
 - **Keep going past a spending limit from anywhere** (Phase 14 Review 1, 23 December 2026). Past
   a limit, the composer, Regenerate, Rerun with model, Continue and an edit can keep going, but a
   quick answer, a selection action, ⌘K's Do in the background and `pockagent chat` only say "Keep
@@ -770,10 +774,6 @@ phase:
   Homebrew turns down GitHub projects with fewer than about 75 stars (or 30 forks or watchers), so
   this waits until the repo has them. Then open a pull request to Homebrew/homebrew-cask with the
   cask, then point the tap's README and ours at it.
-- **README's expanded window again** (from bookmarked chats, #546). `docs/images/expanded-*.png`
-  still shows the Pinned section at the top of the chat list, which went when pinned chats became
-  bookmarks. Re-take it with `scripts/screenshots/readme.mjs`, which asks real models, so it
-  costs a little and wants Liam's go-ahead.
 - **What 1.0 needs.** 0.9 is a beta in name only (Liam, Review 1 of Phase 13): 1.0 comes when early
   users stop finding what breaks. Decide with Liam what has to be true first; the candidates are
   in [What could come next](#what-could-come-next).
