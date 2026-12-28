@@ -1890,4 +1890,4 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   default branch), pushed, or kept and why (changes, commits only it has, a stash, a rebase
   stopped part-way, submodules, an ignored file like `.env` changed). `gh` failing now says why
   (signed out, slow, offline) rather than "no pull request". Nothing uses it yet: 15.3 and 15.4
-  do. #PRNUM
+  do. #573
