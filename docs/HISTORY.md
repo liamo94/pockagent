@@ -1905,4 +1905,4 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   repo, whoever made it, with its last commit, ahead and behind, and 15.2's answer; pick one to
   open its chat, start a chat there, open it in Finder, copy its path or remove it. Clean up merged
   shows what goes, least sure first, and looks at each again before it goes. Branches…, Delete on
-  GitHub and the folder chip's count became 15.4b. #PRNUM
+  GitHub and the folder chip's count became 15.4b. #578
