@@ -13,6 +13,11 @@ What's new in each version of pockagent, newest first.
   linking asks before each change, even in Full access. Choose another… picks a different
   folder. Before, only you could link a project, from the Project chip or ⌘K.
 
+### Chat list, Settings and the window
+
+- In a big window, the chat's column grows wider, so replies and the box you type in no longer
+  sit in a narrow strip between wide margins. The small window is the same.
+
 ### Fixes
 
 - A chat with its own worktree that you moved to another project kept working in the old

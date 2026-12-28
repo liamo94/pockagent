@@ -1543,11 +1543,10 @@ export function MessageList({ messages }: { messages: Message[] }) {
     <div className="relative min-h-0 flex-1">
       <div
         ref={scroller}
-        // A container, so wide tables and code can size themselves by the pane (styles.css, 12.23).
         // Room below the last reply, so its row of actions sits above the fade, not in it.
         // The scrollbar's room is kept either way, so the column doesn't move 8px as a chat grows
         // long enough to scroll.
-        className="@container/chat h-full overflow-y-auto pb-6 [scrollbar-gutter:stable]"
+        className="h-full overflow-y-auto pb-6 [scrollbar-gutter:stable]"
         // Messages fade out above the composer instead of stopping at a hard edge; further while
         // scrolled up, so the jump button sits on faded text (12.11), at the right, clear of the
         // reading column (12.28). A mask, not a layer of the background over them: the window's

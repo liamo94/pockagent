@@ -5798,8 +5798,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     says it's the largest or smallest. Every type token in `styles.css` is times `--text-scale`, so
     all text grows while spacing, controls (the send button stays 28 px) and the sidebar's width
     stay put, which zoom wouldn't. `--text-scale` is a registered property, so the text eases to
-    its new size in 150 ms; with Reduce Motion it changes at once. The reading column stays
-    30rem, so bigger text fits fewer words a line. macOS doesn't tell other apps its own text
+    its new size in 150 ms; with Reduce Motion it changes at once. The reading column keeps
+    its width, so bigger text fits fewer words a line. macOS doesn't tell other apps its own text
     size, so this is pockagent's alone.
   - **Message font:** System (SF Pro), Rounded (SF Pro Rounded) or Serif (New York), for
     messages and the composer; the UI stays SF Pro and code SF Mono. Both are macOS's own but
@@ -5942,7 +5942,7 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     @ and / menus are: its left edge and width are the composer's, 8 pt above it, measured as it
     opens. Out from the button, it was a 22rem box that ran past the small window's composer and
     sat narrow in the expanded one. Where the composer is 460 pt or wider (the expanded window's
-    is 30rem), the providers are a named list down the side of the models rather than a row of
+    is 30rem or more), the providers are a named list down the side of the models rather than a row of
     logos on top, so two with the same logo are told apart at a glance.
   - **The thinking levels at the foot**, nearest the button, as one row (Default, Off, Low,
     Medium, High, Max, less the ones the model doesn't take). The tabs and the levels stay put
@@ -6079,6 +6079,14 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     app. The "720px" asked for was a guess for 16px text and gave about 100 at 14px, so the
     column follows the 70 characters. Code and tables stay in it and scroll sideways; letting
     them go wider than the text waits.
+  - **The column grows in a big window, as T3 Code's does** (Liam, 28 December: "is the margin
+    too narrow?", and T3 Code "feels more breathable"). It fills the pane but 4rem a side, up to
+    48rem (T3 Code's `max-w-3xl`): `clamp(30rem, 100cqi - 8rem, 48rem)`, in units of the chat
+    pane (`@container/chat` on ChatView, so the replies and the composer get the same width).
+    Measured in the app at 14px: 65 characters a line at 30rem before, now 84 in the default
+    expanded window (a 744px pane) and about 113 from an 896px pane up, near T3 Code's 105 to 111.
+    A first try capped at 38rem (about 85) was still narrow beside T3 Code. The small window
+    doesn't change. Tables and code grow with it, so a reply keeps one left edge (12.23's lesson).
   - **"Paste" everywhere,** as code blocks and tables say; its tooltip still says where it goes.
   - **A reply's notes** stay on one line: what it says about itself ("Stopped", another model)
     stays whole, and the cost, on hover, shortens with "…" in the small window.

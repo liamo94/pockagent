@@ -116,8 +116,9 @@ or alongside a phase that changes the same screen.
   round:
   - **Small chat:** a toast, the chip and the composer stack about 140px high in a 580pt window. (The came-from
     chip's × outside its pill and red hover edge went in #325.)
-  - **Expanded chat:** a wide table hides a column beside wide margins (tables stay in the 30rem
-    column now); pointing at a running chat's row hides its spinner with its time.
+  - **Expanded chat:** a wide table hides a column beside wide margins (tables stay in the reading
+    column, which grows to 48rem in a big window now); pointing at a running chat's row hides its
+    spinner with its time.
   - **⌘K:** its height changes from page to page, so the footer moves as you type; a command's
     preview is a line in a wide pane; nothing says what a model row's globe and wrench mean.
   - **⌘K, after the tidy** (18 December): OpenRouter's model names repeat the maker ("Mistral:
