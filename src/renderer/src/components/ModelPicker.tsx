@@ -20,7 +20,7 @@ import {
   WrenchIcon,
   XIcon,
 } from 'lucide-react'
-import { groupBlocked, modelHas, TOOL_GROUPS } from '@shared/model-tools'
+import { chatHas, groupBlocked, modelHas, TOOL_GROUPS } from '@shared/model-tools'
 import { toAccelerator } from '@shared/shortcuts'
 import {
   DropdownMenu,
@@ -602,9 +602,12 @@ export function ModeChip() {
   const folder = chat ? chat.folder : draftFolder
   const on = chat ? chat.worksInFolder : draftOn
   const kind = provider ? providerKind(provider.id) : null
-  // No project: Claude Code's plain chat, which reads pages. Codex's only searches: nothing to ask.
+  // No project: Claude Code's plain chat, when it reads pages (as the runner's harnessWeb has it).
+  // Codex's only searches: nothing to ask.
   const plain = !folder
-  const shown = !!kind && HARNESSES.includes(kind) && (plain ? kind === 'claude-code' : on)
+  const readsPages =
+    kind === 'claude-code' && !!settings && !!model && !settings.localOnly && chatHas('pages', model, settings, chat)
+  const shown = !!kind && HARNESSES.includes(kind) && (plain ? readsPages : on)
   // Codex and Claude Code each have their row in Settings → Tools.
   const codex = !!provider && providerKind(provider.id) === 'codex'
   const row = codex ? 'Codex in a project' : 'Claude Code in a project'
@@ -661,14 +664,24 @@ export function ModeChip() {
             <div className="flex flex-col">
               <span>Default</span>
               <span className="text-xs text-muted-foreground">
-                {!from || from === harnessModeName(fallback)
-                  ? `Settings → ${row}: ${harnessModeName(fallback)}.`
-                  : `Settings → ${row}: ${from}, so ${harnessModeName(fallback)} here.`}
+                {plain
+                  ? `Settings → ${row}: ${from ?? harnessModeName(fallback)}, which sets chats with no project too${from && from !== harnessModeName(fallback) ? `, so ${harnessModeName(fallback)} here` : ''}.`
+                  : !from || from === harnessModeName(fallback)
+                    ? `Settings → ${row}: ${harnessModeName(fallback)}.`
+                    : `Settings → ${row}: ${from}, so ${harnessModeName(fallback)} here.`}
               </span>
             </div>
           </DropdownMenuRadioItem>
           {modes.map((m) => (
-            <DropdownMenuRadioItem key={m.mode} value={m.mode} end className="items-start">
+            <DropdownMenuRadioItem
+              key={m.mode}
+              value={m.mode}
+              // Edits or Plan, kept from a project, shows as Ask here: picking Ask saves it, though
+              // the radio sees no change, so linking a project again doesn't bring Edits back.
+              onSelect={() => plain && picks && picks !== m.mode && mode === m.mode && void setHarnessMode(m.mode)}
+              end
+              className="items-start"
+            >
               <div className="flex flex-col">
                 <span>{m.name}</span>
                 <span className="text-xs text-muted-foreground">{m.about}</span>

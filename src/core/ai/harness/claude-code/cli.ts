@@ -484,7 +484,8 @@ export function claudeEditsGo(
 
 /**
  * Whether Claude Code's settings turn Full access off in `folder` (`bypassOff`), for the mode button.
- * With no folder (a chat with no project), only yours and your organisation's count, as the runner has it.
+ * With no folder (a chat with no project), only yours and your organisation's count, as the runner
+ * has it.
  */
 export function claudeFullOff(
   connection: Pick<ClaudeCodeConnection, 'folder'>,

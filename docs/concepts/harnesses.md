@@ -19,10 +19,11 @@ installed, through Anthropic's Claude Agent SDK (`core/ai/harness/claude-code/cl
   (`tools: ['WebSearch', 'WebFetch']`) and eight turns to search, read and reply. A search goes
   without asking, as the provider's own search does with an API key; a page asks you per site on
   pockagent's card, through the SDK's `canUseTool`, unless a chat with no project is in Full
-  access (the mode chip, `HarnessWeb.full`): then `canUseTool` lets it go without asking. Its searches show as "Searched:" rows with
-  Sources, read from the `Links: [...]` its WebSearch result starts with. Claude Code's docs don't
-  give a search a price on a plan, so it counts toward your plan's usage like the rest, and the
-  system prompt's note says it can search and read pages but nothing more (`web-only.md`).
+  access (the mode chip, `HarnessWeb.full`): then `canUseTool` lets it go without asking. Its
+  searches show as "Searched:" rows with Sources, read from the `Links: [...]` its WebSearch
+  result starts with. Claude Code's docs don't give a search a price on a plan, so it counts
+  toward your plan's usage like the rest, and the system prompt's note says it can search and
+  read pages but nothing more (`web-only.md`).
 - API key environment variables are removed, so it can only use your subscription.
 - Each run takes one message, so the chat goes inside it as a transcript of `<user>` and
   `<assistant>` turns (see [Context](context.md)). The inspector's Wire tab shows exactly that
