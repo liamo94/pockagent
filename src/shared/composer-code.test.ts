@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { enterEdit, indentEdit, type ComposerEdit } from './composer-code'
+import { arrowEdit, backspaceEdit, enterEdit, indentEdit, type ComposerEdit } from './composer-code'
 
 /** Applies an edit to text with `|` for the cursor (or `[`…`]` for a selection), and marks the result the same way. */
 function apply(marked: string, edit: (text: string, start: number, end: number) => ComposerEdit | null): string | null {
@@ -23,6 +23,9 @@ function apply(marked: string, edit: (text: string, start: number, end: number) 
 const enter = (marked: string) => apply(marked, enterEdit)
 const tab = (marked: string) => apply(marked, (t, s, e) => indentEdit(t, s, e, false))
 const shiftTab = (marked: string) => apply(marked, (t, s, e) => indentEdit(t, s, e, true))
+const backspace = (marked: string) => apply(marked, backspaceEdit)
+const down = (marked: string) => apply(marked, (t, s, e) => arrowEdit(t, s, e, true))
+const up = (marked: string) => apply(marked, (t, s, e) => arrowEdit(t, s, e, false))
 
 describe('enterEdit', () => {
   it('sends outside code', () => {
@@ -107,6 +110,9 @@ describe('lists', () => {
     expect(enter('- one\n- |')).toBe('- one\n|')
     expect(enter('1. one\n2. |')).toBe('1. one\n|')
     expect(enter('- one\n  - |')).toBe('- one\n- |')
+    // Out to the item it's in, however far in that is.
+    expect(enter('1. one\n   - |')).toBe('1. one\n- |')
+    expect(enter('- a\n  - b\n    - |')).toBe('- a\n  - b\n  - |')
   })
 
   it('adds a line before the marker rather than sending', () => {
@@ -130,8 +136,72 @@ describe('lists', () => {
     expect(shiftTab('- one|')).toBe('- one|')
   })
 
+  it('nests an item under the text of the one above, whatever its marker', () => {
+    // Markdown nests `- sub` under `1. one` only three spaces in, and under `10.` four.
+    expect(tab('1. one\n- sub|')).toBe('1. one\n   - sub|')
+    expect(tab('9. nine\n10. ten\n11. sub|')).toBe('9. nine\n10. ten\n    1. sub|')
+    expect(tab('- one\n  continued\n- two|')).toBe('- one\n  continued\n  - two|')
+    expect(shiftTab('1. one\n   - sub|')).toBe('1. one\n- sub|')
+  })
+
   it('nests every selected item', () => {
     expect(tab('[- a\n- b]')).toBe('[  - a\n  - b]')
     expect(tab('[- a\nb]')).toBeNull()
+  })
+})
+
+describe('backspaceEdit', () => {
+  it('goes up to the hidden opening fence rather than joining the code onto it', () => {
+    expect(backspace('```js\n|code\n```')).toBe('```js|\ncode\n```')
+  })
+
+  it('takes away an empty block, fences and all', () => {
+    expect(backspace('Hi\n```\n|\n```\nafter')).toBe('Hi\n|after')
+    expect(backspace('```\n|')).toBe('|')
+  })
+
+  it('deletes as usual anywhere else', () => {
+    expect(backspace('```\nco|de\n```')).toBeNull()
+    expect(backspace('```\ncode\n|```')).toBeNull()
+    expect(backspace('plain|')).toBeNull()
+    expect(backspace('```\n[code]\n```')).toBeNull()
+  })
+})
+
+describe('arrowEdit', () => {
+  it('leaves a block with ↓ from its last line, adding a line or the closing fence if needed', () => {
+    expect(down('```\nsome text|\n```\nafter')).toBe('```\nsome text\n```\n|after')
+    expect(down('```\nsome text|\n```')).toBe('```\nsome text\n```\n|')
+    expect(down('```\nsome text|')).toBe('```\nsome text\n```\n|')
+    expect(down('```\nsome| text')).toBe('```\nsome text\n```\n|')
+  })
+
+  it('leaves a block with ↑ from its first line, adding a line above if needed', () => {
+    expect(up('Hi\n```\nco|de\n```')).toBe('Hi|\n```\ncode\n```')
+    expect(up('```\nco|de\n```')).toBe('|\n```\ncode\n```')
+  })
+
+  it('steps over a hidden fence into the code from just above or below', () => {
+    expect(down('H|i\n```js\ncode\n```')).toBe('Hi\n```js\n|code\n```')
+    expect(up('```\ncode\n```\naf|ter')).toBe('```\ncode|\n```\nafter')
+  })
+
+  it('goes from one block straight into the next, past both hidden fences', () => {
+    expect(down('```\no|ne\n```\n```\ntwo\n```')).toBe('```\none\n```\n```\n|two\n```')
+    expect(up('```\none\n```\n```\nt|wo\n```')).toBe('```\none|\n```\n```\ntwo\n```')
+  })
+
+  it('lands on the code of a block in a list item, past its indent', () => {
+    expect(down('- i|tem\n  ```\n  code\n  ```')).toBe('- item\n  ```\n  |code\n  ```')
+  })
+
+  it('leaves other moves to the editor', () => {
+    expect(down('```\none|\ntwo\n```')).toBeNull()
+    expect(up('```\none\ntw|o\n```')).toBeNull()
+    expect(down('plain|\ntext')).toBeNull()
+    expect(up('plain\nte|xt')).toBeNull()
+    expect(down('```\n[one]\n```')).toBeNull()
+    // A block ending the text isn't "just above" the first line.
+    expect(up('he|llo\n```\ncode\n```')).toBeNull()
   })
 })

@@ -37,8 +37,6 @@ export interface CommandContext {
   messageSelected: boolean
   /** A reply or a summary is running in the chat. */
   busy: boolean
-  /** The composer has something typed in it, so ⌘⇧P can preview it. */
-  hasDraft: boolean
   /**
    * The text of the reply to your latest message, or null (none yet, or no text). For a structured
    * reply that fits, its JSON.

@@ -319,7 +319,6 @@ export function commandContext(s: CommandState): CommandContext {
     messages,
     messageSelected: onScreen && !!s.selectedMessageId,
     busy: !!s.currentChatId && isBusy(s.statuses[s.currentChatId]),
-    hasDraft: onScreen && !!s.drafts[s.currentChatId ?? '']?.text.trim(),
     lastReply: (reply && (structured?.json ?? messageText(reply))) || null,
     lastReplyCard: structured?.card ?? null,
     providerName,

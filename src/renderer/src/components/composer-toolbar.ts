@@ -7,7 +7,7 @@
 const BASE =
   'flex h-control-sm shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:bg-pressed disabled:pointer-events-none'
 
-/** A button that's only an icon: the paperclip, hammer, globe, plug, eye and mic. */
+/** A button that's only an icon: the paperclip, hammer, globe, plug and mic. */
 export const TOOLBAR_ICON = `${BASE} w-control-sm`
 
 /** A button with words: the model, the mode, a persona. */
