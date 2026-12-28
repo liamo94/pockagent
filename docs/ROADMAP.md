@@ -855,7 +855,7 @@ there reaches the repo before the group's review would find it.
 ### A. No loose ends
 
 - **15.1c Another chat in the same folder** (15.1's rest; the switch shipped in #569, setting a
-  worktree up and its port in #PRNUM). With the switch off, a chat that starts changing files while
+  worktree up and its port in #571). With the switch off, a chat that starts changing files while
   another is changing the same folder gets a line, "Another chat is changing files here", with
   Give this one its own worktree, from its next reply. What both changed so far stays in the
   folder: the folder's changes can't be told apart by chat, so carrying them over (as a fork does)
