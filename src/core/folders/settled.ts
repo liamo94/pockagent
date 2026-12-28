@@ -254,6 +254,12 @@ async function changedIgnored(tree: Pick<ChatWorktree, 'top' | 'readyAt'>): Prom
   return changed
 }
 
+/**
+ * Whether a file in the worktree at `top` changed after `since`, other than what a build or install
+ * makes again: an agent may be working there now (15.4's Clean up merged skips it).
+ */
+export const touchedSince = (top: string, since: number): Promise<boolean> => newerThan(top, since)
+
 /** Whether `path`, or anything in it, was changed after `since`. Too big a folder counts as changed. */
 async function newerThan(path: string, since: number): Promise<boolean> {
   const queue = [path]

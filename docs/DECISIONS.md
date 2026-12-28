@@ -3312,6 +3312,25 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
         `gh` signed out says so once a launch, in a toast; slow or offline, it waits for next time;
         no `gh` at all says nothing, as the pull request chip doesn't. A pass with no chat to ask
         doesn't count as asking, so the window showing at launch doesn't put off the first.
+      - **Every worktree in one place** (15.4a, `core/folders/worktree-list.ts`, ⌘K →
+        Worktrees…): `git worktree list` for the linked folder's repo, the repo's own checkout first
+        (listed, never removed), each with who made it, from where it is (pockagent's data folder,
+        `~/.t3/worktrees`, `~/.codex/worktrees`, a repo's `.claude/worktrees`, else you), its chat if
+        pockagent's, its last commit, ahead and behind the default branch, and 15.2's answer, GitHub
+        asked only where git can't settle it. Its row says what would be lost first ("kept: 1
+        changed file", in amber), then merged or pushed. Picking one: open its chat, New chat there,
+        Open in Finder, Copy path, Remove (only when nothing is only there; its branch too once
+        merged) or Remove anyway, which says what goes and what stays. Every removal looks again
+        first, in main. A pockagent chat whose worktree goes this way makes it again on its next
+        use (15.3a's `removedAt`).
+      - **Clean up merged**: the merged ones nothing would be lost from, pockagent's own unless you
+        tick Other tools' too, since another tool may have an agent working in its own right now;
+        and of those, none with a file changed in the last hour (`busy`; a folder past 5,000
+        files counts as changed). It lists what goes, least sure first (other tools', then ones
+        merged by being in the default branch rather than by a pull request), with the totals on
+        the button, before anything goes, as Liam asks of bulk actions. Running it looks at each
+        again just before and skips one that changed since, saying how many. Forget N worktrees
+        whose folder was deleted (`git worktree prune`) shows when there are some.
       - **GitHub's answer**: `gh` failing used to read as "no pull request". Now it says why
         (`GhProblem`: no gh, signed out (gh's exit 4), slow (the 15-second timeout), offline,
         failed), so a watcher can say "gh is signed out" rather than wait for ever, and merged is

@@ -57,6 +57,10 @@ What's new in each version of pockagent, newest first.
   done turns this off.
 - When a chat's branch's pull request merges, the chat asks "#518 merged. Mark done?", with Mark
   done and Not now, and its row gets a merged mark. It never marks a chat done by itself.
+- ⌘K → Worktrees… lists every worktree of the project's repo, whoever made it (pockagent, Claude
+  Code, Codex, T3 Code or you), with its last commit and whether it's merged or has work only
+  there. Pick one to open its chat, start a new chat there, open it in Finder, copy its path or
+  remove it. Clean up merged removes the merged ones, showing what goes first.
 
 ## 0.9.5 (28 December 2026)
 

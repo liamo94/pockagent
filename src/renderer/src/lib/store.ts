@@ -136,6 +136,7 @@ export type PalettePage =
   | 'open-in'
   | 'github'
   | 'branches'
+  | 'worktrees'
   | 'files'
   | 'remember'
   | 'pin-note'
