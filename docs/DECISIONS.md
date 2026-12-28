@@ -1797,8 +1797,8 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
       reads as a path rather than a name. While the list for what you just typed is on its way,
       ↩ and Tab wait rather than pick from the one before.
     - **A text file, code file or folder it attached is a link in the text, not a chip** (Liam's
-      list, as T3 Code has; `composer-mentions.tsx`): its icon where the `@` is, then its name, in blue
-      (`--mention`). Not the red underline the app's links had then: beside spelling's red
+      list, as T3 Code has; `composer-mentions.tsx`): its icon where the `@` is, then its name, in
+      blue (`--mention`). Not the red underline the app's links had then: beside spelling's red
       squiggle it read as a mistake (Liam's list).
       - **A plain click puts the caret there; ⌘-click opens it**, as in an editor: Quick Look for
         a file, its file picker for a folder. Clicking into the name to add `:41-44` is what you
@@ -3809,10 +3809,11 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     added if there isn't one, and the cursor starts a line after it.
   - **Smart lists** (Liam, 28 Dec, same file): ↩ on a `-`, `*`, `+` or `1.` item starts the next
     one, numbered on, with an empty `[ ]` after a task, carrying what was after the cursor. ↩ on
-    an empty item moves a nested one out a level, or ends the list, so a second ↩ sends, as in
-    Slack and Notes. Before the marker, ↩ adds a line above. Tab and ⇧Tab nest every selected item
-    by its own marker's width (`- ` two spaces, `1. ` three, so it sits under the text above), a
-    nested numbered item starting at 1. ⇧↩ is still a plain line break.
+    an empty item moves a nested one out to the item it's in, or ends the list, so a second ↩
+    sends, as in Slack and Notes. Before the marker, ↩ adds a line above. Tab nests the selected
+    items under the text of the item above (three spaces under `1. `, four under `10. `, two under
+    `- `), which Markdown needs to nest them, and ⇧Tab brings them out to the level of the item
+    they're in; a nested numbered item starts at 1. ⇧↩ is still a plain line break.
 - **The text box is a CodeMirror editor** (Liam, 28 Dec; `ComposerEditor.tsx`), not a
   `<textarea>`, so Markdown can show as you type it: a textarea has one font, so it can't draw a
   code block in monospace or bold in bold. Liam chose it over drawing a coloured copy of the text
@@ -3822,8 +3823,15 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
   - **It stands in for the textarea:** `ComposerInput` (`lib/store.ts`) is what the app used of
     it (the text, the selection, focus, typing over the selection), so ↑ history, the `@` and `/`
     menus, pasting a chat's link, dictation and saved prompts work as before. A change the app
-    makes to the draft goes into the editor as the smallest edit, outside undo, as setting a
-    textarea's value was. Each chat has its own undo.
+    makes to the draft goes into the editor as the smallest edit, and a caret where text went in
+    ends up after it, as a textarea's did.
+  - **A change the app makes is one ⌘Z** (review, 28 Dec): a recalled message, a pick from the
+    `@` or `/` menu, a pasted chat link. Left out of undo, as a first build did, the steps before
+    it were carried across it, and ⌘Z put old text back in among the new. Dictation's words come
+    in many changes as you speak: they stay out of undo, and the last is one ⌘Z back to what was
+    there before you spoke (`undoNextChange` in `lib/store.ts`). The composer's own ↩ and Tab
+    edits are a ⌘Z each, not one with what you type straight after. Undo starts afresh in another
+    chat and once a message has gone, so ⌘Z never brings back another chat's text or a sent one.
   - **The composer's keys come first** (`Prec.highest`), then the editor's own: moving,
     selecting, deleting, ⌘A, ⌘Z. Not ⌘↩, ⌘[ or the editor's other defaults, which are the app's
     shortcuts. Spelling, autocorrect and text replacements are on, as in the textarea.
@@ -3836,12 +3844,18 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
   - **The marks hide until you edit them** (Liam, 28 Dec: "why do I still see the ```?"), as in
     Obsidian: ` `` `, `**`, `~~`, a link's brackets and URL show, faded, only while the cursor is
     in what they mark; a fence, `#` or `>` only while it's on that line. An unfocused composer shows
-    none. A hidden fence's line is a thin edge of the block, with its language as a small label.
-    A list's `-`, `*` or `+` is drawn as a bullet, as Slack does; numbers show as typed. The text is unchanged, and what's sent. A first
-    build faded them instead, which Liam found still in the way. No spelling or autocorrect in
-    code. Only the
-    Markdown language, not `markdown()`, which adds HTML, CSS and JavaScript (233 KB) and its
-    own list keys.
+    none. A hidden fence's line is a thin edge of the block, with its language as a small label;
+    ⌫ at the start of the block's first line goes up to the fence, which shows it, rather than
+    joining the code onto a line you can't see (an empty block goes, fences and all). A `---`
+    rule is drawn as a line, and a heading underlined with `===` or `---` is a heading. A list's
+    `-`, `*` or `+` is drawn as a bullet, as Slack does; numbers show as typed. A bare web
+    address is in the link colour. An `@` mention's name is left as written, so a file called
+    `__init__.py` doesn't turn bold. Elsewhere it's styled as the sent message will render, so
+    `src/__init__.py` in plain text shows "init" bold, as it will once sent. The text is
+    unchanged, and what's sent. A first build faded the marks instead, which Liam found still in
+    the way. No spelling or autocorrect in code. Only the Markdown language, not `markdown()`,
+    which adds HTML, CSS and JavaScript (233 KB) and its own list keys. VoiceOver hears only
+    what's drawn, so a link's hidden URL is heard only with the cursor in the link (ROADMAP).
   - **What it costs:** the window's script grew 268 KB (86 KB compressed), and the composer is on
     screen 5–10 ms later at launch (511–514 → 514–519 ms medians, 3 rounds taking turns,
     `scripts/screenshots/launch.mjs`). The Markdown styling added 40 KB more; with it, 495–505 →

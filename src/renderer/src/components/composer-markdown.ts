@@ -2,15 +2,16 @@ import { type Range } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view'
 import { syntaxTree } from '@codemirror/language'
 import { markdownLanguage } from '@codemirror/lang-markdown'
+import { mentionSpans, mentionsChanged } from './composer-mentions'
 
 /**
  * Markdown as you type it in the composer (Liam, 28 Dec: "``` doesn't work, and neither does
  * `some text`"): code in monospace, a block of it tinted, inline code in a pill, bold in bold,
- * headings larger, a list's `-` a bullet. The marks that make them (` ``` `, `**`, `#`, a link's URL) are hidden until
- * the cursor is in what they mark (on its line, for a fence, heading or quote), then show faded,
- * so you can edit them, as Obsidian does (Liam, 28 Dec: "why do I still see the ```?"). The text
- * itself is unchanged: it's what's sent. Parsed as GitHub Markdown, the way your message will
- * render once sent.
+ * headings larger, a list's `-` a bullet. The marks that make them (` ``` `, `**`, `#`, a link's
+ * URL) are hidden until the cursor is in what they mark (on its line, for a fence, heading or
+ * quote), then show faded, so you can edit them, as Obsidian does (Liam, 28 Dec: "why do I still
+ * see the ```?"). The text itself is unchanged: it's what's sent. Parsed as GitHub Markdown, the
+ * way your message will render once sent. An `@` mention's name is left as written.
  */
 
 /** The Markdown that makes the style, not the text: hidden, or faint while you edit it. */
@@ -41,6 +42,9 @@ const STYLES: Record<string, string> = {
   ATXHeading4: 'cm-md-h4',
   ATXHeading5: 'cm-md-h4',
   ATXHeading6: 'cm-md-h4',
+  // A line underlined with `===` or `---`.
+  SetextHeading1: 'cm-md-h1',
+  SetextHeading2: 'cm-md-h2',
 }
 
 // Code is code: no spelling squiggles or autocorrect in it.
@@ -78,11 +82,18 @@ function decorate(view: EditorView): DecorationSet {
     doc.lineAt(caret.from).number <= doc.lineAt(at).number &&
     doc.lineAt(at).number <= doc.lineAt(caret.to).number
   const within = (from: number, to: number) => !!caret && caret.from <= to && caret.to >= from
+  const mentions = mentionSpans(view.state)
   for (const { from, to } of view.visibleRanges) {
     syntaxTree(view.state).iterate({
       from,
       to,
       enter(node) {
+        if (mentions.some((m) => m.from <= node.from && node.to <= m.to)) return false
+        // A web address on its own (`https://…`, `<https://…>`) is a link, not a mark.
+        if (node.name === 'URL' && node.node.parent?.name !== 'Link' && node.node.parent?.name !== 'Image') {
+          ranges.push(mark('cm-md-link').range(node.from, node.to))
+          return
+        }
         if (MARKS.has(node.name)) {
           if (node.to <= node.from) return
           const parent = node.node.parent
@@ -90,16 +101,18 @@ function decorate(view: EditorView): DecorationSet {
           const shown =
             inFence || LINE_MARKS.has(node.name)
               ? onLine(node.from)
-              : // A URL on its own (`<https://…>`) is the text, not a mark.
-                node.name === 'URL' && parent?.name !== 'Link'
-                ? true
-                : within(parent?.from ?? node.from, parent?.to ?? node.to)
+              : within(parent?.from ?? node.from, parent?.to ?? node.to)
           // A fence's language stays, as the block's label.
           if (shown || node.name === 'CodeInfo') ranges.push(FAINT.range(node.from, node.to))
           else {
             // A heading's or quote's space after its mark goes with it.
             const space = LINE_MARKS.has(node.name) && doc.sliceString(node.to, node.to + 1) === ' ' ? 1 : 0
             ranges.push(HIDDEN.range(node.from, node.to + space))
+            // A rule (`---`) is drawn as one; a heading's underline is a thin line, not blank.
+            const lineFrom = doc.lineAt(node.from).from
+            if (node.name === 'HorizontalRule') ranges.push(line('cm-md-hr').range(lineFrom))
+            else if (parent?.name.startsWith('SetextHeading') && node.name === 'HeaderMark')
+              ranges.push(line('cm-md-thin').range(lineFrom))
           }
           return
         }
@@ -141,6 +154,7 @@ const styling = ViewPlugin.fromClass(
         update.selectionSet ||
         update.focusChanged ||
         update.viewportChanged ||
+        mentionsChanged(update) ||
         syntaxTree(update.startState) !== syntaxTree(update.state)
       )
         this.decorations = decorate(update.view)
@@ -178,8 +192,16 @@ const look = EditorView.theme({
     padding: '0 10px',
     tabSize: '4',
   },
-  // A fence's line while hidden: its language small, as the block's label; a closing one, a thin edge.
-  '.cm-line.cm-md-fence': { fontSize: '0.72em', lineHeight: '1.6' },
+  // A fence's line while hidden: its language small, as the block's label; a closing one, a thin
+  // edge. A heading's hidden underline is as thin.
+  '.cm-line.cm-md-fence, .cm-line.cm-md-thin': { fontSize: '0.72em', lineHeight: '1.6' },
+  // A hidden `---`: a rule across the middle of its line, as a reply draws one.
+  '.cm-line.cm-md-hr': {
+    backgroundImage: 'linear-gradient(var(--border), var(--border))',
+    backgroundSize: '100% 1px',
+    backgroundPosition: 'center',
+    backgroundRepeat: 'no-repeat',
+  },
   '.cm-line.cm-md-code-first': { borderTopLeftRadius: '8px', borderTopRightRadius: '8px', paddingTop: '4px' },
   '.cm-line.cm-md-code-last': {
     borderBottomLeftRadius: '8px',

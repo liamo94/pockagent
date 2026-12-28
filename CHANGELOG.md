@@ -14,6 +14,9 @@ What's new in each version of pockagent, newest first.
   themselves are hidden until you put the cursor in what they mark, so you can still change them.
   What gets sent is what you typed. Code isn't spell-checked. Return on an empty last line of a
   code block takes you out of it.
+- Undo (⌘Z) takes back a message you brought back with ↑, a pick from the @ or / menu, or a
+  pasted chat link, in one go, and everything you dictated in one go too. Text you type after
+  dictating now goes after the dictated words.
 - Lists carry on as you type them. Return after "- eggs" starts the next item, a numbered list
   counts on, and a checklist item gets an empty box. Return on an empty item ends the list (or
   moves a nested one back out), so the next Return sends. Tab nests an item and Shift-Tab brings

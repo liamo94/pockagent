@@ -76,7 +76,6 @@ const base: CommandContext = {
   messageFont: 'system',
   density: 'comfortable',
   editor: 'default',
-  hasDraft: false,
 }
 
 const shown = (ctx: CommandContext): string[] => paletteCommands(ctx, '').map((c) => c.label)

@@ -25,7 +25,7 @@ import { toast } from 'sonner'
 import { startInBackground } from '@/lib/ask'
 import { pinsLevel, seesImages } from '@shared/capabilities'
 import { chipLabel, chipOffer } from '@shared/clipboard-chip'
-import { enterEdit, indentEdit, type ComposerEdit } from '@shared/composer-code'
+import { backspaceEdit, enterEdit, indentEdit, type ComposerEdit } from '@shared/composer-code'
 import { isBrowsing, stepHistory, takesArrow, type HistoryBrowse, type HistoryStep } from '@shared/message-history'
 import {
   findMentions,
@@ -93,6 +93,7 @@ import {
   composerElement,
   composerRef,
   type ComposerInput,
+  undoNextChange,
   copyDraftAttachments,
   revokeUrls,
   useCanDescribe,
@@ -407,7 +408,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
 
   /**
    * Writes `@path` as `@name` in a chat's draft, keeping the caret where it was. A file or folder
-   * that wasn't in the draft `before` shows as a link from now on, not a chip (composer-mentions.tsx).
+   * that wasn't in the draft `before` shows as a link from now on, not a chip
+   * (composer-mentions.tsx).
    */
   const renameMention = (path: string, name: string, to: string | null, before?: Set<number>): void => {
     // A quoted name is a mention too, of a path from your home folder; it's not one to look up.
@@ -515,8 +517,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     return actions
   }
 
-  // Each mentioned file, folder or chat, drawn as a link in the text (composer-mentions.tsx). One whose
-  // `@name` you've deleted stays in the draft, unseen and not sent, so ⌘Z or typing it again
+  // Each mentioned file, folder or chat, drawn as a link in the text (composer-mentions.tsx). One
+  // whose `@name` you've deleted stays in the draft, unseen and not sent, so ⌘Z or typing it again
   // brings it back.
   const links = new Map<string, MentionLink>()
   for (const p of pending) {
@@ -1177,7 +1179,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
                     return
                   }
                 }
-                // In a code block, ↩ adds a line (closing a fence you've just opened) and Tab indents.
+                // In a code block, ↩ adds a line (closing a fence you've just opened) and Tab
+                // indents; ⌫ at its top doesn't join the code onto the hidden fence. Lists too.
                 const plain = !e.metaKey && !e.altKey && !e.ctrlKey
                 const input = e.currentTarget
                 const change =
@@ -1185,7 +1188,9 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
                     ? enterEdit(input.value, input.selectionStart, input.selectionEnd)
                     : e.key === 'Tab' && plain
                       ? indentEdit(input.value, input.selectionStart, input.selectionEnd, e.shiftKey)
-                      : null
+                      : e.key === 'Backspace' && !e.shiftKey && plain
+                        ? backspaceEdit(input.value, input.selectionStart, input.selectionEnd)
+                        : null
                 if (change) {
                   e.preventDefault()
                   applyEdit(input, change)
@@ -1239,6 +1244,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
               // it's as it was.
               onHeard={(heard) => {
                 const before = (spokenFrom.current ??= text)
+                // Words as they come stay out of undo: the last of them is one ⌘Z (onText).
+                undoNextChange(chatId, { kind: 'skip' })
                 if (!heard) {
                   spokenFrom.current = null
                   return updateDraft(chatId, (draft) => ({ ...draft, text: before }))
@@ -1250,8 +1257,11 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
                 }))
               }}
               onText={(said) => {
-                const before = spokenFrom.current ?? text
+                const spoken = spokenFrom.current
+                const before = spoken ?? text
                 spokenFrom.current = null
+                // One ⌘Z takes back all you said, words as they came included.
+                if (spoken !== null) undoNextChange(chatId, { kind: 'from', text: spoken })
                 updateDraft(chatId, (draft) => ({
                   ...draft,
                   text: before.trim() ? `${before.trimEnd()} ${said}` : said,

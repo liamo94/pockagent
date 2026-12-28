@@ -1,7 +1,7 @@
 import { createRoot, type Root } from 'react-dom/client'
 import { FolderIcon, MessagesSquareIcon } from 'lucide-react'
-import { StateEffect, StateField, type Range } from '@codemirror/state'
-import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet } from '@codemirror/view'
+import { StateEffect, StateField, type EditorState, type Range } from '@codemirror/state'
+import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view'
 import { pathAndLines } from '@shared/linked-lines'
 import { FileIcon } from './FileIcon'
 
@@ -108,6 +108,21 @@ const mentionsField = StateField.define<{ mentions: DrawnMention[]; hot: number 
   // The icon replaces the `@`, so the caret steps over it as one.
   provide: (field) => EditorView.decorations.from(field, (value) => value.drawn),
 })
+
+/**
+ * Where the links are in the text now, as drawn: composer-markdown.ts leaves them as they are, so
+ * a file called `__init__.py` keeps its underscores rather than turning bold.
+ */
+export function mentionSpans(state: EditorState): { from: number; to: number }[] {
+  const spans: { from: number; to: number }[] = []
+  const drawn = state.field(mentionsField, false)?.drawn
+  drawn?.between(0, state.doc.length, (from, to) => void spans.push({ from, to }))
+  return spans
+}
+
+/** Whether the links changed in `update`, so what's drawn around them should be drawn again. */
+export const mentionsChanged = (update: ViewUpdate): boolean =>
+  update.startState.field(mentionsField, false)?.drawn !== update.state.field(mentionsField, false)?.drawn
 
 /** Which link a point in the window is over, by its place in the list. */
 function linkAt(view: EditorView, x: number, y: number): number | null {

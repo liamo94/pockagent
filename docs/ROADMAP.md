@@ -60,6 +60,12 @@ Check these with every phase, not at the end.
 - **VoiceOver run by a person** (from 12.32). 12.32 checked what VoiceOver reads, not how it
   sounds: the reply announcements, the menus and the welcome are still untried with it on.
 
+- **The composer's hidden Markdown, for VoiceOver** (composer review, 28 Dec). The composer hides
+  the marks you're not editing (`composer-markdown.ts`), and hidden text is gone from what
+  VoiceOver reads: `[docs](https://…)` is heard as "docs", its URL only with the cursor in it.
+  Hearing the marks would mean the arrow keys stepping through text you can't see, so try it
+  with VoiceOver on first: maybe a link's URL as its description is enough.
+
 - **A keyboard walk, checked by a test** (Liam, 26 December 2026). Tab from the composer through
   the sidebar, the header and a reply, in both windows, and check by script that the focus ring
   always shows, that the sidebar scrolls to the row in focus, and that ↑↓ move within a list

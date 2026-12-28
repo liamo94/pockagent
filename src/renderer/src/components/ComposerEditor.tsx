@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Annotation, Compartment, EditorSelection, EditorState, Prec, Transaction } from '@codemirror/state'
 import { EditorView, keymap, placeholder as placeholderText } from '@codemirror/view'
-import { history, historyKeymap, insertNewline, standardKeymap } from '@codemirror/commands'
-import type { ComposerInput } from '@/lib/store'
+import { history, historyKeymap, insertNewline, isolateHistory, standardKeymap } from '@codemirror/commands'
+import { takeUndo, type ComposerInput } from '@/lib/store'
 import { mentionLinks, setMentions, type DrawnMention } from './composer-mentions'
 import { composerMarkdown } from './composer-markdown'
 
@@ -26,7 +26,10 @@ export interface ComposerKey {
 }
 
 export interface ComposerEditorProps {
-  /** The chat whose draft it is: each has its own undo, so ⌘Z never brings back another's text. */
+  /**
+   * The chat whose draft it is ('' for the new chat). Undo starts afresh in each, so ⌘Z never
+   * brings back another chat's text.
+   */
   session: string
   value: string
   placeholder: string
@@ -48,6 +51,12 @@ export interface ComposerEditorProps {
 
 /** A change the app made to the text (a recalled message, dictation, a menu's pick), not typing. */
 const fromApp = Annotation.define<boolean>()
+
+/** Undo from nothing: what happens on another chat, or once a message has gone. */
+function freshUndo(editor: EditorView, undo: Compartment): void {
+  editor.dispatch({ effects: undo.reconfigure([]) })
+  editor.dispatch({ effects: undo.reconfigure(history()) })
+}
 
 /**
  * Keys the editor handles itself: moving and selecting, deleting, ⌘A and ⌘Z. Not ↩ (the composer
@@ -80,7 +89,7 @@ const LOOK = EditorView.theme({
   },
 })
 
-/** Makes the smallest change that turns `from` into `to`, so the caret and undo keep their places. */
+/** The smallest change that turns `from` into `to`, so the caret and undo keep their places. */
 function difference(from: string, to: string): { from: number; to: number; insert: string } {
   let start = 0
   while (start < from.length && start < to.length && from[start] === to[start]) start++
@@ -114,14 +123,13 @@ function inputFor(view: EditorView): ComposerInput {
       })
     },
     focus: () => view.focus(),
-    insertText(text) {
-      view.dispatch(view.state.replaceSelection(text), { userEvent: 'input.type', scrollIntoView: true })
-    },
     replace(from, to, insert, selectStart, selectEnd) {
       view.dispatch({
         changes: { from, to, insert },
         selection: EditorSelection.single(selectStart, selectEnd),
         userEvent: 'input',
+        // Its own ⌘Z, not one with what you type straight after it.
+        annotations: isolateHistory.of('full'),
         scrollIntoView: true,
       })
     },
@@ -139,7 +147,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
   })
   const placeholder = useRef(new Compartment())
   const attributes = useRef(new Compartment())
-  const undo = useRef(new Compartment())
+  const undoSlot = useRef(new Compartment())
 
   useLayoutEffect(() => {
     const parent = host.current!
@@ -148,7 +156,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
       state: EditorState.create({
         doc: latest.current.value,
         extensions: [
-          undo.current.of(history()),
+          undoSlot.current.of(history()),
           KEYS,
           LOOK,
           EditorView.lineWrapping,
@@ -216,34 +224,50 @@ export function ComposerEditor(props: ComposerEditorProps) {
     }
   }, [])
 
-  // The draft changed other than by typing: the editor takes the new text, as a change of its own.
+  // The draft changed other than by typing: the editor takes the new text, as the smallest change.
   // Before paint (and inside a flushSync), so whoever changed it can put the caret straight after.
+  // It's one ⌘Z of its own, unless takeUndo says otherwise. Left out of undo, the steps before it
+  // would be carried across it, and ⌘Z would put back old text in among the new.
   const mentionsKey = JSON.stringify(props.mentions)
+  const session = useRef(props.session)
   useLayoutEffect(() => {
     const editor = view.current
     if (!editor) return
-    const doc = editor.state.doc.toString()
     const effects = setMentions.of(latest.current.mentions)
-    if (doc === props.value) return void editor.dispatch({ effects })
+    const undo = takeUndo(props.session)
+    if (editor.state.doc.toString() === props.value) return void editor.dispatch({ effects })
+    // Another chat's draft, or a sent message cleared: undo starts afresh after it.
+    const fresh = session.current !== props.session || props.value === ''
+    if (undo?.kind === 'from' && !fresh)
+      // Back to where the change started, unseen, so that one ⌘Z goes back there.
+      editor.dispatch({
+        changes: difference(editor.state.doc.toString(), undo.text),
+        annotations: [fromApp.of(true), Transaction.addToHistory.of(false)],
+      })
+    const changes = editor.state.changes(difference(editor.state.doc.toString(), props.value))
     editor.dispatch({
-      changes: difference(doc, props.value),
+      changes,
+      // A caret where text went in ends up after it, as a textarea's did: after dictated words.
+      selection: editor.state.selection.map(changes, 1),
       effects,
-      annotations: [fromApp.of(true), Transaction.addToHistory.of(false)],
+      annotations: [
+        fromApp.of(true),
+        fresh || undo?.kind === 'skip' ? Transaction.addToHistory.of(false) : isolateHistory.of('full'),
+      ],
     })
-  }, [props.value, mentionsKey])
+    if (fresh && session.current === props.session) freshUndo(editor, undoSlot.current)
+  }, [props.value, props.session, mentionsKey])
 
   useEffect(() => {
     view.current?.dispatch({ effects: placeholder.current.reconfigure(placeholderText(props.placeholder)) })
   }, [props.placeholder])
 
-  // Another chat: a fresh undo history (taken out and put back), after its text has gone in.
-  const session = useRef(props.session)
+  // Another chat: a fresh undo history, after its text has gone in.
   useLayoutEffect(() => {
     const editor = view.current
     if (!editor || session.current === props.session) return
     session.current = props.session
-    editor.dispatch({ effects: undo.current.reconfigure([]) })
-    editor.dispatch({ effects: undo.current.reconfigure(history()) })
+    freshUndo(editor, undoSlot.current)
   }, [props.session])
 
   const attributesKey = JSON.stringify(props.attributes)

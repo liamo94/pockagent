@@ -115,6 +115,27 @@ function leaveBlock(text: string, start: number, end: number, block: CodeBlock):
   return caret(lineStart, closeEnd, insert, lineStart + insert.length)
 }
 
+/**
+ * What ⌫ does at the start of a code block's first line, where the opening fence above is hidden
+ * (composer-markdown.ts), so ⌫ would join the code onto a line you can't see and break the block.
+ * An empty block goes, fences and all; otherwise the cursor goes up to the end of the fence, which
+ * shows it, so a second ⌫ edits what you can see. Null anywhere else, to delete as usual.
+ */
+export function backspaceEdit(text: string, start: number, end: number): ComposerEdit | null {
+  if (start !== end) return null
+  const block = codeBlocks(text).find((b) => b.body === start && b.body > b.openEnd)
+  if (!block) return null
+  if (text.slice(block.body, block.close ?? text.length).trim()) return caret(start, end, '', block.openEnd)
+  const closeEnd =
+    block.close === null
+      ? text.length
+      : text.indexOf('\n', block.close) === -1
+        ? text.length
+        : text.indexOf('\n', block.close)
+  const to = text[closeEnd] === '\n' ? closeEnd + 1 : closeEnd
+  return caret(block.open, to, '', block.open)
+}
+
 interface ListItem {
   /** Where its line starts and ends. */
   from: number
@@ -122,6 +143,8 @@ interface ListItem {
   indent: string
   /** `-`, `*`, `+`, or a number with `.` or `)`. */
   marker: string
+  /** How far its text sits in from its marker: the marker and the spaces after it. */
+  width: number
   /** Where what you wrote starts, after the marker, its space and any task box. */
   content: number
   task: boolean
@@ -139,9 +162,27 @@ function itemAt(text: string, position: number): ListItem | null {
     to,
     indent: found[1]!,
     marker: found[2]!,
+    width: found[2]!.length + found[3]!.length,
     content: from + found[0].length,
     task: !!found[4],
   }
+}
+
+/**
+ * The nearest list item above the line starting at `lineStart` that `wanted` picks, looking up
+ * through the list: past blank lines and indented lines (an item's continuation), stopping at a
+ * line of plain text, where the list began.
+ */
+function itemAbove(text: string, lineStart: number, wanted: (item: ListItem) => boolean): ListItem | null {
+  for (let end = lineStart - 1; end > 0;) {
+    const start = text.lastIndexOf('\n', end - 1) + 1
+    const line = text.slice(start, end)
+    const item = itemAt(text, start)
+    if (item && wanted(item)) return item
+    if (!item && line.trim() && !line.startsWith(' ')) return null
+    end = start - 1
+  }
+  return null
 }
 
 /** The marker the item after `item` gets: the next number, or the same bullet. */
@@ -161,7 +202,9 @@ function listEnter(text: string, start: number, end: number): ComposerEdit | nul
   if (start <= item.from + item.indent.length) return caret(start, end, '\n', start + 1)
   if (start === end && !text.slice(item.content, item.to).trim()) {
     if (item.indent) {
-      const out = item.indent.slice(Math.min(item.indent.length, item.marker.length + 1))
+      // Out to the item it's nested in.
+      const parent = itemAbove(text, item.from, (above) => above.indent.length < item.indent.length)
+      const out = parent?.indent ?? ''
       return caret(item.from, item.from + item.indent.length, out, start - (item.indent.length - out.length))
     }
     return caret(item.from, item.to, '', item.from)
@@ -173,9 +216,10 @@ function listEnter(text: string, start: number, end: number): ComposerEdit | nul
 }
 
 /**
- * Tab and ⇧Tab on list items: nest each selected item by its own marker's width (`- ` two
- * spaces, `1. ` three), so it sits under the text of the one above, or bring it back out. A
- * numbered item nested starts its own list at 1. Null unless every line is an item (or blank).
+ * Tab and ⇧Tab on list items: nest the selected items under the text of the item above (`- `
+ * two spaces in, `1. ` three, `10. ` four), which Markdown needs to see them as nested, or bring
+ * them back out to the level of the item they're in. Lines nested under the first move with it.
+ * A numbered item nested starts its own list at 1. Null unless every line is an item (or blank).
  */
 function listIndent(text: string, start: number, end: number, outdent: boolean): ComposerEdit | null {
   const lineStart = text.lastIndexOf('\n', start - 1) + 1
@@ -189,12 +233,19 @@ function listIndent(text: string, start: number, end: number, outdent: boolean):
     return item
   })
   if (lines.some((line, i) => line.trim() && !items[i])) return null
+  const first = items.find((item) => item)!
+  const parent = itemAbove(text, first.from, (above) => above.indent.length < first.indent.length)
+  const sibling = itemAbove(text, first.from, (above) => above.indent.length <= first.indent.length)
+  const shift = outdent
+    ? first.indent.length - (parent?.indent.length ?? 0)
+    : sibling?.indent.length === first.indent.length
+      ? sibling.width
+      : first.width
   const changed = lines.map((line, i) => {
     const item = items[i]
     if (!item) return line
-    const width = item.marker.length + 1
-    if (outdent) return line.slice(Math.min(width, item.indent.length))
-    return ' '.repeat(width) + line.replace(/^( *)\d+([.)])/, '$11$2')
+    if (outdent) return line.slice(Math.min(shift, item.indent.length))
+    return ' '.repeat(shift) + line.replace(/^( *)\d+([.)])/, '$11$2')
   })
   const insert = changed.join('\n')
   const firstShift = changed[0]!.length - lines[0]!.length

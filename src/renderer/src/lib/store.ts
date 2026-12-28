@@ -177,8 +177,8 @@ export interface DraftAttachment {
   pdfText?: string
   /**
    * A file or folder an `@` mention attached: the name it's written as in the text, where it shows
-   * as a link in place of a chip (composer-mentions.tsx). It goes only while that name is in the text
-   * (lib/folders.ts, sentAttachments).
+   * as a link in place of a chip (composer-mentions.tsx). It goes only while that name is in the
+   * text (lib/folders.ts, sentAttachments).
    */
   mentioned?: string
 }
@@ -726,13 +726,30 @@ export interface ComposerInput {
   readonly selectionEnd: number
   setSelectionRange(start: number, end: number): void
   focus(): void
-  /** Types `text` over the selection, as typing would, so ⌘Z takes it back. */
-  insertText(text: string): void
   /** Puts `insert` in place of `from`–`to` and selects `selectStart`–`selectEnd`, as typing. */
   replace(from: number, to: number, insert: string, selectStart: number, selectEnd: number): void
 }
 
 let composerInput: ComposerInput | null = null
+
+/**
+ * How ⌘Z should take back the app's next change to a chat's draft (ComposerEditor.tsx). Each
+ * change the app makes (a recalled message, a menu's pick, a pasted chat link) is one ⌘Z, but
+ * dictation's words come in many changes as you speak: those stay out of undo (`skip`), and the
+ * last one is one ⌘Z back to the text from before you spoke (`from`).
+ */
+export type ComposerUndo = { kind: 'skip' } | { kind: 'from'; text: string }
+let nextUndo: { draft: string; undo: ComposerUndo } | null = null
+/** Says how ⌘Z takes back the next change to the draft of `chatId` (null for the new chat). */
+export const undoNextChange = (chatId: string | null, undo: ComposerUndo): void => {
+  nextUndo = { draft: chatId ?? '', undo }
+}
+/** Takes what undoNextChange said for the draft `draft` (a chat's id, '' for the new chat). */
+export const takeUndo = (draft: string): ComposerUndo | null => {
+  const taken = nextUndo?.draft === draft ? nextUndo.undo : null
+  nextUndo = null
+  return taken
+}
 /**
  * Where a new bookmark is found, for its toast: " ⌘B finds it.", or ⌘K's way when Bookmarks… has
  * no keys.
