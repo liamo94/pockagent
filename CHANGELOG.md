@@ -6,6 +6,11 @@ What's new in each version of pockagent, newest first.
 
 - The stop button, shown while a reply comes in, is solid white (black in light mode) instead of
   grey, so it no longer looks switched off like an empty Send button.
+- Markdown shows as you type it. Code between ``` marks turns into a monospace block, `code` gets
+  a soft pill, **bold** is bold, *italics* lean, headings are bigger and links are blue. The marks
+  themselves are hidden until you put the cursor in what they mark, so you can still change them.
+  What gets sent is what you typed. Code isn't spell-checked. Return on an empty last line of a
+  code block takes you out of it.
 - Lists carry on as you type them. Return after "- eggs" starts the next item, a numbered list
   counts on, and a checklist item gets an empty box. Return on an empty item ends the list (or
   moves a nested one back out), so the next Return sends. Tab nests an item and Shift-Tab brings
