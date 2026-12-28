@@ -5898,9 +5898,11 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     raised and lighter than the track in dark mode too (28 December, Liam picked it from four
     mockups: the lightbulb on its own and the darker, sunken pick looked off). Pointing at a level
     only brightens its name; a box or ring there read as a second pick. What a level is for is
-    its tooltip, not a line under the row, so the foot is one line. While another provider's tab
-    is open, the tooltips add that the levels are for the chat's model and a model you pick keeps
-    the level.
+    its tooltip, not a line under the row, so the foot is one line. Where the foot is narrower
+    than 24rem (the narrowest window), or a model shows seven levels, the lightbulb stands in for
+    the word, and the levels have no side padding, so Medium and Default aren't cut off. While
+    another provider's tab is open, the levels are dimmed and the tooltips add that they're for
+    the chat's model and a model you pick keeps the level.
   - **VoiceOver:** each tab and each level is a choice of its own (`menuitemradio`), named and
     marked when picked. ↑ and ↓ go through them with the models; ← and → on a tab switch tabs and
     stay on the tabs, and on a level pick the one beside.

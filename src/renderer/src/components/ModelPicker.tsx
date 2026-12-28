@@ -410,12 +410,31 @@ function ThinkingLevels({
   }
   const note = elsewhere ? `\n\nFor ${modelName(known, model)}, this chat’s model. A model you pick here keeps it.` : ''
   return (
-    <div className="shrink-0 border-t pt-1 pb-0.5">
+    <div className="@container/thinking shrink-0 border-t pt-1 pb-0.5">
       <div className="flex items-center gap-2 px-1.5">
-        <span aria-hidden className="shrink-0 text-xs text-muted-foreground">
+        {/* The word where there's room, else the lightbulb it replaced: in the narrowest window,
+            or with seven levels, the word left Medium and Default cut off. */}
+        <span
+          aria-hidden
+          className={cn(
+            'hidden shrink-0 text-xs text-muted-foreground',
+            levels.length <= 6 && '@[24rem]/thinking:inline',
+          )}
+        >
           Thinking
         </span>
-        <div ref={group} role="group" aria-label="Thinking" className="flex flex-1 rounded-md bg-muted p-0.5">
+        <LightbulbIcon
+          aria-hidden
+          className={cn('size-3.5 shrink-0 text-muted-foreground', levels.length <= 6 && '@[24rem]/thinking:hidden')}
+        />
+        {/* Dimmed on another provider's tab: these levels are for the chat's model, not the ones
+            shown (the tooltips say so). */}
+        <div
+          ref={group}
+          role="group"
+          aria-label="Thinking"
+          className={cn('flex flex-1 rounded-md bg-muted p-0.5 transition-opacity', elsewhere && 'opacity-60')}
+        >
           {levels.map((option, at) => (
             <DropdownMenuItem
               key={option}
@@ -436,7 +455,8 @@ function ThinkingLevels({
                 if (next) pick(next, true)
               }}
               className={cn(
-                'flex-1 justify-center truncate rounded-sm px-1 py-0.5 text-xs whitespace-nowrap',
+                // No side padding (the text is centred): at the narrowest window Medium only just fits.
+                'flex-1 justify-center truncate rounded-sm px-0 py-0.5 text-xs whitespace-nowrap',
                 option === level
                   ? // Raised: lighter than the track in dark too, where --background is darker.
                     'bg-background font-medium text-foreground shadow-xs focus:bg-background focus:ring-1 focus:ring-ring/60 dark:bg-foreground/15 dark:focus:bg-foreground/15'
@@ -819,9 +839,14 @@ export function ModelPicker() {
   // Open from ⇧⌘M as well as a click. From the keyboard, it starts on the model in use, so ↑ and ↓
   // go from there; a click leaves the keyboard on the menu, as Radix does.
   const [open, setOpen] = useState(false)
+  // For ⇧⌘M's toggle, set up once, to know which way it goes.
+  const isOpen = useRef(false)
+  useLayoutEffect(() => {
+    isOpen.current = open
+  }, [open])
   const fromKeys = useRef(false)
   // Opened from the keyboard (⇧⌘M): the keys show under the levels. Not from a key pressed later,
-  // which would add the line and move the menu under the pointer.
+  // which would add the line and move the menu under the pointer. Set with `open`, never between.
   const [keyed, setKeyed] = useState(false)
   // Where the keyboard was when ⇧⌘M opened it, to go back to.
   const returnTo = useRef<Element | null>(null)
@@ -861,6 +886,8 @@ export function ModelPicker() {
     const toggle = (): void => {
       // Back on the chat's provider, however the menu closed.
       setViewing(null)
+      // With the menu, not a frame after, and kept as it closes: the keys line mustn't move it.
+      if (!isOpen.current) setKeyed(true)
       setOpen((was) => {
         fromKeys.current = !was
         if (!was) returnTo.current = document.activeElement
@@ -879,7 +906,6 @@ export function ModelPicker() {
       inUse.current?.scrollIntoView({ block: 'nearest' })
       if (!fromKeys.current) return
       inUse.current?.focus()
-      setKeyed(true)
     })
     return () => cancelAnimationFrame(frame)
   }, [open])
@@ -910,9 +936,11 @@ export function ModelPicker() {
     <DropdownMenu
       open={open}
       onOpenChange={(next) => {
-        if (next) fromKeys.current = false
-        else setViewing(null)
-        setKeyed(false)
+        // Opened with a click: no keys line. Closing keeps it till the menu has gone.
+        if (next) {
+          fromKeys.current = false
+          setKeyed(false)
+        } else setViewing(null)
         setOpen(next)
       }}
     >
