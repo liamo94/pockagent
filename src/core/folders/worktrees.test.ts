@@ -177,6 +177,18 @@ describe('a chat’s own worktree', () => {
       expect(existsSync(tree.top)).toBe(false)
     })
 
+    it('lets go of one deleted outside pockagent, rather than failing', async () => {
+      const root = repo()
+      const worktrees = store()
+      const tree = await worktrees.create(root, 'abcdef12-3456')
+      rmSync(tree.top, { recursive: true, force: true })
+      expect(await worktrees.moveTo(tree, repo())).toBe('new')
+      expect(execFileSync('git', ['worktree', 'list'], { cwd: root, encoding: 'utf8' })).not.toContain(tree.top)
+      expect(execFileSync('git', ['branch', '--list', 'pockagent/*'], { cwd: root, encoding: 'utf8' })).toContain(
+        'pockagent/abcdef12',
+      )
+    })
+
     it('refuses while its worktree has changes not committed, and leaves it as it was', async () => {
       const root = repo()
       const worktrees = store()

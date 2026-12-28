@@ -3141,7 +3141,9 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
       or no project, removes it as Off does (the branch stays), and the switch stays on, so the
       next working reply makes one in the new repo; a folder outside git turns it off. One with
       changes not committed is refused, saying to commit them or turn the switch off first, and so
-      is any change while a reply is working in it.
+      is any change while a reply is working in it or making it. One deleted outside pockagent is
+      let go (`git worktree prune`), here and when the switch is turned off, rather than failing.
+      Paths are compared as given, so the same repo reached through a symlink counts as another.
     - **It's told** (Liam, at the review): its instructions say it's in the chat's own worktree, on
       which branch, not in your folder, and that you turn it off in the mode menu, since it can't
       leave itself (`worktreeNote` in `work.ts`, for Claude Code and Codex, in the harness check).

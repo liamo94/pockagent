@@ -128,8 +128,9 @@ export const chatsApi = ({
     const chat = await store.getChat(chatId)
     if (!chat || chat.folder === folder) return
     // Its own worktree follows the project (Worktrees.moveTo), which can remove it: not from under a
-    // reply working there.
-    if (chat.worktree && chat.worktree !== 'new' && chats.isRunning(chatId))
+    // reply working there, nor while a reply is making it ('new'), which would save the old repo's
+    // worktree over the change.
+    if (chat.worktree && chats.isRunning(chatId))
       throw new Error('Wait for the reply, or stop it, before changing the project.')
     const worktree = await worktrees.moveTo(chat.worktree, folder)
     await store.updateChat(chatId, { folder, worktree })

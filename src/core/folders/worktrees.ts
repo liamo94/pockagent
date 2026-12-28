@@ -1,4 +1,5 @@
 import { execFile, execFileSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
@@ -118,14 +119,16 @@ export class Worktrees {
   async moveTo(worktree: ChatWorktree | 'new' | null, folder: string | null): Promise<ChatWorktree | 'new' | null> {
     if (!worktree) return null
     if (worktree !== 'new') {
+      // By path as given: the same repo reached through a symlink counts as another, so its
+      // worktree goes (refused while it has changes, its branch kept) rather than being kept.
       if (folder && repoRootOf(folder) === worktree.repo) {
         return { ...worktree, path: join(worktree.top, folder.slice(worktree.repo.length)) }
       }
       await this.remove(worktree).catch((error: Error) => {
-        throw new Error(
-          `${error.message.replace(/\.?$/, '.')} Commit them, or turn off Its own worktree, before changing the project.`,
-          { cause: error },
-        )
+        if (!(error instanceof UncommittedChanges)) throw error
+        throw new Error(`${error.message} Commit them, or turn off Its own worktree, before changing the project.`, {
+          cause: error,
+        })
       })
     }
     return folder && this.canHave(folder) ? 'new' : null
@@ -136,17 +139,29 @@ export class Worktrees {
    * was never used). One with changes not committed is refused, saying so, unless `force`.
    */
   async remove(worktree: ChatWorktree, force = false, branchToo = false): Promise<void> {
+    // Deleted outside pockagent: git is told it's gone (its branch stays), rather than `git status`
+    // failing in a folder that isn't there and the chat never getting rid of it.
+    if (!existsSync(worktree.top)) {
+      if (existsSync(worktree.repo)) await git(worktree.repo, ['worktree', 'prune']).catch(() => {})
+      if (branchToo) await git(worktree.repo, ['branch', '-D', worktree.branch]).catch(() => {})
+      return
+    }
     if (!force) {
       const changed = (await git(worktree.top, ['status', '--porcelain'])).trim()
       if (changed) {
         const files = changed.split('\n').length
-        throw new Error(`Its worktree has ${files} changed ${files === 1 ? 'file' : 'files'} not committed.`)
+        throw new UncommittedChanges(
+          `Its worktree has ${files} changed ${files === 1 ? 'file' : 'files'} not committed.`,
+        )
       }
     }
     await git(worktree.repo, ['worktree', 'remove', ...(force ? ['--force'] : []), worktree.top])
     if (branchToo) await git(worktree.repo, ['branch', '-D', worktree.branch])
   }
 }
+
+/** `remove` refused: the worktree has changes not committed. */
+class UncommittedChanges extends Error {}
 
 /**
  * What's changed in the repo at `top` since its last commit, new files too, as a diff: made from a
