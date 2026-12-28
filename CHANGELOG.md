@@ -4,6 +4,8 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+## 0.9.5 (28 December 2026)
+
 ### What works differently
 
 - Pinned chats are bookmarks now, alongside bookmarked messages and images. The chats you'd
