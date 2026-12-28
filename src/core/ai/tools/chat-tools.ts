@@ -14,6 +14,7 @@ import type { NamedModel } from '@shared/named-model'
 import { HARNESSES } from '@shared/needs-harness'
 import type { AttachmentInput, Chat, HarnessMode, ModelRef, NewChat, SearchResult } from '@shared/types'
 import { defineTool, type Tool } from './tool'
+import { toMake } from '@shared/worktrees'
 
 /**
  * Tools that act on pockagent itself, not the world: the model can start a chat from this one
@@ -222,7 +223,8 @@ export function chatTools(chat: Chat, deps: ChatToolDeps): Tool[] {
 
   /** The changes not committed in the folder this chat works in, as a file for the new chat. */
   const changesFile = async (): Promise<AttachmentInput> => {
-    const folder = chat.worktree && chat.worktree !== 'new' ? chat.worktree.path : chat.folder
+    // A worktree removed when the chat was done has nothing of its own changed: the folder's.
+    const folder = chat.worktree && !toMake(chat.worktree) && chat.worktree !== 'new' ? chat.worktree.path : chat.folder
     if (!folder) throw new Error('This chat has no folder, so it has no changes to attach.')
     const diff = await deps.changes(folder)
     if (diff === null) throw new Error('This chat’s folder isn’t in a git repo, so its changes can’t be attached.')

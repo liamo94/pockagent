@@ -3272,6 +3272,33 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
         saying why. A worktree deleted by hand (`gone`) can be pruned.
       - **Commits elsewhere**: removing a worktree keeps its branch, but one tidied away with
         commits only on that branch is a loose end nobody sees, so those keep it.
+      - **Tidying up when done** (15.3a, `core/folders/worktree-tidy.ts`): marking a chat done
+        removes its own worktree when `removable` (never with `--force`, so git refuses one that
+        changed since), and its branch when `branchDeletable` (`-D`, since a squash merge looks
+        unmerged to git). It happens in main 30 seconds after the chat was marked done
+        (`UNDO_GRACE_MS`: the six-second Undo toast, and some), so Undo never has to make it again:
+        the circle, ⌘K, Move old chats to Done and the model's mark_done start that wait; a chat
+        done any other way (moved to a new chat by compaction) waits for the next pass, every ten
+        minutes, which also takes one kept or in use, and one at launch. Not while the chat is on
+        screen or replying, nor when another chat shares the worktree. A kept one says so on the
+        done chat, above the composer ("Its worktree on pockagent/ab12cd34 stayed. Kept: 2 changed
+        files."), with Remove…, which says what goes (changes, ignored files, a stopped rebase) and
+        what stays (its branch and commits, stashes) before it removes it with `--force`. The kept
+        reasons are saved with the worktree (`kept`), so the note needs no git. Settings → Tools →
+        Tidy worktrees when done, on by default (Liam: "no loose ends").
+      - **Back from Done**: a removed worktree (`removedAt`) is still the chat's, to make again at
+        the same path on its next reply, `!` or `@` (`Worktrees.ensure`, then setup again), so
+        Claude Code's or Codex's saved session there carries on. From its branch; when that went,
+        merged, a branch of the same name from the default branch after a fetch, with no upstream,
+        so a push can't go to main; never from what the folder has checked out. One whose folder
+        was deleted by hand is made again the same way. Until it's made, `!` and the `@` menu read
+        the project, as for a new chat, and the title bar's branch chip hides: the folder's branch
+        would look like the chat's.
+      - **The purge's leftovers**: erasing a chat (the purge, Keep chats, leaving a temporary
+        chat) doesn't touch git; worktrees in the data folder that no chat has, deleted chats'
+        included until they're purged (`worktreeTops`), are tidied hourly the same way, their repo
+        read from their `.git` file and branch from their name. One that can't go stays for
+        Worktrees… (15.4).
       - **GitHub's answer**: `gh` failing used to read as "no pull request". Now it says why
         (`GhProblem`: no gh, signed out (gh's exit 4), slow (the 15-second timeout), offline,
         failed), so a watcher can say "gh is signed out" rather than wait for ever, and merged is

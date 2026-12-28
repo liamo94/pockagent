@@ -38,6 +38,7 @@ type SwitchKey =
   | 'clipboardHistory'
   | 'commandLine'
   | 'pageScripts'
+  | 'tidyWorktrees'
   | 'askBeforeOtherModel'
   | 'checkForUpdates'
 type ChoiceKey =
@@ -148,6 +149,13 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     label: 'Ask before another model',
     section: 'Tools',
     words: ['start chat', 'new thread', 'codex', 'review', 'approval'],
+  },
+  {
+    kind: 'switch',
+    key: 'tidyWorktrees',
+    label: 'Tidy worktrees when done',
+    section: 'Tools',
+    words: ['git', 'branch', 'clean up', 'remove', 'delete', 'merged', 'mark done'],
   },
   { kind: 'jump', label: 'Tool log', section: 'Tools', words: ['history', 'ran'] },
   { kind: 'jump', label: 'Make images', section: 'Tools', words: ['pictures', 'image model', 'draw', 'gpt image'] },

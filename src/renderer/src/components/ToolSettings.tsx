@@ -74,6 +74,12 @@ export function ToolSettings({ settings, update }: { settings: Settings; update:
           onCheckedChange={(askBeforeOtherModel) => update({ askBeforeOtherModel })}
         />
       </Row>
+      <Row
+        label="Tidy worktrees when done"
+        hint="Marking a chat done removes its own worktree when nothing is only there, and its branch once merged"
+      >
+        <Switch checked={settings.tidyWorktrees} onCheckedChange={(tidyWorktrees) => update({ tidyWorktrees })} />
+      </Row>
       <ImageModelRow picked={settings.imageModel} localOnly={settings.localOnly} update={update} />
       <EmbeddingRows picked={settings.embeddingModel} localOnly={settings.localOnly} update={update} />
       <MacSwitch kind="events" on={settings.macCalendar} update={update} />

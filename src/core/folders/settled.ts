@@ -147,7 +147,7 @@ export async function settled(
  * The branch work merges into, as a ref: the remote's default (`origin/HEAD`, else its `main` or
  * `master`), else a local `main` or `master`. Null with none of them.
  */
-async function defaultRef(repo: string): Promise<string | null> {
+export async function defaultRef(repo: string): Promise<string | null> {
   const remotes = (await git(repo, ['remote']).catch(() => '')).split('\n').filter(Boolean)
   const remote = remotes.includes('origin') ? 'origin' : remotes[0]
   const candidates = remote

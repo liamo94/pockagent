@@ -200,6 +200,11 @@ export interface ChatPatch {
  */
 export interface ChatStore {
   listChats(): Promise<Chat[]>
+  /**
+   * The tops of every chat's own worktree, made or removed, deleted chats' too until they're
+   * purged (15.3): a worktree no chat has is one the purge left, to tidy.
+   */
+  worktreeTops(): Promise<string[]>
   /** How many chats listChats has that aren't temporary, without reading them. */
   countSavedChats(): Promise<number>
   getChat(id: string): Promise<Chat | null>

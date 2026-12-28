@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Chat } from './types'
-import { busyAlongside, filesFolder, inOwnWorktree, setupSummary } from './worktrees'
+import { busyAlongside, filesFolder, inOwnWorktree, setupSummary, toMake } from './worktrees'
 
 const tree = {
   path: '/data/worktrees/app-abcdef12/web',
@@ -88,5 +88,15 @@ describe('another chat replying in the same folder (15.1c)', () => {
     const other = on('b')
     expect(busyAlongside(on('a', { worktree: 'new' }), [other], busy(['b']))).toBeNull()
     expect(busyAlongside(on('a', { worksInFolder: false }), [other], busy(['b']))).toBeNull()
+  })
+})
+
+describe('toMake', () => {
+  it('is a worktree still to make: new, or removed when its chat was done', () => {
+    const tree = { path: '/w', top: '/w', branch: 'pockagent/a', repo: '/r' }
+    expect(toMake('new')).toBe(true)
+    expect(toMake({ ...tree, removedAt: 1 })).toBe(true)
+    expect(toMake(tree)).toBe(false)
+    expect(toMake(null)).toBe(false)
   })
 })

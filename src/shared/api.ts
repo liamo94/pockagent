@@ -147,6 +147,11 @@ export interface PockagentApi {
      */
     filesFolder(chatId: string): Promise<string | null>
     /**
+     * Removes a done chat's worktree that was kept (15.3), with what kept it: its changes and
+     * ignored files go, its branch and stashes stay. Made again on the chat's next use.
+     */
+    removeKeptWorktree(chatId: string): Promise<void>
+    /**
      * Claude Code's own `/` commands for working in `folder` with `model` (its built-in prompts like
      * /init and /code-review, and yours and the folder's); none for another provider.
      */
@@ -1136,6 +1141,7 @@ export const API_METHODS = {
     setWorksInFolder: true,
     setHarnessMode: true,
     setOwnWorktree: true,
+    removeKeptWorktree: true,
     filesFolder: true,
     harnessCommands: true,
     harnessDefaultMode: true,

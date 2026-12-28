@@ -10,6 +10,7 @@ import type { WindowCommandId } from './commands'
 import type { PartUpdate } from './message-parts'
 import type { Settings } from './settings'
 import type { UpdateStatus } from './updates'
+import type { Kept } from './settled'
 
 /** e.g. 'anthropic', 'openai', 'claude-code'. Providers are defined in core/ai/models/providers. */
 export type ProviderId = string
@@ -674,6 +675,15 @@ export interface ChatWorktree {
    * keeps the worktree when the chat is done (15.2); what setup made is older.
    */
   readyAt?: number
+  /**
+   * When it was removed, its chat being done and nothing in it only there (15.3): it's made again
+   * at the same path on the chat's next reply, `!` or `@`, so its session carries on.
+   */
+  removedAt?: number
+  /** Its branch went too, being merged: made again, it starts from the default branch. */
+  branchDeleted?: boolean
+  /** Why it stayed when its chat was done (15.3), until it's removed or the chat isn't done. */
+  kept?: Kept[]
 }
 
 /** What setting up a new worktree did (15.1b): the project's files copied in, then its command. */

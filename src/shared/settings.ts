@@ -258,6 +258,11 @@ export const settingsSchema = z
      */
     askBeforeOtherModel: z.boolean().default(false).catch(false),
     /**
+     * Whether marking a chat done removes its own worktree, once nothing in it is only there, and
+     * its branch once merged (15.3, Settings → Tools). On by default: no loose ends (Liam).
+     */
+    tidyWorktrees: z.boolean().default(true).catch(true),
+    /**
      * Whether new chats' models may search the web with their provider's own search (9.4). Each
      * chat's Web toggle can turn it off or on for that chat.
      */

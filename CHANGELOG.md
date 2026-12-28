@@ -51,6 +51,10 @@ What's new in each version of pockagent, newest first.
   Code and Codex are told to start dev servers on it, so several chats' servers don't clash.
 - When another chat's Claude Code or Codex is working in the same project folder, a note above the
   composer says so, with Give this one its own worktree, so the two don't edit the same files.
+- Marking a chat done tidies up its own worktree: it's removed once nothing in it is only there,
+  and its branch once merged. One that has to stay says why ("Kept: 2 changed files"), with Remove.
+  Marking the chat not done makes it again where it was. Settings → Tools → Tidy worktrees when
+  done turns this off.
 
 ## 0.9.5 (28 December 2026)
 

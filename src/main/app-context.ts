@@ -17,6 +17,7 @@ import type { ClaudeCodeServers } from '@core/ai/mcp/claude-code'
 import type { SkillLibrary } from '@core/ai/skills/library'
 import type { Snapshots } from '@core/ai/harness/snapshot'
 import type { Worktrees } from '@core/folders/worktrees'
+import type { WorktreeTidy } from '@core/folders/worktree-tidy'
 import type { PluginLibrary } from '@core/ai/plugins/library'
 import type { ToolRegistry } from '@core/ai/tools/tool'
 import type { PictureReader } from '@core/ai/context/office-pictures'
@@ -84,6 +85,8 @@ export interface AppContext {
   snapshots: Snapshots
   /** Chats' own worktrees (core/folders/worktrees.ts), in the data folder. */
   worktrees: Worktrees
+  /** Tidying done chats' worktrees (15.3, core/folders/worktree-tidy.ts). */
+  tidy: WorktreeTidy
   /** Word's and PowerPoint's pictures, ready to send (8.10), for What the model reads too. */
   pictures: PictureReader
   settings: SettingsStore

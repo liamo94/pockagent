@@ -73,7 +73,7 @@ export async function harnessDefaultMode(
   }
   // In its own worktree it reads the settings there, trusted as the folder is, as the runner does.
   const tree = chatId ? (await store.getChat(chatId))?.worktree : null
-  const workIn = tree && tree !== 'new' ? tree.path : folder
+  const workIn = tree && tree !== 'new' && !tree.removedAt ? tree.path : folder
   // Full access that Claude Code's settings turn off works as they say, as the runner does.
   const edits = settings.settings.harnessEdits
   const off = edits === 'full' && !!connection && (await claudeFullOff(connection, workIn, folder))
@@ -108,6 +108,7 @@ export const chatsApi = ({
   chatWindow,
   state,
   worktrees,
+  tidy,
 }: AppContext): ApiGroups['chats'] => ({
   list: () => store.listChats(),
   create: async (start) => {
@@ -234,9 +235,18 @@ export const chatsApi = ({
       if (!chat.worktree) await store.updateChat(chatId, { worktree: 'new' })
       return
     }
-    if (chat.worktree && chat.worktree !== 'new') await worktrees.remove(chat.worktree, force)
+    if (chat.worktree && chat.worktree !== 'new' && !chat.worktree.removedAt)
+      await worktrees.remove(chat.worktree, force)
     // Its session was in the worktree: the next reply starts one in the folder.
     await store.updateChat(chatId, { worktree: null, harnessSession: null })
+  },
+  removeKeptWorktree: async (chatId) => {
+    const chat = await store.getChat(chatId)
+    const tree = chat?.worktree
+    if (!chat?.archivedAt || !tree || tree === 'new' || tree.removedAt) return
+    // `--force`: what kept it is what you said may go. Its branch stays, with every commit.
+    await worktrees.remove(tree, true)
+    await store.updateChat(chatId, { worktree: { ...tree, kept: undefined, removedAt: Date.now() } })
   },
   filesFolder: async (chatId) => {
     const chat = await store.getChat(chatId)
@@ -273,9 +283,15 @@ export const chatsApi = ({
     await rm(editorCopies(chatId), { recursive: true, force: true })
   },
   restore: (chatId) => store.restoreChat(chatId),
-  archive: (chatId) => store.setArchived(chatId, true),
+  archive: async (chatId) => {
+    await store.setArchived(chatId, true)
+    tidy.soon()
+  },
   unarchive: (chatId) => store.setArchived(chatId, false),
-  setArchived: (chatIds, archived) => store.setArchivedMany(chatIds, archived),
+  setArchived: async (chatIds, archived) => {
+    await store.setArchivedMany(chatIds, archived)
+    if (archived) tidy.soon()
+  },
   pin: (chatId) => store.setPinned(chatId, true),
   unpin: (chatId) => store.setPinned(chatId, false),
   orderPinned: (chatIds) => store.orderPinned(chatIds),

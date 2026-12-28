@@ -854,21 +854,12 @@ there reaches the repo before the group's review would find it.
 
 ### A. No loose ends
 
-- **15.3 Mark done tidies up** (the design under #518, now built). Erasing a chat, when the purge
-  takes it, removes its worktree too when 15.2 (shipped: `settled` in `core/folders/settled.ts`)
-  says it's safe (moved from 15.1: the purge runs on its own, so there's no one to ask; one kept is
-  listed under 15.4). Marking a chat done removes its own worktree when `removable`, and deletes
-  its `pockagent/<id>` branch when `branchDeletable`.
-  One kept stays, with "Kept: 2 changed files" on the done chat and a Remove that says what goes.
-  It happens in main once the Undo toast has gone, so Undo never has to rebuild anything; "Move
-  old chats to Done" does the same, a batch at a time. Back from Done makes the worktree again at
-  the same path, so the saved session carries on: from its branch, or from the default branch
-  after a fetch when the branch went (not from whatever the folder has checked out). Settings →
-  Tools turns it off. With it: **merged, so mark it done?** For a chat with an open pull request,
-  its state is asked when the window shows, every few minutes while one is open, and on waking
-  from sleep. When it merges, a quiet line: "#518 merged. Mark done? Its worktree and branch go
-  too", with Mark done and Not now, and a merged mark on the row. It never marks a chat done
-  itself. A closed pull request asks nothing.
+- **15.3b Merged, so mark it done?** (15.3's rest; tidying up when a chat is done shipped as
+  15.3a.) For a chat with an open pull request, its state is asked when the window shows, every few
+  minutes while one is open, and on waking from sleep. When it merges, a quiet line: "#518 merged.
+  Mark done? Its worktree and branch go too", with Mark done and Not now, and a merged mark on the
+  row. It never marks a chat done itself. A closed pull request asks nothing. `gh` signed out says
+  so, once (15.2's `GhProblem`).
 - **15.4 Every worktree and branch in one place.** "Worktrees…" and "Branches…" in ⌘K and Switch
   branch… list them for the folder's repo, whoever made them (pockagent, Claude Code, Codex, T3 Code
   under `~/.t3/worktrees`): who, branch, last commit and when, changes, ahead and behind, pull
