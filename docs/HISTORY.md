@@ -1869,3 +1869,10 @@ worktree (15.1), agents' worktrees and branches kept in hand (#518's design, 15.
 stash and switch, pull that can't fast-forward and the stack's actions (15.10), the branch for
 the model (15.11), and the tools for your chats in Codex (15.12). Windows and Linux became Phase
 16. #564
+
+- **15.1 A project's chats get their own worktrees** (Liam: "say 5 threads can work on the same
+  project and not overwrite each other"). Project settings and ⌘K: "New chats get their own
+  worktree", made on a chat's first working reply, `!` or `@`; `!`, `@`, Link code, ⌘P and the
+  branch chip then read the worktree, where they read the folder before. The setup command, a
+  port per chat and "Another chat is changing files here" became 15.1b; removing a purged chat's
+  worktree moved to 15.3. #569

@@ -849,7 +849,7 @@ D last because its tools use what A to C build.
 ### A. No loose ends
 
 - **15.1b Setting a worktree up, and five chats at once** (15.1's rest; the switch and the files
-  in the worktree shipped in #PRNUM). A project setting "When a worktree is made, run" (`pnpm
+  in the worktree shipped in #569). A project setting "When a worktree is made, run" (`pnpm
   install --frozen-lockfile`, say), since a fresh worktree has no `node_modules`, and the files to
   copy into it (`.env`), listed in the chat so you can see they went; both are kept already, in
   `projects.worktrees`. **Five chats at once** (Liam, 28 December 2026: "say 5 threads can work on
