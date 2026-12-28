@@ -4,6 +4,9 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- Thinking in the model menu is one tidier line: it says "Thinking" in words before the levels,
+  and the level you picked stands out lighter rather than as a dark gap. Point at a level to see
+  what it's for.
 - The stop button, shown while a reply comes in, is solid white (black in light mode) instead of
   grey, so it no longer looks switched off like an empty Send button.
 - The preview button (the eye by Send) and ⌘⇧P are gone: the box you type in shows your message
