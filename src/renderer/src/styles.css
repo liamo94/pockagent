@@ -48,8 +48,13 @@
   --spacing-control-sm: 1.75rem;
   --spacing-control-md: 2rem;
   --spacing-control-lg: 2.25rem;
-  /* The chat's column: replies, your messages and the composer (12.11), about 70 characters a line at 14px. */
-  --container-reading: 30rem;
+  /*
+   * The chat's column: replies, your messages and the composer (12.11), about 70 characters a line
+   * at 14px. In a wider pane it fills all but 4rem a side, up to 48rem, as T3 Code's does (Liam:
+   * the margins were too wide in a big window, T3 Code "feels more breathable"). Measured in the
+   * chat pane (`@container/chat` in ChatView), so the replies and the composer share one width.
+   */
+  --container-reading: clamp(30rem, 100cqi - 8rem, 48rem);
 }
 
 /*

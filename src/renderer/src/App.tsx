@@ -134,7 +134,9 @@ function ChatView() {
   const loading = useStore((s) => !!s.currentChatId && !s.messages[s.currentChatId])
   const empty = !loading && messages.length === 0
   return (
-    <div className="relative flex min-w-0 flex-1 flex-col">
+    // A container, so the reading column grows with the pane (`max-w-reading`, styles.css) and
+    // wide tables size themselves by it.
+    <div className="@container/chat relative flex min-w-0 flex-1 flex-col">
       {findOpen && messages.length > 0 && <FindBar />}
       {loading ? <div className="flex-1" /> : empty ? <EmptyChat /> : <MessageList messages={messages} />}
       {/* In an empty chat the composer lies over the bottom of the window, out of the layout, so

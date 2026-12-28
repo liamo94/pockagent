@@ -85,6 +85,12 @@ The goal is for pockagent to feel like one native Mac app. Phase 12 took the loo
 motion, onboarding and the loose ends on the same screens; pick the rest from here between phases,
 or alongside a phase that changes the same screen.
 
+- **Resizing keeps your place** (from the review of the wider column, 28 December 2026). Scrolled
+  up in a chat, a resize of the expanded window reflows the replies now the column grows with the
+  pane, and the scroll stays at the same pixel, so the text under you moves several paragraphs (at
+  the bottom it stays at the bottom). Toggling small and expanded already did this. Keep the first
+  visible row and its offset across a width change (the virtualiser's `scrollToIndex`).
+
 - **A shell command labelled "css"** (from retaking the README's screenshots, 27 December 2026).
   A finished code block that names no language has one guessed (`detect: true` in
   `Markdown.tsx`), and Haiku's bare `git reset --soft HEAD~1` came out as css, coloured as css.
@@ -116,8 +122,9 @@ or alongside a phase that changes the same screen.
   round:
   - **Small chat:** a toast, the chip and the composer stack about 140px high in a 580pt window. (The came-from
     chip's × outside its pill and red hover edge went in #325.)
-  - **Expanded chat:** a wide table hides a column beside wide margins (tables stay in the 30rem
-    column now); pointing at a running chat's row hides its spinner with its time.
+  - **Expanded chat:** a wide table hides a column beside wide margins (eased in a big window,
+    where the reading column grows to 48rem now; still so in the default expanded one); pointing
+    at a running chat's row hides its spinner with its time.
   - **⌘K:** its height changes from page to page, so the footer moves as you type; a command's
     preview is a line in a wide pane; nothing says what a model row's globe and wrench mean.
   - **⌘K, after the tidy** (18 December): OpenRouter's model names repeat the maker ("Mistral:
