@@ -3806,6 +3806,12 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     selected line. Elsewhere ↩ sends and Tab moves on as before. Each is made as typing, so ⌘Z
     takes it back. ⌥↩ (or Send) still sends from inside a code block, say one pasted without its
     closing fence.
+  - **Smart lists** (Liam, 28 Dec, same file): ↩ on a `-`, `*`, `+` or `1.` item starts the next
+    one, numbered on, with an empty `[ ]` after a task, carrying what was after the cursor. ↩ on
+    an empty item moves a nested one out a level, or ends the list, so a second ↩ sends, as in
+    Slack and Notes. Before the marker, ↩ adds a line above. Tab and ⇧Tab nest every selected item
+    by its own marker's width (`- ` two spaces, `1. ` three, so it sits under the text above), a
+    nested numbered item starting at 1. ⇧↩ is still a plain line break.
 - **How the box looks** (Liam, 28 Dec: "10/10 for cleanness"): a quiet edge (the text colour at
   12%, 22% while you type in it) and a soft shadow, rather than a form field's outline, which
   focused was near white in dark. Increase Contrast keeps the strong outline. Its corners follow

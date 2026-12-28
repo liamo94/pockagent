@@ -1,10 +1,11 @@
 import { markdownToPlainText } from './plain-text'
 
 /**
- * Typing code in the composer. Inside a ```` ``` ```` block, ↩ adds a line rather than sending,
- * ↩ after an opening fence adds the closing one, and Tab and ⇧Tab indent. Each returns the edit to
- * make, which the composer applies as typing, so ⌘Z undoes it; null leaves the key to do what it
- * does elsewhere.
+ * Typing code and lists in the composer. Inside a ```` ``` ```` block, ↩ adds a line rather than
+ * sending, ↩ after an opening fence adds the closing one, and Tab and ⇧Tab indent. In a list, ↩
+ * starts the next item and ↩ on an empty one ends the list; Tab and ⇧Tab nest an item and bring
+ * it back. Each returns the edit to make, which the composer applies as typing, so ⌘Z undoes it;
+ * null leaves the key to do what it does elsewhere.
  */
 
 /** Replace `from`–`to` with `insert`, then select `selectStart`–`selectEnd`. */
@@ -89,7 +90,96 @@ export function enterEdit(text: string, start: number, end: number): ComposerEdi
   }
   if (opening) return caret(start, end, '\n', start + 1)
   const block = blockAt(text, start)
-  return block && block.open === blockAt(text, end)?.open ? caret(start, end, '\n', start + 1) : null
+  if (block) return block.open === blockAt(text, end)?.open ? caret(start, end, '\n', start + 1) : null
+  return listEnter(text, start, end)
+}
+
+interface ListItem {
+  /** Where its line starts and ends. */
+  from: number
+  to: number
+  indent: string
+  /** `-`, `*`, `+`, or a number with `.` or `)`. */
+  marker: string
+  /** Where what you wrote starts, after the marker, its space and any task box. */
+  content: number
+  task: boolean
+}
+
+/** The list item on the line `position` is on, or null for a line that isn't one. */
+function itemAt(text: string, position: number): ListItem | null {
+  const from = text.lastIndexOf('\n', position - 1) + 1
+  const newline = text.indexOf('\n', position)
+  const to = newline === -1 ? text.length : newline
+  const found = /^( *)([-*+]|\d{1,9}[.)])( +)(\[[ xX]\] +)?/.exec(text.slice(from, to))
+  if (!found) return null
+  return {
+    from,
+    to,
+    indent: found[1]!,
+    marker: found[2]!,
+    content: from + found[0].length,
+    task: !!found[4],
+  }
+}
+
+/** The marker the item after `item` gets: the next number, or the same bullet. */
+function nextMarker(marker: string): string {
+  const numbered = /^(\d+)([.)])$/.exec(marker)
+  return numbered ? `${Number(numbered[1]) + 1}${numbered[2]}` : marker
+}
+
+/**
+ * ↩ in a list item (smart lists, Liam, 28 Dec): the next item, with what was after the cursor in
+ * it; on an empty item, the end of the list (or one level out, if it's nested), so a second ↩
+ * sends. Before the marker, a line above it. Null off a list, to send.
+ */
+function listEnter(text: string, start: number, end: number): ComposerEdit | null {
+  const item = itemAt(text, start)
+  if (!item || end > item.to) return null
+  if (start <= item.from + item.indent.length) return caret(start, end, '\n', start + 1)
+  if (start === end && !text.slice(item.content, item.to).trim()) {
+    if (item.indent) {
+      const out = item.indent.slice(Math.min(item.indent.length, item.marker.length + 1))
+      return caret(item.from, item.from + item.indent.length, out, start - (item.indent.length - out.length))
+    }
+    return caret(item.from, item.to, '', item.from)
+  }
+  const insert = `\n${item.indent}${nextMarker(item.marker)} ${item.task ? '[ ] ' : ''}`
+  // What moves to the new item starts at its first word.
+  const spaces = /^ */.exec(text.slice(end, item.to))![0].length
+  return caret(start, end + spaces, insert, start + insert.length)
+}
+
+/**
+ * Tab and ⇧Tab on list items: nest each selected item by its own marker's width (`- ` two
+ * spaces, `1. ` three), so it sits under the text of the one above, or bring it back out. A
+ * numbered item nested starts its own list at 1. Null unless every line is an item (or blank).
+ */
+function listIndent(text: string, start: number, end: number, outdent: boolean): ComposerEdit | null {
+  const lineStart = text.lastIndexOf('\n', start - 1) + 1
+  const last = end > start && text[end - 1] === '\n' ? end - 1 : end
+  const lineEnd = text.indexOf('\n', last) === -1 ? text.length : text.indexOf('\n', last)
+  const lines = text.slice(lineStart, lineEnd).split('\n')
+  let at = lineStart
+  const items = lines.map((line) => {
+    const item = line.trim() ? itemAt(text, at) : null
+    at += line.length + 1
+    return item
+  })
+  if (lines.some((line, i) => line.trim() && !items[i])) return null
+  const changed = lines.map((line, i) => {
+    const item = items[i]
+    if (!item) return line
+    const width = item.marker.length + 1
+    if (outdent) return line.slice(Math.min(width, item.indent.length))
+    return ' '.repeat(width) + line.replace(/^( *)\d+([.)])/, '$11$2')
+  })
+  const insert = changed.join('\n')
+  const firstShift = changed[0]!.length - lines[0]!.length
+  const selectStart = start === lineStart && start !== end ? lineStart : Math.max(lineStart, start + firstShift)
+  const selectEnd = start === end ? selectStart : end + (insert.length - (lineEnd - lineStart))
+  return { from: lineStart, to: lineEnd, insert, selectStart, selectEnd }
 }
 
 const INDENT = '  '
@@ -97,11 +187,13 @@ const INDENT = '  '
 /**
  * What Tab (or ⇧Tab, `outdent`) does inside a code block: with nothing selected, add two spaces
  * at the cursor, or take up to two off the start of its line; with lines selected, indent or
- * outdent each of them. Null outside a code block, where Tab moves on as it does now.
+ * outdent each of them. On list items, nests them (`listIndent`). Elsewhere null, where Tab moves
+ * on as it does now.
  */
 export function indentEdit(text: string, start: number, end: number, outdent: boolean): ComposerEdit | null {
   const block = blockAt(text, start)
-  if (!block || block.open !== blockAt(text, end)?.open) return null
+  if (!block) return listIndent(text, start, end, outdent)
+  if (block.open !== blockAt(text, end)?.open) return null
   const lineStart = text.lastIndexOf('\n', start - 1) + 1
   if (start === end && !outdent) return caret(start, end, INDENT, start + INDENT.length)
   // A selection that ends at the start of a line doesn't take that line in.
