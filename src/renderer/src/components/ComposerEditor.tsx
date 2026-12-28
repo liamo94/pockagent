@@ -1,5 +1,13 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import { Annotation, Compartment, EditorSelection, EditorState, Prec, Transaction } from '@codemirror/state'
+import {
+  Annotation,
+  Compartment,
+  EditorSelection,
+  EditorState,
+  Prec,
+  Transaction,
+  type TransactionSpec,
+} from '@codemirror/state'
 import { EditorView, keymap, placeholder as placeholderText } from '@codemirror/view'
 import { history, historyKeymap, insertNewline, isolateHistory, standardKeymap } from '@codemirror/commands'
 import { takeUndo, type ComposerInput } from '@/lib/store'
@@ -52,7 +60,7 @@ export interface ComposerEditorProps {
 /** A change the app made to the text (a recalled message, dictation, a menu's pick), not typing. */
 const fromApp = Annotation.define<boolean>()
 
-/** Undo from nothing: what happens on another chat, or once a message has gone. */
+/** Undo from nothing: what happens on another chat, or when the app empties the text (a send). */
 function freshUndo(editor: EditorView, undo: Compartment): void {
   editor.dispatch({ effects: undo.reconfigure([]) })
   editor.dispatch({ effects: undo.reconfigure(history()) })
@@ -88,6 +96,26 @@ const LOOK = EditorView.theme({
     verticalAlign: '-0.12em',
   },
 })
+
+/**
+ * Makes the editor's text `text`, as an app change (fromApp) that's one ⌘Z, after a hidden step back
+ * to `from` first when it's given: changes left out of undo led from there, and that ⌘Z goes back
+ * to it. A caret where text goes in ends up after it, as a textarea's did: after dictated words.
+ */
+function appChange(editor: EditorView, text: string, from?: string, extra: Partial<TransactionSpec> = {}): void {
+  if (from !== undefined)
+    editor.dispatch({
+      changes: difference(editor.state.doc.toString(), from),
+      annotations: [fromApp.of(true), Transaction.addToHistory.of(false)],
+    })
+  const changes = editor.state.changes(difference(editor.state.doc.toString(), text))
+  editor.dispatch({
+    changes,
+    selection: editor.state.selection.map(changes, 1),
+    annotations: [fromApp.of(true), isolateHistory.of('full')],
+    ...extra,
+  })
+}
 
 /** The smallest change that turns `from` into `to`, so the caret and undo keep their places. */
 function difference(from: string, to: string): { from: number; to: number; insert: string } {
@@ -129,6 +157,9 @@ function inputFor(view: EditorView): ComposerInput {
       const line = view.state.doc.lineAt(main.head)
       const edge = view.moveToLineBoundary(main, down).head
       return down ? edge >= line.to : edge <= line.from
+    },
+    undoBackTo(text) {
+      appChange(view, view.state.doc.toString(), text)
     },
     replace(from, to, insert, selectStart, selectEnd) {
       view.dispatch({
@@ -241,26 +272,14 @@ export function ComposerEditor(props: ComposerEditorProps) {
     const editor = view.current
     if (!editor) return
     const effects = setMentions.of(latest.current.mentions)
-    const undo = takeUndo(props.session)
+    const undo = takeUndo(props.session, props.value)
     if (editor.state.doc.toString() === props.value) return void editor.dispatch({ effects })
-    // Another chat's draft, or a sent message cleared: undo starts afresh after it.
+    // Another chat's draft, or the draft emptied (a sent message, say): undo starts afresh after it.
     const fresh = session.current !== props.session || props.value === ''
-    if (undo?.kind === 'from' && !fresh)
-      // Back to where the change started, unseen, so that one ⌘Z goes back there.
-      editor.dispatch({
-        changes: difference(editor.state.doc.toString(), undo.text),
-        annotations: [fromApp.of(true), Transaction.addToHistory.of(false)],
-      })
-    const changes = editor.state.changes(difference(editor.state.doc.toString(), props.value))
-    editor.dispatch({
-      changes,
-      // A caret where text went in ends up after it, as a textarea's did: after dictated words.
-      selection: editor.state.selection.map(changes, 1),
+    const outside = fresh || undo?.kind === 'skip'
+    appChange(editor, props.value, undo?.kind === 'from' && !fresh ? undo.text : undefined, {
       effects,
-      annotations: [
-        fromApp.of(true),
-        fresh || undo?.kind === 'skip' ? Transaction.addToHistory.of(false) : isolateHistory.of('full'),
-      ],
+      ...(outside && { annotations: [fromApp.of(true), Transaction.addToHistory.of(false)] }),
     })
     if (fresh && session.current === props.session) freshUndo(editor, undoSlot.current)
   }, [props.value, props.session, mentionsKey])

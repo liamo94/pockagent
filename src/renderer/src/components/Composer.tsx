@@ -1188,7 +1188,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
                     ? enterEdit(input.value, input.selectionStart, input.selectionEnd)
                     : e.key === 'Tab' && plain
                       ? indentEdit(input.value, input.selectionStart, input.selectionEnd, e.shiftKey)
-                      : e.key === 'Backspace' && !e.shiftKey && plain
+                      : e.key === 'Backspace' && !e.shiftKey && !e.ctrlKey
                         ? backspaceEdit(input.value, input.selectionStart, input.selectionEnd)
                         : null
                 if (change) {
@@ -1252,29 +1252,25 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
               // it's as it was.
               onHeard={(heard) => {
                 const before = (spokenFrom.current ??= text)
+                const words = heard ? [heard.said.trim(), heard.tentative.trim()].filter(Boolean).join(' ') : ''
+                const next = !words ? before : before.trim() ? `${before.trimEnd()} ${words}` : words
+                if (!heard) spokenFrom.current = null
                 // Words as they come stay out of undo: the last of them is one ⌘Z (onText).
-                undoNextChange(chatId, { kind: 'skip' })
-                if (!heard) {
-                  spokenFrom.current = null
-                  return updateDraft(chatId, (draft) => ({ ...draft, text: before }))
-                }
-                const words = [heard.said.trim(), heard.tentative.trim()].filter(Boolean).join(' ')
-                updateDraft(chatId, (draft) => ({
-                  ...draft,
-                  text: before.trim() ? `${before.trimEnd()} ${words}` : words,
-                }))
+                undoNextChange(chatId, next, { kind: 'skip' })
+                updateDraft(chatId, (draft) => ({ ...draft, text: next }))
               }}
               onText={(said) => {
                 const spoken = spokenFrom.current
                 const before = spoken ?? text
+                const next = before.trim() ? `${before.trimEnd()} ${said}` : said
                 spokenFrom.current = null
-                // One ⌘Z takes back all you said, words as they came included.
-                if (spoken !== null) undoNextChange(chatId, { kind: 'from', text: spoken })
-                updateDraft(chatId, (draft) => ({
-                  ...draft,
-                  text: before.trim() ? `${before.trimEnd()} ${said}` : said,
-                  spoken: true,
-                }))
+                // One ⌘Z takes back all you said, words as they came included. Most often the
+                // words as they came were all of it, so the text doesn't change now: the editor is
+                // told straight away.
+                const input = composerElement()
+                if (spoken !== null && input?.value === next) input.undoBackTo(spoken)
+                else if (spoken !== null) undoNextChange(chatId, next, { kind: 'from', text: spoken })
+                updateDraft(chatId, (draft) => ({ ...draft, text: next, spoken: true }))
                 focusComposer()
               }}
             />

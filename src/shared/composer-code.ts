@@ -160,26 +160,46 @@ export function arrowEdit(text: string, start: number, end: number, down: boolea
     }
     if (lineEnd + 1 !== inside.close) return null
     const closeEnd = text.indexOf('\n', inside.close) === -1 ? text.length : text.indexOf('\n', inside.close)
-    if (closeEnd < text.length) return caret(start, start, '', closeEnd + 1)
-    return caret(closeEnd, closeEnd, '\n', closeEnd + 1)
+    if (closeEnd === text.length) return caret(closeEnd, closeEnd, '\n', closeEnd + 1)
+    // Another block straight after: into its code, past its hidden fence.
+    const next = startsAt(blocks, closeEnd + 1)
+    return caret(start, start, '', next ? codeStart(text, next) : closeEnd + 1)
   }
   if (inside) {
     if (lineStart !== inside.body) return null
-    if (inside.open > 0) return caret(start, start, '', inside.open - 1)
-    return caret(0, 0, '\n', 0)
+    if (inside.open === 0) return caret(0, 0, '\n', 0)
+    const before = endsAt(text, blocks, inside.open)
+    return caret(start, start, '', before ? before.close! - 1 : inside.open - 1)
   }
   if (down) {
-    const below = blocks.find((b) => b.open === lineEnd + 1 && b.body > b.openEnd && b.body !== b.close)
-    return below ? caret(start, start, '', below.body) : null
+    const below = startsAt(blocks, lineEnd + 1)
+    return below ? caret(start, start, '', codeStart(text, below)) : null
   }
-  const above = blocks.find(
+  const above = endsAt(text, blocks, lineStart)
+  return above ? caret(start, start, '', above.close! - 1) : null
+}
+
+/** The block with code whose opening fence is the line starting at `lineStart`. */
+function startsAt(blocks: CodeBlock[], lineStart: number): CodeBlock | undefined {
+  return blocks.find((b) => b.open === lineStart && b.body > b.openEnd && b.body !== b.close)
+}
+
+/** The block with code whose closing fence is the line just before the one at `lineStart`. */
+function endsAt(text: string, blocks: CodeBlock[], lineStart: number): CodeBlock | undefined {
+  return blocks.find(
     (b) =>
       b.close !== null &&
       b.close > b.body &&
       text.indexOf('\n', b.close) !== -1 &&
       text.indexOf('\n', b.close) + 1 === lineStart,
   )
-  return above ? caret(start, start, '', above.close! - 1) : null
+}
+
+/** Where a block's first line of code starts, past the indent of a block in a list item. */
+function codeStart(text: string, block: CodeBlock): number {
+  let at = block.body
+  while (at < block.body + block.indent.length && (text[at] === ' ' || text[at] === '\t')) at++
+  return at
 }
 
 interface ListItem {
@@ -264,8 +284,8 @@ function listEnter(text: string, start: number, end: number): ComposerEdit | nul
 /**
  * Tab and ⇧Tab on list items: nest the selected items under the text of the item above (`- `
  * two spaces in, `1. ` three, `10. ` four), which Markdown needs to see them as nested, or bring
- * them back out to the level of the item they're in. Lines nested under the first move with it.
- * A numbered item nested starts its own list at 1. Null unless every line is an item (or blank).
+ * them back out to the level of the item they're in. Selected lines all move by the first one's
+ * step; an item's children move only if they're selected too. A numbered item nested starts its own list at 1. Null unless every line is an item (or blank).
  */
 function listIndent(text: string, start: number, end: number, outdent: boolean): ComposerEdit | null {
   const lineStart = text.lastIndexOf('\n', start - 1) + 1

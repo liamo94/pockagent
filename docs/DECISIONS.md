@@ -3831,7 +3831,8 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     in many changes as you speak: they stay out of undo, and the last is one ⌘Z back to what was
     there before you spoke (`undoNextChange` in `lib/store.ts`). The composer's own ↩ and Tab
     edits are a ⌘Z each, not one with what you type straight after. Undo starts afresh in another
-    chat and once a message has gone, so ⌘Z never brings back another chat's text or a sent one.
+    chat and whenever the app empties the composer (a message sent, ↓ past your last message, Esc
+    on dictation into an empty box), so ⌘Z never brings back another chat's text or a sent one.
   - **The composer's keys come first** (`Prec.highest`), then the editor's own: moving,
     selecting, deleting, ⌘A, ⌘Z. Not ⌘↩, ⌘[ or the editor's other defaults, which are the app's
     shortcuts. Spelling, autocorrect and text replacements are on, as in the textarea.
@@ -3850,12 +3851,12 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     only padding with none (Liam: "why is there a blank line at top?"). ↓ on a block's last line
     leaves it, onto the line after (added if there's none, closing the block if it's open), and ↑
     on its first line goes above it (Liam: "shouldn't arrow down take you to the next line with no
-    code box?"); into a block, ↑ and ↓ go straight to its code, past the hidden fences;
-    ⌫ at the start of the block's first line goes up to the fence, which shows it, rather than
-    joining the code onto a line you can't see (an empty block goes, fences and all). A `---`
-    rule is drawn as a line, and a heading underlined with `===` or `---` is a heading. A list's
-    `-`, `*` or `+` is drawn as a bullet, as Slack does; numbers show as typed. A bare web
-    address is in the link colour. An `@` mention's name is left as written, so a file called
+    code box?"); into a block, even from the one just before, ↑ and ↓ go straight to its code,
+    past the hidden fences; ⌫ (⌥⌫ and ⌘⌫ too) at the start of the block's first line goes up to
+    the fence, which shows it, rather than joining the code onto a line you can't see (an empty
+    block goes, fences and all). A `---` rule is drawn as a line, and a heading underlined with
+    `===` or `---` is a heading. A list's `-`, `*` or `+` is drawn as a bullet, as Slack does;
+    numbers show as typed. A bare web address is in the link colour. An `@` mention's name is left as written, so a file called
     `__init__.py` doesn't turn bold. Elsewhere it's styled as the sent message will render, so
     `src/__init__.py` in plain text shows "init" bold, as it will once sent. The text is
     unchanged, and what's sent. A first build faded the marks instead, which Liam found still in

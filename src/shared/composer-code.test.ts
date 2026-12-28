@@ -186,6 +186,15 @@ describe('arrowEdit', () => {
     expect(up('```\ncode\n```\naf|ter')).toBe('```\ncode|\n```\nafter')
   })
 
+  it('goes from one block straight into the next, past both hidden fences', () => {
+    expect(down('```\no|ne\n```\n```\ntwo\n```')).toBe('```\none\n```\n```\n|two\n```')
+    expect(up('```\none\n```\n```\nt|wo\n```')).toBe('```\none|\n```\n```\ntwo\n```')
+  })
+
+  it('lands on the code of a block in a list item, past its indent', () => {
+    expect(down('- i|tem\n  ```\n  code\n  ```')).toBe('- item\n  ```\n  |code\n  ```')
+  })
+
   it('leaves other moves to the editor', () => {
     expect(down('```\none|\ntwo\n```')).toBeNull()
     expect(up('```\none\ntw|o\n```')).toBeNull()

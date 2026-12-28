@@ -728,6 +728,8 @@ export interface ComposerInput {
   focus(): void
   /** Whether ↓ (or ↑) would take the caret off its line, rather than along a wrapped one. */
   leavesLine(down: boolean): boolean
+  /** Makes the text as it is one ⌘Z back to `text`, when changes left out of undo led to it. */
+  undoBackTo(text: string): void
   /** Puts `insert` in place of `from`–`to` and selects `selectStart`–`selectEnd`, as typing. */
   replace(from: number, to: number, insert: string, selectStart: number, selectEnd: number): void
 }
@@ -741,14 +743,18 @@ let composerInput: ComposerInput | null = null
  * last one is one ⌘Z back to the text from before you spoke (`from`).
  */
 export type ComposerUndo = { kind: 'skip' } | { kind: 'from'; text: string }
-let nextUndo: { draft: string; undo: ComposerUndo } | null = null
-/** Says how ⌘Z takes back the next change to the draft of `chatId` (null for the new chat). */
-export const undoNextChange = (chatId: string | null, undo: ComposerUndo): void => {
-  nextUndo = { draft: chatId ?? '', undo }
+let nextUndo: { draft: string; text: string; undo: ComposerUndo } | null = null
+/**
+ * Says how ⌘Z takes back the next change to the draft of `chatId` (null for the new chat), the one
+ * that makes its text `text`. A change that doesn't happen (the same text again) leaves it unused,
+ * and the next change, to other text, isn't this one, so it's dropped there.
+ */
+export const undoNextChange = (chatId: string | null, text: string, undo: ComposerUndo): void => {
+  nextUndo = { draft: chatId ?? '', text, undo }
 }
 /** Takes what undoNextChange said for the draft `draft` (a chat's id, '' for the new chat). */
-export const takeUndo = (draft: string): ComposerUndo | null => {
-  const taken = nextUndo?.draft === draft ? nextUndo.undo : null
+export const takeUndo = (draft: string, text: string): ComposerUndo | null => {
+  const taken = nextUndo?.draft === draft && nextUndo.text === text ? nextUndo.undo : null
   nextUndo = null
   return taken
 }
