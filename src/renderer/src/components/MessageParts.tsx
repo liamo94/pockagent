@@ -45,6 +45,8 @@ import { questionsOf } from '@shared/questions'
 import { REQUEST_SECRET_TOOL } from '@shared/secret-request'
 import { NeedsHarnessNote } from './NeedsHarness'
 import { withoutMarker } from '@shared/needs-harness'
+import { withoutLinkMarker } from '@shared/link-project'
+import { LinkProjectNote } from './LinkProject'
 import { REMEMBER_TOOL, rememberedOf } from '@shared/memory'
 import { chatActionOf, MARK_DONE_TOOL, START_CHAT_TOOL, type ChatAction } from '@shared/chat-tools'
 import { MAKE_IMAGE_TOOL, madeImageName, madeImageOf, type MadeImage } from '@shared/made-images'
@@ -134,9 +136,15 @@ export function MessageParts({
           }
           switch (part.type) {
             case 'text':
-              // The marker for 9.17's note is the model's, not yours to read: hidden as it streams.
+              // The markers for 9.17's note and the link-project one are the model's, not yours to read:
+              // hidden as they stream. The runner takes a finished one out (and only where it asked).
               return part.text ? (
-                <Markdown key={i} text={withoutMarker(part.text)} streaming={streaming && last} messageId={messageId} />
+                <Markdown
+                  key={i}
+                  text={withoutMarker(streaming && last ? withoutLinkMarker(part.text).text : part.text)}
+                  streaming={streaming && last}
+                  messageId={messageId}
+                />
               ) : null
             case 'reasoning':
               // A thought with nothing in it shows while it's the latest thing, "Thinking…", and after
@@ -186,6 +194,8 @@ export function MessageParts({
               return <FolderServersCard key={i} chatId={chatId} part={part} live={streaming} />
             case 'needs-harness':
               return streaming ? null : <NeedsHarnessNote key={i} chatId={chatId} messageId={messageId} />
+            case 'link-project':
+              return streaming ? null : <LinkProjectNote key={i} chatId={chatId} messageId={messageId} part={part} />
             case 'changes':
               return <ChangesRow key={i} chatId={chatId} messageId={messageId} part={part} live={streaming} />
           }
@@ -649,9 +659,7 @@ function ToolCall({ fold, part, live }: { fold: string; part: ToolPart; live: bo
         ) : (
           <span className="font-mono">{part.toolName}</span>
         )}
-        <span className={cn('ml-auto shrink-0', part.state === 'error' && 'text-destructive')}>
-          {label}
-        </span>
+        <span className={cn('ml-auto shrink-0', part.state === 'error' && 'text-destructive')}>{label}</span>
       </summary>
       {/* A long path or link breaks where it has to, rather than running past the card. */}
       <div className={cn(FOLD_BODY, 'selectable space-y-2 font-mono wrap-anywhere')}>
@@ -858,19 +866,14 @@ function focusUnlessTyping(button: HTMLButtonElement): void {
  * Tool calls, thoughts and searches are quiet grey lines, not cards (Liam, 26 December 2026): they
  * are how the reply got there, not the reply. A card with a border is kept for what needs you.
  */
-const FOLD_ROW =
-  'flex cursor-pointer gap-1.5 py-1 text-muted-foreground select-none hover:text-foreground'
+const FOLD_ROW = 'flex cursor-pointer gap-1.5 py-1 text-muted-foreground select-none hover:text-foreground'
 /** What a row opens to: indented under its icon, on a faint panel so it reads as one block. */
 const FOLD_BODY = 'mt-0.5 ml-5 rounded-md bg-muted/40 px-3 py-2'
 
 function Fold({ fold, children }: { fold: string; children: ReactNode }) {
   const [open, setOpen] = useFold(fold)
   return (
-    <details
-      open={open}
-      onToggle={(e) => setOpen(e.currentTarget.open)}
-      className="group/fold text-xs"
-    >
+    <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} className="group/fold text-xs">
       {children}
     </details>
   )

@@ -20,6 +20,21 @@ and where to read more. Leave it out when a task only taught us about our own co
 
 See [tools](concepts/tools.md); the roadmap's Pictures of what a reply is about.
 
+## 2026-12-28: a model's signal is only as trustworthy as what it read (prompt injection)
+
+- **A marker the model writes can be written by anyone the model reads.** The link-project note
+  works like 9.17's: the model ends a reply with `[[link-project: NAME]]` and the app offers a
+  button. But the model copies text it's shown, so a page it searched can ask for the same line,
+  and the button would link your repo and run an agent there, in Full access by default, with the
+  page in its context. The fix isn't a cleverer marker: it's to treat the signal as coming from
+  whatever came before it. Only your words before it: trust it. A page before it: ask first.
+- **A tool can't reach every model; text can.** A `link_project` tool would have been cleaner to
+  parse, but Claude Code's plain chat runs with no tools, and many models on this Mac take none.
+  An instruction in the system prompt and a line of text in the reply work on any model that
+  writes text, which is why both markers are text.
+
+See [harnesses](concepts/harnesses.md#noticing-a-chat-wants-a-project).
+
 ## 2026-12-27: the cache needs the conversation back exactly as it went (prompt caching)
 
 - **A request rebuilt from saved messages isn't the request that was sent.** Inside a reply, the

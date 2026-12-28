@@ -1081,6 +1081,20 @@ Follow-ups from code reviews. They're small, and would get lost otherwise.
   edits after the reply read a page.
 - **The needs-harness note, beside the folder line** (shipped, Liam's list). The marker is asked for
   in the folder's own line, after "name it for @", and even when the reply asks for a file.
+- **Offering to link a project** (shipped, Liam, 28 December 2026). In a chat with no project,
+  the model can end a reply with `[[link-project: NAME]]`, and the note offers to link the
+  folder you've used by that name and carry on there, asking first if the chat read outside text.
+  _Idea: a model's text signal is only as trustworthy as what it read before it (prompt
+  injection)._
+- **A link chip from your own `@`** (Ongoing, from the link-project note's review). When your
+  message `@`-mentions a project in a chat with none, offer "Link pockagent?" by the composer.
+  No prompt line, and a page can't forge it, but it only helps when you name the folder.
+- **Working in more than one folder** (Ongoing, from the same question). A chat has one working
+  folder; Claude Code still reaches others by path, but Undo, the changed files and the worktree
+  cover only the linked one. "Also in: …" folders would go to Claude Code as
+  `additionalDirectories` (`--add-dir`), each with its own snapshot.
+  _Idea: a harness's working directory is where its permissions and relative paths start, not a
+  wall around it._
 - **Why a needs-harness note was missed** (from the note beside the folder line). A Claude Code
   chat with the hammer off, asked to change a file, asked for `@pages/index.tsx` with no Continue in
   Claude Code note. Tried live without web search, with and without the folder's project, the old

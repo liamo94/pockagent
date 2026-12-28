@@ -2063,9 +2063,11 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     in (`messages.folder`), and a quiet line in the chat marks where it changed ("Folder:
     ~/dev/mangle", or "No folder"). Linking before the first message isn't a change, so no line.
     Fork and Move to a new chat keep the chat's folder, and a fork's messages keep theirs.
-  - **Claude Code still runs in its empty folder** (`harness/claude-code/cli.ts`). Running it in
-    the linked one would load the repo's own settings, hooks included, and let its tools reach the
-    files, so it waits for Phase 9's tools and approvals (9.12).
+  - **Claude Code ran in its empty folder** until Phase 9's tools and approvals (9.12): running it
+    in the linked one loads the repo's own settings, hooks included, and lets its tools reach the
+    files. Without a project it still runs in an empty one (`harness/claude-code/cli.ts`). Linking
+    one mid-chat starts its session there from the chat, and a reply can offer the link
+    (noticing a chat wants a project, below).
 - **Every linked folder is called a project** (Liam, 26 December 2026: "rename folders to
   projects"). The Codex app calls each folder it works in a project, T3 Code does too, and Claude
   Code keeps its sessions by project; two words for nearly one thing was the confusion. So the
@@ -3270,6 +3272,47 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     sits beside it. The buttons show on the latest reply only.
   - **Without Claude Code,** the note offers Connect Claude Code… (Settings → Providers). A chat
     without a folder isn't asked: there's nowhere to work, nor one in local-only mode (Review 3).
+    It's asked for the link-project marker instead (below).
+- **Noticing a chat wants a project** (Liam, 28 December 2026, `prompts/link-project.md`,
+  `shared/link-project.ts`, `LinkProject.tsx`). Liam starts chats with no project, and a few
+  prompts in it's clear he wants to work on, say, pockagent. Nothing linked it but him, and he
+  asked whether pockagent could. It doesn't link on its own: linking lets an agent change the
+  repo, in Full access by default, so a click does it. As for 9.17, the model gives the signal:
+  in a chat with no project, the system prompt has one line where the folder's would go, asking
+  it to end a reply with `[[link-project: NAME]]` when you clearly want to work on a folder on
+  your Mac. About 100 tokens, the same on every request until the note shows, so the cache keeps
+  it; leaving it out after costs the cache once. The size bar and Chat info count it even where a
+  quick answer, a background task or a shaped reply leaves it out: a few tokens off.
+  - **The note** names the folder NAME matches among the ones you've used (Link project…'s list,
+    leaving out hidden folders) and your projects, by name, ignoring case and dashes, the most
+    recent first. A path counts only if it's one of those, so a page can't get a button for any
+    folder on your Mac. **Link pockagent and continue** links it and sends your message again:
+    in the chat's own model when that's Claude Code or Codex, else **…and continue in Claude
+    Code** (9.17's move), so a plain model doesn't answer twice, once with the folder's tree and
+    again with the needs-harness note. With neither connected, it only links. **Choose another…**
+    (or **Link project…**, when nothing matched) opens Link project… with the name typed in.
+    The buttons show on the latest reply while the chat has no project; once linked, the folder
+    line in the chat says so and the note goes.
+  - **It asks first after outside text.** If the chat read a page, a search or an MCP server's
+    answer before that reply, the text could have asked for the marker, and the reply after
+    linking gets the whole chat. So that one reply asks before each change, even in Full access,
+    and the note says so (`asks` on the part, `Run.asksFirst`). It counts the reply's own searches
+    and pages too, the likeliest way in (review), and the reply after linking goes by what the
+    note said (`noteAsks`), so the two can't disagree. Picking a mode while it works counts,
+    as always. With only your words before it, your mode stands: the marker came from them.
+  - **Once a chat.** Offered, it isn't asked for again, so it doesn't nag on every reply; the
+    Project chip is still there. "Once" is per branch: a Retry of the note's reply, or an edit
+    before it, asks again, since the note isn't on the branch you're on. Not in local-only mode, quick answers, background tasks or a
+    reply with a set shape, where no one would see the note or it would break the shape.
+  - **Only where it was asked for.** A finished reply's marker comes off only on its own last
+    line, outside a code block, and only in a reply whose prompt asked for it, so a chat about
+    this very feature can quote it. A last line partway into one is held back while it streams,
+    in the app and in the command line, which also stopped printing 9.17's marker.
+  - **Rejected:** linking on its own (above); a `link_project` tool, which Claude Code's plain chat
+    (no tools) and models on this Mac without tools can't call; guessing from your words, which
+    fires on "how does pockagent's sidebar work?" and misses "the app we talked about yesterday".
+    A chip offered when your own message `@`-mentions a project needs no prompt and can't be
+    forged by a page: in the roadmap.
 - **What Claude Code changed, and Undo** (9.16, `core/ai/harness/snapshot.ts`, `main/api/changes.ts`,
   Liam's choices, all as recommended). See [harnesses](concepts/harnesses.md#what-it-changed-and-undo-916).
   - **Both views:** each Edit, MultiEdit or Write row opens to the lines it takes out and puts in, from

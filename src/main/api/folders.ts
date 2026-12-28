@@ -11,6 +11,7 @@ import { findFolder, folderPath, listFolders, recentFolders } from '@core/folder
 import type { ApiGroups } from '@shared/api'
 import { audioType, MAX_AUDIO_BYTES, videoType } from '@shared/audio'
 import { MAX_FOLDER_FILES, type FolderListing } from '@shared/folders'
+import { matchProject } from '@shared/link-project'
 import type { AppContext } from '../app-context'
 import { MAX_PDF_BYTES } from '../attachments'
 import { openInEditor } from '../editor'
@@ -96,6 +97,15 @@ export const foldersApi = ({ chatWindow, store, state, settings }: AppContext): 
       ),
     home: async () => homedir(),
     recent,
+    matchProject: async (name) =>
+      matchProject(
+        name,
+        {
+          folders: await recent(),
+          projects: (await store.listProjects()).map((p) => ({ name: p.name, folder: p.folder })),
+        },
+        homedir(),
+      ),
     forget: async (path, forget = true) => state.forgetFolder(path, forget),
     find: (typed, from) => findFolder(typed, from, homedir()),
     browse: async (typed, from) => {

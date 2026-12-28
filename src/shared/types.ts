@@ -541,6 +541,7 @@ export type MessagePart =
   | FolderServersPart
   | ChangesPart
   | NeedsHarnessPart
+  | LinkProjectPart
 
 /**
  * A message you sent while the reply was between tool steps (9.5): the model read it before its
@@ -625,6 +626,21 @@ export type ToolState = 'queued' | 'awaiting-approval' | 'running' | 'done' | 'e
  */
 export interface NeedsHarnessPart {
   type: 'needs-harness'
+}
+
+/**
+ * The model said the chat wants a project it isn't linked to (shared/link-project.ts): a note
+ * offering to link the folder `name` matches and carry on there.
+ */
+export interface LinkProjectPart {
+  type: 'link-project'
+  /** The folder as the model named it: matched to one you've used when the note shows. */
+  name: string
+  /**
+   * The chat had read outside text (a page, an MCP server's answer) before this reply, which could
+   * have asked for the marker: the reply after linking asks before each change, even in Full access.
+   */
+  asks: boolean
 }
 
 /**

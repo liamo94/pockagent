@@ -2,6 +2,8 @@ import type { CliLine } from '@shared/cli'
 import { isBusy, statusLabel, type ChatStatus } from '@shared/chat-status'
 import { alwaysAsks } from '../ai/tools/approval'
 import { applyPartUpdate, messageText } from '@shared/message-parts'
+import { withoutLinkMarker } from '@shared/link-project'
+import { withoutMarker } from '@shared/needs-harness'
 import { costOf } from '@shared/pricing'
 import type { AppEvent, Message, MessagePart } from '@shared/types'
 
@@ -90,7 +92,10 @@ export class ReplyLines {
   /** New text, tools now waiting, and the end once `message` is done. */
   private lines(message: Message | null): CliLine[] {
     const lines: CliLine[] = []
-    const text = messageText({ parts: this.parts } as Message)
+    // The markers the app turns into notes (9.17's, link-project's) aren't printed: held back while
+    // the reply streams, and taken out by the app once it's done.
+    const raw = messageText({ parts: this.parts } as Message)
+    const text = !message || message.status === 'streaming' ? withoutMarker(withoutLinkMarker(raw).text) : raw
     if (text.length > this.printed) {
       lines.push({ type: 'text', text: text.slice(this.printed) })
       this.printed = text.length

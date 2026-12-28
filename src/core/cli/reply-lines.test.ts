@@ -55,6 +55,28 @@ describe('what the command line prints (10.8)', () => {
     ])
   })
 
+  it('never prints the markers the app turns into notes, held back as they stream', () => {
+    const lines = new ReplyLines('c1')
+    const delta = (index: number, append: string) =>
+      lines.read({ type: 'message-delta', chatId: 'c1', messageId: 'r1', seq: 1, update: { index, append } })
+    lines.read({
+      type: 'message-delta',
+      chatId: 'c1',
+      messageId: 'r1',
+      seq: 0,
+      update: { index: 0, part: { type: 'text', text: 'Can’t see it.' } },
+    })
+    expect(delta(0, '\n\n[[link-pro')).toEqual([])
+    expect(delta(0, 'ject: pockagent]]')).toEqual([])
+    // Done, the app has taken it out.
+    expect(
+      lines.read({
+        type: 'message-updated',
+        message: reply({ parts: [{ type: 'text', text: 'Can’t see it.' }], status: 'complete' }),
+      })[0],
+    ).toMatchObject({ type: 'done' })
+  })
+
   it('says once when a tool waits for you, and when it’s answered, and how a reply failed', () => {
     const lines = new ReplyLines('c1')
     const tool = (state: string, extra = {}) =>

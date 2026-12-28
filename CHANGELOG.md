@@ -4,6 +4,15 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+### Models and agents
+
+- When it becomes clear in a chat with no project that you want to work on one, the reply can
+  offer to link it: "Link pockagent and continue" links the folder and sends your message again
+  there, in Claude Code if the chat's model can't change files. It's offered once a chat, and
+  only for folders you've used. If the chat had read a page or a search first, the reply after
+  linking asks before each change, even in Full access. Choose another… picks a different
+  folder. Before, only you could link a project, from the Project chip or ⌘K.
+
 ### Fixes
 
 - A chat with its own worktree that you moved to another project kept working in the old
