@@ -378,10 +378,6 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'paste-last-code-block': (ctx) => pasteBack(lastCodeBlock(ctx.lastReply!)!),
   'copy-last-reply': (ctx) =>
     ctx.lastReplyCard === null ? copyReply(ctx.lastReply!) : copyText(ctx.lastReply!, 'Reply copied as JSON.'),
-  'toggle-composer-preview': () => {
-    const { composerPreview, setComposerPreview } = useStore.getState()
-    setComposerPreview(!composerPreview)
-  },
   // With your own dictation (12.25), macOS Dictation in the composer; else pockagent's mic.
   'voice-input': () => {
     const state = useStore.getState()
@@ -429,11 +425,10 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
     if (!useStore.getState().expanded) runCommand('toggle-expanded')
     useStore.getState().searchChats()
   },
-  // From Settings and the other views too; the preview hides the text box, so it goes.
+  // From Settings and the other views too.
   'focus-composer': (ctx) => {
     const state = useStore.getState()
     if (ctx.view !== 'chat') state.setView('chat')
-    state.setComposerPreview(false)
     requestAnimationFrame(() => useStore.getState().focusComposer())
   },
   'rename-chat': () => useStore.getState().openPalette('rename'),

@@ -1,5 +1,3 @@
-import { markdownToPlainText } from './plain-text'
-
 /**
  * Typing code and lists in the composer. Inside a ```` ``` ```` block, ↩ adds a line rather than
  * sending, ↩ after an opening fence adds the closing one, and Tab and ⇧Tab indent. In a list, ↩
@@ -232,10 +230,3 @@ export function indentEdit(text: string, start: number, end: number, outdent: bo
   const selectEnd = start === end ? selectStart : end + (insert.length - (lineEnd - lineStart))
   return { from: lineStart, to: lineEnd, insert, selectStart, selectEnd }
 }
-
-/**
- * Whether a draft has Markdown in it, so a preview would look different from the text: what
- * Paste as plain text would make of it differs from what you typed.
- */
-export const hasMarkdown = (text: string): boolean =>
-  text.trim() !== '' && markdownToPlainText(text).trim() !== text.trim()

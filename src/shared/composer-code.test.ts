@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { enterEdit, hasMarkdown, indentEdit, type ComposerEdit } from './composer-code'
+import { enterEdit, indentEdit, type ComposerEdit } from './composer-code'
 
 /** Applies an edit to text with `|` for the cursor (or `[`…`]` for a selection), and marks the result the same way. */
 function apply(marked: string, edit: (text: string, start: number, end: number) => ComposerEdit | null): string | null {
@@ -133,17 +133,5 @@ describe('lists', () => {
   it('nests every selected item', () => {
     expect(tab('[- a\n- b]')).toBe('[  - a\n  - b]')
     expect(tab('[- a\nb]')).toBeNull()
-  })
-})
-
-describe('hasMarkdown', () => {
-  it('knows text with Markdown from plain text', () => {
-    expect(hasMarkdown('Just a question?')).toBe(false)
-    expect(hasMarkdown('Two\nlines')).toBe(false)
-    expect(hasMarkdown('')).toBe(false)
-    expect(hasMarkdown('Some **bold**')).toBe(true)
-    expect(hasMarkdown('- a list')).toBe(true)
-    expect(hasMarkdown('```\ncode\n```')).toBe(true)
-    expect(hasMarkdown('# Title')).toBe(true)
   })
 })

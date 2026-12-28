@@ -802,14 +802,6 @@ export const COMMANDS = [
     when: (ctx) => !!ctx.lastReply,
     why: noReply,
   },
-  {
-    id: 'toggle-composer-preview',
-    title: 'Preview message',
-    runsIn: 'window',
-    shortcut: 'Shift+Command+P',
-    when: (ctx) => ctx.hasDraft,
-    why: () => 'write a message first',
-  },
   { id: 'edit-queued-message', title: 'Edit queued message', runsIn: 'window', when: (ctx) => ctx.queued },
   {
     id: 'copy-last-reply-markdown',

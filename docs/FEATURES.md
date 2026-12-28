@@ -143,8 +143,9 @@ either alone.
 
 ## Composer and your messages
 
-Shipped: your messages render as Markdown, with a preview before sending (⌘⇧P) and help typing
-code (closing fences, ↩ and Tab inside a code block).
+Shipped: your messages render as Markdown, and the composer shows it as you type, as Slack does
+(28 Dec; the preview, ⌘⇧P, went), with help typing code (closing fences, ↩ and Tab inside a
+code block, ↩ on an empty last line to leave it) and lists.
 
 - **`!` shell commands** (shipped). `!git diff` runs the command and attaches its output, like
   Claude Code's bash mode. It runs on your Mac, so it needs a folder to run in and a confirmation
