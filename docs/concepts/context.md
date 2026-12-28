@@ -45,7 +45,10 @@ This has consequences:
   files near the top as a tree (below). When the chat's model can't change the files there, the
   line goes on to ask it to mark a reply that needed to (`needs-harness.md`, see
   [harnesses](harnesses.md#noticing-a-chat-needs-one-917)); then a folder that can't be read
-  still goes, without its files, so the request isn't lost.
+  still goes, without its files, so the request isn't lost. A chat with **no** folder gets one
+  line there instead, until it's been offered once: to mark a reply where you clearly want to
+  work on a folder, so the app can offer to link it (`link-project.md`, see
+  [harnesses](harnesses.md#noticing-a-chat-wants-a-project)).
 - What's **pinned** to the chat goes in the system prompt, after your instructions: a line saying
   what these are (`pinned.md`), then each pin in `<pinned name="...">` tags (below).
 - Once a chat has been compacted, the latest summary stands in for every message before it, and
@@ -319,8 +322,10 @@ Agent harnesses lean on the same idea much harder. Claude Code and Codex start i
 that folder scopes the agent: its file tools resolve paths from there, it reads the folder's
 `CLAUDE.md` or `AGENTS.md` as instructions, and it loads the folder's own settings, hooks and
 all. Picking the working directory picks what the agent can see and change. That's why
-pockagent's Claude Code still runs in an empty folder: running it in the linked one would hand a
-model with no approvals yet the run of your repo. Phase 9 adds the approvals first.
+pockagent's Claude Code ran in an empty folder until Phase 9 added approvals (9.12), and still
+does in a chat with no project. The working directory is where its permissions and relative paths
+start, not a wall: it can still reach other folders by path, asking first unless you chose Full
+access.
 
 It's also where the composer's `@` menu searches (8.2): typing `@chatserv` lists
 `src/core/chats/chat-service.ts` from the linked folder, the way Claude Code's `@` does. Picking

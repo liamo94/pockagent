@@ -492,6 +492,15 @@ Add a provider when it's worth it, each in its own small PR (`core/ai/models/pro
 Follow-ups from the review of how pockagent works with Claude Code and Codex (17 December 2026),
 whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
 
+- **A link chip from your own `@`** (from the link-project note's review, 28 December 2026). In a
+  chat with no project, a message that `@`-mentions a project (the `@` menu lists them) or names
+  one in Settings → Projects offers "Link pockagent?" by the composer, before it's sent. Costs no
+  tokens, and outside text can't trigger it. Beside the link-project note, not instead of it.
+- **Working in more than one folder** (Liam's question, 28 December 2026: "what happens if claude
+  acts on multiple projects"). "Also in: …" folders on a chat, passed to Claude Code as
+  `additionalDirectories` and to Codex as extra writable folders, each snapshotted for Undo and listed in
+  the changed files. Until then edits outside the project ask in Ask and Edits but go in Full
+  access, and aren't in Undo.
 - **More git, after the branch chip** (Liam, 24 December 2026: "advanced stuff we can add to
   ROADMAP"). The branch and pull request chips cover where you are; these go further (the
   worktree, stack, stash and branch-for-the-model items moved to Phase 15):

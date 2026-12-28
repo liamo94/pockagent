@@ -71,6 +71,26 @@ export async function harnessDefaultMode(
   return defaultMode(off ? 'claude-code' : edits, connection ? () => claudeEditsGo(connection, workIn, folder) : null)
 }
 
+/**
+ * The chat moves to Claude Code working in its folder, and your last message goes again there (9.17).
+ * `linked`: after the link-project note's link (ChatService.regenerate).
+ */
+async function continueInHarness(
+  { store, chats, providers }: Pick<AppContext, 'store' | 'chats' | 'providers'>,
+  chatId: string,
+  linked: boolean,
+): Promise<void> {
+  const model = harnessModel(await store.listChats(), await providers.models())
+  if (!model) throw new Error('Connect Claude Code or Codex first, in Settings → Providers.')
+  const chat = await store.getChat(chatId)
+  if (!chat?.folder) throw new Error('Link the chat to a folder first, for Claude Code to work in.')
+  await store.updateChat(chatId, {
+    model: { providerId: model.providerId, modelId: model.modelId },
+    worksInFolder: true,
+  })
+  await chats.regenerate(chatId, undefined, undefined, false, linked)
+}
+
 export const chatsApi = ({
   store,
   chats,
@@ -161,17 +181,13 @@ export const chatsApi = ({
     await store.updateChat(chatId, { webSearch })
   },
   harnessModel: async () => harnessModel(await store.listChats(), await providers.models()),
-  // The chat moves to Claude Code working in its folder, and your last message goes again there (9.17).
-  continueInClaudeCode: async (chatId) => {
-    const model = harnessModel(await store.listChats(), await providers.models())
-    if (!model) throw new Error('Connect Claude Code or Codex first, in Settings → Providers.')
+  continueInClaudeCode: (chatId) => continueInHarness({ store, chats, providers }, chatId, false),
+  // After the note's link (shared/link-project.ts): in Claude Code when the chat's model can't change files.
+  continueAfterLink: async (chatId, inHarness) => {
     const chat = await store.getChat(chatId)
-    if (!chat?.folder) throw new Error('Link the chat to a folder first, for Claude Code to work in.')
-    await store.updateChat(chatId, {
-      model: { providerId: model.providerId, modelId: model.modelId },
-      worksInFolder: true,
-    })
-    await chats.regenerate(chatId)
+    if (!chat?.folder) throw new Error('Link the chat to a project first.')
+    if (inHarness) return continueInHarness({ store, chats, providers }, chatId, true)
+    await chats.regenerate(chatId, undefined, undefined, false, true)
   },
   setWorksInFolder: async (chatId, worksInFolder) => {
     await store.updateChat(chatId, { worksInFolder })

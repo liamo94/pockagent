@@ -13,6 +13,7 @@ import fixGrammar from './fix-grammar.md?raw'
 import folder from './folder.md?raw'
 import memory from './memory.md?raw'
 import needsHarness from './needs-harness.md?raw'
+import linkProject from './link-project.md?raw'
 import noTools from './no-tools.md?raw'
 import webOnly from './web-only.md?raw'
 import harnessChats from './harness-chats.md?raw'
@@ -36,6 +37,7 @@ export const PROMPTS = {
    * changes there with a marker, so pockagent can offer Claude Code. The same in each request.
    */
   needsHarness: needsHarness.trim(),
+  linkProject: linkProject.trim(),
   /** Above the list of skills in the system prompt (9.8): how to load and follow one. */
   skills: skills.trim(),
   /** Sent to a small, cheap model after the first reply, to name the chat. */

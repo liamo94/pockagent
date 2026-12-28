@@ -157,6 +157,12 @@ export interface PockagentApi {
     harnessModel(): Promise<Pick<ModelInfo, 'providerId' | 'modelId' | 'name'> | null>
     /** Moves the chat to Claude Code working in its folder and sends your last message again (9.17). */
     continueInClaudeCode(chatId: string): Promise<void>
+    /**
+     * Sends your last message again after you linked the project a reply's note offered
+     * (shared/link-project.ts), in Claude Code when `inHarness` (the chat's model can't change
+     * files). The reply asks before each change if the chat had read outside text first.
+     */
+    continueAfterLink(chatId: string, inHarness: boolean): Promise<void>
     /** Turns an MCP server off or on for one chat (9.6). */
     setMcpOff(chatId: string, serverId: string, off: boolean): Promise<void>
     /** Sets several of a chat's settings at once: a persona's (shared/personas.ts), or Undo's. */
@@ -491,6 +497,11 @@ export interface PockagentApi {
     home(): Promise<string>
     /** Folders to link, most recently used first: your chats', and Claude Code's and Codex's. */
     recent(): Promise<string[]>
+    /**
+     * The folder a link-project note's name means, among the folders you've used and your projects
+     * (shared/link-project.ts matchProject), or null.
+     */
+    matchProject(name: string): Promise<string | null>
     /**
      * Leaves a folder out of `recent` until it's used again (Liam's list: one linked by mistake), or
      * (`forget` false) puts it back, for Undo.
@@ -1118,6 +1129,7 @@ export const API_METHODS = {
     harnessDefaultMode: true,
     harnessModel: true,
     continueInClaudeCode: true,
+    continueAfterLink: true,
     setMcpOff: true,
     fork: true,
     moveToNewChat: true,
@@ -1216,6 +1228,7 @@ export const API_METHODS = {
     read: true,
     home: true,
     recent: true,
+    matchProject: true,
     forget: true,
     find: true,
     browse: true,

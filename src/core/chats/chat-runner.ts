@@ -49,6 +49,7 @@ import type {
 import { TASK_STEPS } from '@shared/types'
 import { TOOL_OUTPUT_KEPT } from '@shared/tool-log'
 import { HARNESSES, takeMarker } from '@shared/needs-harness'
+import { takeLinkMarker } from '@shared/link-project'
 import {
   buildContext,
   type BuiltContext,
@@ -199,6 +200,13 @@ interface Run {
   task?: boolean
   /** Stopped because the Mac went to sleep (12.26): saved as such, to carry on after. */
   slept?: boolean
+  /** Its system prompt asked for the link-project marker (contextFor), so a reply's is taken out. */
+  offersLink?: boolean
+  /**
+   * Carrying on after you linked the project its note offered (shared/link-project.ts): working in
+   * the folder, it asks before each change if the chat had read outside text, even in Full access.
+   */
+  linked?: boolean
 }
 
 /** How one reply of a run goes. */
@@ -455,11 +463,20 @@ export class ChatRunner {
       quick,
       model,
       alongside,
-    }: { continuing?: Message; resuming?: Message; quick?: boolean; model?: ModelRef; alongside?: ModelRef } = {},
+      linked,
+    }: {
+      continuing?: Message
+      resuming?: Message
+      quick?: boolean
+      model?: ModelRef
+      alongside?: ModelRef
+      linked?: boolean
+    } = {},
   ): void {
     const run = this.begin(chatId, { type: 'replying' })
     run.quick = quick
     run.model = model
+    run.linked = linked
     const replying = alongside
       ? this.sideBySide(chatId, run, alongside)
       : this.reply(chatId, run, { continuing, ...(resuming && { resuming }) })
@@ -827,7 +844,16 @@ export class ChatRunner {
       })
     const takeSteers = (): string | null => run.steers.splice(0).join('\n\n') || null
     const { work, snapshot } = working
-      ? await this.workFor(chat, branch, parentId, live, onEvent, !!(continuing || resuming), earlierOutside)
+      ? await this.workFor(
+          chat,
+          branch,
+          parentId,
+          live,
+          onEvent,
+          !!(continuing || resuming),
+          earlierOutside,
+          !!run.linked && earlierOutside,
+        )
       : { work: null, snapshot: null }
     // What you send while it works goes into its running task, and shows where it went in.
     if (work) {
@@ -973,9 +999,16 @@ export class ChatRunner {
     parts.endThought()
     // The model said this needed files changed, which it can't do here (9.17): its marker becomes a note.
     const marked = takeMarker(parts.parts)
-    const kept = marked.found
+    const flagged = marked.found
       ? [...marked.parts.filter((p) => p.type !== 'needs-harness'), { type: 'needs-harness' as const }]
       : marked.parts
+    // Or that the chat wants a project it isn't linked to (shared/link-project.ts): a note offering
+    // to link it. It asks before changes if outside text came before this reply, which could have
+    // asked for the marker.
+    const linking = run.offersLink ? takeLinkMarker(flagged) : { parts: flagged, name: null }
+    const kept = linking.name
+      ? [...linking.parts, { type: 'link-project' as const, name: linking.name, asks: outsideEarlier }]
+      : linking.parts
     // A finished structured reply is checked against its shape, without the marker; one that
     // stopped or failed isn't.
     const shape =
@@ -1170,7 +1203,15 @@ export class ChatRunner {
     onEvent: (event: AgentEvent) => void,
     fresh: boolean,
     earlier: boolean,
+    asksFirst = false,
   ): Promise<{ work: HarnessWork; snapshot: TurnSnapshot | null }> {
+    // Linked from a note after the chat read outside text (Run.linked): this reply asks before each
+    // change, whatever the chat's mode, until you pick another. Plan mode already asks for more.
+    const started = chat.harnessMode
+    const modeNow = (now: Pick<Chat, 'harnessMode' | 'model'>): Pick<HarnessWork, 'mode' | 'edits'> => {
+      const mode = this.modeOf(now)
+      return asksFirst && now.harnessMode === started && mode.mode !== 'plan' ? { edits: 'ask' } : mode
+    }
     // In its own worktree, when it has one (made now, on its first working reply).
     const tree = await this.worktreeOf(chat)
     const folder = tree?.path ?? chat.folder!
@@ -1220,11 +1261,11 @@ export class ChatRunner {
           .catch(() => {}),
       mcpServers: (await this.deps.harnessMcp?.(chat)) ?? {},
       approve: this.harnessApprover(chat, live, onEvent, folder, earlier),
-      ...this.modeOf(chat),
+      ...modeNow(chat),
       // A mode you pick while it works counts from its next call. By the harness writing this reply,
       // which side by side or a rerun may not be the chat's own: each has its row in Settings.
       now: async () => {
-        const { mode, edits } = this.modeOf({
+        const { mode, edits } = modeNow({
           ...((await this.deps.store.getChat(chat.id)) ?? chat),
           model: chat.model,
         })
@@ -1600,7 +1641,11 @@ export class ChatRunner {
     const scans = await this.readOldScans(chat, messages)
     const documents = await this.readOldDocuments(messages)
     if (scans || documents) messages = await this.deps.store.listMessages(chat.id)
-    const context = await this.contextOf(chat, messages)
+    // The marker's line, but not in a quick answer, a background task or a reply with a set shape,
+    // where nobody would see the note or it would break the shape.
+    const shaped = !!messages.findLast((m) => m.role === 'user')?.format
+    const context = await this.contextOf(chat, messages, !run.quick && !run.task && !shaped)
+    run.offersLink = context.offersLink
     // The model sees its cut-off reply, then a request to go on that you never see.
     if (continuing) {
       context.messages.push({
@@ -1835,13 +1880,25 @@ export class ChatRunner {
    * or your custom instructions), its PDFs as files if its model reads them and they fit, and its
    * images as a line naming them if the model can't see.
    */
-  async contextOf(chat: Chat, messages: Message[]): Promise<BuiltContext> {
+  async contextOf(
+    chat: Chat,
+    messages: Message[],
+    mayOfferLink = true,
+  ): Promise<BuiltContext & { offersLink: boolean }> {
     const { store, settings, providers } = this.deps
     const models = await providers.models()
     const model = models.find((m) => sameModel(m, chat.model))
     const project = projectOf(chat.folder, await store.listProjects())
-    return buildContext({
+    // With no project, the model may offer to link one: once a chat, so it doesn't ask on every
+    // reply, and not in local-only mode, where no agent may work in it.
+    const offersLink =
+      mayOfferLink &&
+      !chat.folder &&
+      !settings.settings.localOnly &&
+      !messages.some((m) => m.parts.some((p) => p.type === 'link-project'))
+    const built = await buildContext({
       messages,
+      linkProject: offersLink,
       // By modelName, so a reply on a key you've since removed keeps its model's name.
       writers: { now: chat.model, nameOf: (ref) => modelName(models, ref) },
       systemPrompt: chat.systemPrompt ?? settings.settings.systemPrompt,
@@ -1884,6 +1941,7 @@ export class ChatRunner {
           ? await this.folderContext(chat.folder, !settings.settings.localOnly)
           : null,
     })
+    return { ...built, offersLink }
   }
 
   /**

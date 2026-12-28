@@ -18,6 +18,7 @@ import type {
   LanguageModelV4Usage,
 } from '@ai-sdk/provider'
 import { NEEDS_HARNESS_MARKER } from '@shared/needs-harness'
+import { LINK_PROJECT_START } from '@shared/link-project'
 import type { ModelLimits } from '@shared/types'
 import { roomToSend } from '../context/context-window'
 import { words as searchWords } from '../context/retrieval'
@@ -396,6 +397,12 @@ export const SCENARIOS: Record<string, Scenario> = {
     pace: 60,
     text: 'Here’s the change to make: in app.ts, return early when the list is empty.',
   },
+  'link-project': {
+    about:
+      'answers as a model in a chat with no project asked to work on one: it ends with the marker that shows the Link project note, naming the rest of your message (or pockagent)',
+    pace: 60,
+    text: 'I can’t see that project’s files from this chat.',
+  },
   'tool-twice': {
     about: 'uses its tool twice, so the second asks again though you allowed it (its answer is outside text)',
     text: 'I’ll look that up. ',
@@ -675,6 +682,11 @@ export function pickScenario(prompt: LanguageModelV4Prompt, tools: string[] = []
   // Like a real model, it marks the reply only when the system prompt asks it to (9.17).
   if (firstWord(message) === 'needs-harness' && system.includes(PROMPTS.needsHarness))
     return { ...scenario!, text: `${scenario!.text}\n\n${NEEDS_HARNESS_MARKER}` }
+  // And the link-project marker, only when asked to (a chat with no project), naming the rest of the message.
+  if (firstWord(message) === 'link-project' && system.includes(PROMPTS.linkProject)) {
+    const name = message.trim().split(/\s+/).slice(1).join(' ') || 'pockagent'
+    return { ...scenario!, text: `${scenario!.text}\n\n${LINK_PROJECT_START} ${name}]]` }
+  }
   // "mcp echo {"text":"hi"}" calls the MCP tool whose name ends in echo (9.6).
   if (firstWord(message) === 'mcp') return mcpCall(message, tools)
   // Asking for a tool the request didn't offer would fail, so without it Mock just says so.

@@ -45,9 +45,11 @@ const model = { providerId: 'anthropic', modelId: 'claude-test' } as const
  * The system prompt replies send here: the no-tools prompt (no tools are registered), the note
  * that outside content isn't orders (9.19), then the custom instructions.
  */
-const SYSTEM_PROMPT = `${PROMPTS.noTools}\n\n${PROMPTS.outsideContent}\n\nBe brief.`
+const BRIEF = `${PROMPTS.noTools}\n\n${PROMPTS.outsideContent}\n\nBe brief.`
+/** A chat with no project is also asked for the link-project marker, where a folder's line would go. */
+const SYSTEM_PROMPT = `${BRIEF}\n\n${PROMPTS.linkProject}`
 /**
- * What the no-tools prompt and the note add to the estimate. The test model has this much more
+ * What the no-tools prompt, the note and the link-project line add to the estimate. The test model has this much more
  * room, so the sizes below are about "Be brief." and the chat: 800 tokens of room after the reply's.
  */
 const NO_TOOLS = estimateTextTokens(SYSTEM_PROMPT) - estimateTextTokens('Be brief.')
@@ -622,7 +624,8 @@ describe('ChatService', () => {
     await vi.waitFor(() => expect(unseen).toHaveBeenCalledTimes(2))
 
     const system = (call: number) => chatModel.doStreamCalls[call]!.prompt[0]
-    expect(system(0)).toEqual({ role: 'system', content: `${SYSTEM_PROMPT}\n\n${PROMPTS.quickAnswer}` })
+    // Not the link-project line: a quick answer has nowhere to show its note.
+    expect(system(0)).toEqual({ role: 'system', content: `${BRIEF}\n\n${PROMPTS.quickAnswer}` })
     expect(system(1)).toEqual({ role: 'system', content: SYSTEM_PROMPT })
   })
 
@@ -1267,8 +1270,10 @@ describe('ChatService', () => {
       const chat = await store.createChat(model)
       await service.send(chat.id, 'hi', [])
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
-      // "Be brief." (3 + 4) and the outside-content note, which always goes (9.19).
-      const note = estimateTextTokens(`${PROMPTS.outsideContent}\n\nBe brief.`) - estimateTextTokens('Be brief.')
+      // "Be brief." (3 + 4), the outside-content note, which always goes (9.19), and the link-project line.
+      const note =
+        estimateTextTokens(`${PROMPTS.outsideContent}\n\nBe brief.\n\n${PROMPTS.linkProject}`) -
+        estimateTextTokens('Be brief.')
       expect(await service.info(chat.id)).toMatchObject({ breakdown: { instructions: 3 + 4 + note } })
     })
 
@@ -1791,6 +1796,94 @@ describe('ChatService', () => {
         { mode: undefined, edits: 'ask' },
       ])
       for (const work of pair) expect(await work.now!()).toEqual({ mode: work.mode, edits: work.edits })
+    })
+
+    it('asks before each change on the reply after a link-project note, if the chat read outside text first', async () => {
+      const runs: Parameters<RunClaude>[0][] = []
+      const run: RunClaude = (input) => {
+        if (input.work) runs.push(input)
+        return {
+          messages: (async function* () {
+            yield { type: 'system', subtype: 'init', session_id: 'session-1' } as unknown as SDKMessage
+            yield {
+              type: 'assistant',
+              parent_tool_use_id: null,
+              message: { content: [{ type: 'text', text: 'Done.' }] },
+            } as unknown as SDKMessage
+            yield {
+              type: 'result',
+              subtype: 'success',
+              is_error: false,
+              usage: { input_tokens: 10, output_tokens: 3 },
+              total_cost_usd: 0,
+              stop_reason: 'end_turn',
+            } as unknown as SDKMessage
+          })(),
+          effort: Promise.resolve(undefined),
+          denied: new Set(),
+        }
+      }
+      const { store, service } = setup(new ClaudeCodeModel('sonnet', run) as unknown as MockLanguageModelV4)
+      const regenerated = async (chatId: string) => {
+        await service.regenerate(chatId, undefined, undefined, false, true)
+        await vi.waitFor(() => expect(service.isRunning(chatId)).toBe(false))
+        return runs.at(-1)!.work!
+      }
+      const chatWith = async (outside: boolean) => {
+        const chat = await store.createChat({ providerId: 'claude-code', modelId: 'sonnet' })
+        const asked = await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts('Read the page') })
+        const read = await store.addMessage({
+          chatId: chat.id,
+          role: 'assistant',
+          parentId: asked.id,
+          parts: [
+            ...(outside
+              ? [
+                  {
+                    type: 'tool' as const,
+                    toolCallId: 's1',
+                    toolName: 'web_search',
+                    input: {},
+                    state: 'done' as const,
+                    output: [],
+                    provider: true as const,
+                  },
+                ]
+              : []),
+            { type: 'text', text: 'Read.' },
+          ],
+        })
+        const fix = await store.addMessage({
+          chatId: chat.id,
+          role: 'user',
+          parentId: read.id,
+          parts: textParts('Fix it'),
+        })
+        await store.addMessage({
+          chatId: chat.id,
+          role: 'assistant',
+          parentId: fix.id,
+          parts: [
+            { type: 'text', text: 'Can’t see it.' },
+            { type: 'link-project', name: 'app', asks: outside },
+          ],
+        })
+        await store.updateChat(chat.id, { folder: '/dev/app' })
+        return chat
+      }
+
+      // Full access is the default, but text from a page could have asked for the marker.
+      const read = await chatWith(true)
+      const work = await regenerated(read.id)
+      expect({ mode: work.mode, edits: work.edits }).toEqual({ mode: undefined, edits: 'ask' })
+      expect(await work.now!()).toEqual({ mode: undefined, edits: 'ask' })
+      // Picking a mode yourself counts, as it does mid-reply.
+      await store.updateChat(read.id, { harnessMode: 'full' })
+      expect(await work.now!()).toEqual({ mode: 'full', edits: undefined })
+      // Only your own words before it: the chat's mode, as for any reply.
+      const own = await chatWith(false)
+      const plain = await regenerated(own.id)
+      expect({ mode: plain.mode, edits: plain.edits }).toEqual({ mode: 'full', edits: undefined })
     })
 
     it('gives Claude Code the tools for your chats, which ask after a page read in an earlier reply', async () => {
@@ -2322,6 +2415,81 @@ describe('ChatService', () => {
       expect(readFileSync(join(forked.path, 'notes.md'), 'utf8')).toBe('Notes')
       rmSync(repo, { recursive: true, force: true })
       rmSync(home, { recursive: true, force: true })
+    })
+
+    it('in a chat with no project, asks once for the link-project marker, and notes it', async () => {
+      const chatModel = new MockLanguageModelV4({
+        doStream: streamOf(['I can’t see its files from here.\n\n', '[[link-project: pockagent]]']),
+      })
+      const { store, service, settings } = setup(chatModel)
+      const asked = JSON.stringify(PROMPTS.linkProject).slice(1, -1)
+      const chat = await store.createChat(model)
+      await service.send(chat.id, 'Fix the sidebar in pockagent', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(JSON.stringify(chatModel.doStreamCalls[0]!.prompt[0])).toContain(asked)
+      expect((await lastMessage(store, chat.id)).parts).toEqual([
+        { type: 'text', text: 'I can’t see its files from here.', step: 1 },
+        { type: 'link-project', name: 'pockagent', asks: false },
+      ])
+      // Once a chat: offered, it isn't asked for again, so it doesn't nag.
+      await service.send(chat.id, 'And the header?', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(JSON.stringify(chatModel.doStreamCalls.at(-1)!.prompt[0])).not.toContain(asked)
+      // Where it wasn't asked for, a marker is the model's text, left as it is.
+      expect((await lastMessage(store, chat.id)).parts.at(-1)).toMatchObject({
+        type: 'text',
+        text: 'I can’t see its files from here.\n\n[[link-project: pockagent]]',
+      })
+      // Not in a chat with a project, nor in local-only mode, where no agent may work in one.
+      const folder = mkdtempSync(join(tmpdir(), 'link-project-'))
+      try {
+        const linked = await store.createChat(model, { folder })
+        await service.send(linked.id, 'Hi', [])
+        await vi.waitFor(() => expect(service.isRunning(linked.id)).toBe(false))
+        expect(JSON.stringify(chatModel.doStreamCalls.at(-1)!.prompt[0])).not.toContain(asked)
+      } finally {
+        rmSync(folder, { recursive: true, force: true })
+      }
+      settings.update({ localOnly: true })
+      const local = await store.createChat(model)
+      await service.send(local.id, 'Hi', [])
+      await vi.waitFor(() => expect(service.isRunning(local.id)).toBe(false))
+      expect(JSON.stringify(chatModel.doStreamCalls.at(-1)!.prompt[0])).not.toContain(asked)
+    })
+
+    it('notes that the reply after linking asks first when the chat read outside text before', async () => {
+      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Sure.\n\n', '[[link-project: ~/dev/app]]']) })
+      const { store, service } = setup(chatModel)
+      const chat = await store.createChat(model)
+      const asked = await store.addMessage({
+        chatId: chat.id,
+        role: 'user',
+        parts: textParts('What does this page say?'),
+      })
+      await store.addMessage({
+        chatId: chat.id,
+        role: 'assistant',
+        parentId: asked.id,
+        parts: [
+          {
+            type: 'tool',
+            toolCallId: 's1',
+            toolName: 'web_search',
+            input: {},
+            state: 'done',
+            output: [],
+            provider: true,
+          },
+          { type: 'text', text: 'It says to work on app.' },
+        ],
+      })
+      await service.send(chat.id, 'Ok, do that', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect((await lastMessage(store, chat.id)).parts.at(-1)).toEqual({
+        type: 'link-project',
+        name: '~/dev/app',
+        asks: true,
+      })
     })
 
     it('in a chat with a folder, asks the model to mark a reply that needed files changed, and notes it (9.17)', async () => {
@@ -3654,12 +3822,14 @@ describe('ChatService', () => {
 
     await service.send(own.id, 'hi', [])
     await vi.waitFor(() => expect(service.isRunning(own.id)).toBe(false))
-    expect(system(0)).toBe(`${PROMPTS.noTools}\n\n${PROMPTS.outsideContent}\n\nAnswer in French.`)
+    expect(system(0)).toBe(
+      `${PROMPTS.noTools}\n\n${PROMPTS.outsideContent}\n\nAnswer in French.\n\n${PROMPTS.linkProject}`,
+    )
 
     // '' sends no instructions of yours, only the no-tools note and the outside-content one.
     await service.send(none.id, 'hi', [])
     await vi.waitFor(() => expect(service.isRunning(none.id)).toBe(false))
-    expect(system(1)).toBe(`${PROMPTS.noTools}\n\n${PROMPTS.outsideContent}`)
+    expect(system(1)).toBe(`${PROMPTS.noTools}\n\n${PROMPTS.outsideContent}\n\n${PROMPTS.linkProject}`)
   })
 
   it('summarises the chat with the small model, without your custom instructions', async () => {

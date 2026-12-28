@@ -347,8 +347,15 @@ export class ChatService {
    * version, so the old one and anything after it stay a ‹ › away. A failed reply is replaced
    * instead (Retry), since there's nothing in it to go back to; one whose tools ran goes on from
    * them, so nothing runs twice (9.2), unless `fromStart`. With your message last, it's answered.
+   * `linked`: carrying on after you linked the project a reply's note offered (Run.linked).
    */
-  async regenerate(chatId: string, messageId?: string, model?: ModelRef, fromStart = false): Promise<void> {
+  async regenerate(
+    chatId: string,
+    messageId?: string,
+    model?: ModelRef,
+    fromStart = false,
+    linked = false,
+  ): Promise<void> {
     if (this.runner.isRunning(chatId)) return
     const { store, emit } = this.deps
     const reply = messageId
@@ -365,7 +372,7 @@ export class ChatService {
     if (failed) await store.deleteMessagesFrom(chatId, reply.id)
     else if (reply.role === 'assistant') await store.setLeaf(chatId, reply.parentId)
     emit({ type: 'messages-changed', chatId })
-    this.runner.start(chatId, { model })
+    this.runner.start(chatId, { model, ...(linked && { linked }) })
   }
 
   /**

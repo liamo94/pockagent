@@ -96,6 +96,12 @@ export async function buildContext(input: {
   project?: ProjectContext | null
   /** The folder the chat is linked to (8.1), as its name, short path and tree (folderText). */
   folder?: FolderContext | null
+  /**
+   * The chat has no project, and the model may offer to link one (shared/link-project.ts): a line
+   * where the folder's would go, asking for the marker. Fixed while the chat stays unlinked, so the
+   * prompt cache keeps it.
+   */
+  linkProject?: boolean
   /** The skills the model can load, as the system prompt lists them (skillsText, 9.8). */
   skills?: string
   /**
@@ -183,7 +189,7 @@ export async function buildContext(input: {
     PROMPTS.outsideContent,
     input.systemPrompt.trim(),
     input.project ? projectText(input.project) : '',
-    input.folder ? folderText(input.folder) : '',
+    input.folder ? folderText(input.folder) : input.linkProject ? PROMPTS.linkProject : '',
     input.skills ?? '',
     memoryText(input.memory ?? []),
     pinnedText(input.pinned ?? []),
