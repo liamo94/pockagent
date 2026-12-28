@@ -1895,4 +1895,4 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   when 15.2 says nothing in it is only there, and its branch once merged; one kept says why on the
   done chat, with Remove. Back from Done makes it again at the same path, from its branch or the
   default branch. Worktrees the purge left are tidied hourly. Settings → Tools turns it off.
-  "Merged, so mark it done?" became 15.3b. #PRNUM
+  "Merged, so mark it done?" became 15.3b. #575
