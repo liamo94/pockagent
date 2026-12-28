@@ -141,6 +141,66 @@ describe('a chat’s own worktree', () => {
     expect(execFileSync('git', ['branch', '--list', 'pockagent/*'], { cwd: root, encoding: 'utf8' })).toBe('')
   })
 
+  describe('when the chat’s project changes', () => {
+    it('keeps the worktree for a folder in the same repo, working in that folder inside it', async () => {
+      const root = repo()
+      mkdirSync(join(root, 'site'))
+      const worktrees = store()
+      const tree = await worktrees.create(join(root, 'app'), 'abcdef12-3456')
+      expect(await worktrees.moveTo(tree, join(root, 'site'))).toEqual({ ...tree, path: join(tree.top, 'site') })
+      expect(await worktrees.moveTo(tree, root)).toEqual({ ...tree, path: tree.top })
+      expect(existsSync(tree.top)).toBe(true)
+    })
+
+    it('removes it for another repo, keeping its branch, and the chat gets a new one there', async () => {
+      const root = repo()
+      const other = repo()
+      const worktrees = store()
+      const tree = await worktrees.create(root, 'abcdef12-3456')
+      expect(await worktrees.moveTo(tree, other)).toBe('new')
+      expect(existsSync(tree.top)).toBe(false)
+      expect(execFileSync('git', ['branch', '--list', 'pockagent/*'], { cwd: root, encoding: 'utf8' })).toContain(
+        'pockagent/abcdef12',
+      )
+    })
+
+    it('has none for a folder outside git, or no project', async () => {
+      const plain = realpathSync(mkdtempSync(join(tmpdir(), 'worktrees-plain-')))
+      made.push(plain)
+      const worktrees = store()
+      expect(await worktrees.moveTo('new', plain)).toBeNull()
+      expect(await worktrees.moveTo('new', null)).toBeNull()
+      expect(await worktrees.moveTo('new', repo())).toBe('new')
+      expect(await worktrees.moveTo(null, repo())).toBeNull()
+      const tree = await worktrees.create(repo(), 'abcdef12-3456')
+      expect(await worktrees.moveTo(tree, null)).toBeNull()
+      expect(existsSync(tree.top)).toBe(false)
+    })
+
+    it('lets go of one deleted outside pockagent, rather than failing', async () => {
+      const root = repo()
+      const worktrees = store()
+      const tree = await worktrees.create(root, 'abcdef12-3456')
+      rmSync(tree.top, { recursive: true, force: true })
+      expect(await worktrees.moveTo(tree, repo())).toBe('new')
+      expect(execFileSync('git', ['worktree', 'list'], { cwd: root, encoding: 'utf8' })).not.toContain(tree.top)
+      expect(execFileSync('git', ['branch', '--list', 'pockagent/*'], { cwd: root, encoding: 'utf8' })).toContain(
+        'pockagent/abcdef12',
+      )
+    })
+
+    it('refuses while its worktree has changes not committed, and leaves it as it was', async () => {
+      const root = repo()
+      const worktrees = store()
+      const tree = await worktrees.create(root, 'abcdef12-3456')
+      writeFileSync(join(tree.path, 'app', 'a.txt'), 'two')
+      await expect(worktrees.moveTo(tree, repo())).rejects.toThrow(
+        'Its worktree has 1 changed file not committed. Commit them, or turn off Its own worktree, before changing the project.',
+      )
+      expect(readFileSync(join(tree.path, 'app', 'a.txt'), 'utf8')).toBe('two')
+    })
+  })
+
   it('hands over the changes not committed, new files too, without touching what’s staged', async () => {
     const root = repo()
     const worktrees = store()

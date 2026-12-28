@@ -4,6 +4,13 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+### Fixes
+
+- A chat with its own worktree that you moved to another project kept working in the old
+  project's worktree. Now it gets a worktree of the new project on its next reply, or keeps its
+  worktree if the new folder is in the same repo. If the old worktree has changes you haven't
+  committed, pockagent asks you to commit them first.
+
 ## 0.9.5 (28 December 2026)
 
 ### What works differently
