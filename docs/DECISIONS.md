@@ -5942,8 +5942,8 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     @ and / menus are: its left edge and width are the composer's, 8 pt above it, measured as it
     opens. Out from the button, it was a 22rem box that ran past the small window's composer and
     sat narrow in the expanded one. Where the composer is 460 pt or wider (the expanded window's
-    is 30rem or more), the providers are a named list down the side of the models rather than a row of
-    logos on top, so two with the same logo are told apart at a glance.
+    is 30rem or more), the providers are a named list down the side of the models rather than a
+    row of logos on top, so two with the same logo are told apart at a glance.
   - **The thinking levels at the foot**, nearest the button, as one row (Default, Off, Low,
     Medium, High, Max, less the ones the model doesn't take). The tabs and the levels stay put
     while the models between them scroll. Picking a level leaves the menu open, to pick a model
@@ -6075,10 +6075,10 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
 
 - **The chat, swept** (12.11a, Liam's choices, all as recommended; 12.11b does the rest).
   - **A reading width:** replies, your messages and the composer share one column,
-    `max-w-reading` (30rem, `styles.css`), about 70 characters a line at 14px, measured in the
-    app. The "720px" asked for was a guess for 16px text and gave about 100 at 14px, so the
-    column follows the 70 characters. Code and tables stay in it and scroll sideways; letting
-    them go wider than the text waits.
+    `max-w-reading` (30rem, `styles.css`; its least since it grows, below), about 70 characters
+    a line at 14px, measured in the app. The "720px" asked for was a guess for 16px text and gave
+    about 100 at 14px, so the column follows the 70 characters. Code and tables stay in it and
+    scroll sideways; letting them go wider than the text waits.
   - **The column grows in a big window, as T3 Code's does** (Liam, 28 December: "is the margin
     too narrow?", and T3 Code "feels more breathable"). It fills the pane but 4rem a side, up to
     48rem (T3 Code's `max-w-3xl`): `clamp(30rem, 100cqi - 8rem, 48rem)`, in units of the chat

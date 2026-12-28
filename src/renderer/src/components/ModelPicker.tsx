@@ -871,8 +871,9 @@ export function ModelPicker() {
     addEventListener('resize', measure)
     return () => removeEventListener('resize', measure)
   }, [open])
-  // The expanded window's composer (30rem or more, the reading width) has room for the providers down the
-  // side, each named; the small window's (about 21 to 26rem) keeps them as a row of logos on top.
+  // The expanded window's composer (30rem or more, the reading width) has room for the providers
+  // down the side, each named; the small window's (about 21 to 26rem) keeps them as a row of logos
+  // on top.
   const wide = tabs.length > 1 && (place?.width ?? 0) >= 460
   // ← or → switched tabs: the keyboard goes to the new tab, if it was on one, else its models.
   const tabbed = useRef<'tab' | 'models' | null>(null)
