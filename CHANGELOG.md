@@ -6,6 +6,10 @@ What's new in each version of pockagent, newest first.
 
 - The stop button, shown while a reply comes in, is solid white (black in light mode) instead of
   grey, so it no longer looks switched off like an empty Send button.
+- Lists carry on as you type them. Return after "- eggs" starts the next item, a numbered list
+  counts on, and a checklist item gets an empty box. Return on an empty item ends the list (or
+  moves a nested one back out), so the next Return sends. Tab nests an item and Shift-Tab brings
+  it back.
 - The box you type in looks calmer: a softer edge in place of the bright outline, rounder corners
   that match the Send button, and a little more room around your text. The buttons along its
   bottom are all the same size and grey, and one that's on, like the hammer, sits in a soft

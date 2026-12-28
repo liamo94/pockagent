@@ -69,6 +69,63 @@ describe('indentEdit', () => {
   })
 })
 
+describe('lists', () => {
+  it('continues a list on ↩', () => {
+    expect(enter('- one|')).toBe('- one\n- |')
+    expect(enter('* one|')).toBe('* one\n* |')
+    expect(enter('Shopping:\n+ eggs|')).toBe('Shopping:\n+ eggs\n+ |')
+    expect(enter('  - nested|')).toBe('  - nested\n  - |')
+  })
+
+  it('counts a numbered list on', () => {
+    expect(enter('1. one|')).toBe('1. one\n2. |')
+    expect(enter('9) nine|')).toBe('9) nine\n10) |')
+  })
+
+  it('continues a task list with an empty box', () => {
+    // Not `enter`: its `[` and `]` mark a selection.
+    const text = '- [x] done'
+    expect(enterEdit(text, text.length, text.length)).toMatchObject({ insert: '\n- [ ] ' })
+  })
+
+  it('splits an item at the cursor', () => {
+    expect(enter('- one| two')).toBe('- one\n- |two')
+    expect(enter('- [one] two')).toBe('- \n- |two')
+  })
+
+  it('ends the list on an empty item, and outdents a nested one first', () => {
+    expect(enter('- one\n- |')).toBe('- one\n|')
+    expect(enter('1. one\n2. |')).toBe('1. one\n|')
+    expect(enter('- one\n  - |')).toBe('- one\n- |')
+  })
+
+  it('adds a line before the marker rather than sending', () => {
+    expect(enter('- one\n|- two')).toBe('- one\n\n|- two')
+  })
+
+  it('leaves text that only looks like a list to send', () => {
+    expect(enter('-5 degrees|')).toBeNull()
+    expect(enter('1.5 litres|')).toBeNull()
+    expect(enter('Hello\n- one\n\nThanks|')).toBeNull()
+  })
+
+  it('keeps code blocks as they were', () => {
+    expect(enter('```\n- a|')).toBe('```\n- a\n|')
+  })
+
+  it('nests an item with Tab, by its marker’s width, and brings it back with ⇧Tab', () => {
+    expect(tab('- one\n- two|')).toBe('- one\n  - two|')
+    expect(tab('1. one\n2. two|')).toBe('1. one\n   1. two|')
+    expect(shiftTab('- one\n  - two|')).toBe('- one\n- two|')
+    expect(shiftTab('- one|')).toBe('- one|')
+  })
+
+  it('nests every selected item', () => {
+    expect(tab('[- a\n- b]')).toBe('[  - a\n  - b]')
+    expect(tab('[- a\nb]')).toBeNull()
+  })
+})
+
 describe('hasMarkdown', () => {
   it('knows text with Markdown from plain text', () => {
     expect(hasMarkdown('Just a question?')).toBe(false)
