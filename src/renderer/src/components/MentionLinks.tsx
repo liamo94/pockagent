@@ -112,7 +112,7 @@ export function MentionLinks({
     <div
       ref={layer}
       aria-hidden
-      className="message-font pointer-events-none absolute inset-0 overflow-hidden px-3.5 pt-3 pb-1 text-md break-words whitespace-pre-wrap"
+      className="message-font pointer-events-none absolute inset-0 overflow-hidden px-4 pt-3.5 pb-1.5 text-md break-words whitespace-pre-wrap"
     >
       {pieces.map((piece, i) => {
         const link = piece.mention === undefined ? undefined : links.get(piece.mention)

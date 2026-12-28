@@ -6,6 +6,10 @@ What's new in each version of pockagent, newest first.
 
 - The stop button, shown while a reply comes in, is solid white (black in light mode) instead of
   grey, so it no longer looks switched off like an empty Send button.
+- The box you type in looks calmer: a softer edge in place of the bright outline, rounder corners
+  that match the Send button, and a little more room around your text. The buttons along its
+  bottom are all the same size and grey, and one that's on, like the hammer, sits in a soft
+  filled circle.
 - Settings has a search. It's ready to type in as soon as Settings opens (⌘F gets back to it):
   type a setting's name or a word about it, like "cache" or "dark", and pick a result with ↑↓ and
   Return, or click it, to go to that setting. Pages and shortcuts are found too. Esc clears it.

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { MicIcon, SquareIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { TOOLBAR_GLYPH, TOOLBAR_ICON } from './composer-toolbar'
 import { Spinner } from '@/components/ui/spinner'
 import { api } from '@/lib/api'
 import { captureLive, startRecording, VOICE_EVENT, type LiveCapture, type Recording } from '@/lib/voice'
@@ -198,17 +199,15 @@ export function MicButton({
       </Button>
     )
   return (
-    <Button
+    <button
       type="button"
-      variant="ghost"
-      size="icon-sm"
-      className="text-muted-foreground"
+      className={TOOLBAR_ICON}
       aria-label={state === 'transcribing' ? 'Writing what you said' : 'Speak a message'}
       title={state === 'transcribing' ? 'Writing what you said…' : 'Speak a message'}
       disabled={state !== 'idle'}
       onClick={() => void toggle()}
     >
-      {state === 'idle' ? <MicIcon className="size-4" /> : <Spinner />}
-    </Button>
+      {state === 'idle' ? <MicIcon className={TOOLBAR_GLYPH} /> : <Spinner />}
+    </button>
   )
 }

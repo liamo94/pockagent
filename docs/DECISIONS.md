@@ -3806,6 +3806,13 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     selected line. Elsewhere ↩ sends and Tab moves on as before. Each is made as typing, so ⌘Z
     takes it back. ⌥↩ (or Send) still sends from inside a code block, say one pasted without its
     closing fence.
+- **How the box looks** (Liam, 28 Dec: "10/10 for cleanness"): a quiet edge (the text colour at
+  12%, 22% while you type in it) and a soft shadow, rather than a form field's outline, which
+  focused was near white in dark. Increase Contrast keeps the strong outline. Its corners follow
+  the round Send button 8 px in: the theme's radius plus 12 px (`.composer-box` in `styles.css`).
+  Every control along the bottom is 28 px high and round, every icon 16 px and the same grey
+  (`composer-toolbar.ts`); one that's on, or a mode you picked, is a soft filled pill rather than
+  a brighter icon. The text has 16 px beside it and 14 px above.
 - **Queue a message while a reply streams.** ↩ during a reply (or a Compact) queues the message,
   shown as a "Queued" chip above the composer, and it sends when the reply finishes. A second one
   joins the first, a blank line apart, so the model gets one message. Click the chip to edit it

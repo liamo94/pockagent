@@ -34,6 +34,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { api } from '@/lib/api'
+import { TOOLBAR_CHIP, TOOLBAR_GLYPH, TOOLBAR_ICON, TOOLBAR_ON } from './composer-toolbar'
 import { runCommand, useShortcutHint } from '@/lib/commands'
 import { toggleStar, useStar } from '@/lib/starred'
 import { billingNote, formatLimits, modelName, sameModel } from '@/lib/format'
@@ -296,15 +297,10 @@ function PickerButton({
 }) {
   return (
     <DropdownMenuTrigger asChild>
-      <button
-        type="button"
-        aria-label={label}
-        title={title}
-        className="flex max-w-44 min-w-0 items-center gap-1 rounded-md px-1.5 py-1 text-xs whitespace-nowrap text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground"
-      >
+      <button type="button" aria-label={label} title={title} className={cn(TOOLBAR_CHIP, 'max-w-44')}>
         {icon}
         {children && <span className="truncate">{children}</span>}
-        <ChevronDownIcon className="size-3 shrink-0" />
+        <ChevronDownIcon className="size-3 shrink-0 opacity-60" />
       </button>
     </DropdownMenuTrigger>
   )
@@ -539,9 +535,9 @@ export function WebToggle() {
       }
       // An icon, so the model's and provider's names keep their room in a narrow window. A globe
       // with a slash through it (Liam's list): a line drawn over the globe merged with its meridians.
-      className="flex size-control-xs shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground"
+      className={TOOLBAR_ICON}
     >
-      <GlobeOffIcon className="size-3.5" />
+      <GlobeOffIcon className={TOOLBAR_GLYPH} />
     </button>
   )
 }
@@ -573,12 +569,9 @@ export function WorkToggle() {
           : `${harness} only chats here. Click to let it work in ${name} with its own tools, asking first as its mode says.`
       }
       onClick={() => void setWorksInFolder(!on)}
-      className={cn(
-        'relative flex size-control-xs shrink-0 items-center justify-center rounded-md hover:bg-muted active:bg-pressed hover:text-foreground',
-        on ? 'text-foreground' : 'text-muted-foreground/60',
-      )}
+      className={cn('relative', TOOLBAR_ICON, on ? TOOLBAR_ON : 'text-muted-foreground/60')}
     >
-      <HammerIcon className="size-3.5" />
+      <HammerIcon className={TOOLBAR_GLYPH} />
       {!on && <span aria-hidden className="absolute h-px w-4 rotate-45 bg-current" />}
     </button>
   )
@@ -645,14 +638,11 @@ export function ModeChip() {
       <DropdownMenuTrigger
         aria-label={`Mode: ${harnessModeName(working)}${mode ? '' : ' (Default)'}`}
         title={`${harnessModeName(working)}: ${about} Click to change.`}
-        className={cn(
-          'flex h-control-xs shrink-0 items-center gap-1 rounded-md px-1.5 text-xs hover:bg-muted active:bg-pressed hover:text-foreground',
-          mode ? 'text-foreground' : 'text-muted-foreground',
-        )}
+        className={cn(TOOLBAR_CHIP, mode && TOOLBAR_ON)}
       >
-        <Icon className="size-3.5" />
+        <Icon className={TOOLBAR_GLYPH} />
         <span>{harnessModeName(working)}</span>
-        {chat?.worktree && <GitBranchIcon className="size-3.5" aria-label="in its own worktree" />}
+        {chat?.worktree && <GitBranchIcon className={TOOLBAR_GLYPH} aria-label="in its own worktree" />}
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" className="w-72">
         <DropdownMenuLabel className="text-xs text-muted-foreground">
@@ -750,12 +740,9 @@ export function McpPicker() {
       <DropdownMenuTrigger
         aria-label="MCP servers"
         title={`MCP servers: ${on} of ${servers.length} on in this chat. Their tools ask before they run.`}
-        className={cn(
-          'relative flex size-control-xs shrink-0 items-center justify-center rounded-md hover:bg-muted active:bg-pressed hover:text-foreground',
-          on > 0 ? 'text-foreground' : 'text-muted-foreground/60',
-        )}
+        className={cn('relative', TOOLBAR_ICON, on > 0 ? TOOLBAR_ON : 'text-muted-foreground/60')}
       >
-        <PlugIcon className="size-3.5" />
+        <PlugIcon className={TOOLBAR_GLYPH} />
         {on === 0 && <span aria-hidden className="absolute h-px w-4 rotate-45 bg-current" />}
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" className="w-64">
@@ -960,19 +947,19 @@ export function ModelPicker() {
           aria-label={`Model: ${name} on ${providerName ?? 'a removed key'}${thinks ? `, thinking: ${thinkingName(reasoning)}` : ''}`}
           // ⇧⌘M opens it (Liam asked if there was a shortcut: the button didn't say).
           title={`${providerName ?? 'A removed key'} · ${name}${thinks ? ` · Thinking: ${thinkingName(reasoning)}` : ''}${shortcut}`}
-          className="flex max-w-56 min-w-0 items-center gap-1 rounded-md px-1.5 py-1 text-xs whitespace-nowrap text-muted-foreground hover:bg-muted hover:text-foreground active:bg-pressed"
+          className={cn(TOOLBAR_CHIP, 'max-w-56')}
         >
-          <ProviderLogo logo={logo} className="size-3.5" />
+          <ProviderLogo logo={logo} className={TOOLBAR_GLYPH} />
           <span className="truncate">{keyName ? `${name} · ${keyName}` : name}</span>
           {/* The level, unless it's the model's own (Default): a lightbulb button of its own said
               it till Liam's one picker. */}
           {thinks && reasoning !== 'provider-default' && (
             <span className="flex shrink-0 items-center gap-0.5">
-              <LightbulbIcon aria-hidden className="size-3" />
+              <LightbulbIcon aria-hidden className="size-3.5" />
               {thinkingName(reasoning)}
             </span>
           )}
-          <ChevronDownIcon className="size-3 shrink-0" />
+          <ChevronDownIcon className="size-3 shrink-0 opacity-60" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
@@ -1182,13 +1169,13 @@ export function AlongsidePicker() {
   const models = useStore((s) => s.models)
   if (!alongside) return null
   return (
-    <div className="flex min-w-0 shrink items-center text-xs text-muted-foreground">
+    <div className="flex min-w-0 shrink items-center text-sm text-muted-foreground">
       <span className="text-muted-foreground/50">+</span>
       <button
         type="button"
         title="Each message also goes to this model, side by side. Click to pick another."
         onClick={() => runCommand('side-by-side')}
-        className="max-w-32 truncate rounded-md px-1.5 py-1 hover:bg-muted active:bg-pressed hover:text-foreground"
+        className={cn(TOOLBAR_CHIP, 'block max-w-32 truncate leading-7')}
       >
         {modelName(models, alongside)}
       </button>
@@ -1197,7 +1184,7 @@ export function AlongsidePicker() {
         aria-label="Stop answering side by side"
         title="Stop answering side by side"
         onClick={() => setAlongside(null)}
-        className="rounded-md p-1 hover:bg-muted active:bg-pressed hover:text-foreground"
+        className={cn(TOOLBAR_ICON, 'size-control-xs')}
       >
         <XIcon className="size-3" />
       </button>
