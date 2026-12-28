@@ -1900,4 +1900,4 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   branch's pull request when the window shows, on waking and every five minutes while one is open;
   when it merges with everything on the branch in it, the chat asks "#518 merged. Mark done?", and
   its row gets a merged mark. Tried on GitHub with pockagent's own #564 (merged) and #569 (open).
-  #PRNUM
+  #576
