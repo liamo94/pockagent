@@ -381,9 +381,10 @@ export function ThinkingRow({ level, selected }: { level: ReasoningLevel; select
  * picker for both). Only for a model that can think: the level stays saved while the chat uses one
  * that can't, and applies again when it's back. Each level is a choice of its own, so VoiceOver
  * says which is picked; ↑ and ↓ reach them, and ← and → there pick the one beside. The menu stays
- * open, to pick a model too. Under them, what the level you point at (or the one picked) is for:
- * the lines the thinking menu had. `elsewhere`: another provider's tab is open, whose models
- * these levels aren't for until you pick one.
+ * open, to pick a model too. One line, as a macOS segmented control with "Thinking" before it (Liam
+ * didn't like the bulb and the sunken black pill): what a level is for is its tooltip, on pointing
+ * or Tab. From the keyboard (⇧⌘M) the keys show under it. `elsewhere`: another provider's tab is
+ * open, whose models these levels aren't for until you pick one; the tooltips say so.
  */
 function ThinkingLevels({
   model,
@@ -402,45 +403,30 @@ function ThinkingLevels({
   // A level the model doesn't list (Off from another model, on Claude Code) shows as the one sent.
   const level = levelToSend(useCurrentReasoning(), model)
   const levels = thinkingLevels(model, level)
-  const [pointed, setPointed] = useState<ReasoningLevel | null>(null)
   const group = useRef<HTMLDivElement>(null)
   const pick = (option: ReasoningLevel, focus = false): void => {
     void setReasoning(option)
     if (focus) group.current?.querySelector<HTMLElement>(`[data-level="${option}"]`)?.focus()
   }
-  const line = pointed
-    ? THINKING_ABOUT[pointed]
-    : elsewhere
-      ? `For ${modelName(known, model)}, this chat’s model. A model you pick here keeps it.`
-      : THINKING_ABOUT[level]
+  const note = elsewhere ? `\n\nFor ${modelName(known, model)}, this chat’s model. A model you pick here keeps it.` : ''
   return (
-    <div className="shrink-0 border-t pt-1">
-      <div className="flex items-center gap-1.5 px-1.5">
-        <LightbulbIcon
-          aria-hidden
-          className={cn('size-3.5 shrink-0 text-muted-foreground', level !== 'provider-default' && 'text-foreground')}
-        />
-        <div
-          ref={group}
-          role="group"
-          aria-label="Thinking"
-          className="flex flex-1 rounded-md bg-muted p-0.5"
-          onPointerLeave={() => setPointed(null)}
-        >
+    <div className="shrink-0 border-t pt-1 pb-0.5">
+      <div className="flex items-center gap-2 px-1.5">
+        <span aria-hidden className="shrink-0 text-xs text-muted-foreground">
+          Thinking
+        </span>
+        <div ref={group} role="group" aria-label="Thinking" className="flex flex-1 rounded-md bg-muted p-0.5">
           {levels.map((option, at) => (
             <DropdownMenuItem
               key={option}
               role="menuitemradio"
               aria-checked={option === level}
               data-level={option}
-              title={THINKING_ABOUT[option]}
+              title={`${THINKING_ABOUT[option]}${note}`}
               onSelect={(e) => {
                 e.preventDefault()
                 pick(option)
               }}
-              onPointerEnter={() => setPointed(option)}
-              onFocus={() => setPointed(option)}
-              onBlur={() => setPointed(null)}
               onKeyDown={(e) => {
                 if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
                 // Not the provider tabs' ← and →.
@@ -452,8 +438,10 @@ function ThinkingLevels({
               className={cn(
                 'flex-1 justify-center truncate rounded-sm px-1 py-0.5 text-xs whitespace-nowrap',
                 option === level
-                  ? 'bg-background font-medium text-foreground shadow-xs focus:bg-background focus:ring-1 focus:ring-ring/60'
-                  : 'text-muted-foreground hover:text-foreground focus:bg-background/50 focus:text-foreground',
+                  ? // Raised: lighter than the track in dark too, where --background is darker.
+                    'bg-background font-medium text-foreground shadow-xs focus:bg-background focus:ring-1 focus:ring-ring/60 dark:bg-foreground/15 dark:focus:bg-foreground/15'
+                  : // Only the word brightens: a box or ring (pointing focuses it) read as a second pick.
+                    'text-muted-foreground hover:text-foreground focus:bg-transparent focus:text-foreground',
               )}
             >
               {thinkingName(option)}
@@ -461,18 +449,8 @@ function ThinkingLevels({
           ))}
         </div>
       </div>
-      {/* From the keyboard (⇧⌘M), the keys that work here, till you reach the levels. Room for two
-          lines whatever it says, so the menu doesn't jump as you point along the row. */}
-      {keyed && !pointed ? (
-        <KeysHint tabs={tabs} />
-      ) : (
-        <p
-          aria-hidden
-          className="line-clamp-2 min-h-[calc(2lh+0.375rem)] px-1.5 pt-1 pb-0.5 text-2xs text-muted-foreground"
-        >
-          {line}
-        </p>
-      )}
+      {/* From the keyboard (⇧⌘M), the keys that work here, for as long as the menu is open. */}
+      {keyed && <KeysHint tabs={tabs} />}
     </div>
   )
 }
@@ -493,7 +471,7 @@ function KeysHint({ tabs }: { tabs: boolean }) {
   return (
     <div
       aria-hidden
-      className="flex min-h-[calc(2lh+0.375rem)] items-center justify-between gap-2 px-1.5 pt-1 pb-0.5 text-2xs text-muted-foreground"
+      className="flex items-center justify-between gap-2 px-1.5 pt-1.5 pb-0.5 text-2xs text-muted-foreground"
     >
       {hint('Model', '↑↓')}
       {divider}
@@ -842,7 +820,8 @@ export function ModelPicker() {
   // go from there; a click leaves the keyboard on the menu, as Radix does.
   const [open, setOpen] = useState(false)
   const fromKeys = useRef(false)
-  // Used from the keyboard this time (⇧⌘M, or a key once open): the levels' line lists the keys.
+  // Opened from the keyboard (⇧⌘M): the keys show under the levels. Not from a key pressed later,
+  // which would add the line and move the menu under the pointer.
   const [keyed, setKeyed] = useState(false)
   // Where the keyboard was when ⇧⌘M opened it, to go back to.
   const returnTo = useRef<Element | null>(null)
@@ -990,7 +969,6 @@ export function ModelPicker() {
           else useStore.getState().focusComposer()
         }}
         onKeyDown={(e) => {
-          setKeyed(true)
           const arrow = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0
           // ⇧⌘M again closes it: the window's shortcuts stand aside while a menu is open
           // (useShortcuts).

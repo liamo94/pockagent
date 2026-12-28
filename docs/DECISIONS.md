@@ -5894,9 +5894,13 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
   - **The thinking levels at the foot**, nearest the button, as one row (Default, Off, Low,
     Medium, High, Max, less the ones the model doesn't take). The tabs and the levels stay put
     while the models between them scroll. Picking a level leaves the menu open, to pick a model
-    too. Under the row, the line on what a level is for (the old thinking menu had one under
-    each): the one you point at, else the one picked. While another provider's tab is open, it
-    says the levels are for the chat's model and a model you pick keeps the level.
+    too. It reads as a macOS segmented control, "Thinking" before it in words, the picked level
+    raised and lighter than the track in dark mode too (28 December, Liam picked it from four
+    mockups: the lightbulb on its own and the darker, sunken pick looked off). Pointing at a level
+    only brightens its name; a box or ring there read as a second pick. What a level is for is
+    its tooltip, not a line under the row, so the foot is one line. While another provider's tab
+    is open, the tooltips add that the levels are for the chat's model and a model you pick keeps
+    the level.
   - **VoiceOver:** each tab and each level is a choice of its own (`menuitemradio`), named and
     marked when picked. ↑ and ↓ go through them with the models; ← and → on a tab switch tabs and
     stay on the tabs, and on a level pick the one beside.
@@ -5904,9 +5908,10 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     in this provider or another). It opens on the model in use. ↑ and ↓ pick the model, ← and →
     the provider (onto its models), Tab goes between the models and the levels, ⇧← and ⇧→ step
     the level from anywhere in the menu, and ↩ picks the model and closes it. Used from the
-    keyboard, the line under the levels shows Model ↑↓, Provider ←→ and Thinking ⇧←→ as labels
-    and keycaps, the way ⌘K's footer does, till you reach the levels. Tab and ↩ are left out for
-    room; plain text with every key looked cramped (Liam).
+    keyboard (⇧⌘M), a line under the levels shows Model ↑↓, Provider ←→ and Thinking ⇧←→ as
+    labels and keycaps, the way ⌘K's footer does, for as long as the menu is open. Opened with a
+    click, a key pressed later doesn't add it, which would move the menu under the pointer. Tab
+    and ↩ are left out for room; plain text with every key looked cramped (Liam).
 - **One set of sizes** (12.4a, Liam's choices, all as recommended). Every size comes from a scale
   written at the top of `styles.css`, so pages match:
   - **Type:** `text-2xs` (11px: hints, counts, badges), `text-xs` (12px), `text-sm` (14px: the
