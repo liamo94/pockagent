@@ -1860,3 +1860,12 @@ new thread and use codex" as the case to make work.
 - **The README shows code.** The first screenshot is Claude Code fixing a bug in a made-up
   project, with its diff open, and the small window a React crash and its fix. The chats read
   and are dated like a developer's week. #551
+
+## Planning Phase 15: git that finishes the job (28 December 2026)
+
+Liam asked to "super power git" with pockagent; the plan, his answers and the red-team's findings
+are Phase 15 in ROADMAP.md. Moved there from Ongoing: working in a folder: the rest of a chat's
+worktree (15.1), agents' worktrees and branches kept in hand (#518's design, 15.2 to 15.4),
+stash and switch, pull that can't fast-forward and the stack's actions (15.10), the branch for
+the model (15.11), and the tools for your chats in Codex (15.12). Windows and Linux became Phase
+16. #564
