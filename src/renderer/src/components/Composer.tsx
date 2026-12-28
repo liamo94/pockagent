@@ -124,6 +124,7 @@ import { SpendingBar } from './SpendingBar'
 import type { Spending } from '@shared/spending'
 import { SmoothHeight } from './SmoothHeight'
 import { Markdown } from './Markdown'
+import { TOOLBAR_GLYPH, TOOLBAR_ICON, TOOLBAR_ON } from './composer-toolbar'
 import { AlongsidePicker, McpPicker, ModelPicker, PersonaPicker, WebToggle, WorkToggle, ModeChip } from './ModelPicker'
 
 /** The box around the toasts (App.tsx), which holds the composer's place for them. */
@@ -1060,7 +1061,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
         // The model menu sits over it, its width (ModelPicker).
         data-composer-box
         className={cn(
-          'relative mx-auto max-w-reading rounded-xl border border-input bg-card shadow-sm transition-colors focus-within:border-foreground/70',
+          'composer-box relative mx-auto max-w-reading border bg-card transition-[border-color,box-shadow]',
           dragging && 'border-brand bg-accent',
         )}
       >
@@ -1152,7 +1153,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
                   document.execCommand('insertText', false, e.key)
                 }
               }}
-              className="user-message max-h-[200px] cursor-text overflow-y-auto px-3.5 pt-3 pb-1 outline-none"
+              className="user-message max-h-[200px] cursor-text overflow-y-auto px-4 pt-3.5 pb-1.5 outline-none"
             >
               <Markdown text={text} />
             </div>
@@ -1248,7 +1249,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
               }}
               // Grows with the text (field-sizing), up to max-h.
               className={cn(
-                'message-font block field-sizing-content max-h-[200px] w-full resize-none bg-transparent text-md px-3.5 pt-3 pb-1 outline-none placeholder:text-muted-foreground',
+                'message-font block field-sizing-content max-h-[200px] w-full resize-none bg-transparent text-md px-4 pt-3.5 pb-1.5 outline-none placeholder:text-muted-foreground',
                 // MentionLinks draws the text instead.
                 linkedNames.length > 0 && 'text-transparent caret-foreground',
               )}
@@ -1269,9 +1270,9 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
           </div>
         </SmoothHeight>
 
-        <div className="flex items-center justify-between px-2 pb-2">
+        <div className="flex items-center justify-between gap-0.5 px-2 pb-2">
           <AttachMenu />
-          <div className="flex min-w-0 flex-1 items-center">
+          <div className="flex min-w-0 flex-1 items-center gap-0.5">
             <PersonaPicker />
             <ModelPicker />
             <AlongsidePicker />
@@ -1282,17 +1283,16 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
           </div>
           <TokenCounter chatId={chatId} />
           {(markdown || previewing) && (
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              className={cn('rounded-full text-muted-foreground', previewing && 'bg-muted text-foreground')}
+            <button
+              type="button"
+              className={cn(TOOLBAR_ICON, previewing && TOOLBAR_ON)}
               aria-label="Preview"
               aria-pressed={previewing}
               title={`${previewing ? 'Back to editing' : 'Preview your message'}${previewHint}`}
               onClick={() => setPreview(!previewing)}
             >
-              <EyeIcon className="size-4" />
-            </Button>
+              <EyeIcon className={TOOLBAR_GLYPH} />
+            </button>
           )}
           {/* Beside Send (Liam's list). Your own dictation app (12.25) types into the composer itself. */}
           {!dictationApp && (
@@ -1674,9 +1674,9 @@ function AttachMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label="Attach" title="Attach">
-          <PaperclipIcon className="size-4" />
-        </Button>
+        <button type="button" className={TOOLBAR_ICON} aria-label="Attach" title="Attach">
+          <PaperclipIcon className={TOOLBAR_GLYPH} />
+        </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"
