@@ -3846,7 +3846,11 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     in what they mark; a fence, `#` or `>` only while it's on that line. An unfocused composer shows
     none. A fence you're still typing, with no line after it yet, is plain text: the block starts
     when ↩ or ⇧↩ gives it one (Liam, 28 Dec: "why do I still see ``` the first time I type?").
-    A hidden fence's line is a thin edge of the block, with its language as a small label;
+    A hidden fence's line is a thin edge of the block, with its language as a small label, or
+    only padding with none (Liam: "why is there a blank line at top?"). ↓ on a block's last line
+    leaves it, onto the line after (added if there's none, closing the block if it's open), and ↑
+    on its first line goes above it (Liam: "shouldn't arrow down take you to the next line with no
+    code box?"); into a block, ↑ and ↓ go straight to its code, past the hidden fences;
     ⌫ at the start of the block's first line goes up to the fence, which shows it, rather than
     joining the code onto a line you can't see (an empty block goes, fences and all). A `---`
     rule is drawn as a line, and a heading underlined with `===` or `---` is a heading. A list's

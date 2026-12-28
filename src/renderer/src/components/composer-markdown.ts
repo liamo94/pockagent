@@ -136,7 +136,10 @@ function decorate(view: EditorView): DecorationSet {
             const edges = `${n === first ? ` ${block}-first` : ''}${n === last ? ` ${block}-last` : ''}`
             // A fence's line, its marks hidden, is a thin edge of the block.
             const fence = fenced && (n === first || (n === last && closed)) && !onLine(doc.line(n).from)
-            ranges.push(line(`${block}${edges}${fence ? ' cm-md-fence' : ''}`).range(doc.line(n).from))
+            // With no language to show, a hidden fence is only the block's padding.
+            const bare = fence && /^\s*(`{3,}|~{3,})\s*$/.test(doc.line(n).text)
+            const kind = bare ? ' cm-md-fence-bare' : fence ? ' cm-md-fence' : ''
+            ranges.push(line(`${block}${edges}${kind}`).range(doc.line(n).from))
           }
         }
       },
@@ -198,6 +201,7 @@ const look = EditorView.theme({
   // A fence's line while hidden: its language small, as the block's label; a closing one, a thin
   // edge. A heading's hidden underline is as thin.
   '.cm-line.cm-md-fence, .cm-line.cm-md-thin': { fontSize: '0.72em', lineHeight: '1.6' },
+  '.cm-line.cm-md-fence-bare': { fontSize: '0.4em', lineHeight: '1' },
   // A hidden `---`: a rule across the middle of its line, as a reply draws one.
   '.cm-line.cm-md-hr': {
     backgroundImage: 'linear-gradient(var(--border), var(--border))',

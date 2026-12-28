@@ -25,7 +25,7 @@ import { toast } from 'sonner'
 import { startInBackground } from '@/lib/ask'
 import { pinsLevel, seesImages } from '@shared/capabilities'
 import { chipLabel, chipOffer } from '@shared/clipboard-chip'
-import { backspaceEdit, enterEdit, indentEdit, type ComposerEdit } from '@shared/composer-code'
+import { arrowEdit, backspaceEdit, enterEdit, indentEdit, type ComposerEdit } from '@shared/composer-code'
 import { isBrowsing, stepHistory, takesArrow, type HistoryBrowse, type HistoryStep } from '@shared/message-history'
 import {
   findMentions,
@@ -1211,6 +1211,14 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
                   if (takesArrow(step, input.value, selection, history.current)) {
                     e.preventDefault()
                     void moveInHistory(input, step)
+                    return
+                  }
+                  // Out of a code block, or into its code, past the fences you can't see.
+                  const down = step === 'newer'
+                  const out = input.leavesLine(down) && arrowEdit(input.value, selection.start, selection.end, down)
+                  if (out) {
+                    e.preventDefault()
+                    applyEdit(input, out)
                   }
                 }
               }}
@@ -1722,7 +1730,9 @@ function usePdfSending(attachments: DraftAttachment[]): {
 
 /** Makes a composer edit (shared/composer-code.ts) as typing, so ⌘Z undoes it. */
 function applyEdit(input: ComposerInput, change: ComposerEdit): void {
-  input.replace(change.from, change.to, change.insert, change.selectStart, change.selectEnd)
+  // Only moving the cursor: nothing for ⌘Z to take back.
+  if (change.from === change.to && !change.insert) input.setSelectionRange(change.selectStart, change.selectEnd)
+  else input.replace(change.from, change.to, change.insert, change.selectStart, change.selectEnd)
 }
 
 /**

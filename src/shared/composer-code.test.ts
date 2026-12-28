@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { backspaceEdit, enterEdit, indentEdit, type ComposerEdit } from './composer-code'
+import { arrowEdit, backspaceEdit, enterEdit, indentEdit, type ComposerEdit } from './composer-code'
 
 /** Applies an edit to text with `|` for the cursor (or `[`…`]` for a selection), and marks the result the same way. */
 function apply(marked: string, edit: (text: string, start: number, end: number) => ComposerEdit | null): string | null {
@@ -24,6 +24,8 @@ const enter = (marked: string) => apply(marked, enterEdit)
 const tab = (marked: string) => apply(marked, (t, s, e) => indentEdit(t, s, e, false))
 const shiftTab = (marked: string) => apply(marked, (t, s, e) => indentEdit(t, s, e, true))
 const backspace = (marked: string) => apply(marked, backspaceEdit)
+const down = (marked: string) => apply(marked, (t, s, e) => arrowEdit(t, s, e, true))
+const up = (marked: string) => apply(marked, (t, s, e) => arrowEdit(t, s, e, false))
 
 describe('enterEdit', () => {
   it('sends outside code', () => {
@@ -163,5 +165,32 @@ describe('backspaceEdit', () => {
     expect(backspace('```\ncode\n|```')).toBeNull()
     expect(backspace('plain|')).toBeNull()
     expect(backspace('```\n[code]\n```')).toBeNull()
+  })
+})
+
+describe('arrowEdit', () => {
+  it('leaves a block with ↓ from its last line, adding a line or the closing fence if needed', () => {
+    expect(down('```\nsome text|\n```\nafter')).toBe('```\nsome text\n```\n|after')
+    expect(down('```\nsome text|\n```')).toBe('```\nsome text\n```\n|')
+    expect(down('```\nsome text|')).toBe('```\nsome text\n```\n|')
+    expect(down('```\nsome| text')).toBe('```\nsome text\n```\n|')
+  })
+
+  it('leaves a block with ↑ from its first line, adding a line above if needed', () => {
+    expect(up('Hi\n```\nco|de\n```')).toBe('Hi|\n```\ncode\n```')
+    expect(up('```\nco|de\n```')).toBe('|\n```\ncode\n```')
+  })
+
+  it('steps over a hidden fence into the code from just above or below', () => {
+    expect(down('H|i\n```js\ncode\n```')).toBe('Hi\n```js\n|code\n```')
+    expect(up('```\ncode\n```\naf|ter')).toBe('```\ncode|\n```\nafter')
+  })
+
+  it('leaves other moves to the editor', () => {
+    expect(down('```\none|\ntwo\n```')).toBeNull()
+    expect(up('```\none\ntw|o\n```')).toBeNull()
+    expect(down('plain|\ntext')).toBeNull()
+    expect(up('plain\nte|xt')).toBeNull()
+    expect(down('```\n[one]\n```')).toBeNull()
   })
 })

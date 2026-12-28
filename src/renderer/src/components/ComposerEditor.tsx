@@ -123,6 +123,12 @@ function inputFor(view: EditorView): ComposerInput {
       })
     },
     focus: () => view.focus(),
+    leavesLine(down) {
+      const { main } = view.state.selection
+      const moved = view.moveVertically(main, down)
+      const line = (at: number) => view.state.doc.lineAt(at).number
+      return moved.head === main.head || line(moved.head) !== line(main.head)
+    },
     replace(from, to, insert, selectStart, selectEnd) {
       view.dispatch({
         changes: { from, to, insert },

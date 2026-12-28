@@ -726,6 +726,8 @@ export interface ComposerInput {
   readonly selectionEnd: number
   setSelectionRange(start: number, end: number): void
   focus(): void
+  /** Whether ↓ (or ↑) would take the caret off its line, rather than along a wrapped one. */
+  leavesLine(down: boolean): boolean
   /** Puts `insert` in place of `from`–`to` and selects `selectStart`–`selectEnd`, as typing. */
   replace(from: number, to: number, insert: string, selectStart: number, selectEnd: number): void
 }

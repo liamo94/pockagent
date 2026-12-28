@@ -136,6 +136,48 @@ export function backspaceEdit(text: string, start: number, end: number): Compose
   return caret(block.open, to, '', block.open)
 }
 
+/**
+ * What ↑ or ↓ does at a code block's edge, where its fences are hidden (composer-markdown.ts), so
+ * the cursor never stops on a line you can't see (Liam, 28 Dec: "how do I get out of it?
+ * Shouldn't arrow down take you to the next line with no code box?"). ↓ on the block's last line
+ * leaves it, onto the line after (one is added if there's none, and the closing fence if the block
+ * is still open); ↑ on its first line goes to the line above (added if there's none). Into a block
+ * from the line just above or below it, the cursor goes straight to its code. Null elsewhere, for
+ * the editor's own move. The composer asks only when the key would leave the cursor's line.
+ */
+export function arrowEdit(text: string, start: number, end: number, down: boolean): ComposerEdit | null {
+  if (start !== end) return null
+  const lineStart = text.lastIndexOf('\n', start - 1) + 1
+  const newline = text.indexOf('\n', start)
+  const lineEnd = newline === -1 ? text.length : newline
+  const blocks = codeBlocks(text)
+  const inside = blocks.find((b) => b.body > b.openEnd && lineStart >= b.body && lineStart < (b.close ?? Infinity))
+  if (inside && down) {
+    if (inside.close === null) {
+      if (lineEnd !== text.length) return null
+      const insert = `\n${inside.indent}${inside.fence}\n`
+      return caret(lineEnd, lineEnd, insert, lineEnd + insert.length)
+    }
+    if (lineEnd + 1 !== inside.close) return null
+    const closeEnd = text.indexOf('\n', inside.close) === -1 ? text.length : text.indexOf('\n', inside.close)
+    if (closeEnd < text.length) return caret(start, start, '', closeEnd + 1)
+    return caret(closeEnd, closeEnd, '\n', closeEnd + 1)
+  }
+  if (inside) {
+    if (lineStart !== inside.body) return null
+    if (inside.open > 0) return caret(start, start, '', inside.open - 1)
+    return caret(0, 0, '\n', 0)
+  }
+  if (down) {
+    const below = blocks.find((b) => b.open === lineEnd + 1 && b.body > b.openEnd && b.body !== b.close)
+    return below ? caret(start, start, '', below.body) : null
+  }
+  const above = blocks.find(
+    (b) => b.close !== null && b.close > b.body && text.indexOf('\n', b.close) + 1 === lineStart,
+  )
+  return above ? caret(start, start, '', above.close! - 1) : null
+}
+
 interface ListItem {
   /** Where its line starts and ends. */
   from: number
