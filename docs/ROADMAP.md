@@ -854,12 +854,6 @@ there reaches the repo before the group's review would find it.
 
 ### A. No loose ends
 
-- **15.3b Merged, so mark it done?** (15.3's rest; tidying up when a chat is done shipped as
-  15.3a.) For a chat with an open pull request, its state is asked when the window shows, every few
-  minutes while one is open, and on waking from sleep. When it merges, a quiet line: "#518 merged.
-  Mark done? Its worktree and branch go too", with Mark done and Not now, and a merged mark on the
-  row. It never marks a chat done itself. A closed pull request asks nothing. `gh` signed out says
-  so, once (15.2's `GhProblem`).
 - **15.4 Every worktree and branch in one place.** "Worktrees…" and "Branches…" in ⌘K and Switch
   branch… list them for the folder's repo, whoever made them (pockagent, Claude Code, Codex, T3 Code
   under `~/.t3/worktrees`): who, branch, last commit and when, changes, ahead and behind, pull

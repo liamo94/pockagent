@@ -684,6 +684,19 @@ export interface ChatWorktree {
   branchDeleted?: boolean
   /** Why it stayed when its chat was done (15.3), until it's removed or the chat isn't done. */
   kept?: Kept[]
+  /** Its branch's latest pull request, as last asked (15.3b). */
+  pr?: WorktreePullRequest
+}
+
+/** A chat's branch's pull request, as pockagent last saw it on GitHub (15.3b). */
+export interface WorktreePullRequest {
+  number: number
+  url: string
+  state: 'OPEN' | 'CLOSED' | 'MERGED'
+  /** Merged with the branch's tip in it, so nothing on the branch is left out. */
+  merged: boolean
+  /** "Not now" on "Mark done?": it doesn't ask again for this pull request. */
+  notNow?: boolean
 }
 
 /** What setting up a new worktree did (15.1b): the project's files copied in, then its command. */

@@ -94,7 +94,7 @@ describe('what’s safe to remove', () => {
   it('counts a squash merge by its pull request’s tip, even with the branch deleted on GitHub', async () => {
     const { tree, commit } = place()
     const tip = commit('Two')
-    const merged = { ok: true as const, value: [{ number: 518, state: 'MERGED' as const, head: tip }] }
+    const merged = { ok: true as const, value: [{ number: 518, state: 'MERGED' as const, head: tip, url: 'https://github.com/me/app/pull/518' }] }
     expect(await settled(tree, merged)).toMatchObject({
       merged: { pr: 518 },
       pushed: true,
@@ -107,7 +107,7 @@ describe('what’s safe to remove', () => {
     const { tree, commit } = place()
     const tip = commit('Two')
     commit('Three')
-    const merged = { ok: true as const, value: [{ number: 518, state: 'MERGED' as const, head: tip }] }
+    const merged = { ok: true as const, value: [{ number: 518, state: 'MERGED' as const, head: tip, url: 'https://github.com/me/app/pull/518' }] }
     expect(await settled(tree, merged)).toMatchObject({ merged: null, kept: [{ kind: 'commits', commits: 2 }] })
   })
 
