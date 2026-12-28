@@ -43,6 +43,16 @@ describe('enterEdit', () => {
     expect(enter('```ts|\na\n```')).toBe('```ts\n|\na\n```')
   })
 
+  it('leaves the block on ↩ at an empty last line, closing it if it isn’t', () => {
+    expect(enter('```\na\n|\n```')).toBe('```\na\n```\n|')
+    expect(enter('```\na\n|\n```\nAfter')).toBe('```\na\n```\n|\nAfter')
+    expect(enter('```example\n|\n```')).toBe('```example\n```\n|')
+    expect(enter('```ts\nconst a = 1\n|')).toBe('```ts\nconst a = 1\n```\n|')
+    expect(enter('```ts\n|')).toBe('```ts\n```\n|')
+    // A blank line between lines of code stays.
+    expect(enter('```\na\n|\nb\n```')).toBe('```\na\n\n|\nb\n```')
+  })
+
   it('doesn’t take a line of backticks with more after it for a fence', () => {
     expect(enter('```a`b|')).toBeNull()
   })

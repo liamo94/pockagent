@@ -3805,7 +3805,9 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     a line rather than sending; Tab and ⇧Tab indent and outdent by two spaces, the line or every
     selected line. Elsewhere ↩ sends and Tab moves on as before. Each is made as typing, so ⌘Z
     takes it back. ⌥↩ (or Send) still sends from inside a code block, say one pasted without its
-    closing fence.
+    closing fence. ↩ on an empty last line of a block leaves it (Liam, 28 Dec: "I can't do a new
+    line without the code block"), as in Slack and Notion: that line goes, the closing fence is
+    added if there isn't one, and the cursor starts a line after it.
   - **Smart lists** (Liam, 28 Dec, same file): ↩ on a `-`, `*`, `+` or `1.` item starts the next
     one, numbered on, with an empty `[ ]` after a task, carrying what was after the cursor. ↩ on
     an empty item moves a nested one out a level, or ends the list, so a second ↩ sends, as in
@@ -3831,9 +3833,14 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
   - **Markdown shows as you type it** (`composer-markdown.ts`, parsed as GitHub Markdown, as the
     sent message renders): code blocks in monospace on the code colour, rounded at their first
     and last line; inline code in a pill; bold, italics, strikethrough, headings (1.3, 1.15 and
-    1.05 times the size), links in the link colour, quotes with a bar. The marks (` ``` `, `**`,
-    `#`, `-`, a link's URL) are faded, not hidden, so the text is always what you typed and the
-    caret never jumps over something you can't see. No spelling or autocorrect in code. Only the
+    1.05 times the size), links in the link colour, quotes with a bar.
+  - **The marks hide until you edit them** (Liam, 28 Dec: "why do I still see the ```?"), as in
+    Obsidian: ` `` `, `**`, `~~`, a link's brackets and URL show, faded, only while the cursor is
+    in what they mark; a fence, `#` or `>` only while it's on that line. An unfocused composer shows
+    none. A hidden fence's line is a thin edge of the block, with its language as a small label.
+    List markers always show: they're the list. The text is unchanged, and what's sent. A first
+    build faded them instead, which Liam found still in the way. No spelling or autocorrect in
+    code. Only the
     Markdown language, not `markdown()`, which adds HTML, CSS and JavaScript (233 KB) and its
     own list keys.
   - **What it costs:** the window's script grew 268 KB (86 KB compressed), and the composer is on

@@ -90,8 +90,31 @@ export function enterEdit(text: string, start: number, end: number): ComposerEdi
   }
   if (opening) return caret(start, end, '\n', start + 1)
   const block = blockAt(text, start)
-  if (block) return block.open === blockAt(text, end)?.open ? caret(start, end, '\n', start + 1) : null
-  return listEnter(text, start, end)
+  if (!block) return listEnter(text, start, end)
+  if (block.open !== blockAt(text, end)?.open) return null
+  return leaveBlock(text, start, end, block) ?? caret(start, end, '\n', start + 1)
+}
+
+/**
+ * ↩ on an empty last line of a code block leaves it (Liam, 28 Dec: "I can't do a new line
+ * without the code block"), as in Slack and Notion: the empty line goes, and the cursor starts a
+ * line after the closing fence, which is added if the block has none. A blank line between lines
+ * of code stays one.
+ */
+function leaveBlock(text: string, start: number, end: number, block: CodeBlock): ComposerEdit | null {
+  const lineStart = text.lastIndexOf('\n', start - 1) + 1
+  const newline = text.indexOf('\n', start)
+  const lineEnd = newline === -1 ? text.length : newline
+  if (start !== end || lineStart < block.body || text.slice(lineStart, lineEnd).trim()) return null
+  if (block.close === null) {
+    if (lineEnd !== text.length) return null
+    const insert = `${block.indent}${block.fence}\n`
+    return caret(lineStart, lineEnd, insert, lineStart + insert.length)
+  }
+  if (lineEnd + 1 !== block.close) return null
+  const closeEnd = text.indexOf('\n', block.close) === -1 ? text.length : text.indexOf('\n', block.close)
+  const insert = `${text.slice(block.close, closeEnd)}\n`
+  return caret(lineStart, closeEnd, insert, lineStart + insert.length)
 }
 
 interface ListItem {

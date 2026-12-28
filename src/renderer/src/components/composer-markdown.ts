@@ -6,12 +6,14 @@ import { markdownLanguage } from '@codemirror/lang-markdown'
 /**
  * Markdown as you type it in the composer (Liam, 28 Dec: "``` doesn't work, and neither does
  * `some text`"): code in monospace, a block of it tinted, inline code in a pill, bold in bold,
- * headings larger, and the marks that make them (` ``` `, `**`, `#`, `-`) faded rather than
- * hidden, so what you see is still what you typed and what's sent. Parsed as GitHub Markdown, the
- * way your message will render once sent.
+ * headings larger. The marks that make them (` ``` `, `**`, `#`, a link's URL) are hidden until
+ * the cursor is in what they mark (on its line, for a fence, heading or quote), then show faded,
+ * so you can edit them, as Obsidian does (Liam, 28 Dec: "why do I still see the ```?"). The text
+ * itself is unchanged: it's what's sent. Parsed as GitHub Markdown, the way your message will
+ * render once sent.
  */
 
-/** Marks drawn faint: the Markdown that makes the style, not the text. */
+/** The Markdown that makes the style, not the text: hidden, or faint while you edit it. */
 const MARKS = new Set([
   'CodeMark',
   'CodeInfo',
@@ -48,17 +50,43 @@ const mark = (className: string) =>
 const line = (className: string) =>
   Decoration.line({ class: className, ...(className.startsWith('cm-md-code') ? { attributes: NOT_WORDS } : {}) })
 const FAINT = mark('cm-md-mark')
+const HIDDEN = Decoration.replace({})
+/** Marks that belong to their line (a fence, a heading's `#`, a quote's `>`), not to a span. */
+const LINE_MARKS = new Set(['HeaderMark', 'QuoteMark', 'HorizontalRule'])
 
 function decorate(view: EditorView): DecorationSet {
   const ranges: Range<Decoration>[] = []
   const { doc } = view.state
+  // Only where you're typing: an unfocused composer shows none of its marks.
+  const caret = view.hasFocus ? view.state.selection.main : null
+  const onLine = (at: number) =>
+    !!caret &&
+    doc.lineAt(caret.from).number <= doc.lineAt(at).number &&
+    doc.lineAt(at).number <= doc.lineAt(caret.to).number
+  const within = (from: number, to: number) => !!caret && caret.from <= to && caret.to >= from
   for (const { from, to } of view.visibleRanges) {
     syntaxTree(view.state).iterate({
       from,
       to,
       enter(node) {
         if (MARKS.has(node.name)) {
-          if (node.to > node.from) ranges.push(FAINT.range(node.from, node.to))
+          if (node.to <= node.from) return
+          const parent = node.node.parent
+          const inFence = parent?.name === 'FencedCode'
+          const shown =
+            inFence || LINE_MARKS.has(node.name)
+              ? onLine(node.from)
+              : // A URL on its own (`<https://…>`) is the text, not a mark.
+                node.name === 'URL' && parent?.name !== 'Link'
+                ? true
+                : within(parent?.from ?? node.from, parent?.to ?? node.to)
+          // A fence's language stays, as the block's label.
+          if (shown || node.name === 'CodeInfo') ranges.push(FAINT.range(node.from, node.to))
+          else {
+            // A heading's or quote's space after its mark goes with it.
+            const space = LINE_MARKS.has(node.name) && doc.sliceString(node.to, node.to + 1) === ' ' ? 1 : 0
+            ranges.push(HIDDEN.range(node.from, node.to + space))
+          }
           return
         }
         const style = STYLES[node.name]
@@ -68,9 +96,13 @@ function decorate(view: EditorView): DecorationSet {
           const block = node.name === 'Blockquote' ? 'cm-md-quote' : 'cm-md-code'
           const first = doc.lineAt(node.from).number
           const last = doc.lineAt(node.to).number
+          const fenced = node.name === 'FencedCode'
+          const closed = fenced && /^\s*(`{3,}|~{3,})\s*$/.test(doc.line(last).text) && last > first
           for (let n = first; n <= last; n++) {
             const edges = `${n === first ? ` ${block}-first` : ''}${n === last ? ` ${block}-last` : ''}`
-            ranges.push(line(`${block}${edges}`).range(doc.line(n).from))
+            // A fence's line, its marks hidden, is a thin edge of the block.
+            const fence = fenced && (n === first || (n === last && closed)) && !onLine(doc.line(n).from)
+            ranges.push(line(`${block}${edges}${fence ? ' cm-md-fence' : ''}`).range(doc.line(n).from))
           }
         }
       },
@@ -86,7 +118,13 @@ const styling = ViewPlugin.fromClass(
       this.decorations = decorate(view)
     }
     update(update: ViewUpdate): void {
-      if (update.docChanged || update.viewportChanged || syntaxTree(update.startState) !== syntaxTree(update.state))
+      if (
+        update.docChanged ||
+        update.selectionSet ||
+        update.focusChanged ||
+        update.viewportChanged ||
+        syntaxTree(update.startState) !== syntaxTree(update.state)
+      )
         this.decorations = decorate(update.view)
     }
   },
@@ -120,6 +158,8 @@ const look = EditorView.theme({
     padding: '0 10px',
     tabSize: '4',
   },
+  // A fence's line while hidden: its language small, as the block's label; a closing one, a thin edge.
+  '.cm-line.cm-md-fence': { fontSize: '0.72em', lineHeight: '1.6' },
   '.cm-line.cm-md-code-first': { borderTopLeftRadius: '8px', borderTopRightRadius: '8px', paddingTop: '4px' },
   '.cm-line.cm-md-code-last': {
     borderBottomLeftRadius: '8px',
