@@ -8,6 +8,18 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-28: the pictures in a chat app come from the app, not the model (tools)
+
+- **Through an API a model only writes text.** The ChatGPT app showed each Astro Boy game with
+  its cover; the covers came from the app's own search tool, which returns pictures, and the app
+  laid them out. The model's part was the words. pockagent gets the same words and nothing else.
+- **An address is a fact, and a model without a way to look it up makes one up.** Asked for
+  Markdown images, a model writes addresses that look right and usually don't exist. Real ones
+  need a tool that finds them (an image search, a page's own picture), as any fact the model
+  doesn't have does.
+
+See [tools](concepts/tools.md); the roadmap's Pictures of what a reply is about.
+
 ## 2026-12-27: the cache needs the conversation back exactly as it went (prompt caching)
 
 - **A request rebuilt from saved messages isn't the request that was sent.** Inside a reply, the

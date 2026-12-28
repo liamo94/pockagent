@@ -744,6 +744,18 @@ the phase:
   in its row (`resultText` in `claude-code/model.ts`). Neither is kept, so reopening the chat
   shows nothing more. Keep it as an attachment of the reply, show it in the tool's row, and send
   it back to our own models with the result.
+- **Pictures of what a reply is about** (Liam, 28 December 2026, from the ChatGPT app showing each
+  Astro Boy game with its cover). A reply shows a picture only if the model writes its address
+  (`![…](https://…)`, `ReplyImage.tsx`), and through an API the model has none: the app's own
+  search finds them. Asked anyway, it makes addresses up, so the cards fail, and a real one still
+  waits for Load (5.7, so reading a reply doesn't tell a server you're there). Three parts:
+  - **Real addresses.** An image search tool, or the picture a page names for itself (its
+    `og:image`) for each page the model's web search or fetch found, given to the model with the
+    page so it can put it in the reply.
+  - **Load them without a click.** A setting, maybe only for pictures a tool found in this chat
+    rather than any address a reply names, so a page the model read can't make it load a tracker.
+  - **A layout for a list with pictures.** Each item with its picture beside it, as covers on the
+    left, not a card in the middle of the sentence.
 - **What a picture cost, on its reply.** The usage log and spending limits count a picture, but a
   reply's own cost (its row, the inspector's reply total) leaves it out, since it's logged apart
   from the chat model's call.
