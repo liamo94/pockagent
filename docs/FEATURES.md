@@ -138,6 +138,14 @@ Tables scroll sideways when they don't fit, and copy or paste as Markdown, for a
 CSV. Copy and Paste back give a reply formatted and as Markdown at once, for the app to pick, or
 either alone.
 
+- **Pictures of what a reply is about** (Ongoing). Ask for the best Astro Boy games and each one
+  comes with its cover, as the ChatGPT app does (Liam, 28 December 2026). Today a reply can only
+  show a picture whose address the model wrote, and it usually guesses one that doesn't exist;
+  even a real one waits for Load. It needs real addresses (an image search, or a found page's own
+  picture), a way to load those without a click, and a layout of items with a picture beside each.
+  _Idea: through an API a model only writes text. The pictures in the ChatGPT app come from its
+  search tool and the app draws them; a model asked for an image address with nothing to look it
+  up in makes one up, as it would any fact it doesn't have._
 - **Keep a reply as a small app** (Later). An HTML preview the model made, a calculator or a
   converter, kept as a tool of its own that ⌘K opens in a window, sandboxed as the preview is.
 
