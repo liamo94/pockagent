@@ -1,12 +1,12 @@
 import { type Range } from '@codemirror/state'
-import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view'
+import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view'
 import { syntaxTree } from '@codemirror/language'
 import { markdownLanguage } from '@codemirror/lang-markdown'
 
 /**
  * Markdown as you type it in the composer (Liam, 28 Dec: "``` doesn't work, and neither does
  * `some text`"): code in monospace, a block of it tinted, inline code in a pill, bold in bold,
- * headings larger. The marks that make them (` ``` `, `**`, `#`, a link's URL) are hidden until
+ * headings larger, a list's `-` a bullet. The marks that make them (` ``` `, `**`, `#`, a link's URL) are hidden until
  * the cursor is in what they mark (on its line, for a fence, heading or quote), then show faded,
  * so you can edit them, as Obsidian does (Liam, 28 Dec: "why do I still see the ```?"). The text
  * itself is unchanged: it's what's sent. Parsed as GitHub Markdown, the way your message will
@@ -50,6 +50,20 @@ const mark = (className: string) =>
 const line = (className: string) =>
   Decoration.line({ class: className, ...(className.startsWith('cm-md-code') ? { attributes: NOT_WORDS } : {}) })
 const FAINT = mark('cm-md-mark')
+
+/** A list's `-`, `*` or `+` drawn as a bullet, as Slack does (Liam, 28 Dec: "just seamless"). */
+class Bullet extends WidgetType {
+  eq(): boolean {
+    return true
+  }
+  toDOM(): HTMLElement {
+    const span = document.createElement('span')
+    span.className = 'cm-md-bullet'
+    span.textContent = '•'
+    return span
+  }
+}
+const BULLET = Decoration.replace({ widget: new Bullet() })
 const HIDDEN = Decoration.replace({})
 /** Marks that belong to their line (a fence, a heading's `#`, a quote's `>`), not to a span. */
 const LINE_MARKS = new Set(['HeaderMark', 'QuoteMark', 'HorizontalRule'])
@@ -87,6 +101,10 @@ function decorate(view: EditorView): DecorationSet {
             const space = LINE_MARKS.has(node.name) && doc.sliceString(node.to, node.to + 1) === ' ' ? 1 : 0
             ranges.push(HIDDEN.range(node.from, node.to + space))
           }
+          return
+        }
+        if (node.name === 'ListMark' && /^[-*+]$/.test(doc.sliceString(node.from, node.to))) {
+          ranges.push(BULLET.range(node.from, node.to))
           return
         }
         const style = STYLES[node.name]
@@ -140,6 +158,8 @@ const look = EditorView.theme({
   '.cm-md-strike': { textDecoration: 'line-through' },
   '.cm-md-link': { color: 'var(--mention)' },
   '.cm-md-list-mark': { color: 'var(--muted-foreground)' },
+  // As wide as the `-` it stands for, more or less, so the text after it doesn't jump.
+  '.cm-md-bullet': { color: 'var(--muted-foreground)', display: 'inline-block', minWidth: '0.45em' },
   '.cm-md-h1': { fontWeight: '650', fontSize: '1.3em' },
   '.cm-md-h2': { fontWeight: '650', fontSize: '1.15em' },
   '.cm-md-h3': { fontWeight: '650', fontSize: '1.05em' },

@@ -51,7 +51,6 @@ import {
   CopyIcon,
   CpuIcon,
   DownloadIcon,
-  EyeIcon,
   EyeOffIcon,
   FileCodeIcon,
   FileJsonIcon,
@@ -219,7 +218,6 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'paste-last-reply-plain': <ClipboardTypeIcon />,
   'paste-last-code-block': <SquareCodeIcon />,
   'copy-last-reply': <CopyIcon />,
-  'toggle-composer-preview': <EyeIcon />,
   'edit-queued-message': <ClockIcon />,
   'voice-input': <MicIcon />,
   'clipboard-history': <HistoryIcon />,
@@ -327,7 +325,6 @@ const TILES = {
     'open-settings',
     'show-shortcuts',
     'show-welcome',
-    'toggle-composer-preview',
   ],
   model: [
     'choose-provider',

@@ -30,7 +30,6 @@ export interface ComposerEditorProps {
   session: string
   value: string
   placeholder: string
-  hidden?: boolean
   /** The text as you typed it, and where the caret is. */
   onChange(value: string, caret: number): void
   /** The caret moved, without the text changing. */
@@ -254,5 +253,5 @@ export function ComposerEditor(props: ComposerEditorProps) {
     })
   }, [attributesKey])
 
-  return <div ref={host} hidden={props.hidden} className="composer-editor message-font text-md" />
+  return <div ref={host} className="composer-editor message-font text-md" />
 }

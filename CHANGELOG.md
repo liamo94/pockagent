@@ -6,6 +6,9 @@ What's new in each version of pockagent, newest first.
 
 - The stop button, shown while a reply comes in, is solid white (black in light mode) instead of
   grey, so it no longer looks switched off like an empty Send button.
+- The preview button (the eye by Send) and ⌘⇧P are gone: the box you type in shows your message
+  as it'll look, like Slack, so there's nothing to preview. Bulleted lists show bullets as you
+  type them.
 - Markdown shows as you type it. Code between ``` marks turns into a monospace block, `code` gets
   a soft pill, **bold** is bold, *italics* lean, headings are bigger and links are blue. The marks
   themselves are hidden until you put the cursor in what they mark, so you can still change them.

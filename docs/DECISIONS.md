@@ -3795,11 +3795,10 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
 - **Your messages render as Markdown,** like replies, in their bubble (code blocks with Copy,
   lists, tables, maths, links), but keep the line breaks you typed, which Markdown would join up.
   Text without Markdown looks as it did. ⌘F reads them as they render.
-  - **Preview before sending:** the eye by Send, shown once the draft has Markdown in it
-    (`hasMarkdown` in `shared/composer-code.ts`: what Paste as plain text would make of it
-    differs from what you typed), or ⌘⇧P, shows the draft rendered in place of the text box. ↩
-    sends from there; typing, a click or Esc goes back to the text, and the key you typed goes on
-    the end.
+  - **No preview** (Liam, 28 Dec: "I hate the preview button… make it like Slack, so it's just
+    seamless"). The eye by Send and ⌘⇧P showed the draft rendered in place of the text box (5.12);
+    since the text box shows Markdown as you type, they went, with `hasMarkdown`. A ⌘⇧P you'd
+    set is ignored, as any shortcut for a command that's gone is.
   - **Typing code** (`shared/composer-code.ts`): ↩ at the end of an opening ` ``` ` (with
     a language or not) adds the closing fence, with the cursor between; ↩ inside a code block adds
     a line rather than sending; Tab and ⇧Tab indent and outdent by two spaces, the line or every
@@ -3838,7 +3837,7 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     Obsidian: ` `` `, `**`, `~~`, a link's brackets and URL show, faded, only while the cursor is
     in what they mark; a fence, `#` or `>` only while it's on that line. An unfocused composer shows
     none. A hidden fence's line is a thin edge of the block, with its language as a small label.
-    List markers always show: they're the list. The text is unchanged, and what's sent. A first
+    A list's `-`, `*` or `+` is drawn as a bullet, as Slack does; numbers show as typed. The text is unchanged, and what's sent. A first
     build faded them instead, which Liam found still in the way. No spelling or autocorrect in
     code. Only the
     Markdown language, not `markdown()`, which adds HTML, CSS and JavaScript (233 KB) and its
@@ -4832,7 +4831,7 @@ provider/model`, and Settings' persona for new chats) or one you name with `--ch
 ## Keyboard
 
 Esc hides, ⌘K opens the command palette (jump to chats, search, commands), ⌘N new chat, ⌘⇧E expand, ⌘, opens and closes Settings,
-⌘W hide, ⌃Tab and ⌘1 to ⌘9 switch chats, ⌘⇧C copies the last reply, ⌘⇧P previews your message, ⌘↩ pastes it back and ⌥⌘↩
+⌘W hide, ⌃Tab and ⌘1 to ⌘9 switch chats, ⌘⇧C copies the last reply, ⌘↩ pastes it back and ⌥⌘↩
 as plain text, ⌘R regenerates it, ⌘\\ shows or hides the sidebar, ⇧⌘M chooses the model and ⌃⌘M swaps back to the previous one, ⌥↑ and ⌥↓ select a message, ⌥⌘↑ and ⌥⌘↓ go up and down the sidebar, ⌘F finds in the chat, ⌘[ and ⌘] go back and forward (closing Settings first), ⌘/ lists them
 all.
 

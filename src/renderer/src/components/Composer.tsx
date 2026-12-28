@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useRef, useState, type DragEvent, type RefObject } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type DragEvent, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import {
   ArrowUpIcon,
@@ -7,7 +7,6 @@ import {
   ClipboardIcon,
   ClockIcon,
   CopyIcon,
-  EyeIcon,
   FileCodeIcon,
   FolderPlusIcon,
   GlobeIcon,
@@ -26,7 +25,7 @@ import { toast } from 'sonner'
 import { startInBackground } from '@/lib/ask'
 import { pinsLevel, seesImages } from '@shared/capabilities'
 import { chipLabel, chipOffer } from '@shared/clipboard-chip'
-import { enterEdit, hasMarkdown, indentEdit, type ComposerEdit } from '@shared/composer-code'
+import { enterEdit, indentEdit, type ComposerEdit } from '@shared/composer-code'
 import { isBrowsing, stepHistory, takesArrow, type HistoryBrowse, type HistoryStep } from '@shared/message-history'
 import {
   findMentions,
@@ -116,8 +115,7 @@ import { SecretsBar } from './SecretsBar'
 import { SpendingBar } from './SpendingBar'
 import type { Spending } from '@shared/spending'
 import { SmoothHeight } from './SmoothHeight'
-import { Markdown } from './Markdown'
-import { TOOLBAR_GLYPH, TOOLBAR_ICON, TOOLBAR_ON } from './composer-toolbar'
+import { TOOLBAR_GLYPH, TOOLBAR_ICON } from './composer-toolbar'
 import { AlongsidePicker, McpPicker, ModelPicker, PersonaPicker, WebToggle, WorkToggle, ModeChip } from './ModelPicker'
 
 /** The box around the toasts (App.tsx), which holds the composer's place for them. */
@@ -174,16 +172,6 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     },
     [chatId, updateDraft],
   )
-  const previewing = useStore((s) => s.composerPreview) && text.trim() !== ''
-  const setPreview = useStore((s) => s.setComposerPreview)
-  const previewHint = useShortcutHint('toggle-composer-preview')
-  const markdown = useMemo(() => hasMarkdown(text), [text])
-  const preview = useRef<HTMLDivElement>(null)
-  // The preview takes the keyboard while it's showing, and gives it back to the text box after.
-  useEffect(() => {
-    if (previewing) preview.current?.focus()
-    else if (document.activeElement === document.body) composerElement()?.focus()
-  }, [previewing])
   const [dragging, setDragging] = useState(false)
   // As the clipboard chip setting says, right away when you change it (main applies it on the next open).
   const clipboardOffer = chipOffer(
@@ -578,7 +566,6 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     submitting.current = true
     if (background !== undefined) inBackground.current = background
     try {
-      setPreview(false)
       await sendDraft(anyway, inBackground.current)
     } finally {
       submitting.current = false
@@ -1125,44 +1112,10 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
             )}
           </div>
 
-          {previewing && (
-            // Your draft as it'll show once sent. ↩ sends it; typing, a click or Esc goes back to the text.
-            <div
-              ref={preview}
-              tabIndex={0}
-              role="region"
-              aria-label="Preview of your message"
-              title="Click or start typing to edit"
-              onClick={() => setPreview(false)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey && !e.metaKey) {
-                  e.preventDefault()
-                  void submit(false, e.altKey)
-                } else if (e.key === 'Escape') {
-                  e.preventDefault()
-                  e.stopPropagation()
-                  setPreview(false)
-                } else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) {
-                  // The key you typed goes on the end of the text.
-                  e.preventDefault()
-                  flushSync(() => setPreview(false))
-                  const input = composerElement()
-                  if (!input) return
-                  input.focus()
-                  input.setSelectionRange(input.value.length, input.value.length)
-                  input.insertText(e.key)
-                }
-              }}
-              className="user-message max-h-[200px] cursor-text overflow-y-auto px-4 pt-3.5 pb-1.5 outline-none"
-            >
-              <Markdown text={text} />
-            </div>
-          )}
           <div className="relative">
             <ComposerEditor
               session={chatId ?? ''}
               inputRef={composerRef}
-              hidden={previewing}
               value={text}
               placeholder={
                 dragging
@@ -1278,18 +1231,6 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
             <McpPicker />
           </div>
           <TokenCounter chatId={chatId} />
-          {(markdown || previewing) && (
-            <button
-              type="button"
-              className={cn(TOOLBAR_ICON, previewing && TOOLBAR_ON)}
-              aria-label="Preview"
-              aria-pressed={previewing}
-              title={`${previewing ? 'Back to editing' : 'Preview your message'}${previewHint}`}
-              onClick={() => setPreview(!previewing)}
-            >
-              <EyeIcon className={TOOLBAR_GLYPH} />
-            </button>
-          )}
           {/* Beside Send (Liam's list). Your own dictation app (12.25) types into the composer itself. */}
           {!dictationApp && (
             <MicButton
