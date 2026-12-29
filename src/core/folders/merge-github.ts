@@ -1,7 +1,7 @@
 import type { MergeMethod } from '@shared/merges'
 import type { GhAnswer } from '@shared/settled'
 import { askGh, parsed, pullRequestChecks } from './github'
-import type { MergeDone, MergeGitHub, PullRequestState, StackBelow, StackJob } from './merge-watch'
+import type { MergeDone, MergeGitHub, OwnPush, PullRequestState, StackBelow, StackJob } from './merge-watch'
 import { runGit } from './run-git'
 
 /**
@@ -43,7 +43,7 @@ export function mergeGitHub(ghPath: () => Promise<string | null>): MergeGitHub {
 
   return {
     async view(folder, repo, pr) {
-      const fields = 'state,isDraft,mergeStateStatus,reviewDecision,headRefOid,baseRefName,title,url'
+      const fields = 'state,isDraft,mergeStateStatus,reviewDecision,headRefOid,headRefName,baseRefName,title,url'
       const answer = await gh(folder, ['pr', 'view', String(pr), '-R', repo, '--json', fields])
       if (!answer.ok) return answer
       const view = parsed<{
@@ -52,6 +52,7 @@ export function mergeGitHub(ghPath: () => Promise<string | null>): MergeGitHub {
         mergeStateStatus: string
         reviewDecision: string | null
         headRefOid: string
+        headRefName: string
         baseRefName: string
         title: string
         url: string
@@ -65,6 +66,7 @@ export function mergeGitHub(ghPath: () => Promise<string | null>): MergeGitHub {
           mergeState: view.mergeStateStatus,
           review: view.reviewDecision ?? '',
           head: view.headRefOid,
+          branch: view.headRefName,
           base: view.baseRefName,
           title: view.title,
           url: view.url,
@@ -111,19 +113,23 @@ export function mergeGitHub(ghPath: () => Promise<string | null>): MergeGitHub {
         gh(folder, ['api', `repos/${repo}/rules/branches/${branch}`]),
         gh(folder, ['api', `repos/${repo}/branches/${branch}`, '--jq', '.protection']),
       ])
-      if (!rules.ok) return rules
+      // Either unread is a list that may be short a check, so neither is kept or used: the watcher
+      // waits a minute rather than merge without a required check that hasn't started (group B review).
+      // A private repo on a free plan has no rulesets, and GitHub says so with a 403 ("Upgrade to
+      // GitHub Pro…"): that's none, not a failure, or merge when green would wait there for ever.
+      const noRulesets = !rules.ok && /upgrade to github pro|make this repository public|\b404\b/i.test(rules.message)
+      if (!rules.ok && !noRulesets) return rules
+      if (!protection.ok) return protection
       const ruleList =
         parsed<{ type: string; parameters?: { required_status_checks?: { context: string }[] } }[]>(
-          rules.value || '[]',
+          (rules.ok && rules.value) || '[]',
         ) ?? []
       const names = ruleList
         .filter((rule) => rule.type === 'required_status_checks')
         .flatMap((rule) => rule.parameters?.required_status_checks?.map((check) => check.context) ?? [])
-      const classic = protection.ok
-        ? parsed<{ required_status_checks?: { contexts?: string[]; checks?: { context: string }[] } }>(
-            protection.value || 'null',
-          )
-        : null
+      const classic = parsed<{ required_status_checks?: { contexts?: string[]; checks?: { context: string }[] } }>(
+        protection.value || 'null',
+      )
       names.push(...(classic?.required_status_checks?.contexts ?? []))
       names.push(...(classic?.required_status_checks?.checks?.map((check) => check.context) ?? []))
       const unique = [...new Set(names)]
@@ -242,6 +248,17 @@ export function mergeGitHub(ghPath: () => Promise<string | null>): MergeGitHub {
           }[]
         >(listed.value) ?? []
       const own = open.filter((p) => !p.isCrossRepository)
+      const repoView = await gh(folder, [
+        'repo',
+        'view',
+        repo,
+        '--json',
+        'defaultBranchRef',
+        '--jq',
+        '.defaultBranchRef.name',
+      ])
+      if (!repoView.ok) return repoView
+      const defaultBranch = repoView.value.trim()
       let base = own.find((p) => p.number === pr)?.baseRefName
       if (base === undefined) {
         const view = await gh(folder, ['pr', 'view', String(pr), '-R', repo, '--json', 'baseRefName'])
@@ -250,7 +267,9 @@ export function mergeGitHub(ghPath: () => Promise<string | null>): MergeGitHub {
         if (base === undefined) return unreadable
       }
       const below: StackBelow['below'] = []
-      for (const seen = new Set<number>([pr]); ;) {
+      // The default branch is where a chain ends: an open pull request from it (main → release) is
+      // never one below, or asking for feature → main would merge main into release (group B review).
+      for (const seen = new Set<number>([pr]); base !== defaultBranch;) {
         const layer = own.find((p) => p.headRefName === base && !seen.has(p.number))
         if (!layer) break
         seen.add(layer.number)
@@ -260,27 +279,24 @@ export function mergeGitHub(ghPath: () => Promise<string | null>): MergeGitHub {
       // The bottom's base should be a branch of its own (main, develop), not a pull request's the
       // walk couldn't follow: one merged or closed whose branch wasn't deleted, from a fork, or past
       // the list's 200. Merging into that is never what's meant, so it's refused.
-      const [repoView, owner] = await Promise.all([
-        gh(folder, ['repo', 'view', repo, '--json', 'defaultBranchRef', '--jq', '.defaultBranchRef.name']),
-        gh(folder, [
-          'pr',
-          'list',
-          '-R',
-          repo,
-          '--state',
-          'all',
-          '--head',
-          base,
-          '--limit',
-          '1',
-          '--json',
-          'number,state',
-        ]),
+      if (base === defaultBranch) return { ok: true, value: { stack: null, base, below } }
+      const owner = await gh(folder, [
+        'pr',
+        'list',
+        '-R',
+        repo,
+        '--state',
+        'all',
+        '--head',
+        base,
+        '--limit',
+        '1',
+        '--json',
+        'number,state',
       ])
-      if (!repoView.ok) return repoView
       if (!owner.ok) return owner
       const theirs = parsed<{ number: number; state: string }[]>(owner.value || '[]')?.[0]
-      if (base !== repoView.value.trim() && theirs) {
+      if (theirs) {
         const top = below[0]?.pr ?? pr
         const message =
           theirs.state === 'OPEN'
@@ -317,11 +333,42 @@ export function mergeGitHub(ghPath: () => Promise<string | null>): MergeGitHub {
       return { ok: true, value: ['behind', 'identical'].includes(answer.value.trim()) }
     },
 
-    // `git merge-base --is-ancestor` fails (exit 1) when it isn't, and when the commit isn't here.
-    hasCommit: (folder, sha) =>
-      runGit(folder, ['merge-base', '--is-ancestor', sha, 'HEAD']).then(
-        () => true,
-        () => false,
-      ),
+    pushedFrom: (folder, branch, sha) => pushedFrom(folder, branch, sha),
   }
+}
+
+/**
+ * Whose `sha`, the new head of `branch` on GitHub, is, from the folder's side (group B review). git
+ * logs each push in the remote-tracking branch's reflog as "update by push", and a fetch or pull
+ * as something else, so the folder's own last push is the newest "update by push" entry:
+ * - `pushed`: that's `sha`. A commit someone else pushed that the folder pulled isn't.
+ * - `ahead`: `sha` is an older commit than that push. GitHub still catching up with two quick
+ *   pushes, or someone force-pushing the branch back: the watcher waits a little, then cancels.
+ * - `not`: anything else.
+ * - `unseen`: no remote here tracks the branch (a single-branch or shallow clone), so its pushes
+ *   aren't logged and it can't tell.
+ */
+export async function pushedFrom(folder: string, branch: string, sha: string): Promise<OwnPush> {
+  const remotes = (await runGit(folder, ['remote']).catch(() => '')).split('\n').filter(Boolean)
+  let tracked = false
+  let answer: OwnPush = 'not'
+  for (const remote of remotes) {
+    const ref = `refs/remotes/${remote}/${branch}`
+    const log = await runGit(folder, ['reflog', 'show', '--format=%H%x09%gs', ref, '--']).catch(() => null)
+    if (log === null) continue
+    tracked = true
+    const entries = log.split('\n').map((line) => line.split('\t'))
+    const at = entries.findIndex(([, said]) => said?.startsWith('update by push'))
+    const last = entries[at]?.[0]
+    if (!last) continue
+    if (last === sha) return 'pushed'
+    // Fetched since the push, `sha` is what someone else left there, not GitHub catching up.
+    if (entries.slice(0, at).some(([hash]) => hash === sha)) continue
+    const older = await runGit(folder, ['merge-base', '--is-ancestor', sha, last]).then(
+      () => true,
+      () => false,
+    )
+    if (older) answer = 'ahead'
+  }
+  return tracked ? answer : 'unseen'
 }

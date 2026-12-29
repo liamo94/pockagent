@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 import { findSecrets, maskSecrets } from '@shared/secrets'
 import { api, reportErrors } from './api'
 import { masksFor } from './secrets'
-import { useStore } from './store'
+import { draftAttachment, useStore } from './store'
 
 /** The pull requests whose Fix it is on its way, by chat: the card, chip and line can all show it. */
 const sending = new Set<string>()
@@ -18,13 +18,22 @@ export async function fixIt(chatId: string, folder: string, pr: number): Promise
   if (sending.has(key)) return
   sending.add(key)
   try {
-    const lines = await api.folders.fixItMessage(folder, pr)
+    const { text, log } = await api.folders.fixItMessage(folder, pr)
     // A log can print a token GitHub didn't know to hide: masked, as the composer masks one you
     // typed, unless Settings says not to look.
-    const secrets = (useStore.getState().settings?.checkSecrets ?? true) ? findSecrets(lines) : []
-    const text = secrets.length ? maskSecrets(lines, secrets, masksFor(chatId)) : lines
-    if (secrets.length) toast('The checks’ log had a key or password in it, so it’s masked in the message.')
-    useStore.getState().queueMessage(chatId, { text, attachments: [] })
+    const secrets = (useStore.getState().settings?.checkSecrets ?? true) ? findSecrets(log.markdown) : []
+    const markdown = secrets.length ? maskSecrets(log.markdown, secrets, masksFor(chatId)) : log.markdown
+    if (secrets.length) toast('The checks’ log had a key or password in it, so it’s masked in the attached log.')
+    // The log is the CI's, so it goes as a page from GitHub: the model reads it as outside text,
+    // and the chat's tools that ask after outside text ask (group B review).
+    const page = draftAttachment({
+      kind: 'page',
+      name: log.title,
+      mediaType: 'text/markdown',
+      data: new TextEncoder().encode(markdown),
+      page: { url: log.url, title: log.title, words: markdown.split(/\s+/).filter(Boolean).length },
+    })
+    useStore.getState().queueMessage(chatId, { text, attachments: [page] })
     // Sent: the "Check failed" line has done its job.
     await api.chats.checksNotice(chatId, 'dismissed')
   } finally {

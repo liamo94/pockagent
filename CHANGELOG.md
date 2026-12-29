@@ -87,9 +87,19 @@ What's new in each version of pockagent, newest first.
   Cancelling the top of a chain cancels the rest. A pull request built on one that has already
   merged or closed is refused, with what to change, instead of being merged into the old branch.
 - Fix it: when a pull request's check fails, Fix it on the chip, on the merge card or on the
-  "Check failed" line sends the failing lines from GitHub Actions into the chat, with the job's
-  link, so it can fix them and push. A merge waiting for green carries on with the fix, and you're
-  told when the fix's checks pass. A key or password in the log is masked first.
+  "Check failed" line sends a message into the chat with the failing lines from GitHub Actions
+  attached as a page, so it can fix them and push. The model treats that log as outside text, as
+  it does a web page: a log that tells it to do something doesn't get a tool run without asking
+  you. A merge waiting for green carries on with the fix and tells you when it merges. A key or
+  password in the log is masked first. Fix it on a pull request from the default branch says it
+  won't, since its fix would be pushed there.
+- A merge waiting for green is cancelled, and says why, if someone changes the pull request's base
+  on GitHub, instead of merging it into the new branch. Asking the model to merge a pull request
+  that's built on others now tells you which ones would merge first, and waits until you agree.
+  An open pull request from the default branch (main into release, say) is no longer taken as part
+  of a stack. A chat working in its project's folder, not a worktree of its own, gets a red mark on
+  its row while a check its merge waits for has failed, and a notification when the window's
+  hidden.
 - Worktrees… can link the chat to a worktree, and opens one in any app, not just Finder. The project
   chip's tooltip says how many worktrees the repo has and how many merged.
 

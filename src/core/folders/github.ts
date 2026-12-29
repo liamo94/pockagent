@@ -162,10 +162,11 @@ export async function branchPullRequestAnswer(
 ): Promise<GhAnswer<BranchPullRequests | null>> {
   // All at once: the open ones are only for the stack, and a stack is rare; the checks, like the
   // view, are the branch's pull request's, found the same way.
-  const [view, list, checks] = await Promise.all([
+  const [view, list, checks, place] = await Promise.all([
     askGh(ghPath, folder, ['pr', 'view', '--json', FIELDS]),
     askGh(ghPath, folder, ['pr', 'list', '--state', 'open', '--limit', '200', '--json', FIELDS]),
     pullRequestChecks(folder, ghPath),
+    githubPlace(folder).catch(() => null),
   ])
   if (!view.ok) return view
   const pr = view.value ? parsed<GhPullRequest>(view.value) : null
@@ -175,7 +176,7 @@ export async function branchPullRequestAnswer(
   const open = (list.ok && parsed<GhPullRequest[]>(list.value)) || []
   const checkList = checks.ok ? checks.value : undefined
   const current = { ...info(pr), checks: checksSummary(checkList), ...(checkList && { checkList }) }
-  return { ok: true, value: { pr: current, stack: pullRequestStack(current, open.map(info)) } }
+  return { ok: true, value: { pr: current, stack: pullRequestStack(current, open.map(info), place?.base ?? null) } }
 }
 
 const CHECK_FIELDS = 'name,workflow,bucket,link'

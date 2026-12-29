@@ -55,10 +55,17 @@ export const branchLabel = (status: BranchStatus): string =>
  * with two on top of it follows the first. Pull requests from forks are left out, since their
  * branch names are another repo's.
  */
-export function pullRequestStack(current: PullRequestInfo, open: PullRequestInfo[]): PullRequestInfo[] {
+export function pullRequestStack(
+  current: PullRequestInfo,
+  open: PullRequestInfo[],
+  defaultBranch: string | null = null,
+): PullRequestInfo[] {
   const own = open.filter((p) => !p.fork && p.number !== current.number)
   const seen = new Set([current.head])
   const below: PullRequestInfo[] = []
+  // The default branch ends a stack: a pull request from it (main → release) isn't one below, and
+  // ones into it aren't on top of one from it (group B review).
+  if (defaultBranch) seen.add(defaultBranch)
   for (let base = current.base; !seen.has(base);) {
     const pr = own.find((p) => p.head === base)
     if (!pr) break
@@ -68,7 +75,7 @@ export function pullRequestStack(current: PullRequestInfo, open: PullRequestInfo
   }
   const above: PullRequestInfo[] = []
   // A merged or closed one has nothing open on top of it worth showing.
-  for (let head = current.head; current.state === 'OPEN';) {
+  for (let head = current.head; current.state === 'OPEN' && head !== defaultBranch;) {
     const pr = own.find((p) => p.base === head && !seen.has(p.head))
     if (!pr) break
     above.push(pr)

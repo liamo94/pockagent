@@ -3522,7 +3522,9 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
           - Kept: a push to a lower layer between its last look and GitHub's merge (seconds) can
             go in, since GitHub's async merge takes only the top's `sha`; and a git-flow repo
             with an open develop → main pull request counts it as a chain's bottom, which the
-            menu's "Merge #4 and #5" and the cards both show before anything merges.
+            menu's "Merge #4 and #5" and the cards both show before anything merges. (The group B
+            review found this reasoning didn't hold for `merge_when_green`, which has no menu:
+            it now asks first, below.)
         - **Fix it** (15.7, `core/folders/check-logs.ts`, `folders.fixItMessage`): a button, as
           Liam chose, on the merge card (when a check it waits for failed), the chip's menu (when
           the pull request's counted checks are failing) and the "Check failed" line. It sends
@@ -3568,6 +3570,65 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             (a fork's upstream). `folders.pullRequestChecks` checks its input.
           - Kept: a check stuck queued in a repo with no required checks keeps the minute's
             polling going; pockagent's own repo has required checks.
+        - **Group B review** (29 December 2026, #596; a fresh reviewer over #587–#595, report
+          first, Liam agreed all ten: "fix them all, use the reflog rule for own push"). What
+          changed:
+          - The default branch ends a chain and a stack (`below` in `merge-github.ts`,
+            `pullRequestStack` in `shared/git.ts`): an open main → release pull request was taken
+            as the one below feature → main, so asking for #7 merged main into release in the
+            first pass (green already) and left #7 waiting for ever for a move onto release.
+          - `merge_when_green` asks first when others would merge with it (`withBelow`): a stack's
+            open layers, or a chain's not already asked for. The first call asks for nothing and
+            names them; the model tells you and calls again with their numbers in `withBelow`
+            once you agree, so the approval card names them too ("Merge #10, #11 and #12 when
+            green"). A yes to some isn't a yes to all: one not in the list is refused again
+            (`request(…, { agreed })`). The chip passes the ones its menu names ("Merge #3 and #4
+            when green"). The
+            reply names every one it asked for along with it, and Cancel's reply every one it
+            stopped. The required checks are named from the start ("once Check and Changelog
+            pass"), not "its checks".
+          - A base changed on GitHub cancels it, saying so, rather than merging into the new
+            base; a stack's bottom moving does the same.
+          - The chat's own push is the folder's last push to that branch, from git's reflog:
+            `update by push` on `refs/remotes/<remote>/<branch>`, the newest one, has to be the new
+            head (`pushedFrom`). `merge-base --is-ancestor` took a commit someone else pushed that
+            the folder had pulled, and an older commit of the chat's that someone force-pushed the
+            branch back to, for the chat's own. Liam chose the strict rule: pulling someone's
+            commit and pushing nothing yet cancels it. A second review added two answers
+            (`OwnPush`): `ahead`, a head that's a later commit than the folder's last push (two
+            pushes, GitHub still showing the first), waits up to two minutes (`PUSH_LAG_MS`) for
+            GitHub to catch up before cancelling; `unseen`, a folder whose copy doesn't track the
+            branch (a single-branch or shallow clone), cancels saying it can't tell, rather than
+            "someone else pushed".
+          - A stack GitHub refuses, or whose async merge failed, lets the line go by, as a single
+            pull request refused does; it held it for ever. A job that started counts as moved
+            (`'moved'`) even when it fails, so the line goes by as it does after a merge.
+          - A stack's merge job GitHub can't say anything about goes back to waiting after ten
+            minutes (`JOB_LOST_MS`), or on a 404 a minute after it started (`JOB_404_AFTER_MS`; a
+            job just made can 404 for a moment), so the next pass sees whether it merged and
+            Cancel works again. It stayed "Merging" for good. Cancel after that says GitHub may
+            still finish the merge, and to look at the pull request (`jobLost`).
+          - Required checks that can't be read wait a minute, as GitHub being unreachable does,
+            and aren't kept: the fallback to "every check that started" could merge without a
+            required check that hadn't started, and an admin's merge goes past the branch's rules.
+            A failed read of classic protection counts as a failure, not as none. The rulesets
+            endpoint answering 403 or 404 for a private repo on the free plan counts as no
+            rulesets, or such a repo would wait for ever.
+          - A request asked for while a pass runs is judged in a pass right after it, not a minute
+            later (`run`), and still is when that pass fails.
+          - Fix it sends its log as a page attached to the message (`folders.fixItMessage` →
+            `{ text, log }`): the model reads it inside `<page>`, as outside text, and the chat's
+            tools that ask after outside text (`remember`, `start_chat`, `merge_when_green`) ask.
+            In the message itself the lines were the user's own words. The check's name, workflow
+            and link, which the CI writes too, are inside the log's fences, not in the message.
+          - Fix it refuses when it can't tell which branch the pull request is from (it went ahead),
+            and for one from the default branch, whose fix would push to it (`fixItRefusal` in
+            `check-logs.ts`). `merge_when_green`
+            with no number refuses on the default branch: name the number.
+          - A chat without a worktree of its own (so no checks notice) gets a red mark on its row
+            while its merge waits on a failed check, and a notification when hidden, once per new
+            failure (`MergeWatchDeps.failed`); ROADMAP B had asked for notices "for chats with a
+            worktree of their own or a merge waiting".
         - **The chip's stack**: each other open row is a menu of its own, Open on GitHub and Merge
           when green (or Cancel merge), and a clock while one waits that takes it along. The
           labels name what merges: "Merge #3 and #4 when green".

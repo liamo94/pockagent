@@ -69,6 +69,7 @@ import { toAccelerator } from '@shared/shortcuts'
 import { sameTag } from '@shared/tags'
 import type { Chat } from '@shared/types'
 import { checksNoticeText } from '@shared/git'
+import { mergeActive, type MergeRequest } from '@shared/merges'
 import { watchedPr } from '@shared/worktrees'
 import {
   DropdownMenu,
@@ -183,7 +184,7 @@ function StartedFromTip({ text, children }: { text: string | undefined; children
 
 const ChatRow = memo(function ChatRow({ chat, searching = false, snippet = null, place, pick }: RowProps) {
   // What's this row's own, in one subscription; what every row shares comes from the list (RowShared).
-  const { status, picking, picked, isOpen, startedFromTitle } = useStore(
+  const { status, picking, picked, isOpen, startedFromTitle, mergeFailed } = useStore(
     useShallow((s) => ({
       status: s.statuses[chat.id],
       // While chats are picked (11.8), they're what's marked, not the one on screen.
@@ -192,6 +193,8 @@ const ChatRow = memo(function ChatRow({ chat, searching = false, snippet = null,
       isOpen: s.currentChatId === chat.id,
       // The title of the chat that started it (start_chat), null once that's gone; none for most.
       startedFromTitle: chat.startedFrom ? (s.chats.find((c) => c.id === chat.startedFrom)?.title ?? null) : undefined,
+      // A merge waiting for its checks with one failed (group B review): marked while it is.
+      mergeFailed: s.merges.find((r) => r.chatId === chat.id && mergeActive(r) && !!r.failed?.length),
     })),
   )
   const current = isOpen && !picking
@@ -456,7 +459,7 @@ const ChatRow = memo(function ChatRow({ chat, searching = false, snippet = null,
             <CircleCheckIcon aria-label="Done" className={cn('ml-2 size-3 shrink-0 text-muted-foreground', makesWay)} />
           )}
           {/* Its pull request's checks passed or failed (15.5), until the chat is opened. */}
-          {!chat.archivedAt && checksMark(chat, makesWay)}
+          {!chat.archivedAt && checksMark(chat, makesWay, mergeFailed)}
           {/* Its branch's pull request merged (15.3b): the chat asks whether it's done. */}
           {!chat.archivedAt && mergedPr(chat) && (
             <GitMergeIcon
@@ -1632,10 +1635,29 @@ function NewChatButton({ filter }: { filter: ChatFilter | null }) {
   )
 }
 
-/** A mark for a chat's pull request's checks that passed or failed (15.5), until it's seen. */
-function checksMark(chat: Chat, makesWay: string): ReactNode {
+/**
+ * A mark for a chat's pull request's checks that passed or failed (15.5), until it's seen. A chat
+ * without a worktree of its own has no notice, so a merge it's waiting for with a failed check is
+ * marked instead, while it is (group B review).
+ */
+function checksMark(chat: Chat, makesWay: string, mergeFailed?: MergeRequest): ReactNode {
   const pr = watchedPr(chat.worktree)
   const notice = pr?.state === 'OPEN' ? pr.checksNotice : undefined
+  if (!notice && mergeFailed?.failed?.length) {
+    const failed = {
+      head: mergeFailed.head,
+      checks: 'failing' as const,
+      failed: mergeFailed.failed,
+      link: mergeFailed.url,
+    }
+    return (
+      <CircleXIcon
+        aria-label={checksNoticeText(mergeFailed.pr, failed)}
+        className={cn('ml-2 size-3 shrink-0', makesWay)}
+        style={{ color: 'var(--tag-0)' }}
+      />
+    )
+  }
   if (!pr || !notice || notice.seen) return null
   const failed = notice.checks === 'failing'
   const Icon = failed ? CircleXIcon : CircleCheckIcon

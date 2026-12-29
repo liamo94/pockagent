@@ -66,7 +66,11 @@ export function describeChatTool(name: string, input: Record<string, unknown>, w
       return input.form === 'full' ? 'Read a chat in full' : 'Read a chat’s summary'
     case MERGE_WHEN_GREEN_TOOL: {
       const which = typeof input.pr === 'number' ? `#${input.pr}` : 'the pull request'
-      return input.cancel === true ? `Stop merging ${which}` : `Merge ${which} when green`
+      if (input.cancel === true) return `Stop merging ${which}`
+      // The ones below it agreed to merge too, named on its card (group B review).
+      const below = Array.isArray(input.withBelow) ? input.withBelow.filter((n) => typeof n === 'number') : []
+      const all = [...below.map((n) => `#${n}`), which]
+      return `Merge ${all.length === 1 ? all[0] : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`} when green`
     }
     default:
       return null

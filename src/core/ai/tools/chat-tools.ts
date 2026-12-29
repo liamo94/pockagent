@@ -16,7 +16,16 @@ import { HARNESSES } from '@shared/needs-harness'
 import type { AttachmentInput, Chat, HarnessMode, ModelRef, NewChat, SearchResult } from '@shared/types'
 import { defineTool, type Tool } from './tool'
 import { toMake } from '@shared/worktrees'
-import { mergeActive, mergedPrs, mergeHeadline, mergeWhen, placeText, type MergeRequest } from '@shared/merges'
+import {
+  mergeActive,
+  mergedPrs,
+  mergeHeadline,
+  mergeWhen,
+  namesList,
+  placeText,
+  type MergeRequest,
+} from '@shared/merges'
+import { BelowError } from '../../folders/merge-watch'
 
 /**
  * Tools that act on pockagent itself, not the world: the model can start a chat from this one
@@ -71,11 +80,20 @@ export interface ChatToolDeps {
   asksBeforeOtherModel(): boolean
   /**
    * Merge when green (15.6): asks pockagent's watcher to merge pull request `pr`, or the chat's
-   * branch's, once its checks pass. Rejects, saying why, when there's none or GitHub can't be asked.
+   * branch's, once its checks pass: the request, and the ones below it asked for along with it.
+   * Rejects, saying why, when there's none or GitHub can't be asked, and when others below would
+   * merge first or with it that aren't all in `withBelow` (merge-watch.ts `BelowError`).
    */
-  mergeWhenGreen(chatId: string, pr?: number): Promise<MergeRequest>
-  /** Stops a merge waiting for the chat's `pr` (or any of its): what it stopped, or null for none. */
-  cancelMerge(chatId: string, pr?: number): Promise<MergeRequest | null>
+  mergeWhenGreen(
+    chatId: string,
+    pr?: number,
+    withBelow?: number[],
+  ): Promise<{ request: MergeRequest; along: MergeRequest[] }>
+  /**
+   * Stops a merge waiting for the chat's `pr` (or its latest): every one it stopped, the chain that
+   * went with it too, or none.
+   */
+  cancelMerge(chatId: string, pr?: number): Promise<MergeRequest[]>
 }
 
 /** How a chat start_chat starts works in the folder, for its card. */
@@ -333,24 +351,43 @@ export function chatTools(chat: Chat, deps: ChatToolDeps): Tool[] {
       'Merges a pull request on GitHub once its required checks pass, when the user asks for that ("merge it ' +
       'when CI is green"). pockagent watches it, waits for the checks and merges the commit that went green; a ' +
       'card above the chat shows what it waits for, with Cancel, so don’t poll or check on it yourself. Leave out ' +
-      '`pr` for the pull request of the branch this chat works on. `cancel` stops a merge that’s waiting. Only ' +
-      'when the user asks to merge, never on your own.',
+      '`pr` for the pull request of the branch this chat works on. `cancel` stops a merge that’s waiting. When ' +
+      'others are below it (a stack or a chain), they merge first or with it: the call says which, and you ' +
+      'call again with their numbers in `withBelow` only after the user agrees to those too. Only when the user ' +
+      'asks to merge, never on your own.',
     forPeople: { title: 'Merge when green', about: 'Merges a pull request once its checks pass' },
     inputSchema: z.object({
       pr: z.number().int().positive().optional().describe('The pull request’s number. Left out, this branch’s.'),
       cancel: z.boolean().optional().describe('True stops a merge that’s waiting.'),
+      withBelow: z
+        .array(z.number().int().positive())
+        .optional()
+        .describe(
+          'The pull requests below it that the user agreed to merge too, by number, as an earlier call named them.',
+        ),
     }),
     needsApproval: false,
     // A page or file can't ask for a merge: after outside text, the user is asked first. Full
     // access is the exception, as for every tool: it lets everything go, `gh pr merge` included.
     asksAfterOutside: true,
-    describe: (input: { pr?: number; cancel?: boolean }) => describeChatTool(MERGE_WHEN_GREEN_TOOL, input)!,
-    execute: async ({ pr, cancel }: { pr?: number; cancel?: boolean }): Promise<string> => {
+    describe: (input: { pr?: number; cancel?: boolean; withBelow?: number[] }) =>
+      describeChatTool(MERGE_WHEN_GREEN_TOOL, input)!,
+    execute: async ({ pr, cancel, withBelow }: { pr?: number; cancel?: boolean; withBelow?: number[] }) => {
       if (cancel) {
         const stopped = await deps.cancelMerge(chat.id, pr)
-        return stopped ? `Stopped: #${stopped.pr} won’t be merged.` : 'No merge was waiting.'
+        if (!stopped.length) return 'No merge was waiting.'
+        const names = namesList(stopped.map((r) => `#${r.pr}`))
+        return `Stopped: ${names} won’t be merged.`
       }
-      return mergeToolText(await deps.mergeWhenGreen(chat.id, pr))
+      try {
+        const { request, along } = await deps.mergeWhenGreen(chat.id, pr, withBelow ?? [])
+        return mergeToolText(request, along)
+      } catch (error) {
+        // Nothing asked for yet: the user hears which others would merge, and says.
+        if (error instanceof BelowError)
+          return `Not asked yet. ${error.message} Tell the user, and call merge_when_green again with withBelow: [${error.below.join(', ')}] only if they agree to merge ${error.below.length === 1 ? 'it' : 'them'} too.`
+        throw error
+      }
     },
   })
 
@@ -358,12 +395,20 @@ export function chatTools(chat: Chat, deps: ChatToolDeps): Tool[] {
   return chat.folder ? [...own, merge] : own
 }
 
-/** What merge_when_green tells the model: what will happen, and that it needn't watch. */
-export function mergeToolText(request: MergeRequest): string {
+/**
+ * What merge_when_green tells the model: what will happen, and that it needn't watch. `along`: the
+ * ones below it asked for with it, in a chain.
+ */
+export function mergeToolText(request: MergeRequest, along: MergeRequest[] = []): string {
   if (!mergeActive(request)) return `${mergeHeadline(request)}. ${request.said}`
   const card = request.askMethod ? ' The card asks the user how to merge, once for this repo.' : ''
-  // A chain: the ones below are asked for too, and merge first.
-  const chain = request.after ? ` It merges after #${request.after}, below it, which merges first.` : ''
+  // A chain: the ones below are asked for too, and merge first, the bottom first.
+  const names = namesList(along.map((r) => `#${r.pr}`))
+  const chain = along.length
+    ? ` It also asked to merge ${names}, below it, which ${along.length === 1 ? 'merges' : 'merge'} first, from the bottom.`
+    : request.after
+      ? ` It merges after #${request.after}, below it, which merges first.`
+      : ''
   const place = placeText(request)
   return (
     `Will merge ${mergedPrs(request)} into ${request.base} once ${mergeWhen(request)} (${request.url}). ${place ? `${place}. ` : ''}${request.said}${chain}${card} pockagent merges it ` +
