@@ -970,7 +970,7 @@ before: 15.5a the checks on the chip, 15.5b notices, 15.6a the merge watcher, 15
   (it's shared: rebasing would rewrite their work). Undo puts the branch back, on the remote first,
   and says so. Built in two: 15.8a, the command (chip, ⌘K, Undo); 15.8b, a waiting merge that
   updates its branch itself (Liam: yes, the card saying so first), after group B's review fixes.
-  (15.8a built: #597; 15.8b built.)
+  (15.8a built: #597; 15.8b built: #598.)
 - **15.9 Conflicts, fixed by the agent.** When the rebase stops, the chat's model gets the
   conflicted files, what each side meant (the pull request's description and the base's
   commits), and edits only those files, in Edits for this step whatever the chat's mode (Plan and
