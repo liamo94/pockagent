@@ -132,6 +132,7 @@ export type Verdict =
       head?: string
       missingSince?: number
       heldSince?: number
+      failed?: string[]
       /**
        * Still on its way to merging by itself (checks running, GitHub catching up), so ones asked
        * after it wait their turn. One waiting on a person (a fix, a review) doesn't hold them up.
@@ -202,7 +203,10 @@ export function judge(
   const failed = names.filter((name) => byName.get(name)?.some((c) => c.bucket === 'fail' || c.bucket === 'cancel'))
   const running = names.filter((name) => byName.get(name)?.some((c) => c.bucket === 'pending'))
   if (failed.length)
-    return stuck(`${namesList(failed)} failed. It merges once ${failed.length === 1 ? 'it passes' : 'they pass'}.`)
+    return wait(`${namesList(failed)} failed. It merges once ${failed.length === 1 ? 'it passes' : 'they pass'}.`, {
+      holds: false,
+      failed,
+    })
   if (missing.length) {
     // A new commit's checks can take a minute to be listed: counted from when first missed.
     const since = request.missingSince ?? now
@@ -451,6 +455,7 @@ export class MergeWatch {
         checks: verdict.checks,
         missingSince: verdict.missingSince,
         heldSince: verdict.heldSince,
+        failed: verdict.failed,
         place: verdict.holds ? place : undefined,
         ...(verdict.head && { head: verdict.head, headAt: this.now() }),
       })
@@ -548,7 +553,10 @@ export class MergeWatch {
       // The chat's folder has the top one checked out, so any push to a layer below is someone else's.
       const layerRequest = { ...request, pr: layer.pr, head: layer.head, stack: undefined }
       const verdict = judge(layerRequest, view.value, checks.value, required, false, this.now())
-      if (verdict.kind !== 'merge') first = { ...verdict, said: `#${layer.pr}, below it: ${verdict.said}` }
+      // Fix it fixes the chat's own branch, so a layer's failure isn't offered as one.
+      if (verdict.kind === 'wait')
+        first = { ...verdict, said: `#${layer.pr}, below it: ${verdict.said}`, failed: undefined }
+      else if (verdict.kind === 'end') first = { ...verdict, said: `#${layer.pr}, below it: ${verdict.said}` }
     }
     if (left.length !== below.length) this.update(request.id, { stack: { ...request.stack!, below: left } })
     return first

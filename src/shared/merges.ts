@@ -56,6 +56,8 @@ export interface MergeRequest {
   checks: string[]
   /** Several methods allowed and none chosen for the repo yet: the card asks, GitHub's last first. */
   askMethod?: { allowed: MergeMethod[]; preferred: MergeMethod | null }
+  /** The checks it waits for that failed: the card offers Fix it (15.7). */
+  failed?: string[]
   /** A required check listed but not started, since when: it gives up after an hour. */
   missingSince?: number
   /** When it moved on to the chat's own push: a short wait for checks to appear counts from here. */

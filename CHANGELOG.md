@@ -86,6 +86,9 @@ What's new in each version of pockagent, newest first.
   from the bottom up. Each pull request in the chip's stack list has Merge when green too.
   Cancelling the top of a chain cancels the rest. A pull request built on one that has already
   merged or closed is refused, with what to change, instead of being merged into the old branch.
+- Fix it: when a pull request's check fails, Fix it on the chip, on the merge card or on the
+  "Check failed" line sends the failing lines from GitHub Actions into the chat, with the job's
+  link, so it can fix them and push. A merge waiting for green carries on with the fix.
 - Worktrees… can link the chat to a worktree, and opens one in any app, not just Finder. The project
   chip's tooltip says how many worktrees the repo has and how many merged.
 

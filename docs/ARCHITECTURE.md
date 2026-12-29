@@ -186,7 +186,8 @@ core/
                   works in a project when you link it (8.6). Phase 15's git: worktrees.ts (a chat's
                   own worktree), settled.ts (what's safe to remove), worktree-tidy.ts, pr-watch.ts
                   (merged, and its checks), merge-watch.ts (merge when green, 15.6, with
-                  merge-github.ts its GitHub through `gh`), worktree-list.ts and branch-list.ts.
+                  merge-github.ts its GitHub through `gh`), check-logs.ts (Fix it's failing
+                  lines, 15.7), worktree-list.ts and branch-list.ts.
   cli/            The command-line tool's side in core (10.8): cli-requests.ts answers each
                   request (ask, open, models, search, show); reply-lines.ts turns the app's events
                   into what the terminal prints; files.ts makes `-f` files attachments; args.ts

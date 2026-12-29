@@ -9,6 +9,7 @@ import {
 } from '@shared/merges'
 import { Button } from '@/components/ui/button'
 import { api, reportErrors } from '@/lib/api'
+import { useFixIt } from '@/lib/fix-it'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 
@@ -16,7 +17,8 @@ import { cn } from '@/lib/utils'
  * Merge when green (15.6): a live card above the composer while the chat's merge waits, saying what
  * it waits for, with Cancel. When the repo allows several merge methods and none has been picked,
  * it asks, GitHub's last-used first. Once it ends, the card goes and the transcript has a line.
- * With others ahead of it into the same branch, it says where it is in the line (15.6c).
+ * With others ahead of it into the same branch, it says where it is in the line (15.6c). A check
+ * it waits for that failed puts Fix it on it (15.7): the fix's push moves the merge on.
  */
 export function MergeCard() {
   const chatId = useStore((s) => s.currentChatId)
@@ -43,6 +45,7 @@ function Card({ request, ask: asks }: { request: MergeRequest; ask: boolean }) {
     ? [...ask.allowed].sort((a, b) => Number(b === ask.preferred) - Number(a === ask.preferred))
     : []
   const place = placeText(request)
+  const { fixing, fix } = useFixIt()
   return (
     <div
       role="status"
@@ -60,16 +63,23 @@ function Card({ request, ask: asks }: { request: MergeRequest; ask: boolean }) {
           <span className="block text-foreground">{mergeHeadline(request)}</span>
           <span className="block">{[place, request.said].filter(Boolean).join(' · ')}</span>
         </span>
-        {request.status !== 'merging' && (
-          <Button
-            size="xs"
-            variant="outline"
-            className="ml-auto"
-            onClick={() => reportErrors(api.merges.cancel(request.id))}
-          >
-            Cancel
-          </Button>
-        )}
+        <div className="ml-auto flex items-center gap-1">
+          {!!request.failed?.length && (
+            <Button
+              size="xs"
+              variant="outline"
+              disabled={fixing}
+              onClick={() => fix(request.chatId, request.folder, request.pr)}
+            >
+              Fix it
+            </Button>
+          )}
+          {request.status !== 'merging' && (
+            <Button size="xs" variant="outline" onClick={() => reportErrors(api.merges.cancel(request.id))}>
+              Cancel
+            </Button>
+          )}
+        </div>
       </div>
       {methods.length > 1 && (
         <div className="flex flex-wrap items-center gap-1.5 pl-5.5">
