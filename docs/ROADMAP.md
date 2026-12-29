@@ -854,7 +854,7 @@ there reaches the repo before the group's review would find it.
 
 ### A. No loose ends
 
-- **Review 1.**
+- **Review 1** (#580).
 
 ### B. Pull requests that finish
 

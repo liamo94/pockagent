@@ -1912,3 +1912,11 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   commits only on it first) or delete it on GitHub once merged, leased to the tip it checked. Switch
   branch… shows the same. Worktrees… gained Link this chat to it and Open in…, and the folder chip's
   tooltip counts worktrees ("4 worktrees, 2 merged"). #579
+- **Phase 15 Review 1: group A**, each PR and the group together. Nine ways the removal paths could
+  lose work or strand a chat, fixed with tests on real repos: new files hidden by
+  `status.showUntrackedFiles=no`, no second look after asking GitHub (a reply starting, Undo, or a
+  commit landing, whose branch `-D` then deleted), chats linked into a worktree, a chat replying in
+  one, stale saves, the sweep taking a worktree mid-setup, Remove anyway removing more than it
+  said, Delete on GitHub closing open pull requests when `gh` couldn't answer, and Worktrees… and
+  tidy judging setup files differently. Worktrees… opens in 4.0 s, not 9.2 s, on pockagent's repo.
+  Eight judgement calls left in the PR. #580
