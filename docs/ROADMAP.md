@@ -917,7 +917,7 @@ before: 15.5a the checks on the chip, 15.5b notices, 15.6a the merge watcher, 15
   notice when they all pass or a required one fails. A cancelled or failed check that isn't
   required doesn't turn the chip red: today `checksOf` does, so pockagent's own pull requests,
   whose macOS job is often cancelled, would always look red. Uses 15.3's polling.
-  - **The checks on the chip** (built: 15.5a, #PR). Required ones counted, the chip a menu (Open on
+  - **The checks on the chip** (built: 15.5a, #587). Required ones counted, the chip a menu (Open on
     GitHub, the stack, its checks).
 - **15.6 Merge when green.** "Merge it when CI is green", in words (a `merge_when_green` chat
   tool for keys and Claude Code; Codex in 15.12) or on the pull request chip. A card in the chat:
