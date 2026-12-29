@@ -955,8 +955,8 @@ before: 15.5a the checks on the chip, 15.5b notices, 15.6a the merge watcher, 15
   - **Fix it** (built: 15.7, #594). On the merge card, the chip's menu and the failed-checks line; the
     failing jobs' lines from `--log-failed`, the errors and twelve lines before each, at most 60
     a job, sent as if typed (queued behind a running reply).
-- **Review 2.** Live on the sandbox repo: a pull request with a required check that passes, one
-  that fails then is fixed, one with a check that never starts, and a chain of two.
+- **Review 2** (built: #595). Live on the sandbox repo: a pull request with a required check that
+  passes, one that fails then is fixed, one with a check that never starts, and a chain of two.
 
 ### C. Conflicts and keeping up
 

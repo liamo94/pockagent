@@ -3539,7 +3539,7 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
           Process completed with exit code 1.", from a log of 143, mostly runner set-up. The merge needs nothing
           new: its wait on a failed check doesn't hold the line, and the chat's own push moves it
           on.
-        - **Review 2** (29 December 2026; a fresh reviewer over group B, #587–#594, and the
+        - **Review 2** (29 December 2026, #595; a fresh reviewer over group B, #587–#594, and the
           sandbox live). Live: #18 passed and merged; #1 failed, Fix it went to Claude Code on
           Haiku, which removed the file the check tests for and pushed (f956264), and the merge
           moved on to its push and merged; #19, whose workflow was removed, waited "for Check
