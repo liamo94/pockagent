@@ -854,12 +854,6 @@ there reaches the repo before the group's review would find it.
 
 ### A. No loose ends
 
-- **15.4b Every branch in one place** (15.4's rest; Worktrees… and Clean up merged shipped as
-  15.4a). "Branches…" in ⌘K, and Switch branch…, list the repo's branches with who made them, last
-  commit and when, ahead and behind, pull request and 15.2's answer: Check out, Delete branch (an
-  unmerged one shows the commits that would go first), Delete on GitHub once merged. Worktrees…
-  gains Link that folder and Open in… (any app, not just Finder). The folder chip's tooltip counts
-  them ("4 worktrees, 2 merged").
 - **Review 1.**
 
 ### B. Pull requests that finish

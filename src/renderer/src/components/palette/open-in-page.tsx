@@ -39,7 +39,7 @@ function useOpenInApps(): OpenInChoice[] | null {
 }
 
 /** One app's row: its own icon, and the folder opens in it. */
-function AppRow({
+export function AppRow({
   app,
   folder,
   label,
@@ -73,7 +73,7 @@ function AppRow({
 }
 
 /** The apps, those you've opened folders in lately first, then editors, Finder and terminals. */
-function useRanked(query: string): OpenInChoice[] | null {
+export function useRanked(query: string): OpenInChoice[] | null {
   const apps = useOpenInApps()
   const rank = usePickRank()
   if (!apps) return null

@@ -3,7 +3,8 @@ import { toast } from 'sonner'
 import {
   BrushCleaningIcon,
   ClipboardCopyIcon,
-  FolderOpenIcon,
+  FolderInputIcon,
+  FolderOutputIcon,
   FolderTreeIcon,
   GitBranchIcon,
   LoaderCircleIcon,
@@ -24,6 +25,7 @@ import { api, reportErrors } from '@/lib/api'
 import { copyText } from '@/lib/commands'
 import { useStore } from '@/lib/store'
 import { Matched } from './matched'
+import { AppRow, useRanked } from './open-in-page'
 import type { PageProps } from './pages'
 
 /**
@@ -38,6 +40,10 @@ export function WorktreesPage({ query, close, setQuery, setStep }: PageProps) {
   const chats = useStore((s) => s.chats)
   const openChat = useStore((s) => s.openChat)
   const newChatInFolder = useStore((s) => s.newChatInFolder)
+  const setFolder = useStore((s) => s.setFolder)
+  // Open in…'s apps, for the picked worktree (15.4b): every app that opens a folder, not just Finder.
+  const [openIn, setOpenIn] = useState(false)
+  const apps = useRanked(openIn ? query : '')
   const [list, setList] = useState<{ folder: string; entries: WorktreeEntry[] | null } | null>(null)
   const [picked, setPicked] = useState<WorktreeEntry | 'clean-up' | null>(null)
   const [others, setOthers] = useState(false)
@@ -53,11 +59,12 @@ export function WorktreesPage({ query, close, setQuery, setStep }: PageProps) {
     }
   }, [folder])
   useEffect(() => {
-    const back = (): void => setPicked(null)
+    const back = (): void => (openIn ? setOpenIn(false) : setPicked(null))
     if (picked === 'clean-up') setStep?.({ placeholder: 'Clean up merged worktrees…', back })
+    else if (picked && openIn) setStep?.({ placeholder: `Open ${folderName(picked.path)} in…`, back })
     else if (picked) setStep?.({ placeholder: `${picked.branch ?? 'This worktree'}: what to do…`, back })
     else setStep?.(null)
-  }, [picked, setStep])
+  }, [picked, openIn, setStep])
   if (!folder) return null
   const heading = `Worktrees of ${folderName(folder)}`
   if (list?.folder !== folder)
@@ -126,6 +133,16 @@ export function WorktreesPage({ query, close, setQuery, setStep }: PageProps) {
     )
   }
 
+  if (picked && openIn) {
+    return (
+      <CommandGroup heading={`Open ${folderName(picked.path)} in`}>
+        {apps?.map((app) => (
+          <AppRow key={app.id} app={app} folder={picked.path} label={app.name} query={query} close={close} />
+        ))}
+      </CommandGroup>
+    )
+  }
+
   if (picked) {
     const s = picked.settled
     const chat = picked.chatId ? chats.find((c) => c.id === picked.chatId) : null
@@ -157,11 +174,21 @@ export function WorktreesPage({ query, close, setQuery, setStep }: PageProps) {
         icon: <SquarePenIcon />,
         run: () => close(() => reportErrors(newChatInFolder(picked.path))),
       },
+      !s?.gone &&
+        folder !== picked.path && {
+          id: 'link',
+          name: 'Link this chat to it',
+          icon: <FolderInputIcon />,
+          run: () => close(() => reportErrors(setFolder(picked.path))),
+        },
       !s?.gone && {
-        id: 'finder',
-        name: 'Open in Finder',
-        icon: <FolderOpenIcon />,
-        run: () => close(() => reportErrors(api.folders.openIn(picked.path, 'finder'))),
+        id: 'open-in',
+        name: 'Open in…',
+        icon: <FolderOutputIcon />,
+        run: () => {
+          setOpenIn(true)
+          setQuery('')
+        },
       },
       {
         id: 'copy',
@@ -183,7 +210,10 @@ export function WorktreesPage({ query, close, setQuery, setStep }: PageProps) {
       !picked.main &&
         goes && {
           id: 'remove-anyway',
-          name: `Remove anyway: ${goes.goes || 'what kept it'} goes${goes.stays ? `; ${goes.stays} stay` : ''}`,
+          // As the done chat's note words it (15.3a): what stays is the branch's or the repo's.
+          name: ['Remove anyway', goes.goes && `Goes: ${goes.goes}`, goes.stays && `Stays: ${goes.stays}`]
+            .filter(Boolean)
+            .join('. '),
           icon: <Trash2Icon className="text-destructive" />,
           run: () => remove(true),
         },

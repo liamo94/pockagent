@@ -24,7 +24,7 @@ import { FolderPage } from './folder-page'
 import { HandoffPage } from './handoff-page'
 import { OpenInPage } from './open-in-page'
 import { GitHubPage } from './github-page'
-import { BranchPage } from './branch-page'
+import { AllBranchesPage, BranchPage } from './branch-page'
 import { WorktreesPage } from './worktrees-page'
 import { FilesPage } from './files-page'
 import { AskModelPage, PinNotePage, RememberPage, TaskPage } from './argument-pages'
@@ -144,6 +144,7 @@ export const PAGES: Record<PalettePage, Page> = {
   'open-in': { placeholder: 'Open the project in…', Body: OpenInPage },
   github: { placeholder: 'Open on GitHub…', Body: GitHubPage },
   branches: { placeholder: 'Switch to a branch, or name a new one…', Body: BranchPage },
+  'all-branches': { placeholder: 'Search the repo’s branches…', Body: AllBranchesPage },
   worktrees: { placeholder: 'Search the repo’s worktrees…', Body: WorktreesPage },
   files: { placeholder: 'Search the project’s files…', Body: FilesPage, empty: 'No files match.' },
   remember: {

@@ -1906,3 +1906,9 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   open its chat, start a chat there, open it in Finder, copy its path or remove it. Clean up merged
   shows what goes, least sure first, and looks at each again before it goes. Branches…, Delete on
   GitHub and the folder chip's count became 15.4b. #578
+- **15.4b Every branch in one place.** ⌘K → Branches… lists the repo's branches with who made each,
+  last commit, ahead and behind the default branch, pull request and merged (one `gh` call for the
+  whole repo); pick one to check it out, open its pull request, delete it (an unmerged one shows the
+  commits only on it first) or delete it on GitHub once merged, leased to the tip it checked. Switch
+  branch… shows the same. Worktrees… gained Link this chat to it and Open in…, and the folder chip's
+  tooltip counts worktrees ("4 worktrees, 2 merged"). #PRNUM

@@ -1,0 +1,225 @@
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { branchState, deleteVerdict, remoteDeletable } from '@shared/branch-list'
+import {
+  branchDetails,
+  commitsOnlyOn,
+  deleteBranch,
+  deleteRemoteBranch,
+  makerOfBranch,
+  worktreeCount,
+  type BranchDeps,
+} from './branch-list'
+import type { RepoPullRequest } from './github'
+
+const made: string[] = []
+afterEach(() => {
+  for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
+const git = (cwd: string, ...args: string[]) =>
+  execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], { cwd, stdio: 'pipe' })
+    .toString()
+    .trim()
+
+const commit = (cwd: string, file: string, message: string) => {
+  writeFileSync(join(cwd, file), `${message}\n`)
+  git(cwd, 'add', '.')
+  git(cwd, 'commit', '-qm', message)
+  return git(cwd, 'rev-parse', 'HEAD')
+}
+
+/**
+ * A clone of a bare origin with: `done`, merged into main by its commits; `t3/squash`, pushed and
+ * squash-merged as #5; `mine`, a commit only here; `pushed`, a commit on origin too, with #7 open
+ * into it; `origin/theirs`, only on the remote; and `pockagent/abc` checked out in a worktree.
+ */
+function place() {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'branch-list-')))
+  made.push(dir)
+  const origin = join(dir, 'origin.git')
+  const repo = join(dir, 'repo')
+  git(dir, 'init', '-q', '--bare', '-b', 'main', origin)
+  git(dir, 'clone', '-q', origin, repo)
+  commit(repo, 'a.txt', 'First')
+  git(repo, 'push', '-q', 'origin', 'main')
+
+  git(repo, 'switch', '-qc', 'done')
+  commit(repo, 'done.txt', 'Done')
+  git(repo, 'switch', '-q', 'main')
+  git(repo, 'merge', '-q', '--ff-only', 'done')
+
+  git(repo, 'switch', '-qc', 't3/squash')
+  const squashTip = commit(repo, 'squash.txt', 'Squash me')
+  git(repo, 'push', '-q', 'origin', 't3/squash')
+  git(repo, 'switch', '-q', 'main')
+  git(repo, 'merge', '-q', '--squash', 't3/squash')
+  git(repo, 'commit', '-qm', 'Squash me (#5)')
+
+  git(repo, 'switch', '-qc', 'mine')
+  commit(repo, 'mine.txt', 'Mine')
+  git(repo, 'switch', '-q', 'main')
+
+  git(repo, 'switch', '-qc', 'pushed')
+  commit(repo, 'pushed.txt', 'Pushed')
+  git(repo, 'push', '-q', 'origin', 'pushed')
+  git(repo, 'switch', '-q', 'main')
+
+  git(repo, 'switch', '-qc', 'theirs')
+  commit(repo, 'theirs.txt', 'Theirs')
+  git(repo, 'push', '-q', 'origin', 'theirs')
+  git(repo, 'switch', '-q', 'main')
+  git(repo, 'branch', '-qD', 'theirs')
+
+  git(repo, 'push', '-q', 'origin', 'main')
+  git(repo, 'fetch', '-q', 'origin')
+  git(repo, 'remote', 'set-head', 'origin', 'main')
+  const own = join(dir, 'data', 'worktrees')
+  git(repo, 'worktree', 'add', '-q', '-b', 'pockagent/abc', join(own, 'repo-abc'))
+
+  const prs: RepoPullRequest[] = [
+    { number: 7, state: 'OPEN', head: 'x', url: 'u7', branch: 'stacked', base: 'pushed' },
+    { number: 6, state: 'OPEN', head: 'y', url: 'u6', branch: 'pushed', base: 'main' },
+    { number: 5, state: 'MERGED', head: squashTip, url: 'u5', branch: 't3/squash', base: 'main' },
+  ]
+  const deps: BranchDeps = {
+    ownDir: own,
+    home: dir,
+    pullRequests: async () => ({ ok: true, value: prs }),
+  }
+  return { dir, origin, repo, own, deps, squashTip }
+}
+
+describe('branchDetails', () => {
+  it('says who made each, how far, its pull request, merged and what deleting it loses', async () => {
+    const { repo, deps } = place()
+    const list = (await branchDetails(repo, deps))!
+    const by = Object.fromEntries(list.details.map((d) => [d.name, d]))
+    expect(Object.keys(by).sort()).toEqual([
+      'done',
+      'main',
+      'mine',
+      'origin/theirs',
+      'pockagent/abc',
+      'pushed',
+      't3/squash',
+    ])
+    expect(by.main).toMatchObject({ trunk: true, merged: 'in-base', onRemote: 'origin/main' })
+    expect(by.done).toMatchObject({ merged: 'in-base', only: 0, onRemote: null, ahead: 0 })
+    expect(by['t3/squash']).toMatchObject({
+      maker: 't3',
+      merged: { pr: 5 },
+      only: 0,
+      ahead: 1,
+      onRemote: 'origin/t3/squash',
+    })
+    expect(by.mine).toMatchObject({ merged: null, only: 1, ahead: 1, behind: 0, onRemote: null })
+    expect(by.mine!.commit.subject).toBe('Mine')
+    expect(by.pushed).toMatchObject({ only: 0, pr: { number: 6, state: 'OPEN' }, under: [7] })
+    expect(by['origin/theirs']).toMatchObject({ remote: true, onRemote: 'origin/theirs', merged: null })
+    expect(by['pockagent/abc']).toMatchObject({ maker: 'pockagent', merged: 'in-base' })
+    expect(by['pockagent/abc']!.worktree).toContain('repo-abc')
+    expect(list.github).toBeNull()
+  })
+
+  it('words each branch and what Delete would do', async () => {
+    const { repo, deps } = place()
+    const by = Object.fromEntries((await branchDetails(repo, deps))!.details.map((d) => [d.name, d]))
+    const home = (p: string) => p
+    expect(branchState(by['t3/squash']!)).toBe('merged #5')
+    expect(branchState(by.mine!)).toBe('1 commit only here')
+    expect(branchState(by.pushed!)).toBe('#6 open')
+    expect(branchState(by.main!)).toBe('default branch')
+    expect(deleteVerdict(by.mine!, false, home)).toEqual({ kind: 'loses', commits: 1 })
+    expect(deleteVerdict(by.pushed!, false, home)).toEqual({ kind: 'safe', why: 'every commit is on origin/pushed' })
+    expect(deleteVerdict(by.main!, false, home).kind).toBe('no')
+    expect(deleteVerdict(by['pockagent/abc']!, false, home).kind).toBe('no')
+    expect(deleteVerdict(by.done!, true, home).kind).toBe('no')
+    expect(remoteDeletable(by['t3/squash']!)).toBe(true)
+    // Not merged; and GitHub would close #7, which goes into it.
+    expect(remoteDeletable(by.pushed!)).toBe(false)
+    expect(remoteDeletable(by.main!)).toBe(false)
+  })
+
+  it('judges merged by git alone without gh, and says why', async () => {
+    const { repo, deps } = place()
+    const list = (await branchDetails(repo, {
+      ...deps,
+      pullRequests: async () => ({ ok: false, problem: 'signed-out', message: '' }),
+    }))!
+    const squash = list.details.find((d) => d.name === 't3/squash')!
+    expect(squash.merged).toBeNull()
+    expect(list.github).toBe('signed-out')
+  })
+
+  it('is null outside a repo', async () => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), 'branch-list-')))
+    made.push(dir)
+    expect(await branchDetails(dir, { ownDir: dir, home: dir })).toBeNull()
+  })
+})
+
+describe('deleting a branch', () => {
+  it('shows the commits only on it, and deletes it only when told to anyway', async () => {
+    const { repo, deps } = place()
+    expect(await commitsOnlyOn(repo, 'mine')).toMatchObject({ total: 1, commits: [{ subject: 'Mine' }] })
+    const tip = git(repo, 'rev-parse', 'mine')
+    await expect(deleteBranch(repo, 'mine', tip, deps)).rejects.toThrow('commits no other branch has')
+    await deleteBranch(repo, 'mine', tip, deps, true)
+    expect(git(repo, 'branch', '--list', 'mine')).toBe('')
+  })
+
+  it('deletes a squash-merged one, but not one that moved since, is checked out or is the default', async () => {
+    const { repo, deps, squashTip } = place()
+    await expect(deleteBranch(repo, 't3/squash', 'stale', deps)).rejects.toThrow('moved on')
+    await deleteBranch(repo, 't3/squash', squashTip, deps)
+    expect(git(repo, 'branch', '--list', 't3/squash')).toBe('')
+    const abc = git(repo, 'rev-parse', 'pockagent/abc')
+    await expect(deleteBranch(repo, 'pockagent/abc', abc, deps)).rejects.toThrow('checked out')
+    await expect(deleteBranch(repo, 'main', git(repo, 'rev-parse', 'main'), deps, true)).rejects.toThrow('default')
+  })
+
+  it('deletes a merged branch on the remote, never an unmerged one or one pushed to since', async () => {
+    const { origin, repo, deps } = place()
+    await expect(deleteRemoteBranch(repo, 'pushed', deps)).rejects.toThrow('GitHub would close')
+    await expect(deleteRemoteBranch(repo, 'origin/theirs', deps)).rejects.toThrow('haven’t merged')
+    await expect(deleteRemoteBranch(repo, 'done', deps)).rejects.toThrow('isn’t on the remote')
+    expect(await deleteRemoteBranch(repo, 't3/squash', deps)).toBe('origin/t3/squash')
+    expect(git(origin, 'branch', '--list', 't3/squash')).toBe('')
+    // The local branch stays.
+    expect(git(repo, 'branch', '--list', 't3/squash')).toContain('t3/squash')
+  })
+
+  it('leases the push to the tip it checked', async () => {
+    const { dir, origin, repo, deps } = place()
+    // Someone pushes to t3/squash after it merged; this clone hasn't fetched.
+    const other = join(dir, 'other')
+    git(dir, 'clone', '-q', '-b', 't3/squash', origin, other)
+    commit(other, 'late.txt', 'Late')
+    git(other, 'push', '-q', 'origin', 't3/squash')
+    await expect(deleteRemoteBranch(repo, 't3/squash', deps)).rejects.toThrow()
+    expect(git(origin, 'branch', '--list', 't3/squash')).toContain('t3/squash')
+    // Fetched, its new commit hasn't merged.
+    git(repo, 'fetch', '-q', 'origin')
+    await expect(deleteRemoteBranch(repo, 't3/squash', deps)).rejects.toThrow('haven’t merged')
+  })
+})
+
+describe('worktreeCount', () => {
+  it('counts the worktrees besides the repo’s own and the merged ones', async () => {
+    const { repo, own, deps } = place()
+    git(repo, 'worktree', 'add', '-q', join(own, 'repo-mine'), 'mine')
+    expect(await worktreeCount(repo, deps)).toEqual({ worktrees: 2, merged: 1 })
+  })
+})
+
+it('says who made a branch from its name', () => {
+  expect(makerOfBranch('t3/x')).toBe('t3')
+  expect(makerOfBranch('codex/x')).toBe('codex')
+  expect(makerOfBranch('claude/x')).toBe('claude-code')
+  expect(makerOfBranch('pockagent/abc')).toBe('pockagent')
+  expect(makerOfBranch('feature')).toBeNull()
+})
