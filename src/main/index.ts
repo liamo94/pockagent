@@ -50,6 +50,8 @@ import { pickNamedModel } from '@shared/named-model'
 import { Worktrees } from '@core/folders/worktrees'
 import { WorktreeTidy } from '@core/folders/worktree-tidy'
 import { PR_WATCH_TICK_MS, PullRequestWatch } from '@core/folders/pr-watch'
+import { MERGE_WATCH_TICK_MS, MergeWatch } from '@core/folders/merge-watch'
+import { mergeGitHub } from '@core/folders/merge-github'
 import { branchPullRequests, pullRequestChecks } from '@core/folders/github'
 import { SpendingGate, SpendingWatcher, type KeyLimit } from '@core/ai/spending-limit'
 import { DEV_PROVIDERS, providers as allProviders } from '@core/ai/models/providers'
@@ -103,7 +105,14 @@ import { KeyVault } from './keys'
 import { setAppMenu } from './menu'
 import { keychain } from './database-key'
 import { Backups } from './backups'
-import { notifyChecks, notifyNeedsYou, notifyReply, notifySpending, notifyStepLimit } from './notifications'
+import {
+  notifyChecks,
+  notifyMerge,
+  notifyNeedsYou,
+  notifyReply,
+  notifySpending,
+  notifyStepLimit,
+} from './notifications'
 import { platform } from './platform'
 import { TrayIcon } from './tray'
 import { quickActions } from './quick-actions'
@@ -843,7 +852,41 @@ async function start(): Promise<void> {
       }),
   })
   const prTimer = setInterval(() => void prWatch.tick().catch(() => {}), PR_WATCH_TICK_MS)
-  powerMonitor.on('resume', () => void whenOnline().then(() => prWatch.shown().catch(() => {})))
+  // Merge when green (15.6): every minute while a merge waits, when the window shows and on waking;
+  // at launch too, to pick up what waited when pockagent quit.
+  const merges = new MergeWatch({
+    gh: mergeGitHub(() => (ghFound ??= findCommand('gh'))),
+    load: () => state.merges(),
+    save: (list) => state.setMerges(list),
+    method: (repo) => state.mergeMethod(repo),
+    setMethod: (repo, method) => state.setMergeMethod(repo, method),
+    changed: (list) => emit({ type: 'merges-changed', merges: list }),
+    ended: (request) => {
+      // Merged: the merged watch asks now, so "#N merged. Mark done?" comes with it.
+      if (request.status === 'merged') void prWatch.run().catch(() => {})
+      if (!settings.settings.notifications || chatWindow.isVisible()) return
+      void store.getChat(request.chatId).then((chat) => chat && notifyMerge(chat, request, () => openChat(chat.id)))
+    },
+    problem: (problem) =>
+      emit({
+        type: 'toast',
+        kind: 'info',
+        message:
+          problem === 'signed-out'
+            ? 'GitHub’s gh is signed out, so pockagent can’t merge pull requests when they’re green. Run gh auth login in Terminal.'
+            : 'GitHub’s gh isn’t there any more, so pockagent can’t merge pull requests when they’re green.',
+      }),
+  })
+  const mergeTimer = setInterval(() => void merges.tick().catch(() => {}), MERGE_WATCH_TICK_MS)
+  void whenOnline().then(() => merges.tick().catch(() => {}))
+  powerMonitor.on(
+    'resume',
+    () =>
+      void whenOnline().then(() => {
+        void prWatch.shown().catch(() => {})
+        void merges.tick().catch(() => {})
+      }),
+  )
 
   // Auto-update (13.4): GitHub's releases, checked at launch and once a day, downloaded quietly,
   // and installed by Restart to update or by quitting. A development build never updates.
@@ -920,6 +963,7 @@ async function start(): Promise<void> {
   chatWindow.onShown((back) => {
     chats.markSeen()
     void prWatch.shown().catch(() => {})
+    void merges.tick().catch(() => {})
     warnAboutShortcuts()
     void providers.refreshIfStale(MODEL_REFRESH_INTERVAL)
     // The UI focuses the composer on this event, so it goes out even if the clipboard can't be read.
@@ -1210,6 +1254,7 @@ async function start(): Promise<void> {
     snapshots,
     worktrees,
     tidy,
+    merges,
     state,
     commands,
     clipboard,
@@ -1305,6 +1350,7 @@ async function start(): Promise<void> {
     clearInterval(purgeTimer)
     clearInterval(tidyTimer)
     clearInterval(prTimer)
+    clearInterval(mergeTimer)
     tidy.stop()
     clearInterval(scheduleTimer)
     backups.stop()

@@ -2,6 +2,7 @@ import {
   CheckIcon,
   CircleDotIcon,
   CircleSlashIcon,
+  ClockIcon,
   ExternalLinkIcon,
   GitBranchIcon,
   GitMergeIcon,
@@ -16,6 +17,7 @@ import { useState } from 'react'
 import { currentChat, currentFilesFolder } from '@shared/command-context'
 import { aheadBehind, branchLabel, checksLine, checksSummary, pullRequestStatus } from '@shared/git'
 import type { CheckBucket, PullRequestCheck, PullRequestInfo } from '@shared/github'
+import { mergeActive, mergeHeadline } from '@shared/merges'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -146,8 +148,11 @@ const open = (url: string): void => reportErrors(api.window.openLink(url))
 function PullRequestChip({ pr, stack }: { pr: PullRequestInfo; stack: PullRequestInfo[] }) {
   const { Icon, color } = look(pr)
   const folder = useStore(currentFilesFolder)
+  const chatId = useStore((s) => s.currentChatId)
   const expanded = useStore((s) => s.expanded)
   const cramped = useFit(Fit.icons)
+  // Merge when green (15.6): the one waiting for this pull request, from any chat.
+  const merge = useStore((s) => s.merges.find((r) => r.pr === pr.number && r.url === pr.url && mergeActive(r)))
   // The stack's other pull requests' checks, asked for when the menu opens: one `gh` call each, so
   // not every minute for a stack nobody's looking at.
   const [stackChecks, setStackChecks] = useState<Record<number, PullRequestInfo['checks']>>({})
@@ -159,6 +164,7 @@ function PullRequestChip({ pr, stack }: { pr: PullRequestInfo; stack: PullReques
     `#${pr.number} ${pr.title}`,
     place ? `${status}, ${place.trim()} in a stack of pull requests` : status,
     line,
+    merge && mergeHeadline(merge),
     'Click to open it or see its checks',
   ]
     .filter(Boolean)
@@ -184,6 +190,7 @@ function PullRequestChip({ pr, stack }: { pr: PullRequestInfo; stack: PullReques
           {/* Only where there's room: the small window says it in the tooltip and the stack's list. */}
           {place && expanded && <span className="tabular-nums opacity-70">{place.trim()}</span>}
           {pr.state === 'OPEN' && <Checks checks={pr.checks} />}
+          {merge && <ClockIcon aria-label="Merges when green" className="size-3 shrink-0" />}
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-w-80">
@@ -191,6 +198,18 @@ function PullRequestChip({ pr, stack }: { pr: PullRequestInfo; stack: PullReques
           <ExternalLinkIcon className="size-3.5 shrink-0" />
           <span className="min-w-0 truncate">Open #{pr.number} on GitHub</span>
         </DropdownMenuItem>
+        {pr.state === 'OPEN' && !pr.fork && chatId && folder && !merge && (
+          <DropdownMenuItem onSelect={() => reportErrors(api.merges.request(chatId, folder, pr.number))}>
+            <GitMergeIcon className="size-3.5 shrink-0" />
+            <span className="min-w-0 truncate">Merge when green</span>
+          </DropdownMenuItem>
+        )}
+        {merge && (
+          <DropdownMenuItem onSelect={() => reportErrors(api.merges.cancel(merge.id))}>
+            <CircleSlashIcon className="size-3.5 shrink-0" />
+            <span className="min-w-0 truncate">Cancel merge</span>
+          </DropdownMenuItem>
+        )}
         {stack.length > 1 && (
           <>
             <DropdownMenuSeparator />

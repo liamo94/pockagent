@@ -83,12 +83,16 @@ export function useGitWatch(): void {
     const stopEvents = api.onEvent((event) => {
       if (event.type === 'window-shown') again()
     })
-    // A reply finishing in this chat: its harness may have committed, pushed or switched.
+    // A reply finishing in this chat: its harness may have committed, pushed or switched. A merge
+    // when green that ended (15.6): its pull request merged, or was closed, just now.
     let busy = false
+    let ended = endedMerges(useStore.getState().merges)
     const stopStore = useStore.subscribe((s) => {
       const now = isBusy(s.currentChatId ? s.statuses[s.currentChatId] : null)
-      if (busy && !now) void refreshGit(folder, { pr: true })
+      const endedNow = endedMerges(s.merges)
+      if ((busy && !now) || endedNow > ended) void refreshGit(folder, { pr: true })
       busy = now
+      ended = endedNow
     })
     return () => {
       clearInterval(timer)
@@ -116,3 +120,6 @@ export async function pullFolder(folder: string): Promise<void> {
     void refreshGit(folder, { pr: true })
   }
 }
+
+/** How many merges when green have ended (15.6): one more means a pull request just changed. */
+const endedMerges = (merges: { finishedAt?: number }[]): number => merges.filter((r) => r.finishedAt).length

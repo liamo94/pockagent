@@ -1,3 +1,4 @@
+import type { MergeRequest } from '@shared/merges'
 import type { ToolChoices, ToolGroup } from '@shared/model-tools'
 import { create } from 'zustand'
 import { toast } from 'sonner'
@@ -313,6 +314,8 @@ interface State {
   attachmentText: AttachmentText | null
   /** Auto-update's status (13.4), for Settings → About; null until asked for. */
   updateStatus: UpdateStatus | null
+  /** Merge when green's requests (15.6): the card, the chip's mark and the transcript's line. */
+  merges: MergeRequest[]
   /** The update whose notes the What's new dialog shows (13.4): to `version`, up `from` the last, or null while it's closed. */
   whatsNew: { version: string; from: string } | null
   /** Audio in a chat's draft whose speakers are being named (8.14): the draft (null for a new chat) and its key. */
@@ -777,8 +780,10 @@ export const composerElement = (): ComposerInput | null => composerInput
 
 /** Whether `target` is in the composer with something written in it: you're mid-message. */
 export const typingInComposer = (target: EventTarget | null): boolean =>
-  !!composerInput && target instanceof Node && composerInput.element.contains(target) && composerInput.value.trim() !== ''
-
+  !!composerInput &&
+  target instanceof Node &&
+  composerInput.element.contains(target) &&
+  composerInput.value.trim() !== ''
 
 /** Opens or closes the composer's model menu (ModelPicker), so ⇧⌘M can; null while none is on screen. */
 let modelMenuToggle: (() => void) | null = null
@@ -1322,6 +1327,9 @@ export const useStore = create<StoreState>()((set, get) => {
       case 'update-status':
         set({ updateStatus: event.status })
         break
+      case 'merges-changed':
+        set({ merges: event.merges })
+        break
       case 'toast':
         if (event.kind === 'error') toast.error(event.message)
         else toast(event.message)
@@ -1403,6 +1411,7 @@ export const useStore = create<StoreState>()((set, get) => {
     folderPicker: null,
     attachmentText: null,
     updateStatus: null,
+    merges: [],
     whatsNew: null,
     namingSpeakers: null,
     importing: null,
@@ -1477,6 +1486,10 @@ export const useStore = create<StoreState>()((set, get) => {
         api.folders.home(),
         api.chats.filter(),
         api.settings.macAccent(),
+        api.merges
+          .list()
+          .then((merges) => set({ merges }))
+          .catch(() => {}),
         loadChats(),
         loadProviders(),
         loadPrompts(),

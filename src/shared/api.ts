@@ -11,6 +11,7 @@ import type { OpenInAppId, OpenInChoice } from './open-in'
 import type { BranchDetails, BranchDetailsList } from './branch-list'
 import type { BranchPullRequests, BranchRef, BranchStatus } from './git'
 import type { GitHubPlace, PullRequestCheck } from './github'
+import type { MergeMethod, MergeRequest } from './merges'
 import type { ChatPart } from './markdown'
 import type { McpServerInfo, McpServerInput } from './mcp'
 import type { SkillInfo } from './skills'
@@ -975,6 +976,19 @@ export interface PockagentApi {
     setEnabled(pluginId: string, enabled: boolean): Promise<void>
   }
   /** What Claude Code changed in a reply, and Undo (9.16, core/ai/harness/snapshot.ts). */
+  /** Merge when green (15.6, core/folders/merge-watch.ts). */
+  merges: {
+    /** Every merge asked for, waiting or ended this month. `merges-changed` says when it changes. */
+    list(): Promise<MergeRequest[]>
+    /**
+     * Merges pull request `pr`, from the chat's files `folder`, once its checks pass. Rejects, saying
+     * why, when GitHub can't be asked or it isn't open. Asking again while one waits returns it.
+     */
+    request(chatId: string, folder: string, pr: number): Promise<MergeRequest>
+    cancel(id: string): Promise<void>
+    /** The merge method picked on the card, kept for the repo. */
+    setMethod(id: string, method: MergeMethod): Promise<void>
+  }
   changes: {
     /** One file's changes in the reply, as a unified diff. */
     diff(chatId: string, messageId: string, path: string): Promise<string>
@@ -1420,6 +1434,7 @@ export const API_METHODS = {
     files: true,
   },
   tools: { list: true, answer: true, disallowInChat: true, log: true, macAccess: true, allowMac: true },
+  merges: { list: true, request: true, cancel: true, setMethod: true },
   changes: {
     diff: true,
     plan: true,

@@ -118,7 +118,7 @@ export function ghProblem(error: RunError): GhProblem | null {
  * `gh args` in `folder`, as an answer: what it printed, '' for "none found", or why it couldn't. A
  * folder that's gone fails with ENOENT too, which isn't "no gh": it's that one folder that failed.
  */
-async function askGh(path: string, folder: string, args: string[]): Promise<GhAnswer<string>> {
+export async function askGh(path: string, folder: string, args: string[]): Promise<GhAnswer<string>> {
   try {
     return { ok: true, value: await gh(path, folder, args) }
   } catch (error) {
@@ -130,7 +130,7 @@ async function askGh(path: string, folder: string, args: string[]): Promise<GhAn
   }
 }
 
-const parsed = <T>(json: string): T | null => {
+export const parsed = <T>(json: string): T | null => {
   try {
     return JSON.parse(json) as T
   } catch {

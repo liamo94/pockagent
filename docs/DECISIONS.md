@@ -3435,6 +3435,38 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
           minute while a chat's checks run, every five otherwise, as before; one more `gh` pair a
           pull request. A seen or closed notice survives a save that raced it (`savePr` keeps them
           for the same commit and result).
+      - **Merge when green** (15.6a, `core/folders/merge-watch.ts`, `merge-github.ts`): Merge when
+        green on the pull request chip's menu (any chat whose folder's branch has one, not only a
+        worktree of its own) asks pockagent's own watcher, not GitHub's auto-merge (Liam: off on
+        pockagent's repo, and bad with stacks). Requests live in state.json (`merges`, no
+        migration), so a restart picks them up; asked at launch, on waking, when the window shows
+        and every minute while one waits. One request a pull request: asking again returns it.
+        - **When** (`judge`): the base's required checks by name, from its rulesets
+          (`rules/branches`, readable without admin) and classic protection (the branch's own
+          page), kept ten minutes; with none, every check that started, after waiting two minutes
+          for some to appear. A required one failed or cancelled waits ("Check failed. It merges
+          once it passes"); one listed but not started gives up after an hour, counted from when
+          first missed. Then `mergeStateStatus`: CLEAN, UNSTABLE (an optional check failed) and
+          HAS_HOOKS merge; BLOCKED waits for a review or GitHub catching up (it said BLOCKED for
+          50 s after the sandbox's check passed); BEHIND and DIRTY wait and say what to do until
+          15.8 and 15.9 can; a draft waits.
+        - **What**: the head when asked, merged with GitHub's REST merge and its `sha`, so nothing
+          newer goes in. Not `gh pr merge`, which turns on GitHub's auto-merge when checks aren't
+          green. A new head cancels it ("Someone else pushed to it…"), unless the chat's own folder
+          has that commit checked out: a push from the chat itself moves it on to the new commit,
+          judged from the next pass, so what's merged is always what was judged (15.7's fixes need
+          this). GitHub refusing (405, 409) keeps it waiting with GitHub's words; a merge queue
+          (refused with "merge queue") is joined with `gh pr merge --match-head-commit` and counts
+          as queued until GitHub says merged.
+        - **How**: the only method the repo allows (its settings, narrowed by a ruleset's
+          `allowed_merge_methods`), else asked once a repo on the card, the one you last used on
+          GitHub first (`viewerDefaultMergeMethod`), kept in state.json (`mergeMethods`). It never
+          picks for you: green with no method waits, "Pick how to merge it".
+        - **Shown**: a live card above the composer (Liam's answer), "Merges #563 when Checks
+          (Linux) and Changelog pass", what it waits for, and Cancel; a clock on the chip; when it
+          ends, the card goes and the transcript has a line where it happened ("Merged #563 into
+          main", why on hover), kept a month. Merged, the merged watch asks at once, so "Mark
+          done?" follows. A notification when the window's hidden.
   - **Claude Code's own / commands** (same review). In a chat whose Claude Code works in its folder (the
     hammer on), the / menu adds Claude Code's commands for that folder, marked "Claude Code",
     after pockagent's own. They come from Claude Code (the SDK's `supportedCommands`, started in the

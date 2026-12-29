@@ -113,6 +113,7 @@ import { ColdCacheNote } from './ColdCacheNote'
 import { AlongsideNote } from './AlongsideNote'
 import { KeptWorktreeNote } from './KeptWorktreeNote'
 import { MergedNote } from './MergedNote'
+import { MergeCard } from './MergeCard'
 import { ChecksNote } from './ChecksNote'
 import { ContextWarning } from './ContextWarning'
 import { PinnedStrip } from './Pins'
@@ -932,6 +933,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       <ColdCacheNote />
       <AlongsideNote />
       <KeptWorktreeNote />
+      <MergeCard />
       <MergedNote />
       <ChecksNote />
       {secretsShown && (

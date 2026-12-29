@@ -2,6 +2,7 @@ import { Notification } from 'electron'
 import { messageText } from '@shared/message-parts'
 import { spendingWarning, type Spending } from '@shared/spending'
 import { checksNoticeText } from '@shared/git'
+import { mergeHeadline, type MergeRequest } from '@shared/merges'
 import type { Chat, ChecksNotice, Message } from '@shared/types'
 
 const shown = new Set<Notification>() // held so they aren't garbage-collected
@@ -80,6 +81,17 @@ export function notifySpending(spending: Spending, onClick: () => void): void {
 export function notifyChecks(chat: Chat, pr: number, notice: ChecksNotice, onClick: () => void): void {
   if (!Notification.isSupported()) return
   const notification = new Notification({ title: chat.title, body: checksNoticeText(pr, notice) })
+  notification.on('click', onClick)
+  notification.on('close', () => shown.delete(notification))
+  shown.add(notification)
+  notification.show()
+}
+
+/** A merge when green ended (15.6) while the window was hidden: merged, cancelled or given up. */
+export function notifyMerge(chat: Chat, request: MergeRequest, onClick: () => void): void {
+  if (!Notification.isSupported()) return
+  const body = request.status === 'merged' ? `${mergeHeadline(request)}.` : `${mergeHeadline(request)}: ${request.said}`
+  const notification = new Notification({ title: chat.title, body })
   notification.on('click', onClick)
   notification.on('close', () => shown.delete(notification))
   shown.add(notification)

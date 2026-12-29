@@ -1,3 +1,4 @@
+import type { MergeRequest } from './merges'
 import type { KnowledgeStatus } from './knowledge'
 import type { ToolChoices } from './model-tools'
 // Types shared by the main process and the UI.
@@ -1569,6 +1570,8 @@ export type AppEvent =
   | { type: 'hotkey'; command: string }
   /** `chatId`: the chat a reply failed in, for the command-line tool (10.8) to say why. */
   | { type: 'toast'; message: string; kind: 'info' | 'error'; chatId?: string }
+  /** Merge when green's requests changed (15.6): the card, the chip and the transcript's line. */
+  | { type: 'merges-changed'; merges: MergeRequest[] }
   /** What's been heard so far as you speak (12.25): `said` settled, `tentative` still a guess. */
   | { type: 'heard'; id: string; said: string; tentative: string }
   /** A recorded request was added or grew (core/ai/recorder.ts); the inspector reloads. */

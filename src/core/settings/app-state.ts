@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { readFilter, type ChatFilter } from '@shared/chat-filter'
 import { addPick, readPicks, type Picks } from '@shared/frecency'
+import type { MergeMethod, MergeRequest } from '@shared/merges'
 import type { ModelInfo, ProviderId } from '@shared/types'
 import type { SpendingWarned } from '../ai/spending-limit'
 import { readJson, writeJson } from '../lib/json-file'
@@ -73,6 +74,13 @@ interface State {
   running: boolean
   /** When crash dumps were last looked at: only newer ones are a new crash. */
   crashesSeenAt: number | null
+  /**
+   * Merge when green (15.6): every merge asked for and still waiting, and ended ones for a month,
+   * for the transcript's line. Here, not in the database, so no migration; a restart picks them up.
+   */
+  merges: MergeRequest[]
+  /** The merge method picked for each repo (`owner/name`) that allows several, asked once. */
+  mergeMethods: Record<string, MergeMethod>
 }
 
 const DEFAULT_STATE: State = {
@@ -98,6 +106,8 @@ const DEFAULT_STATE: State = {
   lastVersion: null,
   running: false,
   crashesSeenAt: null,
+  merges: [],
+  mergeMethods: {},
 }
 
 /** How many chats before the window asks you to save the recovery code: a first try isn't worth it. */
@@ -191,6 +201,24 @@ export class AppState {
   setCrashState({ running, seenAt }: { running: boolean; seenAt: number | null }): void {
     this.state.running = running
     this.state.crashesSeenAt = seenAt
+    this.save()
+  }
+
+  merges(): MergeRequest[] {
+    return Array.isArray(this.state.merges) ? this.state.merges : []
+  }
+
+  setMerges(merges: MergeRequest[]): void {
+    this.state.merges = merges
+    this.save()
+  }
+
+  mergeMethod(repo: string): MergeMethod | null {
+    return this.state.mergeMethods?.[repo] ?? null
+  }
+
+  setMergeMethod(repo: string, method: MergeMethod): void {
+    this.state.mergeMethods = { ...this.state.mergeMethods, [repo]: method }
     this.save()
   }
 
