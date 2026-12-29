@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import type { PullRequestCheck } from '@shared/github'
 import { mergeActive, mergedPrs, namesList, type MergeLayer, type MergeMethod, type MergeRequest } from '@shared/merges'
 import type { GhAnswer, GhProblem } from '@shared/settled'
@@ -20,6 +21,11 @@ import type { GhAnswer, GhProblem } from '@shared/settled'
 export const MERGE_WATCH_TICK_MS = 60_000
 /** A required check listed but never started: given up on after this long, rather than for ever. */
 export const MISSING_CHECK_MS = 60 * 60_000
+/**
+ * A required check not started holds the line this long: a new commit's checks can take a minute
+ * or two to be listed, but one that never runs mustn't keep the rest waiting for the hour.
+ */
+export const MISSING_HOLD_MS = 5 * 60_000
 /** With nothing required and nothing started, how long to wait for checks to appear before merging. */
 export const NO_CHECKS_WAIT_MS = 2 * 60_000
 /**
@@ -121,6 +127,8 @@ export interface MergeWatchDeps {
   now?(): number
   /** Waits between asks about a stack's merge; tests don't. */
   wait?(ms: number): Promise<void>
+  /** Whether a request's folder is still there (a worktree can be removed while it waits). */
+  exists?(folder: string): boolean
 }
 
 /** What to do with a waiting request, from what GitHub says now (`judge`). */
@@ -216,7 +224,10 @@ export function judge(
         status: 'gave-up',
         said: `${namesList(missing)} never started, so it gave up after an hour. Ask again once ${missing.length === 1 ? 'it runs' : 'they run'}.`,
       }
-    return wait(`Waiting for ${namesList(missing)} to start.`, { missingSince: since })
+    return wait(`Waiting for ${namesList(missing)} to start.`, {
+      missingSince: since,
+      holds: now - since < MISSING_HOLD_MS,
+    })
   }
   if (running.length) return wait(`Waiting for ${namesList(running)}.`)
   // Nothing required and nothing started: checks may not have been listed yet, so it waits a little.
@@ -248,6 +259,8 @@ export function judge(
 export class MergeWatch {
   private running: Promise<void> | null = null
   private readonly told = new Set<GhProblem>()
+  /** Requests this run of the app is merging now: one saved as merging but not here was cut off. */
+  private readonly claimed = new Set<string>()
 
   constructor(private readonly deps: MergeWatchDeps) {}
 
@@ -338,24 +351,10 @@ export class MergeWatch {
     if (!request || !mergeActive(request)) return
     if (request.status === 'merging')
       throw new Error(`GitHub is merging ${mergedPrs(request)} now, so it can’t be stopped.`)
-    this.end(id, 'cancelled', 'Cancelled. It won’t merge unless you ask again.')
-    const gone = new Set([request.pr])
-    for (let more = true; more;) {
-      more = false
-      for (const r of this.deps.load()) {
-        if (!mergeActive(r) || r.repo !== request.repo || r.status === 'merging') continue
-        const above = r.after !== undefined && gone.has(r.after)
-        const withIt = r.addedFor === id
-        if (!above && !withIt) continue
-        this.end(
-          r.id,
-          'cancelled',
-          above ? `Cancelled with #${r.after}, below it.` : `Cancelled with #${request.pr}, which asked for it.`,
-        )
-        gone.add(r.pr)
-        more = true
-      }
-    }
+    // The queue merges it whatever pockagent says: taking it out is GitHub's to do.
+    if (request.status === 'queued')
+      throw new Error(`#${request.pr} is in the merge queue, which merges it. Take it out on GitHub to stop it.`)
+    this.end(id, 'cancelled', 'Cancelled. It won’t merge unless you ask again.', true)
   }
 
   /** The method picked on the card, kept for the repo so it isn't asked again. */
@@ -364,7 +363,7 @@ export class MergeWatch {
     if (!request) return
     this.deps.setMethod(request.repo, method)
     this.put(this.deps.load().map((r) => (r.repo === request.repo && r.askMethod ? withoutAsk(r) : r)))
-    void this.run()
+    void this.run().catch(() => {})
   }
 
   /** The window showed, the Mac woke, or the minute's tick: asks about every waiting request. */
@@ -380,6 +379,11 @@ export class MergeWatch {
 
   private async pass(): Promise<void> {
     const now = this.now()
+    // Merging when the app stopped (quit, crash) with no job of GitHub's to ask about: judged again,
+    // which ends it merged if it did, or merges it if it didn't.
+    const cut = this.deps.load().filter((r) => r.status === 'merging' && !r.job && !this.claimed.has(r.id))
+    for (const r of cut)
+      this.update(r.id, { status: 'waiting', said: 'Checking whether it merged before pockagent stopped.' })
     // Ended ones are kept a while for the transcript's line.
     const kept = this.deps.load().filter((r) => mergeActive(r) || now - (r.finishedAt ?? now) < ENDED_KEPT_MS)
     if (kept.length !== this.deps.load().length) this.put(kept)
@@ -413,6 +417,14 @@ export class MergeWatch {
   private async step(request: MergeRequest, ahead: MergeRequest[]): Promise<Turn> {
     const gh = this.deps.gh
     const place = ahead.length ? { position: ahead.length + 1, after: ahead.at(-1)!.pr } : undefined
+    if (!(this.deps.exists ?? existsSync)(request.folder)) {
+      this.end(
+        request.id,
+        'gave-up',
+        `Its folder went (${request.folder}), so it stopped. Ask again from the project to merge it.`,
+      )
+      return 'free'
+    }
     const view = await gh.view(request.folder, request.repo, request.pr)
     if (!view.ok) return this.cantAsk(request, view)
     if (request.status === 'queued') {
@@ -483,8 +495,17 @@ export class MergeWatch {
     // Cancelled, or moved on to a new commit, while GitHub was asked: then it doesn't merge.
     if (!this.claim(request)) return 'free'
     this.update(request.id, { checks: verdict.checks, said: `${passed(request)} Merging.`, place: undefined })
-    if (request.stack) return this.mergeStack(request, how)
-    const merged = await gh.merge(request.folder, request.repo, request.pr, request.head, how)
+    try {
+      if (request.stack) return await this.mergeStack(request, how)
+      return await this.merge(request, how)
+    } finally {
+      this.claimed.delete(request.id)
+    }
+  }
+
+  /** GitHub's REST merge of the commit judged, and what came of it. */
+  private async merge(request: MergeRequest, how: MergeMethod): Promise<Turn> {
+    const merged = await this.deps.gh.merge(request.folder, request.repo, request.pr, request.head, how)
     if (!merged.ok) {
       // Next minute it looks again: a push since shows as a new head, a rule as a new reason.
       // Meanwhile the ones behind it go by: GitHub refusing may well need a person.
@@ -507,6 +528,7 @@ export class MergeWatch {
     const list = this.deps.load()
     const now = list.find((r) => r.id === judged.id)
     if (!now || now.status !== 'waiting' || now.head !== judged.head) return false
+    this.claimed.add(judged.id)
     this.put(list.map((r) => (r.id === judged.id ? { ...now, status: 'merging' as const } : r)))
     return true
   }
@@ -663,12 +685,24 @@ export class MergeWatch {
     return 'free'
   }
 
-  private end(id: string, status: 'merged' | 'cancelled' | 'gave-up', said: string): void {
+  /**
+   * Ends a request. One that won't merge takes the chain above it along, since they can't merge
+   * before it; cancelled by you (`asked`), also the ones below that were asked for with it.
+   */
+  private end(id: string, status: 'merged' | 'cancelled' | 'gave-up', said: string, asked = false): void {
     const request = this.deps.load().find((r) => r.id === id)
     if (!request || !mergeActive(request)) return
     const ended: MergeRequest = { ...withoutAsk(request), status, said, finishedAt: this.now() }
     this.put(this.deps.load().map((r) => (r.id === id ? ended : r)))
     this.deps.ended(ended)
+    if (status === 'merged') return
+    for (const r of this.deps.load()) {
+      if (!mergeActive(r) || r.repo !== request.repo || r.status !== 'waiting') continue
+      if (r.after === request.pr)
+        this.end(r.id, 'cancelled', `#${request.pr}, below it, won’t merge, so it won’t either.`)
+      else if (asked && r.addedFor === id)
+        this.end(r.id, 'cancelled', `Cancelled with #${request.pr}, which asked for it.`, true)
+    }
   }
 
   private update(id: string, change: Partial<MergeRequest>): void {

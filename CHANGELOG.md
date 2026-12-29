@@ -88,7 +88,8 @@ What's new in each version of pockagent, newest first.
   merged or closed is refused, with what to change, instead of being merged into the old branch.
 - Fix it: when a pull request's check fails, Fix it on the chip, on the merge card or on the
   "Check failed" line sends the failing lines from GitHub Actions into the chat, with the job's
-  link, so it can fix them and push. A merge waiting for green carries on with the fix.
+  link, so it can fix them and push. A merge waiting for green carries on with the fix, and you're
+  told when the fix's checks pass. A key or password in the log is masked first.
 - Worktrees… can link the chat to a worktree, and opens one in any app, not just Finder. The project
   chip's tooltip says how many worktrees the repo has and how many merged.
 

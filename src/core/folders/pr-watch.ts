@@ -166,9 +166,13 @@ export function checksAt(
   if (checks === 'failing') {
     const failed = countedChecks(list).filter((c) => c.bucket === 'fail' || (c.required && c.bucket === 'cancel'))
     const fresh = { head: pr.head, checks, failed: failed.map((c) => c.name), link: failed[0]?.link || pr.url }
-    notice = kept && kept.failed.join('\n') === fresh.failed.join('\n') ? kept : fresh
+    // The same failures in another order are the same news.
+    const sameFailures = kept && [...kept.failed].sort().join('\n') === [...fresh.failed].sort().join('\n')
+    notice = sameFailures ? kept : fresh
   } else if (checks === 'passing') {
-    const ran = same && (before?.checks === 'pending' || before?.checks === 'failing')
+    // Ran since it last looked, or a fix pushed after failing went green (a new commit's checks
+    // can finish between two looks five minutes apart, never seen pending).
+    const ran = (same && before?.checks === 'pending') || before?.checks === 'failing'
     notice = kept ?? (ran ? { head: pr.head, checks, failed: [], link: pr.url } : undefined)
   }
   return { head: pr.head, checks, ...(notice && { checksNotice: notice }) }

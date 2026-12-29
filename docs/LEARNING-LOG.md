@@ -1460,3 +1460,15 @@ at once, saying what will happen, keeps the model's turn short: the app checks e
 free and shows the result itself. Saying "don't check on it" in the tool's result mattered: models
 read a result's wording as instructions for their next step, and Haiku told the user it would
 merge and stopped.
+
+## 29 December 2026: a failing CI log, fixed by a model (15.7, Review 2)
+
+Fix it sent the sandbox's failing check to Claude Code on Haiku 5.5: 23 lines kept from a 143-line
+log, around "Error: Process completed with exit code 1." It read them, found the `FAIL` file the
+check tests for, removed it, committed and pushed in one reply, and the merge waiting on it went
+on. The reply read 109k input tokens, 81k from the cache, and cost $0.007 at API prices. Almost
+all of that is the harness's own prompt and tool definitions, not the log: trimming the log saves
+little on a model's bill when a harness is in the loop, but it keeps the model looking at the
+error rather than the runner's set-up. A CI log is also outside text that arrives in your own
+message, so it carries your authority unless the message says otherwise; Fix it's message says
+the lines are output to read, not instructions to follow.

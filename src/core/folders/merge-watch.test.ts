@@ -7,6 +7,7 @@ import {
   MergeWatch,
   HELD_MS,
   MISSING_CHECK_MS,
+  MISSING_HOLD_MS,
   NO_CHECKS_WAIT_MS,
   type MergeDone,
   type MergeGitHub,
@@ -182,8 +183,9 @@ function fakeGitHub() {
   return { gh, state, merged, stacked, other, setView }
 }
 
-function watchWith(gh: MergeGitHub, now = () => 0) {
-  let saved: MergeRequest[] = []
+function watchWith(gh: MergeGitHub, now = () => 0, initial: MergeRequest[] = []) {
+  let saved: MergeRequest[] = initial
+  const folder = { there: true }
   const methods: Record<string, MergeMethod> = {}
   const ended = vi.fn()
   const watch = new MergeWatch({
@@ -197,8 +199,9 @@ function watchWith(gh: MergeGitHub, now = () => 0) {
     problem: vi.fn(),
     now,
     wait: async () => {},
+    exists: () => folder.there,
   })
-  return { watch, ended, methods, list: () => saved }
+  return { watch, ended, methods, folder, list: () => saved }
 }
 
 describe('MergeWatch', () => {
@@ -519,5 +522,90 @@ describe('MergeWatch', () => {
     const { watch, list } = watchWith(gh)
     await expect(watch.request('c1', '/repo', 'me/app', 7)).rejects.toThrow('#7 goes into old')
     expect(list()).toEqual([])
+  })
+
+  it('lets the line go by a check that hasn’t started in five minutes', async () => {
+    const { gh, state, merged, other } = fakeGitHub()
+    state.allowed = ['merge']
+    state.checks = [check('Changelog', 'pass')]
+    other(8)
+    let now = 0
+    const { watch, list } = watchWith(gh, () => now)
+    await watch.request('c1', '/repo', 'me/app', 7)
+    await watch.request('c1', '/repo', 'me/app', 8)
+    await watch.run()
+    await watch.run()
+    expect(list()[1]?.place).toEqual({ position: 2, after: 7 })
+    now = MISSING_HOLD_MS
+    await watch.run()
+    expect(merged.mock.calls.map((call) => call[2])).toEqual([8])
+    expect(list()[0]?.said).toBe('Waiting for Checks (Linux) to start.')
+  })
+
+  it('refuses to cancel one in the merge queue, which merges it anyway', async () => {
+    const { gh, state } = fakeGitHub()
+    state.allowed = ['merge']
+    state.checks = GREEN
+    state.merge = { ok: true, value: 'queued' }
+    const { watch, list } = watchWith(gh)
+    const asked = await watch.request('c1', '/repo', 'me/app', 7)
+    await watch.run()
+    state.view = view()
+    expect(list()[0]?.status).toBe('queued')
+    expect(() => watch.cancel(asked.id)).toThrow(/in the merge queue/)
+  })
+
+  it('picks up one cut off while merging: merged if GitHub did, merged now if not', async () => {
+    const cut = (id: string, pr: number): MergeRequest => ({
+      id,
+      chatId: 'c1',
+      folder: '/repo',
+      repo: 'me/app',
+      pr,
+      title: '',
+      url: '',
+      base: 'main',
+      head: pr === 7 ? 'aaa' : `h${pr}`,
+      askedAt: 0,
+      status: 'merging',
+      said: 'Its checks passed. Merging.',
+      checks: REQUIRED,
+    })
+    const { gh, state, merged, other } = fakeGitHub()
+    state.allowed = ['merge']
+    state.checks = GREEN
+    state.view = view({ state: 'MERGED' })
+    other(8)
+    const { watch, list, methods } = watchWith(gh, () => 0, [cut('a', 7), cut('b', 8)])
+    methods['me/app'] = 'merge'
+    await watch.run()
+    expect(list()[0]).toMatchObject({ status: 'merged' })
+    expect(merged.mock.calls.map((call) => call[2])).toEqual([8])
+    expect(list()[1]).toMatchObject({ status: 'merged' })
+  })
+
+  it('ends a chain above one that gave up, and stops when its folder goes', async () => {
+    const { gh, state, other } = fakeGitHub()
+    state.view = view({ base: 'b' })
+    other(3)
+    state.below = { stack: null, base: 'main', below: [{ pr: 3, head: 'h3', title: 'Bottom', url: '' }] }
+    const { watch, list, folder } = watchWith(gh)
+    await watch.request('c1', '/repo', 'me/app', 7)
+    await watch.run()
+    // Someone else pushes to the bottom: it's cancelled, and the top with it.
+    other(3, { head: 'theirs' })
+    await watch.run()
+    expect(list().map((r) => [r.pr, r.status])).toEqual([
+      [3, 'cancelled'],
+      [7, 'cancelled'],
+    ])
+    expect(list()[1]?.said).toBe('#3, below it, won’t merge, so it won’t either.')
+    state.below = { ...state.below, below: [{ pr: 3, head: 'theirs', title: 'Bottom', url: '' }] }
+    folder.there = false
+    await watch.request('c1', '/repo', 'me/app', 7)
+    await watch.run()
+    // The bottom stops first, and takes the top with it.
+    expect(list().at(-2)).toMatchObject({ pr: 3, status: 'gave-up', said: expect.stringMatching(/^Its folder went/) })
+    expect(list().at(-1)).toMatchObject({ pr: 7, status: 'cancelled' })
   })
 })

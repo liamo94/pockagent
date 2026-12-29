@@ -16,6 +16,7 @@ import {
   type BranchDeps,
 } from '@core/folders/branch-list'
 import {
+  askGh,
   branchPullRequest,
   pullRequestChecks,
   branchPullRequests,
@@ -252,6 +253,7 @@ export const foldersApi = ({
       return found ? branchPullRequest(folder, found) : null
     },
     pullRequestChecks: async (folder, pr) => {
+      if (typeof folder !== 'string' || !Number.isInteger(pr) || pr < 1) return null
       const found = await ghPath()
       const answer = found ? await pullRequestChecks(folder, found, pr) : null
       return answer?.ok ? answer.value : null
@@ -262,8 +264,28 @@ export const foldersApi = ({
       if (!found) throw new Error('GitHub’s gh isn’t installed, so pockagent can’t read the checks.')
       const place = await githubPlace(folder)
       if (!place) throw new Error('This folder isn’t in a repo on GitHub.')
-      const checks = await pullRequestChecks(folder, found, pr, place.name)
+      // The chat fixes what it has checked out, so the pull request has to be that branch's: a
+      // chain's lower one, merging from the top's folder, would get its fix on the wrong branch.
+      const [checks, head] = await Promise.all([
+        pullRequestChecks(folder, found, pr, place.name),
+        askGh(found, folder, [
+          'pr',
+          'view',
+          String(pr),
+          '-R',
+          place.name,
+          '--json',
+          'headRefName',
+          '--jq',
+          '.headRefName',
+        ]),
+      ])
       if (!checks.ok) throw new Error(`Couldn’t ask GitHub about #${pr}’s checks: ${checks.message}`)
+      const branch = head.ok ? head.value.trim() : ''
+      if (branch && branch !== place.branch)
+        throw new Error(
+          `#${pr} is ${branch}’s pull request, and this chat has ${place.branch ?? 'no branch'} checked out. Fix it from a chat on ${branch}.`,
+        )
       // The ones that count (shared/git.ts), and that failed: a cancelled one has no log to read,
       // so it's sent only when nothing failed outright.
       const counted = countedChecks(checks.value)

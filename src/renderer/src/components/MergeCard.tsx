@@ -64,7 +64,8 @@ function Card({ request, ask: asks }: { request: MergeRequest; ask: boolean }) {
           <span className="block">{[place, request.said].filter(Boolean).join(' · ')}</span>
         </span>
         <div className="ml-auto flex items-center gap-1">
-          {!!request.failed?.length && (
+          {/* A chain's lower one, asked for with the top, isn't this chat's branch to fix. */}
+          {!!request.failed?.length && !request.addedFor && (
             <Button
               size="xs"
               variant="outline"
@@ -74,7 +75,7 @@ function Card({ request, ask: asks }: { request: MergeRequest; ask: boolean }) {
               Fix it
             </Button>
           )}
-          {request.status !== 'merging' && (
+          {request.status === 'waiting' && (
             <Button size="xs" variant="outline" onClick={() => reportErrors(api.merges.cancel(request.id))}>
               Cancel
             </Button>
