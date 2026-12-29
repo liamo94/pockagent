@@ -2,8 +2,8 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
-import { updatedText, type ConflictReport, type UpdateDone } from '@shared/git'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { updatedText, updateSaid, type ConflictReport, type UpdateDone, type UpdateResult } from '@shared/git'
 import { byPockagent, textParts } from '@shared/message-parts'
 import type { AppEvent, AttachmentInput, Chat, Message } from '@shared/types'
 import type { Rebasing } from '../settings/app-state'
@@ -185,6 +185,42 @@ describe('ConflictFixer (15.9)', () => {
       cost: (1000 * 3 + 100 * 15) / 1_000_000,
     })
     expect(readFileSync(join(dir, 'a.txt'), 'utf8')).toBe('main and feature\n')
+  })
+
+  it('updates with the chat’s fix, asking about the pull request only then, and reports a push put back as stopped (15.9b)', async () => {
+    const dir = conflicting()
+    const about = vi.fn(async () => 'Says feature.')
+    const { deps: none } = setup([], () => ({}))
+    const plain = vi.fn(
+      async (fix?: unknown) => ({ state: 'current', branch: 'feature', base: 'main', fix }) as UpdateResult,
+    )
+    await new ConflictFixer(none).updating(dir, { branch: 'feature', about, said: updateSaid }, plain)
+    expect(plain).toHaveBeenCalledTimes(1)
+    expect(plain.mock.calls[0]![0]).toBeUndefined()
+    expect(about).not.toHaveBeenCalled()
+
+    const { deps, messages } = setup([chatIn(dir)], () => {
+      writeFileSync(join(dir, 'a.txt'), 'main and feature\n')
+      return { say: 'Kept both lines.' }
+    })
+    // A waiting merge's update whose push failed puts the branch back: nothing was fixed in the end.
+    const result = await new ConflictFixer(deps).updating(
+      dir,
+      { branch: 'feature', about, said: updateSaid },
+      async (fix) => {
+        const updated = await updateBranch(dir, null, { ...(fix && { fix }) })
+        if (updated.state !== 'updated') return updated
+        return { ...updated, done: { ...updated.done, pushed: false, putBack: true, pushError: 'stale info' } }
+      },
+    )
+    expect(about).toHaveBeenCalledTimes(1)
+    expect(reportOf(messages)).toMatchObject({
+      outcome: 'stopped',
+      files: [],
+      rounds: 1,
+      said: 'Fixed the conflicts, but the push failed (stale info), so feature is back as it was.',
+    })
+    expect(result).toMatchObject({ state: 'updated' })
   })
 
   it('stops a round past its time, puts the branch back and says why', async () => {

@@ -410,9 +410,10 @@ export function mergeToolText(request: MergeRequest, along: MergeRequest[] = [])
       ? ` It merges after #${request.after}, below it, which merges first.`
       : ''
   const place = placeText(request)
-  // 15.8b: it rebases and pushes the branch itself, so the model isn't surprised by new commits.
+  // 15.8b: it rebases and pushes the branch itself, so the model isn't surprised by new commits;
+  // 15.9b: and a message from pockagent asking it to fix conflicts mid-rebase is expected.
   const updates = request.updates
-    ? ` If it falls behind ${request.base}, pockagent rebases the branch onto it in this worktree and pushes it, so its commits get new hashes; your copy is already the updated one, so never force-push an older copy over it.`
+    ? ` If it falls behind ${request.base} or conflicts with it, pockagent rebases the branch onto it in this worktree and pushes it, so its commits get new hashes; your copy is already the updated one, so never force-push an older copy over it. If the rebase conflicts, pockagent sends you a message asking you to fix the conflicted files.`
     : ''
   return (
     `Will merge ${mergedPrs(request)} into ${request.base} once ${mergeWhen(request)} (${request.url}). ${place ? `${place}. ` : ''}${request.said}${chain}${card}${updates} pockagent merges it ` +

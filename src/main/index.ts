@@ -23,6 +23,7 @@ import type { CameFrom } from '@shared/came-from'
 import { lookOf } from '@shared/custom-themes'
 import { setLocale } from '@shared/locale'
 import { parseDeepLink, SCHEME } from '@shared/deep-link'
+import { updateSaid as gitUpdateSaid } from '@shared/git'
 import { CliRequests } from '@core/cli/cli-requests'
 import { socketPath } from '@core/cli/socket'
 import { isWebUrl } from '@shared/pages'
@@ -53,10 +54,16 @@ import { PR_WATCH_TICK_MS, PullRequestWatch } from '@core/folders/pr-watch'
 import { ConflictFixer } from '@core/folders/conflict-fixer'
 import { FolderHolds, updateHold } from '@core/folders/folder-holds'
 import { runGit } from '@core/folders/run-git'
-import { updateBranch } from '@core/folders/update-branch'
+import { updateBranch, type UpdateOptions } from '@core/folders/update-branch'
 import { MERGE_WATCH_TICK_MS, MergeWatch } from '@core/folders/merge-watch'
 import { mergeGitHub } from '@core/folders/merge-github'
-import { branchPullRequestAnswer, branchPullRequests, githubPlace, pullRequestChecks } from '@core/folders/github'
+import {
+  branchPullRequestAnswer,
+  branchPullRequests,
+  githubPlace,
+  pullRequestAbout,
+  pullRequestChecks,
+} from '@core/folders/github'
 import { mergeActive } from '@shared/merges'
 import { SpendingGate, SpendingWatcher, type KeyLimit } from '@core/ai/spending-limit'
 import { DEV_PROVIDERS, providers as allProviders } from '@core/ai/models/providers'
@@ -903,6 +910,20 @@ async function start(): Promise<void> {
       }),
   })
   const prTimer = setInterval(() => void prWatch.tick().catch(() => {}), PR_WATCH_TICK_MS)
+  // Conflicts, fixed by the chat's agent (15.9). A rebase left half done by quitting meanwhile is
+  // put back now, before any reply can start there.
+  const conflictFixer = new ConflictFixer({
+    store,
+    send: (chatId, text, attachments, options) => chats.send(chatId, text, attachments, options),
+    stop: (chatId) => chats.stop(chatId),
+    pass: (folder) => folderHolds.letOne(folder),
+    emit,
+    state,
+    signs: async (folder) => (await runGit(folder, ['config', '--bool', 'commit.gpgsign']).catch(() => '')) === 'true',
+  })
+  void conflictFixer
+    .recover()
+    .catch((error) => log.warn(`Couldn’t put back a rebase left half done: ${errorSummary(error)}`))
   // Merge when green (15.6): every minute while a merge waits, when the window shows and on waking;
   // at launch too, to pick up what waited when pockagent quit.
   const merges = new MergeWatch({
@@ -926,7 +947,7 @@ async function start(): Promise<void> {
           return false
         return (await read(['config', '--bool', 'commit.gpgsign'])) !== 'true'
       },
-      update: async (request, branch, stillWanted) => {
+      update: async (request, branch, stillWanted, fix) => {
         const here = await runGit(request.folder, ['branch', '--show-current']).catch(() => '')
         if (here !== branch) throw new Error(`its worktree is on ${here || 'no branch'}, not ${branch}.`)
         const hold = updateHold(
@@ -936,13 +957,30 @@ async function start(): Promise<void> {
         )
         // Only the commit it merges, only to the pull request's branch, and put back if the push
         // fails or it's cancelled first: nobody has an Undo for this one.
-        return updateBranch(request.folder, request.base, {
-          hold,
-          expect: request.head,
-          upstream: branch,
-          stillWanted,
-          putBackIfPushFails: true,
-        })
+        const update = (fixing?: UpdateOptions['fix']) =>
+          updateBranch(request.folder, request.base, {
+            hold,
+            expect: request.head,
+            upstream: branch,
+            stillWanted,
+            putBackIfPushFails: true,
+            ...(fixing && { fix: fixing }),
+          })
+        if (!fix) return update()
+        // Its conflicts go to the chat's agent (15.9b), told what the pull request is for.
+        return conflictFixer.updating(
+          request.folder,
+          {
+            branch,
+            about: async () => {
+              const gh = await (ghFound ??= findCommand('gh'))
+              return gh ? pullRequestAbout(request.folder, gh, request.pr) : null
+            },
+            link: request.url,
+            said: gitUpdateSaid,
+          },
+          update,
+        )
       },
     },
     // A check it waits for failed: a chat with a worktree of its own hears from its checks notice;
@@ -1258,21 +1296,6 @@ async function start(): Promise<void> {
     if (crashes.current()) crashes.dismiss()
     await shell.openExternal(url)
   }
-
-  // Conflicts, fixed by the chat's agent (15.9). A rebase left half done by quitting meanwhile is
-  // put back now, before any reply can start there.
-  const conflictFixer = new ConflictFixer({
-    store,
-    send: (chatId, text, attachments, options) => chats.send(chatId, text, attachments, options),
-    stop: (chatId) => chats.stop(chatId),
-    pass: (folder) => folderHolds.letOne(folder),
-    emit,
-    state,
-    signs: async (folder) => (await runGit(folder, ['config', '--bool', 'commit.gpgsign']).catch(() => '')) === 'true',
-  })
-  void conflictFixer
-    .recover()
-    .catch((error) => log.warn(`Couldn’t put back a rebase left half done: ${errorSummary(error)}`))
 
   const ctx: AppContext = {
     store,

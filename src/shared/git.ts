@@ -252,3 +252,16 @@ export function updatedText(done: UpdateDone): string {
   if (done.pushError) return `${moved}, but the push failed: ${done.pushError}`
   return `${moved}. ${done.branch} isn’t on ${done.remote}, so nothing was pushed.`
 }
+
+/**
+ * How an update ended, in a line for the report under the conflict fix's reply (15.9): as the toast
+ * says it, or why the fix stopped; empty when there was nothing to say.
+ */
+export function updateSaid(result: UpdateResult): string {
+  if (result.state === 'updated')
+    return result.done.putBack
+      ? `${result.done.fixed ? 'Fixed the conflicts, but the' : 'The'} push failed (${result.done.pushError ?? 'GitHub refused it'}), so ${result.done.branch} is back as it was.`
+      : updatedText(result.done)
+  if (result.state === 'conflicts' && result.stopped) return `${result.stopped} ${result.branch} is back as it was.`
+  return ''
+}

@@ -7,6 +7,7 @@ import {
   pullRequestStack,
   pullRequestStatus,
   updatedText,
+  updateSaid,
   type UpdateDone,
 } from './git'
 import type { CheckBucket, PullRequestCheck, PullRequestInfo } from './github'
@@ -173,6 +174,19 @@ describe('updatedText', () => {
     expect(updatedText({ ...done, replayed: 1, unpushed: 1 })).toBe(
       'Moved feature’s commit onto main’s latest and pushed it, for the first time.',
     )
+  })
+  it('says how an update with the chat’s fix ended, for its report (15.9)', () => {
+    const fixed = { ...done, replayed: 1, fixed: { rounds: 1, files: ['a.ts'] } }
+    expect(updateSaid({ state: 'updated', done: fixed })).toBe(
+      'Fixed conflicts in a.ts and moved feature’s commit onto main’s latest and pushed it.',
+    )
+    expect(updateSaid({ state: 'updated', done: { ...fixed, pushed: false, putBack: true, pushError: 'no' } })).toBe(
+      'Fixed the conflicts, but the push failed (no), so feature is back as it was.',
+    )
+    expect(
+      updateSaid({ state: 'conflicts', branch: 'feature', base: 'main', files: ['a.ts'], stopped: 'It stopped.' }),
+    ).toBe('It stopped. feature is back as it was.')
+    expect(updateSaid({ state: 'current', branch: 'feature', base: 'main' })).toBe('')
   })
   it('says what moved and whether it went to the remote', () => {
     expect(updatedText(done)).toBe('Moved feature’s 3 commits onto main’s latest and pushed them.')

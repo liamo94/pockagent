@@ -107,6 +107,44 @@ export class ConflictFixer {
     }
   }
 
+  /**
+   * An update (`run`: update-branch.ts's updateBranch with this `fix`) whose conflicts go to the
+   * chat whose own worktree `folder` is, if there's one, and the report on that chat's line after:
+   * Update branch (15.9a) and a waiting merge's update (15.9b) both. `about` (the pull request's
+   * description) is asked only when there's a chat to give it to. `said` words how it went.
+   */
+  async updating(
+    folder: string,
+    {
+      branch,
+      about,
+      link,
+      said,
+    }: {
+      branch: string
+      about?: () => Promise<string | null>
+      link?: string
+      said: (result: UpdateResult) => string
+    },
+    run: (fix?: (top: string, base: string) => Promise<FixOutcome>) => Promise<UpdateResult>,
+  ): Promise<UpdateResult> {
+    const chat = await this.chatFor(folder)
+    if (!chat) return run()
+    const described = await about?.().catch(() => null)
+    const fix = this.fixWith(chat, { folder, branch, ...(described && { about: described }), ...(link && { link }) })
+    let result: UpdateResult
+    try {
+      result = await run(fix)
+    } catch (error) {
+      // After the agent's rounds, the chat says it stopped too.
+      const why = (error as Error).message
+      await this.report(folder, { state: 'conflicts', branch, base: '', files: [], stopped: why }, why).catch(() => {})
+      throw error
+    }
+    await this.report(folder, result, said(result)).catch(() => {})
+    return result
+  }
+
   /** The first round's page: what changed on the base, and the pull request's description. */
   private async page(top: string, story: Parameters<typeof conflictStory>[1], link?: string): Promise<AttachmentInput> {
     const markdown = await conflictStory(top, story)
@@ -166,13 +204,15 @@ export class ConflictFixer {
     const job = this.jobs.get(folder)
     this.jobs.delete(folder)
     if (!job?.lastAsked) return
-    const fixed = result.state === 'updated' ? result.done.fixed : undefined
+    const done = result.state === 'updated' ? result.done : undefined
+    // Fixed, but put back when the push failed (a waiting merge's, 15.9b): stopped, all the same.
+    const fixed = done?.putBack ? undefined : done?.fixed
     const report: ConflictReport = {
       outcome: fixed ? 'fixed' : 'stopped',
       branch: result.state === 'updated' ? result.done.branch : result.branch,
       base: result.state === 'updated' ? result.done.base : result.base,
       files: fixed?.files ?? [],
-      rounds: fixed?.rounds ?? (result.state === 'conflicts' ? (result.rounds ?? 0) : 0),
+      rounds: done?.fixed?.rounds ?? (result.state === 'conflicts' ? (result.rounds ?? 0) : 0),
       said,
       cost: job.cost,
     }
