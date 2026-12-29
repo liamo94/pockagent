@@ -9,7 +9,7 @@ import type { Picks } from './frecency'
 import type { HandoffAppId } from './handoff'
 import type { OpenInAppId, OpenInChoice } from './open-in'
 import type { BranchDetails, BranchDetailsList } from './branch-list'
-import type { BranchPullRequests, BranchRef, BranchStatus } from './git'
+import type { BranchPullRequests, BranchRef, BranchStatus, UpdateResult } from './git'
 import type { FixIt, GitHubPlace, PullRequestCheck } from './github'
 import type { MergeMethod, MergeRequest } from './merges'
 import type { ChatPart } from './markdown'
@@ -624,6 +624,15 @@ export interface PockagentApi {
     fetch(folder: string): Promise<void>
     /** Pulls the branch's upstream by fast-forwarding only. Resolves to what came in. */
     pull(folder: string): Promise<{ branch: string; upstream: string; commits: number }>
+    /**
+     * Update branch (15.8): the folder's branch replayed on its pull request's base's latest (the
+     * stack's bottom base, the branches below moving with it), or on the default branch with no
+     * pull request, and pushed over the old one if it was pushed. Rejects, saying why, when it isn't
+     * safe: the default branch, changes not committed, someone else's commits on the remote.
+     */
+    updateBranch(folder: string): Promise<UpdateResult>
+    /** Puts back update `id`: each branch where it was, here and on the remote. Resolves to whether it pushed. */
+    undoUpdate(id: string): Promise<{ pushed: boolean }>
     /**
      * Find file in folder…: a file at a path from the chat's folder `from`, opened in the editor
      * Settings picks ('editor') or in Quick Look on the window ('look'). Rejects with what to say.
@@ -1353,6 +1362,8 @@ export const API_METHODS = {
     newBranch: true,
     fetch: true,
     pull: true,
+    updateBranch: true,
+    undoUpdate: true,
     openFile: true,
     openCode: true,
     relist: true,

@@ -50,6 +50,7 @@ import { pickNamedModel } from '@shared/named-model'
 import { Worktrees } from '@core/folders/worktrees'
 import { WorktreeTidy } from '@core/folders/worktree-tidy'
 import { PR_WATCH_TICK_MS, PullRequestWatch } from '@core/folders/pr-watch'
+import { FolderHolds } from '@core/folders/folder-holds'
 import { MERGE_WATCH_TICK_MS, MergeWatch } from '@core/folders/merge-watch'
 import { mergeGitHub } from '@core/folders/merge-github'
 import { branchPullRequestAnswer, branchPullRequests, githubPlace, pullRequestChecks } from '@core/folders/github'
@@ -677,12 +678,14 @@ async function start(): Promise<void> {
     },
   })
 
+  const folderHolds = new FolderHolds()
   const chats = new ChatService({
     store,
     providers,
     settings,
     emit,
     spending: spendingGate,
+    folderHeld: (folder) => folderHolds.why(folder),
     tools,
     approve: approvals.approve,
     prepareTools: (chat) => {
@@ -1224,6 +1227,7 @@ async function start(): Promise<void> {
     store,
     chats,
     quick,
+    folderHolds,
     spending: spendingGate,
     providers,
     audioKeys,

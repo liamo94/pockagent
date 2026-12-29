@@ -20,7 +20,9 @@ export async function runGit(cwd: string, args: string[], timeout = 30_000): Pro
   } catch (error) {
     const said = (error as { stderr?: string }).stderr?.trim()
     const line = said?.split('\n').find((l) => /^(error|fatal):/.test(l)) ?? said?.split('\n').at(-1)
-    throw new Error(line ? `git ${args[0]}: ${line.replace(/^(error|fatal):\s*/, '')}` : `git ${args[0]} failed.`, {
+    // The command's name, past any `-c name=value` before it.
+    const command = args.find((arg, i) => !arg.startsWith('-') && args[i - 1] !== '-c') ?? 'git'
+    throw new Error(line ? `git ${command}: ${line.replace(/^(error|fatal):\s*/, '')}` : `git ${command} failed.`, {
       cause: error,
     })
   }

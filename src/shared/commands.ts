@@ -1232,7 +1232,16 @@ export const COMMANDS = [
     runsIn: 'window',
     when: (ctx) => !!ctx.folder,
     why: () => 'link a project first',
-    aliases: ['git pull', 'pull from origin', 'update branch'],
+    aliases: ['git pull', 'pull from origin'],
+  },
+  // Update branch (15.8): the branch replayed on its pull request's base's latest, and pushed.
+  {
+    id: 'update-branch',
+    title: 'Update branch',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.folder && !ctx.busy,
+    why: (ctx) => (ctx.folder ? 'wait for the reply to finish' : 'link a project first'),
+    aliases: ['rebase', 'git rebase', 'update from main', 'behind main', 'catch up', 'force push'],
   },
   {
     id: 'copy-branch-name',

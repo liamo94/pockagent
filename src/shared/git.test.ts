@@ -6,6 +6,8 @@ import {
   checksSummary,
   pullRequestStack,
   pullRequestStatus,
+  updatedText,
+  type UpdateDone,
 } from './git'
 import type { CheckBucket, PullRequestCheck, PullRequestInfo } from './github'
 
@@ -145,5 +147,32 @@ describe('branchNameProblem', () => {
       'a?',
     ])
       expect(branchNameProblem(bad), bad).not.toBeNull()
+  })
+})
+
+describe('updatedText', () => {
+  const done: UpdateDone = {
+    id: 'u',
+    folder: '/repo',
+    branch: 'feature',
+    remote: 'origin',
+    upstream: 'feature',
+    base: 'main',
+    onto: 'a'.repeat(40),
+    before: 'b'.repeat(40),
+    after: 'c'.repeat(40),
+    remoteBefore: 'b'.repeat(40),
+    replayed: 3,
+    pushed: true,
+  }
+  it('says what moved and whether it went to the remote', () => {
+    expect(updatedText(done)).toBe('Moved feature’s 3 commits onto main’s latest and pushed them.')
+    expect(updatedText({ ...done, replayed: 1 })).toBe('Moved feature’s commit onto main’s latest and pushed it.')
+    expect(updatedText({ ...done, pushed: false, pushError: 'git push: stale info' })).toBe(
+      'Moved feature’s 3 commits onto main’s latest, but the push failed: git push: stale info',
+    )
+    expect(updatedText({ ...done, pushed: false, upstream: null, remoteBefore: null })).toBe(
+      'Moved feature’s 3 commits onto main’s latest. feature isn’t on origin, so nothing was pushed.',
+    )
   })
 })

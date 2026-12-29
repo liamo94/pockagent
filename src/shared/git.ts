@@ -165,3 +165,42 @@ export function checksNoticeText(pr: number, notice: ChecksNotice): string {
   if (!first) return `#${pr}’s checks failed`
   return `#${pr}: ${first}${rest.length ? ` and ${rest.length} more` : ''} failed`
 }
+
+/** What Update branch did (15.8, core/folders/update-branch.ts), enough to put it back. */
+export interface UpdateDone {
+  /** Main's name for it, which Undo asks for by: what to put back never comes from the window. */
+  id: string
+  folder: string
+  /** The local branch, `feature`. */
+  branch: string
+  remote: string
+  /** Its branch on the remote, `feature` (usually the same name), or null when it was never pushed. */
+  upstream: string | null
+  /** The base it went onto, `main`, and the commit that was. */
+  base: string
+  onto: string
+  /** The branch's commit before and after. */
+  before: string
+  after: string
+  /** The remote's tip when fetched, which the push replaced: null when there was none. */
+  remoteBefore: string | null
+  /** How many commits were replayed. */
+  replayed: number
+  /** Whether the push went; when it didn't, why (`pushed` false with no reason: nothing to push). */
+  pushed: boolean
+  pushError?: string
+}
+
+export type UpdateResult =
+  | { state: 'updated'; done: UpdateDone }
+  | { state: 'current'; branch: string; base: string }
+  | { state: 'conflicts'; branch: string; base: string; files: string[] }
+
+/** What Update branch did, in a line for the toast: "Moved feature’s 3 commits onto main’s latest and pushed them." */
+export function updatedText(done: UpdateDone): string {
+  const one = done.replayed === 1
+  const moved = `Moved ${done.branch}’s ${one ? 'commit' : `${done.replayed} commits`} onto ${done.base}’s latest`
+  if (done.pushed) return `${moved} and pushed ${one ? 'it' : 'them'}.`
+  if (done.pushError) return `${moved}, but the push failed: ${done.pushError}`
+  return `${moved}. ${done.branch} isn’t on ${done.remote}, so nothing was pushed.`
+}

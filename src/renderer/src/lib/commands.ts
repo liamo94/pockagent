@@ -38,7 +38,7 @@ import { VOICE_EVENT } from './voice'
 import { newLinkedChat } from './link-chat'
 import { exportEverything, pickImport } from './data'
 import { makeProject, openProjectSettings, toggleProjectWorktrees } from './projects'
-import { pullFolder } from './git'
+import { pullFolder, updateFolderBranch } from './git'
 
 /** Bookmarks a message, or takes its bookmark off (11.12), saying which. */
 export function toggleBookmark(message: Message): void {
@@ -329,6 +329,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   branches: () => useStore.getState().openPalette('all-branches'),
   worktrees: () => useStore.getState().openPalette('worktrees'),
   'pull-branch': (ctx) => void pullFolder(ctx.folder!),
+  'update-branch': (ctx) => void updateFolderBranch(ctx.folder!),
   // Asked again rather than read off the chip, which may still be another folder's.
   'copy-branch-name': (ctx) =>
     void api.folders.branch(ctx.folder!).then((status) => {

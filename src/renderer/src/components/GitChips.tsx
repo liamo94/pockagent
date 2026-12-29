@@ -7,6 +7,7 @@ import {
   GitBranchIcon,
   GitMergeIcon,
   GitPullRequestClosedIcon,
+  GitPullRequestArrowIcon,
   GitPullRequestDraftIcon,
   GitPullRequestIcon,
   MinusIcon,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { currentChat, currentFilesFolder } from '@shared/command-context'
+import { isBusy } from '@shared/chat-status'
 import { aheadBehind, branchLabel, checksLine, checksSummary, pullRequestStatus } from '@shared/git'
 import type { CheckBucket, PullRequestCheck, PullRequestInfo } from '@shared/github'
 import { mergeActive, mergeHeadline, namesList, type MergeRequest } from '@shared/merges'
@@ -34,7 +36,7 @@ import { api, reportErrors } from '@/lib/api'
 import { Fit, useFit } from '@/lib/bar-fit'
 import { useFixIt } from '@/lib/fix-it'
 import { runCommand } from '@/lib/commands'
-import { useGit, useGitWatch } from '@/lib/git'
+import { updateFolderBranch, useGit, useGitWatch } from '@/lib/git'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 
@@ -209,7 +211,8 @@ function MergeItem({ pr, stack, merge }: { pr: PullRequestInfo; stack: PullReque
 /**
  * The pull request chip (15.5): its number and a dot for its checks, red only when one that counts
  * failed (`checksSummary`). Clicking it opens a menu: Open on GitHub first, so ↩ does what a click
- * did before, then Merge when green (15.6) and, when a check failed, Fix it (15.7), then the stack
+ * did before, then Merge when green (15.6), Fix it when a check failed (15.7) and Update from
+ * main (15.8), then the stack
  * it's in, each other open one with a menu to open or merge it, then its checks, each opening its
  * run.
  */
@@ -218,6 +221,7 @@ function PullRequestChip({ pr, stack }: { pr: PullRequestInfo; stack: PullReques
   const folder = useStore(currentFilesFolder)
   const chatId = useStore((s) => s.currentChatId)
   const { fixing, fix } = useFixIt()
+  const busy = useStore((s) => isBusy(s.currentChatId ? s.statuses[s.currentChatId] : null))
   const expanded = useStore((s) => s.expanded)
   const cramped = useFit(Fit.icons)
   // Merge when green (15.6): the one waiting for this pull request, from any chat.
@@ -274,6 +278,21 @@ function PullRequestChip({ pr, stack }: { pr: PullRequestInfo; stack: PullReques
           <DropdownMenuItem disabled={fixing} onSelect={() => fix(chatId, folder, pr.number)}>
             <WrenchIcon className="size-3.5 shrink-0" />
             <span className="min-w-0 truncate">Fix it</span>
+          </DropdownMenuItem>
+        )}
+        {/* Update branch (15.8): its commits replayed on the base's latest, and pushed. */}
+        {pr.state === 'OPEN' && !pr.fork && folder && (
+          <DropdownMenuItem
+            disabled={busy}
+            title={
+              busy
+                ? 'Once the reply is done'
+                : `Replays its commits on ${pr.base}’s latest and pushes them over the old ones. Undo puts them back.`
+            }
+            onSelect={() => void updateFolderBranch(folder)}
+          >
+            <GitPullRequestArrowIcon className="size-3.5 shrink-0" />
+            <span className="min-w-0 truncate">Update from {pr.base}</span>
           </DropdownMenuItem>
         )}
         {stack.length > 1 && (

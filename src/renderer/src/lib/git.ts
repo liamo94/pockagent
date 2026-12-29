@@ -3,7 +3,8 @@ import { toast } from 'sonner'
 import { create } from 'zustand'
 import { currentFilesFolder } from '@shared/command-context'
 import { isBusy } from '@shared/chat-status'
-import type { BranchPullRequests, BranchStatus } from '@shared/git'
+import { updatedText, type BranchPullRequests, type BranchStatus } from '@shared/git'
+import { namesList } from '@shared/merges'
 import { api } from './api'
 import { useStore } from './store'
 
@@ -114,6 +115,47 @@ export async function pullFolder(folder: string): Promise<void> {
         : `${branch} is up to date with ${upstream}.`,
       { id },
     )
+  } catch (error) {
+    toast.error((error as Error).message, { id })
+  } finally {
+    void refreshGit(folder, { pr: true })
+  }
+}
+
+/**
+ * Update branch (15.8): the folder's branch replayed on its base's latest and pushed, saying what
+ * happened, with Undo, which puts it back here and on GitHub. Conflicts are named; nothing changed.
+ */
+export async function updateFolderBranch(folder: string): Promise<void> {
+  const id = toast.loading('Updating the branch…')
+  try {
+    const result = await api.folders.updateBranch(folder)
+    if (result.state === 'current') toast.success(`${result.branch} already has ${result.base}’s latest.`, { id })
+    else if (result.state === 'conflicts')
+      toast.error(
+        `${result.branch} conflicts with ${result.base} in ${namesList(result.files.slice(0, 3))}${result.files.length > 3 ? ` and ${result.files.length - 3} more` : ''}. Nothing changed: fix them in a terminal, or ask the chat to.`,
+        { id },
+      )
+    else {
+      const { done } = result
+      const undo = (): void => {
+        const back = toast.loading(`Putting ${done.branch} back…`)
+        void api.folders
+          .undoUpdate(done.id)
+          .then(
+            ({ pushed }) =>
+              toast.success(`Put ${done.branch} back as it was${pushed ? `, here and on ${done.remote}` : ''}.`, {
+                id: back,
+              }),
+            (error: Error) => toast.error(error.message, { id: back }),
+          )
+          .finally(() => void refreshGit(folder, { pr: true }))
+      }
+      const said = updatedText(done)
+      if (done.pushError) toast.error(said, { id, action: { label: 'Undo', onClick: undo } })
+      // Long enough to read and change your mind: Undo pushes the old commits back.
+      else toast.success(said, { id, duration: 15_000, action: { label: 'Undo', onClick: undo } })
+    }
   } catch (error) {
     toast.error((error as Error).message, { id })
   } finally {

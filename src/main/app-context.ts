@@ -17,6 +17,7 @@ import type { ClaudeCodeServers } from '@core/ai/mcp/claude-code'
 import type { SkillLibrary } from '@core/ai/skills/library'
 import type { Snapshots } from '@core/ai/harness/snapshot'
 import type { Worktrees } from '@core/folders/worktrees'
+import type { FolderHolds } from '@core/folders/folder-holds'
 import type { MergeWatch } from '@core/folders/merge-watch'
 import type { WorktreeTidy } from '@core/folders/worktree-tidy'
 import type { PluginLibrary } from '@core/ai/plugins/library'
@@ -90,6 +91,8 @@ export interface AppContext {
   tidy: WorktreeTidy
   /** Merge when green (15.6, core/folders/merge-watch.ts). */
   merges: MergeWatch
+  /** Folders whose branch pockagent is updating (15.8): no reply starts there meanwhile. */
+  folderHolds: FolderHolds
   /** Word's and PowerPoint's pictures, ready to send (8.10), for What the model reads too. */
   pictures: PictureReader
   settings: SettingsStore

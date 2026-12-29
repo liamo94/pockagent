@@ -18,6 +18,7 @@ import {
 import {
   askGh,
   branchPullRequest,
+  branchPullRequestAnswer,
   parsed,
   pullRequestChecks,
   branchPullRequests,
@@ -34,11 +35,12 @@ import {
   type ListDeps,
   type Removed,
 } from '@core/folders/worktree-list'
+import { undoUpdate, updateBranch } from '@core/folders/update-branch'
 import { findFolder, folderPath, listFolders, recentFolders } from '@core/folders/working-folder'
 import type { ApiGroups } from '@shared/api'
-import { countedChecks } from '@shared/git'
+import { countedChecks, type UpdateDone } from '@shared/git'
 import type { GhAnswer } from '@shared/settled'
-import { chatUsing } from '@shared/worktrees'
+import { chatUsing, filesFolder } from '@shared/worktrees'
 import { audioType, MAX_AUDIO_BYTES, videoType } from '@shared/audio'
 import { MAX_FOLDER_FILES, type FolderListing } from '@shared/folders'
 import { matchProject } from '@shared/link-project'
@@ -61,6 +63,7 @@ export const foldersApi = ({
   settings,
   worktrees,
   chats: chatService,
+  folderHolds,
 }: AppContext): ApiGroups['folders'] => {
   /** Where GitHub's `gh` is, once looked for: until found, each Open on GitHub… looks again. */
   let gh: Promise<string | null> | null = null
@@ -169,6 +172,22 @@ export const foldersApi = ({
     recent,
     chats: async () => (await store.listChats()).filter((c) => !c.temporary),
   })
+
+  /**
+   * Update branch (15.8): holding `folder` while git changes it. The chats working there are found
+   * first; the hold, just before the rebase, refuses if any of them is replying, as an agent seeing
+   * its branch rebased under it would be lost, and stops any from starting until the push is done.
+   */
+  const holdFor = async (folder: string, branch: string): Promise<() => () => void> => {
+    const working = (await store.listChats()).filter((chat) => filesFolder(chat) === folder)
+    return () => {
+      const busy = working.find((chat) => chatService.isRunning(chat.id))
+      if (busy) throw new Error(`“${busy.title}” is replying in this folder. Update the branch once it’s done.`)
+      return folderHolds.hold(folder, `pockagent is updating ${branch}. Send again in a moment.`)
+    }
+  }
+  /** Updates done, for Undo, by their id: what to put back never comes from the window. */
+  const updates = new Map<string, UpdateDone>()
 
   /** Lists a folder, under a new handle, or the one it has when listing it again (`relist`). */
   const list = async (root: string, id: string = randomUUID()): Promise<FolderListing> => {
@@ -320,6 +339,38 @@ export const foldersApi = ({
     newBranch: (folder, name) => newBranch(folder, name),
     fetch: (folder) => fetchRemote(folder),
     pull: (folder) => pullBranch(folder),
+    updateBranch: async (folder) => {
+      if (typeof folder !== 'string' || !folder) throw new Error('There’s no folder to update.')
+      const status = await branchStatus(folder)
+      if (!status?.branch) throw new Error('The folder isn’t on a branch, so there’s nothing to update.')
+      // Its pull request's base; with no `gh` (a repo off GitHub), the default branch. A `gh` that
+      // couldn't say stops it: a stack's branch put onto main would carry the ones below it.
+      const found = await ghPath()
+      let base: string | null = null
+      if (found) {
+        const answer = await branchPullRequestAnswer(folder, found)
+        if (!answer.ok)
+          throw new Error(`Couldn’t ask GitHub which branch ${status.branch} goes into: ${answer.message}`)
+        const pr = answer.value?.pr
+        if (pr?.state === 'OPEN') {
+          if (pr.fork) throw new Error(`#${pr.number} comes from a fork, so pockagent doesn’t update it.`)
+          base = pr.base
+        }
+      }
+      const result = await updateBranch(folder, base, { hold: await holdFor(folder, status.branch) })
+      if (result.state === 'updated') {
+        updates.set(result.done.id, result.done)
+        if (updates.size > 20) updates.delete(updates.keys().next().value!)
+      }
+      return result
+    },
+    undoUpdate: async (id) => {
+      const done = typeof id === 'string' ? updates.get(id) : undefined
+      if (!done) throw new Error('That update can’t be put back any more.')
+      const result = await undoUpdate(done, { hold: await holdFor(done.folder, done.branch) })
+      updates.delete(id)
+      return result
+    },
     openFile: async (path, from, how) => {
       const full = folderPath(path, from, homedir())
       if (how === 'editor') {

@@ -1981,3 +1981,8 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   third fresh review of the fixes found eight more (a blanket yes for the layers below, free-plan
   repos waiting for ever, own pushes unseen in single-branch clones or behind GitHub's lag, a lost
   job's Cancel and a pass that failed), fixed on the same PR. #596
+- **15.8a Update branch** (Phase 15 group C). "Update from main" on the pull request chip and in ⌘K:
+  the branch rebased onto its base and pushed with a lease, Undo pushing it back first. A separate
+  agent broke the first design eleven ways in scratch repos (`--update-refs` moving other chats'
+  branches, a `+` pushing over the lease, hooks, half-done rebases); each is refused or tested.
+  Live on the sandbox's #19. #597
