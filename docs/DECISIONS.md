@@ -3363,7 +3363,11 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
         (git's `ahead-behind`, left out on a git older than 2.41), its pull request and merged. The
         list shows first, from git; these follow, as they need one `gh pr list --state all` for the
         whole repo (kept a minute, shared with the folder chip), not a call a branch. On pockagent's
-        own repo: 157 branches in 0.1 s from git, 1.7 s with GitHub.
+        own repo: 157 branches in 0.1 s from git, 1.7 s with GitHub. That list has only the newest
+        300 pull requests (pockagent's had 559), so a branch you pick that it has none from is asked
+        about alone (`gh pr list --head`, about a second) before what can be done with it shows, as
+        Worktrees… does; Delete branch and Delete on GitHub look the same way. Not every branch: one
+        call a branch would take minutes (after Review 1, Liam).
       - **Delete branch**: never the default branch, the one checked out, or one checked out in
         another worktree (it says which). Merged, or every commit on a remote or another branch:
         deleted on one pick. Otherwise it shows the commits only on it first (newest 20, and the
