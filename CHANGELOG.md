@@ -100,6 +100,12 @@ What's new in each version of pockagent, newest first.
   of a stack. A chat working in its project's folder, not a worktree of its own, gets a red mark on
   its row while a check its merge waits for has failed, and a notification when the window's
   hidden.
+- Update from main: on the pull request chip, or Update branch in ⌘K, moves your branch's commits
+  onto the latest main (or whatever its pull request goes into) and pushes them, as `git rebase`
+  and a careful force push would. Undo puts the branch back, here and on GitHub. It won't touch
+  the default branch, a branch with changes not committed, or one someone else has pushed to, and
+  stops with the files named if it would conflict. While it runs, chats working on that branch
+  wait to reply.
 - Worktrees… can link the chat to a worktree, and opens one in any app, not just Finder. The project
   chip's tooltip says how many worktrees the repo has and how many merged.
 

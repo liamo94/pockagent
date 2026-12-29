@@ -3632,6 +3632,48 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
         - **The chip's stack**: each other open row is a menu of its own, Open on GitHub and Merge
           when green (or Cancel merge), and a clock while one waits that takes it along. The
           labels name what merges: "Merge #3 and #4 when green".
+        - **Update branch** (15.8a, `core/folders/update-branch.ts`; Liam's answers for group C,
+          29 December 2026). "Update from main" on the pull request chip, and Update branch in
+          ⌘K: the branch rebased onto its pull request's base on the remote (the default branch
+          with none, or with no `gh`), and pushed if it was. pockagent runs git; Undo in the toast
+          (15 s) puts it back. A separate agent tried the first design in scratch repos and broke
+          it eleven ways; what it changed:
+          - Only the checked-out branch moves (`--no-update-refs`, whatever `rebase.updateRefs`
+            says). `--update-refs` moved a branch nobody had checked out (another chat's, made
+            from this one) and skipped one checked out in another worktree, half a stack. A
+            stack's base is the one below, so its upper layers are never in the range anyway:
+            moving a stack is 15.10's restack.
+          - Refused: the default branch and a branch that pushes to it; changes not committed
+            (Liam); a rebase, merge, cherry-pick, revert or bisect under way (`--git-path`, as a
+            worktree's `.git` is a file); merge commits of its own, which a rebase flattens; a
+            fork's pull request (its base is another remote's); a `gh` that couldn't name the
+            base (a stack's branch put onto main would carry the ones below).
+          - Someone else's work: the branch's remote having commits whose change this copy hasn't
+            refuses it (Liam: refuse a shared branch). `--cherry-pick`, so an older copy of its
+            own commit (rebased here, the push failed) doesn't count; plain `HEAD..remote` did.
+          - The fetch: each branch by an explicit refspec, after `ls-remote` says it's there (one
+            missing fails the whole fetch), so the remote-tracking ref is written whatever the
+            repo's fetch config; each tip read once, so the lease is what was checked.
+          - The push: the rebased commit, not the branch's name (a commit made since isn't pushed
+            unseen), to the branch's upstream (not a same-named branch), with
+            `--force-with-lease=<ref>:<tip fetched>` and no `+`: a `+` refspec pushes over the
+            lease, which the first try's tests caught. A failed push leaves the rebase here and
+            says why; Undo still works.
+          - No hooks (`core.hooksPath=/dev/null`): `--no-verify` still runs `post-checkout` and
+            `post-rewrite`. Signing stays as the repo has it (turning it off would break "signed
+            commits required").
+          - Any stop, not only a conflict (a signing program failing, a timeout), aborts the
+            rebase. A conflict names the files and changes nothing; 15.9 hands them to the agent.
+          - The folder is held (`folder-holds.ts`) from the rebase until the push: a reply in a
+            chat working there doesn't start (it says why), and Update refuses while one runs.
+            An agent seeing a rebase half done often aborts it.
+          - Undo pushes the old tip back first, with the lease the other way, and resets
+            (`--keep`, which leaves a file not tracked alone where `--hard` overwrote it) only
+            once that went: after the merge, with the branch deleted, the push fails and nothing
+            changes. It refuses once the branch has new commits. Undo goes by an id main keeps,
+            so what's pushed never comes from the window.
+          - Live on the sandbox: #19, 10 behind main, moved (88207b9 → 11084bc on GitHub) and
+            back with Undo.
   - **Claude Code's own / commands** (same review). In a chat whose Claude Code works in its folder (the
     hammer on), the / menu adds Claude Code's commands for that folder, marked "Claude Code",
     after pockagent's own. They come from Claude Code (the SDK's `supportedCommands`, started in the

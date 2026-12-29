@@ -33,6 +33,7 @@ import type { SpendingGate } from '../ai/spending-limit'
 import type { Skill } from '../ai/skills/library'
 import type { Snapshots } from '../ai/harness/snapshot'
 import type { Worktrees } from '../folders/worktrees'
+import { filesFolder } from '@shared/worktrees'
 import type { ChatSize } from '../ai/context/chat-size'
 import { measureContext, roomToSend } from '../ai/context/context-window'
 import { estimateBreakdown, estimateTokens } from '../ai/context/estimate-tokens'
@@ -133,6 +134,11 @@ interface Deps {
    * doesn't go until you keep going, and a background task stops before its next step.
    */
   spending?: Pick<SpendingGate, 'stops'>
+  /**
+   * Why the folder a chat works in is held (core/folders/folder-holds.ts: pockagent is rebasing its
+   * branch), or null: a reply doesn't start there until it's let go.
+   */
+  folderHeld?: (folder: string) => string | null
 }
 
 interface NextRequest {
@@ -197,10 +203,15 @@ export class ChatService {
   /**
    * Past a spending limit (14.4), nothing on a model that charges starts until you keep going (the
    * composer asks first) or the day or month ends. `model`: another than the chat's, for this reply.
+   * Nor does anything start in a folder whose branch pockagent is updating (15.8, `folderHeld`).
    */
   private async mayStart(chatId: string, model?: ModelRef): Promise<void> {
+    const chat = this.deps.folderHeld || this.deps.spending ? await this.deps.store.getChat(chatId) : null
+    const folder = chat && filesFolder(chat)
+    const held = folder && this.deps.folderHeld?.(folder)
+    if (held) throw new Error(held)
     if (!this.deps.spending) return
-    const of = model ?? (await this.deps.store.getChat(chatId))?.model
+    const of = model ?? chat?.model
     const past = of && (await this.deps.spending.stops(of.providerId))
     if (past) throw new Error(pastLimitMessage(past))
   }

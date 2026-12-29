@@ -149,6 +149,7 @@ function setup(
     claudeCode?: boolean
     /** Your spending limits (14.4). */
     spending?: { stops: (providerId: string) => Promise<Spending | null> }
+    folderHeld?: (folder: string) => string | null
   } = {},
 ) {
   const store = new SqliteChatStore(':memory:')
@@ -240,6 +241,7 @@ function setup(
     ...(options.onStepLimit ? { onStepLimit: options.onStepLimit } : {}),
     ...(options.onTasksChanged ? { onTasksChanged: options.onTasksChanged } : {}),
     ...(options.spending ? { spending: options.spending } : {}),
+    ...(options.folderHeld ? { folderHeld: options.folderHeld } : {}),
   })
   return { store, service, events, unseen, titler, languageModel, settings }
 }
@@ -2677,6 +2679,24 @@ describe('ChatService', () => {
       await service.regenerate(chat.id, first!.id)
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
       expect(counts).toEqual([1, 0, 1, 0])
+    })
+
+    it('starts nothing in a folder whose branch pockagent is updating (15.8)', async () => {
+      let held: string | null = 'pockagent is updating feature. Send again in a moment.'
+      const { store, service } = setup(new MockLanguageModelV4({ doStream: streamOf(['ok']) }), {
+        folderHeld: (folder) => (folder === '/dev/repo' ? held : null),
+      })
+      const chat = await store.createChat(model)
+      await store.updateChat(chat.id, { folder: '/dev/repo' })
+      await expect(service.send(chat.id, 'Hi', [])).rejects.toThrow('pockagent is updating feature.')
+      expect(await store.listMessages(chat.id)).toEqual([])
+      const elsewhere = await store.createChat(model)
+      await store.updateChat(elsewhere.id, { folder: '/dev/other' })
+      await service.send(elsewhere.id, 'Hi', [])
+      await vi.waitFor(() => expect(service.isRunning(elsewhere.id)).toBe(false))
+      held = null
+      await service.send(chat.id, 'Hi', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
     })
 
     it('past your spending limit, a send waits and saves nothing, and a task stops before its next step (14.4)', async () => {

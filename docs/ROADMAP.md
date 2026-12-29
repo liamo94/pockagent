@@ -961,13 +961,15 @@ before: 15.5a the checks on the chip, 15.5b notices, 15.6a the merge watcher, 15
 ### C. Conflicts and keeping up
 
 - **15.8 Update branch.** When the branch is behind its base or its pull request can't merge, Update
-  branch rebases it onto the base in the chat's worktree (stacked branches with `--update-refs`).
-  pockagent runs git, not the agent: Codex in its default sandbox can't write to the repo's
-  `.git`, where a worktree's git folder lives, and Plan can't write at all. Pushed with
+  branch rebases it onto the base in the chat's worktree (only that branch: `--update-refs` moved
+  other chats' branches in a try, so a stack is 15.10's restack). pockagent runs git, not the
+  agent: Codex in its default sandbox can't write to the repo's `.git`, where a worktree's git
+  folder lives, and Plan can't write at all. Pushed with
   `--force-with-lease=<branch>:<the tip it fetched>`, so a background fetch can't make the lease
   pass. Refused on the default branch, and on a branch whose remote has someone else's commits
-  (it's shared: rebasing would rewrite their work). Undo puts the branch back (`ORIG_HEAD`) and
-  says what that means for the push.
+  (it's shared: rebasing would rewrite their work). Undo puts the branch back, on the remote first,
+  and says so. Built in two: 15.8a, the command (chip, ⌘K, Undo); 15.8b, a waiting merge that
+  updates its branch itself (Liam: yes, the card saying so first), after group B's review fixes.
 - **15.9 Conflicts, fixed by the agent.** When the rebase stops, the chat's model gets the
   conflicted files, what each side meant (the pull request's description and the base's
   commits), and edits only those files, in Edits for this step whatever the chat's mode (Plan and
