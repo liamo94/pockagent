@@ -20,6 +20,13 @@ export const MERGE_METHOD_NAMES: Record<MergeMethod, string> = {
  */
 export type MergeStatus = 'waiting' | 'merging' | 'queued' | 'merged' | 'cancelled' | 'gave-up'
 
+/** A pull request below the one asked, in a GitHub stack: merged with it, so its head is kept too. */
+export interface MergeLayer {
+  pr: number
+  head: string
+  title: string
+}
+
 /** A merge asked for, kept in state.json until a while after it ends. */
 export interface MergeRequest {
   id: string
@@ -31,7 +38,10 @@ export interface MergeRequest {
   pr: number
   title: string
   url: string
-  /** The branch it merges into. */
+  /**
+   * The branch it merges into: its base, or for a stack or a chain, the base of the one at the
+   * bottom, so the cards of a chain share a line with the rest (15.6c).
+   */
   base: string
   /**
    * The commit it merges: the pull request's head when it was asked, moved on only by a push from
@@ -48,12 +58,37 @@ export interface MergeRequest {
   askMethod?: { allowed: MergeMethod[]; preferred: MergeMethod | null }
   /** A required check listed but not started, since when: it gives up after an hour. */
   missingSince?: number
+  /**
+   * In one of GitHub's own stacks: its number and the open pull requests below this one, bottom
+   * first. GitHub merges them with it, in one go, once all their checks have passed.
+   */
+  stack?: { number: number; below: MergeLayer[] }
+  /** A plain chain (not a GitHub stack): the pull request below it, which merges first. */
+  after?: number
+  /** Others ahead of it to merge into the same branch: "2nd to merge, after #571". */
+  place?: { position: number; after: number }
+  /** A stack's merge, which GitHub does in the background: the job to ask about. */
+  job?: string
   finishedAt?: number
 }
 
 /** Still going: the card shows it, and the chip has a mark. */
 export const mergeActive = (request: MergeRequest): boolean =>
   request.status === 'waiting' || request.status === 'merging' || request.status === 'queued'
+
+/** The pull requests it merges: "#7", or for a stack, "#3 and #4". */
+export function mergedPrs(request: Pick<MergeRequest, 'pr' | 'stack'>): string {
+  return namesList([...(request.stack?.below ?? []).map((layer) => `#${layer.pr}`), `#${request.pr}`])
+}
+
+const ORDINALS = ['1st', '2nd', '3rd']
+
+/** Where it is in the line, when others go first: "2nd to merge, after #571". */
+export function placeText(request: Pick<MergeRequest, 'place'>): string | null {
+  if (!request.place) return null
+  const { position, after } = request.place
+  return `${ORDINALS[position - 1] ?? `${position}th`} to merge, after #${after}`
+}
 
 /** "Check (Linux) and Changelog", "A, B and C". */
 export function namesList(names: string[]): string {
@@ -68,17 +103,17 @@ export function namesList(names: string[]): string {
 export function mergeHeadline(request: MergeRequest): string {
   switch (request.status) {
     case 'merging':
-      return `Merging #${request.pr} into ${request.base}…`
+      return `Merging ${mergedPrs(request)} into ${request.base}…`
     case 'queued':
       return `#${request.pr} is in ${request.base}’s merge queue`
     case 'merged':
-      return `Merged #${request.pr} into ${request.base}`
+      return `Merged ${mergedPrs(request)} into ${request.base}`
     case 'cancelled':
-      return `Won’t merge #${request.pr}`
+      return `Won’t merge ${mergedPrs(request)}`
     case 'gave-up':
-      return `Gave up merging #${request.pr}`
+      return `Gave up merging ${mergedPrs(request)}`
     default:
-      return `Merges #${request.pr} when ${mergeWhen(request)}`
+      return `Merges ${mergedPrs(request)} when ${mergeWhen(request)}`
   }
 }
 

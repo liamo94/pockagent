@@ -79,6 +79,11 @@ What's new in each version of pockagent, newest first.
   "Merged #7 into main" line when it's done.
 - You can ask in words too: "merge it when CI is green" sets up the same merge, for a model on your
   keys or Claude Code. The model doesn't sit and watch: pockagent waits, and the card shows it.
+- Merge when green takes several pull requests in turn. Those going into the same branch merge one
+  at a time, in the order you asked, and each card says where it is ("2nd to merge, after #571").
+  One in a GitHub stack merges together with the ones below it once all their checks pass. In a
+  chain of pull requests built on each other's branches, asking for the top one merges the chain
+  from the bottom up. Each pull request in the chip's stack list has Merge when green too.
 - Worktrees… can link the chat to a worktree, and opens one in any app, not just Finder. The project
   chip's tooltip says how many worktrees the repo has and how many merged.
 

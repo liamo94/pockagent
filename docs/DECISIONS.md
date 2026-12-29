@@ -3476,6 +3476,34 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
           as `start_chat` does. Haiku 5.5, asked "merge this branch's pull request once CI is
           green", called it with no number, said a card would ask how to merge, and stopped
           ($0.002); the sandbox's #8 merged.
+        - **One at a time** (15.6c): requests into the same branch of a repo form a line, in the
+          order asked (a stack's or a chain's line is its bottom's base). Each merge moves the
+          branch, so a pass merges at most one a line and judges the rest from the next pass,
+          against the moved branch. One that's ready behind another still on its way (checks
+          running, GitHub catching up, the method to pick) waits its turn, and its card says
+          where it is ("2nd to merge, after #571"). One waiting on a person (a failed check, a
+          review, conflicts, a draft, behind) steps aside rather than holding the line up for
+          hours. The repo's own rule decides the rest: with up-to-date branches not required
+          (pockagent's repo), the next merges as it is; where they are, it shows "Behind main"
+          until 15.8's Update branch. Nothing is force-pushed.
+        - **GitHub's stacks** (15.6c): a pull request in one (`stack` on the REST pull request,
+          its layers from `repos/…/stacks/<n>`) merges with the open ones below it, through
+          GitHub's async merge (`PUT …/merge-async`, the only way a stacked one merges), once
+          every layer is as ready as the top, judged the same way against the base's required
+          checks. Each layer's head is kept, so a push to one below by anyone cancels it, as for
+          the top. The card names them ("Merges #10 and #11 when Check passes"). The job is asked
+          about for 30 s, then each pass; `merged`, `enqueued` and `failed` are GitHub's words.
+        - **Plain chains** (15.6c): a pull request whose base is another open one's branch, not a
+          GitHub stack. Asking for the top asks for each one below too, each waiting on the one
+          under it: merging into another pull request's branch is never what's meant. Once the
+          one below merges, it waits for GitHub to move it onto the base (which GitHub does when
+          the branch below is deleted), then asks GitHub whether the base has the one below's
+          last commit (`compare`): after a merge commit it does and it goes on; after a squash or
+          a rebase it doesn't, so the branch still carries the old commits and it waits, saying
+          it needs a restack, until 15.10 can do one.
+        - **The chip's stack**: each other open row is a menu of its own, Open on GitHub and Merge
+          when green (or Cancel merge), and a clock while one waits that takes it along. The
+          labels name what merges: "Merge #3 and #4 when green".
   - **Claude Code's own / commands** (same review). In a chat whose Claude Code works in its folder (the
     hammer on), the / menu adds Claude Code's commands for that folder, marked "Claude Code",
     after pockagent's own. They come from Claude Code (the SDK's `supportedCommands`, started in the
