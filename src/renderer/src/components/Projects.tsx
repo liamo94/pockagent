@@ -127,7 +127,7 @@ function ProjectEditor({ project, close }: { project: Project; close: () => void
   const home = useStore((s) => s.home)
   const [name, setName] = useState(project.name)
   const [instructions, setInstructions] = useState(project.instructions)
-  const [found, setFound] = useState<{ missing: boolean; agentFiles: string[] } | null>(null)
+  const [found, setFound] = useState<{ missing: boolean; agentFiles: string[]; git: boolean } | null>(null)
   const update = (patch: ProjectPatch): void => reportErrors(api.projects.update(project.id, patch))
   const field = useRef<HTMLTextAreaElement>(null)
   const secrets = useSecretsBeforeSave('the project’s instructions', { field })
@@ -200,6 +200,23 @@ function ProjectEditor({ project, close }: { project: Project; close: () => void
           </div>
         </div>
         <Switch checked={project.agentFiles} onCheckedChange={(agentFiles) => update({ agentFiles })} />
+      </div>
+
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <div>New chats get their own worktree</div>
+          <div className="text-xs text-muted-foreground">
+            {found && !found.git
+              ? 'Only for a folder in a git repo with a commit'
+              : 'Claude Code and Codex each work on a branch of their own, so chats don’t change each other’s files'}
+          </div>
+        </div>
+        <Switch
+          aria-label="New chats get their own worktree"
+          checked={project.worktrees.own}
+          disabled={!!found && !found.git && !project.worktrees.own}
+          onCheckedChange={(own) => update({ worktrees: { ...project.worktrees, own } })}
+        />
       </div>
 
       <KnowledgeFolder folder={project.knowledge} update={update} />

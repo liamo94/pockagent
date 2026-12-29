@@ -848,23 +848,19 @@ D last because its tools use what A to C build.
 
 ### A. No loose ends
 
-- **15.1 The rest of a chat's worktree** (moved from Ongoing: working in a folder). `!` commands,
-  the `@` menu and Link code read the folder, not the chat's worktree: point them at the worktree.
-  The project's new switch, "New chats get their own worktree" (project settings and ⌘K), makes it
-  on the first send, `!` or `@`, never on opening a chat, so chats you open and leave don't make
-  worktrees (the 56 folders again). A project setting "When a worktree is made, run" (`pnpm install
-  --frozen-lockfile`, say), since a fresh worktree has no `node_modules`, and the files to copy into
-  it (`.env`), listed in the chat so you can see they went. Erasing a chat asks about its worktree
-  when the chat is purged, not when it's deleted, since deleting has Undo (`chat-store.ts`). **Five
-  chats at once** (Liam, 28 December 2026: "say 5 threads can work on the same project and not
-  overwrite each other"): with the switch on, they're five checkouts on five branches, and git won't
-  check one branch out in two of them, so none sees another's edits. What a worktree doesn't keep
-  apart is outside the repo: a dev server's port, a database or data folder, global caches. The
-  setup command and each chat's commands get the chat's short id (`POCKAGENT_CHAT_ID`) and a free
-  port of its own (`PORT`), so `pnpm dev` in two chats doesn't fight over 5173. With the switch off,
-  a chat that starts changing files while another is changing the same folder gets a line, "Another
-  chat is changing files here", with Give this one its own worktree (from its next reply, its
-  changes so far carried over, as a fork does).
+- **15.1b Setting a worktree up, and five chats at once** (15.1's rest; the switch and the files
+  in the worktree shipped in #569). A project setting "When a worktree is made, run" (`pnpm
+  install --frozen-lockfile`, say), since a fresh worktree has no `node_modules`, and the files to
+  copy into it (`.env`), listed in the chat so you can see they went; both are kept already, in
+  `projects.worktrees`. **Five chats at once** (Liam, 28 December 2026: "say 5 threads can work on
+  the same project and not overwrite each other"): what a worktree doesn't keep apart is outside
+  the repo: a dev server's port, a database or data folder, global caches. The setup command and
+  each chat's commands get the chat's short id (`POCKAGENT_CHAT_ID`) and a free port of its own
+  (`PORT`), so `pnpm dev` in two chats doesn't fight over 5173. With the switch off, a chat that
+  starts changing files while another is changing the same folder gets a line, "Another chat is
+  changing files here", with Give this one its own worktree (from its next reply, its changes so
+  far carried over, as a fork does). A new chat's `!` and `@` before its first send still read the
+  folder, since there's no chat to make a worktree for yet: say so on the chip, or make the chat.
 - **15.2 What's safe to remove** (`core/folders/settled.ts`, new). One answer, tested on its own,
   for Mark done, Clean up merged and the lists, so none of them guesses differently:
   - **Merged** means its pull request merged and the branch's tip is the one that merged
@@ -879,7 +875,9 @@ D last because its tools use what A to C build.
     database). `git worktree remove` deletes ignored files without asking. Never `--force`.
   - `branchPullRequest` says null for signed out, slow and no pull request alike. Tell them apart,
     so a watcher can say "gh is signed out" rather than waiting for ever.
-- **15.3 Mark done tidies up** (the design under #518, now built). Marking a chat done removes its
+- **15.3 Mark done tidies up** (the design under #518, now built). Erasing a chat, when the purge
+  takes it, removes its worktree too when 15.2 says it's safe (moved from 15.1: the purge runs on
+  its own, so there's no one to ask; one kept is listed under 15.4). Marking a chat done removes its
   own worktree when 15.2 says it's safe, and deletes its `pockagent/<id>` branch once merged.
   One kept stays, with "Kept: 2 changed files" on the done chat and a Remove that says what goes.
   It happens in main once the Undo toast has gone, so Undo never has to rebuild anything; "Move

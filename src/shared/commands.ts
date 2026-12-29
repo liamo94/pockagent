@@ -58,7 +58,7 @@ export interface CommandContext {
   /** The folder the chat on screen is linked to (8.1), or a new chat's, as a full path. */
   folder: string | null
   /** The project that folder is in (8.6), or null. */
-  project: Pick<Project, 'id' | 'name' | 'folder'> | null
+  project: (Pick<Project, 'id' | 'name' | 'folder'> & Partial<Pick<Project, 'worktrees'>>) | null
   /** How many projects you've made. */
   projects: number
   /** Some chat is linked to a folder, so there are chats to list by folder (8.7). */
@@ -1246,6 +1246,21 @@ export const COMMANDS = [
     when: (ctx) => !!ctx.folder,
     why: () => 'link a project first',
     aliases: ['project instructions', 'make folder a project', 'make project'],
+  },
+  // A project's switch for its chats' own worktrees (15.1), as in its settings.
+  {
+    id: 'project-worktrees',
+    title: 'New chats get their own worktree',
+    label: (ctx) => {
+      const name = ctx.folder ? (ctx.project?.name ?? folderName(ctx.folder)) : 'this project'
+      return ctx.project?.worktrees?.own
+        ? `New chats in ${name}: no own worktree`
+        : `New chats in ${name}: own worktree`
+    },
+    runsIn: 'window',
+    when: (ctx) => !!ctx.folder,
+    why: () => 'link a project first',
+    aliases: ['worktrees', 'branch per chat', 'parallel chats', 'git worktree', 'separate checkout'],
   },
   // Hands the chat to another app (8.8): Claude Code, Codex, Claude, ChatGPT, T3 Code, a terminal.
   {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { canBeProject, isWithin, projectName, projectOf, projectSettings } from './projects'
-import type { ModelInfo, Persona, Project } from './types'
+import { NO_WORKTREES, type ModelInfo, type Persona, type Project } from './types'
 
 const project = (folder: string, patch: Partial<Project> = {}): Project => ({
   id: folder,
@@ -10,6 +10,7 @@ const project = (folder: string, patch: Partial<Project> = {}): Project => ({
   notes: [],
   agentFiles: false,
   knowledge: null,
+  worktrees: NO_WORKTREES,
   model: null,
   reasoning: null,
   personaId: null,

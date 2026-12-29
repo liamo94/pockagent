@@ -4,7 +4,7 @@ import { mentionAt, mentionFor, replaceMention } from '@shared/folders'
 import type { MentionItem } from '@shared/types'
 import { FileIcon } from './FileIcon'
 import { api } from '@/lib/api'
-import { folderOf } from '@/lib/folders'
+import { useFilesOf } from '@/lib/folders'
 import { cn } from '@/lib/utils'
 
 /** A key pressed in the composer, as the menu reads it (ComposerEditor.tsx's `ComposerKey`). */
@@ -43,7 +43,8 @@ export function useMentionMenu({
   linkChat: (chatId: string, title: string) => void
 }) {
   const at = caret === null ? null : mentionAt(text, caret)
-  const from = folderOf(chatId)
+  // In the chat's own worktree (15.1): the first `@` makes it, if it's wanted and not made yet.
+  const from = useFilesOf(chatId, at !== null)
   // Which chat it was found for too: the list leaves that chat out, so another chat's would offer this one.
   const [found, setFound] = useState<{
     query: string

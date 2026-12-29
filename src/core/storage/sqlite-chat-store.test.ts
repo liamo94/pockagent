@@ -321,6 +321,16 @@ describe('SqliteChatStore', () => {
     expect((await store.listPersonas()).find((p) => p.id === editor.id)!.apps).toEqual([])
   })
 
+  it('keeps how a project’s chats get their own worktrees (15.1)', async () => {
+    const made = await store.createProject('pockagent', '/u/dev/pockagent')
+    const worktrees = { own: true, setup: 'pnpm install --frozen-lockfile', copy: ['.env'] }
+    await store.updateProject(made.id, { worktrees })
+    expect((await store.listProjects())[0]!.worktrees).toEqual(worktrees)
+    // Another change keeps them.
+    await store.updateProject(made.id, { instructions: 'Use pnpm.' })
+    expect((await store.listProjects())[0]!.worktrees).toEqual(worktrees)
+  })
+
   it('keeps projects by name, with their notes and what new chats start with (8.6)', async () => {
     const app = await store.createProject('pockagent', '/u/dev/pockagent', true)
     await store.createProject('Accounts', '/u/docs/accounts')
@@ -329,6 +339,7 @@ describe('SqliteChatStore', () => {
       notes: [],
       agentFiles: true,
       knowledge: null,
+      worktrees: { own: false, setup: '', copy: [] },
       model: null,
       personaId: null,
     })

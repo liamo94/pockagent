@@ -1229,7 +1229,21 @@ export interface Project extends Timestamps {
    * search (search_knowledge). Its own, apart from the project's folder. Null for none.
    */
   knowledge: string | null
+  /** Its chats' own worktrees (15.1). */
+  worktrees: ProjectWorktrees
 }
+
+/** How a project's chats get worktrees of their own (15.1). */
+export interface ProjectWorktrees {
+  /** New chats in it get their own worktree, made on their first send, `!` or `@`. */
+  own: boolean
+  /** A command run in each new worktree once it's made (`pnpm install`, say); '' for none. */
+  setup: string
+  /** Files and folders copied from the project into each new worktree (`.env`), as paths in it. */
+  copy: string[]
+}
+
+export const NO_WORKTREES: ProjectWorktrees = { own: false, setup: '', copy: [] }
 
 export interface ProjectNote {
   id: string
@@ -1240,7 +1254,16 @@ export interface ProjectNote {
 export type ProjectPatch = Partial<
   Pick<
     Project,
-    'name' | 'folder' | 'instructions' | 'notes' | 'agentFiles' | 'model' | 'reasoning' | 'personaId' | 'knowledge'
+    | 'name'
+    | 'folder'
+    | 'instructions'
+    | 'notes'
+    | 'agentFiles'
+    | 'model'
+    | 'reasoning'
+    | 'personaId'
+    | 'knowledge'
+    | 'worktrees'
   >
 >
 

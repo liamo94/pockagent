@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { api } from '@/lib/api'
-import { addLines, folderOf } from '@/lib/folders'
+import { addLines, useFilesOf } from '@/lib/folders'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { FieldError } from './ErrorBox'
@@ -43,7 +43,7 @@ const PREVIEW_LINES = 10_000
 
 function Picker({ close }: { close: () => void }) {
   const chatId = useStore((s) => s.currentChatId)
-  const from = folderOf(chatId)
+  const from = useFilesOf(chatId, true)
   const [path, setPath] = useState('')
   const [start, setStart] = useState('')
   const [end, setEnd] = useState('')

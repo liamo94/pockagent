@@ -31,6 +31,7 @@ import type {
   Project,
   ProjectNote,
   ProjectPatch,
+  ProjectWorktrees,
   ReasoningLevel,
   ReplyFormat,
   ReplyReasoning,
@@ -45,6 +46,7 @@ import type {
   HarnessMode,
   ChatWorktree,
 } from '@shared/types'
+import { NO_WORKTREES } from '@shared/types'
 import {
   EXPORT_TABLES,
   KEEP_DELETED_BRIEFLY_FOR,
@@ -384,6 +386,8 @@ export const MIGRATIONS = [
   // The chat a chat was started from (start_chat), by ID; null for any other. Not a foreign key:
   // that chat can be deleted, and this one then says so.
   `ALTER TABLE chats ADD COLUMN started_from TEXT;`,
+  // How a project's chats get their own worktrees (15.1), as JSON: { own, setup, copy }.
+  `ALTER TABLE projects ADD COLUMN worktrees TEXT NOT NULL DEFAULT '{}';`,
 ]
 
 /**
@@ -604,6 +608,7 @@ interface ProjectRow {
   reasoning: ReasoningLevel | null
   persona_id: string | null
   knowledge: string | null
+  worktrees: string | null
   created_at: number
   updated_at: number
   deleted_at: number | null
@@ -654,10 +659,25 @@ const toProject = (row: ProjectRow): Project => ({
   reasoning: row.reasoning,
   personaId: row.persona_id,
   knowledge: row.knowledge ?? null,
+  worktrees: projectWorktrees(row.worktrees),
   createdAt: row.created_at,
   updatedAt: row.updated_at,
   deletedAt: row.deleted_at,
 })
+
+/** A project's worktree settings from their JSON, each one left out or wrong as none. */
+function projectWorktrees(json: string | null): ProjectWorktrees {
+  try {
+    const saved = JSON.parse(json ?? '{}') as Partial<Record<keyof ProjectWorktrees, unknown>> | null
+    return {
+      own: saved?.own === true,
+      setup: typeof saved?.setup === 'string' ? saved.setup : '',
+      copy: Array.isArray(saved?.copy) ? saved.copy.filter((p): p is string => typeof p === 'string') : [],
+    }
+  } catch {
+    return NO_WORKTREES
+  }
+}
 
 /** A project's notes from their JSON, leaving out anything that isn't one. */
 function projectNotes(json: string): ProjectNote[] {
@@ -2462,7 +2482,7 @@ export class SqliteChatStore implements ChatStore {
     this.db
       .prepare(
         `UPDATE projects SET name = ?, folder = ?, instructions = ?, notes = ?, agent_files = ?, provider_id = ?,
-         model_id = ?, reasoning = ?, persona_id = ?, knowledge = ?, updated_at = ? WHERE id = ?`,
+         model_id = ?, reasoning = ?, persona_id = ?, knowledge = ?, worktrees = ?, updated_at = ? WHERE id = ?`,
       )
       .run(
         next.name,
@@ -2475,6 +2495,7 @@ export class SqliteChatStore implements ChatStore {
         next.reasoning,
         next.personaId,
         next.knowledge,
+        JSON.stringify(next.worktrees),
         this.now(),
         id,
       )

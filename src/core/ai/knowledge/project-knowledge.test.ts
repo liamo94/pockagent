@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { Project } from '@shared/types'
+import { NO_WORKTREES, type Project } from '@shared/types'
 import type { Watch } from './folder-watch'
 import { ProjectKnowledge } from './project-knowledge'
 
@@ -11,6 +11,7 @@ const project = (id: string, folder: string, knowledge: string | null): Project 
   notes: [],
   agentFiles: false,
   knowledge,
+  worktrees: NO_WORKTREES,
   model: null,
   reasoning: null,
   personaId: null,

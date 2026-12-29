@@ -1315,14 +1315,15 @@ export class ChatRunner {
     if (!chat.worktree) return null
     if (chat.worktree !== 'new') return chat.worktree
     if (!this.deps.worktrees) throw new Error('This chat’s own worktree can’t be made here.')
-    const made = await this.deps.worktrees.create(chat.folder!, chat.id).catch((error: Error) => {
-      throw new Error(
-        `Couldn’t make this chat’s own worktree: ${error.message.replace(/\.?$/, '.')} Turn off Its own worktree in the mode menu to work in the folder.`,
-        { cause: error },
-      )
-    })
-    await this.deps.store.updateChat(chat.id, { worktree: made })
-    return made
+    const store = this.deps.store
+    return this.deps.worktrees
+      .ensure(chat, (made) => store.updateChat(chat.id, { worktree: made }))
+      .catch((error: Error) => {
+        throw new Error(
+          `Couldn’t make this chat’s own worktree: ${error.message.replace(/\.?$/, '.')} Turn off Its own worktree in the mode menu to work in the folder.`,
+          { cause: error },
+        )
+      })
   }
 
   /**

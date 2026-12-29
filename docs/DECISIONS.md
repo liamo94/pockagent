@@ -3195,6 +3195,27 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
       worktree since removed" (`changes.gone`), without Undo, Commit or Open, since the files are
       gone. Review still shows its changes: its snapshots are commits in the repo it shared, so the
       diff runs there.
+    - **A project can give every new chat one** (15.1, Liam: "say 5 threads can work on the same
+      project and not overwrite each other"). Project settings → "New chats get their own
+      worktree", off by default, and the same switch in ⌘K (`project-worktrees`). It's kept with the
+      project as JSON (`projects.worktrees`: `own`, and the `setup` command and files to `copy`
+      that 15.1b uses), so 15.1b needs no migration of its own. A new chat linked there starts with
+      `worktree: new` when the folder is in a git repo with a commit; nothing is made until its
+      first working reply, `!` or `@`, so chats opened and left make no worktrees (Liam's 56
+      folders). Five chats are then five checkouts on five branches, and git won't check one
+      branch out in two of them.
+    - **Its files are the worktree's everywhere** (15.1). `!` commands, the `@` menu, `@` paths,
+      Link code, ⌘P, the branch chip and the pull request chip read the chat's worktree once it's
+      made, where a harness works in it (`filesFolder` in `shared/worktrees.ts`): before, they read
+      the folder, so `!git diff` showed the folder's changes, not the agent's. A command runs there
+      as allowed as the folder it was made from: main resolves the worktree from the chat
+      (`shell.run`'s `chatId`), and only for the chat linked to the folder you allowed, so the
+      window can't name a folder of its own. Its chip says "in this chat's own worktree". Linking,
+      the project chip and Link project… still go by the folder.
+    - **Made once** (15.1): a reply and a `!` asking at the same moment get the same worktree
+      (`Worktrees.ensure` keeps the one being made by chat), rather than the second `git worktree
+      add` failing on a folder that's there by then. One that can't be made fails a `!` and a reply
+      saying why; the `@` menu and Link code then read the folder, the same commit's files.
   - **Claude Code's own / commands** (same review). In a chat whose Claude Code works in its folder (the
     hammer on), the / menu adds Claude Code's commands for that folder, marked "Claude Code",
     after pockagent's own. They come from Claude Code (the SDK's `supportedCommands`, started in the

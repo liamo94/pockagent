@@ -641,7 +641,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   branch of their own first.
   _Idea: a commit message is a summary of a diff, a job a small, cheap model does well, as it
   does titles._
-- **No loose ends** (Phase 15, 15.1 to 15.4). A project can give every new chat its own worktree;
+- **No loose ends** (Phase 15, 15.1 to 15.4; a project's switch shipped in 15.1). A project can
+  give every new chat its own worktree, where `!`, `@`, Link code and the branch chip then work;
   marking the chat done removes it once nothing is lost (merged, pushed, nothing kept only there),
   and Worktrees… and Branches… list every agent's, with Clean up merged.
   _Idea: a worktree is a second checkout sharing one repository, so the only work a removed one

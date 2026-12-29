@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { Worktrees } from './worktrees'
+import type { Chat, ChatWorktree } from '@shared/types'
+import { chatFilesFolder, Worktrees } from './worktrees'
 
 const made: string[] = []
 afterEach(() => {
@@ -215,5 +216,46 @@ describe('a chat’s own worktree', () => {
     expect(diff).not.toContain('TOKEN')
     expect(execFileSync('git', ['diff', '--cached', '--name-only'], { cwd: root, encoding: 'utf8' })).toBe('')
     expect(await worktrees.changes(tmpdir())).toBeNull()
+  })
+})
+
+describe('making a chat’s worktree when it’s first needed (15.1)', () => {
+  const chat = (folder: string, patch: Partial<Chat> = {}): Chat =>
+    ({
+      id: 'abcdef12-3456',
+      folder,
+      worktree: 'new',
+      worksInFolder: true,
+      model: { providerId: 'claude-code', modelId: 'sonnet' },
+      ...patch,
+    }) as Chat
+
+  it('makes it once when a reply and a `!` ask at the same time', async () => {
+    const root = repo()
+    const worktrees = store()
+    const saved: ChatWorktree[] = []
+    const save = async (made: ChatWorktree): Promise<void> => void saved.push(made)
+    const [a, b] = await Promise.all([worktrees.ensure(chat(root), save), worktrees.ensure(chat(root), save)])
+    expect(a).toEqual(b)
+    expect(saved).toHaveLength(1)
+    expect(existsSync(join(a!.top, 'app', 'a.txt'))).toBe(true)
+  })
+
+  it('puts a harness chat’s files in its worktree, and leaves a chat model’s in the folder', async () => {
+    const root = repo()
+    const worktrees = store()
+    const save = async (): Promise<void> => {}
+    const files = await chatFilesFolder(chat(join(root, 'app')), worktrees, save)
+    expect(files).toMatch(/worktrees\/worktrees-repo-.*-abcdef12\/app$/)
+    const keyed = chat(join(root, 'app'), { id: 'bbbbbbbb-1', model: { providerId: 'anthropic', modelId: 'claude' } })
+    expect(await chatFilesFolder(keyed, worktrees, save)).toBe(join(root, 'app'))
+    expect(await chatFilesFolder(chat(root, { id: 'cccccccc-1', worktree: null }), worktrees, save)).toBe(root)
+  })
+
+  it('says how to work in the folder when the worktree can’t be made', async () => {
+    const worktrees = store()
+    await expect(chatFilesFolder(chat(tmpdir()), worktrees, async () => {})).rejects.toThrow(
+      /Turn off Its own worktree/,
+    )
   })
 })
