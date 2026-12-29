@@ -19,6 +19,7 @@ import {
   askGh,
   branchPullRequest,
   branchPullRequestAnswer,
+  pullRequestAbout,
   parsed,
   pullRequestChecks,
   branchPullRequests,
@@ -39,7 +40,7 @@ import { updateHold } from '@core/folders/folder-holds'
 import { undoUpdate, updateBranch } from '@core/folders/update-branch'
 import { findFolder, folderPath, listFolders, recentFolders } from '@core/folders/working-folder'
 import type { ApiGroups } from '@shared/api'
-import { countedChecks, type UpdateDone } from '@shared/git'
+import { countedChecks, updatedText, type UpdateDone, type UpdateResult } from '@shared/git'
 import type { GhAnswer } from '@shared/settled'
 import { chatUsing } from '@shared/worktrees'
 import { audioType, MAX_AUDIO_BYTES, videoType } from '@shared/audio'
@@ -65,6 +66,7 @@ export const foldersApi = ({
   worktrees,
   chats: chatService,
   folderHolds,
+  conflictFixer,
 }: AppContext): ApiGroups['folders'] => {
   /** Where GitHub's `gh` is, once looked for: until found, each Open on GitHub… looks again. */
   let gh: Promise<string | null> | null = null
@@ -342,6 +344,7 @@ export const foldersApi = ({
       // couldn't say stops it: a stack's branch put onto main would carry the ones below it.
       const found = await ghPath()
       let base: string | null = null
+      let open: { number: number; url: string } | null = null
       if (found) {
         const answer = await branchPullRequestAnswer(folder, found)
         if (!answer.ok)
@@ -350,13 +353,46 @@ export const foldersApi = ({
         if (pr?.state === 'OPEN') {
           if (pr.fork) throw new Error(`#${pr.number} comes from a fork, so pockagent doesn’t update it.`)
           base = pr.base
+          open = pr
         }
       }
-      const result = await updateBranch(folder, base, { hold: holdFor(folder, status.branch) })
+      // Conflicts go to the chat whose own worktree this is (15.9), with what the branch meant.
+      const fixer = await conflictFixer.chatFor(folder)
+      const about = fixer && found && open ? await pullRequestAbout(folder, found, open.number) : null
+      const fix =
+        fixer &&
+        conflictFixer.fixWith(fixer, {
+          folder,
+          branch: status.branch,
+          ...(about && { about }),
+          ...(open && { link: open.url }),
+        })
+      let result: UpdateResult
+      try {
+        result = await updateBranch(folder, base, { hold: holdFor(folder, status.branch), ...(fix && { fix }) })
+      } catch (error) {
+        // After the agent's rounds, the chat says it stopped too.
+        const said = (error as Error).message
+        await conflictFixer
+          .report(
+            folder,
+            { state: 'conflicts', branch: status.branch, base: base ?? '', files: [], stopped: said },
+            said,
+          )
+          .catch(() => {})
+        throw error
+      }
       if (result.state === 'updated') {
         updates.set(result.done.id, result.done)
         if (updates.size > 20) updates.delete(updates.keys().next().value!)
       }
+      const said =
+        result.state === 'updated'
+          ? updatedText(result.done)
+          : result.state === 'conflicts' && result.stopped
+            ? `${result.stopped} ${result.branch} is back as it was.`
+            : ''
+      await conflictFixer.report(folder, result, said).catch(() => {})
       return result
     },
     undoUpdate: async (id) => {

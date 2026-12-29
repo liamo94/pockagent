@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 import type { Chat } from '@shared/types'
 import { filesFolder } from '@shared/worktrees'
@@ -10,6 +11,8 @@ import { UpdateLater } from './update-branch'
  */
 export class FolderHolds {
   private readonly held = new Map<string, string>()
+  /** The one pass through each held folder (`letOne`), for the reply that fixes its conflicts. */
+  private readonly passes = new Map<string, string>()
 
   /** Holds `folder`, saying `why` to whatever can't start; resolves to letting it go. */
   hold(folder: string, why: string): () => void {
@@ -17,13 +20,35 @@ export class FolderHolds {
     if (this.held.has(key)) throw new UpdateLater(this.held.get(key)!)
     this.held.set(key, why)
     return () => {
-      if (this.held.get(key) === why) this.held.delete(key)
+      if (this.held.get(key) !== why) return
+      this.held.delete(key)
+      this.passes.delete(key)
     }
   }
 
-  /** Why `folder` is held, or null when it isn't. */
-  why(folder: string): string | null {
-    return this.held.get(resolve(folder)) ?? null
+  /**
+   * A pass for one reply to start in held `folder` (15.9: the agent fixing the rebase's conflicts),
+   * handed to the send that starts it, so nothing else (a message you queued, say) gets there
+   * first. Starting uses it up; a new one replaces it.
+   */
+  letOne(folder: string): string {
+    const key = resolve(folder)
+    if (!this.held.has(key)) throw new Error('That folder isn’t held.')
+    const pass = randomUUID()
+    this.passes.set(key, pass)
+    return pass
+  }
+
+  /** Why a reply can't start in `folder`, or null when it can: it isn't held, or `pass` is its pass. */
+  why(folder: string, pass?: string): string | null {
+    const key = resolve(folder)
+    const why = this.held.get(key)
+    if (!why) return null
+    if (pass && this.passes.get(key) === pass) {
+      this.passes.delete(key)
+      return null
+    }
+    return why
   }
 }
 

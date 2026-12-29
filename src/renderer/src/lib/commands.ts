@@ -2,7 +2,7 @@ import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import { messageText } from '@shared/message-parts'
 import { chatLink } from '@shared/deep-link'
-import { commandContext, currentModel } from '@shared/command-context'
+import { commandContext, currentFilesFolder, currentModel } from '@shared/command-context'
 import {
   CHAT_NUMBERS,
   commandApplies,
@@ -172,6 +172,9 @@ export const describeSentImage = (image: Pick<AttachmentMeta, 'id' | 'name'>): v
   )
 }
 
+/** The folder whose branch the git commands mean: the open chat's own worktree, else its folder. */
+const branchFolder = (): string => currentFilesFolder(useStore.getState())!
+
 /** The command context, kept current, for components that list commands. */
 export const useCommandContext = (): CommandContext => useStore(useShallow(commandContext))
 
@@ -328,14 +331,18 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'switch-branch': () => useStore.getState().openPalette('branches'),
   branches: () => useStore.getState().openPalette('all-branches'),
   worktrees: () => useStore.getState().openPalette('worktrees'),
-  'pull-branch': (ctx) => void pullFolder(ctx.folder!),
-  'update-branch': (ctx) => void updateFolderBranch(ctx.folder!),
+  // Where the chat's files are, as the branch chip has it: its own worktree's branch, not the
+  // folder's checkout, which may be on another branch altogether.
+  'pull-branch': () => void pullFolder(branchFolder()),
+  'update-branch': () => void updateFolderBranch(branchFolder()),
   // Asked again rather than read off the chip, which may still be another folder's.
-  'copy-branch-name': (ctx) =>
-    void api.folders.branch(ctx.folder!).then((status) => {
+  'copy-branch-name': () => {
+    const folder = branchFolder()
+    void api.folders.branch(folder).then((status) => {
       if (status?.branch) copyText(status.branch, `Copied ${status.branch}.`)
-      else toast.error(status ? 'The repo isn’t on a branch.' : `${folderName(ctx.folder!)} isn’t in a git repo.`)
-    }),
+      else toast.error(status ? 'The repo isn’t on a branch.' : `${folderName(folder)} isn’t in a git repo.`)
+    })
+  },
   'find-file': () => useStore.getState().openPalette('files'),
   // Linked as Link folder… links a new chat, so a project's defaults come too.
   'new-chat-in-folder': (ctx) => reportErrors(useStore.getState().newChatInFolder(ctx.folder!)),

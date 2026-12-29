@@ -42,6 +42,7 @@ import {
   TerminalIcon,
   Trash2Icon,
   GitMergeIcon,
+  GitPullRequestArrowIcon,
 } from 'lucide-react'
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
 import { toast, useSonner } from 'sonner'
@@ -60,7 +61,10 @@ import { foldKey } from '@shared/open-folds'
 import { documentLine } from '@shared/documents'
 import { seesImages } from '@shared/capabilities'
 import { messageActions } from '@shared/message-actions'
-import { finishedTools, messageText } from '@shared/message-parts'
+import { byPockagent, finishedTools, messageText } from '@shared/message-parts'
+import { conflictLine, type ConflictReport } from '@shared/git'
+import { formatCost } from '@shared/usage-display'
+import { Mascot } from './Mascot'
 import { pageSummary } from '@shared/pages'
 import { chatPdfs, pdfPageLimit, textSwitch, type PdfGoing } from '@shared/pdf'
 import { markdownToPlainText } from '@shared/plain-text'
@@ -391,6 +395,8 @@ function UserMessage({
   onListed: () => void
 }) {
   const text = messageText(message)
+  // pockagent's own message to the agent (15.9's conflict fix): labelled, and never edited.
+  const fromPockagent = byPockagent(message)
   const saveEdit = (draft: string): void =>
     startReply(() => api.messages.edit(message.chatId, message.id, draft), message.chatId)
   const checkSecrets = useStore((s) => s.settings?.checkSecrets ?? true)
@@ -436,9 +442,20 @@ function UserMessage({
 
   return (
     <div className="group relative flex items-end justify-end gap-1">
-      <Speaker>You said:</Speaker>
+      <Speaker>{fromPockagent ? 'pockagent said:' : 'You said:'}</Speaker>
       {/* First for VoiceOver and Tab, so your words come before their buttons; last on screen. */}
       <div className={cn('order-last flex max-w-[85%] min-w-0 flex-col items-end', editing && 'w-full')}>
+        {fromPockagent && (
+          <div
+            className="mb-1 flex items-center gap-1 text-2xs text-muted-foreground"
+            title={
+              'pockagent sent this while updating the branch. The agent can only edit the files in conflict;\npockagent runs git and pushes once it’s done.'
+            }
+          >
+            <Mascot className="size-3.5" />
+            From pockagent
+          </div>
+        )}
         <Attachments items={message.attachments} listing={listing} onListed={onListed} />
         {editing ? (
           <div className="w-full">
@@ -1133,6 +1150,27 @@ function AssistantMessage({
   )
 }
 
+/**
+ * How a conflict fix ended (15.9), under the agent's last reply: fixed and pushed, or stopped and
+ * the branch put back, with what the replies cost. The whole story on hover.
+ */
+function ConflictLine({ report }: { report: ConflictReport }) {
+  const stopped = report.outcome === 'stopped'
+  return (
+    <div className="flex items-center gap-3 pt-6 text-xs text-muted-foreground">
+      <div className="h-px flex-1 bg-border" />
+      <span title={report.said} className="flex max-w-[75%] min-w-0 items-center gap-1.5">
+        <GitPullRequestArrowIcon className={cn('size-3 shrink-0', stopped && 'text-destructive')} />
+        <span className="truncate">
+          {conflictLine(report)}
+          {report.cost ? ` · ${formatCost(report.cost)}` : ''}
+        </span>
+      </span>
+      <div className="h-px flex-1 bg-border" />
+    </div>
+  )
+}
+
 /** Where the chat's folder changed (8.1): what follows was written there, or with none. */
 /** A merge when green that ended (15.6): merged, cancelled or given up, with why on hover. */
 function MergeLine({ request, below = false }: { request: MergeRequest; below?: boolean }) {
@@ -1355,6 +1393,17 @@ export function MessageList({ messages }: { messages: Message[] }) {
     () => merges.filter((r) => r.chatId === messages[0]?.chatId && r.finishedAt !== undefined),
     [merges, messages],
   )
+  // Conflict fixes that ended (15.9), by the message their line goes under: the agent's reply to
+  // pockagent's last message, or that message itself with no reply on screen.
+  const conflictReports = useMemo(() => {
+    const at = new Map<string, ConflictReport>()
+    for (const m of messages) {
+      const report = m.parts.find((p) => p.type === 'text' && p.report)
+      if (report?.type !== 'text' || !report.report) continue
+      at.set(messages.find((r) => r.parentId === m.id)?.id ?? m.id, report.report)
+    }
+    return at
+  }, [messages])
   /** Where request `r`'s line goes relative to message `index`: above it, below it (the last), or neither. */
   const mergeLineAt = (r: MergeRequest, index: number): 'above' | 'below' | null => {
     const at = r.finishedAt ?? 0
@@ -1533,7 +1582,8 @@ export function MessageList({ messages }: { messages: Message[] }) {
     const from = row.message && row.index === 0 ? startedFrom : null
     const before = row.message ? endedMerges.filter((r) => mergeLineAt(r, row.index) === 'above') : []
     const after = row.message ? endedMerges.filter((r) => mergeLineAt(r, row.index) === 'below') : []
-    return moved || from || before.length || after.length ? (
+    const fixed = row.message ? conflictReports.get(row.message.id) : undefined
+    return moved || from || before.length || after.length || fixed ? (
       <>
         {from && <StartedFromLine chatId={from} />}
         {moved && <FolderLine folder={moved.folder} />}
@@ -1541,6 +1591,7 @@ export function MessageList({ messages }: { messages: Message[] }) {
           <MergeLine key={r.id} request={r} />
         ))}
         {renderMessage(row)}
+        {fixed && <ConflictLine report={fixed} />}
         {after.map((r) => (
           <MergeLine key={r.id} request={r} below />
         ))}

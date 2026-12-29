@@ -9,6 +9,7 @@ import type { DocumentFormat } from './documents'
 import type { Spending } from './spending'
 import type { WindowCommandId } from './commands'
 import type { PartUpdate } from './message-parts'
+import type { ConflictReport } from './git'
 import type { Settings } from './settings'
 import type { UpdateStatus } from './updates'
 import type { Kept } from './settled'
@@ -602,6 +603,10 @@ export interface TextPart {
    * at a time, as it went while it was written (the prompt cache). Missing on replies saved before.
    */
   step?: number
+  /** On your side of the chat, written by pockagent, not you (15.9's conflict fix: `byPockagent`). */
+  by?: 'pockagent'
+  /** On pockagent's last message of a conflict fix: how the fix ended, shown under its reply. */
+  report?: ConflictReport
 }
 
 /** The model's thinking before it answers, when reasoning is on. */

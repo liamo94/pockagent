@@ -209,6 +209,13 @@ interface Run {
    * Full access.
    */
   asksFirst?: boolean
+  /**
+   * This reply only reads and edits files, whatever the chat's mode (15.9: pockagent's own message
+   * asking it to fix a rebase's conflicts). Nothing you send goes into it while it works.
+   */
+  editsOnly?: boolean
+  /** Told how the reply ended, once it has: 15.9's conflict fix waits on it. */
+  whenEnded?: (ended: ReplyEnded) => void
 }
 
 /** How one reply of a run goes. */
@@ -254,6 +261,9 @@ type Attempt =
   | { ok: false; kind: ErrorKind; message: string; sessionGone?: boolean }
 
 /** What's saved about how a reply ended. */
+/** How a reply ended, and the reply; null when it couldn't start. */
+export type ReplyEnded = { status: Ending['status']; message: Message } | null
+
 interface Ending {
   status: 'complete' | 'stopped' | 'error'
   finishReason: FinishReason | null
@@ -406,7 +416,8 @@ export class ChatRunner {
    */
   steer(chatId: string, text: string): boolean {
     const run = this.runs.get(chatId)
-    if (!run || !text.trim()) return false
+    // pockagent's own conflict fix (Run.editsOnly) takes nothing more: it waits for the reply.
+    if (!run || run.editsOnly || !text.trim()) return false
     run.steers.push(text.trim())
     run.wakeHarness?.()
     return true
@@ -466,6 +477,8 @@ export class ChatRunner {
       model,
       alongside,
       asksFirst,
+      editsOnly,
+      whenEnded,
     }: {
       continuing?: Message
       resuming?: Message
@@ -473,12 +486,16 @@ export class ChatRunner {
       model?: ModelRef
       alongside?: ModelRef
       asksFirst?: boolean
+      editsOnly?: boolean
+      whenEnded?: Run['whenEnded']
     } = {},
   ): void {
     const run = this.begin(chatId, { type: 'replying' })
     run.quick = quick
     run.model = model
     run.asksFirst = asksFirst
+    run.editsOnly = editsOnly
+    run.whenEnded = whenEnded
     const replying = alongside
       ? this.sideBySide(chatId, run, alongside)
       : this.reply(chatId, run, { continuing, ...(resuming && { resuming }) })
@@ -489,7 +506,13 @@ export class ChatRunner {
         await this.abandon(run.replies, describeError(error))
         return null
       })
-      .then((ended) => this.finish(chatId, ended, run))
+      .then(async (ended) => {
+        try {
+          await this.finish(chatId, ended, run)
+        } finally {
+          run.whenEnded?.(ended && { status: ended.status, message: ended.message })
+        }
+      })
   }
 
   /**
@@ -855,6 +878,7 @@ export class ChatRunner {
           !!(continuing || resuming),
           earlierOutside,
           !!run.asksFirst,
+          !!run.editsOnly,
         )
       : { work: null, snapshot: null }
     // What you send while it works goes into its running task, and shows where it went in.
@@ -1054,7 +1078,7 @@ export class ChatRunner {
       const latest = await this.deps.store.getChat(chatId).catch(() => null)
       if (latest) this.deps.onUnseenReply(latest, message)
     }
-    if (status === 'complete' && chat.titleSource === 'pending') {
+    if (status === 'complete' && chat.titleSource === 'pending' && !run?.editsOnly) {
       void this.deps.titler.write(chat, question, messageText(message))
     }
   }
@@ -1211,11 +1235,14 @@ export class ChatRunner {
     fresh: boolean,
     earlier: boolean,
     asksFirst = false,
+    editsOnly = false,
   ): Promise<{ work: HarnessWork; snapshot: TurnSnapshot | null }> {
     // Linked from a note after outside text was read (Run.asksFirst): this reply asks before each
     // change, whatever the chat's mode, until you pick another. Plan mode already asks for more.
     const started = chat.harnessMode
     const modeNow = (now: Pick<Chat, 'harnessMode' | 'model'>): Pick<HarnessWork, 'mode' | 'edits'> => {
+      // Only editing files (Run.editsOnly), its edits go, whatever mode is picked meanwhile.
+      if (editsOnly) return { edits: 'allow' }
       const mode = this.modeOf(now)
       return asksFirst && now.harnessMode === started && mode.mode !== 'plan' ? { edits: 'ask' } : mode
     }
@@ -1275,6 +1302,7 @@ export class ChatRunner {
           .catch(() => {}),
       mcpServers: (await this.deps.harnessMcp?.(chat)) ?? {},
       approve: this.harnessApprover(chat, live, onEvent, folder, earlier),
+      ...(editsOnly && { editsOnly }),
       ...modeNow(chat),
       // A mode you pick while it works counts from its next call. By the harness writing this reply,
       // which side by side or a rerun may not be the chat's own: each has its row in Settings.

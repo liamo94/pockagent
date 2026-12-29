@@ -50,6 +50,7 @@ import { pickNamedModel } from '@shared/named-model'
 import { Worktrees } from '@core/folders/worktrees'
 import { WorktreeTidy } from '@core/folders/worktree-tidy'
 import { PR_WATCH_TICK_MS, PullRequestWatch } from '@core/folders/pr-watch'
+import { ConflictFixer } from '@core/folders/conflict-fixer'
 import { FolderHolds, updateHold } from '@core/folders/folder-holds'
 import { runGit } from '@core/folders/run-git'
 import { updateBranch } from '@core/folders/update-branch'
@@ -687,7 +688,7 @@ async function start(): Promise<void> {
     settings,
     emit,
     spending: spendingGate,
-    folderHeld: (folder) => folderHolds.why(folder),
+    folderHeld: (folder, pass) => folderHolds.why(folder, pass),
     tools,
     approve: approvals.approve,
     prepareTools: (chat) => {
@@ -1258,11 +1259,27 @@ async function start(): Promise<void> {
     await shell.openExternal(url)
   }
 
+  // Conflicts, fixed by the chat's agent (15.9). A rebase left half done by quitting meanwhile is
+  // put back now, before any reply can start there.
+  const conflictFixer = new ConflictFixer({
+    store,
+    send: (chatId, text, attachments, options) => chats.send(chatId, text, attachments, options),
+    stop: (chatId) => chats.stop(chatId),
+    pass: (folder) => folderHolds.letOne(folder),
+    emit,
+    state,
+    signs: async (folder) => (await runGit(folder, ['config', '--bool', 'commit.gpgsign']).catch(() => '')) === 'true',
+  })
+  void conflictFixer
+    .recover()
+    .catch((error) => log.warn(`Couldn’t put back a rebase left half done: ${errorSummary(error)}`))
+
   const ctx: AppContext = {
     store,
     chats,
     quick,
     folderHolds,
+    conflictFixer,
     spending: spendingGate,
     providers,
     audioKeys,

@@ -306,6 +306,11 @@ describe('Codex’s thread settings (Review 3)', () => {
     expect(settings('plan')).toMatchObject({ approvalPolicy: 'never', sandbox: 'read-only' })
     expect(settings('plan').developerInstructions).toContain('plan mode')
     expect(settings('full')).toMatchObject({ approvalPolicy: 'never', sandbox: 'danger-full-access' })
+    // Only editing files (15.9), it works as in Edits whatever the mode: its commands ask, and are refused.
+    expect(threadSettings(config, 'SYS', { ...work, mode: 'full', editsOnly: true })).toMatchObject({
+      approvalPolicy: 'untrusted',
+      sandbox: 'workspace-write',
+    })
   })
 
   it('tells it when it works in the chat’s own worktree, and how you turn that off', () => {

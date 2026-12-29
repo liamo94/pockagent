@@ -2,7 +2,19 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { bypassOff, claudeEditsGo, claudeEnv, editGoes, editsGo, howOursAsk, ourServer, signInUrl, tooOld } from './cli'
+import {
+  bypassOff,
+  claudeEditsGo,
+  claudeEnv,
+  editGoes,
+  editsGo,
+  editsOnlyHook,
+  howOursAsk,
+  ourServer,
+  signInUrl,
+  tooOld,
+} from './cli'
+import { EDITS_ONLY_REFUSED } from '../work'
 
 describe('signInUrl', () => {
   it('finds the sign-in page in what `claude auth login` prints', () => {
@@ -216,5 +228,20 @@ describe('tooOld (14.3)', () => {
     expect((tooOld(older) as Error).message).toMatch(/^Your Claude Code is too old for your MCP servers/)
     const other = new Error('Something else.')
     expect(tooOld(other)).toBe(other)
+  })
+})
+
+describe('editsOnlyHook (15.9)', () => {
+  it('lets reading and editing go and refuses the rest, commands and our tools too', () => {
+    for (const tool of ['Read', 'Grep', 'Glob', 'Edit', 'MultiEdit', 'Write'])
+      expect(editsOnlyHook({ tool_name: tool })).toEqual({})
+    for (const tool of ['Bash', 'Agent', 'WebFetch', 'mcp__pockagent__start_chat'])
+      expect(editsOnlyHook({ tool_name: tool })).toEqual({
+        hookSpecificOutput: {
+          hookEventName: 'PreToolUse',
+          permissionDecision: 'deny',
+          permissionDecisionReason: EDITS_ONLY_REFUSED,
+        },
+      })
   })
 })

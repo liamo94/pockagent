@@ -11,6 +11,24 @@ describe('FolderHolds', () => {
     release()
     expect(holds.why('/repo/wt')).toBeNull()
   })
+  it('lets the reply holding its pass start while held, once', () => {
+    const holds = new FolderHolds()
+    expect(() => holds.letOne('/repo')).toThrow('isn’t held')
+    const release = holds.hold('/repo', 'Updating.')
+    const pass = holds.letOne('/repo')
+    expect(holds.why('/repo')).toBe('Updating.')
+    expect(holds.why('/repo', 'guess')).toBe('Updating.')
+    expect(holds.why('/repo/', pass)).toBeNull()
+    expect(holds.why('/repo', pass)).toBe('Updating.')
+    const next = holds.letOne('/repo')
+    expect(holds.why('/repo', holds.letOne('/repo'))).toBeNull()
+    expect(holds.why('/repo', next)).toBe('Updating.')
+    const left = holds.letOne('/repo')
+    release()
+    holds.hold('/repo', 'Again')
+    expect(holds.why('/repo', left)).toBe('Again')
+  })
+
   it('refuses while a chat working in the folder replies, and holds it otherwise', async () => {
     const holds = new FolderHolds()
     const chat = { id: 'c1', title: 'Fix the login', folder: '/repo', worktree: null } as unknown as Chat

@@ -4,7 +4,7 @@ import { shell } from 'electron'
 import type { ApiGroups } from '@shared/api'
 import { commitFiles, openPullRequest, pushBranch, repoState, splitMessage } from '@core/folders/git-actions'
 import { writeCommitMessage } from '@core/chats/commit-message'
-import { messageText } from '@shared/message-parts'
+import { byPockagent, messageText } from '@shared/message-parts'
 import { repoRootOf } from '@core/ai/harness/trust'
 import { findCommand } from './handoff'
 import type { ChangesPart, Message } from '@shared/types'
@@ -14,6 +14,10 @@ import type { AppContext } from '../app-context'
 
 const changesOf = (message: Message): ChangesPart | undefined =>
   message.parts.find((p): p is ChangesPart => p.type === 'changes')
+
+/** A reply to pockagent's message (15.9): the agent fixing a rebase's conflicts. */
+const fixedConflicts = (messages: Message[], reply: Message): boolean =>
+  byPockagent(messages.find((m) => m.id === reply.parentId))
 
 /**
  * What Claude Code changed in a reply, and Undo (9.16). Undo puts the reply's files back as they
@@ -54,10 +58,13 @@ export const changesApi = ({
     const message = messages[at]
     const part = message && changesOf(message)
     if (!message || !part) throw new Error('That reply changed no files.')
+    if (fixedConflicts(messages, message))
+      throw new Error('Those changes went into the rebased commits. To put the branch back, Undo the update.')
     if (part.undone) throw new Error('Its changes were undone already.')
     if (goneFrom(part)) throw new Error(`Its changes can’t be undone. ${whereGone(part)}`)
+    // A conflict fix's changes are in the rebased commits, not for Undo to take back (15.9).
     const later = messages.slice(at + 1).flatMap((m): Turn[] => {
-      const p = changesOf(m)
+      const p = !fixedConflicts(messages, m) && changesOf(m)
       return p && !p.undone && p.snapshot.root === part.snapshot.root
         ? [{ id: m.id, snapshot: p.snapshot, files: p.files }]
         : []

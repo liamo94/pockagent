@@ -1,4 +1,4 @@
-import { messageText } from './message-parts'
+import { byPockagent, messageText } from './message-parts'
 import type { Message } from './types'
 
 /**
@@ -13,9 +13,11 @@ export function messageActions(
   busy: boolean,
 ): { canEdit: boolean; canRegenerate: boolean; canPaste: boolean } {
   const message = messages[index]
+  // pockagent's message to fix conflicts (15.9), and its reply, belonged to a rebase that's over.
+  const pockagents = byPockagent(message) || byPockagent(messages.find((m) => m.id === message?.parentId))
   return {
-    canEdit: !busy && message?.role === 'user',
-    canRegenerate: !busy && message?.role === 'assistant',
+    canEdit: !busy && message?.role === 'user' && !pockagents,
+    canRegenerate: !busy && message?.role === 'assistant' && !pockagents,
     canPaste:
       message?.role === 'assistant' &&
       (message.status === 'complete' || message.status === 'stopped') &&
@@ -28,7 +30,8 @@ export function messageActions(
  * which Retry replaces.
  */
 export function rerunTarget(messages: Message[], selectedId: string | null): Message | null {
-  const rerunnable = (m: Message | undefined): m is Message => m?.role === 'assistant' && m.status !== 'error'
+  const rerunnable = (m: Message | undefined): m is Message =>
+    m?.role === 'assistant' && m.status !== 'error' && !byPockagent(messages.find((p) => p.id === m.parentId))
   const selected = messages.find((m) => m.id === selectedId)
   if (rerunnable(selected)) return selected
   const last = messages.findLast((m) => m.role === 'assistant')

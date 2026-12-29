@@ -3718,6 +3718,49 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             the branch here was ever at (its reflog) are its own, as `--cherry-pick` missed when
             main changed lines nearby. Remembered resolutions (`rerere`) are off for the rebase,
             so a conflict is named as one. The button's failed-push toast stays 15 s, with Undo.
+        - **Conflicts, fixed by the agent** (15.9a, `core/folders/fix-conflicts.ts` and
+          `conflict-fixer.ts`; Liam: a visible turn marked as from pockagent, the chat's own model,
+          its cost on the report; no check command, keep each commit). When Update branch's rebase
+          stops on conflicts, the chat whose own made worktree it is (Claude Code or Codex, the only
+          models that can edit files) gets a message from pockagent, one round per commit that
+          conflicts, at most 10. A separate agent tried the first design in scratch repos first;
+          what it found is built in:
+          - **The check command is cut** (Liam). It would run code the agent just wrote, unattended,
+            with your rights. CI checks the push, a waiting merge waits for green, and Fix it (15.7)
+            covers red.
+          - **Only edits**: the reply reads and edits files and nothing else (`editsOnly` on the
+            harness's work). Claude Code gets a PreToolUse hook that refuses every other tool, which
+            beats any allow rule of yours; Codex works as in Edits and its commands are refused
+            without a card. The chat's own mode (Plan, Ask, Full access) doesn't count for that
+            reply. pockagent runs git: `git add` or `git rm`, `rebase --continue`.
+          - **Checked after each reply**: the rebase is where it left it (same commit, base, tip
+            and HEAD), nothing changed but the files in conflict (by content since the stop, so an
+            untracked file of yours doesn't count, and an edit to a file merged cleanly in the same
+            commit does), no markers left (`git diff --check`). A file deleted on one side needs
+            "Keep: path" or "Delete: path" in the reply: its edit tools can't delete, and leaving it
+            would keep it without anyone deciding. A binary file or a conflict git describes
+            otherwise (a rename on both sides) stops at once. Anything off stops the fix and
+            `rebase --abort` puts the branch back: all or nothing.
+          - **No remembered resolutions**: `rerere.enabled=false`, or a resolution git recorded
+            once would fill a file in with no markers left, and a reply that did nothing would pass.
+          - **One pass through the hold**: the folder stays held from the rebase to the push, and
+            each round's send carries a one-use pass (`FolderHolds.letOne`), so a message you queued
+            can't start first. Nothing you send goes into that reply; its message can't be edited
+            and its reply can't be retried, continued or carried on after sleep, since the rebase it
+            was for is over. Its Changed row has no Undo or Commit: the changes are in the rebased
+            commits, and Undo would put the markers back. Undo the update instead.
+          - **Context once**: the first round's message names the commit and the files; the pull
+            request's description and the base's commits since the branch left it (all of them, and
+            those that touched each file) go as a page, outside text, cut at about 8,000 tokens.
+            Later rounds name only what's new.
+          - **15 minutes a round**, then the reply is stopped and so is the fix. A rebase pockagent
+            quits in the middle of is put back at the next launch, if it's still the one it left
+            (state.json's `rebasing`).
+          - **Not with commit signing**: each continue would ask for a passphrase or Touch ID.
+          - The report sits on pockagent's last message, not in the database's columns (no
+            migration), and shows as a line under the reply: fixed and pushed, or stopped and put
+            back, with the replies' cost when the provider says.
+          - A waiting merge whose branch conflicts (DIRTY) using this is 15.9b.
   - **Claude Code's own / commands** (same review). In a chat whose Claude Code works in its folder (the
     hammer on), the / menu adds Claude Code's commands for that folder, marked "Claude Code",
     after pockagent's own. They come from Claude Code (the SDK's `supportedCommands`, started in the

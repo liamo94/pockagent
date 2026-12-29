@@ -110,6 +110,12 @@ What's new in each version of pockagent, newest first.
   repo wants it up to date with main, and the card says so from the start. It then merges the
   updated commit once its checks pass. It stops and says why if updating would conflict, and waits
   while the chat is replying, or has commits not pushed, rather than push them.
+- When Update from main conflicts in a chat with its own worktree, that chat's Claude Code or
+  Codex fixes the conflicts. A message marked "From pockagent" names the files, with what changed
+  on main attached, and the agent can only read and edit those files while it works, whatever the
+  chat's mode. pockagent checks the result, carries on one commit at a time and pushes. A line
+  under the reply says how it went and what it cost. If anything looks wrong, it stops and puts
+  the branch back as it was.
 - Worktrees… can link the chat to a worktree, and opens one in any app, not just Finder. The project
   chip's tooltip says how many worktrees the repo has and how many merged.
 

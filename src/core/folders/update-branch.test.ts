@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { UpdateDone } from '@shared/git'
+import { fixConflicts, type RoundReply } from './fix-conflicts'
 import { undoUpdate, updateBranch } from './update-branch'
 
 const made: string[] = []
@@ -133,6 +134,29 @@ describe('updateBranch', () => {
     expect(git(dir, 'rev-parse', 'HEAD')).toBe(before)
     expect(git(dir, 'status', '--porcelain')).toBe('')
     expect(remoteTip(origin, 'feature')).toBe(pushed)
+  })
+
+  it('doesn’t fill in a resolution git remembered (rerere): the agent still has to fix it', async () => {
+    const { dir, other } = behind()
+    commit(other, 'f.txt', 'main’s own f')
+    git(other, 'push', '-q', 'origin', 'main')
+    git(dir, 'config', 'rerere.enabled', 'true')
+    git(dir, 'config', 'gc.auto', '0')
+    git(dir, 'fetch', '-q')
+    const before = git(dir, 'rev-parse', 'HEAD')
+    // Resolved once by hand, which git records, then put back.
+    expect(() => git(dir, '-c', 'core.editor=true', 'rebase', 'origin/main')).toThrow()
+    writeFileSync(join(dir, 'f.txt'), 'both\n')
+    git(dir, 'add', 'f.txt')
+    git(dir, '-c', 'core.editor=true', 'rebase', '--continue')
+    git(dir, 'reset', '-q', '--hard', before)
+    // An agent that does nothing: with git's answer filled in, no markers would be left to stop it.
+    const idle = async (): Promise<RoundReply> => ({ status: 'complete', text: 'Done.' })
+    expect(await updateBranch(dir, null, { fix: (top) => fixConflicts(top, { ask: idle }) })).toMatchObject({
+      state: 'conflicts',
+      stopped: 'f.txt still has conflict markers.',
+    })
+    expect(git(dir, 'rev-parse', 'HEAD')).toBe(before)
   })
 
   it('updates a branch never pushed without pushing it', async () => {

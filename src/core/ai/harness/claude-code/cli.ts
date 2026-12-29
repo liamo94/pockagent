@@ -23,7 +23,15 @@ import { claudeAnswers } from '@shared/questions'
 import { REQUEST_SECRET_TOOL, SECRET_ANSWER } from '@shared/secret-request'
 import { PROMPTS } from '../../prompts'
 import { claudeTrusts, folderInstructions } from '../trust'
-import { editableIn, OUR_SERVER, ourTool, worktreeNote, type HarnessWeb, type HarnessWork } from '../work'
+import {
+  editableIn,
+  EDITS_ONLY_REFUSED,
+  OUR_SERVER,
+  ourTool,
+  worktreeNote,
+  type HarnessWeb,
+  type HarnessWork,
+} from '../work'
 import { alwaysAsks } from '../../tools/approval'
 import { ReplySecrets, requestSecretTool, secretAnswer } from '../../tools/request-secret'
 import type { Tool } from '../../tools/tool'
@@ -288,6 +296,9 @@ function workOptions(
     canUseTool,
     hooks: {
       PreToolUse: [
+        // Only editing files (15.9's conflict fix): the rest is refused here, as a hook's no beats
+        // any rule of yours that would let it go.
+        ...(work.editsOnly ? [{ hooks: [async (input: unknown) => editsOnlyHook(input)] }] : []),
         // A call that could read a secret you gave asks, even one your own rules let go, which
         // never reaches canUseTool otherwise; and so does asking for one.
         {
@@ -339,6 +350,22 @@ function workOptions(
       // A secret's file goes as soon as the call that reads it ends, however it ends.
       PostToolUse: [{ hooks: [hideAfter(secrets)] }],
       PostToolUseFailure: [{ hooks: [hideAfter(secrets)] }],
+    },
+  }
+}
+
+/** Besides its edit tools, those a reply that only edits files (HarnessWork's `editsOnly`) may use. */
+const READ_TOOLS = ['Read', 'Glob', 'Grep', 'LS', 'TodoWrite', 'ToolSearch']
+
+/** Refuses a tool other than reading and editing files, for a reply that only edits them. */
+export function editsOnlyHook(input: unknown): object {
+  const { tool_name } = input as { tool_name: string }
+  if (READ_TOOLS.includes(tool_name) || EDIT_TOOLS.includes(tool_name)) return {}
+  return {
+    hookSpecificOutput: {
+      hookEventName: 'PreToolUse' as const,
+      permissionDecision: 'deny' as const,
+      permissionDecisionReason: EDITS_ONLY_REFUSED,
     },
   }
 }

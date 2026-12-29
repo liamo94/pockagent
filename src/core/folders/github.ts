@@ -179,6 +179,17 @@ export async function branchPullRequestAnswer(
   return { ok: true, value: { pr: current, stack: pullRequestStack(current, open.map(info), place?.base ?? null) } }
 }
 
+/**
+ * A pull request's title and description (15.9: what the branch meant, for the agent fixing its
+ * conflicts), or null when `gh` couldn't say.
+ */
+export async function pullRequestAbout(folder: string, ghPath: string, pr: number): Promise<string | null> {
+  const answer = await askGh(ghPath, folder, ['pr', 'view', String(pr), '--json', 'title,body'])
+  const about = answer.ok ? parsed<{ title?: string; body?: string }>(answer.value) : null
+  if (!about?.title) return null
+  return `#${pr} ${about.title}${about.body?.trim() ? `\n\n${about.body.trim()}` : ''}`
+}
+
 const CHECK_FIELDS = 'name,workflow,bucket,link'
 const BUCKETS = new Set<CheckBucket>(['pass', 'fail', 'pending', 'skipping', 'cancel'])
 

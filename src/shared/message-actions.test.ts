@@ -37,6 +37,17 @@ describe('messageActions', () => {
     expect(messageActions(waiting, 2, false).canRegenerate).toBe(false)
     expect(messageActions(waiting, 2, false).canEdit).toBe(true)
   })
+
+  it('neither edits pockagent’s conflict message nor reruns its reply, but pastes the reply', () => {
+    const fix = [
+      message('user', { id: 'f1', parts: [{ type: 'text', text: 'Fix', by: 'pockagent' }] }),
+      message('assistant', { id: 'r1', parentId: 'f1' }),
+    ]
+    expect(fix.map((_, i) => messageActions(fix, i, false))).toEqual([
+      { canEdit: false, canRegenerate: false, canPaste: false },
+      { canEdit: false, canRegenerate: false, canPaste: true },
+    ])
+  })
 })
 
 describe('stepSelection', () => {
@@ -81,5 +92,16 @@ describe('rerunTarget', () => {
     const failed = [...chat.slice(0, 3), message('assistant', { id: 'a2', status: 'error' })]
     expect(rerunTarget(failed, null)).toBeNull()
     expect(rerunTarget(failed, 'a1')?.id).toBe('a1')
+  })
+
+  it('isn’t the reply to pockagent’s conflict message', () => {
+    const fixed = [
+      ...chat,
+      message('user', { id: 'f1', parentId: 'a2', parts: [{ type: 'text', text: 'Fix', by: 'pockagent' }] }),
+      message('assistant', { id: 'r1', parentId: 'f1' }),
+    ]
+    expect(rerunTarget(fixed, null)).toBeNull()
+    expect(rerunTarget(fixed, 'r1')).toBeNull()
+    expect(rerunTarget(fixed, 'a1')?.id).toBe('a1')
   })
 })

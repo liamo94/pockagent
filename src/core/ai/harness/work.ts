@@ -49,6 +49,12 @@ export interface HarnessWork {
    * while it works counts from its next call, not its next message. Left out, they hold for the run.
    */
   now?(): Promise<Pick<HarnessWork, 'mode' | 'edits'>>
+  /**
+   * It only reads and edits files (15.9: fixing a rebase's conflicts while pockagent holds the
+   * folder): every other tool is refused without a card, whatever your own rules let go, and Codex
+   * works in its sandbox asking nothing. pockagent runs git itself once the reply ends.
+   */
+  editsOnly?: boolean
   /** MCP servers to give it, in Claude Code's own config format, by name (9.24's folder consent). */
   mcpServers?: Record<string, unknown>
   /**
@@ -72,6 +78,10 @@ export interface HarnessWork {
   /** The reply it's writing, for our tools that keep something with it (make_image's picture, 14.6). */
   reply?: { chatId: string; messageId: string }
 }
+
+/** What a reply that only edits files (`editsOnly`) is told of a tool it can't use, a command say. */
+export const EDITS_ONLY_REFUSED =
+  'In this reply you can only read and edit files: pockagent runs git and everything else itself once you finish.'
 
 /**
  * The MCP server pockagent's own tools reach a harness through, by name. Claude Code calls its
