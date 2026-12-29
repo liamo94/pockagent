@@ -2,6 +2,7 @@ import { z } from 'zod'
 import {
   FIND_CHATS_TOOL,
   MARK_DONE_TOOL,
+  MERGE_WHEN_GREEN_TOOL,
   READ_CHAT_TOOL,
   START_CHAT_TOOL,
   describeChatTool,
@@ -15,6 +16,7 @@ import { HARNESSES } from '@shared/needs-harness'
 import type { AttachmentInput, Chat, HarnessMode, ModelRef, NewChat, SearchResult } from '@shared/types'
 import { defineTool, type Tool } from './tool'
 import { toMake } from '@shared/worktrees'
+import { mergeActive, mergeHeadline, mergeWhen, type MergeRequest } from '@shared/merges'
 
 /**
  * Tools that act on pockagent itself, not the world: the model can start a chat from this one
@@ -67,6 +69,13 @@ export interface ChatToolDeps {
   defaultMode(model: ModelRef, folder: string): Promise<'ask' | 'edits' | 'full'>
   /** Whether starting a chat on another model asks first (Settings → Tools). */
   asksBeforeOtherModel(): boolean
+  /**
+   * Merge when green (15.6): asks pockagent's watcher to merge pull request `pr`, or the chat's
+   * branch's, once its checks pass. Rejects, saying why, when there's none or GitHub can't be asked.
+   */
+  mergeWhenGreen(chatId: string, pr?: number): Promise<MergeRequest>
+  /** Stops a merge waiting for the chat's `pr` (or any of its): what it stopped, or null for none. */
+  cancelMerge(chatId: string, pr?: number): Promise<MergeRequest | null>
 }
 
 /** How a chat start_chat starts works in the folder, for its card. */
@@ -318,5 +327,42 @@ export function chatTools(chat: Chat, deps: ChatToolDeps): Tool[] {
     },
   })
 
-  return chat.task ? [markDone, find, read] : [start, markDone, find, read]
+  const merge = defineTool({
+    name: MERGE_WHEN_GREEN_TOOL,
+    description:
+      'Merges a pull request on GitHub once its required checks pass, when the user asks for that ("merge it ' +
+      'when CI is green"). pockagent watches it, waits for the checks and merges the commit that went green; a ' +
+      'card above the chat shows what it waits for, with Cancel, so don’t poll or check on it yourself. Leave out ' +
+      '`pr` for the pull request of the branch this chat works on. `cancel` stops a merge that’s waiting. Only ' +
+      'when the user asks to merge, never on your own.',
+    forPeople: { title: 'Merge when green', about: 'Merges a pull request once its checks pass' },
+    inputSchema: z.object({
+      pr: z.number().int().positive().optional().describe('The pull request’s number. Left out, this branch’s.'),
+      cancel: z.boolean().optional().describe('True stops a merge that’s waiting.'),
+    }),
+    needsApproval: false,
+    // A page or file can't ask for a merge: after outside text, the user is asked first.
+    asksAfterOutside: true,
+    describe: (input: { pr?: number; cancel?: boolean }) => describeChatTool(MERGE_WHEN_GREEN_TOOL, input)!,
+    execute: async ({ pr, cancel }: { pr?: number; cancel?: boolean }): Promise<string> => {
+      if (cancel) {
+        const stopped = await deps.cancelMerge(chat.id, pr)
+        return stopped ? `Stopped: #${stopped.pr} won’t be merged.` : 'No merge was waiting.'
+      }
+      return mergeToolText(await deps.mergeWhenGreen(chat.id, pr))
+    },
+  })
+
+  const own = chat.task ? [markDone, find, read] : [start, markDone, find, read]
+  return chat.folder ? [...own, merge] : own
+}
+
+/** What merge_when_green tells the model: what will happen, and that it needn't watch. */
+export function mergeToolText(request: MergeRequest): string {
+  if (!mergeActive(request)) return `${mergeHeadline(request)}. ${request.said}`
+  const card = request.askMethod ? ' The card asks the user how to merge, once for this repo.' : ''
+  return (
+    `Will merge #${request.pr} into ${request.base} once ${mergeWhen(request)} (${request.url}). ${request.said}${card} pockagent merges it ` +
+    'itself and the chat shows when it has; tell the user it will, and don’t check on it.'
+  )
 }

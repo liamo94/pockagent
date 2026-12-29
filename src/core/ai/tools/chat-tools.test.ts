@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { MergeRequest } from '@shared/merges'
 import type { AttachmentInput, Chat, NewChat } from '@shared/types'
 import { chatTools, MAX_READ, type ChatToolDeps } from './chat-tools'
 import { jsonSchemaOf } from './tool'
@@ -46,6 +47,7 @@ function setup(
     ['old', chat({ id: 'old', title: 'Old and done', archivedAt: 1, lastActiveAt: Date.UTC(2026, 11, 21) })],
   ])
   const started: { text: string; start: NewChat; files: AttachmentInput[] }[] = []
+  const merged: { chatId: string; pr?: number }[] = []
   const deps: ChatToolDeps = {
     getChat: async (id) => chats.get(id) ?? null,
     listChats: async () => [...chats.values()],
@@ -75,11 +77,34 @@ function setup(
     canHaveWorktree: () => git,
     defaultMode: async () => 'full',
     asksBeforeOtherModel: () => askBeforeOtherModel,
+    mergeWhenGreen: async (chatId, pr) => {
+      if (pr === 404) throw new Error('fix-login has no open pull request. Open one first.')
+      merged.push({ chatId, pr })
+      return mergeRequest({ chatId, pr: pr ?? 7 })
+    },
+    cancelMerge: async (_chatId, pr) => (pr === 9 ? null : mergeRequest({ pr: pr ?? 7, status: 'cancelled' })),
   }
   const tools = Object.fromEntries(chatTools(here, deps).map((t) => [t.name, t]))
   const run = (name: string, input: unknown) => tools[name]!.execute(input, { signal: new AbortController().signal })
-  return { tools, run, started, chats }
+  return { tools, run, started, chats, merged }
 }
+
+const mergeRequest = (patch: Partial<MergeRequest> = {}): MergeRequest => ({
+  id: 'm1',
+  chatId: 'here',
+  folder: '/dev/trip',
+  repo: 'me/trip',
+  pr: 7,
+  title: 'Fix the login',
+  url: 'https://github.com/me/trip/pull/7',
+  base: 'main',
+  head: 'abc',
+  askedAt: 0,
+  status: 'waiting',
+  said: 'Waiting for Check.',
+  checks: ['Check'],
+  ...patch,
+})
 
 describe('the tools for your chats', () => {
   it('starts a chat from this one in the background, with its summary and as this chat is set up', async () => {
@@ -125,6 +150,22 @@ describe('the tools for your chats', () => {
   it('doesn’t let a chat started in the background start another', () => {
     const { tools } = setup(chat({ id: 'here', task: true }))
     expect(Object.keys(tools)).toEqual(['mark_chat_done', 'find_chats', 'read_chat'])
+  })
+
+  it('merges the chat’s pull request when green, or stops one, and tells the model not to watch it', async () => {
+    const { run, merged, tools } = setup()
+    const out = (await run('merge_when_green', {})) as string
+    expect(merged).toEqual([{ chatId: 'here', pr: undefined }])
+    expect(out).toBe(
+      'Will merge #7 into main once Check passes (https://github.com/me/trip/pull/7). Waiting for Check. pockagent ' +
+        'merges it itself and the chat shows when it has; tell the user it will, and don’t check on it.',
+    )
+    expect(await run('merge_when_green', { pr: 7, cancel: true })).toBe('Stopped: #7 won’t be merged.')
+    expect(await run('merge_when_green', { pr: 9, cancel: true })).toBe('No merge was waiting.')
+    await expect(run('merge_when_green', { pr: 404 })).rejects.toThrow(/no open pull request/)
+    expect(tools.merge_when_green!.asksAfterOutside).toBe(true)
+    // Only for a chat with a project: one with none has no pull request.
+    expect(Object.keys(setup(chat({ id: 'here' })).tools)).not.toContain('merge_when_green')
   })
 
   it('marks this chat done, or another not done, and says which', async () => {

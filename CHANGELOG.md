@@ -77,6 +77,8 @@ What's new in each version of pockagent, newest first.
   once per repo how to merge when the repo allows several ways. It merges only the commit that went
   green: someone else pushing cancels it. It keeps waiting across restarts, and the chat gets a
   "Merged #7 into main" line when it's done.
+- You can ask in words too: "merge it when CI is green" sets up the same merge, for a model on your
+  keys or Claude Code. The model doesn't sit and watch: pockagent waits, and the card shows it.
 - Worktrees… can link the chat to a worktree, and opens one in any app, not just Finder. The project
   chip's tooltip says how many worktrees the repo has and how many merged.
 

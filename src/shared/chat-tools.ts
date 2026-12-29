@@ -8,8 +8,10 @@ export const START_CHAT_TOOL = 'start_chat'
 export const MARK_DONE_TOOL = 'mark_chat_done'
 export const FIND_CHATS_TOOL = 'find_chats'
 export const READ_CHAT_TOOL = 'read_chat'
+/** Merge when green (15.6b): the chat's pull request merged by pockagent once its checks pass. */
+export const MERGE_WHEN_GREEN_TOOL = 'merge_when_green'
 
-export const CHAT_TOOLS = [START_CHAT_TOOL, MARK_DONE_TOOL, FIND_CHATS_TOOL, READ_CHAT_TOOL]
+export const CHAT_TOOLS = [START_CHAT_TOOL, MARK_DONE_TOOL, FIND_CHATS_TOOL, READ_CHAT_TOOL, MERGE_WHEN_GREEN_TOOL]
 
 /** What a start_chat or mark_chat_done call did, as it tells the model. */
 export interface ChatAction {
@@ -62,6 +64,10 @@ export function describeChatTool(name: string, input: Record<string, unknown>, w
       return text('query') ? `Find chats: “${text('query')}”` : 'List recent chats'
     case READ_CHAT_TOOL:
       return input.form === 'full' ? 'Read a chat in full' : 'Read a chat’s summary'
+    case MERGE_WHEN_GREEN_TOOL: {
+      const which = typeof input.pr === 'number' ? `#${input.pr}` : 'the pull request'
+      return input.cancel === true ? `Stop merging ${which}` : `Merge ${which} when green`
+    }
     default:
       return null
   }
