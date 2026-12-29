@@ -927,6 +927,7 @@ before: 15.5a the checks on the chip, 15.5b notices, 15.6a the merge watcher, 15
   - **One at a time and stacks** (built: 15.6c, #592). A line per branch merged into, GitHub's stacks in
     one async merge, plain chains from the bottom (a squashed one below waits for 15.10), Merge
     when green on each row of the chip's stack.
+  - **15.6's own review** (built: #593). Eleven fixes, the cancel and dead-branch ones the worst.
 - **15.6 Merge when green.** "Merge it when CI is green", in words (a `merge_when_green` chat
   tool for keys and Claude Code; Codex in 15.12) or on the pull request chip. A card in the chat:
   "Merges #563 when Checks (Linux) and Changelog pass · Cancel", and a mark on the chip.

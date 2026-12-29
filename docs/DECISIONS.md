@@ -3502,8 +3502,7 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
           last commit (`compare`): after a merge commit it does and it goes on; after a squash or
           a rebase it doesn't, so the branch still carries the old commits and it waits, saying
           it needs a restack, until 15.10 can do one.
-        - **15.6's own review** (29 December 2026, a fresh reviewer over 15.6a–c; fixes in the PR
-          on top). What changed:
+        - **15.6's own review** (29 December 2026, a fresh reviewer over 15.6a–c; fixes in #593). What changed:
           - The merge is claimed just before GitHub is asked (still waiting, same commit), so a
             Cancel while the pass asked GitHub stops it; once merging, Cancel says it can't.
           - Asking twice at once (the chip and the tool) makes one request.
