@@ -300,9 +300,11 @@ rest.
   it (group B review). The numbers, not a yes/no, so the approval card can show what was agreed
   and a yes to one layer isn't taken as a yes to another.
   Since 15.8b, when the merge will update the branch itself if it falls behind (rebase and push),
-  the result says so and tells the model to pull before pushing again: an app changing the
-  branch under an agent is something the agent should hear about, or its next push is refused
-  and it may "fix" that by force-pushing the old commits back.
+  the result says so, and that its own copy is the updated one, so it never force-pushes an older
+  copy over it: an app changing the branch under an agent is something the agent should hear
+  about, or it may "fix" a surprise by force-pushing the old commits back. (It first said "pull
+  before pushing", which wasn't true: pockagent rebases the agent's own worktree, so there's
+  nothing to pull; 15.8 review.)
 - **They don't ask first.** The chip in the reply says what happened and Undo puts it back, as
   `remember` does. Starting a chat on another model doesn't ask either: you named it, and it goes in
   the background. Settings → Tools → Ask before another model turns a card on for it (`asksFor` on

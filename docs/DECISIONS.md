@@ -3682,7 +3682,9 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             project folder may be your own checkout), alone (not a stack or a chain, whose
             bases are other branches), without commit signing (a passphrase or Touch ID prompt
             for every commit, out of nowhere); the card says "Updates its branch from main if it
-            falls behind" from the start, and the tool's reply tells the model to pull first;
+            falls behind" from the start, and the tool's reply tells the model its copy is the
+            updated one, so it never force-pushes an older one over it (it said "pull first",
+            which wasn't true: 15.8 review);
           - the first in its line: one behind it updating too would only push, and rerun CI,
             again once the first merges;
           - three times a request (a base that keeps moving, or GitHub saying behind when the
@@ -3692,6 +3694,30 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             (`updatedFrom`).
           - Conflicts (DIRTY) don't update by themselves yet: each try would conflict and abort.
             15.9 adds them.
+        - **15.8's own review** (29 December 2026; Liam: fix them all). A fresh reviewer, and
+          the 15.9 critic's three points, found thirteen; the ones that changed behaviour:
+          - Commits here not pushed yet went out with the update, and a waiting merge then merged
+            them unseen. The button still pushes them and the toast says how many went for the
+            first time; a waiting merge only updates when the branch is at the commit it merges.
+          - The default branch is the one the remote names now (`ls-remote --symref`), not
+            `origin/HEAD` here, which a repo begun with `git init` hasn't (main was rewritten
+            and force-pushed in a scratch repo when a pull request from main had a base).
+          - A refusal that passes (a chat replying in the folder, which is every time the model
+            asks with the tool and the checks are already green; another update; the remote out
+            of reach) no longer stops a waiting merge's updates for good: it tries next pass,
+            the remote's counting towards its three tries. A conflict or a real refusal still
+            stops it, and the chat's own new commit lets it try again, afresh.
+          - The hold lists the folder's chats when it's taken, not before the fetch, and a reply
+            counts as starting from the hold's check until it runs (reading a PDF can take a
+            while). A reply the Mac's sleep stopped stays stopped while the folder is held.
+          - A waiting merge's update pushes only to the pull request's branch, puts the branch
+            back here if its push fails or the merge is cancelled first (it has no Undo), and
+            gives up waiting for GitHub to show its push after ten minutes, rather than hold
+            the line for ever.
+          - A rebase whose push failed isn't "someone else's commits" on the next try: commits
+            the branch here was ever at (its reflog) are its own, as `--cherry-pick` missed when
+            main changed lines nearby. Remembered resolutions (`rerere`) are off for the rebase,
+            so a conflict is named as one. The button's failed-push toast stays 15 s, with Undo.
   - **Claude Code's own / commands** (same review). In a chat whose Claude Code works in its folder (the
     hammer on), the / menu adds Claude Code's commands for that folder, marked "Claude Code",
     after pockagent's own. They come from Claude Code (the SDK's `supportedCommands`, started in the

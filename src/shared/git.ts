@@ -186,9 +186,13 @@ export interface UpdateDone {
   remoteBefore: string | null
   /** How many commits were replayed. */
   replayed: number
+  /** How many of them the remote didn't have before: pushed for the first time (15.8 review). */
+  unpushed: number
   /** Whether the push went; when it didn't, why (`pushed` false with no reason: nothing to push). */
   pushed: boolean
   pushError?: string
+  /** The push failed and the branch was put back as it was here (a waiting merge's update, 15.8b). */
+  putBack?: boolean
 }
 
 export type UpdateResult =
@@ -200,7 +204,13 @@ export type UpdateResult =
 export function updatedText(done: UpdateDone): string {
   const one = done.replayed === 1
   const moved = `Moved ${done.branch}’s ${one ? 'commit' : `${done.replayed} commits`} onto ${done.base}’s latest`
-  if (done.pushed) return `${moved} and pushed ${one ? 'it' : 'them'}.`
+  // Commits nobody had pushed go out too: said, so they aren't pushed unseen (15.8 review).
+  const first = !done.unpushed
+    ? ''
+    : done.unpushed === done.replayed
+      ? `, for the first time`
+      : `, ${done.unpushed} of them for the first time`
+  if (done.pushed) return `${moved} and pushed ${one ? 'it' : 'them'}${first}.`
   if (done.pushError) return `${moved}, but the push failed: ${done.pushError}`
   return `${moved}. ${done.branch} isn’t on ${done.remote}, so nothing was pushed.`
 }

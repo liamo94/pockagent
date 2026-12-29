@@ -1241,7 +1241,7 @@ export const COMMANDS = [
     runsIn: 'window',
     when: (ctx) => !!ctx.folder && !ctx.busy,
     why: (ctx) => (ctx.folder ? 'wait for the reply to finish' : 'link a project first'),
-    aliases: ['rebase', 'git rebase', 'update from main', 'behind main', 'catch up', 'force push'],
+    aliases: ['rebase', 'git rebase', 'update from main', 'behind main', 'catch up'],
   },
   {
     id: 'copy-branch-name',

@@ -10,12 +10,16 @@ import { runGit } from './run-git'
  *
  * What makes it safe to do without asking each time (a separate agent tried it in scratch repos
  * first; each point is something it broke):
- * - Never the repo's default branch, nor a branch that pushes to it; never with changes not
- *   committed, or with a rebase, merge, cherry-pick, revert or bisect already under way; never a
- *   branch with merge commits of its own, which a rebase would flatten, losing how they were fixed.
- * - Never a branch someone else pushed to: when the remote has commits whose change this copy
- *   hasn't, rebasing would throw them away. An older copy of one of its own commits (rebased here,
- *   the push failed) has the same change, so it doesn't count (`--cherry-pick`).
+ * - Never the repo's default branch (as the remote names it now), nor a branch that pushes to
+ *   it; never with changes not committed, or with a rebase, merge, cherry-pick, revert or bisect
+ *   already under way; never a branch with merge commits of its own, which a rebase would
+ *   flatten, losing how they were fixed.
+ * - Never a branch someone else pushed to: when the remote has commits this copy never had,
+ *   rebasing would throw them away. An older copy of one of its own commits (rebased here, the
+ *   push failed) was this branch once (its reflog), or has the same change (`--cherry-pick`), so
+ *   it doesn't count.
+ * - Commits here not pushed yet are pushed with it, and the toast says how many; a waiting merge
+ *   (15.8b, `expect`) doesn't update until the branch is at the commit it merges.
  * - The base and the branch are fetched by explicit refspecs, so their remote-tracking refs are
  *   written whatever the repo's fetch config, and each tip is read once: the lease is the same
  *   commit the shared-branch check looked at.
@@ -29,9 +33,11 @@ import { runGit } from './run-git'
  * - No hooks: `core.hooksPath` points nowhere, as `--no-verify` still runs `post-checkout` and
  *   `post-rewrite`, the repo's own code. Signing stays as the repo has it.
  * - Any stop (a conflict, a signing program failing, a timeout) puts everything back
- *   (`rebase --abort`); a conflict says which files (15.9 hands them to the agent instead).
+ *   (`rebase --abort`); a conflict says which files (15.9 hands them to the agent instead). No
+ *   remembered resolutions (`rerere`), which turned a conflict into a stop with no files named.
  * - `hold` runs from just before the rebase until the push is done: main stops any reply in a chat
  *   working in this folder from starting meanwhile, so an agent never sees a rebase half done.
+ *   Passing refusals (a reply running, the remote out of reach) are `UpdateLater`: try again soon.
  * - Undo (`undoUpdate`) pushes the old commit back first, with the same lease, and only then puts
  *   the branch back here, so a failed push changes nothing anywhere.
  */
@@ -43,9 +49,16 @@ const REBASE = 300_000
 
 /** No hooks: the repo's own code doesn't run because pockagent ran git. */
 const NO_HOOKS = ['-c', 'core.hooksPath=/dev/null']
+/**
+ * No remembered resolutions (`rerere`, 15.8 review): with `rerere.autoUpdate` a conflict git
+ * resolved the way it was once resolved stops with no file left in conflict, which read as some
+ * other failure; 15.9's agent mustn't be handed an old resolution as if it were nobody's.
+ */
+const NO_RERERE = ['-c', 'rerere.enabled=false']
 /** No editor (none can open with no terminal), nothing squashed, nothing stashed, only this branch. */
 const REBASE_ARGS = [
   ...NO_HOOKS,
+  ...NO_RERERE,
   '-c',
   'core.editor=true',
   'rebase',
@@ -99,8 +112,18 @@ async function upstreamOf(folder: string, branch: string): Promise<{ remote: str
   return null
 }
 
-/** The remote's default branch, as `git clone` set `refs/remotes/<remote>/HEAD`. */
+/**
+ * The remote's default branch, as the remote says it now (15.8 review):
+ * `refs/remotes/<remote>/HEAD` is missing in a repo that began with `git init` and `git remote
+ * add`, and stale once the default branch is renamed, and either let a branch called main be
+ * rewritten. That ref only when the remote won't say (a server too old to name its HEAD).
+ */
 async function defaultBranch(folder: string, remote: string): Promise<string | null> {
+  const said = await runGit(folder, ['ls-remote', '--symref', remote, 'HEAD'], NETWORK).catch((error: Error) => {
+    throw new UpdateLater(`Couldn’t reach ${remote}: ${error.message}`, true)
+  })
+  const named = /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(said)?.[1]
+  if (named) return named
   const ref = await runGit(folder, ['symbolic-ref', '--quiet', `refs/remotes/${remote}/HEAD`]).catch(() => '')
   return ref.startsWith(`refs/remotes/${remote}/`) ? ref.slice(`refs/remotes/${remote}/`.length) : null
 }
@@ -111,19 +134,57 @@ async function defaultBranch(folder: string, remote: string): Promise<string | n
  * that isn't there fails the whole fetch).
  */
 async function fetchBranch(folder: string, remote: string, name: string): Promise<string | null> {
-  const listed = await runGit(folder, ['ls-remote', '--heads', remote, `refs/heads/${name}`], NETWORK)
-  if (!listed) return null
-  await runGit(folder, ['fetch', '--no-tags', remote, `+refs/heads/${name}:refs/remotes/${remote}/${name}`], NETWORK)
+  try {
+    const listed = await runGit(folder, ['ls-remote', '--heads', remote, `refs/heads/${name}`], NETWORK)
+    if (!listed) return null
+    await runGit(folder, ['fetch', '--no-tags', remote, `+refs/heads/${name}:refs/remotes/${remote}/${name}`], NETWORK)
+  } catch (error) {
+    throw new UpdateLater(`Couldn’t reach ${remote}: ${(error as Error).message}`, true)
+  }
   return sha(folder, `refs/remotes/${remote}/${name}`)
+}
+
+/**
+ * Not now, but maybe in a minute (15.8 review): a chat replying in the folder, the folder held by
+ * another update, the remote out of reach, commits not pushed yet. A waiting merge (15.8b) tries
+ * again on its next pass rather than give up; `counts` says whether that try counts towards its
+ * few (a remote that stays out of reach shouldn't be asked for ever).
+ */
+export class UpdateLater extends Error {
+  readonly later = true
+  constructor(
+    message: string,
+    readonly counts = false,
+  ) {
+    super(message)
+  }
 }
 
 export interface UpdateOptions {
   /**
-   * Runs just before the rebase; what it returns runs once the push is done (or it stopped). Main
-   * holds every reply in a chat working in this folder from starting meanwhile; it throws when one
-   * is running now, and nothing has changed yet.
+   * Runs just before the rebase; what it resolves to runs once the push is done (or it stopped).
+   * Main holds every reply in a chat working in this folder from starting meanwhile; it rejects
+   * (`UpdateLater`) when one is replying or starting now, and nothing has changed yet.
    */
-  hold?: () => () => void
+  hold?: () => Promise<() => void>
+  /**
+   * The commit the branch has to be at (15.8b: the one the merge was asked for). Anything else,
+   * commits not pushed above it most often, isn't updated: they'd be pushed, then merged, unseen.
+   */
+  expect?: string
+  /** The branch on the remote it has to push to (15.8b: the pull request's), not another. */
+  upstream?: string
+  /**
+   * Asked once the rebase is done, just before the push (15.8b: the merge wasn't cancelled meanwhile).
+   * False puts the branch back as it was, here, pushes nothing, and rejects with `UpdateLater`.
+   */
+  stillWanted?: () => boolean
+  /**
+   * When the push fails, put the branch back as it was rather than leave it rebased here and not on
+   * the remote (15.8b, where nobody has an Undo: an agent finding its branch diverged pulls the old
+   * commits back in or force-pushes over whoever made the push fail). `done.putBack` says it did.
+   */
+  putBackIfPushFails?: boolean
 }
 
 /**
@@ -134,14 +195,14 @@ export interface UpdateOptions {
 export async function updateBranch(
   folder: string,
   base: string | null,
-  { hold }: UpdateOptions = {},
+  { hold, expect, upstream, stillWanted, putBackIfPushFails }: UpdateOptions = {},
 ): Promise<UpdateResult> {
   const branch = await runGit(folder, ['branch', '--show-current']).catch(() => '')
   if (!branch) throw new Error('The folder isn’t on a branch, so there’s nothing to update.')
   const doing = await underWay(folder)
-  if (doing) throw new Error(`There’s ${doing} under way in this folder. Finish it or abort it first.`)
+  if (doing) throw new UpdateLater(`There’s ${doing} under way in this folder. Finish it or abort it first.`)
   const changes = await runGit(folder, ['status', '--porcelain', '--untracked-files=no'])
-  if (changes) throw new Error(`${branch} has changes not committed. Commit or stash them first.`)
+  if (changes) throw new UpdateLater(`${branch} has changes not committed. Commit or stash them first.`)
 
   const up = await upstreamOf(folder, branch)
   const remotes = (await runGit(folder, ['remote'])).split('\n').filter(Boolean)
@@ -156,27 +217,34 @@ export async function updateBranch(
   if (up?.name === main)
     throw new Error(`pockagent doesn’t rewrite ${branch}: it pushes to ${main}, the branch everyone builds on.`)
   if (onto === (up?.name ?? branch)) throw new Error(`${branch} can’t be updated onto itself.`)
+  if (upstream !== undefined && up?.name !== upstream)
+    throw new Error(
+      `${branch} pushes to ${up ? `${up.remote}/${up.name}` : 'nowhere'}, not to ${upstream}, the pull request’s branch.`,
+    )
 
   const ontoSha = await fetchBranch(folder, remote, onto)
   if (!ontoSha) throw new Error(`${remote} has no branch ${onto} to update onto.`)
   const remoteBefore = up ? await fetchBranch(folder, remote, up.name) : null
   const before = (await sha(folder, 'HEAD'))!
+  if (expect && before !== expect) {
+    const ahead = Number(await runGit(folder, ['rev-list', '--count', `${expect}..${before}`]).catch(() => '0'))
+    throw new UpdateLater(
+      ahead > 0 && (await isAncestor(folder, expect, before))
+        ? `${branch} has ${ahead} commit${ahead === 1 ? '' : 's'} here not pushed yet, which updating would push and merge.`
+        : `${branch} here isn’t at the commit it merges.`,
+    )
+  }
 
-  // Someone else's commits on the remote: ones whose change this copy hasn't, in any commit.
+  // Someone else's commits on the remote: ones this copy never had, nor one with the same change.
   if (remoteBefore && remoteBefore !== before) {
-    const theirs = await runGit(folder, [
-      'rev-list',
-      '--count',
-      '--cherry-pick',
-      '--right-only',
-      '--no-merges',
-      `${before}...${remoteBefore}`,
-    ])
-    if (Number(theirs) > 0)
+    const theirs = await othersCommits(folder, branch, before, remoteBefore)
+    if (theirs > 0)
       throw new Error(
-        `${remote}/${up!.name} has ${theirs} commit${theirs === '1' ? '' : 's'} this copy hasn’t: someone else pushed to it. Pull them first, so updating doesn’t throw them away.`,
+        `${remote}/${up!.name} has ${theirs} commit${theirs === 1 ? '' : 's'} this copy never had: pushed from somewhere else. Pull ${theirs === 1 ? 'it' : 'them'} first, so updating doesn’t throw ${theirs === 1 ? 'it' : 'them'} away.`,
       )
   }
+  // Commits pushed for the first time, said in the toast (15.8 review).
+  const unpushed = remoteBefore ? await notPushed(folder, before, remoteBefore) : 0
 
   if (await isAncestor(folder, ontoSha, before)) return { state: 'current', branch, base: onto }
 
@@ -184,8 +252,10 @@ export async function updateBranch(
   if (Number(merges) > 0)
     throw new Error(`${branch} has merge commits of its own, which a rebase would flatten. Update it in a terminal.`)
 
-  const release = hold?.() ?? (() => {})
+  const release = (await hold?.()) ?? (() => {})
   try {
+    // A commit made while it fetched (a reply that ended just then) isn't in what was checked.
+    if ((await sha(folder, 'HEAD')) !== before) throw new UpdateLater(`${branch} moved while it was being updated.`)
     try {
       await runGit(folder, [...REBASE_ARGS, ontoSha], REBASE)
     } catch (error) {
@@ -193,7 +263,7 @@ export async function updateBranch(
       const files = (await runGit(folder, ['diff', '--name-only', '--diff-filter=U']).catch(() => ''))
         .split('\n')
         .filter(Boolean)
-      await runGit(folder, ['rebase', '--abort'])
+      await abort(folder)
       if (!files.length) throw error
       return { state: 'conflicts', branch, base: onto, files }
     }
@@ -211,19 +281,79 @@ export async function updateBranch(
       after,
       remoteBefore,
       replayed,
+      unpushed,
       pushed: false,
     }
     if (!remoteBefore) return { state: 'updated', done }
+    if (stillWanted && !stillWanted()) {
+      await putBack(folder, before)
+      throw new UpdateLater('It was cancelled before the push, so the branch is back as it was.')
+    }
     try {
       await push(folder, remote, up!.name, remoteBefore, after)
       done.pushed = true
     } catch (error) {
       done.pushError = (error as Error).message
+      if (putBackIfPushFails) {
+        await putBack(folder, before)
+        done.putBack = true
+      }
     }
     return { state: 'updated', done }
   } finally {
     release()
   }
+}
+
+/**
+ * How many of the remote's commits (`remoteBefore`, not in `before`) this copy never had (15.8
+ * review).
+ * Ones the branch here was ever at (its reflog) are its own: an update whose push failed, rebased
+ * across lines main changed nearby, has commits with new patch-ids, and `--cherry-pick` alone took
+ * the remote's old copies for someone else's, refusing every update after. `--cherry-pick` still
+ * counts the same change made here another way (rebased in a terminal) as its own.
+ */
+async function othersCommits(folder: string, branch: string, before: string, remoteBefore: string): Promise<number> {
+  const own = (await runGit(folder, ['reflog', 'show', '--format=%H', `refs/heads/${branch}`, '--']).catch(() => ''))
+    .split('\n')
+    .filter(Boolean)
+  const list = async (args: string[]): Promise<Set<string>> =>
+    new Set((await runGit(folder, ['rev-list', '--no-merges', ...args])).split('\n').filter(Boolean))
+  const never = await list([remoteBefore, '--not', before, ...new Set(own)])
+  if (!never.size) return 0
+  const changes = await list(['--cherry-pick', '--right-only', `${before}...${remoteBefore}`])
+  return [...never].filter((commit) => changes.has(commit)).length
+}
+
+/** The branch's commits the remote hasn't, nor one with the same change (rebased copies of its own). */
+async function notPushed(folder: string, before: string, remoteBefore: string): Promise<number> {
+  return Number(
+    await runGit(folder, [
+      'rev-list',
+      '--count',
+      '--cherry-pick',
+      '--left-only',
+      '--no-merges',
+      `${before}...${remoteBefore}`,
+    ]),
+  )
+}
+
+/**
+ * Stops a rebase, putting everything back. When git can't (a lock file left by a git that was
+ * stopped), says how to, rather than leave a rebase half done with nobody told.
+ */
+async function abort(folder: string): Promise<void> {
+  await runGit(folder, [...NO_HOOKS, ...NO_RERERE, 'rebase', '--abort']).catch((error: Error) => {
+    throw new Error(
+      `The rebase stopped half done and pockagent couldn’t put it back (${error.message}). Run git rebase --abort in ${folder}.`,
+    )
+  })
+}
+
+/** The branch back at `before`, here. `--keep`, not `--hard`: a file not tracked stays as you left it. */
+async function putBack(folder: string, before: string): Promise<void> {
+  await runGit(folder, [...NO_HOOKS, 'reset', '--keep', before])
 }
 
 /** Moves `ref` on the remote from `from` to `to`, only if it's still at `from`. */
@@ -259,11 +389,10 @@ export async function undoUpdate(done: UpdateDone, { hold }: UpdateOptions = {})
   if (await runGit(folder, ['status', '--porcelain', '--untracked-files=no']))
     throw new Error(`${branch} has changes not committed. Commit or stash them first.`)
   const pushes = done.pushed && done.upstream && done.remoteBefore
-  const release = hold?.() ?? (() => {})
+  const release = (await hold?.()) ?? (() => {})
   try {
     if (pushes) await push(folder, done.remote, done.upstream!, done.after, done.remoteBefore!)
-    // `--keep`, not `--hard`: a file not tracked that the old commit has stays as you left it.
-    await runGit(folder, [...NO_HOOKS, 'reset', '--keep', done.before])
+    await putBack(folder, done.before)
   } finally {
     release()
   }
