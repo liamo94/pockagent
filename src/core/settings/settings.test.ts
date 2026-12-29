@@ -147,6 +147,15 @@ describe('SettingsStore', () => {
     expect(new SettingsStore(path).settings.windowShortcuts['regenerate-reply']).toBe('Command+R')
   })
 
+  it('forgets your keys for a command that has gone, so they reach the one that has them now', () => {
+    const path = join(tempDir(), 'settings.json')
+    // ⇧⌃⌘← moved the window 100 pt until the snap took those keys.
+    writeFileSync(path, JSON.stringify({ windowShortcuts: { 'move-window-left-further': 'Control+Alt+Command+L' } }))
+    const store = new SettingsStore(path)
+    expect(store.settings.windowShortcuts).not.toHaveProperty('move-window-left-further')
+    expect(store.settings.windowShortcuts['snap-window-left']).toBe('Control+Shift+Command+Left')
+  })
+
   it('stops saving the defaults that older versions wrote out', () => {
     const path = join(tempDir(), 'settings.json')
     writeFileSync(path, JSON.stringify({ windowShortcuts: { 'new-chat': 'Command+N', 'export-chat': 'Command+E' } }))

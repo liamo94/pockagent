@@ -67,12 +67,16 @@ const renameLegacy = (saved: Record<string, string>): Record<string, string> =>
 
 /**
  * Only what can be a shortcut inside the window: nothing for a command Settings doesn't offer one
- * for there (inWindow: false), and keys that type (⇧A), which older versions let you record, off.
+ * for there (inWindow: false) or one that's gone (like the 100 pt nudge, whose keys would otherwise
+ * do nothing), and keys that type (⇧A), which older versions let you record, off.
  */
 const forTheWindow = (saved: Record<string, string>): Record<string, string> =>
   Object.fromEntries(
     Object.entries(saved)
-      .filter(([id]) => findCommand(id)?.inWindow !== false)
+      .filter(([id]) => {
+        const command = findCommand(id)
+        return !!command && command.inWindow !== false
+      })
       .map(([id, keys]) => [id, keys && typesText(keys) ? '' : keys]),
   )
 

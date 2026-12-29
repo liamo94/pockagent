@@ -504,9 +504,7 @@ const UNLISTED_ICONS: Record<string, ReactNode> = {
 
 /** Any command's icon, by id: a listed one's, or one for the shortcuts page. */
 export function anyCommandIcon(id: string, ctx: CommandContext): ReactNode {
-  // "Move window up further" looks like "Move window up".
-  const base = id.replace(/-further$/, '')
-  if (base in ICONS) return commandIcon(base as PaletteCommandId, ctx)
+  if (id in ICONS) return commandIcon(id as PaletteCommandId, ctx)
   return UNLISTED_ICONS[id] ?? <KeyboardIcon />
 }
 

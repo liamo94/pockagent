@@ -1186,8 +1186,9 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     those when its keyboard shortcuts are on. Changes are at once, not animated, so a held key
     keeps up, and the size is kept for that mode as a drag's is.
   - **Move it from the keyboard** (Liam: "nudge it to the side a bit without using mouse"). ⌃⌘
-    and an arrow move it 20 pt, ⇧⌃⌘ and an arrow 100 pt (`NUDGE`, `BIG_NUDGE` in
-    `shared/window-move.ts`), and holding the keys keeps it going (`repeats`), as ⌃⌘= resizes it.
+    and an arrow move it 20 pt (`NUDGE` in `shared/window-move.ts`), and holding the keys keeps
+    it going (`repeats`), as ⌃⌘= resizes it. ⇧⌃⌘ and an arrow moved it 100 pt until the snap took
+    those keys (Liam: "drop 100pt jump"): a held 20 pt step covers the distance.
     Only inside the window, not global: two global keys is the rule (#357), and ⌃⌥F brings it
     forward first. ⌃⌘ because it's the resize keys' pair; ⌃⌥ is the global keys' prefix and fn⌃
     is macOS's own tiling. With ⌃ they aren't text keys, so they work while you type. It stops
@@ -1197,25 +1198,26 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     along the edge, but goes no further off; it doesn't jump back on, which could move it the
     opposite way to the arrow (review of #363). ⌘K lists the four small steps. Hiding it keeps the
     place for "Where you left it", as after a drag.
-  - **Snap it to one of nine places** (Liam: "snap it to certain areas of screen"). Each screen
-    has nine places in a 3 × 3 grid: the corners, the middle of each edge and the centre, 24 pt
-    clear of the edges as when it opens, keeping the window's size. ⌥⌃⌘ and an arrow go to the
-    next place that way (`snapped` in `core/window/placement.ts`), so from the centre ← is middle
-    left, and ← then ↑ is top left. ⌥ because ⌃⌘ already nudges and ⇧ nudges further, so the
-    keys you know with one more for a jump; checked free of macOS (its tiling is fn⌃) and of window
-    managers like Rectangle on Liam's Mac. Arrows rather than a key per place (U I O / J K L /
-    M , . was the other idea): four keys to learn, not nine, and nine letters move about on other
-    keyboard layouts. From somewhere off the grid (a drag, a nudge) it goes to the nearest place
-    that way, never back the other way, lining up with the nearest row or column across; from the
-    last place on a side it crosses to the screen beside it, at the place on its near side in the
-    same row or column, or stays put with none. Not held: a held key would race across the
-    screens. "Move window…" in ⌘K offers the same nine (`placedAt`), each with a picture of where
-    it is; its edges went from "Left edge", which kept the height it was at, to the middle of that
-    edge, so both ways land on the same places. A jump glides there in 120 ms, easing out, so you
-    see where it went (at once with Reduce Motion), where a nudge moves at once to keep up with a
-    held key; pressing again while it glides goes on from where it's going, and a nudge, a drag
-    (the header's native one too, `will-move`), a resize or ⌘⇧E stops the glide. A jump while ⌘⇧E
-    is changing the size does nothing: the glide would end at the old size, which would then be
+  - **Snap it to one of nine places** (Liam: "snap it to certain areas of screen"). Each screen has
+    nine places in a 3 × 3 grid: the corners, the middle of each edge and the centre, 24 pt clear of
+    the edges as when it opens, keeping the window's size. ⌃⇧⌘ and an arrow go to the next place
+    that way (`snapped` in `core/window/placement.ts`), so from the centre ← is middle left, and ←
+    then ↑ is top left. ⇧ because ⌃⌘ already nudges, so the keys you know with one more for a jump.
+    It was ⌥⌃⌘ first, but something on Liam's Mac took those keys before the app saw them (a real
+    key event posted to the app's own process snapped, the same keys pressed did nothing), so the
+    snap took the 100 pt nudge's ⇧ (Liam). macOS's tiling is fn⌃. Arrows rather than a key per place
+    (U I O / J K L / M , . was the other idea): four keys to learn, not nine, and nine letters move
+    about on other keyboard layouts. From somewhere off the grid (a drag, a nudge) it goes to the
+    nearest place that way, never back the other way, lining up with the nearest row or column
+    across; from the last place on a side it crosses to the screen beside it, at the place on its
+    near side in the same row or column, or stays put with none. Not held: a held key would race
+    across the screens. "Move window…" in ⌘K offers the same nine (`placedAt`), each with a picture
+    of where it is; its edges went from "Left edge", which kept the height it was at, to the middle
+    of that edge, so both ways land on the same places. A jump glides there in 120 ms, easing out,
+    so you see where it went (at once with Reduce Motion), where a nudge moves at once to keep up
+    with a held key; pressing again while it glides goes on from where it's going, and a nudge, a
+    drag (the header's native one too, `will-move`), a resize or ⌘⇧E stops the glide. A jump while
+    ⌘⇧E is changing the size does nothing: the glide would end at the old size, which would then be
     kept for the new mode. Hiding mid-glide keeps the place it was going to, for "Where you left
     it". Of two screens stacked past an edge, it crosses to the one most level with the window,
     whatever order macOS lists them in (review of #574).

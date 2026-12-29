@@ -283,39 +283,30 @@ const starred = <N extends (typeof CHAT_NUMBERS)[number]>(n: N) =>
 const ARROW_KEYS = { left: 'Left', right: 'Right', up: 'Up', down: 'Down' } as const
 
 /**
- * ⌃⌘ and an arrow move the window a little, held to keep it going; with ⇧, a bigger step (Liam).
- * The small steps are in ⌘K too, beside "Move window…".
+ * ⌃⌘ and an arrow move the window a little, held to keep it going (Liam). The steps are in ⌘K too,
+ * beside "Move window…".
  */
 const moveWindow = <D extends NudgeDirection>(direction: D) =>
-  [
-    {
-      id: `move-window-${direction}`,
-      title: `Move window ${direction}`,
-      runsIn: 'main',
-      shortcut: `Control+Command+${ARROW_KEYS[direction]}`,
-      repeats: true,
-    },
-    {
-      id: `move-window-${direction}-further`,
-      title: `Move window ${direction} further`,
-      runsIn: 'main',
-      shortcut: `Control+Shift+Command+${ARROW_KEYS[direction]}`,
-      inPalette: false,
-      repeats: true,
-    },
-  ] as const
+  ({
+    id: `move-window-${direction}`,
+    title: `Move window ${direction}`,
+    runsIn: 'main',
+    shortcut: `Control+Command+${ARROW_KEYS[direction]}`,
+    repeats: true,
+  }) as const
 
 /**
- * ⌥⌃⌘ and an arrow jump to the next of the screen's nine places that way: the corners, the middle
- * of each edge and the centre, as "Move window…" offers (Liam: "snap it to certain areas"). Not
- * held: a held key would race across the screens.
+ * ⌃⇧⌘ and an arrow jump to the next of the screen's nine places that way: the corners, the middle
+ * of each edge and the centre, as "Move window…" offers (Liam: "snap it to certain areas"). The
+ * keys were a 100 pt nudge's, dropped for this (Liam), and ⌥⌃⌘ before that, which another app on
+ * his Mac took. Not held: a held key would race across the screens.
  */
 const snapWindow = <D extends NudgeDirection>(direction: D) =>
   ({
     id: `snap-window-${direction}`,
     title: `Snap window ${direction}`,
     runsIn: 'main',
-    shortcut: `Control+Alt+Command+${ARROW_KEYS[direction]}`,
+    shortcut: `Control+Shift+Command+${ARROW_KEYS[direction]}`,
   }) as const
 
 /**
@@ -516,10 +507,10 @@ export const COMMANDS = [
     runsIn: 'window',
     aliases: ['snap', 'corner', 'edge', 'nudge'],
   },
-  ...moveWindow('left'),
-  ...moveWindow('right'),
-  ...moveWindow('up'),
-  ...moveWindow('down'),
+  moveWindow('left'),
+  moveWindow('right'),
+  moveWindow('up'),
+  moveWindow('down'),
   snapWindow('left'),
   snapWindow('right'),
   snapWindow('up'),

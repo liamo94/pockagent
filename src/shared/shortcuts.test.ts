@@ -96,7 +96,9 @@ describe('commandForKeys', () => {
     expect(commandForKeys('Alt+Up', shortcuts, held)).toBe('select-previous-message')
     expect(commandForKeys('Alt+Command+Down', shortcuts, held)).toBe('next-chat')
     expect(commandForKeys('Control+Command+Left', shortcuts, held)).toBe('move-window-left')
-    expect(commandForKeys('Control+Shift+Command+Down', shortcuts, held)).toBe('move-window-down-further')
+    // A held snap would race across the screens.
+    expect(commandForKeys('Control+Shift+Command+Down', shortcuts, held)).toBeNull()
+    expect(commandForKeys('Control+Shift+Command+Down', shortcuts, plain)).toBe('snap-window-down')
   })
 })
 
