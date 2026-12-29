@@ -15,13 +15,26 @@ describe('FolderHolds', () => {
     const holds = new FolderHolds()
     const chat = { id: 'c1', title: 'Fix the login', folder: '/repo', worktree: null } as unknown as Chat
     let running = true
-    const hold = await updateHold({ chats: async () => [chat], isRunning: () => running, holds }, '/repo', 'feature')
-    expect(() => hold()).toThrow('“Fix the login” is replying in this folder.')
+    const hold = updateHold({ chats: async () => [chat], isRunning: () => running, holds }, '/repo', 'feature')
+    await expect(hold()).rejects.toMatchObject({
+      message: expect.stringContaining('“Fix the login” is replying'),
+      later: true,
+    })
     expect(holds.why('/repo')).toBeNull()
     running = false
-    const release = hold()
+    const release = await hold()
     expect(holds.why('/repo')).toBe('pockagent is updating feature. Send again in a moment.')
+    await expect(hold()).rejects.toMatchObject({ later: true })
     release()
     expect(holds.why('/repo')).toBeNull()
+  })
+
+  it('asks about the chats in the folder when it holds it, not when it was made (15.8 review)', async () => {
+    const holds = new FolderHolds()
+    const chats = [{ id: 'c1', title: 'Old', folder: '/repo', worktree: null }] as unknown as Chat[]
+    const hold = updateHold({ chats: async () => chats, isRunning: (id) => id === 'c2', holds }, '/repo', 'feature')
+    // Made in the folder, and replying, while the update fetched.
+    chats.push({ id: 'c2', title: 'New', folder: '/repo', worktree: null } as unknown as Chat)
+    await expect(hold()).rejects.toThrow('“New” is replying in this folder.')
   })
 })

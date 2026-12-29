@@ -934,6 +934,23 @@ describe('ChatService', () => {
     expect(JSON.stringify(asked.content)).toContain('the connection broke')
   })
 
+  it('leaves a reply the Mac’s sleep stopped as it was while its folder’s branch is being updated (15.8 review)', async () => {
+    let held: string | null = null
+    const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Half a '], { hang: true }) })
+    const { store, service } = setup(chatModel, { folderHeld: () => held })
+    const chat = await store.createChat(model)
+    await store.updateChat(chat.id, { folder: '/dev/repo' })
+    await service.send(chat.id, 'hi', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(true))
+    await new Promise((r) => setTimeout(r, 20))
+    await service.sleep()
+    held = 'pockagent is updating feature. Send again in a moment.'
+    await service.wake()
+    expect(service.isRunning(chat.id)).toBe(false)
+    expect(chatModel.doStreamCalls).toHaveLength(1)
+    expect(await lastMessage(store, chat.id)).toMatchObject({ status: 'stopped', finishReason: 'slept' })
+  })
+
   it('estimates the usage of a reply that broke off, since the provider charged but never counted it', async () => {
     const dropped = Object.assign(new Error('terminated'), { name: 'TypeError' })
     const { store, service } = setup(
@@ -2697,6 +2714,37 @@ describe('ChatService', () => {
       held = null
       await service.send(chat.id, 'Hi', [])
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    })
+
+    it('counts a reply as starting from the hold’s check until it starts, so an update waits for it (15.8 review)', async () => {
+      let reading!: () => void
+      const readPdf = vi.fn(
+        () =>
+          new Promise<ReadPdf>((resolve) => {
+            reading = () => resolve({ info: { pages: 1, chars: 2, scanned: 0, read: 0 }, text: 'Hi', pages: ['Hi'] })
+          }),
+      )
+      const { store, service } = setup(new MockLanguageModelV4({ doStream: streamOf(['ok']) }), {
+        readPdf,
+        folderHeld: () => null,
+      })
+      const chat = await store.createChat(model)
+      await store.updateChat(chat.id, { folder: '/dev/repo' })
+      const pdf = { kind: 'pdf' as const, name: 'a.pdf', mediaType: 'application/pdf', data: makePdf(['Hi']) }
+      const sending = service.send(chat.id, 'Read this', [pdf])
+      // Reading the PDF: not running yet, but an update mustn't start under it.
+      await vi.waitFor(() => expect(readPdf).toHaveBeenCalled())
+      expect(service.isRunning(chat.id)).toBe(false)
+      expect(service.replyingOrStarting(chat.id)).toBe(true)
+      reading()
+      await sending
+      await vi.waitFor(() => expect(service.replyingOrStarting(chat.id)).toBe(false))
+      // A send the hold stops doesn't count as starting.
+      const stopped = setup(new MockLanguageModelV4({ doStream: streamOf(['ok']) }), { folderHeld: () => 'Held.' })
+      const other = await stopped.store.createChat(model)
+      await stopped.store.updateChat(other.id, { folder: '/dev/repo' })
+      await expect(stopped.service.send(other.id, 'Hi', [])).rejects.toThrow('Held.')
+      expect(stopped.service.replyingOrStarting(other.id)).toBe(false)
     })
 
     it('past your spending limit, a send waits and saves nothing, and a task stops before its next step (14.4)', async () => {

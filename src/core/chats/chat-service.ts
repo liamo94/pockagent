@@ -204,16 +204,40 @@ export class ChatService {
    * Past a spending limit (14.4), nothing on a model that charges starts until you keep going (the
    * composer asks first) or the day or month ends. `model`: another than the chat's, for this reply.
    * Nor does anything start in a folder whose branch pockagent is updating (15.8, `folderHeld`).
+   * From then until the reply starts (or doesn't), the chat counts as starting
+   * (`replyingOrStarting`), so an update doesn't begin in the gap: saving the message, or reading a
+   * PDF sent with it, can take a while (15.8 review). Resolves to letting that go.
    */
-  private async mayStart(chatId: string, model?: ModelRef): Promise<void> {
+  private async mayStart(chatId: string, model?: ModelRef): Promise<() => void> {
     const chat = this.deps.folderHeld || this.deps.spending ? await this.deps.store.getChat(chatId) : null
+    if (this.heldFolder(chat)) throw new Error(this.heldFolder(chat)!)
+    this.starting.set(chatId, (this.starting.get(chatId) ?? 0) + 1)
+    let once = false
+    const started = (): void => {
+      if (once) return
+      once = true
+      const left = (this.starting.get(chatId) ?? 1) - 1
+      if (left) this.starting.set(chatId, left)
+      else this.starting.delete(chatId)
+    }
+    try {
+      const of = model ?? chat?.model
+      const past = this.deps.spending && of && (await this.deps.spending.stops(of.providerId))
+      if (past) throw new Error(pastLimitMessage(past))
+    } catch (error) {
+      started()
+      throw error
+    }
+    return started
+  }
+
+  /** Chats past `mayStart` whose reply hasn't started yet, and how many times (side by side asks twice). */
+  private readonly starting = new Map<string, number>()
+
+  /** Why the folder `chat` works in is held (15.8: pockagent is updating its branch), or null. */
+  private heldFolder(chat: Chat | null | undefined): string | null {
     const folder = chat && filesFolder(chat)
-    const held = folder && this.deps.folderHeld?.(folder)
-    if (held) throw new Error(held)
-    if (!this.deps.spending) return
-    const of = model ?? chat?.model
-    const past = of && (await this.deps.spending.stops(of.providerId))
-    if (past) throw new Error(pastLimitMessage(past))
+    return (folder && this.deps.folderHeld?.(folder)) || null
   }
 
   /** Answers the running reply's step-limit question (9.5). */
@@ -300,8 +324,22 @@ export class ChatService {
     }: { quick?: boolean; alongside?: ModelRef; format?: ReplyFormat | null } = {},
   ): Promise<void> {
     if (this.runner.isRunning(chatId)) throw new Error('Wait for the current reply, or stop it first.')
-    await this.mayStart(chatId)
-    if (alongside) await this.mayStart(chatId, alongside)
+    const started = await this.mayStart(chatId)
+    try {
+      if (alongside) (await this.mayStart(chatId, alongside))()
+      await this.sendNow(chatId, text, attachments, { quick, alongside, format })
+    } finally {
+      started()
+    }
+  }
+
+  /** `send` once it may start. */
+  private async sendNow(
+    chatId: string,
+    text: string,
+    attachments: AttachmentInput[],
+    { quick, alongside, format }: { quick: boolean; alongside?: ModelRef; format: ReplyFormat | null },
+  ): Promise<void> {
     const { store, emit } = this.deps
     // A PDF's or Office file's text is read once, here, and saved with it, for the model. Audio
     // was transcribed when you attached it.
@@ -373,17 +411,21 @@ export class ChatService {
       ? (await this.upTo(chatId, messageId))?.at(-1)
       : (await store.listMessages(chatId)).findLast((m) => m.role !== 'summary')
     if (!reply) return
-    await this.mayStart(chatId, model)
-    if (reply.comparedWith) await store.settleComparison(reply.id)
-    const failed = reply.role === 'assistant' && reply.status === 'error'
-    if (failed && !fromStart && finishedTools(reply.parts).length > 0) {
-      this.runner.start(chatId, { model, resuming: reply })
-      return
+    const started = await this.mayStart(chatId, model)
+    try {
+      if (reply.comparedWith) await store.settleComparison(reply.id)
+      const failed = reply.role === 'assistant' && reply.status === 'error'
+      if (failed && !fromStart && finishedTools(reply.parts).length > 0) {
+        this.runner.start(chatId, { model, resuming: reply })
+        return
+      }
+      if (failed) await store.deleteMessagesFrom(chatId, reply.id)
+      else if (reply.role === 'assistant') await store.setLeaf(chatId, reply.parentId)
+      emit({ type: 'messages-changed', chatId })
+      this.runner.start(chatId, { model, ...(asksFirst && { asksFirst }) })
+    } finally {
+      started()
     }
-    if (failed) await store.deleteMessagesFrom(chatId, reply.id)
-    else if (reply.role === 'assistant') await store.setLeaf(chatId, reply.parentId)
-    emit({ type: 'messages-changed', chatId })
-    this.runner.start(chatId, { model, ...(asksFirst && { asksFirst }) })
   }
 
   /**
@@ -450,6 +492,9 @@ export class ChatService {
     // A Continue that sleep stopped is cut off again, as it was: Continue once more.
     if (last.status === 'complete' && last.finishReason === 'length') return this.continueReply(chatId)
     if (last.status !== 'stopped' || last.finishReason !== 'slept') return
+    // Its folder's branch is being updated (15.8): it stays stopped, with Retry, rather than start
+    // under a rebase.
+    if (this.heldFolder(await store.getChat(chatId))) return
     if (finishedTools(last.parts).length > 0) return void this.runner.start(chatId, { resuming: last })
     if (messageText(last).trim()) return void this.runner.start(chatId, { continuing: last })
     await store.deleteMessagesFrom(chatId, last.id)
@@ -462,8 +507,9 @@ export class ChatService {
     if (this.runner.isRunning(chatId)) return
     const last = (await this.deps.store.listMessages(chatId)).at(-1)
     if (last?.role !== 'assistant' || last.finishReason !== 'length') return
-    await this.mayStart(chatId)
+    const started = await this.mayStart(chatId)
     this.runner.start(chatId, { continuing: last })
+    started()
   }
 
   /**
@@ -475,18 +521,22 @@ export class ChatService {
     const { store, emit } = this.deps
     const original = (await store.listMessages(chatId)).find((m) => m.id === messageId)
     if (original?.role !== 'user') throw new Error('Only your own messages on screen can be edited.')
-    await this.mayStart(chatId)
-    await store.addMessage({
-      chatId,
-      role: 'user',
-      parts: textParts(text),
-      parentId: original.parentId,
-      attachmentsFrom: original.id,
-      // An edit asks for the same shape of reply as the message it replaces.
-      format: original.format,
-    })
-    emit({ type: 'messages-changed', chatId })
-    this.runner.start(chatId)
+    const started = await this.mayStart(chatId)
+    try {
+      await store.addMessage({
+        chatId,
+        role: 'user',
+        parts: textParts(text),
+        parentId: original.parentId,
+        attachmentsFrom: original.id,
+        // An edit asks for the same shape of reply as the message it replaces.
+        format: original.format,
+      })
+      emit({ type: 'messages-changed', chatId })
+      this.runner.start(chatId)
+    } finally {
+      started()
+    }
   }
 
   /**
@@ -908,6 +958,11 @@ export class ChatService {
 
   isRunning(chatId: string): boolean {
     return this.runner.isRunning(chatId)
+  }
+
+  /** A reply running, or about to (past `mayStart`): what Update branch's hold waits for (15.8). */
+  replyingOrStarting(chatId: string): boolean {
+    return this.runner.isRunning(chatId) || this.starting.has(chatId)
   }
 
   /** The chat on screen and those with a reply running, which Keep chats (7.3) mustn't erase. */

@@ -12,6 +12,7 @@ import {
   JOB_404_AFTER_MS,
   PUSH_LAG_MS,
   MAX_UPDATES,
+  UPDATE_SHOWN_MS,
   MISSING_CHECK_MS,
   MISSING_HOLD_MS,
   NO_CHECKS_WAIT_MS,
@@ -867,20 +868,24 @@ describe('MergeWatch updating a branch that fell behind (15.8b)', () => {
     state: 'updated',
     done: { after, pushed: true, branch: 'feature', base: 'main' } as UpdateDone,
   })
-  const setup = (answers: (UpdateResult | Error)[], may = true) => {
+  type Answer = UpdateResult | Error | ((stillWanted: () => boolean) => UpdateResult)
+  const setup = (answers: Answer[], may = true) => {
     const { gh, state, merged, setView } = fakeGitHub()
     state.checks = GREEN
     state.view = { ...state.view, mergeState: 'BEHIND' }
-    const update = vi.fn(async () => {
+    const update = vi.fn(async (_request: MergeRequest, _branch: string, stillWanted: () => boolean) => {
       const next = answers.shift()!
       if (next instanceof Error) throw next
-      return next
+      return typeof next === 'function' ? next(stillWanted) : next
     })
     const updater = { may: vi.fn(async () => may), update }
-    const { watch, list, methods } = watchWith(gh, () => 0, [], updater)
+    const clock = { now: 0 }
+    const { watch, list, methods } = watchWith(gh, () => clock.now, [], updater)
     methods['me/app'] = 'squash'
-    return { watch, list, update, updater, state, merged, setView }
+    return { watch, list, update, updater, state, merged, setView, clock }
   }
+  /** A passing refusal (core/folders/update-branch.ts `UpdateLater`). */
+  const later = (message: string, counts = false): Error => Object.assign(new Error(message), { later: true, counts })
 
   it('updates it, moves on to the commit pushed, and merges that once green', async () => {
     const { watch, list, update, merged, setView, state } = setup([updated('new1')])
@@ -890,7 +895,7 @@ describe('MergeWatch updating a branch that fell behind (15.8b)', () => {
     // GitHub showing the old commit a moment longer isn't someone else's push.
     await watch.run()
     expect(update).toHaveBeenCalledTimes(1)
-    expect(update).toHaveBeenCalledWith(expect.objectContaining({ pr: 7 }), state.view.branch)
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ pr: 7 }), state.view.branch, expect.any(Function))
     expect(list()[0]).toMatchObject({
       head: 'new1',
       updated: 1,
@@ -928,6 +933,102 @@ describe('MergeWatch updating a branch that fell behind (15.8b)', () => {
     for (let i = 0; i < MAX_UPDATES + 2; i++) await watch.run()
     expect(update).toHaveBeenCalledTimes(MAX_UPDATES)
     expect(list()[0]!.updateStopped).toMatch(/after 3 updates/)
+  })
+
+  it('asks whether it may with the pull request’s branch', async () => {
+    const { watch, updater, state } = setup([])
+    await watch.request('c1', '/repo', 'me/app', 7)
+    expect(updater.may).toHaveBeenCalledWith('c1', '/repo', state.view.branch)
+  })
+
+  it('tries again next pass, uncounted, while a chat in the folder is replying (15.8 review)', async () => {
+    const busy = later('“Fix the login” is replying in this folder. Update the branch once it’s done.')
+    const { watch, list, update } = setup([busy, busy, busy, busy, updated('new1')])
+    await watch.request('c1', '/repo', 'me/app', 7)
+    while (update.mock.calls.length < 4) await watch.run()
+    expect(list()[0]!.said).toBe(
+      'Behind main. It updates the branch once it can: “Fix the login” is replying in this folder. Update the branch once it’s done.',
+    )
+    expect(list()[0]!.updateStopped).toBeUndefined()
+    expect(list()[0]!.updated).toBeUndefined()
+    await watch.run()
+    expect(update).toHaveBeenCalledTimes(5)
+    expect(list()[0]).toMatchObject({ head: 'new1', updated: 1 })
+  })
+
+  it('counts a remote out of reach, and a push put back, towards its tries', async () => {
+    const putBack: UpdateResult = {
+      state: 'updated',
+      done: { after: 'x', pushed: false, putBack: true, pushError: 'git push: stale info' } as UpdateDone,
+    }
+    const { watch, list, update } = setup([later('Couldn’t reach origin: timed out', true)])
+    await watch.request('c1', '/repo', 'me/app', 7)
+    // The pass asking for it starts by itself.
+    await vi.waitFor(() => expect(list()[0]!.updated).toBe(1))
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(list()[0]).toMatchObject({
+      updated: 1,
+      said: 'Behind main. It updates the branch once it can: Couldn’t reach origin: timed out',
+    })
+    update.mockImplementation(async () => putBack)
+    await watch.run()
+    expect(list()[0]).toMatchObject({
+      updated: 2,
+      head: 'aaa',
+      said: 'Behind main. Its update didn’t push (git push: stale info), so the branch is back as it was.',
+    })
+    for (let i = 0; i < 3; i++) await watch.run()
+    expect(update).toHaveBeenCalledTimes(MAX_UPDATES)
+    expect(list()[0]!.updateStopped).toMatch(/after 3 updates/)
+  })
+
+  it('doesn’t push once cancelled while it updated, nor write over the cancel', async () => {
+    let wanted: boolean | undefined
+    const { watch, list } = setup([
+      (stillWanted) => {
+        watch.cancel(list()[0]!.id)
+        wanted = stillWanted()
+        throw later('It was cancelled before the push, so the branch is back as it was.')
+      },
+    ])
+    await watch.request('c1', '/repo', 'me/app', 7)
+    await watch.run()
+    expect(wanted).toBe(false)
+    expect(list()[0]).toMatchObject({ status: 'cancelled', said: 'Cancelled. It won’t merge unless you ask again.' })
+  })
+
+  it('stops waiting for GitHub to show the update after a while (15.8 review)', async () => {
+    const { watch, list, merged, clock } = setup([updated('new1')])
+    await watch.request('c1', '/repo', 'me/app', 7)
+    await watch.run()
+    clock.now = UPDATE_SHOWN_MS - 1
+    await watch.run()
+    expect(list()[0]!.status).toBe('waiting')
+    clock.now = UPDATE_SHOWN_MS
+    await watch.run()
+    expect(list()[0]).toMatchObject({
+      status: 'gave-up',
+      said: 'GitHub still shows #7 as it was before pockagent updated it, so it stopped. Ask again to merge what’s there now.',
+    })
+    expect(merged).not.toHaveBeenCalled()
+  })
+
+  it('updates again once the chat pushes a fix for what stopped it (15.8 review)', async () => {
+    const conflicts: UpdateResult = { state: 'conflicts', branch: 'feature', base: 'main', files: ['a.ts'] }
+    const { watch, list, update, setView, state } = setup([conflicts, updated('new2')])
+    await watch.request('c1', '/repo', 'me/app', 7)
+    await watch.run()
+    expect(list()[0]!.updateStopped).toMatch(/conflicts in a.ts/)
+    // The chat fixes it and pushes; main moves on again, so it's behind once more.
+    state.local = 'fix1'
+    setView(7, { head: 'fix1', mergeState: 'BEHIND' })
+    await watch.run()
+    expect(list()[0]!.head).toBe('fix1')
+    expect(list()[0]!.updateStopped).toBeUndefined()
+    expect(list()[0]!.updated).toBeUndefined()
+    await watch.run()
+    expect(update).toHaveBeenCalledTimes(2)
+    expect(list()[0]).toMatchObject({ head: 'new2', updated: 1 })
   })
 
   it('leaves it to you when the chat has no worktree of its own', async () => {

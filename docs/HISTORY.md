@@ -1989,3 +1989,8 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
 - **15.8b A waiting merge updates its branch** (Phase 15 group C). When GitHub says behind, the
   merge watcher runs Update branch itself and merges the new commit once green: only from the
   chat's own worktree, first in its line, no signing, three tries; the card says so first. #598
+- **15.8 own review** (Phase 15 group C). A fresh reviewer and the 15.9 critic found thirteen:
+  unpushed commits pushed and then merged, main rewritable with no `origin/HEAD`, a waiting merge
+  stopping for good whenever the asking chat was still replying, gaps in the hold, a failed push
+  leaving its own commits refused as someone else's, rerere, and words. All fixed with tests; 15.8b
+  tried live on the sandbox's #23 with "up to date" required. #599

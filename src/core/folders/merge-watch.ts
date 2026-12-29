@@ -37,6 +37,11 @@ export const HELD_MS = 15 * 60_000
 /** How many times a request updates its branch itself (15.8b) before leaving it to you. */
 export const MAX_UPDATES = 3
 /**
+ * How long GitHub may go on showing the commit a request updated its branch from (15.8b) before it
+ * stops waiting (15.8 review): the push went somewhere else, or someone pushed the old one back.
+ */
+export const UPDATE_SHOWN_MS = 10 * 60_000
+/**
  * A stack's merge job GitHub can't say anything about for this long (or says it doesn't know, 404)
  * is let go: the request goes back to waiting, so the next pass sees whether it merged, and Cancel
  * works again, rather than "Merging" for ever (group B review).
@@ -165,8 +170,13 @@ export interface MergeWatchDeps {
    * `update` rebases `branch` there onto the request's base and pushes it, rejecting with why not.
    */
   updater?: {
-    may(chatId: string, folder: string): Promise<boolean>
-    update(request: MergeRequest, branch: string): Promise<UpdateResult>
+    may(chatId: string, folder: string, branch: string): Promise<boolean>
+    /**
+     * `stillWanted` is asked just before the push: false (cancelled, or moved on, meanwhile) puts
+     * the branch back and pushes nothing. A rejection with `later` set is a passing one (a reply
+     * running there, the remote out of reach): tried again next pass.
+     */
+    update(request: MergeRequest, branch: string, stillWanted: () => boolean): Promise<UpdateResult>
   }
 }
 
@@ -215,9 +225,17 @@ export function judge(
   const names = required.length
     ? required
     : [...new Set(checks.filter((c) => c.bucket !== 'skipping').map((c) => c.name))]
-  // GitHub still showing the commit pockagent just updated it from (15.8b): it catches up soon.
-  if (pr.head !== request.head && pr.head === request.updatedFrom)
-    return { kind: 'wait', said: 'Waiting for GitHub to show the updated branch.', checks: names, holds: true }
+  // GitHub still showing the commit pockagent just updated it from (15.8b): it catches up soon, or
+  // never will (the push went somewhere else, or the old commit was pushed back).
+  if (pr.head !== request.head && pr.head === request.updatedFrom) {
+    if (now - (request.headAt ?? now) < UPDATE_SHOWN_MS)
+      return { kind: 'wait', said: 'Waiting for GitHub to show the updated branch.', checks: names, holds: true }
+    return {
+      kind: 'end',
+      status: 'gave-up',
+      said: `GitHub still shows #${request.pr} as it was before pockagent updated it, so it stopped. Ask again to merge what’s there now.`,
+    }
+  }
   if (pr.head !== request.head) {
     const cancelled = (said: string): Verdict => ({ kind: 'end', status: 'cancelled', said })
     if (ownPush === 'unseen')
@@ -405,7 +423,11 @@ export class MergeWatch {
     const asked = make({ ...view.value, pr })
     // Updates its branch itself when it falls behind (15.8b): only on its own, into the base it
     // was asked for, from the chat's own worktree (main's `may`).
-    if (stack === null && !below.value.below.length && (await this.deps.updater?.may(chatId, folder)))
+    if (
+      stack === null &&
+      !below.value.below.length &&
+      (await this.deps.updater?.may(chatId, folder, view.value.branch))
+    )
       asked.updates = true
     // Asked twice at once (the chip and the tool): the first one stands.
     const raced = waiting()
@@ -606,7 +628,9 @@ export class MergeWatch {
         lagSince: verdict.lagSince,
         failed: verdict.failed,
         place: verdict.holds ? place : undefined,
-        ...(verdict.head && { head: verdict.head, headAt: this.now() }),
+        // The chat's own new commit: why updating stopped (a conflict since fixed, say) no longer
+        // holds, so it may update again, afresh (15.8 review).
+        ...(verdict.head && { head: verdict.head, headAt: this.now(), updateStopped: undefined, updated: undefined }),
       })
       // Told once a set of failures: a failure on top of the last ones, or after a pass.
       const news = verdict.failed?.some((name) => !failedBefore.includes(name))
@@ -647,7 +671,8 @@ export class MergeWatch {
   /**
    * Updates a waiting request's branch onto its base (15.8b) and moves the merge on to the commit
    * pushed, judged from the next pass. A conflict or a refusal stops it trying, saying why; so do
-   * MAX_UPDATES tries (a base that keeps moving, or GitHub saying behind when it isn't).
+   * MAX_UPDATES tries (a base that keeps moving, GitHub saying behind when it isn't, a remote out of
+   * reach). A passing refusal (a reply running in the folder) waits for the next pass, uncounted.
    */
   private async updateBranch(request: MergeRequest, branch: string, checks: string[]): Promise<Turn> {
     const tries = (request.updated ?? 0) + 1
@@ -659,15 +684,29 @@ export class MergeWatch {
     if (tries > MAX_UPDATES)
       return stop(`Behind ${base} again after ${MAX_UPDATES} updates. Update the branch once ${base} settles.`)
     this.update(request.id, { checks, said: `Behind ${base}: updating the branch.`, place: undefined })
+    // Cancelled, or moved on to another commit, while it updated.
+    const gone = (): boolean => {
+      const now = this.deps.load().find((r) => r.id === request.id)
+      return !now || now.status !== 'waiting' || now.head !== request.head
+    }
     let result: UpdateResult
     try {
-      result = await this.deps.updater!.update(request, branch)
+      result = await this.deps.updater!.update(request, branch, () => !gone())
     } catch (error) {
-      return stop(`Behind ${base}, and pockagent couldn’t update it: ${(error as Error).message}`)
+      if (gone()) return 'free'
+      const { message, later, counts } = error as Error & { later?: boolean; counts?: boolean }
+      // Not now (a reply running there, the remote out of reach): next pass, not for good.
+      if (later) {
+        this.update(request.id, {
+          said: `Behind ${base}. It updates the branch once it can: ${message}`,
+          ...(counts && { updated: tries }),
+        })
+        return 'free'
+      }
+      return stop(`Behind ${base}, and pockagent couldn’t update it: ${message}`)
     }
-    // Cancelled, or moved on to another commit, while it updated: the push stands, the rest doesn't.
-    const now = this.deps.load().find((r) => r.id === request.id)
-    if (!now || now.status !== 'waiting' || now.head !== request.head) return 'free'
+    // Cancelled while it pushed: the push stands, the rest doesn't.
+    if (gone()) return 'free'
     if (result.state === 'conflicts')
       return stop(
         `Behind ${base}, and updating it conflicts in ${namesList(result.files.slice(0, 3))}${result.files.length > 3 ? ` and ${result.files.length - 3} more` : ''}. Fix them and push, and it merges once its checks pass.`,
@@ -681,6 +720,14 @@ export class MergeWatch {
       return 'free'
     }
     const { done } = result
+    if (!done.pushed && done.putBack) {
+      // Nothing changed anywhere: tried again next pass, counted.
+      this.update(request.id, {
+        updated: tries,
+        said: `Behind ${base}. Its update didn’t push (${done.pushError ?? 'GitHub refused it'}), so the branch is back as it was.`,
+      })
+      return 'free'
+    }
     if (!done.pushed)
       return stop(
         `Updated the branch onto ${base}’s latest, but the push failed: ${done.pushError ?? 'it isn’t on GitHub'}`,

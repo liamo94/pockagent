@@ -103,7 +103,7 @@ describe('updateBranch', () => {
     git(other, 'push', '-q')
     const before = git(dir, 'rev-parse', 'HEAD')
     const theirs = remoteTip(origin, 'feature')
-    await expect(updateBranch(dir, null)).rejects.toThrow(/someone else pushed/)
+    await expect(updateBranch(dir, null)).rejects.toThrow(/this copy never had: pushed from somewhere else/)
     expect(git(dir, 'rev-parse', 'HEAD')).toBe(before)
     expect(remoteTip(origin, 'feature')).toBe(theirs)
   })
@@ -191,10 +191,10 @@ describe('updateBranch', () => {
     const before = git(dir, 'rev-parse', 'HEAD')
     const seen: string[] = []
     await updateBranch(dir, null, {
-      hold: () => {
+      hold: async () => {
         seen.push(git(dir, 'rev-parse', 'HEAD') === before ? 'held before the rebase' : 'held late')
         return () =>
-          seen.push(
+          void seen.push(
             remoteTip(origin, 'feature') === git(dir, 'rev-parse', 'HEAD') ? 'released once pushed' : 'released early',
           )
       },
@@ -207,9 +207,7 @@ describe('updateBranch', () => {
     const before = git(dir, 'rev-parse', 'HEAD')
     await expect(
       updateBranch(dir, null, {
-        hold: () => {
-          throw new Error('A reply is running.')
-        },
+        hold: () => Promise.reject(new Error('A reply is running.')),
       }),
     ).rejects.toThrow('A reply is running.')
     expect(git(dir, 'rev-parse', 'HEAD')).toBe(before)
@@ -228,6 +226,123 @@ describe('updateBranch', () => {
     const result = await updateBranch(dir, 'feature')
     expect(result).toMatchObject({ state: 'updated', done: { base: 'feature', pushed: true } })
     expect(git(origin, 'merge-base', '--is-ancestor', 'feature', 'upper')).toBe('')
+  })
+})
+
+describe('updateBranch, after the 15.8 review', () => {
+  it('says how many commits it pushed for the first time', async () => {
+    const { origin, dir } = behind()
+    commit(dir, 'wip.txt', 'not pushed yet', 'WIP')
+    const { done } = (await updateBranch(dir, null)) as { done: UpdateDone }
+    expect(done).toMatchObject({ replayed: 2, unpushed: 1, pushed: true })
+    expect(git(origin, 'log', '--format=%s', 'feature')).toContain('WIP')
+  })
+
+  it('with `expect`, doesn’t update a branch with commits not pushed, which it would push and merge', async () => {
+    const { origin, dir } = behind()
+    const asked = git(dir, 'rev-parse', 'HEAD')
+    commit(dir, 'wip.txt', 'not pushed yet', 'WIP')
+    const here = git(dir, 'rev-parse', 'HEAD')
+    await expect(updateBranch(dir, null, { expect: asked })).rejects.toMatchObject({
+      message: 'feature has 1 commit here not pushed yet, which updating would push and merge.',
+      later: true,
+    })
+    expect(git(dir, 'rev-parse', 'HEAD')).toBe(here)
+    expect(remoteTip(origin, 'feature')).toBe(asked)
+  })
+
+  it('knows the default branch from the remote, with no origin/HEAD here', async () => {
+    const { origin, dir, other } = behind()
+    git(other, 'switch', '-qc', 'develop')
+    commit(other, 'd.txt', 'develop')
+    git(other, 'push', '-q', 'origin', 'develop')
+    git(dir, 'switch', '-q', 'main')
+    git(dir, 'pull', '-q', '--ff-only')
+    git(dir, 'remote', 'set-head', 'origin', '--delete')
+    const main = remoteTip(origin, 'main')
+    // A pull request from main into develop: main still isn't rewritten.
+    await expect(updateBranch(dir, 'develop')).rejects.toThrow('pockagent doesn’t rewrite main')
+    expect(remoteTip(origin, 'main')).toBe(main)
+  })
+
+  it('pushes only to the pull request’s branch', async () => {
+    const { dir } = behind()
+    await expect(updateBranch(dir, null, { upstream: 'other-name' })).rejects.toThrow(
+      'feature pushes to origin/feature, not to other-name, the pull request’s branch.',
+    )
+  })
+
+  it('doesn’t take its own commit, rebased here and not pushed, for someone else’s', async () => {
+    // main changes a line near the branch's, so the rebased commit's patch-id isn't the old one's.
+    const { origin, dir, other } = behind()
+    commit(other, 's.txt', 'l1\nl2\nl3\nl4\nl5\nl6\nl7\n')
+    git(other, 'push', '-q', 'origin', 'main')
+    git(dir, 'fetch', '-q')
+    git(dir, 'reset', '-q', '--hard', 'origin/main')
+    commit(dir, 's.txt', 'l1\nl2\nl3\nl4 feature\nl5\nl6\nl7\n')
+    git(dir, 'push', '-q', '-f')
+    commit(other, 's.txt', 'l1 main\nl2\nl3\nl4\nl5\nl6\nl7\n')
+    git(other, 'push', '-q', 'origin', 'main')
+    writeFileSync(join(origin, 'hooks', 'pre-receive'), '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+    expect(await updateBranch(dir, null)).toMatchObject({ state: 'updated', done: { pushed: false } })
+    rmSync(join(origin, 'hooks', 'pre-receive'))
+    // main moves again; the next update goes, over the old copy on the remote.
+    commit(other, 'z.txt', 'more')
+    git(other, 'push', '-q', 'origin', 'main')
+    const { done } = (await updateBranch(dir, null)) as { done: UpdateDone }
+    expect(done).toMatchObject({ pushed: true, replayed: 1 })
+    expect(remoteTip(origin, 'feature')).toBe(git(dir, 'rev-parse', 'HEAD'))
+  })
+
+  it('names the files of a conflict git once resolved (rerere), changing nothing', async () => {
+    const { dir, other } = behind()
+    git(dir, 'config', 'rerere.enabled', 'true')
+    git(dir, 'config', 'rerere.autoUpdate', 'true')
+    commit(other, 'f.txt', 'main’s f')
+    git(other, 'push', '-q', 'origin', 'main')
+    // The same conflict, resolved once by hand, which rerere remembers.
+    git(dir, 'fetch', '-q')
+    expect(() => git(dir, 'rebase', 'origin/main')).toThrow()
+    writeFileSync(join(dir, 'f.txt'), 'resolved')
+    git(dir, 'add', 'f.txt')
+    git(dir, '-c', 'core.editor=true', 'rebase', '--continue')
+    git(dir, 'reset', '-q', '--hard', 'origin/feature')
+    const before = git(dir, 'rev-parse', 'HEAD')
+    expect(await updateBranch(dir, null)).toEqual({
+      state: 'conflicts',
+      branch: 'feature',
+      base: 'main',
+      files: ['f.txt'],
+    })
+    expect(git(dir, 'rev-parse', 'HEAD')).toBe(before)
+    expect(git(dir, 'status', '--porcelain')).toBe('')
+  })
+
+  it('puts the branch back when asked to and the push fails, or it’s no longer wanted', async () => {
+    const { origin, dir } = behind()
+    const before = git(dir, 'rev-parse', 'HEAD')
+    writeFileSync(join(origin, 'hooks', 'pre-receive'), '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+    const { done } = (await updateBranch(dir, null, { putBackIfPushFails: true })) as { done: UpdateDone }
+    expect(done).toMatchObject({ pushed: false, putBack: true })
+    expect(git(dir, 'rev-parse', 'HEAD')).toBe(before)
+    rmSync(join(origin, 'hooks', 'pre-receive'))
+    await expect(updateBranch(dir, null, { stillWanted: () => false })).rejects.toMatchObject({ later: true })
+    expect(git(dir, 'rev-parse', 'HEAD')).toBe(before)
+    expect(remoteTip(origin, 'feature')).toBe(before)
+  })
+
+  it('stops when the branch moved while it fetched', async () => {
+    const { origin, dir } = behind()
+    const before = git(dir, 'rev-parse', 'HEAD')
+    await expect(
+      updateBranch(dir, null, {
+        hold: async () => {
+          commit(dir, 'late.txt', 'made while it fetched')
+          return () => {}
+        },
+      }),
+    ).rejects.toMatchObject({ message: 'feature moved while it was being updated.', later: true })
+    expect(remoteTip(origin, 'feature')).toBe(before)
   })
 })
 

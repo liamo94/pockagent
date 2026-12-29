@@ -912,23 +912,36 @@ async function start(): Promise<void> {
     setMethod: (repo, method) => state.setMergeMethod(repo, method),
     changed: (list) => emit({ type: 'merges-changed', merges: list }),
     // Update branch for a merge that fell behind (15.8b): only in the chat's own worktree, which
-    // pockagent made, not a project folder that may be your own checkout; not with commit signing,
-    // which would ask for a passphrase or Touch ID for each commit, out of nowhere.
+    // pockagent made, not a project folder that may be your own checkout, on the pull request's
+    // branch and pushing to it (15.8 review); not with commit signing, which would ask for a
+    // passphrase or Touch ID for each commit, out of nowhere.
     updater: {
-      may: async (chatId, folder) => {
+      may: async (chatId, folder, branch) => {
         const tree = (await store.getChat(chatId))?.worktree
         if (!tree || tree === 'new' || tree.removedAt || tree.path !== folder) return false
-        return (await runGit(folder, ['config', '--bool', 'commit.gpgsign']).catch(() => '')) !== 'true'
+        const read = (args: string[]): Promise<string> => runGit(folder, args).catch(() => '')
+        const here = await read(['branch', '--show-current'])
+        if (here !== branch || (await read(['config', '--get', `branch.${here}.merge`])) !== `refs/heads/${branch}`)
+          return false
+        return (await read(['config', '--bool', 'commit.gpgsign'])) !== 'true'
       },
-      update: async (request, branch) => {
+      update: async (request, branch, stillWanted) => {
         const here = await runGit(request.folder, ['branch', '--show-current']).catch(() => '')
         if (here !== branch) throw new Error(`its worktree is on ${here || 'no branch'}, not ${branch}.`)
-        const hold = await updateHold(
-          { chats: () => store.listChats(), isRunning: (id) => chats.isRunning(id), holds: folderHolds },
+        const hold = updateHold(
+          { chats: () => store.listChats(), isRunning: (id) => chats.replyingOrStarting(id), holds: folderHolds },
           request.folder,
           branch,
         )
-        return updateBranch(request.folder, request.base, { hold })
+        // Only the commit it merges, only to the pull request's branch, and put back if the push
+        // fails or it's cancelled first: nobody has an Undo for this one.
+        return updateBranch(request.folder, request.base, {
+          hold,
+          expect: request.head,
+          upstream: branch,
+          stillWanted,
+          putBackIfPushFails: true,
+        })
       },
     },
     // A check it waits for failed: a chat with a worktree of its own hears from its checks notice;

@@ -152,9 +152,11 @@ export async function updateFolderBranch(folder: string): Promise<void> {
           .finally(() => void refreshGit(folder, { pr: true }))
       }
       const said = updatedText(done)
-      if (done.pushError) toast.error(said, { id, action: { label: 'Undo', onClick: undo } })
-      // Long enough to read and change your mind: Undo pushes the old commits back.
-      else toast.success(said, { id, duration: 15_000, action: { label: 'Undo', onClick: undo } })
+      // Long enough to read and change your mind: Undo pushes the old commits back. As long when the
+      // push failed: the branch is rebased here and not there, and Undo puts it back (15.8 review).
+      const keep = { id, duration: 15_000, action: { label: 'Undo', onClick: undo } }
+      if (done.pushError) toast.error(said, keep)
+      else toast.success(said, keep)
     }
   } catch (error) {
     toast.error((error as Error).message, { id })

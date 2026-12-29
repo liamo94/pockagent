@@ -163,8 +163,17 @@ describe('updatedText', () => {
     after: 'c'.repeat(40),
     remoteBefore: 'b'.repeat(40),
     replayed: 3,
+    unpushed: 0,
     pushed: true,
   }
+  it('says when commits nobody had pushed went too (15.8 review)', () => {
+    expect(updatedText({ ...done, unpushed: 1 })).toBe(
+      'Moved feature’s 3 commits onto main’s latest and pushed them, 1 of them for the first time.',
+    )
+    expect(updatedText({ ...done, replayed: 1, unpushed: 1 })).toBe(
+      'Moved feature’s commit onto main’s latest and pushed it, for the first time.',
+    )
+  })
   it('says what moved and whether it went to the remote', () => {
     expect(updatedText(done)).toBe('Moved feature’s 3 commits onto main’s latest and pushed them.')
     expect(updatedText({ ...done, replayed: 1 })).toBe('Moved feature’s commit onto main’s latest and pushed it.')

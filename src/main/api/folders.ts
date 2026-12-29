@@ -175,9 +175,9 @@ export const foldersApi = ({
   })
 
   /** Update branch (15.8): no reply starts in a chat working in `folder` while git changes it. */
-  const holdFor = (folder: string, branch: string): Promise<() => () => void> =>
+  const holdFor = (folder: string, branch: string): (() => Promise<() => void>) =>
     updateHold(
-      { chats: () => store.listChats(), isRunning: (id) => chatService.isRunning(id), holds: folderHolds },
+      { chats: () => store.listChats(), isRunning: (id) => chatService.replyingOrStarting(id), holds: folderHolds },
       folder,
       branch,
     )
@@ -352,7 +352,7 @@ export const foldersApi = ({
           base = pr.base
         }
       }
-      const result = await updateBranch(folder, base, { hold: await holdFor(folder, status.branch) })
+      const result = await updateBranch(folder, base, { hold: holdFor(folder, status.branch) })
       if (result.state === 'updated') {
         updates.set(result.done.id, result.done)
         if (updates.size > 20) updates.delete(updates.keys().next().value!)
@@ -362,7 +362,7 @@ export const foldersApi = ({
     undoUpdate: async (id) => {
       const done = typeof id === 'string' ? updates.get(id) : undefined
       if (!done) throw new Error('That update can’t be put back any more.')
-      const result = await undoUpdate(done, { hold: await holdFor(done.folder, done.branch) })
+      const result = await undoUpdate(done, { hold: holdFor(done.folder, done.branch) })
       updates.delete(id)
       return result
     },

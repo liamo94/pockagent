@@ -105,10 +105,11 @@ What's new in each version of pockagent, newest first.
   and a careful force push would. Undo puts the branch back, here and on GitHub. It won't touch
   the default branch, a branch with changes not committed, or one someone else has pushed to, and
   stops with the files named if it would conflict. While it runs, chats working on that branch
-  wait to reply.
+  wait to reply. If commits you hadn't pushed go with it, it says how many.
 - A merge waiting for green in a chat with its own worktree updates its branch itself when the
   repo wants it up to date with main, and the card says so from the start. It then merges the
-  updated commit once its checks pass. It stops and says why if updating would conflict.
+  updated commit once its checks pass. It stops and says why if updating would conflict, and waits
+  while the chat is replying, or has commits not pushed, rather than push them.
 - Worktrees… can link the chat to a worktree, and opens one in any app, not just Finder. The project
   chip's tooltip says how many worktrees the repo has and how many merged.
 
