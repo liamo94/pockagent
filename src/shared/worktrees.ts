@@ -1,7 +1,7 @@
 import { providerKind } from './accounts'
 import { HARNESSES } from './needs-harness'
 import { isWithin } from './projects'
-import type { Chat, WorktreeSetup } from './types'
+import type { Chat, ChatWorktree, WorktreePullRequest, WorktreeSetup } from './types'
 
 /**
  * A chat's own worktree (shared by main and the window): whether it's where the chat's files are,
@@ -17,6 +17,18 @@ const harnessWorks = (chat: WorktreeChat): boolean =>
 
 /** Whether `chat` works in its own worktree, made or still to make. */
 export const inOwnWorktree = (chat: WorktreeChat): boolean => !!chat.worktree && harnessWorks(chat)
+
+/**
+ * A chat's own worktree whose branch is still there, the merged watch's to ask about (15.3b): with
+ * the worktree removed too (Worktrees…, or tidied and then not done), as the branch's pull request
+ * can still merge. Not once the branch went, which only a merged one does.
+ */
+export const branchWatched = (worktree: Chat['worktree'] | undefined): ChatWorktree | null =>
+  worktree && worktree !== 'new' && !worktree.branchDeleted ? worktree : null
+
+/** The chat's branch's pull request as last heard, while its branch is watched. */
+export const watchedPr = (worktree: Chat['worktree'] | undefined): WorktreePullRequest | null =>
+  branchWatched(worktree)?.pr ?? null
 
 /**
  * Another chat replying right now in the folder `chat` works in, neither with a worktree of its own

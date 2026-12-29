@@ -97,6 +97,23 @@ describe('merged, so mark it done?', () => {
     expect(saved.at(-1)).toMatchObject({ merged: true, notNow: true })
   })
 
+  it('keeps asking after the worktree was removed while its branch is there, not once that went', async () => {
+    const { chat, tree, tip } = await place()
+    git(tree.repo, 'worktree', 'remove', tree.top)
+    chat.worktree = { ...tree, removedAt: 1 }
+    const { watch, saved } = watchOf(chat, () => ({ ok: true, value: [pr('MERGED', tip)] }))
+    await watch.run()
+    expect(saved.at(-1)).toMatchObject({ number: 518, merged: true })
+    // Merged on GitHub with a commit after it on the branch: not merged, as before.
+    git(tree.repo, 'branch', '-f', tree.branch, git(tree.repo, 'commit-tree', '-p', tip, '-m', 'Late', `${tip}^{tree}`))
+    await watch.run()
+    expect(saved.at(-1)).toMatchObject({ number: 518, merged: false })
+    const asked = vi.fn(() => ({ ok: true as const, value: [pr('MERGED', tip)] }))
+    chat.worktree = { ...tree, removedAt: 1, branchDeleted: true }
+    await watchOf(chat, asked).watch.run()
+    expect(asked).not.toHaveBeenCalled()
+  })
+
   it('still asks about the other chats when asking about one fails', async () => {
     const first = await place()
     const second = await place()
