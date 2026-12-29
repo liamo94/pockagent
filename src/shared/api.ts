@@ -156,6 +156,11 @@ export interface PockagentApi {
     /** Not now, on "#518 merged. Mark done?" (15.3b): it doesn't ask again for that pull request. */
     notNowMerged(chatId: string): Promise<void>
     /**
+     * The chat's checks notice (15.5): `seen` once it's opened, so the row's mark goes; `dismissed`
+     * by its ×, so the line above the composer goes too.
+     */
+    checksNotice(chatId: string, change: 'seen' | 'dismissed'): Promise<void>
+    /**
      * Claude Code's own `/` commands for working in `folder` with `model` (its built-in prompts like
      * /init and /code-review, and yours and the folder's); none for another provider.
      */
@@ -1191,6 +1196,7 @@ export const API_METHODS = {
     setOwnWorktree: true,
     removeKeptWorktree: true,
     notNowMerged: true,
+    checksNotice: true,
     filesFolder: true,
     harnessCommands: true,
     harnessDefaultMode: true,

@@ -1,5 +1,7 @@
+import { checksSummary, countedChecks } from '@shared/git'
+import type { PullRequestCheck } from '@shared/github'
 import type { GhAnswer, GhProblem } from '@shared/settled'
-import type { Chat, ChatWorktree, WorktreePullRequest } from '@shared/types'
+import type { Chat, ChatWorktree, ChecksNotice, WorktreePullRequest } from '@shared/types'
 import { branchWatched } from '@shared/worktrees'
 import type { BranchPullRequest } from './github'
 import { runGit } from './run-git'
@@ -10,9 +12,15 @@ import { mergedBy } from './settled'
  * about that branch's pull request, and keeps what it heard with its worktree (`pr`): when it has
  * merged with everything on the branch in it, the chat asks you, quietly, whether it's done. It
  * never marks a chat done itself, and a closed pull request asks nothing.
+ *
+ * While it's open, its checks too (15.5): the chat is told once when they pass, having run, and when
+ * one that counts fails, with a mark on its row and a line above its composer, and a notification
+ * when the window's hidden.
  */
 
-/** How often it asks while a chat has a pull request open. */
+/** How often main calls `tick`: as often as it asks while checks run. */
+export const PR_WATCH_TICK_MS = 60_000
+/** How often it asks while a chat has a pull request open and nothing running. */
 export const PR_WATCH_EVERY_MS = 5 * 60_000
 /** Showing the window asks again, but not more often than this. */
 const SHOWN_GAP_MS = 60_000
@@ -26,6 +34,10 @@ export interface PrWatchDeps {
   savePr(chatId: string, top: string, pr: WorktreePullRequest): Promise<unknown>
   /** The branch's pull requests (`branchPullRequests`), newest first, or null without `gh`. */
   pullRequests(tree: ChatWorktree): Promise<GhAnswer<BranchPullRequest[]> | null>
+  /** Pull request `pr`'s checks (`pullRequestChecks`), asked in the repo, or null without `gh`. */
+  checks(tree: ChatWorktree, pr: number): Promise<GhAnswer<PullRequestCheck[]> | null>
+  /** A new notice about a chat's checks (15.5): main shows a notification if the window's hidden. */
+  noticed(chatId: string, pr: WorktreePullRequest, notice: ChecksNotice): void
   /** Tells you once why GitHub can't be asked (gh signed out, say). */
   problem(problem: GhProblem, message: string): void
   now?(): number
@@ -54,10 +66,19 @@ export class PullRequestWatch {
     return this.now() - this.askedAt < SHOWN_GAP_MS ? Promise.resolve() : this.run()
   }
 
-  /** Every few minutes: asks only while a chat has a pull request open. */
+  /**
+   * Every minute: asks while a chat's checks are running, and every five minutes while one has a
+   * pull request open.
+   */
   async tick(): Promise<void> {
-    const chats = await this.deps.listChats()
-    if (chats.some((chat) => watched(chat) && chat.worktree.pr?.state === 'OPEN')) await this.run()
+    const open = (await this.deps.listChats())
+      .filter(watched)
+      .map((chat) => chat.worktree.pr)
+      .filter((pr) => pr?.state === 'OPEN')
+    if (!open.length) return
+    const running = open.some((pr) => pr?.checks === 'pending')
+    // A little early rather than a minute late: ticks don't land on the dot.
+    if (running || this.now() - this.askedAt >= PR_WATCH_EVERY_MS - PR_WATCH_TICK_MS / 2) await this.run()
   }
 
   /** Asks about every watched chat's branch, one at a time. */
@@ -90,8 +111,12 @@ export class PullRequestWatch {
         continue
       }
       const next = await this.heard(tree, answer.value)
-      if (next && JSON.stringify(next) !== JSON.stringify(tree.pr ?? null))
+      if (next && JSON.stringify(next) !== JSON.stringify(tree.pr ?? null)) {
         await this.deps.savePr(chat.id, tree.top, next)
+        const notice = next.checksNotice
+        if (notice && JSON.stringify(notice) !== JSON.stringify(tree.pr?.checksNotice ?? null))
+          this.deps.noticed(chat.id, next, notice)
+      }
     }
   }
 
@@ -100,14 +125,53 @@ export class PullRequestWatch {
     const merged = await mergedBy(tree, prs).catch(() => null)
     const pr = merged ?? prs[0]
     if (!pr) return null
-    return {
+    const before = tree.pr?.number === pr.number ? tree.pr : undefined
+    const next: WorktreePullRequest = {
       number: pr.number,
       url: pr.url,
       state: pr.state,
       merged: merged === pr,
-      ...(tree.pr?.number === pr.number && tree.pr.notNow && { notNow: true }),
+      ...(before?.notNow && { notNow: true }),
     }
+    if (pr.state !== 'OPEN') return next
+    const answer = await this.deps.checks(tree, pr.number).catch(() => null)
+    // No answer this time: what it heard last stands, if it's about the same commit.
+    if (!answer?.ok) return before?.head === pr.head ? { ...next, ...checksOf(before) } : next
+    return { ...next, ...checksAt(pr, answer.value, before) }
   }
+}
+
+/** The checks fields of `pr`, to carry over. */
+const checksOf = (pr: WorktreePullRequest): Partial<WorktreePullRequest> => ({
+  head: pr.head,
+  checks: pr.checks,
+  ...(pr.checksNotice && { checksNotice: pr.checksNotice }),
+})
+
+/**
+ * The checks fields for `pr` at its head now, and what to tell the chat (15.5). Failing is told as
+ * soon as it's seen, once a commit and set of failures. Passing only once it's been seen running or
+ * failing at that commit: a pull request first seen green (at launch, say) isn't news. Running
+ * again, or a new commit, takes the last notice away, as it no longer says how things are.
+ */
+export function checksAt(
+  pr: BranchPullRequest,
+  list: PullRequestCheck[],
+  before: WorktreePullRequest | undefined,
+): Partial<WorktreePullRequest> {
+  const checks = checksSummary(list)
+  const same = before?.head === pr.head
+  const kept = same && before?.checksNotice?.checks === checks ? before.checksNotice : undefined
+  let notice: ChecksNotice | undefined
+  if (checks === 'failing') {
+    const failed = countedChecks(list).filter((c) => c.bucket === 'fail' || (c.required && c.bucket === 'cancel'))
+    const fresh = { head: pr.head, checks, failed: failed.map((c) => c.name), link: failed[0]?.link || pr.url }
+    notice = kept && kept.failed.join('\n') === fresh.failed.join('\n') ? kept : fresh
+  } else if (checks === 'passing') {
+    const ran = same && (before?.checks === 'pending' || before?.checks === 'failing')
+    notice = kept ?? (ran ? { head: pr.head, checks, failed: [], link: pr.url } : undefined)
+  }
+  return { head: pr.head, checks, ...(notice && { checksNotice: notice }) }
 }
 
 /** Whether `tree`'s branch is still in its repo. */

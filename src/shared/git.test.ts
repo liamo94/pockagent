@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { branchNameProblem, checksLine, checksSummary, pullRequestStack, pullRequestStatus } from './git'
+import {
+  branchNameProblem,
+  checksLine,
+  checksNoticeText,
+  checksSummary,
+  pullRequestStack,
+  pullRequestStatus,
+} from './git'
 import type { CheckBucket, PullRequestCheck, PullRequestInfo } from './github'
 
 const pr = (number: number, head: string, base: string, more: Partial<PullRequestInfo> = {}): PullRequestInfo => ({
@@ -89,6 +96,18 @@ describe('checksLine', () => {
     ).toBe('2 required checks passing · Tests (macOS) cancelled')
     expect(checksLine([check('a', 'fail')])).toBe('1 check failing')
     expect(checksLine([check('a', 'pass', true), check('b', 'fail')])).toBe('1 required check passing · b failed')
+  })
+})
+
+describe('checksNoticeText', () => {
+  it('says passed, or which failed', () => {
+    const notice = { head: 'a', link: '', failed: [] as string[] }
+    expect(checksNoticeText(518, { ...notice, checks: 'passing' })).toBe('#518’s checks passed')
+    expect(checksNoticeText(518, { ...notice, checks: 'failing', failed: ['Check'] })).toBe('#518: Check failed')
+    expect(checksNoticeText(518, { ...notice, checks: 'failing', failed: ['Lint', 'a', 'b'] })).toBe(
+      '#518: Lint and 2 more failed',
+    )
+    expect(checksNoticeText(518, { ...notice, checks: 'failing' })).toBe('#518’s checks failed')
   })
 })
 

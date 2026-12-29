@@ -49,8 +49,8 @@ import { Snapshots } from '@core/ai/harness/snapshot'
 import { pickNamedModel } from '@shared/named-model'
 import { Worktrees } from '@core/folders/worktrees'
 import { WorktreeTidy } from '@core/folders/worktree-tidy'
-import { PR_WATCH_EVERY_MS, PullRequestWatch } from '@core/folders/pr-watch'
-import { branchPullRequests } from '@core/folders/github'
+import { PR_WATCH_TICK_MS, PullRequestWatch } from '@core/folders/pr-watch'
+import { branchPullRequests, pullRequestChecks } from '@core/folders/github'
 import { SpendingGate, SpendingWatcher, type KeyLimit } from '@core/ai/spending-limit'
 import { DEV_PROVIDERS, providers as allProviders } from '@core/ai/models/providers'
 import { ProviderRegistry } from '@core/ai/models/registry'
@@ -103,7 +103,7 @@ import { KeyVault } from './keys'
 import { setAppMenu } from './menu'
 import { keychain } from './database-key'
 import { Backups } from './backups'
-import { notifyNeedsYou, notifyReply, notifySpending, notifyStepLimit } from './notifications'
+import { notifyChecks, notifyNeedsYou, notifyReply, notifySpending, notifyStepLimit } from './notifications'
 import { platform } from './platform'
 import { TrayIcon } from './tray'
 import { quickActions } from './quick-actions'
@@ -811,9 +811,27 @@ async function start(): Promise<void> {
     listChats: () => store.listChats(),
     savePr: async (chatId, top, pr) => {
       const tree = branchWatched((await store.getChat(chatId))?.worktree)
-      if (tree?.top === top) await store.updateChat(chatId, { worktree: { ...tree, pr } })
+      if (tree?.top !== top) return
+      // Seen or closed while GitHub was asked: kept, when it's still the same notice.
+      const now = tree.pr?.checksNotice
+      const next = pr.checksNotice
+      const same = now && next && now.head === next.head && now.checks === next.checks
+      const checksNotice = same
+        ? { ...next, seen: next.seen || now.seen, dismissed: next.dismissed || now.dismissed }
+        : next
+      await store.updateChat(chatId, { worktree: { ...tree, pr: { ...pr, ...(checksNotice && { checksNotice }) } } })
     },
     pullRequests: branchPrs,
+    checks: async (tree, pr) => {
+      ghFound ??= findCommand('gh')
+      const gh = await ghFound
+      return gh ? pullRequestChecks(tree.repo, gh, pr) : null
+    },
+    noticed: (chatId, pr, notice) => {
+      // On screen, the line and the row's mark say it.
+      if (!settings.settings.notifications || chatWindow.isVisible()) return
+      void store.getChat(chatId).then((chat) => chat && notifyChecks(chat, pr.number, notice, () => openChat(chat.id)))
+    },
     problem: (problem) =>
       emit({
         type: 'toast',
@@ -824,7 +842,7 @@ async function start(): Promise<void> {
             : 'GitHub’s gh isn’t there any more, so pockagent can’t see when a chat’s pull request merges.',
       }),
   })
-  const prTimer = setInterval(() => void prWatch.tick().catch(() => {}), PR_WATCH_EVERY_MS)
+  const prTimer = setInterval(() => void prWatch.tick().catch(() => {}), PR_WATCH_TICK_MS)
   powerMonitor.on('resume', () => void whenOnline().then(() => prWatch.shown().catch(() => {})))
 
   // Auto-update (13.4): GitHub's releases, checked at launch and once a day, downloaded quietly,

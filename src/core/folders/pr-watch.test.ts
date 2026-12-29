@@ -3,10 +3,11 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { CheckBucket, PullRequestCheck } from '@shared/github'
 import type { GhAnswer } from '@shared/settled'
 import type { Chat, ChatWorktree, WorktreePullRequest } from '@shared/types'
 import type { BranchPullRequest } from './github'
-import { PullRequestWatch } from './pr-watch'
+import { PR_WATCH_EVERY_MS, PullRequestWatch } from './pr-watch'
 import { Worktrees } from './worktrees'
 
 const made: string[] = []
@@ -44,9 +45,15 @@ const pr = (state: BranchPullRequest['state'], head: string, number = 518): Bran
   url: `https://github.com/me/app/pull/${number}`,
 })
 
-function watchOf(chat: Chat, answer: () => GhAnswer<BranchPullRequest[]> | null, now = () => 0) {
+function watchOf(
+  chat: Chat,
+  answer: () => GhAnswer<BranchPullRequest[]> | null,
+  now = () => 0,
+  checks: () => GhAnswer<PullRequestCheck[]> | null = () => null,
+) {
   const saved: WorktreePullRequest[] = []
   const problem = vi.fn()
+  const noticed = vi.fn()
   const watch = new PullRequestWatch({
     listChats: async () => [chat],
     savePr: async (_id, _top, next) => {
@@ -54,17 +61,20 @@ function watchOf(chat: Chat, answer: () => GhAnswer<BranchPullRequest[]> | null,
       chat.worktree = { ...(chat.worktree as ChatWorktree), pr: next }
     },
     pullRequests: async () => answer(),
+    checks: async () => checks(),
+    noticed,
     problem,
     now,
   })
-  return { watch, saved, problem }
+  return { watch, saved, problem, noticed }
 }
 
 describe('merged, so mark it done?', () => {
   it('keeps an open pull request, then says merged once its tip is in the merge', async () => {
     const { chat, tip } = await place()
     let prs = [pr('OPEN', tip)]
-    const { watch, saved } = watchOf(chat, () => ({ ok: true, value: prs }))
+    let now = 0
+    const { watch, saved } = watchOf(chat, () => ({ ok: true, value: prs }), () => now)
     await watch.run()
     expect(saved.at(-1)).toEqual({
       number: 518,
@@ -73,6 +83,11 @@ describe('merged, so mark it done?', () => {
       merged: false,
     })
     prs = [pr('MERGED', tip)]
+    // Nothing running: the next tick within five minutes doesn't ask; the one after does.
+    now = 60_000
+    await watch.tick()
+    expect(saved.at(-1)).toMatchObject({ state: 'OPEN' })
+    now = PR_WATCH_EVERY_MS
     await watch.tick()
     expect(saved.at(-1)).toMatchObject({ state: 'MERGED', merged: true })
   })
@@ -131,6 +146,8 @@ describe('merged, so mark it done?', () => {
     const watch = new PullRequestWatch({
       listChats: async () => [first.chat, second.chat],
       savePr: async (id) => void saved.push(id),
+      checks: async () => null,
+      noticed: () => {},
       pullRequests: async (tree) => {
         if (tree.top === first.tree.top) throw new Error('its folder went')
         return { ok: true, value: [pr('OPEN', second.tip)] }
@@ -167,5 +184,121 @@ describe('merged, so mark it done?', () => {
     now = 30_000
     await watch.shown()
     expect(asked).toHaveBeenCalledTimes(1)
+  })
+})
+
+const check = (bucket: CheckBucket, name = 'Check', required = true): PullRequestCheck => ({
+  name,
+  workflow: 'CI',
+  bucket,
+  required,
+  link: `https://github.com/me/app/actions/${name}`,
+})
+
+describe('its checks (15.5)', () => {
+  it('tells the chat once when they pass after running, and once when one that counts fails', async () => {
+    const { chat, tip } = await place()
+    let checks = [check('pending'), check('fail', 'Extra', false)]
+    let now = 0
+    const { watch, saved, noticed } = watchOf(
+      chat,
+      () => ({ ok: true, value: [pr('OPEN', tip)] }),
+      () => now,
+      () => ({ ok: true, value: checks }),
+    )
+    await watch.run()
+    expect(saved.at(-1)).toMatchObject({ head: tip, checks: 'pending' })
+    expect(saved.at(-1)?.checksNotice).toBeUndefined()
+    // Running: asked again within the minute's tick, not five minutes later.
+    checks = [check('pass'), check('fail', 'Extra', false)]
+    now = 60_000
+    await watch.tick()
+    expect(saved.at(-1)?.checksNotice).toEqual({
+      head: tip,
+      checks: 'passing',
+      failed: [],
+      link: 'https://github.com/me/app/pull/518',
+    })
+    expect(noticed).toHaveBeenCalledTimes(1)
+    // Nothing new: no second notice, and nothing saved.
+    const count = saved.length
+    await watch.run()
+    expect(saved).toHaveLength(count)
+    expect(noticed).toHaveBeenCalledTimes(1)
+  })
+
+  it('says which failed and links the run, and a re-run takes the notice away', async () => {
+    const { chat, tip } = await place()
+    let checks = [check('fail'), check('fail', 'Lint'), check('pass', 'Extra', false)]
+    const { watch, saved, noticed } = watchOf(
+      chat,
+      () => ({ ok: true, value: [pr('OPEN', tip)] }),
+      () => 0,
+      () => ({ ok: true, value: checks }),
+    )
+    await watch.run()
+    expect(saved.at(-1)?.checksNotice).toEqual({
+      head: tip,
+      checks: 'failing',
+      failed: ['Check', 'Lint'],
+      link: 'https://github.com/me/app/actions/Check',
+    })
+    expect(noticed).toHaveBeenCalledTimes(1)
+    checks = [check('pending'), check('fail', 'Lint')]
+    await watch.run()
+    expect(saved.at(-1)).toMatchObject({ checks: 'failing' })
+    // Only Lint now: a different notice.
+    expect(saved.at(-1)?.checksNotice?.failed).toEqual(['Lint'])
+    checks = [check('pending'), check('pending', 'Lint')]
+    await watch.run()
+    expect(saved.at(-1)?.checksNotice).toBeUndefined()
+    checks = [check('pass'), check('pass', 'Lint')]
+    await watch.run()
+    expect(saved.at(-1)?.checksNotice).toMatchObject({ checks: 'passing' })
+    expect(noticed).toHaveBeenCalledTimes(3)
+  })
+
+  it('doesn’t call a pull request first seen green news, and keeps what it heard when gh doesn’t answer', async () => {
+    const { chat, tip } = await place()
+    let checks: GhAnswer<PullRequestCheck[]> = { ok: true, value: [check('pass')] }
+    const { watch, saved, noticed } = watchOf(
+      chat,
+      () => ({ ok: true, value: [pr('OPEN', tip)] }),
+      () => 0,
+      () => checks,
+    )
+    await watch.run()
+    expect(saved.at(-1)).toMatchObject({ checks: 'passing' })
+    expect(saved.at(-1)?.checksNotice).toBeUndefined()
+    checks = { ok: false, problem: 'offline', message: 'offline' }
+    await watch.run()
+    expect(saved).toHaveLength(1)
+    expect(noticed).not.toHaveBeenCalled()
+  })
+
+  it('keeps a notice that was seen, and asks about checks only while it’s open', async () => {
+    const { chat, tip } = await place()
+    const asked = vi.fn(() => ({ ok: true as const, value: [check('fail')] }))
+    let state: BranchPullRequest['state'] = 'OPEN'
+    const { watch, saved } = watchOf(
+      chat,
+      () => ({ ok: true, value: [pr(state, tip)] }),
+      () => 0,
+      asked,
+    )
+    await watch.run()
+    const tree = chat.worktree as ChatWorktree
+    chat.worktree = { ...tree, pr: { ...tree.pr!, checksNotice: { ...tree.pr!.checksNotice!, seen: true } } }
+    await watch.run()
+    expect((chat.worktree as ChatWorktree).pr?.checksNotice?.seen).toBe(true)
+    state = 'MERGED'
+    await watch.run()
+    expect(asked).toHaveBeenCalledTimes(2)
+    expect(saved.at(-1)).toEqual({
+      number: 518,
+      url: 'https://github.com/me/app/pull/518',
+      state: 'MERGED',
+      merged: true,
+    })
   })
 })

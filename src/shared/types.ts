@@ -702,6 +702,27 @@ export interface WorktreePullRequest {
   merged: boolean
   /** "Not now" on "Mark done?": it doesn't ask again for this pull request. */
   notNow?: boolean
+  /** The commit at its head when last asked, while it's open (15.5). */
+  head?: string
+  /** How the checks that count were going at `head` (shared/git.ts `checksSummary`), while open. */
+  checks?: 'passing' | 'failing' | 'pending' | null
+  /** What the chat was told about its checks at `head`, until the next commit or run (15.5). */
+  checksNotice?: ChecksNotice
+}
+
+/** "#518's checks passed", or "#518: Check failed" (15.5), above the composer and on the row. */
+export interface ChecksNotice {
+  /** The commit they passed or failed at. */
+  head: string
+  checks: 'passing' | 'failing'
+  /** The counted checks that failed, by name. */
+  failed: string[]
+  /** The first failed one's run, else the pull request. */
+  link: string
+  /** Its chat was opened since, so the row's mark goes. */
+  seen?: boolean
+  /** Closed with ×, so the line above the composer goes too. */
+  dismissed?: boolean
 }
 
 /** What setting up a new worktree did (15.1b): the project's files copied in, then its command. */

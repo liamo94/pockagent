@@ -247,6 +247,15 @@ export const chatsApi = ({
     if (!tree || tree === 'new' || !tree.pr) return
     await store.updateChat(chatId, { worktree: { ...tree, pr: { ...tree.pr, notNow: true } } })
   },
+  checksNotice: async (chatId, change) => {
+    if (change !== 'seen' && change !== 'dismissed') return
+    const tree = (await store.getChat(chatId))?.worktree
+    const notice = tree && tree !== 'new' ? tree.pr?.checksNotice : undefined
+    if (!tree || tree === 'new' || !tree.pr || !notice || notice[change]) return
+    // Dismissed is seen too: the line and the mark both go.
+    const next = { ...notice, seen: true, ...(change === 'dismissed' && { dismissed: true }) }
+    await store.updateChat(chatId, { worktree: { ...tree, pr: { ...tree.pr, checksNotice: next } } })
+  },
   filesFolder: async (chatId) => {
     const chat = await store.getChat(chatId)
     if (!chat) return null
