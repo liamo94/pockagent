@@ -45,6 +45,10 @@ What's new in each version of pockagent, newest first.
   copy of the project, so five chats on one project don't change each other's files. In such a
   chat, `!` commands, the @ menu, Link code, ⌘P and the branch chip use its worktree too, where
   before they showed the project's own files.
+- A project can set up each new worktree: name files to copy in (like `.env`) and a command to run
+  (like `pnpm install`) in its Project settings, under the worktree switch. A toast says when a
+  worktree is ready, or why its setup failed. Each worktree also gets a port of its own, and Claude
+  Code and Codex are told to start dev servers on it, so several chats' servers don't clash.
 
 ## 0.9.5 (28 December 2026)
 

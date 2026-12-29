@@ -82,6 +82,7 @@ import type { Skill } from '../ai/skills/library'
 import { sessionGone, type HarnessWeb, type HarnessWork } from '../ai/harness/work'
 import type { Snapshots } from '../ai/harness/snapshot'
 import type { Worktrees } from '../folders/worktrees'
+import { preparerFor, worktreeEnv } from '../folders/worktree-setup'
 import {
   claudeToolScope,
   describeClaudeTool,
@@ -1235,7 +1236,14 @@ export class ChatRunner {
     const work: HarnessWork = {
       folder,
       // A worktree is trusted as the folder it came from is, and it's told where it is.
-      ...(tree && { trustFrom: chat.folder!, worktreeBranch: tree.branch }),
+      ...(tree && {
+        trustFrom: chat.folder!,
+        worktreeBranch: tree.branch,
+        // Its port and which chat it is, for its commands (15.1b), and what setting it up did.
+        env: worktreeEnv(chat.id, tree),
+        ...(tree.port && { worktreePort: tree.port }),
+        ...(tree.setup && { worktreeSetup: tree.setup }),
+      }),
       sessionId: carriesOn ? saved.id : null,
       ...(undone.length && {
         note: `(Before this message, the user undid your changes to ${undone.join(', ')}: those files are back as they were before that turn. Read them again before relying on them.)`,
@@ -1317,7 +1325,11 @@ export class ChatRunner {
     if (!this.deps.worktrees) throw new Error('This chat’s own worktree can’t be made here.')
     const store = this.deps.store
     return this.deps.worktrees
-      .ensure(chat, (made) => store.updateChat(chat.id, { worktree: made }))
+      .ensure(
+        chat,
+        (made) => store.updateChat(chat.id, { worktree: made }),
+        preparerFor(chat, () => store.listProjects()),
+      )
       .catch((error: Error) => {
         throw new Error(
           `Couldn’t make this chat’s own worktree: ${error.message.replace(/\.?$/, '.')} Turn off Its own worktree in the mode menu to work in the folder.`,

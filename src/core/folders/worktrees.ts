@@ -23,21 +23,24 @@ export class Worktrees {
   constructor(private readonly dir: string) {}
 
   /**
-   * `chat`'s own worktree, made now if it's wanted (`new`) and `save`d to the chat once it is. Asked
-   * again while it's being made, the same one comes back, rather than `git worktree add` failing on
-   * a folder that's there by then.
+   * `chat`'s own worktree, made now if it's wanted (`new`), got ready by `prepare` (its port and
+   * setup, 15.1b) and `save`d to the chat once it is. Asked again while it's being made, the same
+   * one comes back, rather than `git worktree add` failing on a folder that's there by then.
    */
   async ensure(
     chat: Pick<Chat, 'id' | 'folder' | 'worktree'>,
     save: (made: ChatWorktree) => Promise<unknown>,
+    prepare: (made: ChatWorktree) => Promise<ChatWorktree> = async (made) => made,
   ): Promise<ChatWorktree | null> {
     if (!chat.worktree) return null
     if (chat.worktree !== 'new') return chat.worktree
     const making = this.making.get(chat.id)
     if (making) return making
     const made = this.create(chat.folder!, chat.id).then(async (tree) => {
-      await save(tree)
-      return tree
+      // Getting it ready never loses it: one that fails is still the chat's, made and saved.
+      const ready = await prepare(tree).catch(() => tree)
+      await save(ready)
+      return ready
     })
     this.making.set(chat.id, made)
     try {
@@ -200,15 +203,26 @@ export async function chatFilesFolder(
   chat: Chat,
   worktrees: Worktrees,
   save: (made: ChatWorktree) => Promise<unknown>,
+  prepare?: (made: ChatWorktree) => Promise<ChatWorktree>,
 ): Promise<string | null> {
-  if (!inOwnWorktree(chat)) return chat.folder
-  const made = await worktrees.ensure(chat, save).catch((error: Error) => {
+  return (await chatFiles(chat, worktrees, save, prepare)).folder
+}
+
+/** `chatFilesFolder`, with the worktree it's in, if any: its port goes to commands run there. */
+export async function chatFiles(
+  chat: Chat,
+  worktrees: Worktrees,
+  save: (made: ChatWorktree) => Promise<unknown>,
+  prepare?: (made: ChatWorktree) => Promise<ChatWorktree>,
+): Promise<{ folder: string | null; tree: ChatWorktree | null }> {
+  if (!inOwnWorktree(chat)) return { folder: chat.folder, tree: null }
+  const made = await worktrees.ensure(chat, save, prepare).catch((error: Error) => {
     throw new Error(
       `Couldn’t make this chat’s own worktree: ${error.message.replace(/\.?$/, '.')} Turn off Its own worktree in the mode menu to work in the folder.`,
       { cause: error },
     )
   })
-  return made?.path ?? chat.folder
+  return { folder: made?.path ?? chat.folder, tree: made }
 }
 
 /**

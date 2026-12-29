@@ -1876,3 +1876,8 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   branch chip then read the worktree, where they read the folder before. The setup command, a
   port per chat and "Another chat is changing files here" became 15.1b; removing a purged chat's
   worktree moved to 15.3. #569
+- **15.1b Setting a worktree up, and a port each.** Project settings name files to copy into each
+  new worktree and a command to run there; each worktree gets a port of its own as `PORT`, and
+  Claude Code and Codex are told it and what setup did. A toast says when one is ready or why its
+  setup failed. The plan gained a code review of their own for 15.6, 15.8 and 15.9 (Liam); the
+  another-chat warning became 15.1c. #571

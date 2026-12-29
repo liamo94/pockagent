@@ -269,7 +269,12 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
     const denied = new Set<string>()
     const signal = abortSignal ?? new AbortController().signal
     void (async () => {
-      const codex = await openCodex(connection.path, codexEnv(connection.path), work?.folder ?? workDir())
+      // A worktree's port and chat (15.1b) reach the commands it runs through its environment.
+      const codex = await openCodex(
+        connection.path,
+        { ...codexEnv(connection.path), ...work?.env },
+        work?.folder ?? workDir(),
+      )
       let turn: { threadId: string; turnId: string } | null = null
       const stop = (): void => {
         if (turn) void codex.request('turn/interrupt', turn).catch(() => {})

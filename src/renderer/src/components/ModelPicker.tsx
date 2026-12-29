@@ -51,6 +51,7 @@ import {
   useDraft,
   useStore,
 } from '@/lib/store'
+import { setupSummary } from '@shared/worktrees'
 import { cn } from '@/lib/utils'
 import { modelFitNote, sendsImages } from '@shared/capabilities'
 import { costTier, formatPrice, type CostTier } from '@shared/pricing'
@@ -717,7 +718,7 @@ function WorktreeItem({ chatId, worktree }: { chatId: string; worktree: Chat['wo
         <span>Its own worktree</span>
         <span className="text-xs text-muted-foreground">
           {worktree && worktree !== 'new'
-            ? `On ${worktree.branch}, apart from the project. Off removes it; the branch stays.`
+            ? `On ${worktree.branch}, apart from the project${worktree.port ? `, port ${worktree.port}` : ''}.${worktree.setup ? ` ${setupSummary(worktree.setup).text}.` : ''} Off removes it; the branch stays.`
             : worktree
               ? 'Made on its next reply, on a branch of its own.'
               : 'Work on a branch of its own, so other chats in the project don’t see its changes.'}

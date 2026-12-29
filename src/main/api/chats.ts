@@ -17,6 +17,7 @@ import { keepChatsFor } from '@shared/settings'
 import { harnessModel } from '@shared/needs-harness'
 import { projectOf } from '@shared/projects'
 import { chatFilesFolder } from '@core/folders/worktrees'
+import { preparerFor } from '@core/folders/worktree-setup'
 import type { AppContext } from '../app-context'
 import { MAX_TEXT_BYTES } from '../attachments'
 import { openInEditor } from '../editor'
@@ -240,7 +241,12 @@ export const chatsApi = ({
   filesFolder: async (chatId) => {
     const chat = await store.getChat(chatId)
     if (!chat) return null
-    return chatFilesFolder(chat, worktrees, (made) => store.updateChat(chatId, { worktree: made }))
+    return chatFilesFolder(
+      chat,
+      worktrees,
+      (made) => store.updateChat(chatId, { worktree: made }),
+      preparerFor(chat, () => store.listProjects()),
+    )
   },
   setTool: async (chatId, group, on) => {
     if (group === 'search') return void (await store.updateChat(chatId, { webSearch: on }))

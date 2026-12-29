@@ -3212,6 +3212,25 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
       (`shell.run`'s `chatId`), and only for the chat linked to the folder you allowed, so the
       window can't name a folder of its own. Its chip says "in this chat's own worktree". Linking,
       the project chip and Link project… still go by the folder.
+    - **Set up as it's made** (15.1b). A fresh worktree has only what git has: no `node_modules`,
+      no `.env`. Project settings, under the switch: files to copy into each new worktree (`.env,
+      .env.local`, from the project's folder to the same place in the worktree's, never over a
+      file that's there, and never a path outside the project), then a command to run there
+      (`pnpm install --frozen-lockfile`), in your login shell, for up to 10 minutes
+      (`core/folders/worktree-setup.ts`). It runs before the chat's first working reply, or its
+      `!` or `@`, that made the worktree, so the agent starts with what it needs. A command that
+      fails doesn't undo the worktree: the chat works there anyway. What it did is kept with the
+      worktree (`setup`), shown in a toast as it's made ("Worktree ready on pockagent/ab12cd34:
+      Copied .env, then ran pnpm install"; a failure in red with the last lines it printed) and in
+      the mode menu, and the agent is told, with the end of a failed command's output, so a missing
+      dependency isn't a mystery to it.
+    - **A port each** (15.1b, from "5 threads … not overwrite each other"). Each worktree gets a
+      port nothing was listening on when it was made (`port`), and the setup command, `!` commands
+      and the harness's own commands get it as `PORT`, with the chat's short id as
+      `POCKAGENT_CHAT_ID`, through the environment Claude Code and Codex are started with (each
+      reply starts its own). The agent is told the port and to start any server on it, since many
+      dev servers (Vite's, say) don't read `PORT` themselves. Five chats' dev servers then don't
+      fight over 5173.
     - **Made once** (15.1): a reply and a `!` asking at the same moment get the same worktree
       (`Worktrees.ensure` keeps the one being made by chat), rather than the second `git worktree
       add` failing on a folder that's there by then. One that can't be made fails a `!` and a reply
