@@ -8,7 +8,7 @@ import type { ChatFilter } from './chat-filter'
 import type { Picks } from './frecency'
 import type { HandoffAppId } from './handoff'
 import type { OpenInAppId, OpenInChoice } from './open-in'
-import type { BranchDetailsList } from './branch-list'
+import type { BranchDetails, BranchDetailsList } from './branch-list'
 import type { BranchPullRequests, BranchRef, BranchStatus } from './git'
 import type { GitHubPlace } from './github'
 import type { ChatPart } from './markdown'
@@ -579,6 +579,11 @@ export interface PockagentApi {
      * pull request, merged and what deleting it loses. Slower than `branches`: one `gh` call.
      */
     branchDetails(folder: string): Promise<BranchDetailsList | null>
+    /**
+     * One branch's details, as `branchDetails` names it, asking GitHub about it alone when the
+     * repo's pull requests were cut short and list none from it (`cut`). Null when it's gone.
+     */
+    branchDetail(folder: string, name: string): Promise<BranchDetails | null>
     /** The commits deleting a local branch would lose, newest first, and how many in all. */
     commitsOnlyOn(
       folder: string,
@@ -1303,6 +1308,7 @@ export const API_METHODS = {
     cleanUpMerged: true,
     pruneWorktrees: true,
     branchDetails: true,
+    branchDetail: true,
     commitsOnlyOn: true,
     deleteBranch: true,
     deleteRemoteBranch: true,

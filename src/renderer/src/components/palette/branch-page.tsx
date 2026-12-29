@@ -19,6 +19,7 @@ import {
   branchState,
   deleteVerdict,
   remoteDeletable,
+  type BranchDetails,
   type BranchDetailsList,
 } from '@shared/branch-list'
 import { currentFilesFolder } from '@shared/command-context'
@@ -84,6 +85,26 @@ export function BranchPage({ query, close, setQuery, setStep, manage = false }: 
       current = false
     }
   }, [folder])
+  // The repo's pull requests cut short (`cut`): a branch picked with none listed may have an older
+  // one, so it's asked about alone before what can be done with it shows (Review 1).
+  const [asked, setAsked] = useState<{ key: string; d: BranchDetails | null } | null>(null)
+  const listed =
+    manage && picked && details?.folder === folder
+      ? details.list?.details.find((d) => d.name === picked.name)
+      : undefined
+  const ask =
+    folder && picked && details?.list?.cut && listed && !listed.pr && !listed.trunk
+      ? `${folder}\n${picked.name}\n${listed.tip}`
+      : null
+  useEffect(() => {
+    if (!ask || !folder || !picked) return
+    let current = true
+    const answer = (d: BranchDetails | null): void => void (current && setAsked({ key: ask, d }))
+    api.folders.branchDetail(folder, picked.name).then(answer, () => answer(null))
+    return () => {
+      current = false
+    }
+  }, [ask, folder, picked])
   useEffect(() => {
     if (!picked) return setStep?.(null)
     const back = (): void => (confirm ? setConfirm(null) : setPicked(null))
@@ -94,6 +115,8 @@ export function BranchPage({ query, close, setQuery, setStep, manage = false }: 
   const about = new Map(
     details?.folder === folder ? (details.list?.details ?? []).map((d) => [d.name, d] as const) : [],
   )
+  // What GitHub said about one branch on its own, while it's still the branch listed.
+  if (asked?.d && about.get(asked.d.name)?.tip === asked.d.tip) about.set(asked.d.name, asked.d)
   if (branches?.folder !== folder)
     return (
       <CommandGroup heading={heading}>
@@ -188,7 +211,8 @@ export function BranchPage({ query, close, setQuery, setStep, manage = false }: 
   }
 
   if (manage && picked) {
-    const d = about.get(picked.name)
+    // Until GitHub answers about it, it shows as loading, so Delete isn't offered on half the story.
+    const d = ask && asked?.key !== ask ? undefined : about.get(picked.name)
     const local = picked.remote ? picked.name.slice(picked.name.indexOf('/') + 1) : picked.name
     const done = (message: string, id?: string | number) => toast.success(message, { id })
     const failed = (id?: string | number) => (error: Error) => toast.error(error.message, { id })

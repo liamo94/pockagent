@@ -13,7 +13,7 @@ import {
   worktreeCount,
   type BranchDeps,
 } from './branch-list'
-import type { RepoPullRequest } from './github'
+import { REPO_PR_LIMIT, type RepoPullRequest } from './github'
 
 const made: string[] = []
 afterEach(() => {
@@ -157,6 +157,47 @@ describe('branchDetails', () => {
     const squash = list.details.find((d) => d.name === 't3/squash')!
     expect(squash.merged).toBeNull()
     expect(list.github).toBe('signed-out')
+  })
+
+  it('asks GitHub about a picked branch alone when the repo’s list was cut short without it', async () => {
+    const { repo, deps, squashTip } = place()
+    // The newest REPO_PR_LIMIT, none of them from t3/squash, whose #5 merged long ago.
+    const newest: RepoPullRequest[] = Array.from({ length: REPO_PR_LIMIT }, (_, i) => ({
+      number: 1000 + i,
+      state: 'MERGED',
+      head: 'z',
+      url: `u${1000 + i}`,
+      branch: `other-${i}`,
+      base: 'main',
+    }))
+    const asked: string[] = []
+    const cut: BranchDeps = {
+      ...deps,
+      pullRequests: async () => ({ ok: true, value: newest }),
+      branchPullRequests: async (_repo, branch) => {
+        asked.push(branch)
+        return {
+          ok: true,
+          value: branch === 't3/squash' ? [{ number: 5, state: 'MERGED', head: squashTip, url: 'u5' }] : [],
+        }
+      },
+    }
+    const all = (await branchDetails(repo, cut))!
+    expect(all.cut).toBe(true)
+    expect(all.details.find((d) => d.name === 't3/squash')!.merged).toBeNull()
+    // The whole list asks nothing more: one call a branch would take minutes on a big repo.
+    expect(asked).toEqual([])
+    const one = (await branchDetails(repo, cut, 't3/squash'))!
+    expect(one.details).toHaveLength(1)
+    expect(one.details[0]).toMatchObject({ name: 't3/squash', merged: { pr: 5 }, pr: { number: 5 } })
+    expect(asked).toEqual(['t3/squash'])
+    // Not cut short: the list is the answer, and nothing is asked.
+    expect((await branchDetails(repo, deps, 'mine'))!.cut).toBe(false)
+    expect(asked).toEqual(['t3/squash'])
+    // Delete on GitHub sees it merged too.
+    expect(await deleteRemoteBranch(repo, 't3/squash', { ...cut, openPullRequests: deps.openPullRequests })).toBe(
+      'origin/t3/squash',
+    )
   })
 
   it('is null outside a repo', async () => {

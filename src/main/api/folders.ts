@@ -133,6 +133,10 @@ export const foldersApi = ({
       const found = await ghPath()
       return found ? openPullRequestsOn(repo, found, branch) : null
     },
+    branchPullRequests: async (repo, branch) => {
+      const found = await ghPath()
+      return found ? branchPullRequests(repo, found, branch) : null
+    },
   })
   /** A chat whose worktree was removed from the list makes it again on its next use (15.3). */
   const forgetRemoved = async (done: Removed): Promise<void> => {
@@ -264,6 +268,8 @@ export const foldersApi = ({
     },
     pruneWorktrees: (folder) => pruneWorktrees(folder),
     branchDetails: (folder) => branchDetails(folder, branchDeps()),
+    branchDetail: async (folder, name) =>
+      (await branchDetails(folder, branchDeps(), name))?.details.find((d) => d.name === name) ?? null,
     commitsOnlyOn: (folder, name) => commitsOnlyOn(folder, name),
     deleteBranch: (folder, name, tip, anyway) => deleteBranch(folder, name, tip, branchDeps(), anyway),
     deleteRemoteBranch: async (folder, name) => {

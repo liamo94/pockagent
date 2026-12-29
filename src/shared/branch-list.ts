@@ -43,6 +43,11 @@ export interface BranchDetailsList {
   details: BranchDetails[]
   /** Why GitHub wasn't asked or didn't answer, so merged is git's word alone. */
   github: GhProblem | null
+  /**
+   * The repo's pull requests were cut short (only the newest are listed), so a branch with none
+   * listed may have an older one: picking it asks GitHub about it alone (`branchDetail`).
+   */
+  cut: boolean
 }
 
 /** A branch's state in a few words, for its row: "merged #518", "#571 open", "2 commits only here". */

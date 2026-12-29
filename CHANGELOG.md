@@ -63,10 +63,11 @@ What's new in each version of pockagent, newest first.
   remove it. Clean up merged removes the merged ones, showing what goes first. A worktree a chat is
   replying in or linked to stays.
 - ⌘K → Branches… lists the project's branches with who made each, its last commit, how far it is
-  from the default branch, its pull request and whether it merged. Pick one to check it out, open
-  its pull request, delete it (one with commits no other branch has shows them first) or, once
-  merged, delete it on GitHub, which first asks GitHub that no open pull request needs it. Switch
-  branch… shows the same about each branch.
+  from the default branch, its pull request and whether it merged (one whose pull request is older
+  than the list holds is asked about when you pick it). Pick one to check it out, open its pull
+  request, delete it (one with commits no other branch has shows them first) or, once merged, delete
+  it on GitHub, which first asks GitHub that no open pull request needs it. Switch branch… shows the
+  same about each branch.
 - Worktrees… can link the chat to a worktree, and opens one in any app, not just Finder. The project
   chip's tooltip says how many worktrees the repo has and how many merged.
 
