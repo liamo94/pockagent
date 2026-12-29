@@ -69,6 +69,9 @@ What's new in each version of pockagent, newest first.
   ones count, so a cancelled or failed optional check (like a macOS job GitHub had no Mac for) no
   longer turns it red. Clicking it opens a menu with Open on GitHub, the stack it's in with each
   pull request's checks, and each check, marked Required, opening its run.
+- A chat working on its own branch tells you when its pull request's checks finish: "#518's checks
+  passed" or "#518: Check failed" above the composer, with the run a click away, and a green or red
+  mark on its row until you open it. With the window hidden, a notification says the same.
 - Worktrees… can link the chat to a worktree, and opens one in any app, not just Finder. The project
   chip's tooltip says how many worktrees the repo has and how many merged.
 

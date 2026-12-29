@@ -1,7 +1,8 @@
 import { Notification } from 'electron'
 import { messageText } from '@shared/message-parts'
 import { spendingWarning, type Spending } from '@shared/spending'
-import type { Chat, Message } from '@shared/types'
+import { checksNoticeText } from '@shared/git'
+import type { Chat, ChecksNotice, Message } from '@shared/types'
 
 const shown = new Set<Notification>() // held so they aren't garbage-collected
 
@@ -66,6 +67,19 @@ export function notifySpending(spending: Spending, onClick: () => void): void {
     title: spending.level === 'over' ? 'Spending limit passed' : 'Nearing your spending limit',
     body: spendingWarning(spending),
   })
+  notification.on('click', onClick)
+  notification.on('close', () => shown.delete(notification))
+  shown.add(notification)
+  notification.show()
+}
+
+/**
+ * A chat's pull request's checks passed, or one that counts failed (15.5), while the window was
+ * hidden. Clicking it opens the chat, where the line above the composer says the same.
+ */
+export function notifyChecks(chat: Chat, pr: number, notice: ChecksNotice, onClick: () => void): void {
+  if (!Notification.isSupported()) return
+  const notification = new Notification({ title: chat.title, body: checksNoticeText(pr, notice) })
   notification.on('click', onClick)
   notification.on('close', () => shown.delete(notification))
   shown.add(notification)

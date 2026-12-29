@@ -1,4 +1,5 @@
 import type { PullRequestCheck, PullRequestInfo } from './github'
+import type { ChecksNotice } from './types'
 
 /**
  * The linked folder's branch (Liam): the header's branch chip and ⌘K's Switch branch…, from git in
@@ -145,4 +146,15 @@ export function branchNameProblem(name: string): string | null {
   if (/\.\.|[~^:?*[\\]|@\{|\/\/|^[-/.]|[/.]$|\.lock$/.test(name) || name === '@')
     return `git won’t take “${name}” as a branch name.`
   return null
+}
+
+/**
+ * What a checks notice says (15.5): "#518's checks passed", "#518: Check failed", "#518: Lint and 2
+ * more failed".
+ */
+export function checksNoticeText(pr: number, notice: ChecksNotice): string {
+  if (notice.checks === 'passing') return `#${pr}’s checks passed`
+  const [first, ...rest] = notice.failed
+  if (!first) return `#${pr}’s checks failed`
+  return `#${pr}: ${first}${rest.length ? ` and ${rest.length} more` : ''} failed`
 }

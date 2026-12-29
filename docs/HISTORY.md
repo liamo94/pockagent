@@ -1946,3 +1946,7 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   (`gh pr checks --required`), so a cancelled macOS job no longer turns pockagent's own pull
   requests red, and it opens a menu: Open on GitHub, the stack with each one's checks, and its
   checks. #587
+- **15.5b Checks notices** (Phase 15 group B). A chat on its own branch is told when its pull
+  request's checks pass (after running) or a required one fails: a row mark until opened, a line
+  above the composer until closed, a notification when the window's hidden; asked every minute
+  while checks run. #588

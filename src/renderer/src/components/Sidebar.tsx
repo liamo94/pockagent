@@ -21,6 +21,7 @@ import {
 import { flushSync } from 'react-dom'
 import {
   CircleCheckIcon,
+  CircleXIcon,
   CircleIcon,
   CornerLeftUpIcon,
   ArrowUpRightIcon,
@@ -67,6 +68,7 @@ import { parseSearch, passesHere, searchIn } from '@shared/search-filters'
 import { toAccelerator } from '@shared/shortcuts'
 import { sameTag } from '@shared/tags'
 import type { Chat } from '@shared/types'
+import { checksNoticeText } from '@shared/git'
 import { watchedPr } from '@shared/worktrees'
 import {
   DropdownMenu,
@@ -453,6 +455,8 @@ const ChatRow = memo(function ChatRow({ chat, searching = false, snippet = null,
           {searching && chat.archivedAt && (
             <CircleCheckIcon aria-label="Done" className={cn('ml-2 size-3 shrink-0 text-muted-foreground', makesWay)} />
           )}
+          {/* Its pull request's checks passed or failed (15.5), until the chat is opened. */}
+          {!chat.archivedAt && checksMark(chat, makesWay)}
           {/* Its branch's pull request merged (15.3b): the chat asks whether it's done. */}
           {!chat.archivedAt && mergedPr(chat) && (
             <GitMergeIcon
@@ -1625,6 +1629,22 @@ function NewChatButton({ filter }: { filter: ChatFilter | null }) {
         {project ? '' : hint}
       </TooltipContent>
     </Tooltip>
+  )
+}
+
+/** A mark for a chat's pull request's checks that passed or failed (15.5), until it's seen. */
+function checksMark(chat: Chat, makesWay: string): ReactNode {
+  const pr = watchedPr(chat.worktree)
+  const notice = pr?.state === 'OPEN' ? pr.checksNotice : undefined
+  if (!pr || !notice || notice.seen) return null
+  const failed = notice.checks === 'failing'
+  const Icon = failed ? CircleXIcon : CircleCheckIcon
+  return (
+    <Icon
+      aria-label={checksNoticeText(pr.number, notice)}
+      className={cn('ml-2 size-3 shrink-0', makesWay)}
+      style={{ color: failed ? 'var(--tag-0)' : 'var(--tag-2)' }}
+    />
   )
 }
 

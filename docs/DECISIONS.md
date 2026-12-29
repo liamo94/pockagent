@@ -3423,6 +3423,18 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
           GitHub first, so ↩ does what a click did, then the stack, then "Checks on #N", required
           first, each opening its run. The stack's other pull requests' checks are asked for when
           the menu opens, one `gh` call each, not every minute for a list nobody looks at.
+        - **Told when they finish** (15.5b, `checksAt` in `core/folders/pr-watch.ts`): the merged
+          watch asks for an open pull request's checks too, keeping how they went at which commit
+          (`head`, `checks`). Failing is news as soon as it's seen, once a commit and set of
+          failures ("#518: Check failed", linking the run). Passing is news only after it was seen
+          running or failing at that commit, so a pull request first seen green, at launch or after
+          an update, says nothing. A new commit or a re-run takes the notice away, as it no longer
+          says how things are. The chat's row gets a green or red mark until the chat is opened,
+          and a line above its composer stays until ×; a macOS notification only when the window's
+          hidden (Liam, 29 December 2026), behind Settings' notifications switch. Main asks every
+          minute while a chat's checks run, every five otherwise, as before; one more `gh` pair a
+          pull request. A seen or closed notice survives a save that raced it (`savePr` keeps them
+          for the same commit and result).
   - **Claude Code's own / commands** (same review). In a chat whose Claude Code works in its folder (the
     hammer on), the / menu adds Claude Code's commands for that folder, marked "Claude Code",
     after pockagent's own. They come from Claude Code (the SDK's `supportedCommands`, started in the
