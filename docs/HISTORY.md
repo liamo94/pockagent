@@ -1994,3 +1994,8 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   stopping for good whenever the asking chat was still replying, gaps in the hold, a failed push
   leaving its own commits refused as someone else's, rerere, and words. All fixed with tests; 15.8b
   tried live on the sandbox's #23 with "up to date" required. #599
+- **15.9a The agent fixes an update's conflicts** (Phase 15 group C). The chat's own Claude Code or
+  Codex fixes Update branch's conflicts, one round per commit, while it can only read and edit;
+  pockagent checks each reply, carries on and pushes, or puts the branch back. Also: ⌘K's Update
+  branch, Pull and Copy branch name now use the chat's worktree. Haiku fixed live conflicts on the
+  sandbox's #27 and #29. #600
