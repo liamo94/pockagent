@@ -159,6 +159,25 @@ describe('updateBranch', () => {
     expect(git(dir, 'rev-parse', 'HEAD')).toBe(before)
   })
 
+  it('puts the branch back when the fix takes the base’s side, leaving a commit with nothing of its own (15.9 review)', async () => {
+    const { origin, dir, other } = behind()
+    commit(other, 'f.txt', 'main’s own f')
+    git(other, 'push', '-q', 'origin', 'main')
+    const before = git(dir, 'rev-parse', 'HEAD')
+    const pushed = remoteTip(origin, 'feature')
+    // The agent keeps main's side: git then drops the branch's only commit.
+    const mains = async (): Promise<RoundReply> => {
+      writeFileSync(join(dir, 'f.txt'), 'main’s own f')
+      return { status: 'complete', text: 'Kept main’s.' }
+    }
+    await expect(updateBranch(dir, null, { fix: (top) => fixConflicts(top, { ask: mains }) })).rejects.toMatchObject({
+      message: expect.stringMatching(/^The fix left one of the branch’s commits with no changes of its own/),
+      putBack: true,
+    })
+    expect(git(dir, 'rev-parse', 'HEAD')).toBe(before)
+    expect(remoteTip(origin, 'feature')).toBe(pushed)
+  })
+
   it('updates a branch never pushed without pushing it', async () => {
     const { origin, dir } = behind()
     git(dir, 'switch', '-qc', 'local-only', '--no-track', 'origin/main')

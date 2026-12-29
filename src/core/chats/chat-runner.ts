@@ -211,9 +211,10 @@ interface Run {
   asksFirst?: boolean
   /**
    * This reply only reads and edits files, whatever the chat's mode (15.9: pockagent's own message
-   * asking it to fix a rebase's conflicts). Nothing you send goes into it while it works.
+   * asking it to fix a rebase's conflicts), and edits only `files` (absolute). Nothing you send goes
+   * into it while it works.
    */
-  editsOnly?: boolean
+  editsOnly?: { files: string[] }
   /** Told how the reply ended, once it has: 15.9's conflict fix waits on it. */
   whenEnded?: (ended: ReplyEnded) => void
 }
@@ -486,7 +487,7 @@ export class ChatRunner {
       model?: ModelRef
       alongside?: ModelRef
       asksFirst?: boolean
-      editsOnly?: boolean
+      editsOnly?: Run['editsOnly']
       whenEnded?: Run['whenEnded']
     } = {},
   ): void {
@@ -878,7 +879,7 @@ export class ChatRunner {
           !!(continuing || resuming),
           earlierOutside,
           !!run.asksFirst,
-          !!run.editsOnly,
+          run.editsOnly,
         )
       : { work: null, snapshot: null }
     // What you send while it works goes into its running task, and shows where it went in.
@@ -1235,7 +1236,7 @@ export class ChatRunner {
     fresh: boolean,
     earlier: boolean,
     asksFirst = false,
-    editsOnly = false,
+    editsOnly?: Run['editsOnly'],
   ): Promise<{ work: HarnessWork; snapshot: TurnSnapshot | null }> {
     // Linked from a note after outside text was read (Run.asksFirst): this reply asks before each
     // change, whatever the chat's mode, until you pick another. Plan mode already asks for more.

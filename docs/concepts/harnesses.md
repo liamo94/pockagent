@@ -113,13 +113,17 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
     lets it. What the harness was started with stays: Codex's sandbox is fixed for the turn, and
     started in Full access it never asks, so picking Ask there counts from the next message.
   - **A reply that only edits** (15.9). When pockagent asks a chat's agent to fix a rebase's
-    conflicts, that one reply reads and edits files and nothing else, whatever the chat's mode
-    (`editsOnly` on the work). The harness can't be given fewer tools mid-session, so the host
-    refuses the rest as they come: for Claude Code a PreToolUse hook answers "deny" for anything
-    but its read and edit tools, and a hook's deny wins over every allow rule in your settings;
-    Codex works as in Edits, so it asks before each command, and pockagent refuses each one with
-    a reason. Either way the model hears why and carries on editing. Nothing you send goes into
-    that reply, and pockagent runs git itself once it ends.
+    conflicts, that one reply reads files and edits the ones in conflict, and nothing else,
+    whatever the chat's mode (`editsOnly` on the work, with those files). The harness can't be
+    given fewer tools mid-session, so the host refuses the rest as they come: for Claude Code a
+    PreToolUse hook answers "deny" for anything but its read tools and edits to those files, and
+    a hook's deny wins over every allow rule in your settings. Codex is started without its MCP
+    servers, web search or subagents, and asks before each command, which pockagent refuses with
+    a reason, except those Codex itself counts as safe (reading: `cat`, `rg`, `git log`), which it
+    runs without asking in any mode. Either way the model hears why and carries on editing. As a
+    last check, pockagent reads the reply's tool calls when it ends and stops the fix if one got
+    through (15.9 review: a gitignored file, which git's checks after don't see, or `.env`).
+    Nothing you send goes into that reply, and pockagent runs git itself once it ends.
 - **A worktree of its own.** Turned on in the mode menu, the chat works in a second checkout of its
   folder's repo, on its own branch (`git worktree`), so it can't trip over another chat working in
   the same folder, or your own edits there. The harness neither knows nor cares: its folder is the

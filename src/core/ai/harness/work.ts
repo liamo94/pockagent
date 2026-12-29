@@ -50,11 +50,12 @@ export interface HarnessWork {
    */
   now?(): Promise<Pick<HarnessWork, 'mode' | 'edits'>>
   /**
-   * It only reads and edits files (15.9: fixing a rebase's conflicts while pockagent holds the
-   * folder): every other tool is refused without a card, whatever your own rules let go, and Codex
-   * works in its sandbox asking nothing. pockagent runs git itself once the reply ends.
+   * It only reads files and edits `files` (absolute paths; 15.9: fixing a rebase's conflicts while
+   * pockagent holds the folder): every other tool, and an edit to any other file, is refused without
+   * a card, whatever your own rules let go. Codex has its MCP servers, web search and subagents off,
+   * and its commands refused. pockagent runs git itself once the reply ends.
    */
-  editsOnly?: boolean
+  editsOnly?: { files: string[] }
   /** MCP servers to give it, in Claude Code's own config format, by name (9.24's folder consent). */
   mcpServers?: Record<string, unknown>
   /**
@@ -78,6 +79,10 @@ export interface HarnessWork {
   /** The reply it's writing, for our tools that keep something with it (make_image's picture, 14.6). */
   reply?: { chatId: string; messageId: string }
 }
+
+/** What a reply that only edits files (`editsOnly`) is told of an edit to a file not in conflict. */
+export const EDITS_ONLY_OTHER_FILE =
+  'In this reply you can only edit the files named as in conflict. Leave every other file as it is.'
 
 /** What a reply that only edits files (`editsOnly`) is told of a tool it can't use, a command say. */
 export const EDITS_ONLY_REFUSED =

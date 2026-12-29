@@ -1,8 +1,8 @@
 import { execFile, spawn } from 'node:child_process'
-import { accessSync, constants, mkdtempSync } from 'node:fs'
+import { accessSync, constants, mkdtempSync, realpathSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
-import { delimiter, dirname, join } from 'node:path'
+import { delimiter, dirname, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import {
   createSdkMcpServer,
@@ -25,6 +25,7 @@ import { PROMPTS } from '../../prompts'
 import { claudeTrusts, folderInstructions } from '../trust'
 import {
   editableIn,
+  EDITS_ONLY_OTHER_FILE,
   EDITS_ONLY_REFUSED,
   OUR_SERVER,
   ourTool,
@@ -298,7 +299,7 @@ function workOptions(
       PreToolUse: [
         // Only editing files (15.9's conflict fix): the rest is refused here, as a hook's no beats
         // any rule of yours that would let it go.
-        ...(work.editsOnly ? [{ hooks: [async (input: unknown) => editsOnlyHook(input)] }] : []),
+        ...(work.editsOnly ? [{ hooks: [async (input: unknown) => editsOnlyHook(input, work.editsOnly!.files)] }] : []),
         // A call that could read a secret you gave asks, even one your own rules let go, which
         // never reaches canUseTool otherwise; and so does asking for one.
         {
@@ -357,15 +358,35 @@ function workOptions(
 /** Besides its edit tools, those a reply that only edits files (HarnessWork's `editsOnly`) may use. */
 const READ_TOOLS = ['Read', 'Glob', 'Grep', 'LS', 'TodoWrite', 'ToolSearch']
 
-/** Refuses a tool other than reading and editing files, for a reply that only edits them. */
-export function editsOnlyHook(input: unknown): object {
-  const { tool_name } = input as { tool_name: string }
-  if (READ_TOOLS.includes(tool_name) || EDIT_TOOLS.includes(tool_name)) return {}
+/**
+ * Refuses a tool other than reading files and editing `files`, for a reply that only edits them
+ * (15.9). Any other file is refused too, gitignored ones included (15.9 review: `.env`, or a
+ * `node_modules/.bin` script a later command would run).
+ */
+export function editsOnlyHook(input: unknown, files: string[]): object {
+  const { tool_name, tool_input, cwd } = input as {
+    tool_name: string
+    tool_input?: { file_path?: unknown; notebook_path?: unknown }
+    cwd?: string
+  }
+  if (READ_TOOLS.includes(tool_name)) return {}
+  const path = tool_input?.file_path ?? tool_input?.notebook_path
+  // Spelt either way (/tmp is /private/tmp on a Mac), and a link to another file isn't that file.
+  const real = (file: string): string => {
+    try {
+      return realpathSync(file)
+    } catch {
+      return resolve(file)
+    }
+  }
+  const allowed = new Set(files.map(real))
+  if (EDIT_TOOLS.includes(tool_name) && typeof path === 'string' && allowed.has(real(resolve(cwd ?? '/', path))))
+    return {}
   return {
     hookSpecificOutput: {
       hookEventName: 'PreToolUse' as const,
       permissionDecision: 'deny' as const,
-      permissionDecisionReason: EDITS_ONLY_REFUSED,
+      permissionDecisionReason: EDIT_TOOLS.includes(tool_name) ? EDITS_ONLY_OTHER_FILE : EDITS_ONLY_REFUSED,
     },
   }
 }

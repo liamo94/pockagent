@@ -93,6 +93,11 @@ export interface MergeRequest {
    * saying so): asked from a chat whose own worktree has the branch, not a stack or a chain.
    */
   updates?: boolean
+  /**
+   * And the chat's agent fixes any conflicts on the way (15.9b): a chat that can (Claude Code or
+   * Codex, in its own worktree) was working there when it was asked. The card says so only then.
+   */
+  fixes?: boolean
   /** How many times it updated the branch itself: it stops trying after a few. */
   updated?: number
   /** The commit it was on before its last update: GitHub showing that a moment longer isn't a push. */

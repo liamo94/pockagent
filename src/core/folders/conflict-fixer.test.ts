@@ -7,7 +7,7 @@ import { updatedText, updateSaid, type ConflictReport, type UpdateDone, type Upd
 import { byPockagent, textParts } from '@shared/message-parts'
 import type { AppEvent, AttachmentInput, Chat, Message } from '@shared/types'
 import type { Rebasing } from '../settings/app-state'
-import { ConflictFixer, type FixerDeps } from './conflict-fixer'
+import { ConflictFixer, strayedIn, type FixerDeps } from './conflict-fixer'
 import { stoppedAt } from './rebase-conflicts'
 import { updateBranch } from './update-branch'
 
@@ -161,11 +161,12 @@ describe('ConflictFixer (15.9)', () => {
       return { say: 'Kept both lines.' }
     })
     const fixer = new ConflictFixer(deps)
-    const fix = fixer.fixWith(chat, { folder: dir, branch: 'feature', about: 'Says feature.' })
-    const result = await updateBranch(dir, null, { fix })
+    const fixing = fixer.fixWith(chat, { folder: dir, branch: 'feature', about: 'Says feature.' })
+    const result = await updateBranch(dir, null, { fix: fixing.fix })
     expect(result).toMatchObject({ state: 'updated' })
     expect(marked).toMatchObject([{ top: dir, chatId: 'c1' }])
-    expect(rebasing()).toEqual([])
+    // Kept until the update has ended, pushed or put back: a quit before then leaves it to the launch.
+    expect(rebasing()).toEqual(marked)
     expect(sent).toHaveLength(1)
     expect(sent[0]!.text).toContain('`a.txt`: changed on both sides')
     expect(sent[0]!.pass).toBe('pass-1')
@@ -174,7 +175,8 @@ describe('ConflictFixer (15.9)', () => {
     expect(byPockagent(messages[0])).toBe(true)
     const said = updatedText((result as { done: UpdateDone }).done)
     expect(said).toBe('Fixed conflicts in a.txt and moved feature’s commit onto main’s latest and pushed it.')
-    await fixer.report(dir, result, said)
+    await fixing.report(result, said, true)
+    expect(rebasing()).toEqual([])
     expect(reportOf(messages)).toEqual({
       outcome: 'fixed',
       branch: 'feature',
@@ -229,17 +231,55 @@ describe('ConflictFixer (15.9)', () => {
     const chat = chatIn(dir)
     const { deps, messages, stopped } = setup([chat], () => 'hang')
     const fixer = new ConflictFixer({ ...deps, timeoutMs: 20 })
-    const result = await updateBranch(dir, null, {
-      fix: fixer.fixWith(chat, { folder: dir, branch: 'feature' }),
-    })
+    const fixing = fixer.fixWith(chat, { folder: dir, branch: 'feature' })
+    const result = await updateBranch(dir, null, { fix: fixing.fix })
     expect(stopped).toEqual(['c1'])
     expect(result).toMatchObject({
       state: 'conflicts',
       stopped: 'The reply took more than 0 minutes, so pockagent stopped it.',
     })
     expect(git(dir, 'rev-parse', 'HEAD')).toBe(before)
-    await fixer.report(dir, result, 'Stopped.')
-    expect(reportOf(messages)).toMatchObject({ outcome: 'stopped', branch: 'feature', rounds: 1 })
+    await fixing.report(result, 'Stopped.', true)
+    expect(reportOf(messages)).toMatchObject({ outcome: 'stopped', branch: 'feature', rounds: 1, putBack: true })
+  })
+
+  it('reports each update’s own fix, whatever else ran in the folder meanwhile (15.9 review)', async () => {
+    const dir = conflicting()
+    const chat = chatIn(dir)
+    const { deps, messages } = setup([chat], () => {
+      writeFileSync(join(dir, 'a.txt'), 'main and feature\n')
+      return { say: 'Kept both lines.' }
+    })
+    const fixer = new ConflictFixer(deps)
+    const first = fixer.fixWith(chat, { folder: dir, branch: 'feature' })
+    const result = await updateBranch(dir, null, { fix: first.fix })
+    // Another update of the folder that asked no agent (the hold refused it, or it found it current).
+    await fixer
+      .fixWith(chat, { folder: dir, branch: 'feature' })
+      .report({ state: 'current', branch: 'feature', base: 'main' }, '', true)
+    expect(reportOf(messages)).toBeUndefined()
+    await first.report(result, 'Fixed.', true)
+    expect(reportOf(messages)).toMatchObject({ outcome: 'fixed', said: 'Fixed.' })
+  })
+
+  it('stops the fix when its reply used a tool or edited a file it may not (15.9 review)', () => {
+    const tool = (toolName: string, input: unknown, state: 'done' | 'error' = 'done') =>
+      ({ type: 'tool', toolCallId: toolName, toolName, input, state }) as const
+    const reply = (...parts: unknown[]) => ({ parts }) as Message
+    const files = ['/repo/a.ts']
+    expect(
+      strayedIn(reply(tool('Read', { file_path: '/repo/.env' }), tool('Edit', { file_path: 'a.ts' })), files, '/repo'),
+    ).toBeNull()
+    expect(strayedIn(reply(tool('apply_patch', { changes: [{ path: 'a.ts' }] })), files, '/repo')).toBeNull()
+    // Refused, so it never ran.
+    expect(strayedIn(reply(tool('mcp__linear__create', {}, 'error')), files, '/repo')).toBeNull()
+    expect(strayedIn(reply(tool('mcp__linear__create', {})), files, '/repo')).toBe(
+      'The agent used mcp__linear__create, which a conflict fix can’t, so pockagent stopped.',
+    )
+    expect(strayedIn(reply(tool('web_search', { query: 'x' })), files, '/repo')).toMatch(/used web_search/)
+    expect(
+      strayedIn(reply(tool('apply_patch', { changes: [{ path: 'node_modules/.bin/vitest' }] })), files, '/repo'),
+    ).toBe('The agent edited node_modules/.bin/vitest, which isn’t in conflict, so pockagent stopped.')
   })
 
   it('puts back at launch a rebase it was fixing when it quit, and only that one', async () => {

@@ -14,7 +14,7 @@ import {
   signInUrl,
   tooOld,
 } from './cli'
-import { EDITS_ONLY_REFUSED } from '../work'
+import { EDITS_ONLY_OTHER_FILE, EDITS_ONLY_REFUSED } from '../work'
 
 describe('signInUrl', () => {
   it('finds the sign-in page in what `claude auth login` prints', () => {
@@ -232,11 +232,22 @@ describe('tooOld (14.3)', () => {
 })
 
 describe('editsOnlyHook (15.9)', () => {
-  it('lets reading and editing go and refuses the rest, commands and our tools too', () => {
-    for (const tool of ['Read', 'Grep', 'Glob', 'Edit', 'MultiEdit', 'Write'])
-      expect(editsOnlyHook({ tool_name: tool })).toEqual({})
+  it('lets reading go, and editing the files in conflict, and refuses the rest, commands and our tools too', () => {
+    const files = ['/repo/a.ts']
+    for (const tool of ['Read', 'Grep', 'Glob']) expect(editsOnlyHook({ tool_name: tool }, files)).toEqual({})
+    for (const tool of ['Edit', 'MultiEdit', 'Write'])
+      expect(editsOnlyHook({ tool_name: tool, tool_input: { file_path: 'a.ts' }, cwd: '/repo' }, files)).toEqual({})
+    // Any other file, gitignored ones too (15.9 review).
+    for (const file_path of ['/repo/.env', '/repo/node_modules/.bin/vitest', '/repo/b.ts'])
+      expect(editsOnlyHook({ tool_name: 'Write', tool_input: { file_path }, cwd: '/repo' }, files)).toEqual({
+        hookSpecificOutput: {
+          hookEventName: 'PreToolUse',
+          permissionDecision: 'deny',
+          permissionDecisionReason: EDITS_ONLY_OTHER_FILE,
+        },
+      })
     for (const tool of ['Bash', 'Agent', 'WebFetch', 'mcp__pockagent__start_chat'])
-      expect(editsOnlyHook({ tool_name: tool })).toEqual({
+      expect(editsOnlyHook({ tool_name: tool }, files)).toEqual({
         hookSpecificOutput: {
           hookEventName: 'PreToolUse',
           permissionDecision: 'deny',

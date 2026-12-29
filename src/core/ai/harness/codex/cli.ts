@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 import { accessSync, constants, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { delimiter, dirname, join } from 'node:path'
+import { delimiter, dirname, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import type { LanguageModelV4 } from '@ai-sdk/provider'
 import type { ModelInfo } from '@shared/types'
@@ -12,7 +12,14 @@ import { openCodex, type CodexConnection } from './app-server'
 import { CodexModel, codexModelInfo, type CodexEvent, type RunCodex } from './model'
 import { codexItemCall, unwrapCommand } from './tools'
 import { codexTrusts, folderInstructions, repoRootOf } from '../trust'
-import { editableIn, EDITS_ONLY_REFUSED, worktreeNote, type HarnessWeb, type HarnessWork } from '../work'
+import {
+  editableIn,
+  EDITS_ONLY_OTHER_FILE,
+  EDITS_ONLY_REFUSED,
+  worktreeNote,
+  type HarnessWeb,
+  type HarnessWork,
+} from '../work'
 
 /**
  * Codex (9.13): chat with your ChatGPT plan through the `codex` app you've installed and signed in
@@ -190,7 +197,7 @@ export function threadSettings(
   web?: Pick<HarnessWeb, 'search'>,
 ): Record<string, unknown> {
   if (!work) {
-    const servers = Object.keys(config?.mcp_servers ?? {}).map((name) => [name, { enabled: false }])
+    const off = servers(config)
     return {
       cwd: workDir(),
       approvalPolicy: 'never',
@@ -202,7 +209,7 @@ export function threadSettings(
         // Its search on (12.22), from OpenAI's own index ('cached', Codex's default) rather than
         // live pages, which carry more risk of instructions hidden in them.
         ...(web?.search && { web_search: 'cached' }),
-        ...(servers.length && { mcp_servers: Object.fromEntries(servers) }),
+        ...(off.length && { mcp_servers: Object.fromEntries(off) }),
       },
     }
   }
@@ -230,8 +237,24 @@ export function threadSettings(
           ? 'danger-full-access'
           : 'workspace-write',
     ...(instructions.length && { developerInstructions: instructions.join('\n\n') }),
-    ...(!trusted && { config: { projects: Object.fromEntries(untrusted) } }),
+    ...((!trusted || work.editsOnly) && {
+      config: {
+        ...(!trusted && { projects: Object.fromEntries(untrusted) }),
+        // Only editing files (15.9 review): none of its own tools that would run unasked, nor your
+        // MCP servers. Its commands stay, for reading, each refused unless Codex knows it's safe.
+        ...(work.editsOnly && {
+          features: { multi_agent: false, goals: false, image_generation: false, apps: false, plugins: false },
+          web_search: 'disabled',
+          ...(servers(config).length && { mcp_servers: Object.fromEntries(servers(config)) }),
+        }),
+      },
+    }),
   }
+}
+
+/** Every MCP server in your Codex config, turned off. */
+function servers(config: CodexConfig | null): [string, { enabled: false }][] {
+  return Object.keys(config?.mcp_servers ?? {}).map((name) => [name, { enabled: false }])
 }
 
 /**
@@ -398,6 +421,12 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
         if (work && method === 'item/fileChange/requestApproval') {
           const item = items.get(p.itemId) ?? { type: 'fileChange', changes: [] }
           const call = codexItemCall(item, work.folder)!
+          // Only editing files (15.9): the files in conflict, and no other.
+          if (work.editsOnly) {
+            const allowed = new Set(work.editsOnly.files.map((f) => resolve(f)))
+            const others = filesChanged(item).some((f) => !allowed.has(resolve(work.folder, f)))
+            return others ? refused(p, call.summary, EDITS_ONLY_OTHER_FILE) : { decision: 'accept' }
+          }
           const input = { ...call.input, ...(p.reason && { why: p.reason }) }
           const touched = filesChanged(item)
           const allowed = await lets(touched)()

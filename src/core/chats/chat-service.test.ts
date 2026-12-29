@@ -1829,7 +1829,7 @@ describe('ChatService', () => {
         { providerId: 'claude-code', modelId: 'sonnet' },
         { folder: '/dev/app', worksInFolder: true, harnessMode: 'plan' },
       )
-      await service.send(chat.id, 'Fix the conflicts', [], { editsOnly: true })
+      await service.send(chat.id, 'Fix the conflicts', [], { editsOnly: { files: ['/dev/app/a.ts'] } })
       expect(service.steer(chat.id, 'And push it')).toBe(false)
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
       await service.send(chat.id, 'Plan the next step', [])
@@ -1838,7 +1838,7 @@ describe('ChatService', () => {
       expect([fix!.edits, fix!.mode, fix!.editsOnly, await fix!.now!()]).toEqual([
         'allow',
         undefined,
-        true,
+        { files: ['/dev/app/a.ts'] },
         { edits: 'allow', mode: undefined },
       ])
       expect([next!.mode, next!.editsOnly]).toEqual(['plan', undefined])
