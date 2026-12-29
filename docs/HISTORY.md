@@ -1933,3 +1933,7 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
 - **Worktrees… judges a chat's own branch** (Phase 15 Review 1 follow-up). When an agent switched
   branches in its worktree, Remove deleted the branch it switched to and left the chat's, the
   opposite of Mark done; both now judge and delete the chat's branch. #584
+- **Phase 15 Review 1b** (the follow-ups #580–#584). Delete branch now looks at the tip again after
+  asking GitHub about the branch alone, so a commit made meanwhile isn't deleted; a full pull request
+  list with a fork in it counts as cut short; and commits or stashes on a branch an agent switched
+  to in a chat's worktree count as only there. Five smaller calls are in the PR for Liam. #585
