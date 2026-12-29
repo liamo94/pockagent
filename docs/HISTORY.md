@@ -1923,3 +1923,7 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   at a chat whose folder had gone (it read as no `gh`) were fixed in it; Branches… asking about a
   branch its list missed, watching by the chat's branch, and Worktrees… judging the chat's branch
   are on the roadmap, with the default branch from GitHub later. #580
+- **Branches… asks about a picked branch the repo's list missed** (Phase 15 Review 1 follow-up). The
+  repo's pull request list holds the newest 300, so an old merged branch showed as unmerged in
+  Branches… while tidy called it merged; picking one now asks GitHub about it alone, and Delete
+  branch and Delete on GitHub look the same way. #582

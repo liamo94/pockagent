@@ -862,11 +862,12 @@ there reaches the repo before the group's review would find it.
 - **Review 1** (#580). Liam agreed its eight calls on 29 December 2026. Two were fixed in it: the
   merged note no longer promises the worktree goes when something is only there, and the merged
   watch skips a chat it can't ask (its folder gone) rather than stopping for every chat. The rest:
-  - **Branches… asks about a branch its list missed.** The repo's pull request list has only the
-    newest 300 (pockagent has 559), so an old merged branch shows as unmerged there while tidy and
-    Worktrees… call it merged. When you pick a branch the list didn't cover, ask GitHub about that
-    branch alone (`branchPullRequests`, about 1 s), as Worktrees… does. Not every branch: 158 calls
-    would take minutes, and a cap of 1000 makes every open 2.9 s rather than 1.6 s.
+  - **Branches… asks about a branch its list missed** (built: #582). The repo's pull request list
+    has only the newest 300 (pockagent has 559), so an old merged branch shows as unmerged there
+    while tidy and Worktrees… call it merged. When you pick a branch the list didn't cover, ask
+    GitHub about that branch alone (`branchPullRequests`, about 1 s), as Worktrees… does. Not every
+    branch: 158 calls would take minutes, and a cap of 1000 makes every open 2.9 s rather than 1.6
+    s.
   - **The merged watch follows the chat's branch.** `pr-watch` skips a chat whose worktree has
     `removedAt`, so removing a not-done chat's worktree from Worktrees… means "#N merged. Mark
     done?" never comes. Keep watching by the chat's branch until the chat is done.
