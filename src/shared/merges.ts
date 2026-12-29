@@ -88,6 +88,17 @@ export interface MergeRequest {
   jobLost?: boolean
   /** The chat pushed twice and GitHub still shows the first, since when (`PUSH_LAG_MS`). */
   lagSince?: number
+  /**
+   * pockagent updates its branch itself when GitHub says it's behind (15.8b, Liam: yes, the card
+   * saying so): asked from a chat whose own worktree has the branch, not a stack or a chain.
+   */
+  updates?: boolean
+  /** How many times it updated the branch itself: it stops trying after a few. */
+  updated?: number
+  /** The commit it was on before its last update: GitHub showing that a moment longer isn't a push. */
+  updatedFrom?: string
+  /** Why it stopped updating the branch itself (a conflict, a refusal): the card says so. */
+  updateStopped?: string
   finishedAt?: number
 }
 

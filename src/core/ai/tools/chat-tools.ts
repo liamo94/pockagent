@@ -410,8 +410,12 @@ export function mergeToolText(request: MergeRequest, along: MergeRequest[] = [])
       ? ` It merges after #${request.after}, below it, which merges first.`
       : ''
   const place = placeText(request)
+  // 15.8b: it rebases and pushes the branch itself, so the model isn't surprised by new commits.
+  const updates = request.updates
+    ? ` If it falls behind ${request.base}, pockagent updates the branch itself (rebases it and pushes), so pull before pushing to it again.`
+    : ''
   return (
-    `Will merge ${mergedPrs(request)} into ${request.base} once ${mergeWhen(request)} (${request.url}). ${place ? `${place}. ` : ''}${request.said}${chain}${card} pockagent merges it ` +
+    `Will merge ${mergedPrs(request)} into ${request.base} once ${mergeWhen(request)} (${request.url}). ${place ? `${place}. ` : ''}${request.said}${chain}${card}${updates} pockagent merges it ` +
     'itself and the chat shows when it has; tell the user it will, and don’t check on it.'
   )
 }

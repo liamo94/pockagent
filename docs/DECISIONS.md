@@ -3674,6 +3674,24 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             so what's pushed never comes from the window.
           - Live on the sandbox: #19, 10 behind main, moved (88207b9 → 11084bc on GitHub) and
             back with Undo.
+        - **A waiting merge updates its branch** (15.8b; Liam: yes, the card saying so first).
+          When GitHub says BEHIND (the repo wants branches up to date), the merge watcher runs
+          Update branch itself and moves on to the commit it pushed, judged from the next pass,
+          so what merges is still what went green. Only:
+          - a request asked from a chat whose own worktree has the branch (pockagent made it; a
+            project folder may be your own checkout), alone (not a stack or a chain, whose
+            bases are other branches), without commit signing (a passphrase or Touch ID prompt
+            for every commit, out of nowhere); the card says "Updates its branch from main if it
+            falls behind" from the start, and the tool's reply tells the model to pull first;
+          - the first in its line: one behind it updating too would only push, and rerun CI,
+            again once the first merges;
+          - three times a request (a base that keeps moving, or GitHub saying behind when the
+            base is in it), then it leaves it to you, saying why. A conflict or a refusal stops it
+            at once (15.9 hands conflicts to the agent).
+          - GitHub showing the old commit a moment after the push isn't someone else's push
+            (`updatedFrom`).
+          - Conflicts (DIRTY) don't update by themselves yet: each try would conflict and abort.
+            15.9 adds them.
   - **Claude Code's own / commands** (same review). In a chat whose Claude Code works in its folder (the
     hammer on), the / menu adds Claude Code's commands for that folder, marked "Claude Code",
     after pockagent's own. They come from Claude Code (the SDK's `supportedCommands`, started in the

@@ -18,7 +18,8 @@ import { cn } from '@/lib/utils'
  * it waits for, with Cancel. When the repo allows several merge methods and none has been picked,
  * it asks, GitHub's last-used first. Once it ends, the card goes and the transcript has a line.
  * With others ahead of it into the same branch, it says where it is in the line (15.6c). A check
- * it waits for that failed puts Fix it on it (15.7): the fix's push moves the merge on.
+ * it waits for that failed puts Fix it on it (15.7): the fix's push moves the merge on. One that
+ * updates its own branch when it falls behind says so from the start (15.8b).
  */
 export function MergeCard() {
   const chatId = useStore((s) => s.currentChatId)
@@ -62,6 +63,10 @@ function Card({ request, ask: asks }: { request: MergeRequest; ask: boolean }) {
         <span className="min-w-48 flex-1">
           <span className="block text-foreground">{mergeHeadline(request)}</span>
           <span className="block">{[place, request.said].filter(Boolean).join(' · ')}</span>
+          {/* 15.8b: said up front, before it ever force-pushes. */}
+          {request.updates && !request.updateStopped && request.status === 'waiting' && (
+            <span className="block">Updates its branch from {request.base} if it falls behind.</span>
+          )}
         </span>
         <div className="ml-auto flex items-center gap-1">
           {/* A chain's lower one, asked for with the top, isn't this chat's branch to fix. */}

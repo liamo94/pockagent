@@ -106,6 +106,9 @@ What's new in each version of pockagent, newest first.
   the default branch, a branch with changes not committed, or one someone else has pushed to, and
   stops with the files named if it would conflict. While it runs, chats working on that branch
   wait to reply.
+- A merge waiting for green in a chat with its own worktree updates its branch itself when the
+  repo wants it up to date with main, and the card says so from the start. It then merges the
+  updated commit once its checks pass. It stops and says why if updating would conflict.
 - Worktrees… can link the chat to a worktree, and opens one in any app, not just Finder. The project
   chip's tooltip says how many worktrees the repo has and how many merged.
 
