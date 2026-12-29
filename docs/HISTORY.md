@@ -2003,3 +2003,7 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   green whose branch conflicts (or whose update does) has the chat fix them, as a job outside the
   merge pass, then pushes, waits for checks and merges. Sandbox #31 went from conflicting to merged
   by itself. #601
+- **15.9 own review** (Phase 15 group C). Nine findings, all fixed: quitting mid-fix, edits to
+  gitignored files, Codex's edits-only, a stopped fix restarted from a stale copy, reports wiped by
+  two updates at once, a merge giving up mid-rebase, a dropped commit pushed, "back as it was"
+  when it wasn't, and conflicts waiting for checks GitHub never runs. Sandbox #33 merged live. #602
