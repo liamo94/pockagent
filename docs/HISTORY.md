@@ -1973,3 +1973,8 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   through Fix it then merged (#1), a check that never starts (#19), a chain of two (#20 ← #21).
   Found live: a check that never starts held the line for the hour; now five minutes. Plus 11
   fixes from a fresh review of the group. GROUP B DONE. #595
+- **Group B review** (Phase 15 group B). A second fresh review of #587–#595, report first; Liam
+  agreed all ten. The worst two: a main → release pull request counted as below feature → main,
+  so the tool merged main into release, and a base changed on GitHub was merged into. Plus the
+  reflog rule for the chat's own push, stacks that held the line or stayed "Merging", required
+  checks unread, Fix it's log as outside text, and marks for chats on their folder's branch. #PR

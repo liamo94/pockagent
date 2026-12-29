@@ -52,6 +52,12 @@ describe('pullRequestStack', () => {
     const merged = { ...a, state: 'MERGED' as const }
     expect(pullRequestStack(merged, [b])).toEqual([merged])
   })
+
+  it('ends at the default branch: one from main into release is neither below nor above', () => {
+    const release = pr(8, 'main', 'release')
+    expect(pullRequestStack(other, [other, release], 'main').map((p) => p.number)).toEqual([4])
+    expect(pullRequestStack(release, [other, release], 'main').map((p) => p.number)).toEqual([8])
+  })
 })
 
 const check = (name: string, bucket: CheckBucket, required = false): PullRequestCheck => ({

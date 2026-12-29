@@ -294,6 +294,10 @@ rest.
   others in 15.12. Since 15.6c the result also says what else merges and when: in a stack, "Will
   merge #10 and #11"; in a chain, that the one below merges first; behind others into the same
   branch, "2nd to merge, after #571". The model can tell the user without asking again.
+  When others would merge with it (a stack's layers, a chain's lower ones), the first call asks for
+  nothing and names them, and the model calls again with `withBelow: true` once the user agrees:
+  a tool that would do more than was asked hands the choice back rather than doing it (group B
+  review).
 - **They don't ask first.** The chip in the reply says what happened and Undo puts it back, as
   `remember` does. Starting a chat on another model doesn't ask either: you named it, and it goes in
   the background. Settings → Tools → Ask before another model turns a card on for it (`asksFor` on

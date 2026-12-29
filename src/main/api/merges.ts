@@ -13,7 +13,9 @@ export const mergesApi = ({ merges, store }: AppContext): ApiGroups['merges'] =>
     if (!place) throw new Error('This folder isn’t in a repo on GitHub.')
     return merges.request(chatId, folder, place.name, pr)
   },
-  cancel: async (id) => merges.cancel(id),
+  cancel: async (id) => {
+    merges.cancel(id)
+  },
   setMethod: async (id, method: MergeMethod) => {
     if (!(method in MERGE_METHOD_NAMES)) return
     merges.setMethod(id, method)

@@ -724,7 +724,7 @@ async function start(): Promise<void> {
         defaultMode: (model, folder) => harnessDefaultMode({ settings, state, store }, model, folder, null),
         asksBeforeOtherModel: () => settings.settings.askBeforeOtherModel,
         // The pull request the chat's branch chip shows: its own worktree's branch, else its folder's.
-        mergeWhenGreen: async (chatId, pr) => {
+        mergeWhenGreen: async (chatId, pr, withBelow) => {
           const chat = await store.getChat(chatId)
           if (chat && inOwnWorktree(chat) && toMake(chat.worktree))
             throw new Error('This chat’s own worktree isn’t made yet, so its branch has no pull request.')
@@ -734,6 +734,12 @@ async function start(): Promise<void> {
           if (!place) throw new Error('This chat’s project isn’t a repo on GitHub.')
           let number = pr
           if (number === undefined) {
+            // The default branch's own pull request (main → release) is never "this branch's": the
+            // chat works on main, and merging main somewhere is asked for by number (group B review).
+            if (place.branch && place.branch === place.base)
+              throw new Error(
+                `This chat is on ${place.branch}, the default branch, so it has no pull request of its own to merge. Name the pull request’s number.`,
+              )
             ghFound ??= findCommand('gh')
             const gh = await ghFound
             if (!gh) throw new Error('GitHub’s gh isn’t installed, so pockagent can’t merge.')
@@ -751,15 +757,15 @@ async function start(): Promise<void> {
               )
             number = answer.value.pr.number
           }
-          return merges.request(chatId, folder, place.name, number)
+          const request = await merges.request(chatId, folder, place.name, number, { withBelow })
+          return { request, along: merges.list().filter((r) => r.addedFor === request.id && mergeActive(r)) }
         },
         // With no number, the latest asked: a chain's top, whose cancel takes the rest with it.
         cancelMerge: async (chatId, pr) => {
           const waiting = merges
             .list()
             .findLast((r) => r.chatId === chatId && mergeActive(r) && (pr === undefined || r.pr === pr))
-          if (waiting) merges.cancel(waiting.id)
-          return waiting ?? null
+          return waiting ? merges.cancel(waiting.id) : []
         },
       }),
     imageTool: () => (makesImages ? imageTool : null),
@@ -900,6 +906,16 @@ async function start(): Promise<void> {
     method: (repo) => state.mergeMethod(repo),
     setMethod: (repo, method) => state.setMergeMethod(repo, method),
     changed: (list) => emit({ type: 'merges-changed', merges: list }),
+    // A check it waits for failed: a chat with a worktree of its own hears from its checks notice;
+    // one on its folder's branch has only the card, so it's told here, with the window hidden.
+    failed: (request) => {
+      if (!settings.settings.notifications || chatWindow.isVisible() || !request.failed?.length) return
+      void store.getChat(request.chatId).then((chat) => {
+        if (!chat || branchWatched(chat.worktree)) return
+        const notice = { head: request.head, checks: 'failing' as const, failed: request.failed!, link: request.url }
+        notifyChecks(chat, request.pr, notice, () => openChat(chat.id))
+      })
+    },
     ended: (request) => {
       // Merged: the merged watch asks now, so "#N merged. Mark done?" comes with it.
       if (request.status === 'merged') void prWatch.run().catch(() => {})

@@ -10,7 +10,7 @@ import type { HandoffAppId } from './handoff'
 import type { OpenInAppId, OpenInChoice } from './open-in'
 import type { BranchDetails, BranchDetailsList } from './branch-list'
 import type { BranchPullRequests, BranchRef, BranchStatus } from './git'
-import type { GitHubPlace, PullRequestCheck } from './github'
+import type { FixIt, GitHubPlace, PullRequestCheck } from './github'
 import type { MergeMethod, MergeRequest } from './merges'
 import type { ChatPart } from './markdown'
 import type { McpServerInfo, McpServerInput } from './mcp'
@@ -567,11 +567,12 @@ export interface PockagentApi {
      */
     pullRequestChecks(folder: string, pr: number): Promise<PullRequestCheck[] | null>
     /**
-     * Fix it (15.7): pull request `pr`'s failed checks as a message for the chat, each with its
-     * link and its failing lines from GitHub Actions, trimmed. Rejects when none failed, or GitHub
-     * can't be asked.
+     * Fix it (15.7): pull request `pr`'s failed checks as a message for the chat, and a log to
+     * attach as a page (outside text), each check with its link and its failing lines from GitHub
+     * Actions, trimmed. Rejects when none failed, GitHub can't be asked, or the pull request isn't
+     * the folder's branch, or is from the default branch.
      */
-    fixItMessage(folder: string, pr: number): Promise<string>
+    fixItMessage(folder: string, pr: number): Promise<FixIt>
     /** The folder's branch, for the header's branch chip (shared/git.ts). Null outside a git repo. */
     branch(folder: string): Promise<BranchStatus | null>
     /** Its repo's branches, for Switch branch…: the current one, the rest, then ones only on a remote. */

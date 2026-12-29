@@ -80,6 +80,8 @@ export interface MergeRequest {
   place?: { position: number; after: number }
   /** A stack's merge, which GitHub does in the background: the job to ask about. */
   job?: string
+  /** Since when GitHub couldn't say how that job is going: after a while it's let go. */
+  jobLostSince?: number
   finishedAt?: number
 }
 

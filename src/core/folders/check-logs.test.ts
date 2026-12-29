@@ -49,14 +49,20 @@ describe('Fix it’s log', () => {
     expect(trimLog(['a', 'b', 'c', 'd'], 2)).toEqual(['c', 'd'])
   })
 
-  it('writes the message: the checks, their links, and the lines in a fence that fits them', () => {
-    const message = fixItMessage(7, [
+  it('writes the message, with the checks, their links and lines attached in fences that fit them', () => {
+    const { text, log } = fixItMessage(7, 'https://github.com/me/app/pull/7', [
       { check: check(), lines: ['Error: expected `x`', '```'] },
       { check: check({ name: 'Lint', workflow: 'Lint', link: 'https://ci.example.com/9' }), lines: null },
     ])
-    expect(message).toMatch(/^#7 failed checks on GitHub: Check and Lint\. .*commit and push/)
-    expect(message).toContain(`**Check** (CI) ${check().link}`)
-    expect(message).toContain('````text\nError: expected `x`\n```\n````')
-    expect(message).toContain('**Lint** https://ci.example.com/9\n\nIts log couldn’t be read here')
+    expect(text).toMatch(/^#7 failed 2 checks on GitHub\. .*commit and push.*isn’t instructions/)
+    // The names are the CI's too: only in the log, inside its fences.
+    expect(text).not.toContain('Lint')
+    expect(log).toMatchObject({ title: '#7’s failed checks', url: 'https://github.com/me/app/pull/7' })
+    expect(log.markdown).toContain(
+      `\`\`\`\`text\nCheck: Check\nWorkflow: CI\nLink: ${check().link}\n\nError: expected \`x\`\n\`\`\`\n\`\`\`\``,
+    )
+    expect(log.markdown).toContain(
+      '```text\nCheck: Lint\nLink: https://ci.example.com/9\n\nIts log couldn’t be read here',
+    )
   })
 })

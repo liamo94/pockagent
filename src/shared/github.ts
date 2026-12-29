@@ -64,6 +64,17 @@ export interface PullRequestCheck {
   link: string
 }
 
+/** What Fix it sends (15.7): the message, and the checks' log as a page attached to it. */
+export interface FixIt {
+  text: string
+  /**
+   * The failing lines, each check's name, workflow and link with them: all of it the CI's, so
+   * it goes as a page from GitHub, which the model reads as outside text, not in the message. A
+   * chat that read one asks before its tools that do (group B review).
+   */
+  log: { title: string; url: string; markdown: string }
+}
+
 /** Whether the branch is one a pull request could come from: on the remote, and not the base. */
 export const onPushedBranch = (place: GitHubPlace): boolean =>
   place.branch !== null && place.base !== null && place.branch !== place.base && place.pushed

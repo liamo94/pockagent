@@ -4,8 +4,10 @@ import type { MergeMethod, MergeRequest } from '@shared/merges'
 import type { GhAnswer } from '@shared/settled'
 import {
   judge,
+  BelowError,
   MergeWatch,
   HELD_MS,
+  JOB_LOST_MS,
   MISSING_CHECK_MS,
   MISSING_HOLD_MS,
   NO_CHECKS_WAIT_MS,
@@ -30,6 +32,7 @@ const view = (change: Partial<PullRequestState> = {}): PullRequestState => ({
   mergeState: 'CLEAN',
   review: '',
   head: 'aaa',
+  branch: 'fix-login',
   base: 'main',
   title: 'Fix the login',
   url: 'https://github.com/me/app/pull/7',
@@ -156,7 +159,8 @@ function fakeGitHub() {
     else state.others[pr]!.view = { ...state.others[pr]!.view, ...change }
   }
   const merged = vi.fn<MergeGitHub['merge']>(async (_folder, _repo, pr) => {
-    if (state.merge.ok) setView(pr, { state: 'MERGED' })
+    // Queued, GitHub merges it later, when a test says so.
+    if (state.merge.ok && state.merge.value === 'merged') setView(pr, { state: 'MERGED' })
     return state.merge
   })
   const stacked = vi.fn<MergeGitHub['mergeStack']>(async () => ok(state.job))
@@ -166,7 +170,7 @@ function fakeGitHub() {
     required: async () => ok(state.required),
     methods: async () => ok({ allowed: state.allowed, preferred: 'merge' as MergeMethod }),
     merge: merged,
-    hasCommit: async (_folder, sha) => state.local === sha,
+    pushedFrom: async (_folder, _branch, sha) => state.local === sha,
     below: async () => ok(state.below),
     mergeStack: stacked,
     stackJob: async () => ok(state.job),
@@ -398,7 +402,7 @@ describe('MergeWatch', () => {
     }
     const { watch, list } = watchWith(gh)
     // Cancelled while the first pass asks GitHub for the required checks.
-    cancelNow = () => watch.cancel(list()[0]!.id)
+    cancelNow = () => void (list()[0] && watch.cancel(list()[0]!.id))
     await watch.request('c1', '/repo', 'me/app', 7)
     await watch.run()
     expect(merged).not.toHaveBeenCalled()
@@ -607,5 +611,173 @@ describe('MergeWatch', () => {
     // The bottom stops first, and takes the top with it.
     expect(list().at(-2)).toMatchObject({ pr: 3, status: 'gave-up', said: expect.stringMatching(/^Its folder went/) })
     expect(list().at(-1)).toMatchObject({ pr: 7, status: 'cancelled' })
+  })
+})
+
+describe('MergeWatch, group B review', () => {
+  it('cancels one whose base changed on GitHub, rather than merge it there', async () => {
+    const { gh, state, merged } = fakeGitHub()
+    state.allowed = ['merge']
+    const { watch, list } = watchWith(gh)
+    await watch.request('c1', '/repo', 'me/app', 7)
+    await watch.run()
+    state.view = { ...state.view, base: 'production' }
+    state.checks = GREEN
+    await watch.run()
+    expect(merged).not.toHaveBeenCalled()
+    expect(list()[0]).toMatchObject({
+      status: 'cancelled',
+      said: 'Its base changed to production on GitHub, so it won’t merge into main. Ask again to merge it into production.',
+    })
+  })
+
+  it('cancels a stack whose bottom moved onto another branch', async () => {
+    const { gh, state, stacked } = fakeGitHub()
+    state.allowed = ['merge']
+    state.checks = GREEN
+    state.view = view({ base: 'chain-a' })
+    state.below = { stack: 9, base: 'main', below: [] }
+    const { watch, list } = watchWith(gh)
+    await watch.request('c1', '/repo', 'me/app', 7)
+    state.below = { stack: 9, base: 'production', below: [] }
+    await watch.run()
+    expect(stacked).not.toHaveBeenCalled()
+    expect(list()[0]).toMatchObject({ status: 'cancelled', said: expect.stringMatching(/^The stack’s base changed/) })
+  })
+
+  it('lets the line go by a stack GitHub refuses to merge', async () => {
+    const { gh, state, merged, other } = fakeGitHub()
+    state.allowed = ['merge']
+    state.checks = GREEN
+    state.below = { stack: 9, base: 'main', below: [] }
+    other(8)
+    gh.mergeStack = async () => ({
+      ok: false,
+      problem: 'failed',
+      message: 'Repository rule violations found (HTTP 409)',
+    })
+    const { watch, list } = watchWith(gh)
+    await watch.request('c1', '/repo', 'me/app', 7)
+    state.below = { stack: null, base: 'main', below: [] }
+    await watch.request('c2', '/repo', 'me/app', 8)
+    await watch.run()
+    await watch.run()
+    expect(merged.mock.calls.map((call) => call[2])).toEqual([8])
+    expect(list()[0]).toMatchObject({ status: 'waiting', said: expect.stringMatching(/^GitHub didn’t merge them/) })
+  })
+
+  it('lets go of a stack’s merge GitHub can’t say anything about, so it can be cancelled', async () => {
+    const { gh } = fakeGitHub()
+    let now = 0
+    const merging = request({ status: 'merging', job: 'j1', stack: { number: 9, below: [] } })
+    let answer: GhAnswer<StackJob> = { ok: false, problem: 'failed', message: 'HTTP 502' }
+    gh.stackJob = async () => answer
+    const { watch, list } = watchWith(gh, () => now, [merging])
+    await watch.run()
+    // A blip: still merging, and it says why it couldn't ask.
+    expect(list()[0]).toMatchObject({ status: 'merging', jobLostSince: 0 })
+    now = JOB_LOST_MS
+    await watch.run()
+    expect(list()[0]).toMatchObject({ status: 'waiting', said: expect.stringMatching(/^GitHub can’t say how/) })
+    expect(list()[0]?.job).toBeUndefined()
+    expect(watch.cancel('r1').map((r) => r.pr)).toEqual([7])
+    // GitHub saying it doesn't know the job lets it go at once.
+    answer = { ok: false, problem: 'failed', message: 'gh: Not Found (HTTP 404)' }
+    const { watch: other, list: otherList } = watchWith(gh, () => 0, [merging])
+    await other.run()
+    expect(otherList()[0]).toMatchObject({ status: 'waiting' })
+  })
+
+  it('waits, rather than merge, when the base’s required checks can’t be read', async () => {
+    const { gh, state, merged } = fakeGitHub()
+    state.allowed = ['merge']
+    state.checks = [check('Changelog', 'pass')]
+    const { watch, list } = watchWith(gh, () => NO_CHECKS_WAIT_MS * 2)
+    await watch.request('c1', '/repo', 'me/app', 7)
+    gh.required = async () => ({ ok: false, problem: 'offline', message: 'error connecting to api.github.com' })
+    await watch.run()
+    expect(merged).not.toHaveBeenCalled()
+    expect(list()[0]).toMatchObject({ status: 'waiting', said: expect.stringMatching(/^Couldn’t ask GitHub/) })
+  })
+
+  it('names the required checks from the start', async () => {
+    const { gh } = fakeGitHub()
+    const { watch } = watchWith(gh)
+    expect((await watch.request('c1', '/repo', 'me/app', 7)).checks).toEqual(REQUIRED)
+  })
+
+  it('without withBelow, refuses one built on others, naming them; with it, asks for them too', async () => {
+    const { gh, state, other } = fakeGitHub()
+    other(3, { title: 'Bottom' })
+    state.below = { stack: null, base: 'main', below: [{ pr: 3, head: 'h3', title: 'Bottom', url: '' }] }
+    const { watch, list } = watchWith(gh)
+    const refused = watch.request('c1', '/repo', 'me/app', 7, { withBelow: false })
+    await expect(refused).rejects.toThrow('#7 is built on #3 (Bottom), so merging it merges that one first.')
+    await expect(refused).rejects.toBeInstanceOf(BelowError)
+    expect(list()).toEqual([])
+    await watch.request('c1', '/repo', 'me/app', 7, { withBelow: true })
+    expect(list().map((r) => r.pr)).toEqual([3, 7])
+    // A stack's layers merge with it, so they're named even when asked for already.
+    other(8)
+    state.below = { stack: 9, base: 'main', below: [{ pr: 3, head: 'h3', title: 'Bottom', url: '' }] }
+    await expect(watch.request('c1', '/repo', 'me/app', 8, { withBelow: false })).rejects.toThrow(
+      /together, as GitHub’s stack/,
+    )
+  })
+
+  it('says what a cancel took with it', async () => {
+    const { gh, state, other } = fakeGitHub()
+    other(3)
+    state.below = { stack: null, base: 'main', below: [{ pr: 3, head: 'h3', title: 'Bottom', url: '' }] }
+    const { watch } = watchWith(gh)
+    const asked = await watch.request('c1', '/repo', 'me/app', 7)
+    expect(
+      watch
+        .cancel(asked.id)
+        .map((r) => r.pr)
+        .sort(),
+    ).toEqual([3, 7])
+  })
+
+  it('tells of a failed check once, and again for a new failure', async () => {
+    const { gh, state } = fakeGitHub()
+    state.allowed = ['merge']
+    state.checks = [check('Checks (Linux)', 'fail'), check('Changelog', 'pass')]
+    const failed = vi.fn()
+    let saved: MergeRequest[] = []
+    const watch = new MergeWatch({
+      gh,
+      load: () => saved,
+      save: (list) => (saved = list),
+      method: () => null,
+      setMethod: () => {},
+      changed: () => {},
+      ended: () => {},
+      problem: () => {},
+      failed,
+      now: () => 0,
+      exists: () => true,
+    })
+    await watch.request('c1', '/repo', 'me/app', 7)
+    await watch.run()
+    await watch.run()
+    expect(failed).toHaveBeenCalledTimes(1)
+    state.checks = [check('Checks (Linux)', 'fail'), check('Changelog', 'fail')]
+    await watch.run()
+    expect(failed).toHaveBeenCalledTimes(2)
+    expect(failed.mock.calls[1]?.[0]).toMatchObject({ failed: REQUIRED })
+  })
+
+  it('judges one asked for while a pass runs in a pass right after it', async () => {
+    const { gh, state, other } = fakeGitHub()
+    state.allowed = ['merge']
+    other(8)
+    const { watch, list } = watchWith(gh)
+    await watch.request('c1', '/repo', 'me/app', 7)
+    const pass = watch.run()
+    await watch.request('c2', '/repo', 'me/app', 8)
+    await pass
+    await watch.run()
+    expect(list().find((r) => r.pr === 8)?.said).not.toBe('Asking GitHub about its checks.')
   })
 })

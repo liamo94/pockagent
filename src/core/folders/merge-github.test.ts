@@ -1,8 +1,9 @@
+import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { mergeGitHub } from './merge-github'
+import { mergeGitHub, pushedFrom } from './merge-github'
 
 /**
  * A fake `gh` that answers by what it's asked: each case is a pattern its arguments match and what
@@ -81,6 +82,7 @@ describe('mergeGitHub', () => {
       mergeStateStatus: 'BLOCKED',
       reviewDecision: null,
       headRefOid: 'abc',
+      headRefName: 'fix',
       baseRefName: 'main',
       title: 'Fix',
       url: 'u',
@@ -94,6 +96,7 @@ describe('mergeGitHub', () => {
         mergeState: 'BLOCKED',
         review: '',
         head: 'abc',
+        branch: 'fix',
         base: 'main',
         title: 'Fix',
         url: 'u',
@@ -200,5 +203,87 @@ describe('mergeGitHub', () => {
     ])
     expect(await github.contains(dir, 'me/app', 'main', 'in')).toEqual({ ok: true, value: true })
     expect(await github.contains(dir, 'me/app', 'main', 'out')).toEqual({ ok: true, value: false })
+  })
+})
+
+describe('mergeGitHub, group B review', () => {
+  const pr = (number: number, head: string, base: string) => ({
+    number,
+    title: `PR ${number}`,
+    url: `u${number}`,
+    headRefName: head,
+    headRefOid: `sha-${number}`,
+    baseRefName: base,
+    isCrossRepository: false,
+  })
+
+  it('ends a chain at the default branch: a main → release pull request isn’t below', async () => {
+    const flow = fakeGh([
+      ['pulls/10 --jq', 'null'],
+      ['repo view', 'main'],
+      ['--state all', '[]'],
+      ['pr list', JSON.stringify([pr(10, 'feature', 'main'), pr(5, 'main', 'release')])],
+    ])
+    expect(await flow.github.below(flow.dir, 'me/app', 10)).toEqual({
+      ok: true,
+      value: { stack: null, base: 'main', below: [] },
+    })
+    // Into the default branch, it doesn't ask who else's branch that is.
+    expect(flow.calls()).not.toMatch(/--head main/)
+  })
+
+  it('doesn’t read the required checks when branch protection couldn’t be read', async () => {
+    const { dir, github, calls } = fakeGh([
+      ['rules/branches/main', '[]'],
+      ['branches/main', '!gh: Server Error (HTTP 502)'],
+    ])
+    expect(await github.required(dir, 'me/app', 'main')).toMatchObject({ ok: false })
+    // Not kept: asked again next time.
+    await github.required(dir, 'me/app', 'main')
+    expect(calls().match(/rules\/branches/g)).toHaveLength(2)
+  })
+})
+
+describe('pushedFrom', () => {
+  const git = (cwd: string, ...args: string[]): string =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' }).trim()
+  const commit = (cwd: string, message: string): string => {
+    git(cwd, 'commit', '-q', '--allow-empty', '-m', message)
+    return git(cwd, 'rev-parse', 'HEAD')
+  }
+  /** A remote, the chat's clone on branch `fix`, and someone else's clone. */
+  function repos() {
+    const root = mkdtempSync(join(tmpdir(), 'pushed-from-'))
+    const remote = join(root, 'remote.git')
+    git(root, 'init', '-q', '--bare', remote)
+    const mine = join(root, 'mine')
+    git(root, 'clone', '-q', remote, mine)
+    git(mine, 'switch', '-q', '-c', 'fix')
+    const a1 = commit(mine, 'a1')
+    git(mine, 'push', '-q', '-u', 'origin', 'fix')
+    const a2 = commit(mine, 'a2')
+    git(mine, 'push', '-q')
+    const theirs = join(root, 'theirs')
+    git(root, 'clone', '-q', '-b', 'fix', remote, theirs)
+    return { mine, theirs, a1, a2 }
+  }
+
+  it('is the folder’s own last push', async () => {
+    const { mine, a1, a2 } = repos()
+    expect(await pushedFrom(mine, 'fix', a2)).toBe(true)
+    expect(await pushedFrom(mine, 'fix', a1)).toBe(false)
+    expect(await pushedFrom(mine, 'other', a2)).toBe(false)
+  })
+
+  it('isn’t someone else’s push that the folder pulled, nor a force-push back to an older commit', async () => {
+    const { mine, theirs, a1 } = repos()
+    const c = commit(theirs, 'c')
+    git(theirs, 'push', '-q')
+    git(mine, 'pull', '-q', '--ff-only')
+    expect(git(mine, 'rev-parse', 'HEAD')).toBe(c)
+    expect(await pushedFrom(mine, 'fix', c)).toBe(false)
+    git(theirs, 'push', '-q', '--force', 'origin', `${a1}:fix`)
+    git(mine, 'fetch', '-q')
+    expect(await pushedFrom(mine, 'fix', a1)).toBe(false)
   })
 })
