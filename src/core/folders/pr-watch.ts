@@ -2,6 +2,7 @@ import type { GhAnswer, GhProblem } from '@shared/settled'
 import type { Chat, ChatWorktree, WorktreePullRequest } from '@shared/types'
 import { branchWatched } from '@shared/worktrees'
 import type { BranchPullRequest } from './github'
+import { runGit } from './run-git'
 import { mergedBy } from './settled'
 
 /**
@@ -72,6 +73,8 @@ export class PullRequestWatch {
     if (chats.length) this.askedAt = this.now()
     for (const chat of chats) {
       const tree = chat.worktree
+      // A removed worktree whose branch went outside pockagent can never show merged: nothing to ask.
+      if (tree.removedAt && !(await branchThere(tree))) continue
       const answer = await this.deps.pullRequests(tree).catch(() => 'failed' as const)
       // One chat's failure is that chat's: the rest still get asked.
       if (answer === 'failed') continue
@@ -106,3 +109,10 @@ export class PullRequestWatch {
     }
   }
 }
+
+/** Whether `tree`'s branch is still in its repo. */
+const branchThere = (tree: ChatWorktree): Promise<boolean> =>
+  runGit(tree.repo, ['rev-parse', '--verify', '--quiet', `refs/heads/${tree.branch}`]).then(
+    () => true,
+    () => false,
+  )

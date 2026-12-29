@@ -682,6 +682,11 @@ export interface ChatWorktree {
   removedAt?: number
   /** Its branch went too, being merged: made again, it starts from the default branch. */
   branchDeleted?: boolean
+  /**
+   * Its chat was done with the worktree already removed, and its branch, looked at on its own then,
+   * stayed: not merged at its tip. It isn't looked at again (Review 1b).
+   */
+  branchKept?: boolean
   /** Why it stayed when its chat was done (15.3), until it's removed or the chat isn't done. */
   kept?: Kept[]
   /** Its branch's latest pull request, as last asked (15.3b). */

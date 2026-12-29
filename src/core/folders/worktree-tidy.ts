@@ -95,8 +95,9 @@ export class WorktreeTidy {
     const now = this.now()
     for (const chat of chats) {
       if (!chat.archivedAt || now - chat.archivedAt < UNDO_GRACE_MS) continue
-      if (!chat.worktree || chat.worktree === 'new' || chat.worktree.removedAt) continue
-      await this.tidy(chat, chats).catch(() => {})
+      if (!chat.worktree || chat.worktree === 'new') continue
+      if (chat.worktree.removedAt) await this.tidyBranch(chat).catch(() => {})
+      else await this.tidy(chat, chats).catch(() => {})
     }
     if (now - this.sweptAt >= SWEEP_EVERY_MS) {
       this.sweptAt = now
@@ -128,6 +129,30 @@ export class WorktreeTidy {
         ...(branchDeleted && { branchDeleted: true }),
       })
       return 'removed'
+    })
+  }
+
+  /**
+   * A done chat whose worktree was already removed (from Worktrees…) and whose pull request the
+   * merged watch saw merge: its branch goes on its own, judged as the worktree's would be, merged at
+   * its tip and not moved since (Review 1b). Once: a branch that stays is marked `branchKept`, and
+   * only GitHub not answering leaves it to ask again.
+   */
+  async tidyBranch(chat: Chat): Promise<boolean> {
+    const tree = chat.worktree as ChatWorktree
+    if (!tree.removedAt || tree.branchDeleted || tree.branchKept || !tree.pr?.merged) return false
+    const answer = await this.judge(tree)
+    if (answer.github) return false
+    return this.deps.worktrees.whileRemoving(tree.top, async () => {
+      // Asking GitHub took seconds: brought back from Done, or its worktree made again, it's left.
+      const now = await this.deps.getChat(chat.id)
+      const still = now?.worktree
+      if (!now?.archivedAt || !still || still === 'new' || !still.removedAt || still.top !== tree.top) return false
+      if (still.branchDeleted || still.branchKept) return false
+      const { branchDeleted } =
+        answer.gone && answer.branchDeletable ? await removeJudged(tree, answer) : { branchDeleted: false }
+      await this.deps.saveWorktree(chat.id, { ...still, ...(branchDeleted ? { branchDeleted } : { branchKept: true }) })
+      return branchDeleted
     })
   }
 
