@@ -240,14 +240,8 @@ export const chatsApi = ({
     // Its session was in the worktree: the next reply starts one in the folder.
     await store.updateChat(chatId, { worktree: null, harnessSession: null })
   },
-  removeKeptWorktree: async (chatId) => {
-    const chat = await store.getChat(chatId)
-    const tree = chat?.worktree
-    if (!chat?.archivedAt || !tree || tree === 'new' || tree.removedAt) return
-    // `--force`: what kept it is what you said may go. Its branch stays, with every commit.
-    await worktrees.remove(tree, true)
-    await store.updateChat(chatId, { worktree: { ...tree, kept: undefined, removedAt: Date.now() } })
-  },
+  // Judged again first: what's there now must be what the note said would go.
+  removeKeptWorktree: (chatId) => tidy.removeKept(chatId),
   notNowMerged: async (chatId) => {
     const tree = (await store.getChat(chatId))?.worktree
     if (!tree || tree === 'new' || !tree.pr) return

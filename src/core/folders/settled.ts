@@ -1,12 +1,9 @@
-import { execFile } from 'node:child_process'
 import { lstat, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { promisify } from 'node:util'
 import type { GhAnswer, Kept, Settled } from '@shared/settled'
 import type { ChatWorktree } from '@shared/types'
 import type { BranchPullRequest } from './github'
-
-const run = promisify(execFile)
+import { runGit as git } from './run-git'
 
 /**
  * What's safe to remove (15.2): whether a chat's worktree can go without losing anything, and its
@@ -76,6 +73,7 @@ export async function settled(
     () => null,
   )
   const tips = [...new Set([head, branchTip].filter((tip): tip is string => !!tip))]
+  const at = { head, branch: branchTip }
 
   const base = await defaultRef(tree.repo)
   let merged: Settled['merged'] = null
@@ -115,7 +113,8 @@ export async function settled(
 
   if (!gone) {
     try {
-      const files = changedFiles(await git(tree.top, ['status', '--porcelain', '-z']))
+      // New files said whatever `status.showUntrackedFiles` is set to: `no` would hide them.
+      const files = changedFiles(await git(tree.top, ['status', '--porcelain', '-z', '--untracked-files=normal']))
       if (files) kept.push({ kind: 'changes', files })
       const stopped = await stoppedPartWay(tree.top)
       if (stopped) kept.push({ kind: 'stopped', what: stopped })
@@ -130,7 +129,9 @@ export async function settled(
   if (!gone) {
     try {
       // `git worktree remove` refuses one with submodules checked out, and can't be made to safely.
-      const modules = await git(tree.top, ['submodule', 'status']).catch(() => '')
+      // Asked only where there can be some: `git submodule` takes a while.
+      const hasModules = !!(await lstat(join(tree.top, '.gitmodules')).catch(() => null))
+      const modules = hasModules ? await git(tree.top, ['submodule', 'status']).catch(() => '') : ''
       if (modules.split('\n').some((line) => line && !line.startsWith('-'))) kept.push({ kind: 'submodules' })
       const ignored = await changedIgnored(tree)
       if (ignored.length) kept.push({ kind: 'ignored', paths: ignored })
@@ -140,7 +141,7 @@ export async function settled(
   }
 
   const removable = gone || kept.length === 0
-  return { merged, pushed, kept, removable, branchDeletable: removable && !!merged, github, gone }
+  return { merged, pushed, kept, removable, branchDeletable: removable && !!merged, github, gone, at }
 }
 
 /**
@@ -241,7 +242,9 @@ async function stashesOn(repo: string, branch: string): Promise<number> {
  */
 async function changedIgnored(tree: Pick<ChatWorktree, 'top' | 'readyAt'>): Promise<string[]> {
   const since = tree.readyAt ?? (await lstat(join(tree.top, '.git'))).mtimeMs
-  const status = await git(tree.top, ['status', '--porcelain', '-z', '--ignored'])
+  // `matching`: an ignored folder is one line, not walked by git to see whether all of it is
+  // (`node_modules` took 150 to 350 ms that way); a folder git doesn't ignore lists what in it is.
+  const status = await git(tree.top, ['status', '--porcelain', '-z', '--ignored=matching', '--untracked-files=normal'])
   const paths = status
     .split('\0')
     .filter((entry) => entry.startsWith('!! '))
@@ -275,13 +278,4 @@ async function newerThan(path: string, since: number): Promise<boolean> {
     }
   }
   return false
-}
-
-async function git(cwd: string, args: string[]): Promise<string> {
-  try {
-    return (await run('git', args, { cwd, timeout: 30_000, maxBuffer: 64 * 1024 * 1024 })).stdout.trim()
-  } catch (error) {
-    const said = (error as { stderr?: string }).stderr?.trim()
-    throw new Error(said ? `git ${args[0]}: ${said.split('\n').at(-1)}` : `git ${args[0]} failed`, { cause: error })
-  }
 }

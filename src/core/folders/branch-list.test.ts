@@ -89,6 +89,10 @@ function place() {
     ownDir: own,
     home: dir,
     pullRequests: async () => ({ ok: true, value: prs }),
+    openPullRequests: async (_repo, branch) => ({
+      ok: true,
+      value: prs.filter((p) => p.state === 'OPEN' && (p.base === branch || p.branch === branch)).map((p) => p.number),
+    }),
   }
   return { dir, origin, repo, own, deps, squashTip }
 }
@@ -191,6 +195,21 @@ describe('deleting a branch', () => {
     expect(git(origin, 'branch', '--list', 't3/squash')).toBe('')
     // The local branch stays.
     expect(git(repo, 'branch', '--list', 't3/squash')).toContain('t3/squash')
+  })
+
+  it('deletes nothing on GitHub that GitHub can’t say is free of open pull requests', async () => {
+    const { repo, deps } = place()
+    const signedOut = { ok: false as const, problem: 'signed-out' as const, message: 'gh auth login' }
+    await expect(
+      deleteRemoteBranch(repo, 't3/squash', { ...deps, openPullRequests: async () => signedOut }),
+    ).rejects.toThrow('gh is signed out')
+    await expect(deleteRemoteBranch(repo, 't3/squash', { ...deps, openPullRequests: undefined })).rejects.toThrow(
+      'isn’t installed',
+    )
+    // An old pull request into it, past the newest the repo's list has, still counts.
+    await expect(
+      deleteRemoteBranch(repo, 't3/squash', { ...deps, openPullRequests: async () => ({ ok: true, value: [41] }) }),
+    ).rejects.toThrow('#41 needs t3/squash')
   })
 
   it('leases the push to the tip it checked', async () => {

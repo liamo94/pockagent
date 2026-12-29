@@ -125,6 +125,42 @@ describe('every worktree of a repo', () => {
     expect(done.skipped).toEqual([at.claude])
   })
 
+  it('leaves one a chat is replying in or linked to, in Remove and in Clean up', async () => {
+    const { repo, at, deps } = place()
+    const using = { ...deps, usedBy: (top: string) => (top === at.clean ? '“Fix it” works in it' : null) }
+    const list = (await listWorktrees(repo, using))!
+    expect(cleanUpList(list, true).map((e) => e.path)).toEqual([at.claude])
+    await expect(removeWorktreeAt(repo, at.clean, using)).rejects.toThrow('“Fix it” works in it, so it stays.')
+    await expect(removeWorktreeAt(repo, at.clean, using, true, '')).rejects.toThrow('works in it')
+    expect((await cleanUpMerged(repo, [at.clean], using)).skipped).toEqual([at.clean])
+    expect(existsSync(at.clean)).toBe(true)
+  })
+
+  it('removes anyway only what it said would go', async () => {
+    const { repo, at, deps } = place()
+    // Shown with one new file; a second came since.
+    writeFileSync(join(at.changed, 'later.txt'), 'x')
+    await expect(removeWorktreeAt(repo, at.changed, deps, true, '1 changed file')).rejects.toThrow(
+      'It changed since: 2 changed files',
+    )
+    expect(existsSync(at.changed)).toBe(true)
+    await removeWorktreeAt(repo, at.changed, deps, true, '2 changed files')
+    expect(existsSync(at.changed)).toBe(false)
+  })
+
+  it('judges a chat’s worktree from when it was ready, as tidying does', async () => {
+    const { repo, at, deps } = place()
+    // Its setup copied in an ignored file after git made the worktree.
+    writeFileSync(join(repo, '.git', 'info', 'exclude'), '.env\n')
+    writeFileSync(join(at.clean, '.env'), 'TOKEN=1\n')
+    const ignoredKept = (await listWorktrees(repo, deps))!.find((e) => e.path === at.clean)!
+    expect(ignoredKept.settled?.removable).toBe(false)
+    const readyAt = Date.now() + 1_000
+    const ready = { ...deps, chatTree: (top: string) => (top === at.clean ? { readyAt } : null) }
+    const clean = (await listWorktrees(repo, ready))!.find((e) => e.path === at.clean)!
+    expect(clean.settled).toMatchObject({ removable: true, kept: [] })
+  })
+
   it('forgets worktrees whose folders were deleted by hand', async () => {
     const { repo, at } = place()
     rmSync(at.yours, { recursive: true, force: true })

@@ -47,6 +47,7 @@ function tidyOf(worktrees: Worktrees, chats: Chat[], deps: Partial<TidyDeps> = {
   const tidy = new WorktreeTidy({
     worktrees,
     listChats: async () => chats,
+    getChat: async (id) => chats.find((c) => c.id === id) ?? null,
     worktreeTops: async () => chats.flatMap((c) => (c.worktree && c.worktree !== 'new' ? [c.worktree.top] : [])),
     saveWorktree: async (id, tree) => {
       saved.push(tree)
@@ -55,6 +56,7 @@ function tidyOf(worktrees: Worktrees, chats: Chat[], deps: Partial<TidyDeps> = {
     },
     pullRequests: async () => null,
     busy: () => false,
+    replying: () => false,
     enabled: () => true,
     now: () => NOW,
     ...deps,
@@ -63,6 +65,24 @@ function tidyOf(worktrees: Worktrees, chats: Chat[], deps: Partial<TidyDeps> = {
 }
 
 const branches = (repo: string) => git(repo, 'branch', '--format=%(refname:short)').split('\n')
+
+/** Every file in `top` last changed long ago, as a worktree left a while back is. */
+const age = (top: string) => execFileSync('find', [top, '-exec', 'touch', '-h', '-t', '202001010000', '{}', '+'])
+
+/** A merged pull request from the branch, at `head`. */
+const mergedAt = (head: string) => ({
+  ok: true as const,
+  value: [{ number: 518, state: 'MERGED' as const, head, url: 'https://github.com/me/app/pull/518' }],
+})
+
+/** A worktree with a commit pushed, so tidying it asks GitHub whether it merged. */
+async function pushedTree(repo: string, worktrees: Worktrees) {
+  const tree = await worktrees.create(repo, 'abcdef12-0000')
+  writeFileSync(join(tree.top, 'a.txt'), 'two\n')
+  git(tree.top, 'commit', '-qam', 'Two')
+  git(tree.top, 'push', '-q', 'origin', tree.branch)
+  return { tree, tip: git(tree.top, 'rev-parse', 'HEAD') }
+}
 
 describe('tidying a done chat’s worktree', () => {
   it('removes one never used, branch and all, once Undo has gone', async () => {
@@ -138,6 +158,132 @@ describe('tidying a done chat’s worktree', () => {
   })
 })
 
+describe('tidying while something else happens (Review 1 of Phase 15)', () => {
+  it('leaves one a reply started in while GitHub was being asked', async () => {
+    const { repo, worktrees } = place()
+    const { tree, tip } = await pushedTree(repo, worktrees)
+    let replying = false
+    const { tidy } = tidyOf(worktrees, [chatWith(tree)], {
+      busy: () => replying,
+      pullRequests: async () => ((replying = true), mergedAt(tip)),
+    })
+    await tidy.run()
+    expect(existsSync(tree.top)).toBe(true)
+    expect(branches(repo)).toContain(tree.branch)
+  })
+
+  it('keeps a commit made while GitHub was being asked: worktree and branch stay', async () => {
+    const { repo, worktrees } = place()
+    const { tree, tip } = await pushedTree(repo, worktrees)
+    const chat = chatWith(tree)
+    const { tidy } = tidyOf(worktrees, [chat], {
+      pullRequests: async () => {
+        writeFileSync(join(tree.top, 'a.txt'), 'three\n')
+        git(tree.top, 'commit', '-qam', 'Three')
+        return mergedAt(tip)
+      },
+    })
+    await tidy.run()
+    expect(existsSync(tree.top)).toBe(true)
+    expect(git(repo, 'log', '-1', '--format=%s', tree.branch)).toBe('Three')
+    expect((chat.worktree as ChatWorktree).removedAt).toBeUndefined()
+  })
+
+  it('leaves one brought back from Done while GitHub was being asked', async () => {
+    const { repo, worktrees } = place()
+    const { tree, tip } = await pushedTree(repo, worktrees)
+    const chat = chatWith(tree)
+    const { tidy } = tidyOf(worktrees, [chat], {
+      pullRequests: async () => ((chat.archivedAt = null), mergedAt(tip)),
+    })
+    await tidy.run()
+    expect(existsSync(tree.top)).toBe(true)
+  })
+
+  it('leaves one a chat not done is linked to, as from Worktrees… or New chat there', async () => {
+    const { repo, worktrees } = place()
+    const tree = await worktrees.create(repo, 'abcdef12-0000')
+    const linked = { id: 'other', folder: tree.top, worktree: null, archivedAt: null } as unknown as Chat
+    await tidyOf(worktrees, [chatWith(tree), linked]).tidy.run()
+    expect(existsSync(tree.top)).toBe(true)
+  })
+
+  it('doesn’t write back a worktree turned off while it was being judged', async () => {
+    const { repo, worktrees } = place()
+    const tree = await worktrees.create(repo, 'abcdef12-0000')
+    writeFileSync(join(tree.top, 'a.txt'), 'changed\n')
+    const chat = chatWith(tree)
+    const { tidy, saved } = tidyOf(worktrees, [chat], {
+      // Turned off from the mode menu while git was asked.
+      busy: () => ((chat.worktree = null), false),
+    })
+    await tidy.run()
+    expect(saved).toEqual([])
+    expect(chat.worktree).toBeNull()
+  })
+
+  it('still says it went when its branch is checked out elsewhere and so stays', async () => {
+    const { repo, worktrees } = place()
+    const tree = await worktrees.create(repo, 'abcdef12-0000')
+    git(tree.top, 'switch', '-q', '-c', 'scratch')
+    git(repo, 'switch', '-q', tree.branch)
+    const chat = chatWith(tree)
+    await tidyOf(worktrees, [chat]).tidy.run()
+    expect(existsSync(tree.top)).toBe(false)
+    expect(branches(repo)).toContain(tree.branch)
+    expect(chat.worktree).toMatchObject({ removedAt: NOW })
+    expect((chat.worktree as ChatWorktree).branchDeleted).toBeUndefined()
+  })
+
+  it('makes a worktree again when a reply asks for it while it’s being removed', async () => {
+    const { repo, worktrees } = place()
+    const tree = await worktrees.create(repo, 'abcdef12-0000')
+    let release = (): void => {}
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    const removing = worktrees.whileRemoving(tree.top, async () => {
+      await gate
+      git(repo, 'worktree', 'remove', tree.top)
+    })
+    // The reply read the chat before the removal was saved: no removedAt.
+    const ensured = worktrees.ensure(chatWith(tree, null), async () => {})
+    release()
+    await removing
+    expect(await ensured).toMatchObject({ top: tree.top, branch: tree.branch })
+    expect(existsSync(join(tree.top, 'a.txt'))).toBe(true)
+  })
+})
+
+describe('Remove… on a kept worktree', () => {
+  it('removes what the note said would go, and keeps the branch', async () => {
+    const { repo, worktrees } = place()
+    const tree = await worktrees.create(repo, 'abcdef12-0000')
+    writeFileSync(join(tree.top, 'a.txt'), 'changed\n')
+    const chat = chatWith(tree)
+    const { tidy } = tidyOf(worktrees, [chat])
+    await tidy.run()
+    await tidy.removeKept(chat.id)
+    expect(existsSync(tree.top)).toBe(false)
+    expect(branches(repo)).toContain(tree.branch)
+    expect(chat.worktree).toMatchObject({ removedAt: NOW })
+  })
+
+  it('removes nothing that changed since the note said, nor while the chat replies', async () => {
+    const { repo, worktrees } = place()
+    const tree = await worktrees.create(repo, 'abcdef12-0000')
+    writeFileSync(join(tree.top, 'a.txt'), 'changed\n')
+    const chat = chatWith(tree)
+    const { tidy } = tidyOf(worktrees, [chat])
+    await tidy.run()
+    writeFileSync(join(tree.top, 'new.txt'), 'written since\n')
+    await expect(tidy.removeKept(chat.id)).rejects.toThrow('It changed since: 2 changed files')
+    expect(existsSync(join(tree.top, 'new.txt'))).toBe(true)
+    expect(chat.worktree).toMatchObject({ kept: [{ kind: 'changes', files: 2 }] })
+    const replying = tidyOf(worktrees, [chat], { replying: () => true }).tidy
+    await expect(replying.removeKept(chat.id)).rejects.toThrow('replying')
+    expect(existsSync(tree.top)).toBe(true)
+  })
+})
+
 describe('the purge’s leftovers', () => {
   it('removes a worktree no chat has when nothing is lost, and leaves one with changes', async () => {
     const { repo, worktrees } = place()
@@ -145,11 +291,25 @@ describe('the purge’s leftovers', () => {
     const changed = await worktrees.create(repo, 'bbbbbbbb-0000')
     const kept = await worktrees.create(repo, 'cccccccc-0000')
     writeFileSync(join(changed.top, 'new.txt'), 'x')
+    for (const tree of [clean, changed, kept]) age(tree.top)
     const { tidy } = tidyOf(worktrees, [chatWith(kept, null)])
     expect(await tidy.sweep()).toBe(1)
     expect(existsSync(clean.top)).toBe(false)
     expect(branches(repo)).not.toContain(clean.branch)
     expect(existsSync(changed.top)).toBe(true)
     expect(existsSync(kept.top)).toBe(true)
+  })
+})
+
+describe('the purge’s leftovers, carefully', () => {
+  it('leaves one made in the last hour, as a chat’s still being set up is, and one a chat is linked to', async () => {
+    const { repo, worktrees } = place()
+    const fresh = await worktrees.create(repo, 'aaaaaaaa-0000')
+    const linkedTo = await worktrees.create(repo, 'bbbbbbbb-0000')
+    age(linkedTo.top)
+    const linked = { id: 'other', folder: join(linkedTo.top), worktree: null, archivedAt: null } as unknown as Chat
+    expect(await tidyOf(worktrees, [linked]).tidy.sweep()).toBe(0)
+    expect(existsSync(fresh.top)).toBe(true)
+    expect(existsSync(linkedTo.top)).toBe(true)
   })
 })

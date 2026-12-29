@@ -18,7 +18,7 @@ import { currentFolder } from '@shared/command-context'
 import { folderName, shortPath } from '@shared/folders'
 import { shortAgo } from '@shared/format'
 import { fuzzySort } from '@shared/fuzzy'
-import { whatGoes } from '@shared/settled'
+import { keptLines, whatGoes } from '@shared/settled'
 import { cleanUpList, WORKTREE_MAKERS, worktreeState, type WorktreeEntry } from '@shared/worktree-list'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { api, reportErrors } from '@/lib/api'
@@ -148,7 +148,8 @@ export function WorktreesPage({ query, close, setQuery, setStep }: PageProps) {
     const chat = picked.chatId ? chats.find((c) => c.id === picked.chatId) : null
     const remove = (force: boolean): void =>
       close(() => {
-        api.folders.removeWorktree(folder, picked.path, force).then(
+        // Remove anyway says what goes: main removes nothing more than that.
+        api.folders.removeWorktree(folder, picked.path, force, s ? keptLines(s) : undefined).then(
           ({ branchDeleted }) =>
             toast.success(`Removed ${shortPath(picked.path, home)}`, {
               description: branchDeleted
@@ -160,8 +161,8 @@ export function WorktreesPage({ query, close, setQuery, setStep }: PageProps) {
           failed,
         )
       })
-    const goes = s && !s.removable ? whatGoes(s.kept) : null
-    const actions = [
+    const goes = s && !s.removable && !picked.usedBy ? whatGoes(s.kept) : null
+    const offered: (Action | false | null | undefined | '')[] = [
       chat && {
         id: 'chat',
         name: `Open its chat, “${chat.title}”`,
@@ -197,6 +198,14 @@ export function WorktreesPage({ query, close, setQuery, setStep }: PageProps) {
         run: () => close(() => copyText(picked.path, 'Copied its path.')),
       },
       !picked.main &&
+        picked.usedBy && {
+          id: 'remove-no',
+          name: `Can’t remove: ${picked.usedBy}`,
+          icon: <Trash2Icon />,
+          off: true,
+        },
+      !picked.main &&
+        !picked.usedBy &&
         s?.removable && {
           id: 'remove',
           name: s.gone
@@ -217,7 +226,8 @@ export function WorktreesPage({ query, close, setQuery, setStep }: PageProps) {
           icon: <Trash2Icon className="text-destructive" />,
           run: () => remove(true),
         },
-    ].filter((a): a is { id: string; name: string; icon: React.ReactElement; run: () => void } => !!a)
+    ]
+    const actions = offered.filter((a): a is Action => !!a)
     return (
       <CommandGroup
         heading={
@@ -225,7 +235,7 @@ export function WorktreesPage({ query, close, setQuery, setStep }: PageProps) {
         }
       >
         {fuzzySort(actions, query, (a) => a.name).map((a) => (
-          <CommandItem key={a.id} value={`worktree-do:${a.id}`} onSelect={a.run}>
+          <CommandItem key={a.id} value={`worktree-do:${a.id}`} disabled={a.off} onSelect={a.run}>
             {a.icon}
             <span className="truncate">
               <Matched text={a.name} query={query} />
@@ -266,7 +276,7 @@ export function WorktreesPage({ query, close, setQuery, setStep }: PageProps) {
         <span
           className={`ml-auto shrink-0 pl-2 text-2xs ${kept ? 'text-amber-700 dark:text-amber-300' : 'text-muted-foreground'}`}
         >
-          {[state, counts, entry.busy ? 'in use' : ''].filter(Boolean).join(' · ')}
+          {[state, counts, entry.busy || entry.usedBy ? 'in use' : ''].filter(Boolean).join(' · ')}
         </span>
       </CommandItem>
     )
@@ -313,3 +323,12 @@ export function WorktreesPage({ query, close, setQuery, setStep }: PageProps) {
 }
 
 const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`
+
+/** One thing to do with a worktree; `off` for one it can't, which says why. */
+interface Action {
+  id: string
+  name: string
+  icon: React.ReactElement
+  run?: () => void
+  off?: boolean
+}

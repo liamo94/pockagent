@@ -61,6 +61,7 @@ describe('what’s safe to remove', () => {
       branchDeletable: true,
       github: null,
       gone: false,
+      at: { head: expect.any(String), branch: expect.any(String) },
     })
   })
 
@@ -151,6 +152,35 @@ describe('what’s safe to remove', () => {
     writeFileSync(join(top, '.env'), 'TOKEN=2\n')
     later(join(top, '.env'))
     expect((await settled(tree)).kept).toEqual([{ kind: 'ignored', paths: ['.env'] }])
+  })
+
+  it('sees new files even when git is set not to show them', async () => {
+    const { tree, top, git } = place()
+    git(top, 'config', 'status.showUntrackedFiles', 'no')
+    writeFileSync(join(top, 'new.txt'), 'x')
+    expect((await settled(tree)).kept).toEqual([{ kind: 'changes', files: 1 }])
+  })
+
+  it('finds ignored files changed inside folders, ignored or not, and in a folder git ignores whole', async () => {
+    const { tree, repo, top, later } = place()
+    writeFileSync(join(repo, '.git', 'info', 'exclude'), '*.local\nsecrets/\n')
+    mkdirSync(join(top, 'config'))
+    writeFileSync(join(top, 'config', 'db.local'), 'x')
+    later(join(top, 'config', 'db.local'))
+    mkdirSync(join(top, 'secrets'))
+    writeFileSync(join(top, 'secrets', 'key'), 'x')
+    later(join(top, 'secrets', 'key'))
+    const kept = (await settled(tree)).kept
+    expect(kept).toEqual([{ kind: 'ignored', paths: expect.arrayContaining(['config/db.local', 'secrets']) }])
+  })
+
+  it('lets a squash-merged one with a commit pushed after the merge go, but keeps its branch', async () => {
+    const { tree, top, commit, git } = place()
+    const tip = commit('Two')
+    commit('After the merge')
+    git(top, 'push', '-q', 'origin', BRANCH)
+    const merged = { ok: true as const, value: [{ number: 518, state: 'MERGED' as const, head: tip, url: 'https://github.com/me/app/pull/518' }] }
+    expect(await settled(tree, merged)).toMatchObject({ merged: null, pushed: true, kept: [], removable: true, branchDeletable: false })
   })
 
   it('lets a worktree deleted by hand go, so it can be pruned', async () => {

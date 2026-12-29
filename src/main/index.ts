@@ -793,10 +793,12 @@ async function start(): Promise<void> {
   const tidy = new WorktreeTidy({
     worktrees,
     listChats: () => store.listChats(),
+    getChat: (chatId) => store.getChat(chatId),
     worktreeTops: () => store.worktreeTops(),
     saveWorktree: (chatId, worktree) => store.updateChat(chatId, { worktree }),
     pullRequests: branchPrs,
     busy: (chatId) => chats.inUse().includes(chatId),
+    replying: (chatId) => chats.isRunning(chatId),
     enabled: () => settings.settings.tidyWorktrees,
   })
   // At launch too: chats marked done before it quit.

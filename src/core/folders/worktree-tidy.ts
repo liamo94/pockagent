@@ -1,10 +1,11 @@
 import { readFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
-import type { GhAnswer, Kept, Settled } from '@shared/settled'
+import { keptLines, type GhAnswer, type Kept, type Settled } from '@shared/settled'
 import type { Chat, ChatWorktree } from '@shared/types'
+import { chatUsing } from '@shared/worktrees'
 import type { BranchPullRequest } from './github'
-import { settled } from './settled'
-import type { Worktrees } from './worktrees'
+import { settled, touchedSince } from './settled'
+import { removeJudged, type Worktrees } from './worktrees'
 
 /**
  * Tidying up when a chat is done (15.3): its own worktree goes once nothing in it is only there,
@@ -19,17 +20,26 @@ import type { Worktrees } from './worktrees'
 export const UNDO_GRACE_MS = 30_000
 /** How often the worktrees no chat has are looked for. */
 const SWEEP_EVERY_MS = 60 * 60_000
+/**
+ * A worktree no chat has, with a file changed this recently, is left: one being made (its setup
+ * running, or a fork's changes going in) has no chat saved with it yet.
+ */
+const SWEEP_QUIET_MS = 60 * 60_000
 
 export interface TidyDeps {
   worktrees: Worktrees
   listChats(): Promise<Chat[]>
+  /** One chat, read again just before its worktree goes. */
+  getChat(chatId: string): Promise<Chat | null>
   /** Every chat's worktree top, deleted chats' too (`ChatStore.worktreeTops`). */
   worktreeTops(): Promise<string[]>
   saveWorktree(chatId: string, worktree: ChatWorktree): Promise<unknown>
   /** The branch's pull requests (`branchPullRequests`), or null without `gh`. */
   pullRequests(tree: ChatWorktree): Promise<GhAnswer<BranchPullRequest[]> | null>
-  /** Whether a chat is replying: its worktree waits until it stops. */
+  /** Whether a chat is on screen or replying: its worktree waits until it isn't. */
   busy(chatId: string): boolean
+  /** Whether a chat is replying: Remove… on its kept worktree waits for that alone. */
+  replying(chatId: string): boolean
   /** Settings → Tools → Tidy worktrees when done. */
   enabled(): boolean
   now?(): number
@@ -97,29 +107,62 @@ export class WorktreeTidy {
   /** Tidies one done chat's worktree: removed, kept (saying why), or waiting while it replies. */
   async tidy(chat: Chat, chats: Chat[]): Promise<TidyOutcome> {
     const tree = chat.worktree as ChatWorktree
-    // A copy sharing it (none should) keeps it, and so does a chat replying in it.
-    const shared = chats.some(
-      (other) =>
-        other.id !== chat.id &&
-        !!other.worktree &&
-        other.worktree !== 'new' &&
-        !other.worktree.removedAt &&
-        other.worktree.top === tree.top,
-    )
-    if (shared || this.deps.busy(chat.id)) return 'waiting'
+    // A copy sharing it (none should), a chat linked to a folder in it, or this one replying keep it.
+    if (chatUsing(tree.top, chats, chat.id) || this.deps.busy(chat.id)) return 'waiting'
     const answer = await this.judge(tree)
     if (!answer.removable) {
-      if (!sameKept(tree.kept, answer.kept)) await this.deps.saveWorktree(chat.id, { ...tree, kept: answer.kept })
+      if (!sameKept(tree.kept, answer.kept)) await this.save(chat.id, tree, (now) => ({ ...now, kept: answer.kept }))
       return 'kept'
     }
-    await this.deps.worktrees.tidy(tree, answer.gone, answer.branchDeletable)
-    await this.deps.saveWorktree(chat.id, {
-      ...tree,
-      kept: undefined,
-      removedAt: this.now(),
-      ...(answer.branchDeletable && { branchDeleted: true }),
+    return this.deps.worktrees.whileRemoving(tree.top, async (): Promise<TidyOutcome> => {
+      // Asking GitHub took seconds: brought back from Done, replying, or linked to since, it stays.
+      const [now, all] = [await this.deps.getChat(chat.id), await this.deps.listChats()]
+      const still = now?.worktree
+      if (!now?.archivedAt || !still || still === 'new' || still.removedAt || still.top !== tree.top) return 'waiting'
+      if (this.deps.busy(chat.id) || chatUsing(tree.top, all, chat.id)) return 'waiting'
+      const { branchDeleted } = await removeJudged(tree, answer)
+      await this.deps.saveWorktree(chat.id, {
+        ...still,
+        kept: undefined,
+        removedAt: this.now(),
+        ...(branchDeleted && { branchDeleted: true }),
+      })
+      return 'removed'
     })
-    return 'removed'
+  }
+
+  /**
+   * Remove… on a done chat's kept worktree (15.3): `--force`, since what kept it is what you said may
+   * go, but only if that's still all (Review 1 of Phase 15). It's judged again first, and when what's
+   * there changed since the note said, the note says what's there now and nothing goes. Never while
+   * the chat replies, or while another chat works in it. Its branch and commits stay.
+   */
+  async removeKept(chatId: string): Promise<void> {
+    const chat = await this.deps.getChat(chatId)
+    const tree = chat?.worktree
+    if (!chat?.archivedAt || !tree || tree === 'new' || tree.removedAt) return
+    await this.deps.worktrees.whileRemoving(tree.top, async () => {
+      if (this.deps.replying(chatId)) throw new Error('It’s replying there now. Stop it first.')
+      const other = chatUsing(tree.top, await this.deps.listChats(), chatId)
+      if (other) throw new Error(`“${other.title}” works in it, so it stays.`)
+      const answer = await this.judge(tree)
+      const shown = keptLines({ kept: tree.kept ?? [] })
+      if (!answer.removable && keptLines(answer) !== shown) {
+        await this.save(chatId, tree, (now) => ({ ...now, kept: answer.kept }))
+        throw new Error(`It changed since: ${keptLines(answer)}. Look again.`)
+      }
+      await removeJudged(tree, { ...answer, branchDeletable: false }, !answer.removable)
+      await this.save(chatId, tree, (now) => ({ ...now, kept: undefined, removedAt: this.now() }))
+    })
+  }
+
+  /**
+   * Saves a change to the chat's worktree as it is now, read again, not as it was when the pass
+   * began: meanwhile it may have been turned off, or made again.
+   */
+  private async save(chatId: string, was: ChatWorktree, change: (now: ChatWorktree) => ChatWorktree): Promise<void> {
+    const now = (await this.deps.getChat(chatId))?.worktree
+    if (now && now !== 'new' && !now.removedAt && now.top === was.top) await this.deps.saveWorktree(chatId, change(now))
   }
 
   /**
@@ -139,17 +182,23 @@ export class WorktreeTidy {
    */
   async sweep(): Promise<number> {
     const tops = new Set(await this.deps.worktreeTops())
+    const chats = await this.deps.listChats()
     let removed = 0
     for (const top of await this.deps.worktrees.list()) {
-      if (tops.has(top)) continue
+      if (tops.has(top) || chatUsing(top, chats)) continue
+      // Made in the last hour, it may be a chat's still being set up, not saved with it yet.
+      if (await touchedSince(top, Date.now() - SWEEP_QUIET_MS)) continue
       const tree = await orphanTree(top)
       if (!tree) continue
       const answer = await this.judge(tree).catch(() => null)
       if (!answer?.removable) continue
-      await this.deps.worktrees.tidy(tree, answer.gone, answer.branchDeletable).then(
-        () => removed++,
-        () => {},
-      )
+      const gone = await this.deps.worktrees
+        .whileRemoving(top, () => removeJudged(tree, answer))
+        .then(
+          () => true,
+          () => false,
+        )
+      if (gone) removed++
     }
     return removed
   }

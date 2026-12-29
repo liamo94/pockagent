@@ -3261,7 +3261,8 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
       - **Pushed:** every tip is on a remote branch, as the last fetch knows, or merged. A branch
         GitHub deleted on merge (`delete_branch_on_merge`) is still merged by its pull request.
       - **Kept**, saying which (`keptLine` in `shared/settled.ts`): changes not committed (new
-        files too); commits on no remote branch and no other local one, unless merged; a stash
+        files too, whatever `status.showUntrackedFiles` is set to: `no` hid them from `git status`,
+        Review 1); commits on no remote branch and no other local one, unless merged; a stash
         made on its branch (stashes are the repo's, but each names its branch); a rebase, merge,
         cherry-pick or revert stopped part-way; submodules checked out (`git worktree remove`
         refuses them); ignored files changed after the worktree was ready (`readyAt`, set once
@@ -3280,12 +3281,20 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
         the circle, ⌘K, Move old chats to Done and the model's mark_done start that wait; a chat
         done any other way (moved to a new chat by compaction) waits for the next pass, every ten
         minutes, which also takes one kept or in use, and one at launch. Not while the chat is on
-        screen or replying, nor when another chat shares the worktree. A kept one says so on the
-        done chat, above the composer ("Its worktree on pockagent/ab12cd34 stayed. Kept: 2 changed
-        files."), with Remove…, which says what goes (changes, ignored files, a stopped rebase) and
-        what stays (its branch and commits, stashes) before it removes it with `--force`. The kept
-        reasons are saved with the worktree (`kept`), so the note needs no git. Settings → Tools →
-        Tidy worktrees when done, on by default (Liam: "no loose ends").
+        screen or replying, nor when another chat shares the worktree or, not done, is linked to a
+        folder in it (Link this chat to it, New chat there), since nothing would make that chat's
+        folder again. Asking GitHub takes seconds, so it looks again just before (Review 1): the
+        chat still done, not replying, nobody linked, and neither the worktree's HEAD nor its
+        branch moved (`Settled.at`), so a commit made meanwhile keeps both. That last look and the
+        removal hold the worktree (`Worktrees.whileRemoving`), and a reply's `ensure` waits for it,
+        then makes the worktree again, rather than starting in a folder about to go. A kept one says
+        so on the done chat, above the composer ("Its worktree on pockagent/ab12cd34 stayed. Kept: 2
+        changed files."), with Remove…, which says what goes (changes, ignored files, a stopped
+        rebase) and what stays (its branch and commits, stashes) before it removes it with
+        `--force`, judged again first: when what's there isn't what the note said (a file written
+        since), the note updates and nothing goes (Review 1). The kept reasons are saved with the
+        worktree (`kept`), so the note needs no git. Settings → Tools → Tidy worktrees when done, on
+        by default (Liam: "no loose ends").
       - **Back from Done**: a removed worktree (`removedAt`) is still the chat's, to make again at
         the same path on its next reply, `!` or `@` (`Worktrees.ensure`, then setup again), so
         Claude Code's or Codex's saved session there carries on. From its branch; when that went,
@@ -3297,8 +3306,9 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
       - **The purge's leftovers**: erasing a chat (the purge, Keep chats, leaving a temporary
         chat) doesn't touch git; worktrees in the data folder that no chat has, deleted chats'
         included until they're purged (`worktreeTops`), are tidied hourly the same way, their repo
-        read from their `.git` file and branch from their name. One that can't go stays for
-        Worktrees… (15.4).
+        read from their `.git` file and branch from their name, but not one with a file changed in
+        the last hour: a chat's worktree whose setup is still running isn't saved with the chat yet
+        (Review 1). Nor one a chat is linked to. One that can't go stays for Worktrees… (15.4).
       - **Merged, so mark it done?** (15.3b, `core/folders/pr-watch.ts`): a chat that isn't done,
         with a worktree of its own, asks GitHub about its branch's pull requests (`gh pr list
         --head`, the repo's own) when the window shows (not twice in a minute), on waking, and
@@ -3315,14 +3325,22 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
       - **Every worktree in one place** (15.4a, `core/folders/worktree-list.ts`, ⌘K →
         Worktrees…): `git worktree list` for the linked folder's repo, the repo's own checkout first
         (listed, never removed), each with who made it, from where it is (pockagent's data folder,
-        `~/.t3/worktrees`, `~/.codex/worktrees`, a repo's `.claude/worktrees`, else you), its chat if
-        pockagent's, its last commit, ahead and behind the default branch, and 15.2's answer, GitHub
-        asked only where git can't settle it. Its row says what would be lost first ("kept: 1
+        `~/.t3/worktrees`, `~/.codex/worktrees`, a repo's `.claude/worktrees`, else you), its chat
+        if pockagent's, its last commit, ahead and behind the default branch, and 15.2's answer,
+        GitHub asked only where git can't settle it: from the repo's list that Branches… uses, and
+        about one branch alone only when that list was cut short and doesn't have it. A chat's own
+        worktree is judged from its `readyAt`, as tidying does, so what its setup copied in isn't
+        "kept" here and removable there. On pockagent's own repo (43 worktrees) it opened in 9.2 s,
+        now 4.0 s: `git status --ignored` walked each `node_modules` (`--ignored=matching` doesn't),
+        and 21 `gh` calls became one (Review 1). Its row says what would be lost first ("kept: 1
         changed file", in amber), then merged or pushed. Picking one: open its chat, New chat there,
         Open in Finder, Copy path, Remove (only when nothing is only there; its branch too once
         merged) or Remove anyway, which says what goes and what stays. Every removal looks again
-        first, in main. A pockagent chat whose worktree goes this way makes it again on its next
-        use (15.3a's `removedAt`).
+        first, in main, at that worktree alone (not the whole list again, 9 s on pockagent's repo),
+        holding it as tidying does; Remove anyway goes only if what would go is still what it said.
+        Neither touches one a chat is replying in, or a chat not done is linked to ("Can't remove:
+        “Fix the login” works in it"); Clean up leaves those too (Review 1). A pockagent chat whose
+        worktree goes this way makes it again on its next use (15.3a's `removedAt`).
       - **Clean up merged**: the merged ones nothing would be lost from, pockagent's own unless you
         tick Other tools' too, since another tool may have an agent working in its own right now;
         and of those, none with a file changed in the last hour (`busy`; a folder past 5,000
@@ -3346,7 +3364,10 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
         total) and deletes only from there. Main looks again just before and refuses a branch that
         moved since it was shown. **Delete on GitHub**: only once the remote branch's tip is in the
         default branch or in a pull request GitHub merged, never the default branch, and never one
-        an open pull request goes into, since GitHub would close it; the push is leased
+        an open pull request goes into or comes from, since GitHub would close it. That's asked of
+        GitHub just before, about this branch alone (the repo's list has only its newest 300, and
+        pockagent's had 559), and with no answer (gh signed out, offline) nothing is deleted
+        (Review 1); the push is leased
         (`--force-with-lease`) to the tip it checked, so a push since makes it fail rather than lose
         that commit. The local branch stays.
       - **Worktrees…** gained Link this chat to it and Open in… (every app that opens a folder, as

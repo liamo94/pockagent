@@ -52,19 +52,21 @@ What's new in each version of pockagent, newest first.
 - When another chat's Claude Code or Codex is working in the same project folder, a note above the
   composer says so, with Give this one its own worktree, so the two don't edit the same files.
 - Marking a chat done tidies up its own worktree: it's removed once nothing in it is only there,
-  and its branch once merged. One that has to stay says why ("Kept: 2 changed files"), with Remove.
-  Marking the chat not done makes it again where it was. Settings → Tools → Tidy worktrees when
-  done turns this off.
+  and its branch once merged, but never while another chat works in it. One that has to stay says
+  why ("Kept: 2 changed files"), with Remove, which removes only what it said. Marking the chat
+  not done makes it again where it was. Settings → Tools → Tidy worktrees when done turns this off.
 - When a chat's branch's pull request merges, the chat asks "#518 merged. Mark done?", with Mark
   done and Not now, and its row gets a merged mark. It never marks a chat done by itself.
 - ⌘K → Worktrees… lists every worktree of the project's repo, whoever made it (pockagent, Claude
   Code, Codex, T3 Code or you), with its last commit and whether it's merged or has work only
   there. Pick one to open its chat, start a new chat there, open it in Finder, copy its path or
-  remove it. Clean up merged removes the merged ones, showing what goes first.
+  remove it. Clean up merged removes the merged ones, showing what goes first. A worktree a chat is
+  replying in or linked to stays.
 - ⌘K → Branches… lists the project's branches with who made each, its last commit, how far it is
   from the default branch, its pull request and whether it merged. Pick one to check it out, open
   its pull request, delete it (one with commits no other branch has shows them first) or, once
-  merged, delete it on GitHub. Switch branch… shows the same about each branch.
+  merged, delete it on GitHub, which first asks GitHub that no open pull request needs it. Switch
+  branch… shows the same about each branch.
 - Worktrees… can link the chat to a worktree, and opens one in any app, not just Finder. The project
   chip's tooltip says how many worktrees the repo has and how many merged.
 
