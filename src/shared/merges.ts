@@ -94,6 +94,12 @@ export interface MergeRequest {
    */
   updates?: boolean
   /**
+   * A plain chain's top, asked from the chat's own worktree (15.10a): once the one below merges by
+   * squash or rebase, pockagent restacks the branch onto the base itself, and from then updates it
+   * as `updates` does. The card says so.
+   */
+  restacks?: boolean
+  /**
    * And the chat's agent fixes any conflicts on the way (15.9b): a chat that can (Claude Code or
    * Codex, in its own worktree) was working there when it was asked. The card says so only then.
    */

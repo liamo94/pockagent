@@ -946,7 +946,7 @@ async function start(): Promise<void> {
       },
       // Its conflicts can go to the chat's agent (15.9b): a chat that can fix them is working there.
       fixes: async (folder) => !!(await conflictFixer.chatFor(folder)),
-      update: async (request, branch, stillWanted, fix) => {
+      update: async (request, branch, stillWanted, fix, past) => {
         // Another update of the folder under way (Update branch, its agent maybe fixing conflicts
         // for minutes): next pass, not a reason to stop for good (15.9 review).
         if (folderHolds.why(request.folder)) throw new UpdateLater(`pockagent is already updating ${branch}.`)
@@ -969,6 +969,7 @@ async function start(): Promise<void> {
             stillWanted,
             putBackIfPushFails: true,
             ...(fixing && { fix: fixing }),
+            ...(past && { past }),
           })
         if (!fix) return update()
         // Its conflicts go to the chat's agent (15.9b), told what the pull request is for.

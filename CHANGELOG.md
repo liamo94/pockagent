@@ -121,6 +121,9 @@ What's new in each version of pockagent, newest first.
 - A merge waiting for green whose branch conflicts with main has the chat fix the conflicts the
   same way, then updates the branch and merges once its checks pass. The card says so from the
   start, when a chat that can fix them is working there.
+- A branch built on another pull request's branch is restacked once that one is squash-merged:
+  only its own commits are moved onto main, leaving the old ones out. The pull request chip's menu
+  says Restack onto main then, and a merge waiting for green on top of a chain does it by itself.
 - Worktrees… can link the chat to a worktree, and opens one in any app, not just Finder. The project
   chip's tooltip says how many worktrees the repo has and how many merged.
 

@@ -306,7 +306,8 @@ rest.
   before pushing", which wasn't true: pockagent rebases the agent's own worktree, so there's
   nothing to pull; 15.8 review.) Since 15.9b it also updates when the branch conflicts, and says
   a message from pockagent may come asking the agent to fix the conflicted files, so that message
-  isn't a surprise either.
+  isn't a surprise either. Since 15.10a, the top of a chain is told it's restacked once the one
+  below merges by squash or rebase, for the same reason.
 - **They don't ask first.** The chip in the reply says what happened and Undo puts it back, as
   `remember` does. Starting a chat on another model doesn't ask either: you named it, and it goes in
   the background. Settings → Tools → Ask before another model turns a card on for it (`asksFor` on

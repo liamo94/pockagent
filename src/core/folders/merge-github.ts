@@ -1,6 +1,7 @@
 import type { MergeMethod } from '@shared/merges'
 import type { GhAnswer } from '@shared/settled'
 import { askGh, parsed, pullRequestChecks } from './github'
+import { restackFrom } from './restack'
 import type { MergeDone, MergeGitHub, OwnPush, PullRequestState, StackBelow, StackJob } from './merge-watch'
 import { runGit } from './run-git'
 
@@ -332,6 +333,8 @@ export function mergeGitHub(ghPath: () => Promise<string | null>): MergeGitHub {
       if (!answer.ok) return answer
       return { ok: true, value: ['behind', 'identical'].includes(answer.value.trim()) }
     },
+
+    restackFrom: (folder, repo, below, head, base) => restackFrom((args) => gh(folder, args), repo, below, head, base),
 
     pushedFrom: (folder, branch, sha) => pushedFrom(folder, branch, sha),
   }

@@ -200,6 +200,33 @@ describe('updateBranch', () => {
     expect(remoteTip(origin, 'feature')).toBe(git(dir, 'rev-parse', 'HEAD'))
   })
 
+  it('restacks past the old commits of the one below, squash-merged, replaying only its own (15.10a)', async () => {
+    const { origin, dir, other } = behind()
+    // feature (one commit) is the one below; chain-b, on it, adds its own.
+    const below = git(dir, 'rev-parse', 'HEAD')
+    git(dir, 'switch', '-qc', 'chain-b')
+    commit(dir, 'own.txt', 'b’s own', 'B’s own')
+    git(dir, 'push', '-q', '-u', 'origin', 'chain-b')
+    // feature squash-merged into main as a new commit, with a change of its own in the same file.
+    git(other, 'pull', '-q')
+    commit(other, 'f.txt', 'feature, reviewed', 'Feature (#1)')
+    git(other, 'push', '-q', 'origin', 'main')
+    // A plain update replays feature's old commit too, which conflicts.
+    expect(await updateBranch(dir, 'main')).toMatchObject({ state: 'conflicts', files: ['f.txt'] })
+    const result = await updateBranch(dir, 'main', { past: { sha: below, pr: 1 } })
+    expect(result).toMatchObject({ state: 'updated', done: { replayed: 1, pushed: true, past: { pr: 1 } } })
+    expect(git(dir, 'log', '--format=%s', 'origin/main..HEAD')).toBe('B’s own')
+    expect(remoteTip(origin, 'chain-b')).toBe(git(dir, 'rev-parse', 'HEAD'))
+  })
+
+  it('refuses a restack past commits the branch doesn’t have (15.10a)', async () => {
+    const { dir, other } = behind()
+    const elsewhere = git(other, 'rev-parse', 'origin/main')
+    await expect(updateBranch(dir, 'main', { past: { sha: elsewhere, pr: 1 } })).rejects.toThrow(
+      'feature here doesn’t have #1’s old commits, so it can’t be restacked past them.',
+    )
+  })
+
   it('updates a branch never pushed without pushing it', async () => {
     const { origin, dir } = behind()
     git(dir, 'switch', '-qc', 'local-only', '--no-track', 'origin/main')

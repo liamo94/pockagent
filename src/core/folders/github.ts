@@ -10,6 +10,7 @@ import {
   type PullRequestInfo,
 } from '@shared/github'
 import type { GhAnswer, GhProblem } from '@shared/settled'
+import { restackOf } from './restack'
 
 const run = promisify(execFile)
 
@@ -72,6 +73,8 @@ interface GhPullRequest {
   baseRefName: string
   headRefName: string
   isCrossRepository: boolean
+  /** Only asked of the branch's own pull request (`pr view`): its commit, for a restack. */
+  headRefOid?: string
 }
 
 const info = (pr: GhPullRequest): PullRequestInfo => ({
@@ -163,7 +166,7 @@ export async function branchPullRequestAnswer(
   // All at once: the open ones are only for the stack, and a stack is rare; the checks, like the
   // view, are the branch's pull request's, found the same way.
   const [view, list, checks, place] = await Promise.all([
-    askGh(ghPath, folder, ['pr', 'view', '--json', FIELDS]),
+    askGh(ghPath, folder, ['pr', 'view', '--json', `${FIELDS},headRefOid`]),
     askGh(ghPath, folder, ['pr', 'list', '--state', 'open', '--limit', '200', '--json', FIELDS]),
     pullRequestChecks(folder, ghPath),
     githubPlace(folder).catch(() => null),
@@ -176,7 +179,22 @@ export async function branchPullRequestAnswer(
   const open = (list.ok && parsed<GhPullRequest[]>(list.value)) || []
   const checkList = checks.ok ? checks.value : undefined
   const current = { ...info(pr), checks: checksSummary(checkList), ...(checkList && { checkList }) }
-  return { ok: true, value: { pr: current, stack: pullRequestStack(current, open.map(info), place?.base ?? null) } }
+  const stack = pullRequestStack(current, open.map(info), place?.base ?? null)
+  // Built on one that merged by squash or rebase (15.10a): Update branch restacks it. Asked once
+  // a commit (restack.ts), so only the chip's first look after a push asks GitHub.
+  let restack: BranchPullRequests['restack']
+  if (pr.state === 'OPEN' && !pr.isCrossRepository && pr.headRefOid && place?.name) {
+    const from = await restackOf(
+      (args) => askGh(ghPath, folder, args),
+      place.name,
+      pr.number,
+      pr.headRefOid,
+      pr.baseRefName,
+    )
+    if (!from.ok) restack = { unknown: from.message }
+    else if ('past' in from.value) restack = from.value
+  }
+  return { ok: true, value: { pr: current, stack, ...(restack && { restack }) } }
 }
 
 /**
