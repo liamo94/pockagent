@@ -1911,4 +1911,4 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   whole repo); pick one to check it out, open its pull request, delete it (an unmerged one shows the
   commits only on it first) or delete it on GitHub once merged, leased to the tip it checked. Switch
   branch… shows the same. Worktrees… gained Link this chat to it and Open in…, and the folder chip's
-  tooltip counts worktrees ("4 worktrees, 2 merged"). #PRNUM
+  tooltip counts worktrees ("4 worktrees, 2 merged"). #579
