@@ -1,7 +1,7 @@
 import type { BranchDetails, BranchDetailsList } from '@shared/branch-list'
 import { ghProblemLine, type GhAnswer } from '@shared/settled'
 import type { WorktreeMaker } from '@shared/worktree-list'
-import { REPO_PR_LIMIT, type BranchPullRequest, type RepoPullRequest } from './github'
+import type { BranchPullRequest, RepoPullRequest, RepoPullRequests } from './github'
 import { mapLimited, runGit as git } from './run-git'
 import { defaultRef } from './settled'
 import { makerOf, parseWorktreeList } from './worktree-list'
@@ -20,7 +20,7 @@ export interface BranchDeps {
   ownDir: string
   home: string
   /** The repo's pull requests (`repoPullRequests`), or null without `gh`. */
-  pullRequests?(repo: string): Promise<GhAnswer<RepoPullRequest[]> | null>
+  pullRequests?(repo: string): Promise<GhAnswer<RepoPullRequests> | null>
   /**
    * The open pull requests into or from `branch`, asked now (`openPullRequestsOn`), or null without
    * `gh`. Delete on GitHub goes ahead only on an answer, and only an empty one.
@@ -36,8 +36,7 @@ export interface BranchDeps {
 /** The repo's pull requests as `deps` has them, and whether the list was cut short. */
 async function repoList(repo: string, deps: BranchDeps) {
   const answer = (await deps.pullRequests?.(repo).catch(() => null)) ?? null
-  const prs = answer?.ok ? answer.value : []
-  return { answer, prs, cut: prs.length >= REPO_PR_LIMIT }
+  return { answer, prs: answer?.ok ? answer.value.prs : [], cut: !!answer?.ok && answer.value.cut }
 }
 
 /**
@@ -254,6 +253,9 @@ export async function deleteBranch(
   if (d.trunk) throw new Error(`${name} is the default branch, which stays.`)
   if (d.worktree) throw new Error(`${name} is checked out in ${d.worktree}.`)
   if (!d.merged && d.only !== 0 && !anyway) throw new Error(`${name} has commits no other branch has.`)
+  // Asking GitHub about it alone took seconds after its tip was read: a commit since isn't judged.
+  const now = await git(folder, ['rev-parse', '--verify', '--quiet', `refs/heads/${name}`]).catch(() => null)
+  if (now !== tip) throw new Error(`${name} has moved on since. Look at it again.`)
   await git(folder, ['branch', '-D', name])
 }
 
@@ -315,7 +317,7 @@ export async function worktreeCount(
   if (!rest.length) return { worktrees: 0, merged: 0 }
   const base = await defaultRef(main.path)
   const answer = await deps.pullRequests?.(main.path).catch(() => null)
-  const prs = answer?.ok ? answer.value.filter((p) => p.state === 'MERGED') : []
+  const prs = answer?.ok ? answer.value.prs.filter((p) => p.state === 'MERGED') : []
   let merged = 0
   for (const tree of rest) {
     if (!tree.head) continue

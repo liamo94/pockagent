@@ -19,9 +19,8 @@ import {
   branchPullRequests,
   githubPlace,
   openPullRequestsOn,
-  REPO_PR_LIMIT,
   repoPullRequests,
-  type RepoPullRequest,
+  type RepoPullRequests,
 } from '@core/folders/github'
 import {
   cleanUpMerged,
@@ -98,8 +97,8 @@ export const foldersApi = ({
       pullRequests: async (repo, branch) => {
         const all = await pullRequestsOf(repo)
         if (all?.ok) {
-          const mine = all.value.filter((pr) => pr.branch === branch)
-          if (mine.length || all.value.length < REPO_PR_LIMIT) return { ok: true, value: mine }
+          const mine = all.value.prs.filter((pr) => pr.branch === branch)
+          if (mine.length || !all.value.cut) return { ok: true, value: mine }
         }
         const found = await ghPath()
         return found ? branchPullRequests(repo, found, branch) : null
@@ -110,8 +109,8 @@ export const foldersApi = ({
    * A repo's pull requests (15.4b), asked again after a minute: the folder chip's count and
    * Branches… ask together, and Delete asks again just after the list did.
    */
-  const repoPrs = new Map<string, { at: number; answer: Promise<GhAnswer<RepoPullRequest[]> | null> }>()
-  const pullRequestsOf = (repo: string): Promise<GhAnswer<RepoPullRequest[]> | null> => {
+  const repoPrs = new Map<string, { at: number; answer: Promise<GhAnswer<RepoPullRequests> | null> }>()
+  const pullRequestsOf = (repo: string): Promise<GhAnswer<RepoPullRequests> | null> => {
     const known = repoPrs.get(repo)
     if (known && Date.now() - known.at < 60_000) return known.answer
     const answer = ghPath().then((found) => (found ? repoPullRequests(repo, found) : null))
