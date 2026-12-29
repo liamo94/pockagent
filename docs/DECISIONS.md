@@ -3473,7 +3473,8 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
           `cancel` stops one. It returns at once with what will happen and tells the model not to
           check on it, so no reply sits polling `gh` (docs/concepts/tools.md). Only for a chat with
           a project; no card first, as Liam decided, but it asks after the reply read outside text,
-          as `start_chat` does. Haiku 5.5, asked "merge this branch's pull request once CI is
+          as `start_chat` does, except on Full access, which lets every tool go (Claude Code's
+          shell could run `gh pr merge` there anyway). Haiku 5.5, asked "merge this branch's pull request once CI is
           green", called it with no number, said a card would ask how to merge, and stopped
           ($0.002); the sandbox's #8 merged.
         - **One at a time** (15.6c): requests into the same branch of a repo form a line, in the
@@ -3501,6 +3502,28 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
           last commit (`compare`): after a merge commit it does and it goes on; after a squash or
           a rebase it doesn't, so the branch still carries the old commits and it waits, saying
           it needs a restack, until 15.10 can do one.
+        - **15.6's own review** (29 December 2026, a fresh reviewer over 15.6a–c; fixes in the PR
+          on top). What changed:
+          - The merge is claimed just before GitHub is asked (still waiting, same commit), so a
+            Cancel while the pass asked GitHub stops it; once merging, Cancel says it can't.
+          - Asking twice at once (the chip and the tool) makes one request.
+          - A plain chain whose bottom goes into a pull request's branch (one merged or closed
+            whose branch stayed, from a fork, past the 200 listed) is refused, not merged into
+            that branch; the repo's default branch is always fine.
+          - Cancel takes a chain with it: the ones above, and the ones it asked for; the tool's
+            cancel with no number takes the latest asked.
+          - A stack is read again each pass, so one that's grown below since is cancelled.
+          - Green but held by GitHub for 15 minutes (`HELD_MS`), or refused, it stops holding the
+            line. One out of the merge queue unmerged (`isInMergeQueue`, through GraphQL: `gh pr view` hasn't the field) gives up.
+          - The two-minute wait for checks to appear counts from the commit it merges; a
+            cancelled check counts as failed with none required too.
+          - The chat's own push is a commit its folder has (`merge-base --is-ancestor`), so a
+            commit made since doesn't cancel it; every `gh` call names the repo (`-R`), so a
+            folder with an upstream remote asks the same repo it merges in.
+          - Kept: a push to a lower layer between its last look and GitHub's merge (seconds) can
+            go in, since GitHub's async merge takes only the top's `sha`; and a git-flow repo
+            with an open develop → main pull request counts it as a chain's bottom, which the
+            menu's "Merge #4 and #5" and the cards both show before anything merges.
         - **The chip's stack**: each other open row is a menu of its own, Open on GitHub and Merge
           when green (or Cancel merge), and a clock while one waits that takes it along. The
           labels name what merges: "Merge #3 and #4 when green".

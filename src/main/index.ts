@@ -745,10 +745,11 @@ async function start(): Promise<void> {
           }
           return merges.request(chatId, folder, place.name, number)
         },
+        // With no number, the latest asked: a chain's top, whose cancel takes the rest with it.
         cancelMerge: async (chatId, pr) => {
           const waiting = merges
             .list()
-            .find((r) => r.chatId === chatId && mergeActive(r) && (pr === undefined || r.pr === pr))
+            .findLast((r) => r.chatId === chatId && mergeActive(r) && (pr === undefined || r.pr === pr))
           if (waiting) merges.cancel(waiting.id)
           return waiting ?? null
         },

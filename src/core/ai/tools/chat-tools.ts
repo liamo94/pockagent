@@ -341,7 +341,8 @@ export function chatTools(chat: Chat, deps: ChatToolDeps): Tool[] {
       cancel: z.boolean().optional().describe('True stops a merge that’s waiting.'),
     }),
     needsApproval: false,
-    // A page or file can't ask for a merge: after outside text, the user is asked first.
+    // A page or file can't ask for a merge: after outside text, the user is asked first. Full
+    // access is the exception, as for every tool: it lets everything go, `gh pr merge` included.
     asksAfterOutside: true,
     describe: (input: { pr?: number; cancel?: boolean }) => describeChatTool(MERGE_WHEN_GREEN_TOOL, input)!,
     execute: async ({ pr, cancel }: { pr?: number; cancel?: boolean }): Promise<string> => {

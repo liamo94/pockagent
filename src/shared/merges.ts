@@ -58,6 +58,15 @@ export interface MergeRequest {
   askMethod?: { allowed: MergeMethod[]; preferred: MergeMethod | null }
   /** A required check listed but not started, since when: it gives up after an hour. */
   missingSince?: number
+  /** When it moved on to the chat's own push: a short wait for checks to appear counts from here. */
+  headAt?: number
+  /**
+   * Green but held by GitHub (a rule, or still working it out), since when: after a while it stops
+   * holding up the ones behind it.
+   */
+  heldSince?: number
+  /** A layer of a chain asked for along with the one above it (that one's id): cancelled with it. */
+  addedFor?: string
   /**
    * In one of GitHub's own stacks: its number and the open pull requests below this one, bottom
    * first. GitHub merges them with it, in one go, once all their checks have passed.

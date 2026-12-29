@@ -22,6 +22,11 @@ export const MERGE_WATCH_TICK_MS = 60_000
 export const MISSING_CHECK_MS = 60 * 60_000
 /** With nothing required and nothing started, how long to wait for checks to appear before merging. */
 export const NO_CHECKS_WAIT_MS = 2 * 60_000
+/**
+ * Green but held by GitHub (another rule, or still working it out) this long, it stops holding up
+ * the ones behind it: a rule that never lets it merge mustn't stop the line for ever.
+ */
+export const HELD_MS = 15 * 60_000
 /** Ended requests are kept this long, for the transcript's line, then forgotten. */
 export const ENDED_KEPT_MS = 30 * 24 * 60 * 60_000
 
@@ -48,8 +53,10 @@ export type MergeDone = 'merged' | 'queued'
 
 /** GitHub, through `gh` (core/folders/merge-github.ts), so tests can stand in for it. */
 export interface MergeGitHub {
-  view(folder: string, pr: number): Promise<GhAnswer<PullRequestState>>
-  checks(folder: string, pr: number): Promise<GhAnswer<PullRequestCheck[]>>
+  view(folder: string, repo: string, pr: number): Promise<GhAnswer<PullRequestState>>
+  checks(folder: string, repo: string, pr: number): Promise<GhAnswer<PullRequestCheck[]>>
+  /** Whether it's in the repo's merge queue now (GitHub's `isInMergeQueue`). */
+  inQueue(folder: string, repo: string, pr: number): Promise<GhAnswer<boolean>>
   /** The checks the base branch's rules require, by name. */
   required(folder: string, repo: string, base: string): Promise<GhAnswer<string[]>>
   /** The methods the repo allows into `base` (its settings, then its rules), and the one you last used. */
@@ -78,8 +85,11 @@ export interface MergeGitHub {
    * rebase it doesn't, so a branch on top of it needs restacking first.
    */
   contains(folder: string, repo: string, base: string, sha: string): Promise<GhAnswer<boolean>>
-  /** The commit checked out in `folder`, to tell the chat's own push from someone else's. */
-  localHead(folder: string): Promise<string | null>
+  /**
+   * Whether the chat's folder has `sha` in what's checked out (it or a commit after it), to tell
+   * the chat's own push from someone else's.
+   */
+  hasCommit(folder: string, sha: string): Promise<boolean>
 }
 
 /** What's below a pull request (`MergeGitHub.below`). */
@@ -87,6 +97,8 @@ export interface StackBelow {
   stack: number | null
   base: string
   below: (MergeLayer & { url: string })[]
+  /** Why it mustn't be merged: its chain goes into a branch that isn't one to merge into. */
+  refused?: string
 }
 
 /** GitHub's async merge: still going (its job's id), merged, in a merge queue, or failed and why. */
@@ -119,6 +131,7 @@ export type Verdict =
       checks: string[]
       head?: string
       missingSince?: number
+      heldSince?: number
       /**
        * Still on its way to merging by itself (checks running, GitHub catching up), so ones asked
        * after it wait their turn. One waiting on a person (a fix, a review) doesn't hold them up.
@@ -133,15 +146,16 @@ const CAN_MERGE = new Set(['CLEAN', 'UNSTABLE', 'HAS_HOOKS'])
 
 /**
  * What a waiting request should do now. `required` is the base's required checks by name; with
- * none, every check that started has to pass. `localHead` is the commit in the chat's folder, so a
- * push from the chat itself moves the merge on to the new commit rather than cancelling it.
+ * none, every check that started has to pass. `ownPush` says the chat's folder has the pull
+ * request's new head, so a push from the chat itself moves the merge on to the new commit rather
+ * than cancelling it.
  */
 export function judge(
   request: MergeRequest,
   pr: PullRequestState,
   checks: PullRequestCheck[],
   required: string[],
-  localHead: string | null,
+  ownPush: boolean,
   now: number,
 ): Verdict {
   if (pr.state === 'MERGED')
@@ -152,7 +166,7 @@ export function judge(
     ? required
     : [...new Set(checks.filter((c) => c.bucket !== 'skipping').map((c) => c.name))]
   if (pr.head !== request.head) {
-    if (localHead !== pr.head)
+    if (!ownPush)
       return {
         kind: 'end',
         status: 'cancelled',
@@ -168,6 +182,9 @@ export function judge(
       holds: true,
     }
   }
+  // Green but held by GitHub: holds the line for a while, then lets the rest go by.
+  const heldSince = request.heldSince ?? now
+  const held = (said: string): Verdict => wait(said, { heldSince, holds: now - heldSince < HELD_MS })
   const wait = (said: string, extra: Partial<Extract<Verdict, { kind: 'wait' }>> = {}): Verdict => ({
     kind: 'wait',
     said,
@@ -181,9 +198,8 @@ export function judge(
   const byName = new Map<string, PullRequestCheck[]>()
   for (const check of checks) byName.set(check.name, [...(byName.get(check.name) ?? []), check])
   const missing = names.filter((name) => !byName.has(name))
-  const failed = names.filter((name) =>
-    byName.get(name)?.some((c) => c.bucket === 'fail' || (required.length > 0 && c.bucket === 'cancel')),
-  )
+  // A cancelled check didn't pass, required or one that started.
+  const failed = names.filter((name) => byName.get(name)?.some((c) => c.bucket === 'fail' || c.bucket === 'cancel'))
   const running = names.filter((name) => byName.get(name)?.some((c) => c.bucket === 'pending'))
   if (failed.length)
     return stuck(`${namesList(failed)} failed. It merges once ${failed.length === 1 ? 'it passes' : 'they pass'}.`)
@@ -200,7 +216,9 @@ export function judge(
   }
   if (running.length) return wait(`Waiting for ${namesList(running)}.`)
   // Nothing required and nothing started: checks may not have been listed yet, so it waits a little.
-  if (!names.length && now - request.askedAt < NO_CHECKS_WAIT_MS) return wait('Waiting to see if any checks start.')
+  // Counted from the commit it merges: one the chat pushed since may not have checks listed yet.
+  if (!names.length && now - (request.headAt ?? request.askedAt) < NO_CHECKS_WAIT_MS)
+    return wait('Waiting to see if any checks start.')
   if (CAN_MERGE.has(pr.mergeState)) return { kind: 'merge', checks: names }
   switch (pr.mergeState) {
     case 'BEHIND':
@@ -215,11 +233,11 @@ export function judge(
       if (pr.review === 'REVIEW_REQUIRED') return stuck('Waiting for a review.')
       if (pr.review === 'CHANGES_REQUESTED') return stuck('A review asked for changes.')
       // Often GitHub catching up with checks that just passed; else another rule holds it.
-      return wait(
+      return held(
         'Its checks passed. Waiting for GitHub to let it merge (another rule, or a conversation to resolve, can hold it).',
       )
     default:
-      return wait('Waiting for GitHub to say whether it can merge.')
+      return held('Waiting for GitHub to say whether it can merge.')
   }
 }
 
@@ -251,14 +269,17 @@ export class MergeWatch {
    * below it are asked for too, and each merges after the one below.
    */
   async request(chatId: string, folder: string, repo: string, pr: number): Promise<MergeRequest> {
-    const waiting = this.deps.load().find((r) => r.repo === repo && r.pr === pr && mergeActive(r))
-    if (waiting) return waiting
-    const view = await this.deps.gh.view(folder, pr)
+    const waiting = (): MergeRequest | undefined =>
+      this.deps.load().find((r) => r.repo === repo && r.pr === pr && mergeActive(r))
+    const before = waiting()
+    if (before) return before
+    const view = await this.deps.gh.view(folder, repo, pr)
     if (!view.ok) throw new Error(`Couldn’t ask GitHub about #${pr}: ${view.message}`)
     if (view.value.state !== 'OPEN') throw new Error(`#${pr} is ${view.value.state.toLowerCase()} already.`)
     // Merging into another pull request's branch is never what's meant, so not knowing is a no.
     const below = await this.deps.gh.below(folder, repo, pr)
     if (!below.ok) throw new Error(`Couldn’t ask GitHub what’s below #${pr}: ${below.message}`)
+    if (below.value.refused) throw new Error(below.value.refused)
     const { base, stack } = below.value
     const methods = this.deps.method(repo) ? null : await this.deps.gh.methods(folder, repo, base)
     const askMethod = methods?.ok && methods.value.allowed.length > 1 ? methods.value : undefined
@@ -280,6 +301,9 @@ export class MergeWatch {
       ...(askMethod && { askMethod }),
     })
     const asked = make({ ...view.value, pr })
+    // Asked twice at once (the chip and the tool): the first one stands.
+    const raced = waiting()
+    if (raced) return raced
     const list = this.deps.load()
     const added: MergeRequest[] = []
     if (stack !== null) {
@@ -290,19 +314,44 @@ export class MergeWatch {
       let after: number | undefined
       for (const layer of below.value.below) {
         if (!list.some((r) => r.repo === repo && r.pr === layer.pr && mergeActive(r)))
-          added.push({ ...make(layer), ...(after && { after }) })
+          added.push({ ...make(layer), addedFor: asked.id, ...(after && { after }) })
         after = layer.pr
       }
       if (after) asked.after = after
     }
     this.put([...list, ...added, asked])
-    void this.run()
+    void this.run().catch(() => {})
     return asked
   }
 
-  /** Cancel on the card or chip: it stops waiting, and says so. */
+  /**
+   * Cancel on the card, chip or tool: it stops waiting, and says so. Refused once GitHub's been
+   * asked to merge, which can't be taken back. A chain goes with it: the ones above it, which
+   * can't merge without it, and the ones below that were asked for along with it.
+   */
   cancel(id: string): void {
+    const request = this.deps.load().find((r) => r.id === id)
+    if (!request || !mergeActive(request)) return
+    if (request.status === 'merging')
+      throw new Error(`GitHub is merging ${mergedPrs(request)} now, so it can’t be stopped.`)
     this.end(id, 'cancelled', 'Cancelled. It won’t merge unless you ask again.')
+    const gone = new Set([request.pr])
+    for (let more = true; more;) {
+      more = false
+      for (const r of this.deps.load()) {
+        if (!mergeActive(r) || r.repo !== request.repo || r.status === 'merging') continue
+        const above = r.after !== undefined && gone.has(r.after)
+        const withIt = r.addedFor === id
+        if (!above && !withIt) continue
+        this.end(
+          r.id,
+          'cancelled',
+          above ? `Cancelled with #${r.after}, below it.` : `Cancelled with #${request.pr}, which asked for it.`,
+        )
+        gone.add(r.pr)
+        more = true
+      }
+    }
   }
 
   /** The method picked on the card, kept for the repo so it isn't asked again. */
@@ -360,11 +409,18 @@ export class MergeWatch {
   private async step(request: MergeRequest, ahead: MergeRequest[]): Promise<Turn> {
     const gh = this.deps.gh
     const place = ahead.length ? { position: ahead.length + 1, after: ahead.at(-1)!.pr } : undefined
-    const view = await gh.view(request.folder, request.pr)
+    const view = await gh.view(request.folder, request.repo, request.pr)
     if (!view.ok) return this.cantAsk(request, view)
     if (request.status === 'queued') {
       if (view.value.state === 'MERGED') this.end(request.id, 'merged', `Merged #${request.pr} into ${request.base}.`)
       else if (view.value.state === 'CLOSED') this.end(request.id, 'cancelled', `#${request.pr} was closed on GitHub.`)
+      else {
+        // Taken out of the queue (a check there failed, or someone did): asking again would only
+        // put it back, so it says so and stops.
+        const queued = await gh.inQueue(request.folder, request.repo, request.pr)
+        if (queued.ok && !queued.value)
+          this.end(request.id, 'gave-up', 'It left the merge queue without merging. Ask again once it can merge.')
+      }
       return 'free'
     }
     if (request.job) return this.stackMerging(request, request.job, view.value)
@@ -372,16 +428,18 @@ export class MergeWatch {
       const chain = await this.afterBelow(request, request.after, view.value)
       if (chain) return chain
     }
-    const [checks, required, localHead] = await Promise.all([
-      gh.checks(request.folder, request.pr),
+    const moved = view.value.head !== request.head
+    const [checks, required, ownPush] = await Promise.all([
+      gh.checks(request.folder, request.repo, request.pr),
       gh.required(request.folder, request.repo, request.base),
-      gh.localHead(request.folder),
+      moved ? gh.hasCommit(request.folder, view.value.head) : false,
     ])
     if (!checks.ok) return this.cantAsk(request, checks)
     // Rules it can't read: every check that started counts, the safe way.
     const names = required.ok ? required.value : []
-    let verdict = judge(request, view.value, checks.value, names, localHead, this.now())
-    if (verdict.kind !== 'end' && request.stack) verdict = (await this.layersFirst(request, names)) ?? verdict
+    let verdict = judge(request, view.value, checks.value, names, ownPush, this.now())
+    // The top's ready: the layers below have to be too.
+    if (verdict.kind === 'merge' && request.stack) verdict = (await this.layersFirst(request, names)) ?? verdict
     if (verdict.kind === 'end') {
       this.end(request.id, verdict.status, verdict.said)
       return 'free'
@@ -392,8 +450,9 @@ export class MergeWatch {
         said: verdict.said,
         checks: verdict.checks,
         missingSince: verdict.missingSince,
+        heldSince: verdict.heldSince,
         place: verdict.holds ? place : undefined,
-        ...(verdict.head && { head: verdict.head }),
+        ...(verdict.head && { head: verdict.head, headAt: this.now() }),
       })
       return verdict.holds ? 'holds' : 'free'
     }
@@ -416,18 +475,16 @@ export class MergeWatch {
       }
     }
     const how = this.deps.method(request.repo)!
-    this.update(request.id, {
-      status: 'merging',
-      checks: verdict.checks,
-      said: `${passed(request)} Merging.`,
-      place: undefined,
-    })
+    // Cancelled, or moved on to a new commit, while GitHub was asked: then it doesn't merge.
+    if (!this.claim(request)) return 'free'
+    this.update(request.id, { checks: verdict.checks, said: `${passed(request)} Merging.`, place: undefined })
     if (request.stack) return this.mergeStack(request, how)
     const merged = await gh.merge(request.folder, request.repo, request.pr, request.head, how)
     if (!merged.ok) {
       // Next minute it looks again: a push since shows as a new head, a rule as a new reason.
+      // Meanwhile the ones behind it go by: GitHub refusing may well need a person.
       this.update(request.id, { status: 'waiting', said: `GitHub didn’t merge it: ${merged.message}` })
-      return 'holds'
+      return 'free'
     }
     if (merged.value === 'queued') {
       this.update(request.id, { status: 'queued', said: 'In the merge queue, which merges it when its turn comes.' })
@@ -438,15 +495,43 @@ export class MergeWatch {
   }
 
   /**
+   * Marks it merging, in one go with checking it's still the request judged: not cancelled, nor
+   * moved on to another commit, while GitHub was asked. False when it isn't.
+   */
+  private claim(judged: MergeRequest): boolean {
+    const list = this.deps.load()
+    const now = list.find((r) => r.id === judged.id)
+    if (!now || now.status !== 'waiting' || now.head !== judged.head) return false
+    this.put(list.map((r) => (r.id === judged.id ? { ...now, status: 'merging' as const } : r)))
+    return true
+  }
+
+  /**
    * A GitHub stack's layers below the one asked: each has to be as ready as the one asked, judged
    * the same way, before GitHub merges them together. Null when they all are. One merged on its
-   * own since drops out; one closed, or pushed to by someone else, ends the request.
+   * own since drops out; one closed, pushed to by someone else, or added below since, ends the
+   * request: GitHub merges every layer below, so each has to be one that was judged.
    */
   private async layersFirst(request: MergeRequest, required: string[]): Promise<Verdict | null> {
     const gh = this.deps.gh
     const below = request.stack!.below
+    const now = await gh.below(request.folder, request.repo, request.pr)
+    if (!now.ok)
+      return { kind: 'wait', said: `Couldn’t ask GitHub about the stack: ${now.message}`, checks: [], holds: true }
+    const added = now.value.below.filter((layer) => !below.some((was) => was.pr === layer.pr))
+    if (added.length)
+      return {
+        kind: 'end',
+        status: 'cancelled',
+        said: `The stack changed: ${namesList(added.map((layer) => `#${layer.pr}`))} joined below it since you asked. Ask again to merge the stack as it is now.`,
+      }
     const answers = await Promise.all(
-      below.map((layer) => Promise.all([gh.view(request.folder, layer.pr), gh.checks(request.folder, layer.pr)])),
+      below.map((layer) =>
+        Promise.all([
+          gh.view(request.folder, request.repo, layer.pr),
+          gh.checks(request.folder, request.repo, layer.pr),
+        ]),
+      ),
     )
     const left: MergeLayer[] = []
     let first: Verdict | null = null
@@ -462,7 +547,7 @@ export class MergeWatch {
       }
       // The chat's folder has the top one checked out, so any push to a layer below is someone else's.
       const layerRequest = { ...request, pr: layer.pr, head: layer.head, stack: undefined }
-      const verdict = judge(layerRequest, view.value, checks.value, required, null, this.now())
+      const verdict = judge(layerRequest, view.value, checks.value, required, false, this.now())
       if (verdict.kind !== 'merge') first = { ...verdict, said: `#${layer.pr}, below it: ${verdict.said}` }
     }
     if (left.length !== below.length) this.update(request.id, { stack: { ...request.stack!, below: left } })
@@ -484,7 +569,7 @@ export class MergeWatch {
       const job = this.deps.load().find((r) => r.id === request.id)?.job
       if (!job) break
       await wait(3000)
-      const view = await gh.view(request.folder, request.pr)
+      const view = await gh.view(request.folder, request.repo, request.pr)
       if (!view.ok) break
       turn = await this.stackMerging(request, job, view.value)
       if (turn !== 'holds') break
@@ -535,7 +620,7 @@ export class MergeWatch {
    */
   private async afterBelow(request: MergeRequest, after: number, view: PullRequestState): Promise<Turn | null> {
     const gh = this.deps.gh
-    const below = await gh.view(request.folder, after)
+    const below = await gh.view(request.folder, request.repo, after)
     if (!below.ok) return this.cantAsk(request, below)
     const wait = (said: string): Turn => {
       this.update(request.id, { said, place: undefined })

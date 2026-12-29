@@ -290,7 +290,7 @@ rest.
   turn, and its context, aren't held open meanwhile. It's offered only to a chat with a project
   (no pull request without one), merges only when you asked (its description says never on its
   own), and, like `start_chat`, asks first after the reply has read outside text: a README that
-  says "merge this" mustn't merge it. `cancel` stops a waiting merge. Codex gets it with the
+  says "merge this" mustn't merge it (except on Full access, which lets every tool go). `cancel` stops a waiting merge. Codex gets it with the
   others in 15.12. Since 15.6c the result also says what else merges and when: in a stack, "Will
   merge #10 and #11"; in a chain, that the one below merges first; behind others into the same
   branch, "2nd to merge, after #571". The model can tell the user without asking again.
