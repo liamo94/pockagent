@@ -1927,3 +1927,6 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   repo's pull request list holds the newest 300, so an old merged branch showed as unmerged in
   Branches… while tidy called it merged; picking one now asks GitHub about it alone, and Delete
   branch and Delete on GitHub look the same way. #582
+- **The merged watch follows a chat's branch** (Phase 15 Review 1 follow-up). Removing a not-done
+  chat's worktree from Worktrees… stopped "#N merged. Mark done?" for good; now a chat is watched
+  until its branch is gone. #583
