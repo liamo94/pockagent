@@ -183,6 +183,25 @@ describe('what’s safe to remove', () => {
     expect(await settled(tree, merged)).toMatchObject({ merged: null, pushed: true, kept: [], removable: true, branchDeletable: false })
   })
 
+  it('keeps one whose agent switched to a branch of its own with commits only on it', async () => {
+    const { tree, top, git, commit } = place()
+    git(top, 'switch', '-qc', 'side')
+    commit('On side, pushed nowhere')
+    // The chat's branch never moved and is in main, but side's commit is on no remote: the worktree
+    // going would leave a branch nobody sees with work only there.
+    expect(await settled(tree)).toMatchObject({ kept: [{ kind: 'commits', commits: 1 }], removable: false })
+    git(top, 'push', '-q', 'origin', 'side')
+    expect(await settled(tree)).toMatchObject({ kept: [], removable: true, branchDeletable: false })
+  })
+
+  it('keeps one with a stash made on the branch its agent switched to', async () => {
+    const { tree, top, git } = place()
+    git(top, 'switch', '-qc', 'side')
+    writeFileSync(join(top, 'a.txt'), 'changed\n')
+    git(top, 'stash', '-q')
+    expect((await settled(tree)).kept).toEqual([{ kind: 'stash', stashes: 1 }])
+  })
+
   it('lets a worktree deleted by hand go, so it can be pruned', async () => {
     const { tree, top } = place()
     rmSync(top, { recursive: true, force: true })

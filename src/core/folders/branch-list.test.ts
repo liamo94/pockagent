@@ -88,7 +88,7 @@ function place() {
   const deps: BranchDeps = {
     ownDir: own,
     home: dir,
-    pullRequests: async () => ({ ok: true, value: prs }),
+    pullRequests: async () => ({ ok: true, value: { prs, cut: false } }),
     openPullRequests: async (_repo, branch) => ({
       ok: true,
       value: prs.filter((p) => p.state === 'OPEN' && (p.base === branch || p.branch === branch)).map((p) => p.number),
@@ -173,7 +173,7 @@ describe('branchDetails', () => {
     const asked: string[] = []
     const cut: BranchDeps = {
       ...deps,
-      pullRequests: async () => ({ ok: true, value: newest }),
+      pullRequests: async () => ({ ok: true, value: { prs: newest, cut: true } }),
       branchPullRequests: async (_repo, branch) => {
         asked.push(branch)
         return {
@@ -225,6 +225,28 @@ describe('deleting a branch', () => {
     const abc = git(repo, 'rev-parse', 'pockagent/abc')
     await expect(deleteBranch(repo, 'pockagent/abc', abc, deps)).rejects.toThrow('checked out')
     await expect(deleteBranch(repo, 'main', git(repo, 'rev-parse', 'main'), deps, true)).rejects.toThrow('default')
+  })
+
+  it('keeps a branch committed to while GitHub was asked about it alone', async () => {
+    const { repo, deps, squashTip } = place()
+    // The repo's list cut short without t3/squash: deleting it asks GitHub about it alone, which
+    // can take seconds. A commit lands on it meanwhile (Review 1b).
+    const cut: BranchDeps = {
+      ...deps,
+      pullRequests: async () => ({ ok: true, value: { prs: [], cut: true } }),
+      branchPullRequests: async () => {
+        git(
+          repo,
+          'branch',
+          '-f',
+          't3/squash',
+          git(repo, 'commit-tree', '-p', squashTip, '-m', 'Late', `${squashTip}^{tree}`),
+        )
+        return { ok: true, value: [{ number: 5, state: 'MERGED', head: squashTip, url: 'u5' }] }
+      },
+    }
+    await expect(deleteBranch(repo, 't3/squash', squashTip, cut)).rejects.toThrow('moved on')
+    expect(git(repo, 'log', '-1', '--format=%s', 't3/squash')).toBe('Late')
   })
 
   it('deletes a merged branch on the remote, never an unmerged one or one pushed to since', async () => {

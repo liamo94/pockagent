@@ -3350,7 +3350,9 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
         chat's worktree is judged by the chat's own branch, as tidying judges it, with HEAD wherever
         it is: an agent that switched branches in it doesn't make Remove delete the branch it
         switched to and leave the chat's, and the heading names the chat's branch when they differ
-        (after Review 1, Liam).
+        (after Review 1, Liam). Commits only on the branch the agent switched to, and stashes made
+        on it, count as only there, here and in tidying: removing the worktree keeps that branch,
+        but nobody would see it (Review 1b).
       - **Clean up merged**: the merged ones nothing would be lost from, pockagent's own unless you
         tick Other tools' too, since another tool may have an agent working in its own right now;
         and of those, none with a file changed in the last hour (`busy`; a folder past 5,000 files
@@ -3374,12 +3376,15 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
         300 pull requests (pockagent's had 559), so a branch you pick that it has none from is asked
         about alone (`gh pr list --head`, about a second) before what can be done with it shows, as
         Worktrees… does; Delete branch and Delete on GitHub look the same way. Not every branch: one
-        call a branch would take minutes (after Review 1, Liam).
+        call a branch would take minutes (after Review 1, Liam). Cut short is counted on what GitHub
+        listed, before pull requests from forks are left out, or a full list with one would look
+        whole (Review 1b).
       - **Delete branch**: never the default branch, the one checked out, or one checked out in
         another worktree (it says which). Merged, or every commit on a remote or another branch:
         deleted on one pick. Otherwise it shows the commits only on it first (newest 20, and the
         total) and deletes only from there. Main looks again just before and refuses a branch that
-        moved since it was shown. **Delete on GitHub**: only once the remote branch's tip is in the
+        moved since it was shown, and once more after asking GitHub about it, which takes seconds
+        (Review 1b). **Delete on GitHub**: only once the remote branch's tip is in the
         default branch or in a pull request GitHub merged, never the default branch, and never one
         an open pull request goes into or comes from, since GitHub would close it. That's asked of
         GitHub just before, about this branch alone (the repo's list has only its newest 300, and

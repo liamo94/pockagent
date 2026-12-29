@@ -74,6 +74,10 @@ export async function settled(
   )
   const tips = [...new Set([head, branchTip].filter((tip): tip is string => !!tip))]
   const at = { head, branch: branchTip }
+  // An agent may have switched to a branch of its own there (Review 1b): its commits and stashes are
+  // the worktree's work too, though removing the worktree keeps that branch.
+  const headBranch = gone ? null : await git(tree.top, ['symbolic-ref', '--quiet', '--short', 'HEAD']).catch(() => null)
+  const branches = [...new Set([tree.branch, headBranch].filter((b): b is string => !!b))]
 
   const base = await defaultRef(tree.repo)
   let merged: Settled['merged'] = null
@@ -101,7 +105,7 @@ export async function settled(
           ...tips,
           '--not',
           '--remotes',
-          `--exclude=${tree.branch}`,
+          ...branches.map((b) => `--exclude=${b}`),
           '--branches',
         ]),
       )
@@ -123,7 +127,7 @@ export async function settled(
     }
   }
 
-  const stashes = await stashesOn(tree.repo, tree.branch).catch((error: unknown) => (unknown(error), 0))
+  const stashes = await stashesOn(tree.repo, branches).catch((error: unknown) => (unknown(error), 0))
   if (stashes) kept.push({ kind: 'stash', stashes })
 
   if (!gone) {
@@ -229,13 +233,13 @@ async function stoppedPartWay(top: string): Promise<Extract<Kept, { kind: 'stopp
 }
 
 /**
- * The stashes made on `branch`. Stashes belong to the whole repo, but each says the branch it was
+ * The stashes made on `branches`. Stashes belong to the whole repo, but each says the branch it was
  * made on ("WIP on pockagent/abc: …", or "On pockagent/abc: message").
  */
-async function stashesOn(repo: string, branch: string): Promise<number> {
+async function stashesOn(repo: string, branches: string[]): Promise<number> {
   const list = await git(repo, ['stash', 'list', '--format=%gs'])
-  return list.split('\n').filter((line) => line.startsWith(`WIP on ${branch}: `) || line.startsWith(`On ${branch}: `))
-    .length
+  const made = (line: string) => branches.some((b) => line.startsWith(`WIP on ${b}: `) || line.startsWith(`On ${b}: `))
+  return list.split('\n').filter(made).length
 }
 
 /**

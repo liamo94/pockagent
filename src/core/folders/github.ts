@@ -203,6 +203,15 @@ export interface RepoPullRequest extends BranchPullRequest {
 }
 
 /**
+ * The repo's pull requests, and whether GitHub had more than it listed (`cut`): counted before ones
+ * from forks are left out, or a full list with a fork in it would look complete (Review 1b).
+ */
+export interface RepoPullRequests {
+  prs: RepoPullRequest[]
+  cut: boolean
+}
+
+/**
  * How many of the repo's pull requests `repoPullRequests` asks for. A list this long may be cut
  * short (pockagent's own repo had 559), so a branch missing from it may still have one.
  */
@@ -213,7 +222,7 @@ export const REPO_PR_LIMIT = 300
  * folder chip's count look each branch up in it rather than asking GitHub about each. Pull requests
  * from forks are left out, since their branch names are another repo's.
  */
-export async function repoPullRequests(repo: string, ghPath: string): Promise<GhAnswer<RepoPullRequest[]>> {
+export async function repoPullRequests(repo: string, ghPath: string): Promise<GhAnswer<RepoPullRequests>> {
   const fields = 'number,state,headRefName,baseRefName,headRefOid,isCrossRepository,url'
   const limit = String(REPO_PR_LIMIT)
   const answer = await askGh(ghPath, repo, ['pr', 'list', '--state', 'all', '--limit', limit, '--json', fields])
@@ -230,19 +239,17 @@ export async function repoPullRequests(repo: string, ghPath: string): Promise<Gh
     }[]
   >(answer.value || '[]')
   if (!list) return { ok: false, problem: 'failed', message: 'gh’s answer couldn’t be read.' }
-  return {
-    ok: true,
-    value: list
-      .filter((pr) => !pr.isCrossRepository)
-      .map((pr) => ({
-        number: pr.number,
-        state: pr.state,
-        head: pr.headRefOid,
-        url: pr.url,
-        branch: pr.headRefName,
-        base: pr.baseRefName,
-      })),
-  }
+  const prs = list
+    .filter((pr) => !pr.isCrossRepository)
+    .map((pr) => ({
+      number: pr.number,
+      state: pr.state,
+      head: pr.headRefOid,
+      url: pr.url,
+      branch: pr.headRefName,
+      base: pr.baseRefName,
+    }))
+  return { ok: true, value: { prs, cut: list.length >= REPO_PR_LIMIT } }
 }
 
 /**

@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { branchPullRequests, ghProblem, githubPlace } from './github'
+import { branchPullRequests, ghProblem, githubPlace, REPO_PR_LIMIT, repoPullRequests } from './github'
 
 /** A repo with one commit on `branch` and `remotes`, nothing fetched. */
 function repo(branch: string, remotes: Record<string, string>): string {
@@ -70,5 +70,33 @@ describe('ghProblem', () => {
     expect(gone).toMatchObject({ ok: false, problem: 'failed' })
     const noGh = await branchPullRequests(dir, join(dir, 'no-gh'), 'x')
     expect(noGh).toMatchObject({ ok: false, problem: 'no-gh' })
+  })
+})
+
+describe('repoPullRequests', () => {
+  it('says the list was cut short when it was full, though pull requests from forks are left out', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gh-repo-prs-'))
+    const many = (n: number, forks: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        number: i + 1,
+        state: 'MERGED',
+        headRefName: `b${i}`,
+        baseRefName: 'main',
+        headRefOid: 'x',
+        isCrossRepository: i < forks,
+        url: `u${i}`,
+      }))
+    const fake = (list: unknown[]) => {
+      const answer = join(dir, 'answer.json')
+      writeFileSync(answer, JSON.stringify(list))
+      const gh = join(dir, 'gh')
+      writeFileSync(gh, `#!/bin/sh\ncat '${answer}'\n`, { mode: 0o755 })
+      return gh
+    }
+    const full = await repoPullRequests(dir, fake(many(REPO_PR_LIMIT, 1)))
+    expect(full).toMatchObject({ ok: true, value: { cut: true } })
+    expect(full.ok && full.value.prs).toHaveLength(REPO_PR_LIMIT - 1)
+    const short = await repoPullRequests(dir, fake(many(12, 1)))
+    expect(short).toMatchObject({ ok: true, value: { cut: false } })
   })
 })
