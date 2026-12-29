@@ -304,7 +304,9 @@ rest.
   copy over it: an app changing the branch under an agent is something the agent should hear
   about, or it may "fix" a surprise by force-pushing the old commits back. (It first said "pull
   before pushing", which wasn't true: pockagent rebases the agent's own worktree, so there's
-  nothing to pull; 15.8 review.)
+  nothing to pull; 15.8 review.) Since 15.9b it also updates when the branch conflicts, and says
+  a message from pockagent may come asking the agent to fix the conflicted files, so that message
+  isn't a surprise either.
 - **They don't ask first.** The chip in the reply says what happened and Undo puts it back, as
   `remember` does. Starting a chat on another model doesn't ask either: you named it, and it goes in
   the background. Settings → Tools → Ask before another model turns a card on for it (`asksFor` on

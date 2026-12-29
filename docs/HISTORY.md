@@ -1999,3 +1999,7 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   pockagent checks each reply, carries on and pushes, or puts the branch back. Also: ⌘K's Update
   branch, Pull and Copy branch name now use the chat's worktree. Haiku fixed live conflicts on the
   sandbox's #27 and #29. #600
+- **15.9b A waiting merge has the chat fix its conflicts** (Phase 15 group C). A merge waiting for
+  green whose branch conflicts (or whose update does) has the chat fix them, as a job outside the
+  merge pass, then pushes, waits for checks and merges. Sandbox #31 went from conflicting to merged
+  by itself. #601

@@ -3690,12 +3690,12 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
           - the first in its line: one behind it updating too would only push, and rerun CI,
             again once the first merges;
           - three times a request (a base that keeps moving, or GitHub saying behind when the
-            base is in it), then it leaves it to you, saying why. A conflict or a refusal stops it
-            at once (15.9 hands conflicts to the agent).
+            base is in it), then it leaves it to you, saying why. A refusal stops it at once; a
+            conflict goes to the chat's agent since 15.9b, and stops it if the fix does.
           - GitHub showing the old commit a moment after the push isn't someone else's push
             (`updatedFrom`).
-          - Conflicts (DIRTY) don't update by themselves yet: each try would conflict and abort.
-            15.9 adds them.
+          - Conflicts (DIRTY) didn't update by themselves: each try would conflict and abort.
+            15.9b adds them, with the chat's agent fixing them.
         - **15.8's own review** (29 December 2026; Liam: fix them all). A fresh reviewer, and
           the 15.9 critic's three points, found thirteen; the ones that changed behaviour:
           - Commits here not pushed yet went out with the update, and a waiting merge then merged
@@ -3762,7 +3762,17 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
           - The report sits on pockagent's last message, not in the database's columns (no
             migration), and shows as a line under the reply: fixed and pushed, or stopped and put
             back, with the replies' cost when the provider says.
-          - A waiting merge whose branch conflicts (DIRTY) using this is 15.9b.
+          - **A waiting merge** (15.9b): GitHub saying it conflicts (DIRTY), or its update for
+            being behind conflicting, has the chat fix them too, for a request that updates its
+            own branch (15.8b's rules: the chat's own worktree, alone, first in its line, three
+            tries). The agent's rounds take minutes, so the update runs as a job outside the merge
+            pass (the critic's point): the pass only sees it's under way and holds the request's
+            place, and the rest of the lines are still asked each minute. The job ends as an update
+            in the pass would: the fixed commit pushed and waited on, or stopped, saying why.
+            Cancel stops it pushing, not the agent's round: that ends and the rebase is put back.
+            A push that fails puts the branch back, and the report says stopped, not fixed. The
+            card says "…if it falls behind or conflicts. The chat fixes any conflicts." from the
+            start, and the tool's reply tells the model a message from pockagent may come.
   - **Claude Code's own / commands** (same review). In a chat whose Claude Code works in its folder (the
     hammer on), the / menu adds Claude Code's commands for that folder, marked "Claude Code",
     after pockagent's own. They come from Claude Code (the SDK's `supportedCommands`, started in the

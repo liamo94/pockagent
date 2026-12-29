@@ -118,6 +118,9 @@ What's new in each version of pockagent, newest first.
   chat's mode. pockagent checks the result, carries on one commit at a time and pushes. A line
   under the reply says how it went and what it cost. If anything looks wrong, it stops and puts
   the branch back as it was.
+- A merge waiting for green whose branch conflicts with main has the chat fix the conflicts the
+  same way, then updates the branch and merges once its checks pass. The card says so from the
+  start.
 - Worktrees… can link the chat to a worktree, and opens one in any app, not just Finder. The project
   chip's tooltip says how many worktrees the repo has and how many merged.
 

@@ -40,7 +40,7 @@ import { updateHold } from '@core/folders/folder-holds'
 import { undoUpdate, updateBranch } from '@core/folders/update-branch'
 import { findFolder, folderPath, listFolders, recentFolders } from '@core/folders/working-folder'
 import type { ApiGroups } from '@shared/api'
-import { countedChecks, updatedText, type UpdateDone, type UpdateResult } from '@shared/git'
+import { countedChecks, updateSaid, type UpdateDone } from '@shared/git'
 import type { GhAnswer } from '@shared/settled'
 import { chatUsing } from '@shared/worktrees'
 import { audioType, MAX_AUDIO_BYTES, videoType } from '@shared/audio'
@@ -357,42 +357,22 @@ export const foldersApi = ({
         }
       }
       // Conflicts go to the chat whose own worktree this is (15.9), with what the branch meant.
-      const fixer = await conflictFixer.chatFor(folder)
-      const about = fixer && found && open ? await pullRequestAbout(folder, found, open.number) : null
-      const fix =
-        fixer &&
-        conflictFixer.fixWith(fixer, {
-          folder,
+      const described = found && open ? { gh: found, pr: open.number } : null
+      const hold = holdFor(folder, status.branch)
+      const result = await conflictFixer.updating(
+        folder,
+        {
           branch: status.branch,
-          ...(about && { about }),
+          ...(described && { about: () => pullRequestAbout(folder, described.gh, described.pr) }),
           ...(open && { link: open.url }),
-        })
-      let result: UpdateResult
-      try {
-        result = await updateBranch(folder, base, { hold: holdFor(folder, status.branch), ...(fix && { fix }) })
-      } catch (error) {
-        // After the agent's rounds, the chat says it stopped too.
-        const said = (error as Error).message
-        await conflictFixer
-          .report(
-            folder,
-            { state: 'conflicts', branch: status.branch, base: base ?? '', files: [], stopped: said },
-            said,
-          )
-          .catch(() => {})
-        throw error
-      }
+          said: updateSaid,
+        },
+        (fix) => updateBranch(folder, base, { hold, ...(fix && { fix }) }),
+      )
       if (result.state === 'updated') {
         updates.set(result.done.id, result.done)
         if (updates.size > 20) updates.delete(updates.keys().next().value!)
       }
-      const said =
-        result.state === 'updated'
-          ? updatedText(result.done)
-          : result.state === 'conflicts' && result.stopped
-            ? `${result.stopped} ${result.branch} is back as it was.`
-            : ''
-      await conflictFixer.report(folder, result, said).catch(() => {})
       return result
     },
     undoUpdate: async (id) => {
