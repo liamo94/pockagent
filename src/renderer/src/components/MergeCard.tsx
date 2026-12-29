@@ -63,12 +63,15 @@ function Card({ request, ask: asks }: { request: MergeRequest; ask: boolean }) {
         <span className="min-w-48 flex-1">
           <span className="block text-foreground">{mergeHeadline(request)}</span>
           <span className="block">{[place, request.said].filter(Boolean).join(' · ')}</span>
-          {/* 15.8b and 15.9b: said up front, before it ever force-pushes or asks the chat to fix. */}
-          {request.updates && !request.updateStopped && request.status === 'waiting' && (
+          {/* 15.8b, 15.9b and 15.10a: said up front, before it ever force-pushes or asks the chat
+              to fix. */}
+          {(request.updates || request.restacks) && !request.updateStopped && request.status === 'waiting' && (
             <span className="block">
-              {request.fixes
-                ? `Updates its branch from ${request.base} if it falls behind or conflicts. The chat fixes any conflicts.`
-                : `Updates its branch from ${request.base} if it falls behind.`}
+              {request.restacks && request.after
+                ? `Restacks its branch onto ${request.base} if #${request.after} is squashed or rebased.${request.fixes ? ' The chat fixes any conflicts.' : ''}`
+                : request.fixes
+                  ? `Updates its branch from ${request.base} if it falls behind or conflicts. The chat fixes any conflicts.`
+                  : `Updates its branch from ${request.base} if it falls behind.`}
             </span>
           )}
         </span>

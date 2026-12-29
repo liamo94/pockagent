@@ -188,6 +188,11 @@ describe('updatedText', () => {
     ).toBe('It stopped. feature is back as it was.')
     expect(updateSaid({ state: 'current', branch: 'feature', base: 'main' })).toBe('')
   })
+  it('says a restack left the old commits below out (15.10a)', () => {
+    expect(updatedText({ ...done, replayed: 1, past: { pr: 3 } })).toBe(
+      'Moved feature’s commit onto main’s latest, leaving out #3’s old commits, and pushed it.',
+    )
+  })
   it('says what moved and whether it went to the remote', () => {
     expect(updatedText(done)).toBe('Moved feature’s 3 commits onto main’s latest and pushed them.')
     expect(updatedText({ ...done, replayed: 1 })).toBe('Moved feature’s commit onto main’s latest and pushed it.')

@@ -192,6 +192,12 @@ export interface UpdateOptions {
    * worktree's top folder, while the hold is on. Left out, a conflict puts everything back.
    */
   fix?: (top: string, base: string) => Promise<FixOutcome>
+  /**
+   * A restack (15.10a, restack.ts): the old head of pull request `pr`, which the branch was built
+   * on and which has merged by squash or rebase. Only the commits after it are replayed
+   * (`rebase --onto`), as the base has the ones up to it already, as new commits.
+   */
+  past?: { sha: string; pr: number }
 }
 
 /**
@@ -202,7 +208,7 @@ export interface UpdateOptions {
 export async function updateBranch(
   folder: string,
   base: string | null,
-  { hold, expect, upstream, stillWanted, putBackIfPushFails, fix }: UpdateOptions = {},
+  { hold, expect, upstream, stillWanted, putBackIfPushFails, fix, past }: UpdateOptions = {},
 ): Promise<UpdateResult> {
   const branch = await runGit(folder, ['branch', '--show-current']).catch(() => '')
   if (!branch) throw new Error('The folder isn’t on a branch, so there’s nothing to update.')
@@ -253,9 +259,14 @@ export async function updateBranch(
   // Commits pushed for the first time, said in the toast (15.8 review).
   const unpushed = remoteBefore ? await notPushed(folder, before, remoteBefore) : 0
 
-  if (await isAncestor(folder, ontoSha, before)) return { state: 'current', branch, base: onto }
+  // A restack's old head below has to be in the branch, else there's nothing to leave out of it.
+  if (past && !(await isAncestor(folder, past.sha, before)))
+    throw new Error(`${branch} here doesn’t have #${past.pr}’s old commits, so it can’t be restacked past them.`)
+  if (!past && (await isAncestor(folder, ontoSha, before))) return { state: 'current', branch, base: onto }
 
-  const merges = await runGit(folder, ['rev-list', '--count', '--merges', `${ontoSha}..${before}`])
+  // From the commit it's replayed from: a restack's merge commits below it go with the one below.
+  const from = past?.sha ?? ontoSha
+  const merges = await runGit(folder, ['rev-list', '--count', '--merges', `${from}..${before}`])
   if (Number(merges) > 0)
     throw new Error(`${branch} has merge commits of its own, which a rebase would flatten. Update it in a terminal.`)
 
@@ -265,7 +276,7 @@ export async function updateBranch(
     if ((await sha(folder, 'HEAD')) !== before) throw new UpdateLater(`${branch} moved while it was being updated.`)
     let fixed: UpdateDone['fixed']
     try {
-      await runGit(folder, [...REBASE_ARGS, ontoSha], REBASE)
+      await runGit(folder, [...REBASE_ARGS, ...(past ? ['--onto', ontoSha, past.sha] : [ontoSha])], REBASE)
     } catch (error) {
       if (!(await underWay(folder).catch(() => null))) throw error
       const files = (await runGit(folder, ['diff', '--name-only', '--diff-filter=U']).catch(() => ''))
@@ -314,6 +325,7 @@ export async function updateBranch(
       unpushed,
       pushed: false,
       ...(fixed && { fixed }),
+      ...(past && { past: { pr: past.pr } }),
     }
     if (!remoteBefore) return { state: 'updated', done }
     if (stillWanted && !stillWanted()) {

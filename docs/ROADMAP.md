@@ -899,7 +899,7 @@ before: 15.5a the checks on the chip, 15.5b notices, 15.6a the merge watcher, 15
   they must, a branch left behind waits, "Behind main", until 15.8's Update branch.
 - **GitHub's own stacks** merge through its async merge: merging one layer merges it and every one
   below, once all their required checks pass, and the card names them. A plain chain merges from
-  the bottom; one whose next layer needs a restack after a squash waits for 15.10, saying so.
+  the bottom; one whose next layer needs a restack after a squash waits for it (15.10a does it).
 - **Notices**: a mark on the chat's row and a quiet line above the composer, for chats with a
   worktree of their own or a merge waiting; a macOS notification only when the window's hidden.
 - **Fix it is a button**, as written; it sends the failing lines at once. Starting a fix without
@@ -925,7 +925,7 @@ before: 15.5a the checks on the chip, 15.5b notices, 15.6a the merge watcher, 15
     chat's own push moves it on, a transcript line when it ends. Stacks and one at a time: 15.6c.
   - **In words** (built: 15.6b, #591). `merge_when_green` for keys and Claude Code.
   - **One at a time and stacks** (built: 15.6c, #592). A line per branch merged into, GitHub's stacks in
-    one async merge, plain chains from the bottom (a squashed one below waits for 15.10), Merge
+    one async merge, plain chains from the bottom (a squashed one below waits for a restack), Merge
     when green on each row of the chip's stack.
   - **15.6's own review** (built: #593). Eleven fixes, the cancel and dead-branch ones the worst.
 - **15.6 Merge when green.** "Merge it when CI is green", in words (a `merge_when_green` chat
@@ -985,7 +985,9 @@ before: 15.5a the checks on the chip, 15.5b notices, 15.6a the merge watcher, 15
 - **15.10 Stacks and switching** (moved from More git, after the branch chip). Restack after the
   pull request below merged (`git rebase --onto`, then 15.8's push), show a stack that forks into
   two as two; Stash, switch, and bring them back when a switch would lose changes; and offer
-  rebase when Pull can't fast-forward, with what it would replay and Abort.
+  rebase when Pull can't fast-forward, with what it would replay and Abort. 15.10a, restack: by
+  itself for a chain's top whose merge was asked from the chat's own worktree; otherwise Update
+  branch restacks, the chip saying Restack onto main. (15.10a built: #605.)
 - **Review 3.** Live on the sandbox repo: a conflict the agent resolves, one where the checks fail
   after, and a restack.
 

@@ -345,6 +345,7 @@ export const foldersApi = ({
       const found = await ghPath()
       let base: string | null = null
       let open: { number: number; url: string } | null = null
+      let past: { sha: string; pr: number } | undefined
       if (found) {
         const answer = await branchPullRequestAnswer(folder, found)
         if (!answer.ok)
@@ -354,6 +355,12 @@ export const foldersApi = ({
           if (pr.fork) throw new Error(`#${pr.number} comes from a fork, so pockagent doesn’t update it.`)
           base = pr.base
           open = pr
+          // Built on one that merged by squash or rebase: restacked past its old commits (15.10a),
+          // as a plain update would replay them again. Not knowing whether is a no, as above.
+          const restack = answer.value?.restack
+          if (restack && 'unknown' in restack)
+            throw new Error(`Couldn’t ask GitHub what ${status.branch} was built on: ${restack.unknown}`)
+          if (restack) past = { sha: restack.past, pr: restack.below }
         }
       }
       // Conflicts go to the chat whose own worktree this is (15.9), with what the branch meant.
@@ -367,7 +374,7 @@ export const foldersApi = ({
           ...(open && { link: open.url }),
           said: updateSaid,
         },
-        (fix) => updateBranch(folder, base, { hold, ...(fix && { fix }) }),
+        (fix) => updateBranch(folder, base, { hold, ...(fix && { fix }), ...(past && { past }) }),
       )
       if (result.state === 'updated') {
         updates.set(result.done.id, result.done)

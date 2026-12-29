@@ -3,6 +3,7 @@ import type { UpdateDone, UpdateResult } from '@shared/git'
 import type { CheckBucket, PullRequestCheck } from '@shared/github'
 import type { MergeMethod, MergeRequest } from '@shared/merges'
 import type { GhAnswer } from '@shared/settled'
+import type { RestackFrom } from './restack'
 import {
   judge,
   BelowError,
@@ -156,6 +157,8 @@ function fakeGitHub() {
     below: { stack: null, base: 'main', below: [] } as StackBelow,
     job: { state: 'done' } as StackJob,
     contains: true,
+    /** What the top of a chain is restacked past, once the one below merged by squash (15.10a). */
+    restack: { past: 'h3' } as RestackFrom,
     inQueue: true,
   }
   const ok = <T>(value: T): GhAnswer<T> => ({ ok: true, value })
@@ -183,6 +186,7 @@ function fakeGitHub() {
     stackJob: async () => ok(state.job),
     inQueue: async () => ok(state.inQueue),
     contains: async () => ok(state.contains),
+    restackFrom: vi.fn<MergeGitHub['restackFrom']>(async () => ok(state.restack)),
   }
   /** Another open pull request, green unless told otherwise. */
   const other = (pr: number, change: Partial<PullRequestState> = {}, checks = GREEN) => {
@@ -901,6 +905,7 @@ describe('MergeWatch updating a branch that fell behind (15.8b)', () => {
       state.view.branch,
       expect.any(Function),
       false,
+      undefined,
     )
     expect(list()[0]).toMatchObject({
       head: 'new1',
@@ -1215,5 +1220,102 @@ describe('MergeWatch updating a branch that fell behind (15.8b)', () => {
         'It conflicts with main. Fix the conflicts and push, and it merges once its checks pass.',
       )
     })
+  })
+})
+
+describe('MergeWatch restacking a chain’s top (15.10a)', () => {
+  const restacked = (after: string): UpdateResult => ({
+    state: 'updated',
+    done: { after, pushed: true, branch: 'feature', base: 'main', past: { pr: 3 } } as UpdateDone,
+  })
+  /** #7 on #3 (chain-a), asked from the chat's own worktree; #3 green and merging first. */
+  const setup = (answers: (UpdateResult | Error)[], may = true) => {
+    const { gh, state, merged, other, setView } = fakeGitHub()
+    state.allowed = ['squash']
+    state.checks = GREEN
+    state.view = view({ base: 'chain-a' })
+    other(3)
+    state.below = { stack: null, base: 'main', below: [{ pr: 3, head: 'h3', title: 'Bottom', url: '' }] }
+    const update = vi.fn<NonNullable<Updater>['update']>(async () => {
+      const next = answers.shift()!
+      if (next instanceof Error) throw next
+      return next
+    })
+    const updater = { may: vi.fn(async () => may), fixes: vi.fn(async () => false), update }
+    const { watch, list } = watchWith(gh, () => 0, [], updater)
+    return { watch, list, update, state, merged, setView, gh }
+  }
+  type Updater = ConstructorParameters<typeof MergeWatch>[0]['updater']
+  /** Asks for #7, merges #3 below it by squash, and has GitHub move #7 onto main. */
+  const belowMerged = async ({ watch, merged, setView, state }: ReturnType<typeof setup>) => {
+    await watch.request('c1', '/repo', 'me/app', 7, { agreed: [3] })
+    await watch.run()
+    expect(merged.mock.calls.map((call) => call[2])).toEqual([3])
+    setView(7, { base: 'main' })
+    state.contains = false
+  }
+
+  it('restacks itself past the one below’s old commits, then merges once those are gone', async () => {
+    const chain = setup([restacked('new1')])
+    const { watch, list, update, merged, setView } = chain
+    await belowMerged(chain)
+    expect(list()[1]).toMatchObject({ restacks: true })
+    expect(list()[1]!.updates).toBeUndefined()
+    await watch.run()
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(update.mock.calls[0]!.slice(3)).toEqual([false, { sha: 'h3', pr: 3 }])
+    expect(list()[1]).toMatchObject({
+      head: 'new1',
+      updated: 1,
+      said: 'Restacked the branch onto main’s latest, leaving out #3’s commits, and pushed it. Waiting for its checks.',
+    })
+    // On its own from here, so the card stops saying it restacks; GitHub showing the old commit a
+    // moment longer isn't a reason to restack again, nor someone else's push.
+    expect(list()[1]!.after).toBeUndefined()
+    await watch.run()
+    expect(list()[1]).toMatchObject({ status: 'waiting', head: 'new1' })
+    setView(7, { head: 'new1' })
+    await watch.run()
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(merged.mock.calls.map((call) => call[2])).toEqual([3, 7])
+    expect(list()[1]).toMatchObject({ status: 'merged', head: 'new1' })
+    expect(list()[1]!.after).toBeUndefined()
+  })
+
+  it('takes the chat’s own push made while the one below waited, and restacks that', async () => {
+    const chain = setup([restacked('new2')])
+    const { watch, update, setView, state } = chain
+    await belowMerged(chain)
+    setView(7, { head: 'bbb' })
+    state.local = 'bbb'
+    await watch.run()
+    expect(update.mock.calls[0]![0]).toMatchObject({ head: 'bbb' })
+  })
+
+  it('leaves it to a person when someone else pushed, it can’t restack, or GitHub says why not', async () => {
+    const chain = setup([])
+    const { watch, list, update, setView, state } = chain
+    await belowMerged(chain)
+    setView(7, { head: 'theirs' })
+    await watch.run()
+    expect(list()[1]!.said).toBe(
+      '#3 was squashed or rebased into main, so this branch still has its old commits. Restack it (Restack onto main, in its pull request chip) and it merges once its checks pass.',
+    )
+    state.restack = {
+      refused: '#3 merged into release, not main, so leaving its commits out would leave release’s out too.',
+    }
+    await watch.run()
+    expect(list()[1]!.said).toMatch(/and pockagent can’t restack it: #3 merged into release/)
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('doesn’t restack a chain asked from a folder that isn’t the chat’s own worktree', async () => {
+    const chain = setup([], false)
+    const { watch, list, update } = chain
+    await belowMerged(chain)
+    expect(list()[1]!.restacks).toBeUndefined()
+    await watch.run()
+    expect(update).not.toHaveBeenCalled()
+    expect(list()[1]!.said).toMatch(/Restack it \(Restack onto main/)
   })
 })

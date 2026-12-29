@@ -412,9 +412,16 @@ export function mergeToolText(request: MergeRequest, along: MergeRequest[] = [])
   const place = placeText(request)
   // 15.8b: it rebases and pushes the branch itself, so the model isn't surprised by new commits;
   // 15.9b: and a message from pockagent asking it to fix conflicts mid-rebase is expected.
-  const updates = request.updates
-    ? ` If it falls behind ${request.base}${request.fixes ? ' or conflicts with it' : ''}, pockagent rebases the branch onto it in this worktree and pushes it, so its commits get new hashes; your copy is already the updated one, so never force-push an older copy over it.${request.fixes ? ' If the rebase conflicts, pockagent sends you a message asking you to fix the conflicted files.' : ''}`
-    : ''
+  // 15.10a: a chain's top is restacked after the one below merges by squash or rebase, then kept
+  // up to date as one on its own.
+  const restack =
+    request.restacks && request.after
+      ? ` Once #${request.after} merges, if it was squashed or rebased, pockagent restacks this branch onto ${request.base} (a rebase past #${request.after}'s old commits) in this worktree and pushes it, so its commits get new hashes.`
+      : ''
+  const updates =
+    request.updates || request.restacks
+      ? `${restack} If it falls behind ${request.base}${request.fixes ? ' or conflicts with it' : ''}, pockagent rebases the branch onto it in this worktree and pushes it, so its commits get new hashes; your copy is already the updated one, so never force-push an older copy over it.${request.fixes ? ' If the rebase conflicts, pockagent sends you a message asking you to fix the conflicted files.' : ''}`
+      : ''
   return (
     `Will merge ${mergedPrs(request)} into ${request.base} once ${mergeWhen(request)} (${request.url}). ${place ? `${place}. ` : ''}${request.said}${chain}${card}${updates} pockagent merges it ` +
     'itself and the chat shows when it has; tell the user it will, and don’t check on it.'

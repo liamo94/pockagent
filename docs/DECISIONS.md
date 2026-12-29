@@ -3503,7 +3503,7 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
           the branch below is deleted), then asks GitHub whether the base has the one below's
           last commit (`compare`): after a merge commit it does and it goes on; after a squash or
           a rebase it doesn't, so the branch still carries the old commits and it waits, saying
-          it needs a restack, until 15.10 can do one.
+          it needs a restack, which 15.10a does (below).
         - **15.6's own review** (29 December 2026, a fresh reviewer over 15.6a–c; fixes in #593). What changed:
           - The merge is claimed just before GitHub is asked (still waiting, same commit), so a
             Cancel while the pass asked GitHub stops it; once merging, Cancel says it can't.
@@ -3792,6 +3792,31 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             conflict, whose edit writes where it points, now stops without asking; Codex asking
             to change files it hasn't named yet is refused; and "after 3 updates" names the
             conflict when that's what it was. Left for later (ROADMAP): a quit mid-push.
+          - **Restack** (15.10a; group C answer 6: by itself when the chain's merge was asked,
+            else a button). A branch built on another pull request's branch, after that one merged
+            by squash or rebase, still has its old commits, which the base has only as new ones:
+            `git rebase --onto <base> <old head below>` replays only its own, then 15.8's push
+            (`past` on `updateBranch`, so every 15.8 and 15.9 rule holds: lease, no hooks, Undo,
+            the chat's fix). A separate agent tried to break the first design and changed it:
+            - The old head below comes from GitHub (restack.ts): the one below's last head and
+              every head a force-push replaced (its timeline), newest first, the first this branch
+              has. A branch cut before a review fix, or restacked itself, has an older one. None:
+              restacked already, so a plain update.
+            - The one below has to have merged into the same base, its merge in it, else commits
+              only its base had (a release branch's) would be left out too.
+            - Which one was below, for the button: the branch its base was last moved from, that
+              branch's pull request merged into the base now. A person's move and GitHub's own
+              (when the branch below is deleted) are different timeline events; the live run found
+              GitHub's. Asked once a commit (kept per head), so the chip's menu says Restack onto
+              main without a GitHub call each look.
+            - By itself: the top of a plain chain asked from the chat's own worktree
+              (`restacks`), first in its line; the layers below were asked from the top's folder
+              and wait for a person. It restacks the commit GitHub has, the chat's own push since
+              the ask included; anyone else's, a person restacks. It's done once its push goes,
+              or once GitHub's commit no longer has the old ones (restacked by hand), and from
+              then it's kept up to date as one on its own (15.8b, 15.9b).
+            - Left as it is: a branch GitHub hasn't moved yet (the one below's branch not
+              deleted), and GitHub's own stacks, which merge every layer at once.
           - **A waiting merge** (15.9b): GitHub saying it conflicts (DIRTY), or its update for
             being behind conflicting, has the chat fix them too, for a request that updates its
             own branch (15.8b's rules: the chat's own worktree, alone, first in its line, three

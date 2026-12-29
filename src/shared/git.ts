@@ -43,6 +43,11 @@ export interface BranchPullRequests {
   pr: PullRequestInfo
   /** Just `[pr]` when it isn't in a stack. */
   stack: PullRequestInfo[]
+  /**
+   * Built on pull request `below`, which merged by squash or rebase, so it still has that one's old
+   * commits up to `past` (15.10a): Update branch restacks it. `unknown` when GitHub couldn't say.
+   */
+  restack?: { below: number; past: string } | { unknown: string }
 }
 
 /** The short form of a status's place: the branch, or the commit when detached. */
@@ -195,6 +200,8 @@ export interface UpdateDone {
   putBack?: boolean
   /** The chat's agent fixed conflicts on the way (15.9): in how many rounds, and which files. */
   fixed?: { rounds: number; files: string[] }
+  /** A restack (15.10a): pull request `pr` below it merged, and its old commits were left out. */
+  past?: { pr: number }
 }
 
 export type UpdateResult =
@@ -246,14 +253,14 @@ export function updatedText(done: UpdateDone): string {
   const fixed = done.fixed
     ? `Fixed conflicts in ${done.fixed.files.length === 1 ? done.fixed.files[0] : `${done.fixed.files.length} files`} and moved`
     : 'Moved'
-  const moved = `${fixed} ${done.branch}’s ${one ? 'commit' : `${done.replayed} commits`} onto ${done.base}’s latest`
+  const moved = `${fixed} ${done.branch}’s ${one ? 'commit' : `${done.replayed} commits`} onto ${done.base}’s latest${done.past ? `, leaving out #${done.past.pr}’s old commits` : ''}`
   // Commits nobody had pushed go out too: said, so they aren't pushed unseen (15.8 review).
   const first = !done.unpushed
     ? ''
     : done.unpushed === done.replayed
       ? `, for the first time`
       : `, ${done.unpushed} of them for the first time`
-  if (done.pushed) return `${moved} and pushed ${one ? 'it' : 'them'}${first}.`
+  if (done.pushed) return `${moved}${done.past ? ',' : ''} and pushed ${one ? 'it' : 'them'}${first}.`
   if (done.pushError) return `${moved}, but the push failed: ${done.pushError}`
   return `${moved}. ${done.branch} isn’t on ${done.remote}, so nothing was pushed.`
 }

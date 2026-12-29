@@ -4,6 +4,7 @@ import type { UpdateResult } from '@shared/git'
 import type { PullRequestCheck } from '@shared/github'
 import { mergeActive, mergedPrs, namesList, type MergeLayer, type MergeMethod, type MergeRequest } from '@shared/merges'
 import type { GhAnswer, GhProblem } from '@shared/settled'
+import type { RestackFrom } from './restack'
 
 /**
  * Merge when green (15.6). A chat asks for its pull request to be merged once the checks that count
@@ -115,6 +116,11 @@ export interface MergeGitHub {
    */
   contains(folder: string, repo: string, base: string, sha: string): Promise<GhAnswer<boolean>>
   /**
+   * What `head` should be rebased past to restack it onto `base`, now that `below` merged
+   * (restack.ts `restackFrom`): its old commits' head, none left, or why it can't be.
+   */
+  restackFrom(folder: string, repo: string, below: number, head: string, base: string): Promise<GhAnswer<RestackFrom>>
+  /**
    * Whether the chat's folder's last push to `branch` was `sha`, from git's reflog, to tell the
    * chat's own push from someone else's (merge-github.ts `pushedFrom`).
    */
@@ -178,7 +184,13 @@ export interface MergeWatchDeps {
      * the branch back and pushes nothing. A rejection with `later` set is a passing one (a reply
      * running there, the remote out of reach): tried again next pass.
      */
-    update(request: MergeRequest, branch: string, stillWanted: () => boolean, fix: boolean): Promise<UpdateResult>
+    update(
+      request: MergeRequest,
+      branch: string,
+      stillWanted: () => boolean,
+      fix: boolean,
+      past?: { sha: string; pr: number },
+    ): Promise<UpdateResult>
     /** Whether a chat working in `folder` can fix conflicts (ConflictFixer.chatFor). */
     fixes?(folder: string): Promise<boolean>
   }
@@ -455,12 +467,12 @@ export class MergeWatch {
     const asked = make({ ...view.value, pr })
     // Updates its branch itself when it falls behind (15.8b): only on its own, into the base it
     // was asked for, from the chat's own worktree (main's `may`).
-    if (
-      stack === null &&
-      !below.value.below.length &&
-      (await this.deps.updater?.may(chatId, folder, view.value.branch))
-    ) {
-      asked.updates = true
+    // A chain's top restacks itself after the one below merges (15.10a), on its own from then: the
+    // layers below were asked for from this chat's folder, which has the top's branch, so they
+    // wait for a person.
+    if (stack === null && (await this.deps.updater?.may(chatId, folder, view.value.branch))) {
+      if (below.value.below.length) asked.restacks = true
+      else asked.updates = true
       // And its conflicts go to the chat's agent (15.9b), when one is working there.
       if (await this.deps.updater?.fixes?.(folder)) asked.fixes = true
     }
@@ -622,7 +634,7 @@ export class MergeWatch {
     }
     if (request.job) return this.stackMerging(request, request.job, view.value)
     if (request.after) {
-      const chain = await this.afterBelow(request, request.after, view.value)
+      const chain = await this.afterBelow(request, request.after, view.value, !ahead.length)
       if (chain) return chain
     }
     // Its base changed on GitHub since it was asked: merging now would go somewhere else. A stack's
@@ -650,7 +662,9 @@ export class MergeWatch {
     // Behind its base or conflicting with it, first in its line, and asked from the chat's own
     // worktree: pockagent updates the branch, as the card said it would, the chat's agent fixing
     // any conflicts (15.9b), and the merge moves on to the new commit.
-    if (verdict.kind === 'wait' && (verdict.behind || verdict.dirty) && request.updates && !ahead.length) {
+    // A chain's top that restacks (15.10a) is on its own once the one below has merged.
+    const updates = request.updates || request.restacks
+    if (verdict.kind === 'wait' && (verdict.behind || verdict.dirty) && updates && !ahead.length) {
       if (request.updateStopped) verdict = { ...verdict, said: request.updateStopped }
       else if (request.fixes)
         return this.fixInBackground(request, view.value.branch, verdict.checks, verdict.dirty ? 'conflicts' : 'behind')
@@ -720,19 +734,26 @@ export class MergeWatch {
    * saying behind when it isn't, a remote out of reach). A passing refusal (a reply running in the
    * folder) waits for the next pass, uncounted.
    */
-  private async updateBranch(request: MergeRequest, branch: string, checks: string[]): Promise<Turn> {
+  private async updateBranch(
+    request: MergeRequest,
+    branch: string,
+    checks: string[],
+    past?: { sha: string; pr: number },
+  ): Promise<Turn> {
     const tries = (request.updated ?? 0) + 1
     const base = request.base
-    if (tries > MAX_UPDATES) return this.stopUpdating(request, checks, this.tooMany(`Behind ${base}`, base))
-    this.update(request.id, { checks, said: `Behind ${base}: updating the branch.`, place: undefined })
+    const why = past ? `#${past.pr} below it merged` : `Behind ${base}`
+    if (tries > MAX_UPDATES) return this.stopUpdating(request, checks, this.tooMany(why, base))
+    const doing = past ? `restacking the branch onto ${base}` : 'updating the branch'
+    this.update(request.id, { checks, said: `${why}: ${doing}.`, place: undefined })
     let result: UpdateResult
     try {
-      result = await this.deps.updater!.update(request, branch, () => !this.gone(request), false)
+      result = await this.deps.updater!.update(request, branch, () => !this.gone(request), false, past)
     } catch (error) {
-      return this.refused(request, checks, tries, `Behind ${base}`, error as Error)
+      return this.refused(request, checks, tries, why, error as Error)
     }
     if (this.gone(request)) return 'free'
-    return this.settle(request, checks, tries, `Behind ${base}`, result)
+    return this.settle(request, checks, tries, why, result)
   }
 
   /**
@@ -742,21 +763,34 @@ export class MergeWatch {
    * update says. Quitting meanwhile leaves it waiting (`quit`), the rebase put back as the app goes,
    * or else at the next launch (ConflictFixer.recover).
    */
-  private fixInBackground(request: MergeRequest, branch: string, checks: string[], kind: 'behind' | 'conflicts'): Turn {
+  private fixInBackground(
+    request: MergeRequest,
+    branch: string,
+    checks: string[],
+    kind: 'behind' | 'conflicts' | 'restack',
+    past?: { sha: string; pr: number },
+  ): Turn {
     const base = request.base
     const tries = (request.updated ?? 0) + 1
-    const why = kind === 'behind' ? `Behind ${base}` : `It conflicts with ${base}`
+    const why =
+      kind === 'behind'
+        ? `Behind ${base}`
+        : kind === 'restack'
+          ? `#${past!.pr} below it merged`
+          : `It conflicts with ${base}`
     if (tries > MAX_UPDATES) return this.stopUpdating(request, checks, this.tooMany(why, base))
     this.update(request.id, {
       checks,
       said:
         kind === 'behind'
           ? `${why}: updating the branch, the chat fixing any conflicts.`
-          : `${why}: the chat is fixing the conflicts, then it updates the branch.`,
+          : kind === 'restack'
+            ? `${why}: restacking the branch onto ${base}, the chat fixing any conflicts.`
+            : `${why}: the chat is fixing the conflicts, then it updates the branch.`,
       place: undefined,
     })
     const job = this.deps
-      .updater!.update(request, branch, () => !this.gone(request), true)
+      .updater!.update(request, branch, () => !this.gone(request), true, past)
       .then(
         (result) => {
           if (this.quitting || this.gone(request)) return
@@ -845,10 +879,13 @@ export class MergeWatch {
       updatedFrom: request.head,
       head: done.after,
       headAt: this.now(),
-      said: `${done.fixed ? 'The chat fixed the conflicts. ' : ''}Updated the branch onto ${base}’s latest and pushed it. Waiting for its checks.`,
+      said: `${done.fixed ? 'The chat fixed the conflicts. ' : ''}${done.past ? `Restacked the branch onto ${base}’s latest, leaving out #${done.past.pr}’s commits,` : `Updated the branch onto ${base}’s latest`} and pushed it. Waiting for its checks.`,
       failed: undefined,
       missingSince: undefined,
       heldSince: undefined,
+      // Restacked: on its own from here, judged as any other (GitHub showing the old commit a
+      // moment longer included), and the card stops saying it will.
+      ...(done.past && { after: undefined }),
     })
     return 'holds'
   }
@@ -1026,10 +1063,16 @@ export class MergeWatch {
 
   /**
    * A plain chain's next one up: it waits for the one below to merge, for GitHub to move it onto
-   * the branch below that, and, after a squash or rebase, for a restack pockagent can't do yet
-   * (15.10). Null once it's on its own, judged like any other.
+   * the branch below that, and, after a squash or rebase, for a restack (15.10a): its own, when it
+   * `restacks` (first in its line), else one by hand. Null once it's on its own, judged like any
+   * other: once its commit on GitHub no longer has the old commits below, whoever restacked it.
    */
-  private async afterBelow(request: MergeRequest, after: number, view: PullRequestState): Promise<Turn | null> {
+  private async afterBelow(
+    request: MergeRequest,
+    after: number,
+    view: PullRequestState,
+    first: boolean,
+  ): Promise<Turn | null> {
     const gh = this.deps.gh
     const below = await gh.view(request.folder, request.repo, after)
     if (!below.ok) return this.cantAsk(request, below)
@@ -1048,10 +1091,32 @@ export class MergeWatch {
       )
     const contains = await gh.contains(request.folder, request.repo, request.base, below.value.head)
     if (!contains.ok) return this.cantAsk(request, contains)
-    if (!contains.value)
-      return wait(
-        `#${after} was squashed or rebased into ${request.base}, so this branch still has its old commits. It needs restacking onto ${request.base} before it can merge, which pockagent can’t do yet.`,
-      )
+    if (!contains.value) {
+      const base = request.base
+      const from = await gh.restackFrom(request.folder, request.repo, after, view.head, base)
+      if (!from.ok) return this.cantAsk(request, from)
+      const old = `#${after} was squashed or rebased into ${base}, so this branch still has its old commits`
+      if ('refused' in from.value) return wait(`${old}, and pockagent can’t restack it: ${from.value.refused}`)
+      if ('past' in from.value) {
+        const byHand = `${old}. Restack it (Restack onto ${base}, in its pull request chip) and it merges once its checks pass.`
+        if (!request.restacks) return wait(byHand)
+        if (request.updateStopped) return wait(request.updateStopped)
+        if (view.head !== request.head) {
+          // The chat's own commits since it was asked, pushed while the one below waited: those
+          // are what it merges now, as `judge` would take them (group B review); anyone else's, a
+          // person restacks.
+          const own = await gh.pushedFrom(request.folder, view.branch, view.head)
+          if (own !== 'pushed') return wait(byHand)
+          this.update(request.id, { head: view.head, headAt: this.now() })
+          request = { ...request, head: view.head }
+        }
+        if (!first) return wait(`#${after} has merged. It restacks onto ${base} once the ones ahead of it merge.`)
+        const past = { sha: from.value.past, pr: after }
+        return request.fixes
+          ? this.fixInBackground(request, view.branch, request.checks, 'restack', past)
+          : this.updateBranch(request, view.branch, request.checks, past)
+      }
+    }
     this.update(request.id, { after: undefined })
     return null
   }

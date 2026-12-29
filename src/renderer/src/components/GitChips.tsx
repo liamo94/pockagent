@@ -18,7 +18,14 @@ import {
 import { useState } from 'react'
 import { currentChat, currentFilesFolder } from '@shared/command-context'
 import { isBusy } from '@shared/chat-status'
-import { aheadBehind, branchLabel, checksLine, checksSummary, pullRequestStatus } from '@shared/git'
+import {
+  aheadBehind,
+  branchLabel,
+  checksLine,
+  checksSummary,
+  pullRequestStatus,
+  type BranchPullRequests,
+} from '@shared/git'
 import type { CheckBucket, PullRequestCheck, PullRequestInfo } from '@shared/github'
 import { mergeActive, mergeHeadline, namesList, type MergeRequest } from '@shared/merges'
 import {
@@ -63,7 +70,7 @@ export function GitChips() {
   return (
     <>
       <BranchChip />
-      {prs && <PullRequestChip pr={prs.pr} stack={prs.stack} />}
+      {prs && <PullRequestChip pr={prs.pr} stack={prs.stack} restack={prs.restack} />}
     </>
   )
 }
@@ -216,7 +223,17 @@ function MergeItem({ pr, stack, merge }: { pr: PullRequestInfo; stack: PullReque
  * it's in, each other open one with a menu to open or merge it, then its checks, each opening its
  * run.
  */
-function PullRequestChip({ pr, stack }: { pr: PullRequestInfo; stack: PullRequestInfo[] }) {
+function PullRequestChip({
+  pr,
+  stack,
+  restack,
+}: {
+  pr: PullRequestInfo
+  stack: PullRequestInfo[]
+  restack?: BranchPullRequests['restack']
+}) {
+  // Built on one that merged by squash or rebase (15.10a): Update restacks it, and says so.
+  const below = restack && 'below' in restack ? restack.below : null
   const { Icon, color } = look(pr)
   const folder = useStore(currentFilesFolder)
   const chatId = useStore((s) => s.currentChatId)
@@ -280,19 +297,24 @@ function PullRequestChip({ pr, stack }: { pr: PullRequestInfo; stack: PullReques
             <span className="min-w-0 truncate">Fix it</span>
           </DropdownMenuItem>
         )}
-        {/* Update branch (15.8): its commits replayed on the base's latest, and pushed. */}
+        {/* Update branch (15.8): its commits replayed on the base's latest, and pushed; past the old
+            commits of the one below it when that merged (a restack, 15.10a). */}
         {pr.state === 'OPEN' && !pr.fork && folder && (
           <DropdownMenuItem
             disabled={busy}
             title={
               busy
                 ? 'Once the reply is done'
-                : `Replays its commits on ${pr.base}’s latest and pushes them over the old ones. Undo puts them back.`
+                : below
+                  ? `#${below}, below it, merged into ${pr.base}, so this replays only its own commits on ${pr.base}’s latest, leaving #${below}’s old ones out, and pushes them over the old ones. Undo puts them back.`
+                  : `Replays its commits on ${pr.base}’s latest and pushes them over the old ones. Undo puts them back.`
             }
             onSelect={() => void updateFolderBranch(folder)}
           >
             <GitPullRequestArrowIcon className="size-3.5 shrink-0" />
-            <span className="min-w-0 truncate">Update from {pr.base}</span>
+            <span className="min-w-0 truncate">
+              {below ? 'Restack onto' : 'Update from'} {pr.base}
+            </span>
           </DropdownMenuItem>
         )}
         {stack.length > 1 && (
