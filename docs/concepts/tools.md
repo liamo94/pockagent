@@ -291,7 +291,9 @@ rest.
   (no pull request without one), merges only when you asked (its description says never on its
   own), and, like `start_chat`, asks first after the reply has read outside text: a README that
   says "merge this" mustn't merge it. `cancel` stops a waiting merge. Codex gets it with the
-  others in 15.12.
+  others in 15.12. Since 15.6c the result also says what else merges and when: in a stack, "Will
+  merge #10 and #11"; in a chain, that the one below merges first; behind others into the same
+  branch, "2nd to merge, after #571". The model can tell the user without asking again.
 - **They don't ask first.** The chip in the reply says what happened and Undo puts it back, as
   `remember` does. Starting a chat on another model doesn't ask either: you named it, and it goes in
   the background. Settings → Tools → Ask before another model turns a card on for it (`asksFor` on

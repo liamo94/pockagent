@@ -924,7 +924,7 @@ before: 15.5a the checks on the chip, 15.5b notices, 15.6a the merge watcher, 15
   - **The merge watcher** (built: 15.6a, #590). On the chip; card, method asked once a repo, the
     chat's own push moves it on, a transcript line when it ends. Stacks and one at a time: 15.6c.
   - **In words** (built: 15.6b, #591). `merge_when_green` for keys and Claude Code.
-  - **One at a time and stacks** (built: 15.6c). A line per branch merged into, GitHub's stacks in
+  - **One at a time and stacks** (built: 15.6c, #592). A line per branch merged into, GitHub's stacks in
     one async merge, plain chains from the bottom (a squashed one below waits for 15.10), Merge
     when green on each row of the chip's stack.
 - **15.6 Merge when green.** "Merge it when CI is green", in words (a `merge_when_green` chat
