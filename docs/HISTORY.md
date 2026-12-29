@@ -1938,3 +1938,7 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   request list with a fork in it counts as cut short; and commits or stashes on a branch an agent
   switched to in a chat's worktree count as only there. Five smaller calls are in the PR for
   Liam. #585
+- **Branches left behind** (Phase 15 Review 1b's calls 1–3, agreed by Liam). Mark done on a chat
+  whose worktree was already removed now deletes its merged branch, once; the merged watch stops
+  asking about a removed worktree whose branch was deleted elsewhere; and Worktrees… no longer names
+  a branch that's gone. #586
