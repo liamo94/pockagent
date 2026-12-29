@@ -2015,3 +2015,7 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   or by itself for a waiting merge on a chain's top. What to leave out comes from GitHub, after a
   critic's pass; the live run found GitHub's own base move is a different event. Sandbox #36
   restacked and merged by itself; #38 restacked from the chip. #605
+- **15.10b Stash and switch** (Phase 15 group C). When changes would be lost switching branch,
+  the toast offers Stash and switch; switching back offers them back, applied only onto a clean
+  tree after a dry run. The stash carries a pockagent token since every worktree shares the stack,
+  and switches never write over ignored files like .env. A critic's pass shaped it. #606
