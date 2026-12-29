@@ -566,6 +566,12 @@ export interface PockagentApi {
      * when `gh` couldn't say, or there's no `gh`.
      */
     pullRequestChecks(folder: string, pr: number): Promise<PullRequestCheck[] | null>
+    /**
+     * Fix it (15.7): pull request `pr`'s failed checks as a message for the chat, each with its
+     * link and its failing lines from GitHub Actions, trimmed. Rejects when none failed, or GitHub
+     * can't be asked.
+     */
+    fixItMessage(folder: string, pr: number): Promise<string>
     /** The folder's branch, for the header's branch chip (shared/git.ts). Null outside a git repo. */
     branch(folder: string): Promise<BranchStatus | null>
     /** Its repo's branches, for Switch branch…: the current one, the rest, then ones only on a remote. */
@@ -1327,6 +1333,7 @@ export const API_METHODS = {
     github: true,
     pullRequest: true,
     pullRequestChecks: true,
+    fixItMessage: true,
     branch: true,
     branches: true,
     worktrees: true,

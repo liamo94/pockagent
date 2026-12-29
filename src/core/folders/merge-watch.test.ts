@@ -73,6 +73,8 @@ describe('judge', () => {
     expect(judge(request(), view(), failed, REQUIRED, false, 0)).toMatchObject({
       kind: 'wait',
       said: 'Checks (Linux) and Changelog failed. It merges once they pass.',
+      failed: REQUIRED,
+      holds: false,
     })
   })
 

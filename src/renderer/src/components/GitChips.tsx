@@ -10,6 +10,7 @@ import {
   GitPullRequestDraftIcon,
   GitPullRequestIcon,
   MinusIcon,
+  WrenchIcon,
   XIcon,
   type LucideIcon,
 } from 'lucide-react'
@@ -31,6 +32,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { api, reportErrors } from '@/lib/api'
 import { Fit, useFit } from '@/lib/bar-fit'
+import { useFixIt } from '@/lib/fix-it'
 import { runCommand } from '@/lib/commands'
 import { useGit, useGitWatch } from '@/lib/git'
 import { useStore } from '@/lib/store'
@@ -188,12 +190,15 @@ function MergeItem({ pr, stack, merge }: { pr: PullRequestInfo; stack: PullReque
 /**
  * The pull request chip (15.5): its number and a dot for its checks, red only when one that counts
  * failed (`checksSummary`). Clicking it opens a menu: Open on GitHub first, so ↩ does what a click
- * did before, then Merge when green (15.6), then the stack it's in, each other open one with a
- * menu to open or merge it, then its checks, each opening its run.
+ * did before, then Merge when green (15.6) and, when a check failed, Fix it (15.7), then the stack
+ * it's in, each other open one with a menu to open or merge it, then its checks, each opening its
+ * run.
  */
 function PullRequestChip({ pr, stack }: { pr: PullRequestInfo; stack: PullRequestInfo[] }) {
   const { Icon, color } = look(pr)
   const folder = useStore(currentFilesFolder)
+  const chatId = useStore((s) => s.currentChatId)
+  const { fixing, fix } = useFixIt()
   const expanded = useStore((s) => s.expanded)
   const cramped = useFit(Fit.icons)
   // Merge when green (15.6): the one waiting for this pull request, from any chat.
@@ -245,6 +250,13 @@ function PullRequestChip({ pr, stack }: { pr: PullRequestInfo; stack: PullReques
           <span className="min-w-0 truncate">Open #{pr.number} on GitHub</span>
         </DropdownMenuItem>
         <MergeItem pr={pr} stack={stack} merge={merge} />
+        {/* Fix it (15.7): the failing lines go into this chat, which fixes and pushes. */}
+        {pr.state === 'OPEN' && !pr.fork && pr.checks === 'failing' && chatId && folder && (
+          <DropdownMenuItem disabled={fixing} onSelect={() => fix(chatId, folder, pr.number)}>
+            <WrenchIcon className="size-3.5 shrink-0" />
+            <span className="min-w-0 truncate">Fix it</span>
+          </DropdownMenuItem>
+        )}
         {stack.length > 1 && (
           <>
             <DropdownMenuSeparator />

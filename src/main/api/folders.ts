@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import { basename, isAbsolute } from 'node:path'
 import { folderFileStamp, folderTree, readFolderFile, walkFolder } from '@core/ai/context/folder'
 import { readCode } from '@core/folders/linked-code'
+import { failedCheckLog, fixItMessage } from '@core/folders/check-logs'
 import { mentionSearch } from '@core/folders/mention-search'
 import { branchStatus, fetchRemote, listBranches, newBranch, pullBranch, switchBranch } from '@core/folders/branches'
 import {
@@ -33,6 +34,7 @@ import {
 } from '@core/folders/worktree-list'
 import { findFolder, folderPath, listFolders, recentFolders } from '@core/folders/working-folder'
 import type { ApiGroups } from '@shared/api'
+import { countedChecks } from '@shared/git'
 import type { GhAnswer } from '@shared/settled'
 import { chatUsing } from '@shared/worktrees'
 import { audioType, MAX_AUDIO_BYTES, videoType } from '@shared/audio'
@@ -253,6 +255,25 @@ export const foldersApi = ({
       const found = await ghPath()
       const answer = found ? await pullRequestChecks(folder, found, pr) : null
       return answer?.ok ? answer.value : null
+    },
+    fixItMessage: async (folder, pr) => {
+      if (typeof folder !== 'string' || !Number.isInteger(pr) || pr < 1) throw new Error('No pull request to fix.')
+      const found = await ghPath()
+      if (!found) throw new Error('GitHub’s gh isn’t installed, so pockagent can’t read the checks.')
+      const place = await githubPlace(folder)
+      if (!place) throw new Error('This folder isn’t in a repo on GitHub.')
+      const checks = await pullRequestChecks(folder, found, pr, place.name)
+      if (!checks.ok) throw new Error(`Couldn’t ask GitHub about #${pr}’s checks: ${checks.message}`)
+      // The ones that count (shared/git.ts), and that failed: a cancelled one has no log to read,
+      // so it's sent only when nothing failed outright.
+      const counted = countedChecks(checks.value)
+      const failed = counted.filter((check) => check.bucket === 'fail')
+      const broken = (failed.length ? failed : counted.filter((check) => check.bucket === 'cancel')).slice(0, 3)
+      if (!broken.length) throw new Error(`#${pr}’s checks haven’t failed.`)
+      const failures = await Promise.all(
+        broken.map(async (check) => ({ check, lines: await failedCheckLog(folder, found, place.name, check) })),
+      )
+      return fixItMessage(pr, failures)
     },
     branch: (folder) => branchStatus(folder),
     branches: (folder) => listBranches(folder),

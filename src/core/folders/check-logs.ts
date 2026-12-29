@@ -1,0 +1,133 @@
+import type { PullRequestCheck } from '@shared/github'
+import { askGh } from './github'
+
+/**
+ * Fix it (15.7): a pull request's failed checks, as a message for the chat to fix them with. The
+ * failing lines come from GitHub Actions (`gh run view --log-failed`), trimmed to the errors and a
+ * little before each, since a whole log is thousands of lines the model would pay for and mostly
+ * not need. A check from elsewhere (another CI) has no log here: the message links it instead.
+ */
+
+/** Lines kept from one check's log, and characters from one line. */
+export const LOG_LINES = 60
+const LINE_CHARS = 300
+/** Lines kept before an error line (what led to it) and after (its stack, its summary). */
+const BEFORE = 12
+const AFTER = 4
+
+/** The Actions run, and job when it says, that a check's link points at; null for other CI. */
+export function actionsJob(link: string): { run: string; job?: string } | null {
+  const found = /\/actions\/runs\/(\d+)(?:\/job\/(\d+))?/.exec(link)
+  return found ? { run: found[1]!, ...(found[2] && { job: found[2] }) } : null
+}
+
+/**
+ * `gh run view --log-failed` prints "job<TAB>step<TAB>2026-12-29T10:00:00.1234567Z text": just
+ * the text, without colours or the runner's ##[group] markers.
+ */
+export function logText(raw: string): string[] {
+  return raw
+    .split('\n')
+    .map((line) =>
+      line
+        .split('\t')
+        .slice(2)
+        .join('\t')
+        .replace(/^\uFEFF/, '')
+        .replace(/^\d{4}-\d\d-\d\dT[\d:.]+Z ?/, '')
+        // Colours, as escapes or as `gh` writes them without a terminal ("^[[36;1m").
+        // eslint-disable-next-line no-control-regex
+        .replace(/(?:\x1b|\^\[)\[[0-9;]*m/g, '')
+        .replace(/^##\[(?:group|endgroup)\]/, '')
+        .replace(/^##\[error\]/, 'Error: ')
+        .trimEnd(),
+    )
+    .filter((line, i, all) => line !== '' || (i > 0 && all[i - 1] !== ''))
+}
+
+const ERROR = /\berror\b|\bfail(?:ed|ure|s)?\b|✗|✖|×|\bFAIL\b|Traceback|exit code [1-9]|panicked|assert/i
+
+/**
+ * The lines worth reading: each error line with the lines before and after it, the latest first
+ * kept when there are too many, gaps marked "…". With no line that looks like an error, the end
+ * of the log, where a run says why it stopped.
+ */
+export function trimLog(lines: string[], max = LOG_LINES): string[] {
+  const cut = (line: string): string => (line.length > LINE_CHARS ? `${line.slice(0, LINE_CHARS)}…` : line)
+  const errors = lines.flatMap((line, i) => (ERROR.test(line) ? [i] : []))
+  if (!errors.length) return lines.slice(-max).map(cut)
+  const keep = new Set<number>()
+  // From the last error back: the end of a log is where it gave up, so that's kept first.
+  for (const at of [...errors].reverse()) {
+    const window = []
+    for (let i = Math.max(0, at - BEFORE); i <= Math.min(lines.length - 1, at + AFTER); i++) window.push(i)
+    const added = window.filter((i) => !keep.has(i))
+    if (keep.size + added.length > max) break
+    for (const i of added) keep.add(i)
+  }
+  // An error past the limit on its own still shows its line.
+  if (!keep.size) keep.add(errors.at(-1)!)
+  const out: string[] = []
+  let last = -1
+  for (const i of [...keep].sort((a, b) => a - b)) {
+    if (i > last + 1) out.push('…')
+    out.push(cut(lines[i]!))
+    last = i
+  }
+  if (last < lines.length - 1) out.push('…')
+  return out
+}
+
+/** A failed check's trimmed log from GitHub Actions, or null when it isn't one or can't be read. */
+export async function failedCheckLog(
+  folder: string,
+  ghPath: string,
+  repo: string,
+  check: PullRequestCheck,
+): Promise<string[] | null> {
+  const job = actionsJob(check.link)
+  if (!job) return null
+  const answer = await askGh(ghPath, folder, [
+    'run',
+    'view',
+    job.run,
+    '-R',
+    repo,
+    '--log-failed',
+    ...(job.job ? ['--job', job.job] : []),
+  ])
+  if (!answer.ok || !answer.value.trim()) return null
+  return trimLog(logText(answer.value))
+}
+
+/** The fence for a block of log lines: longer than any run of backticks inside it. */
+function fence(lines: string[]): string {
+  const longest = Math.max(
+    0,
+    ...lines.map((line) => Math.max(0, ...(line.match(/`+/g) ?? []).map((run) => run.length))),
+  )
+  return '`'.repeat(Math.max(3, longest + 1))
+}
+
+/**
+ * The message Fix it sends: which checks failed, then for each its name, link and failing lines,
+ * and what to do: fix it in this chat's folder, commit and push, so the checks run again.
+ */
+export function fixItMessage(pr: number, failures: { check: PullRequestCheck; lines: string[] | null }[]): string {
+  const names = failures.map(({ check }) => check.name)
+  const list = names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+  const parts = [
+    `#${pr} failed ${names.length === 1 ? 'a check' : 'checks'} on GitHub: ${list}. Find the cause from the lines below, fix it here, then commit and push, so the pull request's checks run again.`,
+  ]
+  for (const { check, lines } of failures) {
+    const where = [check.workflow && check.workflow !== check.name ? `(${check.workflow})` : '', check.link]
+      .filter(Boolean)
+      .join(' ')
+    parts.push(`**${check.name}** ${where}`.trim())
+    if (lines?.length) {
+      const f = fence(lines)
+      parts.push(`${f}text\n${lines.join('\n')}\n${f}`)
+    } else parts.push('Its log couldn’t be read here: open the link to see why it failed.')
+  }
+  return parts.join('\n\n')
+}

@@ -3523,6 +3523,22 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             go in, since GitHub's async merge takes only the top's `sha`; and a git-flow repo
             with an open develop → main pull request counts it as a chain's bottom, which the
             menu's "Merge #4 and #5" and the cards both show before anything merges.
+        - **Fix it** (15.7, `core/folders/check-logs.ts`, `folders.fixItMessage`): a button, as
+          Liam chose, on the merge card (when a check it waits for failed), the chip's menu (when
+          the pull request's counted checks are failing) and the "Check failed" line. It sends
+          at once, as if typed (`queueMessage`: after the reply if one is running), into the chat
+          whose button it is, which works in its own folder or worktree. The message says which
+          checks failed and asks to fix, commit and push; for each (three at most, failed ones
+          before cancelled ones, which have no log) its name, workflow and link, and the lines
+          from `gh run view <run> --job <job> --log-failed`: the text without the runner's
+          timestamps, colours (escapes, or `^[[…m` as `gh` writes them to a pipe) or group
+          markers, trimmed to each error line with twelve before and four after, latest first,
+          at most 60 lines of 300 characters, gaps marked "…"; the end of the log when nothing
+          looks like an error. A check from another CI has no log here, so the message links it.
+          The sandbox's failing Check came to 23 lines (the "…" marks included) around "Error:
+          Process completed with exit code 1.", from a log of 143, mostly runner set-up. The merge needs nothing
+          new: its wait on a failed check doesn't hold the line, and the chat's own push moves it
+          on.
         - **The chip's stack**: each other open row is a menu of its own, Open on GitHub and Merge
           when green (or Cancel merge), and a clock while one waits that takes it along. The
           labels name what merges: "Merge #3 and #4 when green".

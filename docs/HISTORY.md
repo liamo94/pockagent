@@ -1966,3 +1966,6 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   normal bugs, all fixed: a Cancel mid-pass could still merge, a chain could merge into a merged
   pull request's leftover branch, two asks at once made two requests; plus the line, the merge
   queue, stacks re-read each pass, `-R` on every `gh` call. #593
+- **15.7 Fix it** (Phase 15 group B). On the merge card, the chip and the "Check failed" line: the
+  failed jobs' lines from `--log-failed`, trimmed (143 log lines to 23 on the sandbox), go into
+  the chat as its next message, to fix and push. #594
