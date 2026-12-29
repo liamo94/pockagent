@@ -3570,8 +3570,9 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             (a fork's upstream). `folders.pullRequestChecks` checks its input.
           - Kept: a check stuck queued in a repo with no required checks keeps the minute's
             polling going; pockagent's own repo has required checks.
-        - **Group B review** (29 December 2026; a fresh reviewer over #587–#595, report first, Liam
-          agreed all ten: "fix them all, use the reflog rule for own push"). What changed:
+        - **Group B review** (29 December 2026, #596; a fresh reviewer over #587–#595, report
+          first, Liam agreed all ten: "fix them all, use the reflog rule for own push"). What
+          changed:
           - The default branch ends a chain and a stack (`below` in `merge-github.ts`,
             `pullRequestStack` in `shared/git.ts`): an open main → release pull request was taken
             as the one below feature → main, so asking for #7 merged main into release in the
