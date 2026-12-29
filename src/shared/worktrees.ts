@@ -1,5 +1,6 @@
 import { providerKind } from './accounts'
 import { HARNESSES } from './needs-harness'
+import { isWithin } from './projects'
 import type { Chat, WorktreeSetup } from './types'
 
 /**
@@ -10,9 +11,37 @@ import type { Chat, WorktreeSetup } from './types'
 
 type WorktreeChat = Pick<Chat, 'worktree' | 'worksInFolder' | 'folder' | 'model'>
 
+/** Whether a harness works in `chat`'s folder (Claude Code, Codex, with the hammer on). */
+const harnessWorks = (chat: WorktreeChat): boolean =>
+  chat.worksInFolder && !!chat.folder && HARNESSES.includes(providerKind(chat.model.providerId))
+
 /** Whether `chat` works in its own worktree, made or still to make. */
-export const inOwnWorktree = (chat: WorktreeChat): boolean =>
-  !!chat.worktree && chat.worksInFolder && !!chat.folder && HARNESSES.includes(providerKind(chat.model.providerId))
+export const inOwnWorktree = (chat: WorktreeChat): boolean => !!chat.worktree && harnessWorks(chat)
+
+/**
+ * Another chat replying right now in the folder `chat` works in, neither with a worktree of its own
+ * (15.1c): their edits land in the same files. The same folder, or one inside the other. Null for
+ * none.
+ */
+export function busyAlongside<C extends WorktreeChat & Pick<Chat, 'id' | 'deletedAt'>>(
+  chat: C,
+  chats: C[],
+  busy: (chatId: string) => boolean,
+): C | null {
+  if (!harnessWorks(chat) || chat.worktree) return null
+  const here = chat.folder!
+  return (
+    chats.find(
+      (other) =>
+        other.id !== chat.id &&
+        !other.deletedAt &&
+        harnessWorks(other) &&
+        !other.worktree &&
+        (isWithin(other.folder!, here) || isWithin(here, other.folder!)) &&
+        busy(other.id),
+    ) ?? null
+  )
+}
 
 /**
  * Where `chat`'s files are, for `!` commands, the `@` menu, Link code and the branch chip: its own

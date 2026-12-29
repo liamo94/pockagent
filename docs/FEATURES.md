@@ -641,13 +641,14 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   branch of their own first.
   _Idea: a commit message is a summary of a diff, a job a small, cheap model does well, as it
   does titles._
-- **No loose ends** (Phase 15, 15.1 to 15.4; a project's switch shipped in 15.1, its setup in
-  15.1b). A project can give every new chat its own worktree, where `!`, `@`, Link code and the
-  branch chip then work; marking the chat done removes it once nothing is lost (merged, pushed,
-  nothing kept only there), and Worktrees… and Branches… list every agent's, with Clean up merged.
-  _Idea: a worktree is a second checkout sharing one repository, so the only work a removed one can
-  lose is what isn't in a commit some remote has; "merged" has to be judged by the pull request's
-  commit, since a squash merge leaves the branch looking unmerged._
+- **No loose ends** (Phase 15, 15.1 to 15.4; a project's switch shipped in 15.1, its setup in 15.1b,
+  the note about another chat in the folder in 15.1c). A project can give every new chat its own
+  worktree, where `!`, `@`, Link code and the branch chip then work; marking the chat done removes
+  it once nothing is lost (merged, pushed, nothing kept only there), and Worktrees… and Branches…
+  list every agent's, with Clean up merged. _Idea: a worktree is a second checkout sharing one
+  repository, so the only work a removed one can lose is what isn't in a commit some remote has;
+  "merged" has to be judged by the pull request's commit, since a squash merge leaves the branch
+  looking unmerged._
 - **Pull requests that finish** (Phase 15, 15.5 to 15.7). Ask to merge when CI is green and
   pockagent waits on the required checks, merges the commit that passed, and puts a failed
   check's log into the chat to fix.
