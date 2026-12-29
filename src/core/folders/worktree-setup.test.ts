@@ -72,6 +72,7 @@ describe('setting up a new worktree (15.1b)', () => {
     const ready = await prepareWorktree({ ...tree, port: undefined }, 'abcdef12', null, ok)
     expect(ready.port).toBeGreaterThan(0)
     expect(ready.setup).toBeUndefined()
+    expect(ready.readyAt).toBeLessThanOrEqual(Date.now())
   })
 
   it('finds a port nothing is listening on', async () => {

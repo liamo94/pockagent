@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { githubPlace } from './github'
+import { ghProblem, githubPlace } from './github'
 
 /** A repo with one commit on `branch` and `remotes`, nothing fetched. */
 function repo(branch: string, remotes: Record<string, string>): string {
@@ -49,5 +49,18 @@ describe('githubPlace', () => {
   it('is null off GitHub or outside git', async () => {
     expect(await githubPlace(repo('main', { origin: 'git@gitlab.com:me/app.git' }))).toBeNull()
     expect(await githubPlace(mkdtempSync(join(tmpdir(), 'no-git-')))).toBeNull()
+  })
+})
+
+describe('ghProblem', () => {
+  it('tells none, signed out, slow, offline and no gh apart', () => {
+    expect(ghProblem({ code: 1, stderr: 'no pull requests found for branch "x"' })).toBeNull()
+    expect(ghProblem({ code: 4, stderr: 'To get started with GitHub CLI, please run:  gh auth login' })).toBe(
+      'signed-out',
+    )
+    expect(ghProblem({ killed: true, code: null as never })).toBe('slow')
+    expect(ghProblem({ code: 1, stderr: 'error connecting to api.github.com' })).toBe('offline')
+    expect(ghProblem({ code: 'ENOENT' })).toBe('no-gh')
+    expect(ghProblem({ code: 1, stderr: 'GraphQL: Something went wrong' })).toBe('failed')
   })
 })

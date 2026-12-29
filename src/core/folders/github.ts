@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { checksOf, pullRequestStack, type BranchPullRequests, type RollupEntry } from '@shared/git'
 import { githubRepo, type GitHubPlace, type PullRequestInfo } from '@shared/github'
+import type { GhAnswer, GhProblem } from '@shared/settled'
 
 const run = promisify(execFile)
 
@@ -79,32 +80,112 @@ const info = (pr: GhPullRequest): PullRequestInfo => ({
   checks: checksOf(pr.statusCheckRollup),
 })
 
+const GH_TIMEOUT_MS = 15_000
+
 const gh = async (path: string, folder: string, args: string[]): Promise<string> =>
-  (await run(path, args, { cwd: folder, timeout: 15_000 })).stdout
+  (await run(path, args, { cwd: folder, timeout: GH_TIMEOUT_MS })).stdout
+
+interface RunError {
+  code?: number | string
+  killed?: boolean
+  stderr?: string
+  message?: string
+}
+
+/**
+ * Why `gh` gave no answer, from how it failed: exit 4 is gh's own "sign in first", a kill is the
+ * timeout, ENOENT is no gh where it was found. Null for "no pull requests found", which is an
+ * answer: there are none.
+ */
+export function ghProblem(error: RunError): GhProblem | null {
+  const said = `${error.stderr ?? ''}\n${error.message ?? ''}`
+  if (/no pull requests found/i.test(said)) return null
+  if (error.code === 'ENOENT') return 'no-gh'
+  if (error.code === 4 || /gh auth login|authentication required|bad credentials/i.test(said)) return 'signed-out'
+  if (error.killed || error.code === 'ETIMEDOUT') return 'slow'
+  if (/error connecting|could not resolve|no such host|network is unreachable|timed? ?out/i.test(said)) return 'offline'
+  return 'failed'
+}
+
+/** `gh args` in `folder`, as an answer: what it printed, '' for "none found", or why it couldn't. */
+async function askGh(path: string, folder: string, args: string[]): Promise<GhAnswer<string>> {
+  try {
+    return { ok: true, value: await gh(path, folder, args) }
+  } catch (error) {
+    const problem = ghProblem(error as RunError)
+    if (!problem) return { ok: true, value: '' }
+    const said = (error as RunError).stderr?.trim().split('\n')[0] || (error as RunError).message || problem
+    return { ok: false, problem, message: said }
+  }
+}
+
+const parsed = <T>(json: string): T | null => {
+  try {
+    return JSON.parse(json) as T
+  } catch {
+    return null
+  }
+}
 
 /**
  * The checked-out branch's latest pull request, from GitHub's `gh` at `ghPath`, with its checks and
- * the stack of open ones it's in (shared/git.ts), or null: none, `gh` signed out, or GitHub slow to
- * answer. With no branch named, `gh` finds it as it does in a terminal: through the branch's
- * upstream, on a fork's parent. Slower than `githubPlace`, so ⌘K lists the rest first.
+ * the stack of open ones it's in (shared/git.ts): null when it has none, and why when `gh` couldn't
+ * say (signed out, slow, offline), so a watcher can tell "none" from "couldn't ask". With no branch
+ * named, `gh` finds it as it does in a terminal: through the branch's upstream, on a fork's parent.
+ * Slower than `githubPlace`, so ⌘K lists the rest first.
  */
-export async function branchPullRequest(folder: string, ghPath: string): Promise<BranchPullRequests | null> {
+export async function branchPullRequestAnswer(
+  folder: string,
+  ghPath: string,
+): Promise<GhAnswer<BranchPullRequests | null>> {
   // Both at once: the open ones are only for the stack, and a stack is rare.
-  const [view, list] = await Promise.allSettled([
-    gh(ghPath, folder, ['pr', 'view', '--json', `${FIELDS},statusCheckRollup`]),
-    gh(ghPath, folder, ['pr', 'list', '--state', 'open', '--limit', '200', '--json', FIELDS]),
+  const [view, list] = await Promise.all([
+    askGh(ghPath, folder, ['pr', 'view', '--json', `${FIELDS},statusCheckRollup`]),
+    askGh(ghPath, folder, ['pr', 'list', '--state', 'open', '--limit', '200', '--json', FIELDS]),
   ])
-  if (view.status === 'rejected') return null
-  const parsed = <T>(json: string): T | null => {
-    try {
-      return JSON.parse(json) as T
-    } catch {
-      return null
-    }
-  }
-  const pr = parsed<GhPullRequest>(view.value)
-  if (!pr) return null
+  if (!view.ok) return view
+  const pr = view.value ? parsed<GhPullRequest>(view.value) : null
+  if (!pr) return { ok: true, value: null }
   // A list that didn't come, or came garbled, only loses the stack, not the pull request.
-  const open = (list.status === 'fulfilled' && parsed<GhPullRequest[]>(list.value)) || []
-  return { pr: info(pr), stack: pullRequestStack(info(pr), open.map(info)) }
+  const open = (list.ok && parsed<GhPullRequest[]>(list.value)) || []
+  return { ok: true, value: { pr: info(pr), stack: pullRequestStack(info(pr), open.map(info)) } }
+}
+
+/** `branchPullRequestAnswer`, null for no answer as well as none: what the title bar shows. */
+export async function branchPullRequest(folder: string, ghPath: string): Promise<BranchPullRequests | null> {
+  const answer = await branchPullRequestAnswer(folder, ghPath)
+  return answer.ok ? answer.value : null
+}
+
+/** A pull request from a branch, as much as 15.2 needs to tell whether the branch merged. */
+export interface BranchPullRequest {
+  number: number
+  state: PullRequestInfo['state']
+  /** The commit at the branch's tip when it merged, or now if it hasn't. */
+  head: string
+}
+
+/**
+ * Every pull request from `branch` in `repo`'s own GitHub repo (not a fork's of the same name),
+ * open, closed and merged, newest first.
+ */
+export async function branchPullRequests(
+  repo: string,
+  ghPath: string,
+  branch: string,
+): Promise<GhAnswer<BranchPullRequest[]>> {
+  const fields = 'number,state,headRefOid,isCrossRepository'
+  const args = ['pr', 'list', '--head', branch, '--state', 'all', '--limit', '20', '--json', fields]
+  const answer = await askGh(ghPath, repo, args)
+  if (!answer.ok) return answer
+  const list = parsed<
+    { number: number; state: PullRequestInfo['state']; headRefOid: string; isCrossRepository: boolean }[]
+  >(answer.value || '[]')
+  if (!list) return { ok: false, problem: 'failed', message: 'gh’s answer couldn’t be read.' }
+  return {
+    ok: true,
+    value: list
+      .filter((pr) => !pr.isCrossRepository)
+      .map((pr) => ({ number: pr.number, state: pr.state, head: pr.headRefOid })),
+  }
 }

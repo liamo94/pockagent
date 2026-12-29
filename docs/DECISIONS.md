@@ -3248,6 +3248,35 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
       (`Worktrees.ensure` keeps the one being made by chat), rather than the second `git worktree
       add` failing on a folder that's there by then. One that can't be made fails a `!` and a reply
       saying why; the `@` menu and Link code then read the folder, the same commit's files.
+    - **What's safe to remove** (15.2, `core/folders/settled.ts`): one answer for Mark done, Clean
+      up merged and the Worktrees… list, so none of them guesses differently. It removes nothing.
+      A worktree can go (`removable`) when nothing in it is only there; its branch can go too
+      (`branchDeletable`) once it's also merged. The tips it judges are where the worktree is now
+      and the chat's branch, both.
+      - **Merged:** a pull request from the branch merged with a tip at or after the worktree's
+        (`headRefOid`, from `gh pr list --head`, the repo's own, not a fork's), so a squash or
+        rebase merge counts and a commit added after it doesn't; or every tip is in the default
+        branch (the remote's `HEAD`, else its `main` or `master`, else a local one). A worktree
+        never used is merged that way.
+      - **Pushed:** every tip is on a remote branch, as the last fetch knows, or merged. A branch
+        GitHub deleted on merge (`delete_branch_on_merge`) is still merged by its pull request.
+      - **Kept**, saying which (`keptLine` in `shared/settled.ts`): changes not committed (new
+        files too); commits on no remote branch and no other local one, unless merged; a stash
+        made on its branch (stashes are the repo's, but each names its branch); a rebase, merge,
+        cherry-pick or revert stopped part-way; submodules checked out (`git worktree remove`
+        refuses them); ignored files changed after the worktree was ready (`readyAt`, set once
+        its setup is done, so what setup copied or made doesn't count). Ignored files a build or
+        install makes again don't count (`node_modules`, `dist`, `.next`, `target`, `.venv`,
+        logs…), or every worktree where an agent ran `pnpm add` would stay. A folder of more than
+        5,000 files is counted as changed rather than read. A git command that fails keeps it too,
+        saying why. A worktree deleted by hand (`gone`) can be pruned.
+      - **Commits elsewhere**: removing a worktree keeps its branch, but one tidied away with
+        commits only on that branch is a loose end nobody sees, so those keep it.
+      - **GitHub's answer**: `gh` failing used to read as "no pull request". Now it says why
+        (`GhProblem`: no gh, signed out (gh's exit 4), slow (the 15-second timeout), offline,
+        failed), so a watcher can say "gh is signed out" rather than wait for ever, and merged is
+        then judged by git alone (`branchPullRequestAnswer`; the title bar's chip still shows
+        nothing either way).
   - **Claude Code's own / commands** (same review). In a chat whose Claude Code works in its folder (the
     hammer on), the / menu adds Claude Code's commands for that folder, marked "Claude Code",
     after pockagent's own. They come from Claude Code (the SDK's `supportedCommands`, started in the

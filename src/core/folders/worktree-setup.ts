@@ -103,7 +103,7 @@ export async function prepareWorktree(
   const port = await freePort().catch(() => undefined)
   const ready = { ...tree, ...(port && { port }) }
   const setup = project ? await setUpWorktree(ready, chatId, project, run) : null
-  return { ...ready, ...(setup && { setup }) }
+  return { ...ready, ...(setup && { setup }), readyAt: Date.now() }
 }
 
 /** `prepareWorktree` for `chat`, its project looked up when its worktree is made. */

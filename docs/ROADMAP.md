@@ -854,24 +854,11 @@ there reaches the repo before the group's review would find it.
 
 ### A. No loose ends
 
-- **15.2 What's safe to remove** (`core/folders/settled.ts`, new). One answer, tested on its own,
-  for Mark done, Clean up merged and the lists, so none of them guesses differently:
-  - **Merged** means its pull request merged and the branch's tip is the one that merged
-    (`headRefOid`), so a squash or rebase merge counts and a commit added after it doesn't. With
-    no pull request, the tip is in the default branch.
-  - **Pushed** means the tip is on a remote branch (`git branch -r --contains`). An upstream
-    GitHub deleted on merge (`delete_branch_on_merge`, on in pockagent's repo) is fine when the tip
-    is the one that merged. Today's check (`rev-list @{upstream}..HEAD`) reads that as unknown.
-  - **Kept** for any of these, saying which: changes not committed, commits only it has, a stash
-    made there, a rebase or merge stopped part-way (`rebase-merge`, `MERGE_HEAD`), submodules,
-    or ignored files newer than the worktree, other than the setup command's (a `.env`, a local
-    database). `git worktree remove` deletes ignored files without asking. Never `--force`.
-  - `branchPullRequest` says null for signed out, slow and no pull request alike. Tell them apart,
-    so a watcher can say "gh is signed out" rather than waiting for ever.
 - **15.3 Mark done tidies up** (the design under #518, now built). Erasing a chat, when the purge
-  takes it, removes its worktree too when 15.2 says it's safe (moved from 15.1: the purge runs on
-  its own, so there's no one to ask; one kept is listed under 15.4). Marking a chat done removes its
-  own worktree when 15.2 says it's safe, and deletes its `pockagent/<id>` branch once merged.
+  takes it, removes its worktree too when 15.2 (shipped: `settled` in `core/folders/settled.ts`)
+  says it's safe (moved from 15.1: the purge runs on its own, so there's no one to ask; one kept is
+  listed under 15.4). Marking a chat done removes its own worktree when `removable`, and deletes
+  its `pockagent/<id>` branch when `branchDeletable`.
   One kept stays, with "Kept: 2 changed files" on the done chat and a Remove that says what goes.
   It happens in main once the Undo toast has gone, so Undo never has to rebuild anything; "Move
   old chats to Done" does the same, a batch at a time. Back from Done makes the worktree again at
