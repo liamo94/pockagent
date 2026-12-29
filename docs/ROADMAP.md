@@ -919,7 +919,7 @@ before: 15.5a the checks on the chip, 15.5b notices, 15.6a the merge watcher, 15
   whose macOS job is often cancelled, would always look red. Uses 15.3's polling.
   - **The checks on the chip** (built: 15.5a, #587). Required ones counted, the chip a menu (Open on
     GitHub, the stack, its checks).
-  - **Notices** (built: 15.5b, #PR). A row mark until opened, a line until ×, a notification when
+  - **Notices** (built: 15.5b, #588). A row mark until opened, a line until ×, a notification when
     hidden; asked every minute while checks run.
 - **15.6 Merge when green.** "Merge it when CI is green", in words (a `merge_when_green` chat
   tool for keys and Claude Code; Codex in 15.12) or on the pull request chip. A card in the chat:
