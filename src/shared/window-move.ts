@@ -1,7 +1,6 @@
 /**
- * Moving the window from the keyboard (Liam): ⌃⌘ and an arrow nudge it, ⇧ for a bigger step. Its
- * screen has nine places, 3 × 3: ⌥⌃⌘ and an arrow step between them, and ⌘K's "Move window…"
- * sends it to one.
+ * Moving the window from the keyboard (Liam): ⌃⌘ and an arrow nudge it. Its screen has nine
+ * places, 3 × 3: ⌃⇧⌘ and an arrow step between them, and ⌘K's "Move window…" sends it to one.
  * main/window.ts moves it; core/window/placement.ts does the sums.
  */
 
@@ -37,14 +36,12 @@ export const isWindowPlace = (value: unknown): value is WindowPlace =>
 
 export type NudgeDirection = 'left' | 'right' | 'up' | 'down'
 
-/** How far ⌃⌘ and an arrow move it, in points, and with ⇧. */
+/** How far ⌃⌘ and an arrow move it, in points. */
 export const NUDGE = 20
-export const BIG_NUDGE = 100
 
 /** The step `direction` makes, in points across and down. */
-export function nudgeStep(direction: NudgeDirection, far: boolean): [number, number] {
-  const size = far ? BIG_NUDGE : NUDGE
-  if (direction === 'left') return [-size, 0]
-  if (direction === 'right') return [size, 0]
-  return [0, direction === 'up' ? -size : size]
+export function nudgeStep(direction: NudgeDirection): [number, number] {
+  if (direction === 'left') return [-NUDGE, 0]
+  if (direction === 'right') return [NUDGE, 0]
+  return [0, direction === 'up' ? -NUDGE : NUDGE]
 }

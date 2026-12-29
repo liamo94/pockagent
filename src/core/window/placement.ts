@@ -133,7 +133,7 @@ function cell(current: Rect, column: number, row: number, area: Rect, margin: nu
 /**
  * The window at `place` on its screen (⌘K's "Move window…"), keeping its size, `margin` clear of
  * the edges as when it opens. An edge is the middle of that edge (Liam: "middle left"), so it's
- * one of the nine places ⌥⌃⌘ and an arrow step between (`snapped`).
+ * one of the nine places ⌃⇧⌘ and an arrow step between (`snapped`).
  */
 export function placedAt(current: Rect, place: WindowPlace, area: Rect, margin = EDGE_MARGIN): Rect {
   const [column, row] = placeCell(place)
@@ -152,7 +152,7 @@ function screenOf(rect: Rect, areas: Rect[]): Rect | undefined {
 }
 
 /**
- * ⌥⌃⌘ and an arrow (Liam): the next of the screen's nine places that way, 3 × 3 like
+ * ⌃⇧⌘ and an arrow (Liam): the next of the screen's nine places that way, 3 × 3 like
  * `placedAt`'s, keeping its size. From somewhere else (a drag, a nudge) it goes to the nearest
  * place that way, never back the other way, and lines up with the nearest row or column across.
  * From the last place on that side it goes onto the screen beyond, at the place on its near side
@@ -213,7 +213,7 @@ function gap(area: Rect, other: Rect, direction: NudgeDirection): number {
 
 /**
  * The window `t` of the way (0 to 1) through a glide from `from` to `to`, easing out, as a jump
- * (⌥⌃⌘ and an arrow, or ⌘K's "Move window…") slides it so you can see where it went.
+ * (⌃⇧⌘ and an arrow, or ⌘K's "Move window…") slides it so you can see where it went.
  */
 export function glidedTo(from: Rect, to: Rect, t: number): Rect {
   const p = Math.min(1, Math.max(0, t))

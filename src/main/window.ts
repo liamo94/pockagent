@@ -42,7 +42,7 @@ const QUICK_MAX_SHARE = 0.6
 const FADE_OUT_MS = 70
 /** How often a fade sets the window's opacity: a frame on a 120 Hz screen. */
 const FRAME_MS = 8
-/** How long a jump (⌥⌃⌘ and an arrow, ⌘K's "Move window…") slides the window, so you see where it went. */
+/** How long a jump (⌃⇧⌘ and an arrow, ⌘K's "Move window…") slides the window, so you see where it went. */
 const GLIDE_MS = 120
 /** How long the morph waits to read the page's panel before changing size without it. */
 const LOOK_MS = 250
@@ -411,19 +411,19 @@ export class ChatWindow {
   }
 
   /**
-   * ⌃⌘ and an arrow, ⇧ for further (Liam): along a little, stopping at a screen's edge or crossing
-   * onto the next. Hiding it remembers the place, for "Where you left it", as after a drag.
+   * ⌃⌘ and an arrow (Liam): along a little, stopping at a screen's edge or crossing onto the next.
+   * Hiding it remembers the place, for "Where you left it", as after a drag.
    */
-  nudge(direction: NudgeDirection, further: boolean): void {
+  nudge(direction: NudgeDirection): void {
     if (this.quick) return
     this.stopGlide()
-    const [dx, dy] = nudgeStep(direction, further)
+    const [dx, dy] = nudgeStep(direction)
     const areas = screen.getAllDisplays().map((d) => d.workArea)
     this.win.setBounds(nudged(this.win.getBounds(), dx, dy, areas))
   }
 
   /**
-   * ⌥⌃⌘ and an arrow (Liam): the next of its screen's nine places that way, or onto the screen
+   * ⌃⇧⌘ and an arrow (Liam): the next of its screen's nine places that way, or onto the screen
    * beyond. Hiding it remembers the place, as after a nudge.
    */
   snap(direction: NudgeDirection): void {

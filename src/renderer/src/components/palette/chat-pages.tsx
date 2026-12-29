@@ -230,7 +230,7 @@ export function WindowSizePage({ query, close }: PageProps) {
 
 /**
  * Move window… (Liam): one of the nine places on the screen it's on, each with a picture of where.
- * ⌥⌃⌘ and the arrows step between them, and ⌃⌘ and the arrows nudge it a little.
+ * ⌃⇧⌘ and the arrows step between them, and ⌃⌘ and the arrows nudge it a little.
  */
 export function WindowPlacePage({ query, close }: PageProps) {
   const places = fuzzySort(
