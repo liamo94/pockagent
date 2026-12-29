@@ -31,13 +31,6 @@ What's new in each version of pockagent, newest first.
 - In a big window, the chat's column grows wider, so replies and the box you type in no longer
   sit in a narrow strip between wide margins. The small window is the same.
 
-### Fixes
-
-- A chat with its own worktree that you moved to another project kept working in the old
-  project's worktree. Now it gets a worktree of the new project on its next reply, or keeps its
-  worktree if the new folder is in the same repo. If the old worktree has changes you haven't
-  committed, pockagent asks you to commit them first.
-
 ### Projects and git
 
 - A project can give every new chat its own worktree: turn on "New chats get their own worktree"
@@ -54,7 +47,8 @@ What's new in each version of pockagent, newest first.
 - Marking a chat done tidies up its own worktree: it's removed once nothing in it is only there
   (commits on a branch the agent switched to count too), and its branch once merged, but never while
   another chat works in it. One that has to stay says why ("Kept: 2 changed files"), with Remove,
-  which removes only what it said. Marking the chat not done makes it again where it was. Settings →
+  which removes only what it said. Marking the chat not done makes it again where it was. A chat
+  whose worktree you already removed has its merged branch deleted when you mark it done. Settings →
   Tools → Tidy worktrees when done turns this off.
 - When a chat's branch's pull request merges, the chat asks "#518 merged. Mark done?", with Mark
   done and Not now, and its row gets a merged mark. It still asks after you removed its worktree
@@ -73,6 +67,13 @@ What's new in each version of pockagent, newest first.
   same about each branch.
 - Worktrees… can link the chat to a worktree, and opens one in any app, not just Finder. The project
   chip's tooltip says how many worktrees the repo has and how many merged.
+
+### Fixes
+
+- A chat with its own worktree that you moved to another project kept working in the old
+  project's worktree. Now it gets a worktree of the new project on its next reply, or keeps its
+  worktree if the new folder is in the same repo. If the old worktree has changes you haven't
+  committed, pockagent asks you to commit them first.
 
 ## 0.9.5 (28 December 2026)
 

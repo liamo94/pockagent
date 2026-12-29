@@ -65,6 +65,14 @@ describe('what’s safe to remove', () => {
     })
   })
 
+  it('says its branch can’t go when the branch is already gone', async () => {
+    const { git, top, tree } = place()
+    // An agent moved off the chat's branch, then it was deleted outside pockagent.
+    git(top, 'switch', '-q', '--detach')
+    git(top, 'branch', '-D', tree.branch)
+    expect(await settled(tree)).toMatchObject({ removable: true, merged: 'in-base', branchDeletable: false })
+  })
+
   it('keeps one with changes not committed, or commits nowhere else', async () => {
     const { tree, top, commit } = place()
     writeFileSync(join(top, 'new.txt'), 'x')

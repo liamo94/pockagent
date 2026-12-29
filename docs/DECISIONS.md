@@ -3251,8 +3251,9 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     - **What's safe to remove** (15.2, `core/folders/settled.ts`): one answer for Mark done, Clean
       up merged and the Worktrees… list, so none of them guesses differently. It removes nothing.
       A worktree can go (`removable`) when nothing in it is only there; its branch can go too
-      (`branchDeletable`) once it's also merged. The tips it judges are where the worktree is now
-      and the chat's branch, both.
+      (`branchDeletable`) once it's also merged, and only while there is one: a branch deleted
+      outside pockagent leaves Remove nothing to name (Review 1b). The tips it judges are where the
+      worktree is now and the chat's branch, both.
       - **Merged:** a pull request from the branch merged with a tip at or after the worktree's
         (`headRefOid`, from `gh pr list --head`, the repo's own, not a fork's), so a squash or
         rebase merge counts and a commit added after it doesn't; or every tip is in the default
@@ -3284,17 +3285,21 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
         screen or replying, nor when another chat shares the worktree or, not done, is linked to a
         folder in it (Link this chat to it, New chat there), since nothing would make that chat's
         folder again. Asking GitHub takes seconds, so it looks again just before (Review 1): the
-        chat still done, not replying, nobody linked, and neither the worktree's HEAD nor its
-        branch moved (`Settled.at`), so a commit made meanwhile keeps both. That last look and the
-        removal hold the worktree (`Worktrees.whileRemoving`), and a reply's `ensure` waits for it,
-        then makes the worktree again, rather than starting in a folder about to go. A kept one says
-        so on the done chat, above the composer ("Its worktree on pockagent/ab12cd34 stayed. Kept: 2
+        chat still done, not replying, nobody linked, and neither the worktree's HEAD nor its branch
+        moved (`Settled.at`), so a commit made meanwhile keeps both. That last look and the removal
+        hold the worktree (`Worktrees.whileRemoving`), and a reply's `ensure` waits for it, then
+        makes the worktree again, rather than starting in a folder about to go. A kept one says so
+        on the done chat, above the composer ("Its worktree on pockagent/ab12cd34 stayed. Kept: 2
         changed files."), with Remove…, which says what goes (changes, ignored files, a stopped
         rebase) and what stays (its branch and commits, stashes) before it removes it with
         `--force`, judged again first: when what's there isn't what the note said (a file written
         since), the note updates and nothing goes (Review 1). The kept reasons are saved with the
-        worktree (`kept`), so the note needs no git. Settings → Tools → Tidy worktrees when done, on
-        by default (Liam: "no loose ends").
+        worktree (`kept`), so the note needs no git. A done chat whose worktree was already removed
+        (from Worktrees…) and whose pull request the merged watch saw merge has its branch judged on
+        its own, as the worktree's would be, and deleted when merged at its tip and not moved since,
+        under the same hold; once: a branch that stays is marked (`branchKept`) and not looked at
+        again, and only GitHub not answering leaves it for the next pass (Review 1b). Settings →
+        Tools → Tidy worktrees when done, on by default (Liam: "no loose ends").
       - **Back from Done**: a removed worktree (`removedAt`) is still the chat's, to make again at
         the same path on its next reply, `!` or `@` (`Worktrees.ensure`, then setup again), so
         Claude Code's or Codex's saved session there carries on. From its branch; when that went,
@@ -3312,22 +3317,23 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
       - **Merged, so mark it done?** (15.3b, `core/folders/pr-watch.ts`): a chat that isn't done,
         with a worktree of its own whose branch is still there (also once the worktree was removed
         from Worktrees…, as its pull request can still merge; not once the branch went, which only a
-        merged one does: after Review 1, Liam), asks GitHub about its branch's pull requests (`gh pr
-        list --head`, the repo's own) when the window shows (not twice in a minute), on waking, and
-        every five minutes while one is open; what it heard is kept with the worktree (`pr`), read
-        again before it's saved, since asking takes seconds. `merged` means 15.2's merged: the
-        merged one has every tip of the branch in it, so a commit added after doesn't count. Then a
-        quiet line above the composer: "#518 merged. Mark done? Its worktree and branch go too,
-        unless something is only there" (the last part only with Tidy worktrees when done on and the
-        worktree still there; tidy keeps a worktree with something only there, Review 1), with Not
-        now, which doesn't ask again for that pull request, and Mark done, which is the circle's,
-        with Undo; and a violet merged mark on the row. It never marks a chat done itself, and a
-        closed one asks nothing. `gh` signed out says so once a launch, in a toast; slow or offline,
-        it waits for next time; one chat failing, its folder gone say, is skipped and the rest are
-        still asked (a folder that's gone fails like a missing `gh`, ENOENT, so it's told apart;
-        Review 1); no `gh` at all says nothing, as the pull request chip doesn't. A pass with no
-        chat to ask doesn't count as asking, so the window showing at launch doesn't put off the
-        first.
+        merged one does, nor once it's gone from the repo, deleted outside pockagent, when there's
+        nothing that could merge: after Review 1, Liam, and Review 1b), asks GitHub about its
+        branch's pull requests (`gh pr list --head`, the repo's own) when the window shows (not
+        twice in a minute), on waking, and every five minutes while one is open; what it heard is
+        kept with the worktree (`pr`), read again before it's saved, since asking takes seconds.
+        `merged` means 15.2's merged: the merged one has every tip of the branch in it, so a commit
+        added after doesn't count. Then a quiet line above the composer: "#518 merged. Mark done?
+        Its worktree and branch go too, unless something is only there" (the last part only with
+        Tidy worktrees when done on and the worktree still there; tidy keeps a worktree with
+        something only there, Review 1), with Not now, which doesn't ask again for that pull
+        request, and Mark done, which is the circle's, with Undo; and a violet merged mark on the
+        row. It never marks a chat done itself, and a closed one asks nothing. `gh` signed out says
+        so once a launch, in a toast; slow or offline, it waits for next time; one chat failing, its
+        folder gone say, is skipped and the rest are still asked (a folder that's gone fails like a
+        missing `gh`, ENOENT, so it's told apart; Review 1); no `gh` at all says nothing, as the
+        pull request chip doesn't. A pass with no chat to ask doesn't count as asking, so the window
+        showing at launch doesn't put off the first.
       - **Every worktree in one place** (15.4a, `core/folders/worktree-list.ts`, ⌘K → Worktrees…):
         `git worktree list` for the linked folder's repo, the repo's own checkout first (listed,
         never removed), each with who made it, from where it is (pockagent's data folder,

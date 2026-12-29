@@ -154,7 +154,7 @@ export function WorktreesPage({ query, close, setQuery, setStep }: PageProps) {
             toast.success(`Removed ${shortPath(picked.path, home)}`, {
               description: branchDeleted
                 ? `${picked.branchJudged} was merged, so it went too.`
-                : picked.branchJudged
+                : picked.branchJudged && s?.at.branch
                   ? `${picked.branchJudged} stays, with every commit on it.`
                   : undefined,
             }),

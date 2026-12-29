@@ -114,6 +114,16 @@ describe('merged, so mark it done?', () => {
     expect(asked).not.toHaveBeenCalled()
   })
 
+  it('doesn’t ask about a removed worktree whose branch was deleted outside pockagent', async () => {
+    const { chat, tree } = await place()
+    git(tree.repo, 'worktree', 'remove', '--force', tree.top)
+    git(tree.repo, 'branch', '-D', tree.branch)
+    chat.worktree = { ...tree, removedAt: 1 }
+    const asked = vi.fn(() => ({ ok: true as const, value: [] }))
+    await watchOf(chat, asked).watch.run()
+    expect(asked).not.toHaveBeenCalled()
+  })
+
   it('still asks about the other chats when asking about one fails', async () => {
     const first = await place()
     const second = await place()

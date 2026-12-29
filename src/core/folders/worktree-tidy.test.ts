@@ -313,3 +313,64 @@ describe('the purge’s leftovers, carefully', () => {
     expect(existsSync(linkedTo.top)).toBe(true)
   })
 })
+
+describe('a done chat whose worktree was already removed', () => {
+  /** A pushed worktree removed from Worktrees…, its chat then marked done after "#518 merged". */
+  async function removedFirst() {
+    const { repo, worktrees } = place()
+    const { tree, tip } = await pushedTree(repo, worktrees)
+    git(repo, 'worktree', 'remove', tree.top)
+    const pr = { number: 518, url: 'https://github.com/me/app/pull/518', state: 'MERGED' as const, merged: true }
+    const chat = chatWith({ ...tree, removedAt: 1, pr })
+    return { repo, worktrees, tree, tip, chat }
+  }
+
+  it('deletes its merged branch on its own, once', async () => {
+    const { repo, worktrees, tree, tip, chat } = await removedFirst()
+    let asked = 0
+    const { tidy } = tidyOf(worktrees, [chat], { pullRequests: async () => (asked++, mergedAt(tip)) })
+    await tidy.run()
+    expect(branches(repo)).toEqual(['main'])
+    expect(chat.worktree).toMatchObject({ removedAt: 1, branchDeleted: true })
+    await tidy.run()
+    expect(asked).toBe(1)
+    expect(existsSync(tree.top)).toBe(false)
+  })
+
+  it('keeps a branch with a commit after the merge, and doesn’t ask again', async () => {
+    const { repo, worktrees, tree, tip, chat } = await removedFirst()
+    git(repo, 'branch', '-f', tree.branch, git(repo, 'commit-tree', '-p', tip, '-m', 'Late', `${tip}^{tree}`))
+    let asked = 0
+    const { tidy } = tidyOf(worktrees, [chat], { pullRequests: async () => (asked++, mergedAt(tip)) })
+    await tidy.run()
+    await tidy.run()
+    expect(branches(repo)).toContain(tree.branch)
+    expect(chat.worktree).toMatchObject({ branchKept: true })
+    expect(asked).toBe(1)
+  })
+
+  it('asks again next time when GitHub couldn’t answer, and does nothing without a merged pull request', async () => {
+    const { repo, worktrees, tree, chat } = await removedFirst()
+    const signedOut = { ok: false as const, problem: 'signed-out' as const, message: 'gh auth login' }
+    await tidyOf(worktrees, [chat], { pullRequests: async () => signedOut }).tidy.run()
+    expect(branches(repo)).toContain(tree.branch)
+    expect((chat.worktree as ChatWorktree).branchKept).toBeUndefined()
+    const notMerged = chatWith({ ...(chat.worktree as ChatWorktree), pr: undefined })
+    let asked = 0
+    await tidyOf(worktrees, [notMerged], { pullRequests: async () => (asked++, null) }).tidy.run()
+    expect(asked).toBe(0)
+  })
+
+  it('leaves it once the chat isn’t done, or its worktree was made again, while GitHub was asked', async () => {
+    const { repo, worktrees, tree, tip, chat } = await removedFirst()
+    const { tidy } = tidyOf(worktrees, [chat], {
+      pullRequests: async () => {
+        chat.archivedAt = null
+        return mergedAt(tip)
+      },
+    })
+    await tidy.tidyBranch(chat)
+    expect(branches(repo)).toContain(tree.branch)
+    expect((chat.worktree as ChatWorktree).branchDeleted).toBeUndefined()
+  })
+})

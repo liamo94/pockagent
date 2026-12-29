@@ -145,7 +145,8 @@ export async function settled(
   }
 
   const removable = gone || kept.length === 0
-  return { merged, pushed, kept, removable, branchDeletable: removable && !!merged, github, gone, at }
+  // No branch to delete when it's gone already (deleted outside pockagent): only the worktree goes.
+  return { merged, pushed, kept, removable, branchDeletable: removable && !!merged && !!branchTip, github, gone, at }
 }
 
 /**
