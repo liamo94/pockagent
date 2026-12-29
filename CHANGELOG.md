@@ -10,8 +10,9 @@ What's new in each version of pockagent, newest first.
   middle of each edge and the centre. From the centre, ⌃⇧⌘← goes to the middle of the left edge,
   and ⌃⇧⌘↑ after it to the top left corner. Past the last place on a side it goes onto the screen
   beside it. These keys used to move the window 100 pt; ⌃⌘ and an arrow still move it 20 pt, and
-  keep going while you hold them. "Move window…" in ⌘K lists the same nine places, each with a picture of where it is.
-  Its edges are now the middle of each edge, where before they kept the window at its height.
+  keep going while you hold them. "Move window…" in ⌘K lists the same nine places, each with a
+  picture of where it is. Its edges are now the middle of each edge, where before they kept the
+  window at its height.
 
 ### Models and agents
 

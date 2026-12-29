@@ -42,7 +42,10 @@ const QUICK_MAX_SHARE = 0.6
 const FADE_OUT_MS = 70
 /** How often a fade sets the window's opacity: a frame on a 120 Hz screen. */
 const FRAME_MS = 8
-/** How long a jump (⌃⇧⌘ and an arrow, ⌘K's "Move window…") slides the window, so you see where it went. */
+/**
+ * How long a jump (⌃⇧⌘ and an arrow, ⌘K's "Move window…") slides the window, so you see where it
+ * went.
+ */
 const GLIDE_MS = 120
 /** How long the morph waits to read the page's panel before changing size without it. */
 const LOOK_MS = 250
