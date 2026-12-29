@@ -1954,3 +1954,6 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   request once its required checks pass, through GitHub's REST merge with the commit's sha: a card
   above the composer, the method asked once a repo, the chat's own push moves it on and anyone
   else's cancels it, kept in state.json across restarts. Live-merged sandbox #7. #590
+- **15.6b `merge_when_green`** (Phase 15 group B). The merge watcher in words, for keys and Claude
+  Code: it returns at once and the app waits, so no reply polls CI. Haiku merged sandbox #8 for
+  $0.002. #591

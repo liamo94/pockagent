@@ -77,10 +77,13 @@ export function mergeHeadline(request: MergeRequest): string {
       return `Won’t merge #${request.pr}`
     case 'gave-up':
       return `Gave up merging #${request.pr}`
-    default: {
-      const n = request.checks.length
-      const when = n ? `${namesList(request.checks)} ${n === 1 ? 'passes' : 'pass'}` : 'its checks pass'
-      return `Merges #${request.pr} when ${when}`
-    }
+    default:
+      return `Merges #${request.pr} when ${mergeWhen(request)}`
   }
+}
+
+/** What a waiting merge waits for: "Check passes", "A and B pass", "its checks pass". */
+export function mergeWhen(request: MergeRequest): string {
+  const n = request.checks.length
+  return n ? `${namesList(request.checks)} ${n === 1 ? 'passes' : 'pass'}` : 'its checks pass'
 }

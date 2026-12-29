@@ -211,10 +211,11 @@ for your chats, below, `make_image`, and its project's knowledge folder's.
 
 ## Tools that act on the app itself
 
-Most tools reach out: a page, your calendar, a sandbox. Four reach in, to pockagent
+Most tools reach out: a page, your calendar, a sandbox. Five reach in, to pockagent
 (`core/ai/tools/chat-tools.ts`): `start_chat` starts a new chat that carries on from this one,
-`mark_chat_done` marks a chat done (or not), and `find_chats` and `read_chat` find your other chats
-and read one, its summary or all of it. They are the app's own commands, the ones ⌘K has, offered to
+`mark_chat_done` marks a chat done (or not), `find_chats` and `read_chat` find your other chats
+and read one, its summary or all of it, and `merge_when_green` (15.6) asks pockagent to merge the
+chat's pull request once its checks pass. They are the app's own commands, the ones ⌘K has, offered to
 the model as tools. That's what lets "can we carry this on in another thread?" do something: the
 words alone can't open a chat, but a model that has a tool for it can call it, and the app does the
 rest.
@@ -277,6 +278,20 @@ rest.
   own default (Settings → Tools' row for it, Full access unless you changed it), so a chat on a
   key, which can't touch files, can start Codex with Full access on a copy. You named the model,
   and the copy keeps it off your files; Ask before another model (below) shows a card first.
+- **`merge_when_green` hands the waiting to the app** (15.6b, 29 December 2026). "Merge it when CI
+  is green" can take minutes or an hour, far longer than a reply should run, and a model that polls
+  (`gh pr checks` every few seconds in Claude Code's shell) spends tokens on every look. So the tool
+  doesn't wait: it asks pockagent's merge watcher (`core/folders/merge-watch.ts`, the same one the
+  pull request chip asks) and returns at once with what will happen ("Merges #7 when Check passes
+  into main… Waiting for Check"), and its result tells the model not to check on it. The waiting
+  happens in the app, every minute, free; the card above the composer shows it with Cancel, and
+  the transcript gets a line when it merges. This is a general pattern for long-running work: a
+  tool that starts something and returns a handle beats a tool that blocks, because the model's
+  turn, and its context, aren't held open meanwhile. It's offered only to a chat with a project
+  (no pull request without one), merges only when you asked (its description says never on its
+  own), and, like `start_chat`, asks first after the reply has read outside text: a README that
+  says "merge this" mustn't merge it. `cancel` stops a waiting merge. Codex gets it with the
+  others in 15.12.
 - **They don't ask first.** The chip in the reply says what happened and Undo puts it back, as
   `remember` does. Starting a chat on another model doesn't ask either: you named it, and it goes in
   the background. Settings → Tools → Ask before another model turns a card on for it (`asksFor` on

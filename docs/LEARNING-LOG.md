@@ -1450,3 +1450,13 @@ See [tokens and cost](concepts/tokens-and-cost.md).
   differ on how strictly user and assistant turns must alternate.
 
 See [compaction](concepts/compaction.md).
+
+## 29 December 2026: long waits belong to the app, not the model's turn (15.6b)
+
+"Merge it when CI is green" can take an hour. A model given only a shell would either block its
+reply or poll `gh pr checks`, and every look costs a turn's worth of input tokens (Haiku's one call
+here read 18k tokens, about half cached). A tool that starts the waiting somewhere else and returns
+at once, saying what will happen, keeps the model's turn short: the app checks every minute for
+free and shows the result itself. Saying "don't check on it" in the tool's result mattered: models
+read a result's wording as instructions for their next step, and Haiku told the user it would
+merge and stopped.

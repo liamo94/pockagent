@@ -3467,6 +3467,15 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
           ends, the card goes and the transcript has a line where it happened ("Merged #563 into
           main", why on hover), kept a month. Merged, the merged watch asks at once, so "Mark
           done?" follows. A notification when the window's hidden.
+        - **In words** (15.6b, `merge_when_green` in `core/ai/tools/chat-tools.ts`): for keys and
+          Claude Code (its MCP server, as the other chat tools), Codex in 15.12. The chat's
+          branch's pull request (the chip's: its own worktree's, else its folder's) or a number;
+          `cancel` stops one. It returns at once with what will happen and tells the model not to
+          check on it, so no reply sits polling `gh` (docs/concepts/tools.md). Only for a chat with
+          a project; no card first, as Liam decided, but it asks after the reply read outside text,
+          as `start_chat` does. Haiku 5.5, asked "merge this branch's pull request once CI is
+          green", called it with no number, said a card would ask how to merge, and stopped
+          ($0.002); the sandbox's #8 merged.
   - **Claude Code's own / commands** (same review). In a chat whose Claude Code works in its folder (the
     hammer on), the / menu adds Claude Code's commands for that folder, marked "Claude Code",
     after pockagent's own. They come from Claude Code (the SDK's `supportedCommands`, started in the

@@ -52,7 +52,8 @@ import { WorktreeTidy } from '@core/folders/worktree-tidy'
 import { PR_WATCH_TICK_MS, PullRequestWatch } from '@core/folders/pr-watch'
 import { MERGE_WATCH_TICK_MS, MergeWatch } from '@core/folders/merge-watch'
 import { mergeGitHub } from '@core/folders/merge-github'
-import { branchPullRequests, pullRequestChecks } from '@core/folders/github'
+import { branchPullRequestAnswer, branchPullRequests, githubPlace, pullRequestChecks } from '@core/folders/github'
+import { mergeActive } from '@shared/merges'
 import { SpendingGate, SpendingWatcher, type KeyLimit } from '@core/ai/spending-limit'
 import { DEV_PROVIDERS, providers as allProviders } from '@core/ai/models/providers'
 import { ProviderRegistry } from '@core/ai/models/registry'
@@ -83,7 +84,7 @@ import { keepChatsFor, resolveSettings } from '@shared/settings'
 import { guardNetwork } from './local-only'
 import { chipOffer } from '@shared/clipboard-chip'
 import type { AppEvent, ChatWorktree, Settings, UsageEntry } from '@shared/types'
-import { branchWatched } from '@shared/worktrees'
+import { branchWatched, filesFolder, inOwnWorktree, toMake } from '@shared/worktrees'
 import { justUpdated, restartWaitsFor } from '@shared/updates'
 import { Updates } from '@core/updates/updates'
 import { createApi } from './api'
@@ -722,6 +723,35 @@ async function start(): Promise<void> {
         canHaveWorktree: (folder) => worktrees.canHave(folder),
         defaultMode: (model, folder) => harnessDefaultMode({ settings, state, store }, model, folder, null),
         asksBeforeOtherModel: () => settings.settings.askBeforeOtherModel,
+        // The pull request the chat's branch chip shows: its own worktree's branch, else its folder's.
+        mergeWhenGreen: async (chatId, pr) => {
+          const chat = await store.getChat(chatId)
+          if (chat && inOwnWorktree(chat) && toMake(chat.worktree))
+            throw new Error('This chat’s own worktree isn’t made yet, so its branch has no pull request.')
+          const folder = chat && filesFolder(chat)
+          if (!folder) throw new Error('This chat has no project, so there’s no pull request to merge.')
+          const place = await githubPlace(folder)
+          if (!place) throw new Error('This chat’s project isn’t a repo on GitHub.')
+          let number = pr
+          if (number === undefined) {
+            ghFound ??= findCommand('gh')
+            const gh = await ghFound
+            if (!gh) throw new Error('GitHub’s gh isn’t installed, so pockagent can’t merge.')
+            const answer = await branchPullRequestAnswer(folder, gh)
+            if (!answer.ok) throw new Error(`Couldn’t ask GitHub: ${answer.message}`)
+            if (answer.value?.pr.state !== 'OPEN')
+              throw new Error(`${place.branch ?? 'This branch'} has no open pull request. Open one first.`)
+            number = answer.value.pr.number
+          }
+          return merges.request(chatId, folder, place.name, number)
+        },
+        cancelMerge: async (chatId, pr) => {
+          const waiting = merges
+            .list()
+            .find((r) => r.chatId === chatId && mergeActive(r) && (pr === undefined || r.pr === pr))
+          if (waiting) merges.cancel(waiting.id)
+          return waiting ?? null
+        },
       }),
     imageTool: () => (makesImages ? imageTool : null),
     knowledgeTools: (chat) => projectKnowledge.toolsFor(chat),
