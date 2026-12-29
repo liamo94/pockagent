@@ -128,6 +128,11 @@ What's new in each version of pockagent, newest first.
   switch. Switch back later and it offers to bring them back, only if they apply without a
   conflict. A switch no longer writes over an ignored file, like a `.env`, that the other branch
   tracks: it names the file instead.
+- When Pull can't just catch up because your branch and its remote both have new commits, the toast
+  says so and lists the commits a rebase would replay on top, with Rebase and Abort. Nothing is
+  pushed, and Undo puts it back. A conflict goes to the chat whose worktree it is to fix (Abort
+  stops it), or puts everything back. Pull and Update branch no longer write over an ignored file,
+  like a `.env`, that the other side started tracking: they name it instead.
 - Worktrees… can link the chat to a worktree, and opens one in any app, not just Finder. The project
   chip's tooltip says how many worktrees the repo has and how many merged.
 

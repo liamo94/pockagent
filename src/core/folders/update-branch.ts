@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { existsSync, lstatSync } from 'node:fs'
+import { join } from 'node:path'
 import type { UpdateDone, UpdateResult } from '@shared/git'
 import type { FixOutcome } from './fix-conflicts'
 import { runGit } from './run-git'
@@ -50,7 +51,7 @@ const NETWORK = 120_000
 const REBASE = 300_000
 
 /** No hooks: the repo's own code doesn't run because pockagent ran git. */
-const NO_HOOKS = ['-c', 'core.hooksPath=/dev/null']
+export const NO_HOOKS = ['-c', 'core.hooksPath=/dev/null']
 /**
  * No remembered resolutions (`rerere`, 15.8 review): with `rerere.autoUpdate` a conflict git
  * resolved the way it was once resolved stops with no file left in conflict, which read as some
@@ -272,44 +273,11 @@ export async function updateBranch(
 
   const release = (await hold?.()) ?? (() => {})
   try {
-    // A commit made while it fetched (a reply that ended just then) isn't in what was checked.
-    if ((await sha(folder, 'HEAD')) !== before) throw new UpdateLater(`${branch} moved while it was being updated.`)
-    let fixed: UpdateDone['fixed']
-    try {
-      await runGit(folder, [...REBASE_ARGS, ...(past ? ['--onto', ontoSha, past.sha] : [ontoSha])], REBASE)
-    } catch (error) {
-      if (!(await underWay(folder).catch(() => null))) throw error
-      const files = (await runGit(folder, ['diff', '--name-only', '--diff-filter=U']).catch(() => ''))
-        .split('\n')
-        .filter(Boolean)
-      const outcome = files.length && fix ? await tryFix(folder, (top) => fix(top, onto)) : null
-      if (!outcome?.ok) {
-        if (await underWay(folder).catch(() => 'yes')) await abort(folder)
-        if (!files.length) throw error
-        return {
-          state: 'conflicts',
-          branch,
-          base: onto,
-          files,
-          ...(outcome && { stopped: outcome.reason, rounds: outcome.rounds }),
-        }
-      }
-      fixed = { rounds: outcome.rounds, files: outcome.files }
-    }
-    const after = (await sha(folder, 'HEAD'))!
+    const target = past ? ['--onto', ontoSha, past.sha] : [ontoSha]
+    const replayedTo = await replay(folder, { branch, before, ontoSha, base: onto, target, fix })
+    if (replayedTo.state === 'conflicts') return { ...replayedTo, branch, base: onto }
+    const { after, fixed } = replayedTo
     const replayed = Number(await runGit(folder, ['rev-list', '--count', `${ontoSha}..${after}`]))
-    if (fixed) {
-      // Whatever the fix did, the branch must now sit on the base and be the one checked out.
-      const here = await runGit(folder, ['branch', '--show-current']).catch(() => '')
-      if (here !== branch)
-        throw stopped(
-          `${branch} isn’t checked out after the fix, so pockagent stopped. Switch back to it and run git reset --keep ${before} to put it back.`,
-          false,
-        )
-      if (!(await isAncestor(folder, ontoSha, after)))
-        await stopAndPutBack(folder, before, `${branch} isn’t on ${onto} after the fix, so pockagent stopped.`)
-      // A commit the fix left with nothing of its own is stopped in fix-conflicts.ts, before git drops it.
-    }
     const done: UpdateDone = {
       id: randomUUID(),
       folder,
@@ -346,6 +314,90 @@ export async function updateBranch(
   } finally {
     release()
   }
+}
+
+/** How `replay` ended: rebased (`after`), the agent fixing conflicts on the way, or in conflict. */
+export type Replayed =
+  | { state: 'done'; after: string; fixed?: UpdateDone['fixed'] }
+  | { state: 'conflicts'; files: string[]; stopped?: string; rounds?: number }
+
+/**
+ * The rebase itself, for Update branch and Pull's rebase (15.10c), run while the hold is on:
+ * `target` is the rebase's own arguments (`[onto]`, `['--onto', onto, from]`), `ontoSha` where the
+ * branch has to end up on, `base` its name in words for the agent. A conflict goes to `fix`, or
+ * puts everything back.
+ */
+export async function replay(
+  folder: string,
+  {
+    branch,
+    before,
+    ontoSha,
+    base,
+    target,
+    fix,
+  }: {
+    branch: string
+    before: string
+    ontoSha: string
+    base: string
+    target: string[]
+    fix?: UpdateOptions['fix']
+  },
+): Promise<Replayed> {
+  // A commit made while it fetched (a reply that ended just then) isn't in what was checked.
+  if ((await sha(folder, 'HEAD')) !== before) throw new UpdateLater(`${branch} moved meanwhile, so nothing changed.`)
+  await writtenOver(folder, before, ontoSha, base)
+  let fixed: UpdateDone['fixed']
+  try {
+    await runGit(folder, [...REBASE_ARGS, ...target], REBASE)
+  } catch (error) {
+    if (!(await underWay(folder).catch(() => null))) throw error
+    const files = (await runGit(folder, ['diff', '--name-only', '--diff-filter=U']).catch(() => ''))
+      .split('\n')
+      .filter(Boolean)
+    const outcome = files.length && fix ? await tryFix(folder, (top) => fix(top, base)) : null
+    if (!outcome?.ok) {
+      if (await underWay(folder).catch(() => 'yes')) await abort(folder)
+      if (!files.length) throw error
+      return { state: 'conflicts', files, ...(outcome && { stopped: outcome.reason, rounds: outcome.rounds }) }
+    }
+    fixed = { rounds: outcome.rounds, files: outcome.files }
+  }
+  const after = (await sha(folder, 'HEAD'))!
+  if (fixed) {
+    // Whatever the fix did, the branch must now sit on the base and be the one checked out.
+    const here = await runGit(folder, ['branch', '--show-current']).catch(() => '')
+    if (here !== branch)
+      throw stopped(
+        `${branch} isn’t checked out after the fix, so pockagent stopped. Switch back to it and run git reset --keep ${before} to put it back.`,
+        false,
+      )
+    if (!(await isAncestor(folder, ontoSha, after)))
+      await stopAndPutBack(folder, before, `${branch} isn’t on ${base} after the fix, so pockagent stopped.`)
+    // A commit the fix left with nothing of its own is stopped in fix-conflicts.ts, before git drops it.
+  }
+  return { state: 'done', after, ...(fixed && { fixed }) }
+}
+
+/**
+ * Refuses when the base has a file the branch hasn't and one is on disk there (15.10c critic): a
+ * rebase checks the base out first, writing over an ignored file (a `.env` the base started
+ * tracking) without a word, as a switch does without `--no-overwrite-ignore`.
+ */
+async function writtenOver(folder: string, before: string, ontoSha: string, base: string): Promise<void> {
+  const top = await runGit(folder, ['rev-parse', '--show-toplevel'])
+  const added = (
+    await runGit(folder, ['diff', '--name-only', '-z', '--no-renames', '--diff-filter=A', before, ontoSha])
+  )
+    .split('\0')
+    .filter(Boolean)
+  const there = added.filter((path) => lstatSync(join(top, path), { throwIfNoEntry: false }))
+  if (!there.length) return
+  const named = there.length > 3 ? `${there.slice(0, 3).join(', ')} and ${there.length - 3} more` : there.join(', ')
+  throw new Error(
+    `${named} here would be written over by ${base}’s ${there.length === 1 ? 'copy' : 'copies'}, which git doesn’t track on this branch. Move ${there.length === 1 ? 'it' : 'them'} away first.`,
+  )
 }
 
 /**

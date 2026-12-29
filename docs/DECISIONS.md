@@ -3792,6 +3792,29 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             conflict, whose edit writes where it points, now stops without asking; Codex asking
             to change files it hasn't named yet is refused; and "after 3 updates" names the
             conflict when that's what it was. Left for later (ROADMAP): a quit mid-push.
+          - **Pull that can't fast-forward** (15.10c; the ROADMAP's "with what it would replay
+            and Abort"). Pull fetches and fast-forwards; when both sides moved on it changes
+            nothing and the toast lists the commits a rebase would replay, with Rebase and Abort.
+            Rebase is `git pull --rebase` run by pockagent, sharing Update branch's rebase
+            (`replay` in update-branch.ts: the hold, no hooks or rerere, a conflict to the chat
+            whose worktree it is or put back), and pushes nothing; Undo puts it back. Abort on the
+            offer changes nothing; on the rebasing toast it stops the agent's fix, which puts
+            everything back. The default branch is allowed: only commits its upstream hasn't are
+            rewritten. A separate agent tried to break the first design with real git and
+            changed it:
+            - `rebase <upstream>`, not `--onto <upstream> <merge-base>`: the second replays commits
+              the upstream has by their change and conflicts where `git pull --rebase` doesn't.
+            - A force-pushed upstream: from the fork point (`--fork-point`), as `git pull --rebase`
+              does, and the offer names the commits that leaves out, as one could be yours.
+            - The offer stays in main by id; Rebase refuses if the upstream ref, HEAD or branch
+              has moved since, rather than replay something it didn't list.
+            - An ignored file the other side started tracking (`.env`): the fast-forward has
+              `--no-overwrite-ignore`, and a rebase refuses first, naming it; Update branch gets
+              that check too, as it had the same gap. The fast-forward ignores `merge.autoStash`,
+              which put an entry on the shared stash and left conflict markers.
+            - Merge commits of its own: no Rebase offered. Other branches with the commits are
+              named, as they keep the old copies. A local upstream (`.`) pulls with no fetch; one
+              deleted on the remote says so.
           - **Stash, switch and bring back** (15.10b; group C plan: the stash named after the
             branch, offered back on switching back). Switch branch… says which files are in the
             way and offers Stash and switch (`stash push --include-untracked`), then switches; back

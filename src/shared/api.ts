@@ -9,7 +9,7 @@ import type { Picks } from './frecency'
 import type { HandoffAppId } from './handoff'
 import type { OpenInAppId, OpenInChoice } from './open-in'
 import type { BranchDetails, BranchDetailsList } from './branch-list'
-import type { BranchPullRequests, BranchRef, BranchStatus, SwitchResult, UpdateResult } from './git'
+import type { BranchPullRequests, BranchRef, BranchStatus, PullResult, SwitchResult, UpdateResult } from './git'
 import type { FixIt, GitHubPlace, PullRequestCheck } from './github'
 import type { MergeMethod, MergeRequest } from './merges'
 import type { ChatPart } from './markdown'
@@ -629,8 +629,19 @@ export interface PockagentApi {
     newBranch(folder: string, name: string): Promise<void>
     /** Fetches the branch's remote, so the chip's "to pull" is up to date. */
     fetch(folder: string): Promise<void>
-    /** Pulls the branch's upstream by fast-forwarding only. Resolves to what came in. */
-    pull(folder: string): Promise<{ branch: string; upstream: string; commits: number }>
+    /**
+     * Pulls the branch's upstream by fast-forwarding. When both have moved on, changes nothing and
+     * resolves to what a rebase would replay (15.10c), which `pullRebase` does by the offer's id.
+     */
+    pull(folder: string): Promise<PullResult>
+    /**
+     * Rebase, from Pull's offer `id` (15.10c): the branch's commits replayed onto its upstream,
+     * nothing pushed; a conflict goes to the chat whose worktree it is, or puts everything back.
+     * `undoUpdate` puts it back.
+     */
+    pullRebase(id: string): Promise<UpdateResult>
+    /** Abort: stops the agent fixing a rebase's conflicts in `folder`, putting everything back. */
+    abortRebase(folder: string): Promise<boolean>
     /**
      * Update branch (15.8): the folder's branch (only it, not the ones above or below it in a stack)
      * replayed on its pull request's base's latest, or on the default branch with no pull request,
@@ -1371,6 +1382,8 @@ export const API_METHODS = {
     newBranch: true,
     fetch: true,
     pull: true,
+    pullRebase: true,
+    abortRebase: true,
     updateBranch: true,
     undoUpdate: true,
     openFile: true,

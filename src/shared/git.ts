@@ -202,6 +202,8 @@ export interface UpdateDone {
   fixed?: { rounds: number; files: string[] }
   /** A restack (15.10a): pull request `pr` below it merged, and its old commits were left out. */
   past?: { pr: number }
+  /** Pull's rebase (15.10c): onto its own upstream (`base`), which had `incoming` new commits. */
+  pulled?: { incoming: number }
 }
 
 /** One of pockagent's stashes (15.10b), offered back on the branch it was made on. */
@@ -231,6 +233,38 @@ export type SwitchResult =
       files: string[]
       ignored: string[]
     }
+
+/** A commit, as Pull's offer lists it (15.10c). */
+export interface CommitLine {
+  sha: string
+  subject: string
+}
+
+/**
+ * Pull that can't fast-forward (15.10c, core/folders/pull.ts): what a rebase onto the upstream
+ * would replay, kept in main by `id`, which Rebase asks for.
+ */
+export interface PullOffer {
+  id: string
+  branch: string
+  /** In words: `origin/main`, or a local branch's name. */
+  upstream: string
+  /** New commits there. */
+  incoming: number
+  /** The commits a rebase replays, oldest first (the first 20), and how many in all. */
+  replay: CommitLine[]
+  replaying: number
+  /** Commits the branch has that the upstream dropped (it was force-pushed): left out. */
+  leftOut: CommitLine[]
+  leavingOut: number
+  /** The branch has merge commits of its own, which a rebase would flatten: no Rebase offered. */
+  merges: boolean
+  /** Other branches (`feat`, `origin/feat`) with the commits replayed, which keep the old copies. */
+  alsoOn: string[]
+}
+
+export type PullResult =
+  { state: 'pulled'; branch: string; upstream: string; commits: number } | { state: 'diverged'; offer: PullOffer }
 
 export type UpdateResult =
   | { state: 'updated'; done: UpdateDone }
@@ -281,6 +315,7 @@ export function updatedText(done: UpdateDone): string {
   const fixed = done.fixed
     ? `Fixed conflicts in ${done.fixed.files.length === 1 ? done.fixed.files[0] : `${done.fixed.files.length} files`} and moved`
     : 'Moved'
+  if (done.pulled) return pulledText(done, fixed)
   const moved = `${fixed} ${done.branch}’s ${one ? 'commit' : `${done.replayed} commits`} onto ${done.base}’s latest${done.past ? `, leaving out #${done.past.pr}’s old commits` : ''}`
   // Commits nobody had pushed go out too: said, so they aren't pushed unseen (15.8 review).
   const first = !done.unpushed
@@ -291,6 +326,14 @@ export function updatedText(done: UpdateDone): string {
   if (done.pushed) return `${moved}${done.past ? ',' : ''} and pushed ${one ? 'it' : 'them'}${first}.`
   if (done.pushError) return `${moved}, but the push failed: ${done.pushError}`
   return `${moved}. ${done.branch} isn’t on ${done.remote}, so nothing was pushed.`
+}
+
+/** Pull's rebase (15.10c), as the toast says it: nothing is pushed. */
+function pulledText(done: UpdateDone, fixed: string): string {
+  if (!done.replayed) return `${fixed} ${done.branch} to ${done.base}, which had its commits already.`
+  const n = done.pulled!.incoming
+  const verb = done.fixed ? fixed.replace(/moved$/, 'rebased') : 'Rebased'
+  return `${verb} ${done.branch}’s ${done.replayed === 1 ? 'commit' : `${done.replayed} commits`} onto ${done.base}’s ${n === 1 ? 'new one' : `${n} new ones`}. Nothing was pushed.`
 }
 
 /**

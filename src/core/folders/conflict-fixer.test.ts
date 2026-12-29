@@ -243,6 +243,26 @@ describe('ConflictFixer (15.9)', () => {
     expect(reportOf(messages)).toMatchObject({ outcome: 'stopped', branch: 'feature', rounds: 1, putBack: true })
   })
 
+  it('Abort stops the agent’s round and puts the branch back, telling it nothing is pushed (15.10c)', async () => {
+    const dir = conflicting()
+    const before = git(dir, 'rev-parse', 'HEAD')
+    const chat = chatIn(dir)
+    const { deps, sent, stopped } = setup([chat], () => 'hang')
+    const fixer = new ConflictFixer(deps)
+    expect(fixer.abort(dir)).toBe(false)
+    const fixing = fixer.fixWith(chat, { folder: dir, branch: 'feature', pushes: false })
+    const going = updateBranch(dir, null, { fix: fixing.fix })
+    await vi.waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]!.text).toContain('pockagent stages them and continues the rebase once you finish.')
+    expect(fixer.abort(dir)).toBe(true)
+    expect(fixer.abort(dir)).toBe(false)
+    expect(await going).toMatchObject({ state: 'conflicts', stopped: 'You aborted it.' })
+    expect(stopped).toEqual(['c1'])
+    expect(git(dir, 'rev-parse', 'HEAD')).toBe(before)
+    await fixing.report(await going, 'Stopped.', true)
+    expect(fixer.abort(dir)).toBe(false)
+  })
+
   it('reports each update’s own fix, whatever else ran in the folder meanwhile (15.9 review)', async () => {
     const dir = conflicting()
     const chat = chatIn(dir)

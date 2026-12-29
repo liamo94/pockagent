@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { branchStatus, listBranches, newBranch, parseStatus, pullBranch } from './branches'
+import { branchStatus, listBranches, newBranch, parseStatus } from './branches'
 import { switchTo } from './stash-switch'
 
 const made: string[] = []
@@ -36,19 +36,6 @@ function repo(): { dir: string; origin: string } {
   git(dir, 'remote', 'add', 'origin', origin)
   git(dir, 'push', '-q', '-u', 'origin', 'main')
   return { dir, origin }
-}
-
-/** Another clone of `origin` that pushes `count` commits to main. */
-function pushFromElsewhere(origin: string, count: number) {
-  const other = temp('other')
-  git(other, 'clone', '-q', origin, '.')
-  identity(other)
-  for (let n = 0; n < count; n++) {
-    writeFileSync(join(other, `b${n}.txt`), String(n))
-    git(other, 'add', '.')
-    git(other, 'commit', '-qm', `Commit ${n}`)
-  }
-  git(other, 'push', '-q')
 }
 
 describe('parseStatus', () => {
@@ -182,28 +169,5 @@ describe('switching, making and pulling branches', () => {
     await expect(newBranch(dir, 'two words')).rejects.toThrow(/spaces/)
     await expect(newBranch(dir, '-f')).rejects.toThrow(/won’t take/)
     await expect(newBranch(dir, 'main')).rejects.toThrow(/already exists/)
-  })
-
-  it('pulls new commits by fast-forwarding, and counts them', async () => {
-    const { dir, origin } = repo()
-    pushFromElsewhere(origin, 2)
-    expect(await pullBranch(dir)).toEqual({ branch: 'main', upstream: 'origin/main', commits: 2 })
-    expect(await pullBranch(dir)).toMatchObject({ commits: 0 })
-  })
-
-  it('won’t make a merge when both sides moved on', async () => {
-    const { dir, origin } = repo()
-    pushFromElsewhere(origin, 1)
-    writeFileSync(join(dir, 'mine.txt'), 'mine')
-    git(dir, 'add', '.')
-    git(dir, 'commit', '-qm', 'Mine')
-    await expect(pullBranch(dir)).rejects.toThrow(/both moved on/)
-    expect(git(dir, 'log', '--format=%s').trim().split('\n')).toEqual(['Mine', 'First'])
-  })
-
-  it('says when there’s no upstream to pull from', async () => {
-    const { dir } = repo()
-    git(dir, 'switch', '-q', '-c', 'local-only')
-    await expect(pullBranch(dir)).rejects.toThrow(/no upstream/)
   })
 })
