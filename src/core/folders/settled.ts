@@ -144,6 +144,24 @@ export async function settled(
 }
 
 /**
+ * The merged pull request among `prs` that has every tip of `tree` in it (its worktree's HEAD and
+ * its branch), or null: 15.2's "merged", without the rest of `settled`, for 15.3b's watch.
+ */
+export async function mergedBy(
+  tree: Pick<ChatWorktree, 'top' | 'branch' | 'repo'>,
+  prs: BranchPullRequest[],
+): Promise<BranchPullRequest | null> {
+  const head = await git(tree.top, ['rev-parse', '--verify', '--quiet', 'HEAD']).catch(() => null)
+  const branchTip = await git(tree.repo, ['rev-parse', '--verify', '--quiet', `refs/heads/${tree.branch}`]).catch(
+    () => null,
+  )
+  const tips = [...new Set([head, branchTip].filter((tip): tip is string => !!tip))]
+  if (!tips.length) return null
+  for (const pr of prs.filter((pr) => pr.state === 'MERGED')) if (await allWithin(tree.repo, tips, pr.head)) return pr
+  return null
+}
+
+/**
  * The branch work merges into, as a ref: the remote's default (`origin/HEAD`, else its `main` or
  * `master`), else a local `main` or `master`. Null with none of them.
  */

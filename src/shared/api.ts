@@ -151,6 +151,8 @@ export interface PockagentApi {
      * ignored files go, its branch and stashes stay. Made again on the chat's next use.
      */
     removeKeptWorktree(chatId: string): Promise<void>
+    /** Not now, on "#518 merged. Mark done?" (15.3b): it doesn't ask again for that pull request. */
+    notNowMerged(chatId: string): Promise<void>
     /**
      * Claude Code's own `/` commands for working in `folder` with `model` (its built-in prompts like
      * /init and /code-review, and yours and the folder's); none for another provider.
@@ -1142,6 +1144,7 @@ export const API_METHODS = {
     setHarnessMode: true,
     setOwnWorktree: true,
     removeKeptWorktree: true,
+    notNowMerged: true,
     filesFolder: true,
     harnessCommands: true,
     harnessDefaultMode: true,

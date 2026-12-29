@@ -112,6 +112,7 @@ import { MicButton } from './MicButton'
 import { ColdCacheNote } from './ColdCacheNote'
 import { AlongsideNote } from './AlongsideNote'
 import { KeptWorktreeNote } from './KeptWorktreeNote'
+import { MergedNote } from './MergedNote'
 import { ContextWarning } from './ContextWarning'
 import { PinnedStrip } from './Pins'
 import { SecretsBar } from './SecretsBar'
@@ -930,6 +931,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       <ColdCacheNote />
       <AlongsideNote />
       <KeptWorktreeNote />
+      <MergedNote />
       {secretsShown && (
         <SecretsBar
           found={secretsShown}

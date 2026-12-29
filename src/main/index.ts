@@ -49,6 +49,7 @@ import { Snapshots } from '@core/ai/harness/snapshot'
 import { pickNamedModel } from '@shared/named-model'
 import { Worktrees } from '@core/folders/worktrees'
 import { WorktreeTidy } from '@core/folders/worktree-tidy'
+import { PR_WATCH_EVERY_MS, PullRequestWatch } from '@core/folders/pr-watch'
 import { branchPullRequests } from '@core/folders/github'
 import { SpendingGate, SpendingWatcher, type KeyLimit } from '@core/ai/spending-limit'
 import { DEV_PROVIDERS, providers as allProviders } from '@core/ai/models/providers'
@@ -79,7 +80,7 @@ import { isLocalAddress, LOCAL_ONLY } from '@shared/local-only'
 import { keepChatsFor, resolveSettings } from '@shared/settings'
 import { guardNetwork } from './local-only'
 import { chipOffer } from '@shared/clipboard-chip'
-import type { AppEvent, Settings, UsageEntry } from '@shared/types'
+import type { AppEvent, ChatWorktree, Settings, UsageEntry } from '@shared/types'
 import { justUpdated, restartWaitsFor } from '@shared/updates'
 import { Updates } from '@core/updates/updates'
 import { createApi } from './api'
@@ -782,23 +783,47 @@ async function start(): Promise<void> {
 
   // Tidying done chats' own worktrees (15.3): once Undo has gone after one is marked done, then
   // every ten minutes for one kept or in use, and what the purge left, hourly.
-  let tidyGh: Promise<string | null> | null = null
+  // GitHub's gh, looked up once: it starts your login shell, which can take seconds.
+  let ghFound: Promise<string | null> | null = null
+  const branchPrs = async (tree: ChatWorktree) => {
+    ghFound ??= findCommand('gh')
+    const gh = await ghFound
+    return gh ? branchPullRequests(tree.repo, gh, tree.branch) : null
+  }
   const tidy = new WorktreeTidy({
     worktrees,
     listChats: () => store.listChats(),
     worktreeTops: () => store.worktreeTops(),
     saveWorktree: (chatId, worktree) => store.updateChat(chatId, { worktree }),
-    pullRequests: async (tree) => {
-      tidyGh ??= findCommand('gh')
-      const gh = await tidyGh
-      return gh ? branchPullRequests(tree.repo, gh, tree.branch) : null
-    },
+    pullRequests: branchPrs,
     busy: (chatId) => chats.inUse().includes(chatId),
     enabled: () => settings.settings.tidyWorktrees,
   })
   // At launch too: chats marked done before it quit.
   tidy.soon()
   const tidyTimer = setInterval(() => void tidy.run().catch(() => {}), 10 * 60_000)
+  // Merged, so mark it done? (15.3b): a chat's branch's pull request, asked when the window shows,
+  // on waking, and every few minutes while one is open.
+  const prWatch = new PullRequestWatch({
+    listChats: () => store.listChats(),
+    savePr: async (chatId, top, pr) => {
+      const tree = (await store.getChat(chatId))?.worktree
+      if (tree && tree !== 'new' && !tree.removedAt && tree.top === top)
+        await store.updateChat(chatId, { worktree: { ...tree, pr } })
+    },
+    pullRequests: branchPrs,
+    problem: (problem) =>
+      emit({
+        type: 'toast',
+        kind: 'info',
+        message:
+          problem === 'signed-out'
+            ? 'GitHub’s gh is signed out, so pockagent can’t see when a chat’s pull request merges. Run gh auth login in Terminal.'
+            : 'GitHub’s gh isn’t there any more, so pockagent can’t see when a chat’s pull request merges.',
+      }),
+  })
+  const prTimer = setInterval(() => void prWatch.tick().catch(() => {}), PR_WATCH_EVERY_MS)
+  powerMonitor.on('resume', () => void whenOnline().then(() => prWatch.shown().catch(() => {})))
 
   // Auto-update (13.4): GitHub's releases, checked at launch and once a day, downloaded quietly,
   // and installed by Restart to update or by quitting. A development build never updates.
@@ -874,6 +899,7 @@ async function start(): Promise<void> {
 
   chatWindow.onShown((back) => {
     chats.markSeen()
+    void prWatch.shown().catch(() => {})
     warnAboutShortcuts()
     void providers.refreshIfStale(MODEL_REFRESH_INTERVAL)
     // The UI focuses the composer on this event, so it goes out even if the clipboard can't be read.
@@ -1258,6 +1284,7 @@ async function start(): Promise<void> {
     knowledge.close()
     clearInterval(purgeTimer)
     clearInterval(tidyTimer)
+    clearInterval(prTimer)
     tidy.stop()
     clearInterval(scheduleTimer)
     backups.stop()

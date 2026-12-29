@@ -32,6 +32,7 @@ import {
   ChevronDownIcon,
   DownloadIcon,
   BookmarkIcon,
+  GitMergeIcon,
   BookmarkXIcon,
   TagIcon,
   Trash2Icon,
@@ -450,6 +451,13 @@ const ChatRow = memo(function ChatRow({ chat, searching = false, snippet = null,
             it's bookmarked. A done chat keeps its bookmark without showing it, as ⌘B doesn't list it. */}
           {searching && chat.archivedAt && (
             <CircleCheckIcon aria-label="Done" className={cn('ml-2 size-3 shrink-0 text-muted-foreground', makesWay)} />
+          )}
+          {/* Its branch's pull request merged (15.3b): the chat asks whether it's done. */}
+          {!chat.archivedAt && mergedPr(chat) && (
+            <GitMergeIcon
+              aria-label={`#${mergedPr(chat)} merged`}
+              className={cn('ml-2 size-3 shrink-0 text-violet-600 dark:text-violet-400', makesWay)}
+            />
           )}
           {!chat.archivedAt && chat.pinned !== null && (
             <BookmarkIcon
@@ -1617,4 +1625,10 @@ function NewChatButton({ filter }: { filter: ChatFilter | null }) {
       </TooltipContent>
     </Tooltip>
   )
+}
+
+/** The number of a chat's branch's pull request that merged (15.3b), or null. */
+function mergedPr(chat: Chat): number | null {
+  const tree = chat.worktree
+  return tree && tree !== 'new' && !tree.removedAt && tree.pr?.merged ? tree.pr.number : null
 }

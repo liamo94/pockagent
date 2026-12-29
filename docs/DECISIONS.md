@@ -3299,6 +3299,19 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
         included until they're purged (`worktreeTops`), are tidied hourly the same way, their repo
         read from their `.git` file and branch from their name. One that can't go stays for
         Worktrees… (15.4).
+      - **Merged, so mark it done?** (15.3b, `core/folders/pr-watch.ts`): a chat that isn't done,
+        with a worktree of its own, asks GitHub about its branch's pull requests (`gh pr list
+        --head`, the repo's own) when the window shows (not twice in a minute), on waking, and
+        every five minutes while one is open; what it heard is kept with the worktree (`pr`), read
+        again before it's saved, since asking takes seconds. `merged` means 15.2's merged: the
+        merged one has every tip of the branch in it, so a commit added after doesn't count. Then
+        a quiet line above the composer: "#518 merged. Mark done? Its worktree and branch go too"
+        (the last part only with Tidy worktrees when done on), with Not now, which doesn't ask
+        again for that pull request, and Mark done, which is the circle's, with Undo; and a violet
+        merged mark on the row. It never marks a chat done itself, and a closed one asks nothing.
+        `gh` signed out says so once a launch, in a toast; slow or offline, it waits for next time;
+        no `gh` at all says nothing, as the pull request chip doesn't. A pass with no chat to ask
+        doesn't count as asking, so the window showing at launch doesn't put off the first.
       - **GitHub's answer**: `gh` failing used to read as "no pull request". Now it says why
         (`GhProblem`: no gh, signed out (gh's exit 4), slow (the 15-second timeout), offline,
         failed), so a watcher can say "gh is signed out" rather than wait for ever, and merged is

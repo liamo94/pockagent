@@ -248,6 +248,11 @@ export const chatsApi = ({
     await worktrees.remove(tree, true)
     await store.updateChat(chatId, { worktree: { ...tree, kept: undefined, removedAt: Date.now() } })
   },
+  notNowMerged: async (chatId) => {
+    const tree = (await store.getChat(chatId))?.worktree
+    if (!tree || tree === 'new' || !tree.pr) return
+    await store.updateChat(chatId, { worktree: { ...tree, pr: { ...tree.pr, notNow: true } } })
+  },
   filesFolder: async (chatId) => {
     const chat = await store.getChat(chatId)
     if (!chat) return null

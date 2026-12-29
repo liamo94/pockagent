@@ -163,6 +163,7 @@ export interface BranchPullRequest {
   state: PullRequestInfo['state']
   /** The commit at the branch's tip when it merged, or now if it hasn't. */
   head: string
+  url: string
 }
 
 /**
@@ -174,18 +175,18 @@ export async function branchPullRequests(
   ghPath: string,
   branch: string,
 ): Promise<GhAnswer<BranchPullRequest[]>> {
-  const fields = 'number,state,headRefOid,isCrossRepository'
+  const fields = 'number,state,headRefOid,isCrossRepository,url'
   const args = ['pr', 'list', '--head', branch, '--state', 'all', '--limit', '20', '--json', fields]
   const answer = await askGh(ghPath, repo, args)
   if (!answer.ok) return answer
   const list = parsed<
-    { number: number; state: PullRequestInfo['state']; headRefOid: string; isCrossRepository: boolean }[]
+    { number: number; state: PullRequestInfo['state']; headRefOid: string; isCrossRepository: boolean; url: string }[]
   >(answer.value || '[]')
   if (!list) return { ok: false, problem: 'failed', message: 'gh’s answer couldn’t be read.' }
   return {
     ok: true,
     value: list
       .filter((pr) => !pr.isCrossRepository)
-      .map((pr) => ({ number: pr.number, state: pr.state, head: pr.headRefOid })),
+      .map((pr) => ({ number: pr.number, state: pr.state, head: pr.headRefOid, url: pr.url })),
   }
 }

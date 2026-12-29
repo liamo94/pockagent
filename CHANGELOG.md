@@ -55,6 +55,8 @@ What's new in each version of pockagent, newest first.
   and its branch once merged. One that has to stay says why ("Kept: 2 changed files"), with Remove.
   Marking the chat not done makes it again where it was. Settings → Tools → Tidy worktrees when
   done turns this off.
+- When a chat's branch's pull request merges, the chat asks "#518 merged. Mark done?", with Mark
+  done and Not now, and its row gets a merged mark. It never marks a chat done by itself.
 
 ## 0.9.5 (28 December 2026)
 
