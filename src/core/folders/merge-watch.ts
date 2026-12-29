@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
+import type { UpdateResult } from '@shared/git'
 import type { PullRequestCheck } from '@shared/github'
 import { mergeActive, mergedPrs, namesList, type MergeLayer, type MergeMethod, type MergeRequest } from '@shared/merges'
 import type { GhAnswer, GhProblem } from '@shared/settled'
@@ -33,6 +34,8 @@ export const NO_CHECKS_WAIT_MS = 2 * 60_000
  * the ones behind it: a rule that never lets it merge mustn't stop the line for ever.
  */
 export const HELD_MS = 15 * 60_000
+/** How many times a request updates its branch itself (15.8b) before leaving it to you. */
+export const MAX_UPDATES = 3
 /**
  * A stack's merge job GitHub can't say anything about for this long (or says it doesn't know, 404)
  * is let go: the request goes back to waiting, so the next pass sees whether it merged, and Cancel
@@ -156,6 +159,15 @@ export interface MergeWatchDeps {
   wait?(ms: number): Promise<void>
   /** Whether a request's folder is still there (a worktree can be removed while it waits). */
   exists?(folder: string): boolean
+  /**
+   * Update branch for a waiting merge (15.8b, core/folders/update-branch.ts through main): `may`
+   * says when it's asked whether this one can (the chat's own worktree, no commit signing);
+   * `update` rebases `branch` there onto the request's base and pushes it, rejecting with why not.
+   */
+  updater?: {
+    may(chatId: string, folder: string): Promise<boolean>
+    update(request: MergeRequest, branch: string): Promise<UpdateResult>
+  }
 }
 
 /** What to do with a waiting request, from what GitHub says now (`judge`). */
@@ -174,6 +186,8 @@ export type Verdict =
        * after it wait their turn. One waiting on a person (a fix, a review) doesn't hold them up.
        */
       holds: boolean
+      /** Green, but GitHub wants it up to date with its base first: Update branch can (15.8b). */
+      behind?: boolean
     }
   | { kind: 'merge'; checks: string[] }
   | { kind: 'end'; status: 'merged' | 'cancelled' | 'gave-up'; said: string }
@@ -201,6 +215,9 @@ export function judge(
   const names = required.length
     ? required
     : [...new Set(checks.filter((c) => c.bucket !== 'skipping').map((c) => c.name))]
+  // GitHub still showing the commit pockagent just updated it from (15.8b): it catches up soon.
+  if (pr.head !== request.head && pr.head === request.updatedFrom)
+    return { kind: 'wait', said: 'Waiting for GitHub to show the updated branch.', checks: names, holds: true }
   if (pr.head !== request.head) {
     const cancelled = (said: string): Verdict => ({ kind: 'end', status: 'cancelled', said })
     if (ownPush === 'unseen')
@@ -277,8 +294,9 @@ export function judge(
   if (CAN_MERGE.has(pr.mergeState)) return { kind: 'merge', checks: names }
   switch (pr.mergeState) {
     case 'BEHIND':
-      return stuck(
+      return wait(
         `Behind ${pr.base}: its rules want it up to date first. Update the branch and it merges once its checks pass.`,
+        { holds: false, behind: true },
       )
     case 'DIRTY':
       return stuck(`It conflicts with ${pr.base}. Fix the conflicts and push, and it merges once its checks pass.`)
@@ -385,6 +403,10 @@ export class MergeWatch {
       ...(askMethod && { askMethod }),
     })
     const asked = make({ ...view.value, pr })
+    // Updates its branch itself when it falls behind (15.8b): only on its own, into the base it
+    // was asked for, from the chat's own worktree (main's `may`).
+    if (stack === null && !below.value.below.length && (await this.deps.updater?.may(chatId, folder)))
+      asked.updates = true
     // Asked twice at once (the chip and the tool): the first one stands.
     const raced = waiting()
     if (raced) return raced
@@ -561,6 +583,12 @@ export class MergeWatch {
     if (!required.ok) return this.cantAsk(request, required)
     const names = required.value
     let verdict = judge(request, view.value, checks.value, names, ownPush, this.now())
+    // Behind its base, first in its line, and asked from the chat's own worktree: pockagent
+    // updates the branch, as the card said it would, and the merge moves on to the new commit.
+    if (verdict.kind === 'wait' && verdict.behind && request.updates && !ahead.length) {
+      if (!request.updateStopped) return this.updateBranch(request, view.value.branch, verdict.checks)
+      verdict = { ...verdict, said: request.updateStopped }
+    }
     // The top's ready: the layers below have to be too.
     if (verdict.kind === 'merge' && request.stack) verdict = (await this.layersFirst(request, names)) ?? verdict
     if (verdict.kind === 'end') {
@@ -614,6 +642,60 @@ export class MergeWatch {
     } finally {
       this.claimed.delete(request.id)
     }
+  }
+
+  /**
+   * Updates a waiting request's branch onto its base (15.8b) and moves the merge on to the commit
+   * pushed, judged from the next pass. A conflict or a refusal stops it trying, saying why; so do
+   * MAX_UPDATES tries (a base that keeps moving, or GitHub saying behind when it isn't).
+   */
+  private async updateBranch(request: MergeRequest, branch: string, checks: string[]): Promise<Turn> {
+    const tries = (request.updated ?? 0) + 1
+    const base = request.base
+    const stop = (why: string): Turn => {
+      this.update(request.id, { checks, said: why, updateStopped: why, place: undefined })
+      return 'free'
+    }
+    if (tries > MAX_UPDATES)
+      return stop(`Behind ${base} again after ${MAX_UPDATES} updates. Update the branch once ${base} settles.`)
+    this.update(request.id, { checks, said: `Behind ${base}: updating the branch.`, place: undefined })
+    let result: UpdateResult
+    try {
+      result = await this.deps.updater!.update(request, branch)
+    } catch (error) {
+      return stop(`Behind ${base}, and pockagent couldn’t update it: ${(error as Error).message}`)
+    }
+    // Cancelled, or moved on to another commit, while it updated: the push stands, the rest doesn't.
+    const now = this.deps.load().find((r) => r.id === request.id)
+    if (!now || now.status !== 'waiting' || now.head !== request.head) return 'free'
+    if (result.state === 'conflicts')
+      return stop(
+        `Behind ${base}, and updating it conflicts in ${namesList(result.files.slice(0, 3))}${result.files.length > 3 ? ` and ${result.files.length - 3} more` : ''}. Fix them and push, and it merges once its checks pass.`,
+      )
+    if (result.state === 'current') {
+      // GitHub hasn't caught up with the base it has: asked again next pass.
+      this.update(request.id, {
+        updated: tries,
+        said: `Behind ${base} on GitHub, though it has ${base}’s latest here.`,
+      })
+      return 'free'
+    }
+    const { done } = result
+    if (!done.pushed)
+      return stop(
+        `Updated the branch onto ${base}’s latest, but the push failed: ${done.pushError ?? 'it isn’t on GitHub'}`,
+      )
+    this.update(request.id, {
+      updated: tries,
+      updatedFrom: request.head,
+      head: done.after,
+      headAt: this.now(),
+      said: `Updated the branch onto ${base}’s latest and pushed it. Waiting for its checks.`,
+      failed: undefined,
+      missingSince: undefined,
+      heldSince: undefined,
+    })
+    return 'holds'
   }
 
   /** GitHub's REST merge of the commit judged, and what came of it. */

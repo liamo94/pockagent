@@ -1,4 +1,6 @@
 import { resolve } from 'node:path'
+import type { Chat } from '@shared/types'
+import { filesFolder } from '@shared/worktrees'
 
 /**
  * Folders pockagent is changing with git right now (15.8's Update branch: from the rebase until the
@@ -21,5 +23,23 @@ export class FolderHolds {
   /** Why `folder` is held, or null when it isn't. */
   why(folder: string): string | null {
     return this.held.get(resolve(folder)) ?? null
+  }
+}
+
+/**
+ * Update branch's `hold` (15.8) for `folder`: the chats working there are found now; the hold, just
+ * before the rebase, refuses if any of them is replying, as an agent seeing its branch rebased under
+ * it would be lost, and stops any from starting until the push is done.
+ */
+export async function updateHold(
+  deps: { chats: () => Promise<Chat[]>; isRunning: (chatId: string) => boolean; holds: FolderHolds },
+  folder: string,
+  branch: string,
+): Promise<() => () => void> {
+  const working = (await deps.chats()).filter((chat) => filesFolder(chat) === folder)
+  return () => {
+    const busy = working.find((chat) => deps.isRunning(chat.id))
+    if (busy) throw new Error(`“${busy.title}” is replying in this folder. Update the branch once it’s done.`)
+    return deps.holds.hold(folder, `pockagent is updating ${branch}. Send again in a moment.`)
   }
 }

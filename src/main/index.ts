@@ -50,7 +50,9 @@ import { pickNamedModel } from '@shared/named-model'
 import { Worktrees } from '@core/folders/worktrees'
 import { WorktreeTidy } from '@core/folders/worktree-tidy'
 import { PR_WATCH_TICK_MS, PullRequestWatch } from '@core/folders/pr-watch'
-import { FolderHolds } from '@core/folders/folder-holds'
+import { FolderHolds, updateHold } from '@core/folders/folder-holds'
+import { runGit } from '@core/folders/run-git'
+import { updateBranch } from '@core/folders/update-branch'
 import { MERGE_WATCH_TICK_MS, MergeWatch } from '@core/folders/merge-watch'
 import { mergeGitHub } from '@core/folders/merge-github'
 import { branchPullRequestAnswer, branchPullRequests, githubPlace, pullRequestChecks } from '@core/folders/github'
@@ -909,6 +911,26 @@ async function start(): Promise<void> {
     method: (repo) => state.mergeMethod(repo),
     setMethod: (repo, method) => state.setMergeMethod(repo, method),
     changed: (list) => emit({ type: 'merges-changed', merges: list }),
+    // Update branch for a merge that fell behind (15.8b): only in the chat's own worktree, which
+    // pockagent made, not a project folder that may be your own checkout; not with commit signing,
+    // which would ask for a passphrase or Touch ID for each commit, out of nowhere.
+    updater: {
+      may: async (chatId, folder) => {
+        const tree = (await store.getChat(chatId))?.worktree
+        if (!tree || tree === 'new' || tree.removedAt || tree.path !== folder) return false
+        return (await runGit(folder, ['config', '--bool', 'commit.gpgsign']).catch(() => '')) !== 'true'
+      },
+      update: async (request, branch) => {
+        const here = await runGit(request.folder, ['branch', '--show-current']).catch(() => '')
+        if (here !== branch) throw new Error(`its worktree is on ${here || 'no branch'}, not ${branch}.`)
+        const hold = await updateHold(
+          { chats: () => store.listChats(), isRunning: (id) => chats.isRunning(id), holds: folderHolds },
+          request.folder,
+          branch,
+        )
+        return updateBranch(request.folder, request.base, { hold })
+      },
+    },
     // A check it waits for failed: a chat with a worktree of its own hears from its checks notice;
     // one on its folder's branch has only the card, so it's told here, with the window hidden.
     failed: (request) => {

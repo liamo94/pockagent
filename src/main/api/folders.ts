@@ -35,12 +35,13 @@ import {
   type ListDeps,
   type Removed,
 } from '@core/folders/worktree-list'
+import { updateHold } from '@core/folders/folder-holds'
 import { undoUpdate, updateBranch } from '@core/folders/update-branch'
 import { findFolder, folderPath, listFolders, recentFolders } from '@core/folders/working-folder'
 import type { ApiGroups } from '@shared/api'
 import { countedChecks, type UpdateDone } from '@shared/git'
 import type { GhAnswer } from '@shared/settled'
-import { chatUsing, filesFolder } from '@shared/worktrees'
+import { chatUsing } from '@shared/worktrees'
 import { audioType, MAX_AUDIO_BYTES, videoType } from '@shared/audio'
 import { MAX_FOLDER_FILES, type FolderListing } from '@shared/folders'
 import { matchProject } from '@shared/link-project'
@@ -173,19 +174,13 @@ export const foldersApi = ({
     chats: async () => (await store.listChats()).filter((c) => !c.temporary),
   })
 
-  /**
-   * Update branch (15.8): holding `folder` while git changes it. The chats working there are found
-   * first; the hold, just before the rebase, refuses if any of them is replying, as an agent seeing
-   * its branch rebased under it would be lost, and stops any from starting until the push is done.
-   */
-  const holdFor = async (folder: string, branch: string): Promise<() => () => void> => {
-    const working = (await store.listChats()).filter((chat) => filesFolder(chat) === folder)
-    return () => {
-      const busy = working.find((chat) => chatService.isRunning(chat.id))
-      if (busy) throw new Error(`“${busy.title}” is replying in this folder. Update the branch once it’s done.`)
-      return folderHolds.hold(folder, `pockagent is updating ${branch}. Send again in a moment.`)
-    }
-  }
+  /** Update branch (15.8): no reply starts in a chat working in `folder` while git changes it. */
+  const holdFor = (folder: string, branch: string): Promise<() => () => void> =>
+    updateHold(
+      { chats: () => store.listChats(), isRunning: (id) => chatService.isRunning(id), holds: folderHolds },
+      folder,
+      branch,
+    )
   /** Updates done, for Undo, by their id: what to put back never comes from the window. */
   const updates = new Map<string, UpdateDone>()
 
