@@ -854,16 +854,12 @@ there reaches the repo before the group's review would find it.
 
 ### A. No loose ends
 
-- **15.4 Every worktree and branch in one place.** "Worktrees…" and "Branches…" in ⌘K and Switch
-  branch… list them for the folder's repo, whoever made them (pockagent, Claude Code, Codex, T3 Code
-  under `~/.t3/worktrees`): who, branch, last commit and when, changes, ahead and behind, pull
-  request, and 15.2's answer. Check out, Link that folder, New chat there, Open in, Copy path,
-  Remove, Delete branch (an unmerged one shows the commits that would go first), Delete on GitHub
-  once merged. **Clean up merged** shows the totals and the ones it's least sure of before it does
-  anything, and only touches pockagent's own (`pockagent/*`) unless you tick the others: other tools
-  may have an agent working in theirs right now, so it skips any with a file changed in the last
-  hour. `git worktree prune` for folders deleted by hand. The folder chip's tooltip counts them ("4
-  worktrees, 2 merged").
+- **15.4b Every branch in one place** (15.4's rest; Worktrees… and Clean up merged shipped as
+  15.4a). "Branches…" in ⌘K, and Switch branch…, list the repo's branches with who made them, last
+  commit and when, ahead and behind, pull request and 15.2's answer: Check out, Delete branch (an
+  unmerged one shows the commits that would go first), Delete on GitHub once merged. Worktrees…
+  gains Link that folder and Open in… (any app, not just Finder). The folder chip's tooltip counts
+  them ("4 worktrees, 2 merged").
 - **Review 1.**
 
 ### B. Pull requests that finish

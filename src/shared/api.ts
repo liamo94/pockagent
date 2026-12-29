@@ -79,6 +79,7 @@ import type { Spending, SpendingLimit } from './spending'
 import type { KeepChats } from './settings'
 import type { UpdateStatus } from './updates'
 import type { Crash } from './problems'
+import type { WorktreeEntry } from './worktree-list'
 
 /**
  * Everything the UI can ask of the main process. The preload script exposes this as
@@ -557,6 +558,20 @@ export interface PockagentApi {
     branch(folder: string): Promise<BranchStatus | null>
     /** Its repo's branches, for Switch branch…: the current one, the rest, then ones only on a remote. */
     branches(folder: string): Promise<BranchRef[]>
+    /**
+     * Every worktree of the folder's repo, whoever made it, with 15.2's answer for each (15.4):
+     * the repo's own checkout first. Null outside git. Asks GitHub about branches git can't settle.
+     */
+    worktrees(folder: string): Promise<WorktreeEntry[] | null>
+    /**
+     * Removes a worktree of the folder's repo, looked at again first: only when nothing in it is
+     * only there, unless `force` (Remove anyway). Its branch goes too once merged.
+     */
+    removeWorktree(folder: string, path: string, force?: boolean): Promise<{ branchDeleted: boolean }>
+    /** Clean up merged (15.4): removes those of `paths` it still would, each looked at again. */
+    cleanUpMerged(folder: string, paths: string[]): Promise<{ removed: number; branches: number; skipped: number }>
+    /** Forgets worktrees whose folders were deleted by hand. How many. */
+    pruneWorktrees(folder: string): Promise<number>
     /** Switches the repo to a branch. Rejects with what git said, as when your changes would be lost. */
     switchBranch(folder: string, branch: Pick<BranchRef, 'name' | 'remote'>): Promise<void>
     /** Makes a branch where the repo is and switches to it. */
@@ -1262,6 +1277,10 @@ export const API_METHODS = {
     pullRequest: true,
     branch: true,
     branches: true,
+    worktrees: true,
+    removeWorktree: true,
+    cleanUpMerged: true,
+    pruneWorktrees: true,
     switchBranch: true,
     newBranch: true,
     fetch: true,

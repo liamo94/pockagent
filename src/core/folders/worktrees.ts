@@ -21,7 +21,8 @@ export class Worktrees {
   /** Worktrees being made, by chat, so two asking at once (a reply and a `!`) get the same one. */
   private readonly making = new Map<string, Promise<ChatWorktree>>()
 
-  constructor(private readonly dir: string) {}
+  /** `dir`: where they're kept, one folder each (the data folder's `worktrees`). */
+  constructor(readonly dir: string) {}
 
   /**
    * `chat`'s own worktree, made now if it's wanted (`new`), or made again where it was if it was

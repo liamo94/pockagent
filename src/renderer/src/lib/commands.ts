@@ -326,6 +326,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'copy-folder-path': (ctx) => copyText(ctx.folder!, 'Project path copied.'),
   'open-on-github': () => useStore.getState().openPalette('github'),
   'switch-branch': () => useStore.getState().openPalette('branches'),
+  worktrees: () => useStore.getState().openPalette('worktrees'),
   'pull-branch': (ctx) => void pullFolder(ctx.folder!),
   // Asked again rather than read off the chip, which may still be another folder's.
   'copy-branch-name': (ctx) =>

@@ -1208,6 +1208,15 @@ export const COMMANDS = [
     why: () => 'link a project first',
     aliases: ['checkout', 'git switch', 'branches', 'new branch', 'create branch'],
   },
+  // Every worktree of the folder's repo, whoever made it (15.4), with Clean up merged.
+  {
+    id: 'worktrees',
+    title: 'Worktrees…',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.folder,
+    why: () => 'link a project first',
+    aliases: ['clean up merged', 'remove worktree', 'agents’ worktrees', 'prune', 'list worktrees'],
+  },
   {
     id: 'pull-branch',
     title: 'Pull branch',

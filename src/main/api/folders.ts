@@ -6,7 +6,15 @@ import { folderFileStamp, folderTree, readFolderFile, walkFolder } from '@core/a
 import { readCode } from '@core/folders/linked-code'
 import { mentionSearch } from '@core/folders/mention-search'
 import { branchStatus, fetchRemote, listBranches, newBranch, pullBranch, switchBranch } from '@core/folders/branches'
-import { branchPullRequest, githubPlace } from '@core/folders/github'
+import { branchPullRequest, branchPullRequests, githubPlace } from '@core/folders/github'
+import {
+  cleanUpMerged,
+  listWorktrees,
+  pruneWorktrees,
+  removeWorktreeAt,
+  type ListDeps,
+  type Removed,
+} from '@core/folders/worktree-list'
 import { findFolder, folderPath, listFolders, recentFolders } from '@core/folders/working-folder'
 import type { ApiGroups } from '@shared/api'
 import { audioType, MAX_AUDIO_BYTES, videoType } from '@shared/audio'
@@ -24,9 +32,45 @@ const lineNumber = (n: unknown): number | null => (Number.isSafeInteger(n) && (n
 /** How many folder handles main keeps. */
 const MAX_OPENED = 100
 
-export const foldersApi = ({ chatWindow, store, state, settings }: AppContext): ApiGroups['folders'] => {
+export const foldersApi = ({ chatWindow, store, state, settings, worktrees }: AppContext): ApiGroups['folders'] => {
   /** Where GitHub's `gh` is, once looked for: until found, each Open on GitHub… looks again. */
   let gh: Promise<string | null> | null = null
+  const ghPath = async (): Promise<string | null> => {
+    gh ??= findCommand('gh')
+    const found = await gh
+    if (!found) gh = null
+    return found
+  }
+  /** What listing a repo's worktrees needs (15.4): whose chat each is, and GitHub. */
+  const listDeps = async (): Promise<ListDeps> => {
+    const tops = new Map<string, string>()
+    for (const chat of await store.listChats())
+      if (chat.worktree && chat.worktree !== 'new') tops.set(chat.worktree.top, chat.id)
+    return {
+      ownDir: worktrees.dir,
+      home: homedir(),
+      chatOf: (top) => tops.get(top) ?? null,
+      pullRequests: async (repo, branch) => {
+        const found = await ghPath()
+        return found ? branchPullRequests(repo, found, branch) : null
+      },
+    }
+  }
+  /** A chat whose worktree was removed from the list makes it again on its next use (15.3). */
+  const forgetRemoved = async (done: Removed): Promise<void> => {
+    for (const chat of await store.listChats()) {
+      const tree = chat.worktree
+      if (!tree || tree === 'new' || tree.top !== done.path || tree.removedAt) continue
+      await store.updateChat(chat.id, {
+        worktree: {
+          ...tree,
+          kept: undefined,
+          removedAt: Date.now(),
+          ...(done.branchDeleted && { branchDeleted: true }),
+        },
+      })
+    }
+  }
   const recent = async (): Promise<string[]> =>
     recentFolders(homedir(), await store.listChats(), undefined, state.forgottenFolders())
   /**
@@ -120,13 +164,27 @@ export const foldersApi = ({ chatWindow, store, state, settings }: AppContext): 
     github: (folder) => githubPlace(folder),
     pullRequest: async (folder) => {
       // Looked up once: it starts your login shell, which can take seconds.
-      gh ??= findCommand('gh')
-      const found = await gh
-      if (!found) gh = null
+      const found = await ghPath()
       return found ? branchPullRequest(folder, found) : null
     },
     branch: (folder) => branchStatus(folder),
     branches: (folder) => listBranches(folder),
+    worktrees: async (folder) => listWorktrees(folder, await listDeps()),
+    removeWorktree: async (folder, path, force) => {
+      const done = await removeWorktreeAt(folder, path, await listDeps(), force)
+      await forgetRemoved(done)
+      return { branchDeleted: done.branchDeleted }
+    },
+    cleanUpMerged: async (folder, paths) => {
+      const { removed, skipped } = await cleanUpMerged(folder, paths, await listDeps())
+      for (const done of removed) await forgetRemoved(done)
+      return {
+        removed: removed.length,
+        branches: removed.filter((r) => r.branchDeleted).length,
+        skipped: skipped.length,
+      }
+    },
+    pruneWorktrees: (folder) => pruneWorktrees(folder),
     switchBranch: (folder, branch) => switchBranch(folder, branch),
     newBranch: (folder, name) => newBranch(folder, name),
     fetch: (folder) => fetchRemote(folder),
