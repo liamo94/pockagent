@@ -3328,9 +3328,9 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
         Review 1); no `gh` at all says nothing, as the pull request chip doesn't. A pass with no
         chat to ask doesn't count as asking, so the window showing at launch doesn't put off the
         first.
-      - **Every worktree in one place** (15.4a, `core/folders/worktree-list.ts`, ⌘K →
-        Worktrees…): `git worktree list` for the linked folder's repo, the repo's own checkout first
-        (listed, never removed), each with who made it, from where it is (pockagent's data folder,
+      - **Every worktree in one place** (15.4a, `core/folders/worktree-list.ts`, ⌘K → Worktrees…):
+        `git worktree list` for the linked folder's repo, the repo's own checkout first (listed,
+        never removed), each with who made it, from where it is (pockagent's data folder,
         `~/.t3/worktrees`, `~/.codex/worktrees`, a repo's `.claude/worktrees`, else you), its chat
         if pockagent's, its last commit, ahead and behind the default branch, and 15.2's answer,
         GitHub asked only where git can't settle it: from the repo's list that Branches… uses, and
@@ -3346,7 +3346,11 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
         holding it as tidying does; Remove anyway goes only if what would go is still what it said.
         Neither touches one a chat is replying in, or a chat not done is linked to ("Can't remove:
         “Fix the login” works in it"); Clean up leaves those too (Review 1). A pockagent chat whose
-        worktree goes this way makes it again on its next use (15.3a's `removedAt`).
+        worktree goes this way makes it again on its next use (15.3a's `removedAt`). A pockagent
+        chat's worktree is judged by the chat's own branch, as tidying judges it, with HEAD wherever
+        it is: an agent that switched branches in it doesn't make Remove delete the branch it
+        switched to and leave the chat's, and the heading names the chat's branch when they differ
+        (after Review 1, Liam).
       - **Clean up merged**: the merged ones nothing would be lost from, pockagent's own unless you
         tick Other tools' too, since another tool may have an agent working in its own right now;
         and of those, none with a file changed in the last hour (`busy`; a folder past 5,000 files

@@ -21,6 +21,12 @@ export interface WorktreeEntry {
   path: string
   /** Checked out there, or null when detached. */
   branch: string | null
+  /**
+   * The branch 15.2 judged, which Remove deletes once merged: a pockagent chat's own branch, as
+   * tidying judges it, even when an agent switched to another in its worktree (Review 1); else the
+   * one checked out.
+   */
+  branchJudged: string | null
   /** The repo's own checkout: listed, never removed. */
   main: boolean
   maker: WorktreeMaker

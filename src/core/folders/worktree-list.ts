@@ -26,7 +26,7 @@ export interface ListDeps {
    * That chat's worktree as it saved it: its `readyAt` says which ignored files its setup made, so
    * this list and tidying (15.3) judge it alike.
    */
-  chatTree?(top: string): Pick<ChatWorktree, 'readyAt'> | null
+  chatTree?(top: string): Pick<ChatWorktree, 'readyAt' | 'branch'> | null
   /**
    * Why a chat still needs the worktree at `top`, if one does: one replying there, or one not done
    * linked to a folder in it. Remove and Clean up leave it.
@@ -117,9 +117,14 @@ async function entryOf(
       ? await git(repo, ['rev-list', '--left-right', '--count', `${item.head}...${base}`]).catch(() => null)
       : null
   const [ahead, behind] = counts ? counts.split(/\s+/).map(Number) : [null, null]
+  // A chat's own worktree is judged as tidying judges it: by the chat's branch, with HEAD wherever it
+  // is, so Worktrees… and Mark done say the same when an agent switched branches in it.
+  const own = main ? null : deps.chatTree?.(item.path)
+  const branch = own?.branch ?? item.branch
   const entry: WorktreeEntry = {
     path: item.path,
     branch: item.branch,
+    branchJudged: main ? item.branch : branch,
     main,
     maker: main ? 'other' : makerOf(item.path, deps.ownDir, deps.home),
     chatId: deps.chatOf(item.path),
@@ -132,10 +137,10 @@ async function entryOf(
     usedBy: main ? null : (deps.usedBy?.(item.path) ?? null),
   }
   if (main) return entry
-  const tree = { top: item.path, branch: item.branch ?? '', repo, readyAt: deps.chatTree?.(item.path)?.readyAt }
+  const tree = { top: item.path, branch: branch ?? '', repo, readyAt: own?.readyAt }
   let answer = await settled(tree)
-  if (item.branch && deps.pullRequests && !(answer.removable && answer.branchDeletable)) {
-    const prs = await deps.pullRequests(repo, item.branch).catch(() => null)
+  if (branch && deps.pullRequests && !(answer.removable && answer.branchDeletable)) {
+    const prs = await deps.pullRequests(repo, branch).catch(() => null)
     if (prs) answer = await settled(tree, prs)
   }
   const busy = there && entry.maker !== 'pockagent' && (await touchedSince(item.path, now - BUSY_FOR_MS))
@@ -179,8 +184,8 @@ async function removeEntry(repo: string, entry: WorktreeEntry, force: boolean): 
   const s = entry.settled!
   if (entry.usedBy) throw new Error(`${entry.usedBy}, so it stays.`)
   if (!s.removable && !force) throw new Error(`It has work only there: ${keptLines(s)}.`)
-  const { branchDeleted } = await removeJudged({ repo, top: entry.path, branch: entry.branch }, s, force)
-  return { path: entry.path, branch: entry.branch, branchDeleted }
+  const { branchDeleted } = await removeJudged({ repo, top: entry.path, branch: entry.branchJudged }, s, force)
+  return { path: entry.path, branch: entry.branchJudged, branchDeleted }
 }
 
 /**
