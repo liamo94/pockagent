@@ -54,7 +54,8 @@ What's new in each version of pockagent, newest first.
 - Marking a chat done tidies up its own worktree: it's removed once nothing in it is only there
   (commits on a branch the agent switched to count too), and its branch once merged, but never while
   another chat works in it. One that has to stay says why ("Kept: 2 changed files"), with Remove,
-  which removes only what it said. Marking the chat not done makes it again where it was. Settings →
+  which removes only what it said. Marking the chat not done makes it again where it was. A chat
+  whose worktree you already removed has its merged branch deleted when you mark it done. Settings →
   Tools → Tidy worktrees when done turns this off.
 - When a chat's branch's pull request merges, the chat asks "#518 merged. Mark done?", with Mark
   done and Not now, and its row gets a merged mark. It still asks after you removed its worktree
