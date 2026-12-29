@@ -151,7 +151,7 @@ const mergeOf = (merges: MergeRequest[], pr: PullRequestInfo): MergeRequest | un
   merges.find(
     (r) =>
       mergeActive(r) &&
-      pr.url.includes(`/${r.repo}/pull/`) &&
+      pr.url.toLowerCase().includes(`/${r.repo.toLowerCase()}/pull/`) &&
       (r.pr === pr.number || r.stack?.below.some((layer) => layer.pr === pr.number)),
   )
 

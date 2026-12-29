@@ -1962,3 +1962,7 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   once every layer is green; plain chains from the bottom, waiting for a restack after a squash;
   Merge when green on each row of the chip's stack. Live: sandbox stack #10 + #11, then #12, then
   #13. #592
+- **15.6's own review** (Phase 15 group B). A fresh reviewer over 15.6a–c found 3 important and 8
+  normal bugs, all fixed: a Cancel mid-pass could still merge, a chain could merge into a merged
+  pull request's leftover branch, two asks at once made two requests; plus the line, the merge
+  queue, stacks re-read each pass, `-R` on every `gh` call. #593

@@ -84,6 +84,8 @@ What's new in each version of pockagent, newest first.
   One in a GitHub stack merges together with the ones below it once all their checks pass. In a
   chain of pull requests built on each other's branches, asking for the top one merges the chain
   from the bottom up. Each pull request in the chip's stack list has Merge when green too.
+  Cancelling the top of a chain cancels the rest. A pull request built on one that has already
+  merged or closed is refused, with what to change, instead of being merged into the old branch.
 - Worktrees… can link the chat to a worktree, and opens one in any app, not just Finder. The project
   chip's tooltip says how many worktrees the repo has and how many merged.
 

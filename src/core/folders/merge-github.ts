@@ -42,9 +42,9 @@ export function mergeGitHub(ghPath: () => Promise<string | null>): MergeGitHub {
   const requiredKept = new Map<string, { at: number; names: string[] }>()
 
   return {
-    async view(folder, pr) {
+    async view(folder, repo, pr) {
       const fields = 'state,isDraft,mergeStateStatus,reviewDecision,headRefOid,baseRefName,title,url'
-      const answer = await gh(folder, ['pr', 'view', String(pr), '--json', fields])
+      const answer = await gh(folder, ['pr', 'view', String(pr), '-R', repo, '--json', fields])
       if (!answer.ok) return answer
       const view = parsed<{
         state: PullRequestState['state']
@@ -72,10 +72,32 @@ export function mergeGitHub(ghPath: () => Promise<string | null>): MergeGitHub {
       }
     },
 
-    async checks(folder, pr) {
+    async inQueue(folder, repo, pr) {
+      // Not one of `gh pr view`'s fields (2.97): GraphQL has it.
+      const [owner, name] = repo.split('/')
+      const answer = await gh(folder, [
+        'api',
+        'graphql',
+        '-f',
+        `query=query($owner:String!,$name:String!,$pr:Int!){repository(owner:$owner,name:$name){pullRequest(number:$pr){isInMergeQueue}}}`,
+        '-F',
+        `owner=${owner}`,
+        '-F',
+        `name=${name}`,
+        '-F',
+        `pr=${pr}`,
+        '--jq',
+        '.data.repository.pullRequest.isInMergeQueue',
+      ])
+      if (!answer.ok) return answer
+      const said = answer.value.trim()
+      return said === 'true' || said === 'false' ? { ok: true, value: said === 'true' } : unreadable
+    },
+
+    async checks(folder, repo, pr) {
       const path = await ghPath()
       if (!path) return { ok: false, problem: 'no-gh', message: 'GitHub’s gh isn’t installed.' }
-      return pullRequestChecks(folder, path, pr)
+      return pullRequestChecks(folder, path, pr, repo)
     },
 
     async required(folder, repo, base) {
@@ -158,7 +180,7 @@ export function mergeGitHub(ghPath: () => Promise<string | null>): MergeGitHub {
       if (answer.ok) return { ok: true, value: 'merged' }
       // A branch that merges through a queue: adding it is the merge, and the queue does the rest.
       if (/merge queue/i.test(answer.message)) {
-        const queued = await gh(folder, ['pr', 'merge', String(pr), '--match-head-commit', sha])
+        const queued = await gh(folder, ['pr', 'merge', String(pr), '-R', repo, '--match-head-commit', sha])
         return queued.ok ? { ok: true, value: 'queued' } : queued
       }
       return answer
@@ -197,6 +219,8 @@ export function mergeGitHub(ghPath: () => Promise<string | null>): MergeGitHub {
       const listed = await gh(folder, [
         'pr',
         'list',
+        '-R',
+        repo,
         '--state',
         'open',
         '--limit',
@@ -220,7 +244,7 @@ export function mergeGitHub(ghPath: () => Promise<string | null>): MergeGitHub {
       const own = open.filter((p) => !p.isCrossRepository)
       let base = own.find((p) => p.number === pr)?.baseRefName
       if (base === undefined) {
-        const view = await gh(folder, ['pr', 'view', String(pr), '--json', 'baseRefName'])
+        const view = await gh(folder, ['pr', 'view', String(pr), '-R', repo, '--json', 'baseRefName'])
         if (!view.ok) return view
         base = parsed<{ baseRefName: string }>(view.value)?.baseRefName
         if (base === undefined) return unreadable
@@ -232,6 +256,37 @@ export function mergeGitHub(ghPath: () => Promise<string | null>): MergeGitHub {
         seen.add(layer.number)
         below.unshift({ pr: layer.number, head: layer.headRefOid, title: layer.title, url: layer.url })
         base = layer.baseRefName
+      }
+      // The bottom's base should be a branch of its own (main, develop), not a pull request's the
+      // walk couldn't follow: one merged or closed whose branch wasn't deleted, from a fork, or past
+      // the list's 200. Merging into that is never what's meant, so it's refused.
+      const [repoView, owner] = await Promise.all([
+        gh(folder, ['repo', 'view', repo, '--json', 'defaultBranchRef', '--jq', '.defaultBranchRef.name']),
+        gh(folder, [
+          'pr',
+          'list',
+          '-R',
+          repo,
+          '--state',
+          'all',
+          '--head',
+          base,
+          '--limit',
+          '1',
+          '--json',
+          'number,state',
+        ]),
+      ])
+      if (!repoView.ok) return repoView
+      if (!owner.ok) return owner
+      const theirs = parsed<{ number: number; state: string }[]>(owner.value || '[]')?.[0]
+      if (base !== repoView.value.trim() && theirs) {
+        const top = below[0]?.pr ?? pr
+        const message =
+          theirs.state === 'OPEN'
+            ? `#${top} goes into ${base}, the branch of #${theirs.number}, which pockagent can’t follow (from a fork, or one of too many open). Merge #${theirs.number} first.`
+            : `#${top} goes into ${base}, the branch of #${theirs.number}, which is ${theirs.state.toLowerCase()}. Change #${top}’s base on GitHub first.`
+        return { ok: true, value: { stack: null, base, below, refused: message } }
       }
       return { ok: true, value: { stack: null, base, below } }
     },
@@ -262,10 +317,11 @@ export function mergeGitHub(ghPath: () => Promise<string | null>): MergeGitHub {
       return { ok: true, value: ['behind', 'identical'].includes(answer.value.trim()) }
     },
 
-    localHead: (folder) =>
-      runGit(folder, ['rev-parse', 'HEAD']).then(
-        (head) => head.trim() || null,
-        () => null,
+    // `git merge-base --is-ancestor` fails (exit 1) when it isn't, and when the commit isn't here.
+    hasCommit: (folder, sha) =>
+      runGit(folder, ['merge-base', '--is-ancestor', sha, 'HEAD']).then(
+        () => true,
+        () => false,
       ),
   }
 }

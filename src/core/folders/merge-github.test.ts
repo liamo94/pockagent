@@ -64,7 +64,7 @@ describe('mergeGitHub', () => {
       ['pr merge 7', ''],
     ])
     expect(await queue.github.merge(queue.dir, 'me/app', 7, 'abc123', 'merge')).toEqual({ ok: true, value: 'queued' })
-    expect(queue.calls()).toContain('pr merge 7 --match-head-commit abc123')
+    expect(queue.calls()).toContain('pr merge 7 -R me/app --match-head-commit abc123')
     const refused = fakeGh([
       ['pulls/7/merge', '!gh: Head branch was modified. Review and try the merge again. (HTTP 409)'],
     ])
@@ -86,7 +86,7 @@ describe('mergeGitHub', () => {
       url: 'u',
     }
     const { dir, github } = fakeGh([['pr view 7', JSON.stringify(pr)]])
-    expect(await github.view(dir, 7)).toEqual({
+    expect(await github.view(dir, 'me/app', 7)).toEqual({
       ok: true,
       value: {
         state: 'OPEN',
@@ -147,11 +147,24 @@ describe('mergeGitHub', () => {
     })
     const chain = fakeGh([
       ['pulls/4 --jq', 'null'],
+      ['repo view', 'main'],
+      ['--state all', '[]'],
       ['pr list', JSON.stringify([pr(4, 'b', 'a'), pr(3, 'a', 'main'), pr(8, 'a', 'x', true)])],
     ])
     expect(await chain.github.below(chain.dir, 'me/app', 4)).toEqual({
       ok: true,
       value: { stack: null, base: 'main', below: [{ pr: 3, head: 'sha-3', title: 'PR 3', url: 'u3' }] },
+    })
+    // Into a merged one's branch that wasn't deleted: GitHub never moved it on, so it's refused.
+    const dead = fakeGh([
+      ['pulls/9 --jq', 'null'],
+      ['repo view', 'main'],
+      ['--head old', JSON.stringify([{ number: 2, state: 'MERGED' }])],
+      ['pr list', JSON.stringify([pr(9, 'new', 'old')])],
+    ])
+    expect(await dead.github.below(dead.dir, 'me/app', 9)).toMatchObject({
+      ok: true,
+      value: { refused: '#9 goes into old, the branch of #2, which is merged. Change #9’s base on GitHub first.' },
     })
   })
 

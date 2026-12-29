@@ -180,8 +180,10 @@ export async function pullRequestChecks(
   folder: string,
   ghPath: string,
   pr?: number,
+  repo?: string,
 ): Promise<GhAnswer<PullRequestCheck[]>> {
-  const which = pr === undefined ? [] : [String(pr)]
+  // A repo named: asked there, not wherever `gh` would pick for the folder (an upstream remote).
+  const which = [...(pr === undefined ? [] : [String(pr)]), ...(repo ? ['-R', repo] : [])]
   const [all, required] = await Promise.all([
     askGh(ghPath, folder, ['pr', 'checks', ...which, '--json', CHECK_FIELDS]),
     askGh(ghPath, folder, ['pr', 'checks', ...which, '--required', '--json', 'name']),
