@@ -8,6 +8,7 @@ import type { ChatFilter } from './chat-filter'
 import type { Picks } from './frecency'
 import type { HandoffAppId } from './handoff'
 import type { OpenInAppId, OpenInChoice } from './open-in'
+import type { BranchDetailsList } from './branch-list'
 import type { BranchPullRequests, BranchRef, BranchStatus } from './git'
 import type { GitHubPlace } from './github'
 import type { ChatPart } from './markdown'
@@ -572,6 +573,25 @@ export interface PockagentApi {
     cleanUpMerged(folder: string, paths: string[]): Promise<{ removed: number; branches: number; skipped: number }>
     /** Forgets worktrees whose folders were deleted by hand. How many. */
     pruneWorktrees(folder: string): Promise<number>
+    /**
+     * For Switch branch… and Branches… (15.4b): each branch's maker, last commit, ahead and behind,
+     * pull request, merged and what deleting it loses. Slower than `branches`: one `gh` call.
+     */
+    branchDetails(folder: string): Promise<BranchDetailsList | null>
+    /** The commits deleting a local branch would lose, newest first, and how many in all. */
+    commitsOnlyOn(
+      folder: string,
+      name: string,
+    ): Promise<{ total: number; commits: { hash: string; subject: string; at: number }[] }>
+    /**
+     * Deletes a local branch, looked at again first: not if it moved from `tip`, is checked out, is
+     * the default branch, or has commits nothing else has unless `anyway`.
+     */
+    deleteBranch(folder: string, name: string, tip: string, anyway?: boolean): Promise<void>
+    /** Deletes a merged branch's copy on the remote. Resolves to which: "origin/feature". */
+    deleteRemoteBranch(folder: string, name: string): Promise<string>
+    /** How many worktrees the repo has besides its own checkout, and how many merged: the folder chip's tip. */
+    worktreeCount(folder: string): Promise<{ worktrees: number; merged: number } | null>
     /** Switches the repo to a branch. Rejects with what git said, as when your changes would be lost. */
     switchBranch(folder: string, branch: Pick<BranchRef, 'name' | 'remote'>): Promise<void>
     /** Makes a branch where the repo is and switches to it. */
@@ -1281,6 +1301,11 @@ export const API_METHODS = {
     removeWorktree: true,
     cleanUpMerged: true,
     pruneWorktrees: true,
+    branchDetails: true,
+    commitsOnlyOn: true,
+    deleteBranch: true,
+    deleteRemoteBranch: true,
+    worktreeCount: true,
     switchBranch: true,
     newBranch: true,
     fetch: true,

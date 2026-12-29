@@ -6,7 +6,21 @@ import { folderFileStamp, folderTree, readFolderFile, walkFolder } from '@core/a
 import { readCode } from '@core/folders/linked-code'
 import { mentionSearch } from '@core/folders/mention-search'
 import { branchStatus, fetchRemote, listBranches, newBranch, pullBranch, switchBranch } from '@core/folders/branches'
-import { branchPullRequest, branchPullRequests, githubPlace } from '@core/folders/github'
+import {
+  branchDetails,
+  commitsOnlyOn,
+  deleteBranch,
+  deleteRemoteBranch,
+  worktreeCount,
+  type BranchDeps,
+} from '@core/folders/branch-list'
+import {
+  branchPullRequest,
+  branchPullRequests,
+  githubPlace,
+  repoPullRequests,
+  type RepoPullRequest,
+} from '@core/folders/github'
 import {
   cleanUpMerged,
   listWorktrees,
@@ -17,6 +31,7 @@ import {
 } from '@core/folders/worktree-list'
 import { findFolder, folderPath, listFolders, recentFolders } from '@core/folders/working-folder'
 import type { ApiGroups } from '@shared/api'
+import type { GhAnswer } from '@shared/settled'
 import { audioType, MAX_AUDIO_BYTES, videoType } from '@shared/audio'
 import { MAX_FOLDER_FILES, type FolderListing } from '@shared/folders'
 import { matchProject } from '@shared/link-project'
@@ -56,6 +71,24 @@ export const foldersApi = ({ chatWindow, store, state, settings, worktrees }: Ap
       },
     }
   }
+  /**
+   * A repo's pull requests (15.4b), asked again after a minute: the folder chip's count and
+   * Branches… ask together, and Delete asks again just after the list did.
+   */
+  const repoPrs = new Map<string, { at: number; answer: Promise<GhAnswer<RepoPullRequest[]> | null> }>()
+  const pullRequestsOf = (repo: string): Promise<GhAnswer<RepoPullRequest[]> | null> => {
+    const known = repoPrs.get(repo)
+    if (known && Date.now() - known.at < 60_000) return known.answer
+    const answer = ghPath().then((found) => (found ? repoPullRequests(repo, found) : null))
+    repoPrs.set(repo, { at: Date.now(), answer })
+    // A failed ask isn't kept: signed in since, it works.
+    void answer.then(
+      (a) => a?.ok || repoPrs.delete(repo),
+      () => repoPrs.delete(repo),
+    )
+    return answer
+  }
+  const branchDeps = (): BranchDeps => ({ ownDir: worktrees.dir, home: homedir(), pullRequests: pullRequestsOf })
   /** A chat whose worktree was removed from the list makes it again on its next use (15.3). */
   const forgetRemoved = async (done: Removed): Promise<void> => {
     for (const chat of await store.listChats()) {
@@ -185,6 +218,15 @@ export const foldersApi = ({ chatWindow, store, state, settings, worktrees }: Ap
       }
     },
     pruneWorktrees: (folder) => pruneWorktrees(folder),
+    branchDetails: (folder) => branchDetails(folder, branchDeps()),
+    commitsOnlyOn: (folder, name) => commitsOnlyOn(folder, name),
+    deleteBranch: (folder, name, tip, anyway) => deleteBranch(folder, name, tip, branchDeps(), anyway),
+    deleteRemoteBranch: async (folder, name) => {
+      const done = await deleteRemoteBranch(folder, name, branchDeps())
+      repoPrs.clear()
+      return done
+    },
+    worktreeCount: (folder) => worktreeCount(folder, branchDeps()),
     switchBranch: (folder, branch) => switchBranch(folder, branch),
     newBranch: (folder, name) => newBranch(folder, name),
     fetch: (folder) => fetchRemote(folder),

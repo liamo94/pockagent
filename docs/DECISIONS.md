@@ -3331,6 +3331,29 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
         the button, before anything goes, as Liam asks of bulk actions. Running it looks at each
         again just before and skips one that changed since, saying how many. Forget N worktrees
         whose folder was deleted (`git worktree prune`) shows when there are some.
+      - **Every branch in one place** (15.4b, `core/folders/branch-list.ts`, ⌘K → Branches…): Switch
+        branch…'s list, where picking a branch lists what can be done with it rather than switching;
+        Switch branch… still switches on one pick, and both show beside each branch who made it (its
+        worktree's folder, else its name's prefix: `pockagent/`, `t3/`, `codex/`, `claude/`; nothing
+        for the rest, rather than guess "you"), its last commit, ahead and behind the default branch
+        (git's `ahead-behind`, left out on a git older than 2.41), its pull request and merged. The
+        list shows first, from git; these follow, as they need one `gh pr list --state all` for the
+        whole repo (kept a minute, shared with the folder chip), not a call a branch. On pockagent's
+        own repo: 157 branches in 0.1 s from git, 1.7 s with GitHub.
+      - **Delete branch**: never the default branch, the one checked out, or one checked out in
+        another worktree (it says which). Merged, or every commit on a remote or another branch:
+        deleted on one pick. Otherwise it shows the commits only on it first (newest 20, and the
+        total) and deletes only from there. Main looks again just before and refuses a branch that
+        moved since it was shown. **Delete on GitHub**: only once the remote branch's tip is in the
+        default branch or in a pull request GitHub merged, never the default branch, and never one
+        an open pull request goes into, since GitHub would close it; the push is leased
+        (`--force-with-lease`) to the tip it checked, so a push since makes it fail rather than lose
+        that commit. The local branch stays.
+      - **Worktrees…** gained Link this chat to it and Open in… (every app that opens a folder, as
+        Open folder in… lists them) in place of Open in Finder. The **folder chip's tooltip** says
+        "4 worktrees, 2 merged": worktrees besides the repo's own checkout, merged by git or a
+        merged pull request, asked when the folder changes or the window shows, at most once a
+        minute.
       - **GitHub's answer**: `gh` failing used to read as "no pull request". Now it says why
         (`GhProblem`: no gh, signed out (gh's exit 4), slow (the 15-second timeout), offline,
         failed), so a watcher can say "gh is signed out" rather than wait for ever, and merged is

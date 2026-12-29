@@ -1206,7 +1206,16 @@ export const COMMANDS = [
     runsIn: 'window',
     when: (ctx) => !!ctx.folder,
     why: () => 'link a project first',
-    aliases: ['checkout', 'git switch', 'branches', 'new branch', 'create branch'],
+    aliases: ['checkout', 'git switch', 'new branch', 'create branch'],
+  },
+  // Every branch of the folder's repo (15.4b), with who made it, its pull request and Delete.
+  {
+    id: 'branches',
+    title: 'Branches…',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.folder,
+    why: () => 'link a project first',
+    aliases: ['delete branch', 'merged branches', 'delete on github', 'remote branches', 'list branches'],
   },
   // Every worktree of the folder's repo, whoever made it (15.4), with Clean up merged.
   {

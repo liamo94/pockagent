@@ -23,6 +23,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useInlineEdit } from '@/hooks/useInlineEdit'
 import { api } from '@/lib/api'
 import { runCommand, useShortcutHint } from '@/lib/commands'
+import { worktreeCountText } from '@shared/branch-list'
 import { chatPlace } from '@shared/chat-filter'
 import { isBusy } from '@shared/chat-status'
 import { clickAwayNow, currentFolder, historySteps } from '@shared/command-context'
@@ -241,6 +242,7 @@ function FolderChip() {
   // Its icon in the folder's colour, as in the sidebar and ⌘K (Liam's list).
   const color = useStore((s) => chatPlace({ folder }, s.projects)?.color)
   const missing = useMissingFolder(folder)
+  const trees = useWorktreeCount(folder)
   const short = useFit(Fit.shortFolder)
   if (!folder) {
     if (!isNew) return null
@@ -264,7 +266,11 @@ function FolderChip() {
     <button
       type="button"
       aria-label={`${where}${missing ? ', missing' : ''}`}
-      title={missing ? `${path} is missing: moved or deleted. Click to link another.` : `${where}. Click to change.`}
+      title={
+        missing
+          ? `${path} is missing: moved or deleted. Click to link another.`
+          : `${where}.${trees ? `\n${trees}.` : ''}\nClick to change.`
+      }
       onClick={() => runCommand('link-folder')}
       // It keeps its whole name and the chat's title gives way instead (Liam: "i dont like how the
       // folder on the top bar is cut off"). Only a name past max-w-32 ends in an ellipsis, or, the
@@ -281,6 +287,40 @@ function FolderChip() {
       <span className="min-w-0 max-w-32 truncate">{project?.name ?? folderName(folder)}</span>
     </button>
   )
+}
+
+/** How often the folder chip asks again how many worktrees there are, at most. */
+const TREES_GAP_MS = 60_000
+
+/**
+ * "4 worktrees, 2 merged" for the folder chip's tooltip (15.4b): the repo's worktrees besides its
+ * own checkout, asked when the folder changes and when the window shows, at most once a minute.
+ * Null with none, outside git, or until main has said.
+ */
+function useWorktreeCount(folder: string | null): string | null {
+  const [count, setCount] = useState<{ folder: string; text: string | null } | null>(null)
+  useEffect(() => {
+    if (!folder) return
+    let current = true
+    let askedAt = 0
+    const ask = (): void => {
+      if (Date.now() - askedAt < TREES_GAP_MS) return
+      askedAt = Date.now()
+      void api.folders.worktreeCount(folder).then(
+        (n) => current && setCount({ folder, text: n?.worktrees ? worktreeCountText(n) : null }),
+        () => {},
+      )
+    }
+    ask()
+    const stop = api.onEvent((event) => {
+      if (event.type === 'window-shown') ask()
+    })
+    return () => {
+      current = false
+      stop()
+    }
+  }, [folder])
+  return count?.folder === folder ? count.text : null
 }
 
 /** Whether `folder` is gone, checked each time it changes. False until main has looked. */

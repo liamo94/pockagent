@@ -61,6 +61,12 @@ What's new in each version of pockagent, newest first.
   Code, Codex, T3 Code or you), with its last commit and whether it's merged or has work only
   there. Pick one to open its chat, start a new chat there, open it in Finder, copy its path or
   remove it. Clean up merged removes the merged ones, showing what goes first.
+- ⌘K → Branches… lists the project's branches with who made each, its last commit, how far it is
+  from the default branch, its pull request and whether it merged. Pick one to check it out, open
+  its pull request, delete it (one with commits no other branch has shows them first) or, once
+  merged, delete it on GitHub. Switch branch… shows the same about each branch.
+- Worktrees… can link the chat to a worktree, and opens one in any app, not just Finder. The project
+  chip's tooltip says how many worktrees the repo has and how many merged.
 
 ## 0.9.5 (28 December 2026)
 

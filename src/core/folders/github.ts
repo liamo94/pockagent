@@ -190,3 +190,45 @@ export async function branchPullRequests(
       .map((pr) => ({ number: pr.number, state: pr.state, head: pr.headRefOid, url: pr.url })),
   }
 }
+
+/** One of the repo's pull requests, with the branches it's from and into (15.4b). */
+export interface RepoPullRequest extends BranchPullRequest {
+  branch: string
+  base: string
+}
+
+/**
+ * The repo's latest pull requests, open, merged and closed, in one `gh` call: Branches… and the
+ * folder chip's count look each branch up in it rather than asking GitHub about each. Pull requests
+ * from forks are left out, since their branch names are another repo's.
+ */
+export async function repoPullRequests(repo: string, ghPath: string): Promise<GhAnswer<RepoPullRequest[]>> {
+  const fields = 'number,state,headRefName,baseRefName,headRefOid,isCrossRepository,url'
+  const answer = await askGh(ghPath, repo, ['pr', 'list', '--state', 'all', '--limit', '300', '--json', fields])
+  if (!answer.ok) return answer
+  const list = parsed<
+    {
+      number: number
+      state: PullRequestInfo['state']
+      headRefName: string
+      baseRefName: string
+      headRefOid: string
+      isCrossRepository: boolean
+      url: string
+    }[]
+  >(answer.value || '[]')
+  if (!list) return { ok: false, problem: 'failed', message: 'gh’s answer couldn’t be read.' }
+  return {
+    ok: true,
+    value: list
+      .filter((pr) => !pr.isCrossRepository)
+      .map((pr) => ({
+        number: pr.number,
+        state: pr.state,
+        head: pr.headRefOid,
+        url: pr.url,
+        branch: pr.headRefName,
+        base: pr.baseRefName,
+      })),
+  }
+}
