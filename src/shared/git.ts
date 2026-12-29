@@ -204,6 +204,34 @@ export interface UpdateDone {
   past?: { pr: number }
 }
 
+/** One of pockagent's stashes (15.10b), offered back on the branch it was made on. */
+export interface KeptStash {
+  sha: string
+  branch: string
+  /** When it was made. */
+  at: number
+  /** How many files it holds, ones not tracked included. */
+  files: number
+}
+
+/** How a switch went (15.10b). */
+export type SwitchResult =
+  | {
+      state: 'switched'
+      branch: string
+      /** Your changes were stashed first, on this branch, and how many files. */
+      stashed?: { from: string; files: number }
+      /** A stash of ours made on the branch switched to: Bring them back offers it. */
+      kept?: KeptStash
+    }
+  | {
+      /** Nothing changed: these files' changes would be lost, `ignored` ones written over. */
+      state: 'in-the-way'
+      branch: string
+      files: string[]
+      ignored: string[]
+    }
+
 export type UpdateResult =
   | { state: 'updated'; done: UpdateDone }
   | { state: 'current'; branch: string; base: string }

@@ -31,7 +31,7 @@ import { WORKTREE_MAKERS } from '@shared/worktree-list'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { api, reportErrors } from '@/lib/api'
 import { copyText } from '@/lib/commands'
-import { pullFolder, refreshGit, useGit } from '@/lib/git'
+import { pullFolder, refreshGit, switchFolderBranch, useGit } from '@/lib/git'
 import { useStore } from '@/lib/store'
 import { Matched } from './matched'
 import type { PageProps } from './pages'
@@ -145,21 +145,7 @@ export function BranchPage({ query, close, setQuery, setStep, manage = false }: 
   const pull = status?.branch && status.upstream ? status : null
   const pullMatches = pull && (!typed || 'pull'.startsWith(typed.toLowerCase()))
 
-  const switchTo = (branch: BranchRef): void =>
-    close(() => {
-      const id = toast.loading(`Switching to ${branch.name}…`)
-      void api.folders
-        .switchBranch(folder, branch)
-        .then(
-          () =>
-            toast.success(
-              `Switched to ${branch.remote ? branch.name.slice(branch.name.indexOf('/') + 1) : branch.name}.`,
-              { id },
-            ),
-          (error: Error) => toast.error(error.message, { id }),
-        )
-        .finally(() => void refreshGit(folder, { pr: true }))
-    })
+  const switchTo = (branch: BranchRef): void => close(() => switchFolderBranch(folder, branch))
 
   const make = (): void =>
     close(() => {

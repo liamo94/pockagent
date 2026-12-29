@@ -3792,6 +3792,27 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             conflict, whose edit writes where it points, now stops without asking; Codex asking
             to change files it hasn't named yet is refused; and "after 3 updates" names the
             conflict when that's what it was. Left for later (ROADMAP): a quit mid-push.
+          - **Stash, switch and bring back** (15.10b; group C plan: the stash named after the
+            branch, offered back on switching back). Switch branch… says which files are in the
+            way and offers Stash and switch (`stash push --include-untracked`), then switches; back
+            on that branch, Bring them back. All three hold the folder as Update branch does (no
+            reply starts meanwhile; refused while one runs), the plain switch too, which had no
+            hold. A separate agent tried to break the first design with real git and changed it:
+            - Found by a token of its own (`pockagent stash <id>`, after git's "On <branch>: ",
+              which settled.ts counts), its parent checked: the stash list is every worktree's,
+              and a stash of nothing (changes only in a submodule) adds no entry.
+            - git drops a stash only by position, so it's read just before and, if git dropped
+              another one (pushed meanwhile), that one's stored back.
+            - Brought back only onto a clean tree, after a dry run (`git merge-tree`) and a check
+              that none of its untracked files are there now: a conflicted `stash apply` leaves a
+              tree that can't be undone without losing what else was there. A conflict changes
+              nothing and keeps the stash, saying so. Offered, not automatic.
+            - `--no-overwrite-ignore` on every switch: a plain `git switch` replaced an ignored
+              `.env` the other branch tracks, without a word. Those it names; stashing doesn't
+              take ignored files.
+            - Refused mid-rebase or merge (a stash then throws the merge away), on no branch, and
+              past 5,000 untracked files; the stash itself has no time limit, so git is never
+              killed halfway. git runs in English (`LC_ALL=C`) so its refusal can be read.
           - **Restack** (15.10a; group C answer 6: by itself when the chain's merge was asked,
             else a button). A branch built on another pull request's branch, after that one merged
             by squash or rebase, still has its old commits, which the base has only as new ones:

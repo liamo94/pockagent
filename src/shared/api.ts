@@ -9,7 +9,7 @@ import type { Picks } from './frecency'
 import type { HandoffAppId } from './handoff'
 import type { OpenInAppId, OpenInChoice } from './open-in'
 import type { BranchDetails, BranchDetailsList } from './branch-list'
-import type { BranchPullRequests, BranchRef, BranchStatus, UpdateResult } from './git'
+import type { BranchPullRequests, BranchRef, BranchStatus, SwitchResult, UpdateResult } from './git'
 import type { FixIt, GitHubPlace, PullRequestCheck } from './github'
 import type { MergeMethod, MergeRequest } from './merges'
 import type { ChatPart } from './markdown'
@@ -616,8 +616,15 @@ export interface PockagentApi {
     deleteRemoteBranch(folder: string, name: string): Promise<string>
     /** How many worktrees the repo has besides its own checkout, and how many merged: the folder chip's tip. */
     worktreeCount(folder: string): Promise<{ worktrees: number; merged: number } | null>
-    /** Switches the repo to a branch. Rejects with what git said, as when your changes would be lost. */
-    switchBranch(folder: string, branch: Pick<BranchRef, 'name' | 'remote'>): Promise<void>
+    /**
+     * Switches the repo to a branch, your changes coming along. When they'd be lost, nothing changes
+     * and it says which files (15.10b); once there, a stash of ours made on it is offered back.
+     */
+    switchBranch(folder: string, branch: Pick<BranchRef, 'name' | 'remote'>): Promise<SwitchResult>
+    /** Stashes your changes (files not tracked too), then switches (15.10b). */
+    stashAndSwitch(folder: string, branch: Pick<BranchRef, 'name' | 'remote'>): Promise<SwitchResult>
+    /** Puts a stash of ours back here and drops it, only if it applies without a conflict (15.10b). */
+    bringBack(folder: string, sha: string): Promise<{ files: number; unstaged: boolean }>
     /** Makes a branch where the repo is and switches to it. */
     newBranch(folder: string, name: string): Promise<void>
     /** Fetches the branch's remote, so the chip's "to pull" is up to date. */
@@ -1359,6 +1366,8 @@ export const API_METHODS = {
     deleteRemoteBranch: true,
     worktreeCount: true,
     switchBranch: true,
+    stashAndSwitch: true,
+    bringBack: true,
     newBranch: true,
     fetch: true,
     pull: true,
