@@ -44,6 +44,28 @@ export function busyAlongside<C extends WorktreeChat & Pick<Chat, 'id' | 'delete
 }
 
 /**
+ * A chat other than `except` that removing the worktree at `top` would leave without its files: one
+ * whose own worktree it is too (none should be), or one not done whose folder is in it (Link this
+ * chat to it, or New chat there, in Worktrees… and Branches…), which nothing would make again. Tidy,
+ * Clean up merged and Remove leave such a worktree alone (Review 1 of Phase 15).
+ */
+export function chatUsing<C extends Pick<Chat, 'id' | 'folder' | 'worktree' | 'archivedAt' | 'deletedAt'>>(
+  top: string,
+  chats: C[],
+  except?: string,
+): C | null {
+  return (
+    chats.find((chat) => {
+      if (chat.id === except || chat.deletedAt) return false
+      const own = chat.worktree && chat.worktree !== 'new' && !chat.worktree.removedAt ? chat.worktree : null
+      if (own?.top === top) return true
+      // Its own worktree elsewhere is where it works, whatever its folder.
+      return !own && !chat.archivedAt && !!chat.folder && isWithin(chat.folder, top)
+    }) ?? null
+  )
+}
+
+/**
  * Whether `worktree` is still to make: `new`, or removed when its chat was done (15.3), to make
  * again at the same path when the chat next uses it.
  */

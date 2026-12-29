@@ -33,4 +33,5 @@ export function MergedNote() {
   )
 }
 
-const goesToo = (on: boolean): string => (on ? ' Its worktree and branch go too.' : '')
+/** Tidy keeps a worktree with something only there, so this doesn't promise more. */
+const goesToo = (on: boolean): string => (on ? ' Its worktree and branch go too, unless something is only there.' : '')

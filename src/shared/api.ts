@@ -566,9 +566,10 @@ export interface PockagentApi {
     worktrees(folder: string): Promise<WorktreeEntry[] | null>
     /**
      * Removes a worktree of the folder's repo, looked at again first: only when nothing in it is
-     * only there, unless `force` (Remove anyway). Its branch goes too once merged.
+     * only there, unless `force` (Remove anyway), and then only if what would go is still `shown`
+     * (its `keptLines`). Never one a chat is replying in or linked to. Its branch goes too once merged.
      */
-    removeWorktree(folder: string, path: string, force?: boolean): Promise<{ branchDeleted: boolean }>
+    removeWorktree(folder: string, path: string, force?: boolean, shown?: string): Promise<{ branchDeleted: boolean }>
     /** Clean up merged (15.4): removes those of `paths` it still would, each looked at again. */
     cleanUpMerged(folder: string, paths: string[]): Promise<{ removed: number; branches: number; skipped: number }>
     /** Forgets worktrees whose folders were deleted by hand. How many. */

@@ -4,9 +4,11 @@ import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { promisify } from 'node:util'
+import type { Settled } from '@shared/settled'
 import type { Chat, ChatWorktree } from '@shared/types'
 import { inOwnWorktree } from '@shared/worktrees'
 import { repoRootOf } from '../ai/harness/trust'
+import { runGit } from './run-git'
 import { defaultRef } from './settled'
 
 const run = promisify(execFile)
@@ -20,6 +22,8 @@ const run = promisify(execFile)
 export class Worktrees {
   /** Worktrees being made, by chat, so two asking at once (a reply and a `!`) get the same one. */
   private readonly making = new Map<string, Promise<ChatWorktree>>()
+  /** Worktrees being removed, by top: `ensure` waits for one, then makes it again if it went. */
+  private readonly removing = new Map<string, Promise<unknown>>()
 
   /** `dir`: where they're kept, one folder each (the data folder's `worktrees`). */
   constructor(readonly dir: string) {}
@@ -38,6 +42,9 @@ export class Worktrees {
   ): Promise<ChatWorktree | null> {
     if (!chat.worktree) return null
     const had = chat.worktree === 'new' ? null : chat.worktree
+    // Being removed (tidied, or from Worktrees…): once it's gone, it's made again below.
+    const going = had && this.removing.get(had.top)
+    if (going) await going.catch(() => {})
     if (had && !had.removedAt && existsSync(had.top)) return had
     const making = this.making.get(chat.id)
     if (making) return making
@@ -123,15 +130,20 @@ export class Worktrees {
   }
 
   /**
-   * Removes a done chat's worktree that 15.2 says is safe to (`settled`): never with `--force`, so
-   * git refuses one that changed since. Its branch goes too when `branchToo` (merged). One whose
-   * folder is already gone is pruned.
+   * Runs `remove` for the worktree at `top` with nothing else removing it meanwhile, and `ensure`
+   * waiting for it (Review 1 of Phase 15): tidying, Worktrees… and a done chat's Remove each look
+   * again inside, so a reply that started while GitHub was being asked keeps its worktree, and one
+   * that starts after gets it made again rather than losing it mid-reply.
    */
-  async tidy(tree: ChatWorktree, gone: boolean, branchToo: boolean): Promise<void> {
-    if (gone) await git(tree.repo, ['worktree', 'prune'])
-    else await git(tree.repo, ['worktree', 'remove', tree.top])
-    // `-D`: a squash merge leaves it looking unmerged to git, and `settled` checked it merged.
-    if (branchToo) await git(tree.repo, ['branch', '-D', tree.branch])
+  async whileRemoving<T>(top: string, remove: () => Promise<T>): Promise<T> {
+    for (let going = this.removing.get(top); going; going = this.removing.get(top)) await going.catch(() => {})
+    const removing = remove()
+    this.removing.set(top, removing)
+    try {
+      return await removing
+    } finally {
+      if (this.removing.get(top) === removing) this.removing.delete(top)
+    }
   }
 
   /** The worktrees here: every folder in the worktrees folder. */
@@ -227,7 +239,8 @@ export class Worktrees {
       return
     }
     if (!force) {
-      const changed = (await git(worktree.top, ['status', '--porcelain'])).trim()
+      // New files said whatever `status.showUntrackedFiles` is set to.
+      const changed = (await git(worktree.top, ['status', '--porcelain', '--untracked-files=normal'])).trim()
       if (changed) {
         const files = changed.split('\n').length
         throw new UncommittedChanges(
@@ -242,6 +255,37 @@ export class Worktrees {
 
 /** `remove` refused: the worktree has changes not committed. */
 class UncommittedChanges extends Error {}
+
+/**
+ * Removes the worktree at `top` that `answer` (15.2's `settled`) judged, and its branch when that
+ * said the branch can go too, after looking that neither moved since: a commit made while GitHub was
+ * being asked keeps the worktree, and keeps a branch that moved. Without `force` git also refuses
+ * one with changes. A folder deleted by hand is pruned. The branch going is the part that may not
+ * happen (checked out in another worktree since, say): the worktree is gone either way, and
+ * `branchDeleted` says which.
+ */
+export async function removeJudged(
+  where: { repo: string; top: string; branch: string | null },
+  answer: Pick<Settled, 'gone' | 'branchDeletable' | 'at'>,
+  force = false,
+): Promise<{ branchDeleted: boolean }> {
+  if (answer.gone) await runGit(where.repo, ['worktree', 'prune'])
+  else {
+    const head = await runGit(where.top, ['rev-parse', '--verify', '--quiet', 'HEAD']).catch(() => null)
+    if (head !== answer.at.head) throw new Error('Something changed in it since it was looked at, so it stayed.')
+    await runGit(where.repo, ['worktree', 'remove', ...(force ? ['--force'] : []), where.top])
+  }
+  if (!answer.branchDeletable || !where.branch) return { branchDeleted: false }
+  const tip = await runGit(where.repo, ['rev-parse', '--verify', '--quiet', `refs/heads/${where.branch}`]).catch(
+    () => null,
+  )
+  if (!tip || tip !== answer.at.branch) return { branchDeleted: false }
+  // `-D`: a squash merge leaves it looking unmerged to git, and `settled` checked it merged.
+  return runGit(where.repo, ['branch', '-D', where.branch]).then(
+    () => ({ branchDeleted: true }),
+    () => ({ branchDeleted: false }),
+  )
+}
 
 /**
  * Where `chat`'s files are for `!` commands, the `@` menu and Link code (15.1): its own worktree,

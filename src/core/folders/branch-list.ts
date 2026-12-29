@@ -1,13 +1,10 @@
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
 import type { BranchDetails, BranchDetailsList } from '@shared/branch-list'
-import type { GhAnswer } from '@shared/settled'
+import { ghProblemLine, type GhAnswer } from '@shared/settled'
 import type { WorktreeMaker } from '@shared/worktree-list'
 import type { RepoPullRequest } from './github'
+import { mapLimited, runGit as git } from './run-git'
 import { defaultRef } from './settled'
 import { makerOf, parseWorktreeList } from './worktree-list'
-
-const run = promisify(execFile)
 
 /**
  * Every branch in one place (15.4b): for each of a repo's branches, who made it, its last commit,
@@ -22,6 +19,11 @@ export interface BranchDeps {
   home: string
   /** The repo's pull requests (`repoPullRequests`), or null without `gh`. */
   pullRequests?(repo: string): Promise<GhAnswer<RepoPullRequest[]> | null>
+  /**
+   * The open pull requests into or from `branch`, asked now (`openPullRequestsOn`), or null without
+   * `gh`. Delete on GitHub goes ahead only on an answer, and only an empty one.
+   */
+  openPullRequests?(repo: string, branch: string): Promise<GhAnswer<number[]> | null>
 }
 
 /** Who made a branch from its name, as each tool names them, when no worktree says. */
@@ -221,8 +223,10 @@ export async function deleteBranch(
 /**
  * Deletes `name`'s copy on the remote (Delete on GitHub), only once its work is merged: the remote
  * branch's tip is in the default branch, or in a pull request GitHub merged. Never the default
- * branch, or one with an open pull request into it, which GitHub would close. The push is leased
- * to the tip it checked, so a push since makes it fail rather than lose that.
+ * branch, or one with an open pull request into it or from it, which GitHub would close: GitHub is
+ * asked about this branch just before, and with no answer (gh signed out, offline) nothing is
+ * deleted. The push is leased to the tip it checked, so a push since makes it fail rather than lose
+ * that.
  */
 export async function deleteRemoteBranch(folder: string, name: string, deps: BranchDeps): Promise<string> {
   const list = await branchDetails(folder, deps)
@@ -235,6 +239,15 @@ export async function deleteRemoteBranch(folder: string, name: string, deps: Bra
   const tip = await git(root, ['rev-parse', '--verify', '--quiet', `refs/remotes/${remoteName}`])
   if (d.trunk) throw new Error(`${branch} is the default branch, which stays.`)
   if (d.under.length) throw new Error(`#${d.under.join(', #')} go into ${branch}: GitHub would close them.`)
+  const open = (await deps.openPullRequests?.(root, branch).catch(() => null)) ?? null
+  if (!open?.ok)
+    throw new Error(
+      `${open ? ghProblemLine[open.problem] : ghProblemLine['no-gh']}, so pockagent can’t tell whether a pull request still needs ${branch}.`,
+    )
+  if (open.value.length)
+    throw new Error(
+      `#${open.value.join(', #')} ${open.value.length === 1 ? 'needs' : 'need'} ${branch}: GitHub would close ${open.value.length === 1 ? 'it' : 'them'}.`,
+    )
   const base = await defaultRef(root)
   const answer = await deps.pullRequests?.(root).catch(() => null)
   const merged = answer?.ok ? answer.value.filter((p) => p.branch === branch && p.state === 'MERGED') : []
@@ -283,32 +296,3 @@ const within = (repo: string, tip: string, to: string): Promise<boolean> =>
         () => true,
         () => false,
       )
-
-/** `map` with at most `limit` at once, in order. */
-async function mapLimited<T, R>(items: T[], limit: number, map: (item: T) => Promise<R>): Promise<R[]> {
-  const out = new Array<R>(items.length)
-  let next = 0
-  const worker = async (): Promise<void> => {
-    while (next < items.length) {
-      const i = next++
-      out[i] = await map(items[i]!)
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
-  return out
-}
-
-async function git(cwd: string, args: string[], timeout = 30_000): Promise<string> {
-  try {
-    const env = { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0' }
-    return (
-      await run('git', ['-c', 'core.fsmonitor=false', ...args], { cwd, timeout, env, maxBuffer: 16 * 1024 * 1024 })
-    ).stdout.trim()
-  } catch (error) {
-    const said = (error as { stderr?: string }).stderr?.trim()
-    const line = said?.split('\n').find((l) => /^(error|fatal):/.test(l)) ?? said?.split('\n').at(-1)
-    throw new Error(line ? `git ${args[0]}: ${line.replace(/^(error|fatal):\s*/, '')}` : `git ${args[0]} failed.`, {
-      cause: error,
-    })
-  }
-}

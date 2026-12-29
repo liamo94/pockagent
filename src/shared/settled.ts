@@ -47,6 +47,11 @@ export interface Settled {
   github: GhProblem | null
   /** The worktree's folder is gone (deleted by hand), so only `git worktree prune` is left. */
   gone: boolean
+  /**
+   * The commits this answer is about: where the worktree was (HEAD) and the branch's tip. Removing
+   * checks neither has moved since, so a commit made while GitHub was being asked isn't lost.
+   */
+  at: { head: string | null; branch: string | null }
 }
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`

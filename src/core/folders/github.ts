@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { promisify } from 'node:util'
 import { checksOf, pullRequestStack, type BranchPullRequests, type RollupEntry } from '@shared/git'
 import { githubRepo, type GitHubPlace, type PullRequestInfo } from '@shared/github'
@@ -107,11 +108,15 @@ export function ghProblem(error: RunError): GhProblem | null {
   return 'failed'
 }
 
-/** `gh args` in `folder`, as an answer: what it printed, '' for "none found", or why it couldn't. */
+/**
+ * `gh args` in `folder`, as an answer: what it printed, '' for "none found", or why it couldn't. A
+ * folder that's gone fails with ENOENT too, which isn't "no gh": it's that one folder that failed.
+ */
 async function askGh(path: string, folder: string, args: string[]): Promise<GhAnswer<string>> {
   try {
     return { ok: true, value: await gh(path, folder, args) }
   } catch (error) {
+    if (!existsSync(folder)) return { ok: false, problem: 'failed', message: `${folder} isn’t there.` }
     const problem = ghProblem(error as RunError)
     if (!problem) return { ok: true, value: '' }
     const said = (error as RunError).stderr?.trim().split('\n')[0] || (error as RunError).message || problem
@@ -198,13 +203,20 @@ export interface RepoPullRequest extends BranchPullRequest {
 }
 
 /**
+ * How many of the repo's pull requests `repoPullRequests` asks for. A list this long may be cut
+ * short (pockagent's own repo had 559), so a branch missing from it may still have one.
+ */
+export const REPO_PR_LIMIT = 300
+
+/**
  * The repo's latest pull requests, open, merged and closed, in one `gh` call: Branches… and the
  * folder chip's count look each branch up in it rather than asking GitHub about each. Pull requests
  * from forks are left out, since their branch names are another repo's.
  */
 export async function repoPullRequests(repo: string, ghPath: string): Promise<GhAnswer<RepoPullRequest[]>> {
   const fields = 'number,state,headRefName,baseRefName,headRefOid,isCrossRepository,url'
-  const answer = await askGh(ghPath, repo, ['pr', 'list', '--state', 'all', '--limit', '300', '--json', fields])
+  const limit = String(REPO_PR_LIMIT)
+  const answer = await askGh(ghPath, repo, ['pr', 'list', '--state', 'all', '--limit', limit, '--json', fields])
   if (!answer.ok) return answer
   const list = parsed<
     {
@@ -231,4 +243,23 @@ export async function repoPullRequests(repo: string, ghPath: string): Promise<Gh
         base: pr.baseRefName,
       })),
   }
+}
+
+/**
+ * The open pull requests that deleting `branch` on GitHub would close (Review 1 of Phase 15): ones
+ * into it, and ones from it in the repo itself. Asked about this branch alone, however old they are,
+ * since the repo's list has only the newest.
+ */
+export async function openPullRequestsOn(repo: string, ghPath: string, branch: string): Promise<GhAnswer<number[]>> {
+  const ask = (side: '--base' | '--head') =>
+    askGh(ghPath, repo, ['pr', 'list', '--state', 'open', side, branch, '--json', 'number,isCrossRepository'])
+  const [into, from] = await Promise.all([ask('--base'), ask('--head')])
+  if (!into.ok) return into
+  if (!from.ok) return from
+  const read = (json: string) => parsed<{ number: number; isCrossRepository: boolean }[]>(json || '[]')
+  const intoList = read(into.value)
+  const fromList = read(from.value)
+  if (!intoList || !fromList) return { ok: false, problem: 'failed', message: 'gh’s answer couldn’t be read.' }
+  const numbers = [...intoList, ...fromList.filter((pr) => !pr.isCrossRepository)].map((pr) => pr.number)
+  return { ok: true, value: [...new Set(numbers)].sort((a, b) => a - b) }
 }

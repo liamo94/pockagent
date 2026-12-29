@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { ghProblem, githubPlace } from './github'
+import { branchPullRequests, ghProblem, githubPlace } from './github'
 
 /** A repo with one commit on `branch` and `remotes`, nothing fetched. */
 function repo(branch: string, remotes: Record<string, string>): string {
@@ -62,5 +62,13 @@ describe('ghProblem', () => {
     expect(ghProblem({ code: 1, stderr: 'error connecting to api.github.com' })).toBe('offline')
     expect(ghProblem({ code: 'ENOENT' })).toBe('no-gh')
     expect(ghProblem({ code: 1, stderr: 'GraphQL: Something went wrong' })).toBe('failed')
+  })
+
+  it('doesn’t call a folder that’s gone "no gh": both fail with ENOENT', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gh-gone-'))
+    const gone = await branchPullRequests(join(dir, 'gone'), process.execPath, 'x')
+    expect(gone).toMatchObject({ ok: false, problem: 'failed' })
+    const noGh = await branchPullRequests(dir, join(dir, 'no-gh'), 'x')
+    expect(noGh).toMatchObject({ ok: false, problem: 'no-gh' })
   })
 })

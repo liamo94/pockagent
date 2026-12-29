@@ -18,6 +18,8 @@ import {
   branchPullRequest,
   branchPullRequests,
   githubPlace,
+  openPullRequestsOn,
+  REPO_PR_LIMIT,
   repoPullRequests,
   type RepoPullRequest,
 } from '@core/folders/github'
@@ -32,6 +34,7 @@ import {
 import { findFolder, folderPath, listFolders, recentFolders } from '@core/folders/working-folder'
 import type { ApiGroups } from '@shared/api'
 import type { GhAnswer } from '@shared/settled'
+import { chatUsing } from '@shared/worktrees'
 import { audioType, MAX_AUDIO_BYTES, videoType } from '@shared/audio'
 import { MAX_FOLDER_FILES, type FolderListing } from '@shared/folders'
 import { matchProject } from '@shared/link-project'
@@ -47,7 +50,14 @@ const lineNumber = (n: unknown): number | null => (Number.isSafeInteger(n) && (n
 /** How many folder handles main keeps. */
 const MAX_OPENED = 100
 
-export const foldersApi = ({ chatWindow, store, state, settings, worktrees }: AppContext): ApiGroups['folders'] => {
+export const foldersApi = ({
+  chatWindow,
+  store,
+  state,
+  settings,
+  worktrees,
+  chats: chatService,
+}: AppContext): ApiGroups['folders'] => {
   /** Where GitHub's `gh` is, once looked for: until found, each Open on GitHub… looks again. */
   let gh: Promise<string | null> | null = null
   const ghPath = async (): Promise<string | null> => {
@@ -56,16 +66,41 @@ export const foldersApi = ({ chatWindow, store, state, settings, worktrees }: Ap
     if (!found) gh = null
     return found
   }
-  /** What listing a repo's worktrees needs (15.4): whose chat each is, and GitHub. */
+  /**
+   * What listing a repo's worktrees needs (15.4): whose chat each is, which a chat still needs, and
+   * GitHub, from the repo's list shared with Branches… (one call, not one a branch: 21 of them took
+   * about 4 s on pockagent's own repo), asking about a branch on its own only when that list was cut
+   * short and doesn't have it.
+   */
   const listDeps = async (): Promise<ListDeps> => {
-    const tops = new Map<string, string>()
-    for (const chat of await store.listChats())
-      if (chat.worktree && chat.worktree !== 'new') tops.set(chat.worktree.top, chat.id)
+    const chats = await store.listChats()
+    const owners = new Map<string, (typeof chats)[number]>()
+    for (const chat of chats)
+      if (chat.worktree && chat.worktree !== 'new' && !chat.worktree.removedAt) owners.set(chat.worktree.top, chat)
+    const replying = new Set(chatService.inUse().filter((id) => chatService.isRunning(id)))
     return {
       ownDir: worktrees.dir,
       home: homedir(),
-      chatOf: (top) => tops.get(top) ?? null,
+      chatOf: (top) => owners.get(top)?.id ?? null,
+      chatTree: (top) => {
+        const tree = owners.get(top)?.worktree
+        return tree && tree !== 'new' ? tree : null
+      },
+      usedBy: (top) => {
+        const owner = owners.get(top)
+        if (owner && replying.has(owner.id)) return `“${owner.title}” is replying in it`
+        const other = chatUsing(top, chats, owner?.id)
+        if (!other) return null
+        return `“${other.title}” ${replying.has(other.id) ? 'is replying in it' : 'works in it'}`
+      },
+      whileRemoving: (top, remove) => worktrees.whileRemoving(top, remove),
+      warm: (repo) => void pullRequestsOf(repo),
       pullRequests: async (repo, branch) => {
+        const all = await pullRequestsOf(repo)
+        if (all?.ok) {
+          const mine = all.value.filter((pr) => pr.branch === branch)
+          if (mine.length || all.value.length < REPO_PR_LIMIT) return { ok: true, value: mine }
+        }
         const found = await ghPath()
         return found ? branchPullRequests(repo, found, branch) : null
       },
@@ -88,7 +123,17 @@ export const foldersApi = ({ chatWindow, store, state, settings, worktrees }: Ap
     )
     return answer
   }
-  const branchDeps = (): BranchDeps => ({ ownDir: worktrees.dir, home: homedir(), pullRequests: pullRequestsOf })
+  const branchDeps = (): BranchDeps => ({
+    ownDir: worktrees.dir,
+    home: homedir(),
+    pullRequests: pullRequestsOf,
+    // Delete on GitHub asks afresh, about this branch alone: the repo's list is a minute old at most
+    // and only its newest pull requests.
+    openPullRequests: async (repo, branch) => {
+      const found = await ghPath()
+      return found ? openPullRequestsOn(repo, found, branch) : null
+    },
+  })
   /** A chat whose worktree was removed from the list makes it again on its next use (15.3). */
   const forgetRemoved = async (done: Removed): Promise<void> => {
     for (const chat of await store.listChats()) {
@@ -203,8 +248,8 @@ export const foldersApi = ({ chatWindow, store, state, settings, worktrees }: Ap
     branch: (folder) => branchStatus(folder),
     branches: (folder) => listBranches(folder),
     worktrees: async (folder) => listWorktrees(folder, await listDeps()),
-    removeWorktree: async (folder, path, force) => {
-      const done = await removeWorktreeAt(folder, path, await listDeps(), force)
+    removeWorktree: async (folder, path, force, shown) => {
+      const done = await removeWorktreeAt(folder, path, await listDeps(), force, shown)
       await forgetRemoved(done)
       return { branchDeleted: done.branchDeleted }
     },

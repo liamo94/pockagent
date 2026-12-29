@@ -38,18 +38,30 @@ export interface WorktreeEntry {
    * Clean up skips it. pockagent knows its own chats, so its own are never busy this way.
    */
   busy: boolean
+  /**
+   * Why a pockagent chat still needs it, if one does: "“Fix the login” is replying in it", or a chat
+   * not done linked to a folder in it, which nothing would make again. Remove and Clean up leave it.
+   */
+  usedBy: string | null
 }
 
 /**
  * What Clean up merged would take (15.4): merged worktrees nothing would be lost from, pockagent's
- * own unless `others`, and no other tool's with a file changed in the last hour. Least sure first: other tools',
- * then ones merged by their commits being in the default branch rather than by a pull request.
+ * own unless `others`, no other tool's with a file changed in the last hour, and none a chat still
+ * needs. Least sure first: other tools', then ones merged by their commits being in the default
+ * branch rather than by a pull request.
  */
 export function cleanUpList(entries: WorktreeEntry[], others: boolean): WorktreeEntry[] {
   const sure = (e: WorktreeEntry): number => (e.maker !== 'pockagent' ? 0 : e.settled?.merged === 'in-base' ? 1 : 2)
   return entries
     .filter(
-      (e) => !e.main && !e.busy && !!e.settled?.removable && !!e.settled.merged && (others || e.maker === 'pockagent'),
+      (e) =>
+        !e.main &&
+        !e.busy &&
+        !e.usedBy &&
+        !!e.settled?.removable &&
+        !!e.settled.merged &&
+        (others || e.maker === 'pockagent'),
     )
     .sort((a, b) => sure(a) - sure(b))
 }

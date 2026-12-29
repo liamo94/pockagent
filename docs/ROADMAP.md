@@ -689,6 +689,11 @@ Left from the architecture review of 4 December 2026 (HISTORY.md, The architectu
   convert` and `attach -mountpoint` warn they're deprecated and point to `diskutil image`.
   compress-dmg.mjs, its test and release.mjs use hdiutil, and electron-builder makes the dmg with
   it. Move ours over once the macOS CI runners have `diskutil image`, before hdiutil goes.
+- **One git runner** (Phase 15 Review 1, Liam agreed to wait). `core/folders/run-git.ts` runs git
+  without optional locks, fsmonitor or prompts; `branches.ts`, `git-actions.ts`, `github.ts` and
+  `worktrees.ts` still have their own `git()`. Move each over when it's next changed for something
+  else. The branch chip's reads (`branches.ts`) gain most: they can't then take another tool's
+  `index.lock` while its agent commits.
 
 ## Ongoing: learning
 
@@ -854,7 +859,30 @@ there reaches the repo before the group's review would find it.
 
 ### A. No loose ends
 
-- **Review 1.**
+- **Review 1** (#580). Liam agreed its eight calls on 29 December 2026. Two were fixed in it: the
+  merged note no longer promises the worktree goes when something is only there, and the merged
+  watch skips a chat it can't ask (its folder gone) rather than stopping for every chat. The rest:
+  - **Branches… asks about a branch its list missed.** The repo's pull request list has only the
+    newest 300 (pockagent has 559), so an old merged branch shows as unmerged there while tidy and
+    Worktrees… call it merged. When you pick a branch the list didn't cover, ask GitHub about that
+    branch alone (`branchPullRequests`, about 1 s), as Worktrees… does. Not every branch: 158 calls
+    would take minutes, and a cap of 1000 makes every open 2.9 s rather than 1.6 s.
+  - **The merged watch follows the chat's branch.** `pr-watch` skips a chat whose worktree has
+    `removedAt`, so removing a not-done chat's worktree from Worktrees… means "#N merged. Mark
+    done?" never comes. Keep watching by the chat's branch until the chat is done.
+  - **Worktrees… judges a chat's own branch.** It judges the branch checked out now; tidy judges
+    the branch pockagent made for the chat. They differ only when an agent ran `git switch` in its
+    worktree, and then the two would delete different branches. For pockagent's own worktrees, use
+    the chat's branch, so both say the same.
+  - **The default branch from GitHub** (later). `defaultRef` takes `origin/HEAD`, else `main` or
+    `master`, so a repo made locally (no `origin/HEAD`) whose default is `develop` gets the wrong
+    one: merged checks look unmerged, the safe way, and GitHub refuses to delete its default
+    branch. Ask `gh repo view --json defaultBranchRef` once per repo and keep it. Not `git remote
+    set-head -a`, which writes to the repo.
+  - Kept as they are: Clean up merged counts another tool's worktree busy if a file in it changed
+    in the last hour (DECISIONS.md); and `branches.ts`, `git-actions.ts`, `github.ts` and
+    `worktrees.ts` keep their own `git()` until something else changes them (Ongoing: code
+    health).
 
 ### B. Pull requests that finish
 
