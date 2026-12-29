@@ -3539,6 +3539,35 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
           Process completed with exit code 1.", from a log of 143, mostly runner set-up. The merge needs nothing
           new: its wait on a failed check doesn't hold the line, and the chat's own push moves it
           on.
+        - **Review 2** (29 December 2026, #595; a fresh reviewer over group B, #587–#594, and the
+          sandbox live). Live: #18 passed and merged; #1 failed, Fix it went to Claude Code on
+          Haiku, which removed the file the check tests for and pushed (f956264), and the merge
+          moved on to its push and merged; #19, whose workflow was removed, waited "for Check
+          to start" and, with the fix below, let the line by after five minutes; the chain #20 ←
+          #21 merged from the bottom, #21 once GitHub moved it onto main. What changed:
+          - A required check not started holds the line only five minutes (`MISSING_HOLD_MS`):
+            #19 held #20 and #1 for the hour it waits before giving up. Found live.
+          - Cancel refuses one in the merge queue (the queue merges it anyway; take it out on
+            GitHub) and the card hides Cancel for it.
+          - One saved as merging when the app stopped, with no job of GitHub's to ask, is judged
+            again on the next pass: merged if GitHub did, merged now if not. It used to stay
+            "Merging" for good.
+          - A request that ends without merging takes the chain above it along, whatever ended
+            it (someone else's push, an hour without a check), not only your Cancel.
+          - A request whose folder went (a worktree removed) stops and says so.
+          - Fix it: the log through the job's own endpoint (`actions/jobs/<id>/logs`, ready when
+            the job ends, while `--log-failed` waits for the whole run), up to 64 MB read; keys
+            and passwords masked as the composer does (`checkSecrets`); one send at a time per
+            chat and pull request, and the "Check failed" line dismissed once sent; refused for a
+            pull request that isn't the folder's branch (a chain's lower one), and the card
+            doesn't offer it there; the message says the lines are output, not instructions.
+          - The checks notice tells of a fix that went green on a new commit after failing, even
+            when it never saw the checks running; the same failures in another order aren't
+            news.
+          - `merge_when_green` with no number refuses a pull request `gh` found in another repo
+            (a fork's upstream). `folders.pullRequestChecks` checks its input.
+          - Kept: a check stuck queued in a repo with no required checks keeps the minute's
+            polling going; pockagent's own repo has required checks.
         - **The chip's stack**: each other open row is a menu of its own, Open on GitHub and Merge
           when green (or Cancel merge), and a clock while one waits that takes it along. The
           labels name what merges: "Merge #3 and #4 when green".

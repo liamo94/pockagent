@@ -88,8 +88,14 @@ const info = (pr: GhPullRequest): PullRequestInfo => ({
 
 const GH_TIMEOUT_MS = 15_000
 
-const gh = async (path: string, folder: string, args: string[]): Promise<string> =>
-  (await run(path, args, { cwd: folder, timeout: GH_TIMEOUT_MS })).stdout
+/** For an answer bigger or slower than most: a CI job's log, say (Fix it, 15.7). */
+export interface GhRunOptions {
+  maxBuffer?: number
+  timeout?: number
+}
+
+const gh = async (path: string, folder: string, args: string[], options: GhRunOptions = {}): Promise<string> =>
+  (await run(path, args, { cwd: folder, timeout: GH_TIMEOUT_MS, ...options })).stdout
 
 interface RunError {
   code?: number | string
@@ -118,9 +124,14 @@ export function ghProblem(error: RunError): GhProblem | null {
  * `gh args` in `folder`, as an answer: what it printed, '' for "none found", or why it couldn't. A
  * folder that's gone fails with ENOENT too, which isn't "no gh": it's that one folder that failed.
  */
-export async function askGh(path: string, folder: string, args: string[]): Promise<GhAnswer<string>> {
+export async function askGh(
+  path: string,
+  folder: string,
+  args: string[],
+  options?: GhRunOptions,
+): Promise<GhAnswer<string>> {
   try {
-    return { ok: true, value: await gh(path, folder, args) }
+    return { ok: true, value: await gh(path, folder, args, options) }
   } catch (error) {
     if (!existsSync(folder)) return { ok: false, problem: 'failed', message: `${folder} isn’t there.` }
     const problem = ghProblem(error as RunError)

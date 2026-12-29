@@ -1969,3 +1969,7 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
 - **15.7 Fix it** (Phase 15 group B). On the merge card, the chip and the "Check failed" line: the
   failed jobs' lines from `--log-failed`, trimmed (143 log lines to 23 on the sandbox), go into
   the chat as its next message, to fix and push. #594
+- **Review 2** (Phase 15 group B). Live on the sandbox: a pass (#18), a fail fixed by Claude Code
+  through Fix it then merged (#1), a check that never starts (#19), a chain of two (#20 ← #21).
+  Found live: a check that never starts held the line for the hour; now five minutes. Plus 11
+  fixes from a fresh review of the group. GROUP B DONE. #595

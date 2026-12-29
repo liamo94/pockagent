@@ -741,6 +741,14 @@ async function start(): Promise<void> {
             if (!answer.ok) throw new Error(`Couldn’t ask GitHub: ${answer.message}`)
             if (answer.value?.pr.state !== 'OPEN')
               throw new Error(`${place.branch ?? 'This branch'} has no open pull request. Open one first.`)
+            // `gh` may have found it on another repo (an upstream remote): pockagent merges in its own.
+            if (
+              answer.value.pr.fork ||
+              !answer.value.pr.url.toLowerCase().includes(`/${place.name.toLowerCase()}/pull/`)
+            )
+              throw new Error(
+                `#${answer.value.pr.number} is in another repo than ${place.name}, so it can’t be merged from here.`,
+              )
             number = answer.value.pr.number
           }
           return merges.request(chatId, folder, place.name, number)

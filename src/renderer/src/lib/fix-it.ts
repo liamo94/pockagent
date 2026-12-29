@@ -1,6 +1,12 @@
 import { useState } from 'react'
+import { toast } from 'sonner'
+import { findSecrets, maskSecrets } from '@shared/secrets'
 import { api, reportErrors } from './api'
+import { masksFor } from './secrets'
 import { useStore } from './store'
+
+/** The pull requests whose Fix it is on its way, by chat: the card, chip and line can all show it. */
+const sending = new Set<string>()
 
 /**
  * Fix it (15.7): the pull request's failed checks, with their failing lines, go into the chat as
@@ -8,8 +14,22 @@ import { useStore } from './store'
  * in its own folder and pushes, and a merge waiting from 15.6 moves on to that push.
  */
 export async function fixIt(chatId: string, folder: string, pr: number): Promise<void> {
-  const text = await api.folders.fixItMessage(folder, pr)
-  useStore.getState().queueMessage(chatId, { text, attachments: [] })
+  const key = `${chatId}#${pr}`
+  if (sending.has(key)) return
+  sending.add(key)
+  try {
+    const lines = await api.folders.fixItMessage(folder, pr)
+    // A log can print a token GitHub didn't know to hide: masked, as the composer masks one you
+    // typed, unless Settings says not to look.
+    const secrets = (useStore.getState().settings?.checkSecrets ?? true) ? findSecrets(lines) : []
+    const text = secrets.length ? maskSecrets(lines, secrets, masksFor(chatId)) : lines
+    if (secrets.length) toast('The checks’ log had a key or password in it, so it’s masked in the message.')
+    useStore.getState().queueMessage(chatId, { text, attachments: [] })
+    // Sent: the "Check failed" line has done its job.
+    await api.chats.checksNotice(chatId, 'dismissed')
+  } finally {
+    sending.delete(key)
+  }
 }
 
 /** Fix it for a button: one at a time, the button busy while GitHub's logs are read. */

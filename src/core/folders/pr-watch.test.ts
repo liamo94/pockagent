@@ -7,7 +7,7 @@ import type { CheckBucket, PullRequestCheck } from '@shared/github'
 import type { GhAnswer } from '@shared/settled'
 import type { Chat, ChatWorktree, WorktreePullRequest } from '@shared/types'
 import type { BranchPullRequest } from './github'
-import { PR_WATCH_EVERY_MS, PullRequestWatch } from './pr-watch'
+import { checksAt, PR_WATCH_EVERY_MS, PullRequestWatch } from './pr-watch'
 import { Worktrees } from './worktrees'
 
 const made: string[] = []
@@ -74,7 +74,11 @@ describe('merged, so mark it done?', () => {
     const { chat, tip } = await place()
     let prs = [pr('OPEN', tip)]
     let now = 0
-    const { watch, saved } = watchOf(chat, () => ({ ok: true, value: prs }), () => now)
+    const { watch, saved } = watchOf(
+      chat,
+      () => ({ ok: true, value: prs }),
+      () => now,
+    )
     await watch.run()
     expect(saved.at(-1)).toEqual({
       number: 518,
@@ -300,5 +304,27 @@ describe('its checks (15.5)', () => {
       state: 'MERGED',
       merged: true,
     })
+  })
+})
+
+describe('checksAt', () => {
+  const pr = (head: string): BranchPullRequest => ({
+    number: 7,
+    url: 'https://github.com/me/app/pull/7',
+    state: 'OPEN',
+    head,
+  })
+  it('tells of a fix that went green on a new commit, unseen while it ran', () => {
+    const before = { head: 'old', checks: 'failing' } as WorktreePullRequest
+    expect(checksAt(pr('new'), [check('pass')], before).checksNotice).toMatchObject({ checks: 'passing', head: 'new' })
+    // Green before, green now: nothing to say.
+    const green = { head: 'old', checks: 'passing' } as WorktreePullRequest
+    expect(checksAt(pr('new'), [check('pass')], green).checksNotice).toBeUndefined()
+  })
+
+  it('keeps the notice for the same failures in another order', () => {
+    const first = checksAt(pr('a'), [check('fail'), check('fail', 'Lint')], undefined)
+    const before = { head: 'a', ...first, checksNotice: { ...first.checksNotice!, seen: true } } as WorktreePullRequest
+    expect(checksAt(pr('a'), [check('fail', 'Lint'), check('fail')], before).checksNotice?.seen).toBe(true)
   })
 })

@@ -35,6 +35,8 @@ describe('Fix it’s log', () => {
     expect(lines).toContain('test ! -e FAIL')
     expect(lines).toContain('Error: Process completed with exit code 1.')
     expect(logText('job\tstep\t\x1b[31mred\x1b[0m')).toEqual(['red'])
+    // A job's own log (the jobs API) has no job and step first.
+    expect(logText('2026-12-29T13:56:14.5Z a\tb')).toEqual(['a\tb'])
   })
 
   it('trims to the errors and what led to them, marking the gaps', () => {
