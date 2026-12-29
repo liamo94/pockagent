@@ -952,7 +952,7 @@ before: 15.5a the checks on the chip, 15.5b notices, 15.6a the merge watcher, 15
   chip: the failing lines (`gh run view --log-failed`, trimmed to the error and its context, with
   the job's name and link) go into the chat as the next message, in the chat's worktree. A merge
   waiting from 15.6 waits on the fix's push.
-  - **Fix it** (built: 15.7). On the merge card, the chip's menu and the failed-checks line; the
+  - **Fix it** (built: 15.7, #594). On the merge card, the chip's menu and the failed-checks line; the
     failing jobs' lines from `--log-failed`, the errors and twelve lines before each, at most 60
     a job, sent as if typed (queued behind a running reply).
 - **Review 2.** Live on the sandbox repo: a pull request with a required check that passes, one
