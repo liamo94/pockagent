@@ -923,7 +923,7 @@ before: 15.5a the checks on the chip, 15.5b notices, 15.6a the merge watcher, 15
     hidden; asked every minute while checks run.
   - **The merge watcher** (built: 15.6a, #590). On the chip; card, method asked once a repo, the
     chat's own push moves it on, a transcript line when it ends. Stacks and one at a time: 15.6c.
-  - **In words** (built: 15.6b, #PR). `merge_when_green` for keys and Claude Code.
+  - **In words** (built: 15.6b, #591). `merge_when_green` for keys and Claude Code.
 - **15.6 Merge when green.** "Merge it when CI is green", in words (a `merge_when_green` chat
   tool for keys and Claude Code; Codex in 15.12) or on the pull request chip. A card in the chat:
   "Merges #563 when Checks (Linux) and Changelog pass · Cancel", and a mark on the chip.
