@@ -90,7 +90,7 @@ export function WorktreesPage({ query, close, setQuery, setStep }: PageProps) {
   if (picked === 'clean-up') {
     const going = cleanUpList(entries, others)
     const otherCount = cleanUpList(entries, true).length - cleanUpList(entries, false).length
-    const branches = going.filter((e) => e.settled?.branchDeletable && e.branch).length
+    const branches = going.filter((e) => e.settled?.branchDeletable && e.branchJudged).length
     const run = (): void =>
       close(() => {
         const id = toast.loading('Cleaning up…')
@@ -153,9 +153,9 @@ export function WorktreesPage({ query, close, setQuery, setStep }: PageProps) {
           ({ branchDeleted }) =>
             toast.success(`Removed ${shortPath(picked.path, home)}`, {
               description: branchDeleted
-                ? `${picked.branch} was merged, so it went too.`
-                : picked.branch
-                  ? `${picked.branch} stays, with every commit on it.`
+                ? `${picked.branchJudged} was merged, so it went too.`
+                : picked.branchJudged
+                  ? `${picked.branchJudged} stays, with every commit on it.`
                   : undefined,
             }),
           failed,
@@ -210,8 +210,8 @@ export function WorktreesPage({ query, close, setQuery, setStep }: PageProps) {
           id: 'remove',
           name: s.gone
             ? 'Forget it (its folder was deleted)'
-            : s.branchDeletable && picked.branch
-              ? `Remove it and ${picked.branch}, merged`
+            : s.branchDeletable && picked.branchJudged
+              ? `Remove it and ${picked.branchJudged}, merged`
               : 'Remove it: nothing is only there',
           icon: <Trash2Icon />,
           run: () => remove(false),
@@ -231,7 +231,17 @@ export function WorktreesPage({ query, close, setQuery, setStep }: PageProps) {
     return (
       <CommandGroup
         heading={
-          picked.main ? folderName(picked.path) : `${folderName(picked.path)}, made by ${WORKTREE_MAKERS[picked.maker]}`
+          picked.main
+            ? folderName(picked.path)
+            : [
+                `${folderName(picked.path)}, made by ${WORKTREE_MAKERS[picked.maker]}`,
+                // An agent switched branches in it: what's judged, and goes once merged, is the chat's.
+                picked.branchJudged &&
+                  picked.branchJudged !== picked.branch &&
+                  `its chat’s branch ${picked.branchJudged}`,
+              ]
+                .filter(Boolean)
+                .join(', ')
         }
       >
         {fuzzySort(actions, query, (a) => a.name).map((a) => (

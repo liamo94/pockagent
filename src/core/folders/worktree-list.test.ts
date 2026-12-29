@@ -156,9 +156,26 @@ describe('every worktree of a repo', () => {
     const ignoredKept = (await listWorktrees(repo, deps))!.find((e) => e.path === at.clean)!
     expect(ignoredKept.settled?.removable).toBe(false)
     const readyAt = Date.now() + 1_000
-    const ready = { ...deps, chatTree: (top: string) => (top === at.clean ? { readyAt } : null) }
+    const ready = {
+      ...deps,
+      chatTree: (top: string) => (top === at.clean ? { readyAt, branch: 'pockagent/aaaaaaaa' } : null),
+    }
     const clean = (await listWorktrees(repo, ready))!.find((e) => e.path === at.clean)!
     expect(clean.settled).toMatchObject({ removable: true, kept: [] })
+  })
+
+  it('judges and removes a chat’s own branch, as tidying does, when an agent switched to another', async () => {
+    const { repo, at, deps } = place()
+    git(at.clean, 'switch', '-qc', 'side')
+    const chats = { ...deps, chatTree: (top: string) => (top === at.clean ? { branch: 'pockagent/aaaaaaaa' } : null) }
+    const entry = (await listWorktrees(repo, chats))!.find((e) => e.path === at.clean)!
+    expect(entry).toMatchObject({ branch: 'side', branchJudged: 'pockagent/aaaaaaaa' })
+    expect(entry.settled).toMatchObject({ removable: true, branchDeletable: true })
+    const done = await removeWorktreeAt(repo, at.clean, chats)
+    expect(done).toMatchObject({ branch: 'pockagent/aaaaaaaa', branchDeleted: true })
+    // The chat's merged branch went; the one the agent made stays, with whatever is on it.
+    expect(git(repo, 'branch', '--list', 'pockagent/aaaaaaaa')).toBe('')
+    expect(git(repo, 'branch', '--list', 'side')).toContain('side')
   })
 
   it('forgets worktrees whose folders were deleted by hand', async () => {

@@ -59,10 +59,11 @@ What's new in each version of pockagent, newest first.
   done and Not now, and its row gets a merged mark. It still asks after you removed its worktree
   from Worktrees…, while its branch is there. It never marks a chat done by itself.
 - ⌘K → Worktrees… lists every worktree of the project's repo, whoever made it (pockagent, Claude
-  Code, Codex, T3 Code or you), with its last commit and whether it's merged or has work only
-  there. Pick one to open its chat, start a new chat there, open it in Finder, copy its path or
-  remove it. Clean up merged removes the merged ones, showing what goes first. A worktree a chat is
-  replying in or linked to stays.
+  Code, Codex, T3 Code or you), with its last commit and whether it's merged or has work only there.
+  Pick one to open its chat, start a new chat there, open it in Finder, copy its path or remove it.
+  Clean up merged removes the merged ones, showing what goes first. A worktree a chat is replying in
+  or linked to stays. A chat's worktree is judged by the chat's own branch, so Remove takes that
+  branch, not one an agent switched to.
 - ⌘K → Branches… lists the project's branches with who made each, its last commit, how far it is
   from the default branch, its pull request and whether it merged (one whose pull request is older
   than the list holds is asked about when you pick it). Pick one to check it out, open its pull
