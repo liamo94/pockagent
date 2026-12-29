@@ -16,7 +16,7 @@ import { HARNESSES } from '@shared/needs-harness'
 import type { AttachmentInput, Chat, HarnessMode, ModelRef, NewChat, SearchResult } from '@shared/types'
 import { defineTool, type Tool } from './tool'
 import { toMake } from '@shared/worktrees'
-import { mergeActive, mergeHeadline, mergeWhen, type MergeRequest } from '@shared/merges'
+import { mergeActive, mergedPrs, mergeHeadline, mergeWhen, placeText, type MergeRequest } from '@shared/merges'
 
 /**
  * Tools that act on pockagent itself, not the world: the model can start a chat from this one
@@ -361,8 +361,11 @@ export function chatTools(chat: Chat, deps: ChatToolDeps): Tool[] {
 export function mergeToolText(request: MergeRequest): string {
   if (!mergeActive(request)) return `${mergeHeadline(request)}. ${request.said}`
   const card = request.askMethod ? ' The card asks the user how to merge, once for this repo.' : ''
+  // A chain: the ones below are asked for too, and merge first.
+  const chain = request.after ? ` It merges after #${request.after}, below it, which merges first.` : ''
+  const place = placeText(request)
   return (
-    `Will merge #${request.pr} into ${request.base} once ${mergeWhen(request)} (${request.url}). ${request.said}${card} pockagent merges it ` +
+    `Will merge ${mergedPrs(request)} into ${request.base} once ${mergeWhen(request)} (${request.url}). ${place ? `${place}. ` : ''}${request.said}${chain}${card} pockagent merges it ` +
     'itself and the chat shows when it has; tell the user it will, and don’t check on it.'
   )
 }

@@ -10,6 +10,8 @@ import {
   type MergeDone,
   type MergeGitHub,
   type PullRequestState,
+  type StackBelow,
+  type StackJob,
 } from './merge-watch'
 
 const check = (name: string, bucket: CheckBucket, required = false): PullRequestCheck => ({
@@ -126,7 +128,9 @@ describe('judge', () => {
   })
 })
 
-/** A fake GitHub, whose answers a test changes between passes. */
+const GREEN = [check('Checks (Linux)', 'pass'), check('Changelog', 'pass')]
+
+/** A fake GitHub, whose answers a test changes between passes: #7 is `view`, the rest `others`. */
 function fakeGitHub() {
   const state = {
     view: view(),
@@ -135,21 +139,42 @@ function fakeGitHub() {
     allowed: ['merge', 'squash'] as MergeMethod[],
     local: null as string | null,
     merge: { ok: true, value: 'merged' } as GhAnswer<MergeDone>,
+    others: {} as Record<number, { view: PullRequestState; checks: PullRequestCheck[] }>,
+    below: { stack: null, base: 'main', below: [] } as StackBelow,
+    job: { state: 'done' } as StackJob,
+    contains: true,
   }
   const ok = <T>(value: T): GhAnswer<T> => ({ ok: true, value })
-  const merged = vi.fn<MergeGitHub['merge']>(async () => {
-    if (state.merge.ok) state.view = { ...state.view, state: 'MERGED' }
+  const viewOf = (pr: number) => (pr === 7 ? state.view : state.others[pr]!.view)
+  const setView = (pr: number, change: Partial<PullRequestState>) => {
+    if (pr === 7) state.view = { ...state.view, ...change }
+    else state.others[pr]!.view = { ...state.others[pr]!.view, ...change }
+  }
+  const merged = vi.fn<MergeGitHub['merge']>(async (_folder, _repo, pr) => {
+    if (state.merge.ok) setView(pr, { state: 'MERGED' })
     return state.merge
   })
+  const stacked = vi.fn<MergeGitHub['mergeStack']>(async () => ok(state.job))
   const gh: MergeGitHub = {
-    view: async () => ok(state.view),
-    checks: async () => ok(state.checks),
+    view: async (_folder, pr) => ok(viewOf(pr)),
+    checks: async (_folder, pr) => ok(pr === 7 ? state.checks : state.others[pr]!.checks),
     required: async () => ok(state.required),
     methods: async () => ok({ allowed: state.allowed, preferred: 'merge' as MergeMethod }),
     merge: merged,
     localHead: async () => state.local,
+    below: async () => ok(state.below),
+    mergeStack: stacked,
+    stackJob: async () => ok(state.job),
+    contains: async () => ok(state.contains),
   }
-  return { gh, state, merged }
+  /** Another open pull request, green unless told otherwise. */
+  const other = (pr: number, change: Partial<PullRequestState> = {}, checks = GREEN) => {
+    state.others[pr] = {
+      view: view({ head: `h${pr}`, url: `https://github.com/me/app/pull/${pr}`, ...change }),
+      checks,
+    }
+  }
+  return { gh, state, merged, stacked, other, setView }
 }
 
 function watchWith(gh: MergeGitHub, now = () => 0) {
@@ -166,6 +191,7 @@ function watchWith(gh: MergeGitHub, now = () => 0) {
     ended,
     problem: vi.fn(),
     now,
+    wait: async () => {},
   })
   return { watch, ended, methods, list: () => saved }
 }
@@ -255,5 +281,101 @@ describe('MergeWatch', () => {
     expect(list()).toEqual([])
     state.view = { ...state.view, state: 'MERGED' }
     await expect(watch.request('c1', '/repo', 'me/app', 7)).rejects.toThrow('#7 is merged already.')
+  })
+
+  it('merges one at a time into a branch, in the order asked, and says where each is in the line', async () => {
+    const { gh, state, merged, other } = fakeGitHub()
+    state.allowed = ['merge']
+    other(8)
+    other(9, {}, [check('Checks (Linux)', 'fail'), check('Changelog', 'pass')])
+    const { watch, list } = watchWith(gh)
+    await watch.request('c1', '/repo', 'me/app', 7)
+    await watch.request('c2', '/repo', 'me/app', 9)
+    await watch.request('c3', '/repo', 'me/app', 8)
+    await watch.run()
+    // #7's checks still run, so #8 waits its turn; #9 failed, so it doesn't hold #8 up.
+    const [seven, nine, eight] = list()
+    expect(seven).toMatchObject({ status: 'waiting', said: 'Waiting for Checks (Linux).' })
+    expect(seven?.place).toBeUndefined()
+    expect(nine?.place).toBeUndefined()
+    expect(eight).toMatchObject({ said: 'Its checks passed. Waiting its turn.', place: { position: 2, after: 7 } })
+    expect(merged).not.toHaveBeenCalled()
+    state.checks = GREEN
+    await watch.run()
+    // One merge a pass: #8 is judged against the moved branch next time.
+    expect(merged.mock.calls.map((call) => call[2])).toEqual([7])
+    await watch.run()
+    expect(merged.mock.calls.map((call) => call[2])).toEqual([7, 8])
+    expect(list().find((r) => r.pr === 8)).toMatchObject({ status: 'merged' })
+    expect(list().find((r) => r.pr === 9)).toMatchObject({ status: 'waiting' })
+  })
+
+  it('merges a GitHub stack in one go, once the layers below are green too', async () => {
+    const { gh, state, merged, stacked, other } = fakeGitHub()
+    state.allowed = ['merge']
+    state.checks = GREEN
+    state.view = view({ base: 'chain-a' })
+    other(3, {}, [check('Checks (Linux)', 'pending'), check('Changelog', 'pass')])
+    state.below = { stack: 9, base: 'main', below: [{ pr: 3, head: 'h3', title: 'Bottom', url: '' }] }
+    state.job = { state: 'running', job: 'job-1' }
+    const { watch, list } = watchWith(gh)
+    const asked = await watch.request('c1', '/repo', 'me/app', 7)
+    expect(asked).toMatchObject({ base: 'main', stack: { number: 9, below: [{ pr: 3, head: 'h3' }] } })
+    await watch.run()
+    expect(list()[0]).toMatchObject({ status: 'waiting', said: '#3, below it: Waiting for Checks (Linux).' })
+    state.others[3]!.checks = GREEN
+    await watch.run()
+    expect(merged).not.toHaveBeenCalled()
+    expect(stacked).toHaveBeenCalledWith('/repo', 'me/app', 7, 'aaa', 'merge')
+    // Still going after a few asks: the next pass asks again, and doesn't merge twice.
+    expect(list()[0]).toMatchObject({ status: 'merging', job: 'job-1', said: 'GitHub is merging them.' })
+    state.job = { state: 'done' }
+    await watch.run()
+    expect(stacked).toHaveBeenCalledTimes(1)
+    expect(list()[0]).toMatchObject({ status: 'merged', said: 'Merged #3 and #7 into main.' })
+  })
+
+  it('cancels a stack when someone else pushes to a layer below', async () => {
+    const { gh, state, other } = fakeGitHub()
+    state.checks = GREEN
+    other(3, { head: 'new' })
+    state.below = { stack: 9, base: 'main', below: [{ pr: 3, head: 'h3', title: 'Bottom', url: '' }] }
+    const { watch, list } = watchWith(gh)
+    await watch.request('c1', '/repo', 'me/app', 7)
+    await watch.run()
+    expect(list()[0]).toMatchObject({ status: 'cancelled', said: expect.stringMatching(/^#3, below it: Someone else/) })
+  })
+
+  it('merges a plain chain from the bottom, and waits for a restack after a squash', async () => {
+    const { gh, state, merged, other, setView } = fakeGitHub()
+    state.allowed = ['squash']
+    state.checks = GREEN
+    state.view = view({ base: 'chain-a' })
+    other(3, {}, [check('Checks (Linux)', 'pending'), check('Changelog', 'pass')])
+    state.below = { stack: null, base: 'main', below: [{ pr: 3, head: 'h3', title: 'Bottom', url: '' }] }
+    const { watch, list } = watchWith(gh)
+    await watch.request('c1', '/repo', 'me/app', 7)
+    // The one below is asked for too, first, and the top waits on it.
+    expect(list().map((r) => [r.pr, r.after, r.base])).toEqual([
+      [3, undefined, 'main'],
+      [7, 3, 'main'],
+    ])
+    await watch.run()
+    expect(list()[1]?.said).toBe('Waiting for #3, below it, to merge first.')
+    state.others[3]!.checks = GREEN
+    await watch.run()
+    expect(merged.mock.calls.map((call) => call[2])).toEqual([3])
+    await watch.run()
+    expect(list()[1]?.said).toMatch(/^#3 has merged. Waiting for GitHub to move it onto main/)
+    setView(7, { base: 'main' })
+    state.contains = false
+    await watch.run()
+    expect(list()[1]?.said).toMatch(/^#3 was squashed or rebased into main/)
+    expect(merged).toHaveBeenCalledTimes(1)
+    state.contains = true
+    await watch.run()
+    expect(merged.mock.calls.map((call) => call[2])).toEqual([3, 7])
+    expect(list()[1]).toMatchObject({ status: 'merged' })
+    expect(list()[1]?.after).toBeUndefined()
   })
 })

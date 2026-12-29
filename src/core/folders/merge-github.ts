@@ -1,7 +1,7 @@
 import type { MergeMethod } from '@shared/merges'
 import type { GhAnswer } from '@shared/settled'
 import { askGh, parsed, pullRequestChecks } from './github'
-import type { MergeDone, MergeGitHub, PullRequestState } from './merge-watch'
+import type { MergeDone, MergeGitHub, PullRequestState, StackBelow, StackJob } from './merge-watch'
 import { runGit } from './run-git'
 
 /**
@@ -9,6 +9,28 @@ import { runGit } from './run-git'
  * the commit's `sha`, not `gh pr merge`, which turns on GitHub's auto-merge when the checks haven't
  * passed: pockagent waits itself, so a call here only ever merges now or fails.
  */
+/**
+ * GitHub's async merge's answer, to starting one or asking about it: `{status, details}`, status
+ * `pending` (with the job's `uuid` in details), `merged`, `enqueued` or `failed` (why in its
+ * message).
+ */
+function stackJob(json: string, job?: string): GhAnswer<StackJob> {
+  const said = parsed<{ status?: string; details?: { uuid?: string; message?: string } }>(json)
+  switch (said?.status) {
+    case 'merged':
+      return { ok: true, value: { state: 'done' } }
+    case 'enqueued':
+      return { ok: true, value: { state: 'queued' } }
+    case 'failed':
+      return { ok: true, value: { state: 'failed', message: said.details?.message ?? 'it failed' } }
+    case 'pending': {
+      const id = said.details?.uuid ?? job
+      if (id) return { ok: true, value: { state: 'running', job: id } }
+    }
+  }
+  return { ok: false, problem: 'failed', message: 'GitHub’s answer about the merge couldn’t be read.' }
+}
+
 export function mergeGitHub(ghPath: () => Promise<string | null>): MergeGitHub {
   const gh = async (folder: string, args: string[]): Promise<GhAnswer<string>> => {
     const path = await ghPath()
@@ -140,6 +162,104 @@ export function mergeGitHub(ghPath: () => Promise<string | null>): MergeGitHub {
         return queued.ok ? { ok: true, value: 'queued' } : queued
       }
       return answer
+    },
+
+    async below(folder, repo, pr): Promise<GhAnswer<StackBelow>> {
+      const stack = await gh(folder, ['api', `repos/${repo}/pulls/${pr}`, '--jq', '.stack'])
+      if (!stack.ok) return stack
+      const inStack = parsed<{ number: number; base: { ref: string } } | null>(stack.value || 'null')
+      if (inStack) {
+        // GitHub's own stack: its list, walked up from the base so the order is sure.
+        const listed = await gh(folder, ['api', `repos/${repo}/stacks/${inStack.number}`])
+        if (!listed.ok) return listed
+        const layers =
+          parsed<{
+            pull_requests: {
+              number: number
+              title: string
+              html_url: string
+              state: string
+              head: { ref: string; sha: string }
+              base: { ref: string }
+            }[]
+          }>(listed.value)?.pull_requests ?? []
+        const below: StackBelow['below'] = []
+        for (let base = inStack.base.ref; ;) {
+          const layer = layers.find((l) => l.base.ref === base)
+          if (!layer || layer.number === pr) break
+          if (layer.state === 'open')
+            below.push({ pr: layer.number, head: layer.head.sha, title: layer.title, url: layer.html_url })
+          base = layer.head.ref
+        }
+        return { ok: true, value: { stack: inStack.number, base: inStack.base.ref, below } }
+      }
+      // A plain chain: down from its base, through open pull requests whose branch it is.
+      const listed = await gh(folder, [
+        'pr',
+        'list',
+        '--state',
+        'open',
+        '--limit',
+        '200',
+        '--json',
+        'number,title,url,headRefName,headRefOid,baseRefName,isCrossRepository',
+      ])
+      if (!listed.ok) return listed
+      const open =
+        parsed<
+          {
+            number: number
+            title: string
+            url: string
+            headRefName: string
+            headRefOid: string
+            baseRefName: string
+            isCrossRepository: boolean
+          }[]
+        >(listed.value) ?? []
+      const own = open.filter((p) => !p.isCrossRepository)
+      let base = own.find((p) => p.number === pr)?.baseRefName
+      if (base === undefined) {
+        const view = await gh(folder, ['pr', 'view', String(pr), '--json', 'baseRefName'])
+        if (!view.ok) return view
+        base = parsed<{ baseRefName: string }>(view.value)?.baseRefName
+        if (base === undefined) return unreadable
+      }
+      const below: StackBelow['below'] = []
+      for (const seen = new Set<number>([pr]); ;) {
+        const layer = own.find((p) => p.headRefName === base && !seen.has(p.number))
+        if (!layer) break
+        seen.add(layer.number)
+        below.unshift({ pr: layer.number, head: layer.headRefOid, title: layer.title, url: layer.url })
+        base = layer.baseRefName
+      }
+      return { ok: true, value: { stack: null, base, below } }
+    },
+
+    async mergeStack(folder, repo, pr, sha, method) {
+      const answer = await gh(folder, [
+        'api',
+        '-X',
+        'PUT',
+        `repos/${repo}/pulls/${pr}/merge-async`,
+        '-f',
+        `sha=${sha}`,
+        '-f',
+        `merge_method=${method}`,
+      ])
+      return answer.ok ? stackJob(answer.value) : answer
+    },
+
+    async stackJob(folder, repo, pr, job) {
+      const answer = await gh(folder, ['api', `repos/${repo}/pulls/${pr}/merge-async/${job}`])
+      return answer.ok ? stackJob(answer.value, job) : answer
+    },
+
+    async contains(folder, repo, base, sha) {
+      // Compared from `base` to the commit: "behind" or "identical" means base has it already.
+      const answer = await gh(folder, ['api', `repos/${repo}/compare/${base}...${sha}`, '--jq', '.status'])
+      if (!answer.ok) return answer
+      return { ok: true, value: ['behind', 'identical'].includes(answer.value.trim()) }
     },
 
     localHead: (folder) =>

@@ -17,13 +17,16 @@ import { useState } from 'react'
 import { currentChat, currentFilesFolder } from '@shared/command-context'
 import { aheadBehind, branchLabel, checksLine, checksSummary, pullRequestStatus } from '@shared/git'
 import type { CheckBucket, PullRequestCheck, PullRequestInfo } from '@shared/github'
-import { mergeActive, mergeHeadline } from '@shared/merges'
+import { mergeActive, mergeHeadline, namesList, type MergeRequest } from '@shared/merges'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { api, reportErrors } from '@/lib/api'
@@ -141,18 +144,61 @@ const sortedChecks = (list: PullRequestCheck[]): PullRequestCheck[] =>
 const open = (url: string): void => reportErrors(api.window.openLink(url))
 
 /**
+ * The merge waiting for `pr`, from any chat: its own, or a stack's above it that takes it along
+ * (15.6c). Matched by the repo in its link, as numbers repeat across repos.
+ */
+const mergeOf = (merges: MergeRequest[], pr: PullRequestInfo): MergeRequest | undefined =>
+  merges.find(
+    (r) =>
+      mergeActive(r) &&
+      pr.url.includes(`/${r.repo}/pull/`) &&
+      (r.pr === pr.number || r.stack?.below.some((layer) => layer.pr === pr.number)),
+  )
+
+/**
+ * "Merge when green", naming what merges with it: in a stack or a chain, the open ones below it
+ * merge first or with it, so "Merge #3 and #4 when green".
+ */
+function mergeLabel(pr: PullRequestInfo, stack: PullRequestInfo[]): string {
+  const at = stack.findIndex((p) => p.number === pr.number)
+  const below = at > 0 ? stack.slice(0, at).filter((p) => p.state === 'OPEN') : []
+  return below.length ? `Merge ${namesList([...below, pr].map((p) => `#${p.number}`))} when green` : 'Merge when green'
+}
+
+/** Merge when green, or Cancel merge while one waits: the chip's menu and each row of its stack. */
+function MergeItem({ pr, stack, merge }: { pr: PullRequestInfo; stack: PullRequestInfo[]; merge?: MergeRequest }) {
+  const folder = useStore(currentFilesFolder)
+  const chatId = useStore((s) => s.currentChatId)
+  if (merge)
+    return (
+      <DropdownMenuItem onSelect={() => reportErrors(api.merges.cancel(merge.id))}>
+        <CircleSlashIcon className="size-3.5 shrink-0" />
+        <span className="min-w-0 truncate">Cancel merge</span>
+      </DropdownMenuItem>
+    )
+  if (pr.state !== 'OPEN' || pr.fork || !chatId || !folder) return null
+  return (
+    <DropdownMenuItem onSelect={() => reportErrors(api.merges.request(chatId, folder, pr.number))}>
+      <GitMergeIcon className="size-3.5 shrink-0" />
+      <span className="min-w-0 truncate">{mergeLabel(pr, stack)}</span>
+    </DropdownMenuItem>
+  )
+}
+
+/**
  * The pull request chip (15.5): its number and a dot for its checks, red only when one that counts
  * failed (`checksSummary`). Clicking it opens a menu: Open on GitHub first, so ↩ does what a click
- * did before, then the stack it's in, then its checks, each opening its run.
+ * did before, then Merge when green (15.6), then the stack it's in, each other open one with a
+ * menu to open or merge it, then its checks, each opening its run.
  */
 function PullRequestChip({ pr, stack }: { pr: PullRequestInfo; stack: PullRequestInfo[] }) {
   const { Icon, color } = look(pr)
   const folder = useStore(currentFilesFolder)
-  const chatId = useStore((s) => s.currentChatId)
   const expanded = useStore((s) => s.expanded)
   const cramped = useFit(Fit.icons)
   // Merge when green (15.6): the one waiting for this pull request, from any chat.
-  const merge = useStore((s) => s.merges.find((r) => r.pr === pr.number && r.url === pr.url && mergeActive(r)))
+  const merges = useStore((s) => s.merges)
+  const merge = mergeOf(merges, pr)
   // The stack's other pull requests' checks, asked for when the menu opens: one `gh` call each, so
   // not every minute for a stack nobody's looking at.
   const [stackChecks, setStackChecks] = useState<Record<number, PullRequestInfo['checks']>>({})
@@ -165,7 +211,7 @@ function PullRequestChip({ pr, stack }: { pr: PullRequestInfo; stack: PullReques
     place ? `${status}, ${place.trim()} in a stack of pull requests` : status,
     line,
     merge && mergeHeadline(merge),
-    'Click to open it or see its checks',
+    'Click to open it, merge it or see its checks',
   ]
     .filter(Boolean)
     .join('\n')
@@ -198,18 +244,7 @@ function PullRequestChip({ pr, stack }: { pr: PullRequestInfo; stack: PullReques
           <ExternalLinkIcon className="size-3.5 shrink-0" />
           <span className="min-w-0 truncate">Open #{pr.number} on GitHub</span>
         </DropdownMenuItem>
-        {pr.state === 'OPEN' && !pr.fork && chatId && folder && !merge && (
-          <DropdownMenuItem onSelect={() => reportErrors(api.merges.request(chatId, folder, pr.number))}>
-            <GitMergeIcon className="size-3.5 shrink-0" />
-            <span className="min-w-0 truncate">Merge when green</span>
-          </DropdownMenuItem>
-        )}
-        {merge && (
-          <DropdownMenuItem onSelect={() => reportErrors(api.merges.cancel(merge.id))}>
-            <CircleSlashIcon className="size-3.5 shrink-0" />
-            <span className="min-w-0 truncate">Cancel merge</span>
-          </DropdownMenuItem>
-        )}
+        <MergeItem pr={pr} stack={stack} merge={merge} />
         {stack.length > 1 && (
           <>
             <DropdownMenuSeparator />
@@ -219,19 +254,37 @@ function PullRequestChip({ pr, stack }: { pr: PullRequestInfo; stack: PullReques
             {listed.map((p) => {
               const { Icon: ItemIcon, color: itemColor } = look(p)
               const itemChecks = p.number === pr.number ? pr.checks : stackChecks[p.number]
-              return (
-                <DropdownMenuItem
-                  key={p.number}
-                  onSelect={() => open(p.url)}
-                  aria-label={`#${p.number} ${p.title}, ${pullRequestStatus({ ...p, checks: itemChecks ?? null })}`}
-                >
+              const itemMerge = mergeOf(merges, p)
+              const label = `#${p.number} ${p.title}, ${pullRequestStatus({ ...p, checks: itemChecks ?? null })}${itemMerge ? ', merges when green' : ''}`
+              const row = (
+                <>
                   <ItemIcon className="size-3.5 shrink-0" style={{ color: itemColor }} />
                   <span className="shrink-0 tabular-nums text-muted-foreground">#{p.number}</span>
                   <span className={cn('min-w-0 truncate', p.number === pr.number && 'font-medium')}>{p.title}</span>
                   <span className="ml-auto flex shrink-0 items-center gap-1.5 pl-1">
+                    {itemMerge && <ClockIcon aria-hidden className="size-3 shrink-0" />}
                     {p.state === 'OPEN' && <Checks checks={itemChecks ?? null} />}
                     {p.number === pr.number && <CheckIcon className="size-3.5" aria-label="This branch" />}
                   </span>
+                </>
+              )
+              // Another open one: a menu of its own, to open it or merge it (and the ones below).
+              if (p.number !== pr.number && p.state === 'OPEN')
+                return (
+                  <DropdownMenuSub key={p.number}>
+                    <DropdownMenuSubTrigger aria-label={label}>{row}</DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent className="max-w-80">
+                      <DropdownMenuItem onSelect={() => open(p.url)}>
+                        <ExternalLinkIcon className="size-3.5 shrink-0" />
+                        <span className="min-w-0 truncate">Open #{p.number} on GitHub</span>
+                      </DropdownMenuItem>
+                      <MergeItem pr={p} stack={stack} merge={itemMerge} />
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                )
+              return (
+                <DropdownMenuItem key={p.number} onSelect={() => open(p.url)} aria-label={label}>
+                  {row}
                 </DropdownMenuItem>
               )
             })}

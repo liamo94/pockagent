@@ -1,5 +1,12 @@
 import { GitMergeIcon } from 'lucide-react'
-import { MERGE_METHOD_NAMES, mergeActive, mergeHeadline, type MergeMethod, type MergeRequest } from '@shared/merges'
+import {
+  MERGE_METHOD_NAMES,
+  mergeActive,
+  mergeHeadline,
+  placeText,
+  type MergeMethod,
+  type MergeRequest,
+} from '@shared/merges'
 import { Button } from '@/components/ui/button'
 import { api, reportErrors } from '@/lib/api'
 import { useStore } from '@/lib/store'
@@ -9,6 +16,7 @@ import { cn } from '@/lib/utils'
  * Merge when green (15.6): a live card above the composer while the chat's merge waits, saying what
  * it waits for, with Cancel. When the repo allows several merge methods and none has been picked,
  * it asks, GitHub's last-used first. Once it ends, the card goes and the transcript has a line.
+ * With others ahead of it into the same branch, it says where it is in the line (15.6c).
  */
 export function MergeCard() {
   const chatId = useStore((s) => s.currentChatId)
@@ -17,22 +25,28 @@ export function MergeCard() {
   if (!mine.length) return null
   return (
     <>
-      {mine.map((request) => (
-        <Card key={request.id} request={request} />
+      {mine.map((request, index) => (
+        // The method's asked once a repo: on the first card that needs it.
+        <Card
+          key={request.id}
+          request={request}
+          ask={!mine.slice(0, index).some((r) => r.repo === request.repo && r.askMethod)}
+        />
       ))}
     </>
   )
 }
 
-function Card({ request }: { request: MergeRequest }) {
-  const ask = request.askMethod
+function Card({ request, ask: asks }: { request: MergeRequest; ask: boolean }) {
+  const ask = asks ? request.askMethod : undefined
   const methods: MergeMethod[] = ask
     ? [...ask.allowed].sort((a, b) => Number(b === ask.preferred) - Number(a === ask.preferred))
     : []
+  const place = placeText(request)
   return (
     <div
       role="status"
-      aria-label={mergeHeadline(request)}
+      aria-label={[mergeHeadline(request), place].filter(Boolean).join(', ')}
       className="mx-auto mb-2 flex max-w-reading flex-col gap-1.5 rounded-lg border border-border bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground"
     >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
@@ -43,8 +57,8 @@ function Card({ request }: { request: MergeRequest }) {
           )}
         />
         <span className="min-w-48 flex-1">
-          <span className="text-foreground">{mergeHeadline(request)}</span>
-          <span className="block">{request.said}</span>
+          <span className="block text-foreground">{mergeHeadline(request)}</span>
+          <span className="block">{[place, request.said].filter(Boolean).join(' · ')}</span>
         </span>
         {request.status !== 'merging' && (
           <Button
