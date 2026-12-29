@@ -3,7 +3,7 @@ import { streamText } from 'ai'
 import { latestSummary } from '@shared/compaction'
 import { documentFormat } from '@shared/documents'
 import { memoryTokens } from '@shared/memory'
-import { finishedTools, messageText, textParts } from '@shared/message-parts'
+import { byPockagent, finishedTools, messageText, textParts } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
 import { leastThinking, recordedReasoning, sentReasoning } from '@shared/reasoning'
 import { canReplay, replyOf } from '@shared/requests'
@@ -50,7 +50,7 @@ import type { RunJavaScript } from '../ai/tools/run-code'
 import { ToolRegistry, type Tool } from '../ai/tools/tool'
 import type { SettingsStore } from '../settings/settings-store'
 import type { ChatStore } from '../storage/chat-store'
-import { ChatRunner } from './chat-runner'
+import { ChatRunner, type ReplyEnded } from './chat-runner'
 import { Compactor } from './compactor'
 import { StatusTracker } from './status-tracker'
 import { firstLine, Titler } from './titler'
@@ -136,9 +136,10 @@ interface Deps {
   spending?: Pick<SpendingGate, 'stops'>
   /**
    * Why the folder a chat works in is held (core/folders/folder-holds.ts: pockagent is rebasing its
-   * branch), or null: a reply doesn't start there until it's let go.
+   * branch), or null: a reply doesn't start there until it's let go, but the one sent with the hold's
+   * own pass (FolderHolds.letOne), which it uses up.
    */
-  folderHeld?: (folder: string) => string | null
+  folderHeld?: (folder: string, pass?: string) => string | null
 }
 
 interface NextRequest {
@@ -208,9 +209,11 @@ export class ChatService {
    * (`replyingOrStarting`), so an update doesn't begin in the gap: saving the message, or reading a
    * PDF sent with it, can take a while (15.8 review). Resolves to letting that go.
    */
-  private async mayStart(chatId: string, model?: ModelRef): Promise<() => void> {
+  private async mayStart(chatId: string, model?: ModelRef, pass?: string): Promise<() => void> {
     const chat = this.deps.folderHeld || this.deps.spending ? await this.deps.store.getChat(chatId) : null
-    if (this.heldFolder(chat)) throw new Error(this.heldFolder(chat)!)
+    // Asked once: a pass through the hold is used up by asking (15.9).
+    const held = this.heldFolder(chat, pass)
+    if (held) throw new Error(held)
     this.starting.set(chatId, (this.starting.get(chatId) ?? 0) + 1)
     let once = false
     const started = (): void => {
@@ -234,10 +237,13 @@ export class ChatService {
   /** Chats past `mayStart` whose reply hasn't started yet, and how many times (side by side asks twice). */
   private readonly starting = new Map<string, number>()
 
-  /** Why the folder `chat` works in is held (15.8: pockagent is updating its branch), or null. */
-  private heldFolder(chat: Chat | null | undefined): string | null {
+  /**
+   * Why the folder `chat` works in is held (15.8: pockagent is updating its branch), or null. `pass`:
+   * the one-use pass for pockagent's own message while it holds it (15.9's conflict fix).
+   */
+  private heldFolder(chat: Chat | null | undefined, pass?: string): string | null {
     const folder = chat && filesFolder(chat)
-    return (folder && this.deps.folderHeld?.(folder)) || null
+    return (folder && this.deps.folderHeld?.(folder, pass)) || null
   }
 
   /** Answers the running reply's step-limit question (9.5). */
@@ -321,13 +327,29 @@ export class ChatService {
       quick = false,
       alongside,
       format = null,
-    }: { quick?: boolean; alongside?: ModelRef; format?: ReplyFormat | null } = {},
+      editsOnly = false,
+      pass,
+      by,
+      whenEnded,
+    }: {
+      quick?: boolean
+      alongside?: ModelRef
+      format?: ReplyFormat | null
+      /** The reply only reads and edits files (15.9's conflict fix: ChatRunner's Run.editsOnly). */
+      editsOnly?: boolean
+      /** The pass through its folder's hold, for the reply pockagent sends while holding it. */
+      pass?: string
+      /** pockagent wrote it, not you (`byPockagent`). */
+      by?: 'pockagent'
+      /** Told how the reply ended (ChatRunner's Run.whenEnded). */
+      whenEnded?: (ended: ReplyEnded) => void
+    } = {},
   ): Promise<void> {
     if (this.runner.isRunning(chatId)) throw new Error('Wait for the current reply, or stop it first.')
-    const started = await this.mayStart(chatId)
+    const started = await this.mayStart(chatId, undefined, pass)
     try {
       if (alongside) (await this.mayStart(chatId, alongside))()
-      await this.sendNow(chatId, text, attachments, { quick, alongside, format })
+      await this.sendNow(chatId, text, attachments, { quick, alongside, format, editsOnly, by, whenEnded })
     } finally {
       started()
     }
@@ -338,7 +360,21 @@ export class ChatService {
     chatId: string,
     text: string,
     attachments: AttachmentInput[],
-    { quick, alongside, format }: { quick: boolean; alongside?: ModelRef; format: ReplyFormat | null },
+    {
+      quick,
+      alongside,
+      format,
+      editsOnly,
+      by,
+      whenEnded,
+    }: {
+      quick: boolean
+      alongside?: ModelRef
+      format: ReplyFormat | null
+      editsOnly: boolean
+      by?: 'pockagent'
+      whenEnded?: (ended: ReplyEnded) => void
+    },
   ): Promise<void> {
     const { store, emit } = this.deps
     // A PDF's or Office file's text is read once, here, and saved with it, for the model. Audio
@@ -365,7 +401,7 @@ export class ChatService {
     const message = await store.addMessage({
       chatId,
       role: 'user',
-      parts: textParts(text),
+      parts: textParts(text, by),
       attachments: saved,
       format: format && { name: format.name, schema: format.schema, ...(format.action && { action: format.action }) },
     })
@@ -373,13 +409,29 @@ export class ChatService {
 
     // Until a model writes a title, the chat is named after its first message.
     const chat = await store.getChat(chatId)
-    if (chat?.titleSource === 'pending' && chat.title === 'New chat') {
+    // Not after pockagent's own message (15.9): the chat isn't about rebasing.
+    if (chat?.titleSource === 'pending' && chat.title === 'New chat' && !by) {
       const fallback = firstLine(text, 50) || attachments[0]?.name || 'New chat'
       await store.updateChat(chatId, { title: fallback })
     }
     // Carrying on in an archived chat brings it back to the list, where you can find it again.
     if (chat?.archivedAt) await store.setArchived(chatId, false)
-    this.runner.start(chatId, { quick, alongside })
+    this.runner.start(chatId, { quick, alongside, ...(editsOnly && { editsOnly }), ...(whenEnded && { whenEnded }) })
+  }
+
+  /**
+   * Refuses to answer pockagent's message again, or carry on its reply (15.9): it belonged to a
+   * rebase that's over, and sent again it would edit files outside one, in the chat's own mode.
+   */
+  private async notPockagents(chatId: string, message: Message): Promise<void> {
+    const asked =
+      message.role === 'assistant'
+        ? (await this.deps.store.listMessages(chatId)).find((m) => m.id === message.parentId)
+        : message
+    if (byPockagent(asked))
+      throw new Error(
+        'That reply was pockagent’s conflict fix, which is over. Update the branch again to fix them again.',
+      )
   }
 
   /** Keeps one of two replies side by side: the chat carries on from it, and the other is a version. */
@@ -411,6 +463,7 @@ export class ChatService {
       ? (await this.upTo(chatId, messageId))?.at(-1)
       : (await store.listMessages(chatId)).findLast((m) => m.role !== 'summary')
     if (!reply) return
+    await this.notPockagents(chatId, reply)
     const started = await this.mayStart(chatId, model)
     try {
       if (reply.comparedWith) await store.settleComparison(reply.id)
@@ -487,8 +540,11 @@ export class ChatService {
   private async carryOn(chatId: string): Promise<void> {
     if (this.runner.isRunning(chatId)) return
     const { store, emit } = this.deps
-    const last = (await store.listMessages(chatId)).at(-1)
+    const messages = await store.listMessages(chatId)
+    const last = messages.at(-1)
     if (last?.role !== 'assistant') return
+    // pockagent's conflict fix ended with the reply, and the rebase was put back.
+    if (byPockagent(messages.find((m) => m.id === last.parentId))) return
     // A Continue that sleep stopped is cut off again, as it was: Continue once more.
     if (last.status === 'complete' && last.finishReason === 'length') return this.continueReply(chatId)
     if (last.status !== 'stopped' || last.finishReason !== 'slept') return
@@ -507,6 +563,7 @@ export class ChatService {
     if (this.runner.isRunning(chatId)) return
     const last = (await this.deps.store.listMessages(chatId)).at(-1)
     if (last?.role !== 'assistant' || last.finishReason !== 'length') return
+    await this.notPockagents(chatId, last)
     const started = await this.mayStart(chatId)
     this.runner.start(chatId, { continuing: last })
     started()
@@ -520,7 +577,8 @@ export class ChatService {
     if (this.runner.isRunning(chatId)) throw new Error('Wait for the reply, or stop it, before editing.')
     const { store, emit } = this.deps
     const original = (await store.listMessages(chatId)).find((m) => m.id === messageId)
-    if (original?.role !== 'user') throw new Error('Only your own messages on screen can be edited.')
+    if (original?.role !== 'user' || byPockagent(original))
+      throw new Error('Only your own messages on screen can be edited.')
     const started = await this.mayStart(chatId)
     try {
       await store.addMessage({

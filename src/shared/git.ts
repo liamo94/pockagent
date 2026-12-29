@@ -193,17 +193,55 @@ export interface UpdateDone {
   pushError?: string
   /** The push failed and the branch was put back as it was here (a waiting merge's update, 15.8b). */
   putBack?: boolean
+  /** The chat's agent fixed conflicts on the way (15.9): in how many rounds, and which files. */
+  fixed?: { rounds: number; files: string[] }
 }
 
 export type UpdateResult =
   | { state: 'updated'; done: UpdateDone }
   | { state: 'current'; branch: string; base: string }
-  | { state: 'conflicts'; branch: string; base: string; files: string[] }
+  | {
+      state: 'conflicts'
+      branch: string
+      base: string
+      files: string[]
+      /** The agent tried (15.9) and this stopped it; the branch is back as it was. */
+      stopped?: string
+      rounds?: number
+    }
+
+/**
+ * How a conflict fix ended (15.9), kept on pockagent's last message to the agent: the chat shows it
+ * as a line under the reply.
+ */
+export interface ConflictReport {
+  /** `fixed`: the rebase went through (pushed or not, as `said` says); `stopped`: it was put back. */
+  outcome: 'fixed' | 'stopped'
+  branch: string
+  base: string
+  /** The files the agent fixed. */
+  files: string[]
+  rounds: number
+  /** The whole story in a sentence: `updatedText`, or why it stopped. */
+  said: string
+  /** What the agent's replies cost, when the provider says (none on a plan). */
+  cost: number | null
+}
+
+/** The report's line: "Fixed conflicts in a.ts and b.ts in 2 rounds", "Stopped fixing conflicts". */
+export function conflictLine(report: ConflictReport): string {
+  const files = report.files.length === 1 ? report.files[0]! : `${report.files.length} files`
+  if (report.outcome === 'stopped') return `Stopped fixing conflicts: ${report.branch} is back as it was`
+  return `Fixed conflicts in ${files}${report.rounds > 1 ? ` over ${report.rounds} commits` : ''}`
+}
 
 /** What Update branch did, in a line for the toast: "Moved feature’s 3 commits onto main’s latest and pushed them." */
 export function updatedText(done: UpdateDone): string {
   const one = done.replayed === 1
-  const moved = `Moved ${done.branch}’s ${one ? 'commit' : `${done.replayed} commits`} onto ${done.base}’s latest`
+  const fixed = done.fixed
+    ? `Fixed conflicts in ${done.fixed.files.length === 1 ? done.fixed.files[0] : `${done.fixed.files.length} files`} and moved`
+    : 'Moved'
+  const moved = `${fixed} ${done.branch}’s ${one ? 'commit' : `${done.replayed} commits`} onto ${done.base}’s latest`
   // Commits nobody had pushed go out too: said, so they aren't pushed unseen (15.8 review).
   const first = !done.unpushed
     ? ''

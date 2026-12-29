@@ -8,7 +8,7 @@ import { APICallError } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import type { LanguageModelV4StreamPart } from '@ai-sdk/provider'
 import { pinsLevel } from '@shared/capabilities'
-import { messageText, textParts } from '@shared/message-parts'
+import { byPockagent, messageText, textParts } from '@shared/message-parts'
 import type { AppEvent, Chat, ChatStatus, ModelPrice, RecordedRequest } from '@shared/types'
 import type { Skill } from '../ai/skills/library'
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
@@ -16,7 +16,8 @@ import { ClaudeCodeModel, type RunClaude } from '../ai/harness/claude-code/model
 import { searchesWeb, worksInFolder, type HarnessWeb, type HarnessWork } from '../ai/harness/work'
 import { Snapshots } from '../ai/harness/snapshot'
 import { Worktrees } from '../folders/worktrees'
-import { ChatRunner } from './chat-runner'
+import { FolderHolds } from '../folders/folder-holds'
+import { ChatRunner, type ReplyEnded } from './chat-runner'
 import { pinnedText } from '../ai/context/build-context'
 import { estimateTextTokens } from '../ai/context/estimate-tokens'
 import { PROMPTS } from '../ai/prompts'
@@ -149,7 +150,7 @@ function setup(
     claudeCode?: boolean
     /** Your spending limits (14.4). */
     spending?: { stops: (providerId: string) => Promise<Spending | null> }
-    folderHeld?: (folder: string) => string | null
+    folderHeld?: (folder: string, pass?: string) => string | null
   } = {},
 ) {
   const store = new SqliteChatStore(':memory:')
@@ -1803,6 +1804,47 @@ describe('ChatService', () => {
       expect((await store.listToolRuns({ chatId: chat.id })).map((r) => r.allowedBy)).toEqual(['edits', 'edits'])
     })
 
+    it('works one reply only editing files, whatever the chat’s mode, and takes nothing sent meanwhile (15.9)', async () => {
+      const runs: Parameters<RunClaude>[0][] = []
+      const run: RunClaude = (input) => {
+        if (input.work) runs.push(input)
+        return {
+          messages: (async function* () {
+            yield { type: 'system', subtype: 'init', session_id: 'session-1' } as unknown as SDKMessage
+            yield {
+              type: 'result',
+              subtype: 'success',
+              is_error: false,
+              usage: { input_tokens: 10, output_tokens: 3 },
+              total_cost_usd: 0,
+              stop_reason: 'end_turn',
+            } as unknown as SDKMessage
+          })(),
+          effort: Promise.resolve(undefined),
+          denied: new Set(),
+        }
+      }
+      const { store, service } = setup(new ClaudeCodeModel('sonnet', run) as unknown as MockLanguageModelV4)
+      const chat = await store.createChat(
+        { providerId: 'claude-code', modelId: 'sonnet' },
+        { folder: '/dev/app', worksInFolder: true, harnessMode: 'plan' },
+      )
+      await service.send(chat.id, 'Fix the conflicts', [], { editsOnly: true })
+      expect(service.steer(chat.id, 'And push it')).toBe(false)
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      await service.send(chat.id, 'Plan the next step', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      const [fix, next] = runs.map((r) => r.work!)
+      expect([fix!.edits, fix!.mode, fix!.editsOnly, await fix!.now!()]).toEqual([
+        'allow',
+        undefined,
+        true,
+        { edits: 'allow', mode: undefined },
+      ])
+      expect([next!.mode, next!.editsOnly]).toEqual(['plan', undefined])
+      expect((await store.getChat(chat.id))!.harnessMode).toBe('plan')
+    })
+
     it('works on Default in the mode Settings gives its harness, Full access too, Codex by its own row', async () => {
       const runs: Parameters<RunClaude>[0][] = []
       const run: RunClaude = (input) => {
@@ -2745,6 +2787,28 @@ describe('ChatService', () => {
       await stopped.store.updateChat(other.id, { folder: '/dev/repo' })
       await expect(stopped.service.send(other.id, 'Hi', [])).rejects.toThrow('Held.')
       expect(stopped.service.replyingOrStarting(other.id)).toBe(false)
+    })
+
+    it('starts the one reply sent with the hold’s pass, once (15.9)', async () => {
+      const holds = new FolderHolds()
+      const { store, service } = setup(new MockLanguageModelV4({ doStream: streamOf(['ok']) }), {
+        folderHeld: (folder, pass) => holds.why(folder, pass),
+      })
+      const chat = await store.createChat(model)
+      await store.updateChat(chat.id, { folder: '/dev/repo' })
+      holds.hold('/dev/repo', 'pockagent is fixing conflicts.')
+      const pass = holds.letOne('/dev/repo')
+      await expect(service.send(chat.id, 'Queued', [])).rejects.toThrow('pockagent is fixing conflicts.')
+      const ended = new Promise<ReplyEnded>(
+        (resolve) => void service.send(chat.id, 'Fix them', [], { pass, by: 'pockagent', whenEnded: resolve }),
+      )
+      expect((await ended)!.status).toBe('complete')
+      await expect(service.send(chat.id, 'Again', [], { pass })).rejects.toThrow('pockagent is fixing conflicts.')
+      // pockagent's message can't be edited, nor its reply retried: the rebase it was for is over.
+      const [asked, reply] = await store.listMessages(chat.id)
+      expect(byPockagent(asked)).toBe(true)
+      await expect(service.edit(chat.id, asked!.id, 'Mine now')).rejects.toThrow('Only your own messages')
+      await expect(service.regenerate(chat.id, reply!.id)).rejects.toThrow('pockagent’s conflict fix')
     })
 
     it('past your spending limit, a send waits and saves nothing, and a task stops before its next step (14.4)', async () => {

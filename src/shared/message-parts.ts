@@ -1,4 +1,4 @@
-import type { Message, MessagePart, ToolPart } from './types'
+import type { Message, MessagePart, TextPart, ToolPart } from './types'
 
 /**
  * Building a reply out of parts as it streams in. Main builds the parts with PartsBuilder and
@@ -135,7 +135,16 @@ export function messageText(message: Pick<Message, 'parts'>): string {
     .trim()
 }
 
-export const textParts = (text: string): MessagePart[] => (text ? [{ type: 'text', text }] : [])
+export const textParts = (text: string, by?: TextPart['by']): MessagePart[] =>
+  text ? [{ type: 'text', text, ...(by && { by }) }] : []
+
+/**
+ * pockagent wrote this message, not you (15.9: asking the chat's agent to fix a rebase's
+ * conflicts). It can't be edited or sent again, and its reply can't be retried or undone: each
+ * belongs to a rebase that's over by then.
+ */
+export const byPockagent = (message: Pick<Message, 'role' | 'parts'> | undefined): boolean =>
+  message?.role === 'user' && message.parts.some((p) => p.type === 'text' && p.by === 'pockagent')
 
 /**
  * The last model call a reply's parts came from, or 0 with none. A tool saved before calls were

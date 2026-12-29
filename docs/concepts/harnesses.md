@@ -112,6 +112,14 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
     mode then (`work.now`). A call already waiting on its card goes as soon as you pick a mode that
     lets it. What the harness was started with stays: Codex's sandbox is fixed for the turn, and
     started in Full access it never asks, so picking Ask there counts from the next message.
+  - **A reply that only edits** (15.9). When pockagent asks a chat's agent to fix a rebase's
+    conflicts, that one reply reads and edits files and nothing else, whatever the chat's mode
+    (`editsOnly` on the work). The harness can't be given fewer tools mid-session, so the host
+    refuses the rest as they come: for Claude Code a PreToolUse hook answers "deny" for anything
+    but its read and edit tools, and a hook's deny wins over every allow rule in your settings;
+    Codex works as in Edits, so it asks before each command, and pockagent refuses each one with
+    a reason. Either way the model hears why and carries on editing. Nothing you send goes into
+    that reply, and pockagent runs git itself once it ends.
 - **A worktree of its own.** Turned on in the mode menu, the chat works in a second checkout of its
   folder's repo, on its own branch (`git worktree`), so it can't trip over another chat working in
   the same folder, or your own edits there. The harness neither knows nor cares: its folder is the

@@ -188,8 +188,10 @@ core/
                   (merged, and its checks), merge-watch.ts (merge when green, 15.6, with
                   merge-github.ts its GitHub through `gh`), check-logs.ts (Fix it's failing
                   lines, 15.7), update-branch.ts (Update branch's rebase, push and Undo, 15.8,
-                  with folder-holds.ts keeping replies from starting meanwhile), worktree-list.ts
-                  and branch-list.ts.
+                  with folder-holds.ts keeping replies from starting meanwhile),
+                  fix-conflicts.ts and conflict-fixer.ts (the chat's agent fixing its conflicts,
+                  15.9, with rebase-conflicts.ts reading git's state), worktree-list.ts and
+                  branch-list.ts.
   cli/            The command-line tool's side in core (10.8): cli-requests.ts answers each
                   request (ask, open, models, search, show); reply-lines.ts turns the app's events
                   into what the terminal prints; files.ts makes `-f` files attachments; args.ts

@@ -971,15 +971,15 @@ before: 15.5a the checks on the chip, 15.5b notices, 15.6a the merge watcher, 15
   and says so. Built in two: 15.8a, the command (chip, ⌘K, Undo); 15.8b, a waiting merge that
   updates its branch itself (Liam: yes, the card saying so first), after group B's review fixes.
   (15.8a built: #597; 15.8b built: #598.)
-- **15.9 Conflicts, fixed by the agent.** When the rebase stops, the chat's model gets the
-  conflicted files, what each side meant (the pull request's description and the base's
-  commits), and edits only those files, in Edits for this step whatever the chat's mode (Plan and
-  Ask chats say so on the card). pockagent then checks no conflict markers are left, runs the
-  project's check command (a project setting next to 15.1's setup command; none set, nothing
-  runs), continues the rebase, pushes as 15.8 does, and reports: what conflicted, how each was
-  resolved, the checks' result, with the diff on the Changed row. Checks that fail stop before the
-  push: the branch stays rebased, the failure is in the chat, and Undo is there. A merge waiting
-  from 15.6 goes on with the new commit, as the card says.
+- **15.9 Conflicts, fixed by the agent.** When the rebase stops, the chat whose own worktree it
+  is gets a message from pockagent naming the conflicted files, with what each side meant (the
+  pull request's description and the base's commits) as a page, and its reply only reads and edits
+  files, whatever the chat's mode. pockagent then checks it changed only those files and left no
+  markers, continues the rebase, one round per commit that conflicts, pushes as 15.8 does, and
+  reports under the reply: what was fixed, or why it stopped, and the cost. Anything off puts the
+  branch back. No check command (Liam: CI, the waiting merge and Fix it cover it). Built in two:
+  15.9a, Update branch (chip, ⌘K); 15.9b, a merge waiting from 15.6 whose branch conflicts.
+  (15.9a built: #PR.)
 - **15.10 Stacks and switching** (moved from More git, after the branch chip). Restack after the
   pull request below merged (`git rebase --onto`, then 15.8's push), show a stack that forks into
   two as two; Stash, switch, and bring them back when a switch would lose changes; and offer

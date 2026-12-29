@@ -81,6 +81,21 @@ interface State {
   merges: MergeRequest[]
   /** The merge method picked for each repo (`owner/name`) that allows several, asked once. */
   mergeMethods: Record<string, MergeMethod>
+  /**
+   * Rebases stopped on conflicts while a chat's agent fixes them (15.9): pockagent quitting
+   * meanwhile leaves one half done, which the next launch puts back (`ConflictFixer.recover`).
+   */
+  rebasing: Rebasing[]
+}
+
+/** A rebase whose conflicts a chat's agent is fixing (15.9), enough to know it again and abort it. */
+export interface Rebasing {
+  /** The worktree's top folder. */
+  top: string
+  /** What it's rebasing onto and the branch's tip before, as git's own rebase folder has them. */
+  onto: string
+  origHead: string
+  chatId: string
 }
 
 const DEFAULT_STATE: State = {
@@ -108,6 +123,7 @@ const DEFAULT_STATE: State = {
   crashesSeenAt: null,
   merges: [],
   mergeMethods: {},
+  rebasing: [],
 }
 
 /** How many chats before the window asks you to save the recovery code: a first try isn't worth it. */
@@ -210,6 +226,15 @@ export class AppState {
 
   setMerges(merges: MergeRequest[]): void {
     this.state.merges = merges
+    this.save()
+  }
+
+  rebasing(): Rebasing[] {
+    return Array.isArray(this.state.rebasing) ? this.state.rebasing : []
+  }
+
+  setRebasing(rebasing: Rebasing[]): void {
+    this.state.rebasing = rebasing
     this.save()
   }
 

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import type { UpdateDone, UpdateResult } from '@shared/git'
+import type { FixOutcome } from './fix-conflicts'
 import { runGit } from './run-git'
 
 /**
@@ -33,8 +34,9 @@ import { runGit } from './run-git'
  * - No hooks: `core.hooksPath` points nowhere, as `--no-verify` still runs `post-checkout` and
  *   `post-rewrite`, the repo's own code. Signing stays as the repo has it.
  * - Any stop (a conflict, a signing program failing, a timeout) puts everything back
- *   (`rebase --abort`); a conflict says which files (15.9 hands them to the agent instead). No
- *   remembered resolutions (`rerere`), which turned a conflict into a stop with no files named.
+ *   (`rebase --abort`); a conflict says which files, or with `fix` the chat's agent fixes them
+ *   (15.9, fix-conflicts.ts), and it's put back only if that stops. No remembered resolutions
+ *   (`rerere`), which turned a conflict into a stop with no files named.
  * - `hold` runs from just before the rebase until the push is done: main stops any reply in a chat
  *   working in this folder from starting meanwhile, so an agent never sees a rebase half done.
  *   Passing refusals (a reply running, the remote out of reach) are `UpdateLater`: try again soon.
@@ -185,6 +187,11 @@ export interface UpdateOptions {
    * commits back in or force-pushes over whoever made the push fail). `done.putBack` says it did.
    */
   putBackIfPushFails?: boolean
+  /**
+   * Fixes the conflicts a rebase stopped on (15.9: the chat's agent, fix-conflicts.ts), in the
+   * worktree's top folder, while the hold is on. Left out, a conflict puts everything back.
+   */
+  fix?: (top: string, base: string) => Promise<FixOutcome>
 }
 
 /**
@@ -195,7 +202,7 @@ export interface UpdateOptions {
 export async function updateBranch(
   folder: string,
   base: string | null,
-  { hold, expect, upstream, stillWanted, putBackIfPushFails }: UpdateOptions = {},
+  { hold, expect, upstream, stillWanted, putBackIfPushFails, fix }: UpdateOptions = {},
 ): Promise<UpdateResult> {
   const branch = await runGit(folder, ['branch', '--show-current']).catch(() => '')
   if (!branch) throw new Error('The folder isn’t on a branch, so there’s nothing to update.')
@@ -256,6 +263,7 @@ export async function updateBranch(
   try {
     // A commit made while it fetched (a reply that ended just then) isn't in what was checked.
     if ((await sha(folder, 'HEAD')) !== before) throw new UpdateLater(`${branch} moved while it was being updated.`)
+    let fixed: UpdateDone['fixed']
     try {
       await runGit(folder, [...REBASE_ARGS, ontoSha], REBASE)
     } catch (error) {
@@ -263,11 +271,27 @@ export async function updateBranch(
       const files = (await runGit(folder, ['diff', '--name-only', '--diff-filter=U']).catch(() => ''))
         .split('\n')
         .filter(Boolean)
-      await abort(folder)
-      if (!files.length) throw error
-      return { state: 'conflicts', branch, base: onto, files }
+      const outcome = files.length && fix ? await tryFix(folder, (top) => fix(top, onto)) : null
+      if (!outcome?.ok) {
+        if (await underWay(folder).catch(() => 'yes')) await abort(folder)
+        if (!files.length) throw error
+        return {
+          state: 'conflicts',
+          branch,
+          base: onto,
+          files,
+          ...(outcome && { stopped: outcome.reason, rounds: outcome.rounds }),
+        }
+      }
+      fixed = { rounds: outcome.rounds, files: outcome.files }
     }
     const after = (await sha(folder, 'HEAD'))!
+    // Whatever the fix did, the branch must now sit on the base and be the one checked out.
+    if (
+      fixed &&
+      (!(await isAncestor(folder, ontoSha, after)) || (await runGit(folder, ['branch', '--show-current'])) !== branch)
+    )
+      throw new Error(`${branch} isn’t on ${onto} after the fix, so pockagent stopped.`)
     const replayed = Number(await runGit(folder, ['rev-list', '--count', `${ontoSha}..${after}`]))
     const done: UpdateDone = {
       id: randomUUID(),
@@ -283,6 +307,7 @@ export async function updateBranch(
       replayed,
       unpushed,
       pushed: false,
+      ...(fixed && { fixed }),
     }
     if (!remoteBefore) return { state: 'updated', done }
     if (stillWanted && !stillWanted()) {
@@ -354,6 +379,15 @@ async function abort(folder: string): Promise<void> {
 /** The branch back at `before`, here. `--keep`, not `--hard`: a file not tracked stays as you left it. */
 async function putBack(folder: string, before: string): Promise<void> {
   await runGit(folder, [...NO_HOOKS, 'reset', '--keep', before])
+}
+
+/** Runs `fix` in the worktree's top folder; one that throws is a fix that stopped, saying why. */
+async function tryFix(folder: string, fix: (top: string) => Promise<FixOutcome>): Promise<FixOutcome> {
+  try {
+    return await fix(await runGit(folder, ['rev-parse', '--show-toplevel']))
+  } catch (error) {
+    return { ok: false, reason: (error as Error).message, rounds: 0, files: [] }
+  }
 }
 
 /** Moves `ref` on the remote from `from` to `to`, only if it's still at `from`. */

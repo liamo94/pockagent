@@ -16,6 +16,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Input } from '@/components/ui/input'
 import { api, reportErrors } from '@/lib/api'
 import { useStore } from '@/lib/store'
+import { byPockagent } from '@shared/message-parts'
 import { cn } from '@/lib/utils'
 
 /**
@@ -39,6 +40,13 @@ export function ChangesRow({
   const [busy, setBusy] = useState(false)
   const [committing, setCommitting] = useState(false)
   const [reviewing, setReviewing] = useState(false)
+  // The agent fixing a rebase's conflicts (15.9): its changes went into the rebased commits, so
+  // there's nothing to commit, and Undo would put the conflict markers back.
+  const rebased = useStore((s) => {
+    const messages = s.messages[chatId] ?? []
+    const reply = messages.find((m) => m.id === messageId)
+    return byPockagent(messages.find((m) => m.id === reply?.parentId))
+  })
   // Its chat's own worktree removed since (or the folder gone): nothing left to undo or commit, but
   // a worktree's changes can still be reviewed, from the repo it shared.
   const [gone, setGone] = useState<'worktree' | 'folder' | null>(null)
@@ -101,7 +109,7 @@ export function ChangesRow({
             Review
           </Button>
         )}
-        {!part.undone && !live && !gone && part.snapshot.kind === 'git' && (
+        {!part.undone && !live && !gone && !rebased && part.snapshot.kind === 'git' && (
           <Button
             size="md"
             variant="ghost"
@@ -115,7 +123,7 @@ export function ChangesRow({
             Commit
           </Button>
         )}
-        {!part.undone && !live && !gone && (
+        {!part.undone && !live && !gone && !rebased && (
           <Button
             size="md"
             variant="ghost"

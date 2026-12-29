@@ -131,6 +131,14 @@ export async function updateFolderBranch(folder: string): Promise<void> {
   try {
     const result = await api.folders.updateBranch(folder)
     if (result.state === 'current') toast.success(`${result.branch} already has ${result.base}’s latest.`, { id })
+    // The chat's agent tried (15.9) and stopped: why, and that nothing changed.
+    else if (result.state === 'conflicts' && result.stopped)
+      toast.error(
+        `Stopped fixing ${result.branch}’s conflicts: ${result.stopped} ${result.branch} is back as it was.`,
+        {
+          id,
+        },
+      )
     else if (result.state === 'conflicts')
       toast.error(
         `${result.branch} conflicts with ${result.base} in ${namesList(result.files.slice(0, 3))}${result.files.length > 3 ? ` and ${result.files.length - 3} more` : ''}. Nothing changed: fix them in a terminal, or ask the chat to.`,

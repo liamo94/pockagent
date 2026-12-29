@@ -12,7 +12,7 @@ import { openCodex, type CodexConnection } from './app-server'
 import { CodexModel, codexModelInfo, type CodexEvent, type RunCodex } from './model'
 import { codexItemCall, unwrapCommand } from './tools'
 import { codexTrusts, folderInstructions, repoRootOf } from '../trust'
-import { editableIn, worktreeNote, type HarnessWeb, type HarnessWork } from '../work'
+import { editableIn, EDITS_ONLY_REFUSED, worktreeNote, type HarnessWeb, type HarnessWork } from '../work'
 
 /**
  * Codex (9.13): chat with your ChatGPT plan through the `codex` app you've installed and signed in
@@ -219,9 +219,16 @@ export function threadSettings(
   return {
     cwd: work.folder,
     // Plan reads only, so nothing needs asking; Full access asks nothing, and runs outside the
-    // sandbox, as its own "full access" does.
-    approvalPolicy: work.mode ? 'never' : 'untrusted',
-    sandbox: work.mode === 'plan' ? 'read-only' : work.mode === 'full' ? 'danger-full-access' : 'workspace-write',
+    // sandbox, as its own "full access" does. Only editing files (15.9's conflict fix), it works as
+    // in Edits whatever the mode, asking before commands, each of which is refused (`onRequest`).
+    approvalPolicy: work.mode && !work.editsOnly ? 'never' : 'untrusted',
+    sandbox: work.editsOnly
+      ? 'workspace-write'
+      : work.mode === 'plan'
+        ? 'read-only'
+        : work.mode === 'full'
+          ? 'danger-full-access'
+          : 'workspace-write',
     ...(instructions.length && { developerInstructions: instructions.join('\n\n') }),
     ...(!trusted && { config: { projects: Object.fromEntries(untrusted) } }),
   }
@@ -351,6 +358,8 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
           const command = unwrapCommand(p.command ?? '')
           const scope = claudeToolScope('Bash', { command })
           const { summary } = codexItemCall({ type: 'commandExecution', command }, work.folder)!
+          // Only editing files (15.9): no command runs, without a card, as Claude Code's are refused.
+          if (work.editsOnly) return refused(p, summary, EDITS_ONLY_REFUSED)
           // Why it asks, when it says: it wants the network, or to run outside its sandbox.
           const input = { command, ...(p.reason && { why: p.reason }) }
           const allowed = await lets(null)()
