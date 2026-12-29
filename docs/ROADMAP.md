@@ -987,7 +987,7 @@ before: 15.5a the checks on the chip, 15.5b notices, 15.6a the merge watcher, 15
   two as two; Stash, switch, and bring them back when a switch would lose changes; and offer
   rebase when Pull can't fast-forward, with what it would replay and Abort. 15.10a, restack: by
   itself for a chain's top whose merge was asked from the chat's own worktree; otherwise Update
-  branch restacks, the chip saying Restack onto main. (15.10a built: #PR.)
+  branch restacks, the chip saying Restack onto main. (15.10a built: #605.)
 - **Review 3.** Live on the sandbox repo: a conflict the agent resolves, one where the checks fail
   after, and a restack.
 

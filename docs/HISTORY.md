@@ -2010,3 +2010,8 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   final review before the merge fixed five more: a quit mid-fix stopping the merge for good, the
   dropped-commit check refusing squash-merged layers, folders reached through a link, a link in
   conflict, and Codex edits with no files named. #602
+- **15.10a Restack** (Phase 15 group C). A branch built on a pull request that merged by squash or
+  rebase is rebased past that one's old commits: Update branch (the chip says Restack onto main),
+  or by itself for a waiting merge on a chain's top. What to leave out comes from GitHub, after a
+  critic's pass; the live run found GitHub's own base move is a different event. Sandbox #36
+  restacked and merged by itself; #38 restacked from the chip. #605
