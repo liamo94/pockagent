@@ -10,7 +10,7 @@ import type { HandoffAppId } from './handoff'
 import type { OpenInAppId, OpenInChoice } from './open-in'
 import type { BranchDetails, BranchDetailsList } from './branch-list'
 import type { BranchPullRequests, BranchRef, BranchStatus } from './git'
-import type { GitHubPlace } from './github'
+import type { GitHubPlace, PullRequestCheck } from './github'
 import type { ChatPart } from './markdown'
 import type { McpServerInfo, McpServerInput } from './mcp'
 import type { SkillInfo } from './skills'
@@ -555,6 +555,11 @@ export interface PockagentApi {
      * it's in, or null (none, or no `gh`).
      */
     pullRequest(folder: string): Promise<BranchPullRequests | null>
+    /**
+     * Pull request `pr`'s checks, required ones marked (15.5), for a row in the stack's list: null
+     * when `gh` couldn't say, or there's no `gh`.
+     */
+    pullRequestChecks(folder: string, pr: number): Promise<PullRequestCheck[] | null>
     /** The folder's branch, for the header's branch chip (shared/git.ts). Null outside a git repo. */
     branch(folder: string): Promise<BranchStatus | null>
     /** Its repo's branches, for Switch branch…: the current one, the rest, then ones only on a remote. */
@@ -1301,6 +1306,7 @@ export const API_METHODS = {
     openIn: true,
     github: true,
     pullRequest: true,
+    pullRequestChecks: true,
     branch: true,
     branches: true,
     worktrees: true,

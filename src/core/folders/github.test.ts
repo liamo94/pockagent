@@ -1,9 +1,16 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { branchPullRequests, ghProblem, githubPlace, REPO_PR_LIMIT, repoPullRequests } from './github'
+import {
+  branchPullRequests,
+  ghProblem,
+  githubPlace,
+  pullRequestChecks,
+  REPO_PR_LIMIT,
+  repoPullRequests,
+} from './github'
 
 /** A repo with one commit on `branch` and `remotes`, nothing fetched. */
 function repo(branch: string, remotes: Record<string, string>): string {
@@ -98,5 +105,52 @@ describe('repoPullRequests', () => {
     expect(full.ok && full.value.prs).toHaveLength(REPO_PR_LIMIT - 1)
     const short = await repoPullRequests(dir, fake(many(12, 1)))
     expect(short).toMatchObject({ ok: true, value: { cut: false } })
+  })
+})
+
+/** A fake `gh` that prints `all` for `pr checks`, and `required` when `--required` is there too. */
+function fakeChecks(all: string, required: string, { fail = '' } = {}): { dir: string; gh: string } {
+  const dir = mkdtempSync(join(tmpdir(), 'gh-checks-'))
+  writeFileSync(join(dir, 'all.json'), all)
+  writeFileSync(join(dir, 'required.json'), required)
+  const gh = join(dir, 'gh')
+  const body = fail
+    ? `echo '${fail}' >&2; exit 1`
+    : `case "$*" in *--required*) cat '${dir}/required.json';; *) cat '${dir}/all.json';; esac`
+  writeFileSync(gh, `#!/bin/sh\necho "$*" >> '${dir}/calls'\n${body}\n`, { mode: 0o755 })
+  return { dir, gh }
+}
+
+describe('pullRequestChecks', () => {
+  it('marks the required ones, by name, and keeps GitHub’s buckets', async () => {
+    const all = [
+      { name: 'Checks (Linux)', workflow: 'CI', bucket: 'pass', link: 'l1' },
+      { name: 'Tests (macOS)', workflow: 'CI', bucket: 'cancel', link: 'l2' },
+      { name: 'Changelog', workflow: 'Changelog', bucket: 'pending', link: 'l3' },
+      { name: 'New', bucket: 'something-new' },
+    ]
+    const { dir, gh } = fakeChecks(
+      JSON.stringify(all),
+      JSON.stringify([{ name: 'Checks (Linux)' }, { name: 'Changelog' }]),
+    )
+    const answer = await pullRequestChecks(dir, gh, 12)
+    expect(answer).toEqual({
+      ok: true,
+      value: [
+        { name: 'Checks (Linux)', workflow: 'CI', bucket: 'pass', required: true, link: 'l1' },
+        { name: 'Tests (macOS)', workflow: 'CI', bucket: 'cancel', required: false, link: 'l2' },
+        { name: 'Changelog', workflow: 'Changelog', bucket: 'pending', required: true, link: 'l3' },
+        // A bucket gh adds later waits, rather than passing.
+        { name: 'New', workflow: '', bucket: 'pending', required: false, link: '' },
+      ],
+    })
+    expect(readFileSync(join(dir, 'calls'), 'utf8')).toContain('pr checks 12 --required --json name')
+  })
+
+  it('has none when GitHub reports none, and says why when gh can’t answer', async () => {
+    const none = fakeChecks('', '', { fail: "no checks reported on the 'fix' branch" })
+    expect(await pullRequestChecks(none.dir, none.gh)).toEqual({ ok: true, value: [] })
+    const out = fakeChecks('', '', { fail: 'error connecting to api.github.com' })
+    expect(await pullRequestChecks(out.dir, out.gh)).toMatchObject({ ok: false, problem: 'offline' })
   })
 })

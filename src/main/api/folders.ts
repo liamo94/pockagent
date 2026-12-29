@@ -16,6 +16,7 @@ import {
 } from '@core/folders/branch-list'
 import {
   branchPullRequest,
+  pullRequestChecks,
   branchPullRequests,
   githubPlace,
   openPullRequestsOn,
@@ -247,6 +248,11 @@ export const foldersApi = ({
       // Looked up once: it starts your login shell, which can take seconds.
       const found = await ghPath()
       return found ? branchPullRequest(folder, found) : null
+    },
+    pullRequestChecks: async (folder, pr) => {
+      const found = await ghPath()
+      const answer = found ? await pullRequestChecks(folder, found, pr) : null
+      return answer?.ok ? answer.value : null
     },
     branch: (folder) => branchStatus(folder),
     branches: (folder) => listBranches(folder),

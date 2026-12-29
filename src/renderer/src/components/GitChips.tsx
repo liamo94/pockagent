@@ -1,20 +1,27 @@
 import {
   CheckIcon,
+  CircleDotIcon,
+  CircleSlashIcon,
+  ExternalLinkIcon,
   GitBranchIcon,
   GitMergeIcon,
   GitPullRequestClosedIcon,
   GitPullRequestDraftIcon,
   GitPullRequestIcon,
+  MinusIcon,
+  XIcon,
   type LucideIcon,
 } from 'lucide-react'
+import { useState } from 'react'
 import { currentChat, currentFilesFolder } from '@shared/command-context'
-import { aheadBehind, branchLabel, pullRequestStatus } from '@shared/git'
-import type { PullRequestInfo } from '@shared/github'
+import { aheadBehind, branchLabel, checksLine, checksSummary, pullRequestStatus } from '@shared/git'
+import type { CheckBucket, PullRequestCheck, PullRequestInfo } from '@shared/github'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { api, reportErrors } from '@/lib/api'
@@ -30,7 +37,7 @@ const chip =
 /**
  * The linked folder's branch, and its pull request when it has one (Liam): beside the folder chip,
  * as Claude Code and T3 Code show them. The branch opens ⌘K's Switch branch…; the pull request
- * opens on GitHub, or, in a stack, lists the stack.
+ * opens a menu: Open on GitHub, its stack, its checks.
  */
 export function GitChips() {
   useGitWatch()
@@ -101,79 +108,144 @@ function look(pr: PullRequestInfo): { Icon: LucideIcon; color: string } {
 
 const CHECK_COLOURS = { passing: 'var(--tag-2)', failing: 'var(--tag-0)', pending: 'var(--tag-3)' } as const
 
-function Checks({ pr }: { pr: PullRequestInfo }) {
-  if (pr.state !== 'OPEN' || !pr.checks) return null
+function Checks({ checks }: { checks: PullRequestInfo['checks'] }) {
+  if (!checks) return null
   return (
     <span
       aria-hidden
-      className={cn('size-1.5 shrink-0 rounded-full', pr.checks === 'pending' && 'animate-pulse')}
-      style={{ background: CHECK_COLOURS[pr.checks] }}
+      className={cn('size-1.5 shrink-0 rounded-full', checks === 'pending' && 'animate-pulse')}
+      style={{ background: CHECK_COLOURS[checks] }}
     />
   )
 }
 
+/** Each bucket's icon and colour in the checks list: GitHub's, as its checks tab shows them. */
+const BUCKET_LOOK: Record<CheckBucket, { Icon: LucideIcon; color: string; said: string }> = {
+  fail: { Icon: XIcon, color: 'var(--tag-0)', said: 'failed' },
+  pending: { Icon: CircleDotIcon, color: 'var(--tag-3)', said: 'running' },
+  cancel: { Icon: CircleSlashIcon, color: 'currentColor', said: 'cancelled' },
+  pass: { Icon: CheckIcon, color: 'var(--tag-2)', said: 'passed' },
+  skipping: { Icon: MinusIcon, color: 'currentColor', said: 'skipped' },
+}
+const BUCKET_ORDER: CheckBucket[] = ['fail', 'pending', 'cancel', 'pass', 'skipping']
+
+/** Required ones first, then what needs looking at: failed, running, cancelled, passed, skipped. */
+const sortedChecks = (list: PullRequestCheck[]): PullRequestCheck[] =>
+  [...list].sort(
+    (a, b) =>
+      Number(b.required) - Number(a.required) || BUCKET_ORDER.indexOf(a.bucket) - BUCKET_ORDER.indexOf(b.bucket),
+  )
+
 const open = (url: string): void => reportErrors(api.window.openLink(url))
 
+/**
+ * The pull request chip (15.5): its number and a dot for its checks, red only when one that counts
+ * failed (`checksSummary`). Clicking it opens a menu: Open on GitHub first, so ↩ does what a click
+ * did before, then the stack it's in, then its checks, each opening its run.
+ */
 function PullRequestChip({ pr, stack }: { pr: PullRequestInfo; stack: PullRequestInfo[] }) {
   const { Icon, color } = look(pr)
+  const folder = useStore(currentFilesFolder)
   const expanded = useStore((s) => s.expanded)
   const cramped = useFit(Fit.icons)
+  // The stack's other pull requests' checks, asked for when the menu opens: one `gh` call each, so
+  // not every minute for a stack nobody's looking at.
+  const [stackChecks, setStackChecks] = useState<Record<number, PullRequestInfo['checks']>>({})
   const place = stack.length > 1 ? ` ${stack.findIndex((p) => p.number === pr.number) + 1}/${stack.length}` : ''
-  const said = `Pull request #${pr.number}, ${pullRequestStatus(pr)}${place ? `, ${place.trim()} in a stack` : ''}`
-  const face = (
-    <>
-      <Icon className="size-3 shrink-0" style={{ color }} />
-      <span className={cn('tabular-nums', cramped && 'sr-only')}>#{pr.number}</span>
-      {/* Only where there's room: the small window says it in the tooltip and the stack's list. */}
-      {place && expanded && <span className="tabular-nums opacity-70">{place.trim()}</span>}
-      <Checks pr={pr} />
-    </>
-  )
-  if (stack.length === 1)
-    return (
-      <button
-        type="button"
-        aria-label={said}
-        title={`#${pr.number} ${pr.title}\n${pullRequestStatus(pr)}\nClick to open it on GitHub`}
-        onClick={() => open(pr.url)}
-        className={chip}
-      >
-        {face}
-      </button>
-    )
+  const status = pullRequestStatus(pr)
+  const said = `Pull request #${pr.number}, ${status}${place ? `, ${place.trim()} in a stack` : ''}`
+  const line = pr.state === 'OPEN' ? checksLine(pr.checkList) : ''
+  const tip = [
+    `#${pr.number} ${pr.title}`,
+    place ? `${status}, ${place.trim()} in a stack of pull requests` : status,
+    line,
+    'Click to open it or see its checks',
+  ]
+    .filter(Boolean)
+    .join('\n')
+  const opened = (now: boolean): void => {
+    if (!now || !folder) return
+    for (const p of stack)
+      if (p.number !== pr.number && p.state === 'OPEN')
+        void api.folders
+          .pullRequestChecks(folder, p.number)
+          .then((list) => setStackChecks((was) => ({ ...was, [p.number]: checksSummary(list) })))
+          .catch(() => {})
+  }
   // The top of the stack first, down to the one into the default branch, as Graphite lists them.
   const listed = [...stack].reverse()
+  const checks = pr.state === 'OPEN' && pr.checkList?.length ? sortedChecks(pr.checkList) : []
   return (
-    <DropdownMenu>
+    <DropdownMenu onOpenChange={opened}>
       <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          aria-label={said}
-          title={`#${pr.number} ${pr.title}\n${place.trim()} in a stack of pull requests\nClick to list the stack`}
-          className={chip}
-        >
-          {face}
+        <button type="button" aria-label={said} title={tip} className={chip}>
+          <Icon className="size-3 shrink-0" style={{ color }} />
+          <span className={cn('tabular-nums', cramped && 'sr-only')}>#{pr.number}</span>
+          {/* Only where there's room: the small window says it in the tooltip and the stack's list. */}
+          {place && expanded && <span className="tabular-nums opacity-70">{place.trim()}</span>}
+          {pr.state === 'OPEN' && <Checks checks={pr.checks} />}
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-w-80">
-        <DropdownMenuLabel className="text-2xs font-normal text-muted-foreground">
-          Stack into {stack[0]!.base}
-        </DropdownMenuLabel>
-        {listed.map((p) => {
-          const { Icon: ItemIcon, color: itemColor } = look(p)
-          return (
-            <DropdownMenuItem
-              key={p.number}
-              onSelect={() => open(p.url)}
-              aria-label={`#${p.number} ${p.title}, ${pullRequestStatus(p)}`}
-            >
-              <ItemIcon className="size-3.5 shrink-0" style={{ color: itemColor }} />
-              <span className="shrink-0 tabular-nums text-muted-foreground">#{p.number}</span>
-              <span className={cn('min-w-0 truncate', p.number === pr.number && 'font-medium')}>{p.title}</span>
-              {p.number === pr.number && <CheckIcon className="ml-auto size-3.5 shrink-0" aria-label="This branch" />}
-            </DropdownMenuItem>
-          )
-        })}
+        <DropdownMenuItem onSelect={() => open(pr.url)}>
+          <ExternalLinkIcon className="size-3.5 shrink-0" />
+          <span className="min-w-0 truncate">Open #{pr.number} on GitHub</span>
+        </DropdownMenuItem>
+        {stack.length > 1 && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="text-2xs font-normal text-muted-foreground">
+              Stack into {stack[0]!.base}
+            </DropdownMenuLabel>
+            {listed.map((p) => {
+              const { Icon: ItemIcon, color: itemColor } = look(p)
+              const itemChecks = p.number === pr.number ? pr.checks : stackChecks[p.number]
+              return (
+                <DropdownMenuItem
+                  key={p.number}
+                  onSelect={() => open(p.url)}
+                  aria-label={`#${p.number} ${p.title}, ${pullRequestStatus({ ...p, checks: itemChecks ?? null })}`}
+                >
+                  <ItemIcon className="size-3.5 shrink-0" style={{ color: itemColor }} />
+                  <span className="shrink-0 tabular-nums text-muted-foreground">#{p.number}</span>
+                  <span className={cn('min-w-0 truncate', p.number === pr.number && 'font-medium')}>{p.title}</span>
+                  <span className="ml-auto flex shrink-0 items-center gap-1.5 pl-1">
+                    {p.state === 'OPEN' && <Checks checks={itemChecks ?? null} />}
+                    {p.number === pr.number && <CheckIcon className="size-3.5" aria-label="This branch" />}
+                  </span>
+                </DropdownMenuItem>
+              )
+            })}
+          </>
+        )}
+        {checks.length > 0 && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="text-2xs font-normal text-muted-foreground">
+              Checks on #{pr.number}
+            </DropdownMenuLabel>
+            {checks.map((check) => {
+              const { Icon: CheckLook, color: checkColor, said: checkSaid } = BUCKET_LOOK[check.bucket]
+              return (
+                <DropdownMenuItem
+                  key={`${check.workflow}/${check.name}`}
+                  disabled={!check.link}
+                  onSelect={() => check.link && open(check.link)}
+                  aria-label={`${check.name}, ${checkSaid}${check.required ? ', required' : ''}`}
+                >
+                  <CheckLook
+                    className={cn('size-3.5 shrink-0', check.bucket === 'pending' && 'animate-pulse')}
+                    style={{ color: checkColor }}
+                  />
+                  <span className="min-w-0 truncate">{check.name}</span>
+                  {check.required && (
+                    <span className="ml-auto shrink-0 pl-2 text-2xs text-muted-foreground">Required</span>
+                  )}
+                </DropdownMenuItem>
+              )
+            })}
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )

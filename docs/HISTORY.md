@@ -1942,3 +1942,7 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   whose worktree was already removed now deletes its merged branch, once; the merged watch stops
   asking about a removed worktree whose branch was deleted elsewhere; and Worktrees… no longer names
   a branch that's gone. #586
+- **15.5a The pull request chip's checks** (Phase 15 group B). The chip counts only required checks
+  (`gh pr checks --required`), so a cancelled macOS job no longer turns pockagent's own pull
+  requests red, and it opens a menu: Open on GitHub, the stack with each one's checks, and its
+  checks. #587

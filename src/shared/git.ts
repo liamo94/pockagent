@@ -1,4 +1,4 @@
-import type { PullRequestInfo } from './github'
+import type { PullRequestCheck, PullRequestInfo } from './github'
 
 /**
  * The linked folder's branch (Liam): the header's branch chip and ⌘K's Switch branch…, from git in
@@ -77,25 +77,46 @@ export function pullRequestStack(current: PullRequestInfo, open: PullRequestInfo
   return [...below, current, ...above]
 }
 
-/** One check on a pull request, as `gh`'s `statusCheckRollup` has it: an Actions run or a status. */
-export interface RollupEntry {
-  status?: string
-  conclusion?: string
-  state?: string
+/**
+ * The checks that decide whether a pull request is green (15.5): its required ones when the repo has
+ * any, else every check that started. A failed check that isn't required doesn't make it red: on
+ * pockagent's own repo the macOS job is often cancelled for want of a Mac, and nothing waits on it.
+ */
+export function countedChecks(list: PullRequestCheck[]): PullRequestCheck[] {
+  const required = list.filter((check) => check.required)
+  return required.length ? required : list.filter((check) => check.bucket !== 'skipping')
 }
 
-const FAILED = new Set(['FAILURE', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE', 'ERROR'])
+/**
+ * How a pull request's checks are going, from the counted ones: failing when one failed (or a
+ * required one was cancelled, so it can't pass), pending while one runs, passing when all did.
+ * Null with no checks. A cancelled check that isn't required counts for nothing.
+ */
+export function checksSummary(list: PullRequestCheck[] | null | undefined): PullRequestInfo['checks'] {
+  if (!list?.length) return null
+  const counted = countedChecks(list)
+  if (counted.some((check) => check.bucket === 'fail' || (check.required && check.bucket === 'cancel')))
+    return 'failing'
+  if (counted.some((check) => check.bucket === 'pending')) return 'pending'
+  return 'passing'
+}
 
-/** How a pull request's checks are going, or null with none. */
-export function checksOf(rollup: RollupEntry[] | null | undefined): PullRequestInfo['checks'] {
-  if (!rollup?.length) return null
-  let pending = false
-  for (const check of rollup) {
-    const said = check.conclusion || check.state || ''
-    if (FAILED.has(said)) return 'failing'
-    if ((check.status && check.status !== 'COMPLETED') || said === 'PENDING' || said === 'EXPECTED') pending = true
-  }
-  return pending ? 'pending' : 'passing'
+/**
+ * The checks line for a tooltip: how the counted ones are going, then any other check that failed,
+ * by name, so a red optional check isn't hidden. "2 required checks passing · Tests (macOS)
+ * cancelled".
+ */
+export function checksLine(list: PullRequestCheck[] | null | undefined): string {
+  if (!list?.length) return ''
+  const counted = countedChecks(list)
+  const required = counted.some((check) => check.required)
+  const n = counted.length
+  const summary = checksSummary(list)
+  const head = `${n} ${required ? 'required ' : ''}check${n === 1 ? '' : 's'} ${summary}`
+  const others = list
+    .filter((check) => !counted.includes(check) && (check.bucket === 'fail' || check.bucket === 'cancel'))
+    .map((check) => `${check.name} ${check.bucket === 'fail' ? 'failed' : 'cancelled'}`)
+  return [head, ...others].join(' · ')
 }
 
 /**

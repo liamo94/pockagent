@@ -3408,6 +3408,21 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
         failed), so a watcher can say "gh is signed out" rather than wait for ever, and merged is
         then judged by git alone (`branchPullRequestAnswer`; the title bar's chip still shows
         nothing either way).
+      - **The pull request's checks** (15.5, `pullRequestChecks` in `core/folders/github.ts`,
+        `checksSummary` in `shared/git.ts`): `gh pr checks`, then again with `--required`, which
+        reads rulesets as well as branch protection without admin (the rules API reads only
+        rulesets, `gh api …/protection` needs admin); a check is matched by name, as that's all
+        `--required` gives. Each keeps GitHub's `bucket`: pass, fail, pending, skipping, cancel.
+        What counts: the required ones when there are any, else every check that started. A failed
+        or cancelled check that isn't required doesn't make the chip red (pockagent's own macOS job
+        is cancelled when GitHub has no Mac, so every one of its pull requests looked red); a
+        required one cancelled does, since it can't pass. With no required ones, a cancelled check
+        still counts for nothing: it was stopped, not failed. The tooltip names an optional check
+        that failed, so it isn't hidden.
+        - **The chip opens a menu** (Liam, 29 December 2026), where it opened GitHub: Open #N on
+          GitHub first, so ↩ does what a click did, then the stack, then "Checks on #N", required
+          first, each opening its run. The stack's other pull requests' checks are asked for when
+          the menu opens, one `gh` call each, not every minute for a list nobody looks at.
   - **Claude Code's own / commands** (same review). In a chat whose Claude Code works in its folder (the
     hammer on), the / menu adds Claude Code's commands for that folder, marked "Claude Code",
     after pockagent's own. They come from Claude Code (the SDK's `supportedCommands`, started in the
