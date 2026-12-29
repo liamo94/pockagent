@@ -1950,3 +1950,7 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   request's checks pass (after running) or a required one fails: a row mark until opened, a line
   above the composer until closed, a notification when the window's hidden; asked every minute
   while checks run. #588
+- **15.6a Merge when green** (Phase 15 group B). pockagent's own watcher merges a chat's pull
+  request once its required checks pass, through GitHub's REST merge with the commit's sha: a card
+  above the composer, the method asked once a repo, the chat's own push moves it on and anyone
+  else's cancels it, kept in state.json across restarts. Live-merged sandbox #7. #590
