@@ -149,10 +149,13 @@ export async function settled(
  * its branch), or null: 15.2's "merged", without the rest of `settled`, for 15.3b's watch.
  */
 export async function mergedBy(
-  tree: Pick<ChatWorktree, 'top' | 'branch' | 'repo'>,
+  tree: Pick<ChatWorktree, 'top' | 'branch' | 'repo' | 'removedAt'>,
   prs: BranchPullRequest[],
 ): Promise<BranchPullRequest | null> {
-  const head = await git(tree.top, ['rev-parse', '--verify', '--quiet', 'HEAD']).catch(() => null)
+  // A removed worktree has no HEAD of its own: its branch is the work.
+  const head = tree.removedAt
+    ? null
+    : await git(tree.top, ['rev-parse', '--verify', '--quiet', 'HEAD']).catch(() => null)
   const branchTip = await git(tree.repo, ['rev-parse', '--verify', '--quiet', `refs/heads/${tree.branch}`]).catch(
     () => null,
   )

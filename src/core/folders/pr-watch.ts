@@ -1,5 +1,6 @@
 import type { GhAnswer, GhProblem } from '@shared/settled'
 import type { Chat, ChatWorktree, WorktreePullRequest } from '@shared/types'
+import { branchWatched } from '@shared/worktrees'
 import type { BranchPullRequest } from './github'
 import { mergedBy } from './settled'
 
@@ -29,9 +30,12 @@ export interface PrWatchDeps {
   now?(): number
 }
 
-/** The chats it watches: not done, with a worktree of their own that's there. */
+/**
+ * The chats it watches: not done, with a worktree of their own whose branch is still there, even
+ * with the worktree removed (Review 1): its pull request can still merge.
+ */
 const watched = (chat: Chat): chat is Chat & { worktree: ChatWorktree } =>
-  !chat.archivedAt && !chat.deletedAt && !!chat.worktree && chat.worktree !== 'new' && !chat.worktree.removedAt
+  !chat.archivedAt && !chat.deletedAt && !!branchWatched(chat.worktree)
 
 export class PullRequestWatch {
   private askedAt = -Infinity

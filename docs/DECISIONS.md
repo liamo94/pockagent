@@ -3310,21 +3310,24 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
         the last hour: a chat's worktree whose setup is still running isn't saved with the chat yet
         (Review 1). Nor one a chat is linked to. One that can't go stays for Worktrees… (15.4).
       - **Merged, so mark it done?** (15.3b, `core/folders/pr-watch.ts`): a chat that isn't done,
-        with a worktree of its own, asks GitHub about its branch's pull requests (`gh pr list
-        --head`, the repo's own) when the window shows (not twice in a minute), on waking, and every
-        five minutes while one is open; what it heard is kept with the worktree (`pr`), read again
-        before it's saved, since asking takes seconds. `merged` means 15.2's merged: the merged one
-        has every tip of the branch in it, so a commit added after doesn't count. Then a quiet line
-        above the composer: "#518 merged. Mark done? Its worktree and branch go too, unless
-        something is only there" (the last part only with Tidy worktrees when done on; tidy keeps a
-        worktree with something only there, Review 1), with Not now, which doesn't ask again for
-        that pull request, and Mark done, which is the circle's, with Undo; and a violet merged mark
-        on the row. It never marks a chat done itself, and a closed one asks nothing. `gh` signed
-        out says so once a launch, in a toast; slow or offline, it waits for next time; one chat
-        failing, its folder gone say, is skipped and the rest are still asked (a folder that's gone
-        fails like a missing `gh`, ENOENT, so it's told apart; Review 1); no `gh` at all says
-        nothing, as the pull request chip doesn't. A pass with no chat to ask doesn't count as
-        asking, so the window showing at launch doesn't put off the first.
+        with a worktree of its own whose branch is still there (also once the worktree was removed
+        from Worktrees…, as its pull request can still merge; not once the branch went, which only a
+        merged one does: after Review 1, Liam), asks GitHub about its branch's pull requests (`gh pr
+        list --head`, the repo's own) when the window shows (not twice in a minute), on waking, and
+        every five minutes while one is open; what it heard is kept with the worktree (`pr`), read
+        again before it's saved, since asking takes seconds. `merged` means 15.2's merged: the
+        merged one has every tip of the branch in it, so a commit added after doesn't count. Then a
+        quiet line above the composer: "#518 merged. Mark done? Its worktree and branch go too,
+        unless something is only there" (the last part only with Tidy worktrees when done on and the
+        worktree still there; tidy keeps a worktree with something only there, Review 1), with Not
+        now, which doesn't ask again for that pull request, and Mark done, which is the circle's,
+        with Undo; and a violet merged mark on the row. It never marks a chat done itself, and a
+        closed one asks nothing. `gh` signed out says so once a launch, in a toast; slow or offline,
+        it waits for next time; one chat failing, its folder gone say, is skipped and the rest are
+        still asked (a folder that's gone fails like a missing `gh`, ENOENT, so it's told apart;
+        Review 1); no `gh` at all says nothing, as the pull request chip doesn't. A pass with no
+        chat to ask doesn't count as asking, so the window showing at launch doesn't put off the
+        first.
       - **Every worktree in one place** (15.4a, `core/folders/worktree-list.ts`, ⌘K →
         Worktrees…): `git worktree list` for the linked folder's repo, the repo's own checkout first
         (listed, never removed), each with who made it, from where it is (pockagent's data folder,

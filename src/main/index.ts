@@ -81,6 +81,7 @@ import { keepChatsFor, resolveSettings } from '@shared/settings'
 import { guardNetwork } from './local-only'
 import { chipOffer } from '@shared/clipboard-chip'
 import type { AppEvent, ChatWorktree, Settings, UsageEntry } from '@shared/types'
+import { branchWatched } from '@shared/worktrees'
 import { justUpdated, restartWaitsFor } from '@shared/updates'
 import { Updates } from '@core/updates/updates'
 import { createApi } from './api'
@@ -809,9 +810,8 @@ async function start(): Promise<void> {
   const prWatch = new PullRequestWatch({
     listChats: () => store.listChats(),
     savePr: async (chatId, top, pr) => {
-      const tree = (await store.getChat(chatId))?.worktree
-      if (tree && tree !== 'new' && !tree.removedAt && tree.top === top)
-        await store.updateChat(chatId, { worktree: { ...tree, pr } })
+      const tree = branchWatched((await store.getChat(chatId))?.worktree)
+      if (tree?.top === top) await store.updateChat(chatId, { worktree: { ...tree, pr } })
     },
     pullRequests: branchPrs,
     problem: (problem) =>

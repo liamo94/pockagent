@@ -1,4 +1,5 @@
 import { GitMergeIcon } from 'lucide-react'
+import { watchedPr } from '@shared/worktrees'
 import { Button } from '@/components/ui/button'
 import { api, reportErrors } from '@/lib/api'
 import { useCurrentChat, useStore } from '@/lib/store'
@@ -13,13 +14,15 @@ export function MergedNote() {
   const tidies = useStore((s) => s.settings?.tidyWorktrees ?? true)
   const archiveChats = useStore((s) => s.archiveChats)
   const tree = chat?.worktree
-  const pr = tree && tree !== 'new' && !tree.removedAt ? tree.pr : undefined
+  const pr = watchedPr(tree)
   if (!chat || chat.archivedAt || !pr?.merged || pr.notNow) return null
+  // A worktree already removed (from Worktrees…) has nothing to go when it's done.
+  const removed = tree && tree !== 'new' && !!tree.removedAt
   return (
     <div className="mx-auto mb-2 flex max-w-reading flex-wrap items-center gap-x-2 gap-y-1.5 rounded-lg border border-border bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground">
       <GitMergeIcon className="size-3.5 shrink-0 text-violet-600 dark:text-violet-400" />
       <span className="min-w-48 flex-1">
-        #{pr.number} merged. Mark done?{goesToo(tidies)}
+        #{pr.number} merged. Mark done?{goesToo(tidies && !removed)}
       </span>
       <div className="ml-auto flex items-center gap-2">
         <Button size="xs" variant="outline" onClick={() => reportErrors(api.chats.notNowMerged(chat.id))}>

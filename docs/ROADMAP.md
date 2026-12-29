@@ -867,9 +867,9 @@ there reaches the repo before the group's review would find it.
     while tidy and Worktrees… call it merged. When you pick a branch the list didn't cover, ask
     GitHub about that branch alone (`branchPullRequests`, about 1 s), as Worktrees… does. Not every
     branch: 158 calls would take minutes, and a cap of 1000 makes every open take 2.9 s, not 1.6.
-  - **The merged watch follows the chat's branch.** `pr-watch` skips a chat whose worktree has
-    `removedAt`, so removing a not-done chat's worktree from Worktrees… means "#N merged. Mark
-    done?" never comes. Keep watching by the chat's branch until the chat is done.
+  - **The merged watch follows the chat's branch** (built: #583). `pr-watch` skips a chat whose
+    worktree has `removedAt`, so removing a not-done chat's worktree from Worktrees… means "#N
+    merged. Mark done?" never comes. Keep watching by the chat's branch until the chat is done.
   - **Worktrees… judges a chat's own branch.** It judges the branch checked out now; tidy judges
     the branch pockagent made for the chat. They differ only when an agent ran `git switch` in its
     worktree, and then the two would delete different branches. For pockagent's own worktrees, use

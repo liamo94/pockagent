@@ -67,6 +67,7 @@ import { parseSearch, passesHere, searchIn } from '@shared/search-filters'
 import { toAccelerator } from '@shared/shortcuts'
 import { sameTag } from '@shared/tags'
 import type { Chat } from '@shared/types'
+import { watchedPr } from '@shared/worktrees'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -1629,6 +1630,6 @@ function NewChatButton({ filter }: { filter: ChatFilter | null }) {
 
 /** The number of a chat's branch's pull request that merged (15.3b), or null. */
 function mergedPr(chat: Chat): number | null {
-  const tree = chat.worktree
-  return tree && tree !== 'new' && !tree.removedAt && tree.pr?.merged ? tree.pr.number : null
+  const pr = watchedPr(chat.worktree)
+  return pr?.merged ? pr.number : null
 }
