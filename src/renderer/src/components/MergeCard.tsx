@@ -1,0 +1,77 @@
+import { GitMergeIcon } from 'lucide-react'
+import { MERGE_METHOD_NAMES, mergeActive, mergeHeadline, type MergeMethod, type MergeRequest } from '@shared/merges'
+import { Button } from '@/components/ui/button'
+import { api, reportErrors } from '@/lib/api'
+import { useStore } from '@/lib/store'
+import { cn } from '@/lib/utils'
+
+/**
+ * Merge when green (15.6): a live card above the composer while the chat's merge waits, saying what
+ * it waits for, with Cancel. When the repo allows several merge methods and none has been picked,
+ * it asks, GitHub's last-used first. Once it ends, the card goes and the transcript has a line.
+ */
+export function MergeCard() {
+  const chatId = useStore((s) => s.currentChatId)
+  const merges = useStore((s) => s.merges)
+  const mine = merges.filter((r) => r.chatId === chatId && mergeActive(r))
+  if (!mine.length) return null
+  return (
+    <>
+      {mine.map((request) => (
+        <Card key={request.id} request={request} />
+      ))}
+    </>
+  )
+}
+
+function Card({ request }: { request: MergeRequest }) {
+  const ask = request.askMethod
+  const methods: MergeMethod[] = ask
+    ? [...ask.allowed].sort((a, b) => Number(b === ask.preferred) - Number(a === ask.preferred))
+    : []
+  return (
+    <div
+      role="status"
+      aria-label={mergeHeadline(request)}
+      className="mx-auto mb-2 flex max-w-reading flex-col gap-1.5 rounded-lg border border-border bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground"
+    >
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+        <GitMergeIcon
+          className={cn(
+            'size-3.5 shrink-0 text-violet-600 dark:text-violet-400',
+            request.status !== 'queued' && 'animate-pulse',
+          )}
+        />
+        <span className="min-w-48 flex-1">
+          <span className="text-foreground">{mergeHeadline(request)}</span>
+          <span className="block">{request.said}</span>
+        </span>
+        {request.status !== 'merging' && (
+          <Button
+            size="xs"
+            variant="outline"
+            className="ml-auto"
+            onClick={() => reportErrors(api.merges.cancel(request.id))}
+          >
+            Cancel
+          </Button>
+        )}
+      </div>
+      {methods.length > 1 && (
+        <div className="flex flex-wrap items-center gap-1.5 pl-5.5">
+          <span className="mr-1">How should {request.repo} merge?</span>
+          {methods.map((method) => (
+            <Button
+              key={method}
+              size="xs"
+              variant="outline"
+              onClick={() => reportErrors(api.merges.setMethod(request.id, method))}
+            >
+              {MERGE_METHOD_NAMES[method]}
+            </Button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}

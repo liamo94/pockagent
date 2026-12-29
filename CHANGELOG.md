@@ -72,6 +72,11 @@ What's new in each version of pockagent, newest first.
 - A chat working on its own branch tells you when its pull request's checks finish: "#518's checks
   passed" or "#518: Check failed" above the composer, with the run a click away, and a green or red
   mark on its row until you open it. With the window hidden, a notification says the same.
+- Merge when green: pick it on the pull request chip and pockagent merges the pull request once its
+  required checks pass. A card above the composer says what it's waiting for, with Cancel, and asks
+  once per repo how to merge when the repo allows several ways. It merges only the commit that went
+  green: someone else pushing cancels it. It keeps waiting across restarts, and the chat gets a
+  "Merged #7 into main" line when it's done.
 - Worktrees… can link the chat to a worktree, and opens one in any app, not just Finder. The project
   chip's tooltip says how many worktrees the repo has and how many merged.
 

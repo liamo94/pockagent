@@ -1,6 +1,7 @@
 import {
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type HTMLAttributes,
@@ -40,10 +41,12 @@ import {
   ScanSearchIcon,
   TerminalIcon,
   Trash2Icon,
+  GitMergeIcon,
 } from 'lucide-react'
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
 import { toast, useSonner } from 'sonner'
 import { otherKey, providerLabel } from '@shared/accounts'
+import { mergeHeadline, type MergeRequest } from '@shared/merges'
 import { useShallow } from 'zustand/react/shallow'
 import { shapeFieldNames, structuredCopies } from '@shared/structured'
 import { currentMessages, currentModelInfo } from '@shared/command-context'
@@ -1131,6 +1134,29 @@ function AssistantMessage({
 }
 
 /** Where the chat's folder changed (8.1): what follows was written there, or with none. */
+/** A merge when green that ended (15.6): merged, cancelled or given up, with why on hover. */
+function MergeLine({ request, below = false }: { request: MergeRequest; below?: boolean }) {
+  const merged = request.status === 'merged'
+  return (
+    <div className={cn('flex items-center gap-3 text-xs text-muted-foreground', below ? 'pt-6' : 'pb-6')}>
+      <div className="h-px flex-1 bg-border" />
+      <a
+        href={request.url}
+        onClick={(e) => {
+          e.preventDefault()
+          reportErrors(api.window.openLink(request.url))
+        }}
+        title={`${request.said}\nClick to open it on GitHub`}
+        className="flex max-w-[75%] min-w-0 items-center gap-1.5 hover:text-foreground"
+      >
+        <GitMergeIcon className={cn('size-3 shrink-0', merged && 'text-violet-600 dark:text-violet-400')} />
+        <span className="truncate">{mergeHeadline(request)}</span>
+      </a>
+      <div className="h-px flex-1 bg-border" />
+    </div>
+  )
+}
+
 function FolderLine({ folder }: { folder: string | null }) {
   const home = useStore((s) => s.home)
   return (
@@ -1323,6 +1349,22 @@ export function MessageList({ messages }: { messages: Message[] }) {
   const summaryIndex = latestSummary(messages)
   // The chat that started this one (start_chat), named above its first message.
   const startedFrom = useStore((s) => s.chats.find((c) => c.id === messages[0]?.chatId)?.startedFrom ?? null)
+  // Merges that ended (15.6), each a line in the transcript where it happened.
+  const merges = useStore((s) => s.merges)
+  const endedMerges = useMemo(
+    () => merges.filter((r) => r.chatId === messages[0]?.chatId && r.finishedAt !== undefined),
+    [merges, messages],
+  )
+  /** Where request `r`'s line goes relative to message `index`: above it, below it (the last), or neither. */
+  const mergeLineAt = (r: MergeRequest, index: number): 'above' | 'below' | null => {
+    const at = r.finishedAt ?? 0
+    const message = messages[index]
+    if (!message) return null
+    const previous = messages[index - 1]
+    if (at <= message.createdAt && (!previous || at > previous.createdAt)) return 'above'
+    if (index === messages.length - 1 && at > message.createdAt) return 'below'
+    return null
+  }
 
   const rows: Row[] = []
   messages.forEach((message, index) => {
@@ -1484,15 +1526,24 @@ export function MessageList({ messages }: { messages: Message[] }) {
   })
 
   // Where the chat's folder changed (8.1), a quiet line says so above the message; above the first,
-  // the chat that started this one.
+  // the chat that started this one. A merge that ended (15.6) has its line where it happened: above
+  // the first message after it, or below the last.
   const renderRow = (row: Row) => {
     const moved = row.message ? folderChangedTo(messages, row.index) : null
     const from = row.message && row.index === 0 ? startedFrom : null
-    return moved || from ? (
+    const before = row.message ? endedMerges.filter((r) => mergeLineAt(r, row.index) === 'above') : []
+    const after = row.message ? endedMerges.filter((r) => mergeLineAt(r, row.index) === 'below') : []
+    return moved || from || before.length || after.length ? (
       <>
         {from && <StartedFromLine chatId={from} />}
         {moved && <FolderLine folder={moved.folder} />}
+        {before.map((r) => (
+          <MergeLine key={r.id} request={r} />
+        ))}
         {renderMessage(row)}
+        {after.map((r) => (
+          <MergeLine key={r.id} request={r} below />
+        ))}
       </>
     ) : (
       renderMessage(row)
