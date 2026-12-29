@@ -870,7 +870,7 @@ describe('MergeWatch updating a branch that fell behind (15.8b)', () => {
   })
   type Answer =
     UpdateResult | Error | ((stillWanted: () => boolean, fix: boolean) => UpdateResult | Promise<UpdateResult>)
-  const setup = (answers: Answer[], may = true) => {
+  const setup = (answers: Answer[], may = true, fixes = false) => {
     const { gh, state, merged, setView } = fakeGitHub()
     state.checks = GREEN
     state.view = { ...state.view, mergeState: 'BEHIND' }
@@ -879,7 +879,7 @@ describe('MergeWatch updating a branch that fell behind (15.8b)', () => {
       if (next instanceof Error) throw next
       return typeof next === 'function' ? next(stillWanted, fix) : next
     })
-    const updater = { may: vi.fn(async () => may), update }
+    const updater = { may: vi.fn(async () => may), fixes: vi.fn(async () => fixes), update }
     const clock = { now: 0 }
     const { watch, list, methods } = watchWith(gh, () => clock.now, [], updater)
     methods['me/app'] = 'squash'
@@ -914,19 +914,15 @@ describe('MergeWatch updating a branch that fell behind (15.8b)', () => {
     expect(merged).toHaveBeenCalledWith('/repo', 'me/app', 7, 'new1', expect.anything())
   })
 
-  it('stops trying when the chat’s fix of a conflict stops, or after a refusal, saying why', async () => {
-    const conflicts: UpdateResult = { state: 'conflicts', branch: 'feature', base: 'main', files: ['a.ts'] }
-    const { watch, list, update } = setup([
-      conflicts,
-      { ...conflicts, stopped: 'a.ts still has conflict markers.', rounds: 1 },
-    ])
+  it('stops trying after a conflict, or a refusal, saying why', async () => {
+    const { watch, list, update } = setup([{ state: 'conflicts', branch: 'feature', base: 'main', files: ['a.ts'] }])
     await watch.request('c1', '/repo', 'me/app', 7)
     await watch.run()
-    await vi.waitFor(() => expect(list()[0]!.updateStopped).toBeDefined())
     await watch.run()
-    expect(update.mock.calls.map((call) => call[3])).toEqual([false, true])
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(update.mock.calls[0]![3]).toBe(false)
     expect(list()[0]!.said).toBe(
-      'It conflicts with main, and the chat’s fix stopped: a.ts still has conflict markers. The branch is back as it was. Fix them and push, and it merges once its checks pass.',
+      'Behind main, and updating it conflicts in a.ts. Fix them and push, and it merges once its checks pass.',
     )
 
     const refused = setup([new Error('feature has changes not committed. Commit or stash them first.')])
@@ -1026,10 +1022,10 @@ describe('MergeWatch updating a branch that fell behind (15.8b)', () => {
 
   it('updates again once the chat pushes a fix for what stopped it (15.8 review)', async () => {
     const conflicts: UpdateResult = { state: 'conflicts', branch: 'feature', base: 'main', files: ['a.ts'] }
-    const { watch, list, update, setView, state } = setup([conflicts, conflicts, updated('new2')])
+    const { watch, list, update, setView, state } = setup([conflicts, updated('new2')])
     await watch.request('c1', '/repo', 'me/app', 7)
     await watch.run()
-    await vi.waitFor(() => expect(list()[0]!.updateStopped).toMatch(/conflicts in a.ts/))
+    expect(list()[0]!.updateStopped).toMatch(/conflicts in a.ts/)
     // The chat fixes it and pushes; main moves on again, so it's behind once more.
     state.local = 'fix1'
     setView(7, { head: 'fix1', mergeState: 'BEHIND' })
@@ -1038,7 +1034,7 @@ describe('MergeWatch updating a branch that fell behind (15.8b)', () => {
     expect(list()[0]!.updateStopped).toBeUndefined()
     expect(list()[0]!.updated).toBeUndefined()
     await watch.run()
-    expect(update).toHaveBeenCalledTimes(3)
+    expect(update).toHaveBeenCalledTimes(2)
     expect(list()[0]).toMatchObject({ head: 'new2', updated: 1 })
   })
 
@@ -1077,9 +1073,10 @@ describe('MergeWatch updating a branch that fell behind (15.8b)', () => {
 
     it('has the chat fix them outside the pass, holding its place, then merges the fixed commit', async () => {
       const fix = later9()
-      const { watch, list, update, merged, setView, state } = setup([() => fix.run()])
+      const { watch, list, update, merged, setView, state } = setup([() => fix.run()], true, true)
       state.view = { ...state.view, mergeState: 'DIRTY' }
-      await watch.request('c1', '/repo', 'me/app', 7)
+      const asked = await watch.request('c1', '/repo', 'me/app', 7)
+      expect(asked).toMatchObject({ updates: true, fixes: true })
       // The pass doesn't wait for the agent.
       await watch.run()
       expect(update).toHaveBeenCalledTimes(1)
@@ -1104,13 +1101,17 @@ describe('MergeWatch updating a branch that fell behind (15.8b)', () => {
     it('doesn’t push once cancelled while the chat fixed them, nor write over the cancel', async () => {
       const fix = later9()
       let wanted: boolean | undefined
-      const { watch, list, state } = setup([
-        async (stillWanted) => {
-          const result = await fix.run()
-          wanted = stillWanted()
-          return result
-        },
-      ])
+      const { watch, list, state } = setup(
+        [
+          async (stillWanted) => {
+            const result = await fix.run()
+            wanted = stillWanted()
+            return result
+          },
+        ],
+        true,
+        true,
+      )
       state.view = { ...state.view, mergeState: 'DIRTY' }
       await watch.request('c1', '/repo', 'me/app', 7)
       await watch.run()
@@ -1120,6 +1121,88 @@ describe('MergeWatch updating a branch that fell behind (15.8b)', () => {
       await new Promise((resolve) => setTimeout(resolve, 0))
       expect(wanted).toBeUndefined()
       expect(list()[0]).toMatchObject({ said: 'Cancelled. It won’t merge unless you ask again.' })
+    })
+
+    it('goes straight to the fix when behind, rebasing once, and stops when the fix does', async () => {
+      const conflicts: UpdateResult = { state: 'conflicts', branch: 'feature', base: 'main', files: ['a.ts'] }
+      const { watch, list, update } = setup(
+        [{ ...conflicts, stopped: 'a.ts still has conflict markers.', rounds: 1 }],
+        true,
+        true,
+      )
+      await watch.request('c1', '/repo', 'me/app', 7)
+      await watch.run()
+      await vi.waitFor(() => expect(list()[0]!.updateStopped).toBeDefined())
+      await watch.run()
+      expect(update.mock.calls.map((call) => call[3])).toEqual([true])
+      expect(list()[0]!.said).toBe(
+        'Behind main, and the chat’s fix stopped: a.ts still has conflict markers. The branch is back as it was. Fix them and push, and it merges once its checks pass.',
+      )
+    })
+
+    it('leaves it waiting when quitting stopped the fix, to update again at the next launch (final review)', async () => {
+      const fix = later9()
+      const conflicts: UpdateResult = { state: 'conflicts', branch: 'feature', base: 'main', files: ['a.ts'] }
+      const { watch, list, state } = setup([() => fix.run()], true, true)
+      state.view = { ...state.view, mergeState: 'DIRTY' }
+      await watch.request('c1', '/repo', 'me/app', 7)
+      await watch.run()
+      watch.quit()
+      fix.answer({ ...conflicts, stopped: 'The reply was stopped.', rounds: 1 })
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(list()[0]!.status).toBe('waiting')
+      expect(list()[0]!.updateStopped).toBeUndefined()
+      expect(list()[0]!.said).toBe(
+        'It conflicts with main: the chat is fixing the conflicts, then it updates the branch.',
+      )
+    })
+
+    it('doesn’t start a fix again that ended while the pass asked about others (15.9 review)', async () => {
+      const fix = later9()
+      const conflicts: UpdateResult = { state: 'conflicts', branch: 'feature', base: 'main', files: ['a.ts'] }
+      const { watch, list, update, state } = setup([() => fix.run(), updated('again')], true, true)
+      state.view = { ...state.view, mergeState: 'DIRTY' }
+      // Asked first, into the same branch: the pass asks GitHub about them before #7.
+      for (const pr of [1, 2, 3, 4, 5]) {
+        state.others[pr] = {
+          view: view({ head: `h${pr}`, url: `https://github.com/me/app/pull/${pr}`, draft: true }),
+          checks: GREEN,
+        }
+        await watch.request('c1', '/repo', 'me/app', pr)
+      }
+      await watch.request('c1', '/repo', 'me/app', 7)
+      await watch.run()
+      expect(update).toHaveBeenCalledTimes(1)
+      // The fix ends just as the next pass starts, before it gets to #7.
+      fix.answer({ ...conflicts, stopped: 'a.ts still has conflict markers.', rounds: 1 })
+      await watch.run()
+      await watch.run()
+      expect(update).toHaveBeenCalledTimes(1)
+      expect(list().find((r) => r.pr === 7)!.updateStopped).toMatch(/the chat’s fix stopped/)
+    })
+
+    it('doesn’t say the chat fixes them when no chat can, nor update a conflict', async () => {
+      const { watch, list, update, state } = setup([])
+      state.view = { ...state.view, mergeState: 'DIRTY' }
+      const asked = await watch.request('c1', '/repo', 'me/app', 7)
+      expect(asked).toMatchObject({ updates: true })
+      expect(asked.fixes).toBeUndefined()
+      await watch.run()
+      expect(update).not.toHaveBeenCalled()
+      expect(list()[0]!.said).toBe(
+        'It conflicts with main. Fix the conflicts and push, and it merges once its checks pass.',
+      )
+    })
+
+    it('fixes a conflict whose checks never started, rather than wait for them for an hour (15.9 review)', async () => {
+      const fix = later9()
+      const { watch, update, state } = setup([() => fix.run()], true, true)
+      state.view = { ...state.view, mergeState: 'DIRTY' }
+      state.checks = []
+      await watch.request('c1', '/repo', 'me/app', 7)
+      await watch.run()
+      expect(update.mock.calls.map((call) => call[3])).toEqual([true])
     })
 
     it('leaves it to you when the chat has no worktree of its own', async () => {

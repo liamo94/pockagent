@@ -1,8 +1,9 @@
-import { resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import type { ConflictReport, UpdateResult } from '@shared/git'
 import { byPockagent, messageText } from '@shared/message-parts'
 import { costOf } from '@shared/pricing'
-import type { AppEvent, AttachmentInput, Chat } from '@shared/types'
+import type { AppEvent, AttachmentInput, Chat, Message } from '@shared/types'
+import { editsOnlyAllows } from '../ai/harness/work'
 import type { ReplyEnded as Ended } from '../chats/chat-runner'
 import { filesFolder, inOwnWorktree } from '@shared/worktrees'
 import type { Rebasing } from '../settings/app-state'
@@ -16,6 +17,7 @@ import {
   type RoundReply,
 } from './fix-conflicts'
 import { stoppedAt } from './rebase-conflicts'
+import { underWay } from './update-branch'
 import { runGit } from './run-git'
 
 /** How long one round's reply may take before it's stopped and the fix with it. */
@@ -28,7 +30,7 @@ export interface FixerDeps {
     chatId: string,
     text: string,
     attachments: AttachmentInput[],
-    options: { editsOnly: true; pass: string; by: 'pockagent'; whenEnded: (ended: Ended) => void },
+    options: { editsOnly: { files: string[] }; pass: string; by: 'pockagent'; whenEnded: (ended: Ended) => void },
   ): Promise<void>
   stop(chatId: string): void
   /** A one-use pass through the folder's hold (FolderHolds.letOne). */
@@ -40,11 +42,71 @@ export interface FixerDeps {
   timeoutMs?: number
 }
 
-/** One fix under way: the chat, the rounds' cost so far, and pockagent's last message, for the report. */
+/**
+ * One fix under way: the chat, the rounds' cost so far, pockagent's last message, for the report,
+ * and the rebase it's fixing, which state.json keeps until the update ends.
+ */
 interface Job {
   chatId: string
   cost: number | null
   lastAsked: string | null
+  marker: Rebasing | null
+}
+
+/** One update's fix (`ConflictFixer.fixWith`): update-branch.ts's `fix`, and the report after. */
+export interface Fixing {
+  fix: (top: string, base: string) => Promise<FixOutcome>
+  /** `putBack`: whether the branch is as it was, for a stopped fix. */
+  report: (result: UpdateResult, said: string, putBack: boolean) => Promise<void>
+}
+
+/** The line under the fix's reply, from how the update ended. */
+function reportOf(result: UpdateResult, said: string, cost: number | null, putBack: boolean): ConflictReport {
+  const done = result.state === 'updated' ? result.done : undefined
+  // Fixed, but put back when the push failed (a waiting merge's, 15.9b): stopped, all the same.
+  const fixed = done?.putBack ? undefined : done?.fixed
+  return {
+    outcome: fixed ? 'fixed' : 'stopped',
+    branch: result.state === 'updated' ? result.done.branch : result.branch,
+    base: result.state === 'updated' ? result.done.base : result.base,
+    files: fixed?.files ?? [],
+    rounds: done?.fixed?.rounds ?? (result.state === 'conflicts' ? (result.rounds ?? 0) : 0),
+    said,
+    cost,
+    ...(!fixed && { putBack }),
+  }
+}
+
+/** Tools a conflict fix's reply may use: reading, editing, planning (Claude Code's, then Codex's). */
+const FIX_TOOLS = new Set([
+  ...['Read', 'Glob', 'Grep', 'LS', 'TodoWrite', 'ToolSearch', 'Edit', 'MultiEdit', 'Write', 'NotebookEdit'],
+  // Codex's commands ran only if it knows them to be safe (reading); the rest were refused.
+  ...['shell', 'apply_patch', 'update_plan'],
+])
+
+/**
+ * Why a conflict fix's reply went further than it may (a tool that ran, or an edit to a file not in
+ * conflict, gitignored ones too, which the checks after don't see), or null. The harness refuses
+ * them; this stops the fix should one have got through (15.9 review).
+ */
+export function strayedIn(message: Message, files: string[], folder: string): string | null {
+  for (const part of message.parts) {
+    if (part.type !== 'tool') continue
+    if (!FIX_TOOLS.has(part.toolName)) {
+      if (part.state === 'done')
+        return `The agent used ${part.toolName}, which a conflict fix can’t, so pockagent stopped.`
+      continue
+    }
+    const input = part.input as { file_path?: unknown; notebook_path?: unknown; changes?: { path?: unknown }[] }
+    const paths = [input?.file_path, input?.notebook_path, ...(input?.changes?.map((c) => c.path) ?? [])].filter(
+      (p): p is string => typeof p === 'string',
+    )
+    const editing =
+      part.toolName === 'apply_patch' || ['Edit', 'MultiEdit', 'Write', 'NotebookEdit'].includes(part.toolName)
+    const other = editing && part.state === 'done' && paths.find((p) => !editsOnlyAllows(files, folder, p))
+    if (other) return `The agent edited ${other}, which isn’t in conflict, so pockagent stopped.`
+  }
+  return null
 }
 
 /**
@@ -53,8 +115,6 @@ interface Job {
  * last of them, and putting back a rebase pockagent quit in the middle of.
  */
 export class ConflictFixer {
-  private readonly jobs = new Map<string, Job>()
-
   constructor(private readonly deps: FixerDeps) {}
 
   /**
@@ -80,30 +140,45 @@ export class ConflictFixer {
   /**
    * Update branch's `fix` for `chat` (update-branch.ts): each round a message from pockagent, the
    * first with what each side meant as a page (`about`, the pull request's description, with the
-   * base's commits), its reply editing only the files in conflict.
+   * base's commits), its reply editing only the files in conflict. `report` puts how the update
+   * ended on the chat's line, and only then forgets the rebase it was fixing: until the update has
+   * put it back or pushed, a quit leaves it for the next launch to put back (15.9 review).
    */
   fixWith(
     chat: Chat,
     { folder, branch, about, link }: { folder: string; branch: string; about?: string; link?: string },
-  ): (top: string, base: string) => Promise<FixOutcome> {
-    return async (top, base) => {
-      const at = await stoppedAt(top)
-      const job: Job = { chatId: chat.id, cost: 0, lastAsked: null }
-      this.jobs.set(folder, job)
-      const marker: Rebasing | null = at && { top, onto: at.onto, origHead: at.origHead, chatId: chat.id }
-      if (marker) this.deps.state.setRebasing([...this.deps.state.rebasing(), marker])
-      try {
-        return await fixConflicts(top, {
+  ): Fixing {
+    const job: Job = { chatId: chat.id, cost: 0, lastAsked: null, marker: null }
+    const forget = (): void => {
+      const marker = job.marker
+      if (marker)
+        this.deps.state.setRebasing(this.deps.state.rebasing().filter((r) => r !== marker && r.top !== marker.top))
+      job.marker = null
+    }
+    return {
+      fix: async (top, base) => {
+        const at = await stoppedAt(top)
+        job.marker = at && { top, onto: at.onto, origHead: at.origHead, chatId: chat.id }
+        if (job.marker) this.deps.state.setRebasing([...this.deps.state.rebasing(), job.marker])
+        return fixConflicts(top, {
           ask: async (round) => {
             const text = conflictMessage(round, { branch, base })
             const page =
               round.round === 1 ? [await this.page(top, { ...round, base, ...(about && { about }) }, link)] : []
-            return this.ask(job, folder, text, page)
+            return this.ask(
+              job,
+              folder,
+              text,
+              page,
+              round.files.map((f) => join(top, f.path)),
+            )
           },
         })
-      } finally {
-        if (marker) this.deps.state.setRebasing(this.deps.state.rebasing().filter((r) => r !== marker && r.top !== top))
-      }
+      },
+      report: async (result, said, putBack) => {
+        forget()
+        if (job.lastAsked) await this.mark(job.chatId, job.lastAsked, reportOf(result, said, job.cost, putBack))
+      },
     }
   }
 
@@ -111,7 +186,8 @@ export class ConflictFixer {
    * An update (`run`: update-branch.ts's updateBranch with this `fix`) whose conflicts go to the
    * chat whose own worktree `folder` is, if there's one, and the report on that chat's line after:
    * Update branch (15.9a) and a waiting merge's update (15.9b) both. `about` (the pull request's
-   * description) is asked only when there's a chat to give it to. `said` words how it went.
+   * description) is asked only when there's a chat to give it to. `said` words how it went. Each
+   * update reports its own fix, whatever else runs in the folder meanwhile (15.9 review).
    */
   async updating(
     folder: string,
@@ -131,18 +207,33 @@ export class ConflictFixer {
     const chat = await this.chatFor(folder)
     if (!chat) return run()
     const described = await about?.().catch(() => null)
-    const fix = this.fixWith(chat, { folder, branch, ...(described && { about: described }), ...(link && { link }) })
-    let result: UpdateResult
-    try {
-      result = await run(fix)
-    } catch (error) {
-      // After the agent's rounds, the chat says it stopped too.
-      const why = (error as Error).message
-      await this.report(folder, { state: 'conflicts', branch, base: '', files: [], stopped: why }, why).catch(() => {})
-      throw error
-    }
-    await this.report(folder, result, said(result)).catch(() => {})
-    return result
+    const fixing = this.fixWith(chat, { folder, branch, ...(described && { about: described }), ...(link && { link }) })
+    const going = (async () => {
+      let result: UpdateResult
+      try {
+        result = await run(fixing.fix)
+      } catch (error) {
+        // After the agent's rounds, the chat says it stopped too, and whether the branch is back.
+        const why = (error as Error).message
+        const back = (error as { putBack?: boolean }).putBack ?? !(await underWay(folder).catch(() => 'yes'))
+        await fixing
+          .report({ state: 'conflicts', branch, base: '', files: [], stopped: why }, why, back)
+          .catch(() => {})
+        throw error
+      }
+      await fixing.report(result, said(result), true).catch(() => {})
+      return result
+    })()
+    this.running.add(going)
+    return going.finally(() => this.running.delete(going))
+  }
+
+  /** Updates with a fix under way: quitting waits for them to put back or push (15.9 review). */
+  private readonly running = new Set<Promise<unknown>>()
+
+  /** Resolves once no update with a fix is running. */
+  async idle(): Promise<void> {
+    while (this.running.size) await Promise.allSettled([...this.running])
   }
 
   /** The first round's page: what changed on the base, and the pull request's description. */
@@ -159,13 +250,19 @@ export class ConflictFixer {
   }
 
   /** Sends one round's message and waits for its reply to end, stopping it past the time allowed. */
-  private async ask(job: Job, folder: string, text: string, page: AttachmentInput[]): Promise<RoundReply> {
+  private async ask(
+    job: Job,
+    folder: string,
+    text: string,
+    page: AttachmentInput[],
+    files: string[],
+  ): Promise<RoundReply> {
     let timedOut = false
     let timer: ReturnType<typeof setTimeout> | undefined
     const ended = await new Promise<Ended>((done, fail) => {
       this.deps
         .send(job.chatId, text, page, {
-          editsOnly: true,
+          editsOnly: { files },
           pass: this.deps.pass(folder),
           by: 'pockagent',
           whenEnded: done,
@@ -189,34 +286,14 @@ export class ConflictFixer {
         why: `The reply took more than ${minutes} minutes, so pockagent stopped it.`,
       }
     }
+    // Belt and braces (15.9 review): what the harness let through, a tool or a file it shouldn't.
+    const strayed = strayedIn(ended.message, files, folder)
+    if (strayed) return { status: 'stopped', text: messageText(ended.message), why: strayed }
     return {
       status: ended.status === 'error' ? 'failed' : ended.status,
       text: messageText(ended.message),
       ...(ended.message.error && { error: ended.message.error }),
     }
-  }
-
-  /**
-   * After Update branch: the report on pockagent's last message to the agent, for the chat's line.
-   * Nothing when no agent was asked (no conflicts, or none it could fix).
-   */
-  async report(folder: string, result: UpdateResult, said: string): Promise<void> {
-    const job = this.jobs.get(folder)
-    this.jobs.delete(folder)
-    if (!job?.lastAsked) return
-    const done = result.state === 'updated' ? result.done : undefined
-    // Fixed, but put back when the push failed (a waiting merge's, 15.9b): stopped, all the same.
-    const fixed = done?.putBack ? undefined : done?.fixed
-    const report: ConflictReport = {
-      outcome: fixed ? 'fixed' : 'stopped',
-      branch: result.state === 'updated' ? result.done.branch : result.branch,
-      base: result.state === 'updated' ? result.done.base : result.base,
-      files: fixed?.files ?? [],
-      rounds: done?.fixed?.rounds ?? (result.state === 'conflicts' ? (result.rounds ?? 0) : 0),
-      said,
-      cost: job.cost,
-    }
-    await this.mark(job.chatId, job.lastAsked, report)
   }
 
   /** Puts `report` on pockagent's message `messageId`, and tells the window. */
@@ -257,6 +334,7 @@ export class ConflictFixer {
             ? `pockagent quit while the agent was fixing conflicts, so ${branch} was put back as it was.`
             : `pockagent quit while the agent was fixing conflicts, and couldn’t put ${branch} back: run git rebase --abort in ${r.top}.`,
           cost: null,
+          putBack: aborted,
         }).catch(() => {})
     }
   }

@@ -286,13 +286,19 @@ export async function updateBranch(
       fixed = { rounds: outcome.rounds, files: outcome.files }
     }
     const after = (await sha(folder, 'HEAD'))!
-    // Whatever the fix did, the branch must now sit on the base and be the one checked out.
-    if (
-      fixed &&
-      (!(await isAncestor(folder, ontoSha, after)) || (await runGit(folder, ['branch', '--show-current'])) !== branch)
-    )
-      throw new Error(`${branch} isn’t on ${onto} after the fix, so pockagent stopped.`)
     const replayed = Number(await runGit(folder, ['rev-list', '--count', `${ontoSha}..${after}`]))
+    if (fixed) {
+      // Whatever the fix did, the branch must now sit on the base and be the one checked out.
+      const here = await runGit(folder, ['branch', '--show-current']).catch(() => '')
+      if (here !== branch)
+        throw stopped(
+          `${branch} isn’t checked out after the fix, so pockagent stopped. Switch back to it and run git reset --keep ${before} to put it back.`,
+          false,
+        )
+      if (!(await isAncestor(folder, ontoSha, after)))
+        await stopAndPutBack(folder, before, `${branch} isn’t on ${onto} after the fix, so pockagent stopped.`)
+      // A commit the fix left with nothing of its own is stopped in fix-conflicts.ts, before git drops it.
+    }
     const done: UpdateDone = {
       id: randomUUID(),
       folder,
@@ -370,10 +376,32 @@ async function notPushed(folder: string, before: string, remoteBefore: string): 
  */
 async function abort(folder: string): Promise<void> {
   await runGit(folder, [...NO_HOOKS, ...NO_RERERE, 'rebase', '--abort']).catch((error: Error) => {
-    throw new Error(
+    throw stopped(
       `The rebase stopped half done and pockagent couldn’t put it back (${error.message}). Run git rebase --abort in ${folder}.`,
+      false,
     )
   })
+}
+
+/**
+ * An update that stopped after the fix, saying whether the branch is back as it was (`putBack`), so
+ * the chat's report doesn't say it is when it isn't (15.9 review).
+ */
+function stopped(message: string, putBack: boolean): Error & { putBack: boolean } {
+  return Object.assign(new Error(message), { putBack })
+}
+
+/** Puts the branch back at `before` and stops, saying `why`; or says how to, if it can't. */
+async function stopAndPutBack(folder: string, before: string, why: string): Promise<never> {
+  try {
+    await putBack(folder, before)
+  } catch (error) {
+    throw stopped(
+      `${why} It couldn’t put the branch back (${(error as Error).message}): run git reset --keep ${before}.`,
+      false,
+    )
+  }
+  throw stopped(why, true)
 }
 
 /** The branch back at `before`, here. `--keep`, not `--hard`: a file not tracked stays as you left it. */

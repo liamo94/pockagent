@@ -159,6 +159,47 @@ describe('updateBranch', () => {
     expect(git(dir, 'rev-parse', 'HEAD')).toBe(before)
   })
 
+  it('puts the branch back when the fix takes the base’s side, leaving a commit with nothing of its own (15.9 review)', async () => {
+    const { origin, dir, other } = behind()
+    commit(other, 'f.txt', 'main’s own f')
+    git(other, 'push', '-q', 'origin', 'main')
+    const before = git(dir, 'rev-parse', 'HEAD')
+    const pushed = remoteTip(origin, 'feature')
+    // The agent keeps main's side: git then drops the branch's only commit.
+    const mains = async (): Promise<RoundReply> => {
+      writeFileSync(join(dir, 'f.txt'), 'main’s own f')
+      return { status: 'complete', text: 'Kept main’s.' }
+    }
+    expect(await updateBranch(dir, null, { fix: (top) => fixConflicts(top, { ask: mains }) })).toMatchObject({
+      state: 'conflicts',
+      stopped: expect.stringMatching(/^The fix left “Change f.txt” with no changes of its own/),
+    })
+    expect(git(dir, 'rev-parse', 'HEAD')).toBe(before)
+    expect(remoteTip(origin, 'feature')).toBe(pushed)
+  })
+
+  it('fixes a branch whose first commits are on the base already, squashed, which git drops (final review)', async () => {
+    const { origin, dir, other } = behind()
+    // The lower layer, two commits, squash-merged into main; then this branch's own commit conflicts.
+    commit(dir, 'l1.txt', 'lower one', 'Lower one')
+    commit(dir, 'l2.txt', 'lower two', 'Lower two')
+    commit(dir, 'f.txt', 'feature, then more', 'Feature more')
+    git(dir, 'push', '-q')
+    git(other, 'pull', '-q')
+    writeFileSync(join(other, 'l1.txt'), 'lower one')
+    commit(other, 'l2.txt', 'lower two', 'Lower (#1)')
+    commit(other, 'f.txt', 'main’s own f')
+    git(other, 'push', '-q', 'origin', 'main')
+    // Both of this branch's own commits conflict on f.txt: each round keeps both sides.
+    const both = async ({ round }: { round: number }): Promise<RoundReply> => {
+      writeFileSync(join(dir, 'f.txt'), `main’s own f, and round ${round}`)
+      return { status: 'complete', text: 'Kept both.' }
+    }
+    const result = await updateBranch(dir, null, { fix: (top) => fixConflicts(top, { ask: both }) })
+    expect(result).toMatchObject({ state: 'updated', done: { pushed: true, replayed: 2, fixed: { rounds: 2 } } })
+    expect(remoteTip(origin, 'feature')).toBe(git(dir, 'rev-parse', 'HEAD'))
+  })
+
   it('updates a branch never pushed without pushing it', async () => {
     const { origin, dir } = behind()
     git(dir, 'switch', '-qc', 'local-only', '--no-track', 'origin/main')

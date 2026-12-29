@@ -979,7 +979,9 @@ before: 15.5a the checks on the chip, 15.5b notices, 15.6a the merge watcher, 15
   reports under the reply: what was fixed, or why it stopped, and the cost. Anything off puts the
   branch back. No check command (Liam: CI, the waiting merge and Fix it cover it). Built in two:
   15.9a, Update branch (chip, ⌘K); 15.9b, a merge waiting from 15.6 whose branch conflicts.
-  (15.9a built: #600. 15.9b built: #601.)
+  (15.9a built: #600. 15.9b built: #601.) Later: a quit in the middle of the fix's push (after
+  15 s) leaves the branch rebased here but not on GitHub, and the waiting merge says it "isn't at
+  the commit it merges" till you push; the next launch could finish or undo it.
 - **15.10 Stacks and switching** (moved from More git, after the branch chip). Restack after the
   pull request below merged (`git rebase --onto`, then 15.8's push), show a stack that forks into
   two as two; Stash, switch, and bring them back when a switch would lose changes; and offer

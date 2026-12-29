@@ -66,7 +66,9 @@ function Card({ request, ask: asks }: { request: MergeRequest; ask: boolean }) {
           {/* 15.8b and 15.9b: said up front, before it ever force-pushes or asks the chat to fix. */}
           {request.updates && !request.updateStopped && request.status === 'waiting' && (
             <span className="block">
-              Updates its branch from {request.base} if it falls behind or conflicts. The chat fixes any conflicts.
+              {request.fixes
+                ? `Updates its branch from ${request.base} if it falls behind or conflicts. The chat fixes any conflicts.`
+                : `Updates its branch from ${request.base} if it falls behind.`}
             </span>
           )}
         </span>

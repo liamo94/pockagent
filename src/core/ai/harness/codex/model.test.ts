@@ -307,9 +307,18 @@ describe('Codex’s thread settings (Review 3)', () => {
     expect(settings('plan').developerInstructions).toContain('plan mode')
     expect(settings('full')).toMatchObject({ approvalPolicy: 'never', sandbox: 'danger-full-access' })
     // Only editing files (15.9), it works as in Edits whatever the mode: its commands ask, and are refused.
-    expect(threadSettings(config, 'SYS', { ...work, mode: 'full', editsOnly: true })).toMatchObject({
+    expect(
+      threadSettings(config, 'SYS', { ...work, mode: 'full', editsOnly: { files: ['/dev/app/a.ts'] } }),
+    ).toMatchObject({
       approvalPolicy: 'untrusted',
       sandbox: 'workspace-write',
+    })
+    // None of its own tools that would run unasked, nor your MCP servers (15.9 review).
+    const withServers = { ...config, mcp_servers: { linear: {} } }
+    expect(threadSettings(withServers, 'SYS', { ...work, editsOnly: { files: [] } }).config).toMatchObject({
+      features: { multi_agent: false, apps: false, plugins: false },
+      web_search: 'disabled',
+      mcp_servers: { linear: { enabled: false } },
     })
   })
 

@@ -327,7 +327,7 @@ export class ChatService {
       quick = false,
       alongside,
       format = null,
-      editsOnly = false,
+      editsOnly,
       pass,
       by,
       whenEnded,
@@ -335,8 +335,8 @@ export class ChatService {
       quick?: boolean
       alongside?: ModelRef
       format?: ReplyFormat | null
-      /** The reply only reads and edits files (15.9's conflict fix: ChatRunner's Run.editsOnly). */
-      editsOnly?: boolean
+      /** The reply only reads files and edits these (15.9's conflict fix: ChatRunner's Run.editsOnly). */
+      editsOnly?: { files: string[] }
       /** The pass through its folder's hold, for the reply pockagent sends while holding it. */
       pass?: string
       /** pockagent wrote it, not you (`byPockagent`). */
@@ -371,7 +371,7 @@ export class ChatService {
       quick: boolean
       alongside?: ModelRef
       format: ReplyFormat | null
-      editsOnly: boolean
+      editsOnly?: { files: string[] }
       by?: 'pockagent'
       whenEnded?: (ended: ReplyEnded) => void
     },

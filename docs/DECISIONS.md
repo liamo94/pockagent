@@ -3762,6 +3762,36 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
           - The report sits on pockagent's last message, not in the database's columns (no
             migration), and shows as a line under the reply: fixed and pushed, or stopped and put
             back, with the replies' cost when the provider says.
+          - **15.9's own review** (29 December 2026; Liam: fix them all; a fix that drops a commit
+            stops and puts the branch back). A fresh reviewer found nine:
+            - The rebase pockagent is fixing stays in state.json until the update has put it back
+              or pushed, not just until the agent's rounds end, and quitting waits for it (up to
+              15 s); the launch puts any left back before a reply can start.
+            - The reply edits only the files in conflict: Claude Code's hook refuses any other file,
+              gitignored ones too (`.env`, a `node_modules/.bin` script), and the reply's tool calls
+              are read after, for both harnesses. Codex runs without its MCP servers, web search
+              and subagents; its own safe commands (reading) still run, as they do in any mode.
+            - A fix that takes the base's side leaves a commit with nothing of its own, which git
+              drops; pockagent puts the branch back rather than push without it. Asked of each
+              round's commit before it continues (the final review: counting the commits after
+              stopped fixes where git dropped ones already on the base, a squash-merged layer).
+            - The line under the reply says when the branch isn't back as it was (`putBack`), and
+              a check that fails after the fix puts it back first.
+            - Each update reports its own fix, so two at once in a folder don't wipe each other's.
+            - A waiting merge re-reads itself after its fix ends, rather than start it again from
+              the copy the pass began with; tries again while the folder is held or mid-rebase,
+              rather than giving up; goes straight to the fix when behind (one rebase, not two);
+              fixes a conflict before waiting for checks GitHub never runs on one; and promises the
+              chat's fix only when a chat that can is working there (`fixes`).
+          - **The final review of 15.9** (29 December 2026, before the stack merged; Liam: review,
+            then merge). A fresh reviewer found: quitting mid-fix marked the waiting merge as
+            stopped for good (now it stays waiting, `MergeWatch.quit`, and updates again at the
+            next launch); the dropped-commit check above; a folder reached through a link (`/tmp`
+            is `/private/tmp`) failing every fix, as git names files from the real path (now one
+            `editsOnlyAllows` for both harnesses and the check after, links followed); a link in
+            conflict, whose edit writes where it points, now stops without asking; Codex asking
+            to change files it hasn't named yet is refused; and "after 3 updates" names the
+            conflict when that's what it was. Left for later (ROADMAP): a quit mid-push.
           - **A waiting merge** (15.9b): GitHub saying it conflicts (DIRTY), or its update for
             being behind conflicting, has the chat fix them too, for a request that updates its
             own branch (15.8b's rules: the chat's own worktree, alone, first in its line, three

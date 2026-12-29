@@ -1,5 +1,14 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -151,6 +160,33 @@ describe('fixConflicts (15.9)', () => {
       stopped: 'Still conflicting after 1 rounds, at “Feature deletes d”.',
     })
     expect(await stoppedAt(dir)).toBeNull()
+  })
+
+  it('stops at a link in conflict without asking, as editing it writes where it points (final review)', async () => {
+    const origin = temp('origin')
+    git(origin, 'init', '-q', '--bare', '-b', 'main')
+    const dir = clone(origin)
+    git(dir, 'switch', '-qc', 'main')
+    symlinkSync('a.txt', join(dir, 'link'))
+    commit(dir, 'a.txt', 'one\n', 'First')
+    git(dir, 'push', '-q', '-u', 'origin', 'main')
+    git(dir, 'remote', 'set-head', 'origin', 'main')
+    git(dir, 'switch', '-qc', 'feature')
+    unlinkSync(join(dir, 'link'))
+    symlinkSync('../../../.zshrc', join(dir, 'link'))
+    commit(dir, 'b.txt', 'b\n', 'Feature’s link')
+    git(dir, 'push', '-q', '-u', 'origin', 'feature')
+    const other = clone(origin)
+    unlinkSync(join(other, 'link'))
+    symlinkSync('c.txt', join(other, 'link'))
+    commit(other, 'c.txt', 'c\n', 'Main’s link')
+    git(other, 'push', '-q', 'origin', 'main')
+    const { ask, rounds } = agent(dir, () => ({}))
+    expect(await updateBranch(dir, null, { fix: (top) => fixConflicts(top, { ask }) })).toMatchObject({
+      state: 'conflicts',
+      stopped: 'link is a link, so the agent can’t merge it. Resolve it in a terminal.',
+    })
+    expect(rounds).toEqual([])
   })
 
   it('reads keep and delete answers however they’re dressed', () => {

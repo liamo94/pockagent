@@ -179,6 +179,8 @@ export interface MergeWatchDeps {
      * running there, the remote out of reach): tried again next pass.
      */
     update(request: MergeRequest, branch: string, stillWanted: () => boolean, fix: boolean): Promise<UpdateResult>
+    /** Whether a chat working in `folder` can fix conflicts (ConflictFixer.chatFor). */
+    fixes?(folder: string): Promise<boolean>
   }
 }
 
@@ -294,6 +296,13 @@ export function judge(
       holds: false,
       failed,
     })
+  // Conflicting, its pull_request checks never start (GitHub has no merge to run them on), so it
+  // would wait for them for an hour: its agent fixes them first (15.9 review).
+  if (request.fixes && pr.mergeState === 'DIRTY')
+    return wait(`It conflicts with ${pr.base}. Fix the conflicts and push, and it merges once its checks pass.`, {
+      holds: false,
+      dirty: true,
+    })
   if (missing.length) {
     // A new commit's checks can take a minute to be listed: counted from when first missed.
     const since = request.missingSince ?? now
@@ -350,8 +359,19 @@ export class MergeWatch {
    * outside the pass, which only waits on them, and the rest of the line still gets asked.
    */
   private readonly fixing = new Map<string, Promise<void>>()
+  /** The app is quitting: a fix stopped by it leaves its request waiting, for the next launch. */
+  private quitting = false
 
   constructor(private readonly deps: MergeWatchDeps) {}
+
+  /**
+   * Called as the app quits, before the replies stop: a fix that ends now ended because of the
+   * quit, not the fix, so its request is left as it was, to update again at the next launch (final
+   * review of 15.9b).
+   */
+  quit(): void {
+    this.quitting = true
+  }
 
   private now(): number {
     return this.deps.now?.() ?? Date.now()
@@ -439,8 +459,11 @@ export class MergeWatch {
       stack === null &&
       !below.value.below.length &&
       (await this.deps.updater?.may(chatId, folder, view.value.branch))
-    )
+    ) {
       asked.updates = true
+      // And its conflicts go to the chat's agent (15.9b), when one is working there.
+      if (await this.deps.updater?.fixes?.(folder)) asked.fixes = true
+    }
     // Asked twice at once (the chip and the tool): the first one stands.
     const raced = waiting()
     if (raced) return raced
@@ -578,6 +601,11 @@ export class MergeWatch {
     }
     // Its update's conflicts are being fixed: first in line, it holds it till the push.
     if (this.fixing.has(request.id)) return 'holds'
+    // As it is now, not as the pass found it: a fix that ended since has said what came of it, and
+    // judged from the old copy it would start again, or take its push for the chat's (15.9 review).
+    const now = this.deps.load().find((r) => r.id === request.id)
+    if (!now || !mergeActive(now)) return 'free'
+    request = now
     const view = await gh.view(request.folder, request.repo, request.pr)
     if (!view.ok) return this.cantAsk(request, view)
     if (request.status === 'queued') {
@@ -623,11 +651,10 @@ export class MergeWatch {
     // worktree: pockagent updates the branch, as the card said it would, the chat's agent fixing
     // any conflicts (15.9b), and the merge moves on to the new commit.
     if (verdict.kind === 'wait' && (verdict.behind || verdict.dirty) && request.updates && !ahead.length) {
-      if (!request.updateStopped)
-        return verdict.dirty
-          ? this.fixInBackground(request, view.value.branch, verdict.checks)
-          : this.updateBranch(request, view.value.branch, verdict.checks)
-      verdict = { ...verdict, said: request.updateStopped }
+      if (request.updateStopped) verdict = { ...verdict, said: request.updateStopped }
+      else if (request.fixes)
+        return this.fixInBackground(request, view.value.branch, verdict.checks, verdict.dirty ? 'conflicts' : 'behind')
+      else if (verdict.behind) return this.updateBranch(request, view.value.branch, verdict.checks)
     }
     // The top's ready: the layers below have to be too.
     if (verdict.kind === 'merge' && request.stack) verdict = (await this.layersFirst(request, names)) ?? verdict
@@ -696,7 +723,7 @@ export class MergeWatch {
   private async updateBranch(request: MergeRequest, branch: string, checks: string[]): Promise<Turn> {
     const tries = (request.updated ?? 0) + 1
     const base = request.base
-    if (tries > MAX_UPDATES) return this.stopUpdating(request, checks, this.tooMany(base))
+    if (tries > MAX_UPDATES) return this.stopUpdating(request, checks, this.tooMany(`Behind ${base}`, base))
     this.update(request.id, { checks, said: `Behind ${base}: updating the branch.`, place: undefined })
     let result: UpdateResult
     try {
@@ -705,36 +732,34 @@ export class MergeWatch {
       return this.refused(request, checks, tries, `Behind ${base}`, error as Error)
     }
     if (this.gone(request)) return 'free'
-    // Its agent fixes them, the same try: the rebase is done again, with the fix this time.
-    if (result.state === 'conflicts') return this.fixInBackground(request, branch, checks, tries)
     return this.settle(request, checks, tries, `Behind ${base}`, result)
   }
 
   /**
-   * Updates the branch with its conflicts going to the chat's agent (15.9b): a job outside the
-   * pass, as the agent's rounds take minutes. Meanwhile the request holds its place, first in its
-   * line; the job ends as `updateBranch` would, from what the update says. Quitting meanwhile
-   * leaves it waiting, and the rebase is put back at the next launch (ConflictFixer.recover).
+   * Updates the branch, behind its base or conflicting with it, with any conflicts going to the
+   * chat's agent (15.9b): a job outside the pass, as the agent's rounds take minutes. Meanwhile the
+   * request holds its place, first in its line; the job ends as `updateBranch` would, from what the
+   * update says. Quitting meanwhile leaves it waiting (`quit`), the rebase put back as the app goes,
+   * or else at the next launch (ConflictFixer.recover).
    */
-  private fixInBackground(
-    request: MergeRequest,
-    branch: string,
-    checks: string[],
-    tries = (request.updated ?? 0) + 1,
-  ): Turn {
+  private fixInBackground(request: MergeRequest, branch: string, checks: string[], kind: 'behind' | 'conflicts'): Turn {
     const base = request.base
-    if (tries > MAX_UPDATES) return this.stopUpdating(request, checks, this.tooMany(base))
-    const why = `It conflicts with ${base}`
+    const tries = (request.updated ?? 0) + 1
+    const why = kind === 'behind' ? `Behind ${base}` : `It conflicts with ${base}`
+    if (tries > MAX_UPDATES) return this.stopUpdating(request, checks, this.tooMany(why, base))
     this.update(request.id, {
       checks,
-      said: `${why}: the chat is fixing the conflicts, then it updates the branch.`,
+      said:
+        kind === 'behind'
+          ? `${why}: updating the branch, the chat fixing any conflicts.`
+          : `${why}: the chat is fixing the conflicts, then it updates the branch.`,
       place: undefined,
     })
     const job = this.deps
       .updater!.update(request, branch, () => !this.gone(request), true)
       .then(
         (result) => {
-          if (this.gone(request)) return
+          if (this.quitting || this.gone(request)) return
           if (result.state === 'conflicts')
             this.stopUpdating(
               request,
@@ -745,7 +770,7 @@ export class MergeWatch {
             )
           else this.settle(request, checks, tries, why, result)
         },
-        (error: Error) => void this.refused(request, checks, tries, why, error),
+        (error: Error) => void (this.quitting || this.refused(request, checks, tries, why, error)),
       )
       .catch(() => {})
       .finally(() => this.fixing.delete(request.id))
@@ -759,8 +784,8 @@ export class MergeWatch {
     return !now || now.status !== 'waiting' || now.head !== request.head
   }
 
-  private tooMany(base: string): string {
-    return `Behind ${base} again after ${MAX_UPDATES} updates. Update the branch once ${base} settles.`
+  private tooMany(why: string, base: string): string {
+    return `${why} again after ${MAX_UPDATES} updates. Update the branch once ${base} settles.`
   }
 
   private conflicts(why: string, files: string[]): string {

@@ -226,12 +226,17 @@ export interface ConflictReport {
   said: string
   /** What the agent's replies cost, when the provider says (none on a plan). */
   cost: number | null
+  /** Stopped, and pockagent couldn't put the branch back as it was (`said` says how to): false. */
+  putBack?: boolean
 }
 
 /** The report's line: "Fixed conflicts in a.ts and b.ts in 2 rounds", "Stopped fixing conflicts". */
 export function conflictLine(report: ConflictReport): string {
   const files = report.files.length === 1 ? report.files[0]! : `${report.files.length} files`
-  if (report.outcome === 'stopped') return `Stopped fixing conflicts: ${report.branch} is back as it was`
+  if (report.outcome === 'stopped')
+    return report.putBack === false
+      ? `Stopped fixing conflicts: ${report.branch} isn’t back as it was yet`
+      : `Stopped fixing conflicts: ${report.branch} is back as it was`
   return `Fixed conflicts in ${files}${report.rounds > 1 ? ` over ${report.rounds} commits` : ''}`
 }
 

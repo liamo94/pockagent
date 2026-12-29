@@ -54,7 +54,7 @@ import { PR_WATCH_TICK_MS, PullRequestWatch } from '@core/folders/pr-watch'
 import { ConflictFixer } from '@core/folders/conflict-fixer'
 import { FolderHolds, updateHold } from '@core/folders/folder-holds'
 import { runGit } from '@core/folders/run-git'
-import { updateBranch, type UpdateOptions } from '@core/folders/update-branch'
+import { underWay, updateBranch, UpdateLater, type UpdateOptions } from '@core/folders/update-branch'
 import { MERGE_WATCH_TICK_MS, MergeWatch } from '@core/folders/merge-watch'
 import { mergeGitHub } from '@core/folders/merge-github'
 import {
@@ -917,7 +917,8 @@ async function start(): Promise<void> {
     state,
     signs: async (folder) => (await runGit(folder, ['config', '--bool', 'commit.gpgsign']).catch(() => '')) === 'true',
   })
-  void conflictFixer
+  // Before anything can send (15.9 review): a reply mustn't start in a rebase left half done.
+  await conflictFixer
     .recover()
     .catch((error) => log.warn(`Couldn’t put back a rebase left half done: ${errorSummary(error)}`))
   // Merge when green (15.6): every minute while a merge waits, when the window shows and on waking;
@@ -943,7 +944,14 @@ async function start(): Promise<void> {
           return false
         return (await read(['config', '--bool', 'commit.gpgsign'])) !== 'true'
       },
+      // Its conflicts can go to the chat's agent (15.9b): a chat that can fix them is working there.
+      fixes: async (folder) => !!(await conflictFixer.chatFor(folder)),
       update: async (request, branch, stillWanted, fix) => {
+        // Another update of the folder under way (Update branch, its agent maybe fixing conflicts
+        // for minutes): next pass, not a reason to stop for good (15.9 review).
+        if (folderHolds.why(request.folder)) throw new UpdateLater(`pockagent is already updating ${branch}.`)
+        const doing = await underWay(request.folder).catch(() => null)
+        if (doing) throw new UpdateLater(`There’s ${doing} under way in its worktree.`)
         const here = await runGit(request.folder, ['branch', '--show-current']).catch(() => '')
         if (here !== branch) throw new Error(`its worktree is on ${here || 'no branch'}, not ${branch}.`)
         const hold = updateHold(
@@ -1456,7 +1464,14 @@ async function start(): Promise<void> {
     event.preventDefault()
     // MCP servers stop with the app (9.6), and so do replies running, with Claude Code or Codex
     // at work in a folder (9.12), so neither carries on alone.
-    void Promise.all([providers.release(), mcp.stopAll(), chats.stopAll()]).finally(() => {
+    // A conflict fix's reply stopped, its update then puts the rebase back (or pushes) before the
+    // app goes, else the next launch has to (15.9 review); not for ever, should a push hang. Its
+    // waiting merge stays waiting, to update again at the next launch.
+    merges.quit()
+    const fixes = chats
+      .stopAll()
+      .then(() => Promise.race([conflictFixer.idle(), new Promise((done) => setTimeout(done, 15_000))]))
+    void Promise.all([providers.release(), mcp.stopAll(), fixes]).finally(() => {
       released = true
       // On a later turn, not now (13.12). A quit macOS starts (`kill`, ⌘Q, logging out) emits this
       // event from native code, which runs promise callbacks as the event returns, before Electron

@@ -19,6 +19,11 @@ export interface ConflictedFile {
   kind: ConflictKind
   /** One side or the other isn't text (a NUL in its first 8,000 bytes, as git tells). */
   binary: boolean
+  /**
+   * One side or the other is a link: editing it would write where it points, out of the repo maybe
+   * (final review of 15.9b).
+   */
+  link?: boolean
 }
 
 /** `git status --porcelain=v2`'s unmerged XY codes. */
@@ -57,7 +62,8 @@ export async function conflictedFiles(folder: string): Promise<ConflictedFile[]>
     const fields = entry.split(' ')
     const blobs = fields.slice(7, 10).filter((sha) => !NO_BLOB.test(sha))
     const binary = (await Promise.all(blobs.map((sha) => binaryBlob(folder, sha)))).some(Boolean)
-    files.push({ path: fields.slice(10).join(' '), kind: KINDS[fields[1]!] ?? 'other', binary })
+    const link = fields.slice(3, 7).includes('120000')
+    files.push({ path: fields.slice(10).join(' '), kind: KINDS[fields[1]!] ?? 'other', binary, ...(link && { link }) })
   }
   return files
 }

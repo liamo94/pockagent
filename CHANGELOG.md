@@ -120,7 +120,7 @@ What's new in each version of pockagent, newest first.
   the branch back as it was.
 - A merge waiting for green whose branch conflicts with main has the chat fix the conflicts the
   same way, then updates the branch and merges once its checks pass. The card says so from the
-  start.
+  start, when a chat that can fix them is working there.
 - Worktrees… can link the chat to a worktree, and opens one in any app, not just Finder. The project
   chip's tooltip says how many worktrees the repo has and how many merged.
 
