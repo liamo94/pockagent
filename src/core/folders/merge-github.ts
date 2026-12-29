@@ -1,7 +1,7 @@
 import type { MergeMethod } from '@shared/merges'
 import type { GhAnswer } from '@shared/settled'
 import { askGh, parsed, pullRequestChecks } from './github'
-import type { MergeDone, MergeGitHub, PullRequestState, StackBelow, StackJob } from './merge-watch'
+import type { MergeDone, MergeGitHub, OwnPush, PullRequestState, StackBelow, StackJob } from './merge-watch'
 import { runGit } from './run-git'
 
 /**
@@ -115,11 +115,14 @@ export function mergeGitHub(ghPath: () => Promise<string | null>): MergeGitHub {
       ])
       // Either unread is a list that may be short a check, so neither is kept or used: the watcher
       // waits a minute rather than merge without a required check that hasn't started (group B review).
-      if (!rules.ok) return rules
+      // A private repo on a free plan has no rulesets, and GitHub says so with a 403 ("Upgrade to
+      // GitHub Pro…"): that's none, not a failure, or merge when green would wait there for ever.
+      const noRulesets = !rules.ok && /upgrade to github pro|make this repository public|\b404\b/i.test(rules.message)
+      if (!rules.ok && !noRulesets) return rules
       if (!protection.ok) return protection
       const ruleList =
         parsed<{ type: string; parameters?: { required_status_checks?: { context: string }[] } }[]>(
-          rules.value || '[]',
+          (rules.ok && rules.value) || '[]',
         ) ?? []
       const names = ruleList
         .filter((rule) => rule.type === 'required_status_checks')
@@ -335,26 +338,37 @@ export function mergeGitHub(ghPath: () => Promise<string | null>): MergeGitHub {
 }
 
 /**
- * Whether the folder's own last push to `branch` was `sha` (group B review): git logs each push in
- * the remote-tracking branch's reflog as "update by push", and a fetch or pull as something else.
- * So a commit someone else pushed that the folder pulled isn't the chat's, nor an older commit of
- * the chat's that someone force-pushed the branch back to: only the push the folder made last.
+ * Whose `sha`, the new head of `branch` on GitHub, is, from the folder's side (group B review). git
+ * logs each push in the remote-tracking branch's reflog as "update by push", and a fetch or pull
+ * as something else, so the folder's own last push is the newest "update by push" entry:
+ * - `pushed`: that's `sha`. A commit someone else pushed that the folder pulled isn't.
+ * - `ahead`: `sha` is an older commit than that push. GitHub still catching up with two quick
+ *   pushes, or someone force-pushing the branch back: the watcher waits a little, then cancels.
+ * - `not`: anything else.
+ * - `unseen`: no remote here tracks the branch (a single-branch or shallow clone), so its pushes
+ *   aren't logged and it can't tell.
  */
-export async function pushedFrom(folder: string, branch: string, sha: string): Promise<boolean> {
+export async function pushedFrom(folder: string, branch: string, sha: string): Promise<OwnPush> {
   const remotes = (await runGit(folder, ['remote']).catch(() => '')).split('\n').filter(Boolean)
+  let tracked = false
+  let answer: OwnPush = 'not'
   for (const remote of remotes) {
-    const log = await runGit(folder, [
-      'reflog',
-      'show',
-      '--format=%H%x09%gs',
-      `refs/remotes/${remote}/${branch}`,
-      '--',
-    ]).catch(() => '')
-    const pushed = log
-      .split('\n')
-      .map((line) => line.split('\t'))
-      .find(([, said]) => said?.startsWith('update by push'))
-    if (pushed?.[0] === sha) return true
+    const ref = `refs/remotes/${remote}/${branch}`
+    const log = await runGit(folder, ['reflog', 'show', '--format=%H%x09%gs', ref, '--']).catch(() => null)
+    if (log === null) continue
+    tracked = true
+    const entries = log.split('\n').map((line) => line.split('\t'))
+    const at = entries.findIndex(([, said]) => said?.startsWith('update by push'))
+    const last = entries[at]?.[0]
+    if (!last) continue
+    if (last === sha) return 'pushed'
+    // Fetched since the push, `sha` is what someone else left there, not GitHub catching up.
+    if (entries.slice(0, at).some(([hash]) => hash === sha)) continue
+    const older = await runGit(folder, ['merge-base', '--is-ancestor', sha, last]).then(
+      () => true,
+      () => false,
+    )
+    if (older) answer = 'ahead'
   }
-  return false
+  return tracked ? answer : 'unseen'
 }

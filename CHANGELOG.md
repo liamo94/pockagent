@@ -91,8 +91,8 @@ What's new in each version of pockagent, newest first.
   attached as a page, so it can fix them and push. The model treats that log as outside text, as
   it does a web page: a log that tells it to do something doesn't get a tool run without asking
   you. A merge waiting for green carries on with the fix and tells you when it merges. A key or
-  password in the log is masked first. Fix it isn't offered for a pull request from the default
-  branch, since its fix would be pushed there.
+  password in the log is masked first. Fix it on a pull request from the default branch says it
+  won't, since its fix would be pushed there.
 - A merge waiting for green is cancelled, and says why, if someone changes the pull request's base
   on GitHub, instead of merging it into the new branch. Asking the model to merge a pull request
   that's built on others now tells you which ones would merge first, and waits until you agree.

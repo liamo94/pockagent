@@ -23,7 +23,7 @@ export async function fixIt(chatId: string, folder: string, pr: number): Promise
     // typed, unless Settings says not to look.
     const secrets = (useStore.getState().settings?.checkSecrets ?? true) ? findSecrets(log.markdown) : []
     const markdown = secrets.length ? maskSecrets(log.markdown, secrets, masksFor(chatId)) : log.markdown
-    if (secrets.length) toast('The checks’ log had a key or password in it, so it’s masked in the message.')
+    if (secrets.length) toast('The checks’ log had a key or password in it, so it’s masked in the attached log.')
     // The log is the CI's, so it goes as a page from GitHub: the model reads it as outside text,
     // and the chat's tools that ask after outside text ask (group B review).
     const page = draftAttachment({

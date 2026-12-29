@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PullRequestCheck } from '@shared/github'
-import { actionsJob, fixItMessage, logText, trimLog } from './check-logs'
+import { actionsJob, fixItMessage, fixItRefusal, logText, trimLog } from './check-logs'
 
 // The shape `gh run view --log-failed` prints, from the sandbox's failing Check.
 const LOG = [
@@ -63,6 +63,25 @@ describe('Fix it’s log', () => {
     )
     expect(log.markdown).toContain(
       '```text\nCheck: Lint\nLink: https://ci.example.com/9\n\nIts log couldn’t be read here',
+    )
+  })
+})
+
+describe('fixItRefusal (group B review)', () => {
+  it('fixes a pull request from the branch this chat has checked out', () => {
+    expect(fixItRefusal(7, 'fix-login', 'fix-login', 'main')).toBeNull()
+  })
+
+  it('refuses one from another branch, since the fix would land on the wrong one', () => {
+    expect(fixItRefusal(7, 'fix-login', 'add-search', 'main')).toBe(
+      '#7 is fix-login’s pull request, and this chat has add-search checked out. Fix it from a chat on fix-login.',
+    )
+    expect(fixItRefusal(7, 'fix-login', null, 'main')).toContain('this chat has no branch checked out')
+  })
+
+  it('refuses one from the default branch, since fixing it would push to it', () => {
+    expect(fixItRefusal(9, 'main', 'main', 'main')).toBe(
+      '#9 is from main, the default branch, and fixing it would push to main. Fix it on a branch of its own.',
     )
   })
 })

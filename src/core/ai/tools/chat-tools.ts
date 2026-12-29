@@ -81,13 +81,13 @@ export interface ChatToolDeps {
   /**
    * Merge when green (15.6): asks pockagent's watcher to merge pull request `pr`, or the chat's
    * branch's, once its checks pass: the request, and the ones below it asked for along with it.
-   * Rejects, saying why, when there's none or GitHub can't be asked, and, without `withBelow`,
-   * when others below would merge first or with it (merge-watch.ts `BelowError`).
+   * Rejects, saying why, when there's none or GitHub can't be asked, and when others below would
+   * merge first or with it that aren't all in `withBelow` (merge-watch.ts `BelowError`).
    */
   mergeWhenGreen(
     chatId: string,
     pr?: number,
-    withBelow?: boolean,
+    withBelow?: number[],
   ): Promise<{ request: MergeRequest; along: MergeRequest[] }>
   /**
    * Stops a merge waiting for the chat's `pr` (or its latest): every one it stopped, the chain that
@@ -353,24 +353,26 @@ export function chatTools(chat: Chat, deps: ChatToolDeps): Tool[] {
       'card above the chat shows what it waits for, with Cancel, so don’t poll or check on it yourself. Leave out ' +
       '`pr` for the pull request of the branch this chat works on. `cancel` stops a merge that’s waiting. When ' +
       'others are below it (a stack or a chain), they merge first or with it: the call says which, and you ' +
-      'call again with `withBelow` only after the user agrees to those too. Only when the user asks to merge, ' +
-      'never on your own.',
+      'call again with their numbers in `withBelow` only after the user agrees to those too. Only when the user ' +
+      'asks to merge, never on your own.',
     forPeople: { title: 'Merge when green', about: 'Merges a pull request once its checks pass' },
     inputSchema: z.object({
       pr: z.number().int().positive().optional().describe('The pull request’s number. Left out, this branch’s.'),
       cancel: z.boolean().optional().describe('True stops a merge that’s waiting.'),
       withBelow: z
-        .boolean()
+        .array(z.number().int().positive())
         .optional()
-        .describe('True once the user agreed to merge the pull requests below it too, which an earlier call named.'),
+        .describe(
+          'The pull requests below it that the user agreed to merge too, by number, as an earlier call named them.',
+        ),
     }),
     needsApproval: false,
     // A page or file can't ask for a merge: after outside text, the user is asked first. Full
     // access is the exception, as for every tool: it lets everything go, `gh pr merge` included.
     asksAfterOutside: true,
-    describe: (input: { pr?: number; cancel?: boolean; withBelow?: boolean }) =>
+    describe: (input: { pr?: number; cancel?: boolean; withBelow?: number[] }) =>
       describeChatTool(MERGE_WHEN_GREEN_TOOL, input)!,
-    execute: async ({ pr, cancel, withBelow }: { pr?: number; cancel?: boolean; withBelow?: boolean }) => {
+    execute: async ({ pr, cancel, withBelow }: { pr?: number; cancel?: boolean; withBelow?: number[] }) => {
       if (cancel) {
         const stopped = await deps.cancelMerge(chat.id, pr)
         if (!stopped.length) return 'No merge was waiting.'
@@ -378,12 +380,12 @@ export function chatTools(chat: Chat, deps: ChatToolDeps): Tool[] {
         return `Stopped: ${names} won’t be merged.`
       }
       try {
-        const { request, along } = await deps.mergeWhenGreen(chat.id, pr, withBelow === true)
+        const { request, along } = await deps.mergeWhenGreen(chat.id, pr, withBelow ?? [])
         return mergeToolText(request, along)
       } catch (error) {
         // Nothing asked for yet: the user hears which others would merge, and says.
         if (error instanceof BelowError)
-          return `Not asked yet. ${error.message} Tell the user, and call merge_when_green again with withBelow: true only if they agree to merge ${error.below.length === 1 ? 'it' : 'them'} too.`
+          return `Not asked yet. ${error.message} Tell the user, and call merge_when_green again with withBelow: [${error.below.join(', ')}] only if they agree to merge ${error.below.length === 1 ? 'it' : 'them'} too.`
         throw error
       }
     },

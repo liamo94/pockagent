@@ -232,6 +232,17 @@ describe('mergeGitHub, group B review', () => {
     expect(flow.calls()).not.toMatch(/--head main/)
   })
 
+  it('reads no rulesets as none on a private repo on a free plan', async () => {
+    const { dir, github } = fakeGh([
+      [
+        'rules/branches/main',
+        '!gh: Upgrade to GitHub Pro or make this repository public to enable this feature. (HTTP 403)',
+      ],
+      ['branches/main', JSON.stringify({ required_status_checks: { contexts: ['Check'] } })],
+    ])
+    expect(await github.required(dir, 'me/app', 'main')).toEqual({ ok: true, value: ['Check'] })
+  })
+
   it('doesn’t read the required checks when branch protection couldn’t be read', async () => {
     const { dir, github, calls } = fakeGh([
       ['rules/branches/main', '[]'],
@@ -268,22 +279,35 @@ describe('pushedFrom', () => {
     return { mine, theirs, a1, a2 }
   }
 
-  it('is the folder’s own last push', async () => {
+  it('is the folder’s own last push; an older commit is GitHub catching up', async () => {
     const { mine, a1, a2 } = repos()
-    expect(await pushedFrom(mine, 'fix', a2)).toBe(true)
-    expect(await pushedFrom(mine, 'fix', a1)).toBe(false)
-    expect(await pushedFrom(mine, 'other', a2)).toBe(false)
+    expect(await pushedFrom(mine, 'fix', a2)).toBe('pushed')
+    // Pushed a1 then a2, and GitHub still shows a1: the watcher waits a little for it.
+    expect(await pushedFrom(mine, 'fix', a1)).toBe('ahead')
+    // No remote tracks it here: it can't tell.
+    expect(await pushedFrom(mine, 'other', a2)).toBe('unseen')
   })
 
-  it('isn’t someone else’s push that the folder pulled, nor a force-push back to an older commit', async () => {
+  it('isn’t someone else’s push that the folder pulled, nor a force-push back it fetched', async () => {
     const { mine, theirs, a1 } = repos()
     const c = commit(theirs, 'c')
     git(theirs, 'push', '-q')
     git(mine, 'pull', '-q', '--ff-only')
     expect(git(mine, 'rev-parse', 'HEAD')).toBe(c)
-    expect(await pushedFrom(mine, 'fix', c)).toBe(false)
+    expect(await pushedFrom(mine, 'fix', c)).toBe('not')
     git(theirs, 'push', '-q', '--force', 'origin', `${a1}:fix`)
     git(mine, 'fetch', '-q')
-    expect(await pushedFrom(mine, 'fix', a1)).toBe(false)
+    expect(await pushedFrom(mine, 'fix', a1)).toBe('not')
+  })
+
+  it('can’t tell in a single-branch clone, whose pushes aren’t tracked', async () => {
+    const { mine } = repos()
+    const root = join(mine, '..')
+    const single = join(root, 'single')
+    git(root, 'clone', '-q', '--single-branch', '-b', 'fix', join(root, 'remote.git'), single)
+    git(single, 'switch', '-q', '-c', 'other')
+    const d = commit(single, 'd')
+    git(single, 'push', '-q', '-u', 'origin', 'other')
+    expect(await pushedFrom(single, 'other', d)).toBe('unseen')
   })
 })

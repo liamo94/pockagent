@@ -1977,4 +1977,7 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   agreed all ten. The worst two: a main → release pull request counted as below feature → main,
   so the tool merged main into release, and a base changed on GitHub was merged into. Plus the
   reflog rule for the chat's own push, stacks that held the line or stayed "Merging", required
-  checks unread, Fix it's log as outside text, and marks for chats on their folder's branch. #596
+  checks unread, Fix it's log as outside text, and marks for chats on their folder's branch. A
+  third fresh review of the fixes found eight more (a blanket yes for the layers below, free-plan
+  repos waiting for ever, own pushes unseen in single-branch clones or behind GitHub's lag, a lost
+  job's Cancel and a pass that failed), fixed on the same PR. #596

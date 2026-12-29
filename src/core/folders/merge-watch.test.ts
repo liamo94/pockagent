@@ -8,6 +8,8 @@ import {
   MergeWatch,
   HELD_MS,
   JOB_LOST_MS,
+  JOB_404_AFTER_MS,
+  PUSH_LAG_MS,
   MISSING_CHECK_MS,
   MISSING_HOLD_MS,
   NO_CHECKS_WAIT_MS,
@@ -61,7 +63,7 @@ const REQUIRED = ['Checks (Linux)', 'Changelog']
 describe('judge', () => {
   it('merges when the required checks pass, whatever the others did', () => {
     const checks = [check('Checks (Linux)', 'pass'), check('Changelog', 'pass'), check('Tests (macOS)', 'cancel')]
-    expect(judge(request(), view({ mergeState: 'UNSTABLE' }), checks, REQUIRED, false, 0)).toEqual({
+    expect(judge(request(), view({ mergeState: 'UNSTABLE' }), checks, REQUIRED, 'not', 0)).toEqual({
       kind: 'merge',
       checks: REQUIRED,
     })
@@ -69,12 +71,12 @@ describe('judge', () => {
 
   it('waits while a required check runs or has failed, naming it', () => {
     const running = [check('Checks (Linux)', 'pending'), check('Changelog', 'pass')]
-    expect(judge(request(), view({ mergeState: 'BLOCKED' }), running, REQUIRED, false, 0)).toMatchObject({
+    expect(judge(request(), view({ mergeState: 'BLOCKED' }), running, REQUIRED, 'not', 0)).toMatchObject({
       kind: 'wait',
       said: 'Waiting for Checks (Linux).',
     })
     const failed = [check('Checks (Linux)', 'fail'), check('Changelog', 'cancel')]
-    expect(judge(request(), view(), failed, REQUIRED, false, 0)).toMatchObject({
+    expect(judge(request(), view(), failed, REQUIRED, 'not', 0)).toMatchObject({
       kind: 'wait',
       said: 'Checks (Linux) and Changelog failed. It merges once they pass.',
       failed: REQUIRED,
@@ -84,32 +86,32 @@ describe('judge', () => {
 
   it('gives up on a required check that never starts, after an hour', () => {
     const checks = [check('Checks (Linux)', 'pass')]
-    const first = judge(request(), view(), checks, REQUIRED, false, 1000)
+    const first = judge(request(), view(), checks, REQUIRED, 'not', 1000)
     expect(first).toMatchObject({ kind: 'wait', said: 'Waiting for Changelog to start.', missingSince: 1000 })
-    const later = judge(request({ missingSince: 1000 }), view(), checks, REQUIRED, false, 1000 + MISSING_CHECK_MS)
+    const later = judge(request({ missingSince: 1000 }), view(), checks, REQUIRED, 'not', 1000 + MISSING_CHECK_MS)
     expect(later).toMatchObject({ kind: 'end', status: 'gave-up' })
   })
 
   it('with nothing required, waits for every check that started, and a little for some to start', () => {
-    expect(judge(request(), view(), [check('a', 'pass'), check('b', 'pending')], [], false, 0)).toMatchObject({
+    expect(judge(request(), view(), [check('a', 'pass'), check('b', 'pending')], [], 'not', 0)).toMatchObject({
       kind: 'wait',
       checks: ['a', 'b'],
     })
-    expect(judge(request(), view(), [check('a', 'pass'), check('b', 'skipping')], [], false, 0)).toEqual({
+    expect(judge(request(), view(), [check('a', 'pass'), check('b', 'skipping')], [], 'not', 0)).toEqual({
       kind: 'merge',
       checks: ['a'],
     })
-    expect(judge(request(), view(), [], [], false, 0)).toMatchObject({ kind: 'wait' })
-    expect(judge(request(), view(), [], [], false, NO_CHECKS_WAIT_MS)).toMatchObject({ kind: 'merge' })
+    expect(judge(request(), view(), [], [], 'not', 0)).toMatchObject({ kind: 'wait' })
+    expect(judge(request(), view(), [], [], 'not', NO_CHECKS_WAIT_MS)).toMatchObject({ kind: 'merge' })
   })
 
   it('cancels on someone else’s push, and moves on to a commit from the chat’s own folder', () => {
     const checks = [check('Checks (Linux)', 'pass'), check('Changelog', 'pass')]
-    expect(judge(request(), view({ head: 'bbb' }), checks, REQUIRED, false, 0)).toMatchObject({
+    expect(judge(request(), view({ head: 'bbb' }), checks, REQUIRED, 'not', 0)).toMatchObject({
       kind: 'end',
       status: 'cancelled',
     })
-    expect(judge(request(), view({ head: 'bbb' }), checks, REQUIRED, true, 0)).toMatchObject({
+    expect(judge(request(), view({ head: 'bbb' }), checks, REQUIRED, 'pushed', 0)).toMatchObject({
       kind: 'wait',
       head: 'bbb',
       said: 'A new commit from this chat: waiting for its checks.',
@@ -119,7 +121,7 @@ describe('judge', () => {
   it('says what else it waits for: a draft, a review, an update, conflicts', () => {
     const green = [check('Checks (Linux)', 'pass'), check('Changelog', 'pass')]
     const said = (pr: Partial<PullRequestState>) => {
-      const verdict = judge(request(), view(pr), green, REQUIRED, false, 0)
+      const verdict = judge(request(), view(pr), green, REQUIRED, 'not', 0)
       return verdict.kind === 'wait' ? verdict.said : verdict.kind
     }
     expect(said({ draft: true })).toMatch(/draft/)
@@ -130,8 +132,8 @@ describe('judge', () => {
   })
 
   it('ends when GitHub says merged or closed', () => {
-    expect(judge(request(), view({ state: 'MERGED' }), [], REQUIRED, false, 0)).toMatchObject({ status: 'merged' })
-    expect(judge(request(), view({ state: 'CLOSED' }), [], REQUIRED, false, 0)).toMatchObject({ status: 'cancelled' })
+    expect(judge(request(), view({ state: 'MERGED' }), [], REQUIRED, 'not', 0)).toMatchObject({ status: 'merged' })
+    expect(judge(request(), view({ state: 'CLOSED' }), [], REQUIRED, 'not', 0)).toMatchObject({ status: 'cancelled' })
   })
 })
 
@@ -145,6 +147,7 @@ function fakeGitHub() {
     required: REQUIRED,
     allowed: ['merge', 'squash'] as MergeMethod[],
     local: null as string | null,
+    lagging: null as string | null,
     merge: { ok: true, value: 'merged' } as GhAnswer<MergeDone>,
     others: {} as Record<number, { view: PullRequestState; checks: PullRequestCheck[] }>,
     below: { stack: null, base: 'main', below: [] } as StackBelow,
@@ -170,7 +173,8 @@ function fakeGitHub() {
     required: async () => ok(state.required),
     methods: async () => ok({ allowed: state.allowed, preferred: 'merge' as MergeMethod }),
     merge: merged,
-    pushedFrom: async (_folder, _branch, sha) => state.local === sha,
+    pushedFrom: async (_folder, _branch, sha) =>
+      state.local === sha ? 'pushed' : state.lagging === sha ? 'ahead' : 'not',
     below: async () => ok(state.below),
     mergeStack: stacked,
     stackJob: async () => ok(state.job),
@@ -331,7 +335,7 @@ describe('MergeWatch', () => {
     state.below = { stack: 9, base: 'main', below: [{ pr: 3, head: 'h3', title: 'Bottom', url: '' }] }
     state.job = { state: 'running', job: 'job-1' }
     const { watch, list } = watchWith(gh)
-    const asked = await watch.request('c1', '/repo', 'me/app', 7)
+    const asked = await watch.request('c1', '/repo', 'me/app', 7, { agreed: [3] })
     expect(asked).toMatchObject({ base: 'main', stack: { number: 9, below: [{ pr: 3, head: 'h3' }] } })
     await watch.run()
     expect(list()[0]).toMatchObject({ status: 'waiting', said: '#3, below it: Waiting for Checks (Linux).' })
@@ -353,7 +357,7 @@ describe('MergeWatch', () => {
     other(3, { head: 'new' })
     state.below = { stack: 9, base: 'main', below: [{ pr: 3, head: 'h3', title: 'Bottom', url: '' }] }
     const { watch, list } = watchWith(gh)
-    await watch.request('c1', '/repo', 'me/app', 7)
+    await watch.request('c1', '/repo', 'me/app', 7, { agreed: [3] })
     await watch.run()
     expect(list()[0]).toMatchObject({ status: 'cancelled', said: expect.stringMatching(/^#3, below it: Someone else/) })
   })
@@ -366,7 +370,7 @@ describe('MergeWatch', () => {
     other(3, {}, [check('Checks (Linux)', 'pending'), check('Changelog', 'pass')])
     state.below = { stack: null, base: 'main', below: [{ pr: 3, head: 'h3', title: 'Bottom', url: '' }] }
     const { watch, list } = watchWith(gh)
-    await watch.request('c1', '/repo', 'me/app', 7)
+    await watch.request('c1', '/repo', 'me/app', 7, { agreed: [3] })
     // The one below is asked for too, first, and the top waits on it.
     expect(list().map((r) => [r.pr, r.after, r.base])).toEqual([
       [3, undefined, 'main'],
@@ -491,10 +495,10 @@ describe('MergeWatch', () => {
     ]
     state.below = { stack: null, base: 'main', below }
     const { watch, list } = watchWith(gh)
-    const top = await watch.request('c1', '/repo', 'me/app', 7)
+    const top = await watch.request('c1', '/repo', 'me/app', 7, { agreed: [3, 5] })
     watch.cancel(top.id)
     expect(list().map((r) => r.status)).toEqual(['cancelled', 'cancelled', 'cancelled'])
-    const again = await watch.request('c1', '/repo', 'me/app', 7)
+    const again = await watch.request('c1', '/repo', 'me/app', 7, { agreed: [3, 5] })
     const bottom = list().find((r) => r.pr === 3 && r.status === 'waiting')!
     watch.cancel(bottom.id)
     expect(list().find((r) => r.id === again.id)?.status).toBe('cancelled')
@@ -508,7 +512,7 @@ describe('MergeWatch', () => {
     other(4)
     state.below = { stack: 9, base: 'main', below: [{ pr: 3, head: 'h3', title: 'Bottom', url: '' }] }
     const { watch, list } = watchWith(gh)
-    await watch.request('c1', '/repo', 'me/app', 7)
+    await watch.request('c1', '/repo', 'me/app', 7, { agreed: [3] })
     state.below = { ...state.below, below: [...state.below.below, { pr: 4, head: 'h4', title: 'New', url: '' }] }
     await watch.run()
     expect(stacked).not.toHaveBeenCalled()
@@ -594,7 +598,7 @@ describe('MergeWatch', () => {
     other(3)
     state.below = { stack: null, base: 'main', below: [{ pr: 3, head: 'h3', title: 'Bottom', url: '' }] }
     const { watch, list, folder } = watchWith(gh)
-    await watch.request('c1', '/repo', 'me/app', 7)
+    await watch.request('c1', '/repo', 'me/app', 7, { agreed: [3] })
     await watch.run()
     // Someone else pushes to the bottom: it's cancelled, and the top with it.
     other(3, { head: 'theirs' })
@@ -606,7 +610,7 @@ describe('MergeWatch', () => {
     expect(list()[1]?.said).toBe('#3, below it, won’t merge, so it won’t either.')
     state.below = { ...state.below, below: [{ pr: 3, head: 'theirs', title: 'Bottom', url: '' }] }
     folder.there = false
-    await watch.request('c1', '/repo', 'me/app', 7)
+    await watch.request('c1', '/repo', 'me/app', 7, { agreed: [3] })
     await watch.run()
     // The bottom stops first, and takes the top with it.
     expect(list().at(-2)).toMatchObject({ pr: 3, status: 'gave-up', said: expect.stringMatching(/^Its folder went/) })
@@ -669,7 +673,7 @@ describe('MergeWatch, group B review', () => {
   it('lets go of a stack’s merge GitHub can’t say anything about, so it can be cancelled', async () => {
     const { gh } = fakeGitHub()
     let now = 0
-    const merging = request({ status: 'merging', job: 'j1', stack: { number: 9, below: [] } })
+    const merging = request({ status: 'merging', job: 'j1', jobAt: 0, stack: { number: 9, below: [] } })
     let answer: GhAnswer<StackJob> = { ok: false, problem: 'failed', message: 'HTTP 502' }
     gh.stackJob = async () => answer
     const { watch, list } = watchWith(gh, () => now, [merging])
@@ -680,12 +684,18 @@ describe('MergeWatch, group B review', () => {
     await watch.run()
     expect(list()[0]).toMatchObject({ status: 'waiting', said: expect.stringMatching(/^GitHub can’t say how/) })
     expect(list()[0]?.job).toBeUndefined()
-    expect(watch.cancel('r1').map((r) => r.pr)).toEqual([7])
-    // GitHub saying it doesn't know the job lets it go at once.
+    // It may still merge, and Cancel says so.
+    expect(watch.cancel('r1')).toMatchObject([{ pr: 7, said: expect.stringMatching(/GitHub may still finish/) }])
+    // GitHub saying it doesn't know the job lets it go at once, once it's a minute old: just
+    // after it started, that may be GitHub catching up.
     answer = { ok: false, problem: 'failed', message: 'gh: Not Found (HTTP 404)' }
-    const { watch: other, list: otherList } = watchWith(gh, () => 0, [merging])
+    let then = JOB_404_AFTER_MS - 1
+    const { watch: other, list: otherList } = watchWith(gh, () => then, [merging])
     await other.run()
-    expect(otherList()[0]).toMatchObject({ status: 'waiting' })
+    expect(otherList()[0]).toMatchObject({ status: 'merging' })
+    then = JOB_404_AFTER_MS
+    await other.run()
+    expect(otherList()[0]).toMatchObject({ status: 'waiting', jobLost: true })
   })
 
   it('waits, rather than merge, when the base’s required checks can’t be read', async () => {
@@ -706,22 +716,24 @@ describe('MergeWatch, group B review', () => {
     expect((await watch.request('c1', '/repo', 'me/app', 7)).checks).toEqual(REQUIRED)
   })
 
-  it('without withBelow, refuses one built on others, naming them; with it, asks for them too', async () => {
+  it('refuses one built on others that weren’t all agreed to, naming them; agreed, asks for them too', async () => {
     const { gh, state, other } = fakeGitHub()
     other(3, { title: 'Bottom' })
     state.below = { stack: null, base: 'main', below: [{ pr: 3, head: 'h3', title: 'Bottom', url: '' }] }
     const { watch, list } = watchWith(gh)
-    const refused = watch.request('c1', '/repo', 'me/app', 7, { withBelow: false })
+    const refused = watch.request('c1', '/repo', 'me/app', 7)
     await expect(refused).rejects.toThrow('#7 is built on #3 (Bottom), so merging it merges that one first.')
     await expect(refused).rejects.toBeInstanceOf(BelowError)
     expect(list()).toEqual([])
-    await watch.request('c1', '/repo', 'me/app', 7, { withBelow: true })
+    // One joined below since the label or the answer named the others: refused again.
+    await expect(watch.request('c1', '/repo', 'me/app', 7, { agreed: [2] })).rejects.toBeInstanceOf(BelowError)
+    await watch.request('c1', '/repo', 'me/app', 7, { agreed: [3] })
     expect(list().map((r) => r.pr)).toEqual([3, 7])
     // A stack's layers merge with it, so they're named even when asked for already.
     other(8)
     state.below = { stack: 9, base: 'main', below: [{ pr: 3, head: 'h3', title: 'Bottom', url: '' }] }
-    await expect(watch.request('c1', '/repo', 'me/app', 8, { withBelow: false })).rejects.toThrow(
-      /together, as GitHub’s stack/,
+    await expect(watch.request('c1', '/repo', 'me/app', 8, { agreed: [] })).rejects.toThrow(
+      '#8 is in a GitHub stack on #3 (Bottom), so merging it merges that one with it.',
     )
   })
 
@@ -730,7 +742,7 @@ describe('MergeWatch, group B review', () => {
     other(3)
     state.below = { stack: null, base: 'main', below: [{ pr: 3, head: 'h3', title: 'Bottom', url: '' }] }
     const { watch } = watchWith(gh)
-    const asked = await watch.request('c1', '/repo', 'me/app', 7)
+    const asked = await watch.request('c1', '/repo', 'me/app', 7, { agreed: [3] })
     expect(
       watch
         .cancel(asked.id)
@@ -777,7 +789,67 @@ describe('MergeWatch, group B review', () => {
     const pass = watch.run()
     await watch.request('c2', '/repo', 'me/app', 8)
     await pass
-    await watch.run()
     expect(list().find((r) => r.pr === 8)?.said).not.toBe('Asking GitHub about its checks.')
+  })
+
+  it('still runs the pass after one that failed', async () => {
+    const { gh, other } = fakeGitHub()
+    other(8)
+    let fail = true
+    let saved: MergeRequest[] = [request({ finishedAt: 0, status: 'merged' })]
+    const watch = new MergeWatch({
+      gh,
+      load: () => saved,
+      save: (list) => {
+        // Forgetting the month-old one fails once.
+        if (fail && list.length === 0) {
+          fail = false
+          throw new Error('disk full')
+        }
+        saved = list
+      },
+      method: () => 'merge',
+      setMethod: () => {},
+      changed: () => {},
+      ended: () => {},
+      problem: () => {},
+      now: () => 40 * 24 * 60 * 60_000,
+      exists: () => true,
+    })
+    const first = watch.run()
+    const second = watch.run()
+    await first.catch(() => {})
+    await second
+    const third = watch.run()
+    const fourth = watch.run()
+    await Promise.all([third, fourth])
+    expect(saved).toEqual([])
+  })
+
+  it('waits a little for GitHub to catch up with the chat’s second push, then takes it as someone else’s', async () => {
+    const { gh, state } = fakeGitHub()
+    let now = 0
+    const { watch, list } = watchWith(gh, () => now)
+    await watch.request('c1', '/repo', 'me/app', 7)
+    // The chat pushed bbb then ccc; GitHub still shows bbb, an older commit than its last push.
+    state.view = { ...state.view, head: 'bbb' }
+    state.lagging = 'bbb'
+    await watch.run()
+    expect(list()[0]).toMatchObject({
+      status: 'waiting',
+      said: 'Waiting for GitHub to catch up with this chat’s latest push.',
+    })
+    now = PUSH_LAG_MS
+    await watch.run()
+    expect(list()[0]).toMatchObject({ status: 'cancelled', said: expect.stringMatching(/^Someone else pushed/) })
+  })
+
+  it('says it can’t tell whose a push is when the folder doesn’t track the branch', () => {
+    const checks = [check('Checks (Linux)', 'pass'), check('Changelog', 'pass')]
+    expect(judge(request(), view({ head: 'bbb' }), checks, REQUIRED, 'unseen', 0)).toMatchObject({
+      kind: 'end',
+      status: 'cancelled',
+      said: expect.stringMatching(/doesn’t keep track of fix-login on GitHub/),
+    })
   })
 })

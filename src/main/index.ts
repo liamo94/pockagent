@@ -757,7 +757,7 @@ async function start(): Promise<void> {
               )
             number = answer.value.pr.number
           }
-          const request = await merges.request(chatId, folder, place.name, number, { withBelow })
+          const request = await merges.request(chatId, folder, place.name, number, { agreed: withBelow })
           return { request, along: merges.list().filter((r) => r.addedFor === request.id && mergeActive(r)) }
         },
         // With no number, the latest asked: a chain's top, whose cancel takes the rest with it.

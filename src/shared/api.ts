@@ -988,10 +988,12 @@ export interface PockagentApi {
     /** Every merge asked for, waiting or ended this month. `merges-changed` says when it changes. */
     list(): Promise<MergeRequest[]>
     /**
-     * Merges pull request `pr`, from the chat's files `folder`, once its checks pass. Rejects, saying
-     * why, when GitHub can't be asked or it isn't open. Asking again while one waits returns it.
+     * Merges pull request `pr`, from the chat's files `folder`, once its checks pass. `below`: the
+     * ones below it the menu named ("Merge #3 and #4 when green"), which may merge with it or
+     * first; any other that would is refused, naming it. Rejects, saying why, when GitHub can't be
+     * asked or it isn't open. Asking again while one waits returns it.
      */
-    request(chatId: string, folder: string, pr: number): Promise<MergeRequest>
+    request(chatId: string, folder: string, pr: number, below: number[]): Promise<MergeRequest>
     cancel(id: string): Promise<void>
     /** The merge method picked on the card, kept for the repo. */
     setMethod(id: string, method: MergeMethod): Promise<void>

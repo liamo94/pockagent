@@ -80,8 +80,14 @@ export interface MergeRequest {
   place?: { position: number; after: number }
   /** A stack's merge, which GitHub does in the background: the job to ask about. */
   job?: string
+  /** When that job started: a 404 just after is GitHub catching up. */
+  jobAt?: number
   /** Since when GitHub couldn't say how that job is going: after a while it's let go. */
   jobLostSince?: number
+  /** A job was let go unanswered: it may still merge, which Cancel says. */
+  jobLost?: boolean
+  /** The chat pushed twice and GitHub still shows the first, since when (`PUSH_LAG_MS`). */
+  lagSince?: number
   finishedAt?: number
 }
 

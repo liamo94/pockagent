@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { MergeRequest } from '@shared/merges'
 import { BelowError } from '../../folders/merge-watch'
+import { describeChatTool } from '@shared/chat-tools'
 import type { AttachmentInput, Chat, NewChat } from '@shared/types'
 import { chatTools, MAX_READ, type ChatToolDeps } from './chat-tools'
 import { jsonSchemaOf } from './tool'
@@ -80,7 +81,7 @@ function setup(
     asksBeforeOtherModel: () => askBeforeOtherModel,
     mergeWhenGreen: async (chatId, pr, withBelow) => {
       if (pr === 404) throw new Error('fix-login has no open pull request. Open one first.')
-      if (pr === 12 && !withBelow)
+      if (pr === 12 && !withBelow?.includes(11))
         throw new BelowError([11], '#12 is built on #11 (Bottom), so merging it merges that one first.')
       merged.push({ chatId, pr })
       const request = mergeRequest({ chatId, pr: pr ?? 7 })
@@ -312,11 +313,18 @@ describe('merge_when_green, group B review', () => {
     const { run, merged } = setup()
     expect(await run('merge_when_green', { pr: 12 })).toBe(
       'Not asked yet. #12 is built on #11 (Bottom), so merging it merges that one first. Tell the user, and call ' +
-        'merge_when_green again with withBelow: true only if they agree to merge it too.',
+        'merge_when_green again with withBelow: [11] only if they agree to merge it too.',
     )
     expect(merged).toEqual([])
-    expect(await run('merge_when_green', { pr: 12, withBelow: true })).toMatch(
+    expect(await run('merge_when_green', { pr: 12, withBelow: [11] })).toMatch(
       /It also asked to merge #11, below it, which merges first, from the bottom\./,
     )
+  })
+
+  it('names the ones below it agreed to on the card', () => {
+    expect(describeChatTool('merge_when_green', { pr: 12, withBelow: [10, 11] })).toBe(
+      'Merge #10, #11 and #12 when green',
+    )
+    expect(describeChatTool('merge_when_green', { pr: 12 })).toBe('Merge #12 when green')
   })
 })

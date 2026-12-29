@@ -4,7 +4,7 @@ import { homedir } from 'node:os'
 import { basename, isAbsolute } from 'node:path'
 import { folderFileStamp, folderTree, readFolderFile, walkFolder } from '@core/ai/context/folder'
 import { readCode } from '@core/folders/linked-code'
-import { failedCheckLog, fixItMessage } from '@core/folders/check-logs'
+import { failedCheckLog, fixItMessage, fixItRefusal } from '@core/folders/check-logs'
 import { mentionSearch } from '@core/folders/mention-search'
 import { branchStatus, fetchRemote, listBranches, newBranch, pullBranch, switchBranch } from '@core/folders/branches'
 import {
@@ -265,8 +265,6 @@ export const foldersApi = ({
       if (!found) throw new Error('GitHub’s gh isn’t installed, so pockagent can’t read the checks.')
       const place = await githubPlace(folder)
       if (!place) throw new Error('This folder isn’t in a repo on GitHub.')
-      // The chat fixes what it has checked out, so the pull request has to be that branch's: a
-      // chain's lower one, merging from the top's folder, would get its fix on the wrong branch.
       const [checks, head] = await Promise.all([
         pullRequestChecks(folder, found, pr, place.name),
         askGh(found, folder, ['pr', 'view', String(pr), '-R', place.name, '--json', 'headRefName,url']),
@@ -276,16 +274,8 @@ export const foldersApi = ({
       if (!head.ok) throw new Error(`Couldn’t ask GitHub which branch #${pr} is from: ${head.message}`)
       const view = parsed<{ headRefName: string; url: string }>(head.value)
       if (!view?.headRefName) throw new Error(`Couldn’t tell which branch #${pr} is from.`)
-      const branch = view.headRefName
-      if (branch !== place.branch)
-        throw new Error(
-          `#${pr} is ${branch}’s pull request, and this chat has ${place.branch ?? 'no branch'} checked out. Fix it from a chat on ${branch}.`,
-        )
-      // Fix it ends in a push, and the default branch is never pushed to (main → release, say).
-      if (place.base && branch === place.base)
-        throw new Error(
-          `#${pr} is from ${branch}, the default branch, and fixing it would push to ${branch}. Fix it on a branch of its own.`,
-        )
+      const refused = fixItRefusal(pr, view.headRefName, place.branch, place.base)
+      if (refused) throw new Error(refused)
       // The ones that count (shared/git.ts), and that failed: a cancelled one has no log to read,
       // so it's sent only when nothing failed outright.
       const counted = countedChecks(checks.value)

@@ -162,9 +162,17 @@ const mergeOf = (merges: MergeRequest[], pr: PullRequestInfo): MergeRequest | un
  * merge first or with it, so "Merge #3 and #4 when green".
  */
 function mergeLabel(pr: PullRequestInfo, stack: PullRequestInfo[]): string {
-  const at = stack.findIndex((p) => p.number === pr.number)
-  const below = at > 0 ? stack.slice(0, at).filter((p) => p.state === 'OPEN') : []
+  const below = openBelow(pr, stack)
   return below.length ? `Merge ${namesList([...below, pr].map((p) => `#${p.number}`))} when green` : 'Merge when green'
+}
+
+/**
+ * The open ones below `pr` in its stack, bottom first: what its label names, and all that may merge
+ * with it (the watcher refuses any other, group B review).
+ */
+function openBelow(pr: PullRequestInfo, stack: PullRequestInfo[]): PullRequestInfo[] {
+  const at = stack.findIndex((p) => p.number === pr.number)
+  return at > 0 ? stack.slice(0, at).filter((p) => p.state === 'OPEN') : []
 }
 
 /** Merge when green, or Cancel merge while one waits: the chip's menu and each row of its stack. */
@@ -180,7 +188,18 @@ function MergeItem({ pr, stack, merge }: { pr: PullRequestInfo; stack: PullReque
     )
   if (pr.state !== 'OPEN' || pr.fork || !chatId || !folder) return null
   return (
-    <DropdownMenuItem onSelect={() => reportErrors(api.merges.request(chatId, folder, pr.number))}>
+    <DropdownMenuItem
+      onSelect={() =>
+        reportErrors(
+          api.merges.request(
+            chatId,
+            folder,
+            pr.number,
+            openBelow(pr, stack).map((p) => p.number),
+          ),
+        )
+      }
+    >
       <GitMergeIcon className="size-3.5 shrink-0" />
       <span className="min-w-0 truncate">{mergeLabel(pr, stack)}</span>
     </DropdownMenuItem>

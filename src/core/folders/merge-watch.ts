@@ -39,6 +39,13 @@ export const HELD_MS = 15 * 60_000
  * works again, rather than "Merging" for ever (group B review).
  */
 export const JOB_LOST_MS = 10 * 60_000
+/** GitHub can say it doesn't know a job it's only just started: a 404 counts after this long. */
+export const JOB_404_AFTER_MS = 60_000
+/**
+ * The chat pushed twice and GitHub still shows the first: waited for this long, then taken as
+ * someone else's (a force-push back to an older commit of the chat's looks the same).
+ */
+export const PUSH_LAG_MS = 2 * 60_000
 /** Ended requests are kept this long, for the transcript's line, then forgotten. */
 export const ENDED_KEPT_MS = 30 * 24 * 60 * 60_000
 
@@ -103,8 +110,15 @@ export interface MergeGitHub {
    * Whether the chat's folder's last push to `branch` was `sha`, from git's reflog, to tell the
    * chat's own push from someone else's (merge-github.ts `pushedFrom`).
    */
-  pushedFrom(folder: string, branch: string, sha: string): Promise<boolean>
+  pushedFrom(folder: string, branch: string, sha: string): Promise<OwnPush>
 }
+
+/**
+ * Whose a new head is, from the chat's folder (`pushedFrom`): its last push (`pushed`); an older
+ * commit than its last push (`ahead`: GitHub catching up, or someone force-pushed it back);
+ * someone else's (`not`); or a clone that doesn't track the branch, so it can't tell (`unseen`).
+ */
+export type OwnPush = 'pushed' | 'ahead' | 'not' | 'unseen'
 
 /** What's below a pull request (`MergeGitHub.below`). */
 export interface StackBelow {
@@ -153,6 +167,7 @@ export type Verdict =
       head?: string
       missingSince?: number
       heldSince?: number
+      lagSince?: number
       failed?: string[]
       /**
        * Still on its way to merging by itself (checks running, GitHub catching up), so ones asked
@@ -168,16 +183,15 @@ const CAN_MERGE = new Set(['CLEAN', 'UNSTABLE', 'HAS_HOOKS'])
 
 /**
  * What a waiting request should do now. `required` is the base's required checks by name; with
- * none, every check that started has to pass. `ownPush` says the chat's folder has the pull
- * request's new head, so a push from the chat itself moves the merge on to the new commit rather
- * than cancelling it.
+ * none, every check that started has to pass. `ownPush` says whose the pull request's new head
+ * is: the chat's own push moves the merge on to the new commit rather than cancelling it.
  */
 export function judge(
   request: MergeRequest,
   pr: PullRequestState,
   checks: PullRequestCheck[],
   required: string[],
-  ownPush: boolean,
+  ownPush: OwnPush,
   now: number,
 ): Verdict {
   if (pr.state === 'MERGED')
@@ -188,12 +202,25 @@ export function judge(
     ? required
     : [...new Set(checks.filter((c) => c.bucket !== 'skipping').map((c) => c.name))]
   if (pr.head !== request.head) {
-    if (!ownPush)
+    const cancelled = (said: string): Verdict => ({ kind: 'end', status: 'cancelled', said })
+    if (ownPush === 'unseen')
+      return cancelled(
+        `A new commit was pushed to it, and this folder’s copy of the repo doesn’t keep track of ${pr.branch} on GitHub, so pockagent can’t tell whether this chat pushed it. Ask again to merge the new one.`,
+      )
+    // Pushed twice, and GitHub still shows the first: it catches up in seconds.
+    const lagSince = request.lagSince ?? now
+    if (ownPush === 'ahead' && now - lagSince < PUSH_LAG_MS)
       return {
-        kind: 'end',
-        status: 'cancelled',
-        said: 'Someone else pushed to it, so it won’t merge a commit you haven’t seen go green. Ask again to merge the new one.',
+        kind: 'wait',
+        said: 'Waiting for GitHub to catch up with this chat’s latest push.',
+        checks: names,
+        lagSince,
+        holds: true,
       }
+    if (ownPush !== 'pushed')
+      return cancelled(
+        'Someone else pushed to it, so it won’t merge a commit you haven’t seen go green. Ask again to merge the new one.',
+      )
     // The chat's own push: the merge moves on to it, and judges it from the next pass, so the
     // commit merged is always the one judged.
     return {
@@ -297,16 +324,17 @@ export class MergeWatch {
    * pull request isn't open.
    *
    * In a GitHub stack, it merges with the open ones below it, in one go. In a plain chain, the ones
-   * below it are asked for too, and each merges after the one below. Without `withBelow` (the tool,
-   * which has no menu naming them first), either is refused, naming the ones below, so the user is
-   * told before anything else merges (group B review).
+   * below it are asked for too, and each merges after the one below. Every one that would merge
+   * with it or first has to be in `agreed`, the ones the chip's label or the tool's earlier answer
+   * named, else it's refused naming them, so nothing merges that the user wasn't told of: what's
+   * below can change between the label and the click (group B review).
    */
   async request(
     chatId: string,
     folder: string,
     repo: string,
     pr: number,
-    { withBelow = true }: { withBelow?: boolean } = {},
+    { agreed = [] }: { agreed?: number[] } = {},
   ): Promise<MergeRequest> {
     const waiting = (): MergeRequest | undefined =>
       this.deps.load().find((r) => r.repo === repo && r.pr === pr && mergeActive(r))
@@ -320,15 +348,18 @@ export class MergeWatch {
     if (!below.ok) throw new Error(`Couldn’t ask GitHub what’s below #${pr}: ${below.message}`)
     if (below.value.refused) throw new Error(below.value.refused)
     const { base, stack } = below.value
-    if (!withBelow) {
-      const active = this.deps.load().filter((r) => r.repo === repo && mergeActive(r))
-      // A stack's open layers all merge with it; a chain's ones already asked for aren't news.
-      const along = below.value.below.filter((layer) => stack !== null || !active.some((r) => r.pr === layer.pr))
-      if (along.length)
-        throw new BelowError(
-          along.map((layer) => layer.pr),
-          `#${pr} is built on ${namesList(along.map((layer) => `#${layer.pr} (${layer.title})`))}, so merging it merges ${along.length === 1 ? 'that one' : 'those'} first${stack !== null ? ', together, as GitHub’s stack' : ''}.`,
-        )
+    const active = this.deps.load().filter((r) => r.repo === repo && mergeActive(r))
+    // A stack's open layers all merge with it; a chain's ones already asked for aren't news.
+    const along = below.value.below.filter((layer) => stack !== null || !active.some((r) => r.pr === layer.pr))
+    if (along.some((layer) => !agreed.includes(layer.pr))) {
+      const names = namesList(along.map((layer) => `#${layer.pr} (${layer.title})`))
+      const those = along.length === 1 ? 'that one' : 'those'
+      throw new BelowError(
+        along.map((layer) => layer.pr),
+        stack !== null
+          ? `#${pr} is in a GitHub stack on ${names}, so merging it merges ${those} with it.`
+          : `#${pr} is built on ${names}, so merging it merges ${those} first.`,
+      )
     }
     const [methods, required] = await Promise.all([
       this.deps.method(repo) ? null : this.deps.gh.methods(folder, repo, base),
@@ -396,7 +427,14 @@ export class MergeWatch {
         .filter(mergeActive)
         .map((r) => r.id),
     )
-    this.end(id, 'cancelled', 'Cancelled. It won’t merge unless you ask again.', true)
+    this.end(
+      id,
+      'cancelled',
+      request.jobLost
+        ? `Cancelled. GitHub may still finish the merge it started earlier: look at #${request.pr} on GitHub.`
+        : 'Cancelled. It won’t merge unless you ask again.',
+      true,
+    )
     // What went with it: the chain above, and the ones it asked for.
     return this.deps.load().filter((r) => before.has(r.id) && r.status === 'cancelled')
   }
@@ -417,10 +455,12 @@ export class MergeWatch {
    */
   run(): Promise<void> {
     if (this.running) {
-      this.again ??= this.running.then(() => {
+      // After a pass that failed too: else `again` would stay that failure, and none would follow.
+      const next = (): Promise<void> => {
         this.again = null
         return this.run()
-      })
+      }
+      this.again ??= this.running.then(next, next)
       return this.again
     }
     this.running = this.pass().finally(() => (this.running = null))
@@ -513,7 +553,7 @@ export class MergeWatch {
     const [checks, required, ownPush] = await Promise.all([
       gh.checks(request.folder, request.repo, request.pr),
       gh.required(request.folder, request.repo, request.base),
-      moved ? gh.pushedFrom(request.folder, view.value.branch, view.value.head) : false,
+      moved ? gh.pushedFrom(request.folder, view.value.branch, view.value.head) : ('not' as const),
     ])
     if (!checks.ok) return this.cantAsk(request, checks)
     // Rules it can't read may be short a required check that hasn't started: it waits a minute,
@@ -535,6 +575,7 @@ export class MergeWatch {
         checks: verdict.checks,
         missingSince: verdict.missingSince,
         heldSince: verdict.heldSince,
+        lagSince: verdict.lagSince,
         failed: verdict.failed,
         place: verdict.holds ? place : undefined,
         ...(verdict.head && { head: verdict.head, headAt: this.now() }),
@@ -653,7 +694,7 @@ export class MergeWatch {
       }
       // The chat's folder has the top one checked out, so any push to a layer below is someone else's.
       const layerRequest = { ...request, pr: layer.pr, head: layer.head, stack: undefined }
-      const verdict = judge(layerRequest, view.value, checks.value, required, false, this.now())
+      const verdict = judge(layerRequest, view.value, checks.value, required, 'not', this.now())
       // Fix it fixes the chat's own branch, so a layer's failure isn't offered as one.
       if (verdict.kind === 'wait')
         first = { ...verdict, said: `#${layer.pr}, below it: ${verdict.said}`, failed: undefined }
@@ -672,7 +713,7 @@ export class MergeWatch {
       this.update(request.id, { status: 'waiting', said: `GitHub didn’t merge them: ${started.message}` })
       return 'free'
     }
-    let turn = this.stackSaid(request, started.value)
+    this.stackSaid(request, started.value)
     // Usually done in seconds: asked a few times now, else again on the next pass.
     const wait = this.deps.wait ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)))
     for (let ask = 0; ask < 10 && started.value.state === 'running'; ask++) {
@@ -681,11 +722,11 @@ export class MergeWatch {
       await wait(3000)
       const view = await gh.view(request.folder, request.repo, request.pr)
       if (!view.ok) break
-      turn = await this.stackMerging(request, job, view.value)
-      if (turn !== 'holds') break
+      if ((await this.stackMerging(request, job, view.value)) !== 'holds') break
     }
-    // Merging, merged or failed just now: the branch may have moved, so the line waits a pass.
-    return turn === 'free' ? 'free' : 'moved'
+    // Started: merging, merged, or failed part way, so the branch may have moved and the line
+    // waits a pass, whatever the job says now.
+    return 'moved'
   }
 
   /** A stack GitHub is merging: done when its job says so, or the pull request shows merged. */
@@ -693,12 +734,17 @@ export class MergeWatch {
     if (view.state === 'MERGED') return this.stackSaid(request, { state: 'done' })
     const answer = await this.deps.gh.stackJob(request.folder, request.repo, request.pr, job)
     if (!answer.ok) {
-      const since = this.deps.load().find((r) => r.id === request.id)?.jobLostSince ?? this.now()
-      if (/\b404\b|not found/i.test(answer.message) || this.now() - since >= JOB_LOST_MS) {
+      const now = this.deps.load().find((r) => r.id === request.id)
+      const since = now?.jobLostSince ?? this.now()
+      // A 404 for a job GitHub's only just started may be it catching up: it counts after a minute.
+      const gone = /\b404\b|not found/i.test(answer.message) && this.now() - (now?.jobAt ?? 0) >= JOB_404_AFTER_MS
+      if (gone || this.now() - since >= JOB_LOST_MS) {
         this.update(request.id, {
           status: 'waiting',
           job: undefined,
+          jobAt: undefined,
           jobLostSince: undefined,
+          jobLost: true,
           said: 'GitHub can’t say how its merge went, so it looks again: merged if it did, else waiting as before.',
         })
         return 'free'
@@ -728,13 +774,16 @@ export class MergeWatch {
         this.update(request.id, {
           status: 'waiting',
           job: undefined,
+          jobAt: undefined,
           jobLostSince: undefined,
           said: `GitHub didn’t merge them: ${answer.message}`,
         })
         return 'free'
-      case 'running':
-        this.update(request.id, { job: answer.job, jobLostSince: undefined, said: 'GitHub is merging them.' })
+      case 'running': {
+        const jobAt = this.deps.load().find((r) => r.id === request.id)?.jobAt ?? this.now()
+        this.update(request.id, { job: answer.job, jobAt, jobLostSince: undefined, said: 'GitHub is merging them.' })
         return 'holds'
+      }
     }
   }
 
@@ -826,8 +875,8 @@ type Turn = 'holds' | 'free' | 'moved'
 const passed = (request: MergeRequest): string => (request.stack ? 'Their checks passed.' : 'Its checks passed.')
 
 /**
- * Asked without `withBelow`, a pull request with others below that would merge first or with it:
- * what to tell the user, and their numbers.
+ * A pull request with others below that would merge first or with it, and they weren't all
+ * agreed to: what to tell the user, and their numbers.
  */
 export class BelowError extends Error {
   constructor(
