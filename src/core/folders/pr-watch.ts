@@ -68,7 +68,9 @@ export class PullRequestWatch {
     if (chats.length) this.askedAt = this.now()
     for (const chat of chats) {
       const tree = chat.worktree
-      const answer = await this.deps.pullRequests(tree).catch(() => null)
+      const answer = await this.deps.pullRequests(tree).catch(() => 'failed' as const)
+      // One chat's failure is that chat's: the rest still get asked.
+      if (answer === 'failed') continue
       // No gh at all: nothing to say, as the pull request chip says nothing.
       if (!answer) return
       if (!answer.ok) {

@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { promisify } from 'node:util'
 import { checksOf, pullRequestStack, type BranchPullRequests, type RollupEntry } from '@shared/git'
 import { githubRepo, type GitHubPlace, type PullRequestInfo } from '@shared/github'
@@ -107,11 +108,15 @@ export function ghProblem(error: RunError): GhProblem | null {
   return 'failed'
 }
 
-/** `gh args` in `folder`, as an answer: what it printed, '' for "none found", or why it couldn't. */
+/**
+ * `gh args` in `folder`, as an answer: what it printed, '' for "none found", or why it couldn't. A
+ * folder that's gone fails with ENOENT too, which isn't "no gh": it's that one folder that failed.
+ */
 async function askGh(path: string, folder: string, args: string[]): Promise<GhAnswer<string>> {
   try {
     return { ok: true, value: await gh(path, folder, args) }
   } catch (error) {
+    if (!existsSync(folder)) return { ok: false, problem: 'failed', message: `${folder} isn’t there.` }
     const problem = ghProblem(error as RunError)
     if (!problem) return { ok: true, value: '' }
     const said = (error as RunError).stderr?.trim().split('\n')[0] || (error as RunError).message || problem

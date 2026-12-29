@@ -97,6 +97,24 @@ describe('merged, so mark it done?', () => {
     expect(saved.at(-1)).toMatchObject({ merged: true, notNow: true })
   })
 
+  it('still asks about the other chats when asking about one fails', async () => {
+    const first = await place()
+    const second = await place()
+    const saved: string[] = []
+    const watch = new PullRequestWatch({
+      listChats: async () => [first.chat, second.chat],
+      savePr: async (id) => void saved.push(id),
+      pullRequests: async (tree) => {
+        if (tree.top === first.tree.top) throw new Error('its folder went')
+        return { ok: true, value: [pr('OPEN', second.tip)] }
+      },
+      problem: vi.fn(),
+      now: () => 0,
+    })
+    await watch.run()
+    expect(saved).toEqual([second.chat.id])
+  })
+
   it('says once that gh is signed out, and asks nothing of done chats', async () => {
     const { chat } = await place()
     let now = 0

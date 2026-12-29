@@ -1916,7 +1916,10 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   lose work or strand a chat, fixed with tests on real repos: new files hidden by
   `status.showUntrackedFiles=no`, no second look after asking GitHub (a reply starting, Undo, or a
   commit landing, whose branch `-D` then deleted), chats linked into a worktree, a chat replying in
-  one, stale saves, the sweep taking a worktree mid-setup, Remove anyway removing more than it
-  said, Delete on GitHub closing open pull requests when `gh` couldn't answer, and Worktrees… and
-  tidy judging setup files differently. Worktrees… opens in 4.0 s, not 9.2 s, on pockagent's repo.
-  Eight judgement calls left in the PR. #580
+  one, stale saves, the sweep taking a worktree mid-setup, Remove anyway removing more than it said,
+  Delete on GitHub closing open pull requests when `gh` couldn't answer, and Worktrees… and tidy
+  judging setup files differently. Worktrees… opens in 4.0 s, not 9.2 s, on pockagent's repo. Liam
+  agreed all eight of its judgement calls: the merged note's promise and the merged watch stopping
+  at a chat whose folder had gone (it read as no `gh`) were fixed in it; Branches… asking about a
+  branch its list missed, watching by the chat's branch, and Worktrees… judging the chat's branch
+  are on the roadmap, with the default branch from GitHub later. #580

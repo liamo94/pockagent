@@ -3311,17 +3311,20 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
         (Review 1). Nor one a chat is linked to. One that can't go stays for Worktrees… (15.4).
       - **Merged, so mark it done?** (15.3b, `core/folders/pr-watch.ts`): a chat that isn't done,
         with a worktree of its own, asks GitHub about its branch's pull requests (`gh pr list
-        --head`, the repo's own) when the window shows (not twice in a minute), on waking, and
-        every five minutes while one is open; what it heard is kept with the worktree (`pr`), read
-        again before it's saved, since asking takes seconds. `merged` means 15.2's merged: the
-        merged one has every tip of the branch in it, so a commit added after doesn't count. Then
-        a quiet line above the composer: "#518 merged. Mark done? Its worktree and branch go too"
-        (the last part only with Tidy worktrees when done on), with Not now, which doesn't ask
-        again for that pull request, and Mark done, which is the circle's, with Undo; and a violet
-        merged mark on the row. It never marks a chat done itself, and a closed one asks nothing.
-        `gh` signed out says so once a launch, in a toast; slow or offline, it waits for next time;
-        no `gh` at all says nothing, as the pull request chip doesn't. A pass with no chat to ask
-        doesn't count as asking, so the window showing at launch doesn't put off the first.
+        --head`, the repo's own) when the window shows (not twice in a minute), on waking, and every
+        five minutes while one is open; what it heard is kept with the worktree (`pr`), read again
+        before it's saved, since asking takes seconds. `merged` means 15.2's merged: the merged one
+        has every tip of the branch in it, so a commit added after doesn't count. Then a quiet line
+        above the composer: "#518 merged. Mark done? Its worktree and branch go too, unless
+        something is only there" (the last part only with Tidy worktrees when done on; tidy keeps a
+        worktree with something only there, Review 1), with Not now, which doesn't ask again for
+        that pull request, and Mark done, which is the circle's, with Undo; and a violet merged mark
+        on the row. It never marks a chat done itself, and a closed one asks nothing. `gh` signed
+        out says so once a launch, in a toast; slow or offline, it waits for next time; one chat
+        failing, its folder gone say, is skipped and the rest are still asked (a folder that's gone
+        fails like a missing `gh`, ENOENT, so it's told apart; Review 1); no `gh` at all says
+        nothing, as the pull request chip doesn't. A pass with no chat to ask doesn't count as
+        asking, so the window showing at launch doesn't put off the first.
       - **Every worktree in one place** (15.4a, `core/folders/worktree-list.ts`, ⌘K →
         Worktrees…): `git worktree list` for the linked folder's repo, the repo's own checkout first
         (listed, never removed), each with who made it, from where it is (pockagent's data folder,
@@ -3343,12 +3346,15 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
         worktree goes this way makes it again on its next use (15.3a's `removedAt`).
       - **Clean up merged**: the merged ones nothing would be lost from, pockagent's own unless you
         tick Other tools' too, since another tool may have an agent working in its own right now;
-        and of those, none with a file changed in the last hour (`busy`; a folder past 5,000
-        files counts as changed). It lists what goes, least sure first (other tools', then ones
-        merged by being in the default branch rather than by a pull request), with the totals on
-        the button, before anything goes, as Liam asks of bulk actions. Running it looks at each
-        again just before and skips one that changed since, saying how many. Forget N worktrees
-        whose folder was deleted (`git worktree prune`) shows when there are some.
+        and of those, none with a file changed in the last hour (`busy`; a folder past 5,000 files
+        counts as changed). Liam kept that rule after Review 1 (29 December 2026): what goes is
+        merged with nothing only there, so all a quiet thread loses is its folder, which it makes
+        again; asking `lsof` what runs there is slow and still misses an agent between turns. It
+        lists what goes, least sure first (other tools', then ones merged by being in the default
+        branch rather than by a pull request), with the totals on the button, before anything goes,
+        as Liam asks of bulk actions. Running it looks at each again just before and skips one that
+        changed since, saying how many. Forget N worktrees whose folder was deleted (`git worktree
+        prune`) shows when there are some.
       - **Every branch in one place** (15.4b, `core/folders/branch-list.ts`, ⌘K → Branches…): Switch
         branch…'s list, where picking a branch lists what can be done with it rather than switching;
         Switch branch… still switches on one pick, and both show beside each branch who made it (its
