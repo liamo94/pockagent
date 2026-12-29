@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 import { accessSync, constants, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { delimiter, dirname, join, resolve } from 'node:path'
+import { delimiter, dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 import type { LanguageModelV4 } from '@ai-sdk/provider'
 import type { ModelInfo } from '@shared/types'
@@ -14,6 +14,7 @@ import { codexItemCall, unwrapCommand } from './tools'
 import { codexTrusts, folderInstructions, repoRootOf } from '../trust'
 import {
   editableIn,
+  editsOnlyAllows,
   EDITS_ONLY_OTHER_FILE,
   EDITS_ONLY_REFUSED,
   worktreeNote,
@@ -422,9 +423,10 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
           const item = items.get(p.itemId) ?? { type: 'fileChange', changes: [] }
           const call = codexItemCall(item, work.folder)!
           // Only editing files (15.9): the files in conflict, and no other.
+          // Not knowing which files (asked before the item started) is refused too.
           if (work.editsOnly) {
-            const allowed = new Set(work.editsOnly.files.map((f) => resolve(f)))
-            const others = filesChanged(item).some((f) => !allowed.has(resolve(work.folder, f)))
+            const files = filesChanged(item)
+            const others = !files.length || files.some((f) => !editsOnlyAllows(work.editsOnly!.files, work.folder, f))
             return others ? refused(p, call.summary, EDITS_ONLY_OTHER_FILE) : { decision: 'accept' }
           }
           const input = { ...call.input, ...(p.reason && { why: p.reason }) }

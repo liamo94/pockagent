@@ -1,8 +1,8 @@
 import { execFile, spawn } from 'node:child_process'
-import { accessSync, constants, mkdtempSync, realpathSync } from 'node:fs'
+import { accessSync, constants, mkdtempSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
-import { delimiter, dirname, join, resolve } from 'node:path'
+import { delimiter, dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 import {
   createSdkMcpServer,
@@ -25,6 +25,7 @@ import { PROMPTS } from '../../prompts'
 import { claudeTrusts, folderInstructions } from '../trust'
 import {
   editableIn,
+  editsOnlyAllows,
   EDITS_ONLY_OTHER_FILE,
   EDITS_ONLY_REFUSED,
   OUR_SERVER,
@@ -371,17 +372,7 @@ export function editsOnlyHook(input: unknown, files: string[]): object {
   }
   if (READ_TOOLS.includes(tool_name)) return {}
   const path = tool_input?.file_path ?? tool_input?.notebook_path
-  // Spelt either way (/tmp is /private/tmp on a Mac), and a link to another file isn't that file.
-  const real = (file: string): string => {
-    try {
-      return realpathSync(file)
-    } catch {
-      return resolve(file)
-    }
-  }
-  const allowed = new Set(files.map(real))
-  if (EDIT_TOOLS.includes(tool_name) && typeof path === 'string' && allowed.has(real(resolve(cwd ?? '/', path))))
-    return {}
+  if (EDIT_TOOLS.includes(tool_name) && typeof path === 'string' && editsOnlyAllows(files, cwd ?? '/', path)) return {}
   return {
     hookSpecificOutput: {
       hookEventName: 'PreToolUse' as const,

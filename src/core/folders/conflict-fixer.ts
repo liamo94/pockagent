@@ -3,6 +3,7 @@ import type { ConflictReport, UpdateResult } from '@shared/git'
 import { byPockagent, messageText } from '@shared/message-parts'
 import { costOf } from '@shared/pricing'
 import type { AppEvent, AttachmentInput, Chat, Message } from '@shared/types'
+import { editsOnlyAllows } from '../ai/harness/work'
 import type { ReplyEnded as Ended } from '../chats/chat-runner'
 import { filesFolder, inOwnWorktree } from '@shared/worktrees'
 import type { Rebasing } from '../settings/app-state'
@@ -89,7 +90,6 @@ const FIX_TOOLS = new Set([
  * them; this stops the fix should one have got through (15.9 review).
  */
 export function strayedIn(message: Message, files: string[], folder: string): string | null {
-  const allowed = new Set(files.map((f) => resolve(f)))
   for (const part of message.parts) {
     if (part.type !== 'tool') continue
     if (!FIX_TOOLS.has(part.toolName)) {
@@ -103,7 +103,7 @@ export function strayedIn(message: Message, files: string[], folder: string): st
     )
     const editing =
       part.toolName === 'apply_patch' || ['Edit', 'MultiEdit', 'Write', 'NotebookEdit'].includes(part.toolName)
-    const other = editing && part.state === 'done' && paths.find((p) => !allowed.has(resolve(folder, p)))
+    const other = editing && part.state === 'done' && paths.find((p) => !editsOnlyAllows(files, folder, p))
     if (other) return `The agent edited ${other}, which isn’t in conflict, so pockagent stopped.`
   }
   return null

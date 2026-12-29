@@ -297,26 +297,7 @@ export async function updateBranch(
         )
       if (!(await isAncestor(folder, ontoSha, after)))
         await stopAndPutBack(folder, before, `${branch} isn’t on ${onto} after the fix, so pockagent stopped.`)
-      // A fix that took the base's side leaves a commit with nothing of its own, which git drops
-      // (15.9 review): put back rather than push the branch without it.
-      const meant = Number(
-        await runGit(folder, [
-          'rev-list',
-          '--count',
-          '--no-merges',
-          '--cherry-pick',
-          '--right-only',
-          `${ontoSha}...${before}`,
-        ]),
-      )
-      if (replayed < meant) {
-        const gone = meant - replayed
-        await stopAndPutBack(
-          folder,
-          before,
-          `The fix left ${gone === 1 ? 'one of the branch’s commits' : `${gone} of the branch’s commits`} with no changes of ${gone === 1 ? 'its' : 'their'} own, so git dropped ${gone === 1 ? 'it' : 'them'}, and pockagent stopped rather than push ${branch} without ${gone === 1 ? 'it' : 'them'}.`,
-        )
-      }
+      // A commit the fix left with nothing of its own is stopped in fix-conflicts.ts, before git drops it.
     }
     const done: UpdateDone = {
       id: randomUUID(),

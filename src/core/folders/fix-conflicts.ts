@@ -83,12 +83,14 @@ export async function fixConflicts(
         `The rebase stopped at “${at.subject}” for something other than a conflict${said ? `: ${said}` : '.'}`,
       )
     if (rounds >= maxRounds) return stop(`Still conflicting after ${maxRounds} rounds, at “${at.subject}”.`)
-    const odd = files.find((f) => f.binary || f.kind === 'other')
+    const odd = files.find((f) => f.binary || f.link || f.kind === 'other')
     if (odd)
       return stop(
-        odd.binary
-          ? `${odd.path} isn’t text, so the agent can’t merge it. Resolve it in a terminal.`
-          : `${odd.path} conflicts in a way the agent can’t fix by editing (a rename on both sides, say). Resolve it in a terminal.`,
+        odd.link
+          ? `${odd.path} is a link, so the agent can’t merge it. Resolve it in a terminal.`
+          : odd.binary
+            ? `${odd.path} isn’t text, so the agent can’t merge it. Resolve it in a terminal.`
+            : `${odd.path} conflicts in a way the agent can’t fix by editing (a rename on both sides, say). Resolve it in a terminal.`,
       )
     rounds++
     const before = await worktreeState(top)
@@ -123,6 +125,18 @@ export async function fixConflicts(
     }
     if (keep.length) await runGit(top, ['add', '--', ...keep])
     if (remove.length) await runGit(top, ['rm', '--quiet', '--force', '--', ...remove])
+    // A fix that took the base's side throughout leaves the commit with nothing of its own, which
+    // git would drop: stopped rather than push the branch without it (15.9 review). Asked here, of
+    // this commit, as a commit git drops for being on the base already (a squash-merged one) is
+    // fine.
+    const own = await runGit(top, ['diff', '--cached', '--quiet', 'HEAD']).then(
+      () => false,
+      () => true,
+    )
+    if (!own)
+      return stop(
+        `The fix left “${at.subject}” with no changes of its own, so git would drop it from the branch, and pockagent stopped.`,
+      )
     for (const path of paths) fixed.add(path)
     try {
       await runGit(top, [...QUIET_GIT, 'rebase', '--continue'], REBASE)

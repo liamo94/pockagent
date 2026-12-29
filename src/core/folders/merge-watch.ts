@@ -359,8 +359,19 @@ export class MergeWatch {
    * outside the pass, which only waits on them, and the rest of the line still gets asked.
    */
   private readonly fixing = new Map<string, Promise<void>>()
+  /** The app is quitting: a fix stopped by it leaves its request waiting, for the next launch. */
+  private quitting = false
 
   constructor(private readonly deps: MergeWatchDeps) {}
+
+  /**
+   * Called as the app quits, before the replies stop: a fix that ends now ended because of the
+   * quit, not the fix, so its request is left as it was, to update again at the next launch (final
+   * review of 15.9b).
+   */
+  quit(): void {
+    this.quitting = true
+  }
 
   private now(): number {
     return this.deps.now?.() ?? Date.now()
@@ -712,7 +723,7 @@ export class MergeWatch {
   private async updateBranch(request: MergeRequest, branch: string, checks: string[]): Promise<Turn> {
     const tries = (request.updated ?? 0) + 1
     const base = request.base
-    if (tries > MAX_UPDATES) return this.stopUpdating(request, checks, this.tooMany(base))
+    if (tries > MAX_UPDATES) return this.stopUpdating(request, checks, this.tooMany(`Behind ${base}`, base))
     this.update(request.id, { checks, said: `Behind ${base}: updating the branch.`, place: undefined })
     let result: UpdateResult
     try {
@@ -728,14 +739,14 @@ export class MergeWatch {
    * Updates the branch, behind its base or conflicting with it, with any conflicts going to the
    * chat's agent (15.9b): a job outside the pass, as the agent's rounds take minutes. Meanwhile the
    * request holds its place, first in its line; the job ends as `updateBranch` would, from what the
-   * update says. Quitting meanwhile leaves it waiting, and the rebase is put back at the next
-   * launch (ConflictFixer.recover).
+   * update says. Quitting meanwhile leaves it waiting (`quit`), the rebase put back as the app goes,
+   * or else at the next launch (ConflictFixer.recover).
    */
   private fixInBackground(request: MergeRequest, branch: string, checks: string[], kind: 'behind' | 'conflicts'): Turn {
     const base = request.base
     const tries = (request.updated ?? 0) + 1
-    if (tries > MAX_UPDATES) return this.stopUpdating(request, checks, this.tooMany(base))
     const why = kind === 'behind' ? `Behind ${base}` : `It conflicts with ${base}`
+    if (tries > MAX_UPDATES) return this.stopUpdating(request, checks, this.tooMany(why, base))
     this.update(request.id, {
       checks,
       said:
@@ -748,7 +759,7 @@ export class MergeWatch {
       .updater!.update(request, branch, () => !this.gone(request), true)
       .then(
         (result) => {
-          if (this.gone(request)) return
+          if (this.quitting || this.gone(request)) return
           if (result.state === 'conflicts')
             this.stopUpdating(
               request,
@@ -759,7 +770,7 @@ export class MergeWatch {
             )
           else this.settle(request, checks, tries, why, result)
         },
-        (error: Error) => void this.refused(request, checks, tries, why, error),
+        (error: Error) => void (this.quitting || this.refused(request, checks, tries, why, error)),
       )
       .catch(() => {})
       .finally(() => this.fixing.delete(request.id))
@@ -773,8 +784,8 @@ export class MergeWatch {
     return !now || now.status !== 'waiting' || now.head !== request.head
   }
 
-  private tooMany(base: string): string {
-    return `Behind ${base} again after ${MAX_UPDATES} updates. Update the branch once ${base} settles.`
+  private tooMany(why: string, base: string): string {
+    return `${why} again after ${MAX_UPDATES} updates. Update the branch once ${base} settles.`
   }
 
   private conflicts(why: string, files: string[]): string {

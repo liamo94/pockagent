@@ -122,7 +122,9 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
     a reason, except those Codex itself counts as safe (reading: `cat`, `rg`, `git log`), which it
     runs without asking in any mode. Either way the model hears why and carries on editing. As a
     last check, pockagent reads the reply's tool calls when it ends and stops the fix if one got
-    through (15.9 review: a gitignored file, which git's checks after don't see, or `.env`).
+    through (15.9 review: a gitignored file, which git's checks after don't see, or `.env`). A
+    file counts as one in conflict once links are followed on both sides, as git names them from
+    the real path (`/private/tmp`) and the agent from the folder pockagent has (`/tmp`).
     Nothing you send goes into that reply, and pockagent runs git itself once it ends.
 - **A worktree of its own.** Turned on in the mode menu, the chat works in a second checkout of its
   folder's repo, on its own branch (`git worktree`), so it can't trip over another chat working in

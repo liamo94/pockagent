@@ -1140,6 +1140,24 @@ describe('MergeWatch updating a branch that fell behind (15.8b)', () => {
       )
     })
 
+    it('leaves it waiting when quitting stopped the fix, to update again at the next launch (final review)', async () => {
+      const fix = later9()
+      const conflicts: UpdateResult = { state: 'conflicts', branch: 'feature', base: 'main', files: ['a.ts'] }
+      const { watch, list, state } = setup([() => fix.run()], true, true)
+      state.view = { ...state.view, mergeState: 'DIRTY' }
+      await watch.request('c1', '/repo', 'me/app', 7)
+      await watch.run()
+      watch.quit()
+      fix.answer({ ...conflicts, stopped: 'The reply was stopped.', rounds: 1 })
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(list()[0]!.status).toBe('waiting')
+      expect(list()[0]!.updateStopped).toBeUndefined()
+      expect(list()[0]!.said).toBe(
+        'It conflicts with main: the chat is fixing the conflicts, then it updates the branch.',
+      )
+    })
+
     it('doesn’t start a fix again that ended while the pass asked about others (15.9 review)', async () => {
       const fix = later9()
       const conflicts: UpdateResult = { state: 'conflicts', branch: 'feature', base: 'main', files: ['a.ts'] }

@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { defaultMode, editableIn, searchLinks, sessionGone, worktreeNote } from './work'
+import { defaultMode, editableIn, editsOnlyAllows, searchLinks, sessionGone, worktreeNote } from './work'
 
 describe('sessionGone (a session the harness deleted)', () => {
   it('knows Claude Code’s and Codex’s words, in the error or its causes', () => {
@@ -51,6 +51,25 @@ describe('searchLinks (12.22)', () => {
       { url: 'https://example.com/a' },
       { url: 'https://example.com/b' },
     ])
+  })
+})
+
+describe('editsOnlyAllows (15.9)', () => {
+  it('matches a file however its folder is reached, through a link or not, and nothing else', () => {
+    const base = realpathSync(mkdtempSync(join(tmpdir(), 'pockagent-only-')))
+    try {
+      mkdirSync(join(base, 'real', 'src'), { recursive: true })
+      symlinkSync(join(base, 'real'), join(base, 'via'))
+      // git names the files from the real path; the agent works from the linked one.
+      const files = [join(base, 'real', 'src', 'a.ts')]
+      expect(editsOnlyAllows(files, join(base, 'via'), 'src/a.ts')).toBe(true)
+      expect(editsOnlyAllows(files, '/', join(base, 'via', 'src', 'a.ts'))).toBe(true)
+      expect(editsOnlyAllows([join(base, 'via', 'src', 'a.ts')], join(base, 'real'), 'src/a.ts')).toBe(true)
+      expect(editsOnlyAllows(files, join(base, 'via'), 'src/b.ts')).toBe(false)
+      expect(editsOnlyAllows(files, join(base, 'via'), '../real/src/../.env')).toBe(false)
+    } finally {
+      rmSync(base, { recursive: true, force: true })
+    }
   })
 })
 

@@ -304,6 +304,16 @@ export function editableIn(folder: string, path: string, home = homedir()): bool
 }
 
 /**
+ * Whether a reply that only edits `files` (`editsOnly`) may edit `path`, from `cwd`: the same file
+ * once links are followed, however it's spelt (/tmp is /private/tmp on a Mac, and git names the
+ * worktree's files from its real path while the agent works from the one pockagent has).
+ */
+export function editsOnlyAllows(files: string[], cwd: string, path: string): boolean {
+  const target = realPath(resolve(cwd, path))
+  return files.some((file) => realPath(file) === target)
+}
+
+/**
  * `path` with links followed, as far as it exists (a file not written yet takes its folder's), in
  * the case it has on disk (`realpathSync.native`; the plain one keeps the case it was given).
  */

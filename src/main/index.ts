@@ -1469,7 +1469,9 @@ async function start(): Promise<void> {
     // MCP servers stop with the app (9.6), and so do replies running, with Claude Code or Codex
     // at work in a folder (9.12), so neither carries on alone.
     // A conflict fix's reply stopped, its update then puts the rebase back (or pushes) before the
-    // app goes, else the next launch has to (15.9 review); not for ever, should a push hang.
+    // app goes, else the next launch has to (15.9 review); not for ever, should a push hang. Its
+    // waiting merge stays waiting, to update again at the next launch.
+    merges.quit()
     const fixes = chats
       .stopAll()
       .then(() => Promise.race([conflictFixer.idle(), new Promise((done) => setTimeout(done, 15_000))]))
