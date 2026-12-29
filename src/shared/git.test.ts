@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { branchNameProblem, checksOf, pullRequestStack, pullRequestStatus } from './git'
-import type { PullRequestInfo } from './github'
+import { branchNameProblem, checksLine, checksSummary, pullRequestStack, pullRequestStatus } from './git'
+import type { CheckBucket, PullRequestCheck, PullRequestInfo } from './github'
 
 const pr = (number: number, head: string, base: string, more: Partial<PullRequestInfo> = {}): PullRequestInfo => ({
   number,
@@ -47,21 +47,48 @@ describe('pullRequestStack', () => {
   })
 })
 
-describe('checksOf', () => {
-  it('is failing when any check failed, pending while any runs, passing when all did', () => {
-    expect(checksOf([])).toBeNull()
-    expect(checksOf(undefined)).toBeNull()
-    expect(checksOf([{ status: 'COMPLETED', conclusion: 'SUCCESS' }, { state: 'SUCCESS' }])).toBe('passing')
-    expect(checksOf([{ status: 'COMPLETED', conclusion: 'SKIPPED' }])).toBe('passing')
+const check = (name: string, bucket: CheckBucket, required = false): PullRequestCheck => ({
+  name,
+  workflow: 'CI',
+  bucket,
+  required,
+  link: '',
+})
+
+describe('checksSummary', () => {
+  it('counts only the required checks when there are some', () => {
+    expect(checksSummary([])).toBeNull()
+    expect(checksSummary(undefined)).toBeNull()
+    // pockagent's own pull requests: the macOS job cancelled, or failing, isn't required.
+    const linux = check('Checks (Linux)', 'pass', true)
+    expect(checksSummary([linux, check('Tests (macOS)', 'cancel')])).toBe('passing')
+    expect(checksSummary([linux, check('Tests (macOS)', 'fail')])).toBe('passing')
+    expect(checksSummary([linux, check('Changelog', 'pending', true)])).toBe('pending')
+    expect(checksSummary([check('Changelog', 'pending', true), check('Checks (Linux)', 'fail', true)])).toBe('failing')
+    // A required check cancelled can't pass.
+    expect(checksSummary([linux, check('Changelog', 'cancel', true)])).toBe('failing')
+  })
+
+  it('counts every check that started when none is required, but not a cancelled one', () => {
+    expect(checksSummary([check('a', 'pass'), check('b', 'skipping')])).toBe('passing')
+    expect(checksSummary([check('a', 'pass'), check('b', 'cancel')])).toBe('passing')
+    expect(checksSummary([check('a', 'pending'), check('b', 'pass')])).toBe('pending')
+    expect(checksSummary([check('a', 'pending'), check('b', 'fail')])).toBe('failing')
+  })
+})
+
+describe('checksLine', () => {
+  it('says how the counted ones are going, then names other checks that failed', () => {
+    expect(checksLine([])).toBe('')
     expect(
-      checksOf([
-        { status: 'IN_PROGRESS', conclusion: '' },
-        { status: 'COMPLETED', conclusion: 'SUCCESS' },
+      checksLine([
+        check('Checks (Linux)', 'pass', true),
+        check('Changelog', 'pass', true),
+        check('Tests (macOS)', 'cancel'),
       ]),
-    ).toBe('pending')
-    expect(checksOf([{ state: 'PENDING' }])).toBe('pending')
-    expect(checksOf([{ status: 'IN_PROGRESS' }, { status: 'COMPLETED', conclusion: 'FAILURE' }])).toBe('failing')
-    expect(checksOf([{ state: 'ERROR' }])).toBe('failing')
+    ).toBe('2 required checks passing · Tests (macOS) cancelled')
+    expect(checksLine([check('a', 'fail')])).toBe('1 check failing')
+    expect(checksLine([check('a', 'pass', true), check('b', 'fail')])).toBe('1 required check passing · b failed')
   })
 })
 

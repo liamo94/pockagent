@@ -39,8 +39,29 @@ export interface PullRequestInfo {
   head: string
   /** From a fork, whose branch names aren't this repo's. */
   fork: boolean
-  /** How its checks are going (shared/git.ts `checksOf`), or null with none or not asked. */
+  /** How its checks are going (shared/git.ts `checksSummary`), or null with none or not asked. */
   checks: 'passing' | 'failing' | 'pending' | null
+  /** Each check, required ones marked (15.5): only for the branch's own pull request, or once asked. */
+  checkList?: PullRequestCheck[]
+}
+
+/**
+ * How a check is going, in GitHub's own words: the `bucket` `gh pr checks` sorts each state into.
+ * `cancel` is a check stopped before it finished, which isn't a failure (pockagent's own macOS job
+ * is cancelled when GitHub has no Mac for it).
+ */
+export type CheckBucket = 'pass' | 'fail' | 'pending' | 'skipping' | 'cancel'
+
+/** One check on a pull request (15.5), from `gh pr checks`. */
+export interface PullRequestCheck {
+  name: string
+  /** The Actions workflow it's a job of, or '' for a status another service set. */
+  workflow: string
+  bucket: CheckBucket
+  /** The repo's rules (branch protection or a ruleset) need it to pass before a merge. */
+  required: boolean
+  /** Its run's page. */
+  link: string
 }
 
 /** Whether the branch is one a pull request could come from: on the remote, and not the base. */

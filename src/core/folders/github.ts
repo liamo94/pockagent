@@ -1,8 +1,14 @@
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { promisify } from 'node:util'
-import { checksOf, pullRequestStack, type BranchPullRequests, type RollupEntry } from '@shared/git'
-import { githubRepo, type GitHubPlace, type PullRequestInfo } from '@shared/github'
+import { checksSummary, pullRequestStack, type BranchPullRequests } from '@shared/git'
+import {
+  githubRepo,
+  type CheckBucket,
+  type GitHubPlace,
+  type PullRequestCheck,
+  type PullRequestInfo,
+} from '@shared/github'
 import type { GhAnswer, GhProblem } from '@shared/settled'
 
 const run = promisify(execFile)
@@ -66,7 +72,6 @@ interface GhPullRequest {
   baseRefName: string
   headRefName: string
   isCrossRepository: boolean
-  statusCheckRollup?: RollupEntry[]
 }
 
 const info = (pr: GhPullRequest): PullRequestInfo => ({
@@ -78,7 +83,7 @@ const info = (pr: GhPullRequest): PullRequestInfo => ({
   base: pr.baseRefName,
   head: pr.headRefName,
   fork: pr.isCrossRepository,
-  checks: checksOf(pr.statusCheckRollup),
+  checks: null,
 })
 
 const GH_TIMEOUT_MS = 15_000
@@ -100,7 +105,8 @@ interface RunError {
  */
 export function ghProblem(error: RunError): GhProblem | null {
   const said = `${error.stderr ?? ''}\n${error.message ?? ''}`
-  if (/no pull requests found/i.test(said)) return null
+  // "no checks reported on the 'x' branch": none yet, which is an answer too.
+  if (/no pull requests found|no checks reported/i.test(said)) return null
   if (error.code === 'ENOENT') return 'no-gh'
   if (error.code === 4 || /gh auth login|authentication required|bad credentials/i.test(said)) return 'signed-out'
   if (error.killed || error.code === 'ETIMEDOUT') return 'slow'
@@ -143,17 +149,59 @@ export async function branchPullRequestAnswer(
   folder: string,
   ghPath: string,
 ): Promise<GhAnswer<BranchPullRequests | null>> {
-  // Both at once: the open ones are only for the stack, and a stack is rare.
-  const [view, list] = await Promise.all([
-    askGh(ghPath, folder, ['pr', 'view', '--json', `${FIELDS},statusCheckRollup`]),
+  // All at once: the open ones are only for the stack, and a stack is rare; the checks, like the
+  // view, are the branch's pull request's, found the same way.
+  const [view, list, checks] = await Promise.all([
+    askGh(ghPath, folder, ['pr', 'view', '--json', FIELDS]),
     askGh(ghPath, folder, ['pr', 'list', '--state', 'open', '--limit', '200', '--json', FIELDS]),
+    pullRequestChecks(folder, ghPath),
   ])
   if (!view.ok) return view
   const pr = view.value ? parsed<GhPullRequest>(view.value) : null
   if (!pr) return { ok: true, value: null }
-  // A list that didn't come, or came garbled, only loses the stack, not the pull request.
+  // A list that didn't come, or came garbled, only loses the stack, not the pull request; checks
+  // that didn't come only lose the dot.
   const open = (list.ok && parsed<GhPullRequest[]>(list.value)) || []
-  return { ok: true, value: { pr: info(pr), stack: pullRequestStack(info(pr), open.map(info)) } }
+  const checkList = checks.ok ? checks.value : undefined
+  const current = { ...info(pr), checks: checksSummary(checkList), ...(checkList && { checkList }) }
+  return { ok: true, value: { pr: current, stack: pullRequestStack(current, open.map(info)) } }
+}
+
+const CHECK_FIELDS = 'name,workflow,bucket,link'
+const BUCKETS = new Set<CheckBucket>(['pass', 'fail', 'pending', 'skipping', 'cancel'])
+
+/**
+ * A pull request's checks (15.5), each marked required or not: `gh pr checks`, then again with
+ * `--required`, which reads the repo's rulesets as well as its branch protection, without admin.
+ * `pr` is its number; left out, the checked-out branch's, found as `gh pr view` finds it. A check
+ * is matched by name, as `--required` gives only that. A state `gh` adds later counts as pending.
+ */
+export async function pullRequestChecks(
+  folder: string,
+  ghPath: string,
+  pr?: number,
+): Promise<GhAnswer<PullRequestCheck[]>> {
+  const which = pr === undefined ? [] : [String(pr)]
+  const [all, required] = await Promise.all([
+    askGh(ghPath, folder, ['pr', 'checks', ...which, '--json', CHECK_FIELDS]),
+    askGh(ghPath, folder, ['pr', 'checks', ...which, '--required', '--json', 'name']),
+  ])
+  if (!all.ok) return all
+  const list = parsed<{ name: string; workflow?: string; bucket: string; link?: string }[]>(all.value || '[]')
+  if (!list) return { ok: false, problem: 'failed', message: 'gh’s answer couldn’t be read.' }
+  // Required ones that didn't come leave every check unrequired, so the summary counts them all:
+  // a red optional check shows red rather than a red required one showing green.
+  const names = new Set(((required.ok && parsed<{ name: string }[]>(required.value || '[]')) || []).map((c) => c.name))
+  return {
+    ok: true,
+    value: list.map((check) => ({
+      name: check.name,
+      workflow: check.workflow ?? '',
+      bucket: BUCKETS.has(check.bucket as CheckBucket) ? (check.bucket as CheckBucket) : 'pending',
+      required: names.has(check.name),
+      link: check.link ?? '',
+    })),
+  }
 }
 
 /** `branchPullRequestAnswer`, null for no answer as well as none: what the title bar shows. */

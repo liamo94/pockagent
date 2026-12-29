@@ -886,12 +886,39 @@ there reaches the repo before the group's review would find it.
 
 ### B. Pull requests that finish
 
+Liam agreed these on 29 December 2026 ("agree with all recommendations"). PRs, each on the one
+before: 15.5a the checks on the chip, 15.5b notices, 15.6a the merge watcher, 15.6b
+`merge_when_green`, 15.6c one at a time and stacks, 15.6's own review, 15.7 Fix it, Review 2.
+
+- **The merge card** is a live card above the composer, where "#N merged. Mark done?" goes; the
+  transcript has the tool's row and a last line when it merges or gives up.
+- **The pull request chip opens a menu**: Open on GitHub first, so ↩ does what a click did, then
+  Merge when green, Cancel merge and Fix it; in a stack, each row of the list too.
+- **One at a time follows the repo's rule.** Where branches needn't be up to date (pockagent's own
+  repo), the next one merges in turn without an update, so no force-push or card for each; where
+  they must, a branch left behind waits, "Behind main", until 15.8's Update branch.
+- **GitHub's own stacks** merge through its async merge: merging one layer merges it and every one
+  below, once all their required checks pass, and the card names them. A plain chain merges from
+  the bottom; one whose next layer needs a restack after a squash waits for 15.10, saying so.
+- **Notices**: a mark on the chat's row and a quiet line above the composer, for chats with a
+  worktree of their own or a merge waiting; a macOS notification only when the window's hidden.
+- **Fix it is a button**, as written; it sends the failing lines at once. Starting a fix without
+  the click while a merge waits was offered and not chosen.
+- Decided without asking: merging is GitHub's REST merge with the commit's `sha` (`gh pr merge`
+  turns on GitHub's auto-merge when the checks aren't green); the method is the only one allowed,
+  else asked once a repo with GitHub's last-used one first; asked every minute while a merge waits
+  or checks run, five otherwise; a draft or one waiting on a review waits and says so; required
+  names from the repo's rules, so a check that never started is seen; branches aren't deleted (the
+  repo's own setting and 15.3's tidy do that).
+
 - **15.5 Watching a chat's pull request.** The checks on the chip and in the stack's list, from
   GitHub's `bucket` (pass, fail, pending, skipping, cancel), with the required ones marked (`gh
   pr checks --required`, which reads rulesets as well as branch protection, without admin). A
   notice when they all pass or a required one fails. A cancelled or failed check that isn't
   required doesn't turn the chip red: today `checksOf` does, so pockagent's own pull requests,
   whose macOS job is often cancelled, would always look red. Uses 15.3's polling.
+  - **The checks on the chip** (built: 15.5a, #PR). Required ones counted, the chip a menu (Open on
+    GitHub, the stack, its checks).
 - **15.6 Merge when green.** "Merge it when CI is green", in words (a `merge_when_green` chat
   tool for keys and Claude Code; Codex in 15.12) or on the pull request chip. A card in the chat:
   "Merges #563 when Checks (Linux) and Changelog pass · Cancel", and a mark on the chip.

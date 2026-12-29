@@ -65,6 +65,10 @@ What's new in each version of pockagent, newest first.
   request, delete it (one with commits no other branch has shows them first) or, once merged, delete
   it on GitHub, which first asks GitHub that no open pull request needs it. Switch branch… shows the
   same about each branch.
+- The pull request chip shows its checks the way GitHub's merge button sees them: only the required
+  ones count, so a cancelled or failed optional check (like a macOS job GitHub had no Mac for) no
+  longer turns it red. Clicking it opens a menu with Open on GitHub, the stack it's in with each
+  pull request's checks, and each check, marked Required, opening its run.
 - Worktrees… can link the chat to a worktree, and opens one in any app, not just Finder. The project
   chip's tooltip says how many worktrees the repo has and how many merged.
 
