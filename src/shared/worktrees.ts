@@ -44,12 +44,21 @@ export function busyAlongside<C extends WorktreeChat & Pick<Chat, 'id' | 'delete
 }
 
 /**
+ * Whether `worktree` is still to make: `new`, or removed when its chat was done (15.3), to make
+ * again at the same path when the chat next uses it.
+ */
+export const toMake = (worktree: Chat['worktree']): boolean =>
+  worktree === 'new' || (!!worktree && !!worktree.removedAt)
+
+/**
  * Where `chat`'s files are, for `!` commands, the `@` menu, Link code and the branch chip: its own
- * worktree's folder once it's made, else its folder. A worktree still to make (`new`) is the
- * folder's until it is: `chats.filesFolder` makes it.
+ * worktree's folder once it's made, else its folder. A worktree still to make (`new`, or removed
+ * when the chat was done) is the folder's until it is: `chats.filesFolder` makes it.
  */
 export const filesFolder = (chat: WorktreeChat): string | null =>
-  inOwnWorktree(chat) && chat.worktree && chat.worktree !== 'new' ? chat.worktree.path : chat.folder
+  inOwnWorktree(chat) && chat.worktree && !toMake(chat.worktree) && chat.worktree !== 'new'
+    ? chat.worktree.path
+    : chat.folder
 
 /**
  * What setting up a chat's new worktree did (15.1b), in a line: "Copied .env, then ran pnpm

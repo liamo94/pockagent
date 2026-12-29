@@ -1321,7 +1321,8 @@ export class ChatRunner {
    */
   private async worktreeOf(chat: Chat): Promise<ChatWorktree | null> {
     if (!chat.worktree) return null
-    if (chat.worktree !== 'new') return chat.worktree
+    // Made, and still there: ensure says so without git, but there may be no Worktrees here.
+    if (!this.deps.worktrees && chat.worktree !== 'new' && !chat.worktree.removedAt) return chat.worktree
     if (!this.deps.worktrees) throw new Error('This chat’s own worktree can’t be made here.')
     const store = this.deps.store
     return this.deps.worktrees

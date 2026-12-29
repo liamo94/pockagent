@@ -40,6 +40,10 @@ export class WithTemporaryChats implements ChatStore {
     return (settings.temporary ? this.temporary : this.saved).createChat(model, settings)
   }
   updateChat = (id: string, patch: ChatPatch): Promise<Chat> => this.chat(id).updateChat(id, patch)
+  worktreeTops = async (): Promise<string[]> => [
+    ...(await this.temporary.worktreeTops()),
+    ...(await this.saved.worktreeTops()),
+  ]
   setArchived = (id: string, archived: boolean): Promise<void> => this.chat(id).setArchived(id, archived)
   /** A temporary chat is never archived: no list shows it. */
   setArchivedMany = (ids: string[], archived: boolean): Promise<void> => this.saved.setArchivedMany(ids, archived)

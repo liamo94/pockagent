@@ -7,7 +7,7 @@ import {
   GitPullRequestIcon,
   type LucideIcon,
 } from 'lucide-react'
-import { currentFilesFolder } from '@shared/command-context'
+import { currentChat, currentFilesFolder } from '@shared/command-context'
 import { aheadBehind, branchLabel, pullRequestStatus } from '@shared/git'
 import type { PullRequestInfo } from '@shared/github'
 import {
@@ -37,7 +37,13 @@ export function GitChips() {
   const folder = useStore(currentFilesFolder)
   const status = useGit((s) => (s.folder === folder ? s.status : null))
   const prs = useGit((s) => (s.folder === folder && s.prBranch === status?.branch ? s.prs : null))
-  if (!folder || !status) return null
+  // A done chat's worktree that was removed (15.3) has no branch checked out to show: the folder's
+  // would look like the chat's.
+  const removed = useStore((s) => {
+    const tree = currentChat(s)?.worktree
+    return !!tree && tree !== 'new' && !!tree.removedAt
+  })
+  if (!folder || !status || removed) return null
   return (
     <>
       <BranchChip />

@@ -1,12 +1,13 @@
 import { execFile, execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { promisify } from 'node:util'
 import type { Chat, ChatWorktree } from '@shared/types'
 import { inOwnWorktree } from '@shared/worktrees'
 import { repoRootOf } from '../ai/harness/trust'
+import { defaultRef } from './settled'
 
 const run = promisify(execFile)
 
@@ -23,9 +24,11 @@ export class Worktrees {
   constructor(private readonly dir: string) {}
 
   /**
-   * `chat`'s own worktree, made now if it's wanted (`new`), got ready by `prepare` (its port and
-   * setup, 15.1b) and `save`d to the chat once it is. Asked again while it's being made, the same
-   * one comes back, rather than `git worktree add` failing on a folder that's there by then.
+   * `chat`'s own worktree, made now if it's wanted (`new`), or made again where it was if it was
+   * removed when the chat was done (15.3) or its folder was deleted by hand; got ready by `prepare`
+   * (its port and setup, 15.1b) and `save`d to the chat once it is. Asked again while it's being
+   * made, the same one comes back, rather than `git worktree add` failing on a folder that's there
+   * by then.
    */
   async ensure(
     chat: Pick<Chat, 'id' | 'folder' | 'worktree'>,
@@ -33,10 +36,11 @@ export class Worktrees {
     prepare: (made: ChatWorktree) => Promise<ChatWorktree> = async (made) => made,
   ): Promise<ChatWorktree | null> {
     if (!chat.worktree) return null
-    if (chat.worktree !== 'new') return chat.worktree
+    const had = chat.worktree === 'new' ? null : chat.worktree
+    if (had && !had.removedAt && existsSync(had.top)) return had
     const making = this.making.get(chat.id)
     if (making) return making
-    const made = this.create(chat.folder!, chat.id).then(async (tree) => {
+    const made = (had ? this.restore(had) : this.create(chat.folder!, chat.id)).then(async (tree) => {
       // Getting it ready never loses it: one that fails is still the chat's, made and saved.
       const ready = await prepare(tree).catch(() => tree)
       await save(ready)
@@ -90,6 +94,49 @@ export class Worktrees {
     await git(root, ['worktree', 'add', ...(had ? [top, branch] : ['-b', branch, top, 'HEAD'])])
     const inside = folder.slice(root.length)
     return { path: join(top, inside), top, branch, repo: root }
+  }
+
+  /**
+   * Makes `tree` again at the same path (15.3), so a harness session saved there carries on: from
+   * its branch, or, when that went (merged and deleted), a branch of the same name from the default
+   * branch after a fetch, not from whatever the folder has checked out. What setup did is done
+   * again by `ensure`'s `prepare`.
+   */
+  async restore(tree: ChatWorktree): Promise<ChatWorktree> {
+    // A registration left by a folder deleted by hand would stop `worktree add`.
+    await git(tree.repo, ['worktree', 'prune']).catch(() => {})
+    await mkdir(this.dir, { recursive: true })
+    const branch = await git(tree.repo, ['rev-parse', '--verify', '--quiet', `refs/heads/${tree.branch}`]).then(
+      () => true,
+      () => false,
+    )
+    if (branch) {
+      await git(tree.repo, ['worktree', 'add', tree.top, tree.branch])
+    } else {
+      const remote = (await git(tree.repo, ['remote']).catch(() => '')).split('\n').find(Boolean)
+      if (remote) await git(tree.repo, ['fetch', '--quiet', remote]).catch(() => {})
+      const from = (await defaultRef(tree.repo)) ?? 'HEAD'
+      await git(tree.repo, ['worktree', 'add', '--no-track', '-b', tree.branch, tree.top, from])
+    }
+    return { path: tree.path, top: tree.top, branch: tree.branch, repo: tree.repo }
+  }
+
+  /**
+   * Removes a done chat's worktree that 15.2 says is safe to (`settled`): never with `--force`, so
+   * git refuses one that changed since. Its branch goes too when `branchToo` (merged). One whose
+   * folder is already gone is pruned.
+   */
+  async tidy(tree: ChatWorktree, gone: boolean, branchToo: boolean): Promise<void> {
+    if (gone) await git(tree.repo, ['worktree', 'prune'])
+    else await git(tree.repo, ['worktree', 'remove', tree.top])
+    // `-D`: a squash merge leaves it looking unmerged to git, and `settled` checked it merged.
+    if (branchToo) await git(tree.repo, ['branch', '-D', tree.branch])
+  }
+
+  /** The worktrees here: every folder in the worktrees folder. */
+  async list(): Promise<string[]> {
+    const names = await readdir(this.dir).catch(() => [] as string[])
+    return names.filter((name) => !name.startsWith('.')).map((name) => join(this.dir, name))
   }
 
   /**

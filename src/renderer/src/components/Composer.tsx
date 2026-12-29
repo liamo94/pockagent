@@ -111,6 +111,7 @@ import { AttachmentChip, FolderChip, type PdfSending } from './AttachmentChip'
 import { MicButton } from './MicButton'
 import { ColdCacheNote } from './ColdCacheNote'
 import { AlongsideNote } from './AlongsideNote'
+import { KeptWorktreeNote } from './KeptWorktreeNote'
 import { ContextWarning } from './ContextWarning'
 import { PinnedStrip } from './Pins'
 import { SecretsBar } from './SecretsBar'
@@ -928,6 +929,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       <ContextWarning />
       <ColdCacheNote />
       <AlongsideNote />
+      <KeptWorktreeNote />
       {secretsShown && (
         <SecretsBar
           found={secretsShown}

@@ -1,7 +1,7 @@
 import type { ToolChoices, ToolGroup } from '@shared/model-tools'
 import { create } from 'zustand'
 import { toast } from 'sonner'
-import { setupSummary } from '@shared/worktrees'
+import { setupSummary, toMake } from '@shared/worktrees'
 import type { CameFrom } from '@shared/came-from'
 import type { UpdateStatus } from '@shared/updates'
 import { keepUnchanged } from '@shared/keep-unchanged'
@@ -807,8 +807,10 @@ function moveKey<T>(record: Record<string, T>, from: string, to: string): Record
 function announceSetUp(before: Chat[], after: Chat[]): void {
   for (const chat of after) {
     const tree = chat.worktree
-    if (!tree || tree === 'new' || !tree.setup) continue
-    if (before.find((c) => c.id === chat.id)?.worktree !== 'new') continue
+    if (!tree || toMake(tree) || tree === 'new' || !tree.setup) continue
+    // Made now: it was still to make (new, or removed when the chat was done, 15.3).
+    const was = before.find((c) => c.id === chat.id)?.worktree
+    if (was === undefined || !toMake(was)) continue
     const { text, failed } = setupSummary(tree.setup)
     if (failed)
       toast.error(`Setting up ${tree.branch} failed`, {

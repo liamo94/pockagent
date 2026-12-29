@@ -73,8 +73,8 @@ export function keptLine(kept: Kept): string {
       return 'submodules'
     case 'ignored':
       return kept.paths.length === 1
-        ? `${kept.paths[0]}, ignored by git, changed in it`
-        : `${count(kept.paths.length, 'file')} ignored by git changed in it`
+        ? `${kept.paths[0]} changed, which git ignores`
+        : `${count(kept.paths.length, 'changed file')} git ignores`
     case 'unknown':
       return `couldn’t tell (${kept.why})`
   }
@@ -82,3 +82,14 @@ export function keptLine(kept: Kept): string {
 
 /** Every reason, for "Kept: 2 changed files, 1 stash". */
 export const keptLines = (settled: Pick<Settled, 'kept'>): string => settled.kept.map(keptLine).join(', ')
+
+/**
+ * Removing a kept worktree anyway (15.3's Remove): what goes with its folder, and what stays,
+ * since commits stay on its branch and stashes are the repo's.
+ */
+export function whatGoes(kept: Kept[]): { goes: string; stays: string } {
+  const staying = (k: Kept) => k.kind === 'commits' || k.kind === 'stash'
+  const stays = kept.filter(staying)
+  const goes = kept.filter((k) => !staying(k) && k.kind !== 'unknown')
+  return { goes: goes.map(keptLine).join(', '), stays: stays.map(keptLine).join(', ') }
+}

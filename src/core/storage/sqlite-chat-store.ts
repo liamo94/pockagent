@@ -936,6 +936,21 @@ export class SqliteChatStore implements ChatStore {
     return rows.map(this.toChat)
   }
 
+  async worktreeTops(): Promise<string[]> {
+    const rows = this.db
+      .prepare(`SELECT worktree FROM chats WHERE worktree IS NOT NULL AND worktree != 'new'`)
+      .pluck()
+      .all() as string[]
+    return rows.flatMap((json) => {
+      try {
+        const top = (JSON.parse(json) as ChatWorktree).top
+        return typeof top === 'string' ? [top] : []
+      } catch {
+        return []
+      }
+    })
+  }
+
   async countSavedChats(): Promise<number> {
     if (this.temporary) return 0
     return this.db.prepare('SELECT COUNT(*) FROM chats WHERE deleted_at IS NULL').pluck().get() as number

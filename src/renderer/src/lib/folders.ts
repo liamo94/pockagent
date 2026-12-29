@@ -5,7 +5,7 @@ import { IMAGE_TYPES } from '@shared/images'
 import { fitRange, numberedLines, rangeText, type LineRange } from '@shared/linked-lines'
 import type { AttachmentInput } from '@shared/types'
 import { useEffect } from 'react'
-import { filesFolder, inOwnWorktree } from '@shared/worktrees'
+import { filesFolder, inOwnWorktree, toMake } from '@shared/worktrees'
 import { api } from './api'
 import { fileToAttachment } from './attachments'
 import {
@@ -80,7 +80,7 @@ export function useFilesOf(chatId: string | null, making: boolean): string | nul
   const files = useStore((s) => filesIn(s, chatId))
   const wanted = useStore((s) => {
     const chat = chatId ? s.chats.find((c) => c.id === chatId) : null
-    return !!chat && chat.worktree === 'new' && inOwnWorktree(chat)
+    return !!chat && toMake(chat.worktree) && inOwnWorktree(chat)
   })
   useEffect(() => {
     if (making && wanted) void madeFilesOf(chatId)
@@ -95,7 +95,7 @@ export function useFilesOf(chatId: string | null, making: boolean): string | nul
  */
 export async function madeFilesOf(chatId: string | null): Promise<string | null> {
   const chat = chatId ? useStore.getState().chats.find((c) => c.id === chatId) : null
-  if (!chat || chat.worktree !== 'new' || !inOwnWorktree(chat)) return filesOf(chatId)
+  if (!chat || !toMake(chat.worktree) || !inOwnWorktree(chat)) return filesOf(chatId)
   return api.chats.filesFolder(chat.id).catch(() => chat.folder)
 }
 

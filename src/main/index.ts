@@ -48,6 +48,8 @@ import { PluginLibrary } from '@core/ai/plugins/library'
 import { Snapshots } from '@core/ai/harness/snapshot'
 import { pickNamedModel } from '@shared/named-model'
 import { Worktrees } from '@core/folders/worktrees'
+import { WorktreeTidy } from '@core/folders/worktree-tidy'
+import { branchPullRequests } from '@core/folders/github'
 import { SpendingGate, SpendingWatcher, type KeyLimit } from '@core/ai/spending-limit'
 import { DEV_PROVIDERS, providers as allProviders } from '@core/ai/models/providers'
 import { ProviderRegistry } from '@core/ai/models/registry'
@@ -82,6 +84,7 @@ import { justUpdated, restartWaitsFor } from '@shared/updates'
 import { Updates } from '@core/updates/updates'
 import { createApi } from './api'
 import { clearEditorCopies, harnessDefaultMode } from './api/chats'
+import { findCommand } from './api/handoff'
 import { macAccent } from './api/settings'
 import type { AppContext } from './app-context'
 import { clearCopies } from './attachment-copies'
@@ -685,7 +688,10 @@ async function start(): Promise<void> {
         getChat: (id) => store.getChat(id),
         listChats: () => store.listChats(),
         search: (query) => store.search(query),
-        setArchived: (id, done) => store.setArchived(id, done),
+        setArchived: async (id, done) => {
+          await store.setArchived(id, done)
+          if (done) tidy.soon()
+        },
         setTitle: async (id, title) => void (await store.updateChat(id, { title, titleSource: 'user' })),
         summarise: (id): Promise<string> => chats.summarise(id),
         fullText: async (id) => (await chatAsMarkdown(store, await providers.models(), id)).markdown,
@@ -773,6 +779,26 @@ async function start(): Promise<void> {
     },
   })
   inUse = () => chats.inUse()
+
+  // Tidying done chats' own worktrees (15.3): once Undo has gone after one is marked done, then
+  // every ten minutes for one kept or in use, and what the purge left, hourly.
+  let tidyGh: Promise<string | null> | null = null
+  const tidy = new WorktreeTidy({
+    worktrees,
+    listChats: () => store.listChats(),
+    worktreeTops: () => store.worktreeTops(),
+    saveWorktree: (chatId, worktree) => store.updateChat(chatId, { worktree }),
+    pullRequests: async (tree) => {
+      tidyGh ??= findCommand('gh')
+      const gh = await tidyGh
+      return gh ? branchPullRequests(tree.repo, gh, tree.branch) : null
+    },
+    busy: (chatId) => chats.inUse().includes(chatId),
+    enabled: () => settings.settings.tidyWorktrees,
+  })
+  // At launch too: chats marked done before it quit.
+  tidy.soon()
+  const tidyTimer = setInterval(() => void tidy.run().catch(() => {}), 10 * 60_000)
 
   // Auto-update (13.4): GitHub's releases, checked at launch and once a day, downloaded quietly,
   // and installed by Restart to update or by quitting. A development build never updates.
@@ -1137,6 +1163,7 @@ async function start(): Promise<void> {
     plugins,
     snapshots,
     worktrees,
+    tidy,
     state,
     commands,
     clipboard,
@@ -1230,6 +1257,8 @@ async function start(): Promise<void> {
     projectKnowledge.close()
     knowledge.close()
     clearInterval(purgeTimer)
+    clearInterval(tidyTimer)
+    tidy.stop()
     clearInterval(scheduleTimer)
     backups.stop()
     store.close()
