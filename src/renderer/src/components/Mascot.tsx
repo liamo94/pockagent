@@ -32,11 +32,8 @@ export function Mascot({
   looking?: boolean
 }) {
   if (lively) return <LivelyMascot className={className} incognito={incognito} looking={looking} />
-  if (!incognito) return <img src={mascot} alt="" draggable={false} className={cn('select-none', className)} />
   return (
-    <span className={cn(BOX, className)}>
-      <img src={incognitoMascot} alt="" draggable={false} className={LAYER} />
-    </span>
+    <img src={incognito ? incognitoMascot : mascot} alt="" draggable={false} className={cn('select-none', className)} />
   )
 }
 

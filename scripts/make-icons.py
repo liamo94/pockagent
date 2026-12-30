@@ -15,6 +15,7 @@ empty chat's can blink and look down.
 """
 
 import io
+import math
 import re
 import subprocess
 from pathlib import Path
@@ -37,6 +38,11 @@ EYES = [(88, 103, 107, 153), (160, 103, 184, 159)]
 # trimmed mascot (left, top, right, bottom), corners and rim: the top runs under the cap's brim, and
 # the rim is about as thick as the outline.
 KNIT = (72, 75, 82)
+# The gap in the back of the cap, above its strap: it shows the head, so it's knit too (Liam).
+CAP_GAP = (140, 56)
+# How far the eyes move when they look down at the composer, as a share of the picture's width and
+# height (`[data-looking] .mascot-eyes` in styles.css): they must stay inside the eye opening.
+LOOK = (-0.015, 0.035)
 EYE_OPENING = (72, 88, 200, 176)
 OPENING_RADIUS = 28
 OPENING_RIM = 9
@@ -172,8 +178,9 @@ def mascot():
 
 
 def incognito_mascot():
-    """The mascot in a balaclava, for a temporary chat: the plain one (drawn by mascot() first) with
-    its face knitted over, all but a rounded opening for the eyes with a rim in the outline colour."""
+    """The mascot in a balaclava, for a temporary chat: the plain one (drawn by mascot() first)
+    with its face and the gap in its cap knitted over, all but a rounded opening for the eyes with
+    a rim in the outline colour."""
     img = Image.open(MASCOT).convert("RGBA")
     w, h = img.size
     px = img.load()
@@ -182,9 +189,13 @@ def incognito_mascot():
         r, g, b, a = px[x, y]
         return a == 255 and abs(r - g) < 6 and abs(g - b) < 6 and r > ART_OUTLINE + 8
 
-    # The face is white skin, blending into the outline at its edges: walk out from the chin
-    # through anything lighter than the outline. The cap is red and the eyes are dark, so it stops.
-    face, stack = set(), [(w // 2, 190)]
+    # The face is white skin, blending into the outline at its edges: walk out from the chin and
+    # the cap's gap through anything lighter than the outline. The cap is red and the eyes are dark,
+    # so it stops there.
+    seeds = [(w // 2, 190), CAP_GAP]
+    if not all(skin(x, y) for x, y in seeds):
+        raise SystemExit("mascot.png: the chin or the cap's gap isn't where make-icons.py looks")
+    face, stack = set(), seeds
     while stack:
         x, y = stack.pop()
         if (x, y) in face or not (0 <= x < w and 0 <= y < h) or not skin(x, y):
@@ -200,16 +211,26 @@ def incognito_mascot():
         mask = Image.new("L", (w * SUPER, h * SUPER), 0)
         left, top, right, bottom = (v * SUPER for v in EYE_OPENING)
         i = inset * SUPER
-        ImageDraw.Draw(mask).rounded_rectangle((left + i, top + i, right - i, bottom - i), (OPENING_RADIUS - inset) * SUPER, 255)
+        box = (left + i, top + i, right - i, bottom - i)
+        ImageDraw.Draw(mask).rounded_rectangle(box, (OPENING_RADIUS - inset) * SUPER, 255)
         return mask.resize((w, h), Image.BOX).load()
 
     outer, inner = cover(0), cover(OPENING_RIM)
+    dx, dy = math.floor(LOOK[0] * w), math.ceil(LOOK[1] * h)
+    for left, top, right, bottom in EYES:
+        for y in range(top, bottom + 1):
+            for x in range(left, right + 1):
+                ink = min(px[x, y][:3]) < 250
+                inside = all(inner[x + sx, y + sy] == 255 for sx in (0, dx) for sy in (0, dy))
+                if ink and not inside:
+                    raise SystemExit(f"the eye opening {EYE_OPENING} crowds the eye at {x, y}")
     line = (ART_OUTLINE,) * 3
     for x, y in face:
         skin_share = (px[x, y][0] - ART_OUTLINE) / (255 - ART_OUTLINE)
         knit = [o + (k - o) * skin_share for o, k in zip(line, KNIT)]
         o, i = outer[x, y] / 255, inner[x, y] / 255
-        px[x, y] = tuple(round(k * (1 - o) + l * (o - i) + c * i) for k, l, c in zip(knit, line, px[x, y])) + (255,)
+        mixed = (round(k * (1 - o) + l * (o - i) + c * i) for k, l, c in zip(knit, line, px[x, y]))
+        px[x, y] = (*mixed, 255)
     img.save(INCOGNITO)
 
 

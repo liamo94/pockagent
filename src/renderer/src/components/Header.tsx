@@ -195,9 +195,10 @@ function TemporaryChip() {
   const about = 'Kept in memory only, never saved, and gone once you leave it'
   const chip =
     'ml-2 flex shrink-0 items-center gap-1 rounded-full border border-foreground/20 px-2 py-0.5 text-2xs [app-region:no-drag]'
-  // Dashes and an accent ghost say temporary; the word stays grey like the other chips (Liam: red
-  // text was "too in your face", and a red dashed chip looked like the missing-folder warning).
-  const temporaryLook = 'border-dashed border-foreground/35 text-muted-foreground'
+  // Dashes, a faint fill and an accent ghost say temporary; the word stays grey like the other
+  // chips (Liam: red text was "too in your face", and a red dashed chip looked like the
+  // missing-folder warning). The fill tells on from off when the accent is grey too.
+  const temporaryLook = 'border-dashed border-foreground/35 bg-foreground/5 text-muted-foreground'
   if (chat && !chat.temporary) return null
   if (chat)
     return (
@@ -221,7 +222,8 @@ function TemporaryChip() {
       }}
       className={cn(
         chip,
-        draftTemporary ? temporaryLook : 'text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground',
+        draftTemporary ? temporaryLook : 'text-muted-foreground',
+        'hover:bg-muted hover:text-foreground active:bg-pressed',
       )}
     >
       <GhostIcon className={cn('size-3', draftTemporary && 'text-brand')} />{' '}

@@ -6632,6 +6632,12 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     chat": before you send, it turns the new chat ordinary and keeps what you've typed; after, it
     leaves it as ⌘N does. Its mark is a ghost (Liam's list; a dashed speech bubble before), in the
     header's chip and on ⌘K's row.
+  - **It's marked quietly** (30 December): the chip is dashed, faintly filled while on, with the
+    ghost in the accent colour and the word grey; the empty chat's line is grey too, and its mascot
+    wears a charcoal balaclava under the red cap. The word, ghost and line were all red before,
+    which Liam found "too in your face", and with a red accent the dashed chip looked like the
+    missing-folder warning. The masked mascot before wore a grey cap and a blue face mask, which
+    read as a bandana.
   - **It ends when you leave it,** one at a time: opening another chat, ⌘N or ⇧⌘N deletes it, and
     the toast's Undo opens it again. Main erases it for good 30 seconds later, once Undo has had
     its time. Quick answers open a chat of their own, so they count as leaving it too.
@@ -6840,8 +6846,9 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     while you type, back a second after you stop (`useTyping` in `App.tsx`). Only keys count:
     dictation, a suggestion or a draft put back change the text without anyone typing.
     `make-icons.py` splits each mascot into its face and its eyes (`mascot-face.png`,
-    `mascot-eyes.png`, and the masked pair, whose eyes stop at the mask), so only the eyes move, and
-    stops if an eye box cuts through anything but white face. Both pairs stay drawn and inlined, so
+    `mascot-eyes.png`, and the pair in a balaclava), so only the eyes move, and stops if an eye box
+    cuts through anything but white face, or if the balaclava's eyes, looking down, would leave its
+    eye opening. Both pairs stay drawn and inlined, so
     turning temporary never puts one face's eyes on the other for a frame. With Reduce Motion it
     doesn't blink or look. The other mascots (QuickView, ⌘K, unlock, welcome) stay still: one lively
     one is enough. Eyes that follow the pointer were the other idea, but at 48 px they'd move 2 px
