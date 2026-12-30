@@ -85,6 +85,22 @@ describe('request_secret', () => {
     await expect(stat(path)).rejects.toThrow()
   })
 
+  it('a file being written as its call ends goes too, and the reply’s end leaves none behind (15.12 review)', async () => {
+    const secrets = new ReplySecrets(join(await scratch(), 'mine'))
+    const path = secrets.give('x')
+    const showing = secrets.show('a', [path])
+    await secrets.hide('a')
+    await showing
+    await expect(stat(path)).rejects.toThrow()
+    // However it got there, every path the reply gave goes when it ends.
+    const other = secrets.give('y')
+    await secrets.show('b', [other])
+    await writeFile(path, 'x')
+    await secrets.clear()
+    await expect(stat(path)).rejects.toThrow()
+    await expect(stat(other)).rejects.toThrow()
+  })
+
   it('tells the model where it will be, never what it is', async () => {
     const secrets = new ReplySecrets()
     const path = secrets.give('s3cret-value')

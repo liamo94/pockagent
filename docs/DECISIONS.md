@@ -3053,8 +3053,16 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     - **While it's there, its folder can't be listed** (0300, execute-only; final review). A
       command that knows the file's random name opens it (by path, or `cd` there and its name);
       `ls`, `find` and wildcards get "permission denied". So another chat, Codex, or a loop started
-      earlier can't find it during a command either. Every call in every chat on Claude Code asks
+      earlier can't find it during a command by looking. Every call in every chat on Claude Code asks
       while one is there (`showing`, shared by all replies).
+    - **What it can't stop** (15.12 review, 30 December 2026; Liam agreed). A program an earlier
+      command left running on its own (`nohup … &`, which ends the command at once, so no harness
+      sees it running) can open the file if it learns the name, which the harness's own transcript
+      holds. And while a command runs, any program of yours can read its arguments (`ps`), so
+      `--otp "$(cat <path>)"` shows the value for as long as it runs. Closing either needs a
+      sandbox around every command. So the model is told to give a secret on standard input
+      (`< <path>`) or to an option that reads a file, and to put it in an argument only when the
+      command takes it no other way.
     - **No command in the background beside a secret.** One left running could read the file
       during a later command, unasked. So while the reply has a secret, a Bash call with
       `run_in_background` is refused (the PreToolUse hook says why), and a reply that already ran
@@ -3099,8 +3107,12 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
       - **The model's commands can see the hook's address and token** (the app-server's
         environment reaches both; `shell_environment_policy.exclude` didn't hide it), so they
         could post a call of their own. A post counts only for a call Codex said its hook is
-        running for (`hook/started`, which no command can write), only the first post for it, and
-        the command Codex then starts must be the one you allowed.
+        running for (`hook/started`, which no command can write), and the command Codex then
+        starts must be the one you allowed, read as the shell reads it (a command with both kinds
+        of quote comes in pieces). Its hook posts once, so a second post for the same call means
+        one wasn't Codex's: both are refused, and the first one's card and file go (15.12 review).
+        A call's end (PostToolUse) counts only once Codex said that hook is running too, so a post
+        can't remove a file early, or while it's being written, which left one behind.
       - **What slips past stops the reply.** While a secret is held, a tool Codex starts that
         didn't pass the hook, or text written to a command left running (`write_stdin` fires no
         hook), interrupts the turn and forgets the secret, saying why in the log.
@@ -3113,7 +3125,13 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
         when Codex never starts the call within 10 s, and when the reply ends or stops. Codex's own
         question about a call you allowed on the card (in Ask) is answered yes.
       - **Our own tools** that name a secret ask on the card whatever the mode, as Claude Code's,
-        and get the file while they run.
+        and get the file while they run, by the id their hook let go (`_meta.callId`). Only a
+        command or one of ours may name one: an edit (`apply_patch`, which could move the file
+        into the repo) or another server's tool is refused without a card (15.12 review).
+      - **The throwaway thread** starts in plain chat's empty folder, marked untrusted (15.12
+        review): in the folder you work in, a fork's own `.codex/config.toml` loaded, and its MCP
+        servers stayed off only because `config/read` named them. The hashes are the same in any
+        folder, so they're asked once for each Codex (its file and when it was written).
   - **A mode for each chat** (same review; Liam: "lets tackle these now"). A chip beside the hammer,
     shown while it works, picks the chat's mode (`chats.harness_mode`, `HarnessMode`), as Claude
     Code's Shift-Tab and Codex's `/approvals` do. Default (none picked) is Settings → Tools' row

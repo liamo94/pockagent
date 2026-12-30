@@ -393,6 +393,15 @@ no card. So, as for Claude Code, a folder you haven't trusted in Codex starts as
 (`config: { projects: { <folder>: { trust_level: "untrusted" } } }`): its config is left out, nothing is
 written to yours, and pockagent sends its `AGENTS.md`, which Codex skips in an untrusted folder.
 
+**Its subagents share the line.** Working, Codex can hand work to a subagent (`spawn_agent`), which
+runs as a thread of its own in the same app-server, and every notification it sends comes on the
+same connection, marked with its `threadId`. Its commands pass the same hooks and ask the same
+way, so they show as the reply's calls; but its messages, its token count and its turn ending
+belong to it, not the reply. Until the 15.12 review pockagent read them all as the reply's: the
+subagent's words streamed in as the answer, and its turn ending ended the reply before the main
+agent had used what it found. One connection carrying many conversations is the pattern: anything
+read from it needs to say whose it is.
+
 **Plain chat** runs in an empty folder, with a read-only sandbox, and never asks. That only stops
 writing: Codex still gives its model a shell that reads any file on the Mac, web search, subagents,
 pictures, and your Codex MCP servers, all running without asking and none shown. So plain chat turns

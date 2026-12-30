@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { streamText } from 'ai'
 import { z } from 'zod'
 import { defineTool } from '../../tools/tool'
-import type { HarnessCall } from '../work'
+import type { HarnessAnswer, HarnessCall, HarnessWork } from '../work'
 import { codexModel } from './cli'
 import type { CodexModel } from './model'
 
@@ -25,14 +25,24 @@ let server
 createInterface({ input: process.stdin }).on('line', async (line) => {
   const m = JSON.parse(line)
   if (m.id === undefined) return
-  if (m.method === 'thread/start') {
+  if (m.method === 'thread/start' || m.method === 'thread/resume') {
     server = m.params.config?.mcp_servers?.pockagent
-    appendFileSync(process.env.FAKE_OUT, JSON.stringify({ server }) + '\\n')
+    appendFileSync(process.env.FAKE_OUT, JSON.stringify({ server, method: m.method, approvalPolicy: m.params.approvalPolicy }) + '\\n')
     return say({ id: m.id, result: { thread: { id: 'th1' } } })
   }
   if (m.method === 'config/read') return say({ id: m.id, result: { config: {} } })
   if (m.method !== 'turn/start') return say({ id: m.id, result: {} })
   say({ id: m.id, result: { turn: { id: 'tu1' } } })
+  if (plan.subagent) {
+    // A subagent's thread (multi_agent): its words, its command and its turn's end come here too.
+    const sub = (method, params) => note(method, { threadId: 'child', ...params })
+    sub('item/completed', { item: { type: 'agentMessage', id: 'sm1', text: 'From the subagent.' } })
+    const command = { type: 'commandExecution', id: 'exec-sub', command: 'echo sub', status: 'completed', aggregatedOutput: 'sub' }
+    sub('item/started', { item: command })
+    sub('item/completed', { item: command })
+    sub('thread/tokenUsage/updated', { tokenUsage: { total: {}, last: {} } })
+    sub('turn/completed', { turn: { status: 'completed', error: null } })
+  }
   if (plan.search) {
     const search = { type: 'webSearch', id: 'w1', query: 'news', status: 'completed' }
     note('item/started', { item: search })
@@ -75,26 +85,35 @@ describe('Codex with our tools (15.12)', () => {
     execute: async ({ text }: { text: string }) => ({ said: text }),
   })
 
-  /** One plain chat reply with `plan`'s calls: the reply's parts, what was asked and Codex's settings. */
-  async function reply(plan: object, answer: (call: HarnessCall) => { allow: boolean; reason?: string }) {
+  /**
+   * One reply with `plan`'s calls, in plain chat or at `work`: the reply's parts, what was asked and
+   * Codex's settings.
+   */
+  async function reply(
+    plan: object,
+    answer: (call: HarnessCall) => { allow: boolean; reason?: string },
+    work?: Partial<HarnessWork>,
+  ) {
     const out = join(dir, `out-${Math.random()}`)
     process.env.FAKE_PLAN = JSON.stringify(plan)
     process.env.FAKE_OUT = out
     const asked: HarnessCall[] = []
-    const model = (codexModel({ path, account: '' }, 'gpt-6.3-astra') as CodexModel).withWeb({
-      search: false,
-      fetch: false,
-      tools: [echo],
-      approve: async (call) => {
-        asked.push(call)
-        const said = answer(call)
-        return said.allow ? { allow: true } : { allow: false, ...(said.reason && { reason: said.reason }) }
-      },
-    })
+    const approve = async (call: HarnessCall): Promise<HarnessAnswer> => {
+      asked.push(call)
+      const said = answer(call)
+      return said.allow ? { allow: true } : { allow: false, ...(said.reason && { reason: said.reason }) }
+    }
+    const codex = codexModel({ path, account: '' }, 'gpt-6.3-astra') as CodexModel
+    const model = work
+      ? codex.withWork({ folder: dir, sessionId: null, onSession: () => {}, approve, tools: [echo], ...work })
+      : codex.withWeb({ search: false, fetch: false, tools: [echo], approve })
     const parts = []
     for await (const part of streamText({ model, prompt: 'Echo hi' }).fullStream) parts.push(part)
-    const seen = JSON.parse(readFileSync(out, 'utf8').trim()) as {
+    // The last thread it started or resumed: at work, a throwaway one for our hooks' trust comes first.
+    const seen = JSON.parse(readFileSync(out, 'utf8').trim().split('\n').at(-1)!) as {
       server: { url: string; http_headers: Record<string, string>; default_tools_approval_mode: string }
+      method: string
+      approvalPolicy: string
     }
     return { parts, asked, seen }
   }
@@ -114,6 +133,30 @@ describe('Codex with our tools (15.12)', () => {
     expect(call).toMatchObject({ toolCallId: 'exec-0', toolName: 'echo', input: { text: 'hi' } })
     const result = parts.find((p) => p.type === 'tool-result')
     expect(result).toMatchObject({ toolCallId: 'exec-0', toolName: 'echo', output: '{"said":"hi"}' })
+  })
+
+  it('gives it again on resume at work, in the Default mode, and still asks by our rules (15.12 review)', async () => {
+    const { asked, seen, parts } = await reply(
+      { calls: [{ tool: 'echo', arguments: { text: 'hi' } }] },
+      () => ({ allow: true }),
+      { sessionId: 'th0' },
+    )
+    expect(seen).toMatchObject({ method: 'thread/resume', approvalPolicy: 'untrusted' })
+    expect(seen.server.default_tools_approval_mode).toBe('approve')
+    expect(asked).toEqual([expect.objectContaining({ toolCallId: 'exec-0', toolName: 'echo' })])
+    expect(parts.find((p) => p.type === 'tool-result')).toMatchObject({ toolCallId: 'exec-0', output: '{"said":"hi"}' })
+  })
+
+  it('a subagent’s turn ending doesn’t end the reply, and its words aren’t the reply’s (15.12 review)', async () => {
+    const { parts } = await reply({ subagent: true, calls: [{ tool: 'echo', arguments: { text: 'hi' } }] }, () => ({
+      allow: true,
+    }))
+    const text = parts.flatMap((p) => (p.type === 'text-delta' ? [p.text] : [])).join('')
+    expect(text).toBe('Done.')
+    // The reply went on after it: its own call ran, and the subagent's command shows as a call.
+    expect(parts.some((p) => p.type === 'tool-result' && p.toolCallId === 'exec-0')).toBe(true)
+    expect(parts.some((p) => p.type === 'tool-call' && p.toolCallId === 'exec-sub')).toBe(true)
+    expect(parts.filter((p) => p.type === 'finish')).toHaveLength(1)
   })
 
   it('asks after a search, and a no keeps its no with why', async () => {

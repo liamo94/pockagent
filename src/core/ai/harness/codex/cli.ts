@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { accessSync, constants, mkdtempSync } from 'node:fs'
+import { accessSync, constants, mkdtempSync, realpathSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { promisify } from 'node:util'
@@ -313,18 +313,21 @@ export function threadSettings(
  * by its hash (`hooks.state.<key>.trusted_hash`), and says the hash of each it was given. So a
  * thread that never runs a turn (ephemeral, none of your MCP servers) is given ours, and the real
  * one trusts those hashes. Not `bypass_hook_trust`, which would run every hook you haven't trusted.
+ * It starts in plain chat's empty folder, marked untrusted (15.12 review): in the folder you work
+ * in, a fork's own `.codex/config.toml` would load, with its MCP servers if `config` didn't name
+ * them. The keys and hashes are the same in any folder.
  */
 export async function hookTrust(
   codex: Pick<CodexConnection, 'request'>,
-  cwd: string,
   config: CodexConfig | null,
 ): Promise<Record<string, { trusted_hash: string }>> {
   const probe = await codex.request<{ thread: { id: string } }>('thread/start', {
-    cwd,
+    cwd: workDir(),
     ephemeral: true,
     approvalPolicy: 'never',
     sandbox: 'read-only',
     config: {
+      projects: { [workDir()]: { trust_level: 'untrusted' } },
       features: { hooks: true, apps: false, plugins: false },
       hooks: SECRET_HOOKS,
       ...(servers(config).length && { mcp_servers: Object.fromEntries(servers(config)) }),
@@ -338,6 +341,35 @@ export async function hookTrust(
       .map((hook) => [hook.key, { trusted_hash: hook.currentHash }]),
   )
 }
+
+/** Our hooks' trust by the Codex that gave it (its real path, and when that was written). */
+const hookTrusts = new Map<string, Promise<Record<string, { trusted_hash: string }>>>()
+
+/**
+ * `hookTrust`, asked once for each Codex rather than each reply: the same hooks have the same hashes
+ * until Codex changes, and a new Codex is a new file. Forgotten when it fails or doesn't hold.
+ */
+export function cachedHookTrust(
+  path: string,
+  codex: Pick<CodexConnection, 'request'>,
+  config: CodexConfig | null,
+): Promise<Record<string, { trusted_hash: string }>> {
+  let key: string
+  try {
+    key = `${realpathSync(path)}:${statSync(path).mtimeMs}`
+  } catch {
+    return hookTrust(codex, config)
+  }
+  const known = hookTrusts.get(key)
+  if (known) return known
+  const asked = hookTrust(codex, config)
+  hookTrusts.set(key, asked)
+  asked.catch(() => hookTrusts.delete(key))
+  return asked
+}
+
+/** The hashes didn't hold (Codex said our hooks aren't trusted): the next reply asks again. */
+export const forgetHookTrust = (): void => hookTrusts.clear()
 
 /** A hook as `hooks/list` has it. */
 interface HookListed {
@@ -458,6 +490,8 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
         throw error
       })
       let turn: { threadId: string; turnId: string } | null = null
+      /** The reply's thread, once started: a subagent's notifications name another. */
+      let thread: string | null = null
       const stop = (): void => {
         if (turn) void codex.request('turn/interrupt', turn).catch(() => {})
         setTimeout(() => codex.close(), 1000).unref()
@@ -509,6 +543,15 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
         const status = params as { name?: string; status?: string }
         if (method === 'mcpServer/startupStatus/updated' && status.name === OUR_SERVER && status.status === 'failed')
           log.warn('Codex couldn’t reach pockagent’s tools for this reply.')
+        // A subagent's (Codex's multi_agent) come here too, by its own thread (15.12 review): its
+        // calls show and ask as the reply's, but its words, its count, its errors and its turn's end
+        // aren't the reply's, which went on after it, so only its calls go on.
+        const from = (params as { threadId?: unknown }).threadId
+        if (thread && typeof from === 'string' && from !== thread) {
+          const call = (method === 'item/started' || method === 'item/completed') && item
+          if (call && codexItemCall(call, work?.folder ?? '')) out.push({ method, params })
+          return
+        }
         out.push({ method, params })
         if (method === 'turn/completed') {
           ended = true
@@ -675,6 +718,8 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
         if (answer.allow && !readsSecret && !secret && secrets?.mustAsk(input))
           return ask({ tool, input, callId }, stopped)
         if (answer.allow) return { allow: true }
+        // Codex gave up on it (an hour unanswered) or the reply stopped: that's not your no.
+        if (stopped.aborted) return { allow: false, message: 'Stopped before anyone answered.' }
         denied.add(callId)
         return {
           allow: false,
@@ -694,7 +739,7 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
           token: server.token,
           makesImages: tools.some((tool) => tool.name === MAKE_IMAGE_TOOL),
           // Our hooks, trusted by the hash Codex gives them, so none of yours it doesn't trust runs.
-          ...(gate && { hooks: await hookTrust(codex, work!.folder, config).catch(() => ({})) }),
+          ...(gate && { hooks: await cachedHookTrust(connection.path, codex, config).catch(() => ({})) }),
         }
         const settings = threadSettings(config, system, work, web, ours)
         const started = work?.sessionId
@@ -705,8 +750,10 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
             })
           : await codex.request<{ thread: { id: string } }>('thread/start', { model: modelId, ...settings })
         work?.onSession(started.thread.id)
+        thread = started.thread.id
         // Without our hooks running, the secret's check can't work: it refuses to keep one.
         if (gate) gate.trusted = await hooksOn(codex, started.thread.id).catch(() => false)
+        if (gate && !gate.trusted) forgetHookTrust()
         const begun = await codex.request<{ turn: { id: string } }>('turn/start', {
           threadId: started.thread.id,
           input: content,

@@ -4,6 +4,23 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-30: Codex's subagents, quoting and hook hashes (15.12 review)
+
+Found live with Codex 0.179 while reviewing 15.12:
+
+- **A subagent's notifications come on the reply's connection**, under its own `threadId`, its
+  `turn/completed` included. `multi_agent` is on by default at work. pockagent ended the reply on
+  any `turn/completed` and streamed the subagent's words as the reply's. Now only the reply's
+  thread counts, and only the subagent's calls go on (they pass our hooks, `hook/started` and all).
+  A finished subagent is a `subAgentActivity` item with `kind: 'completed'` on the main thread.
+- **`/bin/zsh -lc` quotes a command as one shell word, in pieces** when it has both kinds of quote:
+  `"curl -H 'Bearer '\""'$(cat …)'`. `unwrapCommand` now reads it as the shell does.
+- **Hook keys and hashes don't depend on the folder** (`/<session-flags>/config.toml:pre_tool_use:0:0`),
+  so the throwaway thread starts in an empty, untrusted folder, once per Codex binary. In the work
+  folder a fork's `.codex/config.toml` loaded, and a planted MCP server started when `config/read`
+  hadn't named it.
+- **Our `hooks.state` merges with yours**: a hook you trusted in `config.toml` stays trusted.
+
 ## 2026-12-30: Codex hooks gate a secret, trusted by hash
 
 15.12b gives Codex `request_secret`. Codex 0.179 runs hooks given for one thread

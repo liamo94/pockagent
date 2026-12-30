@@ -270,6 +270,7 @@ describe.skipIf(!path)('Codex', () => {
     const work = scratch('codex-secret')
     const secret = 's3cret-from-the-check'
     let fileBefore: boolean | undefined
+    let fileAfter: boolean | undefined
     const api = await serve([
       openaiCall('call_secret', 'mcp__pockagent', 'request_secret', {
         label: 'npm one-time password',
@@ -281,7 +282,11 @@ describe.skipIf(!path)('Codex', () => {
         fileBefore = existsSync(file)
         return openaiShell('call_use', `printf %s "$(cat ${file})" > got.txt`)(sent, res)
       },
-      openaiText('Done.'),
+      // Asked once the command ended, while the reply goes on.
+      (sent, res) => {
+        fileAfter = existsSync(givenPath(sent))
+        return openaiText('Done.')(sent, res)
+      },
     ])
     const harness = { ...workIn(work, [{ answers: { secret: [secret] } }, true]), mode: 'full' as const }
     const result = streamText({
@@ -302,8 +307,53 @@ describe.skipIf(!path)('Codex', () => {
     const all = JSON.stringify(api.sent.filter(isResponses).map(body))
     console.log(`The model was told: ${/The user gave[^"\\]*/.exec(all)?.[0]}`)
     expect(all).not.toContain(secret)
-    // Gone as soon as the command ended.
-    expect(existsSync(givenPath(api.sent.filter(isResponses).at(-1)!))).toBe(false)
+    // Gone as soon as the command ended, before the reply did.
+    expect(fileAfter).toBe(false)
+  })
+
+  it('takes our tools at work in the Default mode, and again when it resumes the thread (15.12 review)', async ({
+    skip,
+  }) => {
+    if (!models.includes(WORK_MODEL))
+      skip(`Codex no longer offers ${WORK_MODEL}: pick another model whose tools are functions`)
+    const echo = defineTool({
+      name: 'echo',
+      description: 'Says the text back.',
+      inputSchema: z.object({ text: z.string() }),
+      needsApproval: false,
+      asksAfterOutside: true,
+      execute: async ({ text }: { text: string }) => `Echo: ${text}`,
+    })
+    await serve([
+      openaiCall('call_one', 'mcp__pockagent', 'echo', { text: 'one' }),
+      openaiText('One.'),
+      openaiCall('call_two', 'mcp__pockagent', 'echo', { text: 'two' }),
+      openaiText('Two.'),
+    ])
+    const work = scratch('codex-ours-resume')
+    let session: string | null = null
+    const run = async () => {
+      // The Default mode: no mode, so Codex runs with approvals (`untrusted`), our server's tools
+      // left to pockagent all the same.
+      const harness = {
+        ...workIn(work, []),
+        sessionId: session,
+        onSession: (id: string) => (session = id),
+        tools: [echo],
+      }
+      const result = streamText({
+        model: working(codexModel({ path: path!, account: 'check' }, WORK_MODEL), harness),
+        system: 'You are the harness check.',
+        prompt: 'Echo it.',
+      })
+      const calls: string[] = []
+      for await (const part of result.fullStream)
+        if (part.type === 'tool-result') calls.push(`${part.toolName}: ${JSON.stringify(part.output)}`)
+      return { calls, asked: harness.asked.map((call) => `${call.toolName} ${call.toolCallId} ${call.allowed}`) }
+    }
+    expect(await run()).toEqual({ calls: ['echo: "Echo: one"'], asked: ['echo call_one no-ask'] })
+    expect(session).not.toBeNull()
+    expect(await run()).toEqual({ calls: ['echo: "Echo: two"'], asked: ['echo call_two no-ask'] })
   })
 
   it('reaches nowhere new on its own', () => {

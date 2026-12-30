@@ -8,6 +8,17 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-30: an agent's helpers talk on its line, and a command's arguments aren't private
+
+- **Agents start agents.** Codex can hand part of a task to a subagent, which is a conversation of
+  its own (its own thread), running beside the one you see. Its messages come on the same
+  connection, each saying which thread it is. Reading them all as the reply's made the
+  subagent's words look like the answer, and its finishing look like the reply finishing.
+- **A reference only keeps a secret while nothing else is looking.** The model gets a path, not
+  the value, but the command that reads it may put the value in its arguments, which any program
+  of yours can list while it runs (`ps`). Standard input (`< path`) keeps it inside the command.
+  See [tools](concepts/tools.md#a-secret-the-model-never-sees).
+
 ## 2026-12-30: a guard the model can reach isn't a guard (Codex's secret hooks)
 
 - **The model's commands run as you.** Whatever a command hook can read (its address, its token in

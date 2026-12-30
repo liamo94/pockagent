@@ -22,11 +22,15 @@ import { defineTool, type Tool } from './tool'
  * access and even when your own Claude Code rules would let it go (`mustAsk`, through a hook that
  * runs before every call). Once you say yes, pockagent writes the file (`show`), and removes it as
  * the call ends (`hide`). Between commands there's no file at all, and while there is one, its
- * folder can't be listed (execute-only), so a wildcard, another chat, Codex or a loop left running
- * finds nothing: only a call that knows its random name can open it. A reply with a secret runs no
+ * folder can't be listed (execute-only), so a wildcard, another chat or Codex finds nothing: only a
+ * call that knows its random name can open it. What this can't stop (15.12 review): a program
+ * left running by an earlier command (`nohup … &`) that learns the name, say from the
+ * harness's own transcript, can open it while your command runs, and any program of yours can
+ * read a command's arguments (`ps`) while it runs, so the model is told to pass it on standard
+ * input, or to an option that reads a file, where it can. A reply with a secret runs no
  * command in the background, and one that ran a command in the background can't ask for one, since
- * that command could still be running when the file is there. Only Claude Code working in a folder
- * gets the tool: it's the one that runs commands. See docs/concepts/tools.md.
+ * that command could still be running when the file is there. Only Claude Code and Codex working in
+ * a folder get the tool: they're the ones that run commands. See docs/concepts/tools.md.
  */
 
 /**
@@ -90,14 +94,18 @@ export class ReplySecrets {
     return [...this.values.keys()].filter((path) => text.includes(basename(path)))
   }
 
+  /** Whether a call names one of this reply's secrets, or the folder they're in. */
+  names(input: unknown): boolean {
+    const text = JSON.stringify(input ?? '')
+    return FOLDER_NAMES.some((name) => text.includes(name)) || this.namedBy(input).length > 0
+  }
+
   /**
    * Whether a call has to ask you, whatever the mode or your rules: it names a secret or the
    * folder, or comes while a secret's file is there for a call in any chat, which it could read.
    */
   mustAsk(input: unknown): boolean {
-    if (showing.size > 0) return true
-    const text = JSON.stringify(input ?? '')
-    return FOLDER_NAMES.some((name) => text.includes(name)) || this.namedBy(input).length > 0
+    return showing.size > 0 || this.names(input)
   }
 
   /** Writes the files a call you allowed reads (`toolUseId`), for as long as it runs. */
@@ -110,8 +118,15 @@ export class ReplySecrets {
     await chmod(this.dir, UNLISTED)
     // No newline after it, so `$(cat path)` and `< path` give exactly what you typed.
     await Promise.all(paths.map((path) => writeFile(path, this.values.get(path) ?? '', { mode: 0o600 })))
-    // The reply ended while they were written: nothing will hide them, so they go now.
+    // The reply ended, or the call did (`hide`), while they were written: nothing will hide them
+    // now, so they go (15.12 review), but one another running call still reads stays.
     if (this.closed) await remove(paths)
+    else if (this.shown.get(toolUseId) !== paths) await remove(paths.filter((path) => !this.reading(path)))
+  }
+
+  /** Whether a call that's running reads the file at `path`. */
+  private reading(path: string): boolean {
+    return [...this.shown.values()].some((paths) => paths.includes(path))
   }
 
   /**
@@ -123,14 +138,14 @@ export class ReplySecrets {
     if (!paths) return
     this.shown.delete(toolUseId)
     if (this.shown.size === 0) showing.delete(this)
-    const still = new Set([...this.shown.values()].flat())
-    await remove(paths.filter((path) => !still.has(path)))
+    await remove(paths.filter((path) => !this.reading(path)))
   }
 
   /** The reply is over: it forgets them, and any file still there goes. */
   async clear(): Promise<void> {
     this.closed = true
-    const paths = [...this.shown.values()].flat()
+    // Every path it gave, not only those shown now: one written as its call was hidden goes too.
+    const paths = [...this.values.keys()]
     this.shown.clear()
     showing.delete(this)
     this.values.clear()
@@ -201,9 +216,11 @@ export function requestSecretTool(secrets: ReplySecrets): Tool {
       'Asks the user for a secret a command needs: an API token, a password, a one-time code. Use it instead ' +
       'of asking them to paste a secret into the chat, and before giving up on a command that needs one. ' +
       'The user types it on a card; you never see it. You get a path. Name that path in the command that needs ' +
-      'the secret, such as `npm publish --otp "$(cat <path>)"`, `gh auth login --with-token < <path>`, or ' +
-      '`TOKEN="$(cat <path>)" ./publish.sh`: once the user allows that command, the file is there, holding ' +
-      'exactly the value (no newline), until the command ends. It isn’t there at any other time, so name the ' +
+      'the secret: once the user allows that command, the file is there, holding exactly the value (no ' +
+      'newline), until the command ends. Give it on standard input (`gh auth login --with-token < <path>`) or to ' +
+      'an option that reads a file (`--password-file <path>`) where the command takes one, since other programs ' +
+      'can see a command’s arguments while it runs; only when there’s no other way, put it in an argument ' +
+      '(`npm publish --otp "$(cat <path>)"`). It isn’t there at any other time, so name the ' +
       'path in each command that needs it rather than saving it in a variable or another file, and run that ' +
       'command in the foreground: while a secret is in your reply, nothing runs in the background. Never print or ' +
       'echo it, read it with a tool, write it into a file, a commit, a log or your reply, or pass it to another ' +
@@ -221,7 +238,8 @@ export function requestSecretTool(secrets: ReplySecrets): Tool {
     execute: async ({ label, file }: { label: string; reason: string; file?: string }) => {
       if (!file || !secrets.has(file)) throw new Error('The user didn’t give it.')
       return (
-        `The user gave ${label}. Name ${file} in the command that needs it, as "$(cat ${file})" or < ${file}. ` +
+        `The user gave ${label}. Name ${file} in the command that needs it, as < ${file} where it can, or as ` +
+        `"$(cat ${file})" when it takes it no other way. ` +
         'The file is there only while a command the user allowed runs, and the secret is forgotten when this ' +
         'reply ends. Never print it.'
       )

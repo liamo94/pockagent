@@ -176,6 +176,14 @@ describe('Codex’s commands (9.13)', () => {
     expect(unwrapCommand('/bin/zsh -lc "echo \\"hi\\""')).toBe('echo "hi"')
     expect(unwrapCommand("bash -lc 'git status'")).toBe('git status')
     expect(unwrapCommand('pnpm test')).toBe('pnpm test')
+    // Both kinds of quote: Codex 0.179 quoted this one in pieces (15.12 review, live).
+    expect(
+      unwrapCommand(
+        `/bin/zsh -lc "curl -s -H 'Authorization: Bearer '\\""'$(cat /tmp/nofile 2>/dev/null)" http://127.0.0.1:9/x ; echo done'`,
+      ),
+    ).toBe(`curl -s -H 'Authorization: Bearer '"$(cat /tmp/nofile 2>/dev/null)" http://127.0.0.1:9/x ; echo done`)
+    // Not one word: left as it is.
+    expect(unwrapCommand("/bin/zsh -lc 'echo a' 'b'")).toBe("/bin/zsh -lc 'echo a' 'b'")
   })
 })
 
