@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { Element, ElementContent, Root } from 'hast'
-import { checkLink, linkKind, rehypeCodeLinks } from './links'
+import type { Link, Nodes, Root as MdRoot } from 'mdast'
+import { fromMarkdown } from 'mdast-util-from-markdown'
+import { gfmFromMarkdown } from 'mdast-util-gfm'
+import { gfm } from 'micromark-extension-gfm'
+import { checkLink, linkKind, rehypeCodeLinks, remarkBareDomains } from './links'
 
 const warning = (href: string, text: string) => checkLink(href, text).warning
 
@@ -183,5 +187,115 @@ describe('rehypeCodeLinks', () => {
     expect(block.children[0]).toEqual(el('pre', code('https://a.com')))
     const linked = run(link('https://b.com', code('https://a.com')))
     expect(linked.children[0]).toEqual(el('p', link('https://b.com', code('https://a.com'))))
+  })
+})
+
+describe('remarkBareDomains', () => {
+  /** The links in `markdown` after the plugin, as [text, href]. */
+  const links = (markdown: string): [string, string][] => {
+    const tree: MdRoot = fromMarkdown(markdown, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] })
+    remarkBareDomains()(tree)
+    const found: [string, string][] = []
+    const visit = (node: Nodes): void => {
+      if (node.type === 'link') {
+        const [only] = (node as Link).children
+        found.push([only?.type === 'text' ? only.value : '?', (node as Link).url])
+      } else if ('children' in node) node.children.forEach((child) => visit(child as Nodes))
+    }
+    visit(tree)
+    return found
+  }
+
+  it('links a site named without https://, with its path', () => {
+    expect(links('**PriceCharting** (pricecharting.com → PlayStation 3): lists every game.')).toEqual([
+      ['pricecharting.com', 'https://pricecharting.com'],
+    ])
+    expect(links('**GameTDB** (gametdb.com/PS3): by title ID.')).toEqual([
+      ['gametdb.com/PS3', 'https://gametdb.com/PS3'],
+    ])
+    expect(links('See gamesdb.launchbox-app.com, then bbc.co.uk.')).toEqual([
+      ['gamesdb.launchbox-app.com', 'https://gamesdb.launchbox-app.com'],
+      ['bbc.co.uk', 'https://bbc.co.uk'],
+    ])
+    expect(links('Try PriceCharting.com or *mobygames.com*.')).toEqual([
+      ['PriceCharting.com', 'https://PriceCharting.com'],
+      ['mobygames.com', 'https://mobygames.com'],
+    ])
+  })
+
+  it('leaves off what ends the sentence, and a ) the path didn’t open', () => {
+    expect(links('Go to github.com/liamo94/pockagent.')).toEqual([
+      ['github.com/liamo94/pockagent', 'https://github.com/liamo94/pockagent'],
+    ])
+    expect(links('(en.wikipedia.org/wiki/Mercury_(planet)) is one.')).toEqual([
+      ['en.wikipedia.org/wiki/Mercury_(planet)', 'https://en.wikipedia.org/wiki/Mercury_(planet)'],
+    ])
+    expect(links('It’s on example.com’s home page, and example.com: there.')).toEqual([
+      ['example.com', 'https://example.com'],
+      ['example.com', 'https://example.com'],
+    ])
+  })
+
+  it('leaves files, names and code alone', () => {
+    for (const text of [
+      'Open README.md and main.rs, then setup.sh.',
+      'Drag it to Safari.app or Visual Studio Code.app.',
+      'Built with ASP.NET and VB.NET, Node.js and Vue.js.',
+      'Version 1.5.io, e.g. this, i.e. that, U.S. only.',
+      'In `example.com` and in src/example.com and ~/x.com.',
+      '```\nexample.com\n```',
+      'this.store and window.page and self.it',
+    ]) {
+      expect(links(text)).toEqual([])
+    }
+  })
+
+  it('keeps a port, query and fragment', () => {
+    expect(links('Run it on example.com:8080/path, or try example.com?q=1 and example.com#x.')).toEqual([
+      ['example.com:8080/path', 'https://example.com:8080/path'],
+      ['example.com?q=1', 'https://example.com?q=1'],
+      ['example.com#x', 'https://example.com#x'],
+    ])
+    expect(links('Have you tried example.com?')).toEqual([['example.com', 'https://example.com']])
+    expect(links('It’s at example.com: there.')).toEqual([['example.com', 'https://example.com']])
+  })
+
+  it('takes a name with accented letters whole, or not at all', () => {
+    expect(links('müller.de, bücher.de, zürich.ch, españa.es, naïve.com and вики.com')).toEqual([])
+    expect(links('サイトはexample.comです')).toEqual([['example.com', 'https://example.com']])
+  })
+
+  it('leaves names from code alone', () => {
+    for (const text of [
+      'Use java.io and std.io, or self.co and config.no.',
+      'Build Dockerfile.dev, then pos.xyz and color.xyz.',
+      'In System.Net, ASP.Net and Microsoft.Net.',
+    ]) {
+      expect(links(text)).toEqual([])
+    }
+    expect(links('See CNN.com and docs.self.co.')).toEqual([
+      ['CNN.com', 'https://CNN.com'],
+      ['docs.self.co', 'https://docs.self.co'],
+    ])
+  })
+
+  it('trims a long run of ) quickly', () => {
+    const started = performance.now()
+    expect(links(`x.com/${')'.repeat(50_000)}`)).toEqual([['x.com/', 'https://x.com/']])
+    expect(performance.now() - started).toBeLessThan(500)
+  })
+
+  it('leaves links and mail addresses as they are', () => {
+    expect(links('[the site](https://x.dev/a) and https://y.com/b and www.z.org')).toEqual([
+      ['the site', 'https://x.dev/a'],
+      ['https://y.com/b', 'https://y.com/b'],
+      ['www.z.org', 'http://www.z.org'],
+    ])
+    expect(links('Write to liam@example.com.')).toEqual([['liam@example.com', 'mailto:liam@example.com']])
+  })
+
+  it('opens without a warning', () => {
+    expect(checkLink('https://pricecharting.com', 'pricecharting.com').warning).toBeNull()
+    expect(checkLink('https://gametdb.com/PS3', 'gametdb.com/PS3').warning).toBeNull()
   })
 })

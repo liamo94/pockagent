@@ -579,6 +579,20 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
   and queues while it only writes. There's no way to say "stop and take this instead": a Send now
   on the Queued chip, or ⌘↩, that stops the reply and sends. Compare how T3 Code lets you pick steer
   or queue per message.
+- **Your terminal, and a tab rather than a window** (Liam, 29 December 2026). Open folder in…
+  keeps every terminal (Terminal, iTerm, Ghostty, Warp). Add a default terminal in Settings →
+  Editor, beside the editor, that "Open in terminal" and Continue on…'s "claude in …" and "codex
+  in …" use. Today those only offer Ghostty (`HANDOFF_APPS`, `shared/handoff.ts`).
+  - **A tab when the app is already open.** Ghostty opens as a new instance with its own Dock icon
+    (`openInGhostty`), since a running one ignores a folder it's given. Ghostty 1.4 (on Liam's Mac)
+    has AppleScript: `new tab` with a `surface configuration` that sets `initial working
+    directory` and `command`, so a running Ghostty can get a tab, and a closed one opens as now.
+    iTerm's AppleScript makes a tab (`create tab with default profile`, then `write text`). Warp's
+    link already opens a tab. Terminal has no tab command (`do script` opens a window), so it
+    keeps opening one.
+  - **Ask first:** scripting another app shows macOS's "pockagent wants to control Ghostty"
+    prompt once (Automation). Ghostty's own `macos-applescript` setting is on by default; someone
+    who turned it off gets a new window, as now.
 
 ## Ongoing: performance
 
@@ -694,6 +708,10 @@ Left from the architecture review of 4 December 2026 (HISTORY.md, The architectu
   `worktrees.ts` still have their own `git()`. Move each over when it's next changed for something
   else. The branch chip's reads (`branches.ts`) gain most: they can't then take another tool's
   `index.lock` while its agent commits.
+- **A flaky watchdog test** (seen building bare domain links, 30 December 2026).
+  `stream-watchdog.test.ts` ("counts bytes no stream part shows, like SSE comments") failed once
+  in a full run and passed alone and in the next full run; probably its timing over a real HTTP
+  server under load. Make it wait for the bytes rather than for time.
 
 ## Ongoing: learning
 
@@ -1261,6 +1279,102 @@ proposed order. A few pull requests each.
   starts with the result and a notification. On a reply sitting in a wait, a "Carry on when done"
   button does the same. Builds on scheduled prompts (9.15) and the PR chip's polling; Triggers
   (above) are the same idea for files and calendars. Concept page: agent loop.
+
+**Liam's list, 29 December 2026.** Five ideas Liam gave as a line each; what's written here is
+our reading of them with his answers to four questions. Snoozing is one pull request; the others
+are a few each. The default terminal went under Ongoing: working in a folder.
+
+- **Subagents for every chat.** Claude Code chats already run their own (Task, folded under the
+  call in Ongoing: UX and UI polish), and `start_chat` starts a chat but can't wait for it. Liam's
+  pick: any chat, on any model, can hand a piece of work to a worker with a context of its own and
+  get the answer back in the same reply.
+  - **A tool pockagent serves,** as it serves `start_chat`: a brief, and optionally a model (a
+    cheaper one by default, set in Settings) or a harness (Claude Code or Codex, for work in the
+    chat's folder). It returns the worker's last message, or a result in a shape the brief asks
+    for. Several in one step run at once, up to a limit.
+  - **Shown folded under the call:** the worker's own steps, its model, time and cost. The cost
+    counts toward the chat's usage and spending limit.
+  - **Asking first is unchanged.** A worker runs under the parent chat's mode, and its cards show
+    in the parent. A harness worker that edits gets a worktree of its own, so two don't edit the
+    same files.
+  - **To decide:** whether a worker is a real chat you can open (hidden from the list, as T3 Code
+    does with a workflow's steps) or lives only in the reply. Deep research (above) is built on
+    this.
+  - Concept page: agent loop (a fresh context for a sub-task keeps the parent's small, but the
+    worker knows only its brief, so the brief is the whole handover).
+- **Bots: agents that keep working on their own** (Liam: "AI bots. See things like grok bots").
+  SpaceXSI's Grok Bot (beta 11 August 2026, 1.0 on 11 November) is a named agent given a job
+  rather than a chat. It has a cloud computer of its own and works around the clock, starts work
+  without a prompt and suggests work, and can save a finished job as a routine that runs on a
+  schedule or when an email arrives. It asks before sending, buying or deleting, with "always
+  allow" per action. Team Bots are shared, with their files and apps, in Slack, Teams and
+  meetings. (grok.com's news page has the dates; the rest is from reviews, not xAI's own docs.)
+  - **A bot in pockagent:** a name, a job description, a model, tools, folders and memory of its
+    own, and a place in the sidebar whose thread is its log. Its standing orders are scheduled
+    prompts (9.15), Triggers (above), and a check-in every few hours where it reads its job and
+    decides whether there's anything to do, staying quiet if not.
+  - **It runs as background tasks (9.14)** while the Mac is awake. Working while it sleeps needs a
+    machine that stays on (Agents on another machine, below, and its relay).
+  - **Asking first** (agreed with Liam, 30 December 2026): a bot starts in Ask, since no one is
+    watching and a trigger such as an arriving email brings in outside text that can try to steer
+    it. Its cards show as Needs you with a notification. A card offers "Always allow for this
+    bot", for that tool (not a pattern of shell commands); the bot's settings list what's allowed,
+    with Remove. Sending or posting anything, deleting, merging or pushing to a shared branch, and
+    spending money can't be always allowed in the first version. Each bot has a spending cap of
+    its own, since a check-in costs tokens even when it finds nothing to do.
+  - **To decide:** how far a bot reaches you (notifications first, then a channel such as
+    Telegram, iMessage or Slack, so you can talk to it from your phone).
+  - It pulls together scheduled prompts, Triggers, background tasks, memory and personas.
+    Concept page: agent loop (an agent with a standing goal rather than a prompt; every check-in
+    costs tokens, even one that finds nothing to do).
+- **Workflows.** Liam asked how other apps do them first. A look on 29 December 2026:
+  - **T3 Code** (Labs): TypeScript files in `~/.t3/workflows/`, written by an agent from a skill or
+    by hand. They chain agent steps (each a hidden thread you can open), code steps and `ask` (a
+    question with choices that waits for you). Schedules, webhooks and new issues or pull requests
+    start them. Each finished step is saved, so a restart picks up where it stopped. A Workflows
+    page lists runs, with Needs you for the questions waiting. A single prompt on a timer is a
+    scheduled task instead.
+  - **Claude Code:** a dynamic workflow is a JavaScript script Claude writes from your task. It
+    runs many subagents at once, with a model per stage. You approve it when it starts, it doesn't
+    ask anything on the way, and you get one report. Saved ones become `/name` commands
+    (`.claude/workflows/`).
+  - **OpenAI's Agent Builder** (AgentKit): agents as boxes on a canvas, with a user-approval box.
+    OpenAI shut it on 30 November 2026, for the Agents SDK and workspace agents in ChatGPT.
+  - **Raycast Agents** (17 December 2026): no workflows; you give it a task.
+  - **T3 Chat:** its site turned the fetch away (429). Reviews mention saved personas and links
+    that start a chat with a model and settings, nothing called workflows.
+  - **What that suggests:** the canvas didn't last; the ones that did are code a model writes.
+    Not everyone using pockagent writes code, so a workflow could be a list of steps in plain
+    words that the model drafts from what you describe and you edit as a list. Each step is a
+    prompt with a model or harness, what it takes from earlier steps, and an optional "ask me
+    first". It runs from ⌘K, a schedule or a trigger, each step as a subagent (above), and shows
+    as a chat whose steps fold like tool calls, stopping on a Needs you card where you asked.
+    Steps one after another first; ones at once, retries and saving each step later.
+  - **Agreed with Liam** (30 December 2026):
+    - **A list in words, not a script.** Most workflows are a few steps in a row with a pause for
+      your yes; a list is read at a glance and edited without code, and the model still drafts
+      it. A script needs a sandbox and a way to resume after a restart before the first one
+      runs. A step that needs real logic is a Claude Code or Codex step; scripts can come later
+      if lists run out. Each step's prompt, model and input stay visible, so a run shows how
+      agents chain.
+    - **A saved prompt is a one-step workflow,** still called Saved prompts. Add a step to one and
+      it becomes a workflow, so there's one runner and one place in ⌘K, and scheduled prompts
+      run workflows for free. One with no extra steps runs as now, so nothing is migrated.
+- **Snooze a chat**, as with an email. ⌘K → Snooze… and the row's ⋯ menu: Later today, This
+  evening, Tomorrow morning, Next week, or a time you type. The chat leaves the list for a Snoozed
+  section kept at the bottom like Done, and comes back at that time at the top, unread, with a
+  notification. Unsnooze from its row. Checked by the same timer as Move old chats to Done. To
+  decide: whether a snoozed chat that needs you (a card, a failed reply) comes back early.
+- **A Waiting state, apart from Running** (Liam: "like waiting for CI to turn green. This should
+  maybe be different from 'running'"). A chat is replying (the spinner) or not. A chat waiting on
+  something outside it (CI, a review, a merge, a long build) gets a status of its own:
+  - **Its own mark,** neither the spinner nor Needs you's amber, and "Waiting on #606's checks"
+    with how long on the row's second line and in the menu bar's Active list, with Cancel.
+  - **It isn't busy:** it costs nothing while it waits, and Quit doesn't treat it as a reply
+    running. When the wait ends, the chat starts a new turn with the result and a notification.
+  - **Set by** the model through Carry on when done's wait (under The full app, above; this is the
+    state it shows), and by Merge when green (15.6), which already waits on checks.
+  - A new kind in `ChatStatus` (`shared/chat-status.ts`).
 
 **Agents on another machine** (Liam, 24 December 2026). A Claude Code or Codex chat working in a
 folder on another computer you reach over SSH: a dev box, a VPS, a Mac mini at home, a cloud VM.

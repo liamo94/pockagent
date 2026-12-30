@@ -1210,17 +1210,22 @@ key]` pastes with the real key, which matters most when ⌃⌥A's reply replaces
     about on other keyboard layouts. From somewhere off the grid (a drag, a nudge) it goes to the
     nearest place that way, never back the other way, lining up with the nearest row or column
     across; from the last place on a side it crosses to the screen beside it, at the place on its
-    near side in the same row or column, or stays put with none. Not held: a held key would race
-    across the screens. "Move window…" in ⌘K offers the same nine (`placedAt`), each with a picture
-    of where it is; its edges went from "Left edge", which kept the height it was at, to the middle
-    of that edge, so both ways land on the same places. A jump glides there in 120 ms, easing out,
-    so you see where it went (at once with Reduce Motion), where a nudge moves at once to keep up
-    with a held key; pressing again while it glides goes on from where it's going, and a nudge, a
-    drag (the header's native one too, `will-move`), a resize or ⌘⇧E stops the glide. A jump while
-    ⌘⇧E is changing the size does nothing: the glide would end at the old size, which would then be
-    kept for the new mode. Hiding mid-glide keeps the place it was going to, for "Where you left
-    it". Of two screens stacked past an edge, it crosses to the one most level with the window,
-    whatever order macOS lists them in (review of #574).
+    near side in the same row or column, or stays put with none. A window over half the screen tall
+    skips the middle going up or down, and over half its width going across (Liam: "it avoids an
+    extra key press on say laptop screens"): past half, the places either side overlap and cover the
+    whole screen between them, so the middle is a short hop (about 150 pt for the small window on a
+    laptop, 90 pt expanded). Only the way it's going: ← from middle left stays in the middle row, ⌘K
+    still offers all nine, and a screen it crosses onto is checked afresh. Not held: a held key
+    would race across the screens. "Move window…" in ⌘K offers the same nine (`placedAt`), each with
+    a picture of where it is; its edges went from "Left edge", which kept the height it was at, to
+    the middle of that edge, so both ways land on the same places. A jump glides there in 120 ms,
+    easing out, so you see where it went (at once with Reduce Motion), where a nudge moves at once
+    to keep up with a held key; pressing again while it glides goes on from where it's going, and a
+    nudge, a drag (the header's native one too, `will-move`), a resize or ⌘⇧E stops the glide. A
+    jump while ⌘⇧E is changing the size does nothing: the glide would end at the old size, which
+    would then be kept for the new mode. Hiding mid-glide keeps the place it was going to, for
+    "Where you left it". Of two screens stacked past an edge, it crosses to the one most level with
+    the window, whatever order macOS lists them in (review of #574).
   - **Drag it by the header,** the chat's title included. The title can't be part of the drag
     area, since that would swallow the double-click that renames the chat, so it moves the window
     itself once the pointer has gone a few points (`useTitleDrag`): main follows the cursor from
@@ -5307,7 +5312,30 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
   address, or one starting `www.`, now links to it and keeps its code look in the link's colour
   (`rehypeCodeLinks` in `shared/links.ts`). It opens like any other link in a reply. Code that
   also holds anything else (`curl https://…`), other schemes and code blocks stay as they are.
-  Bare addresses in text were already links (GitHub-flavoured Markdown).
+  Bare addresses in text were already links (GitHub-flavoured Markdown), but only with
+  `https://` or `www.` in front.
+- **A site named without https:// is a link too** (Liam, 30 December 2026: "For a question like
+  this, why arent these clickable links?", about a reply listing PS3 sites as
+  "PriceCharting (pricecharting.com → PlayStation 3)"). A model answering from memory names a
+  site rather than guess a page's full address, and GitHub-flavoured Markdown doesn't link
+  `pricecharting.com`. `remarkBareDomains` (`shared/links.ts`) links it, with any port, path,
+  query or fragment (`gametdb.com/PS3`, `example.com:8080/a?b=1`), in text only: code, links and
+  maths stay as they are. It's in the one Markdown renderer, so your own messages, plan cards,
+  summaries and What's New get it too; examples there that shouldn't link go in backticks.
+  - **Only common endings** (.com, .org, .net, .io, .dev, .ai, .co, the big countries' and a few
+    more), a narrower list than the one that decides whether link text names a site. Many endings
+    are also file types or words: .md, .rs, .sh, .py, and .app (`Safari.app`), .it, .me, .to,
+    .store, .page, .xyz (`pos.xyz` in shader code). The ending has to be in small letters, so
+    `ASP.NET` and `System.Net` stay text while `CNN.com` links. A name with nothing before it
+    that's usually code (`java.io`, `std.io`, `self.co`, `config.no`, `Dockerfile.dev`) stays
+    text, as does one that's only numbers (`1.5.io`), or one inside a path, a longer word
+    (`müller.de` isn't `ller.de`) or a mail address. Some will still slip through (`logo.ai`, a
+    file): .ai and .dev are too common in sites' names to leave out.
+  - **The end is GitHub's:** without what ends a sentence after it, or a `)` it didn't open, so
+    `(gametdb.com/PS3)` links `gametdb.com/PS3`, and "try example.com?" links `example.com`.
+  - **In the renderer, not the prompt:** asking the model for Markdown links would cost tokens
+    in every request and push it towards guessing full addresses, and wouldn't fix replies
+    already saved.
 - **Links to code open in your editor, at their line** (Liam, 26 December 2026: "Can the AI in the
   reply return a link to code (file and line number), and clicking it can open in your default
   editor (say vs code). Can we also allow users to change default editor?").
