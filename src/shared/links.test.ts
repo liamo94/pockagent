@@ -250,6 +250,41 @@ describe('remarkBareDomains', () => {
     }
   })
 
+  it('keeps a port, query and fragment', () => {
+    expect(links('Run it on example.com:8080/path, or try example.com?q=1 and example.com#x.')).toEqual([
+      ['example.com:8080/path', 'https://example.com:8080/path'],
+      ['example.com?q=1', 'https://example.com?q=1'],
+      ['example.com#x', 'https://example.com#x'],
+    ])
+    expect(links('Have you tried example.com?')).toEqual([['example.com', 'https://example.com']])
+    expect(links('It’s at example.com: there.')).toEqual([['example.com', 'https://example.com']])
+  })
+
+  it('takes a name with accented letters whole, or not at all', () => {
+    expect(links('müller.de, bücher.de, zürich.ch, españa.es, naïve.com and вики.com')).toEqual([])
+    expect(links('サイトはexample.comです')).toEqual([['example.com', 'https://example.com']])
+  })
+
+  it('leaves names from code alone', () => {
+    for (const text of [
+      'Use java.io and std.io, or self.co and config.no.',
+      'Build Dockerfile.dev, then pos.xyz and color.xyz.',
+      'In System.Net, ASP.Net and Microsoft.Net.',
+    ]) {
+      expect(links(text)).toEqual([])
+    }
+    expect(links('See CNN.com and docs.self.co.')).toEqual([
+      ['CNN.com', 'https://CNN.com'],
+      ['docs.self.co', 'https://docs.self.co'],
+    ])
+  })
+
+  it('trims a long run of ) quickly', () => {
+    const started = performance.now()
+    expect(links(`x.com/${')'.repeat(50_000)}`)).toEqual([['x.com/', 'https://x.com/']])
+    expect(performance.now() - started).toBeLessThan(500)
+  })
+
   it('leaves links and mail addresses as they are', () => {
     expect(links('[the site](https://x.dev/a) and https://y.com/b and www.z.org')).toEqual([
       ['the site', 'https://x.dev/a'],

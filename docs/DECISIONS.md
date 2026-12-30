@@ -5258,15 +5258,21 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
   this, why arent these clickable links?", about a reply listing PS3 sites as
   "PriceCharting (pricecharting.com → PlayStation 3)"). A model answering from memory names a
   site rather than guess a page's full address, and GitHub-flavoured Markdown doesn't link
-  `pricecharting.com`. `remarkBareDomains` (`shared/links.ts`) links it, with any path
-  (`gametdb.com/PS3`), in text only: code, links and maths stay as they are.
+  `pricecharting.com`. `remarkBareDomains` (`shared/links.ts`) links it, with any port, path,
+  query or fragment (`gametdb.com/PS3`, `example.com:8080/a?b=1`), in text only: code, links and
+  maths stay as they are. It's in the one Markdown renderer, so your own messages, plan cards,
+  summaries and What's New get it too; examples there that shouldn't link go in backticks.
   - **Only common endings** (.com, .org, .net, .io, .dev, .ai, .co, the big countries' and a few
     more), a narrower list than the one that decides whether link text names a site. Many endings
     are also file types or words: .md, .rs, .sh, .py, and .app (`Safari.app`), .it, .me, .to,
-    .store, .page. A name in capitals (`ASP.NET`) or only numbers (`1.5.io`) stays text too, as
-    does one inside a path, a longer word or a mail address.
-  - **The path ends like GitHub's:** without what ends a sentence after it, or a `)` it didn't
-    open, so `(gametdb.com/PS3)` links `gametdb.com/PS3`.
+    .store, .page, .xyz (`pos.xyz` in shader code). The ending has to be in small letters, so
+    `ASP.NET` and `System.Net` stay text while `CNN.com` links. A name with nothing before it
+    that's usually code (`java.io`, `std.io`, `self.co`, `config.no`, `Dockerfile.dev`) stays
+    text, as does one that's only numbers (`1.5.io`), or one inside a path, a longer word
+    (`müller.de` isn't `ller.de`) or a mail address. Some will still slip through (`logo.ai`, a
+    file): .ai and .dev are too common in sites' names to leave out.
+  - **The end is GitHub's:** without what ends a sentence after it, or a `)` it didn't open, so
+    `(gametdb.com/PS3)` links `gametdb.com/PS3`, and "try example.com?" links `example.com`.
   - **In the renderer, not the prompt:** asking the model for Markdown links would cost tokens
     in every request and push it towards guessing full addresses, and wouldn't fix replies
     already saved.

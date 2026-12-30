@@ -35,9 +35,9 @@ What's new in each version of pockagent, newest first.
 
 ### Replies
 
-- A site a reply names without `https://`, like pricecharting.com or gametdb.com/PS3, is now a
-  link you can click, as one written out in full already was. File names such as README.md and
-  Safari.app stay as text.
+- A site a reply names without `https://`, like `pricecharting.com` or `gametdb.com/PS3`, is now
+  a link you can click, as one written out in full already was. File names such as `README.md`
+  and `Safari.app` stay as text.
 
 ### Projects and git
 
