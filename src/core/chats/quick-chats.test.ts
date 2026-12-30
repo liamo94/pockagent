@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { fieldsSchema } from '@shared/structured'
 import { messageText } from '@shared/message-parts'
 import type { Spending } from '@shared/spending'
-import type { AppEvent, ChatWorktree } from '@shared/types'
+import type { AppEvent, ChatWorktree, WorktreeAsk } from '@shared/types'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { selectionInstruction } from '../ai/prompts/selection'
 import { SettingsStore } from '../settings/settings-store'
@@ -20,6 +20,7 @@ function setup({
     ...from,
     branch: `pockagent/${chatId}`,
   }),
+  worktreeOn = undefined as ((chatId: string, folder: string, ask: WorktreeAsk) => Promise<ChatWorktree>) | undefined,
 } = {}) {
   const store = new SqliteChatStore(':memory:')
   const remove = vi.fn<(worktree: ChatWorktree, force?: boolean, branchToo?: boolean) => Promise<void>>(async () => {})
@@ -55,6 +56,7 @@ function setup({
       }),
       remove,
     },
+    worktreeOn,
   })
   return { store, send, quick, events, clipboardText, settings, remove }
 }
@@ -147,6 +149,30 @@ describe('QuickChats', () => {
     )
     expect(remove).toHaveBeenCalledWith(expect.objectContaining({ top: '/wt' }), true, true)
     expect(await store.listChats()).toEqual([])
+  })
+
+  it('starts a task on a branch in a worktree made for it, keeping a branch that was there before (15.11)', async () => {
+    const asked: unknown[] = []
+    const worktreeOn = async (chatId: string, folder: string, ask: WorktreeAsk): Promise<ChatWorktree> => {
+      asked.push({ chatId, folder, ask })
+      return { path: '/wt/new', top: '/wt/new', branch: 'release', repo: folder, borrowed: true }
+    }
+    const { store, quick, remove } = setup({ worktreeOn })
+    const on = { branch: 'release' }
+    // worktreeOn wins over a copy of the chat it came from.
+    const id = await quick.task('Fix', { ...defaults, folder: '/dev/app', worktreeOn: on, worktreeFrom: 'folder' })
+    expect(asked).toEqual([{ chatId: id, folder: '/dev/app', ask: on }])
+    expect((await store.getChat(id))?.worktree).toMatchObject({ branch: 'release', borrowed: true })
+    // The chat can't be saved: its worktree goes, the branch stays.
+    vi.spyOn(store, 'createChat').mockRejectedValueOnce(new Error('disk full'))
+    await expect(quick.task('Fix', { ...defaults, folder: '/dev/app', worktreeOn: on })).rejects.toThrow('disk full')
+    expect(remove).toHaveBeenCalledWith(expect.objectContaining({ top: '/wt/new' }), true, false)
+    // One that isn't there: no chat, saying which.
+    const failing = setup({ worktreeOn: async () => Promise.reject(new Error('There’s no branch nope.')) })
+    await expect(failing.quick.task('Fix', { ...defaults, folder: '/dev/app', worktreeOn: { pr: 9 } })).rejects.toThrow(
+      'Couldn’t start the new chat on #9. There’s no branch nope.',
+    )
+    expect(await failing.store.listChats()).toEqual([])
   })
 
   it('past your spending limit, makes no chat for a scheduled prompt or a task (14.4)', async () => {

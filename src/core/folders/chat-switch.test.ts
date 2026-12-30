@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { ChatWorktree } from '@shared/types'
-import { applySwitch, planNotes, planSwitch, switchBack, type SwitchDeps } from './chat-switch'
+import { applySwitch, planNotes, planSwitch, startOn, switchBack, type SwitchDeps } from './chat-switch'
 import { settled } from './settled'
 import { Worktrees } from './worktrees'
 
@@ -225,5 +225,19 @@ describe('applying a switch (15.11)', () => {
     const tree = { ...(await worktrees.create(folder, CHAT)), foreign: true }
     const copy = await worktrees.fork(tree, 'ef56ab78-0000')
     expect(copy).toMatchObject({ branch: 'pockagent/ef56ab78', foreign: true, from: git(folder, 'rev-parse', 'HEAD') })
+  })
+})
+
+describe('starting a chat on a branch (15.11c)', () => {
+  it('makes the new chat’s worktree there, your folder unchanged, and fails for one that isn’t there', async () => {
+    const { folder, dir } = setup()
+    const tree = await startOn(folder, CHAT, { branch: 'feature' }, { dir })
+    expect(tree).toMatchObject({ branch: 'feature', repo: folder })
+    expect(read(tree.top)).toBe('feature\n')
+    expect(git(folder, 'branch', '--show-current')).toBe('main')
+    // The default branch: one of its own.
+    const other = 'cd34ef56-0000-0000-0000-000000000000'
+    expect((await startOn(folder, other, { branch: 'main' }, { dir })).branch).toBe('pockagent/cd34ef56-main')
+    await expect(startOn(folder, 'ef56ab12-0000', { branch: 'nope' }, { dir })).rejects.toThrow()
   })
 })

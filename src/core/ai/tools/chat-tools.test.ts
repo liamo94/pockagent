@@ -146,7 +146,19 @@ describe('the tools for your chats', () => {
     const inFolder = setup().tools.start_chat!
     expect(inFolder.description).toMatch(/copy of the files/)
     expect(inFolder.description).not.toMatch(/no folder/)
-    expect(fields(tripChat)).toEqual(['message', 'title', 'model', 'askFirst', 'withChanges'])
+    expect(fields(tripChat)).toEqual([
+      'message',
+      'title',
+      'model',
+      'askFirst',
+      'withChanges',
+      'pr',
+      'branch',
+      'newBranch',
+    ])
+    // Outside git there's no branch to start on (15.11).
+    const outside = jsonSchemaOf(setup(tripChat, null, false).tools.start_chat!) as { properties: object }
+    expect(Object.keys(outside.properties)).toEqual(['message', 'title', 'model', 'askFirst', 'withChanges'])
     // The other tools for your chats never spoke of one.
     for (const tool of Object.values(setup(chat({ id: 'here' })).tools)) {
       if (tool.name !== 'start_chat') expect(tool.description).not.toMatch(/folder|codebase/)
@@ -387,5 +399,99 @@ describe('use_worktree (15.11)', () => {
   it('names what it does in a few words', () => {
     expect(describeChatTool('use_worktree', { pr: 512 })).toBe('Go to #512 in its own worktree')
     expect(describeChatTool('use_worktree', { branch: 'fix', create: true })).toBe('New branch fix in its own worktree')
+  })
+})
+
+describe('read_pull_request and start_chat on a branch (15.11c)', () => {
+  const CLAUDE = { providerId: 'claude-code', modelId: 'sonnet' }
+  const signal = new AbortController().signal
+  const toolsFor = (here: Chat, extra: Partial<ChatToolDeps> = {}) => {
+    const read: { folder: string; pr: number; diff: boolean }[] = []
+    const started: NewChat[] = []
+    const deps = {
+      canHaveWorktree: () => true,
+      asksBeforeOtherModel: () => false,
+      summarise: async () => 'Summary.',
+      setTitle: async () => {},
+      readPullRequest: async (folder: string, pr: number, diff: boolean) => {
+        read.push({ folder, pr, diff })
+        return `# #${pr} Gift wrap`
+      },
+      pickModel: async (name: string) =>
+        /claude/i.test(name) ? { model: CLAUDE, name: 'Claude Code' } : { model: here.model, name: 'Sonnet' },
+      startTask: async (_text: string, start: NewChat) => {
+        started.push(start)
+        return 'ab12cd34-new'
+      },
+      getChat: async (id: string) =>
+        id === 'ab12cd34-new'
+          ? chat({
+              id,
+              title: 'Review',
+              worktree: started.at(-1)?.worktreeOn
+                ? {
+                    path: '/w/app',
+                    top: '/w/app',
+                    repo: '/dev/app',
+                    branch: 'pr' in started.at(-1)!.worktreeOn! ? 'pockagent/ab12cd34-pr-7' : 'release',
+                    ...('pr' in started.at(-1)!.worktreeOn! && { foreign: true }),
+                  }
+                : null,
+            })
+          : here,
+      ...extra,
+    } as unknown as ChatToolDeps
+    const tools = Object.fromEntries(chatTools(here, deps).map((t) => [t.name, t]))
+    return { tools, read, started }
+  }
+  const keysChat = chat({ id: 'k', folder: '/dev/app' })
+  const claudeChat = chat({ id: 'c', folder: '/dev/app', model: CLAUDE })
+
+  it('reads a pull request for a model on keys in a git folder, the diff unless left out', async () => {
+    const { tools, read } = toolsFor(keysChat)
+    const tool = tools.read_pull_request!
+    expect(tool.readsOutside).toBe(true)
+    expect(await tool.execute({ pr: 44 }, { signal })).toBe('# #44 Gift wrap')
+    await tool.execute({ pr: 44, diff: false }, { signal })
+    expect(read).toEqual([
+      { folder: '/dev/app', pr: 44, diff: true },
+      { folder: '/dev/app', pr: 44, diff: false },
+    ])
+    expect(describeChatTool('read_pull_request', { pr: 44 })).toBe('Read #44 and its changes')
+    expect(describeChatTool('read_pull_request', { pr: 44, diff: false })).toBe('Read #44')
+    // Claude Code runs gh itself; outside git, or with no folder, there's none to read.
+    expect(toolsFor(claudeChat).tools.read_pull_request).toBeUndefined()
+    expect(toolsFor(keysChat, { canHaveWorktree: () => false }).tools.read_pull_request).toBeUndefined()
+    expect(toolsFor(chat({ id: 'n' })).tools.read_pull_request).toBeUndefined()
+  })
+
+  it('starts a Claude Code chat on a pull request in a worktree of its own, saying where it landed', async () => {
+    const { tools, started } = toolsFor(claudeChat)
+    expect(JSON.stringify(jsonSchemaOf(tools.start_chat!))).toContain('"pr"')
+    const said = (await tools.start_chat!.execute({ message: 'Review #7.', pr: 7 }, { signal })) as {
+      branch: string
+      note: string
+    }
+    expect(started[0]).toMatchObject({ worktreeOn: { pr: 7 }, harnessMode: null })
+    expect(started[0]!.worktreeFrom).toBeUndefined()
+    expect(said.branch).toBe('pockagent/ab12cd34-pr-7')
+    expect(said.note).toContain('someone else’s fork')
+    await tools.start_chat!.execute({ message: 'Fix it.', branch: 'release', newBranch: true }, { signal })
+    expect(started[1]!.worktreeOn).toEqual({ branch: 'release', create: true })
+    await expect(tools.start_chat!.execute({ message: 'x', pr: 7, branch: 'release' }, { signal })).rejects.toThrow(
+      'either `pr` or `branch`',
+    )
+    expect(describeChatTool('start_chat', { title: 'Review', pr: 7 })).toBe('Start a chat: “Review” (on #7)')
+  })
+
+  it('won’t start a chat on keys on a branch, and points at read_pull_request', async () => {
+    const { tools, started } = toolsFor(keysChat)
+    await expect(tools.start_chat!.execute({ message: 'Review #7.', pr: 7 }, { signal })).rejects.toThrow(
+      /Claude Code or Codex.*use read_pull_request/,
+    )
+    expect(started).toEqual([])
+    // Named for Claude Code, from a chat on keys, it starts there.
+    await tools.start_chat!.execute({ message: 'Review #7.', pr: 7, model: 'Claude Code' }, { signal })
+    expect(started[0]).toMatchObject({ model: CLAUDE, worktreeOn: { pr: 7 } })
   })
 })

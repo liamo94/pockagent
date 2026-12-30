@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { branchNameProblem } from '@shared/git'
-import type { Chat, ChatWorktree, WorktreeSwitchFrom } from '@shared/types'
+import type { Chat, ChatWorktree, WorktreeAsk, WorktreeSwitchFrom } from '@shared/types'
 import { repoRootOf } from '../ai/harness/trust'
 import type { GhAnswer } from '@shared/settled'
 import { runGit } from './run-git'
@@ -22,7 +22,7 @@ import { stashAndSwitch, switchTo } from './stash-switch'
  */
 
 /** What the model asked for: a branch (or a new one, from the default branch), or a pull request. */
-export type SwitchAsk = { branch: string; create?: boolean } | { pr: number }
+export type SwitchAsk = WorktreeAsk
 
 /** Where a switch lands, and how it gets there. */
 export interface SwitchPlan {
@@ -351,4 +351,18 @@ export async function switchBack(tree: ChatWorktree, from: WorktreeSwitchFrom): 
     await runGit(tree.repo, ['branch', '-D', left]).catch(() => {})
   // As it was then, but where it is now: setup and port stay the worktree's.
   return { ...tree, ...from.tree, path: tree.path, top: tree.top }
+}
+
+/**
+ * A worktree for a chat that doesn't exist yet, `chatId`, on `ask` (start_chat's `branch` or `pr`,
+ * 15.11): planned and made as use_worktree's from the folder itself.
+ */
+export async function startOn(
+  folder: string,
+  chatId: string,
+  ask: SwitchAsk,
+  deps: Omit<SwitchDeps, 'fetch'> & ApplyDeps,
+): Promise<ChatWorktree> {
+  const plan = await planSwitch(folder, chatId, ask, null, { gh: deps.gh, fetch: true })
+  return (await applySwitch({ id: chatId, folder, worktree: null }, plan, false, deps)).tree
 }

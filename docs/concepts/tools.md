@@ -324,6 +324,15 @@ rest.
   doesn't get `use_worktree`, so a switch can't set off another, and another. The chip in the
   first reply says what happened, with Back. Asking it to move doesn't ask first, as `start_chat`
   doesn't, unless the reply read outside text.
+- **A model on keys reads a pull request instead** (15.11c). Moving a chat only matters to a model
+  that runs things where the chat is: an agent harness. A model on your keys has no shell, so a
+  worktree on #512 would change nothing it can see. The same request ("what does #512 change?")
+  becomes a read tool, `read_pull_request`, that hands it the pull request's description, files
+  and diff from `gh`. Same intent, different tool, picked by what the model can do: the tool list
+  is built per chat, so each model only sees the tools that make sense for it. Its result is
+  someone else's text, so it counts as outside text and acting tools ask first after it.
+  `start_chat` also takes `branch` or `pr`, so "start a chat in Codex to review #512" starts the
+  new harness chat already in a worktree there, with no switch to wait for.
 - **They don't ask first.** The chip in the reply says what happened and Undo puts it back, as
   `remember` does. Starting a chat on another model doesn't ask either: you named it, and it goes in
   the background. Settings → Tools → Ask before another model turns a card on for it (`asksFor` on

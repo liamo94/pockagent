@@ -146,6 +146,10 @@ What's new in each version of pockagent, newest first.
   branch for this", and it moves the chat into its own worktree on that branch once its reply ends,
   then carries on there by itself. Your own folder stays on its branch. The chip in the reply has
   Back. A pull request from someone else's fork runs no setup command and asks before each change.
+- A model on your own keys can read a pull request: ask "what does #512 change?" and it reads the
+  description, the files and the diff from GitHub, whatever branch your folder is on. Ask any model
+  to "start a chat in Codex to review #512" and the new Claude Code or Codex chat starts on that
+  pull request (or a branch you name) in its own worktree.
 
 ### Fixes
 
