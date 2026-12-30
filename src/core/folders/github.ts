@@ -75,6 +75,8 @@ interface GhPullRequest {
   isCrossRepository: boolean
   /** Only asked of the branch's own pull request (`pr view`): its commit, for a restack. */
   headRefOid?: string
+  /** Only asked of the branch's own pull request: DIRTY when it conflicts with its base. */
+  mergeStateStatus?: string
 }
 
 const info = (pr: GhPullRequest): PullRequestInfo => ({
@@ -166,7 +168,7 @@ export async function branchPullRequestAnswer(
   // All at once: the open ones are only for the stack, and a stack is rare; the checks, like the
   // view, are the branch's pull request's, found the same way.
   const [view, list, checks, place] = await Promise.all([
-    askGh(ghPath, folder, ['pr', 'view', '--json', `${FIELDS},headRefOid`]),
+    askGh(ghPath, folder, ['pr', 'view', '--json', `${FIELDS},headRefOid,mergeStateStatus`]),
     askGh(ghPath, folder, ['pr', 'list', '--state', 'open', '--limit', '200', '--json', FIELDS]),
     pullRequestChecks(folder, ghPath),
     githubPlace(folder).catch(() => null),
@@ -178,7 +180,13 @@ export async function branchPullRequestAnswer(
   // that didn't come only lose the dot.
   const open = (list.ok && parsed<GhPullRequest[]>(list.value)) || []
   const checkList = checks.ok ? checks.value : undefined
-  const current = { ...info(pr), checks: checksSummary(checkList), ...(checkList && { checkList }) }
+  const current = {
+    ...info(pr),
+    checks: checksSummary(checkList),
+    ...(checkList && { checkList }),
+    // Conflicts with its base (Review 3): green checks don't make it mergeable.
+    ...(pr.state === 'OPEN' && pr.mergeStateStatus === 'DIRTY' && { conflicts: true }),
+  }
   const stack = pullRequestStack(current, open.map(info), place?.base ?? null)
   // Built on one that merged by squash or rebase (15.10a): Update branch restacks it. Asked once
   // a commit (restack.ts), so only the chip's first look after a push asks GitHub.

@@ -95,6 +95,7 @@ describe('Pull (15.10c)', () => {
       leavingOut: 0,
       merges: false,
       alsoOn: [],
+      uncommitted: [],
     })
     expect(git(dir, 'rev-parse', 'HEAD')).toBe(before)
 
@@ -164,6 +165,18 @@ describe('Pull (15.10c)', () => {
     await expect(pull(dir)).rejects.toThrow('Your changes to a.txt would be lost pulling. Commit or stash them first.')
     expect(read(dir, 'a.txt')).toBe('mine\n')
     expect(git(dir, 'stash', 'list')).toBe('')
+  })
+
+  it('names the files not committed in the offer, staged or not, as Rebase would refuse (Review 3)', async () => {
+    const { dir, other } = repos()
+    commit(other, 'b.txt', 'b\n', 'Theirs')
+    git(other, 'push', '-q')
+    commit(dir, 'mine.txt', 'mine\n', 'Mine')
+    writeFileSync(join(dir, 'mine.txt'), 'changed\n')
+    writeFileSync(join(dir, 'staged.txt'), 'new\n')
+    git(dir, 'add', 'staged.txt')
+    writeFileSync(join(dir, 'untracked.txt'), 'x\n')
+    expect((await offered(dir)).offer.uncommitted).toEqual(['mine.txt', 'staged.txt'])
   })
 
   it('puts everything back on a conflict with no chat to fix it', async () => {

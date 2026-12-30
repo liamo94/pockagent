@@ -357,31 +357,31 @@ export function BranchPage({ query, close, setQuery, setStep, manage = false }: 
     )
   }
 
+  // New branch goes below the branches that match (Review 3): ↩ on part of a name picks the branch.
+  const matched = local.length > 0 || remote.length > 0
   return (
     <>
-      {(pullMatches || canMake) && (
+      {pullMatches && (
         <CommandGroup heading={heading}>
-          {pullMatches && (
-            <CommandItem value="branch-pull:" onSelect={() => close(() => void pullFolder(folder))}>
-              <ArrowDownToLineIcon />
-              <span className="min-w-0 truncate">
-                Pull from {pull.upstream}
-                {pull.behind ? ` (${pull.behind} new commit${pull.behind === 1 ? '' : 's'})` : ''}
-              </span>
-            </CommandItem>
-          )}
-          {canMake && (
-            <CommandItem value={`branch-new:${typed}`} onSelect={make}>
-              <GitBranchPlusIcon />
-              <span className="min-w-0 truncate">New branch “{typed}”</span>
-            </CommandItem>
-          )}
+          <CommandItem value="branch-pull:" onSelect={() => close(() => void pullFolder(folder))}>
+            <ArrowDownToLineIcon />
+            <span className="min-w-0 truncate">
+              Pull from {pull.upstream}
+              {pull.behind ? ` (${pull.behind} new commit${pull.behind === 1 ? '' : 's'})` : ''}
+            </span>
+          </CommandItem>
         </CommandGroup>
       )}
-      {local.length > 0 && (
-        <CommandGroup heading={pullMatches || canMake ? 'Branches' : heading}>{local.map(row)}</CommandGroup>
-      )}
+      {local.length > 0 && <CommandGroup heading={pullMatches ? 'Branches' : heading}>{local.map(row)}</CommandGroup>}
       {remote.length > 0 && <CommandGroup heading="Only on the remote">{remote.map(row)}</CommandGroup>}
+      {canMake && (
+        <CommandGroup heading={matched || pullMatches ? 'New' : heading}>
+          <CommandItem value={`branch-new:${typed}`} onSelect={make}>
+            <GitBranchPlusIcon />
+            <span className="min-w-0 truncate">New branch “{typed}”</span>
+          </CommandItem>
+        </CommandGroup>
+      )}
       {fetching && !typed && (
         <CommandGroup>
           <CommandItem value="branch-fetching:" disabled>

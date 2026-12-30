@@ -5,16 +5,16 @@ import { currentFilesFolder } from '@shared/command-context'
 import { isBusy } from '@shared/chat-status'
 import { timeAgo } from '@shared/format'
 import {
+  pullOfferText,
   updatedText,
   type BranchPullRequests,
   type BranchRef,
   type BranchStatus,
-  type CommitLine,
   type KeptStash,
   type PullOffer,
   type SwitchResult,
 } from '@shared/git'
-import { namesList } from '@shared/merges'
+import { namesList, type MergeRequest } from '@shared/merges'
 import { api } from './api'
 import { useStore } from './store'
 
@@ -95,15 +95,19 @@ export function useGitWatch(): void {
       if (event.type === 'window-shown') again()
     })
     // A reply finishing in this chat: its harness may have committed, pushed or switched. A merge
-    // when green that ended (15.6): its pull request merged, or was closed, just now.
+    // when green that ended (15.6): its pull request merged, or was closed, just now. Its card
+    // hearing something new from GitHub: the chip catches up.
     let busy = false
     let ended = endedMerges(useStore.getState().merges)
+    let heard = mergesHeard(useStore.getState().merges)
     const stopStore = useStore.subscribe((s) => {
       const now = isBusy(s.currentChatId ? s.statuses[s.currentChatId] : null)
       const endedNow = endedMerges(s.merges)
-      if ((busy && !now) || endedNow > ended) void refreshGit(folder, { pr: true })
+      const heardNow = mergesHeard(s.merges)
+      if ((busy && !now) || endedNow > ended || heardNow !== heard) void refreshGit(folder, { pr: true })
       busy = now
       ended = endedNow
+      heard = heardNow
     })
     return () => {
       clearInterval(timer)
@@ -137,37 +141,14 @@ export async function pullFolder(folder: string): Promise<void> {
   }
 }
 
-/** Up to three subjects in quotes, then how many more. */
-function subjects(list: CommitLine[], total: number): string {
-  const named = list.slice(0, 3).map((c) => `“${c.subject}”`)
-  return total > named.length ? `${named.join(', ')} and ${total - named.length} more` : namesList(named)
-}
-
-/** What a rebase after Pull would do, in words (15.10c). */
-export function offerText(offer: PullOffer): string {
-  const { branch, upstream, incoming, replaying, leavingOut } = offer
-  const moved = `${branch} and ${upstream} have both moved on, with ${incoming} new commit${incoming === 1 ? '' : 's'} there.`
-  if (offer.merges)
-    return `${moved} ${branch} has merge commits of its own, which a rebase would flatten. Merge it in a terminal.`
-  const replays = replaying
-    ? `Rebase replays your ${replaying === 1 ? 'commit' : replaying} here on top: ${subjects(offer.replay, replaying)}.`
-    : `${upstream} has all of ${branch}’s changes already: Rebase moves ${branch} to it.`
-  const dropped = leavingOut
-    ? ` ${upstream} no longer has ${subjects(offer.leftOut, leavingOut)}, which ${branch} has: Rebase leaves ${leavingOut === 1 ? 'it' : 'them'} out.`
-    : ''
-  const also = offer.alsoOn.length
-    ? ` ${namesList(offer.alsoOn.slice(0, 3))}${offer.alsoOn.length > 3 ? ` and ${offer.alsoOn.length - 3} more` : ''} ${offer.alsoOn.length === 1 ? 'keeps' : 'keep'} the old copies.`
-    : ''
-  return `${moved} ${replays}${dropped}${also}`
-}
-
 /** Pull's offer (15.10c): Rebase, or Abort, which changes nothing. Stays till you pick. */
 function offerRebase(folder: string, offer: PullOffer, id: string | number): void {
-  if (offer.merges) {
-    toast.error(offerText(offer), { id })
+  const text = pullOfferText(offer, useStore.getState().currentChatId)
+  if (offer.merges || offer.uncommitted.length) {
+    toast.error(text, { id, duration: 10_000 })
     return
   }
-  toast.info(offerText(offer), {
+  toast.info(text, {
     id,
     duration: Infinity,
     action: { label: 'Rebase', onClick: () => void rebaseAfterPull(folder, offer) },
@@ -175,19 +156,31 @@ function offerRebase(folder: string, offer: PullOffer, id: string | number): voi
   })
 }
 
-/** Rebase, from Pull's offer: Abort stops the agent fixing its conflicts, if it got that far. */
+/**
+ * Rebase, from Pull's offer: Abort stops the agent fixing its conflicts. Only with an agent to stop
+ * (Review 3): with none, a conflict stops it by itself. Pressed before any conflict, a rebase that
+ * has none still goes through, and says so.
+ */
 async function rebaseAfterPull(folder: string, offer: PullOffer): Promise<void> {
+  let aborting = false
   const id = toast.loading(`Rebasing ${offer.branch} onto ${offer.upstream}…`, {
     duration: Infinity,
-    action: {
-      label: 'Abort',
-      onClick: (event) => {
-        event.preventDefault()
-        void api.folders.abortRebase(folder).then((stopping) => {
-          if (stopping) toast.loading('Aborting: putting everything back…', { id, action: undefined })
-        })
+    ...(offer.fixer && {
+      action: {
+        label: 'Abort',
+        onClick: (event: { preventDefault(): void }) => {
+          event.preventDefault()
+          void api.folders.abortRebase(folder).then((stopping) => {
+            if (!stopping) return
+            aborting = true
+            toast.loading('Aborting: a conflict fix stops, and everything goes back as it was…', {
+              id,
+              action: undefined,
+            })
+          })
+        },
       },
-    },
+    }),
   })
   try {
     const result = await api.folders.pullRebase(offer.id)
@@ -214,7 +207,12 @@ async function rebaseAfterPull(folder: string, offer: PullOffer): Promise<void> 
           )
           .finally(() => void refreshGit(folder, { pr: true }))
       }
-      toast.success(updatedText(done), { id, duration: 15_000, action: { label: 'Undo', onClick: undo } })
+      const late = aborting ? 'It had no conflicts, so it finished before Abort could stop it. ' : ''
+      toast.success(`${late}${updatedText(done)}`, {
+        id,
+        duration: 15_000,
+        action: { label: 'Undo', onClick: undo },
+      })
     }
   } catch (error) {
     toast.error((error as Error).message, { id, duration: 6000, action: undefined })
@@ -313,7 +311,13 @@ export function bringBackStash(folder: string, kept: KeptStash): void {
  * happened, with Undo, which puts it back here and on GitHub. Conflicts are named; nothing changed.
  */
 export async function updateFolderBranch(folder: string): Promise<void> {
-  const id = toast.loading('Updating the branch…')
+  // A restack says so from the start (Review 3), as the chip's menu did.
+  const known = useGit.getState()
+  const pr = known.folder === folder && known.prs?.pr.state === 'OPEN' ? known.prs : null
+  const restack = !!pr?.restack && 'below' in pr.restack
+  const id = toast.loading(
+    pr ? `${restack ? 'Restacking onto' : 'Updating from'} ${pr.pr.base}…` : 'Updating the branch…',
+  )
   try {
     const result = await api.folders.updateBranch(folder)
     if (result.state === 'current') toast.success(`${result.branch} already has ${result.base}’s latest.`, { id })
@@ -361,3 +365,10 @@ export async function updateFolderBranch(folder: string): Promise<void> {
 
 /** How many merges when green have ended (15.6): one more means a pull request just changed. */
 const endedMerges = (merges: { finishedAt?: number }[]): number => merges.filter((r) => r.finishedAt).length
+
+/**
+ * What the merge cards have heard from GitHub, in a word: when it changes (a check failed, a push
+ * seen, an update), the chip asks too, rather than saying otherwise for up to a minute (Review 3).
+ */
+const mergesHeard = (merges: MergeRequest[]): string =>
+  merges.map((r) => `${r.id}:${r.status}:${r.head}:${r.failed?.join(',') ?? ''}`).join('|')

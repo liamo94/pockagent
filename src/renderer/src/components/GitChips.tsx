@@ -219,7 +219,7 @@ function MergeItem({ pr, stack, merge }: { pr: PullRequestInfo; stack: PullReque
  * The pull request chip (15.5): its number and a dot for its checks, red only when one that counts
  * failed (`checksSummary`). Clicking it opens a menu: Open on GitHub first, so ↩ does what a click
  * did before, then Merge when green (15.6), Fix it when a check failed (15.7) and Update from
- * main (15.8), then the stack
+ * main (15.8, Fix conflicts with main when it conflicts), then the stack
  * it's in, each other open one with a menu to open or merge it, then its checks, each opening its
  * run.
  */
@@ -237,7 +237,7 @@ function PullRequestChip({
   const { Icon, color } = look(pr)
   const folder = useStore(currentFilesFolder)
   const chatId = useStore((s) => s.currentChatId)
-  const { fixing, fix } = useFixIt()
+  const { fixing, sent, fix } = useFixIt(chatId ? { chatId, pr: pr.number } : undefined)
   const busy = useStore((s) => isBusy(s.currentChatId ? s.statuses[s.currentChatId] : null))
   const expanded = useStore((s) => s.expanded)
   const cramped = useFit(Fit.icons)
@@ -280,7 +280,8 @@ function PullRequestChip({
           <span className={cn('tabular-nums', cramped && 'sr-only')}>#{pr.number}</span>
           {/* Only where there's room: the small window says it in the tooltip and the stack's list. */}
           {place && expanded && <span className="tabular-nums opacity-70">{place.trim()}</span>}
-          {pr.state === 'OPEN' && <Checks checks={pr.checks} />}
+          {/* Conflicts with its base: red, whatever the checks say (Review 3). */}
+          {pr.state === 'OPEN' && <Checks checks={pr.conflicts ? 'failing' : pr.checks} />}
           {merge && <ClockIcon aria-label="Merges when green" className="size-3 shrink-0" />}
         </button>
       </DropdownMenuTrigger>
@@ -292,9 +293,9 @@ function PullRequestChip({
         <MergeItem pr={pr} stack={stack} merge={merge} />
         {/* Fix it (15.7): the failing lines go into this chat, which fixes and pushes. */}
         {pr.state === 'OPEN' && !pr.fork && pr.checks === 'failing' && chatId && folder && (
-          <DropdownMenuItem disabled={fixing} onSelect={() => fix(chatId, folder, pr.number)}>
+          <DropdownMenuItem disabled={fixing || sent} onSelect={() => fix(chatId, folder, pr.number)}>
             <WrenchIcon className="size-3.5 shrink-0" />
-            <span className="min-w-0 truncate">Fix it</span>
+            <span className="min-w-0 truncate">{sent ? 'Fix sent to this chat' : 'Fix it'}</span>
           </DropdownMenuItem>
         )}
         {/* Update branch (15.8): its commits replayed on the base's latest, and pushed; past the old
@@ -307,13 +308,15 @@ function PullRequestChip({
                 ? 'Once the reply is done'
                 : below
                   ? `#${below}, below it, merged into ${pr.base}, so this replays only its own commits on ${pr.base}’s latest, leaving #${below}’s old ones out, and pushes them over the old ones. Undo puts them back.`
-                  : `Replays its commits on ${pr.base}’s latest and pushes them over the old ones. Undo puts them back.`
+                  : pr.conflicts
+                    ? `It conflicts with ${pr.base}: this replays its commits on ${pr.base}’s latest, this chat’s agent fixes the conflicts, and pockagent pushes. Undo puts them back.`
+                    : `Replays its commits on ${pr.base}’s latest and pushes them over the old ones. Undo puts them back.`
             }
             onSelect={() => void updateFolderBranch(folder)}
           >
             <GitPullRequestArrowIcon className="size-3.5 shrink-0" />
             <span className="min-w-0 truncate">
-              {below ? 'Restack onto' : 'Update from'} {pr.base}
+              {below ? 'Restack onto' : pr.conflicts ? 'Fix conflicts with' : 'Update from'} {pr.base}
             </span>
           </DropdownMenuItem>
         )}

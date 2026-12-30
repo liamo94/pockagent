@@ -46,7 +46,7 @@ function Card({ request, ask: asks }: { request: MergeRequest; ask: boolean }) {
     ? [...ask.allowed].sort((a, b) => Number(b === ask.preferred) - Number(a === ask.preferred))
     : []
   const place = placeText(request)
-  const { fixing, fix } = useFixIt()
+  const { fixing, sent, fix } = useFixIt({ chatId: request.chatId, pr: request.pr, head: request.head })
   return (
     <div
       role="status"
@@ -81,10 +81,11 @@ function Card({ request, ask: asks }: { request: MergeRequest; ask: boolean }) {
             <Button
               size="xs"
               variant="outline"
-              disabled={fixing}
-              onClick={() => fix(request.chatId, request.folder, request.pr)}
+              disabled={fixing || sent}
+              title={sent ? 'The chat has the failing lines: this moves on once it pushes its fix' : undefined}
+              onClick={() => fix(request.chatId, request.folder, request.pr, request.head)}
             >
-              Fix it
+              {sent ? 'Fix sent' : 'Fix it'}
             </Button>
           )}
           {request.status === 'waiting' && (

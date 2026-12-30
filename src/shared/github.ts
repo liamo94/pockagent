@@ -43,6 +43,8 @@ export interface PullRequestInfo {
   checks: 'passing' | 'failing' | 'pending' | null
   /** Each check, required ones marked (15.5): only for the branch's own pull request, or once asked. */
   checkList?: PullRequestCheck[]
+  /** It conflicts with its base (GitHub's DIRTY): only known for the branch's own pull request. */
+  conflicts?: boolean
 }
 
 /**

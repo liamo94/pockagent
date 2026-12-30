@@ -76,6 +76,7 @@ function reportOf(result: UpdateResult, said: string, cost: number | null, putBa
     said,
     cost,
     ...(!fixed && { putBack }),
+    ...(fixed && { pushed: done!.pushed }),
   }
 }
 
@@ -188,7 +189,14 @@ export class ConflictFixer {
       },
       report: async (result, said, putBack) => {
         forget()
-        if (job.lastAsked) await this.mark(job.chatId, job.lastAsked, reportOf(result, said, job.cost, putBack))
+        if (!job.lastAsked) return
+        const report = reportOf(result, said, job.cost, putBack)
+        await this.mark(job.chatId, job.lastAsked, report)
+        // Undo can still put it back: its line says so when it does (Review 3).
+        if (report.outcome === 'fixed' && result.state === 'updated') {
+          this.reported.set(result.done.id, { chatId: job.chatId, messageId: job.lastAsked })
+          if (this.reported.size > 20) this.reported.delete(this.reported.keys().next().value!)
+        }
       },
     }
   }
@@ -246,6 +254,20 @@ export class ConflictFixer {
     })()
     this.running.add(going)
     return going.finally(() => this.running.delete(going))
+  }
+
+  /** Fixed updates' reports, by the update's id, for Undo to mark (Review 3). */
+  private readonly reported = new Map<string, { chatId: string; messageId: string }>()
+
+  /** Undo put update `id` back: the line under its fix says so, if a fix made it. */
+  async undone(id: string): Promise<void> {
+    const at = this.reported.get(id)
+    if (!at) return
+    this.reported.delete(id)
+    const message = (await this.deps.store.listMessages(at.chatId)).find((m) => m.id === at.messageId)
+    const report = message?.parts.find((p) => p.type === 'text' && p.by === 'pockagent' && p.report)
+    if (!report || report.type !== 'text' || !report.report) return
+    await this.mark(at.chatId, at.messageId, { ...report.report, undone: true })
   }
 
   /** Updates with a fix under way: quitting waits for them to put back or push (15.9 review). */
