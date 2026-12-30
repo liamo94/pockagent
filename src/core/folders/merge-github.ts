@@ -350,11 +350,23 @@ export function mergeGitHub(ghPath: () => Promise<string | null>): MergeGitHub {
  * - `not`: anything else.
  * - `unseen`: no remote here tracks the branch (a single-branch or shallow clone), so its pushes
  *   aren't logged and it can't tell.
+ *
+ * A remote-tracking branch's reflog is the repo's, shared by every worktree of it, so a push from
+ * another checkout (another chat's, a T3 Code thread's, yours) is logged there too. The push counts
+ * as the folder's own only when its commit was also checked out here: in the folder's own `HEAD`
+ * reflog, which each worktree keeps for itself (end-of-phase review of Phase 15).
  */
 export async function pushedFrom(folder: string, branch: string, sha: string): Promise<OwnPush> {
   const remotes = (await runGit(folder, ['remote']).catch(() => '')).split('\n').filter(Boolean)
   let tracked = false
   let answer: OwnPush = 'not'
+  let here: Set<string> | null = null
+  const madeHere = async (commit: string): Promise<boolean> => {
+    here ??= new Set(
+      (await runGit(folder, ['reflog', 'show', '--format=%H', 'HEAD', '--']).catch(() => '')).split('\n'),
+    )
+    return here.has(commit)
+  }
   for (const remote of remotes) {
     const ref = `refs/remotes/${remote}/${branch}`
     const log = await runGit(folder, ['reflog', 'show', '--format=%H%x09%gs', ref, '--']).catch(() => null)
@@ -364,6 +376,8 @@ export async function pushedFrom(folder: string, branch: string, sha: string): P
     const at = entries.findIndex(([, said]) => said?.startsWith('update by push'))
     const last = entries[at]?.[0]
     if (!last) continue
+    // Pushed from another checkout of the repo: not this folder's.
+    if (!(await madeHere(last))) continue
     if (last === sha) return 'pushed'
     // Fetched since the push, `sha` is what someone else left there, not GitHub catching up.
     if (entries.slice(0, at).some(([hash]) => hash === sha)) continue

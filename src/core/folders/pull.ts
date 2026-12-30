@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { CommitLine, PullOffer, PullResult, UpdateDone, UpdateResult } from '@shared/git'
-import { runGit } from './run-git'
+import { needsGit, runGit } from './run-git'
 import { NO_HOOKS, replay, underWay, UpdateLater, type UpdateOptions } from './update-branch'
 
 /**
@@ -158,6 +158,7 @@ export async function rebaseOnUpstream(
 ): Promise<UpdateResult> {
   const { folder, offer, head, onto, from, ref } = kept
   const { branch, upstream } = offer
+  await needsGit(2, 38, 'Rebase')
   if ((await runGit(folder, ['branch', '--show-current']).catch(() => '')) !== branch)
     throw new Error(`The folder isn’t on ${branch} any more. Pull again.`)
   const doing = await underWay(folder)

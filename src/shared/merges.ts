@@ -117,6 +117,13 @@ export interface MergeRequest {
 export const mergeActive = (request: MergeRequest): boolean =>
   request.status === 'waiting' || request.status === 'merging' || request.status === 'queued'
 
+/**
+ * A merge still going whose chat works in the worktree at `top`: removing it would end the merge
+ * ("Its folder went"), so tidy, the sweep and Remove leave it (end-of-phase review of Phase 15).
+ */
+export const mergeIn = (top: string, requests: MergeRequest[]): MergeRequest | null =>
+  requests.find((r) => mergeActive(r) && (r.folder === top || r.folder.startsWith(`${top}/`))) ?? null
+
 /** The pull requests it merges: "#7", or for a stack, "#3 and #4". */
 export function mergedPrs(request: Pick<MergeRequest, 'pr' | 'stack'>): string {
   return namesList([...(request.stack?.below ?? []).map((layer) => `#${layer.pr}`), `#${request.pr}`])

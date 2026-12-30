@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Chat } from '@shared/types'
-import { FolderHolds, updateHold } from './folder-holds'
+import { FolderHolds, sharesFiles, updateHold } from './folder-holds'
 
 describe('FolderHolds', () => {
   it('holds a folder until let go, by its full path', () => {
@@ -54,5 +54,21 @@ describe('FolderHolds', () => {
     // Made in the folder, and replying, while the update fetched.
     chats.push({ id: 'c2', title: 'New', folder: '/repo', worktree: null } as unknown as Chat)
     await expect(hold()).rejects.toThrow('“New” is replying in this folder.')
+  })
+
+  it('holds a repo for a chat in a folder inside it, and the other way round (end review)', async () => {
+    expect(sharesFiles('/repo', '/repo/web')).toBe(true)
+    expect(sharesFiles('/repo/web/', '/repo')).toBe(true)
+    expect(sharesFiles('/repo', '/repo-two')).toBe(false)
+    const holds = new FolderHolds()
+    const release = holds.hold('/repo', 'Updating.')
+    expect(holds.why('/repo/web')).toBe('Updating.')
+    expect(() => holds.hold('/repo/web', 'Again')).toThrow('Updating.')
+    expect(holds.why('/repo-two')).toBeNull()
+    release()
+    // A chat working in a folder inside the repo stops its update.
+    const chats = [{ id: 'c1', title: 'Web', folder: '/repo/web', worktree: null }] as unknown as Chat[]
+    const hold = updateHold({ chats: async () => chats, isRunning: () => true, holds }, '/repo', 'feature')
+    await expect(hold()).rejects.toThrow('“Web” is replying in this folder.')
   })
 })

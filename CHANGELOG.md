@@ -84,37 +84,39 @@ What's new in each version of pockagent, newest first.
 - Merge when green: pick it on the pull request chip and pockagent merges the pull request once its
   required checks pass. A card above the composer says what it's waiting for, with Cancel, and asks
   once per repo how to merge when the repo allows several ways. It merges only the commit that went
-  green: someone else pushing cancels it. It keeps waiting across restarts, and the chat gets a
-  "Merged #7 into main" line when it's done.
+  green: someone else pushing cancels it, and so does someone changing its base on GitHub, rather
+  than merging it into the new branch; the card says why. It keeps waiting across restarts, and
+  the chat gets a "Merged #7 into main" line when it's done. A chat working in its project's
+  folder, not a worktree of its own, gets a red mark on its row while a check its merge waits for
+  has failed, and a notification when the window's hidden.
 - You can ask in words too: "merge it when CI is green" sets up the same merge, for a model on your
   keys or Claude Code. The model doesn't sit and watch: pockagent waits, and the card shows it.
+  Asked to merge a pull request built on others, it tells you which ones would merge first, and
+  waits until you agree.
 - Merge when green takes several pull requests in turn. Those going into the same branch merge one
   at a time, in the order you asked, and each card says where it is ("2nd to merge, after #571").
   One in a GitHub stack merges together with the ones below it once all their checks pass. In a
   chain of pull requests built on each other's branches, asking for the top one merges the chain
-  from the bottom up. Each pull request in the chip's stack list has Merge when green too.
-  Cancelling the top of a chain cancels the rest. A pull request built on one that has already
-  merged or closed is refused, with what to change, instead of being merged into the old branch.
+  from the bottom up. An open pull request from the default branch (main into release, say) isn't
+  taken as part of a stack or a chain. Each pull request in the chip's stack list has Merge when
+  green too. Cancelling the top of a chain cancels the rest. A pull request built on one that has
+  already merged or closed is refused, with what to change, instead of being merged into the old
+  branch.
 - Fix it: when a pull request's check fails, Fix it on the chip, on the merge card or on the
   "Check failed" line sends a message into the chat with the failing lines from GitHub Actions
   attached as a page, so it can fix them and push. The model treats that log as outside text, as
   it does a web page: a log that tells it to do something doesn't get a tool run without asking
   you. A merge waiting for green carries on with the fix and tells you when it merges. A key or
-  password in the log is masked first. Fix it on a pull request from the default branch says it
-  won't, since its fix would be pushed there.
-- A merge waiting for green is cancelled, and says why, if someone changes the pull request's base
-  on GitHub, instead of merging it into the new branch. Asking the model to merge a pull request
-  that's built on others now tells you which ones would merge first, and waits until you agree.
-  An open pull request from the default branch (main into release, say) is no longer taken as part
-  of a stack. A chat working in its project's folder, not a worktree of its own, gets a red mark on
-  its row while a check its merge waits for has failed, and a notification when the window's
-  hidden.
+  password in the log is masked first. Once a fix is sent, Fix it waits for the chat's push rather
+  than sending a second one. Fix it on a pull request from the default branch says it won't, since
+  its fix would be pushed there.
 - Update from main: on the pull request chip, or Update branch in ⌘K, moves your branch's commits
   onto the latest main (or whatever its pull request goes into) and pushes them, as `git rebase`
   and a careful force push would. Undo puts the branch back, here and on GitHub. It won't touch
   the default branch, a branch with changes not committed, or one someone else has pushed to, and
-  stops with the files named if it would conflict. While it runs, chats working on that branch
-  wait to reply. If commits you hadn't pushed go with it, it says how many.
+  stops with the files named if it would conflict. It never writes over an ignored file, like a
+  `.env`, that main started tracking: it names the file instead. While it runs, chats working on
+  that branch wait to reply. If commits you hadn't pushed go with it, it says how many.
 - A merge waiting for green in a chat with its own worktree updates its branch itself when the
   repo wants it up to date with main, and the card says so from the start. It then merges the
   updated commit once its checks pass. It stops and says why if updating would conflict, and waits
@@ -123,8 +125,9 @@ What's new in each version of pockagent, newest first.
   Codex fixes the conflicts. A message marked "From pockagent" names the files, with what changed
   on main attached, and the agent can only read and edit those files while it works, whatever the
   chat's mode. pockagent checks the result, carries on one commit at a time and pushes. A line
-  under the reply says how it went and what it cost. If anything looks wrong, it stops and puts
-  the branch back as it was.
+  under the reply says how it went, what it cost, whether it was pushed, and when Undo put it
+  back. If anything looks wrong, it stops and puts the branch back as it was. The pull request
+  chip says in red when its branch conflicts with main, and its menu has Fix conflicts with main.
 - A merge waiting for green whose branch conflicts with main has the chat fix the conflicts the
   same way, then updates the branch and merges once its checks pass. The card says so from the
   start, when a chat that can fix them is working there.
@@ -133,18 +136,12 @@ What's new in each version of pockagent, newest first.
   says Restack onto main then, and a merge waiting for green on top of a chain does it by itself.
 - When Switch branch… would lose your changes, the toast says which files and offers Stash and
   switch. Switch back later and it offers to bring them back, only if they apply without a
-  conflict. A switch no longer writes over an ignored file, like a `.env`, that the other branch
-  tracks: it names the file instead.
+  conflict.
 - When Pull can't just catch up because your branch and its remote both have new commits, the toast
-  says so and lists the commits a rebase would replay on top, with Rebase and Abort. Nothing is
+  says so and lists the commits a rebase would replay on top, and who would fix a conflict, with
+  Rebase and Abort. With changes not committed, it names them and offers no Rebase. Nothing is
   pushed, and Undo puts it back. A conflict goes to the chat whose worktree it is to fix (Abort
-  stops it), or puts everything back. Pull and Update branch no longer write over an ignored file,
-  like a `.env`, that the other side started tracking: they name it instead.
-- The pull request chip says when its branch conflicts with main, in red, and its menu says Fix
-  conflicts with main. Pull's offer says who fixes a conflict, and with changes not committed it
-  names them rather than offering a Rebase that would refuse. Fix it waits for the chat's push
-  rather than sending a second fix, the line under a conflict fix says whether it was pushed and
-  when Undo put it back, and ↩ on part of a name in Switch branch… picks the branch that matches.
+  stops it), or puts everything back.
 - Worktrees… can link the chat to a worktree, and opens one in any app, not just Finder. The project
   chip's tooltip says how many worktrees the repo has and how many merged.
 - A model on your own keys in a project knows which git branch the folder is on and how many files
@@ -166,6 +163,22 @@ What's new in each version of pockagent, newest first.
 
 ### Fixes
 
+- A chat on a pull request from a fork is careful with the fork's code: Claude Code asks before
+  anything but reading, Codex before each command, pockagent's own tools ask too, a chat it starts
+  is in Ask, and none of your repo's git hooks run there. Leaving it gives the chat a fresh
+  worktree, so nothing the fork made comes along.
+- Moving a chat to another branch, or Back, no longer deletes a `.env` you changed in its worktree
+  or a rebase stopped part-way, and leaves the worktree when another chat works in it.
+- A merge waiting for green no longer takes your own push from another worktree as the chat's: it
+  cancels, as for anyone else's push.
+- A project whose remote isn't on GitHub no longer says `gh` is signed out, and pockagent asks
+  GitHub less often about chats whose pull request is quiet.
+- With a git too old for Update branch, Rebase or bringing changes back, pockagent says which
+  version it needs instead of git's own error.
+- Switch branch… and Pull no longer write over an ignored file, like a `.env`, that the other
+  branch tracks: they name the file instead.
+- In Switch branch…, ↩ on part of a branch's name picks the branch that matches. New branch now
+  comes after the matching branches, where before ↩ made a new branch with what you'd typed.
 - A Codex reply that handed work to a subagent ended when the subagent finished, before Codex
   used what it found, and the subagent's own words showed as the reply. Now the reply goes on to
   its end, and the subagent's commands show in it as Codex's do.

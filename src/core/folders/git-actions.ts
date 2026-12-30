@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import type { RepoState } from '@shared/types'
+import { hooksIn } from './run-git'
 
 const run = promisify(execFile)
 
@@ -130,7 +131,8 @@ const git = (cwd: string, args: string[], timeout = 30_000): Promise<string> => 
 
 async function command(program: string, cwd: string, args: string[], timeout: number): Promise<string> {
   try {
-    return (await run(program, args, { cwd, timeout })).stdout
+    // A fork's code runs none of the repo's hooks (Commit, Push: end-of-phase review of Phase 15).
+    return (await run(program, [...(program === 'git' ? hooksIn(cwd) : []), ...args], { cwd, timeout })).stdout
   } catch (error) {
     const said = ((error as { stderr?: string }).stderr ?? '').trim()
     const name = program.split('/').at(-1)

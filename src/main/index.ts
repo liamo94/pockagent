@@ -65,7 +65,7 @@ import {
   pullRequestAbout,
   pullRequestChecks,
 } from '@core/folders/github'
-import { mergeActive, type MergeRequest } from '@shared/merges'
+import { mergeActive, mergeIn, type MergeRequest } from '@shared/merges'
 import { planSwitch, startOn } from '@core/folders/chat-switch'
 import { readPullRequest } from '@core/folders/pull-request-read'
 import { preparerFor } from '@core/folders/worktree-setup'
@@ -760,8 +760,7 @@ async function start(): Promise<void> {
                 throw new Error(
                   `This chat is on ${place.branch}, the default branch, so it has no pull request of its own to merge. Name the pull request’s number.`,
                 )
-              ghFound ??= findCommand('gh')
-              const gh = await ghFound
+              const gh = await ghPath()
               if (!gh) throw new Error('GitHub’s gh isn’t installed, so pockagent can’t merge.')
               const answer = await branchPullRequestAnswer(folder, gh)
               if (!answer.ok) throw new Error(`Couldn’t ask GitHub: ${answer.message}`)
@@ -791,8 +790,7 @@ async function start(): Promise<void> {
           // runner once the reply ends.
           planSwitch: async (chat, ask) => {
             const tree = chat.worktree && chat.worktree !== 'new' && !chat.worktree.removedAt ? chat.worktree : null
-            ghFound ??= findCommand('gh')
-            const gh = await ghFound
+            const gh = await ghPath()
             return planSwitch(chat.folder!, chat.id, ask, tree?.top ?? null, {
               ...(gh && { gh: (cwd, args) => askGh(gh, cwd, args) }),
               fetch: true,
@@ -801,8 +799,7 @@ async function start(): Promise<void> {
           mergeWaiting: (chatId) => merges.list().find((r) => r.chatId === chatId && mergeActive(r))?.pr ?? null,
           uncommitted: async (folder) => (await branchStatus(folder))?.changed ?? 0,
           readPullRequest: async (folder, pr, diff) => {
-            ghFound ??= findCommand('gh')
-            const gh = await ghFound
+            const gh = await ghPath()
             if (!gh) throw new Error('GitHub’s gh isn’t installed, so pockagent can’t read the pull request.')
             return readPullRequest(folder, pr, diff, (cwd, args, options) => askGh(gh, cwd, args, options))
           },
@@ -879,11 +876,18 @@ async function start(): Promise<void> {
 
   // Tidying done chats' own worktrees (15.3): once Undo has gone after one is marked done, then
   // every ten minutes for one kept or in use, and what the purge left, hourly.
-  // GitHub's gh, looked up once: it starts your login shell, which can take seconds.
+  // GitHub's gh, looked up once found: it starts your login shell, which can take seconds. Not
+  // found, it's looked for again next time (end-of-phase review of Phase 15): a login shell slow
+  // once at login mustn't hide it for the whole session.
   let ghFound: Promise<string | null> | null = null
-  const branchPrs = async (tree: ChatWorktree) => {
+  const ghPath = async (): Promise<string | null> => {
     ghFound ??= findCommand('gh')
-    const gh = await ghFound
+    const found = await ghFound
+    if (!found) ghFound = null
+    return found
+  }
+  const branchPrs = async (tree: ChatWorktree) => {
+    const gh = await ghPath()
     return gh ? branchPullRequests(tree.repo, gh, tree.branch) : null
   }
   const tidy = new WorktreeTidy({
@@ -896,6 +900,8 @@ async function start(): Promise<void> {
     busy: (chatId) => chats.inUse().includes(chatId),
     replying: (chatId) => chats.isRunning(chatId),
     enabled: () => settings.settings.tidyWorktrees,
+    // A merge waiting for green works there (end-of-phase review): made below, asked only later.
+    merging: (top) => mergeIn(top, merges.list())?.pr ?? null,
   })
   // At launch too: chats marked done before it quit.
   tidy.soon()
@@ -919,8 +925,7 @@ async function start(): Promise<void> {
     },
     pullRequests: branchPrs,
     checks: async (tree, pr) => {
-      ghFound ??= findCommand('gh')
-      const gh = await ghFound
+      const gh = await ghPath()
       return gh ? pullRequestChecks(tree.repo, gh, pr) : null
     },
     noticed: (chatId, pr, notice) => {
@@ -957,7 +962,7 @@ async function start(): Promise<void> {
   // Merge when green (15.6): every minute while a merge waits, when the window shows and on waking;
   // at launch too, to pick up what waited when pockagent quit.
   const merges = new MergeWatch({
-    gh: mergeGitHub(() => (ghFound ??= findCommand('gh'))),
+    gh: mergeGitHub(ghPath),
     load: () => state.merges(),
     save: (list) => state.setMerges(list),
     method: (repo) => state.mergeMethod(repo),
@@ -1011,7 +1016,7 @@ async function start(): Promise<void> {
           {
             branch,
             about: async () => {
-              const gh = await (ghFound ??= findCommand('gh'))
+              const gh = await ghPath()
               return gh ? pullRequestAbout(request.folder, gh, request.pr) : null
             },
             link: request.url,
@@ -1248,8 +1253,7 @@ async function start(): Promise<void> {
     worktrees,
     // start_chat on a branch or pull request (15.11): made as use_worktree makes one.
     worktreeOn: async (chatId, folder, ask) => {
-      ghFound ??= findCommand('gh')
-      const gh = await ghFound
+      const gh = await ghPath()
       return startOn(folder, chatId, ask, {
         ...(gh && { gh: (cwd: string, args: string[]) => askGh(gh, cwd, args) }),
         dir: worktrees.dir,

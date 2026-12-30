@@ -84,7 +84,15 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
   tools get (9.1): Allow once, Allow in this chat (for a command, by its program: `git`, not every
   command; one that chains others, or runs one through `env`, `xargs`, `timeout` or a shell, only as
   written) or Deny with a reason, which Claude Code hands its model. After a page or an MCP result
-  it asks again, as for outside text (9.19).
+  it asks again, as for outside text (9.19), and after a command that reads the web or GitHub
+  (`gh pr view`, `curl`).
+- **A fork's pull request is someone else's code** (end-of-phase review of Phase 15). In a
+  worktree on one, a harness's allow rules would let the fork's README talk it into running
+  anything. So Claude Code gets a PreToolUse hook that answers "ask" for everything but reads: a
+  hook's answer beats the user's allow rules, which `canUseTool` never sees. Codex's hooks put
+  each command on the card. And git hooks: a repo's hooks run from the checkout they're in, so
+  pockagent runs git there with `core.hooksPath=/dev/null`, and gives the harness the same
+  through `GIT_CONFIG_*` in its environment.
 - **Its own / commands.** Claude Code's commands (built-in prompts like `/code-review`, and yours)
   are prompts it expands before its model sees them. Sent as the start of a message, it runs them;
   pockagent lists them in the / menu from the SDK (`supportedCommands`). Inside a transcript, a

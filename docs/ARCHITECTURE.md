@@ -52,8 +52,13 @@ core/
                   codex/ talks to `codex app-server` (9.13). work.ts is a harness working in a
                   chat's folder with its own tools (9.12); snapshot.ts its before and after
                   snapshots, for Undo (9.16); trust.ts whether the harness trusts the folder.
+                  our-server.ts is our tools for Codex (15.12a): a small MCP server on 127.0.0.1
+                  for one reply, refusing any request without the reply's token.
+                  codex/secret-gate.ts keeps request_secret for Codex (15.12b), answering its
+                  hooks before and after each call.
                   check/ is `pnpm harness:check`: the installed CLIs against fake model
-                  servers, before an upgrade (12.6, docs/harness-check.md).
+                  servers, before an upgrade (12.6, docs/harness-check.md), and `gh` and git,
+                  read-only.
                   helper/ runs pockagent's Swift helper (Apple Intelligence, transcription,
                   recognize-text.ts, which reads scanned PDF pages with Vision,
                   shrink-pictures.ts, which shrinks Office files' pictures to send, and
@@ -191,7 +196,18 @@ core/
                   with folder-holds.ts keeping replies from starting meanwhile),
                   fix-conflicts.ts and conflict-fixer.ts (the chat's agent fixing its conflicts,
                   15.9, with rebase-conflicts.ts reading git's state), worktree-list.ts and
-                  branch-list.ts.
+                  branch-list.ts, worktree-setup.ts (a new worktree's copied files, setup command
+                  and port, 15.1b), restack.ts (which commits a restack leaves out, from GitHub,
+                  15.10a), stash-switch.ts (Stash and switch, and your changes offered back,
+                  15.10b), pull.ts (Pull's fast-forward, or the rebase it offers, 15.10c),
+                  chat-switch.ts (`use_worktree`, a chat moving to another branch or pull request
+                  in its own worktree, 15.11), pull-request-read.ts (`read_pull_request`, for a
+                  model on keys) and run-git.ts (git that never takes the index lock or waits on a
+                  password, speaks English, and runs no hooks in a fork's code). Their shared
+                  parts: shared/settled.ts (what's safe to remove, and what `gh` said),
+                  shared/worktrees.ts (whether a chat works in its own worktree), shared/merges.ts
+                  (a merge asked for), with main/api/merges.ts answering the pull request chip
+                  and the merge card.
   cli/            The command-line tool's side in core (10.8): cli-requests.ts answers each
                   request (ask, open, models, search, show); reply-lines.ts turns the app's events
                   into what the terminal prints; files.ts makes `-f` files attachments; args.ts
@@ -347,7 +363,7 @@ All in `~/Library/Application Support/pockagent/`:
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `chats.sqlite`      | Chats, messages with their parts, attachments, saved prompts, a full-text search index. Encrypted; temporary chats stay in memory                                                                |
 | `settings.json`     | Your preferences: only what you changed. `shared/settings.ts` fills in defaults                                                                                                                  |
-| `state.json`        | Model lists, window sizes and pinning, how to reach Claude Code, what you pick in ⌘K, the last update check. Safe to delete                                                                      |
+| `state.json`        | Model lists, window sizes and pinning, how to reach Claude Code, what you pick in ⌘K, the last update check, merges waiting for green and each repo's merge method (15.6), rebases a chat's agent is fixing (15.9). Deleting it forgets waiting merges, and a rebase a quit left stopped isn't put back |
 | `keys.json`         | API keys, encrypted with the macOS Keychain                                                                                                                                                      |
 | `mcp-secrets.json`  | MCP servers' secret environment values (tokens, keys), encrypted with the macOS Keychain; the rest of a server is in settings.json                                                               |
 | `database.key`      | The key chats.sqlite is encrypted with, itself encrypted with the Keychain. Settings → Privacy shows it as the recovery code                                                                     |

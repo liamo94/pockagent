@@ -20,11 +20,16 @@ import { codexItemCall, unwrapCommand } from './tools'
  * no hook), stops the reply and forgets it. Only a command, or one of ours, may name a secret.
  */
 
-/** The hook's program: `-q` so no `~/.curlrc` changes it, and never through a proxy. */
+/**
+ * The hook's program: `-q` so no `~/.curlrc` changes it, and never through a proxy. The token is
+ * read from the environment by curl itself (`--variable`, curl 8.3; macOS 15 has 8.7), not put in
+ * its arguments by the shell, where `ps` would show it while a card waits (end-of-phase review of
+ * Phase 15).
+ */
 export const SECRET_HOOK_COMMAND =
   '/usr/bin/curl -q -sS --fail --noproxy "*" --proto =http --max-time 3600 ' +
-  '-H "Authorization: Bearer $POCKAGENT_HOOK_TOKEN" -H "Content-Type: application/json" ' +
-  '--data-binary @- "$POCKAGENT_HOOK_URL"'
+  '--variable %POCKAGENT_HOOK_TOKEN --expand-header "Authorization: Bearer {{POCKAGENT_HOOK_TOKEN}}" ' +
+  '-H "Content-Type: application/json" --data-binary @- "$POCKAGENT_HOOK_URL"'
 
 /**
  * Codex's hooks for a reply that may hold a secret, as its config has them. One that can't reach
@@ -97,6 +102,8 @@ export class CodexSecretGate {
   private running = new Set<string>()
   /** Calls allowed to read a secret's file, by id: the command allowed (empty for another tool). */
   private approved = new Map<string, string>()
+  /** A fork's commands you allowed on their card (`foreign`), so Codex's own question is answered. */
+  private forkAllowed = new Set<string>()
   private asking = false
   private backgrounded = false
   private timers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -109,6 +116,11 @@ export class CodexSecretGate {
       stop(why: string): void
       denied: Set<string>
       folder: string
+      /**
+       * Working in a fork's code (15.11): each command asks on its card, even one your own rules in
+       * Codex would let go, which never reaches Codex's asking (end-of-phase review of Phase 15).
+       */
+      foreign?: boolean
     },
   ) {}
 
@@ -127,7 +139,7 @@ export class CodexSecretGate {
 
   /** Whether Codex's own question about a call is already answered: you allowed it on the secret's card. */
   answered(itemId: string): boolean {
-    return this.approved.has(itemId)
+    return this.approved.has(itemId) || this.forkAllowed.has(itemId)
   }
 
   /** Each notification from Codex, in order. */
@@ -208,6 +220,8 @@ export class CodexSecretGate {
     this.claimed.set(id, claim)
     // While a secret's card is open or its file is there, nothing else runs.
     if (this.asking || this.approved.size > 0) return deny(SECRET_BUSY)
+    if (this.deps.foreign && name === 'Bash' && !this.secrets.mustAsk(toolInput))
+      return this.forkAsks(id, String((toolInput as { command?: unknown })?.command ?? ''), signal, claim.signal)
     // Ours ask on their own card when they name a secret (readsSecret, in the server's `ask`).
     if (!this.secrets.mustAsk(toolInput) || ourTool(name)) return this.pass(id)
     // Only a command reads one: another tool (an edit, an MCP server's) could move or keep it.
@@ -284,6 +298,24 @@ export class CodexSecretGate {
     for (const timer of this.timers.values()) clearTimeout(timer)
     this.approved.clear()
     void this.secrets.clear()
+  }
+
+  /** A fork's command (`foreign`), on its card whatever your rules say: let go only on a yes. */
+  private async forkAsks(id: string, command: string, signal: AbortSignal, claimed: AbortSignal): Promise<object> {
+    const call = {
+      toolName: 'shell',
+      input: { command },
+      summary: codexItemCall({ type: 'commandExecution', command }, this.deps.folder)!.summary,
+    }
+    const answer = await this.deps.approve({ toolCallId: id, ...call }, AbortSignal.any([signal, claimed]))
+    if (claimed.aborted) return deny(TWICE)
+    if (!answer.allow && signal.aborted) return deny('Stopped before anyone answered.')
+    if (!answer.allow) {
+      this.deps.denied.add(id)
+      return deny(answer.reason ? `The user said no, and why: ${answer.reason}` : 'The user said no.')
+    }
+    this.forkAllowed.add(id)
+    return this.pass(id)
   }
 
   private pass(id: string): object {

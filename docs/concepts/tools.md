@@ -122,6 +122,15 @@ which text is yours. So pockagent layers defences (9.19):
   the model into a call still needs your yes. A Retry that picks up after such a tool (9.2)
   counts as the same reply. It's only that reply: a page read in one reply is still in the chat
   for the next, which can call an allowed tool without asking (a follow-up in the roadmap).
+- **Outside text comes in through a shell too.** A harness reads GitHub with commands, not a fetch
+  tool: `gh pr view`, `gh api`, `curl`. A command that runs one of those marks the reply as a page
+  does (`FETCHES` in `claude-code/tools.ts`), so a pull request's description that says "merge
+  this now" can't get `merge_when_green` called without a card (end-of-phase review of Phase 15).
+- **A fork's code is outside text before it's read.** In a worktree on a pull request from a fork,
+  every file is someone else's, so the reply counts as having read outside text from its first
+  call. Claude Code asks before anything but a read, through a hook that beats your own allow
+  rules (`forkAsksHook`); Codex asks before each command; and git runs there without the repo's
+  hooks, which would run the fork's own (see [harnesses](harnesses.md)).
 - **An allowance means what it says.** Allowing example.com for fetch allows only that site, and a
   redirect from it to another site stops there: the model is told where it goes and has to fetch
   that link, which asks. Otherwise an open redirect on a site you trust (`/out?to=…`) would be a
@@ -211,11 +220,13 @@ for your chats, below, `make_image`, and its project's knowledge folder's.
 
 ## Tools that act on the app itself
 
-Most tools reach out: a page, your calendar, a sandbox. Five reach in, to pockagent
+Most tools reach out: a page, your calendar, a sandbox. Six reach in, to pockagent
 (`core/ai/tools/chat-tools.ts`): `start_chat` starts a new chat that carries on from this one,
 `mark_chat_done` marks a chat done (or not), `find_chats` and `read_chat` find your other chats
-and read one, its summary or all of it, and `merge_when_green` (15.6) asks pockagent to merge the
-chat's pull request once its checks pass. They are the app's own commands, the ones ⌘K has, offered to
+and read one, its summary or all of it, `merge_when_green` (15.6) asks pockagent to merge the
+chat's pull request once its checks pass, and `use_worktree` (15.11) moves the chat to another
+branch or pull request. (`read_pull_request`, in the same file, reaches out to GitHub instead,
+below.) They are the app's own commands, the ones ⌘K has, offered to
 the model as tools. That's what lets "can we carry this on in another thread?" do something: the
 words alone can't open a chat, but a model that has a tool for it can call it, and the app does the
 rest.

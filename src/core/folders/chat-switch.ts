@@ -4,10 +4,12 @@ import { branchNameProblem } from '@shared/git'
 import type { Chat, ChatWorktree, WorktreeAsk, WorktreeSwitchFrom } from '@shared/types'
 import { repoRootOf } from '../ai/harness/trust'
 import type { KeptStash } from '@shared/git'
-import type { GhAnswer } from '@shared/settled'
-import { runGit } from './run-git'
-import { defaultRef } from './settled'
-import { stashAndSwitch, switchTo } from './stash-switch'
+import { keptLines, type GhAnswer } from '@shared/settled'
+import { chatUsing } from '@shared/worktrees'
+import { markForeign, NO_HOOKS, runGit } from './run-git'
+import { defaultRef, settled } from './settled'
+import { keptOn, stashAndSwitch, switchTo } from './stash-switch'
+import { removeJudged } from './worktrees'
 
 /**
  * A chat moving to another branch or pull request in words (15.11's `use_worktree`): always in its
@@ -94,6 +96,19 @@ async function ownName(repo: string, chatId: string, of: string): Promise<string
 }
 
 /**
+ * The remote's default branch as the remote says it now, as a fetched ref (end review of Phase
+ * 15): `<remote>/HEAD` is missing in a repo that began with `git init` and `git remote add`, and
+ * stale once the default branch is renamed. Null when the remote won't say or wasn't fetched.
+ */
+async function remoteDefault(repo: string, remote: string): Promise<string | null> {
+  const said = await runGit(repo, ['ls-remote', '--symref', remote, 'HEAD'], 120_000).catch(() => '')
+  const named = /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(said)?.[1]
+  if (!named) return null
+  const ref = `refs/remotes/${remote}/${named}`
+  return (await tipOf(repo, ref)) ? ref : null
+}
+
+/**
  * Where `ask` lands for the chat `chatId`, whose own worktree (if made) is `top`: checked, but
  * nothing changed. Rejects, saying why, for a branch or pull request that isn't there, one the chat
  * is on already, or a new name that's taken.
@@ -108,9 +123,9 @@ export async function planSwitch(
   const repo = repoRootOf(folder)
   if (!repo) throw new Error('This chat’s project isn’t in a git repo.')
   const remote = await remoteOf(repo)
-  const base = await defaultRef(repo)
-  const baseName = base?.replace(/^refs\/(heads|remotes\/[^/]+)\//, '') ?? null
   if (deps.fetch && remote) await runGit(repo, ['fetch', '--quiet', remote], 120_000).catch(() => {})
+  const base = (deps.fetch && remote && (await remoteDefault(repo, remote))) || (await defaultRef(repo))
+  const baseName = base?.replace(/^refs\/(heads|remotes\/[^/]+)\//, '') ?? null
   const where = await checkouts(repo)
   // Checked out in another worktree or your folder: not this chat's own.
   const elsewhere = (branch: string): string | null => {
@@ -249,8 +264,18 @@ export interface Applied {
   kept?: KeptStash
 }
 
+/**
+ * What removing a worktree needs, as Mark done's tidy has it (end-of-phase review of Phase 15):
+ * every chat, so one linked into it keeps it, and the worktrees' lock, so it isn't made again or
+ * removed twice meanwhile.
+ */
+export interface RemoveDeps {
+  chats?: () => Promise<Pick<Chat, 'id' | 'folder' | 'worktree' | 'archivedAt' | 'deletedAt' | 'title'>[]>
+  whileRemoving?: <T>(top: string, remove: () => Promise<T>) => Promise<T>
+}
+
 /** What applying needs: making a new worktree where the chat's goes, and getting it ready (15.1b). */
-export interface ApplyDeps {
+export interface ApplyDeps extends RemoveDeps {
   /** The folder the chat's worktrees go in (the data folder's `worktrees`). */
   dir: string
   /** Setup (15.1b), for a worktree made here; not for a fork's code. */
@@ -258,13 +283,47 @@ export interface ApplyDeps {
 }
 
 /**
+ * Removes the chat `chatId`'s worktree `tree` for a switch or Back, only when nothing would go with
+ * it, as 15.2 judges: changes not committed, a rebase stopped part-way, ignored files changed (a
+ * `.env`, a local database), submodules. Its commits stay on its branch and stashes are the repo's,
+ * so those don't keep it, nor a fork's own ignored files. Refused while another chat works in it,
+ * and not with `--force`: git refuses too if something changed since it was judged. `why` starts
+ * the refusal.
+ */
+async function removeForSwitch(chatId: string, tree: ChatWorktree, why: string, deps: RemoveDeps): Promise<void> {
+  const other = deps.chats ? chatUsing(tree.top, await deps.chats(), chatId) : null
+  if (other) throw new Error(`${why}, and “${other.title}” works in this chat’s worktree, so it stays.`)
+  const remove = async (): Promise<void> => {
+    const answer = await settled(tree)
+    // A fork's worktree's ignored files are what its code made (an install, a `.envrc`): not the
+    // user's to keep, and leaving them behind is what a fresh worktree is for.
+    const lost = answer.kept.filter(
+      (k) => k.kind !== 'commits' && k.kind !== 'stash' && !(tree.foreign && k.kind === 'ignored'),
+    )
+    const unknown = lost.find((k) => k.kind === 'unknown')
+    if (unknown)
+      throw new Error(
+        `${why}, and pockagent couldn’t tell what removing this chat’s worktree would lose (${unknown.why}).`,
+      )
+    if (lost.length)
+      throw new Error(
+        `${why}, and removing this chat’s worktree would lose ${keptLines({ kept: lost })}. Commit or move them first.`,
+      )
+    await removeJudged(tree, { ...answer, branchDeletable: false })
+  }
+  await (deps.whileRemoving ? deps.whileRemoving(tree.top, remove) : remove())
+}
+
+/**
  * Whether `branch` can go: made here at `from`, no commits since, and `from` on its upstream if it
  * has one (a pull request's branch it was made to track): it holds nothing that isn't elsewhere.
+ * One with a stash of ours made on it stays, as that stash is offered back there (end review).
  */
 async function untouched(repo: string, branch: string, from: string | undefined): Promise<boolean> {
   if (!from) return false
   const tip = await tipOf(repo, `refs/heads/${branch}`)
   if (tip !== from) return false
+  if (await keptOn(repo, branch)) return false
   const upstream = await runGit(repo, ['rev-parse', '--abbrev-ref', `${branch}@{upstream}`]).catch(() => null)
   if (!upstream) return true
   // Tracking: made from it (a pull request's branch), so it holds nothing the remote doesn't.
@@ -315,14 +374,15 @@ export async function applySwitch(
   const had = chat.worktree && chat.worktree !== 'new' ? chat.worktree : null
   const there = !!had && !had.removedAt && existsSync(had.top)
   // A fork's code gets a fresh worktree, never one with the user's copied files and setup in it
-  // (15.11 review): the chat's goes first, its branch kept unless nothing happened on it.
-  if (had && there && plan.foreign) {
-    if (await runGit(had.top, ['status', '--porcelain', '--untracked-files=normal']))
-      throw new Error(
-        'A fork’s pull request gets a fresh worktree, and this chat’s has changes not committed. Commit them first.',
-      )
+  // (15.11 review), and leaving it takes a fresh one too, so nothing it left (a `.envrc`, an
+  // install's files) is in the trusted one (end-of-phase review): the chat's goes first, judged as
+  // Mark done's tidy judges it, its branch kept unless nothing happened on it.
+  if (had && there && (plan.foreign || had.foreign)) {
+    const why = plan.foreign
+      ? 'A fork’s pull request gets a fresh worktree'
+      : 'Leaving a fork’s code takes a fresh worktree'
     const branch = await runGit(had.top, ['branch', '--show-current']).catch(() => '')
-    await runGit(had.repo, ['worktree', 'remove', '--force', had.top])
+    await removeForSwitch(chat.id, had, why, deps)
     if (branch === had.branch && !had.borrowed && !had.pr && (await untouched(had.repo, branch, had.from)))
       await runGit(had.repo, ['branch', '-D', branch]).catch(() => {})
   } else if (had && there) {
@@ -370,7 +430,10 @@ export async function applySwitch(
   await runGit(repo, ['worktree', 'prune']).catch(() => {})
   await makeBranch(repo, plan)
   try {
-    await runGit(repo, ['worktree', 'add', top, plan.branch])
+    // A fork's code is checked out with none of the repo's hooks, and marked so none run later
+    // (end-of-phase review of Phase 15).
+    await runGit(repo, [...(plan.foreign ? NO_HOOKS : []), 'worktree', 'add', top, plan.branch])
+    if (plan.foreign) await markForeign(top)
   } catch (error) {
     if (plan.make) await runGit(repo, ['branch', '-D', plan.branch]).catch(() => {})
     throw error
@@ -388,8 +451,10 @@ export async function applySwitch(
  * pockagent didn't make or that has commits.
  */
 export async function switchBack(
+  chatId: string,
   tree: ChatWorktree,
   from: WorktreeSwitchFrom,
+  deps: RemoveDeps = {},
 ): Promise<{ worktree: Chat['worktree']; kept?: KeptStash }> {
   const changed = existsSync(tree.top)
     ? await runGit(tree.top, ['status', '--porcelain', '--untracked-files=normal'])
@@ -397,7 +462,9 @@ export async function switchBack(
   if (changed) throw new Error('Its worktree has changes not committed. Commit or stash them first.')
   if (from.kind === 'folder') {
     const branch = existsSync(tree.top) ? await runGit(tree.top, ['branch', '--show-current']).catch(() => '') : ''
-    if (existsSync(tree.top)) await runGit(tree.repo, ['worktree', 'remove', tree.top])
+    // Judged as Mark done's tidy judges it (end-of-phase review): an ignored `.env` changed there
+    // or a rebase stopped part-way keeps it.
+    if (existsSync(tree.top)) await removeForSwitch(chatId, tree, 'Going back removes the worktree made for it', deps)
     else await runGit(tree.repo, ['worktree', 'prune']).catch(() => {})
     if (branch === tree.branch && !tree.borrowed && !tree.pr && (await untouched(tree.repo, branch, tree.from)))
       await runGit(tree.repo, ['branch', '-D', branch]).catch(() => {})

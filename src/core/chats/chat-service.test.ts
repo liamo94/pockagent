@@ -2585,6 +2585,63 @@ describe('ChatService', () => {
       rmSync(home, { recursive: true, force: true })
     })
 
+    it('asks before our quiet tools in a fork’s worktree, as after outside text (end review of Phase 15)', async () => {
+      const repo = realpathSync(mkdtempSync(join(tmpdir(), 'worktree-repo-')))
+      const git = (...args: string[]) => execFileSync('git', args, { cwd: repo })
+      git('init', '-q')
+      git('-c', 'user.email=t@example.com', '-c', 'user.name=T', 'commit', '-q', '--allow-empty', '-m', 'First')
+      const home = realpathSync(mkdtempSync(join(tmpdir(), 'worktrees-')))
+      const worktrees = new Worktrees(home)
+      const answers: boolean[] = []
+      const run: RunClaude = (input) => ({
+        messages: (async function* () {
+          yield { type: 'system', subtype: 'init', session_id: 'session-1' } as unknown as SDKMessage
+          if (input.work) {
+            const answer = await input.work.approve(
+              { toolCallId: 't1', toolName: 'mcp__pockagent__start_chat', input: { message: 'Go' }, allowed: 'no-ask' },
+              new AbortController().signal,
+            )
+            answers.push(answer.allow)
+          }
+          yield {
+            type: 'result',
+            subtype: 'success',
+            is_error: false,
+            usage: { input_tokens: 1, output_tokens: 1 },
+            total_cost_usd: 0,
+            stop_reason: 'end_turn',
+          } as unknown as SDKMessage
+        })(),
+        effort: Promise.resolve(undefined),
+        denied: new Set(),
+      })
+      const approve = vi.fn<Approver>(async () => ({ allow: false }))
+      const { store, service } = setup(new ClaudeCodeModel('sonnet', run) as unknown as MockLanguageModelV4, {
+        approve,
+        worktrees,
+      })
+      const chat = await store.createChat(
+        { providerId: 'claude-code', modelId: 'sonnet' },
+        { folder: repo, worksInFolder: true },
+      )
+      const tree = await worktrees.create(repo, chat.id)
+      // Its own code: the quiet tool goes without a card.
+      await store.updateChat(chat.id, { worktree: tree })
+      await service.send(chat.id, 'Carry on elsewhere', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(answers).toEqual([true])
+      expect(approve).not.toHaveBeenCalled()
+      // A fork's: on its card, as after outside text.
+      await store.updateChat(chat.id, { worktree: { ...tree, foreign: true } })
+      await service.send(chat.id, 'And again', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(answers).toEqual([true, false])
+      expect(approve).toHaveBeenCalledTimes(1)
+      expect(approve.mock.calls[0]![0]).toMatchObject({ toolName: 'mcp__pockagent__start_chat', afterOutside: true })
+      rmSync(repo, { recursive: true, force: true })
+      rmSync(home, { recursive: true, force: true })
+    })
+
     it('forks a chat in its own worktree into one of its own, with the same files', async () => {
       const repo = realpathSync(mkdtempSync(join(tmpdir(), 'worktree-repo-')))
       const git = (...args: string[]) => execFileSync('git', args, { cwd: repo })

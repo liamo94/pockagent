@@ -131,8 +131,19 @@ export function claudeToolScope(name: string, input: Input): string | undefined 
   return program || undefined
 }
 
-/** Whether a call's result is text from outside: a page, a search, an MCP server's (9.19). */
-export const readsOutside = (name: string): boolean =>
+/**
+ * A command whose output is someone else's words: GitHub's pull requests, issues, runs and the
+ * like through `gh`, or a page through `curl` or `wget` (end-of-phase review of Phase 15). `git`
+ * itself isn't: it reads your repo.
+ */
+const FETCHES = /(?:^|[\s;&|(`])(?:gh\s+(?:pr|issue|api|run|release|search|gist)|curl|wget)(?=\s|$)/
+
+/**
+ * Whether a call's result is text from outside: a page, a search, an MCP server's (9.19), or a
+ * command that fetches one (Claude Code's `Bash`, Codex's `shell`).
+ */
+export const readsOutside = (name: string, input?: unknown): boolean =>
+  ((name === 'Bash' || name === 'shell') && FETCHES.test(str((input as Input | undefined)?.command))) ||
   name === 'WebFetch' ||
   name === 'WebSearch' ||
   name === 'web_search' ||

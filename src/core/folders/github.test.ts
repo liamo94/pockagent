@@ -72,6 +72,14 @@ describe('ghProblem', () => {
     expect(ghProblem({ code: 1, stderr: 'GraphQL: Something went wrong' })).toBe('failed')
   })
 
+  it('tells a repo that isn’t on GitHub from signed out, though gh says "gh auth login" for both', () => {
+    // As gh 2.97 says it in a repo whose remote is on GitLab (end review of Phase 15).
+    const gitlab =
+      'none of the git remotes configured for this repository point to a known GitHub host. To tell gh about a new GitHub host, please use `gh auth login`'
+    expect(ghProblem({ code: 1, stderr: gitlab })).toBe('not-github')
+    expect(ghProblem({ code: 1, stderr: 'no git remotes found' })).toBe('not-github')
+  })
+
   it('doesn’t call a folder that’s gone "no gh": both fail with ENOENT', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'gh-gone-'))
     const gone = await branchPullRequests(join(dir, 'gone'), process.execPath, 'x')

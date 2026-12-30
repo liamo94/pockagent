@@ -290,6 +290,27 @@ describe('the tools for your chats', () => {
     expect(onKey.started[0]!.start.worktreeFrom).toBeUndefined()
   })
 
+  it('asks first when started from a fork’s code, wherever it works (end review of Phase 15)', async () => {
+    const worktree = { path: '/wt/trip', top: '/wt', branch: 'pr-7', repo: '/dev/trip', foreign: true }
+    const fork = {
+      ...tripChat,
+      model: { providerId: 'claude-code', modelId: 'opus' },
+      worktree,
+      harnessMode: 'full' as const,
+    }
+    const { run, started } = setup(fork)
+    await run('start_chat', { message: 'Review my code.', model: 'Codex' })
+    expect(started[0]!.start.harnessMode).toBe('ask')
+    // A model on keys, which doesn't work in the folder, too.
+    const onKey = setup({ ...fork, model: tripChat.model })
+    await onKey.run('start_chat', { message: 'Review' })
+    expect(onKey.started[0]!.start.harnessMode).toBe('ask')
+    // Plan, which changes nothing, stays Plan.
+    const planning = setup({ ...fork, harnessMode: 'plan' })
+    await planning.run('start_chat', { message: 'Review' })
+    expect(planning.started[0]!.start.harnessMode).toBe('plan')
+  })
+
   it('copies the folder itself for a chat working there, or asks first outside git', async () => {
     const inFolder = {
       ...tripChat,
@@ -390,6 +411,23 @@ describe('use_worktree (15.11)', () => {
     expect(asked).toEqual([])
     await run({ branch: 'feature', stash: true })
     expect(asked).toEqual([{ plan, stash: true }])
+  })
+
+  it('refuses changes not committed going into or out of a fork’s code, as that takes a fresh worktree', async () => {
+    const tree = { path: '/w/app', top: '/w/app', branch: 'pockagent/c', repo: '/dev/app' }
+    const into = toolsFor(chat({ id: 'c', folder: '/dev/app', model: CLAUDE, worktree: tree }), {
+      uncommitted: async () => 2,
+      planSwitch: async () => ({ ...plan, foreign: true }),
+    })
+    await expect(into.run({ pr: 7, stash: true })).rejects.toThrow('A fork’s pull request takes a fresh worktree')
+    expect(into.asked).toEqual([])
+    const out = toolsFor(chat({ id: 'c', folder: '/dev/app', model: CLAUDE, worktree: { ...tree, foreign: true } }), {
+      uncommitted: async () => 1,
+    })
+    await expect(out.run({ branch: 'feature', stash: true })).rejects.toThrow(
+      'Leaving a fork’s code takes a fresh worktree',
+    )
+    expect(out.asked).toEqual([])
   })
 
   it('won’t leave a merge waiting on the chat’s branch', async () => {

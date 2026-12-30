@@ -455,6 +455,7 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
           stop: (why) => interrupt(why),
           denied,
           folder: work!.folder,
+          ...(work!.worktreeForeign && { foreign: true }),
         })
       const tools = work
         ? work.editsOnly
@@ -537,7 +538,7 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
         if (method === 'item/started' && item) items.set(item.id, item)
         if (method === 'item/completed' && item) {
           const call = codexItemCall(item, work?.folder ?? '')
-          if (call && readsOutside(call.toolName)) outside = true
+          if (call && readsOutside(call.toolName, call.input)) outside = true
         }
         // Our server not reached: it works without our tools, which the log says (not Codex's words).
         const status = params as { name?: string; status?: string }
