@@ -2664,6 +2664,42 @@ describe('ChatService', () => {
       expect(JSON.stringify(chatModel.doStreamCalls.at(-1)!.prompt[0])).not.toContain('[[needs-harness]]')
     })
 
+    it('tells a model in a git folder its branch and how many files are changed (15.11)', async () => {
+      const chatModel = new MockLanguageModelV4({ doStream: streamOf(['On feature.']) })
+      const { store, service } = setup(chatModel)
+      const folder = mkdtempSync(join(tmpdir(), 'folder-git-'))
+      const git = (...args: string[]): void =>
+        void execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], { cwd: folder })
+      try {
+        git('init', '-q', '-b', 'feature')
+        writeFileSync(join(folder, 'a.ts'), 'one')
+        git('add', '.')
+        git('commit', '-qm', 'one')
+        writeFileSync(join(folder, 'a.ts'), 'two')
+        writeFileSync(join(folder, 'b.ts'), 'new')
+        const chat = await store.createChat(model, { folder })
+        await service.send(chat.id, 'What’s on this branch?', [])
+        await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+        const sent = JSON.stringify(chatModel.doStreamCalls[0]!.prompt[0])
+        expect(sent).toContain(JSON.stringify(PROMPTS.folderGit).slice(1, -1))
+        expect(sent).toContain('branch=\\"feature\\" uncommitted=\\"2 files\\">')
+      } finally {
+        rmSync(folder, { recursive: true, force: true })
+      }
+      // Outside git, nothing about branches.
+      const plain = mkdtempSync(join(tmpdir(), 'folder-git-'))
+      try {
+        const chat = await store.createChat(model, { folder: plain })
+        await service.send(chat.id, 'Hi', [])
+        await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+        const sent = JSON.stringify(chatModel.doStreamCalls.at(-1)!.prompt[0])
+        expect(sent).not.toContain('uncommitted=')
+        expect(sent).not.toContain(JSON.stringify(PROMPTS.folderGit).slice(1, -1))
+      } finally {
+        rmSync(plain, { recursive: true, force: true })
+      }
+    })
+
     it('never shows half a marker, and doesn’t ask for it in local-only mode (Review 3)', async () => {
       const chatModel = new MockLanguageModelV4({ doStream: streamOf(['Change line 3.\n\n', '[[needs-har']) })
       const { store, service, settings } = setup(chatModel)

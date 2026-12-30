@@ -11,6 +11,7 @@ import describeImage from './describe-image.md?raw'
 import explain from './explain.md?raw'
 import fixGrammar from './fix-grammar.md?raw'
 import folder from './folder.md?raw'
+import folderGit from './folder-git.md?raw'
 import memory from './memory.md?raw'
 import needsHarness from './needs-harness.md?raw'
 import linkProject from './link-project.md?raw'
@@ -72,6 +73,8 @@ export const PROMPTS = {
   knowledge: knowledge.trim(),
   /** Goes above the chat's folder, its name, place and files near its top, in the system prompt (Liam's list). */
   folder: folder.trim(),
+  /** After the folder's note, when its tag says its git branch and changes (15.11). */
+  folderGit: folderGit.trim(),
   /**
    * After the folder's note, and in a harness's instructions while it works in the folder: link
    * code as `[app.ts:42](src/app.ts:42)`, which opens in your editor (shared/code-links.ts).

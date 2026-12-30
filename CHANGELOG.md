@@ -140,6 +140,8 @@ What's new in each version of pockagent, newest first.
   when Undo put it back, and ↩ on part of a name in Switch branch… picks the branch that matches.
 - Worktrees… can link the chat to a worktree, and opens one in any app, not just Finder. The project
   chip's tooltip says how many worktrees the repo has and how many merged.
+- A model on your own keys in a project knows which git branch the folder is on and how many files
+  have changes not committed, so "what branch am I on?" gets a straight answer.
 
 ### Fixes
 

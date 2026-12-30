@@ -414,6 +414,25 @@ describe('buildContext', () => {
     )
   })
 
+  it('says the folder’s branch and changes not committed on its tag (15.11)', () => {
+    const line = `${PROMPTS.folder} ${PROMPTS.folderGit} ${PROMPTS.codeLinks}`
+    expect(
+      folderText({ name: 'app', path: '~/app', tree: '', git: { branch: 'fix/"x"', commit: 'abc1234', changed: 1 } }),
+    ).toBe(`${line}\n\n<folder name="app" path="~/app" branch="fix/&quot;x&quot;" uncommitted="1 file"></folder>`)
+    // Detached, it names the commit; in the chat's own worktree, it says so.
+    expect(
+      folderText({
+        name: 'app',
+        path: '~/app',
+        tree: '',
+        git: { branch: null, commit: 'abc1234', changed: 0, worktree: true },
+      }),
+    ).toBe(`${line}\n\n<folder name="app" path="~/app" commit="abc1234" uncommitted="0 files" worktree="own"></folder>`)
+    expect(folderText({ name: 'app', path: '~/app', tree: '', git: { branch: null, commit: null, changed: 3 } })).toBe(
+      `${line}\n\n<folder name="app" path="~/app" branch="(no commits yet)" uncommitted="3 files"></folder>`,
+    )
+  })
+
   it('sends your memory after the system prompt and before the chat’s pins', async () => {
     const context = await buildContext({
       messages: [message('user', [{ type: 'text', text: 'Hi' }])],

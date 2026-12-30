@@ -318,6 +318,16 @@ provider's [prompt cache](prompt-caching.md) holds it from one request to the ne
 full price once, then a fraction. pockagent lists the folder at most once a minute for the same
 reason, and because the composer's size bar rebuilds the context as you type.
 
+In a git repo the folder's tag also says its **branch** and how many files have **changes not
+committed** (15.11: `<folder name="app" path="~/dev/app" branch="fix-login" uncommitted="2
+files">`), read with `git status` (`branchStatus`) at most every 5 seconds. A model that can't run
+commands then answers "what branch am I on?" from its context rather than asking you to look. The
+count costs the cache more than the outline does: when it changes, the system prompt changes
+from the folder on, so everything after it is sent at full price once. It changes when you edit
+files, which a model on your keys can't do itself, so in practice rarely. Claude Code and Codex
+working in the folder aren't sent it: they run git themselves, and Claude Code's own system
+prompt starts each session with the branch and `git status`.
+
 Agent harnesses lean on the same idea much harder. Claude Code and Codex start in a folder, and
 that folder scopes the agent: its file tools resolve paths from there, it reads the folder's
 `CLAUDE.md` or `AGENTS.md` as instructions, and it loads the folder's own settings, hooks and

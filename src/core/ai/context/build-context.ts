@@ -264,6 +264,23 @@ export interface FolderContext {
    * the folder, so it can't be asked for without one.
    */
   needsHarness?: boolean
+  /**
+   * Its git branch and the files changed there and not committed (15.11), so "what's on this
+   * branch?" needs no command. The chat's own worktree's, when it works in one (`worktree`).
+   */
+  git?: FolderGit
+}
+
+/** The folder's git state, as its tag says it (15.11). */
+export interface FolderGit {
+  /** The branch checked out, or null when HEAD is detached. */
+  branch: string | null
+  /** The commit checked out, short; null in a repo with no commits yet. */
+  commit: string | null
+  /** Files changed, staged or not, and new ones. */
+  changed: number
+  /** It's the chat's own worktree's, not the user's own checkout's. */
+  worktree?: boolean
 }
 
 /**
@@ -280,10 +297,35 @@ export interface FolderContext {
  */
 export function folderText(folder: FolderContext): string {
   const tree = folder.tree.trim()
-  const line = [PROMPTS.folder, PROMPTS.codeLinks, folder.needsHarness ? PROMPTS.needsHarness : '']
+  const git = folder.git
+  const line = [
+    PROMPTS.folder,
+    git ? PROMPTS.folderGit : '',
+    PROMPTS.codeLinks,
+    folder.needsHarness ? PROMPTS.needsHarness : '',
+  ]
     .filter(Boolean)
     .join(' ')
-  return `${line}\n\n<folder name="${attribute(folder.name)}" path="${attribute(folder.path)}">${tree ? `\n${tree}\n` : ''}</folder>`
+  const attributes = [
+    `name="${attribute(folder.name)}"`,
+    `path="${attribute(folder.path)}"`,
+    ...(git ? gitAttributes(git) : []),
+  ].join(' ')
+  return `${line}\n\n<folder ${attributes}>${tree ? `\n${tree}\n` : ''}</folder>`
+}
+
+/** The folder tag's git attributes: `branch` (or `commit`), `uncommitted`, and `worktree`. */
+function gitAttributes(git: FolderGit): string[] {
+  const at = git.branch
+    ? `branch="${attribute(git.branch)}"`
+    : git.commit
+      ? `commit="${attribute(git.commit)}"`
+      : 'branch="(no commits yet)"'
+  return [
+    at,
+    `uncommitted="${git.changed === 1 ? '1 file' : `${git.changed} files`}"`,
+    ...(git.worktree ? ['worktree="own"'] : []),
+  ]
 }
 
 /**

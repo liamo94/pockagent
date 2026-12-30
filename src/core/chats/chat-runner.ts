@@ -54,6 +54,7 @@ import {
   buildContext,
   type BuiltContext,
   type FolderContext,
+  type FolderGit,
   type LoadPictures,
   type ModelContext,
 } from '../ai/context/build-context'
@@ -82,6 +83,9 @@ import type { Skill } from '../ai/skills/library'
 import { sessionGone, type HarnessWeb, type HarnessWork } from '../ai/harness/work'
 import type { Snapshots } from '../ai/harness/snapshot'
 import type { Worktrees } from '../folders/worktrees'
+import { branchStatus } from '../folders/branches'
+import { filesFolder } from '@shared/worktrees'
+import type { BranchStatus } from '@shared/git'
 import { preparerFor, worktreeEnv } from '../folders/worktree-setup'
 import {
   claudeToolScope,
@@ -306,6 +310,8 @@ function continued(reply: TokenUsage, more: TokenUsage): TokenUsage {
  */
 /** How long a linked folder's outline is kept before it's listed again (folderContext). */
 const OUTLINE_MS = 60_000
+/** How long a folder's git branch and changes are kept before git is asked again (folderGit). */
+const GIT_STATUS_MS = 5_000
 
 export class ChatRunner {
   private runs = new Map<string, Run>()
@@ -319,6 +325,8 @@ export class ChatRunner {
    * composer's size bar as you type, not only to send, and listing a folder each time would be slow.
    */
   private outlines = new Map<string, { at: number; tree: Promise<string | null> }>()
+  /** Folders' git branch and changes (folderGit), by folder, for a few seconds. */
+  private gitStatuses = new Map<string, { at: number; status: Promise<BranchStatus | null> }>()
   /**
    * The tools running in each chat, for what the chat list says it's doing: the last one still
    * going, or thinking again once they're all back. By chat, not by reply, as side by side's two
@@ -1998,7 +2006,7 @@ export class ChatRunner {
       // neither harness may run.
       folder:
         chat.folder && !this.worksIn(chat, chat.model)
-          ? await this.folderContext(chat.folder, !settings.settings.localOnly)
+          ? await this.folderContext(chat.folder, !settings.settings.localOnly, filesFolder(chat))
           : null,
     })
     return { ...built, offersLink }
@@ -2010,20 +2018,41 @@ export class ChatRunner {
    * or can't be read, unless it carries the needs-harness marker: then without its files, so an
    * unmounted drive or a folder macOS won't list doesn't lose the note (Review).
    */
-  private async folderContext(folder: string, needsHarness: boolean): Promise<FolderContext | null> {
+  private async folderContext(
+    folder: string,
+    needsHarness: boolean,
+    files: string | null = folder,
+  ): Promise<FolderContext | null> {
     let outline = this.outlines.get(folder)
     if (!outline || Date.now() - outline.at > OUTLINE_MS) {
       outline = { at: Date.now(), tree: folderOutline(folder) }
       this.outlines.set(folder, outline)
     }
-    const tree = await outline.tree
+    const [tree, git] = await Promise.all([outline.tree, this.folderGit(files ?? folder, files !== folder)])
     if (tree === null && !needsHarness) return null
     return {
       name: folderName(folder),
       path: shortPath(folder, homedir()),
       tree: tree ?? '',
       ...(needsHarness && { needsHarness }),
+      ...(git && { git }),
     }
+  }
+
+  /**
+   * The git branch and changes of `folder` (15.11): the chat's own worktree's when `worktree`. Kept
+   * for a few seconds, as the context is built as you type; a branch switched in ⌘K shows by the
+   * time you've written the question. Null outside git.
+   */
+  private async folderGit(folder: string, worktree: boolean): Promise<FolderGit | null> {
+    let status = this.gitStatuses.get(folder)
+    if (!status || Date.now() - status.at > GIT_STATUS_MS) {
+      status = { at: Date.now(), status: branchStatus(folder) }
+      this.gitStatuses.set(folder, status)
+    }
+    const found = await status.status
+    if (!found) return null
+    return { branch: found.branch, commit: found.commit, changed: found.changed, ...(worktree && { worktree }) }
   }
 
   /**
