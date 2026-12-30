@@ -7,6 +7,7 @@ import { errorSummary } from '../../../problems/log'
 import { PROMPTS } from '../../prompts'
 import { connectOver } from './app-server'
 import { refusal, threadSettings } from './cli'
+import { SECRET_HOOKS } from './secret-gate'
 import { CodexModel, codexModelInfo, turnCount, type CodexEvent, type RunCodex } from './model'
 import { unwrapCommand } from './tools'
 
@@ -280,6 +281,19 @@ describe('Codex’s thread settings (Review 3)', () => {
       expect(noImages.config).toEqual({ mcp_servers: { pockagent: entry } })
       const fixing = threadSettings(trusted, 'SYS', { ...work, editsOnly: { files: [] } }, undefined, ours) as Config
       expect(fixing.config?.mcp_servers).toBeUndefined()
+      // A secret's hooks (15.12b): on for this thread, trusted only by the hashes given.
+      const state = { 'flags:pre_tool_use:0:0': { trusted_hash: 'h1' } }
+      const hooked = threadSettings(trusted, 'SYS', work, undefined, { ...ours, makesImages: false, hooks: state }) as {
+        config: { features: Record<string, boolean>; hooks: Record<string, unknown> }
+      }
+      expect(hooked.config.features).toEqual({ hooks: true })
+      expect(hooked.config.hooks).toEqual({ ...SECRET_HOOKS, state })
+      expect(hooked.config).not.toHaveProperty('bypass_hook_trust')
+      const fixingHooked = threadSettings(trusted, 'SYS', { ...work, editsOnly: { files: [] } }, undefined, {
+        ...ours,
+        hooks: state,
+      }) as Config & { config: { hooks?: unknown } }
+      expect(fixingHooked.config.hooks).toBeUndefined()
     } finally {
       rmSync(folder, { recursive: true, force: true })
     }

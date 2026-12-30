@@ -32,17 +32,29 @@ export async function howOursAsk(
   }
 }
 
-/** What the server asks before a call runs: yes, or no with what the model is told. */
+/**
+ * What the server asks before a call runs: yes (with the input to run with, when the answer
+ * changes it: request_secret's file), or no with what the model is told.
+ */
 export type OurAsk = (
   call: { tool: Tool; input: Record<string, unknown>; callId: string },
   signal: AbortSignal,
-) => Promise<{ allow: true } | { allow: false; message: string }>
+) => Promise<{ allow: true; input?: Record<string, unknown> } | { allow: false; message: string }>
+
+/**
+ * A harness's hook (15.12b: Codex's, a `curl` it runs before and after each tool call), posting
+ * the hook's input as JSON to `/hook`: the answer goes back as the hook's output. It has a token of
+ * its own, good only there, since the hook's program and the model's commands share an environment.
+ */
+export type OurHook = (input: unknown, signal: AbortSignal) => Promise<unknown>
 
 export interface OurServer {
   /** Where it is: `http://127.0.0.1:<port>/mcp`. */
   url: string
   /** The reply's token, which every request must carry as `Authorization: Bearer <token>`. */
   token: string
+  /** Where a hook posts, and its token, when the server takes one. */
+  hook?: { url: string; token: string }
   close(): void
 }
 
@@ -57,12 +69,13 @@ type Message = { jsonrpc?: string; id?: number | string; method?: string; params
  */
 export async function serveOurTools(
   tools: Tool[],
-  options: { signal: AbortSignal; reply?: { chatId: string; messageId: string }; ask: OurAsk },
+  options: { signal: AbortSignal; reply?: { chatId: string; messageId: string }; ask: OurAsk; hook?: OurHook },
 ): Promise<OurServer | null> {
   const offered = tools.filter((tool) => tool.inputSchema instanceof z.ZodObject)
   if (offered.length === 0 || options.signal.aborted) return null
   const token = randomBytes(32).toString('base64url')
-  const expected = Buffer.from(`Bearer ${token}`)
+  const hookToken = randomBytes(32).toString('base64url')
+  const tokens = { '/mcp': Buffer.from(`Bearer ${token}`), '/hook': Buffer.from(`Bearer ${hookToken}`) }
   const running = new Set<AbortController>()
   let host = ''
 
@@ -108,7 +121,7 @@ export async function serveOurTools(
     const asked = await options.ask({ tool, input, callId }, stopped)
     if (!asked.allow) return failed(asked.message)
     try {
-      const output = await tool.execute(input, {
+      const output = await tool.execute(asked.input ?? input, {
         signal: stopped,
         ...(options.reply && { reply: options.reply }),
       })
@@ -124,6 +137,9 @@ export async function serveOurTools(
     // nor a name that only points here (DNS rebinding), nor another process without the token.
     const auth = Buffer.from(request.headers.authorization ?? '')
     if (request.headers.origin !== undefined || request.headers.host !== host) return refuse(403)
+    const path = new URL(request.url ?? '/', 'http://x').pathname
+    const expected = path === '/mcp' || (path === '/hook' && options.hook) ? tokens[path] : null
+    if (!expected) return refuse(404)
     if (auth.length !== expected.length || !timingSafeEqual(auth, expected)) return refuse(401)
     if (request.method === 'DELETE') return refuse(200)
     // No event stream: everything is answered as JSON.
@@ -145,6 +161,7 @@ export async function serveOurTools(
       } catch {
         return send(response, 400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Not JSON.' } })
       }
+      if (path === '/hook') return hooked(message, response)
       // A notification (`notifications/initialized`, `notifications/cancelled`) needs no answer.
       // A cancelled call stops when its request goes away (Codex closes it), below.
       if (message.id === undefined) return refuse(202)
@@ -173,6 +190,30 @@ export async function serveOurTools(
     })
   }
 
+  /** A hook's input, answered with its output; a failure answers 500, which its `curl` fails on. */
+  const hooked = (input: unknown, response: ServerResponse): void => {
+    const one = new AbortController()
+    running.add(one)
+    const stop = (): void => one.abort()
+    options.signal.addEventListener('abort', stop, { once: true })
+    // The hook gave up (Codex's timeout, or it stopped): whatever it waits on stops too.
+    response.on('close', () => {
+      if (!response.writableFinished) one.abort()
+    })
+    void options.hook!(input, one.signal).then(
+      (output) => {
+        running.delete(one)
+        options.signal.removeEventListener('abort', stop)
+        if (!response.destroyed) send(response, 200, output ?? {})
+      },
+      () => {
+        running.delete(one)
+        options.signal.removeEventListener('abort', stop)
+        if (!response.destroyed) response.writeHead(500).end()
+      },
+    )
+  }
+
   const server = createServer(handle)
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject)
@@ -189,7 +230,12 @@ export async function serveOurTools(
     server.closeAllConnections()
   }
   options.signal.addEventListener('abort', close, { once: true })
-  return { url: `http://${host}/mcp`, token, close }
+  return {
+    url: `http://${host}/mcp`,
+    token,
+    ...(options.hook && { hook: { url: `http://${host}/hook`, token: hookToken } }),
+    close,
+  }
 }
 
 function send(response: ServerResponse, status: number, body: unknown): void {

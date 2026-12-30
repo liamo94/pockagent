@@ -4,6 +4,25 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-30: Codex hooks gate a secret, trusted by hash
+
+15.12b gives Codex `request_secret`. Codex 0.179 runs hooks given for one thread
+(`config.hooks`, with `features.hooks`), found by a live spike:
+
+- **A thread's own hooks are untrusted, and don't run.** `bypass_hook_trust` runs them, and every
+  other untrusted hook too. Trust by hash does it for ours alone: `hooks/list` on a throwaway
+  thread says each hook's `currentHash`, and `hooks.state.<key>.trusted_hash` trusts it.
+- **`command` hooks get Claude Code's hook input** on stdin (`tool_name` `Bash`, `apply_patch` or
+  `mcp__server__tool`, and `tool_use_id`, the item's id); `mcp_tool` hooks get only their fixed
+  input, so ours is a `curl` to pockagent. A `deny` blocks even under `approvalPolicy: never`.
+- **Commands see the hook's environment**, `shell_environment_policy.exclude` or not, so the
+  hook's token isn't a secret from the model. pockagent counts a post only for a call Codex
+  announced (`hook/started`), once.
+- **`write_stdin` fires no hook**, only `item/commandExecution/terminalInteraction`.
+
+`pnpm harness:check` runs a secret through the real Codex; see
+[tools](concepts/tools.md#a-secret-the-model-never-sees).
+
 ## 2026-12-30: Codex takes our tools over MCP, deferred
 
 15.12a gives Codex the tools for your chats. Codex 0.179's app-server has two ways in. One is

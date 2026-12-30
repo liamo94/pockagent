@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { streamText } from 'ai'
@@ -75,6 +75,13 @@ async function serve(replies: Parameters<typeof fakeServer>[1], config: string[]
     ].join('\n'),
   )
   return server
+}
+
+/** The path request_secret's result gave the model, from what was sent to the API. */
+function givenPath(sent: Sent): string {
+  const file = /Name (\S+) in the command that needs it/.exec(JSON.stringify(body(sent).input))?.[1]
+  if (!file) throw new Error('The model wasn’t given a path.')
+  return file
 }
 
 describe.skipIf(!path)('Codex', () => {
@@ -253,6 +260,50 @@ describe.skipIf(!path)('Codex', () => {
     // Run through our server, without Codex asking (`default_tools_approval_mode`), and shown by name.
     expect(calls).toEqual(['echo: "Echo: hi"'])
     expect(asked).toEqual(['echo call_ours no-ask'])
+  })
+
+  it('asks you for a secret on its card, and only the command sees it, asking first even in Full access (15.12b)', async ({
+    skip,
+  }) => {
+    if (!models.includes(WORK_MODEL))
+      skip(`Codex no longer offers ${WORK_MODEL}: pick another model whose tools are functions`)
+    const work = scratch('codex-secret')
+    const secret = 's3cret-from-the-check'
+    let fileBefore: boolean | undefined
+    const api = await serve([
+      openaiCall('call_secret', 'mcp__pockagent', 'request_secret', {
+        label: 'npm one-time password',
+        reason: 'to publish',
+      }),
+      // The model writes its command with the path it was given, where nothing is yet.
+      (sent, res) => {
+        const file = givenPath(sent)
+        fileBefore = existsSync(file)
+        return openaiShell('call_use', `printf %s "$(cat ${file})" > got.txt`)(sent, res)
+      },
+      openaiText('Done.'),
+    ])
+    const harness = { ...workIn(work, [{ answers: { secret: [secret] } }, true]), mode: 'full' as const }
+    const result = streamText({
+      model: working(codexModel({ path: path!, account: 'check' }, WORK_MODEL), harness),
+      system: 'You are the harness check.',
+      prompt: 'Publish it.',
+    })
+    expect(await result.text).toBe('Done.')
+    // Both asked, Full access or not: the secret's card, then the command that reads it, through
+    // our hooks (trusted by their hash: without them, request_secret refuses).
+    expect(harness.asked.map((call) => [call.toolName, call.allowed, call.readsSecret])).toEqual([
+      ['request_secret', undefined, undefined],
+      ['shell', undefined, true],
+    ])
+    // No file until the command was allowed; the command got it; the model never did.
+    expect(fileBefore).toBe(false)
+    expect(readFileSync(join(work, 'got.txt'), 'utf8')).toBe(secret)
+    const all = JSON.stringify(api.sent.filter(isResponses).map(body))
+    console.log(`The model was told: ${/The user gave[^"\\]*/.exec(all)?.[0]}`)
+    expect(all).not.toContain(secret)
+    // Gone as soon as the command ended.
+    expect(existsSync(givenPath(api.sent.filter(isResponses).at(-1)!))).toBe(false)
   })
 
   it('reaches nowhere new on its own', () => {

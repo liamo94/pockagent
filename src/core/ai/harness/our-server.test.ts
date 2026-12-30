@@ -170,6 +170,49 @@ describe('serveOurTools (15.12)', () => {
     await expect(post(server, { jsonrpc: '2.0', id: 2, method: 'ping' }, auth)).rejects.toThrow()
   })
 
+  it('answers a hook’s post on /hook with its own token, and only there (15.12b)', async () => {
+    const posted: unknown[] = []
+    const server = await serveOurTools([echo], {
+      signal: new AbortController().signal,
+      ask: async () => ({ allow: true }),
+      hook: async (input) => {
+        posted.push(input)
+        return { hookSpecificOutput: { permissionDecision: 'deny' } }
+      },
+    })
+    opened.push(server!)
+    const hook = server!.hook!
+    expect(hook.url).toBe(server!.url.replace(/\/mcp$/, '/hook'))
+    expect(hook.token).not.toBe(server!.token)
+    const body = { hook_event_name: 'PreToolUse', tool_use_id: 'call_1' }
+    const answered = await post(hook, body, { authorization: `Bearer ${hook.token}` })
+    expect(answered).toEqual({ status: 200, json: { hookSpecificOutput: { permissionDecision: 'deny' } } })
+    expect(posted).toEqual([body])
+    // The tools' token doesn't reach the hook, nor the hook's the tools.
+    expect((await post(hook, body, { authorization: `Bearer ${server!.token}` })).status).toBe(401)
+    const listing = { jsonrpc: '2.0', id: 1, method: 'tools/list' }
+    expect((await post(server!, listing, { authorization: `Bearer ${hook.token}` })).status).toBe(401)
+    expect(posted).toHaveLength(1)
+  })
+
+  it('has no /hook unless it was given one, and fails a hook that throws', async () => {
+    const { server, auth } = await start([echo])
+    expect(server.hook).toBeUndefined()
+    const at = { url: server.url.replace(/\/mcp$/, '/hook') }
+    expect((await post(at, {}, auth)).status).toBe(404)
+    const failing = await serveOurTools([echo], {
+      signal: new AbortController().signal,
+      ask: async () => ({ allow: true }),
+      hook: async () => {
+        throw new Error('no')
+      },
+    })
+    opened.push(failing!)
+    const sent = await post(failing!.hook!, {}, { authorization: `Bearer ${failing!.hook!.token}` })
+    // Codex's hook (`curl --fail`) fails, which blocks the call.
+    expect(sent.status).toBe(500)
+  })
+
   it('isn’t started without a tool, or for a reply already stopped', async () => {
     const signal = new AbortController().signal
     expect(await serveOurTools([], { signal, ask: async () => ({ allow: true }) })).toBeNull()

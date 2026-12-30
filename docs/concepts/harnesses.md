@@ -210,7 +210,9 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
   `PreToolUse` hook runs for every call and can answer "ask", which sends the call to
   `canUseTool` whatever the rules say. Codex's `request_user_input` can mark a
   question secret (`isSecret`), but that only hides what you type: the answer still goes to the
-  model. See [tools](tools.md#a-secret-the-model-never-sees).
+  model. So Codex gets ours too, guarded by hooks of its own: programs it runs before and after
+  each call, which pockagent gives the thread and trusts by their hash. See
+  [tools](tools.md#a-secret-the-model-never-sees).
 - **Its to-do list, as it goes.** Codex keeps a plan and sends it whole each time it changes; a
   command's output comes as it prints. pockagent shows the plan's latest state as a checklist and
   the output in the command's row while it runs. Claude Code's to-do tool (`TodoWrite`) shows the

@@ -2051,3 +2051,9 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   pockagent asks before a call by Claude Code's rules (Codex's own asking is off), and the harness
   check covers it. A critic agent tried to break it first; live with Codex: check out #44 with Back,
   and start_chat in plain chat. #616
+- **15.12b request_secret for Codex** (Phase 15 group D). Codex asks for a secret on the card, as
+  Claude Code does, kept by two hooks pockagent gives the thread (a `curl` to our server before
+  and after each call), trusted by the hashes Codex gives them, never `bypass_hook_trust`. A post
+  counts only for a call Codex said it hooked, once, for the command it then runs; anything that
+  slips past while a secret is held stops the reply. A spike proved the hooks first, a critic agent
+  tried to break the design, and the harness check runs it on the real Codex. #617

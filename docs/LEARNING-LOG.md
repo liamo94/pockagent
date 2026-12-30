@@ -8,6 +8,19 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-30: a guard the model can reach isn't a guard (Codex's secret hooks)
+
+- **The model's commands run as you.** Whatever a command hook can read (its address, its token in
+  the environment), the model's own commands can read too, so a check that trusts the hook's word
+  can be faked by a command that posts the same thing.
+- **So the host checks what it sees for itself.** pockagent counts a hook's post only when Codex
+  has said, on its own output, that it is running that hook for that call, and checks that the
+  command Codex starts is the one you allowed. Anything it can't see (text typed into a running
+  command) stops the reply while a secret is held, rather than going unchecked.
+- **Trust should be as narrow as the need.** Codex's switch to run untrusted hooks would have run
+  every hook in your config; trusting two hooks by their hash runs only ours.
+  See [tools](concepts/tools.md#a-secret-the-model-never-sees).
+
 ## 2026-12-30: a harness can hide tools until the model asks for them (deferred tools)
 
 - **Every tool's definition is in every request.** Name, description and schema go in with the
