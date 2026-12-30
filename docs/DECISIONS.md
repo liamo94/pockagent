@@ -2030,6 +2030,14 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     a minute per folder (`ChatRunner.folderContext`), as the composer's size bar builds the context
     as you type. Not for Claude Code working in the folder, which sees it itself, nor a folder
     that's gone. Name only, or nothing as before, were the other choices.
+  - **Its branch and changes** (15.11, Phase 15 group D): in a git repo the tag says the branch
+    (or the commit when HEAD is detached) and how many files have changes not committed
+    (`branch="…" uncommitted="2 files"`, `folder-git.md`), so "what's on this branch?" needs no
+    command. The chat's own worktree's, marked `worktree="own"`, when its files are there
+    (`filesFolder`). `git status` is kept 5 seconds per folder (`ChatRunner.folderGit`), not a
+    minute like the outline, so a branch you just switched shows. Not for Claude Code or Codex
+    working in the folder, which run git themselves; Claude Code's own system prompt already
+    starts each session with the branch and `git status`.
   - **A new chat offers it:** a "Folder" chip in its header, beside Temporary, opens Link
     folder…; once linked it shows the folder's name, as for any chat. Before, only ⌘K found it.
     Its tooltip says it the way Claude Code users know it (Liam): "Work in a folder, like a Claude

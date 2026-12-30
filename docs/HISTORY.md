@@ -2031,3 +2031,5 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   committed and who fixes a conflict, Abort shows only with an agent to stop, Fix it waits for its
   push, the chip catches up with the merge card, the line under a fix says pushed and undone, and
   New branch is listed below matching branches. #610
+- **15.11a The folder's branch** (Phase 15 group D). A model on keys in a git folder is told the
+  branch and how many files have changes not committed, on the folder's tag. #611

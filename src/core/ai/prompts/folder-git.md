@@ -1,0 +1,1 @@
+The folder's tag also says the git branch it's on (or the commit, when no branch is checked out) and how many files have changes not committed, as of this message: answer questions about those from it. `worktree="own"` means this chat works in its own git worktree of the folder, so the branch and changes are that worktree's, not those of the user's own checkout.
