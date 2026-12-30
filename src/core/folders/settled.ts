@@ -58,7 +58,7 @@ const WALK_LIMIT = 5_000
  * GitHub can say its work merged. Left out, or with no answer, merged is judged by git alone.
  */
 export async function settled(
-  tree: Pick<ChatWorktree, 'top' | 'branch' | 'repo' | 'readyAt'>,
+  tree: Pick<ChatWorktree, 'top' | 'branch' | 'repo' | 'readyAt' | 'borrowed'>,
   pullRequests?: GhAnswer<BranchPullRequest[]>,
 ): Promise<Settled> {
   const kept: Kept[] = []
@@ -146,7 +146,9 @@ export async function settled(
 
   const removable = gone || kept.length === 0
   // No branch to delete when it's gone already (deleted outside pockagent): only the worktree goes.
-  return { merged, pushed, kept, removable, branchDeletable: removable && !!merged && !!branchTip, github, gone, at }
+  // A branch the chat took by its own name (15.11) was there before it: never pockagent's to delete.
+  const branchDeletable = removable && !!merged && !!branchTip && !tree.borrowed
+  return { merged, pushed, kept, removable, branchDeletable, github, gone, at }
 }
 
 /**

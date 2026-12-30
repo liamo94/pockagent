@@ -99,9 +99,11 @@ export class Worktrees {
       () => true,
       () => false,
     )
-    await git(root, ['worktree', 'add', ...(had ? [top, branch] : ['-b', branch, top, 'HEAD'])])
+    const from = had ? null : (await git(root, ['rev-parse', 'HEAD'])).trim()
+    await git(root, ['worktree', 'add', ...(had ? [top, branch] : ['-b', branch, top, from!])])
     const inside = folder.slice(root.length)
-    return { path: join(top, inside), top, branch, repo: root }
+    // Made at `from`: a branch nothing happened on, which a switch (15.11) may delete.
+    return { path: join(top, inside), top, branch, repo: root, ...(from && { from }) }
   }
 
   /**
@@ -118,15 +120,39 @@ export class Worktrees {
       () => true,
       () => false,
     )
+    // What the switch that made it said (15.11) holds as long as the branch does.
+    const kept = {
+      ...(tree.borrowed && { borrowed: true }),
+      ...(tree.foreign && { foreign: true }),
+      ...(tree.from && { from: tree.from }),
+    }
     if (branch) {
-      await git(tree.repo, ['worktree', 'add', tree.top, tree.branch])
+      const added = await git(tree.repo, ['worktree', 'add', tree.top, tree.branch]).then(
+        () => null,
+        (error: Error) => error,
+      )
+      if (added) {
+        // A branch the chat took by its own name (15.11) that you've checked out since: git keeps
+        // a branch in one checkout, so the chat gets one of its own from that branch's tip.
+        if (!tree.borrowed || !/already (checked out|used by worktree)/.test(added.message)) throw added
+        const own = `pockagent/${basename(tree.top).slice(-8)}-${tree.branch.replace(/[^a-zA-Z0-9._-]+/g, '-')}`
+        await git(tree.repo, ['worktree', 'add', '-b', own, tree.top, tree.branch])
+        return { path: tree.path, top: tree.top, branch: own, repo: tree.repo, ...(tree.foreign && { foreign: true }) }
+      }
+      return { path: tree.path, top: tree.top, branch: tree.branch, repo: tree.repo, ...kept }
     } else {
       const remote = (await git(tree.repo, ['remote']).catch(() => '')).split('\n').find(Boolean)
       if (remote) await git(tree.repo, ['fetch', '--quiet', remote]).catch(() => {})
       const from = (await defaultRef(tree.repo)) ?? 'HEAD'
       await git(tree.repo, ['worktree', 'add', '--no-track', '-b', tree.branch, tree.top, from])
     }
-    return { path: tree.path, top: tree.top, branch: tree.branch, repo: tree.repo }
+    return {
+      path: tree.path,
+      top: tree.top,
+      branch: tree.branch,
+      repo: tree.repo,
+      ...(tree.foreign && { foreign: true }),
+    }
   }
 
   /**
@@ -162,8 +188,17 @@ export class Worktrees {
     const branch = `pockagent/${id}`
     const top = join(this.dir, `${basename(from.repo)}-${id}`)
     await mkdir(this.dir, { recursive: true })
-    await git(from.repo, ['worktree', 'add', '-b', branch, top, from.branch])
-    const made = { path: join(top, from.path.slice(from.top.length)), top, branch, repo: from.repo }
+    const tip = (await git(from.repo, ['rev-parse', from.branch])).trim()
+    await git(from.repo, ['worktree', 'add', '-b', branch, top, tip])
+    // A fork of a fork's code (15.11) is that code too.
+    const made: ChatWorktree = {
+      path: join(top, from.path.slice(from.top.length)),
+      top,
+      branch,
+      repo: from.repo,
+      from: tip,
+      ...(from.foreign && { foreign: true }),
+    }
     const scratch = await mkdtemp(join(tmpdir(), 'pockagent-fork-'))
     try {
       const patch = await uncommitted(from.top, true)

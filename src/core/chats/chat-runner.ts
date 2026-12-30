@@ -87,6 +87,9 @@ import { branchStatus } from '../folders/branches'
 import { filesFolder } from '@shared/worktrees'
 import type { BranchStatus } from '@shared/git'
 import { preparerFor, worktreeEnv } from '../folders/worktree-setup'
+import { applySwitch, planNotes, planWords } from '../folders/chat-switch'
+import type { ChatToolRun, SwitchRequest } from '../ai/tools/chat-tools'
+import { USE_WORKTREE_TOOL, switchActionOf, type SwitchAction } from '@shared/chat-tools'
 import {
   claudeToolScope,
   describeClaudeTool,
@@ -153,7 +156,14 @@ export interface RunnerDeps {
   /** Gives chats that use memory the remember tool (9.21). */
   remembers?: boolean
   /** The tools for your chats (core/ai/tools/chat-tools.ts) for a reply in `chat`. */
-  chatTools?: (chat: Chat) => Tool[]
+  chatTools?: (chat: Chat, run?: ChatToolRun) => Tool[]
+  /**
+   * Sends pockagent's message carrying on after use_worktree moved the chat (15.11), once the reply
+   * that asked has ended and the chat is let go.
+   */
+  carryOn?: (chatId: string, text: string) => void
+  /** Why pockagent holds `folder` (15.8: updating its branch), or null: a switch doesn't go into one. */
+  folderHeld?: (folder: string, pass?: string) => string | null
   /**
    * search_knowledge and read_knowledge (14.9) over the knowledge folder of `chat`'s project, or
    * none when it isn't in a project that has one.
@@ -221,6 +231,12 @@ interface Run {
   editsOnly?: { files: string[] }
   /** Told how the reply ended, once it has: 15.9's conflict fix waits on it. */
   whenEnded?: (ended: ReplyEnded) => void
+  /** Side by side (6.9): two replies at once, so neither moves the chat (15.11). */
+  alongside?: boolean
+  /** pockagent's message carrying on after a switch (15.11): this reply doesn't move the chat again. */
+  carriesOn?: boolean
+  /** The switch use_worktree asked for (15.11), the latest call's: applied once the reply ends. */
+  switchTo?: SwitchRequest
 }
 
 /** How one reply of a run goes. */
@@ -488,6 +504,7 @@ export class ChatRunner {
       asksFirst,
       editsOnly,
       whenEnded,
+      carriesOn,
     }: {
       continuing?: Message
       resuming?: Message
@@ -497,6 +514,7 @@ export class ChatRunner {
       asksFirst?: boolean
       editsOnly?: Run['editsOnly']
       whenEnded?: Run['whenEnded']
+      carriesOn?: boolean
     } = {},
   ): void {
     const run = this.begin(chatId, { type: 'replying' })
@@ -505,6 +523,8 @@ export class ChatRunner {
     run.asksFirst = asksFirst
     run.editsOnly = editsOnly
     run.whenEnded = whenEnded
+    run.alongside = !!alongside
+    run.carriesOn = carriesOn
     const replying = alongside
       ? this.sideBySide(chatId, run, alongside)
       : this.reply(chatId, run, { continuing, ...(resuming && { resuming }) })
@@ -516,12 +536,85 @@ export class ChatRunner {
         return null
       })
       .then(async (ended) => {
+        // A switch use_worktree asked for (15.11) goes now, before the chat is let go, so nothing
+        // you send starts in the old place or a half-made worktree.
+        const carryOn = run.switchTo ? await this.applySwitch(chatId, run, ended).catch(() => null) : null
         try {
-          await this.finish(chatId, ended, run)
+          await this.finish(chatId, ended, run, carryOn !== null)
         } finally {
           run.whenEnded?.(ended && { status: ended.status, message: ended.message })
         }
+        if (carryOn) this.deps.carryOn?.(chatId, carryOn)
       })
+  }
+
+  /**
+   * Applies the switch use_worktree asked for in `run` (15.11): only after a reply that ended
+   * normally, and not into a worktree pockagent is updating. Marks the call's chip with what
+   * happened (an earlier call in the same reply as replaced) and resolves to the message that
+   * carries on there, with anything you sent meanwhile in it; null when it didn't switch.
+   */
+  private async applySwitch(chatId: string, run: Run, ended: Ended | null): Promise<string | null> {
+    const { store, emit } = this.deps
+    const request = run.switchTo!
+    const mark = async (next: (asked: SwitchAction) => SwitchAction): Promise<void> => {
+      if (!ended) return
+      const calls = ended.message.parts.filter(
+        (p): p is ToolPart =>
+          p.type === 'tool' && p.toolName === USE_WORKTREE_TOOL && switchActionOf(p.output)?.action === 'switching',
+      )
+      const latest = calls.at(-1)
+      if (!latest) return
+      const parts = ended.message.parts.map((p) => {
+        if (p.type !== 'tool' || !calls.includes(p)) return p
+        const asked = switchActionOf(p.output)!
+        return { ...p, output: p === latest ? next(asked) : { ...asked, action: 'replaced' as const, note: undefined } }
+      })
+      const message = await store.updateMessage(ended.message.id, { parts })
+      emit({ type: 'message-updated', message })
+    }
+    const notSwitched = (reason: string) =>
+      mark((asked) => ({ ...asked, action: 'not-switched', reason, note: undefined }))
+    if (!ended || ended.status !== 'complete' || run.controller.signal.aborted) {
+      await notSwitched('The reply stopped before it ended.')
+      return null
+    }
+    const chat = await store.getChat(chatId)
+    const worktrees = this.deps.worktrees
+    try {
+      if (!chat || !worktrees) throw new Error('This chat can’t have a worktree here.')
+      const files = filesFolder(chat)
+      const held = files && this.deps.folderHeld?.(files)
+      if (held) throw new Error(held.replace(/ Send again in a moment\.$/, ''))
+      const applied = await applySwitch(chat, request.plan, request.stash, {
+        dir: worktrees.dir,
+        prepare: preparerFor(chat, () => store.listProjects()),
+      })
+      await store.updateChat(chatId, { worktree: applied.tree })
+      const fromWords =
+        applied.from.kind === 'folder' ? 'the project folder' : (applied.from.branch ?? 'a commit with no branch')
+      const to = planWords(request.plan)
+      await mark((asked) => ({ action: 'switched', to: asked.to, branch: asked.branch, fromWords, from: applied.from }))
+      const steers = run.steers.splice(0)
+      return [
+        `pockagent moved this chat as you asked: it now works in its own worktree on ${to}, not ${applied.from.kind === 'folder' ? 'in the user’s folder' : `on ${fromWords}`}. Carry on there with what the user asked for.`,
+        ...planNotes(request.plan),
+        applied.from.kind === 'branch'
+          ? 'The files changed with the branch, so read again any you read before relying on them.'
+          : '',
+        applied.stashed
+          ? `The ${applied.stashed.files === 1 ? 'file' : `${applied.stashed.files} files`} not committed on ${applied.stashed.from} were stashed; pockagent offers them back when the chat comes back to that branch.`
+          : '',
+        steers.length ? `While you replied, the user also wrote:\n\n${steers.join('\n\n')}` : '',
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .replace(' While you replied', '\n\nWhile you replied')
+    } catch (error) {
+      await notSwitched(describeError(error))
+      emit({ type: 'toast', kind: 'error', message: `Didn’t switch: ${describeError(error)}`, chatId })
+      return null
+    }
   }
 
   /**
@@ -904,7 +997,7 @@ export class ChatRunner {
     }
     // A harness's plain chat with its own search and page reading (12.22), asking per site on the card.
     // And the tools for your chats, in a folder or not.
-    const chatTools = this.harnessChatTools(chat, model)
+    const chatTools = this.harnessChatTools(chat, model, run)
     const reply = { chatId: chat.id, messageId: message.id }
     if (work && chatTools.length > 0) Object.assign(work, { tools: chatTools, reply })
     const plainWeb = working ? null : this.harnessWeb(chat, model)
@@ -1067,13 +1160,14 @@ export class ChatRunner {
   }
 
   /** Ends a reply's run: sets the chat's status, tells you if you weren't looking, names a new chat. */
-  private async finish(chatId: string, ended: Ended | null, run?: Run): Promise<void> {
+  private async finish(chatId: string, ended: Ended | null, run?: Run, carriesOn = false): Promise<void> {
     this.runs.delete(chatId)
     this.tools.delete(chatId)
     if (run?.task) this.deps.onTasksChanged?.()
     // What you sent between steps that the model never read: sent now after a finished reply, or
-    // back in the composer after a stopped or failed one, as a queued message is (9.5).
-    if (run?.steers.length) {
+    // back in the composer after a stopped or failed one, as a queued message is (9.5). After a
+    // switch (15.11) they went in pockagent's message carrying on.
+    if (run?.steers.length && !carriesOn) {
       this.deps.emit({
         type: 'steer-returned',
         chatId,
@@ -1258,6 +1352,8 @@ export class ChatRunner {
     // In its own worktree, when it has one (made now, on its first working reply).
     const tree = await this.worktreeOf(chat)
     const folder = tree?.path ?? chat.folder!
+    // A fork's code (15.11): every reply there asks before each change, as after outside text.
+    if (tree?.foreign) asksFirst = true
     // Its own snapshot of the folder, so Undo doesn't rely on Claude Code (9.16). Without one (git
     // failing, say) it still works, without Undo.
     const snapshots = this.deps.snapshots
@@ -1273,7 +1369,9 @@ export class ChatRunner {
       folder,
       // A worktree is trusted as the folder it came from is, and it's told where it is.
       ...(tree && {
-        trustFrom: chat.folder!,
+        // Not a fork's code (15.11): its own settings and hooks would run as trusted.
+        ...(!tree.foreign && { trustFrom: chat.folder! }),
+        ...(tree.foreign && { worktreeForeign: true }),
         worktreeBranch: tree.branch,
         // Its port and which chat it is, for its commands (15.1b), and what setting it up did.
         env: worktreeEnv(chat.id, tree),
@@ -1837,10 +1935,14 @@ export class ChatRunner {
    * The tools for your chats that Claude Code gets, through an MCP server inside pockagent: its
    * tools are its own, so ours reach it as a server's. Codex doesn't get them yet.
    */
-  harnessChatTools(chat: Chat, model: ModelRef): Tool[] {
+  harnessChatTools(chat: Chat, model: ModelRef, run?: Run): Tool[] {
     if (providerKind(model.providerId) !== 'claude-code') return []
+    // use_worktree (15.11) only in a reply that may move the chat: one reply, the chat's own model,
+    // not a conflict fix, a quick answer, or the carry-on after a switch.
+    const moves = run && !run.alongside && !run.editsOnly && !run.carriesOn && !run.quick && !run.model
+    const tools: ChatToolRun = moves ? { switchTo: (request) => void (run.switchTo = request) } : {}
     const chats =
-      !chat.temporary && this.deps.chatTools && this.has('chats', model, chat) ? this.deps.chatTools(chat) : []
+      !chat.temporary && this.deps.chatTools && this.has('chats', model, chat) ? this.deps.chatTools(chat, tools) : []
     // The project's knowledge folder (14.9): Claude Code can't search it itself.
     const knowledge = this.deps.knowledgeTools?.(chat) ?? []
     // Pictures too (14.6): Claude Code can't make them itself.

@@ -1004,9 +1004,12 @@ before: 15.5a the checks on the chip, 15.5b notices, 15.6a the merge watcher, 15
 
 - **15.11 Branches and worktrees for the model.** The folder's context says the branch and whether
   it has changes not committed (moved from More git), so "what's on this branch?" needs no
-  command. Chat tools for keys and Claude Code: `use_worktree` (this chat into a worktree of its
+  command (15.11a, #611: models on keys; Claude Code's own prompt has it). Chat tools for keys and
+  Claude Code: `use_worktree` (this chat into a worktree of its
   own, from a branch or a pull request: "check out #512 and review it"), `checkout_branch` (in the
   chat's worktree; refused with changes, offering stash), and `branch` or `pr` on `start_chat`.
+  Built as one tool, `use_worktree`, for Claude Code (15.11b, #612): Liam, after a critic found a
+  worktree changes nothing for a model on keys, which gets `read_pull_request` instead (15.11c).
   A switch counts from the next reply and says so: a session carries on only in the folder it
   started in (`chat-runner.ts`), so the rest of this reply stays where it is. DECISIONS and
   `worktreeNote` change with it ("it can't leave itself" stops being true). Claude Code's own

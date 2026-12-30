@@ -1,3 +1,5 @@
+import type { WorktreeSwitchFrom } from './types'
+
 /**
  * The model's tools for your chats (core/ai/tools/chat-tools.ts): starting a chat from this one,
  * marking chats done, and finding and reading other chats. Their names, what a call says in a few
@@ -11,7 +13,56 @@ export const READ_CHAT_TOOL = 'read_chat'
 /** Merge when green (15.6b): the chat's pull request merged by pockagent once its checks pass. */
 export const MERGE_WHEN_GREEN_TOOL = 'merge_when_green'
 
-export const CHAT_TOOLS = [START_CHAT_TOOL, MARK_DONE_TOOL, FIND_CHATS_TOOL, READ_CHAT_TOOL, MERGE_WHEN_GREEN_TOOL]
+/** Use a worktree (15.11): this chat onto a branch or pull request, in its own worktree. */
+export const USE_WORKTREE_TOOL = 'use_worktree'
+
+export const CHAT_TOOLS = [
+  START_CHAT_TOOL,
+  MARK_DONE_TOOL,
+  FIND_CHATS_TOOL,
+  READ_CHAT_TOOL,
+  MERGE_WHEN_GREEN_TOOL,
+  USE_WORKTREE_TOOL,
+]
+
+/**
+ * What a use_worktree call did (15.11), for its chip: `switching` until the reply ends, then
+ * `switched` (with Back), `not-switched` saying why, `replaced` by a later call in the same reply,
+ * or `back` once Back put it where it was.
+ */
+export interface SwitchAction {
+  action: 'switching' | 'switched' | 'not-switched' | 'replaced' | 'back'
+  /** Where it goes, in words: "feature-x (#512)". */
+  to: string
+  /** The branch it lands on. */
+  branch: string
+  /** Where it was, in words: "pockagent/ab12cd34", or "the project folder". */
+  fromWords?: string
+  /** Why it didn't switch, or Back's note. */
+  reason?: string
+  /** Where it was, for Back: kept with the call once it switched. */
+  from?: WorktreeSwitchFrom
+  /** What the model is told, the first time. */
+  note?: string
+}
+
+/** A use_worktree call's output as its action, or null for anything else (a failure's text). */
+export function switchActionOf(output: unknown): SwitchAction | null {
+  let value = output
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value)
+    } catch {
+      return null
+    }
+  }
+  if (typeof value !== 'object' || value === null) return null
+  const action = (value as Partial<SwitchAction>).action
+  const known = ['switching', 'switched', 'not-switched', 'replaced', 'back']
+  return typeof action === 'string' && known.includes(action) && typeof (value as SwitchAction).branch === 'string'
+    ? (value as SwitchAction)
+    : null
+}
 
 /** What a start_chat or mark_chat_done call did, as it tells the model. */
 export interface ChatAction {
@@ -64,6 +115,11 @@ export function describeChatTool(name: string, input: Record<string, unknown>, w
       return text('query') ? `Find chats: “${text('query')}”` : 'List recent chats'
     case READ_CHAT_TOOL:
       return input.form === 'full' ? 'Read a chat in full' : 'Read a chat’s summary'
+    case USE_WORKTREE_TOOL: {
+      const target = typeof input.pr === 'number' ? `#${input.pr}` : text('branch')
+      if (!target) return 'Use a worktree'
+      return input.create === true ? `New branch ${target} in its own worktree` : `Go to ${target} in its own worktree`
+    }
     case MERGE_WHEN_GREEN_TOOL: {
       const which = typeof input.pr === 'number' ? `#${input.pr}` : 'the pull request'
       if (input.cancel === true) return `Stop merging ${which}`

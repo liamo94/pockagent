@@ -40,6 +40,10 @@ import { readDocument } from '../ai/context/office'
 import { makePdf } from '../testing/make-pdf'
 import type { ReadPdf } from '../ai/context/pdf'
 import { z } from 'zod'
+import { chatTools, type ChatToolDeps, type ChatToolRun } from '../ai/tools/chat-tools'
+import { planSwitch } from '../folders/chat-switch'
+import { branchStatus } from '../folders/branches'
+import { switchActionOf } from '@shared/chat-tools'
 
 const model = { providerId: 'anthropic', modelId: 'claude-test' } as const
 /**
@@ -137,7 +141,7 @@ function setup(
     worktrees?: Worktrees
     /** Chats that use memory get the remember tool (9.21). */
     remembers?: boolean
-    chatTools?: (chat: Chat) => Tool[]
+    chatTools?: (chat: Chat, run?: ChatToolRun) => Tool[]
     /** A project's knowledge folder's tools (14.9). */
     knowledgeTools?: (chat: Chat) => Tool[]
     /** The make_image tool, while an image model is connected (14.6). */
@@ -4596,5 +4600,188 @@ describe('ChatRunner', () => {
     })
     // Released and settled together, never one without the other.
     expect(statuses.get(chat.id)).toEqual({ type: 'unread' })
+  })
+})
+
+describe('use_worktree (15.11)', () => {
+  /** A clone with `feature` on its remote, the chat linked to it. */
+  function repo(): { folder: string; dir: string; cleanup: () => void } {
+    const dirs: string[] = []
+    const scratch = (name: string): string => {
+      const dir = realpathSync(mkdtempSync(join(tmpdir(), name)))
+      dirs.push(dir)
+      return dir
+    }
+    const git = (cwd: string, ...args: string[]): string =>
+      execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=T', ...args], { cwd, encoding: 'utf8' })
+    const remote = scratch('use-worktree-remote-')
+    git(remote, 'init', '-q', '--bare', '-b', 'main')
+    const parent = scratch('use-worktree-')
+    const folder = join(parent, 'app')
+    git(parent, 'clone', '-q', remote, 'app')
+    writeFileSync(join(folder, 'a.txt'), 'one\n')
+    git(folder, 'add', '.')
+    git(folder, 'commit', '-qm', 'First')
+    git(folder, 'push', '-q', 'origin', 'main')
+    git(folder, 'switch', '-qc', 'feature')
+    writeFileSync(join(folder, 'a.txt'), 'feature\n')
+    git(folder, 'commit', '-qam', 'Feature')
+    git(folder, 'push', '-q', 'origin', 'feature')
+    git(folder, 'switch', '-q', 'main')
+    git(folder, 'branch', '-qD', 'feature')
+    return {
+      folder,
+      dir: scratch('use-worktree-trees-'),
+      cleanup: () => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })),
+    }
+  }
+
+  const ends = [
+    { type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'text', text: 'Moving.' }] } },
+    {
+      type: 'result',
+      subtype: 'success',
+      is_error: false,
+      usage: { input_tokens: 10, output_tokens: 3 },
+      total_cost_usd: 0,
+      stop_reason: 'end_turn',
+    },
+  ] as unknown as SDKMessage[]
+
+  it('moves the chat when the reply ends, then carries on there in pockagent’s message', async () => {
+    const { folder, dir, cleanup } = repo()
+    try {
+      const runs: { folder?: string; tools: string[]; content: unknown }[] = []
+      const run: RunClaude = (input) => ({
+        messages: (async function* () {
+          if (!input.work) return yield* ends
+          const tools = input.work.tools ?? []
+          runs.push({ folder: input.work.folder, tools: tools.map((t) => t.name), content: input.content })
+          const use = tools.find((t) => t.name === 'use_worktree')
+          if (runs.length === 1 && use) {
+            yield {
+              type: 'assistant',
+              parent_tool_use_id: null,
+              message: {
+                content: [
+                  { type: 'tool_use', id: 'u1', name: 'mcp__pockagent__use_worktree', input: { branch: 'feature' } },
+                ],
+              },
+            } as unknown as SDKMessage
+            const output = await use.execute({ branch: 'feature' }, { signal: new AbortController().signal })
+            yield {
+              type: 'user',
+              parent_tool_use_id: null,
+              message: {
+                role: 'user',
+                content: [{ type: 'tool_result', tool_use_id: 'u1', content: JSON.stringify(output) }],
+              },
+            } as unknown as SDKMessage
+          }
+          yield* ends
+        })(),
+        effort: Promise.resolve(undefined),
+        denied: new Set(),
+      })
+      const deps = {
+        canHaveWorktree: () => true,
+        planSwitch: (chat: Chat, ask: Parameters<typeof planSwitch>[2]) =>
+          planSwitch(chat.folder!, chat.id, ask, null, { fetch: false }),
+        mergeWaiting: () => null,
+        uncommitted: async (f: string) => (await branchStatus(f))?.changed ?? 0,
+      } as unknown as ChatToolDeps
+      const { store, service } = setup(new ClaudeCodeModel('sonnet', run) as unknown as MockLanguageModelV4, {
+        approve: async () => ({ allow: true, by: 'asked' }),
+        worktrees: new Worktrees(dir),
+        chatTools: (chat, toolRun) => chatTools(chat, deps, toolRun).filter((t) => t.name === 'use_worktree'),
+      })
+      const chat = await store.createChat(
+        { providerId: 'claude-code', modelId: 'sonnet' },
+        { folder, worksInFolder: true },
+      )
+      await service.send(chat.id, 'Check out feature and look at a.txt', [])
+      await vi.waitFor(async () => expect(runs).toHaveLength(2))
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      // The first reply worked in the folder; the switch went once it ended.
+      expect(runs[0]!.folder).toBe(folder)
+      const tree = (await store.getChat(chat.id))!.worktree
+      expect(tree).toMatchObject({ branch: 'feature', repo: folder })
+      expect(readFileSync(join((tree as { top: string }).top, 'a.txt'), 'utf8')).toBe('feature\n')
+      // Your folder stayed on main.
+      expect(execFileSync('git', ['branch', '--show-current'], { cwd: folder, encoding: 'utf8' }).trim()).toBe('main')
+      const messages = await service.listMessages(chat.id)
+      const first = messages[1]!
+      const call = first.parts.find((p) => p.type === 'tool')
+      expect(switchActionOf(call?.type === 'tool' ? call.output : null)).toMatchObject({
+        action: 'switched',
+        branch: 'feature',
+        fromWords: 'the project folder',
+      })
+      // pockagent's message carried on there, in the worktree, without use_worktree.
+      const carry = messages[2]!
+      expect(carry.parts[0]).toMatchObject({ type: 'text', by: 'pockagent', carryOn: true })
+      expect(byPockagent(carry)).toBe(false)
+      expect(messageText(carry)).toContain('now works in its own worktree on feature')
+      expect(runs[1]!.folder).toBe((tree as { path: string }).path)
+      expect(runs[1]!.tools).not.toContain('use_worktree')
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('doesn’t switch after a reply that stopped, and says so on the chip', async () => {
+    const { folder, dir, cleanup } = repo()
+    try {
+      const run: RunClaude = (input) => ({
+        messages: (async function* () {
+          if (!input.work) return yield* ends
+          const use = input.work.tools!.find((t) => t.name === 'use_worktree')!
+          const output = await use.execute({ branch: 'feature' }, { signal: new AbortController().signal })
+          yield {
+            type: 'assistant',
+            parent_tool_use_id: null,
+            message: {
+              content: [
+                { type: 'tool_use', id: 'u1', name: 'mcp__pockagent__use_worktree', input: { branch: 'feature' } },
+              ],
+            },
+          } as unknown as SDKMessage
+          yield {
+            type: 'user',
+            parent_tool_use_id: null,
+            message: {
+              role: 'user',
+              content: [{ type: 'tool_result', tool_use_id: 'u1', content: JSON.stringify(output) }],
+            },
+          } as unknown as SDKMessage
+          throw new Error('Claude Code stopped.')
+        })(),
+        effort: Promise.resolve(undefined),
+        denied: new Set(),
+      })
+      const deps = {
+        canHaveWorktree: () => true,
+        planSwitch: (chat: Chat, ask: Parameters<typeof planSwitch>[2]) =>
+          planSwitch(chat.folder!, chat.id, ask, null, { fetch: false }),
+        uncommitted: async () => 0,
+      } as unknown as ChatToolDeps
+      const { store, service } = setup(new ClaudeCodeModel('sonnet', run) as unknown as MockLanguageModelV4, {
+        approve: async () => ({ allow: true, by: 'asked' }),
+        worktrees: new Worktrees(dir),
+        chatTools: (chat, toolRun) => chatTools(chat, deps, toolRun).filter((t) => t.name === 'use_worktree'),
+      })
+      const chat = await store.createChat(
+        { providerId: 'claude-code', modelId: 'sonnet' },
+        { folder, worksInFolder: true },
+      )
+      await service.send(chat.id, 'Check out feature', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect((await store.getChat(chat.id))!.worktree).toBeNull()
+      const call = (await lastMessage(store, chat.id)).parts.find((p) => p.type === 'tool')
+      expect(switchActionOf(call?.type === 'tool' ? call.output : null)).toMatchObject({ action: 'not-switched' })
+      expect(await service.listMessages(chat.id)).toHaveLength(2)
+    } finally {
+      cleanup()
+    }
   })
 })

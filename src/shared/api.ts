@@ -145,6 +145,11 @@ export interface PockagentApi {
      */
     setOwnWorktree(chatId: string, on: boolean, force?: boolean): Promise<void>
     /**
+     * Back on a use_worktree chip (15.11): the chat where it was before reply `messageId` moved it,
+     * refused while it replies or with changes not committed.
+     */
+    switchBack(chatId: string, messageId: string): Promise<void>
+    /**
      * Where the chat's files are (15.1): its own worktree, made now if it's wanted and not made yet,
      * else its folder. Null with no folder. Rejects, saying why, when the worktree can't be made.
      */
@@ -1244,6 +1249,7 @@ export const API_METHODS = {
     setWorksInFolder: true,
     setHarnessMode: true,
     setOwnWorktree: true,
+    switchBack: true,
     removeKeptWorktree: true,
     notNowMerged: true,
     checksNotice: true,

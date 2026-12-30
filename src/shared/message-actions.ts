@@ -1,4 +1,4 @@
-import { byPockagent, messageText } from './message-parts'
+import { byPockagent, fromPockagent, messageText } from './message-parts'
 import type { Message } from './types'
 
 /**
@@ -16,7 +16,8 @@ export function messageActions(
   // pockagent's message to fix conflicts (15.9), and its reply, belonged to a rebase that's over.
   const pockagents = byPockagent(message) || byPockagent(messages.find((m) => m.id === message?.parentId))
   return {
-    canEdit: !busy && message?.role === 'user' && !pockagents,
+    // The carry-on after a switch (15.11) is pockagent's words too: its reply reruns as any.
+    canEdit: !busy && message?.role === 'user' && !pockagents && !fromPockagent(message),
     canRegenerate: !busy && message?.role === 'assistant' && !pockagents,
     canPaste:
       message?.role === 'assistant' &&

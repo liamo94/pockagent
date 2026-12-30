@@ -26,7 +26,7 @@ export interface ListDeps {
    * That chat's worktree as it saved it: its `readyAt` says which ignored files its setup made, so
    * this list and tidying (15.3) judge it alike.
    */
-  chatTree?(top: string): Pick<ChatWorktree, 'readyAt' | 'branch'> | null
+  chatTree?(top: string): Pick<ChatWorktree, 'readyAt' | 'branch' | 'borrowed'> | null
   /**
    * Why a chat still needs the worktree at `top`, if one does: one replying there, or one not done
    * linked to a folder in it. Remove and Clean up leave it.
@@ -137,7 +137,7 @@ async function entryOf(
     usedBy: main ? null : (deps.usedBy?.(item.path) ?? null),
   }
   if (main) return entry
-  const tree = { top: item.path, branch: branch ?? '', repo, readyAt: own?.readyAt }
+  const tree = { top: item.path, branch: branch ?? '', repo, readyAt: own?.readyAt, borrowed: own?.borrowed }
   let answer = await settled(tree)
   if (branch && deps.pullRequests && !(answer.removable && answer.branchDeletable)) {
     const prs = await deps.pullRequests(repo, branch).catch(() => null)

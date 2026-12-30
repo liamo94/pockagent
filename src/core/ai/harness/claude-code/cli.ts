@@ -273,7 +273,7 @@ function workOptions(
 ): Partial<Options> {
   const append = [
     system,
-    trusted ? '' : folderInstructions(work.folder, 'CLAUDE.md'),
+    trusted || work.worktreeForeign ? '' : folderInstructions(work.folder, 'CLAUDE.md'),
     WORK_NOTE,
     PROMPTS.codeLinks,
     worktreeNote(work),

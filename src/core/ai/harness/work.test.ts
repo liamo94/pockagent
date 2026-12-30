@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { defaultMode, editableIn, editsOnlyAllows, searchLinks, sessionGone, worktreeNote } from './work'
+import type { Tool } from '../tools/tool'
 
 describe('sessionGone (a session the harness deleted)', () => {
   it('knows Claude Code’s and Codex’s words, in the error or its causes', () => {
@@ -147,5 +148,26 @@ describe('what the harness is told about its worktree (15.1b)', () => {
     expect(note).toContain('copied .env from the user’s folder'.replace('’', "'"))
     expect(note).toContain('ran `pnpm install`, which failed (exit 1)')
     expect(note).toContain('ERR_PNPM')
+  })
+})
+
+describe('what the harness is told about moving (15.11)', () => {
+  it('points at use_worktree when it has it, and warns about a fork’s code', () => {
+    expect(worktreeNote({ worktreeBranch: 'pockagent/abcdef12' })).toContain('You cannot leave it yourself.')
+    const tool = { name: 'use_worktree' } as Tool
+    const moves = worktreeNote({ worktreeBranch: 'feature', tools: [tool] })
+    expect(moves).toContain('use use_worktree, which moves this worktree when your reply ends')
+    expect(moves).not.toContain('cannot leave')
+    const fork = worktreeNote({ worktreeBranch: 'pockagent/abcdef12-pr-7', worktreeForeign: true })
+    expect(fork).toContain("comes from someone else's fork")
+  })
+})
+
+describe('what the harness is told in the folder itself (15.11)', () => {
+  it('points at use_worktree rather than checking out in the user’s folder', () => {
+    expect(worktreeNote({})).toBe('')
+    const note = worktreeNote({ tools: [{ name: 'use_worktree' } as Tool] })
+    expect(note).toContain('use use_worktree')
+    expect(note).toContain('never run git switch, git checkout or gh pr checkout here')
   })
 })

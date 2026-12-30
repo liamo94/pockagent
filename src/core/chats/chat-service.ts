@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { describeError } from '../ai/errors'
 import { streamText } from 'ai'
 import { latestSummary } from '@shared/compaction'
 import { documentFormat } from '@shared/documents'
@@ -48,6 +49,7 @@ import type { ProviderRegistry } from '../ai/models/registry'
 import { refuseAll, type Approver } from '../ai/tools/approval'
 import type { RunJavaScript } from '../ai/tools/run-code'
 import { ToolRegistry, type Tool } from '../ai/tools/tool'
+import type { ChatToolRun } from '../ai/tools/chat-tools'
 import type { SettingsStore } from '../settings/settings-store'
 import type { ChatStore } from '../storage/chat-store'
 import { ChatRunner, type ReplyEnded } from './chat-runner'
@@ -106,7 +108,7 @@ interface Deps {
   /** Gives chats that use memory the remember tool (9.21). */
   remembers?: boolean
   /** The tools for your chats (core/ai/tools/chat-tools.ts) for a reply in `chat`. */
-  chatTools?: (chat: Chat) => Tool[]
+  chatTools?: (chat: Chat, run?: ChatToolRun) => Tool[]
   /** search_knowledge and read_knowledge (14.9) for a chat in a project with a knowledge folder. */
   knowledgeTools?: (chat: Chat) => Tool[]
   /** The make_image tool (14.6), or null while no connected provider has an image model. */
@@ -182,6 +184,13 @@ export class ChatService {
       statuses: this.statuses,
       titler: new Titler(deps),
       compactor: new Compactor({ ...deps, summariser: this.summariser }),
+      // After use_worktree moved the chat (15.11): pockagent's message, so it carries on there. A
+      // message of yours that started first carries on there too, so this one isn't needed.
+      carryOn: (chatId, text) =>
+        void this.send(chatId, text, [], { by: 'pockagent', carryOn: true }).catch((error: Error) => {
+          if (!this.runner.isRunning(chatId))
+            this.deps.emit({ type: 'toast', kind: 'error', message: describeError(error), chatId })
+        }),
     })
     deps.store.onChange((chatId) => this.storeChanged(chatId))
   }
@@ -331,6 +340,7 @@ export class ChatService {
       pass,
       by,
       whenEnded,
+      carryOn,
     }: {
       quick?: boolean
       alongside?: ModelRef
@@ -343,13 +353,15 @@ export class ChatService {
       by?: 'pockagent'
       /** Told how the reply ended (ChatRunner's Run.whenEnded). */
       whenEnded?: (ended: ReplyEnded) => void
+      /** pockagent's message carrying on after a switch (15.11): its reply doesn't move the chat again. */
+      carryOn?: boolean
     } = {},
   ): Promise<void> {
     if (this.runner.isRunning(chatId)) throw new Error('Wait for the current reply, or stop it first.')
     const started = await this.mayStart(chatId, undefined, pass)
     try {
       if (alongside) (await this.mayStart(chatId, alongside))()
-      await this.sendNow(chatId, text, attachments, { quick, alongside, format, editsOnly, by, whenEnded })
+      await this.sendNow(chatId, text, attachments, { quick, alongside, format, editsOnly, by, whenEnded, carryOn })
     } finally {
       started()
     }
@@ -367,6 +379,7 @@ export class ChatService {
       editsOnly,
       by,
       whenEnded,
+      carryOn,
     }: {
       quick: boolean
       alongside?: ModelRef
@@ -374,6 +387,7 @@ export class ChatService {
       editsOnly?: { files: string[] }
       by?: 'pockagent'
       whenEnded?: (ended: ReplyEnded) => void
+      carryOn?: boolean
     },
   ): Promise<void> {
     const { store, emit } = this.deps
@@ -401,7 +415,7 @@ export class ChatService {
     const message = await store.addMessage({
       chatId,
       role: 'user',
-      parts: textParts(text, by),
+      parts: carryOn ? [{ type: 'text', text, by: 'pockagent', carryOn }] : textParts(text, by),
       attachments: saved,
       format: format && { name: format.name, schema: format.schema, ...(format.action && { action: format.action }) },
     })
@@ -416,7 +430,13 @@ export class ChatService {
     }
     // Carrying on in an archived chat brings it back to the list, where you can find it again.
     if (chat?.archivedAt) await store.setArchived(chatId, false)
-    this.runner.start(chatId, { quick, alongside, ...(editsOnly && { editsOnly }), ...(whenEnded && { whenEnded }) })
+    this.runner.start(chatId, {
+      quick,
+      alongside,
+      ...(editsOnly && { editsOnly }),
+      ...(whenEnded && { whenEnded }),
+      ...(carryOn && { carriesOn: true }),
+    })
   }
 
   /**
