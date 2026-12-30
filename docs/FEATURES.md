@@ -820,8 +820,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   anything to do, as SpaceXSI's Grok Bots do.
   _Idea: an agent with a standing goal rather than a prompt. Every check-in costs tokens, even
   one that finds nothing to do._
-- **Workflows** (Later, Liam). A saved list of steps, each a prompt on a model or harness, run
-  from ⌘K, a schedule or a trigger, stopping to ask you where you said.
+- **Workflows** (Later, Liam). A saved list of steps in plain words, each a prompt on a model or
+  harness, run from ⌘K, a schedule or a trigger, stopping to ask you where you said. A saved
+  prompt is a workflow with one step.
 
 ## Privacy and security
 

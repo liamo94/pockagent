@@ -1308,9 +1308,15 @@ are a few each. The default terminal went under Ongoing: working in a folder.
     decides whether there's anything to do, staying quiet if not.
   - **It runs as background tasks (9.14)** while the Mac is awake. Working while it sleeps needs a
     machine that stays on (Agents on another machine, below, and its relay).
+  - **Asking first** (agreed with Liam, 30 December 2026): a bot starts in Ask, since no one is
+    watching and a trigger such as an arriving email brings in outside text that can try to steer
+    it. Its cards show as Needs you with a notification. A card offers "Always allow for this
+    bot", for that tool (not a pattern of shell commands); the bot's settings list what's allowed,
+    with Remove. Sending or posting anything, deleting, merging or pushing to a shared branch, and
+    spending money can't be always allowed in the first version. Each bot has a spending cap of
+    its own, since a check-in costs tokens even when it finds nothing to do.
   - **To decide:** how far a bot reaches you (notifications first, then a channel such as
-    Telegram, iMessage or Slack, so you can talk to it from your phone), and whether it may act
-    without asking inside a per-bot list of allowed actions, as Grok's "always allow" does.
+    Telegram, iMessage or Slack, so you can talk to it from your phone).
   - It pulls together scheduled prompts, Triggers, background tasks, memory and personas.
     Concept page: agent loop (an agent with a standing goal rather than a prompt; every check-in
     costs tokens, even one that finds nothing to do).
@@ -1337,8 +1343,16 @@ are a few each. The default terminal went under Ongoing: working in a folder.
     first". It runs from ⌘K, a schedule or a trigger, each step as a subagent (above), and shows
     as a chat whose steps fold like tool calls, stopping on a Needs you card where you asked.
     Steps one after another first; ones at once, retries and saving each step later.
-  - **For Liam:** a list in words or a script; and whether a saved prompt becomes a one-step
-    workflow.
+  - **Agreed with Liam** (30 December 2026):
+    - **A list in words, not a script.** Most workflows are a few steps in a row with a pause for
+      your yes; a list is read at a glance and edited without code, and the model still drafts
+      it. A script needs a sandbox and a way to resume after a restart before the first one
+      runs. A step that needs real logic is a Claude Code or Codex step; scripts can come later
+      if lists run out. Each step's prompt, model and input stay visible, so a run shows how
+      agents chain.
+    - **A saved prompt is a one-step workflow,** still called Saved prompts. Add a step to one and
+      it becomes a workflow, so there's one runner and one place in ⌘K, and scheduled prompts
+      run workflows for free. One with no extra steps runs as now, so nothing is migrated.
 - **Snooze a chat**, as with an email. ⌘K → Snooze… and the row's ⋯ menu: Later today, This
   evening, Tomorrow morning, Next week, or a time you type. The chat leaves the list for a Snoozed
   section kept at the bottom like Done, and comes back at that time at the top, unread, with a
