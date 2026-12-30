@@ -177,8 +177,9 @@ describe('snapped', () => {
   // The laptop's usable screen under the menu bar, and a monitor to its right, lower down.
   const laptop = { x: 0, y: 25, width: 1440, height: 875 }
   const monitor = { x: 1440, y: 200, width: 1920, height: 1080 }
-  const window = { x: 0, y: 0, width: 440, height: 580 }
-  const at = (place: Parameters<typeof placedAt>[1], area = laptop) => placedAt(window, place, area)
+  // Under half the laptop each way, so every place is a stop.
+  const window = { x: 0, y: 0, width: 440, height: 400 }
+  const at = (place: Parameters<typeof placedAt>[1], area = laptop, size = window) => placedAt(size, place, area)
 
   it('steps from the middle to the middle of an edge, then on round to a corner', () => {
     expect(snapped(at('centre'), 'left', [laptop])).toEqual(at('left'))
@@ -202,7 +203,7 @@ describe('snapped', () => {
     // Just right of the middle: right goes on to the right edge.
     expect(snapped({ ...window, x: 520, y: 160 }, 'right', [laptop])).toEqual(at('right'))
     // Flush right after nudges, past the last place: right lines it up there, 24 pt in.
-    expect(snapped({ ...window, x: 1000, y: 320 }, 'right', [laptop])).toEqual(at('bottom-right'))
+    expect(snapped({ ...window, x: 1000, y: 420 }, 'right', [laptop])).toEqual(at('bottom-right'))
   })
 
   it('crosses onto the screen beyond, at the place on its near side in the same row', () => {
@@ -216,10 +217,10 @@ describe('snapped', () => {
   it('of two screens stacked past the edge, crosses to the one most level with it', () => {
     const upper = { x: 1440, y: -500, width: 1920, height: 1000 }
     const lower = { x: 1440, y: 500, width: 1920, height: 1000 }
-    // At the laptop's bottom right, from y 296 to 876: mostly beside the lower one, whatever the order.
+    // At the laptop's bottom right, from y 476 to 876: mostly beside the lower one, whatever the order.
     expect(snapped(at('bottom-right'), 'right', [laptop, upper, lower])).toEqual(at('bottom-left', lower))
     expect(snapped(at('bottom-right'), 'right', [laptop, lower, upper])).toEqual(at('bottom-left', lower))
-    // At its top right, from y 49 to 629: more of it is beside the upper one.
+    // At its top right, from y 49 to 449: more of it is beside the upper one.
     expect(snapped(at('top-right'), 'right', [laptop, lower, upper])).toEqual(at('top-left', upper))
   })
 
@@ -236,6 +237,36 @@ describe('snapped', () => {
     // On no screen, off the laptop's left: right brings it on at the left.
     const off = { ...window, x: -900, y: 180 }
     expect(snapped(off, 'right', [laptop, monitor])).toEqual(at('left'))
+  })
+
+  it('skips the middle going up or down when it is over half the screen tall', () => {
+    const tall = { ...window, height: 500 }
+    const on = (place: Parameters<typeof placedAt>[1], area = laptop) => at(place, area, tall)
+    expect(snapped(on('top-left'), 'down', [laptop])).toEqual(on('bottom-left'))
+    expect(snapped(on('bottom-left'), 'up', [laptop])).toEqual(on('top-left'))
+    // Narrow, so across it still stops in the middle.
+    expect(snapped(on('top-left'), 'right', [laptop])).toEqual(on('top'))
+    // Put in the middle row by ⌘K: across keeps the row, up or down leaves it.
+    expect(snapped(on('left'), 'right', [laptop])).toEqual(on('centre'))
+    expect(snapped(on('left'), 'down', [laptop])).toEqual(on('bottom-left'))
+    expect(snapped(on('left'), 'up', [laptop])).toEqual(on('top-left'))
+    // Under half the monitor, so there the middle is back.
+    expect(snapped(on('bottom-right'), 'right', [laptop, monitor])).toEqual(on('bottom-left', monitor))
+    expect(snapped(on('bottom-left', monitor), 'up', [laptop, monitor])).toEqual(on('left', monitor))
+  })
+
+  it('skips both middles when it is over half the screen each way', () => {
+    const big = { ...window, width: 980, height: 700 }
+    const on = (place: Parameters<typeof placedAt>[1]) => at(place, laptop, big)
+    expect(snapped(on('top-left'), 'right', [laptop])).toEqual(on('top-right'))
+    expect(snapped(on('top-right'), 'down', [laptop])).toEqual(on('bottom-right'))
+    expect(snapped(on('bottom-right'), 'left', [laptop])).toEqual(on('bottom-left'))
+    expect(snapped(on('centre'), 'left', [laptop])).toEqual(on('left'))
+  })
+
+  it('keeps the middle at exactly half', () => {
+    const half = { ...window, height: 875 / 2 }
+    expect(snapped(at('top-left', laptop, half), 'down', [laptop])).toEqual(at('left', laptop, half))
   })
 })
 
