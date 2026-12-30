@@ -3201,6 +3201,53 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
       which branch, not in your folder, and that you turn it off in the mode menu, since it can't
       leave itself (`worktreeNote` in `work.ts`, for Claude Code and Codex, in the harness check).
       So "I don't want a worktree" gets pointed at the switch, and a push goes to the right branch.
+      Since 15.11b a harness with `use_worktree` is told to move with it, to another branch or pull
+      request, and never to `git switch` itself; back to your folder is still only the switch.
+    - **Moved in words** (15.11b, Phase 15 group D; `use_worktree`, `core/folders/chat-switch.ts`).
+      Claude Code can put the chat on another branch or a pull request: "check out #512 and review
+      it", "switch to release", "start a new branch for this" (`create`, from the default branch).
+      Always in the chat's own worktree: a chat that has one switches it in place, one working in
+      the folder itself gets one. Your folder's branch never changes. One tool, not the two the
+      roadmap named (Liam: `checkout_branch` would have done the same thing once a worktree exists).
+      - **By its own name when free** (Liam, after a first answer the other way: pockagent's Push,
+        Update branch, restack, the merged check and merge when green all look a branch up on
+        GitHub by its local name, so a branch of the chat's own tracking the pull request's would
+        have needed each taught the upstream name). It lands on `feature-x` itself, made from
+        `origin/feature-x` when only the remote has it. git then keeps that branch out of your
+        folder until the chat lets it go. The **default branch**, or one **checked out elsewhere**
+        (your folder, another worktree), gets a branch of the chat's own from its tip,
+        `pockagent/<id>-<name>`, with no upstream, and the model is told a push won't reach it. A
+        worktree made again after you took its branch (15.3's restore) does the same.
+      - **A fork's pull request** is fetched from `pull/N/head` into `pockagent/<id>-pr-N` and
+        marked `foreign`: no setup command and no copied files (its install scripts would run with
+        your rights), the folder's trust isn't lent to it (`trustFrom`; its `.claude/settings.json`
+        and hooks don't load, nor its CLAUDE.md or AGENTS.md as instructions), every reply there
+        asks before each change, as after outside text, and the model is told the code isn't
+        trusted. A copy of the chat (fork, Move to a new chat) keeps the mark.
+      - **When the reply ends** (a critic's pass): applied in `ChatRunner.start` before `finish`, so
+        the run still holds the chat and nothing you send starts in the old place or a half-made
+        worktree; not into a worktree pockagent is updating (15.8's hold), not after a reply that
+        stopped or failed (its chip says "Didn't switch"). The latest call in a reply wins; an
+        earlier one's chip says it was replaced. Kept with the run only, so quitting mid-reply
+        applies nothing. No switch from side by side, a quick answer, a rerun on another model, a
+        conflict fix (15.9), or the carry-on reply itself.
+      - **Carries on by itself** (Liam): pockagent's message, labelled as its own, says where the
+        chat went, that files changed with the branch (read them again), why a push won't reach
+        the branch when it won't, and what you sent while the reply ran. Unlike a conflict fix's
+        message (`byPockagent`), its reply is ordinary: Retry, Undo and Commit work (`carryOn`).
+      - **Changes not committed** in the chat's worktree refuse; the model asks you and calls again
+        with `stash: true` (15.10b's named stash, offered back when the chat returns to that branch;
+        Liam, as merge_when_green's `withBelow`). Changes in your folder stay there, and it's told.
+      - **What it leaves**: a branch pockagent made (the chat's own `pockagent/<id>`, or one made to
+        track a pull request's) goes when nothing happened on it: its tip still the commit it was
+        made at (`from`), that commit on its upstream if it has one, no pull request, nothing
+        stashed from it. Anything else stays. A branch that was there before (`borrowed`) is never
+        deleted, by a switch, Mark done or Clean up merged. Refused while a merge waits on the
+        chat's branch (cancel it first), and the merged watch drops an answer about the old branch
+        that comes after a switch.
+      - **Back** on the chip puts it where it was: its worktree on the branch it left (made again at
+        its old tip if it went), or, from the folder itself, the worktree removed. Refused while the
+        chat replies, with changes not committed, or once it has moved again.
     - **A fork gets its own** (Liam, at the review): a branch `pockagent/<fork's id>` from the
       chat's branch, with the chat's changes not committed yet copied over (`Worktrees.fork`, a
       diff against a tree made with an index of its own, so the chat's index isn't touched). So the

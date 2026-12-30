@@ -61,7 +61,7 @@ import { foldKey } from '@shared/open-folds'
 import { documentLine } from '@shared/documents'
 import { seesImages } from '@shared/capabilities'
 import { messageActions } from '@shared/message-actions'
-import { byPockagent, finishedTools, messageText } from '@shared/message-parts'
+import { finishedTools, fromPockagent, messageText } from '@shared/message-parts'
 import { conflictLine, type ConflictReport } from '@shared/git'
 import { formatCost } from '@shared/usage-display'
 import { Mascot } from './Mascot'
@@ -395,8 +395,9 @@ function UserMessage({
   onListed: () => void
 }) {
   const text = messageText(message)
-  // pockagent's own message to the agent (15.9's conflict fix): labelled, and never edited.
-  const fromPockagent = byPockagent(message)
+  // pockagent's own message to the agent (15.9's conflict fix, 15.11's carry-on): labelled, and
+  // never edited.
+  const byUs = fromPockagent(message)
   const saveEdit = (draft: string): void =>
     startReply(() => api.messages.edit(message.chatId, message.id, draft), message.chatId)
   const checkSecrets = useStore((s) => s.settings?.checkSecrets ?? true)
@@ -442,14 +443,16 @@ function UserMessage({
 
   return (
     <div className="group relative flex items-end justify-end gap-1">
-      <Speaker>{fromPockagent ? 'pockagent said:' : 'You said:'}</Speaker>
+      <Speaker>{byUs ? 'pockagent said:' : 'You said:'}</Speaker>
       {/* First for VoiceOver and Tab, so your words come before their buttons; last on screen. */}
       <div className={cn('order-last flex max-w-[85%] min-w-0 flex-col items-end', editing && 'w-full')}>
-        {fromPockagent && (
+        {byUs && (
           <div
             className="mb-1 flex items-center gap-1 text-2xs text-muted-foreground"
             title={
-              'pockagent sent this while updating the branch. The agent can only edit the files in conflict;\npockagent runs git and pushes once it’s done.'
+              message.parts.some((p) => p.type === 'text' && p.carryOn)
+                ? 'pockagent sent this after moving the chat to another branch, as the agent asked, so it carries on there.'
+                : 'pockagent sent this while updating the branch. The agent can only edit the files in conflict;\npockagent runs git and pushes once it’s done.'
             }
           >
             <Mascot className="size-3.5" />

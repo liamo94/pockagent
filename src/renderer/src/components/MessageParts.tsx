@@ -8,6 +8,7 @@ import {
   KeyRoundIcon,
   NotebookPenIcon,
   CircleCheckIcon,
+  GitBranchIcon,
   MessageSquarePlusIcon,
   ShieldQuestionIcon,
   WrenchIcon,
@@ -48,7 +49,15 @@ import { withoutMarker } from '@shared/needs-harness'
 import { withoutLinkMarker } from '@shared/link-project'
 import { LinkProjectNote } from './LinkProject'
 import { REMEMBER_TOOL, rememberedOf } from '@shared/memory'
-import { chatActionOf, MARK_DONE_TOOL, START_CHAT_TOOL, type ChatAction } from '@shared/chat-tools'
+import {
+  chatActionOf,
+  MARK_DONE_TOOL,
+  START_CHAT_TOOL,
+  switchActionOf,
+  USE_WORKTREE_TOOL,
+  type ChatAction,
+  type SwitchAction,
+} from '@shared/chat-tools'
 import { MAKE_IMAGE_TOOL, madeImageName, madeImageOf, type MadeImage } from '@shared/made-images'
 import { ShownImage } from './ReplyImage'
 import { whyNotRun, type ReplyEnding } from '@shared/tool-endings'
@@ -113,7 +122,9 @@ export function MessageParts({
   // An agent's to-do list (its TodoWrite, Codex's plan) shows once, as its latest checklist.
   const lists = parts.flatMap((p, i) => (p.type === 'tool' && checklistOf(p.toolName, p.input) ? [i] : []))
   const tools = parts.flatMap((p, i) =>
-    p.type === 'tool' && !isRemembered(p) && !actionOf(p) && !madeOf(p) && !lists.includes(i) ? [i] : [],
+    p.type === 'tool' && !isRemembered(p) && !actionOf(p) && !switchOf(p) && !madeOf(p) && !lists.includes(i)
+      ? [i]
+      : [],
   )
   const folded = !streaming && tools.length >= 2
   const shown = new Set(parts.flatMap((p) => (p.type === 'tool' ? [madeOf(p)?.attachmentId] : [])))
@@ -169,6 +180,8 @@ export function MessageParts({
                 <RememberedChip key={i} fact={rememberedOf(part.output)!} />
               ) : actionOf(part) ? (
                 <ChatActionChip key={i} action={actionOf(part)!} />
+              ) : switchOf(part) ? (
+                <SwitchChip key={i} chatId={chatId} messageId={messageId} action={switchOf(part)!} live={streaming} />
               ) : madeOf(part) ? (
                 <MadeImageCard
                   key={i}
@@ -980,6 +993,65 @@ function ChatActionChip({ action }: { action: ChatAction }) {
           onClick={undo}
         >
           Undo
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** What a use_worktree call did (15.11), once it's done: a chip, not a tool row. */
+const switchOf = (part: MessagePart): SwitchAction | null =>
+  part.type === 'tool' && part.state === 'done' && part.toolName === USE_WORKTREE_TOOL
+    ? switchActionOf(part.output)
+    : null
+
+/**
+ * The chat moving to another branch or pull request (15.11): "Switching to feature-x (#512) when
+ * this reply ends", then "Switched to … from …" with Back, or why it didn't.
+ */
+function SwitchChip({
+  chatId,
+  messageId,
+  action,
+  live,
+}: {
+  chatId?: string
+  messageId?: string
+  action: SwitchAction
+  live: boolean
+}) {
+  const back = (): void => {
+    if (chatId && messageId) reportErrors(api.chats.switchBack(chatId, messageId))
+  }
+  const said =
+    action.action === 'switching'
+      ? live
+        ? `Switching to ${action.to} when this reply ends`
+        : `Didn’t switch to ${action.to}`
+      : action.action === 'switched'
+        ? `Switched to ${action.to}${action.fromWords ? ` from ${action.fromWords}` : ''}`
+        : action.action === 'back'
+          ? `Back ${action.fromWords === 'the project folder' ? 'in' : 'on'} ${action.fromWords ?? 'where it was'}, from ${action.to}`
+          : action.action === 'replaced'
+            ? `Not switched to ${action.to}: a later call replaced it`
+            : `Didn’t switch to ${action.to}`
+  return (
+    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+      <GitBranchIcon className="size-3.5 shrink-0" />
+      <span
+        className={cn('min-w-0 truncate', action.action === 'replaced' && 'line-through')}
+        title={action.reason ? `${said}: ${action.reason}` : said}
+      >
+        {said}
+        {action.action === 'not-switched' && action.reason ? `: ${action.reason}` : ''}
+      </span>
+      {action.action === 'switched' && !live && chatId && messageId && (
+        <button
+          type="button"
+          className="shrink-0 underline-offset-2 hover:text-foreground hover:underline"
+          onClick={back}
+        >
+          Back
         </button>
       )}
     </div>

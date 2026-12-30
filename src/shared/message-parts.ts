@@ -144,6 +144,13 @@ export const textParts = (text: string, by?: TextPart['by']): MessagePart[] =>
  * belongs to a rebase that's over by then.
  */
 export const byPockagent = (message: Pick<Message, 'role' | 'parts'> | undefined): boolean =>
+  message?.role === 'user' && message.parts.some((p) => p.type === 'text' && p.by === 'pockagent' && !p.carryOn)
+
+/**
+ * pockagent wrote this message, either kind: a conflict fix's (`byPockagent`) or the one carrying on
+ * after a switch (15.11). Labelled as pockagent's, and never edited.
+ */
+export const fromPockagent = (message: Pick<Message, 'role' | 'parts'> | undefined): boolean =>
   message?.role === 'user' && message.parts.some((p) => p.type === 'text' && p.by === 'pockagent')
 
 /**

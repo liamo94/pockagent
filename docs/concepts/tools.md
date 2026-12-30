@@ -308,6 +308,22 @@ rest.
   a message from pockagent may come asking the agent to fix the conflicted files, so that message
   isn't a surprise either. Since 15.10a, the top of a chain is told it's restacked once the one
   below merges by squash or rebase, for the same reason.
+- **`use_worktree` moves the chat between turns** (15.11b, 30 December 2026). "Check out #512 and
+  review it" asks Claude Code to work somewhere else, and an agent harness can't do that inside a
+  turn: its session belongs to the folder it started in (Claude Code keeps sessions per folder,
+  and pockagent carries one on only in the folder it was made in), and a branch switched under a
+  running reply would make its changes card count every difference between the two branches as
+  the reply's own. So the tool doesn't move anything. It checks the branch or pull request is
+  there (`planSwitch` in `core/folders/chat-switch.ts`), keeps the request with the running reply,
+  and tells the model to finish the reply without touching files. When the reply ends, before the
+  chat is let go, the runner applies it (`applySwitch`): the chat's own worktree switched in
+  place, or one made for it. Then pockagent sends a message of its own, marked as pockagent's
+  ("pockagent moved this chat as you asked… Carry on there"), so the review happens without you
+  typing again. That's a **host-started turn**: the app, not the user, writes the next message,
+  which is how an agent's work can cross a boundary it can't cross itself. The carry-on reply
+  doesn't get `use_worktree`, so a switch can't set off another, and another. The chip in the
+  first reply says what happened, with Back. Asking it to move doesn't ask first, as `start_chat`
+  doesn't, unless the reply read outside text.
 - **They don't ask first.** The chip in the reply says what happened and Undo puts it back, as
   `remember` does. Starting a chat on another model doesn't ask either: you named it, and it goes in
   the background. Settings → Tools → Ask before another model turns a card on for it (`asksFor` on

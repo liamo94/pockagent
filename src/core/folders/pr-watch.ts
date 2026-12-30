@@ -31,7 +31,8 @@ export interface PrWatchDeps {
    * Keeps `pr` with the chat's worktree at `top`, read again first: asking GitHub takes seconds, in
    * which the worktree may have been turned off or removed.
    */
-  savePr(chatId: string, top: string, pr: WorktreePullRequest): Promise<unknown>
+  /** `branch`: the one asked about, so an answer that comes after a switch (15.11) isn't kept. */
+  savePr(chatId: string, top: string, pr: WorktreePullRequest, branch?: string): Promise<unknown>
   /** The branch's pull requests (`branchPullRequests`), newest first, or null without `gh`. */
   pullRequests(tree: ChatWorktree): Promise<GhAnswer<BranchPullRequest[]> | null>
   /** Pull request `pr`'s checks (`pullRequestChecks`), asked in the repo, or null without `gh`. */
@@ -112,7 +113,7 @@ export class PullRequestWatch {
       }
       const next = await this.heard(tree, answer.value)
       if (next && JSON.stringify(next) !== JSON.stringify(tree.pr ?? null)) {
-        await this.deps.savePr(chat.id, tree.top, next)
+        await this.deps.savePr(chat.id, tree.top, next, tree.branch)
         const notice = next.checksNotice
         if (notice && JSON.stringify(notice) !== JSON.stringify(tree.pr?.checksNotice ?? null))
           this.deps.noticed(chat.id, next, notice)

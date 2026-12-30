@@ -2033,3 +2033,7 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   New branch is listed below matching branches. #610
 - **15.11a The folder's branch** (Phase 15 group D). A model on keys in a git folder is told the
   branch and how many files have changes not committed, on the folder's tag. #611
+- **15.11b use_worktree** (Phase 15 group D). Claude Code moves the chat onto a branch or pull
+  request in its own worktree when its reply ends, then pockagent carries on there. One tool, not
+  two; branches by their own name when free, a fork's code marked foreign. A critic's 13 findings
+  shaped it (keys models get read_pull_request instead, in 15.11c). #612

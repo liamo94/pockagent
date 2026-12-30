@@ -219,7 +219,7 @@ export function threadSettings(
   const untrusted = [...new Set([work.folder, root ?? work.folder])].map((dir) => [dir, { trust_level: 'untrusted' }])
   const instructions = [
     system,
-    trusted ? '' : folderInstructions(work.folder, 'AGENTS.md'),
+    trusted || work.worktreeForeign ? '' : folderInstructions(work.folder, 'AGENTS.md'),
     work.mode === 'plan' ? PLAN_NOTE : '',
     PROMPTS.codeLinks,
     worktreeNote(work),

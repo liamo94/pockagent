@@ -605,6 +605,11 @@ export interface TextPart {
   step?: number
   /** On your side of the chat, written by pockagent, not you (15.9's conflict fix: `byPockagent`). */
   by?: 'pockagent'
+  /**
+   * pockagent's message carrying on after use_worktree moved the chat (15.11): labelled as
+   * pockagent's, but its reply is an ordinary one, retried and undone as any (`byPockagent` is false).
+   */
+  carryOn?: boolean
   /** On pockagent's last message of a conflict fix: how the fix ended, shown under its reply. */
   report?: ConflictReport
 }
@@ -697,7 +702,31 @@ export interface ChatWorktree {
   kept?: Kept[]
   /** Its branch's latest pull request, as last asked (15.3b). */
   pr?: WorktreePullRequest
+  /**
+   * The commit pockagent made its branch at (15.11): a branch still there with no upstream is one
+   * nothing happened on, which switching away from deletes. Unset for one it didn't make.
+   */
+  from?: string
+  /**
+   * Its branch was there before the chat took it (15.11's `use_worktree`, by its own name): Mark
+   * done, Clean up merged and a switch never delete it.
+   */
+  borrowed?: boolean
+  /**
+   * A fork's code (15.11): no setup command or copied files, the folder's trust not lent to it, and
+   * every reply there asks before each change.
+   */
+  foreign?: boolean
 }
+
+/**
+ * Where a chat was before `use_worktree` moved it (15.11), for its chip's Back: its worktree on
+ * another branch (`tip` to make that branch again if it went), or the folder itself, `worktree`
+ * being what the chat had then (none, or one still to make).
+ */
+export type WorktreeSwitchFrom =
+  | { kind: 'branch'; branch: string | null; tip: string | null; tree: ChatWorktree; deleted?: boolean }
+  | { kind: 'folder'; worktree: ChatWorktree | 'new' | null }
 
 /** A chat's branch's pull request, as pockagent last saw it on GitHub (15.3b). */
 export interface WorktreePullRequest {

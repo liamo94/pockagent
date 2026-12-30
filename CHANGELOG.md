@@ -149,6 +149,10 @@ What's new in each version of pockagent, newest first.
   chip's tooltip says how many worktrees the repo has and how many merged.
 - A model on your own keys in a project knows which git branch the folder is on and how many files
   have changes not committed, so "what branch am I on?" gets a straight answer.
+- Ask Claude Code to "check out #512 and review it", "switch to the release branch" or "start a new
+  branch for this", and it moves the chat into its own worktree on that branch once its reply ends,
+  then carries on there by itself. Your own folder stays on its branch. The chip in the reply has
+  Back. A pull request from someone else's fork runs no setup command and asks before each change.
 
 ### Fixes
 

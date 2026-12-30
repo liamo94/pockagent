@@ -1,0 +1,354 @@
+import { existsSync } from 'node:fs'
+import { basename, join } from 'node:path'
+import { branchNameProblem } from '@shared/git'
+import type { Chat, ChatWorktree, WorktreeSwitchFrom } from '@shared/types'
+import { repoRootOf } from '../ai/harness/trust'
+import type { GhAnswer } from '@shared/settled'
+import { runGit } from './run-git'
+import { defaultRef } from './settled'
+import { stashAndSwitch, switchTo } from './stash-switch'
+
+/**
+ * A chat moving to another branch or pull request in words (15.11's `use_worktree`): always in its
+ * own worktree, so your folder's branch never changes. A chat that has one switches it in place; a
+ * chat working in the folder itself gets one. It lands on the branch by its own name when no other
+ * checkout has it, so pockagent's git (Push, Update branch, the pull request chip) works as for any
+ * branch; git then keeps that branch out of your folder until the chat lets it go. The default
+ * branch, or one checked out somewhere else, gets a branch of the chat's own from its tip with no
+ * upstream, and a fork's pull request one from `pull/N/head`: a push from there can't reach it.
+ *
+ * Planned when the model asks (so a branch or pull request that isn't there fails the call), and
+ * planned again when the reply ends and it's applied (chat-runner), as anything may have moved.
+ */
+
+/** What the model asked for: a branch (or a new one, from the default branch), or a pull request. */
+export type SwitchAsk = { branch: string; create?: boolean } | { pr: number }
+
+/** Where a switch lands, and how it gets there. */
+export interface SwitchPlan {
+  /** The local branch it checks out. */
+  branch: string
+  /** Made by pockagent at `from` (a commit), when it isn't there yet; tracking `track` (`origin/x`). */
+  make?: { from: string; track?: string }
+  /** It was there before: pockagent never deletes it. */
+  borrowed: boolean
+  /** A fork's code: no setup command, nothing copied in, the folder's trust not lent (15.11). */
+  foreign: boolean
+  /** The pull request, when one was asked for. */
+  pr?: { number: number; title: string; url: string; branch: string }
+  /** A branch of the chat's own, and why: a push from it doesn't reach the branch asked for. */
+  own?: { of: string; because: 'default' | 'elsewhere' | 'fork'; where?: string }
+}
+
+/** What planning needs besides git: GitHub's `gh`, asked in `cwd`. */
+export interface SwitchDeps {
+  gh?: (cwd: string, args: string[]) => Promise<GhAnswer<string>>
+  /** Fetch first (asking); not when applying, which uses what asking fetched. */
+  fetch: boolean
+}
+
+/** The worktree's remote: `origin`, else the first. Null with none. */
+async function remoteOf(repo: string): Promise<string | null> {
+  const remotes = (await runGit(repo, ['remote']).catch(() => '')).split('\n').filter(Boolean)
+  return remotes.includes('origin') ? 'origin' : (remotes[0] ?? null)
+}
+
+/** The commit `ref` names, or null when there's no such ref (never a tag or a guess). */
+const tipOf = (repo: string, ref: string): Promise<string | null> =>
+  runGit(repo, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).catch(() => null)
+
+/** Where each local branch is checked out, by branch: `git worktree list`. */
+async function checkouts(repo: string): Promise<Map<string, string>> {
+  const out = await runGit(repo, ['worktree', 'list', '--porcelain'])
+  const where = new Map<string, string>()
+  let path = ''
+  for (const line of out.split('\n')) {
+    if (line.startsWith('worktree ')) path = line.slice('worktree '.length)
+    else if (line.startsWith('branch refs/heads/')) where.set(line.slice('branch refs/heads/'.length), path)
+  }
+  return where
+}
+
+/** A branch name of the chat's own for `of`, not taken yet: `pockagent/ab12cd34-feature-x`. */
+async function ownName(repo: string, chatId: string, of: string): Promise<string> {
+  const slug =
+    of
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]+/g, '-')
+      .replace(/^[-.]+|[-.]+$/g, '')
+      .replace(/\.lock$/, '')
+      .slice(0, 40) || 'branch'
+  const stem = `pockagent/${chatId.slice(0, 8)}-${slug}`
+  for (let n = 1; ; n++) {
+    const name = n === 1 ? stem : `${stem}-${n}`
+    if (!(await tipOf(repo, `refs/heads/${name}`))) return name
+  }
+}
+
+/**
+ * Where `ask` lands for the chat `chatId`, whose own worktree (if made) is `top`: checked, but
+ * nothing changed. Rejects, saying why, for a branch or pull request that isn't there, one the chat
+ * is on already, or a new name that's taken.
+ */
+export async function planSwitch(
+  folder: string,
+  chatId: string,
+  ask: SwitchAsk,
+  top: string | null,
+  deps: SwitchDeps,
+): Promise<SwitchPlan> {
+  const repo = repoRootOf(folder)
+  if (!repo) throw new Error('This chat’s project isn’t in a git repo.')
+  const remote = await remoteOf(repo)
+  const base = await defaultRef(repo)
+  const baseName = base?.replace(/^refs\/(heads|remotes\/[^/]+)\//, '') ?? null
+  if (deps.fetch && remote) await runGit(repo, ['fetch', '--quiet', remote], 120_000).catch(() => {})
+  const where = await checkouts(repo)
+  // Checked out in another worktree or your folder: not this chat's own.
+  const elsewhere = (branch: string): string | null => {
+    const path = where.get(branch)
+    return path && path !== top ? path : null
+  }
+  const own = async (of: string, from: string, because: 'default' | 'elsewhere' | 'fork', at?: string) => ({
+    branch: await ownName(repo, chatId, of),
+    make: { from },
+    borrowed: false,
+    own: { of, because, ...(at && { where: at }) },
+  })
+
+  if ('pr' in ask) {
+    if (!deps.gh) throw new Error('GitHub’s gh isn’t installed, so pockagent can’t find the pull request.')
+    const fields = 'number,title,url,state,headRefName,headRefOid,isCrossRepository'
+    const answer = await deps.gh(repo, ['pr', 'view', String(ask.pr), '--json', fields])
+    if (!answer.ok) throw new Error(`Couldn’t ask GitHub about #${ask.pr}: ${answer.message}`)
+    const pr = JSON.parse(answer.value) as {
+      number: number
+      title: string
+      url: string
+      headRefName: string
+      headRefOid: string
+      isCrossRepository: boolean
+    }
+    const about = { number: pr.number, title: pr.title, url: pr.url, branch: pr.headRefName }
+    if (pr.isCrossRepository) {
+      // Someone else's repo: its head, fetched as GitHub keeps it here.
+      if (!remote) throw new Error('This repo has no remote to fetch the pull request from.')
+      if (deps.fetch) await runGit(repo, ['fetch', '--quiet', remote, `pull/${pr.number}/head`], 120_000)
+      const from = (await tipOf(repo, pr.headRefOid)) ?? (deps.fetch ? await tipOf(repo, 'FETCH_HEAD') : null)
+      if (!from) throw new Error(`Couldn’t fetch #${pr.number}’s commits.`)
+      return { ...(await own(`pr-${pr.number}`, from, 'fork')), foreign: true, pr: about }
+    }
+    const plan = await planBranch(pr.headRefName)
+    return { ...plan, pr: about }
+  }
+
+  const name = ask.branch.trim().replace(/^refs\/heads\//, '')
+  const problem = branchNameProblem(name)
+  if (problem) throw new Error(problem)
+  if (ask.create) {
+    if ((await tipOf(repo, `refs/heads/${name}`)) || (remote && (await tipOf(repo, `refs/remotes/${remote}/${name}`))))
+      throw new Error(`There’s a branch called ${name} already. Use it, or pick another name.`)
+    const from = base ? await tipOf(repo, base) : await tipOf(repo, 'HEAD')
+    if (!from) throw new Error('This repo has no commits to start a branch from.')
+    return { branch: name, make: { from }, borrowed: false, foreign: false }
+  }
+  return planBranch(name)
+
+  /** A branch by name: its own when free; the chat's own from its tip when it's the default or taken. */
+  async function planBranch(name: string): Promise<SwitchPlan> {
+    const local = await tipOf(repo!, `refs/heads/${name}`)
+    const onRemote = remote ? await tipOf(repo!, `refs/remotes/${remote}/${name}`) : null
+    if (!local && !onRemote)
+      throw new Error(`There’s no branch ${name} here${remote ? ` or on ${remote}` : ''}. Check its name.`)
+    if (top && where.get(name) === top) throw new Error(`This chat is on ${name} already.`)
+    // The default branch is never the chat's to commit to: a branch of its own from its newest.
+    if (name === baseName) return { ...(await own(name, (onRemote ?? local)!, 'default')), foreign: false }
+    const at = elsewhere(name)
+    if (at) return { ...(await own(name, (local ?? onRemote)!, 'elsewhere', at)), foreign: false }
+    if (local) return { branch: name, borrowed: true, foreign: false }
+    return { branch: name, make: { from: onRemote!, track: `${remote}/${name}` }, borrowed: false, foreign: false }
+  }
+}
+
+/** What a plan says, for the model and the chip: "feature-x (#512)", or the branch of its own. */
+export function planWords(plan: SwitchPlan): string {
+  const pr = plan.pr ? ` (#${plan.pr.number})` : ''
+  return plan.own ? `${plan.branch}, a branch of its own from ${plan.own.of}${pr}` : `${plan.branch}${pr}`
+}
+
+/** Notes for the model about a plan: why a push won't reach it, and a fork's code. */
+export function planNotes(plan: SwitchPlan): string[] {
+  const notes: string[] = []
+  if (plan.own?.because === 'default')
+    notes.push(
+      `${plan.own.of} is the default branch, so the chat works on ${plan.branch}, a branch of its own from it: open a pull request from that to change ${plan.own.of}.`,
+    )
+  if (plan.own?.because === 'elsewhere')
+    notes.push(
+      `${plan.own.of} is checked out in ${plan.own.where ?? 'another worktree'}, and git checks a branch out in one place at a time, so the chat works on ${plan.branch}, a copy of it: a push from there doesn't update ${plan.own.of}${plan.pr ? ` or #${plan.pr.number}` : ''}.`,
+    )
+  if (plan.own?.because === 'fork')
+    notes.push(
+      `#${plan.pr!.number} comes from someone else’s fork, so the chat works on ${plan.branch}, a copy of its commits: a push from there doesn't update the pull request. Its code isn't the user's: pockagent ran no setup command and copied no files into the worktree, and its project settings aren't trusted.`,
+    )
+  return notes
+}
+
+/** What applying a plan did. */
+export interface Applied {
+  tree: ChatWorktree
+  /** Where it was, for Back. */
+  from: WorktreeSwitchFrom
+  /** Changes stashed to switch, from that branch. */
+  stashed?: { from: string; files: number }
+}
+
+/** What applying needs: making a new worktree where the chat's goes, and getting it ready (15.1b). */
+export interface ApplyDeps {
+  /** The folder the chat's worktrees go in (the data folder's `worktrees`). */
+  dir: string
+  /** Setup (15.1b), for a worktree made here; not for a fork's code. */
+  prepare?: (tree: ChatWorktree) => Promise<ChatWorktree>
+}
+
+/**
+ * Whether `branch` can go: made here at `from`, no commits since, and `from` on its upstream if it
+ * has one (a pull request's branch it was made to track): it holds nothing that isn't elsewhere.
+ */
+async function untouched(repo: string, branch: string, from: string | undefined): Promise<boolean> {
+  if (!from) return false
+  const tip = await tipOf(repo, `refs/heads/${branch}`)
+  if (tip !== from) return false
+  const upstream = await runGit(repo, ['rev-parse', '--abbrev-ref', `${branch}@{upstream}`]).catch(() => null)
+  if (!upstream) return true
+  // Tracking: made from it (a pull request's branch), so it holds nothing the remote doesn't.
+  return runGit(repo, ['merge-base', '--is-ancestor', from, `${branch}@{upstream}`]).then(
+    () => true,
+    () => false,
+  )
+}
+
+/** Makes `plan.branch` if it's to be made, in `repo`. */
+async function makeBranch(repo: string, plan: SwitchPlan): Promise<void> {
+  if (!plan.make) return
+  await runGit(repo, ['branch', '--no-track', plan.branch, plan.make.from])
+  if (plan.make.track) await runGit(repo, ['branch', `--set-upstream-to=${plan.make.track}`, plan.branch])
+}
+
+/** The chat's worktree as made for `plan`: what it was carries over but the old branch's state. */
+function treeFor(
+  plan: SwitchPlan,
+  place: Pick<ChatWorktree, 'path' | 'top' | 'repo'> & Partial<ChatWorktree>,
+): ChatWorktree {
+  // The pull request, checks notice, kept reasons and removal were the old branch's.
+  const rest: Partial<ChatWorktree> = { ...place }
+  for (const key of ['pr', 'kept', 'removedAt', 'branchDeleted', 'branchKept'] as const) delete rest[key]
+  return {
+    ...(rest as Pick<ChatWorktree, 'path' | 'top' | 'repo'>),
+    branch: plan.branch,
+    ...(plan.make ? { from: plan.make.from } : { from: undefined }),
+    borrowed: plan.borrowed || undefined,
+    foreign: plan.foreign || undefined,
+  }
+}
+
+/**
+ * Applies `plan` to `chat`: its own worktree switched in place, or one made for it. Changes not
+ * committed there refuse, unless `stash` (15.10b's named stash, offered back on the way back).
+ * The branch the chat leaves goes when pockagent made it and nothing happened on it (its tip where
+ * it was made and on its upstream if any, no pull request); otherwise it stays.
+ */
+export async function applySwitch(
+  chat: Pick<Chat, 'id' | 'folder' | 'worktree'>,
+  plan: SwitchPlan,
+  stash: boolean,
+  deps: ApplyDeps,
+): Promise<Applied> {
+  const had = chat.worktree && chat.worktree !== 'new' ? chat.worktree : null
+  if (had && !had.removedAt && existsSync(had.top)) {
+    const branch = await runGit(had.top, ['branch', '--show-current']).catch(() => '')
+    const tip = await tipOf(had.top, 'HEAD')
+    await makeBranch(had.repo, plan)
+    const to = { name: plan.branch, remote: false }
+    const switched = await (stash ? stashAndSwitch(had.top, to) : switchTo(had.top, to)).catch((error: Error) => error)
+    if (switched instanceof Error || switched.state === 'in-the-way') {
+      if (plan.make) await runGit(had.repo, ['branch', '-D', plan.branch]).catch(() => {})
+      if (switched instanceof Error) throw switched
+      throw new Error(
+        `It has changes not committed that switching would lose (${switched.files.slice(0, 3).join(', ')}${switched.files.length > 3 ? '…' : ''}). Commit them, or ask the user whether to stash them.`,
+      )
+    }
+    // The chat's own branch, made by pockagent and never used: nothing to keep. Not one changes were
+    // stashed from, which are offered back on it.
+    let deleted = false
+    const stashed = switched.stashed
+    if (
+      branch &&
+      branch === had.branch &&
+      !had.borrowed &&
+      !had.pr &&
+      !stashed &&
+      (await untouched(had.repo, branch, had.from))
+    )
+      deleted = await runGit(had.repo, ['branch', '-D', branch]).then(
+        () => true,
+        () => false,
+      )
+    return {
+      tree: treeFor(plan, had),
+      from: { kind: 'branch', branch: branch || null, tip, tree: had, ...(deleted && { deleted }) },
+      ...(stashed && { stashed }),
+    }
+  }
+  // Working in the folder itself (or its worktree still to make): one made now, on that branch.
+  const folder = chat.folder
+  if (!folder) throw new Error('This chat has no project.')
+  const repo = repoRootOf(folder)
+  if (!repo) throw new Error('This chat’s project isn’t in a git repo.')
+  const top = had?.top ?? join(deps.dir, `${basename(repo)}-${chat.id.slice(0, 8)}`)
+  await runGit(repo, ['worktree', 'prune']).catch(() => {})
+  await makeBranch(repo, plan)
+  try {
+    await runGit(repo, ['worktree', 'add', top, plan.branch])
+  } catch (error) {
+    if (plan.make) await runGit(repo, ['branch', '-D', plan.branch]).catch(() => {})
+    throw error
+  }
+  const made = treeFor(plan, { path: join(top, folder.slice(repo.length)), top, repo })
+  // A fork's code gets no setup: its own install scripts would run with the user's rights.
+  const ready = plan.foreign || !deps.prepare ? made : await deps.prepare(made).catch(() => made)
+  return { tree: ready, from: { kind: 'folder', worktree: chat.worktree ?? null } }
+}
+
+/**
+ * Puts the chat back where `from` says it was (the chip's Back): its worktree on the branch it
+ * left (made again at its old tip, when it went), or, from the folder itself, the worktree made for
+ * the switch removed. Refuses with changes not committed, rather than lose them, and keeps a branch
+ * pockagent didn't make or that has commits.
+ */
+export async function switchBack(tree: ChatWorktree, from: WorktreeSwitchFrom): Promise<Chat['worktree']> {
+  const changed = existsSync(tree.top)
+    ? await runGit(tree.top, ['status', '--porcelain', '--untracked-files=normal'])
+    : ''
+  if (changed) throw new Error('Its worktree has changes not committed. Commit or stash them first.')
+  if (from.kind === 'folder') {
+    const branch = existsSync(tree.top) ? await runGit(tree.top, ['branch', '--show-current']).catch(() => '') : ''
+    if (existsSync(tree.top)) await runGit(tree.repo, ['worktree', 'remove', tree.top])
+    else await runGit(tree.repo, ['worktree', 'prune']).catch(() => {})
+    if (branch === tree.branch && !tree.borrowed && !tree.pr && (await untouched(tree.repo, branch, tree.from)))
+      await runGit(tree.repo, ['branch', '-D', branch]).catch(() => {})
+    return from.worktree
+  }
+  if (!from.branch) throw new Error('It wasn’t on a branch before, so there’s none to go back to.')
+  if (!(await tipOf(tree.repo, `refs/heads/${from.branch}`))) {
+    if (!from.tip) throw new Error(`${from.branch} isn’t there any more.`)
+    await runGit(tree.repo, ['branch', '--no-track', from.branch, from.tip])
+  }
+  const left = await runGit(tree.top, ['branch', '--show-current']).catch(() => '')
+  const switched = await switchTo(tree.top, { name: from.branch, remote: false })
+  if (switched.state === 'in-the-way') throw new Error('Files there would be lost switching back.')
+  if (left === tree.branch && !tree.borrowed && !tree.pr && (await untouched(tree.repo, left, tree.from)))
+    await runGit(tree.repo, ['branch', '-D', left]).catch(() => {})
+  // As it was then, but where it is now: setup and port stay the worktree's.
+  return { ...tree, ...from.tree, path: tree.path, top: tree.top }
+}

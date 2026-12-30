@@ -58,6 +58,7 @@ import { underWay, updateBranch, UpdateLater, type UpdateOptions } from '@core/f
 import { MERGE_WATCH_TICK_MS, MergeWatch } from '@core/folders/merge-watch'
 import { mergeGitHub } from '@core/folders/merge-github'
 import {
+  askGh,
   branchPullRequestAnswer,
   branchPullRequests,
   githubPlace,
@@ -65,6 +66,8 @@ import {
   pullRequestChecks,
 } from '@core/folders/github'
 import { mergeActive } from '@shared/merges'
+import { planSwitch } from '@core/folders/chat-switch'
+import { branchStatus } from '@core/folders/branches'
 import { SpendingGate, SpendingWatcher, type KeyLimit } from '@core/ai/spending-limit'
 import { DEV_PROVIDERS, providers as allProviders } from '@core/ai/models/providers'
 import { ProviderRegistry } from '@core/ai/models/registry'
@@ -704,79 +707,98 @@ async function start(): Promise<void> {
     readSkillFile: (skill, file) => skills.readFile(skill, file),
     remembers: true,
     // Starting a chat from this one, marking chats done, finding and reading them: ⌘K's commands, as tools.
-    chatTools: (chat): Tool[] =>
-      chatTools(chat, {
-        getChat: (id) => store.getChat(id),
-        listChats: () => store.listChats(),
-        search: (query) => store.search(query),
-        setArchived: async (id, done) => {
-          await store.setArchived(id, done)
-          if (done) tidy.soon()
-        },
-        setTitle: async (id, title) => void (await store.updateChat(id, { title, titleSource: 'user' })),
-        summarise: (id): Promise<string> => chats.summarise(id),
-        fullText: async (id) => (await chatAsMarkdown(store, await providers.models(), id)).markdown,
-        startTask: (text, start, files) => quick.task(text, start, files),
-        // By name, among the models the pickers list, newest chats' models first for "last used".
-        pickModel: async (name, chat) =>
-          pickNamedModel(
-            name,
-            (await providers.list()).filter((p) => p.connected),
-            {
-              current: chat.model,
-              recent: (await store.listChats()).toSorted((a, b) => b.lastActiveAt - a.lastActiveAt).map((c) => c.model),
-              defaultModel: settings.settings.defaultModel ?? null,
-            },
-          ),
-        changes: (folder) => worktrees.changes(folder),
-        canHaveWorktree: (folder) => worktrees.canHave(folder),
-        defaultMode: (model, folder) => harnessDefaultMode({ settings, state, store }, model, folder, null),
-        asksBeforeOtherModel: () => settings.settings.askBeforeOtherModel,
-        // The pull request the chat's branch chip shows: its own worktree's branch, else its folder's.
-        mergeWhenGreen: async (chatId, pr, withBelow) => {
-          const chat = await store.getChat(chatId)
-          if (chat && inOwnWorktree(chat) && toMake(chat.worktree))
-            throw new Error('This chat’s own worktree isn’t made yet, so its branch has no pull request.')
-          const folder = chat && filesFolder(chat)
-          if (!folder) throw new Error('This chat has no project, so there’s no pull request to merge.')
-          const place = await githubPlace(folder)
-          if (!place) throw new Error('This chat’s project isn’t a repo on GitHub.')
-          let number = pr
-          if (number === undefined) {
-            // The default branch's own pull request (main → release) is never "this branch's": the
-            // chat works on main, and merging main somewhere is asked for by number (group B review).
-            if (place.branch && place.branch === place.base)
-              throw new Error(
-                `This chat is on ${place.branch}, the default branch, so it has no pull request of its own to merge. Name the pull request’s number.`,
+    chatTools: (chat, run): Tool[] =>
+      chatTools(
+        chat,
+        {
+          getChat: (id) => store.getChat(id),
+          listChats: () => store.listChats(),
+          search: (query) => store.search(query),
+          setArchived: async (id, done) => {
+            await store.setArchived(id, done)
+            if (done) tidy.soon()
+          },
+          setTitle: async (id, title) => void (await store.updateChat(id, { title, titleSource: 'user' })),
+          summarise: (id): Promise<string> => chats.summarise(id),
+          fullText: async (id) => (await chatAsMarkdown(store, await providers.models(), id)).markdown,
+          startTask: (text, start, files) => quick.task(text, start, files),
+          // By name, among the models the pickers list, newest chats' models first for "last used".
+          pickModel: async (name, chat) =>
+            pickNamedModel(
+              name,
+              (await providers.list()).filter((p) => p.connected),
+              {
+                current: chat.model,
+                recent: (await store.listChats())
+                  .toSorted((a, b) => b.lastActiveAt - a.lastActiveAt)
+                  .map((c) => c.model),
+                defaultModel: settings.settings.defaultModel ?? null,
+              },
+            ),
+          changes: (folder) => worktrees.changes(folder),
+          canHaveWorktree: (folder) => worktrees.canHave(folder),
+          defaultMode: (model, folder) => harnessDefaultMode({ settings, state, store }, model, folder, null),
+          asksBeforeOtherModel: () => settings.settings.askBeforeOtherModel,
+          // The pull request the chat's branch chip shows: its own worktree's branch, else its folder's.
+          mergeWhenGreen: async (chatId, pr, withBelow) => {
+            const chat = await store.getChat(chatId)
+            if (chat && inOwnWorktree(chat) && toMake(chat.worktree))
+              throw new Error('This chat’s own worktree isn’t made yet, so its branch has no pull request.')
+            const folder = chat && filesFolder(chat)
+            if (!folder) throw new Error('This chat has no project, so there’s no pull request to merge.')
+            const place = await githubPlace(folder)
+            if (!place) throw new Error('This chat’s project isn’t a repo on GitHub.')
+            let number = pr
+            if (number === undefined) {
+              // The default branch's own pull request (main → release) is never "this branch's": the
+              // chat works on main, and merging main somewhere is asked for by number (group B review).
+              if (place.branch && place.branch === place.base)
+                throw new Error(
+                  `This chat is on ${place.branch}, the default branch, so it has no pull request of its own to merge. Name the pull request’s number.`,
+                )
+              ghFound ??= findCommand('gh')
+              const gh = await ghFound
+              if (!gh) throw new Error('GitHub’s gh isn’t installed, so pockagent can’t merge.')
+              const answer = await branchPullRequestAnswer(folder, gh)
+              if (!answer.ok) throw new Error(`Couldn’t ask GitHub: ${answer.message}`)
+              if (answer.value?.pr.state !== 'OPEN')
+                throw new Error(`${place.branch ?? 'This branch'} has no open pull request. Open one first.`)
+              // `gh` may have found it on another repo (an upstream remote): pockagent merges in its own.
+              if (
+                answer.value.pr.fork ||
+                !answer.value.pr.url.toLowerCase().includes(`/${place.name.toLowerCase()}/pull/`)
               )
+                throw new Error(
+                  `#${answer.value.pr.number} is in another repo than ${place.name}, so it can’t be merged from here.`,
+                )
+              number = answer.value.pr.number
+            }
+            const request = await merges.request(chatId, folder, place.name, number, { agreed: withBelow })
+            return { request, along: merges.list().filter((r) => r.addedFor === request.id && mergeActive(r)) }
+          },
+          // With no number, the latest asked: a chain's top, whose cancel takes the rest with it.
+          cancelMerge: async (chatId, pr) => {
+            const waiting = merges
+              .list()
+              .findLast((r) => r.chatId === chatId && mergeActive(r) && (pr === undefined || r.pr === pr))
+            return waiting ? merges.cancel(waiting.id) : []
+          },
+          // use_worktree (15.11): checked against the repo and GitHub when asked, applied by the
+          // runner once the reply ends.
+          planSwitch: async (chat, ask) => {
+            const tree = chat.worktree && chat.worktree !== 'new' && !chat.worktree.removedAt ? chat.worktree : null
             ghFound ??= findCommand('gh')
             const gh = await ghFound
-            if (!gh) throw new Error('GitHub’s gh isn’t installed, so pockagent can’t merge.')
-            const answer = await branchPullRequestAnswer(folder, gh)
-            if (!answer.ok) throw new Error(`Couldn’t ask GitHub: ${answer.message}`)
-            if (answer.value?.pr.state !== 'OPEN')
-              throw new Error(`${place.branch ?? 'This branch'} has no open pull request. Open one first.`)
-            // `gh` may have found it on another repo (an upstream remote): pockagent merges in its own.
-            if (
-              answer.value.pr.fork ||
-              !answer.value.pr.url.toLowerCase().includes(`/${place.name.toLowerCase()}/pull/`)
-            )
-              throw new Error(
-                `#${answer.value.pr.number} is in another repo than ${place.name}, so it can’t be merged from here.`,
-              )
-            number = answer.value.pr.number
-          }
-          const request = await merges.request(chatId, folder, place.name, number, { agreed: withBelow })
-          return { request, along: merges.list().filter((r) => r.addedFor === request.id && mergeActive(r)) }
+            return planSwitch(chat.folder!, chat.id, ask, tree?.top ?? null, {
+              ...(gh && { gh: (cwd, args) => askGh(gh, cwd, args) }),
+              fetch: true,
+            })
+          },
+          mergeWaiting: (chatId) => merges.list().find((r) => r.chatId === chatId && mergeActive(r))?.pr ?? null,
+          uncommitted: async (folder) => (await branchStatus(folder))?.changed ?? 0,
         },
-        // With no number, the latest asked: a chain's top, whose cancel takes the rest with it.
-        cancelMerge: async (chatId, pr) => {
-          const waiting = merges
-            .list()
-            .findLast((r) => r.chatId === chatId && mergeActive(r) && (pr === undefined || r.pr === pr))
-          return waiting ? merges.cancel(waiting.id) : []
-        },
-      }),
+        run,
+      ),
     imageTool: () => (makesImages ? imageTool : null),
     knowledgeTools: (chat) => projectKnowledge.toolsFor(chat),
     // Code in a sandbox (9.11): JavaScript always, in a worker thread each run; Python when the Mac has it.
@@ -872,9 +894,10 @@ async function start(): Promise<void> {
   // on waking, and every few minutes while one is open.
   const prWatch = new PullRequestWatch({
     listChats: () => store.listChats(),
-    savePr: async (chatId, top, pr) => {
+    savePr: async (chatId, top, pr, branch) => {
       const tree = branchWatched((await store.getChat(chatId))?.worktree)
-      if (tree?.top !== top) return
+      // Moved to another branch while GitHub was asked (15.11): the answer was the old branch's.
+      if (tree?.top !== top || (branch && tree.branch !== branch)) return
       // Seen or closed while GitHub was asked: kept, when it's still the same notice.
       const now = tree.pr?.checksNotice
       const next = pr.checksNotice

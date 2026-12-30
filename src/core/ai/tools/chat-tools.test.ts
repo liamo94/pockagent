@@ -328,3 +328,64 @@ describe('merge_when_green, group B review', () => {
     expect(describeChatTool('merge_when_green', { pr: 12 })).toBe('Merge #12 when green')
   })
 })
+
+describe('use_worktree (15.11)', () => {
+  const CLAUDE = { providerId: 'claude-code', modelId: 'sonnet' }
+  const plan = { branch: 'feature', borrowed: false, foreign: false, make: { from: 'abc', track: 'origin/feature' } }
+  const toolsFor = (here: Chat, extra: Partial<ChatToolDeps> = {}, switches = true) => {
+    const asked: unknown[] = []
+    const deps = {
+      canHaveWorktree: () => true,
+      planSwitch: async () => plan,
+      mergeWaiting: () => null,
+      uncommitted: async () => 0,
+      ...extra,
+    } as unknown as ChatToolDeps
+    const tools = chatTools(here, deps, switches ? { switchTo: (r) => void asked.push(r) } : {})
+    const use = tools.find((t) => t.name === 'use_worktree')
+    const run = (input: unknown) => use!.execute(input, { signal: new AbortController().signal })
+    return { use, run, asked }
+  }
+  const claudeChat = chat({ id: 'c', folder: '/dev/app', model: CLAUDE })
+
+  it('is only for a harness in a git folder, in a reply that may move the chat', () => {
+    expect(toolsFor(claudeChat).use).toBeDefined()
+    expect(toolsFor(chat({ id: 'k', folder: '/dev/app' })).use).toBeUndefined()
+    expect(toolsFor(claudeChat, {}, false).use).toBeUndefined()
+    expect(toolsFor(claudeChat, { canHaveWorktree: () => false }).use).toBeUndefined()
+    expect(toolsFor(chat({ id: 'p', model: CLAUDE })).use).toBeUndefined()
+  })
+
+  it('keeps the switch for the end of the reply and says so', async () => {
+    const { run, asked } = toolsFor(claudeChat, { uncommitted: async () => 2 })
+    const said = (await run({ branch: 'feature' })) as { action: string; note: string }
+    expect(said.action).toBe('switching')
+    expect(said.note).toContain('When this reply ends')
+    // Your folder's changes stay there, and the model is told.
+    expect(said.note).toContain('2 files changed and not committed in the user’s folder stay there')
+    expect(asked).toEqual([{ plan, stash: false }])
+    await expect(run({})).rejects.toThrow('either `pr` or `branch`')
+    await expect(run({ pr: 5, branch: 'x' })).rejects.toThrow('either `pr` or `branch`')
+  })
+
+  it('refuses changes not committed in its worktree until the user agrees to stash them', async () => {
+    const tree = { path: '/w/app', top: '/w/app', branch: 'pockagent/c', repo: '/dev/app' }
+    const { run, asked } = toolsFor(chat({ id: 'c', folder: '/dev/app', model: CLAUDE, worktree: tree }), {
+      uncommitted: async () => 1,
+    })
+    await expect(run({ branch: 'feature' })).rejects.toThrow('Ask the user whether to stash them')
+    expect(asked).toEqual([])
+    await run({ branch: 'feature', stash: true })
+    expect(asked).toEqual([{ plan, stash: true }])
+  })
+
+  it('won’t leave a merge waiting on the chat’s branch', async () => {
+    const { run } = toolsFor(claudeChat, { mergeWaiting: () => 7 })
+    await expect(run({ pr: 9 })).rejects.toThrow('waiting to merge #7')
+  })
+
+  it('names what it does in a few words', () => {
+    expect(describeChatTool('use_worktree', { pr: 512 })).toBe('Go to #512 in its own worktree')
+    expect(describeChatTool('use_worktree', { branch: 'fix', create: true })).toBe('New branch fix in its own worktree')
+  })
+})

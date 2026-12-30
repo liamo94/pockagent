@@ -5,8 +5,10 @@ import {
   MERGE_WHEN_GREEN_TOOL,
   READ_CHAT_TOOL,
   START_CHAT_TOOL,
+  USE_WORKTREE_TOOL,
   describeChatTool,
   type ChatAction,
+  type SwitchAction,
 } from '@shared/chat-tools'
 import { providerKind } from '@shared/accounts'
 import { chatLink } from '@shared/deep-link'
@@ -26,6 +28,7 @@ import {
   type MergeRequest,
 } from '@shared/merges'
 import { BelowError } from '../../folders/merge-watch'
+import { planNotes, planWords, type SwitchAsk, type SwitchPlan } from '../../folders/chat-switch'
 
 /**
  * Tools that act on pockagent itself, not the world: the model can start a chat from this one
@@ -94,6 +97,27 @@ export interface ChatToolDeps {
    * went with it too, or none.
    */
   cancelMerge(chatId: string, pr?: number): Promise<MergeRequest[]>
+  /**
+   * use_worktree (15.11): where `ask` lands for `chat`, checked (the branch or pull request is
+   * there), nothing changed yet.
+   */
+  planSwitch?(chat: Chat, ask: SwitchAsk): Promise<SwitchPlan>
+  /** The pull request a merge waits for on the chat's branch (15.6), if one does: a switch would leave it. */
+  mergeWaiting?(chatId: string): number | null
+  /** How many files have changes not committed in `folder` (0 outside git). */
+  uncommitted?(folder: string): Promise<number>
+}
+
+/** A switch use_worktree asked for (15.11), applied when the reply ends (chat-runner). */
+export interface SwitchRequest {
+  plan: SwitchPlan
+  stash: boolean
+}
+
+/** What a reply lets its tools do beyond the chat: use_worktree, when it may move the chat. */
+export interface ChatToolRun {
+  /** Keeps the switch for the end of the reply; the latest call's wins. */
+  switchTo?(request: SwitchRequest): void
 }
 
 /** How a chat start_chat starts works in the folder, for its card. */
@@ -111,7 +135,7 @@ const when = (at: number): string => new Date(at).toISOString().slice(0, 10)
  * The tools for a reply in `chat`. A chat that was itself started in the background doesn't get
  * start_chat, so a chat started by the model can't start another, and that one another.
  */
-export function chatTools(chat: Chat, deps: ChatToolDeps): Tool[] {
+export function chatTools(chat: Chat, deps: ChatToolDeps, run: ChatToolRun = {}): Tool[] {
   const known = async (id: string | undefined): Promise<Chat> => {
     const found = await deps.getChat(id?.trim() || chat.id)
     if (!found || found.deletedAt !== null) throw new Error(`There’s no chat with the ID ${id}. Use find_chats.`)
@@ -391,8 +415,85 @@ export function chatTools(chat: Chat, deps: ChatToolDeps): Tool[] {
     },
   })
 
+  // use_worktree (15.11): only where a harness works in the folder (its files then follow the chat's
+  // worktree), and only in a reply that may move the chat (not side by side, a conflict fix, or the
+  // carry-on after a switch).
+  const switchTo = run.switchTo
+  const switches =
+    !!switchTo &&
+    !!deps.planSwitch &&
+    !!chat.folder &&
+    works(chat.model) &&
+    deps.canHaveWorktree(chat.folder) &&
+    !chat.temporary
+  type UseInput = { branch?: string; pr?: number; create?: boolean; stash?: boolean }
+  const useWorktree = defineTool({
+    name: USE_WORKTREE_TOOL,
+    description:
+      'Moves this chat onto another git branch or a pull request, in a worktree of its own, when the user asks ' +
+      '("check out #512 and review it", "switch to the release branch", "start a new branch for this"). The ' +
+      'user’s own folder is never switched. It takes effect when this reply ends: finish the reply then, without ' +
+      'editing files or running commands, and pockagent sends a message asking you to carry on there, so don’t ' +
+      'ask the user to. Give `pr` for a pull request by number, or `branch` for a branch by name, with `create` ' +
+      'for a new one from the default branch. When this chat’s worktree has changes not committed it refuses: ' +
+      'ask the user, and call again with `stash: true` only if they agree. Only when the user asks.',
+    forPeople: { title: 'Use a worktree', about: 'Moves this chat onto another branch or pull request' },
+    inputSchema: z.object({
+      pr: z.number().int().positive().optional().describe('The pull request’s number.'),
+      branch: z.string().optional().describe('The branch’s name, without the remote: "release", not "origin/release".'),
+      create: z.boolean().optional().describe('True makes `branch` a new branch, from the default branch.'),
+      stash: z
+        .boolean()
+        .optional()
+        .describe('True stashes the changes not committed in this chat’s worktree first. Only after the user agrees.'),
+    }),
+    needsApproval: false,
+    asksAfterOutside: true,
+    // A pull request's title is someone else's words.
+    readsOutside: (input: UseInput) => typeof input.pr === 'number',
+    describe: (input: UseInput) => describeChatTool(USE_WORKTREE_TOOL, input)!,
+    execute: async ({ pr, branch, create, stash }: UseInput): Promise<SwitchAction> => {
+      const name = branch?.trim()
+      if ((pr === undefined) === !name) throw new Error('Give either `pr` or `branch`, not both.')
+      const waiting = deps.mergeWaiting?.(chat.id)
+      if (waiting)
+        throw new Error(
+          `pockagent is waiting to merge #${waiting} from this chat’s branch. Moving away would leave it: ask the user to cancel that merge first (merge_when_green with cancel).`,
+        )
+      const ask: SwitchAsk = pr !== undefined ? { pr } : { branch: name!, ...(create && { create }) }
+      const plan = await deps.planSwitch!(chat, ask)
+      const tree = chat.worktree && chat.worktree !== 'new' && !chat.worktree.removedAt ? chat.worktree : null
+      const notes = planNotes(plan)
+      if (tree) {
+        const changed = (await deps.uncommitted?.(tree.top)) ?? 0
+        if (changed && !stash)
+          throw new Error(
+            `This chat’s worktree has ${changed === 1 ? '1 file' : `${changed} files`} with changes not committed, which switching could lose. Ask the user whether to stash them (pockagent keeps them for when the chat comes back to this branch), then call again with stash: true; or commit them first.`,
+          )
+      } else {
+        const changed = (await deps.uncommitted?.(chat.folder!)) ?? 0
+        if (changed)
+          notes.push(
+            `The ${changed === 1 ? 'file' : `${changed} files`} changed and not committed in the user’s folder stay there: the worktree starts from the branch without them.`,
+          )
+      }
+      switchTo!({ plan, stash: !!stash })
+      const to = planWords(plan)
+      return {
+        action: 'switching',
+        to,
+        branch: plan.branch,
+        note: [
+          `When this reply ends, this chat moves to its own worktree on ${to}. Until then you’re still where you were, so finish this reply now without editing files or running commands; pockagent then sends a message asking you to carry on there.`,
+          ...notes,
+        ].join(' '),
+      }
+    },
+  })
+
   const own = chat.task ? [markDone, find, read] : [start, markDone, find, read]
-  return chat.folder ? [...own, merge] : own
+  const inFolder = chat.folder ? [...own, merge] : own
+  return switches ? [...inFolder, useWorktree] : inFolder
 }
 
 /**

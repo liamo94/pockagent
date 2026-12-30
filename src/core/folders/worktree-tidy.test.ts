@@ -128,7 +128,8 @@ describe('tidying a done chat’s worktree', () => {
     expect(existsSync(tree.top)).toBe(false)
     expect(branches(repo)).toContain(tree.branch)
     const back = await worktrees.ensure(chat, async () => {})
-    expect(back).toEqual({ path: tree.path, top: tree.top, branch: tree.branch, repo })
+    // What it was made from goes with it (15.11), so a switch can tell if anything happened on it.
+    expect(back).toEqual({ path: tree.path, top: tree.top, branch: tree.branch, repo, from: tree.from })
     expect(readFileSync(join(tree.top, 'a.txt'), 'utf8')).toBe('two\n')
   })
 

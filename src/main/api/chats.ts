@@ -18,6 +18,8 @@ import { harnessModel } from '@shared/needs-harness'
 import { projectOf } from '@shared/projects'
 import { chatFilesFolder } from '@core/folders/worktrees'
 import { preparerFor } from '@core/folders/worktree-setup'
+import { switchBack } from '@core/folders/chat-switch'
+import { USE_WORKTREE_TOOL, switchActionOf } from '@shared/chat-tools'
 import type { AppContext } from '../app-context'
 import { MAX_TEXT_BYTES } from '../attachments'
 import { openInEditor } from '../editor'
@@ -109,6 +111,7 @@ export const chatsApi = ({
   state,
   worktrees,
   tidy,
+  emit,
 }: AppContext): ApiGroups['chats'] => ({
   list: () => store.listChats(),
   create: async (start) => {
@@ -239,6 +242,25 @@ export const chatsApi = ({
       await worktrees.remove(chat.worktree, force)
     // Its session was in the worktree: the next reply starts one in the folder.
     await store.updateChat(chatId, { worktree: null, harnessSession: null })
+  },
+  switchBack: async (chatId, messageId) => {
+    if (chats.isRunning(chatId)) throw new Error('Wait for the reply to end, or stop it first.')
+    const chat = await store.getChat(chatId)
+    const message = (await store.listMessages(chatId)).find((m) => m.id === messageId)
+    const part = message?.parts.findLast(
+      (p) => p.type === 'tool' && p.toolName === USE_WORKTREE_TOOL && switchActionOf(p.output)?.action === 'switched',
+    )
+    const action = part?.type === 'tool' ? switchActionOf(part.output) : null
+    const tree = chat?.worktree && chat.worktree !== 'new' && !chat.worktree.removedAt ? chat.worktree : null
+    if (!message || !part || !action?.from || !tree) throw new Error('There’s nothing to go back to.')
+    // Moved again since: Back would undo a later move, not this one.
+    if (tree.branch !== action.branch) throw new Error(`This chat has moved on from ${action.branch} since.`)
+    const back = await switchBack(tree, action.from)
+    await store.updateChat(chatId, { worktree: back })
+    const parts = message.parts.map((p) =>
+      p === part ? { ...part, output: { ...action, action: 'back' as const, from: undefined } } : p,
+    )
+    emit({ type: 'message-updated', message: await store.updateMessage(messageId, { parts }) })
   },
   // Judged again first: what's there now must be what the note said would go.
   removeKeptWorktree: (chatId) => tidy.removeKept(chatId),
