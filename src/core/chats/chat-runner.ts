@@ -88,6 +88,7 @@ import { filesFolder } from '@shared/worktrees'
 import type { BranchStatus } from '@shared/git'
 import { preparerFor, worktreeEnv } from '../folders/worktree-setup'
 import { applySwitch, planNotes, planWords } from '../folders/chat-switch'
+import { markForeign } from '../folders/run-git'
 import type { ChatToolRun, SwitchRequest } from '../ai/tools/chat-tools'
 import { USE_WORKTREE_TOOL, switchActionOf, type SwitchAction } from '@shared/chat-tools'
 import {
@@ -601,6 +602,8 @@ export class ChatRunner {
       const applied = await applySwitch(chat, request.plan, request.stash, {
         dir: worktrees.dir,
         prepare: preparerFor(chat, () => store.listProjects()),
+        chats: () => store.listChats(),
+        whileRemoving: (top, remove) => worktrees.whileRemoving(top, remove),
       })
       await store.updateChat(chatId, { worktree: applied.tree })
       const fromWords =
@@ -956,7 +959,7 @@ export class ChatRunner {
     const broughtOutside = (p: MessagePart): boolean =>
       p.type === 'tool' &&
       p.state === 'done' &&
-      (!!p.provider || (p.harness ? harnessReadsOutside(p.toolName) : readsOutside(p.toolName, p.input)))
+      (!!p.provider || (p.harness ? harnessReadsOutside(p.toolName, p.input) : readsOutside(p.toolName, p.input)))
     const readOutside = !!resuming?.parts.some(broughtOutside)
     // Earlier replies' outside text is sent again, and a page you attached is outside text too: the
     // remember tool asks after either, since memory goes into every chat (Review 4).
@@ -1380,8 +1383,12 @@ export class ChatRunner {
     // In its own worktree, when it has one (made now, on its first working reply).
     const tree = await this.worktreeOf(chat)
     const folder = tree?.path ?? chat.folder!
-    // A fork's code (15.11): every reply there asks before each change, as after outside text.
-    if (tree?.foreign) asksFirst = true
+    // A fork's code (15.11): every reply there asks before each change, as after outside text, and
+    // its worktree is marked so pockagent's git runs no hooks there (one made before the mark).
+    if (tree?.foreign) {
+      asksFirst = true
+      await markForeign(tree.top).catch(() => {})
+    }
     // Its own snapshot of the folder, so Undo doesn't rely on Claude Code (9.16). Without one (git
     // failing, say) it still works, without Undo.
     const snapshots = this.deps.snapshots
@@ -1436,7 +1443,8 @@ export class ChatRunner {
           )
           .catch(() => {}),
       mcpServers: (await this.deps.harnessMcp?.(chat)) ?? {},
-      approve: this.harnessApprover(chat, live, onEvent, folder, earlier),
+      // A fork's code (15.11) is someone else's words: every reply there has read outside text.
+      approve: this.harnessApprover(chat, live, onEvent, folder, earlier, !!tree?.foreign),
       ...(editsOnly && { editsOnly }),
       ...modeNow(chat),
       // A mode you pick while it works counts from its next call. By the harness writing this reply,
@@ -1507,7 +1515,9 @@ export class ChatRunner {
    * outside text came in (9.19); "Allow in this chat" covering a command's program, or a page's site
    * (12.22). Working in a folder, or in plain chat with the web (no folder). `earlier`: outside text
    * in the chat's earlier replies, or before a Retry, which one that never asks ('no-ask': ours,
-   * like start_chat) asks after too, as the agent loop has it for any model.
+   * like start_chat) asks after too, as the agent loop has it for any model. `foreign`: working in a
+   * fork's code (15.11), whose files are someone else's words, so the whole reply counts as having
+   * read outside text, from its first call (end-of-phase review of Phase 15).
    */
   private harnessApprover(
     chat: Chat,
@@ -1515,11 +1525,17 @@ export class ChatRunner {
     onEvent: (event: AgentEvent) => void,
     folder: string,
     earlier = false,
+    foreign = false,
   ): HarnessWork['approve'] {
     const readOutside = (): boolean =>
+      foreign ||
       live.parts.parts.some(
         // Its searches show as the provider's (12.22), and are outside text too.
-        (p) => p.type === 'tool' && (p.harness || p.provider) && p.state === 'done' && harnessReadsOutside(p.toolName),
+        (p) =>
+          p.type === 'tool' &&
+          (p.harness || p.provider) &&
+          p.state === 'done' &&
+          harnessReadsOutside(p.toolName, p.input),
       )
     return async ({ toolCallId, toolName, input, ...said }, signal) => {
       // A call it asks about before its row arrived (still on its way, or a subagent's): the row

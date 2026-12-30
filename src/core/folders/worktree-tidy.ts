@@ -1,10 +1,11 @@
-import { readFile } from 'node:fs/promises'
+import { lstat, readFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { keptLines, type GhAnswer, type Kept, type Settled } from '@shared/settled'
 import type { Chat, ChatWorktree } from '@shared/types'
 import { chatUsing } from '@shared/worktrees'
 import type { BranchPullRequest } from './github'
 import { settled, touchedSince } from './settled'
+import { runGit, worktreeGitDir } from './run-git'
 import { removeJudged, type Worktrees } from './worktrees'
 
 /**
@@ -25,6 +26,12 @@ const SWEEP_EVERY_MS = 60 * 60_000
  * running, or a fork's changes going in) has no chat saved with it yet.
  */
 const SWEEP_QUIET_MS = 60 * 60_000
+/**
+ * A kept worktree is judged again only when something in it moved (`lookOf`), or after this long
+ * at the latest: judging takes a dozen git processes and a `gh` call, and every ten minutes for
+ * every kept one added up (end-of-phase review of Phase 15).
+ */
+export const KEPT_AGAIN_MS = 6 * 60 * 60_000
 
 export interface TidyDeps {
   worktrees: Worktrees
@@ -42,6 +49,8 @@ export interface TidyDeps {
   replying(chatId: string): boolean
   /** Settings → Tools → Tidy worktrees when done. */
   enabled(): boolean
+  /** The pull request a merge waiting for green works in `top` for (15.6): it stays till that ends. */
+  merging?(top: string): number | null
   now?(): number
 }
 
@@ -52,6 +61,8 @@ export class WorktreeTidy {
   private running: Promise<void> | null = null
   private again = false
   private sweptAt = 0
+  /** How each kept worktree looked when it was judged, and when, by its top. */
+  private readonly keptLook = new Map<string, { look: string; at: number }>()
 
   constructor(private readonly deps: TidyDeps) {}
 
@@ -109,18 +120,24 @@ export class WorktreeTidy {
   async tidy(chat: Chat, chats: Chat[]): Promise<TidyOutcome> {
     const tree = chat.worktree as ChatWorktree
     // A copy sharing it (none should), a chat linked to a folder in it, or this one replying keep it.
-    if (chatUsing(tree.top, chats, chat.id) || this.deps.busy(chat.id)) return 'waiting'
+    if (chatUsing(tree.top, chats, chat.id) || this.deps.busy(chat.id) || this.merging(tree.top)) return 'waiting'
+    // Kept, and nothing in it moved since: what kept it still does.
+    const look = await lookOf(tree)
+    const last = this.keptLook.get(tree.top)
+    if (tree.kept?.length && last?.look === look && this.now() - last.at < KEPT_AGAIN_MS) return 'kept'
     const answer = await this.judge(tree)
     if (!answer.removable) {
       if (!sameKept(tree.kept, answer.kept)) await this.save(chat.id, tree, (now) => ({ ...now, kept: answer.kept }))
+      this.keptLook.set(tree.top, { look, at: this.now() })
       return 'kept'
     }
+    this.keptLook.delete(tree.top)
     return this.deps.worktrees.whileRemoving(tree.top, async (): Promise<TidyOutcome> => {
       // Asking GitHub took seconds: brought back from Done, replying, or linked to since, it stays.
       const [now, all] = [await this.deps.getChat(chat.id), await this.deps.listChats()]
       const still = now?.worktree
       if (!now?.archivedAt || !still || still === 'new' || still.removedAt || still.top !== tree.top) return 'waiting'
-      if (this.deps.busy(chat.id) || chatUsing(tree.top, all, chat.id)) return 'waiting'
+      if (this.deps.busy(chat.id) || chatUsing(tree.top, all, chat.id) || this.merging(tree.top)) return 'waiting'
       const { branchDeleted } = await removeJudged(tree, answer)
       await this.deps.saveWorktree(chat.id, {
         ...still,
@@ -168,6 +185,8 @@ export class WorktreeTidy {
     if (!chat?.archivedAt || !tree || tree === 'new' || tree.removedAt) return
     await this.deps.worktrees.whileRemoving(tree.top, async () => {
       if (this.deps.replying(chatId)) throw new Error('It’s replying there now. Stop it first.')
+      const merging = this.merging(tree.top)
+      if (merging) throw new Error(`pockagent is waiting to merge #${merging} from it. Cancel that first.`)
       const other = chatUsing(tree.top, await this.deps.listChats(), chatId)
       if (other) throw new Error(`“${other.title}” works in it, so it stays.`)
       const answer = await this.judge(tree)
@@ -179,6 +198,10 @@ export class WorktreeTidy {
       await removeJudged(tree, { ...answer, branchDeletable: false }, !answer.removable)
       await this.save(chatId, tree, (now) => ({ ...now, kept: undefined, removedAt: this.now() }))
     })
+  }
+
+  private merging(top: string): number | null {
+    return this.deps.merging?.(top) ?? null
   }
 
   /**
@@ -210,7 +233,7 @@ export class WorktreeTidy {
     const chats = await this.deps.listChats()
     let removed = 0
     for (const top of await this.deps.worktrees.list()) {
-      if (tops.has(top) || chatUsing(top, chats)) continue
+      if (tops.has(top) || chatUsing(top, chats) || this.merging(top)) continue
       // Made in the last hour, it may be a chat's still being set up, not saved with it yet.
       if (await touchedSince(top, Date.now() - SWEEP_QUIET_MS)) continue
       const tree = await orphanTree(top)
@@ -244,3 +267,24 @@ async function orphanTree(top: string): Promise<ChatWorktree | null> {
 }
 
 const sameKept = (a: Kept[] | undefined, b: Kept[]): boolean => JSON.stringify(a ?? []) === JSON.stringify(b)
+
+/**
+ * How a worktree looks, cheaply: its commit, its branch, the repo's stash and the branch on the
+ * remotes, the index's and folder's times, and what GitHub said of its pull request. What would
+ * change what kept it (a commit, a push, a stash dropped, files changed or removed, a merge)
+ * changes one of these; an edit to a file already changed may not, and waits for `KEPT_AGAIN_MS`.
+ */
+async function lookOf(tree: ChatWorktree): Promise<string> {
+  const head = await runGit(tree.top, ['rev-parse', '--verify', '--quiet', 'HEAD']).catch(() => '')
+  const refs = await runGit(tree.repo, [
+    'for-each-ref',
+    '--format=%(refname) %(objectname)',
+    `refs/heads/${tree.branch}`,
+    'refs/stash',
+    `refs/remotes/*/${tree.branch}`,
+  ]).catch(() => '')
+  const dir = worktreeGitDir(tree.top)
+  const index = dir ? ((await lstat(join(dir, 'index')).catch(() => null))?.mtimeMs ?? 0) : 0
+  const top = (await lstat(tree.top).catch(() => null))?.mtimeMs ?? 0
+  return JSON.stringify([head, refs, index, top, tree.pr?.state, tree.pr?.merged, tree.pr?.head])
+}

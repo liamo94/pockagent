@@ -133,6 +133,39 @@ describe('a chat’s own worktree', () => {
     expect(git('worktree', 'list')).not.toContain('24681357')
   })
 
+  it('keeps a yes for a repo, so git runs once per repo', () => {
+    const root = repo()
+    const worktrees = store()
+    expect(worktrees.canHave(root)).toBe(true)
+    // Its commits gone would answer no from git; the yes it kept still holds.
+    rmSync(join(root, '.git', 'refs', 'heads'), { recursive: true, force: true })
+    expect(worktrees.canHave(root)).toBe(true)
+  })
+
+  it('brings back a branch gone here from the remote’s copy, so what was pushed isn’t lost', async () => {
+    const root = repo()
+    const remote = realpathSync(mkdtempSync(join(tmpdir(), 'worktrees-remote-')))
+    made.push(remote)
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
+    execFileSync('git', ['init', '-q', '--bare'], { cwd: remote })
+    git('remote', 'add', 'origin', remote)
+    git('push', '-q', 'origin', 'HEAD:main')
+    const worktrees = store()
+    const tree = await worktrees.create(root, 'abcdef12-3456')
+    writeFileSync(join(tree.path, 'app', 'a.txt'), 'pushed')
+    execFileSync('git', ['commit', '-qam', 'Pushed'], { cwd: tree.top })
+    execFileSync('git', ['push', '-q', 'origin', tree.branch], { cwd: tree.top })
+    await worktrees.remove(tree, true)
+    git('branch', '-D', tree.branch)
+    const back = await worktrees.restore(tree)
+    expect(readFileSync(join(back.path, 'app', 'a.txt'), 'utf8')).toBe('pushed')
+    // One merged away starts from the default branch, as before.
+    await worktrees.remove(back, true)
+    git('branch', '-D', tree.branch)
+    const fresh = await worktrees.restore({ ...tree, branchDeleted: true })
+    expect(readFileSync(join(fresh.path, 'app', 'a.txt'), 'utf8')).toBe('one')
+  })
+
   it('removes a copy’s branch with it when asked', async () => {
     const root = repo()
     const worktrees = store()

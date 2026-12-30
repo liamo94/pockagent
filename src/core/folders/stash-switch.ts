@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import type { BranchRef, KeptStash, SwitchResult } from '@shared/git'
+import { hooksIn, needsGit } from './run-git'
 import { underWay } from './update-branch'
 
 /**
@@ -42,7 +43,7 @@ interface Ran {
 
 async function git(cwd: string, args: string[], timeout = 30_000): Promise<Ran> {
   try {
-    const { stdout, stderr } = await run('git', [...SAFE, ...args], {
+    const { stdout, stderr } = await run('git', [...SAFE, ...hooksIn(cwd), ...args], {
       cwd,
       timeout,
       env: { ...process.env, ...ENV },
@@ -207,6 +208,7 @@ export async function stashAndSwitch(
  * changes (its staged ones conflicted in the index).
  */
 export async function bringBack(folder: string, sha: string): Promise<{ files: number; unstaged: boolean }> {
+  await needsGit(2, 40, 'Bringing changes back')
   const top = (await must(folder, ['rev-parse', '--show-toplevel'])).trim()
   const entry = (await stashes(top)).find((e) => e.sha === sha)
   if (!entry) throw new Error('Those changes aren’t in the stash list any more.')

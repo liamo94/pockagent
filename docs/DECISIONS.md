@@ -3096,8 +3096,9 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
       Code's hooks do, so each reply at work gives its thread two command hooks
       (`SECRET_HOOKS`, `codex/secret-gate.ts`): before and after every tool call, the same `curl`
       posts the call to our server's `/hook` (a token of its own, good only there), and the answer
-      is the hook's output: go, ask on the card, or refuse with why. One that fails or can't reach
-      pockagent blocks the call.
+      is the hook's output: go, ask on the card, or refuse with why. A PreToolUse hook that fails or
+      can't reach pockagent blocks the call; a PostToolUse one that fails lets Codex carry on (the
+      call has run by then), and the file still goes when the call's item completes.
       - **Trusted by hash, never `bypass_hook_trust`.** Codex runs a thread's own hooks only once
         trusted (`hooks.state.<key>.trusted_hash`). A throwaway thread with the same hooks
         (ephemeral, no turn, your MCP servers off) gives their hashes (`hooks/list`), and the real
@@ -3117,8 +3118,9 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
         didn't pass the hook, or text written to a command left running (`write_stdin` fires no
         hook), interrupts the turn and forgets the secret, saying why in the log.
       - **Nothing beside it.** While a secret's card is open or its file is there, every other call
-        is refused (wait and try again); one that reads a secret waits for any other command still
-        running, and looked at again after your yes. Codex keeps a long command running in the
+        is refused (wait and try again); one that reads a secret is refused while any other command
+        of the model's is still running (`SECRET_BESIDE`: wait for it, or stop it, then run this
+        again), and looked at again after your yes. Codex keeps a long command running in the
         background on its own (it checks on it with `write_stdin`), so after one in a reply,
         `request_secret` refuses for the rest of it.
       - **The file goes** after the call (PostToolUse, or its item completing), when its hook fails,
@@ -3248,11 +3250,12 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
       Since 15.11b a harness with `use_worktree` is told to move with it, to another branch or pull
       request, and never to `git switch` itself; back to your folder is still only the switch.
     - **Moved in words** (15.11b, Phase 15 group D; `use_worktree`, `core/folders/chat-switch.ts`).
-      Claude Code can put the chat on another branch or a pull request: "check out #512 and review
-      it", "switch to release", "start a new branch for this" (`create`, from the default branch).
-      Always in the chat's own worktree: a chat that has one switches it in place, one working in
-      the folder itself gets one. Your folder's branch never changes. One tool, not the two the
-      roadmap named (Liam: `checkout_branch` would have done the same thing once a worktree exists).
+      Claude Code, and Codex since 15.12a, can put the chat on another branch or a pull request:
+      "check out #512 and review it", "switch to release", "start a new branch for this" (`create`,
+      from the default branch). Always in the chat's own worktree: a chat that has one switches it
+      in place, one working in the folder itself gets one. Your folder's branch never changes. One
+      tool, not the two the roadmap named (Liam: `checkout_branch` would have done the same thing
+      once a worktree exists).
       - **By its own name when free** (Liam, after a first answer the other way: pockagent's Push,
         Update branch, restack, the merged check and merge when green all look a branch up on
         GitHub by its local name, so a branch of the chat's own tracking the pull request's would
@@ -3285,7 +3288,8 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
         stopped or failed (its chip says "Didn't switch"). The latest call in a reply wins; an
         earlier one's chip says it was replaced. Kept with the run only, so quitting mid-reply
         applies nothing. No switch from side by side, a quick answer, a rerun on another model, a
-        conflict fix (15.9), or the carry-on reply itself.
+        conflict fix (15.9), a temporary chat (it doesn't get the tool), or the carry-on reply
+        itself.
       - **Carries on by itself** (Liam): pockagent's message, labelled as its own, says where the
         chat went, that files changed with the branch (read them again), why a push won't reach
         the branch when it won't, and what you sent while the reply ran. Unlike a conflict fix's
@@ -3346,6 +3350,9 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
       - **Not in a reply that only fixes conflicts** (15.9), as Claude Code's hook refuses ours.
       - **Found by name**: Codex lists an MCP server's tools as one line until the model looks
         them up (its tool search), so the server's `instructions` name them.
+      - Kept (15.12 review, #618): a server of your own named `pockagent` in Codex's config.toml
+        (`[mcp_servers.pockagent]`) merges with ours, as Codex merges a thread's config into the
+        file's key by key: what we set wins, and anything of yours we don't set stays beside it.
     - **A fork gets its own** (Liam, at the review): a branch `pockagent/<fork's id>` from the
       chat's branch, with the chat's changes not committed yet copied over (`Worktrees.fork`, a
       diff against a tree made with an index of its own, so the chat's index isn't touched). So the
@@ -3464,7 +3471,8 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
         the same path on its next reply, `!` or `@` (`Worktrees.ensure`, then setup again), so
         Claude Code's or Codex's saved session there carries on. From its branch; when that went,
         merged, a branch of the same name from the default branch after a fetch, with no upstream,
-        so a push can't go to main; never from what the folder has checked out. One whose folder
+        so a push can't go to main; from what the repo's own checkout has (`HEAD`) only when it
+        has no default branch to find. One whose folder
         was deleted by hand is made again the same way. Until it's made, `!` and the `@` menu read
         the project, as for a new chat, and the title bar's branch chip hides: the folder's branch
         would look like the chat's.
@@ -3506,11 +3514,12 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
         now 4.0 s: `git status --ignored` walked each `node_modules` (`--ignored=matching` doesn't),
         and 21 `gh` calls became one (Review 1). Its row says what would be lost first ("kept: 1
         changed file", in amber), then merged or pushed. Picking one: open its chat, New chat there,
-        Open in Finder, Copy path, Remove (only when nothing is only there; its branch too once
-        merged) or Remove anyway, which says what goes and what stays. Every removal looks again
-        first, in main, at that worktree alone (not the whole list again, 9 s on pockagent's repo),
-        holding it as tidying does; Remove anyway goes only if what would go is still what it said.
-        Neither touches one a chat is replying in, or a chat not done is linked to ("Can't remove:
+        Open in… (any app that opens a folder, below), Copy path, Remove (only when nothing is only
+        there; its branch too once merged) or Remove anyway, which says what goes and what stays.
+        Every removal looks again first, in main, at that worktree alone (not the whole list again,
+        9 s on pockagent's repo), holding it as tidying does; Remove anyway goes only if what would
+        go is still what it said. Neither touches one a chat is replying in, or a chat not done is
+        linked to ("Can't remove:
         “Fix the login” works in it"); Clean up leaves those too (Review 1). A pockagent chat whose
         worktree goes this way makes it again on its next use (15.3a's `removedAt`). A pockagent
         chat's worktree is judged by the chat's own branch, as tidying judges it, with HEAD wherever
@@ -3521,10 +3530,11 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
         but nobody would see it (Review 1b).
       - **Clean up merged**: the merged ones nothing would be lost from, pockagent's own unless you
         tick Other tools' too, since another tool may have an agent working in its own right now;
-        and of those, none with a file changed in the last hour (`busy`; a folder past 5,000 files
-        counts as changed). Liam kept that rule after Review 1 (29 December 2026): what goes is
-        merged with nothing only there, so all a quiet thread loses is its folder, which it makes
-        again; asking `lsof` what runs there is slow and still misses an agent between turns. It
+        and of other tools', none with a file changed in the last hour (`busy`; a folder past 5,000
+        files counts as changed; pockagent's own are left only while a chat replies in one). Liam
+        kept that rule after Review 1 (29 December 2026): what goes is merged with nothing only
+        there, so all a quiet thread loses is its folder, which it makes again; asking `lsof` what
+        runs there is slow and still misses an agent between turns. It
         lists what goes, least sure first (other tools', then ones merged by being in the default
         branch rather than by a pull request), with the totals on the button, before anything goes,
         as Liam asks of bulk actions. Running it looks at each again just before and skips one that
@@ -3608,20 +3618,23 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
           once it passes"); one listed but not started gives up after an hour, counted from when
           first missed. Then `mergeStateStatus`: CLEAN, UNSTABLE (an optional check failed) and
           HAS_HOOKS merge; BLOCKED waits for a review or GitHub catching up (it said BLOCKED for
-          50 s after the sandbox's check passed); BEHIND and DIRTY wait and say what to do until
-          15.8 and 15.9 can; a draft waits.
+          50 s after the sandbox's check passed); BEHIND and DIRTY wait: from the chat's own
+          worktree, the watcher updates the branch itself (15.8b, up to three tries) and has the
+          chat's agent fix conflicts (15.9b), both below; otherwise the card says what to do. A
+          draft waits.
         - **What**: the head when asked, merged with GitHub's REST merge and its `sha`, so nothing
           newer goes in. Not `gh pr merge`, which turns on GitHub's auto-merge when checks aren't
-          green. A new head cancels it ("Someone else pushed to it…"), unless the chat's own folder
-          has that commit checked out: a push from the chat itself moves it on to the new commit,
-          judged from the next pass, so what's merged is always what was judged (15.7's fixes need
-          this). GitHub refusing (405, 409) keeps it waiting with GitHub's words; a merge queue
-          (refused with "merge queue") is joined with `gh pr merge --match-head-commit` and counts
-          as queued until GitHub says merged.
+          green. A new head cancels it ("Someone else pushed to it…"), unless it's the chat's own
+          push, by the reflog rule (`pushedFrom`, group B review, below): a push from the chat
+          itself moves it on to the new commit, judged from the next pass, so what's merged is
+          always what was judged (15.7's fixes need this). GitHub refusing (405, 409) keeps it
+          waiting with GitHub's words; a merge queue (refused with "merge queue") is joined with
+          `gh pr merge --match-head-commit` and counts as queued until GitHub says merged.
         - **How**: the only method the repo allows (its settings, narrowed by a ruleset's
           `allowed_merge_methods`), else asked once a repo on the card, the one you last used on
           GitHub first (`viewerDefaultMergeMethod`), kept in state.json (`mergeMethods`). It never
-          picks for you: green with no method waits, "Pick how to merge it".
+          picks for you: green with no method waits, "Pick how to merge it". It doesn't delete the
+          branch after: the repo's own setting and 15.3's tidy do that.
         - **Shown**: a live card above the composer (Liam's answer), "Merges #563 when Checks
           (Linux) and Changelog pass", what it waits for, and Cancel; a clock on the chip; when it
           ends, the card goes and the transcript has a line where it happened ("Merged #563 into
@@ -3646,7 +3659,9 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
           review, conflicts, a draft, behind) steps aside rather than holding the line up for
           hours. The repo's own rule decides the rest: with up-to-date branches not required
           (pockagent's repo), the next merges as it is; where they are, it shows "Behind main"
-          until 15.8's Update branch. Nothing is force-pushed.
+          until 15.8's Update branch. A merge asked from the chat's own worktree updates its
+          branch itself (15.8b, below), a push with a lease that rewrites it; nothing else is
+          force-pushed.
         - **GitHub's stacks** (15.6c): a pull request in one (`stack` on the REST pull request,
           its layers from `repos/…/stacks/<n>`) merges with the open ones below it, through
           GitHub's async merge (`PUT …/merge-async`, the only way a stacked one merges), once
@@ -3676,9 +3691,10 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             line. One out of the merge queue unmerged (`isInMergeQueue`, through GraphQL: `gh pr view` hasn't the field) gives up.
           - The two-minute wait for checks to appear counts from the commit it merges; a
             cancelled check counts as failed with none required too.
-          - The chat's own push is a commit its folder has (`merge-base --is-ancestor`), so a
-            commit made since doesn't cancel it; every `gh` call names the repo (`-R`), so a
-            folder with an upstream remote asks the same repo it merges in.
+          - The chat's own push was a commit its folder has (`merge-base --is-ancestor`), so a
+            commit made since didn't cancel it; the group B review replaced that with the reflog
+            rule (below). Every `gh` call names the repo (`-R`), so a folder with an upstream
+            remote asks the same repo it merges in.
           - Kept: a push to a lower layer between its last look and GitHub's merge (seconds) can
             go in, since GitHub's async merge takes only the top's `sha`; and a git-flow repo
             with an open develop → main pull request counts it as a chain's bottom, which the
@@ -3690,9 +3706,9 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
           the pull request's counted checks are failing) and the "Check failed" line. It sends
           at once, as if typed (`queueMessage`: after the reply if one is running), into the chat
           whose button it is, which works in its own folder or worktree. The message says which
-          checks failed and asks to fix, commit and push; for each (three at most, failed ones
-          before cancelled ones, which have no log) its name, workflow and link, and the lines
-          from `gh run view <run> --job <job> --log-failed`: the text without the runner's
+          checks failed and asks to fix, commit and push; for each (three at most; failed ones, or
+          cancelled ones, which have no log, only when none failed) its name, workflow and link, and
+          the lines from `gh run view <run> --job <job> --log-failed`: the text without the runner's
           timestamps, colours (escapes, or `^[[…m` as `gh` writes them to a pipe) or group
           markers, trimmed to each error line with twelve before and four after, latest first,
           at most 60 lines of 300 characters, gaps marked "…"; the end of the log when nothing
@@ -3700,7 +3716,8 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
           The sandbox's failing Check came to 23 lines (the "…" marks included) around "Error:
           Process completed with exit code 1.", from a log of 143, mostly runner set-up. The merge needs nothing
           new: its wait on a failed check doesn't hold the line, and the chat's own push moves it
-          on.
+          on. Starting a fix by itself, without the click, while a merge waits was offered in the
+          plan and not chosen.
         - **Review 2** (29 December 2026, #595; a fresh reviewer over group B, #587–#594, and the
           sandbox live). Live: #18 passed and merged; #1 failed, Fix it went to Claude Code on
           Haiku, which removed the file the check tests for and pushed (f956264), and the merge
@@ -3759,7 +3776,10 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             pushes, GitHub still showing the first), waits up to two minutes (`PUSH_LAG_MS`) for
             GitHub to catch up before cancelling; `unseen`, a folder whose copy doesn't track the
             branch (a single-branch or shallow clone), cancels saying it can't tell, rather than
-            "someone else pushed".
+            "someone else pushed". The end-of-phase review added one more: the new head must
+            also be in the chat worktree's own `HEAD` reflog, as the remote-tracking branch's
+            reflog is shared by every checkout of the repo, so a push to that branch from your
+            own folder or another worktree would otherwise count as the chat's.
           - A stack GitHub refuses, or whose async merge failed, lets the line go by, as a single
             pull request refused does; it held it for ever. A job that started counts as moved
             (`'moved'`) even when it fails, so the line goes by as it does after a merge.
@@ -3878,6 +3898,9 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             the branch here was ever at (its reflog) are its own, as `--cherry-pick` missed when
             main changed lines nearby. Remembered resolutions (`rerere`) are off for the rebase,
             so a conflict is named as one. The button's failed-push toast stays 15 s, with Undo.
+          - Kept: in a repo whose remote isn't GitHub, with `gh` installed, Update branch refuses,
+            as `gh` can't say which branch it goes into; without `gh` it updates onto the default
+            branch.
         - **Conflicts, fixed by the agent** (15.9a, `core/folders/fix-conflicts.ts` and
           `conflict-fixer.ts`; Liam: a visible turn marked as from pockagent, the chat's own model,
           its cost on the report; no check command, keep each commit). When Update branch's rebase
@@ -3953,9 +3976,10 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
           - **Pull that can't fast-forward** (15.10c; the ROADMAP's "with what it would replay
             and Abort"). Pull fetches and fast-forwards; when both sides moved on it changes
             nothing and the toast lists the commits a rebase would replay, with Rebase and Abort.
-            Rebase is `git pull --rebase` run by pockagent, sharing Update branch's rebase
-            (`replay` in update-branch.ts: the hold, no hooks or rerere, a conflict to the chat
-            whose worktree it is or put back), and pushes nothing; Undo puts it back. Abort on the
+            Rebase replays the branch onto the commit the offer fetched, as `git pull --rebase`
+            would, sharing Update branch's rebase (`replay` in update-branch.ts: the hold, no
+            hooks or rerere, a conflict to the chat whose worktree it is or put back), and pushes
+            nothing; Undo puts it back. Abort on the
             offer changes nothing; on the rebasing toast it stops the agent's fix, which puts
             everything back, and shows only when a chat's agent would fix (Review 3). With changes
             not committed, the offer names them and has no Rebase. The default branch is allowed:
@@ -4031,6 +4055,56 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             A push that fails puts the branch back, and the report says stopped, not fixed. The
             card says "…if it falls behind or conflicts. The chat fixes any conflicts." from the
             start, and the tool's reply tells the model a message from pockagent may come.
+    - **End-of-phase review of Phase 15** (30 December 2026; two independent agents over the
+      whole phase, report first, every finding proved before it counted; Liam picked all 13).
+      - **A fork's code is outside text, in every harness.** A pull request from a fork is code
+        someone else wrote, read and run in the chat's worktree. A reply there counts as having
+        read outside text from its first call (`harnessApprover`'s `foreign`), so our quiet tools
+        (`merge_when_green`, `start_chat`, `use_worktree`) ask on the card, as they do after a
+        page. Claude Code asks before anything but a read (`forkAsksHook`, a PreToolUse hook,
+        which beats your allow rules); Codex puts each command on the card (`secret-gate.ts`'s
+        fork gate). A chat `start_chat` starts from a fork's worktree is in Ask.
+      - **No git hooks in a fork's code.** A hook your repo installed (husky 4, lefthook) reads its
+        config from the checkout it runs in, and husky 5's relative `core.hooksPath` runs the
+        hooks the fork committed. pockagent makes, restores and copies a fork's worktree with
+        `core.hooksPath=/dev/null`, marks it in its own git folder (`markForeign`), and every git
+        it runs there afterwards goes without hooks (`hooksIn` in `run-git.ts`); the harness's
+        own commands get the same through `GIT_CONFIG_*` (`worktreeEnv`).
+      - **Leaving a fork takes a fresh worktree** too, so nothing its code left (a `.envrc`
+        direnv would load, an install's files) is in the trusted one. Its ignored files go with
+        it; changes not committed still keep it.
+      - **A switch or Back removes a worktree only as Mark done's tidy would** (`removeForSwitch`):
+        not while another chat works in it, not with a changed ignored file (a `.env`) or a rebase
+        stopped part-way, and never with `--force`. A branch with a stash of ours stays, as the
+        stash is offered back there.
+      - **The chat's own push is its worktree's own.** A remote-tracking branch's reflog is shared
+        by every checkout of the repo, so "update by push" alone can't tell the chat's push from
+        yours in another worktree. The new head must also be in the chat's own `HEAD` reflog
+        (`pushedFrom`'s `madeHere`), which each worktree keeps for itself.
+      - **Holds cover folders inside.** Update branch's hold on a repo stops a chat working in a
+        folder inside it, and the other way round (`sharesFiles`).
+      - **Tidy waits while a merge waits.** A worktree pockagent is waiting to merge from isn't
+        tidied, swept or removed by Remove… ("pockagent is waiting to merge #N from it"), and
+        Worktrees… says so too.
+      - **A kept worktree is judged again only when it moved** (`lookOf`: its `HEAD`, branches,
+        stashes, remotes, index and folder times, and pull request), or after 6 hours
+        (`KEPT_AGAIN_MS`), not on every pass.
+      - **GitHub is asked at each chat's own pace** (`PR_PACE_MS`): every minute while checks
+        run, five while a pull request is open, a quarter of an hour with none, an hour once it
+        ended. Showing the window asks again only about open ones not asked in a while; a merge
+        asks about every chat. A repo whose remote isn't GitHub says so (`not-github`) rather
+        than "signed out", and is asked hourly.
+      - **The git it needs:** Update branch and Rebase need 2.38 (`--no-update-refs`), bringing
+        changes back 2.40 (`merge-tree --merge-base`); an older git is refused, saying which
+        (`needsGit`). git runs in English (`LC_ALL=C`), since some of what it says is read.
+        `pnpm harness:check` checks `gh`'s fields and words, and git's, read-only against
+        pockagent's own repo (`gh.check.ts`).
+      - **Smaller:** `gh` found after the app started is found (`ghPath` looks again); the hook's
+        token goes to `curl` in its environment, not its arguments, where `ps` shows them;
+        `canHave` keeps a yes per repo; a chat's worktree made again from a branch deleted here
+        but still on the remote starts from the remote's copy; a new branch from `use_worktree`
+        starts from the default branch the remote names now, not a stale `origin/HEAD`.
+      - Later: a stack that forks into two, shown as two (ROADMAP, Later).
   - **Claude Code's own / commands** (same review). In a chat whose Claude Code works in its folder (the
     hammer on), the / menu adds Claude Code's commands for that folder, marked "Claude Code",
     after pockagent's own. They come from Claude Code (the SDK's `supportedCommands`, started in the

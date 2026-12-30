@@ -8,7 +8,7 @@ import type { Settled } from '@shared/settled'
 import type { Chat, ChatWorktree } from '@shared/types'
 import { inOwnWorktree } from '@shared/worktrees'
 import { repoRootOf } from '../ai/harness/trust'
-import { runGit } from './run-git'
+import { hooksIn, markForeign, NO_HOOKS, runGit } from './run-git'
 import { defaultRef } from './settled'
 
 const run = promisify(execFile)
@@ -24,6 +24,8 @@ export class Worktrees {
   private readonly making = new Map<string, Promise<ChatWorktree>>()
   /** Worktrees being removed, by top: `ensure` waits for one, then makes it again if it went. */
   private readonly removing = new Map<string, Promise<unknown>>()
+  /** Repos `canHave` found a commit in. */
+  private readonly committed = new Set<string>()
 
   /** `dir`: where they're kept, one folder each (the data folder's `worktrees`). */
   constructor(readonly dir: string) {}
@@ -70,13 +72,17 @@ export class Worktrees {
 
   /**
    * Whether `folder` is in a git repo with a commit, so it can have a worktree: a worktree starts
-   * from a commit, and a repo made with `git init` has none until its first.
+   * from a commit, and a repo made with `git init` has none until its first. A yes is kept, as a
+   * repo with a commit keeps having one, so git runs (and blocks main) once per repo, not on every
+   * new chat and Settings page.
    */
   canHave(folder: string): boolean {
     const root = repoRootOf(folder)
     if (!root) return false
+    if (this.committed.has(root)) return true
     try {
       execFileSync('git', ['rev-parse', '--verify', '--quiet', 'HEAD'], { cwd: root, stdio: 'ignore', timeout: 5_000 })
+      this.committed.add(root)
       return true
     } catch {
       return false
@@ -127,8 +133,14 @@ export class Worktrees {
       ...(tree.foreign && { foreign: true }),
       ...(tree.from && { from: tree.from }),
     }
+    // A fork's code (15.11): checked out with no hooks of the repo's, and marked so none run later.
+    const hooks = tree.foreign ? NO_HOOKS : []
+    const marked = async <T>(made: T): Promise<T> => {
+      if (tree.foreign) await markForeign(tree.top)
+      return made
+    }
     if (branch) {
-      const added = await git(tree.repo, ['worktree', 'add', tree.top, tree.branch]).then(
+      const added = await git(tree.repo, [...hooks, 'worktree', 'add', tree.top, tree.branch]).then(
         () => null,
         (error: Error) => error,
       )
@@ -137,23 +149,47 @@ export class Worktrees {
         // a branch in one checkout, so the chat gets one of its own from that branch's tip.
         if (!tree.borrowed || !/already (checked out|used by worktree)/.test(added.message)) throw added
         const own = `pockagent/${basename(tree.top).slice(-8)}-${tree.branch.replace(/[^a-zA-Z0-9._-]+/g, '-')}`
-        await git(tree.repo, ['worktree', 'add', '-b', own, tree.top, tree.branch])
-        return { path: tree.path, top: tree.top, branch: own, repo: tree.repo, ...(tree.foreign && { foreign: true }) }
+        await git(tree.repo, [...hooks, 'worktree', 'add', '-b', own, tree.top, tree.branch])
+        return marked({
+          path: tree.path,
+          top: tree.top,
+          branch: own,
+          repo: tree.repo,
+          ...(tree.foreign && { foreign: true }),
+        })
       }
-      return { path: tree.path, top: tree.top, branch: tree.branch, repo: tree.repo, ...kept }
+      return marked({ path: tree.path, top: tree.top, branch: tree.branch, repo: tree.repo, ...kept })
     } else {
       const remote = (await git(tree.repo, ['remote']).catch(() => '')).split('\n').find(Boolean)
       if (remote) await git(tree.repo, ['fetch', '--quiet', remote]).catch(() => {})
-      const from = (await defaultRef(tree.repo)) ?? 'HEAD'
-      await git(tree.repo, ['worktree', 'add', '--no-track', '-b', tree.branch, tree.top, from])
+      // A branch gone here but not merged away (deleted by hand, or the chat's work only pushed)
+      // comes back from the remote's copy, so what was pushed isn't lost (end review of Phase 15).
+      const pushed =
+        remote && !tree.branchDeleted
+          ? await git(tree.repo, ['rev-parse', '--verify', '--quiet', `refs/remotes/${remote}/${tree.branch}`]).then(
+              () => `refs/remotes/${remote}/${tree.branch}`,
+              () => null,
+            )
+          : null
+      const from = pushed ?? (await defaultRef(tree.repo)) ?? 'HEAD'
+      await git(tree.repo, [
+        ...hooks,
+        'worktree',
+        'add',
+        pushed ? '--track' : '--no-track',
+        '-b',
+        tree.branch,
+        tree.top,
+        from,
+      ])
     }
-    return {
+    return marked({
       path: tree.path,
       top: tree.top,
       branch: tree.branch,
       repo: tree.repo,
       ...(tree.foreign && { foreign: true }),
-    }
+    })
   }
 
   /**
@@ -190,7 +226,9 @@ export class Worktrees {
     const top = join(this.dir, `${basename(from.repo)}-${id}`)
     await mkdir(this.dir, { recursive: true })
     const tip = (await git(from.repo, ['rev-parse', from.branch])).trim()
-    await git(from.repo, ['worktree', 'add', '-b', branch, top, tip])
+    // A fork's code runs no hooks of the repo's as it's checked out, and is marked so none run later.
+    await git(from.repo, [...(from.foreign ? NO_HOOKS : []), 'worktree', 'add', '-b', branch, top, tip])
+    if (from.foreign) await markForeign(top)
     // A fork of a fork's code (15.11) is that code too.
     const made: ChatWorktree = {
       path: join(top, from.path.slice(from.top.length)),
@@ -374,7 +412,14 @@ async function uncommitted(top: string, binary: boolean, only = false): Promise<
 
 async function git(cwd: string, args: string[], env?: NodeJS.ProcessEnv): Promise<string> {
   try {
-    return (await run('git', args, { cwd, timeout: 30_000, maxBuffer: 64 * 1024 * 1024, ...(env && { env }) })).stdout
+    return (
+      await run('git', [...hooksIn(cwd), ...args], {
+        cwd,
+        timeout: 30_000,
+        maxBuffer: 64 * 1024 * 1024,
+        ...(env && { env }),
+      })
+    ).stdout
   } catch (error) {
     const said = (error as { stderr?: string }).stderr?.trim()
     throw new Error(said ? `git ${args[0]}: ${said.split('\n').at(-1)}` : `git ${args[0]} failed.`, { cause: error })

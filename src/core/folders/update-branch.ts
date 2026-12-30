@@ -3,7 +3,7 @@ import { existsSync, lstatSync } from 'node:fs'
 import { join } from 'node:path'
 import type { UpdateDone, UpdateResult } from '@shared/git'
 import type { FixOutcome } from './fix-conflicts'
-import { runGit } from './run-git'
+import { needsGit, NO_HOOKS, runGit } from './run-git'
 
 /**
  * Update branch (15.8): the branch's commits replayed on its base's latest (`git rebase`), then
@@ -51,7 +51,7 @@ const NETWORK = 120_000
 const REBASE = 300_000
 
 /** No hooks: the repo's own code doesn't run because pockagent ran git. */
-export const NO_HOOKS = ['-c', 'core.hooksPath=/dev/null']
+export { NO_HOOKS }
 /**
  * No remembered resolutions (`rerere`, 15.8 review): with `rerere.autoUpdate` a conflict git
  * resolved the way it was once resolved stops with no file left in conflict, which read as some
@@ -211,6 +211,7 @@ export async function updateBranch(
   base: string | null,
   { hold, expect, upstream, stillWanted, putBackIfPushFails, fix, past }: UpdateOptions = {},
 ): Promise<UpdateResult> {
+  await needsGit(2, 38, 'Update branch')
   const branch = await runGit(folder, ['branch', '--show-current']).catch(() => '')
   if (!branch) throw new Error('The folder isn’t on a branch, so there’s nothing to update.')
   const doing = await underWay(folder)

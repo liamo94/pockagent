@@ -24,6 +24,18 @@ export const PR_WATCH_TICK_MS = 60_000
 export const PR_WATCH_EVERY_MS = 5 * 60_000
 /** Showing the window asks again, but not more often than this. */
 const SHOWN_GAP_MS = 60_000
+/**
+ * How long each chat waits to be asked again, by what it heard last (end-of-phase review of Phase
+ * 15): asking every chat whenever one's checks ran cost about 2,300 `gh` calls an hour with 15.
+ * A minute while its own checks run, five while it's open, a quarter of an hour with none yet, an
+ * hour once it merged or closed, its branch went, or its remote isn't on GitHub.
+ */
+export const PR_PACE_MS = {
+  running: PR_WATCH_TICK_MS,
+  open: PR_WATCH_EVERY_MS,
+  none: 15 * 60_000,
+  ended: 60 * 60_000,
+} as const
 
 export interface PrWatchDeps {
   listChats(): Promise<Chat[]>
@@ -51,8 +63,13 @@ export interface PrWatchDeps {
 const watched = (chat: Chat): chat is Chat & { worktree: ChatWorktree } =>
   !chat.archivedAt && !chat.deletedAt && !!branchWatched(chat.worktree)
 
+/** Who a pass asks: every chat, those whose turn has come, or those plus open ones (shown). */
+type Which = 'all' | 'paced' | 'shown'
+
 export class PullRequestWatch {
   private askedAt = -Infinity
+  /** When each chat was last asked, and how long until it's asked again (`PR_PACE_MS`). */
+  private readonly asked = new Map<string, { at: number; every: number }>()
   private running: Promise<void> | null = null
   private readonly told = new Set<GhProblem>()
 
@@ -62,44 +79,62 @@ export class PullRequestWatch {
     return this.deps.now?.() ?? Date.now()
   }
 
-  /** The window showed, or the Mac woke: asks, unless it did a minute ago. */
-  shown(): Promise<void> {
-    return this.now() - this.askedAt < SHOWN_GAP_MS ? Promise.resolve() : this.run()
-  }
-
   /**
-   * Every minute: asks while a chat's checks are running, and every five minutes while one has a
-   * pull request open.
+   * The window showed, or the Mac woke: asks, unless it did a minute ago. A chat with a pull request
+   * open is asked then even if its turn hasn't come; the rest keep their pace.
    */
-  async tick(): Promise<void> {
-    const open = (await this.deps.listChats())
-      .filter(watched)
-      .map((chat) => chat.worktree.pr)
-      .filter((pr) => pr?.state === 'OPEN')
-    if (!open.length) return
-    const running = open.some((pr) => pr?.checks === 'pending')
-    // A little early rather than a minute late: ticks don't land on the dot.
-    if (running || this.now() - this.askedAt >= PR_WATCH_EVERY_MS - PR_WATCH_TICK_MS / 2) await this.run()
+  shown(): Promise<void> {
+    return this.now() - this.askedAt < SHOWN_GAP_MS ? Promise.resolve() : this.ask('shown')
   }
 
-  /** Asks about every watched chat's branch, one at a time. */
+  /** Every minute: asks the chats whose turn has come (`PR_PACE_MS`). */
+  tick(): Promise<void> {
+    return this.ask('paced')
+  }
+
+  /** Asks about every watched chat's branch now, one at a time (a merge just happened). */
   run(): Promise<void> {
-    this.running ??= this.pass().finally(() => (this.running = null))
+    return this.ask('all')
+  }
+
+  private ask(which: Which): Promise<void> {
+    this.running ??= this.pass(which).finally(() => (this.running = null))
     return this.running
   }
 
-  private async pass(): Promise<void> {
-    const chats = (await this.deps.listChats()).filter(watched)
+  /** Whether `chat`'s turn has come: never asked yet, or its pace (`PR_PACE_MS`) since. */
+  private due(chat: Chat & { worktree: ChatWorktree }, now: number, which: Which): boolean {
+    const last = this.asked.get(chat.id)
+    if (which === 'all' || !last) return true
+    const every = which === 'shown' && chat.worktree.pr?.state === 'OPEN' ? SHOWN_GAP_MS : last.every
+    // A little early rather than a minute late: ticks don't land on the dot.
+    return now - last.at >= every - PR_WATCH_TICK_MS / 2
+  }
+
+  private async pass(which: Which): Promise<void> {
+    const now = this.now()
+    const watching = (await this.deps.listChats()).filter(watched)
+    const chats = watching.filter((chat) => this.due(chat, now, which))
+    // Chats no longer watched (done, deleted) are forgotten.
+    const ids = new Set(watching.map((chat) => chat.id))
+    for (const id of this.asked.keys()) if (!ids.has(id)) this.asked.delete(id)
     // A pass with nothing to ask doesn't count: the window showing at launch, before any chat has a
     // worktree, mustn't put off the first real ask.
-    if (chats.length) this.askedAt = this.now()
+    if (chats.length) this.askedAt = now
     for (const chat of chats) {
       const tree = chat.worktree
+      const pace = (every: number): void => void this.asked.set(chat.id, { at: now, every })
       // A removed worktree whose branch went outside pockagent can never show merged: nothing to ask.
-      if (tree.removedAt && !(await branchThere(tree))) continue
+      if (tree.removedAt && !(await branchThere(tree))) {
+        pace(PR_PACE_MS.ended)
+        continue
+      }
       const answer = await this.deps.pullRequests(tree).catch(() => 'failed' as const)
-      // One chat's failure is that chat's: the rest still get asked.
-      if (answer === 'failed') continue
+      // One chat's failure is that chat's: the rest still get asked, and it's asked again later.
+      if (answer === 'failed') {
+        pace(PR_PACE_MS.open)
+        continue
+      }
       // No gh at all: nothing to say, as the pull request chip says nothing.
       if (!answer) return
       if (!answer.ok) {
@@ -108,10 +143,20 @@ export class PullRequestWatch {
           this.told.add(answer.problem)
           return
         }
-        // Slow, offline: next time.
+        // Its remote isn't on GitHub (end-of-phase review): it won't be, soon. Slow, offline: later.
+        pace(answer.problem === 'not-github' ? PR_PACE_MS.ended : PR_PACE_MS.open)
         continue
       }
       const next = await this.heard(tree, answer.value)
+      pace(
+        !next
+          ? PR_PACE_MS.none
+          : next.state !== 'OPEN'
+            ? PR_PACE_MS.ended
+            : next.checks === 'pending'
+              ? PR_PACE_MS.running
+              : PR_PACE_MS.open,
+      )
       if (next && JSON.stringify(next) !== JSON.stringify(tree.pr ?? null)) {
         await this.deps.savePr(chat.id, tree.top, next, tree.branch)
         const notice = next.checksNotice

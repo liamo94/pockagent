@@ -32,9 +32,20 @@ export function freePort(): Promise<number> {
   })
 }
 
-/** What a chat's commands get in a worktree: its port, and which chat it is. */
-export function worktreeEnv(chatId: string, tree: Pick<ChatWorktree, 'port'>): Record<string, string> {
-  return { POCKAGENT_CHAT_ID: chatId.slice(0, 8), ...(tree.port && { PORT: String(tree.port) }) }
+/**
+ * Git with no hooks, for the commands of a chat in a fork's code (15.11): its `git commit` runs
+ * none the fork committed or your repo's hooks would read from it (end-of-phase review of Phase
+ * 15). Config from the environment, which every git the commands start reads.
+ */
+const NO_HOOKS_ENV = { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.hooksPath', GIT_CONFIG_VALUE_0: '/dev/null' }
+
+/** What a chat's commands get in a worktree: its port, which chat it is, and no hooks in a fork's. */
+export function worktreeEnv(chatId: string, tree: Pick<ChatWorktree, 'port' | 'foreign'>): Record<string, string> {
+  return {
+    POCKAGENT_CHAT_ID: chatId.slice(0, 8),
+    ...(tree.port && { PORT: String(tree.port) }),
+    ...(tree.foreign && NO_HOOKS_ENV),
+  }
 }
 
 /**

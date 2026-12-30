@@ -302,6 +302,8 @@ function workOptions(
         // Only editing files (15.9's conflict fix): the rest is refused here, as a hook's no beats
         // any rule of yours that would let it go.
         ...(work.editsOnly ? [{ hooks: [async (input: unknown) => editsOnlyHook(input, work.editsOnly!.files)] }] : []),
+        // A fork's code (15.11): anything but reading asks, even what your own rules let go.
+        ...(work.worktreeForeign ? [{ hooks: [async (input: unknown) => forkAsksHook(input)] }] : []),
         // A call that could read a secret you gave asks, even one your own rules let go, which
         // never reaches canUseTool otherwise; and so does asking for one.
         {
@@ -359,6 +361,27 @@ function workOptions(
 
 /** Besides its edit tools, those a reply that only edits files (HarnessWork's `editsOnly`) may use. */
 const READ_TOOLS = ['Read', 'Glob', 'Grep', 'LS', 'TodoWrite', 'ToolSearch']
+
+/** Tools that only read, which a fork's code (15.11) may use without asking. */
+const ONLY_READS = new Set(['Read', 'Glob', 'Grep', 'LS', 'NotebookRead', 'TodoWrite'])
+
+/**
+ * In a fork's code (15.11), any call but reading asks on its card: your own allow rules in Claude
+ * Code (`Bash(npm test:*)`) were written for your code, and a call they let go never reaches
+ * canUseTool, so the fork's scripts would run unasked (end-of-phase review of Phase 15). A hook's
+ * "ask" beats a rule's allow.
+ */
+export function forkAsksHook(input: unknown): object {
+  const { tool_name: name } = input as { tool_name: string }
+  if (ONLY_READS.has(name)) return {}
+  return {
+    hookSpecificOutput: {
+      hookEventName: 'PreToolUse' as const,
+      permissionDecision: 'ask' as const,
+      permissionDecisionReason: 'A fork’s code: pockagent asks before anything but reading.',
+    },
+  }
+}
 
 /**
  * Refuses a tool other than reading files and editing `files`, for a reply that only edits them

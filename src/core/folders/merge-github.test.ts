@@ -300,6 +300,19 @@ describe('pushedFrom', () => {
     expect(await pushedFrom(mine, 'fix', a1)).toBe('not')
   })
 
+  it('isn’t a push from another worktree of the same repo, which shares the remote branch’s reflog', async () => {
+    const { mine } = repos()
+    // The folder on main, and an agent's worktree of it on fix pushing a commit made there.
+    git(mine, 'switch', '-q', '-c', 'main')
+    const tree = join(mine, '..', 'tree')
+    git(mine, 'worktree', 'add', '-q', tree, 'fix')
+    const b = commit(tree, 'b')
+    git(tree, 'push', '-q')
+    expect(await pushedFrom(tree, 'fix', b)).toBe('pushed')
+    // The folder saw an "update by push", but not one of its own.
+    expect(await pushedFrom(mine, 'fix', b)).toBe('not')
+  })
+
   it('can’t tell in a single-branch clone, whose pushes aren’t tracked', async () => {
     const { mine } = repos()
     const root = join(mine, '..')

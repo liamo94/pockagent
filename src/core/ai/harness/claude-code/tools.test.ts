@@ -33,4 +33,15 @@ describe('Claude Code’s tools as pockagent shows them (9.12)', () => {
     expect(readsOutside('mcp__x__y')).toBe(true)
     expect(readsOutside('Read')).toBe(false)
   })
+
+  it('counts a command that fetches from GitHub or the web as text from outside (end review of Phase 15)', () => {
+    for (const command of ['gh pr view 5', 'curl https://x', 'ls && wget x', '(gh api /x)']) {
+      expect(readsOutside('Bash', { command })).toBe(true)
+      expect(readsOutside('shell', { command })).toBe(true)
+    }
+    for (const command of ['ghost', 'echo curl-less', 'git status', 'ls'])
+      expect(readsOutside('Bash', { command })).toBe(false)
+    // Only commands: another tool's input that says curl isn't one.
+    expect(readsOutside('Read', { command: 'curl x' })).toBe(false)
+  })
 })

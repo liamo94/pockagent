@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { branchNameProblem, type BranchRef, type BranchStatus } from '@shared/git'
+import { hooksIn } from './run-git'
 
 const run = promisify(execFile)
 
@@ -39,7 +40,8 @@ const ENV = { GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0' }
 async function git(cwd: string, args: string[], timeout = QUICK): Promise<string> {
   try {
     const env = { ...process.env, ...ENV }
-    return (await run('git', [...SAFE, ...args], { cwd, timeout, env, maxBuffer: 8 * 1024 * 1024 })).stdout
+    return (await run('git', [...SAFE, ...hooksIn(cwd), ...args], { cwd, timeout, env, maxBuffer: 8 * 1024 * 1024 }))
+      .stdout
   } catch (error) {
     const said = gitSaid((error as { stderr?: string }).stderr ?? '')
     throw new Error(said ? `git ${args[0]}: ${said}` : `git ${args[0]} failed.`, { cause: error })

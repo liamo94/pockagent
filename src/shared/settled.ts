@@ -5,7 +5,7 @@
  */
 
 /** Why asking GitHub's `gh` gave no answer, told apart so a watcher can say which. */
-export type GhProblem = 'no-gh' | 'signed-out' | 'slow' | 'offline' | 'failed'
+export type GhProblem = 'no-gh' | 'signed-out' | 'not-github' | 'slow' | 'offline' | 'failed'
 
 /** What `gh` said, or why it said nothing. */
 export type GhAnswer<T> = { ok: true; value: T } | { ok: false; problem: GhProblem; message: string }
@@ -13,6 +13,7 @@ export type GhAnswer<T> = { ok: true; value: T } | { ok: false; problem: GhProbl
 export const ghProblemLine: Record<GhProblem, string> = {
   'no-gh': 'GitHub’s gh isn’t installed',
   'signed-out': 'gh is signed out',
+  'not-github': 'its remote isn’t on GitHub',
   slow: 'GitHub was slow to answer',
   offline: 'GitHub couldn’t be reached',
   failed: 'gh failed',

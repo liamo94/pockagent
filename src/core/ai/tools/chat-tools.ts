@@ -172,7 +172,10 @@ export function chatTools(chat: Chat, deps: ChatToolDeps, run: ChatToolRun = {})
     // On a branch or pull request (15.11) it gets a worktree of its own there instead.
     const copy =
       works(target) && !on ? (chat.worktree ?? (deps.canHaveWorktree(chat.folder!) ? ('folder' as const) : null)) : null
-    const narrow = chat.harnessMode !== 'plan' && (!!askFirst || (works(target) && !copy && !on))
+    // Started from a fork's code (15.11), whose files may have asked for it: it asks first too,
+    // wherever it works (end-of-phase review of Phase 15).
+    const fromFork = !!chat.worktree && chat.worktree !== 'new' && !!chat.worktree.foreign
+    const narrow = chat.harnessMode !== 'plan' && (!!askFirst || fromFork || (works(target) && !copy && !on))
     return { worktreeFrom: copy, harnessMode: narrow ? ('ask' as const) : chat.harnessMode }
   }
 
@@ -542,6 +545,12 @@ export function chatTools(chat: Chat, deps: ChatToolDeps, run: ChatToolRun = {})
       const notes = planNotes(plan)
       if (tree) {
         const changed = (await deps.uncommitted?.(tree.top)) ?? 0
+        // Into or out of a fork's code, the chat's worktree goes for a fresh one (15.11 review):
+        // nothing to stash into, so refused now rather than when the reply ends.
+        if (changed && (plan.foreign || tree.foreign))
+          throw new Error(
+            `${plan.foreign ? 'A fork’s pull request' : 'Leaving a fork’s code'} takes a fresh worktree, and this chat’s has ${changed === 1 ? '1 file' : `${changed} files`} with changes not committed, which would go with it. Ask the user to commit them first; stashing doesn’t apply here.`,
+          )
         if (changed && !stash)
           throw new Error(
             `This chat’s worktree has ${changed === 1 ? '1 file' : `${changed} files`} with changes not committed, which switching could lose. Ask the user whether to stash them (pockagent keeps them for when the chat comes back to this branch), then call again with stash: true; or commit them first.`,

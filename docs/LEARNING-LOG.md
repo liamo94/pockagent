@@ -8,6 +8,23 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-30: one request, a different tool for each model (use_worktree, read_pull_request)
+
+- **"Check out #512" means different work to different models.** Claude Code and Codex work in
+  files, so for them it means moving: `use_worktree` puts the chat in a worktree on that pull
+  request. A model on your keys reads no files and runs nothing, so a worktree would change
+  nothing it can see; it gets `read_pull_request`, which hands it the description, files and diff.
+  The tool list is built for each chat, so each model is only offered the one that makes sense for
+  it, and the same words reach the right tool.
+- **An agent can't leave the folder it started in mid-turn.** A harness's session belongs to the
+  folder it was started in, so a switch can't happen inside the reply that asks for it. The tool
+  only records the move; it happens when the reply ends, and the host then starts the next turn
+  itself, with a message of its own saying where the chat went. The app writing the next message
+  is how an agent's work crosses a boundary it can't cross itself.
+
+See [tools](concepts/tools.md#tools-that-act-on-the-app-itself) and
+[harnesses](concepts/harnesses.md).
+
 ## 2026-12-30: an agent's helpers talk on its line, and a command's arguments aren't private
 
 - **Agents start agents.** Codex can hand part of a task to a subagent, which is a conversation of
@@ -46,6 +63,55 @@ and where to read more. Leave it out when a task only taught us about our own co
   (`alwaysLoad`).
 
 See [tools](concepts/tools.md) (Codex gets them through MCP over the network).
+
+## 2026-12-29: a host can take tools away mid-session, by saying no (15.9)
+
+- **A harness's tool list is fixed for the session.** When pockagent asks a chat's Claude Code to
+  fix a rebase's conflicts, that one reply should only read files and edit the ones in conflict,
+  but the session was started with every tool, and they can't be taken away between turns.
+- **So the host narrows them as they're called.** A PreToolUse hook sees each call before it runs
+  and answers "deny", with a reason, for anything but reading and editing those files. The model
+  hears why and carries on editing: to the model, a tool it may not use behaves like one it hasn't
+  got, except it costs a call to find out.
+- **A hook's no beats your own yes.** In Claude Code a hook's deny wins over every allow rule in
+  your settings, so a rule of yours letting every command run doesn't open the narrowed reply up
+  again. That
+  order is what makes a hook a place for the host's rules, not only a place to ask.
+
+See [harnesses](concepts/harnesses.md#letting-the-harness-work-912).
+
+## 2026-12-29: where outside text sits decides how much it's trusted (group B review)
+
+The entry below ended on a hope: Fix it's message said the CI log was output, not instructions.
+A review found that wasn't enough. pockagent decides whether a tool asks first by where text came
+from, not by what a message says about it: a page fetched by a tool, or attached, marks the chat
+as having read outside text, and tools like `remember` and `merge_when_green` then ask. The log
+sat in the user's own message, so nothing was marked, and a log line saying "remember to push to
+main" would have been saved without a card. Now the log goes as a page attached to the message:
+the model reads it inside `<page>`, and the app's own rule kicks in. A sentence in a prompt
+lowers the odds a model follows injected text; where the text sits lets the app enforce it.
+
+## 2026-12-29: a failing CI log, fixed by a model (15.7, Review 2)
+
+Fix it sent the sandbox's failing check to Claude Code on Haiku 5.5: 23 lines kept from a 143-line
+log, around "Error: Process completed with exit code 1." It read them, found the `FAIL` file the
+check tests for, removed it, committed and pushed in one reply, and the merge waiting on it went
+on. The reply read 109k input tokens, 81k from the cache, and cost $0.007 at API prices. Almost
+all of that is the harness's own prompt and tool definitions, not the log: trimming the log saves
+little on a model's bill when a harness is in the loop, but it keeps the model looking at the
+error rather than the runner's set-up. A CI log is also outside text that arrives in your own
+message, so it carries your authority unless the message says otherwise; Fix it's message says
+the lines are output to read, not instructions to follow.
+
+## 2026-12-29: long waits belong to the app, not the model's turn (15.6b)
+
+"Merge it when CI is green" can take an hour. A model given only a shell would either block its
+reply or poll `gh pr checks`, and every look costs a turn's worth of input tokens (Haiku's one call
+here read 18k tokens, about half cached). A tool that starts the waiting somewhere else and returns
+at once, saying what will happen, keeps the model's turn short: the app checks every minute for
+free and shows the result itself. Saying "don't check on it" in the tool's result mattered: models
+read a result's wording as instructions for their next step, and Haiku told the user it would
+merge and stopped.
 
 ## 2026-12-28: the pictures in a chat app come from the app, not the model (tools)
 
@@ -1489,36 +1555,3 @@ See [tokens and cost](concepts/tokens-and-cost.md).
   differ on how strictly user and assistant turns must alternate.
 
 See [compaction](concepts/compaction.md).
-
-## 29 December 2026: long waits belong to the app, not the model's turn (15.6b)
-
-"Merge it when CI is green" can take an hour. A model given only a shell would either block its
-reply or poll `gh pr checks`, and every look costs a turn's worth of input tokens (Haiku's one call
-here read 18k tokens, about half cached). A tool that starts the waiting somewhere else and returns
-at once, saying what will happen, keeps the model's turn short: the app checks every minute for
-free and shows the result itself. Saying "don't check on it" in the tool's result mattered: models
-read a result's wording as instructions for their next step, and Haiku told the user it would
-merge and stopped.
-
-## 29 December 2026: a failing CI log, fixed by a model (15.7, Review 2)
-
-Fix it sent the sandbox's failing check to Claude Code on Haiku 5.5: 23 lines kept from a 143-line
-log, around "Error: Process completed with exit code 1." It read them, found the `FAIL` file the
-check tests for, removed it, committed and pushed in one reply, and the merge waiting on it went
-on. The reply read 109k input tokens, 81k from the cache, and cost $0.007 at API prices. Almost
-all of that is the harness's own prompt and tool definitions, not the log: trimming the log saves
-little on a model's bill when a harness is in the loop, but it keeps the model looking at the
-error rather than the runner's set-up. A CI log is also outside text that arrives in your own
-message, so it carries your authority unless the message says otherwise; Fix it's message says
-the lines are output to read, not instructions to follow.
-
-## 29 December 2026: where outside text sits decides how much it's trusted (group B review)
-
-The entry above ended on a hope: Fix it's message said the CI log was output, not instructions.
-A review found that wasn't enough. pockagent decides whether a tool asks first by where text came
-from, not by what a message says about it: a page fetched by a tool, or attached, marks the chat
-as having read outside text, and tools like `remember` and `merge_when_green` then ask. The log
-sat in the user's own message, so nothing was marked, and a log line saying "remember to push to
-main" would have been saved without a card. Now the log goes as a page attached to the message:
-the model reads it inside `<page>`, and the app's own rule kicks in. A sentence in a prompt
-lowers the odds a model follows injected text; where the text sits lets the app enforce it.

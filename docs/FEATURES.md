@@ -565,8 +565,6 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   _Idea: a model can only act through its tools, so offering the app's own commands as tools is
   what makes "carry this on in another thread" work. A harness like Claude Code takes extra tools
   only as an MCP server, which can run inside the app._
-- **Tools for your chats in Codex.** Codex takes MCP servers only as programs it starts, so it
-  needs the same tools served from a process pockagent runs.
 - **A remember tool, and memory by relevance** (the tool shipped, 9.21; relevance later). The model
   saves a fact to memory itself when you say something worth keeping, with a chip to undo it, asking
   first only after it has read outside text; once memory grows, only the facts close to your
@@ -650,17 +648,20 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   GitHub. _Idea: a worktree is a second checkout sharing one repository, so the only work a removed
   one can lose is what isn't in a commit some remote has; "merged" has to be judged by the pull
   request's commit, since a squash merge leaves the branch looking unmerged._
-- **Pull requests that finish** (Phase 15, 15.5 to 15.7). Ask to merge when CI is green and
+- **Pull requests that finish** (shipped, Phase 15, 15.5 to 15.7). Ask to merge when CI is green and
   pockagent waits on the required checks, merges the commit that passed, and puts a failed
   check's log into the chat to fix.
-- **Conflicts the agent fixes** (Phase 15, 15.8 to 15.10). Update branch rebases onto the base;
-  when it stops on a conflict the model resolves the files, pockagent runs the checks, carries on
-  and pushes with a lease, then says what it did.
+- **Conflicts the agent fixes** (shipped, Phase 15, 15.8 to 15.10). Update branch rebases onto the
+  base; when it stops on a conflict the model resolves the files while it can only read and edit
+  them, pockagent checks it left no conflict markers, carries on and pushes with a lease, then says
+  what it did.
   _Idea: the model only edits files and pockagent runs git, so a sandbox that can't write `.git`
   or a mode that can't run commands doesn't stop it, and a push can't overwrite one it didn't
   see._
-- **Git in words** (Phase 15, 15.11, 15.12). The model knows the branch and can move the chat
-  into a worktree, switch branch or start a chat on a pull request, in Claude Code and Codex.
+- **Git in words** (shipped, Phase 15, 15.11, 15.12). The model knows the branch. In Claude Code
+  and Codex it can move the chat to another branch or pull request in its own worktree
+  (`use_worktree`); a model on your keys reads a pull request instead (`read_pull_request`); and
+  `start_chat` can start a chat on a branch or pull request.
 - **The whole reply's diff, with comments** (shipped, December 17). Review on the Changed row: every
   file's changes in one view, numbered, where + on a line adds a comment, and the comments go into
   your message saying where each is (`src/a.ts:12`).

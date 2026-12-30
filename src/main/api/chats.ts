@@ -265,7 +265,10 @@ export const chatsApi = ({
     // Leaving would leave a merge waiting on this branch (15.11 review).
     const waiting = merges.list().find((r) => r.chatId === chatId && mergeActive(r))
     if (waiting) throw new Error(`pockagent is waiting to merge #${waiting.pr} from this branch. Cancel that first.`)
-    const back = await switchBack(tree, action.from)
+    const back = await switchBack(chatId, tree, action.from, {
+      chats: () => store.listChats(),
+      whileRemoving: (top, remove) => worktrees.whileRemoving(top, remove),
+    })
     await store.updateChat(chatId, { worktree: back.worktree })
     // A stash made on the branch it's back on is offered on the chip (15.11 review).
     const kept = back.kept && { ...back.kept, folder: tree.top }

@@ -44,6 +44,7 @@ import { findFolder, folderPath, listFolders, recentFolders } from '@core/folder
 import type { ApiGroups } from '@shared/api'
 import { countedChecks, updateSaid, type UpdateDone } from '@shared/git'
 import type { GhAnswer } from '@shared/settled'
+import { mergeIn } from '@shared/merges'
 import { chatUsing } from '@shared/worktrees'
 import { audioType, MAX_AUDIO_BYTES, videoType } from '@shared/audio'
 import { MAX_FOLDER_FILES, type FolderListing } from '@shared/folders'
@@ -69,6 +70,7 @@ export const foldersApi = ({
   chats: chatService,
   folderHolds,
   conflictFixer,
+  merges,
 }: AppContext): ApiGroups['folders'] => {
   /** Where GitHub's `gh` is, once looked for: until found, each Open on GitHub… looks again. */
   let gh: Promise<string | null> | null = null
@@ -101,6 +103,9 @@ export const foldersApi = ({
       usedBy: (top) => {
         const owner = owners.get(top)
         if (owner && replying.has(owner.id)) return `“${owner.title}” is replying in it`
+        // Removing it would end the merge (end-of-phase review of Phase 15).
+        const merging = mergeIn(top, merges.list())
+        if (merging) return `pockagent is waiting to merge #${merging.pr} from it`
         const other = chatUsing(top, chats, owner?.id)
         if (!other) return null
         return `“${other.title}” ${replying.has(other.id) ? 'is replying in it' : 'works in it'}`

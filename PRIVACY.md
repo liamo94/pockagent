@@ -54,6 +54,10 @@ Only what a feature you use needs, and only to the service doing it.
   which counts it without running it.
 - **MCP servers** you add get what a model sends their tools. Plugins and skills you install are
   downloaded from where you point them.
+- **GitHub**, for a chat working in a project on GitHub: pockagent asks GitHub, through your own
+  `gh`, about the chat's pull request by itself (whether it merged, and how its checks are going),
+  every minute or few while one is open or a merge waits. It merges only when you ask, and Fix it
+  sends a failing check's log to the chat's model.
 - **Model lists and prices**: pockagent asks each provider you connect which models your key can
   use, and downloads prices and model details from [models.dev](https://models.dev). Neither
   request carries anything about your chats.

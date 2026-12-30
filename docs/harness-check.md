@@ -175,6 +175,24 @@ Through the Agent SDK, which starts the `claude` you have installed
   - Web search: `anthropic.tools.webSearch_20250305`, `openai.tools.webSearch` and
     `google.tools.googleSearch`, with Google's `groundingMetadata`.
 
+### GitHub's gh and git
+
+Phase 15's git work (`src/core/folders/`; see `docs/FEATURES.md`). Neither comes from npm, so
+the weekly check doesn't read their notes: `pnpm harness:check` checks the ones you have.
+
+- **gh 2.50 or newer**, for `gh pr checks --json`. Its JSON fields: `pr list` and `pr view`
+  (`number`, `state`, `headRefOid`, `headRefName`, `baseRefName`, `isCrossRepository`,
+  `mergeStateStatus`, `reviewDecision`, `url`), and `pr checks` (`name`, `workflow`, `bucket`,
+  `link`, and `--required`).
+- **What gh says in words**: "no pull requests found" is none, not a failure; "known GitHub host"
+  or "no git remotes found" is a repo that isn't on GitHub; "gh auth login" is signed out
+  (`ghProblem`).
+- **git 2.38 or newer** for Update branch and Rebase (`--no-update-refs`), and 2.40 for bringing
+  changes back (`merge-tree --merge-base`). Older ones are refused, saying so (`needsGit`).
+- **git's reflog**: a push is logged in the remote-tracking branch's reflog as "update by push",
+  and the commit in the pushing worktree's own HEAD reflog (`pushedFrom`). git runs with
+  `LC_ALL=C`, so what it says is in English.
+
 ## The check before an upgrade
 
 ```sh
@@ -211,6 +229,12 @@ HARNESS_CLAUDE=/tmp/cc/node_modules/.bin/claude pnpm harness:check
   - That your MCP servers work in a folder (14.3): a small one over stdio, which the Agent SDK
     sends on Claude Code's input. A Claude Code before 2.1.326 fails it, with `tooOld`'s message.
   - That it tries to reach no host it didn't before.
+- **What it checks for gh and git** (`gh.check.ts`), only reading, about pockagent's own public
+  repo and a pull request that merged long ago (#610). Skipped when `gh` is missing or signed out:
+  - git's version, and that a push reads as "update by push".
+  - gh's version, and the fields above from `pr list`, `pr checks` (with Checks (Linux) and
+    Changelog required) and `pr view`, and that a pull request reads for a model.
+  - "no pull requests found" as none, and a GitLab remote as not on GitHub.
 - **When it fails**, its message says what changed. Some failures only mean the check needs
   updating: a new host it reaches, or a new tool plain chat offers. Decide whether pockagent
   should turn it off, then update `KNOWN_HOSTS` or `PLAIN_CHAT_TOOLS` in the check.

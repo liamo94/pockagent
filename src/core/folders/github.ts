@@ -119,6 +119,9 @@ export function ghProblem(error: RunError): GhProblem | null {
   // "no checks reported on the 'x' branch": none yet, which is an answer too.
   if (/no pull requests found|no checks reported/i.test(said)) return null
   if (error.code === 'ENOENT') return 'no-gh'
+  // A repo whose remotes aren't on GitHub (GitLab, say): gh's message ends "use `gh auth login`",
+  // which isn't signing out (end-of-phase review of Phase 15).
+  if (/known GitHub host|no git remotes found/i.test(said)) return 'not-github'
   if (error.code === 4 || /gh auth login|authentication required|bad credentials/i.test(said)) return 'signed-out'
   if (error.killed || error.code === 'ETIMEDOUT') return 'slow'
   if (/error connecting|could not resolve|no such host|network is unreachable|timed? ?out/i.test(said)) return 'offline'

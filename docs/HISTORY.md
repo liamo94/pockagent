@@ -1861,14 +1861,39 @@ new thread and use codex" as the case to make work.
   project, with its diff open, and the small window a React crash and its fix. The chats read
   and are dated like a developer's week. #551
 
-## Planning Phase 15: git that finishes the job (28 December 2026)
+## Phase 15: Git that finishes the job (28 to 30 December 2026)
 
 Liam asked to "super power git" with pockagent; the plan, his answers and the red-team's findings
-are Phase 15 in ROADMAP.md. Moved there from Ongoing: working in a folder: the rest of a chat's
-worktree (15.1), agents' worktrees and branches kept in hand (#518's design, 15.2 to 15.4),
-stash and switch, pull that can't fast-forward and the stack's actions (15.10), the branch for
-the model (15.11), and the tools for your chats in Codex (15.12). Windows and Linux became Phase
-16. #564
+were Phase 15 in ROADMAP.md until the phase ended (#564). Liam's answers:
+
+- **Worktrees:** a switch per project, "New chats get their own worktree", off by default. The
+  mode menu's "Its own worktree" still turns it on or off for one chat.
+- **Merge when green:** pockagent watches and merges itself, not GitHub's auto-merge (off on
+  pockagent's own repo, and it handles stacks badly). It only runs while pockagent does, and picks
+  up again after a restart.
+- **Conflicts:** the agent fixes them and carries on (the checks run, the rebase continues, the
+  push goes), then says what it did. It doesn't wait for you to approve.
+- **Live tests:** a private sandbox repo on Liam's GitHub (`pockagent-git-sandbox`), used only for
+  this phase's merge, checks and conflict tests, with a small required check of its own. Liam can
+  delete it after.
+
+Rules for the whole phase: nothing is merged or force-pushed without a card saying so, the default
+branch is never pushed or rewritten, and nothing is removed that has work only it holds. Groups:
+A, no loose ends (15.1 to 15.4, Review 1); B, pull requests that finish (15.5 to 15.7, Review 2);
+C, conflicts and keeping up (15.8 to 15.10, Review 3); D, git in words (15.11, 15.12, the
+end-of-phase review). A before B because cleanup has to work before the rest makes more branches;
+D last because its tools use what A to C build.
+
+Reviews: each group ends with one, as above, over the group's PRs together; every PR has its tests
+and, for what you can see, a look in the built app first. **15.6, 15.8 and 15.9 also get a code
+review of their own before Liam merges each** (Liam, 28 December 2026): they act on GitHub
+without asking each time (merging, force-pushing, pushing the agent's conflict fixes), so a bug
+there reaches the repo before the group's review would find it.
+
+Moved into the phase from Ongoing: working in a folder: the rest of a chat's worktree (15.1),
+agents' worktrees and branches kept in hand (#518's design, 15.2 to 15.4), stash and switch, pull
+that can't fast-forward and the stack's actions (15.10), the branch for the model (15.11), and the
+tools for your chats in Codex (15.12). Windows and Linux became Phase 16. #564
 
 - **15.1 A project's chats get their own worktrees** (Liam: "say 5 threads can work on the same
   project and not overwrite each other"). Project settings and ⌘K: "New chats get their own
@@ -2062,3 +2087,14 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   quoted in pieces no longer stops the reply; a file can't outlive its call; a second post for one
   call cancels both; only commands read a secret; the hooks' trust probe runs away from a fork's
   folder, once per Codex. It also fixed Codex subagents ending the reply (from 9.13). #618
+- **End-of-phase review of Phase 15** (Phase 15 done, 30 December 2026). Two independent agents
+  went over the whole phase, report first, each finding proved with a test or a shell before it
+  counted; Liam had all 13 fixed. A fork's pull request is now outside text from the first call:
+  pockagent's quiet tools ask, Claude Code asks before anything but a read, Codex before each
+  command, a chat started from it is in Ask, git runs there without the repo's hooks, and leaving
+  it takes a fresh worktree. `gh pr view` and `curl` in a command count as outside text. A switch
+  or Back no longer deletes a changed `.env` or a stopped rebase, nor removes a worktree another
+  chat uses. The merge watcher no longer takes your push from another worktree for the chat's;
+  holds cover folders inside the repo; tidy waits while a merge waits. GitHub is asked at each
+  chat's own pace, a GitLab repo says so rather than "signed out", an old git is refused by name,
+  and `pnpm harness:check` checks `gh` and git. The forked stack went to Later. #619

@@ -7,7 +7,7 @@ import type { CheckBucket, PullRequestCheck } from '@shared/github'
 import type { GhAnswer } from '@shared/settled'
 import type { Chat, ChatWorktree, WorktreePullRequest } from '@shared/types'
 import type { BranchPullRequest } from './github'
-import { checksAt, PR_WATCH_EVERY_MS, PullRequestWatch } from './pr-watch'
+import { checksAt, PR_PACE_MS, PR_WATCH_EVERY_MS, PullRequestWatch } from './pr-watch'
 import { Worktrees } from './worktrees'
 
 const made: string[] = []
@@ -177,17 +177,76 @@ describe('merged, so mark it done?', () => {
     expect(asked).not.toHaveBeenCalled()
   })
 
-  it('doesn’t ask every few minutes when nothing is open, and not twice within a minute of showing', async () => {
+  it('asks a chat with no pull request every quarter of an hour, showing or not', async () => {
     const { chat } = await place()
     const asked = vi.fn(() => ({ ok: true as const, value: [] }))
     let now = 0
     const { watch } = watchOf(chat, asked, () => now)
     await watch.tick()
-    expect(asked).not.toHaveBeenCalled()
-    await watch.shown()
-    now = 30_000
+    expect(asked).toHaveBeenCalledTimes(1)
+    now = 60_000
+    await watch.tick()
+    now = 2 * 60_000
     await watch.shown()
     expect(asked).toHaveBeenCalledTimes(1)
+    now = PR_PACE_MS.none
+    await watch.tick()
+    expect(asked).toHaveBeenCalledTimes(2)
+  })
+
+  it('asks each chat at its own pace: one whose checks run doesn’t make the rest asked (end-of-phase review)', async () => {
+    const running = await place()
+    const quiet = await place()
+    running.chat.worktree = { ...running.tree, pr: { number: 1, url: '', state: 'OPEN', merged: false } }
+    quiet.chat = { ...quiet.chat, id: 'quiet' } as Chat
+    quiet.chat.worktree = { ...quiet.tree, pr: { number: 2, url: '', state: 'OPEN', merged: false } }
+    let now = 0
+    const asked: string[] = []
+    const watch = new PullRequestWatch({
+      listChats: async () => [running.chat, quiet.chat],
+      savePr: async () => {},
+      pullRequests: async (tree) => {
+        asked.push(tree.top)
+        const tip = tree.top === running.tree.top ? running.tip : quiet.tip
+        return { ok: true, value: [pr('OPEN', tip, tree.top === running.tree.top ? 1 : 2)] }
+      },
+      checks: async (tree) => ({ ok: true, value: [check(tree.top === running.tree.top ? 'pending' : 'pass')] }),
+      noticed: () => {},
+      problem: vi.fn(),
+      now: () => now,
+    })
+    await watch.tick()
+    expect(asked).toEqual([running.tree.top, quiet.tree.top])
+    for (now = 60_000; now < PR_PACE_MS.open - 60_000; now += 60_000) await watch.tick()
+    // The running one every minute; the quiet one not until its five minutes are up.
+    expect(asked.filter((top) => top === quiet.tree.top)).toHaveLength(1)
+    expect(asked.filter((top) => top === running.tree.top).length).toBeGreaterThanOrEqual(3)
+    now = PR_PACE_MS.open
+    await watch.tick()
+    expect(asked.filter((top) => top === quiet.tree.top)).toHaveLength(2)
+  })
+
+  it('carries on past a repo that isn’t on GitHub, saying nothing (end-of-phase review)', async () => {
+    const elsewhere = await place()
+    elsewhere.chat = { ...elsewhere.chat, id: 'gitlab' } as Chat
+    const here = await place()
+    const saved: string[] = []
+    const problem = vi.fn()
+    const watch = new PullRequestWatch({
+      listChats: async () => [elsewhere.chat, here.chat],
+      savePr: async (id) => void saved.push(id),
+      checks: async () => null,
+      noticed: () => {},
+      pullRequests: async (tree) =>
+        tree.top === elsewhere.tree.top
+          ? { ok: false, problem: 'not-github', message: 'none of the git remotes point to a known GitHub host' }
+          : { ok: true, value: [pr('OPEN', here.tip)] },
+      problem,
+      now: () => 0,
+    })
+    await watch.tick()
+    expect(saved).toEqual([here.chat.id])
+    expect(problem).not.toHaveBeenCalled()
   })
 })
 

@@ -5,9 +5,19 @@ import { filesFolder } from '@shared/worktrees'
 import { UpdateLater } from './update-branch'
 
 /**
+ * Whether two folders share files: the same, or one inside the other. A chat linked to `app/web`
+ * works in the files a rebase of `app` changes (end-of-phase review of Phase 15).
+ */
+export const sharesFiles = (a: string, b: string): boolean => {
+  const [x, y] = [resolve(a), resolve(b)]
+  return x === y || x.startsWith(`${y}/`) || y.startsWith(`${x}/`)
+}
+
+/**
  * Folders pockagent is changing with git right now (15.8's Update branch: from the rebase until the
- * push), and why. A chat working in one doesn't start a reply until it's let go, so an agent never
- * finds a rebase half done (Claude Code, seeing one, often runs `git rebase --abort`).
+ * push), and why. A chat working in one, or in a folder inside or around it, doesn't start a reply
+ * until it's let go, so an agent never finds a rebase half done (Claude Code, seeing one, often
+ * runs `git rebase --abort`).
  */
 export class FolderHolds {
   private readonly held = new Map<string, string>()
@@ -17,7 +27,8 @@ export class FolderHolds {
   /** Holds `folder`, saying `why` to whatever can't start; resolves to letting it go. */
   hold(folder: string, why: string): () => void {
     const key = resolve(folder)
-    if (this.held.has(key)) throw new UpdateLater(this.held.get(key)!)
+    const other = this.heldAt(key)
+    if (other) throw new UpdateLater(this.held.get(other)!)
     this.held.set(key, why)
     return () => {
       if (this.held.get(key) !== why) return
@@ -41,14 +52,20 @@ export class FolderHolds {
 
   /** Why a reply can't start in `folder`, or null when it can: it isn't held, or `pass` is its pass. */
   why(folder: string, pass?: string): string | null {
-    const key = resolve(folder)
-    const why = this.held.get(key)
-    if (!why) return null
+    const key = this.heldAt(resolve(folder))
+    const why = key && this.held.get(key)
+    if (!key || !why) return null
     if (pass && this.passes.get(key) === pass) {
       this.passes.delete(key)
       return null
     }
     return why
+  }
+
+  /** The held folder that shares files with `key`: itself, or one inside or around it. */
+  private heldAt(key: string): string | null {
+    if (this.held.has(key)) return key
+    return [...this.held.keys()].find((held) => sharesFiles(held, key)) ?? null
   }
 }
 
@@ -66,7 +83,11 @@ export function updateHold(
   { doing = `updating ${branch}`, again = 'Update the branch' }: { doing?: string; again?: string } = {},
 ): () => Promise<() => void> {
   return async () => {
-    const working = (await deps.chats()).filter((chat) => filesFolder(chat) === folder)
+    // In the folder, or one inside or around it: the same files (end-of-phase review).
+    const working = (await deps.chats()).filter((chat) => {
+      const files = filesFolder(chat)
+      return !!files && sharesFiles(files, folder)
+    })
     const busy = working.find((chat) => deps.isRunning(chat.id))
     if (busy) throw new UpdateLater(`“${busy.title}” is replying in this folder. ${again} once it’s done.`)
     // Another update here (the button, and a waiting merge's): not "send again", which is for chats.

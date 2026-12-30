@@ -9,6 +9,7 @@ import {
   editGoes,
   editsGo,
   editsOnlyHook,
+  forkAsksHook,
   ourServer,
   signInUrl,
   tooOld,
@@ -226,6 +227,17 @@ describe('editsOnlyHook (15.9)', () => {
           permissionDecision: 'deny',
           permissionDecisionReason: EDITS_ONLY_REFUSED,
         },
+      })
+  })
+})
+
+describe('forkAsksHook (end review of Phase 15)', () => {
+  it('lets reading a fork’s code go, and asks before anything else, our tools too', () => {
+    for (const tool of ['Read', 'Glob', 'Grep', 'LS', 'NotebookRead', 'TodoWrite'])
+      expect(forkAsksHook({ tool_name: tool })).toEqual({})
+    for (const tool of ['Bash', 'Edit', 'Write', 'mcp__pockagent__merge_when_green'])
+      expect(forkAsksHook({ tool_name: tool })).toMatchObject({
+        hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask' },
       })
   })
 })

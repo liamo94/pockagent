@@ -47,11 +47,12 @@ to each other. "Concept page" means the change adds or updates a page in
    spending limits that stop, a log file for Report a problem, 0.9.2, `make_image` and Edit this,
    embeddings and a project's knowledge folder, searched by meaning and by keyword. What it left is
    under Ongoing: images and knowledge.
-8. **Phase 15 makes git finish the job:** a worktree for each chat that goes when the chat is
-   done, every worktree and branch in one list, pull requests that merge themselves when their
-   checks pass, conflicts the agent fixes, and git you can ask for in words. The phase after comes
-   from [What could come next](#what-could-come-next), at the end of this file; Windows and Linux
-   stay after 1.0 (Phase 16).
+8. **Phase 15, done, made git finish the job:** a worktree for each chat that goes when the chat
+   is done, every worktree and branch in one list, pull requests that merge themselves when their
+   checks pass, conflicts the agent fixes, and git you can ask for in words, in Claude Code and
+   Codex. What it left is under Ongoing: working in a folder ("After Phase 15's git"). The phase
+   after comes from [What could come next](#what-could-come-next), at the end of this file;
+   Windows and Linux stay after 1.0 (Phase 16).
 
 The core loop (hotkey in, ask, paste the answer back) stays the priority. If a quick-loop feature
 in a later phase turns out to be cheap, pull it forward.
@@ -517,12 +518,44 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
     and Pull do. Fetch in the background every few minutes while a folder chat is open, quietly.
   - **Review state on the pull request chip.** Approved, changes asked for, waiting on review
     (`reviewDecision`), and unresolved comments, in the tooltip and the stack's list.
-  - **Worktrees from the chip.** Switch branch… marks a branch checked out in another worktree;
-    offer "Link that folder" or "New chat there" for it, and New worktree… beside New branch.
+  - **Worktrees from the chip** (partly built in Phase 15). Switch branch… marks a branch checked
+    out in another worktree ("open in …"), and Branches… has New chat in its worktree for it
+    (15.4b); Worktrees… has Link this chat to it. Still to do: "Link that folder" and "New chat
+    there" from Switch branch… itself, and New worktree… beside New branch.
   - **Diff against the base.** "What's changed on this branch" as a Changes view: `git diff
     base...HEAD`, the same view the Changed row opens.
   - **Watch HEAD rather than poll.** The chip asks git every 15 s while the window shows. Watch
     `.git/HEAD` and the index with `fs.watch` in main and tell the window instead.
+- **After Phase 15's git** (left for later by its reviews; Phase 15 is in HISTORY.md):
+  - **The default branch from GitHub** (Review 1). `defaultRef` takes `origin/HEAD`, else `main`
+    or `master`, so a repo made locally (no `origin/HEAD`) whose default is `develop` gets the
+    wrong one: merged checks look unmerged, the safe way, and GitHub refuses to delete its default
+    branch. Ask `gh repo view --json defaultBranchRef` once per repo and keep it. Not `git remote
+    set-head -a`, which writes to the repo.
+  - **Delete on GitHub asks once** (Review 1b, #585). When the repo's pull request list is cut
+    short, it asks GitHub about the branch alone twice, in `branchDetails` and again in
+    `deleteRemoteBranch` for the remote tip: about a second more. Ask once and pass it on.
+  - **A reused branch name reads as unmerged** (Review 1b, #585). A branch is asked about alone
+    only when the list has no pull request from it, so one whose newer closed pull request is
+    listed, while its older merged one fell off the newest 300, reads unmerged. The safe way;
+    ask about it alone too when none listed merged.
+  - **A quit in the middle of a conflict fix's push** (15.9). A quit in the middle of the fix's
+    push (after 15 s) leaves the branch rebased here but not on GitHub, and the waiting merge says
+    it "isn't at the commit it merges" till you push. The next launch could finish or undo it.
+  - **The chip after a restack** (15.10a, #605). Right after Restack onto main pushes, the chip
+    can still say Restack onto main until its next look, as GitHub reports the old head for a
+    moment; a second click finds it current. Ask again once the push lands. Also: a branch GitHub
+    hasn't moved onto main yet (the branch below wasn't deleted) waits, as nothing retargets it.
+  - **pockagent's stashes** (15.10b's critic): a ⌘K page listing them, to bring any back on the
+    branch you're on or on a new one; Delete branch saying the branch has stashes; and a chat's
+    worktree that moved between branches counting its stashes on each, not only the current one,
+    before it's removed.
+  - **Stash and rebase when changes are in the way** (15.10c's critic), for Pull's offer, with
+    15.10b's stashes rather than git's autostash.
+  - **Who made a branch** (Review 3). A branch you made with Switch branch… shows as made by
+    pockagent; it should say you.
+  - **The Changed card after a conflict fix** (Review 3) still offers Commit and Undo after the
+    agent committed its fix.
 - **The mode in ⌘K and on the keyboard** (from the mode chip). The chip by the hammer is the only
   way to change a chat's mode. Add "Mode: Plan" and the rest to ⌘K, and a key that steps through
   them as Shift-Tab does in Claude Code's terminal (not Shift-Tab itself, which moves focus).
@@ -686,10 +719,11 @@ Left from the architecture review of 4 December 2026 (HISTORY.md, The architectu
   compress-dmg.mjs, its test and release.mjs use hdiutil, and electron-builder makes the dmg with
   it. Move ours over once the macOS CI runners have `diskutil image`, before hdiutil goes.
 - **One git runner** (Phase 15 Review 1, Liam agreed to wait). `core/folders/run-git.ts` runs git
-  without optional locks, fsmonitor or prompts; `branches.ts`, `git-actions.ts`, `github.ts` and
-  `worktrees.ts` still have their own `git()`. Move each over when it's next changed for something
-  else. The branch chip's reads (`branches.ts`) gain most: they can't then take another tool's
-  `index.lock` while its agent commits.
+  without optional locks, fsmonitor or prompts; `branches.ts`, `git-actions.ts`, `github.ts`,
+  `worktrees.ts` and `stash-switch.ts` (Phase 15) still have their own `git()`, and
+  `rebase-conflicts.ts` calls `execFile` itself in two places. Move each over when it's next
+  changed for something else. The branch chip's reads (`branches.ts`) gain most: they can't then
+  take another tool's `index.lock` while its agent commits.
 
 ## Ongoing: learning
 
@@ -818,213 +852,6 @@ the phase:
   step works out the embedding model again, which asks Ollama for every pulled model
   (`/api/tags`, then `/api/show` for each) or LM Studio for its list. Keep the answer a few seconds.
 
-## Phase 15: Git that finishes the job
-
-Liam, 28 December 2026: "super powering git with pockagent": worktrees for a project, "no loose
-ends. Link a worktree to a thread, when thread is settled the worktree should go", asking Claude
-Code or Codex to check out branches, "merge say when ci is green", and handling conflicts. It
-builds the design agreed on 26 December (#518) and moves here the worktree and git items that were
-under Ongoing: working in a folder. A separate agent tried to pick the plan apart first; its 11
-findings are folded in below.
-
-Liam's answers:
-
-- **Worktrees:** a switch per project, "New chats get their own worktree", off by default. The
-  mode menu's "Its own worktree" still turns it on or off for one chat.
-- **Merge when green:** pockagent watches and merges itself, not GitHub's auto-merge (off on
-  pockagent's own repo, and it handles stacks badly). It only runs while pockagent does, and picks
-  up again after a restart.
-- **Conflicts:** the agent fixes them and carries on (the checks run, the rebase continues, the
-  push goes), then says what it did. It doesn't wait for you to approve.
-- **Live tests:** a private sandbox repo on Liam's GitHub (`pockagent-git-sandbox`), used only for
-  this phase's merge, checks and conflict tests, with a small required check of its own. Liam can
-  delete it after.
-
-Rules for the whole phase: nothing is merged or force-pushed without a card saying so, the default
-branch is never pushed or rewritten, and nothing is removed that has work only it holds. Groups:
-A, no loose ends (15.1 to 15.4, Review 1); B, pull requests that finish (15.5 to 15.7, Review 2);
-C, conflicts and keeping up (15.8 to 15.10, Review 3); D, git in words (15.11, 15.12, the
-end-of-phase review). A before B because cleanup has to work before the rest makes more branches;
-D last because its tools use what A to C build.
-
-Reviews: each group ends with one, as above, over the group's PRs together; every PR has its tests
-and, for what you can see, a look in the built app first. **15.6, 15.8 and 15.9 also get a code
-review of their own before Liam merges each** (Liam, 28 December 2026): they act on GitHub
-without asking each time (merging, force-pushing, pushing the agent's conflict fixes), so a bug
-there reaches the repo before the group's review would find it.
-
-### A. No loose ends
-
-- **Review 1** (#580). Liam agreed its eight calls on 29 December 2026. Two were fixed in it: the
-  merged note no longer promises the worktree goes when something is only there, and the merged
-  watch skips a chat it can't ask (its folder gone) rather than stopping for every chat. The rest:
-  - **Branches… asks about a branch its list missed** (built: #582). The repo's pull request list
-    has only the newest 300 (pockagent has 559), so an old merged branch shows as unmerged there
-    while tidy and Worktrees… call it merged. When you pick a branch the list didn't cover, ask
-    GitHub about that branch alone (`branchPullRequests`, about 1 s), as Worktrees… does. Not every
-    branch: 158 calls would take minutes, and a cap of 1000 makes every open take 2.9 s, not 1.6.
-  - **The merged watch follows the chat's branch** (built: #583). `pr-watch` skips a chat whose
-    worktree has `removedAt`, so removing a not-done chat's worktree from Worktrees… means "#N
-    merged. Mark done?" never comes. Keep watching by the chat's branch until the chat is done.
-  - **Worktrees… judges a chat's own branch** (built: #584). It judges the branch checked out now;
-    tidy judges the branch pockagent made for the chat. They differ only when an agent ran `git
-    switch` in its worktree, and then the two would delete different branches. For pockagent's own
-    worktrees, use the chat's branch, so both say the same.
-  - **The default branch from GitHub** (later). `defaultRef` takes `origin/HEAD`, else `main` or
-    `master`, so a repo made locally (no `origin/HEAD`) whose default is `develop` gets the wrong
-    one: merged checks look unmerged, the safe way, and GitHub refuses to delete its default
-    branch. Ask `gh repo view --json defaultBranchRef` once per repo and keep it. Not `git remote
-    set-head -a`, which writes to the repo.
-  - Kept as they are: Clean up merged counts another tool's worktree busy if a file in it changed
-    in the last hour (DECISIONS.md); and `branches.ts`, `git-actions.ts`, `github.ts` and
-    `worktrees.ts` keep their own `git()` until something else changes them (Ongoing: code
-    health).
-
-### B. Pull requests that finish
-
-Liam agreed these on 29 December 2026 ("agree with all recommendations"). PRs, each on the one
-before: 15.5a the checks on the chip, 15.5b notices, 15.6a the merge watcher, 15.6b
-`merge_when_green`, 15.6c one at a time and stacks, 15.6's own review, 15.7 Fix it, Review 2.
-
-- **The merge card** is a live card above the composer, where "#N merged. Mark done?" goes; the
-  transcript has the tool's row and a last line when it merges or gives up.
-- **The pull request chip opens a menu**: Open on GitHub first, so ↩ does what a click did, then
-  Merge when green, Cancel merge and Fix it; in a stack, each row of the list too.
-- **One at a time follows the repo's rule.** Where branches needn't be up to date (pockagent's own
-  repo), the next one merges in turn without an update, so no force-push or card for each; where
-  they must, a branch left behind waits, "Behind main", until 15.8's Update branch.
-- **GitHub's own stacks** merge through its async merge: merging one layer merges it and every one
-  below, once all their required checks pass, and the card names them. A plain chain merges from
-  the bottom; one whose next layer needs a restack after a squash waits for it (15.10a does it).
-- **Notices**: a mark on the chat's row and a quiet line above the composer, for chats with a
-  worktree of their own or a merge waiting; a macOS notification only when the window's hidden.
-- **Fix it is a button**, as written; it sends the failing lines at once. Starting a fix without
-  the click while a merge waits was offered and not chosen.
-- Decided without asking: merging is GitHub's REST merge with the commit's `sha` (`gh pr merge`
-  turns on GitHub's auto-merge when the checks aren't green); the method is the only one allowed,
-  else asked once a repo with GitHub's last-used one first; asked every minute while a merge waits
-  or checks run, five otherwise; a draft or one waiting on a review waits and says so; required
-  names from the repo's rules, so a check that never started is seen; branches aren't deleted (the
-  repo's own setting and 15.3's tidy do that).
-
-- **15.5 Watching a chat's pull request.** The checks on the chip and in the stack's list, from
-  GitHub's `bucket` (pass, fail, pending, skipping, cancel), with the required ones marked (`gh
-  pr checks --required`, which reads rulesets as well as branch protection, without admin). A
-  notice when they all pass or a required one fails. A cancelled or failed check that isn't
-  required doesn't turn the chip red: today `checksOf` does, so pockagent's own pull requests,
-  whose macOS job is often cancelled, would always look red. Uses 15.3's polling.
-  - **The checks on the chip** (built: 15.5a, #587). Required ones counted, the chip a menu (Open on
-    GitHub, the stack, its checks).
-  - **Notices** (built: 15.5b, #588). A row mark until opened, a line until ×, a notification when
-    hidden; asked every minute while checks run.
-  - **The merge watcher** (built: 15.6a, #590). On the chip; card, method asked once a repo, the
-    chat's own push moves it on, a transcript line when it ends. Stacks and one at a time: 15.6c.
-  - **In words** (built: 15.6b, #591). `merge_when_green` for keys and Claude Code.
-  - **One at a time and stacks** (built: 15.6c, #592). A line per branch merged into, GitHub's stacks in
-    one async merge, plain chains from the bottom (a squashed one below waits for a restack), Merge
-    when green on each row of the chip's stack.
-  - **15.6's own review** (built: #593). Eleven fixes, the cancel and dead-branch ones the worst.
-- **15.6 Merge when green.** "Merge it when CI is green", in words (a `merge_when_green` chat
-  tool for keys and Claude Code; Codex in 15.12) or on the pull request chip. A card in the chat:
-  "Merges #563 when Checks (Linux) and Changelog pass · Cancel", and a mark on the chip.
-  - **When:** from `mergeStateStatus`: CLEAN or UNSTABLE merges, BLOCKED waits, BEHIND offers
-    15.8's update, DIRTY goes to 15.9. A required check listed but never started gives up after
-    an hour, saying so, rather than polling for ever. With no required checks, every check that
-    started has to pass.
-  - **What:** the commit that went green, with `--match-head-commit`. A push from anyone else
-    cancels it and says so; only a push pockagent made itself (15.8, 15.9) moves it on, and the
-    card says that too. A merge queue counts as queued, not merged.
-  - **How:** the merge method the repo allows, when it allows one; else asked once per repo and
-    remembered. Kept in `state.json` (no migration), so it survives a restart; a Mac asleep picks
-    up on waking. With the merge, 15.3's line offers Mark done.
-  - **Stacks:** a chain of pull requests merges from the bottom, each one after the one below has
-    merged and GitHub has moved the next onto the base, restacked by 15.10 when it needs it.
-    GitHub's own stacks (one merge for the lot) once the API or `gh` extension is checked.
-  - **One at a time:** five chats asking to merge into one repo merge in turn, in the order
-    asked. Each merge moves the base, so the next is updated onto it (15.8, and 15.9 when the
-    two touched the same lines) and waits for its checks again before it merges. The cards say
-    where each is in the line ("2nd to merge, after #571").
-- **15.7 Red checks, fixed in the chat.** A failed required check puts "Fix it" on the card and
-  chip: the failing lines (`gh run view --log-failed`, trimmed to the error and its context, with
-  the job's name and link) go into the chat as the next message, in the chat's worktree. A merge
-  waiting from 15.6 waits on the fix's push.
-  - **Fix it** (built: 15.7, #594). On the merge card, the chip's menu and the failed-checks line; the
-    failing jobs' lines from `--log-failed`, the errors and twelve lines before each, at most 60
-    a job, sent as if typed (queued behind a running reply).
-- **Review 2** (built: #595). Live on the sandbox repo: a pull request with a required check that
-  passes, one that fails then is fixed, one with a check that never starts, and a chain of two.
-
-### C. Conflicts and keeping up
-
-- **15.8 Update branch.** When the branch is behind its base or its pull request can't merge, Update
-  branch rebases it onto the base in the chat's worktree (only that branch: `--update-refs` moved
-  other chats' branches in a try, so a stack is 15.10's restack). pockagent runs git, not the
-  agent: Codex in its default sandbox can't write to the repo's `.git`, where a worktree's git
-  folder lives, and Plan can't write at all. Pushed with
-  `--force-with-lease=<branch>:<the tip it fetched>`, so a background fetch can't make the lease
-  pass. Refused on the default branch, and on a branch whose remote has someone else's commits
-  (it's shared: rebasing would rewrite their work). Undo puts the branch back, on the remote first,
-  and says so. Built in two: 15.8a, the command (chip, ⌘K, Undo); 15.8b, a waiting merge that
-  updates its branch itself (Liam: yes, the card saying so first), after group B's review fixes.
-  (15.8a built: #597; 15.8b built: #598.)
-- **15.9 Conflicts, fixed by the agent.** When the rebase stops, the chat whose own worktree it
-  is gets a message from pockagent naming the conflicted files, with what each side meant (the
-  pull request's description and the base's commits) as a page, and its reply only reads and edits
-  files, whatever the chat's mode. pockagent then checks it changed only those files and left no
-  markers, continues the rebase, one round per commit that conflicts, pushes as 15.8 does, and
-  reports under the reply: what was fixed, or why it stopped, and the cost. Anything off puts the
-  branch back. No check command (Liam: CI, the waiting merge and Fix it cover it). Built in two:
-  15.9a, Update branch (chip, ⌘K); 15.9b, a merge waiting from 15.6 whose branch conflicts.
-  (15.9a built: #600. 15.9b built: #601.) Later: a quit in the middle of the fix's push (after
-  15 s) leaves the branch rebased here but not on GitHub, and the waiting merge says it "isn't at
-  the commit it merges" till you push; the next launch could finish or undo it.
-- **15.10 Stacks and switching** (moved from More git, after the branch chip). Restack after the
-  pull request below merged (`git rebase --onto`, then 15.8's push), show a stack that forks into
-  two as two; Stash, switch, and bring them back when a switch would lose changes; and offer
-  rebase when Pull can't fast-forward, with what it would replay and Abort. 15.10a, restack: by
-  itself for a chain's top whose merge was asked from the chat's own worktree; otherwise Update
-  branch restacks, the chip saying Restack onto main. (15.10a built: #605.) 15.10b, stash: Switch
-  branch… offers Stash and switch, and switching back offers the changes back (15.10b built: #606).
-  15.10c, Pull: when both sides moved on, the toast lists what a rebase would replay, with Rebase
-  and Abort; nothing pushed, Undo puts it back (15.10c built: #607). Later, from 15.10b's critic: a
-  ⌘K page listing pockagent's stashes, to bring any back on the branch you're on or on a new one;
-  Delete branch saying it has stashes; and a chat's worktree that moved between branches counting
-  its stashes on each, not only the current one, before it's removed. From 15.10c's: Stash and
-  rebase when changes are in the way, with 15.10b's stashes rather than git's autostash.
-- **Review 3.** Live on the sandbox repo: a conflict the agent resolves, one where the checks fail
-  after, and a restack. (Review 3 done: #610, with its fixes.) Later, from it: a branch made by
-  pockagent's Switch branch… shows as made by pockagent rather than by you, and the Changed card
-  still offers Commit and Undo after the agent committed its fix.
-
-### D. Git in words
-
-- **15.11 Branches and worktrees for the model.** The folder's context says the branch and whether
-  it has changes not committed (moved from More git), so "what's on this branch?" needs no
-  command (15.11a, #611: models on keys; Claude Code's own prompt has it). Chat tools for keys and
-  Claude Code: `use_worktree` (this chat into a worktree of its
-  own, from a branch or a pull request: "check out #512 and review it"), `checkout_branch` (in the
-  chat's worktree; refused with changes, offering stash), and `branch` or `pr` on `start_chat`.
-  Built as one tool, `use_worktree`, for Claude Code (15.11b, #612): Liam, after a critic found a
-  worktree changes nothing for a model on keys, which gets `read_pull_request` instead (15.11c,
-  #614, with `branch` and `pr` on `start_chat` for a Claude Code or Codex chat).
-  A switch counts from the next reply and says so: a session carries on only in the folder it
-  started in (`chat-runner.ts`), so the rest of this reply stays where it is. DECISIONS and
-  `worktreeNote` change with it ("it can't leave itself" stops being true). Claude Code's own
-  `EnterWorktree` stays off.
-- **15.12 Our tools for Codex** (moved from Ongoing: working in a folder). `start_chat`,
-  `mark_chat_done`, `find_chats`, `read_chat`, 15.6's and 15.11's tools, then `request_secret`.
-  15.12a (built): a small MCP server inside pockagent, on 127.0.0.1 for one reply with its own
-  token, passed in the `mcp_servers` entry of every thread start and resume
-  (`harness/our-server.ts`). Not `dynamicTools`: that's experimental and only on `thread/start`,
-  while pockagent resumes the thread each reply with tools that change. `pnpm harness:check`
-  covers it. 15.12b (built): `request_secret`, through a Codex hook for the thread that posts each
-  call to pockagent (`codex/secret-gate.ts`), trusted by its hash, never `bypass_hook_trust`. A
-  post counts only for a call Codex said it hooked, once, for the command it then runs; anything
-  that slips past while a secret is held stops the reply. 15.12 review (built): 12 findings, all
-  fixed but one left as is (your own server named `pockagent`); it also fixed Codex's subagents
-  ending the reply, from 9.13.
-- **End-of-phase review.**
-
 ## Phase 16: Windows and Linux (after 1.0)
 
 Liam, 20 December 2026: a phase of its own once 1.0 is out on the Mac, Windows first, then Linux.
@@ -1123,6 +950,10 @@ macOS so far". To plan when it starts:
   keys and decrypted chats, so they'd need a sandboxed process, a narrow API and a way to decide
   which to trust. Wait until MCP, skills, saved prompts and the URL scheme show what's still
   missing.
+- **A stack that forks into two, shown as two** (from 15.10; Liam, 30 December 2026: later). Two
+  pull requests built on the same branch make a fork; the chip's stack follows the first one on
+  top (`pullRequestStack` in `shared/git.ts`) and leaves the other out. Show both, as two stacks
+  sharing their bottom.
 - **A reply whose own steps outgrow the model** (from the compaction review, #348). Between steps, compaction summarises what's
   older than your message, and failing that leaves it out. A reply whose own tool results fill
   the window (a dozen long pages fetched in one go) has nothing older left to give, so its next

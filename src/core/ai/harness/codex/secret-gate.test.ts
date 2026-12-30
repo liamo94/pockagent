@@ -309,4 +309,50 @@ describe('CodexSecretGate', () => {
     await new Promise((resolve) => setTimeout(resolve, 10))
     expect(existsSync(path)).toBe(false)
   })
+
+  describe('in a fork’s worktree (end review of Phase 15)', () => {
+    const forkGate = (): CodexSecretGate => {
+      gate.close()
+      gate = new CodexSecretGate(secrets, {
+        approve: async (call) => {
+          asked.push(call)
+          return answer
+        },
+        stop: (why) => void stopped.push(why),
+        denied,
+        folder: '/work',
+        foreign: true,
+      })
+      gate.trusted = true
+      return gate
+    }
+
+    it('puts a command that names no secret on its card, and a yes answers Codex’s own question', async () => {
+      forkGate()
+      announce('c1')
+      expect(await pre('c1', 'npm install')).toEqual({})
+      expect(asked).toEqual([
+        expect.objectContaining({ toolCallId: 'c1', toolName: 'shell', input: { command: 'npm install' } }),
+      ])
+      expect(asked[0]!.readsSecret).toBeUndefined()
+      expect(gate.answered('c1')).toBe(true)
+      expect(denied.has('c1')).toBe(false)
+    })
+
+    it('refuses on a no, and keeps the no', async () => {
+      forkGate()
+      answer = { allow: false, reason: 'not on a fork' }
+      announce('c1')
+      expect(await pre('c1', 'make')).toEqual(denial('The user said no, and why: not on a fork'))
+      expect(denied.has('c1')).toBe(true)
+      expect(gate.answered('c1')).toBe(false)
+    })
+
+    it('asks nothing outside a fork', async () => {
+      announce('c1')
+      expect(await pre('c1', 'npm install')).toEqual({})
+      expect(asked).toEqual([])
+      expect(gate.answered('c1')).toBe(false)
+    })
+  })
 })

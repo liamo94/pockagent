@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Chat, ChatWorktree } from '@shared/types'
-import { UNDO_GRACE_MS, WorktreeTidy, type TidyDeps } from './worktree-tidy'
+import { KEPT_AGAIN_MS, UNDO_GRACE_MS, WorktreeTidy, type TidyDeps } from './worktree-tidy'
 import { Worktrees } from './worktrees'
 
 const made: string[] = []
@@ -251,6 +251,56 @@ describe('tidying while something else happens (Review 1 of Phase 15)', () => {
     await removing
     expect(await ensured).toMatchObject({ top: tree.top, branch: tree.branch })
     expect(existsSync(join(tree.top, 'a.txt'))).toBe(true)
+  })
+})
+
+describe('tidying, end review of Phase 15', () => {
+  it('leaves one pockagent is waiting to merge from, and Remove… refuses it', async () => {
+    const { repo, worktrees } = place()
+    const tree = await worktrees.create(repo, 'abcdef12-0000')
+    const chat = chatWith(tree)
+    const merging = (top: string) => (top === tree.top ? 518 : null)
+    await tidyOf(worktrees, [chat], { merging }).tidy.run()
+    expect(existsSync(tree.top)).toBe(true)
+    writeFileSync(join(tree.top, 'a.txt'), 'changed\n')
+    await tidyOf(worktrees, [chat]).tidy.run()
+    await expect(tidyOf(worktrees, [chat], { merging }).tidy.removeKept(chat.id)).rejects.toThrow(
+      'pockagent is waiting to merge #518 from it. Cancel that first.',
+    )
+    expect(existsSync(tree.top)).toBe(true)
+  })
+
+  it('judges a kept one again only once something in it moved, or hours later', async () => {
+    const { repo, worktrees } = place()
+    const tree = await worktrees.create(repo, 'abcdef12-0000')
+    writeFileSync(join(tree.top, 'a.txt'), 'changed\n')
+    const chat = chatWith(tree)
+    let now = NOW
+    const { tidy } = tidyOf(worktrees, [chat], { now: () => now })
+    await tidy.run()
+    expect(chat.worktree).toMatchObject({ kept: [{ kind: 'changes', files: 1 }] })
+    // Put back as it was: an edit to a file moves nothing it looks at, so it isn't judged yet.
+    writeFileSync(join(tree.top, 'a.txt'), 'one\n')
+    now += 60_000
+    await tidy.run()
+    expect(existsSync(tree.top)).toBe(true)
+    now += KEPT_AGAIN_MS
+    await tidy.run()
+    expect(existsSync(tree.top)).toBe(false)
+  })
+
+  it('judges a kept one again at once after a commit there', async () => {
+    const { repo, worktrees } = place()
+    const tree = await worktrees.create(repo, 'abcdef12-0000')
+    writeFileSync(join(tree.top, 'a.txt'), 'changed\n')
+    const chat = chatWith(tree)
+    const { tidy } = tidyOf(worktrees, [chat])
+    await tidy.run()
+    git(tree.top, 'commit', '-qam', 'Two')
+    git(tree.top, 'push', '-q', 'origin', tree.branch)
+    await tidy.run()
+    expect(existsSync(tree.top)).toBe(false)
+    expect(branches(repo)).toContain(tree.branch)
   })
 })
 
