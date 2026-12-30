@@ -343,6 +343,11 @@ code block, ↩ on an empty last line to leave it) and lists.
   done's tooltip sits above it, as the others do.
 - **Addresses in code are links** (shipped, Liam's list). A reply that writes a web address as
   inline code (`` `https://…` ``) links it, and it opens like any other link in a reply.
+- **Sites named without https:// are links** (shipped, Liam). `pricecharting.com` or
+  `gametdb.com/PS3` in a message's text links to the site, as models name sites that way from
+  memory. Only common endings (.com, .org, .io, .co.uk…) count, so `README.md` stays text.
+  _Idea:_ a model without search avoids writing a page's full address it might have wrong, and
+  names the site instead.
 - **Links to code open in your editor** (shipped, Liam). `` `src/app.ts:42` ``,
   `[app.ts:42](src/app.ts:42)`, a full path, `#L42` or a `file://` link opens the file at that line
   in the editor Settings → Editor picks (VS Code, Cursor, Windsurf, Zed, Sublime Text, Xcode,
@@ -417,6 +422,10 @@ code block, ↩ on an empty last line to leave it) and lists.
 - **Back and forward** (shipped, 11.9). ⌘[ and ⌘] through the chats you've opened, like a
   browser, for hopping to a linked chat and back.
 - **A chat in its own window** (Later). Pop a chat out, so two sit side by side.
+- **Snooze a chat** (Later, Liam). Hide a chat until later today, tomorrow or a time you type; it
+  comes back at the top, unread, with a notification.
+- **A Waiting state** (Later, Liam). A chat waiting on CI, a review or a merge shows "Waiting on
+  #606's checks", apart from a running reply, and carries on when the wait ends.
 
 ## Command palette (⌘K)
 
@@ -478,6 +487,8 @@ pages, and Backspace goes back.
   searches them: ↩ opens one in your editor, ⌘↩ attaches it, ⌘Y is Quick Look, and ↩ on a
   folder goes into it.
 - **More places to continue on** (Ongoing): Cursor, Terminal and iTerm.
+- **Your terminal, in a tab** (Ongoing, Liam). A default terminal in Settings for Open in and
+  Continue on…, and a new tab in Ghostty or iTerm when it's already open, rather than a window.
 - **More commands that take what you type** (Ongoing): System prompt ›, Find in chat ›.
 - **Each shortcut as a setting in ⌘K** (shipped, 12.19a): "shortcut for new chat" jumps to its row.
 - **⌘K's loose ends after the tidy** (Liam's list). OpenRouter's model names repeat the
@@ -805,6 +816,19 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   _Idea: an agent's loop can pause on the outside world. The wait is outside the model, so it
   costs nothing while it waits._
 - **Favicons as folder icons** (Later). A project's own icon in place of the coloured folder.
+- **Subagents for every chat** (Later, Liam). Any chat, on any model, hands a piece of work to a
+  worker with its own context, a cheaper model or Claude Code or Codex, and gets the answer back
+  in the same reply, folded under the call with its cost.
+  _Idea: a subagent's fresh context keeps the parent's small, but it knows only the brief it was
+  given, so the brief is the whole handover._
+- **Bots** (Later, Liam). Named agents with a job, their own memory, tools and folders, that keep
+  working on their own: on a schedule, on a trigger, or checking in now and then to see if there's
+  anything to do, as SpaceXSI's Grok Bots do.
+  _Idea: an agent with a standing goal rather than a prompt. Every check-in costs tokens, even
+  one that finds nothing to do._
+- **Workflows** (Later, Liam). A saved list of steps in plain words, each a prompt on a model or
+  harness, run from ⌘K, a schedule or a trigger, stopping to ask you where you said. A saved
+  prompt is a workflow with one step.
 
 ## Privacy and security
 
@@ -902,7 +926,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Move the window from the keyboard** (shipped, Liam). ⌃⌘ and an arrow nudge it 20 pt (held, it
   keeps going), stopping at the screen's edge or crossing onto the next screen. ⌃⇧⌘ and an arrow
   snap it to the next of nine places (the corners, the middle of each edge and the centre),
-  crossing onto the next screen past the last; "Move window…" in ⌘K offers the same nine.
+  skipping the middle when the window is over half the screen that way, and crossing onto the
+  next screen past the last; "Move window…" in ⌘K offers the same nine.
 - **Clicking away and dragging in** (shipped, Liam's list). The small and the expanded window each
   stay on top, go behind or hide when you click another app (Settings → Appearance); stay on top
   by default, so you can drag from Finder. Behind, or hidden by clicking away, a drag brings it
