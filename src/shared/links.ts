@@ -1,4 +1,5 @@
 import type { Element, Root } from 'hast'
+import type { Link as MdLink, Nodes as MdNodes, PhrasingContent, Root as MdRoot } from 'mdast'
 import { codeLinkIn } from './code-links'
 
 /**
@@ -203,4 +204,88 @@ function webAddressIn(code: Element): string | null {
   if (/\s/.test(said) || !/^(https?:\/\/|www\.)/i.test(said)) return null
   const href = said.toLowerCase().startsWith('www.') ? `https://${said}` : said
   return linkKind(href) === 'web' ? href : null
+}
+
+/**
+ * Endings that make a bare name in a reply's text a link (`remarkBareDomains`). Narrower than
+ * `COMMON_TLDS`, as text says far more than a link's text does: `Safari.app`, `Vue.it` or
+ * `this.store` aren't sites, so .app, .it, .me, .to, .so, .at, .be, .page, .store and the like
+ * are left out.
+ */
+const PROSE_TLDS = new Set(
+  (
+    'com org net edu gov io dev ai co uk eu us ca au nz de fr es nl ch se no dk fi ie pt jp kr br ' +
+    'mx info xyz tv gg fm ly'
+  ).split(' '),
+)
+
+/**
+ * A name like `example.com` or `bbc.co.uk`, with any path after it (`gametdb.com/PS3`), not
+ * inside a longer word, path, address or mail address. Its ending is checked against PROSE_TLDS
+ * afterwards.
+ */
+const BARE_DOMAIN =
+  /(?<![\w@./:~-])((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+([a-z]{2,}))(?![\w@-]|\.[a-z0-9])(\/[^\s<>]*)?/gi
+
+/**
+ * The link a bare name stands for, or null when it isn't one. A name in capitals (`ASP.NET`,
+ * `VB.NET`) names a thing, not a site, so it stays text, as does one that's only numbers
+ * (`1.5.io`). The path loses what ends a sentence after it, and a `)` it didn't open, as
+ * GitHub-flavoured Markdown does with `https://` ones.
+ */
+function bareLink(host: string, tld: string, path = ''): { text: string; href: string } | null {
+  if (!PROSE_TLDS.has(tld.toLowerCase()) || host === host.toUpperCase()) return null
+  if (!/[a-z]/i.test(host.slice(0, -tld.length))) return null
+  let end = path.length
+  for (;;) {
+    const last = path[end - 1]
+    if (last && `.,;:!?'"*_~]`.includes(last)) end--
+    else if (last === ')' && count(path.slice(0, end), '(') < count(path.slice(0, end), ')')) end--
+    else break
+  }
+  const text = host + path.slice(0, end)
+  const href = `https://${text}`
+  return linkKind(href) === 'web' ? { text, href } : null
+}
+
+const count = (text: string, char: string): number => text.split(char).length - 1
+
+/**
+ * A remark plugin, run after remark-gfm, that links a site named without `https://` or `www.` in
+ * a reply's text (`pricecharting.com`, `gametdb.com/PS3`), which GitHub-flavoured Markdown leaves
+ * as text. Models write sites that way when they name them from memory, not wanting to guess a
+ * page's full address. Only common endings count (PROSE_TLDS), so `README.md` and `main.rs` stay
+ * text. Code, links and maths are left alone. The link opens like any other in a reply.
+ */
+export function remarkBareDomains() {
+  const SKIP = new Set(['link', 'linkReference', 'inlineCode', 'code', 'html', 'definition'])
+  const visit = (node: MdNodes): void => {
+    if (!('children' in node) || SKIP.has(node.type)) return
+    const children: MdNodes[] = []
+    for (const child of node.children as MdNodes[]) {
+      if (child.type === 'text') children.push(...linkBareDomains(child.value))
+      else {
+        visit(child)
+        children.push(child)
+      }
+    }
+    ;(node as { children: MdNodes[] }).children = children
+  }
+  return (tree: MdRoot): void => visit(tree)
+}
+
+/** `text` as text and links, the links where it names a site (`bareLink`). */
+function linkBareDomains(text: string): PhrasingContent[] {
+  const out: PhrasingContent[] = []
+  let from = 0
+  for (const match of text.matchAll(BARE_DOMAIN)) {
+    const link = bareLink(match[1]!, match[2]!, match[3])
+    if (!link) continue
+    if (match.index > from) out.push({ type: 'text', value: text.slice(from, match.index) })
+    const node: MdLink = { type: 'link', url: link.href, children: [{ type: 'text', value: link.text }] }
+    out.push(node)
+    from = match.index + link.text.length
+  }
+  if (from < text.length) out.push({ type: 'text', value: text.slice(from) })
+  return out.length ? out : [{ type: 'text', value: text }]
 }

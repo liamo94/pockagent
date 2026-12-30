@@ -5252,7 +5252,24 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
   address, or one starting `www.`, now links to it and keeps its code look in the link's colour
   (`rehypeCodeLinks` in `shared/links.ts`). It opens like any other link in a reply. Code that
   also holds anything else (`curl https://…`), other schemes and code blocks stay as they are.
-  Bare addresses in text were already links (GitHub-flavoured Markdown).
+  Bare addresses in text were already links (GitHub-flavoured Markdown), but only with
+  `https://` or `www.` in front.
+- **A site named without https:// is a link too** (Liam, 30 December 2026: "For a question like
+  this, why arent these clickable links?", about a reply listing PS3 sites as
+  "PriceCharting (pricecharting.com → PlayStation 3)"). A model answering from memory names a
+  site rather than guess a page's full address, and GitHub-flavoured Markdown doesn't link
+  `pricecharting.com`. `remarkBareDomains` (`shared/links.ts`) links it, with any path
+  (`gametdb.com/PS3`), in text only: code, links and maths stay as they are.
+  - **Only common endings** (.com, .org, .net, .io, .dev, .ai, .co, the big countries' and a few
+    more), a narrower list than the one that decides whether link text names a site. Many endings
+    are also file types or words: .md, .rs, .sh, .py, and .app (`Safari.app`), .it, .me, .to,
+    .store, .page. A name in capitals (`ASP.NET`) or only numbers (`1.5.io`) stays text too, as
+    does one inside a path, a longer word or a mail address.
+  - **The path ends like GitHub's:** without what ends a sentence after it, or a `)` it didn't
+    open, so `(gametdb.com/PS3)` links `gametdb.com/PS3`.
+  - **In the renderer, not the prompt:** asking the model for Markdown links would cost tokens
+    in every request and push it towards guessing full addresses, and wouldn't fix replies
+    already saved.
 - **Links to code open in your editor, at their line** (Liam, 26 December 2026: "Can the AI in the
   reply return a link to code (file and line number), and clicking it can open in your default
   editor (say vs code). Can we also allow users to change default editor?").

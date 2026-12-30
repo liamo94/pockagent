@@ -33,6 +33,12 @@ What's new in each version of pockagent, newest first.
 - In a big window, the chat's column grows wider, so replies and the box you type in no longer
   sit in a narrow strip between wide margins. The small window is the same.
 
+### Replies
+
+- A site a reply names without `https://`, like pricecharting.com or gametdb.com/PS3, is now a
+  link you can click, as one written out in full already was. File names such as README.md and
+  Safari.app stay as text.
+
 ### Projects and git
 
 - A project can give every new chat its own worktree: turn on "New chats get their own worktree"
