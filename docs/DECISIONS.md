@@ -3799,9 +3799,10 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             (`replay` in update-branch.ts: the hold, no hooks or rerere, a conflict to the chat
             whose worktree it is or put back), and pushes nothing; Undo puts it back. Abort on the
             offer changes nothing; on the rebasing toast it stops the agent's fix, which puts
-            everything back. The default branch is allowed: only commits its upstream hasn't are
-            rewritten. A separate agent tried to break the first design with real git and
-            changed it:
+            everything back, and shows only when a chat's agent would fix (Review 3). With changes
+            not committed, the offer names them and has no Rebase. The default branch is allowed:
+            only commits its upstream hasn't are rewritten. A separate agent tried to break the
+            first design with real git and changed it:
             - `rebase <upstream>`, not `--onto <upstream> <merge-base>`: the second replays commits
               the upstream has by their change and conflicts where `git pull --rebase` doesn't.
             - A force-pushed upstream: from the fork point (`--fork-point`), as `git pull --rebase`

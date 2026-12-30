@@ -2024,3 +2024,10 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   shares Update branch's rebase, now `replay`. A critic found the first design replayed commits
   the upstream had and could drop a force-pushed one unseen; Update branch got the ignored-file
   check too. #607
+- **Review 3** of Phase 15 group C. Run live on the sandbox repo with Claude Code Haiku: a conflict
+  the agent fixed, checks failing after a fix, a restack, Pull's rebase with Abort and Undo, and
+  Stash and switch. All worked. Its fixes: the agent's prompt says nobody reads the reply until
+  pockagent has pushed, the chip shows conflicts with the base, Pull's offer names files not
+  committed and who fixes a conflict, Abort shows only with an agent to stop, Fix it waits for its
+  push, the chip catches up with the merge card, the line under a fix says pushed and undone, and
+  New branch is listed below matching branches. #PR

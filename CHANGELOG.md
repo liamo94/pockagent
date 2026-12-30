@@ -133,6 +133,11 @@ What's new in each version of pockagent, newest first.
   pushed, and Undo puts it back. A conflict goes to the chat whose worktree it is to fix (Abort
   stops it), or puts everything back. Pull and Update branch no longer write over an ignored file,
   like a `.env`, that the other side started tracking: they name it instead.
+- The pull request chip says when its branch conflicts with main, in red, and its menu says Fix
+  conflicts with main. Pull's offer says who fixes a conflict, and with changes not committed it
+  names them rather than offering a Rebase that would refuse. Fix it waits for the chat's push
+  rather than sending a second fix, the line under a conflict fix says whether it was pushed and
+  when Undo put it back, and ↩ on part of a name in Switch branch… picks the branch that matches.
 - Worktrees… can link the chat to a worktree, and opens one in any app, not just Finder. The project
   chip's tooltip says how many worktrees the repo has and how many merged.
 

@@ -367,6 +367,9 @@ export const foldersApi = ({
       const branch = (await branchStatus(folder))?.branch ?? 'the branch'
       const hold = updateHold(holdDeps(), folder, branch, { doing: `pulling into ${branch}`, again: 'Pull' })
       const { result, kept } = await pull(folder, { hold })
+      // Whose agent would fix a conflict, for the offer to say (Review 3).
+      const chat = result.state === 'diverged' ? await conflictFixer.chatFor(folder).catch(() => null) : null
+      if (result.state === 'diverged' && chat) result.offer.fixer = { chatId: chat.id, title: chat.title }
       if (kept) {
         offers.set(kept.offer.id, kept)
         if (offers.size > 20) offers.delete(offers.keys().next().value!)
@@ -440,6 +443,7 @@ export const foldersApi = ({
       if (!done) throw new Error('That update can’t be put back any more.')
       const result = await undoUpdate(done, { hold: holdFor(done.folder, done.branch) })
       updates.delete(id)
+      await conflictFixer.undone(done.id).catch(() => {})
       return result
     },
     openFile: async (path, from, how) => {

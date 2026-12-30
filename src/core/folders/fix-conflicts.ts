@@ -198,7 +198,9 @@ export function conflictMessage(
       ? 'For a file deleted on one side, decide whether it stays: end your reply with a line "Keep: <path>" ' +
         'or "Delete: <path>" for each.'
       : '',
-    'Then say in a sentence or two how you resolved each file.',
+    `Nobody reads your reply until pockagent has finished${pushes ? ' and pushed' : ''}, so don’t ask ` +
+      'anyone to do something first: where the two sides disagree, decide. Then say in a sentence or two ' +
+      'how you resolved each file, and which side you kept where they disagreed.',
   ]
     .filter(Boolean)
     .join('\n\n')

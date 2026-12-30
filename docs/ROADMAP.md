@@ -996,7 +996,9 @@ before: 15.5a the checks on the chip, 15.5b notices, 15.6a the merge watcher, 15
   its stashes on each, not only the current one, before it's removed. From 15.10c's: Stash and
   rebase when changes are in the way, with 15.10b's stashes rather than git's autostash.
 - **Review 3.** Live on the sandbox repo: a conflict the agent resolves, one where the checks fail
-  after, and a restack.
+  after, and a restack. (Review 3 done: #PR, with its fixes.) Later, from it: a branch made by
+  pockagent's Switch branch… shows as made by pockagent rather than by you, and the Changed card
+  still offers Commit and Undo after the agent committed its fix.
 
 ### D. Git in words
 

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  conflictLine,
+  pullOfferText,
+  type ConflictReport,
+  type PullOffer,
   branchNameProblem,
   checksLine,
   checksNoticeText,
@@ -124,6 +128,9 @@ describe('pullRequestStatus', () => {
   it('says what GitHub says', () => {
     expect(pullRequestStatus(pr(1, 'a', 'main', { checks: 'failing' }))).toBe('open, checks failing')
     expect(pullRequestStatus(pr(1, 'a', 'main', { draft: true }))).toBe('draft')
+    expect(pullRequestStatus(pr(1, 'a', 'main', { checks: 'passing', conflicts: true }))).toBe(
+      'open, conflicts with main, checks passing',
+    )
     expect(pullRequestStatus(pr(1, 'a', 'main', { state: 'MERGED', checks: 'passing' }))).toBe('merged')
   })
 })
@@ -148,6 +155,58 @@ describe('branchNameProblem', () => {
       'a?',
     ])
       expect(branchNameProblem(bad), bad).not.toBeNull()
+  })
+})
+
+describe('pullOfferText', () => {
+  const offer = (more: Partial<PullOffer> = {}): PullOffer => ({
+    id: 'o',
+    branch: 'main',
+    upstream: 'origin/main',
+    incoming: 3,
+    replay: [{ sha: 'a', subject: 'A' }],
+    replaying: 1,
+    leftOut: [],
+    leavingOut: 0,
+    merges: false,
+    alsoOn: [],
+    uncommitted: [],
+    ...more,
+  })
+
+  it('says who fixes a conflict: this chat’s agent, another chat’s, or nobody (Review 3)', () => {
+    const fixer = { chatId: 'c1', title: 'Menu work' }
+    expect(pullOfferText(offer({ fixer }), 'c1')).toBe(
+      'main and origin/main have both moved on, with 3 new commits there. Rebase replays your commit here on top: “A”. If it conflicts, this chat’s agent fixes the conflicts, and Abort stops it.',
+    )
+    expect(pullOfferText(offer({ fixer }), 'c2')).toContain('If it conflicts, “Menu work”’s agent fixes')
+    expect(pullOfferText(offer())).toContain('If it conflicts, it stops and changes nothing.')
+  })
+
+  it('names the files not committed instead of offering a rebase that would refuse (Review 3)', () => {
+    expect(pullOfferText(offer({ uncommitted: ['a.ts', 'b.ts', 'c.ts', 'd.ts'] }))).toBe(
+      'main and origin/main have both moved on, with 3 new commits there. To rebase, commit or stash your changes to a.ts, b.ts, c.ts and 1 more first, then pull again.',
+    )
+  })
+})
+
+describe('conflictLine', () => {
+  const report: ConflictReport = {
+    outcome: 'fixed',
+    branch: 'feat',
+    base: 'main',
+    files: ['a.ts'],
+    rounds: 1,
+    said: '',
+    cost: null,
+  }
+  it('says whether it was pushed, and when Undo put it back (Review 3)', () => {
+    expect(conflictLine({ ...report, pushed: true })).toBe('Fixed conflicts in a.ts and pushed')
+    expect(conflictLine({ ...report, pushed: false })).toBe('Fixed conflicts in a.ts, not pushed')
+    expect(conflictLine({ ...report, pushed: true, undone: true })).toBe(
+      'Fixed conflicts in a.ts, then undone: feat is back as it was',
+    )
+    expect(conflictLine(report)).toBe('Fixed conflicts in a.ts')
   })
 })
 

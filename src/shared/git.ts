@@ -1,5 +1,6 @@
 import type { PullRequestCheck, PullRequestInfo } from './github'
 import type { ChecksNotice } from './types'
+import { namesList } from './merges'
 
 /**
  * The linked folder's branch (Liam): the header's branch chip and ⌘K's Switch branch…, from git in
@@ -133,14 +134,15 @@ export function checksLine(list: PullRequestCheck[] | null | undefined): string 
 }
 
 /**
- * What a branch's pull request chip says about it: state, then checks while it's open. GitHub's
- * own words, as its page has them.
+ * What a branch's pull request chip says about it: state, then conflicts and checks while it's
+ * open. GitHub's own words, as its page has them.
  */
 export function pullRequestStatus(pr: PullRequestInfo): string {
   if (pr.state === 'MERGED') return 'merged'
   if (pr.state === 'CLOSED') return 'closed'
+  const conflicts = pr.conflicts ? `, conflicts with ${pr.base}` : ''
   const checks = pr.checks ? `, checks ${pr.checks}` : ''
-  return `${pr.draft ? 'draft' : 'open'}${checks}`
+  return `${pr.draft ? 'draft' : 'open'}${conflicts}${checks}`
 }
 
 /** "3 to pull, 1 to push", or '' when it's level with its upstream. */
@@ -261,6 +263,13 @@ export interface PullOffer {
   merges: boolean
   /** Other branches (`feat`, `origin/feat`) with the commits replayed, which keep the old copies. */
   alsoOn: string[]
+  /**
+   * Files with changes not committed, which a rebase refuses to start over: no Rebase offered, and
+   * they're named instead (Review 3).
+   */
+  uncommitted: string[]
+  /** The chat whose agent fixes conflicts (15.9: the one whose own worktree this is), if any. */
+  fixer?: { chatId: string; title: string }
 }
 
 export type PullResult =
@@ -297,16 +306,31 @@ export interface ConflictReport {
   cost: number | null
   /** Stopped, and pockagent couldn't put the branch back as it was (`said` says how to): false. */
   putBack?: boolean
+  /** Fixed: whether it was pushed (Pull's rebase never is, Review 3). */
+  pushed?: boolean
+  /** Fixed, then put back by Undo (Review 3). */
+  undone?: boolean
 }
 
-/** The report's line: "Fixed conflicts in a.ts and b.ts in 2 rounds", "Stopped fixing conflicts". */
+/**
+ * The report's line: "Fixed conflicts in a.ts over 2 commits and pushed", "Fixed conflicts in a.ts,
+ * then undone", "Stopped fixing conflicts: feature is back as it was".
+ */
 export function conflictLine(report: ConflictReport): string {
   const files = report.files.length === 1 ? report.files[0]! : `${report.files.length} files`
   if (report.outcome === 'stopped')
     return report.putBack === false
       ? `Stopped fixing conflicts: ${report.branch} isn’t back as it was yet`
       : `Stopped fixing conflicts: ${report.branch} is back as it was`
-  return `Fixed conflicts in ${files}${report.rounds > 1 ? ` over ${report.rounds} commits` : ''}`
+  // Reports from before Review 3 don't say whether it was pushed: nothing added.
+  const after = report.undone
+    ? `, then undone: ${report.branch} is back as it was`
+    : report.pushed === true
+      ? ' and pushed'
+      : report.pushed === false
+        ? ', not pushed'
+        : ''
+  return `Fixed conflicts in ${files}${report.rounds > 1 ? ` over ${report.rounds} commits` : ''}${after}`
 }
 
 /** What Update branch did, in a line for the toast: "Moved feature’s 3 commits onto main’s latest and pushed them." */
@@ -326,6 +350,47 @@ export function updatedText(done: UpdateDone): string {
   if (done.pushed) return `${moved}${done.past ? ',' : ''} and pushed ${one ? 'it' : 'them'}${first}.`
   if (done.pushError) return `${moved}, but the push failed: ${done.pushError}`
   return `${moved}. ${done.branch} isn’t on ${done.remote}, so nothing was pushed.`
+}
+
+/** Up to three subjects in quotes, then how many more. */
+function subjects(list: CommitLine[], total: number): string {
+  const named = list.slice(0, 3).map((c) => `“${c.subject}”`)
+  return total > named.length ? `${named.join(', ')} and ${total - named.length} more` : namesList(named)
+}
+
+/** Up to three names, then how many more. */
+const someOf = (names: string[]): string =>
+  names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : namesList(names)
+
+/**
+ * What a rebase after Pull would do, in words (15.10c), for the chat `here`: what it replays, and
+ * who fixes a conflict. When it can't (merges, changes not committed), why instead.
+ */
+export function pullOfferText(offer: PullOffer, here?: string | null): string {
+  const { branch, upstream, incoming, replaying, leavingOut } = offer
+  const moved = `${branch} and ${upstream} have both moved on, with ${incoming} new commit${incoming === 1 ? '' : 's'} there.`
+  if (offer.merges)
+    return `${moved} ${branch} has merge commits of its own, which a rebase would flatten. Merge it in a terminal.`
+  // Rebase would refuse (Review 3): named, rather than offered.
+  if (offer.uncommitted.length)
+    return `${moved} To rebase, commit or stash your changes to ${someOf(offer.uncommitted)} first, then pull again.`
+  const replays = replaying
+    ? `Rebase replays your ${replaying === 1 ? 'commit' : replaying} here on top: ${subjects(offer.replay, replaying)}.`
+    : `${upstream} has all of ${branch}’s changes already: Rebase moves ${branch} to it.`
+  const dropped = leavingOut
+    ? ` ${upstream} no longer has ${subjects(offer.leftOut, leavingOut)}, which ${branch} has: Rebase leaves ${leavingOut === 1 ? 'it' : 'them'} out.`
+    : ''
+  const also = offer.alsoOn.length
+    ? ` ${someOf(offer.alsoOn)} ${offer.alsoOn.length === 1 ? 'keeps' : 'keep'} the old copies.`
+    : ''
+  // Where a conflict goes (Review 3): the agent of the chat whose own worktree this is, or nowhere.
+  const fixer = offer.fixer
+  const conflict = !replaying
+    ? ''
+    : fixer
+      ? ` If it conflicts, ${fixer.chatId === here ? 'this chat’s' : `“${fixer.title}”’s`} agent fixes the conflicts, and Abort stops it.`
+      : ' If it conflicts, it stops and changes nothing.'
+  return `${moved} ${replays}${dropped}${also}${conflict}`
 }
 
 /** Pull's rebase (15.10c), as the toast says it: nothing is pushed. */

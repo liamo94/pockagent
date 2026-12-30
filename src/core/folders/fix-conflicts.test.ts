@@ -216,6 +216,8 @@ describe('fixConflicts (15.9)', () => {
     expect(text).toContain('commit "Feature’s a" (1 of 2)')
     expect(text).toContain('- `a.txt`: changed on both sides')
     expect(text).toContain('you can’t run commands')
+    // Its reply is read only after the push (Review 3): it decides, and doesn't ask first.
+    expect(text).toContain('Nobody reads your reply until pockagent has finished and pushed')
     expect(text).not.toContain('Keep: <path>')
     expect(page).toContain('## The pull request\n\nMakes a.txt say feature.')
     expect(page).toMatch(/## main's commits since this branch left it\n\n- \w+ Main changes d\n- \w+ Main’s a/)

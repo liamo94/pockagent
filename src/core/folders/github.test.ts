@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  branchPullRequestAnswer,
   branchPullRequests,
   ghProblem,
   githubPlace,
@@ -77,6 +78,35 @@ describe('ghProblem', () => {
     expect(gone).toMatchObject({ ok: false, problem: 'failed' })
     const noGh = await branchPullRequests(dir, join(dir, 'no-gh'), 'x')
     expect(noGh).toMatchObject({ ok: false, problem: 'no-gh' })
+  })
+})
+
+describe('branchPullRequestAnswer', () => {
+  it('says an open pull request conflicts with its base when GitHub says DIRTY (Review 3)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gh-dirty-'))
+    const view = (state: string) => ({
+      number: 7,
+      title: 'T',
+      url: 'u',
+      state,
+      isDraft: false,
+      baseRefName: 'main',
+      headRefName: 'feat',
+      isCrossRepository: false,
+      mergeStateStatus: 'DIRTY',
+    })
+    const fake = (state: string) => {
+      writeFileSync(join(dir, 'view.json'), JSON.stringify(view(state)))
+      const gh = join(dir, 'gh')
+      writeFileSync(gh, `#!/bin/sh\ncase "$*" in "pr view"*) cat '${dir}/view.json';; *) echo '[]';; esac\n`, {
+        mode: 0o755,
+      })
+      return gh
+    }
+    const open = await branchPullRequestAnswer(dir, fake('OPEN'))
+    expect(open.ok && open.value?.pr.conflicts).toBe(true)
+    const merged = await branchPullRequestAnswer(dir, fake('MERGED'))
+    expect(merged.ok && merged.value?.pr.conflicts).toBeUndefined()
   })
 })
 

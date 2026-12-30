@@ -3,7 +3,14 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from '
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { updatedText, updateSaid, type ConflictReport, type UpdateDone, type UpdateResult } from '@shared/git'
+import {
+  conflictLine,
+  updatedText,
+  updateSaid,
+  type ConflictReport,
+  type UpdateDone,
+  type UpdateResult,
+} from '@shared/git'
 import { byPockagent, textParts } from '@shared/message-parts'
 import type { AppEvent, AttachmentInput, Chat, Message } from '@shared/types'
 import type { Rebasing } from '../settings/app-state'
@@ -185,8 +192,14 @@ describe('ConflictFixer (15.9)', () => {
       rounds: 1,
       said,
       cost: (1000 * 3 + 100 * 15) / 1_000_000,
+      pushed: true,
     })
+    expect(conflictLine(reportOf(messages)!)).toBe('Fixed conflicts in a.txt and pushed')
     expect(readFileSync(join(dir, 'a.txt'), 'utf8')).toBe('main and feature\n')
+    // Undo put it back: the line says so (Review 3), once.
+    await fixer.undone((result as { done: UpdateDone }).done.id)
+    expect(conflictLine(reportOf(messages)!)).toBe('Fixed conflicts in a.txt, then undone: feature is back as it was')
+    await fixer.undone('another')
   })
 
   it('updates with the chat’s fix, asking about the pull request only then, and reports a push put back as stopped (15.9b)', async () => {

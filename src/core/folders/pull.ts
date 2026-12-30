@@ -124,6 +124,10 @@ export async function pull(
   const merges = (await count(folder, ['--merges', `${from ?? base}..${head}`])) > 0
   const oldest = replaying.list[0]?.sha
   const alsoOn = oldest ? await holding(folder, oldest, branch, up.ref) : []
+  // Rebase would refuse these (Review 3), so the offer names them rather than offering it.
+  const uncommitted = (await runGit(folder, ['diff', '--name-only', 'HEAD']).catch(() => ''))
+    .split('\n')
+    .filter(Boolean)
   const offer: PullOffer = {
     id: randomUUID(),
     branch,
@@ -135,6 +139,7 @@ export async function pull(
     leavingOut: leftOut.total,
     merges,
     alsoOn,
+    uncommitted,
   }
   return {
     result: { state: 'diverged', offer },
