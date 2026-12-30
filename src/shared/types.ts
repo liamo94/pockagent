@@ -719,6 +719,9 @@ export interface ChatWorktree {
   foreign?: boolean
 }
 
+/** A branch (a new one with `create`, from the default branch) or a pull request a chat goes to (15.11). */
+export type WorktreeAsk = { branch: string; create?: boolean } | { pr: number }
+
 /**
  * Where a chat was before `use_worktree` moved it (15.11), for its chip's Back: its worktree on
  * another branch (`tip` to make that branch again if it went), or the folder itself, `worktree`
@@ -1545,6 +1548,11 @@ export interface NewChat {
    * a chat working in the folder itself: a worktree of the folder's repo, with the folder's changes.
    */
   worktreeFrom?: ChatWorktree | 'new' | 'folder' | null
+  /**
+   * A branch or pull request it starts on instead (start_chat's `branch` or `pr`, 15.11): a
+   * worktree of its own made there, as use_worktree's, before its first reply.
+   */
+  worktreeOn?: WorktreeAsk
   /** The chat that started it (start_chat): a background task says where it came from. */
   startedFrom?: string | null
 }

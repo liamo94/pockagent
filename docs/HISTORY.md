@@ -2037,3 +2037,6 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   request in its own worktree when its reply ends, then pockagent carries on there. One tool, not
   two; branches by their own name when free, a fork's code marked foreign. A critic's 13 findings
   shaped it (keys models get read_pull_request instead, in 15.11c). #612
+- **15.11c read_pull_request and start_chat on a branch** (Phase 15 group D). A model on keys reads
+  a pull request's description, files and diff through `gh`; `start_chat` takes `branch` or `pr`
+  and starts a Claude Code or Codex chat in a worktree made there before its first reply. #614

@@ -15,6 +15,8 @@ export const MERGE_WHEN_GREEN_TOOL = 'merge_when_green'
 
 /** Use a worktree (15.11): this chat onto a branch or pull request, in its own worktree. */
 export const USE_WORKTREE_TOOL = 'use_worktree'
+/** Read a pull request (15.11): its description, files and diff from GitHub, for a model on keys. */
+export const READ_PULL_REQUEST_TOOL = 'read_pull_request'
 
 export const CHAT_TOOLS = [
   START_CHAT_TOOL,
@@ -23,6 +25,7 @@ export const CHAT_TOOLS = [
   READ_CHAT_TOOL,
   MERGE_WHEN_GREEN_TOOL,
   USE_WORKTREE_TOOL,
+  READ_PULL_REQUEST_TOOL,
 ]
 
 /**
@@ -73,6 +76,10 @@ export interface ChatAction {
   model?: string
   /** A started chat's pockagent://chat/… link, for the model to name it with in its reply. */
   link?: string
+  /** The branch a chat started on a branch or pull request works on (15.11). */
+  branch?: string
+  /** What the model is told about where it landed: a branch of its own, a fork's code. */
+  note?: string
 }
 
 /**
@@ -103,7 +110,8 @@ export function describeChatTool(name: string, input: Record<string, unknown>, w
   switch (name) {
     case START_CHAT_TOOL: {
       // The model and how much it may do, when they're picked: the card asks about those.
-      const how = [text('model') && `in ${text('model')}`, works ?? (input.askFirst === true && 'asking first')]
+      const on = typeof input.pr === 'number' ? `on #${input.pr}` : text('branch') && `on ${text('branch')}`
+      const how = [text('model') && `in ${text('model')}`, on, works ?? (input.askFirst === true && 'asking first')]
         .filter(Boolean)
         .join(', ')
       const said = text('title') ? `Start a chat: “${text('title')}”` : 'Start a chat from this one'
@@ -119,6 +127,10 @@ export function describeChatTool(name: string, input: Record<string, unknown>, w
       const target = typeof input.pr === 'number' ? `#${input.pr}` : text('branch')
       if (!target) return 'Use a worktree'
       return input.create === true ? `New branch ${target} in its own worktree` : `Go to ${target} in its own worktree`
+    }
+    case READ_PULL_REQUEST_TOOL: {
+      const which = typeof input.pr === 'number' ? `#${input.pr}` : 'a pull request'
+      return input.diff === false ? `Read ${which}` : `Read ${which} and its changes`
     }
     case MERGE_WHEN_GREEN_TOOL: {
       const which = typeof input.pr === 'number' ? `#${input.pr}` : 'the pull request'

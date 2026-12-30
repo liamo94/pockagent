@@ -66,7 +66,9 @@ import {
   pullRequestChecks,
 } from '@core/folders/github'
 import { mergeActive } from '@shared/merges'
-import { planSwitch } from '@core/folders/chat-switch'
+import { planSwitch, startOn } from '@core/folders/chat-switch'
+import { readPullRequest } from '@core/folders/pull-request-read'
+import { preparerFor } from '@core/folders/worktree-setup'
 import { branchStatus } from '@core/folders/branches'
 import { SpendingGate, SpendingWatcher, type KeyLimit } from '@core/ai/spending-limit'
 import { DEV_PROVIDERS, providers as allProviders } from '@core/ai/models/providers'
@@ -796,6 +798,12 @@ async function start(): Promise<void> {
           },
           mergeWaiting: (chatId) => merges.list().find((r) => r.chatId === chatId && mergeActive(r))?.pr ?? null,
           uncommitted: async (folder) => (await branchStatus(folder))?.changed ?? 0,
+          readPullRequest: async (folder, pr, diff) => {
+            ghFound ??= findCommand('gh')
+            const gh = await ghFound
+            if (!gh) throw new Error('GitHub’s gh isn’t installed, so pockagent can’t read the pull request.')
+            return readPullRequest(folder, pr, diff, (cwd, args) => askGh(gh, cwd, args))
+          },
         },
         run,
       ),
@@ -1236,6 +1244,16 @@ async function start(): Promise<void> {
     readDocument: (name, format, data) => documents.read(name, format, data),
     spending: spendingGate,
     worktrees,
+    // start_chat on a branch or pull request (15.11): made as use_worktree makes one.
+    worktreeOn: async (chatId, folder, ask) => {
+      ghFound ??= findCommand('gh')
+      const gh = await ghFound
+      return startOn(folder, chatId, ask, {
+        ...(gh && { gh: (cwd: string, args: string[]) => askGh(gh, cwd, args) }),
+        dir: worktrees.dir,
+        prepare: preparerFor({ id: chatId, folder }, () => store.listProjects()),
+      })
+    },
   })
   // The command-line tool (10.8): a socket and `pockagent` in ~/.local/bin while it's on.
   const commandLine = new CommandLine({

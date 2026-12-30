@@ -12,6 +12,7 @@ import type {
   AppEvent,
   AttachmentInput,
   ChatWorktree,
+  WorktreeAsk,
   ModelRef,
   NewChat,
   Persona,
@@ -47,6 +48,11 @@ interface Deps {
   spending?: Pick<SpendingGate, 'stops'>
   /** Copies a chat's worktree, or its folder, for a task started from it (start_chat). */
   worktrees?: Pick<Worktrees, 'fork' | 'forkFolder' | 'remove'>
+  /**
+   * A worktree on a branch or pull request for a task that's to start there (start_chat's `branch`
+   * or `pr`, 15.11): chat-switch.ts `startOn`. Rejects, saying why, when it isn't there.
+   */
+  worktreeOn?: (chatId: string, folder: string, ask: WorktreeAsk) => Promise<ChatWorktree>
 }
 
 /**
@@ -241,6 +247,7 @@ export class QuickChats {
       tools,
       mcpOff,
       worktreeFrom,
+      worktreeOn,
       startedFrom,
     }: NewChat,
     extra: { task?: boolean; temporary?: boolean; folder?: string | null } = {},
@@ -271,17 +278,33 @@ export class QuickChats {
         ...(startedFrom && { startedFrom }),
       }),
     }
-    if (!(extra.task && worktreeFrom)) return (await this.deps.store.createChat(chosen, settings)).id
-    // Its copy first, named for the chat it's for: one that can't be copied leaves no chat behind.
+    if (!(extra.task && (worktreeFrom || worktreeOn))) return (await this.deps.store.createChat(chosen, settings)).id
+    // Its worktree first, named for the chat it's for: one that can't be made leaves no chat behind.
     const id = randomUUID()
-    const worktree = await this.copyWorktree(id, worktreeFrom, folder ?? null)
+    const worktree = worktreeOn
+      ? await this.worktreeOn(id, worktreeOn, folder ?? null)
+      : await this.copyWorktree(id, worktreeFrom!, folder ?? null)
     try {
       // Made with its worktree, so there's never a chat (or one in Recently deleted) without it.
       await this.deps.store.createChat(chosen, { ...settings, id, worktree })
       return id
     } catch (error) {
-      if (worktree !== 'new') await this.deps.worktrees?.remove(worktree, true, true).catch(() => {})
+      // A branch that was there before stays.
+      if (worktree !== 'new') await this.deps.worktrees?.remove(worktree, true, !worktree.borrowed).catch(() => {})
       throw error
+    }
+  }
+
+  /** A task's worktree on a branch or pull request (15.11): failing, it says which and why. */
+  private async worktreeOn(chatId: string, ask: WorktreeAsk, folder: string | null): Promise<ChatWorktree> {
+    const which = 'pr' in ask ? `#${ask.pr}` : ask.branch
+    try {
+      if (!this.deps.worktreeOn) throw new Error('Worktrees can’t be made here.')
+      if (!folder) throw new Error('It has no folder.')
+      return await this.deps.worktreeOn(chatId, folder, ask)
+    } catch (error) {
+      const said = error instanceof Error ? error.message.replace(/\.?$/, '.') : ''
+      throw new Error(`Couldn’t start the new chat on ${which}. ${said}`.trim(), { cause: error })
     }
   }
 

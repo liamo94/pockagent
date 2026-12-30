@@ -3248,6 +3248,19 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
       - **Back** on the chip puts it where it was: its worktree on the branch it left (made again at
         its old tip if it went), or, from the folder itself, the worktree removed. Refused while the
         chat replies, with changes not committed, or once it has moved again.
+    - **Read, not moved, on keys** (15.11c; Liam, after the critic: a worktree changes nothing for a
+      model that can't run anything). `read_pull_request` gives a model on keys a pull request's
+      title, state, branches, author, description, files and diff from `gh` (cut at 200,000
+      characters), whatever branch your folder is on. It counts as outside text (someone else's
+      words), so tools that act ask first after it. Claude Code and Codex working in the folder
+      don't get it: they run `gh` themselves, and move with `use_worktree`.
+    - **Started on a branch** (15.11c): `start_chat`'s `branch` (with `newBranch`) or `pr` starts
+      the new chat in a worktree made there before its first reply, planned and made as
+      use_worktree's from the folder itself (`startOn`): by its own name when free, a fork's code
+      foreign. Only for a new chat on Claude Code or Codex working in the folder; asked for another
+      model, the call is refused and says so. One that can't be made leaves no chat, and a branch
+      that was there before stays when the chat can't be saved. The fields show only in a git
+      folder.
     - **A fork gets its own** (Liam, at the review): a branch `pockagent/<fork's id>` from the
       chat's branch, with the chat's changes not committed yet copied over (`Worktrees.fork`, a
       diff against a tree made with an index of its own, so the chat's index isn't touched). So the
