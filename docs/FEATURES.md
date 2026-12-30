@@ -920,7 +920,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Move the window from the keyboard** (shipped, Liam). ⌃⌘ and an arrow nudge it 20 pt (held, it
   keeps going), stopping at the screen's edge or crossing onto the next screen. ⌃⇧⌘ and an arrow
   snap it to the next of nine places (the corners, the middle of each edge and the centre),
-  crossing onto the next screen past the last; "Move window…" in ⌘K offers the same nine.
+  skipping the middle when the window is over half the screen that way, and crossing onto the
+  next screen past the last; "Move window…" in ⌘K offers the same nine.
 - **Clicking away and dragging in** (shipped, Liam's list). The small and the expanded window each
   stay on top, go behind or hide when you click another app (Settings → Appearance); stay on top
   by default, so you can drag from Finder. Behind, or hidden by clicking away, a drag brings it
