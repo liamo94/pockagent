@@ -1,4 +1,5 @@
 import { describeClaudeTool } from '../claude-code/tools'
+import { OUR_SERVER } from '../work'
 
 /**
  * Codex's own tools (9.13), as pockagent shows them: a command (`shell`), an edit (`apply_patch`,
@@ -64,9 +65,21 @@ export function codexItemCall(item: { type: string; [field: string]: unknown }, 
       const result = item.result as { content?: { type: string; text?: string }[] } | null | undefined
       const error = item.error as { message?: string } | null | undefined
       const text = result?.content?.map((c) => (c.type === 'text' ? c.text : `[${c.type}]`)).join('\n')
+      const input = (item.arguments as Record<string, unknown>) ?? {}
+      // Ours (15.12), through pockagent's own server, go by their own names, as Claude Code's do.
+      if (item.server === OUR_SERVER) {
+        const name = String(item.tool)
+        return {
+          toolName: name,
+          input,
+          summary: describeClaudeTool(name, input, folder),
+          ...((text ?? error?.message) !== undefined && { output: text ?? error?.message }),
+          failed: !!error || failed || !!(result as { isError?: boolean } | null)?.isError,
+        }
+      }
       return {
         toolName: `mcp__${String(item.server)}__${String(item.tool)}`,
-        input: (item.arguments as Record<string, unknown>) ?? {},
+        input,
         summary: `Use ${String(item.tool)} from ${String(item.server)}`,
         ...((text ?? error?.message) !== undefined && { output: text ?? error?.message }),
         failed: !!error || failed,

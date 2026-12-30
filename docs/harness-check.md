@@ -126,6 +126,15 @@ Through the Agent SDK, which starts the `claude` you have installed
   `view_image`, `multi_agent`, `goals`, `image_generation`, `apps` and `plugins`, sets
   `web_search: 'disabled'` and `skills.include_instructions: false`, and disables each MCP server
   by name. A new feature that gives the model something to run would need adding here.
+- **Our tools' server** (15.12, `harness/our-server.ts`). `config.mcp_servers.pockagent` on each
+  `thread/start` and `thread/resume`: `url` (127.0.0.1), `http_headers` (the reply's
+  `Authorization: Bearer` token), `default_tools_approval_mode: 'approve'` (without it, a call
+  under `approvalPolicy: never` fails), `startup_timeout_sec` and `tool_timeout_sec`. Codex speaks
+  Streamable HTTP to it, takes plain JSON answers, sends its call's item id as
+  `tools/call`'s `_meta.callId`, and lists the server to the model as one deferred namespace,
+  `mcp__pockagent`, described by our `initialize` result's `instructions`. We read
+  `mcpServer/startupStatus/updated` for ours failing, and `mcpToolCall` items with
+  `server: 'pockagent'`.
 - **Notifications we read**: `item/agentMessage/delta`, `item/reasoning/summaryTextDelta`,
   `item/started`, `item/completed`, `thread/tokenUsage/updated`, `error` (with `willRetry`) and
   `turn/completed`.

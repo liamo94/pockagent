@@ -16,7 +16,9 @@ Servers run either on your machine, where the app starts them and talks over std
 remotely over HTTP, usually with OAuth sign-in. A third kind runs inside the app that hands it over:
 pockagent gives Claude Code its tools for your chats as a server in pockagent's own process (the
 Agent SDK passes the calls back), because a server is the one way to add tools to a harness that
-has its own ([tools](tools.md#tools-that-act-on-the-app-itself)).
+has its own ([tools](tools.md#tools-that-act-on-the-app-itself)). Codex can't take one in-process,
+so pockagent is a small remote server for it too, on 127.0.0.1 for one reply, with a token only that
+reply's Codex has (`harness/our-server.ts`, 15.12).
 
 ## What goes over the wire
 

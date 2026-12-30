@@ -402,6 +402,8 @@ left does nothing (12.6's check): `apply_patch`, which the read-only sandbox ref
 a question (`message_user`), which gets an empty answer. Claude Code's plain chat has no tools of its own
 but its search and page reading, and pockagent's tools for your chats, pictures and the project's
 knowledge folder, through an MCP server inside pockagent ([tools](tools.md#tools-that-act-on-the-app-itself)).
+Codex gets the same tools, in plain chat and at work, from a server pockagent runs on 127.0.0.1
+for the reply (15.12), and pockagent, not Codex, asks before one runs.
 
 Codex counts tokens but says nothing about cost (your plan pays). After each model call it says
 what that call used (`last`) and what the thread has used (`total`); a turn that runs commands makes

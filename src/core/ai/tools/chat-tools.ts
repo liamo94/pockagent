@@ -36,9 +36,9 @@ import { planNotes, planWords, type SwitchAsk, type SwitchPlan } from '../../fol
  * ("let's carry this on in another thread"), mark chats done, and find and read your other chats.
  * They're the app's commands, offered to the model as tools, so asking in words does what ⌘K does.
  *
- * Models on your keys get them as any tool of ours. Claude Code gets the same tools through an MCP
- * server that runs inside pockagent (harness/claude-code/cli.ts), since its tools are its own: MCP
- * is how a harness takes tools from outside. They don't ask first (the reply shows what they did,
+ * Models on your keys get them as any tool of ours. Claude Code and Codex get the same tools through
+ * an MCP server of pockagent's (harness/claude-code/cli.ts, harness/our-server.ts), since their tools
+ * are their own: MCP is how a harness takes tools from outside. They don't ask first (the reply shows what they did,
  * with Undo), unless the reply has read outside text, which could have asked for them (9.19).
  * See docs/concepts/tools.md.
  */

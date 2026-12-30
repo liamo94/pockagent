@@ -1540,7 +1540,7 @@ export class ChatRunner {
       // An edit the harness lets go (Edits in Settings → Tools): no card, but the log says why. Once
       // the reply has read outside text, which could have asked for it, it asks again (9.19).
       // Full access lets everything go, outside text or not: that's what it says.
-      const outside = readOutside() || (said.allowed === 'no-ask' && earlier)
+      const outside = readOutside() || !!said.outsideRead || (said.allowed === 'no-ask' && earlier)
       // A command that reads a secret you gave asks, whatever the mode (request_secret), as one of
       // ours that asks every time does (Tool.asksFor).
       const always = !!said.readsSecret || !!said.asksEachTime
@@ -1960,20 +1960,22 @@ export class ChatRunner {
   }
 
   /**
-   * The tools for your chats that Claude Code gets, through an MCP server inside pockagent: its
-   * tools are its own, so ours reach it as a server's. Codex doesn't get them yet.
+   * The tools for your chats that a harness gets, through an MCP server of pockagent's: its tools
+   * are its own, so ours reach it as a server's. Claude Code's runs inside pockagent; Codex reaches
+   * one on this Mac for the reply (15.12).
    */
   harnessChatTools(chat: Chat, model: ModelRef, run?: Run): Tool[] {
-    if (providerKind(model.providerId) !== 'claude-code') return []
+    if (!HARNESSES.includes(providerKind(model.providerId))) return []
     // use_worktree (15.11) only in a reply that may move the chat: one reply, the chat's own model,
     // not a conflict fix, a quick answer, or the carry-on after a switch.
     const moves = run && !run.alongside && !run.editsOnly && !run.carriesOn && !run.quick && !run.model
     const tools: ChatToolRun = moves ? { switchTo: (request) => void (run.switchTo = request) } : {}
     const chats =
       !chat.temporary && this.deps.chatTools && this.has('chats', model, chat) ? this.deps.chatTools(chat, tools) : []
-    // The project's knowledge folder (14.9): Claude Code can't search it itself.
+    // The project's knowledge folder (14.9): neither harness can search it itself.
     const knowledge = this.deps.knowledgeTools?.(chat) ?? []
-    // Pictures too (14.6): Claude Code can't make them itself.
+    // Pictures too (14.6), kept with the reply: Claude Code can't make them itself, and Codex's own
+    // aren't shown.
     const images = this.has('images', model, chat) ? this.deps.imageTool?.() : null
     return images ? [...chats, ...knowledge, images] : [...chats, ...knowledge]
   }

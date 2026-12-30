@@ -41,7 +41,7 @@ export const LOCAL_KINDS = ['ollama', 'lm-studio']
 
 /**
  * The harnesses: their tools are their own, and in plain chat only search (and Claude Code's page
- * reading). Claude Code also gets the tools for your chats and make_image.
+ * reading). Both also get the tools for your chats and make_image (Codex since 15.12).
  */
 const HARNESS_KINDS = ['claude-code', 'codex']
 
@@ -114,10 +114,8 @@ export function groupBlocked(
   if (group === 'search') return provider.webSearch ? null : `${provider.name} has no web search of its own`
   if (HARNESS_KINDS.includes(kind)) {
     if (group === 'pages' && kind === 'claude-code') return null
-    // Claude Code takes them, and make_image (14.6), through an MCP server inside pockagent; Codex
-    // doesn't yet.
-    if (group === 'chats' || group === 'images')
-      return kind === 'claude-code' ? null : `${provider.name} can’t use these yet`
+    // They take them, and make_image (14.6), through an MCP server of pockagent's (Codex: 15.12).
+    if (group === 'chats' || group === 'images') return null
     return `${provider.name} uses its own tools, in a chat that works in a project`
   }
   if (provider.clientTools === false) return `${provider.name} can’t use tools`

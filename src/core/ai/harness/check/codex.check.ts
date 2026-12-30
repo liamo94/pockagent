@@ -4,8 +4,11 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { streamText } from 'ai'
 import { codexModel, findCodex, listModels, readAccount } from '../codex/cli'
+import type { CodexModel } from '../codex/model'
+import { z } from 'zod'
+import { defineTool } from '../../tools/tool'
 import { fakeServer, type FakeServer, type NoNetwork, type Sent } from './fake-servers'
-import { isResponses, openaiShell, openaiText } from './openai'
+import { isResponses, openaiCall, openaiShell, openaiText } from './openai'
 import { hostsOf, isolate, scratch, steering, workIn, working } from './setup'
 
 /**
@@ -215,6 +218,41 @@ describe.skipIf(!path)('Codex', () => {
     )
     expect(requests).toHaveLength(2)
     expect(requests[1]).toContain('Also say hi.')
+  })
+
+  it('takes our tools from pockagent’s own server (15.12), asking pockagent, not you', async () => {
+    const echo = defineTool({
+      name: 'echo',
+      description: 'Says the text back.',
+      inputSchema: z.object({ text: z.string() }),
+      needsApproval: false,
+      // As start_chat: no card until the reply reads outside text, so pockagent is asked each time.
+      asksAfterOutside: true,
+      execute: async ({ text }: { text: string }) => `Echo: ${text}`,
+    })
+    const api = await serve([openaiCall('call_ours', 'mcp__pockagent', 'echo', { text: 'hi' }), openaiText('Done.')])
+    const asked: string[] = []
+    const model = (codexModel({ path: path!, account: 'check' }, WORK_MODEL) as CodexModel).withWeb({
+      search: false,
+      fetch: false,
+      tools: [echo],
+      approve: async (call) => {
+        asked.push(`${call.toolName} ${call.toolCallId} ${call.allowed}`)
+        return { allow: true }
+      },
+    })
+    const result = streamText({ model, system: 'You are the harness check.', prompt: 'Echo hi.' })
+    const calls: string[] = []
+    for await (const part of result.fullStream)
+      if (part.type === 'tool-result') calls.push(`${part.toolName}: ${JSON.stringify(part.output)}`)
+    const sent = api.sent.filter(isResponses)
+    // Listed under the server's own line until the model looks them up (Codex defers MCP tools).
+    const listed = JSON.stringify(body(sent[0]!).input)
+    console.log(`Our tools are offered as: ${/mcp__pockagent[^\\]*/.exec(listed)?.[0] ?? 'not at all'}`)
+    expect(listed).toContain('mcp__pockagent: Tools from pockagent, the app this chat is in: echo.')
+    // Run through our server, without Codex asking (`default_tools_approval_mode`), and shown by name.
+    expect(calls).toEqual(['echo: "Echo: hi"'])
+    expect(asked).toEqual(['echo call_ours no-ask'])
   })
 
   it('reaches nowhere new on its own', () => {

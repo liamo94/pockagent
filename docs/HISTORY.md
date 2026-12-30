@@ -2045,3 +2045,9 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   never set up when made again, and always gets a fresh worktree; a branch behind its pull request
   is moved up to it; Back restores the worktree's own record and offers stashed changes back;
   Stop during a switch works; a waiting merge is checked at the switch and on Back. #615
+- **15.12a Our tools for Codex** (Phase 15 group D). Codex gets the tools for your chats (with
+  use_worktree, knowledge and make_image) from a small MCP server pockagent runs on 127.0.0.1 for
+  each reply, with its own token (`harness/our-server.ts`), passed on every thread start and resume.
+  pockagent asks before a call by Claude Code's rules (Codex's own asking is off), and the harness
+  check covers it. A critic agent tried to break it first; live with Codex: check out #44 with Back,
+  and start_chat in plain chat. #616

@@ -45,12 +45,13 @@ describe('which tools a model gets (12.22)', () => {
     expect(groupBlocked('search', claude)).toBeNull()
     expect(groupBlocked('pages', claude)).toBeNull()
     expect(groupBlocked('code', claude)).toMatch(/its own tools/)
-    // Claude Code takes the tools for your chats through pockagent's own MCP server; Codex not yet.
+    // Both harnesses take the tools for your chats through pockagent's own MCP server (Codex: 15.12).
     expect(groupBlocked('chats', claude)).toBeNull()
-    expect(groupBlocked('chats', { id: 'codex', name: 'Codex' })).toBe('Codex can’t use these yet')
+    expect(groupBlocked('chats', { id: 'codex', name: 'Codex' })).toBeNull()
+    expect(groupBlocked('code', { id: 'codex', name: 'Codex' })).toMatch(/its own tools/)
     // And make_image the same way (Review 2 of Phase 14: its chip said Claude Code couldn't, though it does).
     expect(groupBlocked('images', claude)).toBeNull()
-    expect(groupBlocked('images', { id: 'codex', name: 'Codex' })).toBe('Codex can’t use these yet')
+    expect(groupBlocked('images', { id: 'codex', name: 'Codex' })).toBeNull()
     expect(groupBlocked('mac', { id: 'openrouter', name: 'OpenRouter' }, { capabilities: { tools: false } })).toMatch(
       /calls no tools/,
     )

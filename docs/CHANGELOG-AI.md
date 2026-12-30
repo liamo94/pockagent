@@ -4,6 +4,26 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-30: Codex takes our tools over MCP, deferred
+
+15.12a gives Codex the tools for your chats. Codex 0.179's app-server has two ways in. One is
+`dynamicTools`, behind `experimentalApi` and only on `thread/start`, while pockagent resumes the
+thread each reply with tools that change. The other is an MCP server at an address, set for one
+thread in `config.mcp_servers` on start and resume, which is what we use
+(`harness/our-server.ts`). Found by a live spike:
+
+- **Codex asks about every MCP call** (`mcpServer/elicitation/request` with
+  `codex_approval_kind: mcp_tool_call`), and under `approvalPolicy: never` it fails the call
+  ("MCP tool call requires approval"). `default_tools_approval_mode: 'approve'` on the server
+  turns that off, and pockagent asks itself.
+- **`tools/call` carries `_meta.callId`**, the `mcpToolCall` item's id, so a card goes on the right
+  row.
+- **MCP tools are deferred**: the model sees `mcp__pockagent` in a `<tools>` list and finds the
+  tools with its tool search. The server's `instructions` become that line's description.
+
+`pnpm harness:check` covers all three (`harness/check/codex.check.ts`); see
+[tools](concepts/tools.md).
+
 ## 2026-12-27: a reply goes back to the model as it went
 
 A follow-up after a reply that used tools wasn't read from Anthropic's cache past your previous

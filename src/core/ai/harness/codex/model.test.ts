@@ -256,6 +256,35 @@ describe('Codex’s thread settings (Review 3)', () => {
     expect(settings.config.mcp_servers).toEqual({ github: { enabled: false }, demo: { enabled: false } })
   })
 
+  it('gives it our server (15.12) in plain chat and at work, but not to a reply that only edits files', () => {
+    const ours = { url: 'http://127.0.0.1:5000/mcp', token: 'tok', makesImages: true }
+    const entry = {
+      url: ours.url,
+      http_headers: { Authorization: 'Bearer tok' },
+      default_tools_approval_mode: 'approve',
+      startup_timeout_sec: 10,
+      tool_timeout_sec: 3600,
+    }
+    type Config = { config?: { mcp_servers?: Record<string, unknown>; features?: Record<string, boolean> } }
+    // Plain chat: your own servers still off, ours on (one of yours called pockagent gives way).
+    const plain = threadSettings({ mcp_servers: { github: {}, pockagent: {} } }, 'SYS', undefined, undefined, ours)
+    expect((plain as Config).config?.mcp_servers).toEqual({ github: { enabled: false }, pockagent: entry })
+    const folder = mkdtempSync(join(tmpdir(), 'codex-ours-'))
+    try {
+      const work = { folder, sessionId: null, onSession: () => {}, approve: async () => ({ allow: true as const }) }
+      const trusted = { projects: { [folder]: { trust_level: 'trusted' } } }
+      // At work: ours, and Codex's own pictures off, since ours make them (kept with the reply).
+      const working = threadSettings(trusted, 'SYS', work, undefined, ours) as Config
+      expect(working.config).toEqual({ features: { image_generation: false }, mcp_servers: { pockagent: entry } })
+      const noImages = threadSettings(trusted, 'SYS', work, undefined, { ...ours, makesImages: false }) as Config
+      expect(noImages.config).toEqual({ mcp_servers: { pockagent: entry } })
+      const fixing = threadSettings(trusted, 'SYS', { ...work, editsOnly: { files: [] } }, undefined, ours) as Config
+      expect(fixing.config?.mcp_servers).toBeUndefined()
+    } finally {
+      rmSync(folder, { recursive: true, force: true })
+    }
+  })
+
   it('searches in plain chat when asked (12.22), from OpenAI’s index', () => {
     const off = threadSettings(null, 'SYS') as { config: { web_search: string } }
     expect(off.config.web_search).toBe('disabled')
