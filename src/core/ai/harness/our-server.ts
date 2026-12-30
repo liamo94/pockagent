@@ -162,6 +162,9 @@ export async function serveOurTools(
         return send(response, 400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Not JSON.' } })
       }
       if (path === '/hook') return hooked(message, response)
+      // One request as an object (15.12 review): `null` would throw here, and a batch isn't taken.
+      if (typeof message !== 'object' || message === null || Array.isArray(message))
+        return send(response, 400, { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Not a request.' } })
       // A notification (`notifications/initialized`, `notifications/cancelled`) needs no answer.
       // A cancelled call stops when its request goes away (Codex closes it), below.
       if (message.id === undefined) return refuse(202)

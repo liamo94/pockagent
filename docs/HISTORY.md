@@ -2057,3 +2057,8 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   counts only for a call Codex said it hooked, once, for the command it then runs; anything that
   slips past while a secret is held stops the reply. A spike proved the hooks first, a critic agent
   tried to break the design, and the harness check runs it on the real Codex. #617
+- **15.12 review** (Phase 15 group D). A report-first review of #616 and #617 (two independent
+  agents, live checks on Codex 0.179) found 12 issues; Liam had all but one fixed. A secret command
+  quoted in pieces no longer stops the reply; a file can't outlive its call; a second post for one
+  call cancels both; only commands read a secret; the hooks' trust probe runs away from a fork's
+  folder, once per Codex. It also fixed Codex subagents ending the reply (from 9.13). #618

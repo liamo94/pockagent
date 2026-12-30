@@ -373,15 +373,20 @@ into the chat, it would be in the model's context: sent to the provider with eve
 and kept in the chat. Most of the time the model doesn't need the value at all, only the command
 does. So Claude Code at work gets `request_secret` (`core/ai/tools/request-secret.ts`): it asks on a
 card with a password field, pockagent keeps what you type, and the model gets a path. It writes
-`npm publish --otp "$(cat <path>)"`, and the shell puts the value in. The value goes from the card
-to the command and never into the model's context.
+`gh auth login --with-token < <path>`, and the command reads the value. The value goes from the
+card to the command and never into the model's context. Standard input is better than
+`npm publish --otp "$(cat <path>)"`, which works too: while a command runs, any program of yours
+can read its arguments (`ps`), so the model is told to use an argument only when there's no other
+way.
 
 It's a reference instead of a value, the way a program passes a file name rather than the file.
 That doesn't make the model trustworthy: it could try to read the file with another command. So
 the file only exists while a command you allowed runs. pockagent writes it when you say yes and
 removes it when the command ends, any call that could read it asks first, and its folder can't be
 listed, so only a command that knows the file's random name can open it. No command runs in the
-background beside a secret, since one left running could read it later. A host can only
+background beside a secret, since one left running could read it later. That has a limit: a
+program a command leaves running on its own (`nohup … &`) looks to the harness like a command that
+ended, and could open the file if it learned the name. A host can only
 enforce that where it sees every call: Claude Code asks the host only about calls its own rules
 would ask about, so pockagent also adds a hook that runs before every call and answers "ask" for
 these. The tool is also a question only you can answer, so no allowance covers it.
@@ -391,14 +396,15 @@ For one reply, pockagent gives Codex's thread two hooks, one before each tool ca
 that are the same `curl` command: it posts the call to pockagent's server, and the answer comes
 back as the hook's output, so pockagent can let a call go, ask on its card, or refuse it. Codex
 won't run a hook it doesn't trust, and asks you to trust one by its hash. So pockagent starts a
-throwaway thread with the hooks, reads their hashes, and gives the real thread those hashes as
-trusted. That trusts exactly those two hooks, where `bypass_hook_trust` would run every hook you
+throwaway thread with the hooks (in an empty folder, once for each Codex), reads their hashes, and
+gives the real thread those hashes as trusted. That trusts exactly those two hooks, where `bypass_hook_trust` would run every hook you
 haven't trusted.
 
 The catch is that the model's commands run in the same environment as the hook's `curl`, so a
 command could post a made-up call of its own. So a post counts only for a call Codex itself has
-said its hook is running for (its `hook/started` notification, which no command can write), only
-once, and the command Codex then starts must be the one you allowed. While a secret is held,
+said its hook is running for (its `hook/started` notification, which no command can write), and
+the command Codex then starts must be the one you allowed. The real hook posts once, so two posts
+for one call cancel both. While a secret is held,
 anything that slips past (a tool that didn't pass the hook, or text typed into a command left
 running, which no hook sees) stops the reply and forgets the secret. That's the general lesson:
 a check is only as good as what it sees, so the host checks what it can observe for itself.

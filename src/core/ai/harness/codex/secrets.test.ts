@@ -40,7 +40,10 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
   if (m.id === undefined) return
   if (m.method === 'thread/start') {
     hooks = m.params.config?.hooks
-    if (m.params.ephemeral) return say({ id: m.id, result: { thread: { id: 'probe' } } })
+    if (m.params.ephemeral) {
+      log({ probe: { cwd: m.params.cwd, projects: m.params.config?.projects } })
+      return say({ id: m.id, result: { thread: { id: 'probe' } } })
+    }
     server = m.params.config?.mcp_servers?.pockagent
     state = hooks?.state ?? {}
     log({ features: m.params.config?.features, state })
@@ -110,7 +113,7 @@ describe('Codex with a secret (15.12b)', () => {
   afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
   /** One reply at work in Full access with `plan`'s steps: what was asked, and what Codex saw. */
-  async function reply(plan: object[], answer: (call: HarnessCall) => HarnessAnswer) {
+  async function reply(plan: object[], answer: (call: HarnessCall) => HarnessAnswer, codex = path) {
     const out = join(dir, `out-${Math.random()}`)
     process.env.FAKE_PLAN = JSON.stringify(plan)
     process.env.FAKE_OUT = out
@@ -125,7 +128,7 @@ describe('Codex with a secret (15.12b)', () => {
         return answer(call)
       },
     }
-    const model = (codexModel({ path, account: '' }, 'gpt-6.3-astra') as CodexModel).withWork(work)
+    const model = (codexModel({ path: codex, account: '' }, 'gpt-6.3-astra') as CodexModel).withWork(work)
     for await (const part of streamText({ model, prompt: 'Publish it' }).fullStream) void part
     const seen = readFileSync(out, 'utf8')
       .trim()
@@ -141,7 +144,7 @@ describe('Codex with a secret (15.12b)', () => {
   it('trusts our hooks by their hash, and a command naming the secret reads it only once you allow it', async () => {
     const { asked, seen } = await reply([ask, { command: 'cat "$SECRET"' }, { command: 'echo after' }], give)
     // Hooks on for this thread, trusted by the hashes Codex gave for them, and nothing else trusted.
-    expect(seen[0]).toMatchObject({
+    expect(seen.find((entry) => 'state' in entry)).toMatchObject({
       features: { hooks: true },
       state: {
         'flags:pre_tool_use:0:0': { trusted_hash: expect.stringMatching(/^hash-PreToolUse-/) },
@@ -162,6 +165,29 @@ describe('Codex with a secret (15.12b)', () => {
     })
     // A command that names no secret goes without a card.
     expect(seen.find((entry) => entry.id === 'call_2' && 'output' in entry)).toMatchObject({ output: 'after\n' })
+  })
+
+  it('learns our hooks’ trust once for each Codex, away from the folder, which may be a fork’s (15.12 review)', async () => {
+    const other = mkdtempSync(join(tmpdir(), 'codex-secret-'))
+    try {
+      const copy = join(other, 'codex')
+      writeFileSync(copy, `#!${process.execPath}\n${FAKE}`)
+      chmodSync(copy, 0o755)
+      const first = await reply([{ command: 'echo one' }], give, copy)
+      const second = await reply([{ command: 'echo two' }], give, copy)
+      const probes = (seen: Record<string, unknown>[]) => seen.filter((entry) => 'probe' in entry)
+      const [{ probe }] = probes(first.seen) as [{ probe: { cwd: string; projects: Record<string, unknown> } }]
+      // Not in the folder you work in, and marked untrusted: a fork's .codex/config.toml stays out.
+      expect(probe.cwd).not.toBe(dir)
+      expect(probe.projects).toEqual({ [probe.cwd]: { trust_level: 'untrusted' } })
+      expect(probes(second.seen)).toEqual([])
+      // And the second reply's hooks are trusted all the same.
+      expect(second.seen.find((entry) => 'state' in entry)).toMatchObject({
+        state: { 'flags:pre_tool_use:0:0': { trusted_hash: expect.stringMatching(/^hash-/) } },
+      })
+    } finally {
+      rmSync(other, { recursive: true, force: true })
+    }
   })
 
   it('never writes the file for a command you say no to', async () => {

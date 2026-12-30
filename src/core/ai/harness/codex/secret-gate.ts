@@ -13,9 +13,11 @@ import { codexItemCall, unwrapCommand } from './tools'
  * The model's commands run as you, so they can see what the hook's program needs (its address and
  * token, in the environment) and could post a call of their own. So a call counts only once Codex
  * has said its hook is running for it (`hook/started`, on Codex's own output, which commands can't
- * write to), only the first post for it counts, and the command Codex then starts must be the one
- * you allowed. While a secret is held, any tool Codex starts that didn't pass here, or text written
- * to a command left running (`write_stdin`, which has no hook), stops the reply and forgets it.
+ * write to), the command Codex then starts must be the one you allowed, and since its hook posts
+ * once, a second post for the same call cancels both (its card, and its file). An end (PostToolUse)
+ * counts only once Codex has said that hook is running too. While a secret is held, any tool Codex
+ * starts that didn't pass here, or text written to a command left running (`write_stdin`, which has
+ * no hook), stops the reply and forgets it. Only a command, or one of ours, may name a secret.
  */
 
 /** The hook's program: `-q` so no `~/.curlrc` changes it, and never through a proxy. */
@@ -69,6 +71,13 @@ const deny = (reason: string) => ({
 /** Said to the model while a secret's card is open or its file is there. */
 export const SECRET_BUSY =
   'Wait: a command that reads a secret the user gave is running or waiting for them. Try again once it has finished.'
+/** Said to a post for a call Codex never said it's running a hook for. */
+export const UNMATCHED = 'pockagent couldn’t match this call to Codex’s.'
+/** Said to both posts for one call: one of them wasn't Codex's. */
+export const TWICE = 'pockagent got two answers for this call, so neither counts. Run it again.'
+/** Said to a tool other than a command that names a secret. */
+export const ONLY_COMMANDS =
+  'Only a shell command can read a secret the user gave: name its path in the command that needs it.'
 /** Said when a call reading a secret would run beside another command still running. */
 export const SECRET_BESIDE =
   'Another command of yours is still running, and it could read the secret while this one uses it. Wait for it ' +
@@ -77,9 +86,11 @@ export const SECRET_BESIDE =
 export class CodexSecretGate {
   /** Whether Codex said our hooks are trusted and on, for this thread: without them, no secret. */
   trusted = false
+  /** The hooks Codex said it's running, as `pre:<id>` and `post:<id>`, and the posts waiting on one. */
   private announced = new Set<string>()
-  private waiting = new Map<string, () => void>()
-  private claimed = new Set<string>()
+  private waiting = new Map<string, Set<() => void>>()
+  /** Calls a post has answered for, each with what stops its card (a second post for it). */
+  private claimed = new Map<string, AbortController>()
   /** Let go here, by id, and when. */
   private passed = new Map<string, number>()
   private started = new Set<string>()
@@ -129,12 +140,16 @@ export class CodexSecretGate {
     }
     if ((method === 'hook/started' || method === 'hook/completed') && p.run?.id) {
       const id = p.run.id.slice(p.run.id.lastIndexOf(':') + 1)
-      if (method === 'hook/started' && p.run.eventName === 'preToolUse') {
-        this.announced.add(id)
-        this.waiting.get(id)?.()
+      const event = { preToolUse: 'pre', postToolUse: 'post' }[p.run.eventName ?? '']
+      if (method === 'hook/started' && event) {
+        this.announced.add(`${event}:${id}`)
+        for (const wake of this.waiting.get(`${event}:${id}`) ?? []) wake()
       }
-      // Its hook gave up or was stopped: the call won't run, so its file goes.
-      if (method === 'hook/completed' && p.run.eventName === 'preToolUse' && p.run.status !== 'completed') this.hide(id)
+      // Its hook gave up or was stopped: the call won't run, so its file goes, and it isn't waited on.
+      if (method === 'hook/completed' && p.run.eventName === 'preToolUse' && p.run.status !== 'completed') {
+        this.passed.delete(id)
+        this.hide(id)
+      }
       return
     }
     if (method === 'item/commandExecution/terminalInteraction') {
@@ -146,6 +161,8 @@ export class CodexSecretGate {
     }
     const item = p.item
     if (!item || !ACTING.includes(item.type)) return
+    // A subagent that finished or was stopped: news of one, not a call (its own calls pass here).
+    if (item.type === 'subAgentActivity' && (item.kind === 'completed' || item.kind === 'interrupted')) return
     if (method === 'item/started') {
       this.started.add(item.id)
       clearTimeout(this.timers.get(item.id))
@@ -172,19 +189,29 @@ export class CodexSecretGate {
       tool_input: toolInput,
       tool_use_id: id,
     } = (input ?? {}) as HookInput
+    // A call's end, once Codex said its hook is running: a post of a command's own can't hide a file
+    // early, or while it's being written.
     if (event === 'PostToolUse') {
-      if (id) this.hide(id)
+      if (id && (await this.announcedSoon('post', id, signal))) this.hide(id)
       return {}
     }
     if (event !== 'PreToolUse') return {}
-    // Only a call Codex said it's running the hook for, and only its first post.
-    if (!id || !(await this.announcedSoon(id, signal))) return deny('pockagent couldn’t match this call to Codex’s.')
-    if (this.claimed.has(id)) return deny('pockagent already answered for this call.')
-    this.claimed.add(id)
+    // Only a call Codex said it's running the hook for.
+    if (!id || !(await this.announcedSoon('pre', id, signal))) return deny(UNMATCHED)
+    // Its hook posts once: a second post means one wasn't Codex's, so neither counts (15.12 review).
+    if (this.claimed.has(id)) {
+      this.claimed.get(id)!.abort()
+      this.hide(id)
+      return deny(TWICE)
+    }
+    const claim = new AbortController()
+    this.claimed.set(id, claim)
     // While a secret's card is open or its file is there, nothing else runs.
     if (this.asking || this.approved.size > 0) return deny(SECRET_BUSY)
     // Ours ask on their own card when they name a secret (readsSecret, in the server's `ask`).
     if (!this.secrets.mustAsk(toolInput) || ourTool(name)) return this.pass(id)
+    // Only a command reads one: another tool (an edit, an MCP server's) could move or keep it.
+    if (name !== 'Bash' && this.secrets.names(toolInput)) return deny(ONLY_COMMANDS)
     if (this.others(id)) return deny(SECRET_BESIDE)
     const command = name === 'Bash' ? String((toolInput as { command?: unknown })?.command ?? '') : ''
     const call =
@@ -201,7 +228,11 @@ export class CodexSecretGate {
           }
     this.asking = true
     try {
-      const answer = await this.deps.approve({ toolCallId: id, ...call, readsSecret: true }, signal)
+      const stops = AbortSignal.any([signal, claim.signal])
+      const answer = await this.deps.approve({ toolCallId: id, ...call, readsSecret: true }, stops)
+      if (claim.signal.aborted) return deny(TWICE)
+      // Its hook gave up (an hour unanswered) or the reply stopped: that's not your no.
+      if (!answer.allow && signal.aborted) return deny('Stopped before anyone answered.')
       if (!answer.allow) {
         this.deps.denied.add(id)
         return deny(answer.reason ? `The user said no, and why: ${answer.reason}` : 'The user said no.')
@@ -211,6 +242,10 @@ export class CodexSecretGate {
       if (this.others(id)) return deny(SECRET_BESIDE)
       this.approved.set(id, command)
       await this.secrets.show(id, this.secrets.namedBy(toolInput))
+      if (claim.signal.aborted) {
+        this.hide(id)
+        return deny(TWICE)
+      }
       // A call that never starts (Codex refused it, or the reply stopped) doesn't keep the file.
       this.timers.set(
         id,
@@ -228,6 +263,8 @@ export class CodexSecretGate {
    */
   async ours<T extends { allow: boolean }>(id: string, input: unknown, ask: () => Promise<T>): Promise<T | string> {
     if (this.asking || this.approved.size > 0) return SECRET_BUSY
+    // A call the hook let go, by the id Codex gave both: one without would keep its file to the end.
+    if (this.trusted && !this.passed.has(id)) return UNMATCHED
     if (this.others(id)) return SECRET_BESIDE
     this.asking = true
     try {
@@ -275,19 +312,25 @@ export class CodexSecretGate {
     this.deps.stop(why)
   }
 
-  private announcedSoon(id: string, signal: AbortSignal): Promise<boolean> {
-    if (this.announced.has(id)) return Promise.resolve(true)
+  /** Whether Codex says (or soon said) its `event` hook is running for call `id`. */
+  private announcedSoon(event: 'pre' | 'post', id: string, signal: AbortSignal): Promise<boolean> {
+    const key = `${event}:${id}`
+    if (this.announced.has(key)) return Promise.resolve(true)
     if (signal.aborted) return Promise.resolve(false)
     return new Promise((resolve) => {
+      const waiters = this.waiting.get(key) ?? new Set<() => void>()
+      this.waiting.set(key, waiters)
       const done = (yes: boolean): void => {
         clearTimeout(timer)
-        this.waiting.delete(id)
+        waiters.delete(wake)
+        if (waiters.size === 0) this.waiting.delete(key)
         signal.removeEventListener('abort', stopped)
         resolve(yes)
       }
+      const wake = (): void => done(true)
       const stopped = (): void => done(false)
       const timer = setTimeout(() => done(false), ANNOUNCE_WAIT)
-      this.waiting.set(id, () => done(true))
+      waiters.add(wake)
       signal.addEventListener('abort', stopped, { once: true })
     })
   }

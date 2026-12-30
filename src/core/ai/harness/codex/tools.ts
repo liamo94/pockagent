@@ -24,12 +24,47 @@ interface Change {
 
 /**
  * The command inside Codex's shell wrapper: it runs each as `/bin/zsh -lc "…"`, which says nothing
- * about what runs, and would make every command look like a call to zsh.
+ * about what runs, and would make every command look like a call to zsh. Codex quotes the command
+ * as one shell word, and one with both kinds of quote comes in pieces, each quoted its own way:
+ * `'… Bearer '\"'$(cat …)'` (15.12 review), so it's read as the shell would.
  */
 export function unwrapCommand(command: string): string {
-  const wrapped = /^(?:\/bin\/|\/usr\/bin\/)?(?:ba|z)?sh\s+-l?c\s+(["'])([\s\S]*)\1$/.exec(command.trim())
-  if (!wrapped) return command
-  return wrapped[1] === '"' ? wrapped[2]!.replace(/\\(["\\$`])/g, '$1') : wrapped[2]!
+  const wrapped = /^(?:\/bin\/|\/usr\/bin\/)?(?:ba|z)?sh\s+-l?c\s+([\s\S]+)$/.exec(command.trim())
+  return (wrapped && shellWord(wrapped[1]!)) ?? command
+}
+
+/** One shell word, unquoted, or null when it isn't exactly one (a space outside quotes, say). */
+function shellWord(text: string): string | null {
+  let word = ''
+  let i = 0
+  while (i < text.length) {
+    const c = text[i]!
+    if (c === "'") {
+      const end = text.indexOf("'", i + 1)
+      if (end < 0) return null
+      word += text.slice(i + 1, end)
+      i = end + 1
+    } else if (c === '"') {
+      // Inside double quotes a backslash escapes only these; before anything else it stays.
+      i++
+      while (i < text.length && text[i] !== '"') {
+        if (text[i] === '\\' && i + 1 < text.length && '"\\$`\n'.includes(text[i + 1]!)) i++
+        word += text[i++]
+      }
+      if (i >= text.length) return null
+      i++
+    } else if (c === '\\') {
+      if (i + 1 >= text.length) return null
+      word += text[i + 1]
+      i += 2
+    } else if (/\s/.test(c)) {
+      return null
+    } else {
+      word += c
+      i++
+    }
+  }
+  return word
 }
 
 const shortPaths = (changes: Change[], folder: string): string =>

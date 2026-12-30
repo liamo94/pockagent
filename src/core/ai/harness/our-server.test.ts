@@ -114,6 +114,12 @@ describe('serveOurTools (15.12)', () => {
     )
     // No event stream.
     expect((await post(server, undefined, auth, 'GET')).status).toBe(405)
+    // JSON that isn't one request (15.12 review): refused, not thrown in pockagent.
+    for (const body of [null, 1, 'x', [list2]])
+      expect(await post(server, body, auth)).toEqual({
+        status: 400,
+        json: { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Not a request.' } },
+      })
   })
 
   it('checks the input first, and a no goes back as an error with why', async () => {

@@ -1038,7 +1038,9 @@ before: 15.5a the checks on the chip, 15.5b notices, 15.6a the merge watcher, 15
   covers it. 15.12b (built): `request_secret`, through a Codex hook for the thread that posts each
   call to pockagent (`codex/secret-gate.ts`), trusted by its hash, never `bypass_hook_trust`. A
   post counts only for a call Codex said it hooked, once, for the command it then runs; anything
-  that slips past while a secret is held stops the reply.
+  that slips past while a secret is held stops the reply. 15.12 review (built): 12 findings, all
+  fixed but one left as is (your own server named `pockagent`); it also fixed Codex's subagents
+  ending the reply, from 9.13.
 - **End-of-phase review.**
 
 ## Phase 16: Windows and Linux (after 1.0)

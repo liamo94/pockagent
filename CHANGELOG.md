@@ -166,6 +166,9 @@ What's new in each version of pockagent, newest first.
 
 ### Fixes
 
+- A Codex reply that handed work to a subagent ended when the subagent finished, before Codex
+  used what it found, and the subagent's own words showed as the reply. Now the reply goes on to
+  its end, and the subagent's commands show in it as Codex's do.
 - A chat with its own worktree that you moved to another project kept working in the old
   project's worktree. Now it gets a worktree of the new project on its next reply, or keeps its
   worktree if the new folder is in the same repo. If the old worktree has changes you haven't

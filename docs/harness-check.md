@@ -128,11 +128,14 @@ Through the Agent SDK, which starts the `claude` you have installed
   by name. A new feature that gives the model something to run would need adding here.
 - **A secret's hooks** (15.12b, `codex/secret-gate.ts`). `config.features.hooks: true` and
   `config.hooks` (PreToolUse and PostToolUse, one `command` hook each, `matcher: null`), trusted
-  by `hooks.state.<key>.trusted_hash` with the hashes `hooks/list` gives for a throwaway thread.
+  by `hooks.state.<key>.trusted_hash` with the hashes `hooks/list` gives for a throwaway thread
+  (in an empty folder, marked untrusted; cached per Codex binary, so they must not depend on the
+  folder).
   We rely on the hook's stdin (`hook_event_name`, `tool_name`, `tool_input`, `tool_use_id` as the
   item's id), a `permissionDecision: 'deny'` output blocking under `approvalPolicy: never`,
   `hook/started` coming before the hook runs (its run id ends in the item's id), and
-  `item/commandExecution/terminalInteraction` for `write_stdin`, which fires no hook. If
+  `item/commandExecution/terminalInteraction` for `write_stdin`, which fires no hook, and
+  `/bin/zsh -lc` quoting the command as one shell word (`unwrapCommand`). If
   `hooks/list` stops saying both are trusted and on, `request_secret` refuses; the check fails.
 - **Our tools' server** (15.12, `harness/our-server.ts`). `config.mcp_servers.pockagent` on each
   `thread/start` and `thread/resume`: `url` (127.0.0.1), `http_headers` (the reply's
@@ -142,10 +145,12 @@ Through the Agent SDK, which starts the `claude` you have installed
   `tools/call`'s `_meta.callId`, and lists the server to the model as one deferred namespace,
   `mcp__pockagent`, described by our `initialize` result's `instructions`. We read
   `mcpServer/startupStatus/updated` for ours failing, and `mcpToolCall` items with
-  `server: 'pockagent'`.
+  `server: 'pockagent'`. The check runs it in plain chat, and at work in the Default mode
+  (`approvalPolicy: untrusted`) over a `thread/resume`.
 - **Notifications we read**: `item/agentMessage/delta`, `item/reasoning/summaryTextDelta`,
   `item/started`, `item/completed`, `thread/tokenUsage/updated`, `error` (with `willRetry`) and
-  `turn/completed`.
+  `turn/completed`, each with its `threadId`: a subagent's (`multi_agent`) come on the same
+  connection under its own thread, and only its calls are the reply's (15.12 review).
 - **Requests it sends us**, each answered or refused (`refusal`):
   `item/commandExecution/requestApproval`, `item/fileChange/requestApproval`,
   `item/permissions/requestApproval`, `mcpServer/elicitation/request`,
