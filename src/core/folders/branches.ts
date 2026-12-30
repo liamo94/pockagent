@@ -17,8 +17,6 @@ const NETWORK = 120_000
 /** The first `error:` or `fatal:` line git wrote, in words for the toast. */
 function gitSaid(stderr: string): string | null {
   const lines = stderr.split('\n').map((l) => l.trim())
-  if (lines.some((l) => l.includes('would be overwritten by checkout')))
-    return 'Your changes to files that differ on that branch would be lost. Commit or stash them first.'
   if (lines.some((l) => /Not possible to fast-forward|Diverging branches/i.test(l)))
     return 'This branch and its upstream have both moved on, so it can’t just catch up. Merge or rebase it in a terminal.'
   const line = lines.find((l) => /^(error|fatal):/.test(l))
@@ -150,15 +148,6 @@ export async function listBranches(folder: string): Promise<BranchRef[]> {
   // Worktrees name their folder as git wrote it; ours is the same top folder, so it never shows.
   for (const b of local) if (b.elsewhere === root) b.elsewhere = null
   return [...local.filter((b) => b.current), ...local.filter((b) => !b.current), ...remote].slice(0, MAX_BRANCHES)
-}
-
-/**
- * Switches the folder's repo to `branch`, carrying your changes as `git switch` does (it refuses
- * when they'd be lost). One only on a remote becomes a local branch that tracks it.
- */
-export async function switchBranch(folder: string, branch: Pick<BranchRef, 'name' | 'remote'>): Promise<void> {
-  if (branch.name.startsWith('-')) throw new Error('That isn’t a branch.')
-  await git(folder, branch.remote ? ['switch', '--track', branch.name] : ['switch', branch.name], 30_000)
 }
 
 /** Makes a new branch where you are and switches to it, your changes coming along. */

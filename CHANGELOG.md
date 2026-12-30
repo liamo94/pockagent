@@ -124,6 +124,10 @@ What's new in each version of pockagent, newest first.
 - A branch built on another pull request's branch is restacked once that one is squash-merged:
   only its own commits are moved onto main, leaving the old ones out. The pull request chip's menu
   says Restack onto main then, and a merge waiting for green on top of a chain does it by itself.
+- When Switch branch… would lose your changes, the toast says which files and offers Stash and
+  switch. Switch back later and it offers to bring them back, only if they apply without a
+  conflict. A switch no longer writes over an ignored file, like a `.env`, that the other branch
+  tracks: it names the file instead.
 - Worktrees… can link the chat to a worktree, and opens one in any app, not just Finder. The project
   chip's tooltip says how many worktrees the repo has and how many merged.
 

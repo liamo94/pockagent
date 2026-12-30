@@ -3,7 +3,15 @@ import { toast } from 'sonner'
 import { create } from 'zustand'
 import { currentFilesFolder } from '@shared/command-context'
 import { isBusy } from '@shared/chat-status'
-import { updatedText, type BranchPullRequests, type BranchStatus } from '@shared/git'
+import { timeAgo } from '@shared/format'
+import {
+  updatedText,
+  type BranchPullRequests,
+  type BranchRef,
+  type BranchStatus,
+  type KeptStash,
+  type SwitchResult,
+} from '@shared/git'
 import { namesList } from '@shared/merges'
 import { api } from './api'
 import { useStore } from './store'
@@ -120,6 +128,91 @@ export async function pullFolder(folder: string): Promise<void> {
   } finally {
     void refreshGit(folder, { pr: true })
   }
+}
+
+const files = (n: number): string => `${n} file${n === 1 ? '' : 's'}`
+
+/**
+ * Switch branch (Liam; 15.10b): your changes come along as git carries them. When they'd be lost,
+ * the toast says which and offers Stash and switch; an ignored file the branch would write over
+ * (a `.env`) it only names. Back on a branch with changes stashed there, it offers them back.
+ */
+export function switchFolderBranch(folder: string, branch: Pick<BranchRef, 'name' | 'remote'>): void {
+  const id = toast.loading(`Switching to ${branch.name}…`)
+  void api.folders
+    .switchBranch(folder, branch)
+    .then(
+      (result) => switched(folder, branch, result, id),
+      (error: Error) => toast.error(error.message, { id }),
+    )
+    .finally(() => void refreshGit(folder, { pr: true }))
+}
+
+function switched(
+  folder: string,
+  branch: Pick<BranchRef, 'name' | 'remote'>,
+  result: SwitchResult,
+  id: string | number,
+): void {
+  if (result.state === 'in-the-way') {
+    const names =
+      namesList(result.files.slice(0, 3)) + (result.files.length > 3 ? ` and ${result.files.length - 3} more` : '')
+    if (result.ignored.length) {
+      const ignored = namesList(result.ignored.slice(0, 3))
+      const one = result.ignored.length === 1
+      toast.error(
+        `${ignored} ${one ? 'is' : 'are'} ignored here but tracked on ${result.branch}, so switching would write over ${one ? 'it' : 'them'}. Move ${one ? 'it' : 'them'} somewhere else first.`,
+        { id },
+      )
+      return
+    }
+    toast.error(`Your changes to ${names} would be lost switching to ${result.branch}. Nothing changed.`, {
+      id,
+      duration: 15_000,
+      action: {
+        label: 'Stash and switch',
+        onClick: () => {
+          const again = toast.loading(`Stashing your changes and switching to ${result.branch}…`)
+          void api.folders
+            .stashAndSwitch(folder, branch)
+            .then(
+              (next) => switched(folder, branch, next, again),
+              (error: Error) => toast.error(error.message, { id: again }),
+            )
+            .finally(() => void refreshGit(folder, { pr: true }))
+        },
+      },
+    })
+    return
+  }
+  const stashed = result.stashed
+    ? ` Your changes (${files(result.stashed.files)}) are stashed on ${result.stashed.from}: switch back to bring them back.`
+    : ''
+  const kept = result.kept
+  if (!kept) {
+    toast.success(`Switched to ${result.branch}.${stashed}`, { id, ...(stashed && { duration: 8000 }) })
+    return
+  }
+  toast.success(
+    `Switched to ${result.branch}.${stashed} You stashed changes here ${timeAgo(kept.at).toLowerCase()} (${files(kept.files)}).`,
+    { id, duration: 15_000, action: { label: 'Bring them back', onClick: () => bringBackStash(folder, kept) } },
+  )
+}
+
+/** Puts a stash of ours back (15.10b), only if it applies cleanly; else says why, changing nothing. */
+export function bringBackStash(folder: string, kept: KeptStash): void {
+  const id = toast.loading('Bringing your changes back…')
+  void api.folders
+    .bringBack(folder, kept.sha)
+    .then(
+      ({ files: count, unstaged }) =>
+        toast.success(
+          `Brought back your changes to ${files(count)} on ${kept.branch}${unstaged ? ', none of them staged' : ''}.`,
+          { id },
+        ),
+      (error: Error) => toast.error(error.message, { id }),
+    )
+    .finally(() => void refreshGit(folder, { pr: true }))
 }
 
 /**

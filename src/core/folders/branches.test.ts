@@ -3,7 +3,8 @@ import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { branchStatus, listBranches, newBranch, parseStatus, pullBranch, switchBranch } from './branches'
+import { branchStatus, listBranches, newBranch, parseStatus, pullBranch } from './branches'
+import { switchTo } from './stash-switch'
 
 const made: string[] = []
 afterEach(() => {
@@ -141,7 +142,7 @@ describe('the folder’s branch', () => {
     expect(side?.elsewhere).toBe(realpathSync(tree))
     // From the worktree, it's the current one there.
     expect((await listBranches(tree)).find((b) => b.name === 'side')).toMatchObject({ current: true, elsewhere: null })
-    await expect(switchBranch(dir, { name: 'side', remote: false })).rejects.toThrow(/already (used|checked out)/)
+    await expect(switchTo(dir, { name: 'side', remote: false })).rejects.toThrow(/already (used|checked out)/)
   })
 })
 
@@ -154,9 +155,9 @@ describe('switching, making and pulling branches', () => {
     git(dir, 'fetch', '-q')
     await newBranch(dir, 'feature')
     expect((await branchStatus(dir))?.branch).toBe('feature')
-    await switchBranch(dir, { name: 'main', remote: false })
+    expect(await switchTo(dir, { name: 'main', remote: false })).toEqual({ state: 'switched', branch: 'main' })
     expect((await branchStatus(dir))?.branch).toBe('main')
-    await switchBranch(dir, { name: 'origin/theirs', remote: true })
+    expect(await switchTo(dir, { name: 'origin/theirs', remote: true })).toMatchObject({ branch: 'theirs' })
     expect(await branchStatus(dir)).toMatchObject({ branch: 'theirs', upstream: 'origin/theirs' })
   })
 
@@ -167,7 +168,12 @@ describe('switching, making and pulling branches', () => {
     git(dir, 'commit', '-qam', 'Other')
     git(dir, 'switch', '-q', 'main')
     writeFileSync(join(dir, 'a.txt'), 'my change')
-    await expect(switchBranch(dir, { name: 'other', remote: false })).rejects.toThrow(/Commit or stash them first/)
+    expect(await switchTo(dir, { name: 'other', remote: false })).toEqual({
+      state: 'in-the-way',
+      branch: 'other',
+      files: ['a.txt'],
+      ignored: [],
+    })
     expect((await branchStatus(dir))?.branch).toBe('main')
   })
 

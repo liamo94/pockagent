@@ -62,13 +62,21 @@ export function updateHold(
   deps: { chats: () => Promise<Chat[]>; isRunning: (chatId: string) => boolean; holds: FolderHolds },
   folder: string,
   branch: string,
+  /** What pockagent is doing, and what to do again, for a switch rather than an update (15.10b). */
+  { doing = `updating ${branch}`, again = 'Update the branch' }: { doing?: string; again?: string } = {},
 ): () => Promise<() => void> {
   return async () => {
     const working = (await deps.chats()).filter((chat) => filesFolder(chat) === folder)
     const busy = working.find((chat) => deps.isRunning(chat.id))
-    if (busy) throw new UpdateLater(`“${busy.title}” is replying in this folder. Update the branch once it’s done.`)
+    if (busy) throw new UpdateLater(`“${busy.title}” is replying in this folder. ${again} once it’s done.`)
     // Another update here (the button, and a waiting merge's): not "send again", which is for chats.
-    if (deps.holds.why(folder)) throw new UpdateLater(`pockagent is already updating ${branch}.`)
-    return deps.holds.hold(folder, `pockagent is updating ${branch}. Send again in a moment.`)
+    if (deps.holds.why(folder))
+      throw new UpdateLater(
+        `pockagent is already ${deps.holds
+          .why(folder)!
+          .split('. ')[0]!
+          .replace(/^pockagent is /, '')}.`,
+      )
+    return deps.holds.hold(folder, `pockagent is ${doing}. Send again in a moment.`)
   }
 }

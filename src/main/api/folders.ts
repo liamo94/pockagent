@@ -6,7 +6,8 @@ import { folderFileStamp, folderTree, readFolderFile, walkFolder } from '@core/a
 import { readCode } from '@core/folders/linked-code'
 import { failedCheckLog, fixItMessage, fixItRefusal } from '@core/folders/check-logs'
 import { mentionSearch } from '@core/folders/mention-search'
-import { branchStatus, fetchRemote, listBranches, newBranch, pullBranch, switchBranch } from '@core/folders/branches'
+import { branchStatus, fetchRemote, listBranches, newBranch, pullBranch } from '@core/folders/branches'
+import { bringBack, stashAndSwitch, switchTo } from '@core/folders/stash-switch'
 import {
   branchDetails,
   commitsOnlyOn,
@@ -183,6 +184,25 @@ export const foldersApi = ({
       folder,
       branch,
     )
+  /**
+   * A switch, a stash or a bring-back (15.10b) while no reply runs in the folder, nor starts: an
+   * agent finding its branch or files changed under it mid-reply would be lost.
+   */
+  const switching = async <T>(folder: string, doing: string, run: () => Promise<T>): Promise<T> => {
+    if (typeof folder !== 'string' || !folder) throw new Error('There’s no folder to switch.')
+    const from = (await branchStatus(folder))?.branch ?? 'the branch'
+    const release = await updateHold(
+      { chats: () => store.listChats(), isRunning: (id) => chatService.replyingOrStarting(id), holds: folderHolds },
+      folder,
+      from,
+      { doing, again: 'Try again' },
+    )()
+    try {
+      return await run()
+    } finally {
+      release()
+    }
+  }
   /** Updates done, for Undo, by their id: what to put back never comes from the window. */
   const updates = new Map<string, UpdateDone>()
 
@@ -332,7 +352,10 @@ export const foldersApi = ({
       return done
     },
     worktreeCount: (folder) => worktreeCount(folder, branchDeps()),
-    switchBranch: (folder, branch) => switchBranch(folder, branch),
+    switchBranch: (folder, branch) => switching(folder, `switching to ${branch.name}`, () => switchTo(folder, branch)),
+    stashAndSwitch: (folder, branch) =>
+      switching(folder, `switching to ${branch.name}`, () => stashAndSwitch(folder, branch)),
+    bringBack: (folder, sha) => switching(folder, 'bringing back stashed changes', () => bringBack(folder, sha)),
     newBranch: (folder, name) => newBranch(folder, name),
     fetch: (folder) => fetchRemote(folder),
     pull: (folder) => pullBranch(folder),
