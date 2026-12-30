@@ -989,9 +989,12 @@ before: 15.5a the checks on the chip, 15.5b notices, 15.6a the merge watcher, 15
   itself for a chain's top whose merge was asked from the chat's own worktree; otherwise Update
   branch restacks, the chip saying Restack onto main. (15.10a built: #605.) 15.10b, stash: Switch
   branch… offers Stash and switch, and switching back offers the changes back (15.10b built: #606).
-  Later, from its critic: a ⌘K page listing pockagent's stashes, to bring any back on the branch
-  you're on or on a new one; Delete branch saying it has stashes; and a chat's worktree that moved
-  between branches counting its stashes on each, not only the current one, before it's removed.
+  15.10c, Pull: when both sides moved on, the toast lists what a rebase would replay, with Rebase
+  and Abort; nothing pushed, Undo puts it back (15.10c built: #607). Later, from 15.10b's critic: a
+  ⌘K page listing pockagent's stashes, to bring any back on the branch you're on or on a new one;
+  Delete branch saying it has stashes; and a chat's worktree that moved between branches counting
+  its stashes on each, not only the current one, before it's removed. From 15.10c's: Stash and
+  rebase when changes are in the way, with 15.10b's stashes rather than git's autostash.
 - **Review 3.** Live on the sandbox repo: a conflict the agent resolves, one where the checks fail
   after, and a restack.
 

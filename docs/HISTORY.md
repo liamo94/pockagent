@@ -2019,3 +2019,8 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
   the toast offers Stash and switch; switching back offers them back, applied only onto a clean
   tree after a dry run. The stash carries a pockagent token since every worktree shares the stack,
   and switches never write over ignored files like .env. A critic's pass shaped it. #606
+- **15.10c Pull that can't fast-forward** (Phase 15 group C). When both sides moved on, the toast
+  lists what a rebase would replay, with Rebase and Abort; nothing pushed, Undo puts it back. It
+  shares Update branch's rebase, now `replay`. A critic found the first design replayed commits
+  the upstream had and could drop a force-pushed one unseen; Update branch got the ignored-file
+  check too. #607

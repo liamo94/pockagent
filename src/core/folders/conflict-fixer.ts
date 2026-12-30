@@ -51,6 +51,8 @@ interface Job {
   cost: number | null
   lastAsked: string | null
   marker: Rebasing | null
+  /** Abort was asked (15.10c): the round running is stopped, and no other starts. */
+  aborted?: boolean
 }
 
 /** One update's fix (`ConflictFixer.fixWith`): update-branch.ts's `fix`, and the report after. */
@@ -146,10 +148,19 @@ export class ConflictFixer {
    */
   fixWith(
     chat: Chat,
-    { folder, branch, about, link }: { folder: string; branch: string; about?: string; link?: string },
+    {
+      folder,
+      branch,
+      about,
+      link,
+      pushes,
+    }: { folder: string; branch: string; about?: string; link?: string; pushes?: boolean },
   ): Fixing {
     const job: Job = { chatId: chat.id, cost: 0, lastAsked: null, marker: null }
+    const key = resolve(folder)
+    this.jobs.set(key, job)
     const forget = (): void => {
+      if (this.jobs.get(key) === job) this.jobs.delete(key)
       const marker = job.marker
       if (marker)
         this.deps.state.setRebasing(this.deps.state.rebasing().filter((r) => r !== marker && r.top !== marker.top))
@@ -162,7 +173,7 @@ export class ConflictFixer {
         if (job.marker) this.deps.state.setRebasing([...this.deps.state.rebasing(), job.marker])
         return fixConflicts(top, {
           ask: async (round) => {
-            const text = conflictMessage(round, { branch, base })
+            const text = conflictMessage(round, { branch, base, ...(pushes === false && { pushes }) })
             const page =
               round.round === 1 ? [await this.page(top, { ...round, base, ...(about && { about }) }, link)] : []
             return this.ask(
@@ -196,18 +207,27 @@ export class ConflictFixer {
       about,
       link,
       said,
+      pushes,
     }: {
       branch: string
       about?: () => Promise<string | null>
       link?: string
       said: (result: UpdateResult) => string
+      /** False for Pull's rebase (15.10c): the agent isn't told it'll be pushed. */
+      pushes?: boolean
     },
     run: (fix?: (top: string, base: string) => Promise<FixOutcome>) => Promise<UpdateResult>,
   ): Promise<UpdateResult> {
     const chat = await this.chatFor(folder)
     if (!chat) return run()
     const described = await about?.().catch(() => null)
-    const fixing = this.fixWith(chat, { folder, branch, ...(described && { about: described }), ...(link && { link }) })
+    const fixing = this.fixWith(chat, {
+      folder,
+      branch,
+      ...(described && { about: described }),
+      ...(link && { link }),
+      ...(pushes === false && { pushes }),
+    })
     const going = (async () => {
       let result: UpdateResult
       try {
@@ -230,6 +250,21 @@ export class ConflictFixer {
 
   /** Updates with a fix under way: quitting waits for them to put back or push (15.9 review). */
   private readonly running = new Set<Promise<unknown>>()
+
+  /** The fix under way in each folder, for Abort. */
+  private readonly jobs = new Map<string, Job>()
+
+  /**
+   * Abort (15.10c): stops the agent fixing the conflicts in `folder`, so the fix stops and the
+   * rebase is put back (`rebase --abort`). False when no fix is under way there.
+   */
+  abort(folder: string): boolean {
+    const job = this.jobs.get(resolve(folder))
+    if (!job || job.aborted) return false
+    job.aborted = true
+    this.deps.stop(job.chatId)
+    return true
+  }
 
   /** Resolves once no update with a fix is running. */
   async idle(): Promise<void> {
@@ -257,6 +292,8 @@ export class ConflictFixer {
     page: AttachmentInput[],
     files: string[],
   ): Promise<RoundReply> {
+    const aborted: RoundReply = { status: 'stopped', text: '', why: 'You aborted it.' }
+    if (job.aborted) return aborted
     let timedOut = false
     let timer: ReturnType<typeof setTimeout> | undefined
     const ended = await new Promise<Ended>((done, fail) => {
@@ -278,6 +315,7 @@ export class ConflictFixer {
     job.lastAsked = ended.message.parentId
     const cost = ended.message.usage && costOf(ended.message.usage)
     job.cost = job.cost === null || cost === null || cost === undefined ? null : job.cost + cost
+    if (job.aborted) return aborted
     if (timedOut) {
       const minutes = Math.round((this.deps.timeoutMs ?? ROUND_TIMEOUT_MS) / 60_000)
       return {

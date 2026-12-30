@@ -6,7 +6,8 @@ import { folderFileStamp, folderTree, readFolderFile, walkFolder } from '@core/a
 import { readCode } from '@core/folders/linked-code'
 import { failedCheckLog, fixItMessage, fixItRefusal } from '@core/folders/check-logs'
 import { mentionSearch } from '@core/folders/mention-search'
-import { branchStatus, fetchRemote, listBranches, newBranch, pullBranch } from '@core/folders/branches'
+import { branchStatus, fetchRemote, listBranches, newBranch } from '@core/folders/branches'
+import { pull, rebaseOnUpstream, type OfferKept } from '@core/folders/pull'
 import { bringBack, stashAndSwitch, switchTo } from '@core/folders/stash-switch'
 import {
   branchDetails,
@@ -178,12 +179,13 @@ export const foldersApi = ({
   })
 
   /** Update branch (15.8): no reply starts in a chat working in `folder` while git changes it. */
+  const holdDeps = (): Parameters<typeof updateHold>[0] => ({
+    chats: () => store.listChats(),
+    isRunning: (id) => chatService.replyingOrStarting(id),
+    holds: folderHolds,
+  })
   const holdFor = (folder: string, branch: string): (() => Promise<() => void>) =>
-    updateHold(
-      { chats: () => store.listChats(), isRunning: (id) => chatService.replyingOrStarting(id), holds: folderHolds },
-      folder,
-      branch,
-    )
+    updateHold(holdDeps(), folder, branch)
   /**
    * A switch, a stash or a bring-back (15.10b) while no reply runs in the folder, nor starts: an
    * agent finding its branch or files changed under it mid-reply would be lost.
@@ -191,12 +193,7 @@ export const foldersApi = ({
   const switching = async <T>(folder: string, doing: string, run: () => Promise<T>): Promise<T> => {
     if (typeof folder !== 'string' || !folder) throw new Error('There’s no folder to switch.')
     const from = (await branchStatus(folder))?.branch ?? 'the branch'
-    const release = await updateHold(
-      { chats: () => store.listChats(), isRunning: (id) => chatService.replyingOrStarting(id), holds: folderHolds },
-      folder,
-      from,
-      { doing, again: 'Try again' },
-    )()
+    const release = await updateHold(holdDeps(), folder, from, { doing, again: 'Try again' })()
     try {
       return await run()
     } finally {
@@ -205,6 +202,13 @@ export const foldersApi = ({
   }
   /** Updates done, for Undo, by their id: what to put back never comes from the window. */
   const updates = new Map<string, UpdateDone>()
+  /** Pull's offers to rebase (15.10c), by their id: Rebase replays what one listed, nothing else. */
+  const offers = new Map<string, OfferKept>()
+  /** Keeps an update for Undo, the newest 20. */
+  const keepUpdate = (done: UpdateDone): void => {
+    updates.set(done.id, done)
+    if (updates.size > 20) updates.delete(updates.keys().next().value!)
+  }
 
   /** Lists a folder, under a new handle, or the one it has when listing it again (`relist`). */
   const list = async (root: string, id: string = randomUUID()): Promise<FolderListing> => {
@@ -358,7 +362,36 @@ export const foldersApi = ({
     bringBack: (folder, sha) => switching(folder, 'bringing back stashed changes', () => bringBack(folder, sha)),
     newBranch: (folder, name) => newBranch(folder, name),
     fetch: (folder) => fetchRemote(folder),
-    pull: (folder) => pullBranch(folder),
+    pull: async (folder) => {
+      if (typeof folder !== 'string' || !folder) throw new Error('There’s no folder to pull into.')
+      const branch = (await branchStatus(folder))?.branch ?? 'the branch'
+      const hold = updateHold(holdDeps(), folder, branch, { doing: `pulling into ${branch}`, again: 'Pull' })
+      const { result, kept } = await pull(folder, { hold })
+      if (kept) {
+        offers.set(kept.offer.id, kept)
+        if (offers.size > 20) offers.delete(offers.keys().next().value!)
+      }
+      return result
+    },
+    pullRebase: async (id) => {
+      const kept = typeof id === 'string' ? offers.get(id) : undefined
+      if (!kept) throw new Error('That pull can’t be rebased any more. Pull again.')
+      offers.delete(id)
+      const { folder, offer } = kept
+      const hold = updateHold(holdDeps(), folder, offer.branch, {
+        doing: `rebasing ${offer.branch}`,
+        again: 'Pull again',
+      })
+      // Conflicts go to the chat whose own worktree this is (15.9), told nothing will be pushed.
+      const result = await conflictFixer.updating(
+        folder,
+        { branch: offer.branch, said: updateSaid, pushes: false },
+        (fix) => rebaseOnUpstream(kept, { hold, ...(fix && { fix }) }),
+      )
+      if (result.state === 'updated') keepUpdate(result.done)
+      return result
+    },
+    abortRebase: async (folder) => typeof folder === 'string' && conflictFixer.abort(folder),
     updateBranch: async (folder) => {
       if (typeof folder !== 'string' || !folder) throw new Error('There’s no folder to update.')
       const status = await branchStatus(folder)
@@ -399,10 +432,7 @@ export const foldersApi = ({
         },
         (fix) => updateBranch(folder, base, { hold, ...(fix && { fix }), ...(past && { past }) }),
       )
-      if (result.state === 'updated') {
-        updates.set(result.done.id, result.done)
-        if (updates.size > 20) updates.delete(updates.keys().next().value!)
-      }
+      if (result.state === 'updated') keepUpdate(result.done)
       return result
     },
     undoUpdate: async (id) => {

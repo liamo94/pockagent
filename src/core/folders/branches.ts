@@ -17,8 +17,6 @@ const NETWORK = 120_000
 /** The first `error:` or `fatal:` line git wrote, in words for the toast. */
 function gitSaid(stderr: string): string | null {
   const lines = stderr.split('\n').map((l) => l.trim())
-  if (lines.some((l) => /Not possible to fast-forward|Diverging branches/i.test(l)))
-    return 'This branch and its upstream have both moved on, so it can’t just catch up. Merge or rebase it in a terminal.'
   const line = lines.find((l) => /^(error|fatal):/.test(l))
   if (line) return line.replace(/^(error|fatal):\s*/, '')
   // Not a `hint:`, which says what to try next rather than what went wrong.
@@ -160,19 +158,4 @@ export async function newBranch(folder: string, name: string): Promise<void> {
 /** Fetches the branch's remote, so how far behind it is is up to date. */
 export async function fetchRemote(folder: string): Promise<void> {
   await git(folder, ['fetch', '--prune', '--quiet'], NETWORK)
-}
-
-/**
- * Pulls the branch's upstream, only fast-forwarding: never a merge commit or a conflict to sort out,
- * so nothing it does needs undoing. Resolves to how many commits came in.
- */
-export async function pullBranch(folder: string): Promise<{ branch: string; upstream: string; commits: number }> {
-  const status = await branchStatus(folder)
-  if (!status) throw new Error('The folder isn’t in a git repo.')
-  if (!status.branch) throw new Error('The repo isn’t on a branch, so there’s nothing to pull into.')
-  if (!status.upstream) throw new Error(`${status.branch} has no upstream to pull from. Push it first.`)
-  const before = (await git(folder, ['rev-parse', 'HEAD'])).trim()
-  await git(folder, ['pull', '--ff-only', '--quiet'], NETWORK)
-  const commits = Number((await git(folder, ['rev-list', '--count', `${before}..HEAD`])).trim())
-  return { branch: status.branch, upstream: status.upstream, commits }
 }

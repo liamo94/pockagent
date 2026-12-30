@@ -123,21 +123,26 @@ describe('fixConflicts (15.9)', () => {
     expect(git(origin, 'rev-parse', 'refs/heads/feature')).toBe(before)
   })
 
-  it('stops when the agent edits a file that didn’t conflict, or doesn’t decide a deleted one', async () => {
-    const { dir } = conflicting()
-    writeFileSync(join(dir, 'mine.txt'), 'yours, not tracked\n')
-    const further = agent(dir, () => ({ write: { 'a.txt': 'both\n', 'b.txt': 'extra\n' } }))
-    expect(await updateBranch(dir, null, { fix: (top) => fixConflicts(top, { ask: further.ask }) })).toMatchObject({
-      stopped: 'The agent changed b.txt as well, which didn’t conflict.',
-    })
-    rmSync(join(dir, 'b.txt'))
-    const silent = agent(dir, ({ round }) => (round === 1 ? { write: { 'a.txt': 'both\n' } } : {}))
-    expect(await updateBranch(dir, null, { fix: (top) => fixConflicts(top, { ask: silent.ask }) })).toMatchObject({
-      stopped: 'The agent didn’t say whether to keep or delete d.txt.',
-      rounds: 2,
-    })
-    expect(readFileSync(join(dir, 'mine.txt'), 'utf8')).toBe('yours, not tracked\n')
-  })
+  // Two rebases with fixes: past five seconds on GitHub's Mac runners.
+  it(
+    'stops when the agent edits a file that didn’t conflict, or doesn’t decide a deleted one',
+    { timeout: 20_000 },
+    async () => {
+      const { dir } = conflicting()
+      writeFileSync(join(dir, 'mine.txt'), 'yours, not tracked\n')
+      const further = agent(dir, () => ({ write: { 'a.txt': 'both\n', 'b.txt': 'extra\n' } }))
+      expect(await updateBranch(dir, null, { fix: (top) => fixConflicts(top, { ask: further.ask }) })).toMatchObject({
+        stopped: 'The agent changed b.txt as well, which didn’t conflict.',
+      })
+      rmSync(join(dir, 'b.txt'))
+      const silent = agent(dir, ({ round }) => (round === 1 ? { write: { 'a.txt': 'both\n' } } : {}))
+      expect(await updateBranch(dir, null, { fix: (top) => fixConflicts(top, { ask: silent.ask }) })).toMatchObject({
+        stopped: 'The agent didn’t say whether to keep or delete d.txt.',
+        rounds: 2,
+      })
+      expect(readFileSync(join(dir, 'mine.txt'), 'utf8')).toBe('yours, not tracked\n')
+    },
+  )
 
   it('stops when the rebase moved under it, a reply was stopped, or rounds ran out', async () => {
     const { dir } = conflicting()

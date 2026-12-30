@@ -433,7 +433,7 @@ describe('updateBranch, after the 15.8 review', () => {
           return () => {}
         },
       }),
-    ).rejects.toMatchObject({ message: 'feature moved while it was being updated.', later: true })
+    ).rejects.toMatchObject({ message: 'feature moved meanwhile, so nothing changed.', later: true })
     expect(remoteTip(origin, 'feature')).toBe(before)
   })
 })

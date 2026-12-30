@@ -9,7 +9,9 @@ import {
   type BranchPullRequests,
   type BranchRef,
   type BranchStatus,
+  type CommitLine,
   type KeptStash,
+  type PullOffer,
   type SwitchResult,
 } from '@shared/git'
 import { namesList } from '@shared/merges'
@@ -112,19 +114,110 @@ export function useGitWatch(): void {
   }, [folder])
 }
 
-/** Pulls the folder's branch, saying what came in. */
+/**
+ * Pulls the folder's branch, saying what came in. When both it and its upstream moved on (15.10c),
+ * nothing changed: the toast says what a rebase would replay and offers Rebase, or Abort.
+ */
 export async function pullFolder(folder: string): Promise<void> {
   const id = toast.loading('Pulling…')
   try {
-    const { branch, upstream, commits } = await api.folders.pull(folder)
-    toast.success(
-      commits
-        ? `Pulled ${commits} commit${commits === 1 ? '' : 's'} into ${branch}.`
-        : `${branch} is up to date with ${upstream}.`,
-      { id },
-    )
+    const result = await api.folders.pull(folder)
+    if (result.state === 'diverged') offerRebase(folder, result.offer, id)
+    else
+      toast.success(
+        result.commits
+          ? `Pulled ${result.commits} commit${result.commits === 1 ? '' : 's'} into ${result.branch}.`
+          : `${result.branch} is up to date with ${result.upstream}.`,
+        { id },
+      )
   } catch (error) {
     toast.error((error as Error).message, { id })
+  } finally {
+    void refreshGit(folder, { pr: true })
+  }
+}
+
+/** Up to three subjects in quotes, then how many more. */
+function subjects(list: CommitLine[], total: number): string {
+  const named = list.slice(0, 3).map((c) => `“${c.subject}”`)
+  return total > named.length ? `${named.join(', ')} and ${total - named.length} more` : namesList(named)
+}
+
+/** What a rebase after Pull would do, in words (15.10c). */
+export function offerText(offer: PullOffer): string {
+  const { branch, upstream, incoming, replaying, leavingOut } = offer
+  const moved = `${branch} and ${upstream} have both moved on, with ${incoming} new commit${incoming === 1 ? '' : 's'} there.`
+  if (offer.merges)
+    return `${moved} ${branch} has merge commits of its own, which a rebase would flatten. Merge it in a terminal.`
+  const replays = replaying
+    ? `Rebase replays your ${replaying === 1 ? 'commit' : replaying} here on top: ${subjects(offer.replay, replaying)}.`
+    : `${upstream} has all of ${branch}’s changes already: Rebase moves ${branch} to it.`
+  const dropped = leavingOut
+    ? ` ${upstream} no longer has ${subjects(offer.leftOut, leavingOut)}, which ${branch} has: Rebase leaves ${leavingOut === 1 ? 'it' : 'them'} out.`
+    : ''
+  const also = offer.alsoOn.length
+    ? ` ${namesList(offer.alsoOn.slice(0, 3))}${offer.alsoOn.length > 3 ? ` and ${offer.alsoOn.length - 3} more` : ''} ${offer.alsoOn.length === 1 ? 'keeps' : 'keep'} the old copies.`
+    : ''
+  return `${moved} ${replays}${dropped}${also}`
+}
+
+/** Pull's offer (15.10c): Rebase, or Abort, which changes nothing. Stays till you pick. */
+function offerRebase(folder: string, offer: PullOffer, id: string | number): void {
+  if (offer.merges) {
+    toast.error(offerText(offer), { id })
+    return
+  }
+  toast.info(offerText(offer), {
+    id,
+    duration: Infinity,
+    action: { label: 'Rebase', onClick: () => void rebaseAfterPull(folder, offer) },
+    cancel: { label: 'Abort', onClick: () => {} },
+  })
+}
+
+/** Rebase, from Pull's offer: Abort stops the agent fixing its conflicts, if it got that far. */
+async function rebaseAfterPull(folder: string, offer: PullOffer): Promise<void> {
+  const id = toast.loading(`Rebasing ${offer.branch} onto ${offer.upstream}…`, {
+    duration: Infinity,
+    action: {
+      label: 'Abort',
+      onClick: (event) => {
+        event.preventDefault()
+        void api.folders.abortRebase(folder).then((stopping) => {
+          if (stopping) toast.loading('Aborting: putting everything back…', { id, action: undefined })
+        })
+      },
+    },
+  })
+  try {
+    const result = await api.folders.pullRebase(offer.id)
+    if (result.state === 'conflicts' && result.stopped)
+      toast.error(`Stopped rebasing ${result.branch}: ${result.stopped} ${result.branch} is back as it was.`, {
+        id,
+        duration: 6000,
+        action: undefined,
+      })
+    else if (result.state === 'conflicts')
+      toast.error(
+        `Rebasing ${result.branch} onto ${result.base} conflicts in ${namesList(result.files.slice(0, 3))}${result.files.length > 3 ? ` and ${result.files.length - 3} more` : ''}. Nothing changed: rebase or merge it in a terminal.`,
+        { id, duration: 6000, action: undefined },
+      )
+    else if (result.state === 'updated') {
+      const { done } = result
+      const undo = (): void => {
+        const back = toast.loading(`Putting ${done.branch} back…`)
+        void api.folders
+          .undoUpdate(done.id)
+          .then(
+            () => toast.success(`Put ${done.branch} back as it was.`, { id: back }),
+            (error: Error) => toast.error(error.message, { id: back }),
+          )
+          .finally(() => void refreshGit(folder, { pr: true }))
+      }
+      toast.success(updatedText(done), { id, duration: 15_000, action: { label: 'Undo', onClick: undo } })
+    }
+  } catch (error) {
+    toast.error((error as Error).message, { id, duration: 6000, action: undefined })
   } finally {
     void refreshGit(folder, { pr: true })
   }

@@ -180,7 +180,7 @@ const KIND_TEXT: Record<ConflictedFile['kind'], string> = {
  */
 export function conflictMessage(
   { round, at, files }: ConflictRound,
-  { branch, base }: { branch: string; base: string },
+  { branch, base, pushes = true }: { branch: string; base: string; pushes?: boolean },
 ): string {
   const lines = files.map((f) => `- \`${f.path}\`: ${KIND_TEXT[f.kind]}`)
   const deletes = files.some((f) => f.kind === 'deleted-on-base' || f.kind === 'deleted-by-branch')
@@ -193,7 +193,7 @@ export function conflictMessage(
     `Files in conflict:\n${lines.join('\n')}`,
     'Resolve them by editing only these files, keeping what both sides meant: remove every conflict marker ' +
       '(<<<<<<<, =======, >>>>>>>). You can read any file, but you can only edit these, and you can’t run ' +
-      'commands: pockagent stages them, continues the rebase and pushes once you finish.',
+      `commands: pockagent stages them and continues the rebase${pushes ? ' and pushes' : ''} once you finish.`,
     deletes
       ? 'For a file deleted on one side, decide whether it stays: end your reply with a line "Keep: <path>" ' +
         'or "Delete: <path>" for each.'
