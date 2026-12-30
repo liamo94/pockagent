@@ -153,10 +153,11 @@ function screenOf(rect: Rect, areas: Rect[]): Rect | undefined {
 
 /**
  * ⌃⇧⌘ and an arrow (Liam): the next of the screen's nine places that way, 3 × 3 like
- * `placedAt`'s, keeping its size. From somewhere else (a drag, a nudge) it goes to the nearest
- * place that way, never back the other way, and lines up with the nearest row or column across.
- * From the last place on that side it goes onto the screen beyond, at the place on its near side
- * in the same row or column; with no screen there it stays.
+ * `placedAt`'s, keeping its size, past the middle when it's over half the screen that way. From
+ * somewhere else (a drag, a nudge) it goes to the nearest place that way, never back the other
+ * way, and lines up with the nearest row or column across. From the last place on that side it
+ * goes onto the screen beyond, at the place on its near side in the same row or column; with no
+ * screen there it stays.
  */
 export function snapped(current: Rect, direction: NudgeDirection, areas: Rect[], margin = EDGE_MARGIN): Rect {
   const area = screenOf(current, areas)
@@ -172,8 +173,14 @@ export function snapped(current: Rect, direction: NudgeDirection, areas: Rect[],
   const line = across ? nearest(current.y, rows) : nearest(current.x, columns)
   const place = (index: number, onto: Rect): Rect =>
     across ? cell(current, index, line, onto, margin) : cell(current, line, index, onto, margin)
+  // Over half the screen that way, the places either side already cover it all between them, so
+  // the middle one is a short hop: skip it (Liam). Only the way it's going: the row or column
+  // across it keeps its middle, and ⌘K's "Move window…" still goes there.
+  const skip = (across ? size.width / area.width : size.height / area.height) > 0.5 ? 1 : -1
   // A point's slack, for a place rounded to the middle.
-  const next = forward ? along.findIndex((stop) => stop > at + 1) : along.findLastIndex((stop) => stop < at - 1)
+  const next = forward
+    ? along.findIndex((stop, i) => i !== skip && stop > at + 1)
+    : along.findLastIndex((stop, i) => i !== skip && stop < at - 1)
   if (next >= 0) return place(next, area)
   // The nearest, and of two side by side past the edge, the one most level with the window.
   const beyond = areas
