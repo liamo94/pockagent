@@ -535,8 +535,10 @@ export function chatTools(chat: Chat, deps: ChatToolDeps, run: ChatToolRun = {})
           `pockagent is waiting to merge #${waiting} from this chat’s branch. Moving away would leave it: ask the user to cancel that merge first (merge_when_green with cancel).`,
         )
       const ask: SwitchAsk = pr !== undefined ? { pr } : { branch: name!, ...(create && { create }) }
-      const plan = await deps.planSwitch!(chat, ask)
-      const tree = chat.worktree && chat.worktree !== 'new' && !chat.worktree.removedAt ? chat.worktree : null
+      // As it is now: its own worktree may have been made since the reply started.
+      const now = (await deps.getChat(chat.id).catch(() => null)) ?? chat
+      const plan = await deps.planSwitch!(now, ask)
+      const tree = now.worktree && now.worktree !== 'new' && !now.worktree.removedAt ? now.worktree : null
       const notes = planNotes(plan)
       if (tree) {
         const changed = (await deps.uncommitted?.(tree.top)) ?? 0

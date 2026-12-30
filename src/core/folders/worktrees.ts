@@ -49,8 +49,9 @@ export class Worktrees {
     const making = this.making.get(chat.id)
     if (making) return making
     const made = (had ? this.restore(had) : this.create(chat.folder!, chat.id)).then(async (tree) => {
-      // Getting it ready never loses it: one that fails is still the chat's, made and saved.
-      const ready = await prepare(tree).catch(() => tree)
+      // Getting it ready never loses it: one that fails is still the chat's, made and saved. A
+      // fork's code (15.11) never gets setup: its install scripts would run with the user's rights.
+      const ready = tree.foreign ? tree : await prepare(tree).catch(() => tree)
       await save(ready)
       return ready
     })

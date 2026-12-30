@@ -515,9 +515,9 @@ function claudePermissions(
 export function claudeEditsGo(
   connection: Pick<ClaudeCodeConnection, 'folder'>,
   folder: string,
-  trustFrom = folder,
+  trustFrom: string | null = folder,
 ): Promise<boolean> {
-  const trusted = claudeTrusts(join(connection.folder ?? homedir(), '.claude.json'), trustFrom)
+  const trusted = !!trustFrom && claudeTrusts(join(connection.folder ?? homedir(), '.claude.json'), trustFrom)
   return editsGo(connection.folder ?? join(homedir(), '.claude'), { folder }, trusted).catch(() => false)
 }
 
@@ -787,8 +787,11 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
     const denied = new Set<string>()
     // Its own `.claude.json` says which folders you trusted, and its settings say how it edits.
     const configDir = connection.folder ?? join(homedir(), '.claude')
+    // A fork's code (15.11) is never trusted, not even through a folder above it you trusted.
     const trusted =
-      !!work && claudeTrusts(join(connection.folder ?? homedir(), '.claude.json'), work.trustFrom ?? work.folder)
+      !!work &&
+      !work.worktreeForeign &&
+      claudeTrusts(join(connection.folder ?? homedir(), '.claude.json'), work.trustFrom ?? work.folder)
     // Claude Code's own setting, for a chat on Default with Edits left as Claude Code has it.
     let ownEdits: Promise<boolean> | undefined
     const editsAllowed = (edits: HarnessWork['edits']): Promise<boolean> =>

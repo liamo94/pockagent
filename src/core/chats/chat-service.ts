@@ -142,6 +142,8 @@ interface Deps {
    * own pass (FolderHolds.letOne), which it uses up.
    */
   folderHeld?: (folder: string, pass?: string) => string | null
+  /** The pull request a merge waits for on the chat's branch (15.6), if one does. */
+  mergeWaiting?: (chatId: string) => number | null
 }
 
 interface NextRequest {
@@ -186,10 +188,13 @@ export class ChatService {
       compactor: new Compactor({ ...deps, summariser: this.summariser }),
       // After use_worktree moved the chat (15.11): pockagent's message, so it carries on there. A
       // message of yours that started first carries on there too, so this one isn't needed.
-      carryOn: (chatId, text) =>
+      // What you sent while the reply ran went in it: if it can't be sent, it comes back to the
+      // composer rather than being lost (15.11 review).
+      carryOn: (chatId, text, steers) =>
         void this.send(chatId, text, [], { by: 'pockagent', carryOn: true }).catch((error: Error) => {
           if (!this.runner.isRunning(chatId))
             this.deps.emit({ type: 'toast', kind: 'error', message: describeError(error), chatId })
+          if (steers.length) this.deps.emit({ type: 'steer-returned', chatId, text: steers.join('\n\n'), send: false })
         }),
     })
     deps.store.onChange((chatId) => this.storeChanged(chatId))
@@ -484,18 +489,22 @@ export class ChatService {
       : (await store.listMessages(chatId)).findLast((m) => m.role !== 'summary')
     if (!reply) return
     await this.notPockagents(chatId, reply)
+    // Written again after a switch (15.11): as the first was, it doesn't move the chat again.
+    const asked =
+      reply.role === 'assistant' ? (await store.listMessages(chatId)).find((m) => m.id === reply.parentId) : reply
+    const carriesOn = !!asked?.parts.some((p) => p.type === 'text' && p.carryOn) || undefined
     const started = await this.mayStart(chatId, model)
     try {
       if (reply.comparedWith) await store.settleComparison(reply.id)
       const failed = reply.role === 'assistant' && reply.status === 'error'
       if (failed && !fromStart && finishedTools(reply.parts).length > 0) {
-        this.runner.start(chatId, { model, resuming: reply })
+        this.runner.start(chatId, { model, resuming: reply, carriesOn })
         return
       }
       if (failed) await store.deleteMessagesFrom(chatId, reply.id)
       else if (reply.role === 'assistant') await store.setLeaf(chatId, reply.parentId)
       emit({ type: 'messages-changed', chatId })
-      this.runner.start(chatId, { model, ...(asksFirst && { asksFirst }) })
+      this.runner.start(chatId, { model, carriesOn, ...(asksFirst && { asksFirst }) })
     } finally {
       started()
     }

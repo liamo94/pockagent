@@ -65,7 +65,7 @@ import {
   pullRequestAbout,
   pullRequestChecks,
 } from '@core/folders/github'
-import { mergeActive } from '@shared/merges'
+import { mergeActive, type MergeRequest } from '@shared/merges'
 import { planSwitch, startOn } from '@core/folders/chat-switch'
 import { readPullRequest } from '@core/folders/pull-request-read'
 import { preparerFor } from '@core/folders/worktree-setup'
@@ -697,6 +697,8 @@ async function start(): Promise<void> {
     emit,
     spending: spendingGate,
     folderHeld: (folder, pass) => folderHolds.why(folder, pass),
+    mergeWaiting: (chatId: string): number | null =>
+      merges.list().find((r: MergeRequest) => r.chatId === chatId && mergeActive(r))?.pr ?? null,
     tools,
     approve: approvals.approve,
     prepareTools: (chat) => {
@@ -802,7 +804,7 @@ async function start(): Promise<void> {
             ghFound ??= findCommand('gh')
             const gh = await ghFound
             if (!gh) throw new Error('GitHub’s gh isn’t installed, so pockagent can’t read the pull request.')
-            return readPullRequest(folder, pr, diff, (cwd, args) => askGh(gh, cwd, args))
+            return readPullRequest(folder, pr, diff, (cwd, args, options) => askGh(gh, cwd, args, options))
           },
         },
         run,

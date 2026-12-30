@@ -283,6 +283,13 @@ describe('Codex’s thread settings (Review 3)', () => {
       expect(trusted.config).toBeUndefined()
       // Not the folder's AGENTS.md, which Codex reads itself; how to link code (shared/code-links.ts).
       expect(trusted.developerInstructions).toBe(`SYS\n\n${PROMPTS.codeLinks}`)
+      // A fork's code (15.11 review) is never trusted through the folder above, nor its AGENTS.md sent.
+      const fork = threadSettings({ projects: { [dirname(folder)]: { trust_level: 'trusted' } } }, 'SYS', {
+        ...work,
+        worktreeForeign: true,
+      }) as { developerInstructions: string; config?: { projects: Record<string, { trust_level: string }> } }
+      expect(fork.config?.projects[folder]).toEqual({ trust_level: 'untrusted' })
+      expect(fork.developerInstructions).not.toContain('Use tabs.')
     } finally {
       rmSync(folder, { recursive: true, force: true })
     }

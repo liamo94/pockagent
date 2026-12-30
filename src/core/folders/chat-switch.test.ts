@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { ChatWorktree } from '@shared/types'
 import { applySwitch, planNotes, planSwitch, startOn, switchBack, type SwitchDeps } from './chat-switch'
 import { settled } from './settled'
+import { preparerFor } from './worktree-setup'
 import { Worktrees } from './worktrees'
 
 const made: string[] = []
@@ -139,7 +140,7 @@ describe('applying a switch (15.11)', () => {
     expect(git(folder, 'branch', '--show-current')).toBe('main')
     expect(prepared).toBe(1)
     // Back removes it and the branch made for it, which nothing happened on: its tip is the remote's.
-    expect(await switchBack(applied.tree, applied.from)).toBeNull()
+    expect((await switchBack(applied.tree, applied.from)).worktree).toBeNull()
     expect(existsSync(applied.tree.top)).toBe(false)
     expect(git(folder, 'branch', '--list', 'feature')).toBe('')
     // With a commit of its own on it, the branch stays.
@@ -167,7 +168,7 @@ describe('applying a switch (15.11)', () => {
     expect(applied.from).toMatchObject({ kind: 'branch', branch: 'pockagent/ab12cd34', deleted: true })
     expect(git(folder, 'branch', '--list', 'pockagent/ab12cd34')).toBe('')
     // Back makes it again at its tip.
-    const back = await switchBack(applied.tree, applied.from)
+    const back = (await switchBack(applied.tree, applied.from)).worktree
     expect(back).toMatchObject({ branch: 'pockagent/ab12cd34', top: tree.top })
     expect(git(tree.top, 'branch', '--show-current')).toBe('pockagent/ab12cd34')
     // With a commit of its own, it stays.
@@ -239,5 +240,119 @@ describe('starting a chat on a branch (15.11c)', () => {
     const other = 'cd34ef56-0000-0000-0000-000000000000'
     expect((await startOn(folder, other, { branch: 'main' }, { dir })).branch).toBe('pockagent/cd34ef56-main')
     await expect(startOn(folder, 'ef56ab12-0000', { branch: 'nope' }, { dir })).rejects.toThrow()
+  })
+})
+
+describe('the 15.11 review', () => {
+  const gh =
+    (views: Record<number, object>): SwitchDeps['gh'] =>
+    async (_cwd, args) => ({ ok: true, value: JSON.stringify(views[Number(args[2])]) })
+
+  it('never sets up a fork’s worktree, made again after it was tidied away', async () => {
+    const { folder, dir } = setup()
+    const views = {
+      7: { number: 7, title: 'F', url: 'u', headRefName: 'main', headRefOid: 'y', isCrossRepository: true },
+    }
+    const plan = await planSwitch(folder, CHAT, { pr: 7 }, null, { gh: gh(views), fetch: true })
+    let prepared = 0
+    const prepare = async (tree: ChatWorktree): Promise<ChatWorktree> => (prepared++, { ...tree, port: 4100 })
+    const applied = await applySwitch({ id: CHAT, folder, worktree: null }, plan, false, { dir, prepare })
+    expect(applied.tree.foreign).toBe(true)
+    // Tidied away (Mark done), then made again for the next reply.
+    git(folder, 'worktree', 'remove', applied.tree.top)
+    const worktrees = new Worktrees(dir)
+    const again = await worktrees.ensure({ id: CHAT, folder, worktree: applied.tree }, async () => {}, prepare)
+    expect(again).toMatchObject({ foreign: true, branch: 'pockagent/ab12cd34-pr-7' })
+    expect(again?.port).toBeUndefined()
+    expect(prepared).toBe(0)
+    // Nor through preparerFor, whoever calls it.
+    const preparer = preparerFor(
+      { id: CHAT, folder },
+      async () => [],
+      async () => {
+        throw new Error('ran a setup command')
+      },
+    )
+    expect(await preparer(again!)).toBe(again)
+  })
+
+  it('gives a fork’s pull request a fresh worktree, without the user’s copied files', async () => {
+    const { folder, dir } = setup()
+    const worktrees = new Worktrees(dir)
+    const tree = { ...(await worktrees.create(folder, CHAT)), setup: { copied: ['.env'] }, readyAt: 1 } as ChatWorktree
+    writeFileSync(join(tree.top, '.env'), 'SECRET=1\n')
+    git(tree.top, 'add', '.')
+    const views = {
+      7: { number: 7, title: 'F', url: 'u', headRefName: 'main', headRefOid: 'y', isCrossRepository: true },
+    }
+    const plan = await planSwitch(folder, CHAT, { pr: 7 }, tree.top, { gh: gh(views), fetch: true })
+    const chat = { id: CHAT, folder, worktree: tree }
+    // Changes not committed: refused, even with stash.
+    await expect(applySwitch(chat, plan, true, { dir })).rejects.toThrow('fresh worktree')
+    git(tree.top, 'reset', '-q')
+    rmSync(join(tree.top, '.env'))
+    // A copied file, ignored as `.env` usually is, goes with the old folder.
+    writeFileSync(join(folder, '.git', 'info', 'exclude'), 'copied.env\n')
+    writeFileSync(join(tree.top, 'copied.env'), 'SECRET=1\n')
+    const applied = await applySwitch(chat, plan, false, { dir })
+    expect(applied.tree).toMatchObject({ foreign: true, top: tree.top })
+    expect(applied.tree.setup).toBeUndefined()
+    expect(applied.tree.readyAt).toBeUndefined()
+    expect(existsSync(join(tree.top, 'copied.env'))).toBe(false)
+    expect(read(tree.top)).toBe('forked\n')
+    // Back: the fresh one goes, and the chat's own is made again on its next reply.
+    const back = await switchBack(applied.tree, applied.from)
+    expect(back.worktree).toMatchObject({ branch: 'pockagent/ab12cd34', top: tree.top })
+  })
+
+  it('moves a branch that’s behind its pull request up to it, or gives the chat its own when it has commits', async () => {
+    const { folder, dir } = setup()
+    const head = git(folder, 'rev-parse', 'origin/feature')
+    // Your feature, one commit behind the pull request.
+    git(folder, 'branch', 'feature', 'origin/main')
+    const views = {
+      5: { number: 5, title: 'Feature', url: 'u5', headRefName: 'feature', headRefOid: head, isCrossRepository: false },
+    }
+    const plan = await planSwitch(folder, CHAT, { pr: 5 }, null, { gh: gh(views), fetch: true })
+    expect(plan).toMatchObject({ branch: 'feature', borrowed: true, forward: { to: head } })
+    expect(planNotes(plan).join(' ')).toContain('moved it up')
+    const applied = await applySwitch({ id: CHAT, folder, worktree: null }, plan, false, { dir })
+    expect(read(applied.tree.top)).toBe('feature\n')
+    expect(git(folder, 'rev-parse', 'feature')).toBe(head)
+    // Diverged: yours is left alone, and the chat starts from the pull request's head.
+    const other = setup()
+    git(other.folder, 'switch', '-qc', 'feature', 'origin/main')
+    writeFileSync(join(other.folder, 'b.txt'), 'mine\n')
+    git(other.folder, 'add', '.')
+    git(other.folder, 'commit', '-qm', 'Mine')
+    const mine = git(other.folder, 'rev-parse', 'feature')
+    git(other.folder, 'switch', '-q', 'main')
+    const ahead = { 5: { ...views[5], headRefOid: git(other.folder, 'rev-parse', 'origin/feature') } }
+    const own = await planSwitch(other.folder, CHAT, { pr: 5 }, null, { gh: gh(ahead), fetch: true })
+    expect(own).toMatchObject({ branch: 'pockagent/ab12cd34-feature', own: { because: 'diverged' } })
+    const made = await applySwitch({ id: CHAT, folder: other.folder, worktree: null }, own, false, { dir: other.dir })
+    expect(read(made.tree.top)).toBe('feature\n')
+    expect(git(other.folder, 'rev-parse', 'feature')).toBe(mine)
+  })
+
+  it('Back restores what the worktree was, not the pull request it left, and offers a stash back', async () => {
+    const { folder, dir } = setup()
+    const tree = await new Worktrees(dir).create(folder, CHAT)
+    writeFileSync(join(tree.top, 'a.txt'), 'mine\n')
+    const plan = await planSwitch(folder, CHAT, { branch: 'mine' }, tree.top, offline)
+    const applied = await applySwitch({ id: CHAT, folder, worktree: tree }, plan, true, { dir })
+    expect(applied.tree.borrowed).toBe(true)
+    // pr-watch saves mine's pull request; the chat's record goes through JSON as the store keeps it.
+    const now = JSON.parse(
+      JSON.stringify({ ...applied.tree, pr: { number: 44, url: 'u', state: 'OPEN', merged: false } }),
+    )
+    const from = JSON.parse(JSON.stringify(applied.from))
+    const back = await switchBack(now, from)
+    expect(back.worktree).toMatchObject({ branch: 'pockagent/ab12cd34', top: tree.top })
+    const restored = back.worktree as ChatWorktree
+    expect(restored.pr).toBeUndefined()
+    expect(restored.borrowed).toBeUndefined()
+    // The changes stashed on the way out are offered back.
+    expect(back.kept).toMatchObject({ branch: 'pockagent/ab12cd34', files: 1 })
   })
 })

@@ -34,7 +34,8 @@ import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { api, reportErrors } from '@/lib/api'
 import { editPicture } from '@/lib/attach'
-import { typingInComposer, useFold, useStore } from '@/lib/store'
+import { typingInComposer, useBusy, useFold, useStore } from '@/lib/store'
+import { bringBackStash } from '@/lib/git'
 import { cn } from '@/lib/utils'
 import { Markdown } from './Markdown'
 import { useElapsed } from './Waiting'
@@ -1023,11 +1024,18 @@ function SwitchChip({
   const back = (): void => {
     if (chatId && messageId) reportErrors(api.chats.switchBack(chatId, messageId))
   }
+  // The reply ended and the chat is still busy: the switch is going on (a setup command can take
+  // minutes), not over (15.11 review).
+  const busy = useBusy(chatId)
+  const [broughtBack, setBroughtBack] = useState(false)
+  const kept = action.kept
   const said =
     action.action === 'switching'
       ? live
         ? `Switching to ${action.to} when this reply ends`
-        : `Didn’t switch to ${action.to}`
+        : busy
+          ? `Switching to ${action.to}…`
+          : `Didn’t switch to ${action.to}`
       : action.action === 'switched'
         ? `Switched to ${action.to}${action.fromWords ? ` from ${action.fromWords}` : ''}`
         : action.action === 'back'
@@ -1052,6 +1060,20 @@ function SwitchChip({
           onClick={back}
         >
           Back
+        </button>
+      )}
+      {/* Changes stashed earlier on the branch it landed on (15.10b), offered back. */}
+      {kept && !broughtBack && (action.action === 'switched' || action.action === 'back') && (
+        <button
+          type="button"
+          className="shrink-0 underline-offset-2 hover:text-foreground hover:underline"
+          title={`Changes to ${kept.files === 1 ? '1 file' : `${kept.files} files`} you stashed on ${kept.branch}`}
+          onClick={() => {
+            setBroughtBack(true)
+            bringBackStash(kept.folder, kept)
+          }}
+        >
+          Bring back stashed changes
         </button>
       )}
     </div>

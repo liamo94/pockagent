@@ -21,6 +21,7 @@ import { preparerFor } from '@core/folders/worktree-setup'
 import { switchBack } from '@core/folders/chat-switch'
 import { USE_WORKTREE_TOOL, switchActionOf } from '@shared/chat-tools'
 import type { AppContext } from '../app-context'
+import { mergeActive } from '@shared/merges'
 import { MAX_TEXT_BYTES } from '../attachments'
 import { openInEditor } from '../editor'
 
@@ -76,10 +77,15 @@ export async function harnessDefaultMode(
   // In its own worktree it reads the settings there, trusted as the folder is, as the runner does.
   const tree = chatId ? (await store.getChat(chatId))?.worktree : null
   const workIn = tree && tree !== 'new' && !tree.removedAt ? tree.path : folder
+  // A fork's code (15.11) isn't trusted, so its settings never count.
+  const trustFrom = tree && tree !== 'new' && tree.foreign ? null : folder
   // Full access that Claude Code's settings turn off works as they say, as the runner does.
   const edits = settings.settings.harnessEdits
-  const off = edits === 'full' && !!connection && (await claudeFullOff(connection, workIn, folder))
-  return defaultMode(off ? 'claude-code' : edits, connection ? () => claudeEditsGo(connection, workIn, folder) : null)
+  const off = edits === 'full' && !!connection && (await claudeFullOff(connection, workIn, trustFrom))
+  return defaultMode(
+    off ? 'claude-code' : edits,
+    connection ? () => claudeEditsGo(connection, workIn, trustFrom) : null,
+  )
 }
 
 /**
@@ -112,6 +118,7 @@ export const chatsApi = ({
   worktrees,
   tidy,
   emit,
+  merges,
 }: AppContext): ApiGroups['chats'] => ({
   list: () => store.listChats(),
   create: async (start) => {
@@ -255,10 +262,15 @@ export const chatsApi = ({
     if (!message || !part || !action?.from || !tree) throw new Error('There’s nothing to go back to.')
     // Moved again since: Back would undo a later move, not this one.
     if (tree.branch !== action.branch) throw new Error(`This chat has moved on from ${action.branch} since.`)
+    // Leaving would leave a merge waiting on this branch (15.11 review).
+    const waiting = merges.list().find((r) => r.chatId === chatId && mergeActive(r))
+    if (waiting) throw new Error(`pockagent is waiting to merge #${waiting.pr} from this branch. Cancel that first.`)
     const back = await switchBack(tree, action.from)
-    await store.updateChat(chatId, { worktree: back })
+    await store.updateChat(chatId, { worktree: back.worktree })
+    // A stash made on the branch it's back on is offered on the chip (15.11 review).
+    const kept = back.kept && { ...back.kept, folder: tree.top }
     const parts = message.parts.map((p) =>
-      p === part ? { ...part, output: { ...action, action: 'back' as const, from: undefined } } : p,
+      p === part ? { ...part, output: { ...action, action: 'back' as const, from: undefined, kept } } : p,
     )
     emit({ type: 'message-updated', message: await store.updateMessage(messageId, { parts }) })
   },

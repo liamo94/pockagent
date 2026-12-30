@@ -106,8 +106,11 @@ export async function prepareWorktree(
   return { ...ready, ...(setup && { setup }), readyAt: Date.now() }
 }
 
-/** `prepareWorktree` for `chat`, its project looked up when its worktree is made. */
+/**
+ * `prepareWorktree` for `chat`, its project looked up when its worktree is made. A fork's code
+ * (`foreign`, 15.11) is left as it is: no files copied in, no setup command, no port.
+ */
 export const preparerFor =
   (chat: Pick<Chat, 'id' | 'folder'>, listProjects: () => Promise<Project[]>, run: Run = runShellCommand) =>
   async (tree: ChatWorktree): Promise<ChatWorktree> =>
-    prepareWorktree(tree, chat.id, projectOf(chat.folder, await listProjects()), run)
+    tree.foreign ? tree : prepareWorktree(tree, chat.id, projectOf(chat.folder, await listProjects()), run)
