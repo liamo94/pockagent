@@ -550,13 +550,9 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
   when one of your ask rules or its safety checks says so. Codex gets `approvalPolicy: never`, so
   its own rules that would ask (`prompt` in its exec policy) can't: check what it does with them
   and, if it runs them, say so in the mode's line.
-- **Secrets for Codex** (from the secret card, 24 Dec). Claude Code asks for a secret on a card the
-  model can't read (`request_secret`); Codex can't yet, and its own `request_user_input` with
-  `isSecret` sends your answer to the model. Our tools reach it since 15.12a; `request_secret`
-  needs a way to keep the file to the commands you allowed (15.12b).
 - **Hide a secret a command prints** (from the secret card, 24 Dec). A command that prints the
-  secret it read shows it to Claude Code, and its row keeps it in the chat. Mask a secret given in
-  the reply in each command's output pockagent saves (Claude Code's own copy can't be changed),
+  secret it read shows it to the model, and its row keeps it in the chat. Mask a secret given in
+  the reply in each command's output pockagent saves (the harness's own copy can't be changed),
   and say so in the row.
 - **Modes that can't change mid-reply** (from Full access while it works, 21 Dec). Ask, Edits and
   Full access now count from the next call, but Plan and Codex's sandbox are set when the reply
@@ -1021,8 +1017,10 @@ before: 15.5a the checks on the chip, 15.5b notices, 15.6a the merge watcher, 15
   token, passed in the `mcp_servers` entry of every thread start and resume
   (`harness/our-server.ts`). Not `dynamicTools`: that's experimental and only on `thread/start`,
   while pockagent resumes the thread each reply with tools that change. `pnpm harness:check`
-  covers it. 15.12b: `request_secret`, only if a Codex hook can gate a command as Claude Code's
-  does.
+  covers it. 15.12b (built): `request_secret`, through a Codex hook for the thread that posts each
+  call to pockagent (`codex/secret-gate.ts`), trusted by its hash, never `bypass_hook_trust`. A
+  post counts only for a call Codex said it hooked, once, for the command it then runs; anything
+  that slips past while a secret is held stops the reply.
 - **End-of-phase review.**
 
 ## Phase 16: Windows and Linux (after 1.0)

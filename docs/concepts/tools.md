@@ -386,6 +386,23 @@ enforce that where it sees every call: Claude Code asks the host only about call
 would ask about, so pockagent also adds a hook that runs before every call and answers "ask" for
 these. The tool is also a question only you can answer, so no allowance covers it.
 
+Codex has it too (15.12b), with more work, because its hooks are programs, not code in pockagent.
+For one reply, pockagent gives Codex's thread two hooks, one before each tool call and one after,
+that are the same `curl` command: it posts the call to pockagent's server, and the answer comes
+back as the hook's output, so pockagent can let a call go, ask on its card, or refuse it. Codex
+won't run a hook it doesn't trust, and asks you to trust one by its hash. So pockagent starts a
+throwaway thread with the hooks, reads their hashes, and gives the real thread those hashes as
+trusted. That trusts exactly those two hooks, where `bypass_hook_trust` would run every hook you
+haven't trusted.
+
+The catch is that the model's commands run in the same environment as the hook's `curl`, so a
+command could post a made-up call of its own. So a post counts only for a call Codex itself has
+said its hook is running for (its `hook/started` notification, which no command can write), only
+once, and the command Codex then starts must be the one you allowed. While a secret is held,
+anything that slips past (a tool that didn't pass the hook, or text typed into a command left
+running, which no hook sees) stops the reply and forgets the secret. That's the general lesson:
+a check is only as good as what it sees, so the host checks what it can observe for itself.
+
 ## Which model gets which tools (12.22)
 
 Every tool definition goes in every request, and costs its tokens in every request, so giving a

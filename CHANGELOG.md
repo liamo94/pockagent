@@ -154,6 +154,8 @@ What's new in each version of pockagent, newest first.
 - Codex gets the tools for your chats, as Claude Code does: ask it to carry on in a new chat, mark
   chats done, find and read your other chats, or make a picture, with or without a project. They
   ask first by the same rules, and the reply shows what they did, with Undo.
+- Codex can ask you for a token or password on a card, as Claude Code does: the model never sees
+  it, only the command you allow reads it, and it's forgotten when the reply ends.
 
 ### Fixes
 

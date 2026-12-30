@@ -3081,9 +3081,39 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
       The composer doesn't answer it, as it does a question, so a secret never sits there as text.
     - **What it can't stop:** a command you allowed that prints the secret shows it to the model.
       The card says so; masking it is a follow-up.
-    - **Only Claude Code at work gets it,** since that's what runs commands. A chat on your keys has
-      no shell (its code runs in a sandbox with no network), and Codex (which gets our tools since
-      15.12a) has nothing yet to keep the file to the commands you allowed (15.12b).
+    - **Claude Code and Codex at work get it,** since they run commands. A chat on your keys has
+      no shell (its code runs in a sandbox with no network).
+    - **Codex keeps it through a hook of ours** (15.12b, 30 December 2026; Liam: "Build with
+      checks", after a spike and a critic agent). Codex can't ask pockagent in-process, as Claude
+      Code's hooks do, so each reply at work gives its thread two command hooks
+      (`SECRET_HOOKS`, `codex/secret-gate.ts`): before and after every tool call, the same `curl`
+      posts the call to our server's `/hook` (a token of its own, good only there), and the answer
+      is the hook's output: go, ask on the card, or refuse with why. One that fails or can't reach
+      pockagent blocks the call.
+      - **Trusted by hash, never `bypass_hook_trust`.** Codex runs a thread's own hooks only once
+        trusted (`hooks.state.<key>.trusted_hash`). A throwaway thread with the same hooks
+        (ephemeral, no turn, your MCP servers off) gives their hashes (`hooks/list`), and the real
+        thread trusts those. Bypassing trust would run every hook of yours you haven't trusted.
+        After the start, `hooks/list` must say both are ours, trusted and on, or `request_secret`
+        refuses, saying why.
+      - **The model's commands can see the hook's address and token** (the app-server's
+        environment reaches both; `shell_environment_policy.exclude` didn't hide it), so they
+        could post a call of their own. A post counts only for a call Codex said its hook is
+        running for (`hook/started`, which no command can write), only the first post for it, and
+        the command Codex then starts must be the one you allowed.
+      - **What slips past stops the reply.** While a secret is held, a tool Codex starts that
+        didn't pass the hook, or text written to a command left running (`write_stdin` fires no
+        hook), interrupts the turn and forgets the secret, saying why in the log.
+      - **Nothing beside it.** While a secret's card is open or its file is there, every other call
+        is refused (wait and try again); one that reads a secret waits for any other command still
+        running, and looked at again after your yes. Codex keeps a long command running in the
+        background on its own (it checks on it with `write_stdin`), so after one in a reply,
+        `request_secret` refuses for the rest of it.
+      - **The file goes** after the call (PostToolUse, or its item completing), when its hook fails,
+        when Codex never starts the call within 10 s, and when the reply ends or stops. Codex's own
+        question about a call you allowed on the card (in Ask) is answered yes.
+      - **Our own tools** that name a secret ask on the card whatever the mode, as Claude Code's,
+        and get the file while they run.
   - **A mode for each chat** (same review; Liam: "lets tackle these now"). A chip beside the hammer,
     shown while it works, picks the chat's mode (`chats.harness_mode`, `HarnessMode`), as Claude
     Code's Shift-Tab and Codex's `/approvals` do. Default (none picked) is Settings → Tools' row

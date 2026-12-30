@@ -12,7 +12,11 @@ import { openCodex, type CodexConnection } from './app-server'
 import { CodexModel, codexModelInfo, type CodexEvent, type RunCodex } from './model'
 import { codexItemCall, unwrapCommand } from './tools'
 import { codexTrusts, folderInstructions, repoRootOf } from '../trust'
-import { howOursAsk, serveOurTools, type OurAsk, type OurServer } from '../our-server'
+import { howOursAsk, serveOurTools, type OurAsk } from '../our-server'
+import { ReplySecrets, requestSecretTool, secretAnswer } from '../../tools/request-secret'
+import { REQUEST_SECRET_TOOL, SECRET_ANSWER } from '@shared/secret-request'
+import { alwaysAsks } from '../../tools/approval'
+import { CodexSecretGate, SECRET_HOOK_COMMAND, SECRET_HOOKS } from './secret-gate'
 import { readsOutside } from '../claude-code/tools'
 import { MAKE_IMAGE_TOOL } from '@shared/made-images'
 import { log } from '../../../problems/log'
@@ -197,6 +201,8 @@ export interface OurTools {
   url: string
   token: string
   makesImages?: boolean
+  /** At work (15.12b), our hooks for a secret (`SECRET_HOOKS`), with Codex's trust for each, by key. */
+  hooks?: Record<string, { trusted_hash: string }>
 }
 
 /**
@@ -288,12 +294,75 @@ export function threadSettings(
             }
           : {
               // Pictures come from ours, kept with the reply, rather than its own, which no row shows.
-              ...(ours?.makesImages && { features: { image_generation: false } }),
+              ...((ours?.makesImages || ours?.hooks) && {
+                features: {
+                  ...(ours.makesImages && { image_generation: false }),
+                  ...(ours.hooks && { hooks: true }),
+                },
+              }),
+              ...(ours?.hooks && { hooks: { ...SECRET_HOOKS, state: ours.hooks } }),
               ...(ours && { mcp_servers: our }),
             }),
       },
     }),
   }
+}
+
+/**
+ * Codex's trust for our hooks (15.12b): it runs a hook given for one thread only once you trust it,
+ * by its hash (`hooks.state.<key>.trusted_hash`), and says the hash of each it was given. So a
+ * thread that never runs a turn (ephemeral, none of your MCP servers) is given ours, and the real
+ * one trusts those hashes. Not `bypass_hook_trust`, which would run every hook you haven't trusted.
+ */
+export async function hookTrust(
+  codex: Pick<CodexConnection, 'request'>,
+  cwd: string,
+  config: CodexConfig | null,
+): Promise<Record<string, { trusted_hash: string }>> {
+  const probe = await codex.request<{ thread: { id: string } }>('thread/start', {
+    cwd,
+    ephemeral: true,
+    approvalPolicy: 'never',
+    sandbox: 'read-only',
+    config: {
+      features: { hooks: true, apps: false, plugins: false },
+      hooks: SECRET_HOOKS,
+      ...(servers(config).length && { mcp_servers: Object.fromEntries(servers(config)) }),
+    },
+  })
+  const listed = await codex.request<{ data: { hooks: HookListed[] }[] }>('hooks/list', { threadId: probe.thread.id })
+  return Object.fromEntries(
+    listed.data
+      .flatMap((entry) => entry.hooks)
+      .filter((hook) => hook.source === 'sessionFlags')
+      .map((hook) => [hook.key, { trusted_hash: hook.currentHash }]),
+  )
+}
+
+/** A hook as `hooks/list` has it. */
+interface HookListed {
+  key: string
+  eventName: string
+  source: string
+  currentHash: string
+  trustStatus: string
+  enabled: boolean
+  command?: string
+}
+
+/** Whether a thread runs both of our hooks: given, trusted and on. */
+export async function hooksOn(codex: Pick<CodexConnection, 'request'>, threadId: string): Promise<boolean> {
+  const listed = await codex.request<{ data: { hooks: HookListed[] }[] }>('hooks/list', { threadId })
+  const ours = listed.data
+    .flatMap((entry) => entry.hooks)
+    .filter(
+      (hook) =>
+        hook.source === 'sessionFlags' &&
+        hook.command === SECRET_HOOK_COMMAND &&
+        hook.trustStatus === 'trusted' &&
+        hook.enabled,
+    )
+  return ['preToolUse', 'postToolUse'].every((event) => ours.some((hook) => hook.eventName === event))
 }
 
 /** Every MCP server in your Codex config, turned off. */
@@ -343,22 +412,65 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
     const denied = new Set<string>()
     const signal = abortSignal ?? new AbortController().signal
     void (async () => {
-      // A worktree's port and chat (15.1b) reach the commands it runs through its environment.
+      // At work, a secret you give it (15.12b) and the check that keeps it (secret-gate.ts), as
+      // Claude Code has them. Not in a reply that only edits files (15.9), which takes none of ours.
+      const secrets = work && !work.editsOnly ? new ReplySecrets() : null
+      let interrupt = (why: string): void => void why
+      const gate =
+        secrets &&
+        new CodexSecretGate(secrets, {
+          approve: work!.approve,
+          stop: (why) => interrupt(why),
+          denied,
+          folder: work!.folder,
+        })
+      const tools = work
+        ? work.editsOnly
+          ? []
+          : [...(work.tools ?? []), requestSecretTool(secrets!)]
+        : (web?.tools ?? [])
+      let ask: OurAsk = async () => ({ allow: false, message: 'Not yet.' })
+      // Our tools' server (15.12), while the reply lasts: first, as Codex's hooks need its address.
+      const server = signal.aborted
+        ? null
+        : await serveOurTools(tools, {
+            signal,
+            ask: (call, stopped) => ask(call, stopped),
+            ...((work ?? web)?.reply && { reply: (work ?? web)!.reply! }),
+            ...(gate && { hook: (input: unknown, stopped: AbortSignal) => gate.hook(input, stopped) }),
+          })
+      const ends = (): void => {
+        server?.close()
+        gate?.close()
+      }
+      // A worktree's port and chat (15.1b) reach the commands it runs through its environment, and
+      // our hook's address and token reach its hooks (commands see them too: secret-gate.ts).
       const codex = await openCodex(
         connection.path,
-        { ...codexEnv(connection.path), ...work?.env },
+        {
+          ...codexEnv(connection.path),
+          ...work?.env,
+          ...(server?.hook && { POCKAGENT_HOOK_URL: server.hook.url, POCKAGENT_HOOK_TOKEN: server.hook.token }),
+        },
         work?.folder ?? workDir(),
-      )
+      ).catch((error: Error) => {
+        ends()
+        throw error
+      })
       let turn: { threadId: string; turnId: string } | null = null
-      // Our tools' server (15.12), while the reply lasts.
-      let server: OurServer | null = null
       const stop = (): void => {
         if (turn) void codex.request('turn/interrupt', turn).catch(() => {})
         setTimeout(() => codex.close(), 1000).unref()
       }
       signal.addEventListener('abort', stop, { once: true })
+      signal.addEventListener('abort', ends, { once: true })
+      // Something got past the secret's check: the reply stops, saying why in the log.
+      interrupt = (why) => {
+        log.warn(`Stopped a Codex reply holding a secret: ${why}`)
+        stop()
+      }
       codex.onClose((why) => {
-        server?.close()
+        ends()
         out.finish(why)
       })
       // Whether the reply has read outside text (a search, another chat), as its notifications say,
@@ -386,6 +498,7 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
       }
       const stopSteers = work?.steers?.subscribe(sendSteers)
       codex.onNotification((method, params) => {
+        gate?.notification(method, params)
         const item = (params as { item?: { id: string; type: string } }).item
         if (method === 'item/started' && item) items.set(item.id, item)
         if (method === 'item/completed' && item) {
@@ -400,7 +513,7 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
         if (method === 'turn/completed') {
           ended = true
           stopSteers?.()
-          server?.close()
+          ends()
           out.finish()
           codex.close()
         }
@@ -438,6 +551,8 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
           command?: string | null
           reason?: string | null
         }
+        // A call you allowed on a secret's card (15.12b): Codex asks too, and it's answered.
+        if (gate?.answered(p.itemId) && method.endsWith('/requestApproval')) return { decision: 'accept' }
         if (work && method === 'item/commandExecution/requestApproval') {
           const command = unwrapCommand(p.command ?? '')
           const scope = claudeToolScope('Bash', { command })
@@ -513,30 +628,52 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
         return refusal(method)
       })
       // Ours, as Claude Code's are asked about (its canUseTool): those that never ask go; the rest by
-      // the chat's mode, asking after outside text; a no goes back with why, and keeps its no.
-      const ask: OurAsk = async ({ tool, input, callId }, stopped) => {
+      // the chat's mode, asking after outside text; a no goes back with why, and keeps its no. One
+      // that names a secret you gave asks whatever the mode, and asking for one asks you for it.
+      ask = async ({ tool, input, callId }, stopped) => {
+        const secret = tool.name === REQUEST_SECRET_TOOL
+        const refused = secret ? gate?.refuses() : null
+        if (refused) return { allow: false, message: refused }
+        const readsSecret = !secret && !!secrets?.mustAsk(input)
         const how = await howOursAsk(tool, input)
-        if (how.goes) return { allow: true }
+        if (how.goes && !readsSecret) return { allow: true }
         const lets = async (): Promise<'full' | undefined> => {
           const full = work
             ? ((await work.now?.().catch(() => undefined)) ?? work).mode === 'full'
             : ((await web!.now?.().catch(() => undefined)) ?? !!web!.full)
           return full ? 'full' : undefined
         }
-        const allowed = how.always ? undefined : ((await lets()) ?? (how.quiet ? ('no-ask' as const) : undefined))
-        const answer = await (work ?? web!).approve(
-          {
-            toolCallId: callId,
-            toolName: tool.name,
-            input,
-            ...(allowed && { allowed }),
-            ...((work?.now ?? web?.now) && !how.always && { lets }),
-            ...(how.always && { asksEachTime: true }),
-            ...(how.summary && { summary: how.summary }),
-            ...(outside && { outsideRead: true }),
-          },
-          stopped,
-        )
+        // Asking for a secret is a question only you can answer: never let go by the mode.
+        const always = how.always || readsSecret || alwaysAsks(tool.name)
+        const allowed = always ? undefined : ((await lets()) ?? (how.quiet ? ('no-ask' as const) : undefined))
+        const asks = () =>
+          (work ?? web!).approve(
+            {
+              toolCallId: callId,
+              toolName: tool.name,
+              input,
+              ...(allowed && { allowed }),
+              ...((work?.now ?? web?.now) && !always && { lets }),
+              ...(how.always && { asksEachTime: true }),
+              ...(readsSecret && { readsSecret }),
+              ...(how.summary && { summary: how.summary }),
+              ...(outside && { outsideRead: true }),
+            },
+            stopped,
+          )
+        // One that names a secret is checked as a command that does, and its file is there for it.
+        const answer = readsSecret && gate ? await gate.ours(callId, input, asks) : await asks()
+        if (typeof answer === 'string') return { allow: false, message: answer }
+        // Your secret goes into a file, and the call goes on with the file's path, never the secret.
+        if (answer.allow && secret) {
+          const given = secretAnswer(input, answer.answers?.[SECRET_ANSWER]?.[0], secrets!)
+          if ('input' in given) return { allow: true, input: given.input }
+          denied.add(callId)
+          return { allow: false, message: given.refused }
+        }
+        // A secret's file came while it waited on a card that didn't say so: it asks again, saying so.
+        if (answer.allow && !readsSecret && !secret && secrets?.mustAsk(input))
+          return ask({ tool, input, callId }, stopped)
         if (answer.allow) return { allow: true }
         denied.add(callId)
         return {
@@ -546,13 +683,6 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
       }
       try {
         if (signal.aborted) throw new Error('Stopped.')
-        // Not in a reply that only edits files (15.9), which takes none of ours, as Claude Code's.
-        const tools = work ? (work.editsOnly ? [] : (work.tools ?? [])) : (web?.tools ?? [])
-        server = await serveOurTools(tools, {
-          signal,
-          ask,
-          ...((work ?? web)?.reply && { reply: (work ?? web)!.reply! }),
-        })
         const config = await codex
           .request<{ config: CodexConfig }>('config/read', { cwd: work?.folder ?? workDir() })
           .then(
@@ -563,6 +693,8 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
           url: server.url,
           token: server.token,
           makesImages: tools.some((tool) => tool.name === MAKE_IMAGE_TOOL),
+          // Our hooks, trusted by the hash Codex gives them, so none of yours it doesn't trust runs.
+          ...(gate && { hooks: await hookTrust(codex, work!.folder, config).catch(() => ({})) }),
         }
         const settings = threadSettings(config, system, work, web, ours)
         const started = work?.sessionId
@@ -573,6 +705,8 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
             })
           : await codex.request<{ thread: { id: string } }>('thread/start', { model: modelId, ...settings })
         work?.onSession(started.thread.id)
+        // Without our hooks running, the secret's check can't work: it refuses to keep one.
+        if (gate) gate.trusted = await hooksOn(codex, started.thread.id).catch(() => false)
         const begun = await codex.request<{ turn: { id: string } }>('turn/start', {
           threadId: started.thread.id,
           input: content,
@@ -585,7 +719,7 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
       } catch (error) {
         // It didn't get as far as a turn (a thread it couldn't resume, say): nothing more comes.
         stopSteers?.()
-        server?.close()
+        ends()
         codex.close()
         throw error
       }

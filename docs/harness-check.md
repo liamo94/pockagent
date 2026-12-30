@@ -126,6 +126,14 @@ Through the Agent SDK, which starts the `claude` you have installed
   `view_image`, `multi_agent`, `goals`, `image_generation`, `apps` and `plugins`, sets
   `web_search: 'disabled'` and `skills.include_instructions: false`, and disables each MCP server
   by name. A new feature that gives the model something to run would need adding here.
+- **A secret's hooks** (15.12b, `codex/secret-gate.ts`). `config.features.hooks: true` and
+  `config.hooks` (PreToolUse and PostToolUse, one `command` hook each, `matcher: null`), trusted
+  by `hooks.state.<key>.trusted_hash` with the hashes `hooks/list` gives for a throwaway thread.
+  We rely on the hook's stdin (`hook_event_name`, `tool_name`, `tool_input`, `tool_use_id` as the
+  item's id), a `permissionDecision: 'deny'` output blocking under `approvalPolicy: never`,
+  `hook/started` coming before the hook runs (its run id ends in the item's id), and
+  `item/commandExecution/terminalInteraction` for `write_stdin`, which fires no hook. If
+  `hooks/list` stops saying both are trusted and on, `request_secret` refuses; the check fails.
 - **Our tools' server** (15.12, `harness/our-server.ts`). `config.mcp_servers.pockagent` on each
   `thread/start` and `thread/resume`: `url` (127.0.0.1), `http_headers` (the reply's
   `Authorization: Bearer` token), `default_tools_approval_mode: 'approve'` (without it, a call

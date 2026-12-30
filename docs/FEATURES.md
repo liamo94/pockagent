@@ -597,18 +597,17 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   (ExitPlanMode) shows with Go ahead and Keep planning.
   _Idea: asking the person is a tool too. The model calls it like any other and waits for the
   result, so the host has to supply the answer: a plain "allowed" gives it nothing to read._
-- **It asks for a secret on a card** (shipped, 24 December, for Claude Code at work). When a
-  command needs a token, a password or a one-time code, Claude Code asks on a card with a password
-  field. The model gets a path, never the value: the file is only there while a command you
-  allowed runs, and every call that could read it asks first, even in Full access or past your own
-  Claude Code rules. It's forgotten when the reply ends. Codex later (15.12b: it gets our tools,
-  but nothing yet keeps a secret's file to the commands you allowed), and hiding a secret a command
-  prints (below).
+- **It asks for a secret on a card** (shipped, 24 December, for Claude Code at work; Codex 30
+  December, 15.12b). When a command needs a token, a password or a one-time code, Claude Code or
+  Codex asks on a card with a password field. The model gets a path, never the value: the file is
+  only there while a command you allowed runs, and every call that could read it asks first, even
+  in Full access or past your own rules. It's forgotten when the reply ends. Hiding a secret a
+  command prints is still to come (below).
   _Idea: keep secrets out of the context window. Anything the model reads goes to the provider and
   stays in the conversation; a value only the command needs can go around the model, with the
   model handling a reference to it._
 - **Hide a secret a command prints** (New, from the secret card). A command that prints the secret
-  it read (verbose output, a failed login that echoes it) shows it to Claude Code, and its row
+  it read (verbose output, a failed login that echoes it) shows it to the model, and its row
   keeps it in the chat. Replace a secret given in the reply with dots in each command's output
   pockagent saves, and say in the row that it was there.
 - **What it's doing, as it goes** (shipped, December 17). Its to-do list or plan as a live
