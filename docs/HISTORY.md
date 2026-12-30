@@ -2097,4 +2097,4 @@ tools for your chats in Codex (15.12). Windows and Linux became Phase 16. #564
   chat uses. The merge watcher no longer takes your push from another worktree for the chat's;
   holds cover folders inside the repo; tidy waits while a merge waits. GitHub is asked at each
   chat's own pace, a GitLab repo says so rather than "signed out", an old git is refused by name,
-  and `pnpm harness:check` checks `gh` and git. The forked stack went to Later. #619
+  and `pnpm harness:check` checks `gh` and git. The forked stack went to Later. #620
