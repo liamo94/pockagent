@@ -155,6 +155,7 @@ function setup(
     /** Your spending limits (14.4). */
     spending?: { stops: (providerId: string) => Promise<Spending | null> }
     folderHeld?: (folder: string, pass?: string) => string | null
+    mergeWaiting?: (chatId: string) => number | null
   } = {},
 ) {
   const store = new SqliteChatStore(':memory:')
@@ -247,6 +248,7 @@ function setup(
     ...(options.onTasksChanged ? { onTasksChanged: options.onTasksChanged } : {}),
     ...(options.spending ? { spending: options.spending } : {}),
     ...(options.folderHeld ? { folderHeld: options.folderHeld } : {}),
+    ...(options.mergeWaiting ? { mergeWaiting: options.mergeWaiting } : {}),
   })
   return { store, service, events, unseen, titler, languageModel, settings }
 }
@@ -4684,6 +4686,7 @@ describe('use_worktree (15.11)', () => {
         denied: new Set(),
       })
       const deps = {
+        getChat: async () => null,
         canHaveWorktree: () => true,
         planSwitch: (chat: Chat, ask: Parameters<typeof planSwitch>[2]) =>
           planSwitch(chat.folder!, chat.id, ask, null, { fetch: false }),
@@ -4724,6 +4727,139 @@ describe('use_worktree (15.11)', () => {
       expect(messageText(carry)).toContain('now works in its own worktree on feature')
       expect(runs[1]!.folder).toBe((tree as { path: string }).path)
       expect(runs[1]!.tools).not.toContain('use_worktree')
+      // Retry on the carry-on reply doesn't offer it either (15.11 review).
+      await service.regenerate(chat.id)
+      await vi.waitFor(async () => expect(runs).toHaveLength(3))
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(runs[2]!.tools).not.toContain('use_worktree')
+    } finally {
+      cleanup()
+    }
+  })
+
+  /**
+   * A Claude Code chat in a clone whose first reply calls use_worktree for `feature` (15.11 review):
+   * `during` runs inside that reply once the call is made.
+   */
+  async function switching(
+    options: Parameters<typeof setup>[1] = {},
+    during: (service: ChatService, chatId: string) => void = () => {},
+  ) {
+    const { folder, dir, cleanup } = repo()
+    const runs: { folder?: string; tools: string[] }[] = []
+    // Known once made, which is after the run is set up.
+    const late = { chatId: '', service: null as ChatService | null }
+    const run: RunClaude = (input) => ({
+      messages: (async function* () {
+        if (!input.work) return yield* ends
+        const tools = input.work.tools ?? []
+        runs.push({ folder: input.work.folder, tools: tools.map((t) => t.name) })
+        const use = tools.find((t) => t.name === 'use_worktree')
+        if (runs.length === 1 && use) {
+          const output = await use.execute({ branch: 'feature' }, { signal: new AbortController().signal })
+          yield {
+            type: 'assistant',
+            parent_tool_use_id: null,
+            message: {
+              content: [
+                { type: 'tool_use', id: 'u1', name: 'mcp__pockagent__use_worktree', input: { branch: 'feature' } },
+              ],
+            },
+          } as unknown as SDKMessage
+          yield {
+            type: 'user',
+            parent_tool_use_id: null,
+            message: {
+              role: 'user',
+              content: [{ type: 'tool_result', tool_use_id: 'u1', content: JSON.stringify(output) }],
+            },
+          } as unknown as SDKMessage
+          during(late.service!, late.chatId)
+        }
+        yield* ends
+      })(),
+      effort: Promise.resolve(undefined),
+      denied: new Set(),
+    })
+    const deps = {
+      getChat: async () => null,
+      canHaveWorktree: () => true,
+      planSwitch: (chat: Chat, ask: Parameters<typeof planSwitch>[2]) =>
+        planSwitch(chat.folder!, chat.id, ask, null, { fetch: false }),
+      uncommitted: async () => 0,
+    } as unknown as ChatToolDeps
+    const made = setup(new ClaudeCodeModel('sonnet', run) as unknown as MockLanguageModelV4, {
+      approve: async () => ({ allow: true, by: 'asked' }),
+      worktrees: new Worktrees(dir),
+      chatTools: (chat, toolRun) => chatTools(chat, deps, toolRun).filter((t) => t.name === 'use_worktree'),
+      ...options,
+    })
+    late.service = made.service
+    const chat = await made.store.createChat(
+      { providerId: 'claude-code', modelId: 'sonnet' },
+      { folder, worksInFolder: true },
+    )
+    late.chatId = chat.id
+    return { ...made, chat, runs, folder, cleanup }
+  }
+
+  it('doesn’t move away from a merge asked for later in the reply, nor carry on (15.11 review)', async () => {
+    const { store, service, chat, runs, cleanup } = await switching({ mergeWaiting: () => 7 })
+    try {
+      await service.send(chat.id, 'Check out feature', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect((await store.getChat(chat.id))!.worktree).toBeNull()
+      const call = (await lastMessage(store, chat.id)).parts.find((p) => p.type === 'tool')
+      expect(switchActionOf(call?.type === 'tool' ? call.output : null)).toMatchObject({
+        action: 'not-switched',
+        reason: expect.stringContaining('waiting to merge #7'),
+      })
+      expect(runs).toHaveLength(1)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('stopped while it switches: it’s there, but doesn’t carry on, and what you typed comes back (15.11 review)', async () => {
+    let stopNow: (() => void) | null = null
+    const { store, service, chat, runs, events, cleanup } = await switching(
+      // Held asks while applying: the moment to press Stop.
+      { folderHeld: () => (stopNow?.(), null) },
+      (svc, id) => {
+        svc.steer(id, 'and the tests too')
+        stopNow = () => void svc.stop(id)
+      },
+    )
+    try {
+      await service.send(chat.id, 'Check out feature', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect((await store.getChat(chat.id))!.worktree).toMatchObject({ branch: 'feature' })
+      expect(runs).toHaveLength(1)
+      expect(await service.listMessages(chat.id)).toHaveLength(2)
+      expect(events).toContainEqual(
+        expect.objectContaining({ type: 'steer-returned', text: 'and the tests too', send: false }),
+      )
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('gives back what you typed when the carry-on can’t be sent (15.11 review)', async () => {
+    let calls = 0
+    const past = { limit: { amount: 1, per: 'month' as const }, spent: 2, share: 2, level: 'over' as const }
+    const { service, chat, runs, events, cleanup } = await switching(
+      // Past the limit by the time the carry-on goes.
+      { spending: { stops: async () => (calls++ >= 1 ? past : null) } },
+      (svc, id) => void svc.steer(id, 'and the tests too'),
+    )
+    try {
+      await service.send(chat.id, 'Check out feature', [])
+      await vi.waitFor(() =>
+        expect(events).toContainEqual(
+          expect.objectContaining({ type: 'steer-returned', text: 'and the tests too', send: false }),
+        ),
+      )
+      expect(runs).toHaveLength(1)
     } finally {
       cleanup()
     }
@@ -4760,6 +4896,7 @@ describe('use_worktree (15.11)', () => {
         denied: new Set(),
       })
       const deps = {
+        getChat: async () => null,
         canHaveWorktree: () => true,
         planSwitch: (chat: Chat, ask: Parameters<typeof planSwitch>[2]) =>
           planSwitch(chat.folder!, chat.id, ask, null, { fetch: false }),

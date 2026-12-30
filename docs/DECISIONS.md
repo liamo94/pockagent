@@ -3218,7 +3218,18 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
         your rights), the folder's trust isn't lent to it (`trustFrom`; its `.claude/settings.json`
         and hooks don't load, nor its CLAUDE.md or AGENTS.md as instructions), every reply there
         asks before each change, as after outside text, and the model is told the code isn't
-        trusted. A copy of the chat (fork, Move to a new chat) keeps the mark.
+        trusted. A copy of the chat (fork, Move to a new chat) keeps the mark. Since the 15.11
+        review: never trusted through a folder above it you trusted either, in Claude Code or
+        Codex; never set up when it's made again after Mark done tidied it (`ensure`,
+        `preparerFor`); and always a **fresh worktree** (Liam), never the chat's own switched in
+        place with your copied `.env` and `node_modules` beside the fork's code. The chat's own
+        goes first (refused with changes not committed), its branch kept unless nothing happened
+        on it, and Back brings it back.
+      - **A branch behind its pull request** (15.11 review; Liam): the chat starts from the pull
+        request's newest commit, not your older copy. Yours is moved up to it when it's only
+        behind and nothing has it checked out (`update-ref` from where it was, so one that moved
+        since isn't touched); with commits of its own, the chat gets `pockagent/<id>-<name>` from
+        the pull request's head and yours is left as it is. Either way the model is told.
       - **When the reply ends** (a critic's pass): applied in `ChatRunner.start` before `finish`, so
         the run still holds the chat and nothing you send starts in the old place or a half-made
         worktree; not into a worktree pockagent is updating (15.8's hold), not after a reply that
@@ -3242,7 +3253,14 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
         that comes after a switch.
       - **Back** on the chip puts it where it was: its worktree on the branch it left (made again at
         its old tip if it went), or, from the folder itself, the worktree removed. Refused while the
-        chat replies, with changes not committed, or once it has moved again.
+        chat replies, with changes not committed, once it has moved again, or while a merge waits
+        on the branch. The record is what it was then (its pull request, borrowed and foreign
+        marks), not the branch it left's. Changes stashed earlier on the branch it lands on, by a
+        switch or Back, get **Bring back stashed changes** on the chip (15.10b's stash).
+      - **Stopping it** (15.11 review): while it applies (a setup command can take minutes) the
+        chip says "Switching to … …". Stop then leaves it switched, with Back, but sends no
+        carry-on, and what you typed meanwhile comes back to the composer, as it does when the
+        carry-on can't be sent. Retry on the carry-on reply doesn't move the chat again.
     - **Read, not moved, on keys** (15.11c; Liam, after the critic: a worktree changes nothing for a
       model that can't run anything). `read_pull_request` gives a model on keys a pull request's
       title, state, branches, author, description, files and diff from `gh` (cut at 200,000

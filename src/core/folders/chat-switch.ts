@@ -3,6 +3,7 @@ import { basename, join } from 'node:path'
 import { branchNameProblem } from '@shared/git'
 import type { Chat, ChatWorktree, WorktreeAsk, WorktreeSwitchFrom } from '@shared/types'
 import { repoRootOf } from '../ai/harness/trust'
+import type { KeptStash } from '@shared/git'
 import type { GhAnswer } from '@shared/settled'
 import { runGit } from './run-git'
 import { defaultRef } from './settled'
@@ -18,7 +19,9 @@ import { stashAndSwitch, switchTo } from './stash-switch'
  * upstream, and a fork's pull request one from `pull/N/head`: a push from there can't reach it.
  *
  * Planned when the model asks (so a branch or pull request that isn't there fails the call), and
- * planned again when the reply ends and it's applied (chat-runner), as anything may have moved.
+ * applied as planned when the reply ends (chat-runner). What moved meanwhile makes git refuse
+ * rather than guess: a branch made since, one moved since its fast-forward was planned, files in
+ * the way. A fork's pull request always gets a fresh worktree, without the user's copied files.
  */
 
 /** What the model asked for: a branch (or a new one, from the default branch), or a pull request. */
@@ -37,7 +40,12 @@ export interface SwitchPlan {
   /** The pull request, when one was asked for. */
   pr?: { number: number; title: string; url: string; branch: string }
   /** A branch of the chat's own, and why: a push from it doesn't reach the branch asked for. */
-  own?: { of: string; because: 'default' | 'elsewhere' | 'fork'; where?: string }
+  own?: { of: string; because: 'default' | 'elsewhere' | 'fork' | 'diverged'; where?: string }
+  /**
+   * A local branch behind its pull request's head, moved up to it first (`from` → `to`): only when
+   * nothing has it checked out and it has nothing the pull request doesn't (15.11 review).
+   */
+  forward?: { from: string; to: string }
 }
 
 /** What planning needs besides git: GitHub's `gh`, asked in `cwd`. */
@@ -109,7 +117,7 @@ export async function planSwitch(
     const path = where.get(branch)
     return path && path !== top ? path : null
   }
-  const own = async (of: string, from: string, because: 'default' | 'elsewhere' | 'fork', at?: string) => ({
+  const own = async (of: string, from: string, because: NonNullable<SwitchPlan['own']>['because'], at?: string) => ({
     branch: await ownName(repo, chatId, of),
     make: { from },
     borrowed: false,
@@ -138,7 +146,11 @@ export async function planSwitch(
       if (!from) throw new Error(`Couldn’t fetch #${pr.number}’s commits.`)
       return { ...(await own(`pr-${pr.number}`, from, 'fork')), foreign: true, pr: about }
     }
-    const plan = await planBranch(pr.headRefName)
+    // Its head, which a branch of yours by that name may be behind (15.11 review).
+    if (deps.fetch && remote && !(await tipOf(repo, pr.headRefOid)))
+      await runGit(repo, ['fetch', '--quiet', remote, `pull/${pr.number}/head`], 120_000).catch(() => {})
+    const head = await tipOf(repo, pr.headRefOid)
+    const plan = await planBranch(pr.headRefName, head)
     return { ...plan, pr: about }
   }
 
@@ -154,19 +166,43 @@ export async function planSwitch(
   }
   return planBranch(name)
 
-  /** A branch by name: its own when free; the chat's own from its tip when it's the default or taken. */
-  async function planBranch(name: string): Promise<SwitchPlan> {
+  /**
+   * A branch by name: its own when free; the chat's own from its tip when it's the default or taken.
+   * For a pull request, `head` is its newest commit, which the chat starts from whatever the local
+   * branch has: moved up to it when only behind, else a branch of the chat's own from it.
+   */
+  async function planBranch(name: string, head: string | null = null): Promise<SwitchPlan> {
     const local = await tipOf(repo!, `refs/heads/${name}`)
     const onRemote = remote ? await tipOf(repo!, `refs/remotes/${remote}/${name}`) : null
-    if (!local && !onRemote)
+    if (!local && !onRemote && !head)
       throw new Error(`There’s no branch ${name} here${remote ? ` or on ${remote}` : ''}. Check its name.`)
-    if (top && where.get(name) === top) throw new Error(`This chat is on ${name} already.`)
+    if (top && where.get(name) === top)
+      throw new Error(
+        head && local !== head
+          ? `This chat is on ${name} already, behind the pull request: pull it (git pull --ff-only) instead.`
+          : `This chat is on ${name} already.`,
+      )
+    const newest = head ?? onRemote ?? local
     // The default branch is never the chat's to commit to: a branch of its own from its newest.
-    if (name === baseName) return { ...(await own(name, (onRemote ?? local)!, 'default')), foreign: false }
+    if (name === baseName) return { ...(await own(name, newest!, 'default')), foreign: false }
     const at = elsewhere(name)
-    if (at) return { ...(await own(name, (local ?? onRemote)!, 'elsewhere', at)), foreign: false }
+    if (at) return { ...(await own(name, head ?? (local ?? onRemote)!, 'elsewhere', at)), foreign: false }
+    if (local && head && local !== head) {
+      const behind = await runGit(repo!, ['merge-base', '--is-ancestor', local, head]).then(
+        () => true,
+        () => false,
+      )
+      if (!behind) return { ...(await own(name, head, 'diverged')), foreign: false }
+      return { branch: name, borrowed: true, foreign: false, forward: { from: local, to: head } }
+    }
     if (local) return { branch: name, borrowed: true, foreign: false }
-    return { branch: name, make: { from: onRemote!, track: `${remote}/${name}` }, borrowed: false, foreign: false }
+    if (!onRemote && head) return { branch: name, make: { from: head }, borrowed: false, foreign: false }
+    return {
+      branch: name,
+      make: { from: head ?? onRemote!, track: `${remote}/${name}` },
+      borrowed: false,
+      foreign: false,
+    }
   }
 }
 
@@ -187,6 +223,14 @@ export function planNotes(plan: SwitchPlan): string[] {
     notes.push(
       `${plan.own.of} is checked out in ${plan.own.where ?? 'another worktree'}, and git checks a branch out in one place at a time, so the chat works on ${plan.branch}, a copy of it: a push from there doesn't update ${plan.own.of}${plan.pr ? ` or #${plan.pr.number}` : ''}.`,
     )
+  if (plan.own?.because === 'diverged')
+    notes.push(
+      `The user’s ${plan.own.of} has commits that #${plan.pr?.number ?? '?'} doesn’t, so the chat works on ${plan.branch}, a branch of its own from the pull request’s newest commit: theirs is left as it is, and a push from there doesn’t update the pull request.`,
+    )
+  if (plan.forward)
+    notes.push(
+      `The user’s ${plan.branch} was behind the pull request, with nothing of its own, so pockagent moved it up to the pull request’s newest commit.`,
+    )
   if (plan.own?.because === 'fork')
     notes.push(
       `#${plan.pr!.number} comes from someone else’s fork, so the chat works on ${plan.branch}, a copy of its commits: a push from there doesn't update the pull request. Its code isn't the user's: pockagent ran no setup command and copied no files into the worktree, and its project settings aren't trusted.`,
@@ -201,6 +245,8 @@ export interface Applied {
   from: WorktreeSwitchFrom
   /** Changes stashed to switch, from that branch. */
   stashed?: { from: string; files: number }
+  /** A stash of ours made earlier on the branch it switched to, to offer back (15.10b). */
+  kept?: KeptStash
 }
 
 /** What applying needs: making a new worktree where the chat's goes, and getting it ready (15.1b). */
@@ -228,8 +274,10 @@ async function untouched(repo: string, branch: string, from: string | undefined)
   )
 }
 
-/** Makes `plan.branch` if it's to be made, in `repo`. */
+/** Makes `plan.branch` if it's to be made, or moves it up to its pull request's head, in `repo`. */
 async function makeBranch(repo: string, plan: SwitchPlan): Promise<void> {
+  // Only from where it was when planned: a branch that moved since isn't moved again.
+  if (plan.forward) await runGit(repo, ['update-ref', `refs/heads/${plan.branch}`, plan.forward.to, plan.forward.from])
   if (!plan.make) return
   await runGit(repo, ['branch', '--no-track', plan.branch, plan.make.from])
   if (plan.make.track) await runGit(repo, ['branch', `--set-upstream-to=${plan.make.track}`, plan.branch])
@@ -265,7 +313,19 @@ export async function applySwitch(
   deps: ApplyDeps,
 ): Promise<Applied> {
   const had = chat.worktree && chat.worktree !== 'new' ? chat.worktree : null
-  if (had && !had.removedAt && existsSync(had.top)) {
+  const there = !!had && !had.removedAt && existsSync(had.top)
+  // A fork's code gets a fresh worktree, never one with the user's copied files and setup in it
+  // (15.11 review): the chat's goes first, its branch kept unless nothing happened on it.
+  if (had && there && plan.foreign) {
+    if (await runGit(had.top, ['status', '--porcelain', '--untracked-files=normal']))
+      throw new Error(
+        'A fork’s pull request gets a fresh worktree, and this chat’s has changes not committed. Commit them first.',
+      )
+    const branch = await runGit(had.top, ['branch', '--show-current']).catch(() => '')
+    await runGit(had.repo, ['worktree', 'remove', '--force', had.top])
+    if (branch === had.branch && !had.borrowed && !had.pr && (await untouched(had.repo, branch, had.from)))
+      await runGit(had.repo, ['branch', '-D', branch]).catch(() => {})
+  } else if (had && there) {
     const branch = await runGit(had.top, ['branch', '--show-current']).catch(() => '')
     const tip = await tipOf(had.top, 'HEAD')
     await makeBranch(had.repo, plan)
@@ -298,6 +358,7 @@ export async function applySwitch(
       tree: treeFor(plan, had),
       from: { kind: 'branch', branch: branch || null, tip, tree: had, ...(deleted && { deleted }) },
       ...(stashed && { stashed }),
+      ...(switched.kept && { kept: switched.kept }),
     }
   }
   // Working in the folder itself (or its worktree still to make): one made now, on that branch.
@@ -326,7 +387,10 @@ export async function applySwitch(
  * the switch removed. Refuses with changes not committed, rather than lose them, and keeps a branch
  * pockagent didn't make or that has commits.
  */
-export async function switchBack(tree: ChatWorktree, from: WorktreeSwitchFrom): Promise<Chat['worktree']> {
+export async function switchBack(
+  tree: ChatWorktree,
+  from: WorktreeSwitchFrom,
+): Promise<{ worktree: Chat['worktree']; kept?: KeptStash }> {
   const changed = existsSync(tree.top)
     ? await runGit(tree.top, ['status', '--porcelain', '--untracked-files=normal'])
     : ''
@@ -337,7 +401,7 @@ export async function switchBack(tree: ChatWorktree, from: WorktreeSwitchFrom): 
     else await runGit(tree.repo, ['worktree', 'prune']).catch(() => {})
     if (branch === tree.branch && !tree.borrowed && !tree.pr && (await untouched(tree.repo, branch, tree.from)))
       await runGit(tree.repo, ['branch', '-D', branch]).catch(() => {})
-    return from.worktree
+    return { worktree: from.worktree }
   }
   if (!from.branch) throw new Error('It wasn’t on a branch before, so there’s none to go back to.')
   if (!(await tipOf(tree.repo, `refs/heads/${from.branch}`))) {
@@ -349,8 +413,14 @@ export async function switchBack(tree: ChatWorktree, from: WorktreeSwitchFrom): 
   if (switched.state === 'in-the-way') throw new Error('Files there would be lost switching back.')
   if (left === tree.branch && !tree.borrowed && !tree.pr && (await untouched(tree.repo, left, tree.from)))
     await runGit(tree.repo, ['branch', '-D', left]).catch(() => {})
-  // As it was then, but where it is now: setup and port stay the worktree's.
-  return { ...tree, ...from.tree, path: tree.path, top: tree.top }
+  // As it was then (its pull request, borrowed, foreign and all), but where it is now: the folder's
+  // setup and port stay the worktree's. Nothing of the branch it left carries over (15.11 review).
+  const place: Partial<ChatWorktree> = { path: tree.path, top: tree.top, repo: tree.repo }
+  for (const key of ['port', 'setup', 'readyAt'] as const)
+    if (tree[key] !== undefined) Object.assign(place, { [key]: tree[key] })
+  const worktree: ChatWorktree = { ...from.tree, ...place }
+  for (const key of ['port', 'setup', 'readyAt'] as const) if (tree[key] === undefined) delete worktree[key]
+  return { worktree, ...(switched.kept && { kept: switched.kept }) }
 }
 
 /**

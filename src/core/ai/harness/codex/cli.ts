@@ -214,7 +214,8 @@ export function threadSettings(
       },
     }
   }
-  const trusted = codexTrusts(config?.projects, work.trustFrom ?? work.folder)
+  // A fork's code (15.11) is never trusted, not even through a folder above it you trusted.
+  const trusted = !work.worktreeForeign && codexTrusts(config?.projects, work.trustFrom ?? work.folder)
   const root = repoRootOf(work.folder)
   const untrusted = [...new Set([work.folder, root ?? work.folder])].map((dir) => [dir, { trust_level: 'untrusted' }])
   const instructions = [

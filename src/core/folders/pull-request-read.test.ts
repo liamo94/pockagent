@@ -20,13 +20,15 @@ const view = {
 
 const ghWith = (answers: { view?: GhAnswer<string>; diff?: GhAnswer<string> }) => {
   const asked: string[][] = []
-  const gh: AskGh = async (_cwd, args) => {
+  const buffers: (number | undefined)[] = []
+  const gh: AskGh = async (_cwd, args, options) => {
     asked.push(args)
+    buffers.push(options?.maxBuffer)
     return args[1] === 'view'
       ? (answers.view ?? { ok: true, value: JSON.stringify(view) })
       : (answers.diff ?? { ok: true, value: 'diff --git a/gifts.md b/gifts.md\n+Gift wrap costs £2.50.\n' })
   }
-  return { gh, asked }
+  return { gh, asked, buffers }
 }
 
 describe('reading a pull request for a model on keys (15.11)', () => {
@@ -54,6 +56,10 @@ describe('reading a pull request for a model on keys (15.11)', () => {
   it('keeps a diff with backticks in it one block, and cuts a long one saying so', async () => {
     const ticks = await readPullRequest('/dev/shop', 44, true, ghWith({ diff: { ok: true, value: '+```js\n' } }).gh)
     expect(ticks).toContain('````diff\n+```js\n````')
+    // Room for a diff past Node's 1 MiB default, cut afterwards (15.11 review).
+    const big = ghWith({})
+    await readPullRequest('/dev/shop', 44, true, big.gh)
+    expect(big.buffers[1]).toBeGreaterThan(8 * 1024 * 1024)
     const long = 'x'.repeat(MAX_PULL_REQUEST * 2)
     const cut = await readPullRequest('/dev/shop', 44, true, ghWith({ diff: { ok: true, value: long } }).gh)
     expect(cut.length).toBeLessThan(MAX_PULL_REQUEST + 1_000)

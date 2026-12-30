@@ -2040,3 +2040,8 @@ the model (15.11), and the tools for your chats in Codex (15.12). Windows and Li
 - **15.11c read_pull_request and start_chat on a branch** (Phase 15 group D). A model on keys reads
   a pull request's description, files and diff through `gh`; `start_chat` takes `branch` or `pr`
   and starts a Claude Code or Codex chat in a worktree made there before its first reply. #614
+- **15.11 review fixes** (Phase 15 group D). A fresh agent's review found 7 bugs and 6 smaller
+  issues; Liam had all 13 fixed. A fork's pull request is never trusted through a folder above it,
+  never set up when made again, and always gets a fresh worktree; a branch behind its pull request
+  is moved up to it; Back restores the worktree's own record and offers stashed changes back;
+  Stop during a switch works; a waiting merge is checked at the switch and on Back. #615

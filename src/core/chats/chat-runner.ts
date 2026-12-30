@@ -161,7 +161,12 @@ export interface RunnerDeps {
    * Sends pockagent's message carrying on after use_worktree moved the chat (15.11), once the reply
    * that asked has ended and the chat is let go.
    */
-  carryOn?: (chatId: string, text: string) => void
+  carryOn?: (chatId: string, text: string, steers: string[]) => void
+  /**
+   * The pull request a merge waits for on the chat's branch (15.6), if one does: a switch then
+   * isn't applied, as it would leave it (15.11 review).
+   */
+  mergeWaiting?: (chatId: string) => number | null
   /** Why pockagent holds `folder` (15.8: updating its branch), or null: a switch doesn't go into one. */
   folderHeld?: (folder: string, pass?: string) => string | null
   /**
@@ -544,7 +549,7 @@ export class ChatRunner {
         } finally {
           run.whenEnded?.(ended && { status: ended.status, message: ended.message })
         }
-        if (carryOn) this.deps.carryOn?.(chatId, carryOn)
+        if (carryOn) this.deps.carryOn?.(chatId, carryOn.text, carryOn.steers)
       })
   }
 
@@ -554,7 +559,11 @@ export class ChatRunner {
    * happened (an earlier call in the same reply as replaced) and resolves to the message that
    * carries on there, with anything you sent meanwhile in it; null when it didn't switch.
    */
-  private async applySwitch(chatId: string, run: Run, ended: Ended | null): Promise<string | null> {
+  private async applySwitch(
+    chatId: string,
+    run: Run,
+    ended: Ended | null,
+  ): Promise<{ text: string; steers: string[] } | null> {
     const { store, emit } = this.deps
     const request = run.switchTo!
     const mark = async (next: (asked: SwitchAction) => SwitchAction): Promise<void> => {
@@ -586,6 +595,9 @@ export class ChatRunner {
       const files = filesFolder(chat)
       const held = files && this.deps.folderHeld?.(files)
       if (held) throw new Error(held.replace(/ Send again in a moment\.$/, ''))
+      // A merge asked for later in the same reply (15.11 review): moving away would leave it.
+      const waiting = this.deps.mergeWaiting?.(chatId)
+      if (waiting) throw new Error(`pockagent is waiting to merge #${waiting} from this chat’s branch.`)
       const applied = await applySwitch(chat, request.plan, request.stash, {
         dir: worktrees.dir,
         prepare: preparerFor(chat, () => store.listProjects()),
@@ -594,9 +606,21 @@ export class ChatRunner {
       const fromWords =
         applied.from.kind === 'folder' ? 'the project folder' : (applied.from.branch ?? 'a commit with no branch')
       const to = planWords(request.plan)
-      await mark((asked) => ({ action: 'switched', to: asked.to, branch: asked.branch, fromWords, from: applied.from }))
+      // A stash of the user's made earlier on the branch it landed on: the chip offers it back.
+      const kept = applied.kept && { ...applied.kept, folder: applied.tree.top }
+      await mark((asked) => ({
+        action: 'switched',
+        to: asked.to,
+        branch: asked.branch,
+        fromWords,
+        from: applied.from,
+        ...(kept && { kept }),
+      }))
+      // Stopped while it switched (a setup command can take minutes): it's there, with Back, but
+      // doesn't carry on (15.11 review).
+      if (run.controller.signal.aborted) return null
       const steers = run.steers.splice(0)
-      return [
+      const text = [
         `pockagent moved this chat as you asked: it now works in its own worktree on ${to}, not ${applied.from.kind === 'folder' ? 'in the user’s folder' : `on ${fromWords}`}. Carry on there with what the user asked for.`,
         ...planNotes(request.plan),
         applied.from.kind === 'branch'
@@ -605,11 +629,15 @@ export class ChatRunner {
         applied.stashed
           ? `The ${applied.stashed.files === 1 ? 'file' : `${applied.stashed.files} files`} not committed on ${applied.stashed.from} were stashed; pockagent offers them back when the chat comes back to that branch.`
           : '',
+        applied.kept
+          ? `The user stashed changes to ${applied.kept.files === 1 ? '1 file' : `${applied.kept.files} files`} on ${applied.kept.branch} earlier; they aren’t in the files now, and pockagent offers them back to the user.`
+          : '',
         steers.length ? `While you replied, the user also wrote:\n\n${steers.join('\n\n')}` : '',
       ]
         .filter(Boolean)
         .join(' ')
         .replace(' While you replied', '\n\nWhile you replied')
+      return { text, steers }
     } catch (error) {
       await notSwitched(describeError(error))
       emit({ type: 'toast', kind: 'error', message: `Didn’t switch: ${describeError(error)}`, chatId })
@@ -1172,7 +1200,7 @@ export class ChatRunner {
         type: 'steer-returned',
         chatId,
         text: run.steers.join('\n\n'),
-        send: ended?.status === 'complete',
+        send: ended?.status === 'complete' && !run.controller.signal.aborted,
       })
     }
     if (!ended) return this.deps.statuses.set(chatId, null)

@@ -347,6 +347,7 @@ describe('use_worktree (15.11)', () => {
   const toolsFor = (here: Chat, extra: Partial<ChatToolDeps> = {}, switches = true) => {
     const asked: unknown[] = []
     const deps = {
+      getChat: async () => null,
       canHaveWorktree: () => true,
       planSwitch: async () => plan,
       mergeWaiting: () => null,

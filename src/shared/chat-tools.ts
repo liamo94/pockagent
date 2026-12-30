@@ -1,3 +1,4 @@
+import type { KeptStash } from './git'
 import type { WorktreeSwitchFrom } from './types'
 
 /**
@@ -47,6 +48,11 @@ export interface SwitchAction {
   from?: WorktreeSwitchFrom
   /** What the model is told, the first time. */
   note?: string
+  /**
+   * Changes the user stashed earlier on the branch it landed on (15.10b), in `folder`: the chip
+   * offers them back (15.11 review).
+   */
+  kept?: KeptStash & { folder: string }
 }
 
 /** A use_worktree call's output as its action, or null for anything else (a failure's text). */

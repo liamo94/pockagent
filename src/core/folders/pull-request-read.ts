@@ -10,8 +10,11 @@ import type { GhAnswer } from '@shared/settled'
 /** The most of a pull request's text handed over: the description and diff past it are cut. */
 export const MAX_PULL_REQUEST = 200_000
 
-/** `gh` asked in `cwd`: askGh in the app. */
-export type AskGh = (cwd: string, args: string[]) => Promise<GhAnswer<string>>
+/** `gh` asked in `cwd`, with room for `maxBuffer` bytes of output: askGh in the app. */
+export type AskGh = (cwd: string, args: string[], options?: { maxBuffer?: number }) => Promise<GhAnswer<string>>
+
+/** Room for a big diff's output, which is then cut to MAX_PULL_REQUEST (Node's default is 1 MiB). */
+const DIFF_BUFFER = 32 * 1024 * 1024
 
 const FIELDS =
   'number,title,url,state,isDraft,author,baseRefName,headRefName,isCrossRepository,body,files,additions,deletions'
@@ -44,7 +47,7 @@ const fenceFor = (text: string): string =>
 export async function readPullRequest(folder: string, number: number, diff: boolean, gh: AskGh): Promise<string> {
   const [view, changes] = await Promise.all([
     gh(folder, ['pr', 'view', String(number), '--json', FIELDS]),
-    diff ? gh(folder, ['pr', 'diff', String(number)]) : null,
+    diff ? gh(folder, ['pr', 'diff', String(number)], { maxBuffer: DIFF_BUFFER }) : null,
   ])
   if (!view.ok) throw new Error(`Couldn’t ask GitHub about #${number}: ${view.message}`)
   if (!view.value.trim()) throw new Error(`There’s no pull request #${number} in this project’s repo.`)
