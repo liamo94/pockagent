@@ -35,7 +35,8 @@ What's new in each version of pockagent, newest first.
   sit in a narrow strip between wide margins. The small window is the same.
 - A temporary chat is marked more quietly: its chip keeps the dashed outline with the ghost in
   your accent colour, but the word and the line under "What can I help with?" are grey. In red
-  they looked like a warning.
+  they looked like a warning. The mascot there now wears a charcoal balaclava under the red cap,
+  in place of the grey cap and blue face mask.
 
 ### Replies
 

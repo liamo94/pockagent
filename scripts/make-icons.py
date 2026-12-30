@@ -6,8 +6,8 @@ templates, so they come in a light-bar and dark-bar version.
 
 The menu bar icon is drawn from resources/logo.svg, rendered with rsvg-convert
 (`brew install librsvg`). The app icon and the mascot shown in the window come from the
-artwork in resources/app-icon.png and resources/mascot.png; the masked one a temporary chat shows,
-from resources/mascot-incognito.png. The app icon's artwork is the thicker-lined face (Liam,
+artwork in resources/app-icon.png and resources/mascot.png; the one in a balaclava a temporary chat
+shows is drawn over the plain mascot. The app icon's artwork is the thicker-lined face (Liam,
 20 December 2026), traced up from its 275px export to 1024px: each colour's share of every pixel,
 enlarged and blurred, then the strongest colour wins, so its edges are smooth rather than soft.
 Each mascot is also split into its face and its eyes, so the
@@ -27,13 +27,19 @@ LOGO = ROOT / "resources" / "logo.svg"
 APP_ICON_ART = ROOT / "resources" / "app-icon.png"
 MASCOT_ART = ROOT / "resources" / "mascot.png"
 MASCOT = ROOT / "src" / "renderer" / "src" / "assets" / "mascot.png"
-INCOGNITO_ART = ROOT / "resources" / "mascot-incognito.png"
 INCOGNITO = ROOT / "src" / "renderer" / "src" / "assets" / "mascot-incognito.png"
-# Each eye's box in the trimmed mascots (left, top, right, bottom), a few pixels clear of it; the
-# masked one's eyes run into the mask's edge, so its boxes stop on the row above. split_eyes checks
-# the boxes only cut through white face, so new artwork that moves the eyes fails loudly.
+# Each eye's box in the trimmed mascot (left, top, right, bottom), a few pixels clear of it. The one
+# in a balaclava has its eyes in the same place. split_eyes checks the boxes only cut through white
+# face, so new artwork that moves the eyes, or an eye opening that crowds them, fails loudly.
 EYES = [(88, 103, 107, 153), (160, 103, 184, 159)]
-INCOGNITO_EYES = [(88, 103, 107, 144), (160, 103, 185, 144)]
+# The balaclava (Liam, 30 December 2026: "make it charcoal. solid color, no ribbed"): flat charcoal
+# knit over the face, light enough that the outline still shows against it. Its eye opening in the
+# trimmed mascot (left, top, right, bottom), corners and rim: the top runs under the cap's brim, and
+# the rim is about as thick as the outline.
+KNIT = (72, 75, 82)
+EYE_OPENING = (72, 88, 200, 176)
+OPENING_RADIUS = 28
+OPENING_RIM = 9
 ART_BACKGROUND = 223  # the artwork sits on flat grey (#DFDFDF)
 ART_OUTLINE = 50  # and every shape has a dark grey (#323232) outline
 # Green for unread, so a finished reply stands out; amber for a tool waiting for you, as the sidebar
@@ -166,22 +172,57 @@ def mascot():
 
 
 def incognito_mascot():
-    """The masked mascot for a temporary chat. Its artwork has no background, so it's only trimmed."""
-    img = Image.open(INCOGNITO_ART).convert("RGBA")
-    img.crop(img.getbbox()).save(INCOGNITO)
+    """The mascot in a balaclava, for a temporary chat: the plain one (drawn by mascot() first) with
+    its face knitted over, all but a rounded opening for the eyes with a rim in the outline colour."""
+    img = Image.open(MASCOT).convert("RGBA")
+    w, h = img.size
+    px = img.load()
+
+    def skin(x, y):
+        r, g, b, a = px[x, y]
+        return a == 255 and abs(r - g) < 6 and abs(g - b) < 6 and r > ART_OUTLINE + 8
+
+    # The face is white skin, blending into the outline at its edges: walk out from the chin
+    # through anything lighter than the outline. The cap is red and the eyes are dark, so it stops.
+    face, stack = set(), [(w // 2, 190)]
+    while stack:
+        x, y = stack.pop()
+        if (x, y) in face or not (0 <= x < w and 0 <= y < h) or not skin(x, y):
+            continue
+        face.add((x, y))
+        stack += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+    if len(face) < w * h // 5:
+        raise SystemExit("mascot.png: couldn't find the face to put the balaclava on")
+
+    # How much of each pixel the opening (rim included) and its inside cover, drawn large and
+    # shrunk for smooth edges.
+    def cover(inset):
+        mask = Image.new("L", (w * SUPER, h * SUPER), 0)
+        left, top, right, bottom = (v * SUPER for v in EYE_OPENING)
+        i = inset * SUPER
+        ImageDraw.Draw(mask).rounded_rectangle((left + i, top + i, right - i, bottom - i), (OPENING_RADIUS - inset) * SUPER, 255)
+        return mask.resize((w, h), Image.BOX).load()
+
+    outer, inner = cover(0), cover(OPENING_RIM)
+    line = (ART_OUTLINE,) * 3
+    for x, y in face:
+        skin_share = (px[x, y][0] - ART_OUTLINE) / (255 - ART_OUTLINE)
+        knit = [o + (k - o) * skin_share for o, k in zip(line, KNIT)]
+        o, i = outer[x, y] / 255, inner[x, y] / 255
+        px[x, y] = tuple(round(k * (1 - o) + l * (o - i) + c * i) for k, l, c in zip(knit, line, px[x, y])) + (255,)
+    img.save(INCOGNITO)
 
 
-def split_eyes(path, boxes, open_bottom=False):
+def split_eyes(path, boxes):
     """Writes the mascot at `path` as two layers the same size: its face with the eyes painted out
     (-face.png) and the eyes alone (-eyes.png). The eyes sit on flat white, so how dark a pixel is
-    says how much of it is eye. `open_bottom`: the eyes run on past their boxes' bottom edge."""
+    says how much of it is eye."""
     img = Image.open(path).convert("RGBA")
     face, eyes = img.copy(), Image.new("RGBA", img.size, (0, 0, 0, 0))
     px, fp, ep = img.load(), face.load(), eyes.load()
     for left, top, right, bottom in boxes:
-        edge = [(x, top) for x in range(left, right + 1)] + [(x, y) for y in range(top, bottom + 1) for x in (left, right)]
-        if not open_bottom:
-            edge += [(x, bottom) for x in range(left, right + 1)]
+        edge = [(x, y) for x in range(left, right + 1) for y in (top, bottom)]
+        edge += [(x, y) for y in range(top, bottom + 1) for x in (left, right)]
         if any(min(px[x, y][:3]) < 250 for x, y in edge):
             raise SystemExit(f"{path.name}: the eye box {left, top, right, bottom} cuts through more than white face")
         for y in range(top, bottom + 1):
@@ -212,7 +253,7 @@ def main():
     mascot()
     incognito_mascot()
     split_eyes(MASCOT, EYES)
-    split_eyes(INCOGNITO, INCOGNITO_EYES, open_bottom=True)
+    split_eyes(INCOGNITO, EYES)
 
 
 if __name__ == "__main__":
