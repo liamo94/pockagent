@@ -297,9 +297,10 @@ const moveWindow = <D extends NudgeDirection>(direction: D) =>
 
 /**
  * ⌃⇧⌘ and an arrow jump to the next of the screen's nine places that way: the corners, the middle
- * of each edge and the centre, as "Move window…" offers (Liam: "snap it to certain areas"). The
- * keys were a 100 pt nudge's, dropped for this (Liam), and ⌥⌃⌘ before that, which another app on
- * his Mac took. Not held: a held key would race across the screens.
+ * of each edge and the centre, as "Move window…" offers (Liam: "snap it to certain areas"), past
+ * the middle when the window is over half the screen that way. The keys were a 100 pt nudge's,
+ * dropped for this (Liam), and ⌥⌃⌘ before that, which another app on his Mac took. Not held: a
+ * held key would race across the screens.
  */
 const snapWindow = <D extends NudgeDirection>(direction: D) =>
   ({

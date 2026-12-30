@@ -8,6 +8,16 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-30: a model names a site rather than guess its address (bare domain links)
+
+Asked for PS3 sites with covers, Claude answered from memory, with no search, and wrote
+"PriceCharting (pricecharting.com → PlayStation 3)": the site's name, and the way to its page in
+words. It knows the domain well, but a page's full address is a detail it could get wrong (the
+2026-12-28 entry: an address is a fact), so it avoids writing one as a link. With a search tool it
+has real addresses and links them. GitHub-flavoured Markdown only links text that starts with
+`https://` or `www.`, so the domains stayed plain until pockagent linked them itself. What a
+reply looks like comes partly from the model's caution and partly from the app's renderer.
+
 ## 2026-12-30: one request, a different tool for each model (use_worktree, read_pull_request)
 
 - **"Check out #512" means different work to different models.** Claude Code and Codex work in
