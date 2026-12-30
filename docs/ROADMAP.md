@@ -708,6 +708,10 @@ Left from the architecture review of 4 December 2026 (HISTORY.md, The architectu
   `worktrees.ts` still have their own `git()`. Move each over when it's next changed for something
   else. The branch chip's reads (`branches.ts`) gain most: they can't then take another tool's
   `index.lock` while its agent commits.
+- **A flaky watchdog test** (seen building bare domain links, 30 December 2026).
+  `stream-watchdog.test.ts` ("counts bytes no stream part shows, like SSE comments") failed once
+  in a full run and passed alone and in the next full run; probably its timing over a real HTTP
+  server under load. Make it wait for the bytes rather than for time.
 
 ## Ongoing: learning
 

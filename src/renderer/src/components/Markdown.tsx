@@ -69,7 +69,7 @@ import { EDITORS } from '@shared/editors'
 import { providerKind } from '@shared/accounts'
 import { HARNESSES } from '@shared/needs-harness'
 import { parseDeepLink } from '@shared/deep-link'
-import { checkLink, linkKind, rehypeCodeLinks, type LinkCheck } from '@shared/links'
+import { checkLink, linkKind, rehypeCodeLinks, remarkBareDomains, type LinkCheck } from '@shared/links'
 import { crossesBlocks, MarkdownBlocks } from '@shared/markdown-blocks'
 import { normalizeMath, rehypeMathBlocks, remarkSettleMath } from '@shared/maths'
 import {
@@ -1018,7 +1018,8 @@ const urlTransform: UrlTransform = (url, key) =>
       ? url
       : defaultUrlTransform(url)
 
-const remarkPlugins: Options['remarkPlugins'] = [remarkGfm, remarkMath, remarkSettleMath]
+// A site named in text without https:// (`example.com`) becomes a link too (remarkBareDomains).
+const remarkPlugins: Options['remarkPlugins'] = [remarkGfm, remarkMath, remarkSettleMath, remarkBareDomains]
 // Maths that doesn't parse shows as its source: quietly while its block streams in (it may only
 // be half-written), in the error colour once it's done. KaTeX runs before the code plugins, so they
 // never see maths, and after rehypeTableColumns, which should count a cell's LaTeX rather than the

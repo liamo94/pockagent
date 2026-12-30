@@ -343,6 +343,11 @@ code block, ↩ on an empty last line to leave it) and lists.
   done's tooltip sits above it, as the others do.
 - **Addresses in code are links** (shipped, Liam's list). A reply that writes a web address as
   inline code (`` `https://…` ``) links it, and it opens like any other link in a reply.
+- **Sites named without https:// are links** (shipped, Liam). `pricecharting.com` or
+  `gametdb.com/PS3` in a message's text links to the site, as models name sites that way from
+  memory. Only common endings (.com, .org, .io, .co.uk…) count, so `README.md` stays text.
+  _Idea:_ a model without search avoids writing a page's full address it might have wrong, and
+  names the site instead.
 - **Links to code open in your editor** (shipped, Liam). `` `src/app.ts:42` ``,
   `[app.ts:42](src/app.ts:42)`, a full path, `#L42` or a `file://` link opens the file at that line
   in the editor Settings → Editor picks (VS Code, Cursor, Windsurf, Zed, Sublime Text, Xcode,
