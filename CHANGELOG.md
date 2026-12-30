@@ -33,6 +33,9 @@ What's new in each version of pockagent, newest first.
 
 - In a big window, the chat's column grows wider, so replies and the box you type in no longer
   sit in a narrow strip between wide margins. The small window is the same.
+- A temporary chat is marked more quietly: its chip keeps the dashed outline with the ghost in
+  your accent colour, but the word and the line under "What can I help with?" are grey. In red
+  they looked like a warning.
 
 ### Replies
 

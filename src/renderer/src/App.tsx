@@ -118,8 +118,8 @@ function useTyping(): boolean {
 
 function TemporaryNote({ hidden }: { hidden?: boolean }) {
   return (
-    <p aria-hidden={hidden} className={cn('mb-1 max-w-[60ch] text-xs text-brand', hidden && 'invisible')}>
-      A temporary chat: kept in memory only, never saved or searched, and gone once you leave it.
+    <p aria-hidden={hidden} className={cn('mb-1 max-w-[60ch] text-xs', hidden && 'invisible')}>
+      Temporary: not saved or searched, and gone once you leave it.
     </p>
   )
 }
