@@ -69,3 +69,9 @@ export const openaiShell =
       res,
     )
   }
+
+/** A reply that calls `name` in `namespace` (an MCP server's tools, as Codex names them) with `args`. */
+export const openaiCall = (callId: string, namespace: string, name: string, args: object): Reply =>
+  respond([
+    { type: 'function_call', id: 'fc_check', call_id: callId, namespace, name, arguments: JSON.stringify(args) },
+  ])

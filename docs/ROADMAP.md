@@ -551,9 +551,9 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
   its own rules that would ask (`prompt` in its exec policy) can't: check what it does with them
   and, if it runs them, say so in the mode's line.
 - **Secrets for Codex** (from the secret card, 24 Dec). Claude Code asks for a secret on a card the
-  model can't read (`request_secret`); Codex can't, since it doesn't get our tools yet, and its
-  own `request_user_input` with `isSecret` sends your answer to the model. Give Codex
-  `request_secret` once our tools reach it (15.12).
+  model can't read (`request_secret`); Codex can't yet, and its own `request_user_input` with
+  `isSecret` sends your answer to the model. Our tools reach it since 15.12a; `request_secret`
+  needs a way to keep the file to the commands you allowed (15.12b).
 - **Hide a secret a command prints** (from the secret card, 24 Dec). A command that prints the
   secret it read shows it to Claude Code, and its row keeps it in the chat. Mask a secret given in
   the reply in each command's output pockagent saves (Claude Code's own copy can't be changed),
@@ -1035,11 +1035,12 @@ before: 15.5a the checks on the chip, 15.5b notices, 15.6a the merge watcher, 15
   `EnterWorktree` stays off.
 - **15.12 Our tools for Codex** (moved from Ongoing: working in a folder). `start_chat`,
   `mark_chat_done`, `find_chats`, `read_chat`, 15.6's and 15.11's tools, then `request_secret`.
-  Two ways to try: Codex's app-server `dynamicTools` (in-process, as Claude Code's are, but
-  experimental, so `experimentalApi` goes on and the harness check watches it), or the
-  `mcp_servers` entry we already pass each thread, pointing at a small stdio bridge. Not the
-  command-line tool's socket, which is there only while Settings → Command-line tool is on.
-  `pnpm harness:check` either way.
+  15.12a (built): a small MCP server inside pockagent, on 127.0.0.1 for one reply with its own
+  token, passed in the `mcp_servers` entry of every thread start and resume
+  (`harness/our-server.ts`). Not `dynamicTools`: that's experimental and only on `thread/start`,
+  while pockagent resumes the thread each reply with tools that change. `pnpm harness:check`
+  covers it. 15.12b: `request_secret`, only if a Codex hook can gate a command as Claude Code's
+  does.
 - **End-of-phase review.**
 
 ## Phase 16: Windows and Linux (after 1.0)

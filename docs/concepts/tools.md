@@ -352,8 +352,19 @@ Claude Code's list the way it adds one to a request to Anthropic's API. What Cla
 from outside is [MCP](mcp.md) servers. So pockagent hands it one that runs inside pockagent itself
 (the Agent SDK's `createSdkMcpServer`, `harness/claude-code/cli.ts`): when Claude Code calls
 `mcp__pockagent__start_chat`, the SDK passes the call back into pockagent's process, where the same
-tool runs as it would for any model. The reply shows it by its own name. Codex takes MCP servers
-too, but only as programs it starts, so it waits for a server pockagent runs outside itself.
+tool runs as it would for any model. The reply shows it by its own name.
+
+**Codex gets them through MCP over the network (15.12).** Codex can't take a server inside
+pockagent's process, but it takes one at an address, for one thread
+(`config.mcp_servers.pockagent` on `thread/start` and `thread/resume`). So each reply,
+pockagent starts a small MCP server on 127.0.0.1 (`harness/our-server.ts`) that answers only
+requests carrying that reply's random token, and closes it when the reply ends. Codex is told to
+ask nothing about its tools (`default_tools_approval_mode: 'approve'`): pockagent asks, by the
+same rules as for Claude Code, and the call's id that Codex sends (`_meta.callId`) puts the card
+on the right row. Codex doesn't send an MCP server's tools to the model up front: it lists the
+server by name and one line (our server's `instructions`), and the model looks the tools up with
+its tool search when it needs them. That's a *deferred* tool: fewer tokens in every request, at
+the cost of a step when one is used.
 
 ## A secret the model never sees
 

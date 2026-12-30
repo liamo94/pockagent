@@ -38,8 +38,9 @@ with a prompt it writes. That's what makes it work well:
 - **The chat model writes the prompt.** It knows the conversation, so "make it for the poster we
   talked about" turns into a full description: subject, setting, style, colours, any words in it.
   The image model only ever sees that description.
-- **Any chat model can ask**, Claude included, as long as it takes tools. Claude Code gets it
-  through pockagent's own MCP server, as it gets the tools for your chats.
+- **Any chat model can ask**, Claude included, as long as it takes tools. Claude Code and Codex
+  get it through pockagent's own MCP server, as they get the tools for your chats. Codex's own
+  picture tool is off then: no row shows its pictures, and they aren't kept with the reply.
 - **The picture isn't sent back to the chat model.** The tool's result is only that it worked and
   the prompt used. The picture is kept with the reply as an attachment (`addAttachment`) and shown
   there, with Copy and Save. Sending it back would add a picture's tokens to every later request, for

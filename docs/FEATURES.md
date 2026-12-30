@@ -567,7 +567,7 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 
 ## Agents, tools and extensions
 
-- **Tools for your chats** (shipped for keys and Claude Code, Liam; Codex later). Ask in words and
+- **Tools for your chats** (shipped for keys, Claude Code and Codex, Liam). Ask in words and
   the model starts a chat that carries on from this one, in the background, marks chats done, or
   finds and reads your other chats. The reply shows what it did, with Open and Undo, and the new
   chat says "Started from “…”" above its first message, which opens the first one. The new chat
@@ -612,8 +612,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   command needs a token, a password or a one-time code, Claude Code asks on a card with a password
   field. The model gets a path, never the value: the file is only there while a command you
   allowed runs, and every call that could read it asks first, even in Full access or past your own
-  Claude Code rules. It's forgotten when the reply ends. Codex later (it doesn't get our tools yet),
-  and hiding a secret a command prints (below).
+  Claude Code rules. It's forgotten when the reply ends. Codex later (15.12b: it gets our tools,
+  but nothing yet keeps a secret's file to the commands you allowed), and hiding a secret a command
+  prints (below).
   _Idea: keep secrets out of the context window. Anything the model reads goes to the provider and
   stays in the conversation; a value only the command needs can go around the model, with the
   model handling a reference to it._

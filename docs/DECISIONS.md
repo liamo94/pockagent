@@ -2478,8 +2478,8 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     has read outside text, in this reply or an earlier one. Reading a chat, or a search's matches
     from one, counts as outside text.
   - **Keys and Claude Code first.** Claude Code gets them through an MCP server inside pockagent
-    (the Agent SDK's in-process server). Codex only takes servers it starts itself, so it waits for
-    a server pockagent runs as a program (ROADMAP).
+    (the Agent SDK's in-process server). Codex since 15.12a, through one pockagent runs on 127.0.0.1
+    for each reply (Harnesses: Claude Code and Codex, "Codex gets them too").
   - **On another model, by name** (27 December 2026, the switching-models review; Liam agreed):
     "review this in a new thread with Codex" starts it on Codex. A name that matches nothing fails
     with what's connected. A provider alone gets the model switching to it picks, and never a Very
@@ -2723,7 +2723,7 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   suggestion of picking a model later"). `core/ai/tools/make-image.ts`; see
   [image generation](concepts/image-generation.md).
   - **The chat model calls `make_image`**, writing the prompt from the conversation, in any chat
-    whose model takes tools (Claude Code through pockagent's MCP server; Codex later). Not an image
+    whose model takes tools (Claude Code and Codex through pockagent's MCP server). Not an image
     model you pick and talk to: that's a later item (ROADMAP, Pick an image model). 14.7's edits
     become another call of the same kind.
   - **Which image model:** Settings → Tools → Make images, by provider. With none picked, the first
@@ -3087,7 +3087,8 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     - **What it can't stop:** a command you allowed that prints the secret shows it to the model.
       The card says so; masking it is a follow-up.
     - **Only Claude Code at work gets it,** since that's what runs commands. A chat on your keys has
-      no shell (its code runs in a sandbox with no network), and Codex doesn't get our tools yet.
+      no shell (its code runs in a sandbox with no network), and Codex (which gets our tools since
+      15.12a) has nothing yet to keep the file to the commands you allowed (15.12b).
   - **A mode for each chat** (same review; Liam: "lets tackle these now"). A chip beside the hammer,
     shown while it works, picks the chat's mode (`chats.harness_mode`, `HarnessMode`), as Claude
     Code's Shift-Tab and Codex's `/approvals` do. Default (none picked) is Settings → Tools' row
@@ -3279,6 +3280,29 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
       model, the call is refused and says so. One that can't be made leaves no chat, and a branch
       that was there before stays when the chat can't be saved. The fields show only in a git
       folder.
+    - **Codex gets them too** (15.12a; Liam agreed HTTP MCP in the plan round, and a critic agent
+      tried to break it first). Codex takes an MCP server only at an address, so each reply that
+      has our tools starts one on 127.0.0.1, port its own, closed when the reply ends
+      (`harness/our-server.ts`), and passes it in `config.mcp_servers.pockagent` on every
+      `thread/start` and `thread/resume`, so nothing lands in your config.toml and a later
+      `codex resume` in the terminal doesn't look for it. Not `dynamicTools`: experimental, and only
+      on `thread/start`.
+      - **Only Codex reaches it**: every request needs the reply's random token
+        (`Authorization: Bearer`, compared in constant time), a request with an `Origin` (a page in
+        a browser) or another `Host` (DNS rebinding) is refused, and a request over 4 MB is cut off.
+        The token goes to Codex over stdin, never in its arguments or environment.
+      - **pockagent asks, not Codex**: `default_tools_approval_mode: 'approve'`, without which its
+        Full access (`approvalPolicy: never`) fails every call. Each call goes through the same
+        rules as Claude Code's (`howOursAsk`, the chat's mode, asking after outside text), its card
+        on the row Codex shows (`_meta.callId`). A search or another chat Codex read just before
+        counts as outside text even before the reply shows it (`outsideRead`), since its HTTP call
+        can arrive first.
+      - **Pictures from ours**: with `make_image` given, Codex's own picture tool is off at work as
+        in plain chat, since no row shows its pictures and they aren't kept with the reply. They
+        come from your key then, as for Claude Code.
+      - **Not in a reply that only fixes conflicts** (15.9), as Claude Code's hook refuses ours.
+      - **Found by name**: Codex lists an MCP server's tools as one line until the model looks
+        them up (its tool search), so the server's `instructions` name them.
     - **A fork gets its own** (Liam, at the review): a branch `pockagent/<fork's id>` from the
       chat's branch, with the chat's changes not committed yet copied over (`Worktrees.fork`, a
       diff against a tree made with an index of its own, so the chat's index isn't touched). So the

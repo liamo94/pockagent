@@ -8,6 +8,21 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-30: a harness can hide tools until the model asks for them (deferred tools)
+
+- **Every tool's definition is in every request.** Name, description and schema go in with the
+  conversation each time, so 30 tools cost tokens before the model reads a word. Codex doesn't
+  send an MCP server's tools at all: it lists the server as one line ("mcp__pockagent: Tools from
+  pockagent…"), and gives the model a tool search to load the definitions when it needs one.
+- **The one line is all it has to go on.** With no description the model sees only a name, and
+  won't know to look there. Naming the tools in that line is what made Codex find `start_chat`
+  and `use_worktree` when asked in words.
+- **It costs a step.** A deferred tool takes a search first, a round trip a tool sent up front
+  doesn't. Claude Code's plain chat has no tool search, so pockagent sends ours up front there
+  (`alwaysLoad`).
+
+See [tools](concepts/tools.md) (Codex gets them through MCP over the network).
+
 ## 2026-12-28: the pictures in a chat app come from the app, not the model (tools)
 
 - **Through an API a model only writes text.** The ChatGPT app showed each Astro Boy game with

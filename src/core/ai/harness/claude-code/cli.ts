@@ -37,6 +37,7 @@ import {
 import { alwaysAsks } from '../../tools/approval'
 import { ReplySecrets, requestSecretTool, secretAnswer } from '../../tools/request-secret'
 import type { Tool } from '../../tools/tool'
+import { howOursAsk } from '../our-server'
 import type { HarnessCommand } from '@shared/types'
 import { ClaudeCodeModel, SHOW_THINKING, THINKING_OFF, thinkingOf, type RunClaude } from './model'
 
@@ -757,25 +758,6 @@ export function tooOld(error: unknown): unknown {
     'Your Claude Code is too old for your MCP servers. Update it (`claude update`, or `brew upgrade claude-code`), then try again.',
     { cause: error },
   )
-}
-
-/**
- * How one of ours that Claude Code calls asks: it `goes` without a card (it never asks), is `quiet`
- * (no card unless the reply has read outside text), or asks `always`, whatever the mode or the
- * chat allows (Tool.asksFor), with what its card says.
- */
-export async function howOursAsk(
-  own: Tool,
-  input: Record<string, unknown>,
-): Promise<{ goes: boolean; quiet: boolean; always: boolean; summary?: string }> {
-  const asked = await own.asksFor?.(input)
-  const always = !!asked
-  return {
-    goes: !own.needsApproval && !own.asksAfterOutside && !always,
-    quiet: !own.needsApproval && !always,
-    always,
-    ...(typeof asked === 'string' && { summary: asked }),
-  }
 }
 
 export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: string): LanguageModelV4 {

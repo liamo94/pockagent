@@ -250,6 +250,11 @@ export interface HarnessCall {
    * can't allow it for the chat.
    */
   asksEachTime?: boolean
+  /**
+   * The harness saw the reply read outside text before this call, which may not show in the reply
+   * yet (Codex's notifications reach the reply after its call to our server, 15.12): asks as after it.
+   */
+  outsideRead?: boolean
 }
 
 /**

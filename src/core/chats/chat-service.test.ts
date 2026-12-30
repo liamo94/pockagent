@@ -13,6 +13,7 @@ import type { AppEvent, Chat, ChatStatus, ModelPrice, RecordedRequest } from '@s
 import type { Skill } from '../ai/skills/library'
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 import { ClaudeCodeModel, type RunClaude } from '../ai/harness/claude-code/model'
+import { CodexModel, type RunCodex } from '../ai/harness/codex/model'
 import { searchesWeb, worksInFolder, type HarnessWeb, type HarnessWork } from '../ai/harness/work'
 import { Snapshots } from '../ai/harness/snapshot'
 import { Worktrees } from '../folders/worktrees'
@@ -2062,6 +2063,52 @@ describe('ChatService', () => {
       // The first went without asking; after the page, it asked (and was told no).
       expect(answers).toEqual([true, false])
       expect(approve).toHaveBeenCalledTimes(1)
+      expect(approve.mock.calls[0]![0]).toMatchObject({ toolName: 'start_chat', afterOutside: true })
+    })
+
+    it('gives Codex the tools for your chats too (15.12), asking once it says outside text came in', async () => {
+      const given: string[][] = []
+      const answers: boolean[] = []
+      const run: RunCodex = (input) => ({
+        events: (async function* () {
+          if (input.web?.tools) {
+            given.push(input.web.tools.map((t) => t.name))
+            // Its search finished before the call, though the reply hasn't shown it yet.
+            const answer = await input.web.approve(
+              {
+                toolCallId: 'exec-0',
+                toolName: 'start_chat',
+                input: { message: 'Go' },
+                allowed: 'no-ask',
+                outsideRead: true,
+              },
+              new AbortController().signal,
+            )
+            answers.push(answer.allow)
+          }
+          yield { method: 'item/completed', params: { item: { type: 'agentMessage', id: 'm1', text: 'Done.' } } }
+          yield { method: 'turn/completed', params: { turn: { status: 'completed', error: null } } }
+        })(),
+        denied: new Set<string>(),
+      })
+      const approve = vi.fn<Approver>(async () => ({ allow: false }))
+      const ours: Tool = {
+        name: 'start_chat',
+        description: 'Starts a chat.',
+        inputSchema: z.object({ message: z.string() }),
+        needsApproval: false,
+        asksAfterOutside: true,
+        execute: async () => 'Started.',
+      }
+      const { store, service } = setup(new CodexModel('gpt-5.5', run) as unknown as MockLanguageModelV4, {
+        approve,
+        chatTools: () => [ours],
+      })
+      const chat = await store.createChat({ providerId: 'codex', modelId: 'gpt-5.5' })
+      await service.send(chat.id, 'Carry on elsewhere', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(given).toEqual([['start_chat']])
+      expect(answers).toEqual([false])
       expect(approve.mock.calls[0]![0]).toMatchObject({ toolName: 'start_chat', afterOutside: true })
     })
 

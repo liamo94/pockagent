@@ -9,7 +9,6 @@ import {
   editGoes,
   editsGo,
   editsOnlyHook,
-  howOursAsk,
   ourServer,
   signInUrl,
   tooOld,
@@ -185,32 +184,6 @@ describe('our tools as an MCP server inside pockagent', () => {
     const server = ourServer([tool], new AbortController().signal)
     expect(server).toMatchObject({ type: 'sdk', name: 'pockagent' })
     expect(ourServer([], new AbortController().signal)).toBeNull()
-  })
-})
-
-describe('howOursAsk', () => {
-  it('lets ours that never ask go, and asks every time for a call its tool asks about', async () => {
-    const tool = {
-      name: 'start_chat',
-      description: 'Starts a chat.',
-      inputSchema: {} as never,
-      needsApproval: false,
-      asksAfterOutside: true,
-      asksFor: (input: Record<string, unknown>) => (input.model ? 'Start a chat (in Codex, with Full access)' : false),
-      execute: async () => 'started',
-    }
-    expect(await howOursAsk({ ...tool, asksAfterOutside: false }, {})).toEqual({
-      goes: true,
-      quiet: true,
-      always: false,
-    })
-    expect(await howOursAsk(tool, {})).toEqual({ goes: false, quiet: true, always: false })
-    expect(await howOursAsk(tool, { model: 'Codex' })).toEqual({
-      goes: false,
-      quiet: false,
-      always: true,
-      summary: 'Start a chat (in Codex, with Full access)',
-    })
   })
 })
 

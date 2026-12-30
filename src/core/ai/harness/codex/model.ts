@@ -327,7 +327,12 @@ export class CodexModel implements LanguageModelV4, WorksInFolder, SearchesWeb {
     })
     const parts = codexStreamParts(
       run.events,
-      work ? { folder: work.folder, denied: run.denied } : this.web?.search ? { denied: run.denied } : undefined,
+      // Plain chat shows its calls too when it searches, or has ours (15.12).
+      work
+        ? { folder: work.folder, denied: run.denied }
+        : this.web?.search || this.web?.tools?.length
+          ? { denied: run.denied }
+          : undefined,
     )
     const stream = new ReadableStream<LanguageModelV4StreamPart>({
       async pull(controller) {

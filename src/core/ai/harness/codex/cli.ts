@@ -12,11 +12,16 @@ import { openCodex, type CodexConnection } from './app-server'
 import { CodexModel, codexModelInfo, type CodexEvent, type RunCodex } from './model'
 import { codexItemCall, unwrapCommand } from './tools'
 import { codexTrusts, folderInstructions, repoRootOf } from '../trust'
+import { howOursAsk, serveOurTools, type OurAsk, type OurServer } from '../our-server'
+import { readsOutside } from '../claude-code/tools'
+import { MAKE_IMAGE_TOOL } from '@shared/made-images'
+import { log } from '../../../problems/log'
 import {
   editableIn,
   editsOnlyAllows,
   EDITS_ONLY_OTHER_FILE,
   EDITS_ONLY_REFUSED,
+  OUR_SERVER,
   worktreeNote,
   type HarnessWeb,
   type HarnessWork,
@@ -185,20 +190,50 @@ interface CodexConfig {
 }
 
 /**
+ * Where our tools are for this reply (15.12): the server `serveOurTools` started, and whether one of
+ * them makes pictures (make_image), in which case Codex's own picture tool is off.
+ */
+export interface OurTools {
+  url: string
+  token: string
+  makesImages?: boolean
+}
+
+/**
+ * Our server as Codex's config has an MCP server, for this thread only (pockagent passes it on every
+ * start and resume, so it never lands in your config.toml). Codex asks nothing about its tools
+ * (`approve`): pockagent asks, as it does for every model. A call waits on its card for up to an
+ * hour; Codex gives up on it then.
+ */
+export function ourServerEntry(ours: OurTools): Record<string, unknown> {
+  return {
+    url: ours.url,
+    http_headers: { Authorization: `Bearer ${ours.token}` },
+    default_tools_approval_mode: 'approve',
+    startup_timeout_sec: 10,
+    tool_timeout_sec: 3600,
+  }
+}
+
+/**
  * The thread's settings. Plain chat: an empty folder, a read-only sandbox, no approvals, and none of
  * Codex's tools or MCP servers. Working: the folder, its sandbox (`workspace-write`) and approvals
  * (`untrusted`); a folder you haven't trusted in Codex is started as untrusted, so its own
  * `.codex/config.toml` (MCP servers and hooks that run commands) is left out, Codex doesn't mark
- * it trusted in your config, and its AGENTS.md comes from pockagent instead.
+ * it trusted in your config, and its AGENTS.md comes from pockagent instead. Either way, `ours`:
+ * the tools for your chats, from pockagent's own server (15.12).
  */
 export function threadSettings(
   config: CodexConfig | null,
   system: string,
   work?: HarnessWork,
   web?: Pick<HarnessWeb, 'search'>,
+  ours?: OurTools | null,
 ): Record<string, unknown> {
+  const our = ours ? { [OUR_SERVER]: ourServerEntry(ours) } : {}
   if (!work) {
     const off = servers(config)
+    const mcp = { ...Object.fromEntries(off), ...our }
     return {
       cwd: workDir(),
       approvalPolicy: 'never',
@@ -210,7 +245,7 @@ export function threadSettings(
         // Its search on (12.22), from OpenAI's own index ('cached', Codex's default) rather than
         // live pages, which carry more risk of instructions hidden in them.
         ...(web?.search && { web_search: 'cached' }),
-        ...(off.length && { mcp_servers: Object.fromEntries(off) }),
+        ...(Object.keys(mcp).length && { mcp_servers: mcp }),
       },
     }
   }
@@ -239,16 +274,23 @@ export function threadSettings(
           ? 'danger-full-access'
           : 'workspace-write',
     ...(instructions.length && { developerInstructions: instructions.join('\n\n') }),
-    ...((!trusted || work.editsOnly) && {
+    ...((!trusted || work.editsOnly || ours) && {
       config: {
         ...(!trusted && { projects: Object.fromEntries(untrusted) }),
         // Only editing files (15.9 review): none of its own tools that would run unasked, nor your
-        // MCP servers. Its commands stay, for reading, each refused unless Codex knows it's safe.
-        ...(work.editsOnly && {
-          features: { multi_agent: false, goals: false, image_generation: false, apps: false, plugins: false },
-          web_search: 'disabled',
-          ...(servers(config).length && { mcp_servers: Object.fromEntries(servers(config)) }),
-        }),
+        // MCP servers, nor ours. Its commands stay, for reading, each refused unless Codex knows
+        // it's safe.
+        ...(work.editsOnly
+          ? {
+              features: { multi_agent: false, goals: false, image_generation: false, apps: false, plugins: false },
+              web_search: 'disabled',
+              ...(servers(config).length && { mcp_servers: Object.fromEntries(servers(config)) }),
+            }
+          : {
+              // Pictures come from ours, kept with the reply, rather than its own, which no row shows.
+              ...(ours?.makesImages && { features: { image_generation: false } }),
+              ...(ours && { mcp_servers: our }),
+            }),
       },
     }),
   }
@@ -308,12 +350,20 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
         work?.folder ?? workDir(),
       )
       let turn: { threadId: string; turnId: string } | null = null
+      // Our tools' server (15.12), while the reply lasts.
+      let server: OurServer | null = null
       const stop = (): void => {
         if (turn) void codex.request('turn/interrupt', turn).catch(() => {})
         setTimeout(() => codex.close(), 1000).unref()
       }
       signal.addEventListener('abort', stop, { once: true })
-      codex.onClose((why) => out.finish(why))
+      codex.onClose((why) => {
+        server?.close()
+        out.finish(why)
+      })
+      // Whether the reply has read outside text (a search, another chat), as its notifications say,
+      // which come before the agent loop has shown it: one of ours that asks after it then asks.
+      let outside = false
       // What it's about to edit, by item, for the card and the copy outside git (9.16).
       const items = new Map<string, { type: string; [field: string]: unknown }>()
       // What you send while it works goes into the running turn (`turn/steer`), once it has one.
@@ -338,10 +388,19 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
       codex.onNotification((method, params) => {
         const item = (params as { item?: { id: string; type: string } }).item
         if (method === 'item/started' && item) items.set(item.id, item)
+        if (method === 'item/completed' && item) {
+          const call = codexItemCall(item, work?.folder ?? '')
+          if (call && readsOutside(call.toolName)) outside = true
+        }
+        // Our server not reached: it works without our tools, which the log says (not Codex's words).
+        const status = params as { name?: string; status?: string }
+        if (method === 'mcpServer/startupStatus/updated' && status.name === OUR_SERVER && status.status === 'failed')
+          log.warn('Codex couldn’t reach pockagent’s tools for this reply.')
         out.push({ method, params })
         if (method === 'turn/completed') {
           ended = true
           stopSteers?.()
+          server?.close()
           out.finish()
           codex.close()
         }
@@ -453,15 +512,59 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
         }
         return refusal(method)
       })
+      // Ours, as Claude Code's are asked about (its canUseTool): those that never ask go; the rest by
+      // the chat's mode, asking after outside text; a no goes back with why, and keeps its no.
+      const ask: OurAsk = async ({ tool, input, callId }, stopped) => {
+        const how = await howOursAsk(tool, input)
+        if (how.goes) return { allow: true }
+        const lets = async (): Promise<'full' | undefined> => {
+          const full = work
+            ? ((await work.now?.().catch(() => undefined)) ?? work).mode === 'full'
+            : ((await web!.now?.().catch(() => undefined)) ?? !!web!.full)
+          return full ? 'full' : undefined
+        }
+        const allowed = how.always ? undefined : ((await lets()) ?? (how.quiet ? ('no-ask' as const) : undefined))
+        const answer = await (work ?? web!).approve(
+          {
+            toolCallId: callId,
+            toolName: tool.name,
+            input,
+            ...(allowed && { allowed }),
+            ...((work?.now ?? web?.now) && !how.always && { lets }),
+            ...(how.always && { asksEachTime: true }),
+            ...(how.summary && { summary: how.summary }),
+            ...(outside && { outsideRead: true }),
+          },
+          stopped,
+        )
+        if (answer.allow) return { allow: true }
+        denied.add(callId)
+        return {
+          allow: false,
+          message: answer.reason ? `The user said no, and why: ${answer.reason}` : 'The user said no.',
+        }
+      }
       try {
         if (signal.aborted) throw new Error('Stopped.')
+        // Not in a reply that only edits files (15.9), which takes none of ours, as Claude Code's.
+        const tools = work ? (work.editsOnly ? [] : (work.tools ?? [])) : (web?.tools ?? [])
+        server = await serveOurTools(tools, {
+          signal,
+          ask,
+          ...((work ?? web)?.reply && { reply: (work ?? web)!.reply! }),
+        })
         const config = await codex
           .request<{ config: CodexConfig }>('config/read', { cwd: work?.folder ?? workDir() })
           .then(
             (read) => read.config,
             () => null,
           )
-        const settings = threadSettings(config, system, work, web)
+        const ours = server && {
+          url: server.url,
+          token: server.token,
+          makesImages: tools.some((tool) => tool.name === MAKE_IMAGE_TOOL),
+        }
+        const settings = threadSettings(config, system, work, web, ours)
         const started = work?.sessionId
           ? await codex.request<{ thread: { id: string } }>('thread/resume', {
               threadId: work.sessionId,
@@ -482,6 +585,7 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
       } catch (error) {
         // It didn't get as far as a turn (a thread it couldn't resume, say): nothing more comes.
         stopSteers?.()
+        server?.close()
         codex.close()
         throw error
       }
