@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { streamText } from 'ai'
-import { codexModel, findCodex, listModels, readAccount, threadSettings } from '../codex/cli'
+import { codexModel, findCodex, listModels, listSkills, readAccount, threadSettings } from '../codex/cli'
 import { openCodex } from '../codex/app-server'
 import type { CodexModel } from '../codex/model'
 import { z } from 'zod'
@@ -146,6 +146,32 @@ describe.skipIf(!path)('Codex', () => {
     expect(JSON.stringify(request.input)).toContain('Say hello.')
     // Its commands, subagents, web search and the rest stay off (PLAIN_CHAT in codex/cli.ts).
     expect(toolsOf(sent[0]!).filter((tool) => !PLAIN_CHAT_TOOLS.includes(tool))).toEqual([])
+  })
+
+  it('lists its own skills, and loads one sent as its skill input ($ menu)', async () => {
+    const dir = join(home, 'skills', 'check-skill')
+    mkdirSync(dir, { recursive: true })
+    const file = join(dir, 'SKILL.md')
+    writeFileSync(file, '---\nname: check-skill\ndescription: For the harness check.\n---\nSay check-skill-teal.\n')
+    try {
+      const listed = await listSkills({ path: path! }, scratch('codex-skills'))
+      expect(listed).toContainEqual(
+        expect.objectContaining({ name: 'check-skill', description: 'For the harness check.' }),
+      )
+      const at = listed.find((s) => s.name === 'check-skill')!.path
+      const api = await serve([openaiText('Teal.')])
+      // As build-context writes a Codex skill picked with `$`; codex/model.ts sends it as `skill`.
+      const result = streamText({
+        model: codexModel({ path: path!, account: 'check' }, models[0]!),
+        prompt: `Use it.\n<skill name="check-skill" path="${at}">\nOur copy, not sent.\n</skill>`,
+      })
+      expect(await result.text).toBe('Teal.')
+      const input = JSON.stringify(body(api.sent.filter(isResponses)[0]!).input)
+      expect(input).toContain('Say check-skill-teal.')
+      expect(input).not.toContain('Our copy, not sent.')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it('leaves your Codex memories out of a chat, even with them on (PLAIN_CHAT)', async () => {

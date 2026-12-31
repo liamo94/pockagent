@@ -122,7 +122,10 @@ Through the Agent SDK, which starts the `claude` you have installed
   - `thread/start` and `thread/resume`, with `cwd`, `approvalPolicy`, `approvalsReviewer`
     (`user`, so Codex's own reviewer, `auto_review`, never answers for you), `sandbox`,
     `baseInstructions`, `developerInstructions`, `ephemeral` and `config`.
-  - `turn/start` with `input` and `effort`, plus `turn/interrupt` and `turn/steer`.
+  - `turn/start` with `input` and `effort`, plus `turn/interrupt` and `turn/steer`. `input` takes
+    `text`, `image` and `skill` (`name` and `path`: Codex reads the SKILL.md itself).
+  - `skills/list` with `cwds`: each entry's `skills`, with `name`, `description`, `path` and
+    `enabled` (the `$` menu in a Codex chat).
 - **Plain chat's config** (`PLAIN_CHAT`). It turns off the features `shell_tool`,
   `view_image`, `multi_agent`, `goals`, `image_generation`, `apps` and `plugins`, sets
   `web_search: 'disabled'` and `skills.include_instructions: false`, and disables each MCP server

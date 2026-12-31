@@ -6,8 +6,11 @@
  * See docs/concepts/skills.md.
  */
 
-/** Where a skill comes from: added in pockagent, Claude Code's own, a linked folder's, or a plugin's (9.9). */
-export type SkillSource = 'pockagent' | 'claude-code' | 'folder' | 'plugin'
+/**
+ * Where a skill comes from: added in pockagent, Claude Code's own, a linked folder's, a plugin's
+ * (9.9), or Codex's own, which only its chats offer (its app-server's `skills/list`).
+ */
+export type SkillSource = 'pockagent' | 'claude-code' | 'folder' | 'plugin' | 'codex'
 
 export interface SkillInfo {
   /** Fixed for its source and folder: `pockagent:review`, `claude-code:how`, `folder:<hash>:db`. */
@@ -31,10 +34,12 @@ export interface SkillInfo {
   shadowedBy?: SkillSource
 }
 
-/** A skill picked for one message (the / menu), as its attachment says. */
+/** A skill picked for one message (the `$` or / menu), as its attachment says. */
 export interface SkillLink {
   name: string
   source: SkillSource
+  /** Codex's own skill: its SKILL.md, which Codex loads itself (its `skill` input). */
+  path?: string
 }
 
 export const SKILL_SOURCE_NAMES: Record<SkillSource, string> = {
@@ -42,6 +47,7 @@ export const SKILL_SOURCE_NAMES: Record<SkillSource, string> = {
   'claude-code': 'Claude Code',
   folder: 'This folder',
   plugin: 'Plugin',
+  codex: 'Codex',
 }
 
 /** A SKILL.md read: its front matter's name and description, and the instructions after. */

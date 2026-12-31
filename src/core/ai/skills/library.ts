@@ -3,6 +3,8 @@ import { cp, mkdir, readFile, realpath, rm, stat } from 'node:fs/promises'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, join, relative, sep } from 'node:path'
 import { parseSkillFile, type ParsedSkill, type SkillInfo, type SkillSource } from '@shared/skills'
+import { skillsNamed } from '@shared/skill-mentions'
+import type { AttachmentInput } from '@shared/types'
 
 /**
  * The skills there are (9.8): yours (added in Settings, kept in pockagent's own skills folder),
@@ -23,6 +25,24 @@ const PRIORITY: SkillSource[] = ['folder', 'pockagent', 'plugin', 'claude-code']
 
 export interface Skill extends SkillInfo {
   parsed: ParsedSkill
+}
+
+/** A skill as the attachment that sends it with a message: its instructions, under its name. */
+export const skillAttachment = (skill: Skill): AttachmentInput => ({
+  kind: 'skill',
+  name: skill.name,
+  mediaType: 'text/markdown',
+  data: new TextEncoder().encode(skill.parsed.body),
+  skill: { name: skill.name, source: skill.source },
+})
+
+/** The skills of `skills` that `text` names as `$name`, on and not shadowed, as attachments. */
+export function namedSkillAttachments(skills: Skill[], text: string): AttachmentInput[] {
+  const usable = skills.filter((s) => s.enabled && !s.shadowedBy)
+  return skillsNamed(
+    text,
+    usable.map((s) => s.name),
+  ).map((name) => skillAttachment(usable.find((s) => s.name === name)!))
 }
 
 export class SkillLibrary {

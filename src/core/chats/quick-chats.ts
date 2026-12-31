@@ -53,6 +53,11 @@ interface Deps {
    * or `pr`, 15.11): chat-switch.ts `startOn`. Rejects, saying why, when it isn't there.
    */
   worktreeOn?: (chatId: string, folder: string, ask: WorktreeAsk) => Promise<ChatWorktree>
+  /**
+   * The skills a saved prompt's own text names as `$name` (shared/skill-mentions.ts), as
+   * attachments: run from the composer they're picked there, and these runs don't go through it.
+   */
+  namedSkills?: (text: string) => AttachmentInput[]
 }
 
 /**
@@ -108,11 +113,20 @@ export class QuickChats {
     // The prompt's own system prompt replaces the persona's, so the chat isn't that persona's.
     const own = prompt.systemPrompt !== null
     const systemPrompt = own ? prompt.systemPrompt : start.systemPrompt
-    const files = await promptFiles(this.deps.store, prompt, this.deps.readDocument)
+    const files = await this.promptFiles(prompt)
     const clipboard = await this.placeholderClipboard(prompt.text)
     const message = savedPromptMessage(prompt.text, text, { clipboard, date: this.deps.date() })
     const chat = { ...start, model, systemPrompt, personaId: own ? null : start.personaId }
     return this.send(chat, message, files, replyFormat(prompt))
+  }
+
+  /**
+   * A saved prompt's files, then the skills its own text names (`$review`): not ones the clipboard
+   * or your words bring, which stay text, as pasting them does.
+   */
+  private async promptFiles(prompt: SavedPrompt): Promise<AttachmentInput[]> {
+    const files = await promptFiles(this.deps.store, prompt, this.deps.readDocument)
+    return [...files, ...(this.deps.namedSkills?.(prompt.text) ?? [])]
   }
 
   /**
@@ -173,7 +187,7 @@ export class QuickChats {
     if (model && !(await this.deps.providers.models()).some((m) => sameModel(m, model))) model = null
     const chatId = await this.create({ model, systemPrompt: prompt.systemPrompt }, { task: true })
     await this.deps.store.updateChat(chatId, { title: `${prompt.name} · ${dueText(due)}`, titleSource: 'user' })
-    const files = await promptFiles(this.deps.store, prompt, this.deps.readDocument)
+    const files = await this.promptFiles(prompt)
     const clipboard = await this.placeholderClipboard(prompt.text)
     const message = fillPlaceholders(prompt.text, { clipboard, date: this.deps.date(), selection: '' }).text.trim()
     await this.deps.chats.send(chatId, message || prompt.name, files, { format: replyFormat(prompt) })
@@ -219,7 +233,7 @@ export class QuickChats {
     prompt: SavedPrompt,
     words: string,
   ): Promise<{ message: string; files: AttachmentInput[]; format: ReplyFormat | null; model: ModelRef | null }> {
-    const files = await promptFiles(this.deps.store, prompt, this.deps.readDocument)
+    const files = await this.promptFiles(prompt)
     const clipboard = await this.placeholderClipboard(prompt.text)
     const values = { clipboard, date: this.deps.date() }
     const message = words.trim()

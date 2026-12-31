@@ -56,6 +56,7 @@ import { currentMessages, currentModelInfo } from '@shared/command-context'
 import { audioSummary } from '@shared/audio'
 import { latestSummary } from '@shared/compaction'
 import { linkChatMentions } from '@shared/chat-mentions'
+import { linkSkillMentions, skillsWritten } from '@shared/skill-mentions'
 import { folderChangedTo, shortPath } from '@shared/folders'
 import { linkedLines, rangeLabel } from '@shared/linked-lines'
 import { commandOf } from '@shared/shell-commands'
@@ -398,6 +399,9 @@ function UserMessage({
   onListed: () => void
 }) {
   const text = messageText(message)
+  // Skills named in it as `$name` show there as links, rather than as chips too.
+  const skills = message.attachments.flatMap((a) => (a.kind === 'skill' ? [a.name] : []))
+  const namedSkills = skills.length ? skillsWritten(text, skills) : []
   // pockagent's own message to the agent (15.9's conflict fix, 15.11's carry-on): labelled, and
   // never edited.
   const byUs = fromPockagent(message)
@@ -462,7 +466,15 @@ function UserMessage({
             From pockagent
           </div>
         )}
-        <Attachments items={message.attachments} listing={listing} onListed={onListed} />
+        <Attachments
+          items={
+            namedSkills.length
+              ? message.attachments.filter((a) => a.kind !== 'skill' || !namedSkills.includes(a.name))
+              : message.attachments
+          }
+          listing={listing}
+          onListed={onListed}
+        />
         {editing ? (
           <div className="w-full">
             <Textarea
@@ -495,7 +507,10 @@ function UserMessage({
           text && (
             // Markdown, like a reply, keeping the line breaks you typed (styles.css).
             <div className="user-message max-w-full min-w-0 rounded-xl rounded-br-md bg-user-bubble px-3.5 py-2">
-              <Markdown text={linkChatMentions(text, linkedChats(message))} messageId={message.id} />
+              <Markdown
+                text={linkSkillMentions(linkChatMentions(text, linkedChats(message)), namedSkills)}
+                messageId={message.id}
+              />
             </div>
           )
         )}

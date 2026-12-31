@@ -713,9 +713,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   name and description and loads it when a task matches; / in the composer picks one for a message.
   _Idea: a skill is a folder of instructions (and sometimes scripts) that the model only loads when
   a task needs it, so the context stays small until then._
-- **Skills under `$`** (Later, Liam, 31 December 2026). `$` opens a menu of skills, as in Codex, and
-  `$name` goes in the message as a link; / keeps them at the bottom. In a Codex chat, Codex's own
-  skills are there too.
+- **Skills under `$`** (shipped, Liam, 31 December 2026). `$` opens a menu of skills, as in Codex,
+  and `$name` goes in the message as a link; / keeps them at the bottom. In a Codex chat, Codex's
+  own skills are there too. A saved prompt that names one sends it.
   _Idea: a skill the model picks costs a line until it's loaded; one you name goes in whole, so you
   decide rather than the model._
 - **More / commands** (Later, Liam, 31 December 2026). The commands people type in Claude Code and
@@ -1104,8 +1104,6 @@ Follow-ups from code reviews. They're small, and would get lost otherwise.
   loaded so far, with a switch each for this chat.
   _Idea: every skill's name and description is sent with every request so the model knows what it
   can load; the more skills you have, the more each request costs before you've typed a word._
-- **A saved prompt with a skill** (from 9.8). Keep a skill picked from / with a saved prompt, loaded
-  when it runs.
 - **Servers whose sign-in won't register apps** (from 9.7). Some sign-in services don't allow
   dynamic registration; let you paste a client ID (and secret) made in the service's own settings.
 - **A web server's own messages** (from 9.7). Open Streamable HTTP's optional GET stream, so a web

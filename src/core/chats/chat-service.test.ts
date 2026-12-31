@@ -3252,6 +3252,21 @@ describe('ChatService', () => {
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
       const last = chatModel.doStreamCalls.at(-1)!.prompt.at(-1)!
       expect(JSON.stringify(last)).toContain('<skill name=\\"mine\\">\\nSteps for mine.\\n</skill>')
+
+      // Codex's own, named with `$` in a Codex chat: it says where its SKILL.md is, for Codex to load.
+      await service.send(chat.id, '$pdf this', [
+        {
+          kind: 'skill',
+          name: 'pdf',
+          mediaType: 'text/markdown',
+          data: new TextEncoder().encode('Read PDFs.'),
+          skill: { name: 'pdf', source: 'codex', path: '/Users/me/.codex/skills/pdf/SKILL.md' },
+        },
+      ])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(JSON.stringify(chatModel.doStreamCalls.at(-1)!.prompt.at(-1))).toContain(
+        '<skill name=\\"pdf\\" path=\\"/Users/me/.codex/skills/pdf/SKILL.md\\">\\nRead PDFs.\\n</skill>',
+      )
     })
 
     it('logs a call stopped while it waited as stopped, not refused (9.3)', async () => {

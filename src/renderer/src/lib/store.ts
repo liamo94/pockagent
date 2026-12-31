@@ -91,6 +91,7 @@ import { api, reportErrors } from './api'
 import { formatShortcut } from './format'
 import { shrinkImage } from './attachments'
 import { keepMasks, maskForNewChat, moveMasks } from './secrets'
+import { markPastedSkills } from './pasted-skills'
 
 export type View = 'chat' | 'settings' | 'inspector' | 'usage' | 'tool-log'
 
@@ -180,8 +181,8 @@ export interface DraftAttachment {
   /** A PDF's text once its scanned pages are read (8.9, lib/scans.ts), for What the model reads. */
   pdfText?: string
   /**
-   * A file or folder an `@` mention attached: the name it's written as in the text, where it shows
-   * as a link in place of a chip (composer-mentions.tsx). It goes only while that name is in the
+   * A file or folder an `@` mention attached, or a skill a `$` named (`$review`): the name it's
+   * written as in the text, where it shows as a link in place of a chip (composer-mentions.tsx). It goes only while that name is in the
    * text (lib/folders.ts, sentAttachments).
    */
   mentioned?: string
@@ -1894,6 +1895,8 @@ export const useStore = create<StoreState>()((set, get) => {
         const text = await api.clipboard.text()
         if (text === null) toast('Your clipboard holds a password, so {{clipboard}} was left empty.')
         clipboard = text ?? ''
+        // A `$skill` it names stays text, as a pasted one does; the prompt's own are loaded.
+        markPastedSkills(chatId, clipboard)
       }
       // What's in the composer goes where {{selection}} is, as ⌃⌥A's selection would.
       let caret: number | null = null

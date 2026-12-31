@@ -7,6 +7,7 @@ import { errorSummary } from '../../../problems/log'
 import { PROMPTS } from '../../prompts'
 import { connectOver } from './app-server'
 import { refusal, threadSettings } from './cli'
+import { codexText } from './model'
 import { SECRET_HOOKS } from './secret-gate'
 import { CodexModel, codexModelInfo, turnCount, type CodexEvent, type RunCodex } from './model'
 import { unwrapCommand } from './tools'
@@ -405,5 +406,22 @@ describe('Codex’s thread settings (Review 3)', () => {
     expect(refusal('mcpServer/elicitation/request')).toEqual({ action: 'decline', content: null, _meta: null })
     expect(refusal('item/tool/requestUserInput')).toEqual({ answers: {} })
     expect(() => refusal('item/tool/call')).toThrow()
+  })
+})
+
+describe('codexText', () => {
+  it('sends Codex’s own skill as its skill input, the text around it as text', () => {
+    const text =
+      'Look at this\n<skill name="pdf" path="/Users/me/.codex/skills/pdf/SKILL.md">\nRead PDFs.\n</skill>\nThanks'
+    expect(codexText(text)).toEqual([
+      { type: 'text', text: 'Look at this', text_elements: [] },
+      { type: 'skill', name: 'pdf', path: '/Users/me/.codex/skills/pdf/SKILL.md' },
+      { type: 'text', text: 'Thanks', text_elements: [] },
+    ])
+  })
+
+  it('leaves pockagent’s skills, which have no path, as text', () => {
+    const text = '<skill name="review">\nReview it.\n</skill>'
+    expect(codexText(text)).toEqual([{ type: 'text', text, text_elements: [] }])
   })
 })

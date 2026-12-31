@@ -1069,8 +1069,16 @@ export interface PockagentApi {
     add(): Promise<string | null>
     remove(skillId: string): Promise<void>
     setEnabled(skillId: string, enabled: boolean): Promise<void>
-    /** A skill as an attachment, for the / menu's chip: that message goes with it loaded. */
+    /**
+     * A skill as an attachment, for the `$` and / menus: that message goes with it loaded. A Codex
+     * skill's id is from `harness`, for the same folder.
+     */
     attachment(skillId: string, folder?: string | null): Promise<AttachmentInput>
+    /**
+     * Codex's own skills for working in `folder` with `model` (its app-server's `skills/list`), for
+     * the `$` menu in a Codex chat; none for another provider. Each is on, with source `codex`.
+     */
+    harness(model: ModelRef, folder: string): Promise<SkillInfo[]>
   }
   /** MCP servers on this Mac (9.6, core/ai/mcp/), for Settings → Tools. */
   mcp: {
@@ -1502,7 +1510,7 @@ export const API_METHODS = {
     push: true,
     pullRequest: true,
   },
-  skills: { list: true, add: true, remove: true, setEnabled: true, attachment: true },
+  skills: { list: true, add: true, remove: true, setEnabled: true, attachment: true, harness: true },
   plugins: { list: true, preview: true, add: true, cancel: true, update: true, remove: true, setEnabled: true },
   mcp: {
     list: true,

@@ -55,6 +55,21 @@ describe('Claude Code’s own commands in the menu', () => {
     expect(slashItems([], 'init', [], [plugin], harness).map((i) => i.kind)).toEqual(['command'])
   })
 
+  it('lists skills last, above a command only when they match better', () => {
+    const skill = { id: 'pockagent:tidy', name: 'tidy', description: 'Tidy up' }
+    const harness = [{ name: 'tidy-up', description: 'Claude Code’s', argumentHint: '' }]
+    expect(slashItems([prompt('Tidy notes')], '', [skill], [], harness).map((i) => i.kind)).toEqual([
+      ...Array(6).fill('builtin'),
+      'prompt',
+      'harness',
+      'skill',
+    ])
+    // A tie goes to the command; one that matches worse goes below.
+    expect(slashItems([], 'tidy', [skill], [], harness).map((i) => i.name)).toEqual(['tidy-up', 'tidy'])
+    const worse = [{ name: 'notes-tidy', description: '', argumentHint: '' }]
+    expect(slashItems([], 'tidy', [skill], [], worse).map((i) => i.name)).toEqual(['tidy', 'notes-tidy'])
+  })
+
   it('leaves out the skills and plugin commands Claude Code lists, which are there as pockagent’s', () => {
     const skill = { id: 'claude-code:tidy', name: 'tidy', description: 'Tidy up' }
     const plugin = { name: 'ship', description: 'Ship it', body: 'x', slash: 'ship', plugin: 'release' }
