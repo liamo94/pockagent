@@ -1,3 +1,4 @@
+import type { ReviewKind } from './review'
 import type { AudioService } from './dictation'
 import type { ToolGroup } from './model-tools'
 import type { ImageMaker } from './made-images'
@@ -613,6 +614,20 @@ export interface PockagentApi {
      * the repo's own checkout first. Null outside git. Asks GitHub about branches git can't settle.
      */
     worktrees(folder: string): Promise<WorktreeEntry[] | null>
+    /**
+     * What /code-review, /security-review or /init sends where pockagent writes the prompt
+     * (core/ai/review.ts), with what you typed after it: the prompt and, `withDiff`, the changes to
+     * review as a file. Those are the folder's changes not committed yet, or else the branch's
+     * commits since `base` (its pull request's) or the default branch. `nothing` says why there's
+     * nothing to review.
+     */
+    review(
+      folder: string,
+      kind: ReviewKind,
+      typed: string,
+      withDiff: boolean,
+      base?: string | null,
+    ): Promise<{ text: string; diff?: { name: string; text: string } } | { nothing: string }>
     /**
      * Removes a worktree of the folder's repo, looked at again first: only when nothing in it is
      * only there, unless `force` (Remove anyway), and then only if what would go is still `shown`
@@ -1411,6 +1426,7 @@ export const API_METHODS = {
     branch: true,
     branches: true,
     worktrees: true,
+    review: true,
     removeWorktree: true,
     cleanUpMerged: true,
     pruneWorktrees: true,

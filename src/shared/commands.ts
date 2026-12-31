@@ -10,6 +10,7 @@ import { lastCodeBlock } from './markdown'
 import { messageActions } from './message-actions'
 import { projectName } from './projects'
 import { bookmarkedChats, sidebarOrder } from './recent-chats'
+import type { WorkingHarness } from './review'
 import { THEMES } from './themes'
 import type { NudgeDirection } from './window-move'
 import { DENSITY_NAMES, MESSAGE_FONT_NAMES, type Density, type MessageFont } from './appearance'
@@ -59,6 +60,8 @@ export interface CommandContext {
   models: ModelInfo[]
   /** The folder the chat on screen is linked to (8.1), or a new chat's, as a full path. */
   folder: string | null
+  /** Claude Code or Codex, where one works in that folder (9.12); null for a chat model. */
+  harness: WorkingHarness
   /** The project that folder is in (8.6), or null. */
   project: (Pick<Project, 'id' | 'name' | 'folder'> & Partial<Pick<Project, 'worktrees'>>) | null
   /** How many projects you've made. */

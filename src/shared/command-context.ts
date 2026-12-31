@@ -1,4 +1,4 @@
-import { providerLabel } from './accounts'
+import { providerKind, providerLabel } from './accounts'
 import { appOnly, attachOffer, type AttachOffer, type CameFrom } from './came-from'
 import { seesImages } from './capabilities'
 import { structuredCopies } from './structured'
@@ -13,6 +13,7 @@ import { findPersona, personaForApp, personaSettings } from './personas'
 import { projectOf } from './projects'
 import { HARNESS_MODE_IDS, PLAIN_MODE_IDS } from './harness-mode'
 import { filesFolder } from './worktrees'
+import type { WorkingHarness } from './review'
 import { canThink, levelToSend, thinkingName } from './reasoning'
 import { sidebarOrder, stepDown } from './recent-chats'
 import type {
@@ -51,6 +52,8 @@ export interface CommandState {
   draftPreviousModel: ModelRef | null
   /** The folder a new chat is linked to before its first message (8.1). */
   draftFolder: string | null
+  /** Whether Claude Code or Codex works in a new chat's folder (9.12), as its hammer says. */
+  draftWorksInFolder?: boolean
   /** A new chat's Web toggle before its first message (9.4): null for the default. */
   draftWebSearch: boolean | null
   /** The chats that link each opened chat in (8.4). */
@@ -276,6 +279,20 @@ export const currentFolder = (s: Pick<CommandState, 'chats' | 'currentChatId' | 
  * Where the open chat's files are: its own worktree once it's made, where a harness works in it
  * (15.1), else its folder. The branch chip and ⌘P go by it; linking and the folder chip by the folder.
  */
+/**
+ * The harness working in the project on screen (Claude Code, Codex: the chat's or a new chat's
+ * model, with the hammer on), or null: a chat model, or no project.
+ */
+export const currentHarness = (
+  s: CurrentState & Pick<CommandState, 'draftFolder' | 'draftWorksInFolder'>,
+): WorkingHarness => {
+  const chat = currentChat(s)
+  const folder = chat ? chat.folder : s.draftFolder
+  const works = chat ? chat.worksInFolder : (s.draftWorksInFolder ?? true)
+  const kind = providerKind(currentModel(s)?.providerId ?? '')
+  return folder && works && (kind === 'claude-code' || kind === 'codex') ? kind : null
+}
+
 export const currentFilesFolder = (s: Pick<CommandState, 'chats' | 'currentChatId' | 'draftFolder'>): string | null => {
   const chat = currentChat(s)
   return chat ? filesFolder(chat) : s.draftFolder
@@ -354,6 +371,7 @@ export function commandContext(s: CommandState): CommandContext {
     starred: s.settings?.starredModels ?? NO_STARS,
     models: s.models,
     folder: onScreen ? currentFolder(s) : null,
+    harness: onScreen ? currentHarness(s) : null,
     project: onScreen ? projectOf(currentFolder(s), s.projects) : null,
     projects: s.projects.length,
     folderChats: s.chats.some((c) => c.folder && !c.deletedAt),

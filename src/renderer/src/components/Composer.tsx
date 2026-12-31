@@ -60,13 +60,17 @@ import {
   slashPickKey,
   slashQuery,
   slashSections,
+  slashTitle,
+  slashUnavailable,
   takesText,
   typedGoesElsewhere,
   type SlashCommand,
   type SlashHeading,
   type SlashItem,
 } from '@shared/slash-commands'
-import { commandContext } from '@shared/command-context'
+import { commandContext, currentFilesFolder } from '@shared/command-context'
+import { isReviewKind, reviewWay, type ReviewKind } from '@shared/review'
+import { useGit } from '@/lib/git'
 import { frecency } from '@shared/frecency'
 import { useShallow } from 'zustand/react/shallow'
 import { searchOver } from '@shared/retrieval'
@@ -691,8 +695,11 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     requestAnimationFrame(() => composerElement()?.setSelectionRange(first.start + offset, first.end + offset))
   }
 
-  /** Sends the draft; `background` (⌥↩) starts it as a background task instead (9.14). */
-  const sendDraft = async (anyway: boolean, background = false): Promise<void> => {
+  /**
+   * Sends the draft; `background` (⌥↩) starts it as a background task instead (9.14). `asTyped`: a
+   * `/word` of ours in it goes as a message, for the harness to run (a review command, sendReview).
+   */
+  const sendDraft = async (anyway: boolean, background = false, asTyped = false): Promise<void> => {
     // `!git diff` you typed runs, and what it prints joins the draft in place of the line (8.5).
     // Nothing is sent: you ask about it with the next ↩.
     if (bangLine) {
@@ -708,6 +715,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     // name goes as typed instead, for them to run.
     const typedSlash = typedCommand(useStore.getState().drafts[chatId ?? '']?.text ?? '')
     if (
+      !asTyped &&
       typedSlash &&
       slashBuiltin(typedSlash.name) &&
       !typedGoesElsewhere(typedSlash.name, { commands, harness: harnessCommands })
@@ -923,6 +931,12 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
         composerElement()?.setSelectionRange(written.length, written.length)
         return
       }
+      // A review command sends a message, as if typed with nothing after it.
+      if (isReviewKind(item.builtin.name)) {
+        flushSync(() => setText(`/${item.builtin.name}`))
+        void sendReview(item.builtin.name, '', false)
+        return
+      }
       // Run first, while the `/word` is still there: a command may look at the composer.
       runSlash(item.builtin, '')
       setText('')
@@ -958,6 +972,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const runTyped = async (name: string, rest: string, anyway: boolean): Promise<void> => {
     const builtin = slashBuiltin(name)!
     const after = rest.trim()
+    if (isReviewKind(builtin.name)) return sendReview(builtin.name, after, anyway)
     if (builtin.name === 'background' && after) {
       setText(after)
       return sendDraft(anyway, true)
@@ -979,6 +994,46 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       return
     }
     if (runSlash(builtin, after)) setText('')
+  }
+
+  /**
+   * /code-review, /security-review or /init (shared/review.ts), done by whoever works in the chat.
+   * Claude Code's own and Codex's own review go as typed, for the harness to run; the rest go as
+   * pockagent's prompt, with the changes attached for a model that can't read the folder. With
+   * nothing to review, a toast says so and nothing goes.
+   */
+  const sendReview = async (kind: ReviewKind, typed: string, anyway: boolean): Promise<void> => {
+    const state = useStore.getState()
+    const ctx = commandContext(state)
+    const builtin = slashBuiltin(kind)!
+    const why = slashUnavailable(builtin, ctx)
+    if (why) return void toast(`Can’t /${kind} now: ${why}.`)
+    state.addPick(slashPickKey({ kind: 'builtin', builtin, name: kind, title: slashTitle(builtin, ctx) }))
+    const way = reviewWay(kind, ctx.harness)
+    // By its own name, which the harness knows: `/review` typed is Claude Code's other command, and
+    // Codex only reviews for `/code-review`.
+    const asTyped = `/${kind}${typed ? ` ${typed}` : ''}`
+    // Claude Code says so itself when there's nothing to review.
+    if (way === 'typed' && ctx.harness === 'claude-code') {
+      setText(asTyped)
+      return sendDraft(anyway, false, true)
+    }
+    const folder = currentFilesFolder(state)!
+    // The branch's pull request's base, where the branch chip knows it, over the default branch.
+    const git = useGit.getState()
+    const base = git.folder === folder && git.prs && git.prBranch === git.status?.branch ? git.prs.pr.base : null
+    const request = await api.folders.review(folder, kind, typed, way === 'diff', base).catch((error: Error) => {
+      toast.error(error.message)
+      return null
+    })
+    if (!request) return
+    if ('nothing' in request) return void toast(request.nothing)
+    if (way === 'diff' && request.diff) {
+      const { name, text } = request.diff
+      await addFiles([new File([text], name, { type: 'text/x-diff' })], chatId)
+    }
+    setText(way === 'typed' ? asTyped : request.text)
+    return sendDraft(anyway, false, true)
   }
 
   const onPaste = (e: ClipboardEvent, input: ComposerInput): void => {

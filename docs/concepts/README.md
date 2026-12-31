@@ -15,6 +15,8 @@ it. Read them in order the first time; each one builds on the last.
      and by meaning (embeddings), and a project's knowledge folder searched both ways at once
 5. [Compaction](compaction.md): making room in a long chat by summarising the start
 6. [Prompts](prompts.md): the instructions we write, and the ones you write
+   - [Review commands](review-commands.md): `/code-review` and the rest are saved prompts, and
+     who expands them
 7. [Streaming](streaming.md): how a reply arrives a few words at a time
    - [Latency](latency.md): what the wait for the first words is made of, and the part we cut
 8. [Requests](requests.md): exactly what goes to the model, and recording it

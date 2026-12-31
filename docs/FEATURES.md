@@ -732,8 +732,13 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   unless it's temporary.
   _Idea: starting over is the cheapest way to make room: the next request carries nothing of the
   old chat, where a summary still carries a few hundred words of it._
-- **The review commands** (Later, Liam, 31 December 2026). `/code-review`, `/security-review` and
-  `/init` are done by Claude Code, Codex or pockagent, whichever works in the chat.
+- **The review commands** (shipped, Liam, 31 December 2026). `/code-review` (or `/review`),
+  `/security-review` and `/init`, in a project, done by whoever works in the chat: Claude Code's
+  own commands, Codex's own review mode, or for other models a prompt from pockagent with the diff
+  attached. Text after the command says what else to look at.
+  _Idea: a command is a saved prompt that someone expands before the model sees it, the harness or
+  pockagent; Codex's review is the exception, a separate reviewer that reports findings by
+  priority._
 - **`/btw`** (shipped, Liam, 31 December 2026). A side question the chat's model answers with the
   whole chat in view, in a card above the composer, without adding to the chat. It works while a
   reply runs; Add to chat keeps it. Claude Code and Codex answer in a throwaway fork of their

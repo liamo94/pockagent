@@ -1,0 +1,3 @@
+Do a security review of these changes: {changes}. Look for what someone could use against the user or the people the code serves: injection (shell commands, SQL, paths), secrets or keys written into code or logs, missing or wrong checks on who may do something, unsafe handling of input from users, files, the network or other programs, and data sent where it shouldn't go.
+
+Report only what the changes add or make worse, and only what you'd stand behind. For each, say how it could be used, as a concrete case; where it is, as a link to the file and line; how serious it is; and how you'd fix it. Put the most serious first. If you find nothing, say so in a line.

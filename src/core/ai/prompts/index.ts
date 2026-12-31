@@ -3,6 +3,7 @@
  * (Your custom instructions come from Settings, not from here.) See docs/concepts/prompts.md.
  */
 import codeLinks from './code-links.md?raw'
+import codeReview from './code-review.md?raw'
 import commitMessage from './commit-message.md?raw'
 import compacted from './compacted.md?raw'
 import continueReply from './continue.md?raw'
@@ -18,6 +19,7 @@ import linkProject from './link-project.md?raw'
 import noTools from './no-tools.md?raw'
 import webOnly from './web-only.md?raw'
 import harnessChats from './harness-chats.md?raw'
+import init from './init.md?raw'
 import knowledge from './knowledge.md?raw'
 import otherModels from './other-models.md?raw'
 import outsideContent from './outside-content.md?raw'
@@ -28,6 +30,7 @@ import recap from './recap.md?raw'
 import skills from './skills.md?raw'
 import sideQuestion from './side-question.md?raw'
 import rewrite from './rewrite.md?raw'
+import securityReview from './security-review.md?raw'
 import structured from './structured.md?raw'
 import summary from './summary.md?raw'
 import title from './title.md?raw'
@@ -47,10 +50,18 @@ export const PROMPTS = {
   /** Sent to a small model with a reply's diff, for Commit on its Changed row. */
   commitMessage: commitMessage.trim(),
   /**
-   * Before a side question (/btw): the chat's last request goes again with this and the question
-   * after it, so the model answers it without tools, and knows nothing it says is kept.
+   * Before a side question (/btw): the chat's next request (or the one in flight) goes with this
+   * and the question after it, so the model answers it without tools, and knows nothing it says is
+   * kept.
    */
   sideQuestion: sideQuestion.trim(),
+  /**
+   * /code-review, /security-review and /init where pockagent writes the prompt (core/ai/review.ts):
+   * `{changes}` says what to look at.
+   */
+  codeReview: codeReview.trim(),
+  securityReview: securityReview.trim(),
+  init: init.trim(),
   /** Sent after a reply that hit the output limit, as if you'd asked it to go on. */
   continue: continueReply.trim(),
   /** Continue's, for a reply the Mac's sleep cut off (12.26) rather than the output limit. */

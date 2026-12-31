@@ -4834,6 +4834,26 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     its next reply would start over.
   - **Past a spending limit** it doesn't start and a toast says so, rather than the composer's bar
     with Send anyway: a side question can wait for the limit.
+- **`/code-review`, `/security-review` and `/init`** (Liam, 31 December 2026), done by whoever
+  works in the chat, only in a project (`shared/review.ts`, `core/ai/review.ts`).
+  - **Claude Code:** its own commands, sent as typed, one row each in the / menu (ours, whose
+    title says what it does; the harness's row of the same name is hidden).
+  - **Codex:** `/code-review` is its own review, `review/start` with `uncommittedChanges`, or
+    `baseBranch` and the default branch when everything's committed. Text after it goes as the
+    next turn of the same reply once the review's done: a `custom` target would replace the
+    changes. `/security-review` and `/init` send pockagent's prompts, which say what to read.
+  - **Other models:** pockagent reads the diff (uncommitted changes, or the branch since it left
+    its pull request's base or the default branch, only the project's folder), attaches it as a
+    chip (`changes.diff`, cut at 200,000 characters) and sends the prompt from `core/ai/prompts/`,
+    with what you typed after it as "Also: …". `/init` isn't offered: only a harness writes files.
+  - **Nothing to review** (no changes, no commits ahead of the base): nothing is sent, a toast says
+    so. Checked before Claude Code's and Codex's too, so they don't spend a turn finding nothing.
+  - **Picking one in the menu runs it** with what's in the composer as its text, as typing it and
+    ↩ does. Picked in the keyboard shortcuts' list of / commands, a toast says to type it in the
+    composer: only the composer sends a message.
+  - **Codex compares a branch with the default branch,** not its pull request's base, which the
+    model doesn't know; the check above uses the pull request's base. Left so: a stacked branch's
+    review covers the layers below as well.
 - **Controls:** Stop (⌘.), Regenerate, Edit (any of your messages), Copy, Retry on errors, and
   Continue on a cut-off reply. Pin to chat, Remember… and Fork from here are under each message's ⋯.
 - **No alternate reply branches** yet, though storage is ready for them.

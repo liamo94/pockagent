@@ -488,6 +488,45 @@ describe.skipIf(!path)('Codex', () => {
     expect(next).not.toContain('Which word was it?')
   })
 
+  it('does /code-review as its own review of the changes, then what was typed after it', async ({ skip }) => {
+    if (!models.includes(WORK_MODEL)) skip(`Codex no longer offers ${WORK_MODEL}`)
+    const work = scratch('codex-review')
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: work })
+    git('init', '-q')
+    writeFileSync(join(work, 'avg.js'), 'export const avg = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length\n')
+    git('add', '.')
+    git('-c', 'user.email=check@example.com', '-c', 'user.name=Check', 'commit', '-qm', 'avg')
+    writeFileSync(join(work, 'avg.js'), 'export const avg = (xs) => xs.reduce((a, b) => a + b, 0) / (xs.length - 1)\n')
+    // The reviewer answers as JSON, which Codex turns into the review it shows.
+    const findings = {
+      findings: [
+        {
+          title: '[P1] Divide by the length',
+          body: 'Dividing by one less than the length gives the wrong average.',
+          confidence_score: 0.9,
+          priority: 1,
+          code_location: { absolute_file_path: join(work, 'avg.js'), line_range: { start: 1, end: 1 } },
+        },
+      ],
+      overall_correctness: 'patch is incorrect',
+      overall_explanation: 'The average is wrong.',
+      overall_confidence_score: 0.9,
+    }
+    const api = await serve([openaiText(JSON.stringify(findings)), openaiText('Followed up.')])
+    const result = streamText({
+      model: working(codexModel({ path: path!, account: 'check' }, WORK_MODEL), workIn(work, [])),
+      system: 'You are the harness check.',
+      prompt: '/code-review mind the division',
+    })
+    const text = await result.text
+    expect(text).toContain('Divide by the length')
+    expect(text).toContain('Followed up.')
+    const [review, followUp] = api.sent.filter(isResponses).map((s) => JSON.stringify(body(s).input))
+    // Codex's own review prompt about the changes, not the command; then what was typed after it.
+    expect(review).not.toContain('/code-review')
+    expect(followUp).toContain('mind the division')
+  })
+
   it('reaches nowhere new on its own', () => {
     const hosts = hostsOf(net)
     console.log(`It tried to reach: ${hosts.join(', ') || 'nothing'}`)

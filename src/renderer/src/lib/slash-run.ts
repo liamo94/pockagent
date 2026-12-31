@@ -8,6 +8,7 @@ import { HARNESS_MODES } from '@shared/harness-mode'
 import { sameModel } from '@shared/model-ref'
 import { levelToSend, thinkingLevels, thinkingName } from '@shared/reasoning'
 import { slashCommandId, slashPickKey, slashTitle, slashUnavailable, type SlashBuiltin } from '@shared/slash-commands'
+import { isReviewKind } from '@shared/review'
 import { rerunWith } from '@/components/palette/model-pages'
 import { api, reportErrors } from './api'
 import { runCommand } from './commands'
@@ -140,6 +141,8 @@ export function runSlash(builtin: SlashBuiltin, text: string): boolean {
   else if (builtin.name === 'help') state.openPalette('shortcuts', '/')
   else if (id) runCommand(id)
   else if (SETTINGS[builtin.name]) state.showSetting(SETTINGS[builtin.name]!)
+  // A review command sends a message, which only the composer does (sendReview).
+  else if (isReviewKind(builtin.name)) toast(`Type /${builtin.name} in the composer, then press ↩.`)
   // /btw, with nothing to ask.
   else toast(`Type ${builtin.hint} after /${builtin.name}.`)
   return true

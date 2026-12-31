@@ -7,6 +7,7 @@ import type {
   LanguageModelV4StreamPart,
   LanguageModelV4Usage,
 } from '@ai-sdk/provider'
+import { typedCommand } from '@shared/plugins'
 import type { ModelInfo, ReasoningLevel } from '@shared/types'
 import { toClaudeInput, toWorkInput, type ClaudeContent } from '../claude-code/model'
 import {
@@ -51,7 +52,22 @@ export type RunCodex = (input: {
   work?: HarnessWork
   /** Plain chat with its web search (12.22). */
   web?: HarnessWeb
+  /** Codex's own code review (`/code-review`), then what you typed after it, if anything. */
+  review?: { followUp: string }
 }) => { events: AsyncIterable<CodexEvent>; denied: ReadonlySet<string> }
+
+/**
+ * Whether the message you sent is `/code-review`, which Codex does as its own review (core/ai/
+ * review.ts), and what you typed after it, which goes once the review is done: a review takes
+ * what to look at, not instructions, and Codex's `custom` target would replace the changes.
+ */
+export function reviewAsked(prompt: LanguageModelV4Prompt): { followUp: string } | null {
+  const last = prompt.findLast((m) => m.role === 'user')
+  if (!last || typeof last.content === 'string') return null
+  const text = last.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n')
+  const typed = typedCommand(text)
+  return typed?.name === 'code-review' ? { followUp: typed.rest.trim() } : null
+}
 
 /** The thinking levels Codex takes that pockagent has names for; its own `ultra` and the rest aren't offered. */
 const LEVELS: ReasoningLevel[] = ['low', 'medium', 'high', 'xhigh', 'max']
@@ -348,6 +364,8 @@ export class CodexModel implements LanguageModelV4, WorksInFolder, SearchesWeb {
     const { system, content } = work ? toWorkInput(prompt, !!work.sessionId, work.note) : toClaudeInput(prompt)
     const effort = effortOf(options.reasoning)
     const input = toCodex(content)
+    // Only where it works in the folder, which a review reads.
+    const review = work ? reviewAsked(prompt) : null
     const run = this.runCodex({
       system,
       content: input,
@@ -355,6 +373,7 @@ export class CodexModel implements LanguageModelV4, WorksInFolder, SearchesWeb {
       ...(options.abortSignal && { abortSignal: options.abortSignal }),
       ...(work && { work }),
       ...(!work && this.web && { web: this.web }),
+      ...(review && { review }),
     })
     const parts = codexStreamParts(
       run.events,

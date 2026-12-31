@@ -47,8 +47,9 @@ describe('slashItems', () => {
   })
 
   it('matches prompts by name, with or without the spaces', () => {
-    expect(names(slashItems('codereview', { prompts }))).toEqual(['Code review'])
-    expect(names(slashItems('code', { prompts }))[0]).toBe('Code review')
+    // Then the built-in /code-review, which matches too.
+    expect(names(slashItems('codereview', { prompts }))).toEqual(['Code review', 'code-review'])
+    expect(names(slashItems('code', { prompts })).slice(0, 2)).toEqual(['code-review', 'Code review'])
     expect(names(slashItems('mod', { prompts })).slice(0, 2)).toEqual(['model', 'mode'])
     expect(slashItems('zzz', { prompts })).toEqual([])
   })
@@ -136,10 +137,31 @@ describe('Claude Code’s own commands in the menu', () => {
       { name: 'code-review', description: 'Review the code', argumentHint: '[files]' },
     ]
     const items = slashItems('codereview', { commands: [plugin], harness })
-    expect(items.map((i) => [i.kind, i.name])).toEqual([['harness', 'code-review']])
+    // Yours or the folder's first, with the built-in of its name below it.
+    expect(items.map((i) => [i.kind, i.name])).toEqual([
+      ['harness', 'code-review'],
+      ['builtin', 'code-review'],
+    ])
     const init = slashItems('init', { commands: [plugin], harness })
     expect(init[0]!.kind).toBe('command')
     expect(init.some((i) => i.kind === 'harness')).toBe(false)
+  })
+
+  it('offers the review commands in a project, and /init only where an agent works in it', () => {
+    const offered = (ctx: typeof BASE_CONTEXT) =>
+      ['code-review', 'security-review', 'init'].filter((name) => !slashUnavailable(slashBuiltin(name)!, ctx))
+    expect(offered(BASE_CONTEXT)).toEqual([])
+    expect(offered({ ...BASE_CONTEXT, folder: '/dev/app' })).toEqual(['code-review', 'security-review'])
+    expect(offered({ ...BASE_CONTEXT, folder: '/dev/app', harness: 'codex' })).toEqual([
+      'code-review',
+      'security-review',
+      'init',
+    ])
+    // Claude Code's own are one row each: ours, which sends it as typed for Claude Code to run.
+    const harness = [{ name: 'code-review', description: 'Claude Code’s', builtin: true as const }]
+    const ctx = { ...BASE_CONTEXT, folder: '/dev/app', harness: 'claude-code' as const }
+    expect(slashItems('code-review', { harness, ctx }).filter((i) => i.name === 'code-review')).toHaveLength(1)
+    expect(slashItems('review', { ctx })[0]!.name).toBe('code-review')
   })
 
   it('leaves out its own with a built-in’s name or alias: the built-in runs it', () => {
