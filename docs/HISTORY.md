@@ -2110,4 +2110,8 @@ Small items from ROADMAP's Ongoing sections, each its own PR.
   `cd`…), as JSON when it parses, and otherwise takes highlight.js's guess only from 20 likely
   languages, scoring 4 or more and a tenth ahead of any unrelated grammar; anything less stays
   plain (`renderer/src/lib/code-language.ts`). No slower: the same scoring as before, skipped for
-  commands. #627
+  commands. An independent review then found Python and JSON Lines read as css, "make sure you
+  restart the server" as bash and a Dockerfile as SQL; now css needs a `{` and a `name: value;`
+  line, JSON Lines are json, an English command word needs a flag, path, pipe or `=` after it, a
+  block starting `FROM ` gets no guess, JSX is jsx or tsx, more commands count, and an unlabelled
+  SVG gets its preview. #627

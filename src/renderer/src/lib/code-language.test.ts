@@ -1,5 +1,6 @@
 import type { Element, Root } from 'hast'
 import { describe, expect, it } from 'vitest'
+import { previewKind } from '@shared/html-preview'
 import { guessLanguage, rehypeGuessLanguage } from './code-language'
 
 describe('guessLanguage', () => {
@@ -62,6 +63,89 @@ describe('guessLanguage', () => {
     // Shorter SQL scores the same as Visual Basic, whose keywords include Select, From and Where.
     expect(guessLanguage('SELECT name, count(*) FROM users\nWHERE created_at > now()\nGROUP BY name;')).toBeUndefined()
     expect(guessLanguage('const x = 1')).toBeUndefined()
+  })
+})
+
+// From the review of #627: one case for each finding.
+describe('guessLanguage, after review', () => {
+  it('calls css only what looks like CSS', () => {
+    // Scored css 6, Python 5.
+    expect(
+      guessLanguage(
+        'from pathlib import Path\n\nfor p in Path(".").glob("*.md"):\n    print(p.name, p.stat().st_size)',
+      ),
+    ).toBeUndefined()
+    expect(guessLanguage('body {\n  margin: 0;\n  font-family: system-ui, sans-serif;\n}')).toBe('css')
+  })
+
+  it('reads JSON Lines as json', () => {
+    expect(guessLanguage('{"id": 1, "event": "open"}\n{"id": 2, "event": "close"}')).toBe('json')
+    expect(guessLanguage('{"id": 1}\nnot json')).not.toBe('json')
+    expect(guessLanguage('# just a comment')).toBeUndefined()
+  })
+
+  it("doesn't read a sentence starting with a command word as shell", () => {
+    expect(guessLanguage('make sure you restart the server')).toBeUndefined()
+    expect(guessLanguage('find the line that throws and add a log')).toBeUndefined()
+    expect(guessLanguage('open the settings and turn it off')).toBeUndefined()
+    expect(guessLanguage('test it again tomorrow')).toBeUndefined()
+    // With something shell-like on the line, they're commands.
+    expect(guessLanguage('make -j8')).toBe('bash')
+    expect(guessLanguage('find . -name "*.ts"')).toBe('bash')
+    expect(guessLanguage('open /Applications/pockagent.app')).toBe('bash')
+    expect(guessLanguage('code .')).toBe('bash')
+  })
+
+  it('makes no guess for a Dockerfile', () => {
+    // highlight.js scored it as SQL.
+    const dockerfile =
+      'FROM node:22-alpine\nWORKDIR /app\nCOPY package.json pnpm-lock.yaml ./\nRUN pnpm install --frozen-lockfile\n' +
+      'COPY . .\nCMD ["node", "dist/index.js"]'
+    expect(guessLanguage(dockerfile)).toBeUndefined()
+  })
+
+  it('knows more commands, and NAME=value before one', () => {
+    for (const line of [
+      'set -euo pipefail',
+      'printf "%s\\n" hi',
+      'jq .name package.json',
+      'code src/main.ts',
+      'sqlite3 chats.db',
+      'psql -U me',
+      'pytest -q',
+      'tsx script.ts',
+      'gcc -o hello hello.c',
+      'clang hello.c',
+      'java -jar app.jar',
+      'xattr -d com.apple.quarantine pockagent.app',
+      'codesign -dv pockagent.app',
+      'security find-generic-password -s pockagent',
+      'pbcopy < notes.txt',
+      'mise use node@22',
+      'ollama run llama3',
+      'tmux new -s work',
+      'systemctl restart nginx',
+      'NODE_ENV=production node server.js',
+      'debug=1 pnpm dev',
+    ])
+      expect(guessLanguage(line), line).toBe('bash')
+    expect(guessLanguage('NODE_ENV=production\npnpm build')).toBe('bash')
+  })
+
+  it('calls JavaScript or TypeScript with JSX in it jsx or tsx', () => {
+    const tsx =
+      'export function Greeting({ name }: { name: string }) {\n  const [count, setCount] = useState(0)\n  return (\n' +
+      '    <button onClick={() => setCount(count + 1)}>\n      Hello {name}, {count}\n    </button>\n  )\n}'
+    expect(guessLanguage(tsx)).toBe('tsx')
+    expect(guessLanguage('function App() {\n  return <div className="app"><h1>Hi</h1></div>\n}')).toBe('jsx')
+  })
+
+  it('names a whole SVG picture svg, so it gets its preview', () => {
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">\n' +
+      '  <circle cx="12" cy="12" r="10" fill="red" />\n</svg>'
+    expect(guessLanguage(svg)).toBe('svg')
+    expect(previewKind(guessLanguage(svg), svg)).toBe('svg')
   })
 })
 
