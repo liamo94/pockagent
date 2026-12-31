@@ -2187,4 +2187,9 @@ then a review.
   Claude Code and Codex answer in a throwaway fork of their session (`forkSession` with
   `persistSession: false`; Codex's ephemeral `thread/fork`), which the harness check covers. A new
   request kind, `btw`. #637
+- **`/clear` starts over.** `/clear` and `/reset` run ⌘K's new Start over in a new chat: same
+  project, model, thinking, mode and persona, nothing in the context. A chat in its own worktree
+  hands it and its branch to the new chat (`ChatService.startOver`), refused mid-reply; any other
+  starts as ⌘N does. The /btw review fixes went into #637 first (next request rather than the last
+  one, the link-project line, Add to chat refused where a session is kept). #638
 
