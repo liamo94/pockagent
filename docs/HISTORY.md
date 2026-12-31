@@ -2208,3 +2208,15 @@ then a review.
   with text keeps the new chat's earlier draft when its send stops, and ↩ in the `$` menu sends
   `echo $i` rather than picking a skill that only matched fuzzily. #640
 
+
+## Waiting (from 31 December 2026)
+
+ROADMAP's "A Waiting state, apart from Running", from Liam's list of 29 December. Liam asked for
+it first, as a stack of two: Waiting for Merge when green, then Carry on when done.
+
+- **Waiting, for merges.** A chat whose Merge when green waits shows an hourglass and "Waiting on
+  #606’s checks · 12m" in the chat list, ⌘K and the menu bar's Active list; one waiting on you is
+  amber ("#607’s Changelog failed"). Stop waiting cancels it. Worked out from the merges
+  (`shared/waiting.ts`), not a ChatStatus, after a fresh review of the plan found every path that
+  clears a status would wipe it; merges save `you` when they wait on a person. No new turn when a
+  merge ends (Liam). #642
