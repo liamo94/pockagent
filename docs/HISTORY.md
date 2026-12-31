@@ -2220,3 +2220,8 @@ it first, as a stack of two: Waiting for Merge when green, then Carry on when do
   (`shared/waiting.ts`), not a ChatStatus, after a fresh review of the plan found every path that
   clears a status would wipe it; merges save `you` when they wait on a person. No new turn when a
   merge ends (Liam). #642
+- **Carry on when done.** `carry_on_when_done` asks for a new turn once a pull request's checks
+  finish or some minutes pass (Liam: those two first, a shell command later), and the reply ends;
+  the chat shows Waiting, and pockagent's own message starts the next turn with the result
+  (`core/chats/carry-on.ts`, waits in state.json). One that settles mid-reply waits for it, a
+  queued message of yours first. Concept page: agent loop. #643
