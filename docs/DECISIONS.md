@@ -2091,6 +2091,12 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     `~/.codex/sessions` records its `cwd`, read from its first 64 KB on this Mac only (the newest
     session in each Claude Code project, the newest 300 Codex sessions). Most recently used first,
     up to 200, leaving out folders that are gone and temporary ones (`/tmp`, `/var/folders`).
+    A git worktree is listed as its repo, once, as used when its newest worktree was: its `.git` is
+    a file whose `gitdir:` points into the repo's `.git/worktrees/` (`worktreeRepo`, one small read
+    a folder, no git). Why: agents make one a branch, and Liam's 59 recent folders were 33
+    worktrees. The folder the chat on screen is linked to stays as itself, worktree or not, and so
+    does one a pockagent link opens. A bare repo's worktrees are left out; ⌘K → Worktrees… still
+    lists them all. Attach folder…'s dialog opens in the chat's folder.
   - **The header shows it** as a chip with the folder's name, its full path on hover. Clicking it
     opens Link folder…. A folder that's since been moved or deleted shows a dashed red chip that
     says so, checked when the chat opens.

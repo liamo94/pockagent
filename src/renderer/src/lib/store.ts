@@ -2314,7 +2314,7 @@ async function followDeepLink(link: DeepLink): Promise<void> {
     else toast(`The link asked for ${link.model.providerId}/${link.model.modelId}, which isn’t connected.`)
   }
   if (link.folder) {
-    const known = [...(await api.folders.recent()), ...useStore.getState().projects.map((p) => p.folder)]
+    const known = [...(await api.folders.recent(link.folder)), ...useStore.getState().projects.map((p) => p.folder)]
     if (known.includes(link.folder)) await state.setFolder(link.folder)
     else toast('A link can only open a folder you’ve linked before.', { description: link.folder })
   }

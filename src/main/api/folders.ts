@@ -170,8 +170,14 @@ export const foldersApi = ({
       })
     }
   }
-  const recent = async (): Promise<string[]> =>
-    recentFolders(homedir(), await store.listChats(), undefined, state.forgottenFolders())
+  const recent = async (keep?: string | null): Promise<string[]> =>
+    recentFolders(
+      homedir(),
+      await store.listChats(),
+      undefined,
+      state.forgottenFolders(),
+      typeof keep === 'string' ? keep : null,
+    )
   /**
    * Folders you picked, dropped or typed, by their handle: the only places `read` reads from. The
    * oldest are forgotten past MAX_OPENED; a chip that old says to attach its folder again.
@@ -179,7 +185,7 @@ export const foldersApi = ({
   const opened = new Map<string, string>()
   const mentions = mentionSearch({
     home: homedir(),
-    recent,
+    recent: () => recent(),
     chats: async () => (await store.listChats()).filter((c) => !c.temporary),
   })
 
@@ -224,8 +230,13 @@ export const foldersApi = ({
   }
 
   return {
-    choose: async () => {
-      const [path] = await chatWindow.openDialog({ properties: ['openDirectory'], buttonLabel: 'Attach' })
+    choose: async (from) => {
+      // It opens in the chat's folder, where what you'd attach usually is (a missing one is ignored).
+      const [path] = await chatWindow.openDialog({
+        properties: ['openDirectory'],
+        buttonLabel: 'Attach',
+        ...(typeof from === 'string' && isAbsolute(from) && { defaultPath: from }),
+      })
       return path ? list(path) : null
     },
     open: async (path, from = null) => {
@@ -271,7 +282,7 @@ export const foldersApi = ({
         }),
       ),
     home: async () => homedir(),
-    recent,
+    recent: (keep) => recent(keep),
     matchProject: async (name) =>
       matchProject(
         name,

@@ -1523,6 +1523,12 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   works on any of them (Make folder a project… is gone), Settings → Projects and New chat in
   project… list every folder your chats use, and the home folder can't be a project at all. Words
   only: no stored names or ids changed. PR on `folders-to-projects`
+- **Recent folders without the worktrees** and **Attach folder… starts in the linked folder**
+  (quick wins, 31 December 2026). A worktree in Link folder…, Earlier and the `@` menu shows as its
+  repo, from its `.git` file, not a git process; the chat's own folder stays. On Liam's Mac the
+  list went from 59 folders to 26 (33 worktrees gone, every repo already there), at 12–13 ms
+  either way; 60 made-up folders took 0.15 ms before and 0.65 ms after. Attach folder… opens in
+  the chat's folder. PR on `folder-picker-tidy`
 
 ## Phase 14: A solid 0.9, then images and your own files (22 to 23 December 2026)
 

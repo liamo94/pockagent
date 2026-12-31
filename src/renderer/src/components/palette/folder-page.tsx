@@ -73,11 +73,12 @@ export function FolderPage({ query, setQuery, close, select }: PageProps) {
   // Null until main has answered, so the first row highlighted is a real one (below).
   const [recent, setRecent] = useState<string[] | null>(null)
   useEffect(() => {
-    void api.folders.recent().then(
-      (all) => setRecent(all.filter((path) => !inHiddenFolder(path))),
+    // A worktree comes as its repo, but the chat's own folder stays, worktree or hidden or not.
+    void api.folders.recent(linked).then(
+      (all) => setRecent(all.filter((path) => path === linked || !inHiddenFolder(path))),
       () => setRecent([]),
     )
-  }, [])
+  }, [linked])
   // It opens where you'd browse from, unless something was typed to open it.
   useEffect(() => {
     if (!query) setQuery(start)
