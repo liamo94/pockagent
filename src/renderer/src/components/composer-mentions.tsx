@@ -1,37 +1,47 @@
 import { createRoot, type Root } from 'react-dom/client'
-import { FolderIcon, MessagesSquareIcon } from 'lucide-react'
+import { FolderIcon, MessagesSquareIcon, SparklesIcon } from 'lucide-react'
 import { StateEffect, StateField, type EditorState, type Range } from '@codemirror/state'
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from '@codemirror/view'
 import { pathAndLines } from '@shared/linked-lines'
 import { FileIcon } from './FileIcon'
 
 /**
- * Each file, folder or chat an `@` mention attached, drawn as a link in the composer's text, as
- * T3 Code has, in place of a chip (Liam's list): its icon where the `@` is, its name in the link
- * colour. ⌘ over one gives the pointer and an underline, as in an editor; ⌘-click opens it
- * (Composer.tsx, `openLinkAt`). The text stays as typed, `@name`, so what's sent is unchanged.
+ * Each file, folder or chat an `@` mention attached, and each skill a `$` named, drawn as a link in
+ * the composer's text, as T3 Code has, in place of a chip (Liam's list): its icon where the `@` or
+ * `$` is, its name in the link colour. ⌘ over one gives the pointer and an underline, as in an editor; ⌘-click opens it
+ * (Composer.tsx, `openLinkAt`). The text stays as typed, `@name` or `$name`, so what's sent is
+ * unchanged.
  */
+
+type LinkKind = 'file' | 'folder' | 'chat' | 'skill'
 
 /** What a mentioned file, folder or chat does as a link. */
 export interface MentionLink {
-  kind: 'file' | 'folder' | 'chat'
-  /** What ⌘-click does: Quick Look for a file, picking files for a folder, opening a chat. */
+  kind: LinkKind
+  /**
+   * What ⌘-click does: Quick Look for a file, picking files for a folder, opening a chat, a skill's
+   * SKILL.md in your editor.
+   */
   onOpen?: () => void
   /** What it does, for VoiceOver: "Quick Look it". */
   label: string
   /** Still being made, like a linked chat's summary: drawn faint until it's ready. */
   waiting?: boolean
+  /** What hovering shows: a skill's description. */
+  title?: string
 }
 
 /** A link in the text: where it is, and what it's of. */
 export interface DrawnMention {
   from: number
   to: number
-  kind: 'file' | 'folder' | 'chat'
+  kind: LinkKind
   /** What its `@` names: the file's path, for its icon. */
   name: string
   /** Still being made, like a linked chat's summary: drawn faint until it's ready. */
   waiting?: boolean
+  /** What hovering shows: a skill's description. */
+  title?: string
 }
 
 export const setMentions = StateEffect.define<DrawnMention[]>()
@@ -56,7 +66,9 @@ class MentionIcon extends WidgetType {
     span.setAttribute('aria-hidden', 'true')
     this.root = createRoot(span)
     this.root.render(
-      this.kind === 'chat' ? (
+      this.kind === 'skill' ? (
+        <SparklesIcon className="size-[0.85em] text-muted-foreground" />
+      ) : this.kind === 'chat' ? (
         <MessagesSquareIcon className="size-[0.85em] text-muted-foreground" />
       ) : this.kind === 'folder' ? (
         <FolderIcon className="size-[0.85em] text-muted-foreground" />
@@ -82,7 +94,8 @@ function draw(mentions: DrawnMention[], hot: number | null, length: number): Dec
     const className = ['text-mention', hot === i && 'underline', m.waiting && 'animate-pulse opacity-60']
       .filter(Boolean)
       .join(' ')
-    ranges.push(Decoration.mark({ class: className, attributes: { 'data-link': String(i) } }).range(m.from + 1, m.to))
+    const attributes: Record<string, string> = { 'data-link': String(i), ...(m.title && { title: m.title }) }
+    ranges.push(Decoration.mark({ class: className, attributes }).range(m.from + 1, m.to))
   })
   return Decoration.set(ranges, true)
 }

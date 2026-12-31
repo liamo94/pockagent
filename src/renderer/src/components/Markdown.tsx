@@ -39,6 +39,7 @@ import {
   Maximize2Icon,
   MessagesSquareIcon,
   PlayIcon,
+  SparklesIcon,
   TriangleAlertIcon,
   WrapTextIcon,
 } from 'lucide-react'
@@ -70,6 +71,8 @@ import { EDITORS } from '@shared/editors'
 import { providerKind } from '@shared/accounts'
 import { HARNESSES } from '@shared/needs-harness'
 import { parseDeepLink } from '@shared/deep-link'
+import { skillOfHref, writtenSkill } from '@shared/skill-mentions'
+import { openSkillFile } from '@/lib/skill-mentions'
 import { checkLink, linkKind, rehypeCodeLinks, remarkBareDomains, type LinkCheck } from '@shared/links'
 import { crossesBlocks, MarkdownBlocks } from '@shared/markdown-blocks'
 import { normalizeMath, rehypeMathBlocks, remarkSettleMath } from '@shared/maths'
@@ -900,6 +903,39 @@ function CodeLinkView({ link, href, children }: { link: CodeLink; href: string; 
 }
 
 /**
+ * A skill a message was sent with, named in it as `$name` (shared/skill-mentions.ts): it opens the
+ * skill's SKILL.md in your editor, as ⌘-click on its link in the composer does.
+ */
+function SkillLinkView({ name, children }: { name: string; children: ReactNode }) {
+  const open = (event: MouseEvent): void => {
+    event.preventDefault()
+    const folder = currentFolder(useStore.getState())
+    api.skills
+      .list(folder)
+      .then((skills) => {
+        const skill = skills.find((s) => s.name === name && !s.shadowedBy)
+        if (skill) openSkillFile(skill)
+        else toast(`${writtenSkill(name)} isn’t one of your skills any more.`)
+      })
+      .catch((error: Error) => toast.error(error.message))
+  }
+  return (
+    <Tooltip delayDuration={300}>
+      <TooltipTrigger asChild>
+        <a href="#" onClick={open} onAuxClick={(event) => event.preventDefault()}>
+          <SparklesIcon aria-hidden className="mr-[0.2em] inline size-[0.8em] align-[-0.05em]" />
+          {children}
+        </a>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-80">
+        <div className="font-semibold">Skill sent with this message</div>
+        <div className="opacity-80">Opens its SKILL.md</div>
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
+/**
  * A link in a reply. Hovering shows where it really goes. One that could mislead (shared/links.ts)
  * is marked ⚠, and it asks before opening, as does a link to another app (`useOpenLink`).
  */
@@ -911,6 +947,9 @@ function Link({ href = '', children }: ComponentProps<'a'> & ExtraProps) {
   const code = useMemo(() => parseCodeLink(href), [href])
   const chatId = deep?.kind === 'chat' ? deep.id : null
   const chatTitle = useStore((s) => (chatId ? s.chats.find((c) => c.id === chatId && !c.deletedAt)?.title : undefined))
+  // A skill a message named as `$name`: its SKILL.md. Before footnotes, as it starts with `#` too.
+  const skill = skillOfHref(href)
+  if (skill) return <SkillLinkView name={skill}>{children}</SkillLinkView>
   // A footnote's link, and its way back, move within the reply.
   if (href.startsWith('#')) return <a href={href}>{children}</a>
   if (code)

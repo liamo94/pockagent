@@ -32,8 +32,14 @@ export interface CodexEvent {
   params: unknown
 }
 
-/** What Codex is given: one message's pieces (`UserInput` in its protocol). */
-export type CodexInput = { type: 'text'; text: string; text_elements: [] } | { type: 'image'; url: string }
+/**
+ * What Codex is given: one message's pieces (`UserInput` in its protocol). A `skill` is one of
+ * Codex's own, which it loads from its SKILL.md as its own `$` would.
+ */
+export type CodexInput =
+  | { type: 'text'; text: string; text_elements: [] }
+  | { type: 'image'; url: string }
+  | { type: 'skill'; name: string; path: string }
 
 /** Runs one Codex turn. Injected so tests don't need the real app. */
 export type RunCodex = (input: {
@@ -74,14 +80,39 @@ export function codexModelInfo(model: {
 const effortOf = (reasoning: LanguageModelV4CallOptions['reasoning']): string | undefined =>
   reasoning === 'minimal' ? 'low' : reasoning && LEVELS.includes(reasoning as ReasoningLevel) ? reasoning : undefined
 
+/**
+ * Codex's own skill picked for the message, as build-context writes it: `<skill name="…"
+ * path="…">` with its SKILL.md after. Ours have no path, and go as text.
+ */
+const CODEX_SKILL = /<skill name="([^"]*)" path="([^"]*)">\n[\s\S]*?\n<\/skill>/g
+
+const unattribute = (value: string): string => value.replace(/&quot;/g, '"').replace(/&amp;/g, '&')
+
+/** A text block as Codex's input: its own skills as `skill` pieces, the text around them as text. */
+export function codexText(text: string): CodexInput[] {
+  const pieces: CodexInput[] = []
+  const plain = (value: string): void => {
+    if (value.trim()) pieces.push({ type: 'text', text: value.replace(/^\n+|\n+$/g, ''), text_elements: [] })
+  }
+  let from = 0
+  for (const match of text.matchAll(CODEX_SKILL)) {
+    plain(text.slice(from, match.index))
+    pieces.push({ type: 'skill', name: unattribute(match[1]!), path: unattribute(match[2]!) })
+    from = match.index + match[0].length
+  }
+  if (from === 0) return [{ type: 'text', text, text_elements: [] }]
+  plain(text.slice(from))
+  return pieces
+}
+
 /** Claude Code's message blocks, which the transcript is built from, as Codex's input pieces. */
 function toCodex(content: ClaudeContent): CodexInput[] {
-  return content.map((block): CodexInput => {
-    if (block.type === 'text') return { type: 'text', text: block.text, text_elements: [] }
+  return content.flatMap((block): CodexInput[] => {
+    if (block.type === 'text') return codexText(block.text)
     if (block.type === 'image' && block.source.type === 'base64') {
-      return { type: 'image', url: `data:${block.source.media_type};base64,${block.source.data}` }
+      return [{ type: 'image', url: `data:${block.source.media_type};base64,${block.source.data}` }]
     }
-    return { type: 'text', text: '[An attachment that couldn’t be sent to Codex]', text_elements: [] }
+    return [{ type: 'text', text: '[An attachment that couldn’t be sent to Codex]', text_elements: [] }]
   })
 }
 

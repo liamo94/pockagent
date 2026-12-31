@@ -9,6 +9,7 @@ import { isSearched } from '@shared/retrieval'
 import { appText } from '@shared/came-from'
 import type { AttachmentMeta, ChatLink, Memory, Message, ModelRef, PageInfo, Pin, ToolPart } from '@shared/types'
 import { CHAT_TOOLS } from '@shared/chat-tools'
+import type { SkillLink } from '@shared/skills'
 import { MAKE_IMAGE_TOOL } from '@shared/made-images'
 import { PROMPTS } from '../prompts'
 import { SEARCH_KNOWLEDGE_TOOL } from '../tools/knowledge'
@@ -363,9 +364,11 @@ const inlineChat = (chat: ChatLink, text: string): string =>
 
 /**
  * A skill you picked for the message (9.8): its instructions, which the model follows (the skills
- * prompt says so). Not fenced: they're yours to give, not outside text.
+ * prompt says so). Not fenced: they're yours to give, not outside text. Codex's own skill says
+ * where its SKILL.md is, so a Codex chat sends it as Codex's own `skill` input (codex/model.ts).
  */
-const inlineSkill = (name: string, body: string): string => `<skill name="${attribute(name)}">\n${body}\n</skill>`
+const inlineSkill = ({ name, path }: SkillLink, body: string): string =>
+  `<skill name="${attribute(name)}"${path ? ` path="${attribute(path)}"` : ''}>\n${body}\n</skill>`
 
 /** An image's description, for a model that can't see it (describe-image.ts). */
 /**
@@ -482,7 +485,7 @@ async function userMessage(
     // The app you came from (10.1): a line from pockagent, not the app's own text, so not fenced.
     else if (a.kind === 'app') content.push({ type: 'text', text: appText(a.name) })
     else if (a.kind === 'skill' && a.skill)
-      content.push({ type: 'text', text: inlineSkill(a.skill.name, new TextDecoder().decode(stored.data)) })
+      content.push({ type: 'text', text: inlineSkill(a.skill, new TextDecoder().decode(stored.data)) })
     else {
       const body = new TextDecoder().decode(stored.data)
       content.push({ type: 'text', text: inlineFile(a.name, body) })

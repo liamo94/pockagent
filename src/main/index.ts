@@ -43,7 +43,7 @@ import { OAuth, type OAuthState } from '@core/ai/mcp/oauth'
 import { McpServers } from '@core/ai/mcp/servers'
 import { ClaudeCodeServers } from '@core/ai/mcp/claude-code'
 import { McpSetup } from '@core/ai/mcp/setup'
-import { SkillLibrary } from '@core/ai/skills/library'
+import { namedSkillAttachments, SkillLibrary } from '@core/ai/skills/library'
 import { isClaudeCodeServer, isPluginServer } from '@shared/mcp'
 import { PluginLibrary } from '@core/ai/plugins/library'
 import { Snapshots } from '@core/ai/harness/snapshot'
@@ -1258,6 +1258,7 @@ async function start(): Promise<void> {
     readDocument: (name, format, data) => documents.read(name, format, data),
     spending: spendingGate,
     worktrees,
+    namedSkills: (text) => namedSkillAttachments(skills.list(null), text),
     // start_chat on a branch or pull request (15.11): made as use_worktree makes one.
     worktreeOn: async (chatId, folder, ask) => {
       const gh = await ghPath()

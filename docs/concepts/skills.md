@@ -51,10 +51,21 @@ Two with the same name: the folder's wins, then yours, then Claude Code's. Each 
   But a folder's skills came with the folder, perhaps in a repo you cloned, so what they say counts
   as [outside text](tools.md#pages-and-files-are-data-not-orders), and tools asked for after it ask
   again.
-- **You can pick one** from the composer's `/` menu: it joins the message as a chip, and goes as a
-  `<skill>` block the model follows, so it doesn't have to decide. A skill marked
-  `disable-model-invocation: true` (as in Claude Code) is only for you to pick: the model never sees
-  it listed.
+- **You can name one** with `$`, as in Codex: `$review` in your message sends that skill with it,
+  as a `<skill>` block the model follows, so it doesn't have to decide. Typing `$` at the start of
+  a word opens a menu of the chat's skills; picking one writes `$name`, drawn as a link, and so does
+  typing the name yourself followed by a space. The `/` menu lists skills too, at the bottom, and
+  writes the same `$name`. A skill marked `disable-model-invocation: true` (as in Claude Code) is
+  only for you to name: the model never sees it listed.
+- **Two ways to pay for a skill.** One the model picks costs a line in the system prompt (its name
+  and description) on every request, and its instructions only once it loads it. One you name goes
+  in whole with your message, whether or not the model would have picked it. So a long skill you
+  use now and then is cheaper left to the model; one you always want followed is surer named.
+- **Codex's own skills** (`~/.codex/skills`, a repo's, its built-in ones) are in the `$` menu in a
+  Codex chat, from its app-server's `skills/list`. One of those goes as Codex's own `skill` input
+  (`{ type: 'skill', name, path }`), and Codex reads the SKILL.md itself, as its own `$` would. In
+  a Claude Code chat a skill goes as its text, as for any other model: Claude Code runs its own
+  skills only as a `/name` at the very start of a message.
 - **Scripts can't run yet.** A skill's scripts need a place to run. `run_code` (9.11) gets copies
   of the chat's files, not a skill's, and Claude Code working in a folder (9.12) uses its own skills.
   So the model can read them, and is told it can't run them; running them is a follow-up.

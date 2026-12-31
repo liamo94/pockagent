@@ -137,9 +137,17 @@ export function sentAttachments({ text, attachments }: Pick<Draft, 'text' | 'att
   return attachments.filter((a) => !dropped.has(a.key) && !(a.inFolder !== undefined && dropped.has(a.inFolder)))
 }
 
-/** How a draft's mentions are written: a chat the `@` menu linked as `@Its title` (writtenWithChats). */
-export const mentionWriter = (attachments: DraftAttachment[]): ((name: string) => string) =>
-  writtenWithChats(new Set(attachments.flatMap((a) => (a.mentioned && a.input.chat ? [a.mentioned] : []))))
+/**
+ * How a draft's mentions are written: a chat the `@` menu linked as `@Its title` (writtenWithChats),
+ * and a skill as its `$name`, which is what it's mentioned as.
+ */
+export const mentionWriter = (attachments: DraftAttachment[]): ((name: string) => string) => {
+  const skills = new Set(attachments.flatMap((a) => (a.mentioned && a.input.kind === 'skill' ? [a.mentioned] : [])))
+  const others = writtenWithChats(
+    new Set(attachments.flatMap((a) => (a.mentioned && a.input.chat ? [a.mentioned] : []))),
+  )
+  return (name) => (skills.has(name) ? name : others(name))
+}
 
 /**
  * Reads the files you ticked in a folder, as attachments named `folder/path`. One that can't be

@@ -20,6 +20,7 @@ import {
   TextSelectIcon,
   XIcon,
   ListChecksIcon,
+  SparklesIcon,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { startInBackground } from '@/lib/ask'
@@ -45,6 +46,7 @@ import { namedTranscript } from '@shared/audio'
 import { documentType } from '@shared/documents'
 import { currentFolder } from '@shared/command-context'
 import type { SkillInfo } from '@shared/skills'
+import { skillBefore, skillsNamed, writtenSkill } from '@shared/skill-mentions'
 import { fillCommand, typedCommand } from '@shared/plugins'
 import { oneLine } from '@shared/format'
 import { rememberedFact } from '@shared/memory'
@@ -71,7 +73,6 @@ import {
   addFiles,
   addVideo,
   addLink,
-  addWhile,
   attachClipboard,
   describeDraftImage,
   labelDraftSpeakers,
@@ -84,6 +85,9 @@ import { runInShell } from '@/lib/shell'
 import type { DrawnMention, MentionLink } from './composer-mentions'
 import { ComposerEditor, type ComposerKey } from './ComposerEditor'
 import { MentionMenu, mentionOptionId, useMentionMenu } from './MentionMenu'
+import { SkillMenu, skillOptionId, useSkillMenu } from './SkillMenu'
+import { attachSkill, openSkillFile } from '@/lib/skill-mentions'
+import { declinedSkill, declineSkills, forgetPastedSkills, markPastedSkills, pastedSkill } from '@/lib/pasted-skills'
 import { replaceSelection, runCommand, useShortcutHint } from '@/lib/commands'
 import { maskDraft, secretsIn, sendSignature, useSecretsStop } from '@/lib/secrets'
 import { formatShortcut, modelName, sameModel } from '@/lib/format'
@@ -205,6 +209,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const [linkOffer, setLinkOffer] = useState<string | null>(null)
   /** A path with lines pasted on its own (`src/app.ts:30-40`), offered as those lines (8.3). */
   const [linesOffer, setLinesOffer] = useState<string | null>(null)
+  /** Counts the × on offers to load pasted skills, which lib/skill-mentions.ts keeps, to show it. */
+  const [, setDeclined] = useState(0)
   /**
    * The `@path`s tried in each chat's draft ('' is the new chat), so each is looked up once, with
    * whether it attached anything once the lookup is done: sending waits for the ones under way.
@@ -276,11 +282,13 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const query = slashQuery(text)
   // Claude Code's own commands (/init, /code-review, yours and the folder's), while it works in the folder.
   const harnessCommands = useHarnessCommands(folder, query !== null)
-  const slashMenu =
-    query !== null && !slashClosed ? slashItems(prompts, query, slashSkills, commands, harnessCommands) : []
-  const slashPicked = slashMenu[Math.min(slashIndex, slashMenu.length - 1)]
-  // Where the caret is, for the `@` menu (MentionMenu.tsx).
+  // Where the caret is, for the `@` and `$` menus (MentionMenu.tsx, SkillMenu.tsx).
   const [caret, setCaret] = useState<number | null>(null)
+  // Codex's own skills in a Codex chat, once a `$` or / asks; one with a name of ours goes as ours.
+  const codexSkills = useHarnessSkills(folder, query !== null || text.includes('$'))
+  const skills = [...slashSkills, ...codexSkills.filter((c) => !slashSkills.some((s) => s.name === c.name))]
+  const slashMenu = query !== null && !slashClosed ? slashItems(prompts, query, skills, commands, harnessCommands) : []
+  const slashPicked = slashMenu[Math.min(slashIndex, slashMenu.length - 1)]
   const mention = useMentionMenu({
     text,
     caret: inCommand(text, caret) ? null : caret,
@@ -293,6 +301,19 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     attach: (path) => void attachMention(path),
     linkChat: (linked, title) => linkInline(linked, title),
   })
+  const skillMenu = useSkillMenu({
+    text,
+    caret: inCommand(text, caret) ? null : caret,
+    skills,
+    setText: (value, at) => {
+      flushSync(() => setText(value))
+      composerElement()?.setSelectionRange(at, at)
+      setCaret(at)
+    },
+    attach: (skill) => void attachSkill(skill, chatId, folder),
+  })
+  /** The skill a `$name` names, by its name. */
+  const skillNamed = (name: string): SkillInfo | undefined => skills.find((s) => s.name === name)
 
   /**
    * Links a chat written in the text as `@title` (8.4), shown there as a link rather than a chip.
@@ -323,12 +344,19 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     useStore.getState().warmUp(true)
     setCaret(caret)
     mention.reset()
+    skillMenu.reset()
     setSlashIndex(0)
     setSlashClosed(false)
-    // A space or new line typed after `@path` attaches what's there.
+    // A space or new line typed after `@path` attaches what's there, and after `$name` sends that skill.
     if (caret && value.length === text.length + 1 && /\s/.test(value[caret - 1]!) && !inCommand(value, caret - 1)) {
       const mention = mentionBefore(value, caret - 1, pathsIn(chatId).keys())
       if (mention && outsideChats(value, [mention]).length > 0) void attachMention(mention.path)
+      const named = skillBefore(
+        value,
+        caret - 1,
+        skills.map((s) => s.name),
+      )
+      if (named) void attachSkill(skillNamed(named)!, chatId, folder)
     }
   }
 
@@ -528,7 +556,16 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   const links = new Map<string, MentionLink>()
   for (const p of pending) {
     if (!p.mentioned) continue
-    if (p.input.chat) {
+    if (p.input.kind === 'skill') {
+      const skill = skillNamed(p.input.name)
+      links.set(p.mentioned, {
+        kind: 'skill',
+        onOpen: skill && (() => openSkillFile(skill)),
+        label: 'open its SKILL.md',
+        waiting: !!p.waiting,
+        title: skill && oneLine(skill.description),
+      })
+    } else if (p.input.chat) {
       // Opening it keeps this draft, as every chat keeps its own; ⌘[ comes back to it.
       const linked = p.input.chat.chatId
       const open = () => void useStore.getState().openChat(linked)
@@ -547,9 +584,26 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     const { mention, text: written } = pieces[i]!
     const link = mention === undefined ? undefined : links.get(mention)
     if (link)
-      drawnMentions.push({ from: at, to: at + written.length, kind: link.kind, name: mention!, waiting: link.waiting })
+      drawnMentions.push({
+        from: at,
+        to: at + written.length,
+        kind: link.kind,
+        name: mention!,
+        waiting: link.waiting,
+        title: link.title,
+      })
   }
   const chipCount = pending.filter((p) => p.inFolder === undefined && !p.mentioned).length
+  // Skills that pasted text names, offered rather than loaded: you may not have read all of it.
+  const offeredSkills = skillsNamed(
+    text,
+    skills.map((s) => s.name),
+  ).filter(
+    (name) =>
+      pastedSkill(chatId, name) &&
+      !declinedSkill(chatId, name) &&
+      !pending.some((p) => p.input.kind === 'skill' && p.input.name === name),
+  )
   /** ⌘-click on a link opens it, as in an editor; a plain click puts the caret there. */
   const openLinkAt = (at: number): void => {
     let end = 0
@@ -633,6 +687,15 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       toast(`Attached ${what} from what you pasted. Press ↩ again to send.`)
       return
     }
+    // A `$name` you typed or a saved prompt wrote goes with its skill, even last with no space after
+    // it. Pasted ones stay text unless you take the offer above the composer.
+    const inDraftNow = useStore.getState().drafts[chatId ?? '']?.attachments ?? []
+    const attachedSkills = new Set(inDraftNow.flatMap((p) => (p.input.kind === 'skill' ? [p.input.name] : [])))
+    const toLoad = skillsNamed(
+      text,
+      skills.map((s) => s.name),
+    ).filter((name) => !attachedSkills.has(name) && !pastedSkill(chatId, name))
+    await Promise.all(toLoad.map((name) => attachSkill(skillNamed(name)!, chatId, folder)))
     // Ticked and `@path` files go as they are now (8.12). One that's gone since stops ↩ once to
     // say so; the next ↩ sends without it.
     const gone = await freshenDraft(chatId)
@@ -701,6 +764,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     triedMentions.current.delete(chatId ?? '')
     leftAsText.current.delete(chatId ?? '')
     pastedMentions.current.delete(chatId ?? '')
+    forgetPastedSkills(chatId)
     mentionPaths.current.delete(chatId ?? '')
     goneShown.current.delete(chatId ?? '')
     markBang(chatId ?? '', false)
@@ -804,14 +868,12 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       setText(`/${item.command.name} `)
       return
     }
-    // A skill joins the message as a chip, so the model gets its instructions with it (9.8).
+    // A skill is written as `$name`, as the `$` menu writes it, and goes with the message (9.8).
     if (item.kind === 'skill') {
-      void addWhile(
-        chatId,
-        { kind: 'skill', name: item.skill.name, mediaType: 'text/markdown', data: new Uint8Array() },
-        'Loading…',
-        () => api.skills.attachment(item.skill.id, folder),
-      )
+      const written = `${writtenSkill(item.skill.name)} `
+      flushSync(() => setText(written))
+      composerElement()?.setSelectionRange(written.length, written.length)
+      void attachSkill(item.skill, chatId, folder)
       return
     }
     const store = useStore.getState()
@@ -863,6 +925,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     // Any `@path` in it is attached by sending, which stops to show what it attached first.
     const fromPaste = inDraft(pastedMentions.current, chatId, () => new Set<string>())
     for (const m of findMentions(pasted)) fromPaste.add(m.path)
+    // A `$name` in it stays text, with an offer to load the skill (SkillsOffer).
+    markPastedSkills(chatId, pasted)
   }
 
   const onDrop = (e: DragEvent): void => {
@@ -992,6 +1056,21 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
           <span className="truncate">↩ runs it in {bangFolder} and attaches what it prints, without sending</span>
         </div>
       )}
+      {offeredSkills.length > 0 && (
+        <SkillsOffer
+          names={offeredSkills}
+          onLoad={() => {
+            const to = chatId
+            for (const name of offeredSkills) void attachSkill(skillNamed(name)!, to, folder)
+            focusComposer()
+          }}
+          onDismiss={() => {
+            declineSkills(chatId, offeredSkills)
+            setDeclined((n) => n + 1)
+            focusComposer()
+          }}
+        />
+      )}
       {linesOffer && text.includes(linesOffer) && (
         <LinesOffer
           pasted={linesOffer}
@@ -1066,6 +1145,13 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       >
         {mention.open ? (
           <MentionMenu items={mention.items} picked={mention.picked} onPick={mention.pick} onHover={mention.hover} />
+        ) : skillMenu.open ? (
+          <SkillMenu
+            items={skillMenu.items}
+            picked={skillMenu.picked}
+            onPick={skillMenu.pick}
+            onHover={skillMenu.hover}
+          />
         ) : (
           slashMenu.length > 0 && (
             <SlashMenu items={slashMenu} picked={slashPicked} onPick={pickSlash} onHover={setSlashIndex} />
@@ -1149,17 +1235,21 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
                 role: 'combobox',
                 'aria-label': 'Message',
                 'aria-multiline': 'true',
-                'aria-expanded': String(mention.open || slashMenu.length > 0),
+                'aria-expanded': String(mention.open || skillMenu.open || slashMenu.length > 0),
                 ...(mention.open
                   ? { 'aria-controls': 'mention-menu' }
-                  : slashMenu.length > 0
-                    ? { 'aria-controls': 'slash-menu' }
-                    : {}),
+                  : skillMenu.open
+                    ? { 'aria-controls': 'skill-menu' }
+                    : slashMenu.length > 0
+                      ? { 'aria-controls': 'slash-menu' }
+                      : {}),
                 ...(mention.open && mention.picked
                   ? { 'aria-activedescendant': mentionOptionId(mention.items.indexOf(mention.picked)) }
-                  : slashPicked
-                    ? { 'aria-activedescendant': slashOptionId(slashPicked) }
-                    : {}),
+                  : skillMenu.open && skillMenu.picked
+                    ? { 'aria-activedescendant': skillOptionId(skillMenu.picked) }
+                    : slashPicked
+                      ? { 'aria-activedescendant': slashOptionId(slashPicked) }
+                      : {}),
                 ...(linkedNames.length > 0 ? { 'aria-describedby': 'mention-links' } : {}),
               }}
               mentions={drawnMentions}
@@ -1168,8 +1258,9 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
               }}
               onKeyDown={(e: ComposerKey) => {
                 if (e.nativeEvent.isComposing) return
-                // The `@` menu has the arrows, ↩, Tab and Esc while it's open.
+                // The `@` and `$` menus have the arrows, ↩, Tab and Esc while they're open.
                 if (mention.onKey(e)) return
+                if (!mention.open && skillMenu.onKey(e)) return
                 // The `/` menu has the arrows, ↩, Tab and Esc while it's open.
                 if (slashMenu.length > 0 && !e.metaKey && !e.altKey && !e.ctrlKey) {
                   const move = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
@@ -1394,6 +1485,34 @@ function SlashMenu({
   )
 }
 
+/** Offers to load the skills pasted text names (`$review`), which otherwise go as text. */
+function SkillsOffer({ names, onLoad, onDismiss }: { names: string[]; onLoad: () => void; onDismiss: () => void }) {
+  const written = names.map(writtenSkill)
+  const what = written.length <= 2 ? written.join(' and ') : `${written.length} skills`
+  return (
+    <div className="mx-auto mb-2 flex max-w-reading items-center gap-1.5">
+      <button
+        type="button"
+        onClick={onLoad}
+        className="flex min-w-0 items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs hover:border-brand"
+      >
+        <SparklesIcon className="size-3.5 shrink-0 text-brand" />
+        <span className="truncate text-muted-foreground">Send {what}, named in what you pasted</span>
+        <PlusIcon className="size-3.5 shrink-0" />
+      </button>
+      <button
+        type="button"
+        aria-label="Leave as text"
+        title="Leave as text"
+        className="rounded-full p-1 text-muted-foreground hover:bg-muted active:bg-pressed"
+        onClick={onDismiss}
+      >
+        <XIcon className="size-3" />
+      </button>
+    </div>
+  )
+}
+
 /** Offers the lines a path you pasted points at (`src/app.ts:30-40`), as a pasted link is offered as a page. */
 function LinesOffer({ pasted, onAttach, onDismiss }: { pasted: string; onAttach: () => void; onDismiss: () => void }) {
   const lines = linkedLines(pasted)!
@@ -1493,6 +1612,33 @@ function useHarnessCommands(folder: string | null, asked: boolean): HarnessComma
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asked, key])
   return key && list?.key === key ? list.commands : []
+}
+
+/**
+ * Codex's own skills for the chat's folder (its app-server's `skills/list`), once a `$` or / asks,
+ * while Codex works there (the hammer on). Empty for any other model, or before it's asked.
+ */
+function useHarnessSkills(folder: string | null, asked: boolean): SkillInfo[] {
+  const chat = useCurrentChat()
+  const model = useCurrentModel()
+  const draftOn = useStore((s) => s.draftWorksInFolder)
+  const on = chat ? chat.worksInFolder : draftOn
+  const [list, setList] = useState<{ key: string; skills: SkillInfo[] } | null>(null)
+  const key =
+    model && folder && on && providerKind(model.providerId) === 'codex' ? `${model.providerId}\n${folder}` : null
+  useEffect(() => {
+    if (!asked || !key || list?.key === key) return
+    let current = true
+    api.skills
+      .harness(model!, folder!)
+      .then((skills) => current && setList({ key, skills }))
+      .catch(() => {})
+    return () => {
+      current = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked, key])
+  return key && list?.key === key ? list.skills : []
 }
 
 /**

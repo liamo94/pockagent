@@ -4494,9 +4494,31 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     skill's folder only (no `..`, no link out), text only, up to 100,000 characters. Scripts can't
     run (a follow-up since the end-of-phase review: `run_code` doesn't get a skill's files); the
     model is told, and can read them.
-  - **You pick one from the / menu** ("/how", marked Skill): it joins the message as a chip, an
-    attachment of the new kind `skill`, sent as a `<skill name="…">` block the model follows. A
-    skill marked `disable-model-invocation: true` is only for you to pick, as in Claude Code.
+  - **You name one with `$`** (Liam, 31 December 2026, as in Codex): `$how` in a message sends the
+    skill with it, an attachment of the kind `skill`, sent as a `<skill name="…">` block the model
+    follows. A skill marked `disable-model-invocation: true` is only for you to name, as in Claude
+    Code. Until then it was a chip from the / menu.
+    - **The `$` menu** (`SkillMenu.tsx`, `shared/skill-mentions.ts`) opens on `$` at the start of a
+      word, before a lowercase letter or nothing, so `$5` and `$HOME` stay text, and never inside
+      code. Esc or a second `$` closes it (`$x^2$` is maths). It lists what Settings → Skills lists
+      (on, not shadowed), marked by where each is from, narrowed by name.
+    - **`$name` is a link in the text**, as an `@` mention is (#486): the attachment's `mentioned`
+      is `$name`, its icon stands where the `$` is, hovering shows the description and ⌘-click opens
+      the SKILL.md. Deleting the name drops the skill, as deleting an `@name` does.
+    - **Typed by hand**, `$name` counts once a space follows it, or at the end of the message when
+      it's sent. **Pasted**, or in a saved prompt's `{{clipboard}}`, it stays text, with an offer
+      above the composer to send it (`lib/pasted-skills.ts`). A saved prompt's own text counts:
+      run from the composer it's typed there, and its scheduled runs, ⌃⌥A runs and the command
+      line read the names in core (`QuickChats.promptFiles`, `namedSkillAttachments`).
+    - **Sent**, the message shows each skill it names as a link (to its SKILL.md) and drops its
+      chip; one sent before, with no `$name` in the text, keeps its chip.
+    - **/ keeps skills at the bottom**, after the commands, marked Skill; picking one writes
+      `$name`. A skill goes above a command only when it matches better.
+    - **Codex's own skills** join the menu in a Codex chat (`skills/list`, kept 5 minutes per folder,
+      as Claude Code's commands are). One of ours with the same name wins. A Codex skill goes as its
+      `skill` input (`codexText` in `codex/model.ts` reads build-context's `<skill … path="…">`);
+      its SKILL.md text is kept too, for a model the chat switches to. Main attaches only a SKILL.md
+      Codex listed. Claude Code gets a skill as text: it runs its own only as `/name` at the start.
   - The front matter is read with a small parser (quoted, plain and block values), not a YAML
     library. Mock loads one for "skill how".
 - **Claude Code's MCP servers are read, never written** (9.24, `core/ai/mcp/claude-code.ts` and

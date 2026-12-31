@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { fieldsSchema } from '@shared/structured'
 import { messageText } from '@shared/message-parts'
 import type { Spending } from '@shared/spending'
-import type { AppEvent, ChatWorktree, WorktreeAsk } from '@shared/types'
+import type { AppEvent, AttachmentInput, ChatWorktree, WorktreeAsk } from '@shared/types'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { selectionInstruction } from '../ai/prompts/selection'
 import { SettingsStore } from '../settings/settings-store'
@@ -21,6 +21,7 @@ function setup({
     branch: `pockagent/${chatId}`,
   }),
   worktreeOn = undefined as ((chatId: string, folder: string, ask: WorktreeAsk) => Promise<ChatWorktree>) | undefined,
+  namedSkills = undefined as ((text: string) => AttachmentInput[]) | undefined,
 } = {}) {
   const store = new SqliteChatStore(':memory:')
   const remove = vi.fn<(worktree: ChatWorktree, force?: boolean, branchToo?: boolean) => Promise<void>>(async () => {})
@@ -57,6 +58,7 @@ function setup({
       remove,
     },
     worktreeOn,
+    namedSkills,
   })
   return { store, send, quick, events, clipboardText, settings, remove }
 }
@@ -200,6 +202,23 @@ describe('QuickChats', () => {
       title: 'Morning brief · Mon 14 Dec, 09:00',
       titleSource: 'user',
     })
+  })
+
+  it('sends the skills a saved prompt’s own text names, not ones its clipboard brings', async () => {
+    const skill = (name: string): AttachmentInput => ({
+      kind: 'skill',
+      name,
+      mediaType: 'text/markdown',
+      data: new Uint8Array(),
+      skill: { name, source: 'pockagent' },
+    })
+    const named = vi.fn((text: string) => (text.includes('$review') ? [skill('review')] : []))
+    const { store, send, quick } = setup({ clipboard: 'and $pdf too', namedSkills: named })
+    const prompt = await store.createPrompt('Review')
+    await store.updatePrompt(prompt.id, { text: '$review {{clipboard}}' })
+    const chatId = await quick.scheduled((await store.getPrompt(prompt.id))!, new Date())
+    expect(named).toHaveBeenCalledWith('$review {{clipboard}}')
+    expect(send).toHaveBeenCalledWith(chatId, '$review and $pdf too', [skill('review')], { format: null })
   })
 
   it('starts a new chat on the default model when you haven’t picked one', async () => {

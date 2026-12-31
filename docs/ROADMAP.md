@@ -267,9 +267,6 @@ or alongside a phase that changes the same screen.
   - **More of a plugin command** (from 9.9). A Claude Code command can run `!` lines and pull in
     `@file`s; pockagent sends them as written. Run them as `!` commands (8.5) and attach the files,
     asking as `!` does.
-  - **A saved prompt with a skill** (from 9.8). A prompt can't keep a skill picked from / yet, as it
-    can't keep a page or a linked chat. Let it, by the skill's name, loaded when the prompt runs.
-    Skills under `$` (Skills and / commands, under What could come next) does this.
   - **Skills in ⌘K** (Liam, after Phase 12's end review). ⌘K only jumps to Settings → Skills. Give
     it a Skills page like Models: search every skill by name and description, see where each comes
     from (yours, Claude Code's, a folder's, a plugin's), and ↩ to add it to the message as / does,
@@ -1189,36 +1186,8 @@ are a few each. The default terminal went under Ongoing: working in a folder.
 **Skills and / commands** (Liam, 31 December 2026). Skills get a menu of their own on `$`, as in
 Codex, and stay in / at the bottom. / gains the commands people type in Claude Code and Codex.
 Four pull requests and a review, in the order below. A review on 31 December checked this against
-the code; its fixes are in.
+the code; its fixes are in. Skills under `$` is built (HISTORY.md); the rest follows.
 
-- **Skills under `$`.** Typing `$` opens a menu of skills, as `@` opens files and chats: at the
-  start of the message or after a space or new line, before a lowercase letter, so `$5` and
-  `$HOME` stay text. It doesn't open inside code. It lists what Settings → Skills lists (yours,
-  Claude Code's, the folder's and plugins'), marked by where each comes from, with its
-  description, narrowed as you type. A second `$` or Esc closes it, so `$x^2$` types as maths.
-  - **Picking one** puts `$name` in the message as an inline link, as an @ project or chat is
-    (#486), and the skill goes with the message as the skill chip does today (9.8). Hovering shows
-    its description; ⌘-click opens its SKILL.md. The message keeps which skills it named, so Edit,
-    Retry and the sent bubble show the same link (`mentioned` is only on a draft's attachments
-    today).
-  - **Typed by hand,** `$name` counts as picked once it's followed by a space or ends the message,
-    when the name is a skill's. That lets a saved prompt name one, which is "A saved prompt with a
-    skill" (Ongoing: UX and UI polish); it goes from there when this ships. Saved prompts that run
-    on a schedule don't go through the composer, so core reads the names too. Pasted text, and a
-    prompt's `{{clipboard}}`, stay text, with an offer to load the skills they name, as a pasted
-    `@` path does. When two places have a skill of the same name, the order Settings → Skills uses
-    picks (the one not shadowed).
-  - **In a Codex chat** the menu adds Codex's own skills (the app-server's `skills/list`), and one
-    of those goes as Codex's `skill` input (`{ type: 'skill', name, path }` in `turn/start`), so
-    Codex loads it as its own `$` would. In a Claude Code chat, a skill only Claude Code has can
-    only run as a `/name` at the start of the message, so pockagent sends its SKILL.md as it sends
-    its own skills instead.
-  - **Still in /, at the bottom:** after the built-ins, saved prompts, plugins' commands and Claude
-    Code's, marked Skill. Picking one there writes `$name` too. As you type, a skill only goes above
-    a command that matches worse. ⌘K's Skills page (Ongoing: UX and UI polish) adds `$name` on ↩
-    the same way.
-  - Concept page: skills (one the model picks costs a line in the system prompt until it's loaded;
-    one you name with `$` goes in whole, whether or not the model would have picked it).
 - **More / commands.** Each is a row in `shared/slash-commands.ts`, with aliases (`/cost` finds
   `/usage`, `/review` finds `/code-review`) and a hint for what it takes (`/rename <title>`). A row
   names the ⌘K command it runs where there is one, so the two can't drift apart; `/undo`, `/diff`,
@@ -1301,8 +1270,8 @@ the code; its fixes are in.
     from `core/ai/prompts/`. Findings come back as `file:line` links (code links, #519) that open
     at the line. `/init` writes files, so it's offered only where Claude Code or Codex works in the
     folder. None of the three shows in a chat without a project.
-- **Order:** `$` first, then the / commands, `/btw`, then `/clear` and the review commands, then a
-  review of the four. Each changes the composer, so each is checked in the built app and adds a
+- **Order:** `$` (built) first, then the / commands, `/btw`, then `/clear` and the review commands,
+  then a review of the four. Each changes the composer, so each is checked in the built app and adds a
   CHANGELOG line.
 
 **Agents on another machine** (Liam, 24 December 2026). A Claude Code or Codex chat working in a

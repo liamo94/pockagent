@@ -2157,3 +2157,18 @@ What Phase 15's reviews left under ROADMAP's "After Phase 15's git", the small o
   something is left to send. Its review: committed is checked against the reply's snapshot (not
   files thrown away), only the newest row per folder looks, and the row's base is `defaultRef`'s,
   so a `develop` repo's pull request goes into develop. #629
+
+## Skills and / commands (from 31 December 2026)
+
+ROADMAP's "Skills and / commands", from Liam's ask on 31 December: a stack of four pull requests,
+then a review.
+
+- **Skills under `$`.** `$` at the start of a word opens a menu of the chat's skills
+  (`SkillMenu.tsx`); picking one, or typing `$name` and a space, writes `$name` as a link and sends
+  the skill with the message, as an `@` mention attaches (`mentioned: '$name'`). Pasted names stay
+  text with an offer; a saved prompt's own names count, in the composer and in core for scheduled,
+  ⌃⌥A and command-line runs. The sent message shows them as links that open the SKILL.md. / lists
+  skills last and writes `$name` too. In a Codex chat the menu adds Codex's own skills
+  (`skills/list`), sent as Codex's `skill` input, which the harness check now covers. "A saved
+  prompt with a skill" (Ongoing: UX and UI polish) went with it. #634
+

@@ -125,6 +125,28 @@ export async function listModels(connection: Pick<CodexSetup, 'path'>): Promise<
   return list.data.map(codexModelInfo)
 }
 
+/** One of Codex's own skills (`skills/list`), as the `$` menu offers it in a Codex chat. */
+export interface CodexSkill {
+  name: string
+  description: string
+  /** Its SKILL.md. */
+  path: string
+}
+
+/**
+ * Codex's own skills for `folder`: yours (~/.codex/skills), the repo's, its system ones and your
+ * admin's, those that are on. A skill pockagent has too goes as pockagent's.
+ */
+export async function listSkills(connection: Pick<CodexSetup, 'path'>, folder: string): Promise<CodexSkill[]> {
+  const list = await withCodex(connection.path, (codex) =>
+    codex.request<{ data: { skills: (CodexSkill & { enabled: boolean })[] }[] }>('skills/list', { cwds: [folder] }),
+  )
+  return list.data
+    .flatMap((entry) => entry.skills)
+    .filter((skill) => skill.enabled)
+    .map(({ name, description, path }) => ({ name, description, path }))
+}
+
 /** A queue of Codex's notifications, read as they come, ended by `finish`. */
 function queue(): { push(event: CodexEvent): void; finish(error?: Error): void; events: AsyncIterable<CodexEvent> } {
   const waiting: CodexEvent[] = []

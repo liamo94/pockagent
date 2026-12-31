@@ -4,6 +4,15 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+### Writing a message
+
+- Type `$` to pick a skill, as in Codex: a menu lists your skills with what each is for, and the
+  one you pick is written as `$name` and goes with your message. Typing `$review` and a space does
+  the same. `$5` and `$HOME` stay as you typed them. Skills are still in the / menu, at the
+  bottom. A skill named in text you paste isn't sent unless you click the offer above the box, and
+  a saved prompt that names one sends it whenever it runs. In a Codex chat, Codex's own skills are
+  in the menu too.
+
 ### Projects and git
 
 - In a repo whose main branch on GitHub isn't called main or master (say `develop`), and that you
