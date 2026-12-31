@@ -7074,7 +7074,10 @@ legacy = 4; PRAGMA key = "x'<key>'"`.
     sit at the right, so it tries the left, middle and right of the column), and for 300 ms after
     each change of width scrolls by however far that character moved. A row would be too coarse:
     a long reply keeps its top while its text rewraps under you. At the bottom it follows the
-    bottom as before, and the wheel lets go at once. Measured in the app (a 1300 ↔ 950 px window):
+    bottom as before. Any scroll that isn't the hold's own (the virtualiser placing rows for it
+    counts as its own) lets go at once: the wheel, keys, the scrollbar, ⌥↑/↓ to a message, find
+    going to a match (`stillHeld`; from the review of #631, where Page Down and the scrollbar were
+    pulled back). Measured in the app (a 1300 ↔ 950 px window):
     the text at the top moved 68 to 91 px before, now under 1 px, also through a dragged resize,
     with frame times the same.
   - **"Paste" everywhere,** as code blocks and tables say; its tooltip still says where it goes.

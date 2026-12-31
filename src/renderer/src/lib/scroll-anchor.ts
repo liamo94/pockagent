@@ -83,3 +83,24 @@ export function keptScrollTop(scrollTop: number, saved: number, now: number, max
   const next = Math.min(Math.max(scrollTop + shift, 0), Math.max(maxScrollTop, 0))
   return next === scrollTop ? null : next
 }
+
+/**
+ * The text held in place after the column changed width: until `until`, with the list at
+ * `scrollTop` as the hold (or the virtualiser placing rows for it) last left it.
+ */
+export interface PlaceHold {
+  anchor: ScrollAnchor
+  until: number
+  scrollTop: number
+}
+
+/**
+ * The hold still standing at `now` with the list at `scrollTop`, or null. It ends after `until`,
+ * and at once when something else scrolled the list (Page Down, the scrollbar, ⌥↓ to a message,
+ * a find jumping to a match): that's you moving on, which the hold mustn't undo. Within a pixel
+ * counts as where it was left, as the list rounds scroll positions to the screen's pixels.
+ */
+export function stillHeld(hold: PlaceHold | null, scrollTop: number, now: number): PlaceHold | null {
+  if (!hold || now > hold.until || Math.abs(scrollTop - hold.scrollTop) > 1) return null
+  return hold
+}
