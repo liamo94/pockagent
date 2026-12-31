@@ -2179,5 +2179,5 @@ then a review.
   chat. Recent above the headings, / picks counting toward ⌘K's, aliases (`/cost`), and the /
   commands on Keyboard shortcuts (`/help`). New ⌘K commands: Clear the composer, Review and Undo
   changes, the four modes and Next mode (⌥⇧⇥). "The mode in ⌘K and on the keyboard" (Ongoing:
-  working in a folder) went with it.
+  working in a folder) went with it. #635
 
