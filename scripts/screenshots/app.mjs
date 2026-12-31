@@ -15,7 +15,9 @@ const BLOCKED = new Set([
   'window.openLink',
   'clipboard.write',
   'clipboard.writeImage',
-  'previews.open',
+  // Not previews.open: it only makes an in-app pockagent-preview:// page for an html or svg
+  // block, and blocked, every Preview stays a blank white box. Links in it still go through
+  // window.openLink.
   'vault.open',
   'vault.reveal',
 ])
