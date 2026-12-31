@@ -4,6 +4,12 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+### Chat list, Settings and the window
+
+- Resizing the window while you're scrolled up in a chat keeps the text you were reading at the
+  top. Before, the replies rewrapped to the new width and the text under you moved several
+  paragraphs away. At the bottom of a chat it still stays at the bottom.
+
 ## 0.9.6 (31 December 2026)
 
 ### What works differently
