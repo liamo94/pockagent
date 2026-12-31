@@ -13,11 +13,16 @@ export type PreviewKind = 'html' | 'svg'
 
 export const PREVIEW_SCHEME = 'pockagent-preview'
 
-/** What a code block can be previewed as, from its language (and, for XML, its code). */
+/**
+ * What a code block can be previewed as, from its language (and, for XML, its code). A block that
+ * names no language is previewed when it's a whole SVG picture, as the reply shows it (it's
+ * labelled svg there: renderer/src/lib/code-language.ts).
+ */
 export function previewKind(language: string | undefined, code: string): PreviewKind | null {
   const name = language?.toLowerCase()
   if (name === 'html' || name === 'htm' || name === 'xhtml') return 'html'
-  if (name === 'svg' || (name === 'xml' && /^\s*(<\?xml[^>]*>\s*)?<svg[\s>]/i.test(code))) return 'svg'
+  const svg = /^\s*(<\?xml[^>]*>\s*)?<svg[\s>]/i.test(code)
+  if (name === 'svg' || (name === 'xml' && svg) || (!name && svg && /<\/svg>\s*$/i.test(code))) return 'svg'
   return null
 }
 

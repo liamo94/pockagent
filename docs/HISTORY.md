@@ -2119,3 +2119,15 @@ Small items from ROADMAP's Ongoing sections, each its own PR.
   already fixed by #249 (11.3), hours after the item was written: the copied index keeps the
   index's time, so git reads a same-size edit made in the second it recorded the file again. Under
   six busy loops the code before #249 failed 2 runs in 150 and today's 0 in 150. #630
+- **A shell command labelled "css"** (from retaking the README's screenshots, Ongoing: UX and UI
+  polish). highlight.js names a block's language by whichever grammar scores highest, however low:
+  `git reset --soft HEAD~1` scored 1 in css, lua, perl and sql, and css came first. A block naming
+  no language now reads as shell when every line starts with a command (`git`, `pnpm`, `brew`,
+  `cd`…), as JSON when it parses, and otherwise takes highlight.js's guess only from 20 likely
+  languages, scoring 4 or more and a tenth ahead of any unrelated grammar; anything less stays
+  plain (`renderer/src/lib/code-language.ts`). No slower: the same scoring as before, skipped for
+  commands. An independent review then found Python and JSON Lines read as css, "make sure you
+  restart the server" as bash and a Dockerfile as SQL; now css needs a `{` and a `name: value;`
+  line, JSON Lines are json, an English command word needs a flag, path, pipe or `=` after it, a
+  block starting `FROM ` gets no guess, JSX is jsx or tsx, more commands count, and an unlabelled
+  SVG gets its preview. #627
