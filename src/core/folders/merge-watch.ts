@@ -216,6 +216,8 @@ export type Verdict =
       behind?: boolean
       /** Green, but it conflicts with its base: the chat's agent can fix them (15.9b). */
       dirty?: boolean
+      /** Waiting on you, not on GitHub or CI: a fix, a review, an update, a draft (MergeRequest's `you`). */
+      you?: true
     }
   | { kind: 'merge'; checks: string[] }
   | { kind: 'end'; status: 'merged' | 'cancelled' | 'gave-up'; said: string }
@@ -295,7 +297,7 @@ export function judge(
     ...extra,
   })
   // Waiting on a person: the ones behind it in the line go first.
-  const stuck = (said: string): Verdict => wait(said, { holds: false })
+  const stuck = (said: string): Verdict => wait(said, { holds: false, you: true })
   if (pr.draft) return stuck('It’s a draft. Waiting until it’s ready for review.')
   const byName = new Map<string, PullRequestCheck[]>()
   for (const check of checks) byName.set(check.name, [...(byName.get(check.name) ?? []), check])
@@ -307,6 +309,7 @@ export function judge(
     return wait(`${namesList(failed)} failed. It merges once ${failed.length === 1 ? 'it passes' : 'they pass'}.`, {
       holds: false,
       failed,
+      you: true,
     })
   // Conflicting, its pull_request checks never start (GitHub has no merge to run them on), so it
   // would wait for them for an hour: its agent fixes them first (15.9 review).
@@ -314,6 +317,7 @@ export function judge(
     return wait(`It conflicts with ${pr.base}. Fix the conflicts and push, and it merges once its checks pass.`, {
       holds: false,
       dirty: true,
+      you: true,
     })
   if (missing.length) {
     // A new commit's checks can take a minute to be listed: counted from when first missed.
@@ -339,12 +343,13 @@ export function judge(
     case 'BEHIND':
       return wait(
         `Behind ${pr.base}: its rules want it up to date first. Update the branch and it merges once its checks pass.`,
-        { holds: false, behind: true },
+        { holds: false, behind: true, you: true },
       )
     case 'DIRTY':
       return wait(`It conflicts with ${pr.base}. Fix the conflicts and push, and it merges once its checks pass.`, {
         holds: false,
         dirty: true,
+        you: true,
       })
     case 'DRAFT':
       return stuck('It’s a draft. Waiting until it’s ready for review.')
@@ -686,6 +691,7 @@ export class MergeWatch {
         heldSince: verdict.heldSince,
         lagSince: verdict.lagSince,
         failed: verdict.failed,
+        you: verdict.you,
         place: verdict.holds ? place : undefined,
         // The chat's own new commit: why updating stopped (a conflict since fixed, say) no longer
         // holds, so it may update again, afresh (15.8 review).
@@ -709,6 +715,7 @@ export class MergeWatch {
         this.update(request.id, {
           checks: verdict.checks,
           said: `${passed(request)} Pick how to merge ${request.stack ? 'them' : 'it'}.`,
+          you: true,
           place: undefined,
           ...(methods.ok && { askMethod: methods.value }),
         })
@@ -1126,8 +1133,11 @@ export class MergeWatch {
       if (!this.told.has(answer.problem)) this.deps.problem(answer.problem, answer.message)
       this.told.add(answer.problem)
     }
-    // Offline, slow: it keeps waiting, and says why.
-    this.update(request.id, { said: `Couldn’t ask GitHub (${answer.message}). It tries again in a minute.` })
+    // Offline, slow: it keeps waiting, and says why. Waiting on you before, it still is.
+    this.update(request.id, {
+      said: `Couldn’t ask GitHub (${answer.message}). It tries again in a minute.`,
+      you: request.you,
+    })
     return 'free'
   }
 
@@ -1156,7 +1166,9 @@ export class MergeWatch {
     const at = list.find((r) => r.id === id)
     // Cancelled while GitHub was asked: the answer is too late to matter.
     if (!at || !mergeActive(at)) return
-    const next = { ...at, ...change }
+    // What it waits on goes with what it says: a new sentence that doesn't say it waits on you
+    // (merging, its turn, updating the branch) means it doesn't.
+    const next = { ...at, ...('said' in change && !('you' in change) && { you: undefined }), ...change }
     for (const key of Object.keys(next) as (keyof MergeRequest)[]) if (next[key] === undefined) delete next[key]
     if (JSON.stringify(next) === JSON.stringify(at)) return
     this.put(list.map((r) => (r.id === id ? next : r)))

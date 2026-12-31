@@ -37,6 +37,7 @@ import { setStarred, toggleStar } from './starred'
 import { bookmarksHint, composerModelMenu, readAloud, revokeUrls, useStore } from './store'
 import { VOICE_EVENT } from './voice'
 import { newLinkedChat } from './link-chat'
+import { stopChatWait } from './chat-wait'
 import { exportEverything, pickImport } from './data'
 import { makeProject, openProjectSettings, toggleProjectWorktrees } from './projects'
 import { pullFolder, updateFolderBranch } from './git'
@@ -499,6 +500,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'new-temporary-chat': () => useStore.getState().newTemporaryChat(),
   'keep-chat': (ctx) => reportErrors(useStore.getState().keepChat(ctx.chat!)),
   'unarchive-chat': (ctx) => useStore.getState().unarchive(ctx.chat!),
+  'stop-waiting': (ctx) => stopChatWait(ctx.chat!.id),
   'bookmark-chat': (ctx) => useStore.getState().bookmarkChat(ctx.chat!),
   'remove-chat-bookmark': (ctx) => useStore.getState().unbookmarkChat(ctx.chat!),
   'tag-chat': () => useStore.getState().openPalette('tags'),

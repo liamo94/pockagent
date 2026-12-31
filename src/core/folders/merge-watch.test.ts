@@ -135,6 +135,23 @@ describe('judge', () => {
     expect(said({ mergeState: 'UNKNOWN' })).toMatch(/Waiting for GitHub/)
   })
 
+  it('marks what waits on you, not on GitHub or CI, so the chat shows Needs you', () => {
+    const you = (
+      pr: Partial<PullRequestState>,
+      checks = [check('Checks (Linux)', 'pass'), check('Changelog', 'pass')],
+    ) => {
+      const verdict = judge(request(), view(pr), checks, REQUIRED, 'not', 0)
+      return verdict.kind === 'wait' ? !!verdict.you : verdict.kind
+    }
+    expect(you({ draft: true })).toBe(true)
+    expect(you({ mergeState: 'BLOCKED', review: 'REVIEW_REQUIRED' })).toBe(true)
+    expect(you({ mergeState: 'BEHIND' })).toBe(true)
+    expect(you({ mergeState: 'DIRTY' })).toBe(true)
+    expect(you({}, [check('Checks (Linux)', 'fail'), check('Changelog', 'pass')])).toBe(true)
+    expect(you({}, [check('Checks (Linux)', 'pending'), check('Changelog', 'pass')])).toBe(false)
+    expect(you({ mergeState: 'UNKNOWN' })).toBe(false)
+  })
+
   it('ends when GitHub says merged or closed', () => {
     expect(judge(request(), view({ state: 'MERGED' }), [], REQUIRED, 'not', 0)).toMatchObject({ status: 'merged' })
     expect(judge(request(), view({ state: 'CLOSED' }), [], REQUIRED, 'not', 0)).toMatchObject({ status: 'cancelled' })
@@ -233,11 +250,19 @@ describe('MergeWatch', () => {
     expect(asked.askMethod).toEqual({ allowed: ['merge', 'squash'], preferred: 'merge' })
     await watch.run()
     expect(list()[0]).toMatchObject({ status: 'waiting', said: 'Waiting for Checks (Linux).', checks: REQUIRED })
+    expect(list()[0]?.you).toBeUndefined()
+    // A failed check waits on you, until it passes.
+    state.checks = [check('Checks (Linux)', 'fail'), check('Changelog', 'pass')]
+    await watch.run()
+    expect(list()[0]).toMatchObject({ failed: ['Checks (Linux)'], you: true })
+    state.checks = [check('Checks (Linux)', 'pending'), check('Changelog', 'pass')]
+    await watch.run()
+    expect(list()[0]?.you).toBeUndefined()
     state.checks = [check('Checks (Linux)', 'pass'), check('Changelog', 'pass')]
     await watch.run()
     // Green, but no method yet: it doesn't pick one for you.
     expect(merged).not.toHaveBeenCalled()
-    expect(list()[0]?.said).toBe('Its checks passed. Pick how to merge it.')
+    expect(list()[0]).toMatchObject({ said: 'Its checks passed. Pick how to merge it.', you: true })
     watch.setMethod(asked.id, 'squash')
     expect(methods['me/app']).toBe('squash')
     await watch.run()

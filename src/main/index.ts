@@ -134,6 +134,7 @@ import {
 } from './notifications'
 import { platform } from './platform'
 import { TrayIcon } from './tray'
+import { chatWaits } from '@shared/waiting'
 import { quickActions } from './quick-actions'
 import { pageRenderer } from './rendered-page'
 import { ClipboardHistory } from './clipboard-history'
@@ -979,7 +980,11 @@ async function start(): Promise<void> {
     save: (list) => state.setMerges(list),
     method: (repo) => state.mergeMethod(repo),
     setMethod: (repo, method) => state.setMergeMethod(repo, method),
-    changed: (list) => emit({ type: 'merges-changed', merges: list }),
+    changed: (list) => {
+      emit({ type: 'merges-changed', merges: list })
+      // A chat waiting on one shows in the menu bar's Active list.
+      tray.setWaits(chatWaits(list))
+    },
     // Update branch for a merge that fell behind (15.8b): only in the chat's own worktree, which
     // pockagent made, not a project folder that may be your own checkout, on the pull request's
     // branch and pushing to it (15.8 review); not with commit signing, which would ask for a
@@ -1064,6 +1069,7 @@ async function start(): Promise<void> {
             : 'GitHub’s gh isn’t there any more, so pockagent can’t merge pull requests when they’re green.',
       }),
   })
+  tray.setWaits(chatWaits(merges.list()))
   const mergeTimer = setInterval(() => void merges.tick().catch(() => {}), MERGE_WATCH_TICK_MS)
   void whenOnline().then(() => merges.tick().catch(() => {}))
   powerMonitor.on(

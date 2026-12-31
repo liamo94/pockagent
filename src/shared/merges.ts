@@ -58,6 +58,12 @@ export interface MergeRequest {
   askMethod?: { allowed: MergeMethod[]; preferred: MergeMethod | null }
   /** The checks it waits for that failed: the card offers Fix it (15.7). */
   failed?: string[]
+  /**
+   * It waits on you, not on GitHub or CI: a failed check, a review, a draft, conflicts, an update,
+   * the method to pick. Its chat shows Needs you rather than Waiting. Set with `said`, and cleared
+   * by a new `said` that doesn't set it.
+   */
+  you?: true
   /** A required check listed but not started, since when: it gives up after an hour. */
   missingSince?: number
   /** When it moved on to the chat's own push: a short wait for checks to appear counts from here. */
