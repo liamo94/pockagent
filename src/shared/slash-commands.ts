@@ -193,13 +193,26 @@ export interface SlashSources {
 }
 
 /**
+ * Whether one of the built-ins' names goes to something of yours when typed in full: a plugin's
+ * command, or a Claude Code command that isn't one of its own (yours or the folder's
+ * `/status`). Then `/name` goes as typed, and the built-in runs from the menu.
+ */
+export const typedGoesElsewhere = (name: string, from: Pick<SlashSources, 'commands' | 'harness'>): boolean =>
+  !!from.commands?.some((c) => c.slash === name) || !!from.harness?.some((c) => !c.builtin && c.name === name)
+
+/**
  * The menu for `query`, best match first: the built-ins, your prompts, the commands, then skills.
- * A skill goes above a command only when it matches better. A saved prompt or plugin command with
- * a built-in's name keeps its row, with the built-in below it.
+ * A skill goes above a command only when it matches better. A saved prompt, plugin command or
+ * Claude Code command of yours with a built-in's name keeps its row, with the built-in below it.
+ * Claude Code's own with a built-in's name or alias (`/cost`) is left out: typed, ours runs.
  */
 export function slashItems(query: string, from: SlashSources = {}): SlashItem[] {
   const { prompts = [], skills = [], commands = [], harness = [], ctx = null, rank } = from
-  const taken = new Set([...prompts.map((p) => p.name.toLowerCase()), ...commands.map((c) => c.slash)])
+  const taken = new Set([
+    ...prompts.map((p) => p.name.toLowerCase()),
+    ...commands.map((c) => c.slash),
+    ...harness.filter((c) => !c.builtin).map((c) => c.name),
+  ])
   const builtins = SLASH_BUILTINS.filter((b) => !ctx || !slashUnavailable(b, ctx)).map((builtin) => ({
     kind: 'builtin' as const,
     builtin,
@@ -220,14 +233,11 @@ export function slashItems(query: string, from: SlashSources = {}): SlashItem[] 
       name: command.slash,
       title: oneLine(command.description),
     })),
-    // Below the prompt or plugin command that has its name, so a tie goes to that.
-    ...builtins.filter((b) => taken.has(b.name)),
-    // One of pockagent's own of the same name wins, as it's what / did before. Claude Code lists
-    // its skills and plugins' commands too, which are here already as pockagent's.
+    // Claude Code lists its skills and plugins' commands too, which are here already as ours.
     ...harness
       .filter(
         (command) =>
-          !SLASH_BUILTINS.some((b) => b.name === command.name) &&
+          !(command.builtin && slashBuiltin(command.name)) &&
           !skills.some((skill) => skill.name === command.name) &&
           !commands.some((c) => c.slash === command.name || `${c.plugin}:${c.name}` === command.name),
       )
@@ -237,6 +247,8 @@ export function slashItems(query: string, from: SlashSources = {}): SlashItem[] 
         name: command.name,
         title: oneLine(command.description),
       })),
+    // Below what has its name, so a tie goes to that.
+    ...builtins.filter((b) => taken.has(b.name)),
     ...skills.map((skill) => ({ kind: 'skill' as const, skill, name: skill.name, title: oneLine(skill.description) })),
   ]
   // Typed words can run together after a slash (`/codereview`), so match the name without spaces

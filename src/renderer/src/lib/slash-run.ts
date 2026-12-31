@@ -7,7 +7,7 @@ import { fuzzySort } from '@shared/fuzzy'
 import { HARNESS_MODES } from '@shared/harness-mode'
 import { sameModel } from '@shared/model-ref'
 import { levelToSend, thinkingLevels, thinkingName } from '@shared/reasoning'
-import { slashCommandId, slashUnavailable, type SlashBuiltin } from '@shared/slash-commands'
+import { slashCommandId, slashPickKey, slashTitle, slashUnavailable, type SlashBuiltin } from '@shared/slash-commands'
 import { rerunWith } from '@/components/palette/model-pages'
 import { api, reportErrors } from './api'
 import { runCommand } from './commands'
@@ -112,7 +112,8 @@ function bestModel(text: string, switching: boolean): { providerId: string; mode
 
 /**
  * Runs one of pockagent's own / commands with what you typed after it ('' for nothing). One that
- * can't run now says why, as its ⌘K command does, and nothing is sent. Returns whether it ran.
+ * can't run now says why, as its ⌘K command does, and nothing is sent; so does one that takes no
+ * text typed with some (`/fork try Postgres`), which keeps it. Returns whether it ran.
  */
 export function runSlash(builtin: SlashBuiltin, text: string): boolean {
   const state = useStore.getState()
@@ -122,8 +123,15 @@ export function runSlash(builtin: SlashBuiltin, text: string): boolean {
     toast(`Can’t /${builtin.name} now: ${why}.`)
     return false
   }
+  if (text.trim() && !builtin.hint) {
+    toast(`/${builtin.name} takes nothing after it, so nothing ran.`, {
+      description: 'Send it on its own, then your message.',
+    })
+    return false
+  }
   const id = slashCommandId(builtin, ctx)
-  // A / pick counts toward ⌘K's scores, as a pick there does.
+  // For the / menu's Recent, and a / pick counts toward ⌘K's scores, as a pick there does.
+  state.addPick(slashPickKey({ kind: 'builtin', builtin, name: builtin.name, title: slashTitle(builtin, ctx) }))
   if (id) state.addPick(pickKey.command(id))
   const withText = WITH_TEXT[builtin.name]
   if (text.trim() && withText) withText(text.trim(), ctx)

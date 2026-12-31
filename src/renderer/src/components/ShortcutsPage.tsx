@@ -233,8 +233,12 @@ function SlashCommands({
   if (shown.length === 0) return null
   const pick = (row: (typeof rows)[number]): void =>
     close(() => {
-      if (!takesText(row.builtin) || slashUnavailable(row.builtin, ctx)) return void runSlash(row.builtin, '')
       const state = useStore.getState()
+      // Written in an empty composer to type the rest; otherwise its ⌘K command asks for it, so a
+      // message you're writing isn't replaced.
+      const drafted = !!state.drafts[state.currentChatId ?? '']?.text.trim()
+      if (!takesText(row.builtin) || slashUnavailable(row.builtin, ctx) || drafted || ctx.view !== 'chat')
+        return void runSlash(row.builtin, '')
       state.updateDraft(state.currentChatId, (d) => ({ ...d, text: `/${row.builtin.name} ` }))
       state.focusComposer()
     })

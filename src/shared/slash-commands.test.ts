@@ -11,6 +11,7 @@ import {
   slashTitle,
   slashUnavailable,
   takesText,
+  typedGoesElsewhere,
   type SlashItem,
 } from './slash-commands'
 import type { Chat, Message, SavedPrompt } from './types'
@@ -141,9 +142,27 @@ describe('Claude Code’s own commands in the menu', () => {
     expect(init.some((i) => i.kind === 'harness')).toBe(false)
   })
 
-  it('leaves out one with a built-in’s name: the built-in runs it', () => {
-    const harness = [{ name: 'compact', description: 'Claude Code’s' }]
+  it('leaves out its own with a built-in’s name or alias: the built-in runs it', () => {
+    const harness = [
+      { name: 'compact', description: 'Claude Code’s', builtin: true as const },
+      { name: 'cost', description: 'Claude Code’s', builtin: true as const },
+    ]
     expect(slashItems('compact', { harness }).map((i) => i.kind)).toEqual(['builtin'])
+    expect(slashItems('cost', { harness }).map((i) => [i.kind, i.name])[0]).toEqual(['builtin', 'usage'])
+    expect(slashItems('cost', { harness }).some((i) => i.kind === 'harness')).toBe(false)
+    expect(typedGoesElsewhere('compact', { harness })).toBe(false)
+  })
+
+  it('keeps yours or the folder’s, above the built-in, and typed it goes to Claude Code', () => {
+    const harness = [
+      { name: 'plan', description: 'Write a plan to PLAN.md' },
+      { name: 'status', description: 'What’s deployed' },
+    ]
+    expect(slashItems('plan', { harness }).map((i) => i.kind)).toEqual(['harness', 'builtin'])
+    expect(slashItems('status', { harness })[0]!.kind).toBe('harness')
+    expect(typedGoesElsewhere('plan', { harness })).toBe(true)
+    expect(typedGoesElsewhere('status', { harness })).toBe(true)
+    expect(typedGoesElsewhere('fork', { harness })).toBe(false)
   })
 
   it('lists skills last, above a command only when they match better', () => {

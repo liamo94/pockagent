@@ -18,8 +18,8 @@ What's new in each version of pockagent, newest first.
   `/new` with a first message, and more. They're grouped, with the ones you used lately at the
   top, and the menu only lists what can run right now. Typed when it can't, a command says why
   instead of being sent. `/help` lists them all.
-- ⌘K can clear the composer, review or undo the last reply's changes, and change the mode of a
-  Claude Code or Codex chat. ⌥⇧⇥ moves to the next mode, as ⇧⇥ does in Claude Code.
+- ⌘K can clear the composer, review or undo the latest changes a reply made, and change the mode
+  of a Claude Code or Codex chat. ⌥⇧⇥ moves to the next mode, as ⇧⇥ does in Claude Code.
 
 ### Projects and git
 

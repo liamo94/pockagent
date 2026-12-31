@@ -733,6 +733,7 @@ export async function listCommands(
         name: c.name,
         description: c.description,
         ...(c.argumentHint && { argumentHint: c.argumentHint }),
+        ...(c.builtin && { builtin: true as const }),
       }))
   } finally {
     abortController.abort()

@@ -61,6 +61,7 @@ import {
   slashQuery,
   slashSections,
   takesText,
+  typedGoesElsewhere,
   type SlashCommand,
   type SlashHeading,
   type SlashItem,
@@ -122,6 +123,7 @@ import {
   useDraft,
   useQueued,
   useStore,
+  type Draft,
   type DraftAttachment,
 } from '@/lib/store'
 import { chipMotion, useListMotion } from '@/lib/motion'
@@ -662,10 +664,18 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
 
   // `/new <message>` from another chat: its text is this new chat's draft, sent once it shows.
   useEffect(() => {
-    if (chatId !== null || !sendInNewChat) return
-    sendInNewChat = false
+    const pending = sendInNewChat
+    if (chatId !== null || !pending) return
+    sendInNewChat = null
     // Not submit(): the ↩ that ran /new is still in it, so it would skip this as a second send.
-    void sendDraft(false)
+    // A ↩ while it sends is still kept out, as submit() keeps it.
+    submitting.current = true
+    void sendDraft(false).finally(() => {
+      submitting.current = false
+      // The new chat's draft from before comes back, unless what was sent is still in it.
+      const left = useStore.getState().drafts['']
+      if (pending.before && !left?.text.trim() && !left?.attachments.length) updateDraft(null, () => pending.before!)
+    })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chatId])
 
@@ -693,14 +703,13 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       return
     }
     // One of pockagent's own / commands typed in full (`/compact the API`) runs rather than going
-    // as a message, even mid-reply. A plugin's command or a saved prompt of the same name keeps
-    // it, as its row in the menu does; Claude Code's own go as typed.
+    // as a message, even mid-reply. A plugin's command or your own Claude Code command of the same
+    // name goes as typed instead, for them to run.
     const typedSlash = typedCommand(useStore.getState().drafts[chatId ?? '']?.text ?? '')
     if (
       typedSlash &&
       slashBuiltin(typedSlash.name) &&
-      !commands.some((c) => c.slash === typedSlash.name) &&
-      !prompts.some((p) => p.name.toLowerCase() === typedSlash.name.toLowerCase())
+      !typedGoesElsewhere(typedSlash.name, { commands, harness: harnessCommands })
     )
       return runTyped(typedSlash.name, typedSlash.rest, anyway)
     // An `@path` you haven't finished with a space is attached now, unless it may hold secrets:
@@ -903,8 +912,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
 
   /** Runs what you picked in the `/` menu, in place of the `/word` you typed. */
   const pickSlash = (item: SlashItem): void => {
-    // For the menu's Recent, and a built-in's ⌘K command counts toward ⌘K's scores (runSlash).
-    useStore.getState().addPick(slashPickKey(item))
+    // For the menu's Recent. A built-in counts once it runs (runSlash).
+    if (item.kind !== 'builtin') useStore.getState().addPick(slashPickKey(item))
     if (item.kind === 'builtin') {
       // One that needs text waits for it (`/rename `), and ↩ runs it then; the rest run now.
       if (takesText(item.builtin)) {
@@ -957,10 +966,14 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
         setText(after)
         return sendDraft(anyway)
       }
-      // The new chat's composer sends it once it shows (sendInNewChat, below).
-      setText('')
-      updateDraft(null, (d) => ({ ...d, text: after }))
-      sendInNewChat = true
+      // The new chat's composer sends it once it shows (sendInNewChat, below), with what's attached
+      // here. Whatever the new chat's draft held comes back after.
+      const drafts = useStore.getState().drafts
+      const here = drafts[chatId] ?? { text: '', attachments: [] }
+      const before = drafts['']
+      updateDraft(chatId, () => ({ text: '', attachments: [] }))
+      updateDraft(null, () => ({ ...here, text: after }))
+      sendInNewChat = { before: before?.text.trim() || before?.attachments.length ? before : undefined }
       runCommand('new-chat')
       return
     }
@@ -1505,7 +1518,7 @@ const slashOptionId = (item: SlashItem): string =>
  * `/new <message>` from a chat that isn't new: the new chat's composer sends the message when it
  * shows. Set just before New chat runs, so no other composer sees it.
  */
-let sendInNewChat = false
+let sendInNewChat: { before?: Draft } | null = null
 
 /** An argument hint of up to 24 characters, cut with an ellipsis after. */
 const shortHint = (hint: string): string => (hint.length > 24 ? `${hint.slice(0, 23)}…` : hint)
@@ -1572,7 +1585,8 @@ function SlashMenu({
                 <span className="shrink-0 font-medium">
                   /{item.kind === 'command' ? item.command.slash : item.name}
                   {hint && (
-                    // A long hint (Claude Code's /code-review has a usage line) pushes the rest out.
+                    // A long hint (Claude Code's /code-review has a usage line) pushes the rest
+                    // out.
                     <span className="font-normal text-muted-foreground"> {shortHint(hint)}</span>
                   )}
                 </span>

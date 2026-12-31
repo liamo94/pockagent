@@ -4772,13 +4772,18 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     straight away; `/compact` adds the text to the summary's instructions; `/new` sends it in a new
     chat; `/background` starts it as a background task; `/resume`, `/project`, `/switch`, `/open`,
     `/file` and `/settings` open their list searched for it. Typed with nothing after it, each runs
-    its ⌘K command, which asks.
+    its ⌘K command, which asks. One that takes nothing (`/fork try Postgres`) doesn't run, and your
+    text stays: a toast says to send it on its own (review of #635).
   - **Only what can run now is listed,** as in ⌘K. Typed in full when it can't (`/compact` during a
     reply), a built-in is never sent or queued as a message: a toast says why.
   - **Headings before you type,** with up to three you've used lately above them (Recent). A saved
-    prompt or plugin command with a built-in's name keeps its row and runs when typed in full; the
-    built-in goes below it. Claude Code's own command of a built-in's name is left out: the
-    built-in runs it. Keyboard shortcuts… lists the / commands, and `/help` opens it there.
+    prompt, plugin command or Claude Code command of yours or the folder's with a built-in's name
+    keeps its row, with the built-in below it. Typed in full, a plugin command or Claude Code
+    command goes as typed, for them to run; a saved prompt runs only from the menu, so the built-in
+    runs. Claude Code's own built-ins with a built-in's name or alias (`/cost`, `/status`) are left
+    out: ours runs. Keyboard shortcuts… lists the / commands, and `/help` opens it there. Picked
+    there with a message in the composer, one that takes text runs its ⌘K command, which asks,
+    rather than replace your message.
   - **⌘K commands of their own** for what / needed: Clear the composer, Review changes and Undo
     changes (the newest Changed row's Review and Undo), Mode: Ask, Edits, Plan and Full access, and
     Next mode (⌥⇧⇥: ⇧⇥ in Claude Code, which moves focus backwards here).
