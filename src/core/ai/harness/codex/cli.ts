@@ -20,6 +20,7 @@ import { CodexSecretGate, SECRET_HOOK_COMMAND, SECRET_HOOKS } from './secret-gat
 import { readsOutside } from '../claude-code/tools'
 import { MAKE_IMAGE_TOOL } from '@shared/made-images'
 import { log } from '../../../problems/log'
+import { reviewTarget } from '../../../folders/review-diff'
 import {
   editableIn,
   editsOnlyAllows,
@@ -477,7 +478,7 @@ export const changeGoes = (files: string[], folder: string): boolean =>
   files.length > 0 && files.every((path) => editableIn(folder, path))
 
 export function codexModel(connection: CodexSetup, modelId: string): LanguageModelV4 {
-  const runCodex: RunCodex = ({ system, content, effort, abortSignal, work, web }) => {
+  const runCodex: RunCodex = ({ system, content, effort, abortSignal, work, web, review }) => {
     const out = queue()
     const denied = new Set<string>()
     const signal = abortSignal ?? new AbortController().signal
@@ -551,6 +552,8 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
       let outside = false
       // What it's about to edit, by item, for the card and the copy outside git (9.16).
       const items = new Map<string, { type: string; [field: string]: unknown }>()
+      // What you typed after /code-review, which goes once the review is done.
+      let followUp = review?.followUp || null
       // What you send while it works goes into the running turn (`turn/steer`), once it has one.
       let ended = false
       const sendSteers = (): void => {
@@ -589,6 +592,27 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
         if (thread && typeof from === 'string' && from !== thread) {
           const call = (method === 'item/started' || method === 'item/completed') && item
           if (call && codexItemCall(call, work?.folder ?? '')) out.push({ method, params })
+          return
+        }
+        // A review done, with what you typed after /code-review still to go: it goes as the next
+        // turn of the same reply, rather than the reply ending here.
+        if (method === 'turn/completed' && followUp && !signal.aborted) {
+          const text = followUp
+          followUp = null
+          void codex
+            .request<{ turn: { id: string } }>('turn/start', {
+              threadId: thread,
+              input: [{ type: 'text', text, text_elements: [] }],
+              ...(effort && { effort }),
+            })
+            .then(
+              (begun) => (turn = { threadId: thread!, turnId: begun.turn.id }),
+              (error: Error) => {
+                ends()
+                out.finish(error)
+                codex.close()
+              },
+            )
           return
         }
         out.push({ method, params })
@@ -796,11 +820,22 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
         // Without our hooks running, the secret's check can't work: it refuses to keep one.
         if (gate) gate.trusted = await hooksOn(codex, started.thread.id).catch(() => false)
         if (gate && !gate.trusted) forgetHookTrust()
-        const begun = await codex.request<{ turn: { id: string } }>('turn/start', {
-          threadId: started.thread.id,
-          input: content,
-          ...(effort && { effort }),
-        })
+        // /code-review: Codex's own review, a turn in review mode, of the changes not committed yet
+        // or the branch's since it left the default branch (core/folders/review-diff.ts).
+        const target = review ? await reviewTarget(work!.folder).catch(() => null) : null
+        const begun = review
+          ? await codex.request<{ turn: { id: string } }>('review/start', {
+              threadId: started.thread.id,
+              target:
+                target?.type === 'branch'
+                  ? { type: 'baseBranch', branch: target.base }
+                  : { type: 'uncommittedChanges' },
+            })
+          : await codex.request<{ turn: { id: string } }>('turn/start', {
+              threadId: started.thread.id,
+              input: content,
+              ...(effort && { effort }),
+            })
         turn = { threadId: started.thread.id, turnId: begun.turn.id }
         if (signal.aborted) stop()
         // Sent before the turn had begun.

@@ -15,6 +15,7 @@ export const BASE_CONTEXT: CommandContext = {
   starred: [],
   models: [],
   folder: null,
+  harness: null,
   project: null,
   projects: 0,
   folderChats: false,

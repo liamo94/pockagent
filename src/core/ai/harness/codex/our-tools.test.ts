@@ -31,6 +31,17 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
     return say({ id: m.id, result: { thread: { id: 'th1' } } })
   }
   if (m.method === 'config/read') return say({ id: m.id, result: { config: {} } })
+  if (m.method === 'review/start' || m.method === 'turn/start')
+    appendFileSync(process.env.FAKE_OUT + '.turns', JSON.stringify({ method: m.method, target: m.params.target, input: m.params.input }) + '\\n')
+  // Codex's own review, as 0.179 did it live: in review mode, the findings as one message at the end.
+  if (m.method === 'review/start') {
+    say({ id: m.id, result: { turn: { id: 'rv1' } } })
+    note('item/completed', { item: { type: 'enteredReviewMode', id: 'r0', review: 'current changes' } })
+    note('item/completed', { item: { type: 'exitedReviewMode', id: 'r1', review: 'Found a bug.' } })
+    note('item/completed', { item: { type: 'agentMessage', id: 'rm', text: 'Found a bug.' } })
+    note('turn/completed', { turn: { status: 'completed', error: null } })
+    return
+  }
   if (m.method !== 'turn/start') return say({ id: m.id, result: {} })
   say({ id: m.id, result: { turn: { id: 'tu1' } } })
   if (plan.subagent) {
@@ -93,6 +104,7 @@ describe('Codex with our tools (15.12)', () => {
     plan: object,
     answer: (call: HarnessCall) => { allow: boolean; reason?: string },
     work?: Partial<HarnessWork>,
+    prompt = 'Echo hi',
   ) {
     const out = join(dir, `out-${Math.random()}`)
     process.env.FAKE_PLAN = JSON.stringify(plan)
@@ -108,7 +120,7 @@ describe('Codex with our tools (15.12)', () => {
       ? codex.withWork({ folder: dir, sessionId: null, onSession: () => {}, approve, tools: [echo], ...work })
       : codex.withWeb({ search: false, fetch: false, tools: [echo], approve })
     const parts = []
-    for await (const part of streamText({ model, prompt: 'Echo hi' }).fullStream) parts.push(part)
+    for await (const part of streamText({ model, prompt }).fullStream) parts.push(part)
     // The last thread it started or resumed: at work, a throwaway one for our hooks' trust comes first.
     const seen = JSON.parse(readFileSync(out, 'utf8').trim().split('\n').at(-1)!) as {
       server: { url: string; http_headers: Record<string, string>; default_tools_approval_mode: string }
@@ -119,7 +131,11 @@ describe('Codex with our tools (15.12)', () => {
       sandbox?: string
       ephemeral?: boolean
     }
-    return { parts, asked, seen }
+    const turns = readFileSync(`${out}.turns`, 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as { method: string; target?: unknown; input?: { text: string }[] })
+    return { parts, asked, seen, turns }
   }
 
   it('gives Codex our server for the reply, and shows its calls by their own names', async () => {
@@ -166,6 +182,23 @@ describe('Codex with our tools (15.12)', () => {
       sandbox: 'read-only',
       ephemeral: true,
     })
+  })
+
+  it('does /code-review as Codex’s own review, then what you typed after it, in one reply', async () => {
+    const { parts, turns } = await reply({ calls: [] }, () => ({ allow: true }), {}, '/code-review mind the loop')
+    // The folder isn't in git, so there's nothing to compare a branch with: the changes, as Codex has them.
+    expect(turns.map((t) => [t.method, t.target ?? t.input?.[0]?.text])).toEqual([
+      ['review/start', { type: 'uncommittedChanges' }],
+      ['turn/start', 'mind the loop'],
+    ])
+    const text = parts.flatMap((p) => (p.type === 'text-delta' ? [p.text] : [])).join('')
+    expect(text).toBe('Found a bug.Done.')
+    expect(parts.filter((p) => p.type === 'finish')).toHaveLength(1)
+  })
+
+  it('sends anything else as a turn, /code-review only at work', async () => {
+    const { turns } = await reply({ calls: [] }, () => ({ allow: true }), undefined, '/code-review')
+    expect(turns.map((t) => t.method)).toEqual(['turn/start'])
   })
 
   it('a subagent’s turn ending doesn’t end the reply, and its words aren’t the reply’s (15.12 review)', async () => {

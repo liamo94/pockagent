@@ -1182,25 +1182,13 @@ are a few each. The default terminal went under Ongoing: working in a folder.
 
 **Skills and / commands** (Liam, 31 December 2026). Skills get a menu of their own on `$`, as in
 Codex, and stay in / at the bottom. / gains the commands people type in Claude Code and Codex.
-Four pull requests and a review, in the order below. A review on 31 December checked this against
-the code; its fixes are in. Skills under `$`, the / commands, `/btw` and `/clear` are built
-(HISTORY.md); the review commands follow.
+Five pull requests and a review. A review on 31 December checked this against the code; its fixes
+are in. Skills under `$`, the / commands, `/btw`, `/clear` and the review commands are built
+(HISTORY.md); a review of them all follows.
 
-- **`/code-review`, `/security-review` and `/init`,** done by whoever works in the chat:
-  - **Claude Code:** its own commands, as / sends them now, in one row each rather than two.
-  - **Codex:** `/code-review` starts Codex's own review (`review/start` with `uncommittedChanges`,
-    or `baseBranch` on a branch with a pull request). A `custom` target replaces the diff rather
-    than adding to it, so text after the command goes as a follow-up message once the review is
-    done. Review mode sends items `harness/codex/` doesn't read yet; that's part of this pull
-    request. `/security-review` and `/init` send pockagent's prompts.
-  - **Other models, in a project:** `/code-review` and `/security-review` read the diff themselves
-    (uncommitted changes, or the branch against its base), attach it as a chip, and send a prompt
-    from `core/ai/prompts/`. Findings come back as `file:line` links (code links, #519) that open
-    at the line. `/init` writes files, so it's offered only where Claude Code or Codex works in the
-    folder. None of the three shows in a chat without a project.
-- **Order:** `$`, the / commands, `/btw` and `/clear` (built) first, then the review commands,
-  then a review of them all. Each changes the composer, so each is checked in the built
-  app and adds a CHANGELOG line.
+- **Order:** `$`, the / commands, `/btw`, `/clear` and the review commands (built), then a review
+  of them all. Each changes the composer, so each is checked in the built app and adds a CHANGELOG
+  line.
 
 **Agents on another machine** (Liam, 24 December 2026). A Claude Code or Codex chat working in a
 folder on another computer you reach over SSH: a dev box, a VPS, a Mac mini at home, a cloud VM.

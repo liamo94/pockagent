@@ -42,6 +42,12 @@ export interface SlashBuiltin {
   why?: (ctx: CommandContext) => string | null
 }
 
+/** Why a review command can't run: one is about a project's code. */
+function reviewWhy(ctx: CommandContext): string | null {
+  if (ctx.view !== 'chat') return 'there’s no chat'
+  return ctx.folder ? null : 'the chat isn’t in a project'
+}
+
 export const SLASH_BUILTINS: readonly SlashBuiltin[] = [
   { name: 'new', group: 'chat', command: 'new-chat', hint: '[message]' },
   { name: 'compact', group: 'chat', command: 'compact-chat', hint: '[what to keep]' },
@@ -93,6 +99,32 @@ export const SLASH_BUILTINS: readonly SlashBuiltin[] = [
   // Settings → Memory. Claude Code's /memory edits CLAUDE.md, so this isn't a switch.
   { name: 'memory', group: 'model', title: 'Memory…' },
   { name: 'diff', group: 'project', command: 'review-changes' },
+  // Done by whoever works in the chat (shared/review.ts): Claude Code's own, Codex's own review, or
+  // pockagent's prompt with the changes attached. Each sends a message, so the composer runs them.
+  {
+    name: 'code-review',
+    group: 'project',
+    title: 'Review the changes for bugs',
+    hint: '[what to look at]',
+    aliases: ['review'],
+    why: reviewWhy,
+  },
+  {
+    name: 'security-review',
+    group: 'project',
+    title: 'Review the changes for security',
+    hint: '[what to look at]',
+    aliases: ['security'],
+    why: reviewWhy,
+  },
+  // It writes the project's instructions file, so only an agent that works in the folder can.
+  {
+    name: 'init',
+    group: 'project',
+    title: 'Write the project’s instructions for agents',
+    aliases: ['agents.md', 'claude.md'],
+    why: (ctx) => reviewWhy(ctx) ?? (ctx.harness ? null : 'only Claude Code or Codex working in the project can'),
+  },
   { name: 'undo', group: 'project', command: 'undo-changes', aliases: ['rewind'] },
   { name: 'project', group: 'project', command: 'link-folder', hint: '[name]' },
   // Not /branch, which forks the chat in Claude Code.

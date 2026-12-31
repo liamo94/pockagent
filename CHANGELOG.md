@@ -28,6 +28,12 @@ What's new in each version of pockagent, newest first.
   above the composer with the whole chat in view, even while a reply is running, and nothing is
   added to the chat unless you click Add to chat. Esc closes it. It costs little, since it reuses
   what the provider has cached of the chat.
+- In a project, `/code-review` (or `/review`) looks for bugs in your changes and
+  `/security-review` for security problems: the changes not committed yet, or the branch's
+  commits since it left its base. Claude Code and Codex do their own reviews; other models get the
+  diff attached, and their findings link to the file and line. Text after the command says what
+  else to look at, like `/code-review the date parsing`. In a Claude Code or Codex chat, `/init`
+  writes the project's instructions for agents. With nothing to review, nothing is sent.
 
 ### Projects and git
 

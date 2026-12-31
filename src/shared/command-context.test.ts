@@ -79,6 +79,27 @@ describe('commandContext', () => {
     expect(ctx.modelName).toBe('Claude Opus')
   })
 
+  it('says which harness works in the project: Claude Code or Codex with the hammer on', () => {
+    const at = (providerId: string, worksInFolder: boolean, folder: string | null = '/dev/app'): CommandState => ({
+      ...base,
+      chats: [{ ...chat('c1'), model: { providerId, modelId: 'm' }, folder, worksInFolder }],
+    })
+    expect(commandContext(at('claude-code', true)).harness).toBe('claude-code')
+    expect(commandContext(at('codex', true)).harness).toBe('codex')
+    expect(commandContext(at('codex', false)).harness).toBeNull()
+    expect(commandContext(at('codex', true, null)).harness).toBeNull()
+    expect(commandContext(at('anthropic', true)).harness).toBeNull()
+    // A new chat's, from what it's set to start with.
+    const draft = {
+      ...base,
+      currentChatId: null,
+      draftFolder: '/dev/app',
+      draftModel: { providerId: 'codex', modelId: 'm' },
+    }
+    expect(commandContext(draft).harness).toBe('codex')
+    expect(commandContext({ ...draft, draftWorksInFolder: false }).harness).toBeNull()
+  })
+
   it('finds a chat’s model the pickers leave out (7.24)', () => {
     const routed = { providerId: 'openrouter', modelId: 'anthropic/claude-haiku-5.5' } as const
     const openrouter = { id: 'openrouter', name: 'OpenRouter', connected: true, models: [] } as unknown as ProviderInfo

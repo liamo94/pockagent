@@ -128,6 +128,10 @@ Through the Agent SDK, which starts the `claude` you have installed
     needs for an ephemeral fork. The check says the thread carries on without it.
   - `turn/start` with `input` and `effort`, plus `turn/interrupt` and `turn/steer`. `input` takes
     `text`, `image` and `skill` (`name` and `path`: Codex reads the SKILL.md itself).
+  - `review/start` for `/code-review`, with `target` `uncommittedChanges` or `baseBranch` and its
+    `branch`. The review's findings come as a whole `agentMessage` after `exitedReviewMode`; the
+    check answers as the reviewer (JSON findings) and says the text typed after the command goes
+    as the next turn.
   - `skills/list` with `cwds`: each entry's `skills`, with `name`, `description`, `path` and
     `enabled` (the `$` menu in a Codex chat).
 - **Plain chat's config** (`PLAIN_CHAT`). It turns off the features `shell_tool`,

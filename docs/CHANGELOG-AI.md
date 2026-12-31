@@ -4,6 +4,27 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-31: Codex's review mode for /code-review
+
+`/code-review` in a Codex chat that works in a folder starts Codex's own review rather than a turn:
+`review/start` (Codex 0.179) with `target` `uncommittedChanges`, or `baseBranch` with the
+default branch when everything's committed (`harness/codex/cli.ts`).
+
+- **The turn's items,** seen live: `enteredReviewMode` (`review: "current changes"`), the
+  reviewer's commands, the reviewer's own `agentMessage` (its findings as JSON), which is started
+  but never completed, `exitedReviewMode` with the findings formatted as text (`[P1] …`, the file's
+  absolute path and lines), then an `agentMessage` with that text, whole. pockagent shows whole
+  agent messages already, so the JSON never shows and the formatted review does, with no new item
+  types read.
+- **Text after the command** can't go with the review: the `custom` target takes instructions in
+  place of the changes. It goes as a `turn/start` once the review's `turn/completed` comes, in the
+  same reply.
+- Claude Code needed nothing new: `/code-review`, `/security-review` and `/init` are its own
+  commands, which it expands when they start the message.
+
+`pnpm harness:check` runs a review against a stand-in model API that answers as the reviewer.
+See [review commands](concepts/review-commands.md).
+
 ## 2026-12-31: forking a harness's session for a side question (/btw)
 
 A side question (`/btw`) in a Claude Code or Codex chat that works in a folder goes to a fork of

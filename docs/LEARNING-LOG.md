@@ -8,6 +8,20 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-31: a code review is a prompt, or a second model asked for structure (review commands)
+
+Claude Code's `/code-review` is a page of instructions it puts in place of the command before its
+model sees it: the same model, asked a different thing, which then runs git to read the changes.
+For a model that can't run anything, pockagent does both halves itself: reads the diff and sends
+it with a prompt. Nothing about the model changes; only the words and what it can see. Codex does
+it differently: `review/start` runs a separate reviewer turn whose model must answer in JSON, each
+finding with a priority (P0 to P3), a file and lines, and a confidence, and Codex turns that into
+the text you read. Asking for structure makes findings comparable and sortable, and lets the
+program check that each points at a real place; the cost is that the reviewer can't take other
+instructions, so text typed after the command has to go as a turn of its own after the review. See
+[review commands](concepts/review-commands.md) and
+[structured output](concepts/structured-output.md).
+
 ## 2026-12-31: a side question is cheap only if the request is the same (/btw)
 
 Asking the model something about the chat without adding to it is one more request with the whole

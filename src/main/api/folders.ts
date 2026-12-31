@@ -4,6 +4,8 @@ import { homedir } from 'node:os'
 import { basename, isAbsolute } from 'node:path'
 import { folderFileStamp, folderTree, readFolderFile, walkFolder } from '@core/ai/context/folder'
 import { readCode } from '@core/folders/linked-code'
+import { describeChanges, reviewPrompt } from '@core/ai/review'
+import { branchDiff, cut, reviewTarget } from '@core/folders/review-diff'
 import { failedCheckLog, fixItMessage, fixItRefusal } from '@core/folders/check-logs'
 import { mentionSearch } from '@core/folders/mention-search'
 import { branchStatus, fetchRemote, listBranches, newBranch } from '@core/folders/branches'
@@ -346,6 +348,23 @@ export const foldersApi = ({
     branch: (folder) => branchStatus(folder),
     branches: (folder) => listBranches(folder),
     worktrees: async (folder) => listWorktrees(folder, await listDeps()),
+    review: async (folder, kind, typed, withDiff, base) => {
+      // /init writes the instructions file, whatever's changed.
+      if (kind === 'init') return { text: reviewPrompt(kind, typed) }
+      const target = await reviewTarget(folder, base)
+      if (!target)
+        return {
+          nothing:
+            'Nothing to review: no changes that aren’t committed, and no commits on this branch its base doesn’t have.',
+        }
+      if (!withDiff) return { text: reviewPrompt(kind, typed, describeChanges(target)) }
+      const diff =
+        target.type === 'uncommitted'
+          ? cut((await worktrees.changes(folder)) ?? '')
+          : await branchDiff(folder, target.base)
+      const name = target.type === 'uncommitted' ? 'changes.diff' : `${target.branch.replace(/\//g, '-')}.diff`
+      return { text: reviewPrompt(kind, typed, describeChanges(target, name)), diff: { name, text: diff } }
+    },
     removeWorktree: async (folder, path, force, shown) => {
       const done = await removeWorktreeAt(folder, path, await listDeps(), force, shown)
       await forgetRemoved(done)
