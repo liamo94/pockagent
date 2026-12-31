@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  committedReply,
   conflictLine,
   pullOfferText,
   type ConflictReport,
@@ -261,5 +262,27 @@ describe('updatedText', () => {
     expect(updatedText({ ...done, pushed: false, upstream: null, remoteBefore: null })).toBe(
       'Moved feature’s 3 commits onto main’s latest. feature isn’t on origin, so nothing was pushed.',
     )
+  })
+})
+
+describe('committedReply', () => {
+  const state = { branch: 'fix', base: 'main', remote: 'origin', ahead: 1, uncommitted: [] as string[] }
+  it('is null while the reply has files to commit, or with no answer', () => {
+    expect(committedReply({ ...state, uncommitted: ['a.ts'] })).toBeNull()
+    expect(committedReply(null)).toBeNull()
+  })
+
+  it('offers Push only when the branch has commits its remote doesn’t', () => {
+    expect(committedReply(state)).toEqual({ next: 'push' })
+    expect(committedReply({ ...state, ahead: null })).toEqual({ next: 'push' })
+    expect(committedReply({ ...state, ahead: 0 })).toEqual({ next: null })
+    expect(committedReply({ ...state, remote: null })).toEqual({ next: null })
+    expect(committedReply({ ...state, branch: null })).toEqual({ next: null })
+  })
+
+  it('offers a pull request for commits on the default branch, which pockagent doesn’t push', () => {
+    expect(committedReply({ ...state, branch: 'main' })).toEqual({ next: 'pull-request' })
+    expect(committedReply({ ...state, branch: 'main', ahead: 0 })).toEqual({ next: null })
+    expect(committedReply({ ...state, branch: 'main', ahead: null })).toEqual({ next: null })
   })
 })

@@ -2109,3 +2109,7 @@ What Phase 15's reviews left under ROADMAP's "After Phase 15's git", the small o
   default is `develop` no longer judges merged against `main`; without an answer it's git's guess
   as before. A branch the cut-short pull request list has none merged from is asked about alone
   (a reused name), and Delete on GitHub reuses that answer rather than asking again. #PR1
+- **Review 3's two nits** (Quick wins 31 Dec). A branch you named in a chat's worktree (Switch
+  branch…, New branch) shows as made by you, not pockagent. A Changed row whose files the agent
+  committed itself (Fix it's reply) drops Commit and Undo, offering Push or a pull request when
+  something is left to send. #PR2
