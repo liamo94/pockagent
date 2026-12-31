@@ -218,6 +218,7 @@ export const chatsApi = ({
     await store.updateChat(chatId, { worksInFolder: true })
     await chats.regenerate(chatId, undefined, undefined, false, asks)
   },
+  startOver: (chatId) => chats.startOver(chatId),
   setWorksInFolder: async (chatId, worksInFolder) => {
     await store.updateChat(chatId, { worksInFolder })
   },

@@ -1027,6 +1027,39 @@ export class ChatService {
     return copy
   }
 
+  /**
+   * Starts over (/clear) from a chat in its own worktree: a new chat in the same place (project,
+   * model, thinking level, mode, persona) that takes the worktree and its branch, so the work
+   * carries on with nothing in the context. The old chat stays as it is, working in the project's
+   * folder as if you'd left the worktree. Not while a reply runs there, which works in it.
+   */
+  async startOver(chatId: string): Promise<Chat> {
+    const { store, emit } = this.deps
+    const chat = await store.getChat(chatId)
+    if (!chat) throw new Error('That chat no longer exists.')
+    if (this.runner.isRunning(chatId))
+      throw new Error('Wait for the reply, or stop it, before starting over: its worktree goes to the new chat.')
+    const fresh = await store.createChat(chat.model, {
+      systemPrompt: chat.systemPrompt,
+      reasoning: chat.reasoning,
+      personaId: chat.personaId,
+      folder: chat.folder,
+      webSearch: chat.webSearch,
+      mcpOff: chat.mcpOff,
+      tools: chat.tools,
+      worksInFolder: chat.worksInFolder,
+      harnessMode: chat.harnessMode,
+      temporary: chat.temporary,
+    })
+    if (chat.worktree && chat.worktree !== 'new') {
+      await store.updateChat(fresh.id, { worktree: chat.worktree })
+      // Its session was in the worktree: its next reply starts one in the folder.
+      await store.updateChat(chatId, { worktree: null, harnessSession: null })
+    }
+    emit({ type: 'chats-changed' })
+    return (await store.getChat(fresh.id))!
+  }
+
   /** Summarises the chat's older messages now, rather than waiting until it nearly doesn't fit. */
   async compact(chatId: string, keep?: string): Promise<void> {
     await this.runner.compact(chatId, keep)

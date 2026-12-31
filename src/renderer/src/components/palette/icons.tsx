@@ -136,6 +136,7 @@ import {
   ZapIcon,
   CommandIcon,
   EraserIcon,
+  ListRestartIcon,
   FileDiffIcon,
   ListChecksIcon,
   ShieldQuestionIcon,
@@ -305,6 +306,7 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'compact-chat': <ShrinkIcon />,
   'stop-reply': <SquareIcon />,
   'clear-composer': <EraserIcon />,
+  'start-over': <ListRestartIcon />,
   'review-changes': <FileDiffIcon />,
   'undo-changes': <Undo2Icon />,
   // The mode chip's icons (ModelPicker.tsx).
@@ -431,6 +433,7 @@ const TILES = {
     'stop-reply',
     'copy-summary',
     'clear-composer',
+    'start-over',
   ],
   clipboard: [
     'paste-last-reply',

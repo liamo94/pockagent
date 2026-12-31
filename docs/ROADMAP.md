@@ -1183,24 +1183,9 @@ are a few each. The default terminal went under Ongoing: working in a folder.
 **Skills and / commands** (Liam, 31 December 2026). Skills get a menu of their own on `$`, as in
 Codex, and stay in / at the bottom. / gains the commands people type in Claude Code and Codex.
 Four pull requests and a review, in the order below. A review on 31 December checked this against
-the code; its fixes are in. Skills under `$`, the / commands and `/btw` are built (HISTORY.md);
-the rest follows.
+the code; its fixes are in. Skills under `$`, the / commands, `/btw` and `/clear` are built
+(HISTORY.md); the review commands follow.
 
-- **`/clear`**, as in Claude Code and Codex ("clear the terminal and start a new chat" in Codex
-  0.179): it starts over with an empty context. Today it empties the composer. Agreed with Liam
-  (31 December 2026), with `/reset` as another name for it, as Claude Code has.
-  - **A new chat in the same place:** the same project, model, thinking level, mode and persona,
-    and a temporary chat's `/clear` makes another temporary one. Whatever you typed after `/clear`
-    is dropped, as in Claude Code.
-  - **The old chat stays as it is** in the list, just below, since nothing in pockagent is deleted.
-    Back (⌘[) returns to it. A reply still running there carries on.
-  - **Its worktree, if it has one, goes to the new chat with its branch,** so the work carries on
-    and only the context is new. A worktree belongs to one chat today (named after its ID), so this
-    hands it over; the old chat then works in the project's folder, as if you'd unlinked it.
-  - **Emptying the composer** gets a ⌘K command, Clear the composer, which also stops transcribing
-    audio still on a chip, as `/clear` does now.
-  - **Changes with it:** `slash-commands.test.ts`, DECISIONS (the / menu, and the `TERMINAL_ONLY`
-    note) and `concepts/transcription.md`, which say `/clear` empties the composer.
 - **`/code-review`, `/security-review` and `/init`,** done by whoever works in the chat:
   - **Claude Code:** its own commands, as / sends them now, in one row each rather than two.
   - **Codex:** `/code-review` starts Codex's own review (`review/start` with `uncommittedChanges`,
@@ -1213,8 +1198,8 @@ the rest follows.
     from `core/ai/prompts/`. Findings come back as `file:line` links (code links, #519) that open
     at the line. `/init` writes files, so it's offered only where Claude Code or Codex works in the
     folder. None of the three shows in a chat without a project.
-- **Order:** `$`, the / commands and `/btw` (built) first, then `/clear` and the review
-  commands, then a review of the four. Each changes the composer, so each is checked in the built
+- **Order:** `$`, the / commands, `/btw` and `/clear` (built) first, then the review commands,
+  then a review of them all. Each changes the composer, so each is checked in the built
   app and adds a CHANGELOG line.
 
 **Agents on another machine** (Liam, 24 December 2026). A Claude Code or Codex chat working in a

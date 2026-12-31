@@ -488,6 +488,15 @@ Summaries lose detail by design, so we only use them where that's the point: Cop
 a new chat (a new chat that starts from one, while the old chat is archived), and
 [compaction](compaction.md), which swaps old turns for a summary before a request would overflow.
 
+## Starting over
+
+`/clear` (or `/reset`) is the other way to make room: a new chat in the same place, so the next
+request carries nothing of the old one, where a summary still carries a few hundred words of it.
+Nothing is lost: the old chat stays in the list. What carries over is the setup, not the context:
+the project, model, thinking level, mode and persona, and the chat's worktree with its branch, so
+the files are where the work left them. Claude Code and Codex start a new session too, since the
+session is their context.
+
 ## Claude Code is different
 
 Claude Code takes one new message per run, not a conversation. So for Claude Code the whole chat

@@ -726,10 +726,13 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   is sent. ⌘K gains Clear the composer, Review changes, Undo changes, the modes and Next mode (⌥⇧⇥).
   _Idea: `/compact` with text adds it to the summary's instructions, so you steer what a small
   model keeps when it shortens the chat for the big one._
-- **`/clear` starts over, and the review commands** (Later, Liam, 31 December 2026). `/clear` (or
-  `/reset`) starts a new chat in the same place, as in Claude Code and Codex; `/code-review`,
-  `/security-review` and `/init` are done by Claude Code, Codex or pockagent, whichever works in
-  the chat.
+- **`/clear` starts over** (shipped, Liam, 31 December 2026). `/clear` (or `/reset`) starts a new
+  chat in the same place, as in Claude Code and Codex: the same project, model, thinking level,
+  mode and persona, and its worktree with its branch if it has one. The old chat stays in the list.
+  _Idea: starting over is the cheapest way to make room: the next request carries nothing of the
+  old chat, where a summary still carries a few hundred words of it._
+- **The review commands** (Later, Liam, 31 December 2026). `/code-review`, `/security-review` and
+  `/init` are done by Claude Code, Codex or pockagent, whichever works in the chat.
 - **`/btw`** (shipped, Liam, 31 December 2026). A side question the chat's model answers with the
   whole chat in view, in a card above the composer, without adding to the chat. It works while a
   reply runs; Add to chat keeps it. Claude Code and Codex answer in a throwaway fork of their

@@ -923,7 +923,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
         composerElement()?.setSelectionRange(written.length, written.length)
         return
       }
-      // Run first: Clear the composer only applies while there's something in it.
+      // Run first, while the `/word` is still there: a command may look at the composer.
       runSlash(item.builtin, '')
       setText('')
       return

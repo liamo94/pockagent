@@ -5256,3 +5256,47 @@ describe('side questions (/btw)', () => {
     expect((await store.getChat(chat.id))!.harnessSession).toEqual(session)
   })
 })
+
+describe('starting over (/clear)', () => {
+  it('hands the chat’s worktree to a new chat in the same place, and the old one works in the folder', async () => {
+    const { store, service } = setup(new MockLanguageModelV4({ doStream: streamOf(['Hello.']) }))
+    const chat = await store.createChat(model, {
+      folder: '/dev/app',
+      worksInFolder: true,
+      harnessMode: 'plan',
+      reasoning: 'high',
+      systemPrompt: 'Be terse.',
+    })
+    const tree = {
+      path: '/data/worktrees/app-1/app',
+      top: '/data/worktrees/app-1',
+      branch: 'pockagent/1',
+      repo: '/dev/app',
+    }
+    const session = { id: 's1', through: 'm1', folder: tree.path, provider: 'claude-code' }
+    await store.updateChat(chat.id, { worktree: tree, harnessSession: session })
+    const fresh = await service.startOver(chat.id)
+    expect(fresh.id).not.toBe(chat.id)
+    expect(fresh).toMatchObject({
+      model,
+      folder: '/dev/app',
+      worksInFolder: true,
+      harnessMode: 'plan',
+      reasoning: 'high',
+      systemPrompt: 'Be terse.',
+      worktree: tree,
+      harnessSession: null,
+    })
+    expect(await store.listMessages(fresh.id)).toEqual([])
+    expect(await store.getChat(chat.id)).toMatchObject({ worktree: null, harnessSession: null, folder: '/dev/app' })
+  })
+
+  it('waits for a reply running in it, which works in the worktree', async () => {
+    const { store, service } = setup(new MockLanguageModelV4({ doStream: streamOf(['Hello.'], { hang: true }) }))
+    const chat = await store.createChat(model)
+    await service.send(chat.id, 'Hi', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(true))
+    await expect(service.startOver(chat.id)).rejects.toThrow('Wait for the reply')
+    service.stop(chat.id)
+  })
+})
