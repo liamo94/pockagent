@@ -56,6 +56,8 @@ import { FolderHolds, updateHold } from '@core/folders/folder-holds'
 import { runGit } from '@core/folders/run-git'
 import { underWay, updateBranch, UpdateLater, type UpdateOptions } from '@core/folders/update-branch'
 import { MERGE_WATCH_TICK_MS, MergeWatch } from '@core/folders/merge-watch'
+import { CARRY_ON_FREE_MS, CARRY_ON_TICK_MS, CarryOnWatch } from '@core/chats/carry-on'
+import { isBusy } from '@shared/chat-status'
 import { mergeGitHub } from '@core/folders/merge-github'
 import {
   askGh,
@@ -692,6 +694,50 @@ async function start(): Promise<void> {
     },
   })
 
+  /**
+   * The pull request a chat's tool acts on: `pr`, or the one its branch chip shows (its own
+   * worktree's branch, else its folder's), in the repo of its project. `doing` finishes "so
+   * pockagent can't …". Rejects, saying why, when there isn't one.
+   */
+  const chatPullRequest = async (
+    chatId: string,
+    pr: number | undefined,
+    doing: 'merge' | 'wait on its checks',
+  ): Promise<{ folder: string; repo: string; number: number }> => {
+    const chat = await store.getChat(chatId)
+    if (chat && inOwnWorktree(chat) && toMake(chat.worktree))
+      throw new Error('This chat’s own worktree isn’t made yet, so its branch has no pull request.')
+    const folder = chat && filesFolder(chat)
+    if (!folder)
+      throw new Error(
+        `This chat has no project, so there’s no pull request to ${doing === 'merge' ? 'merge' : 'wait on'}.`,
+      )
+    const place = await githubPlace(folder)
+    if (!place) throw new Error('This chat’s project isn’t a repo on GitHub.')
+    if (pr !== undefined) return { folder, repo: place.name, number: pr }
+    // The default branch's own pull request (main → release) is never "this branch's": the chat
+    // works on main, and merging main somewhere is asked for by number (group B review).
+    if (place.branch && place.branch === place.base)
+      throw new Error(
+        `This chat is on ${place.branch}, the default branch, so it has no pull request of its own. Name the pull request’s number.`,
+      )
+    const gh = await ghPath()
+    if (!gh) throw new Error(`GitHub’s gh isn’t installed, so pockagent can’t ${doing}.`)
+    const answer = await branchPullRequestAnswer(folder, gh)
+    if (!answer.ok) throw new Error(`Couldn’t ask GitHub: ${answer.message}`)
+    if (answer.value?.pr.state !== 'OPEN')
+      throw new Error(`${place.branch ?? 'This branch'} has no open pull request. Open one first.`)
+    // `gh` may have found it on another repo (an upstream remote): pockagent works in its own.
+    if (answer.value.pr.fork || !answer.value.pr.url.toLowerCase().includes(`/${place.name.toLowerCase()}/pull/`))
+      throw new Error(
+        `#${answer.value.pr.number} is in another repo than ${place.name}, so pockagent can’t ${doing} from here.`,
+      )
+    return { folder, repo: place.name, number: answer.value.pr.number }
+  }
+  // Carry on when done: made once the chats are, as it sends in them; a status change before then
+  // has nothing to free.
+  let carryOns: CarryOnWatch | null = null
+
   const folderHolds = new FolderHolds()
   const chats = new ChatService({
     store,
@@ -753,38 +799,8 @@ async function start(): Promise<void> {
           asksBeforeOtherModel: () => settings.settings.askBeforeOtherModel,
           // The pull request the chat's branch chip shows: its own worktree's branch, else its folder's.
           mergeWhenGreen: async (chatId, pr, withBelow) => {
-            const chat = await store.getChat(chatId)
-            if (chat && inOwnWorktree(chat) && toMake(chat.worktree))
-              throw new Error('This chat’s own worktree isn’t made yet, so its branch has no pull request.')
-            const folder = chat && filesFolder(chat)
-            if (!folder) throw new Error('This chat has no project, so there’s no pull request to merge.')
-            const place = await githubPlace(folder)
-            if (!place) throw new Error('This chat’s project isn’t a repo on GitHub.')
-            let number = pr
-            if (number === undefined) {
-              // The default branch's own pull request (main → release) is never "this branch's": the
-              // chat works on main, and merging main somewhere is asked for by number (group B review).
-              if (place.branch && place.branch === place.base)
-                throw new Error(
-                  `This chat is on ${place.branch}, the default branch, so it has no pull request of its own to merge. Name the pull request’s number.`,
-                )
-              const gh = await ghPath()
-              if (!gh) throw new Error('GitHub’s gh isn’t installed, so pockagent can’t merge.')
-              const answer = await branchPullRequestAnswer(folder, gh)
-              if (!answer.ok) throw new Error(`Couldn’t ask GitHub: ${answer.message}`)
-              if (answer.value?.pr.state !== 'OPEN')
-                throw new Error(`${place.branch ?? 'This branch'} has no open pull request. Open one first.`)
-              // `gh` may have found it on another repo (an upstream remote): pockagent merges in its own.
-              if (
-                answer.value.pr.fork ||
-                !answer.value.pr.url.toLowerCase().includes(`/${place.name.toLowerCase()}/pull/`)
-              )
-                throw new Error(
-                  `#${answer.value.pr.number} is in another repo than ${place.name}, so it can’t be merged from here.`,
-                )
-              number = answer.value.pr.number
-            }
-            const request = await merges.request(chatId, folder, place.name, number, { agreed: withBelow })
+            const { folder, repo, number } = await chatPullRequest(chatId, pr, 'merge')
+            const request = await merges.request(chatId, folder, repo, number, { agreed: withBelow })
             return { request, along: merges.list().filter((r) => r.addedFor === request.id && mergeActive(r)) }
           },
           // With no number, the latest asked: a chain's top, whose cancel takes the rest with it.
@@ -806,6 +822,18 @@ async function start(): Promise<void> {
           },
           mergeWaiting: (chatId) => merges.list().find((r) => r.chatId === chatId && mergeActive(r))?.pr ?? null,
           uncommitted: async (folder) => (await branchStatus(folder))?.changed ?? 0,
+          carryOnWhenDone: async (chatId, ask, then) => {
+            if (!carryOns) throw new Error('pockagent is still starting. Try again in a moment.')
+            if (ask.minutes !== undefined) {
+              const wait = carryOns.ask(chatId, { kind: 'time', minutes: ask.minutes }, then)
+              return `in ${Math.round(((wait.on as { at: number }).at - wait.askedAt) / 60_000)} minutes`
+            }
+            const { folder, repo, number } = await chatPullRequest(chatId, ask.pr, 'wait on its checks')
+            const url = `https://github.com/${repo}/pull/${number}`
+            carryOns.ask(chatId, { kind: 'checks', folder, repo, pr: number, url }, then)
+            return `once #${number}’s checks finish (${url})`
+          },
+          cancelCarryOn: (chatId) => !!carryOns?.cancel(chatId),
           readPullRequest: async (folder, pr, diff) => {
             const gh = await ghPath()
             if (!gh) throw new Error('GitHub’s gh isn’t installed, so pockagent can’t read the pull request.')
@@ -866,6 +894,11 @@ async function start(): Promise<void> {
     onStatusesChanged: (statuses) => {
       tray.setStatuses(statuses)
       onRunningChanged()
+      // A wait that settled while a reply ran goes once it ends, after a moment, so a message of
+      // yours queued in the composer goes first.
+      for (const wait of carryOns?.list() ?? [])
+        if (wait.ready && !isBusy(statuses[wait.chatId]))
+          setTimeout(() => void carryOns?.free(wait.chatId).catch(() => {}), CARRY_ON_FREE_MS)
     },
     // How many background tasks are running, beside the menu bar icon (9.14).
     onTasksChanged: () => {
@@ -983,7 +1016,7 @@ async function start(): Promise<void> {
     changed: (list) => {
       emit({ type: 'merges-changed', merges: list })
       // A chat waiting on one shows in the menu bar's Active list.
-      tray.setWaits(chatWaits(list))
+      tray.setWaits(chatWaits(list, carryOns?.list()))
     },
     // Update branch for a merge that fell behind (15.8b): only in the chat's own worktree, which
     // pockagent made, not a project folder that may be your own checkout, on the pull request's
@@ -1069,7 +1102,36 @@ async function start(): Promise<void> {
             : 'GitHub’s gh isn’t there any more, so pockagent can’t merge pull requests when they’re green.',
       }),
   })
-  tray.setWaits(chatWaits(merges.list()))
+  // Carry on when done: a new turn by pockagent once a pull request's checks finish or the minutes
+  // are up, looked at every minute, picked up after a restart from state.json.
+  const mergeGh = mergeGitHub(ghPath)
+  const carryOnWatch = new CarryOnWatch({
+    gh: {
+      state: async (folder, repo, pr) => {
+        const view = await mergeGh.view(folder, repo, pr)
+        return view.ok ? { ok: true, value: view.value.state } : view
+      },
+      checks: (folder, repo, pr) => mergeGh.checks(folder, repo, pr),
+    },
+    load: () => state.carryOns(),
+    save: (list) => state.setCarryOns(list),
+    changed: (list) => {
+      emit({ type: 'carry-ons-changed', carryOns: list })
+      tray.setWaits(chatWaits(merges.list(), list))
+    },
+    busy: (chatId) => chats.busy(chatId),
+    exists: async (chatId) => {
+      const chat = await store.getChat(chatId)
+      return !!chat && chat.deletedAt === null
+    },
+    send: (chatId, text) => chats.send(chatId, text, [], { by: 'pockagent', woke: true }),
+    failed: (chatId, message) =>
+      emit({ type: 'toast', kind: 'error', message: `Couldn’t carry on by itself: ${message}`, chatId }),
+  })
+  carryOns = carryOnWatch
+  tray.setWaits(chatWaits(merges.list(), carryOnWatch.list()))
+  const carryOnTimer = setInterval(() => void carryOns?.tick().catch(() => {}), CARRY_ON_TICK_MS)
+  void whenOnline().then(() => carryOns?.tick().catch(() => {}))
   const mergeTimer = setInterval(() => void merges.tick().catch(() => {}), MERGE_WATCH_TICK_MS)
   void whenOnline().then(() => merges.tick().catch(() => {}))
   powerMonitor.on(
@@ -1460,6 +1522,7 @@ async function start(): Promise<void> {
     worktrees,
     tidy,
     merges,
+    carryOns: carryOnWatch,
     state,
     commands,
     clipboard,
@@ -1563,6 +1626,7 @@ async function start(): Promise<void> {
     clearInterval(tidyTimer)
     clearInterval(prTimer)
     clearInterval(mergeTimer)
+    clearInterval(carryOnTimer)
     tidy.stop()
     clearInterval(scheduleTimer)
     backups.stop()

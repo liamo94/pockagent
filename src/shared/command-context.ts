@@ -7,7 +7,7 @@ import { stepHistory, type ChatHistory } from './chat-history'
 import { isBusy } from './chat-status'
 import type { CommandContext } from './commands'
 import type { MergeRequest } from './merges'
-import { chatWait } from './waiting'
+import { chatWait, type CarryOn } from './waiting'
 import { themeName } from './custom-themes'
 import { messageText } from './message-parts'
 import { availableModel, modelName, sameModel } from './model-ref'
@@ -49,6 +49,8 @@ export interface CommandState {
   statuses: Record<string, ChatStatus>
   /** Merge when green's requests (15.6), which a chat waits on. */
   merges?: MergeRequest[]
+  /** Carry on when done's waits, which a chat waits on too. */
+  carryOns?: CarryOn[]
   selectedMessageId: string | null
   /** The model picked for a new chat before its first message. */
   draftModel: ModelRef | null
@@ -366,7 +368,7 @@ export function commandContext(s: CommandState): CommandContext {
     messages,
     messageSelected: onScreen && !!s.selectedMessageId,
     busy: !!s.currentChatId && isBusy(s.statuses[s.currentChatId]),
-    waiting: onScreen && !!s.currentChatId && !!chatWait(s.currentChatId, s.merges ?? []),
+    waiting: onScreen && !!s.currentChatId && !!chatWait(s.currentChatId, s.merges ?? [], s.carryOns),
     lastReply: (reply && (structured?.json ?? messageText(reply))) || null,
     lastReplyCard: structured?.card ?? null,
     providerName,

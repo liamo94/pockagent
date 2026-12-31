@@ -8,6 +8,20 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-31: a model can't wait, so the app wakes it (Carry on when done)
+
+- **A model has no clock.** Between turns it doesn't exist: nothing runs, and nothing can wake
+  it. Asked to "merge once CI is green", an agent either holds its turn open (sleeping in a shell
+  command, or asking `gh` every few seconds, each look costing tokens) or stops and never comes
+  back. The waiting has to live outside the model.
+- **So the harness does the waiting and starts the next turn.** `carry_on_when_done` ends the
+  reply at once. pockagent watches the checks for free, and sends what happened as a message,
+  which the model reads as a new turn. The agent loop is the same loop with a second caller: the
+  app, not only you, can say "go on". The model's note to itself (`then`) is its only memory of
+  why it was waiting, so the brief carries the plan across the gap.
+
+See [agent loop](concepts/agent-loop.md#carrying-on-across-turns).
+
 ## 2026-12-31: a code review is a prompt, or a second model asked for structure (review commands)
 
 Claude Code's `/code-review` is a page of instructions it puts in place of the command before its

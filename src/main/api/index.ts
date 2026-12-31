@@ -35,6 +35,7 @@ import { backupsApi } from './backups'
 import { bookmarksApi } from './bookmarks'
 import { changesApi } from './changes'
 import { mergesApi } from './merges'
+import { carryOnsApi } from './carry-ons'
 import { pluginsApi } from './plugins'
 import { usageApi } from './usage'
 import { updatesApi } from './updates'
@@ -84,6 +85,7 @@ export const createApi = (ctx: AppContext): ApiGroups => ({
   bookmarks: bookmarksApi(ctx),
   changes: changesApi(ctx),
   merges: mergesApi(ctx),
+  carryOns: carryOnsApi(ctx),
   plugins: pluginsApi(ctx),
   updates: updatesApi(ctx),
   licences: licencesApi(),

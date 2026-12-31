@@ -18,6 +18,8 @@ export const MERGE_WHEN_GREEN_TOOL = 'merge_when_green'
 export const USE_WORKTREE_TOOL = 'use_worktree'
 /** Read a pull request (15.11): its description, files and diff from GitHub, for a model on keys. */
 export const READ_PULL_REQUEST_TOOL = 'read_pull_request'
+/** Carry on when done: a new turn in this chat once a pull request's checks finish or minutes pass. */
+export const CARRY_ON_TOOL = 'carry_on_when_done'
 
 export const CHAT_TOOLS = [
   START_CHAT_TOOL,
@@ -27,6 +29,7 @@ export const CHAT_TOOLS = [
   MERGE_WHEN_GREEN_TOOL,
   USE_WORKTREE_TOOL,
   READ_PULL_REQUEST_TOOL,
+  CARRY_ON_TOOL,
 ]
 
 /**
@@ -145,6 +148,12 @@ export function describeChatTool(name: string, input: Record<string, unknown>, w
       const below = Array.isArray(input.withBelow) ? input.withBelow.filter((n) => typeof n === 'number') : []
       const all = [...below.map((n) => `#${n}`), which]
       return `Merge ${all.length === 1 ? all[0] : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`} when green`
+    }
+    case CARRY_ON_TOOL: {
+      if (input.cancel === true) return 'Stop waiting'
+      if (typeof input.minutes === 'number') return `Carry on in ${input.minutes} min`
+      const which = typeof input.pr === 'number' ? `#${input.pr}’s` : 'the pull request’s'
+      return `Carry on when ${which} checks finish`
     }
     default:
       return null

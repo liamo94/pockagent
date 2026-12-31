@@ -1075,14 +1075,12 @@ proposed order. A few pull requests each.
 - **Diffs in the app.** Review already shows a reply's diff. The panel adds the branch against its
   base (`git diff base...HEAD`, "Diff against the base" under working in a folder) and changes no
   reply made, with the same line comments.
-- **Carry on when done.** pockagent closes Claude Code's session at a reply's end, so `Monitor` and
-  `ScheduleWakeup` are off and background commands stop: waiting on CI or a merge either holds a
-  reply open in one long command or doesn't happen. A tool pockagent serves (as it serves
-  `start_chat`) waits instead: it checks a command or a pull request's checks now and then, the
-  reply ends, the chat shows "Waiting on #123's checks" with Cancel, and when it settles a new turn
-  starts with the result and a notification. On a reply sitting in a wait, a "Carry on when done"
-  button does the same. Builds on scheduled prompts (9.15) and the PR chip's polling; Triggers
-  (above) are the same idea for files and calendars. Concept page: agent loop.
+- **Carry on when done, the rest** (the tool is built for a pull request's checks and a timer,
+  HISTORY.md). Waiting on a shell command (a deploy's health check) needs a design of its own:
+  pockagent would run it outside Claude Code's and Codex's own permission rules, again and again,
+  so it would have to ask as their shell tool does, and say what a command that changes things
+  does when run every minute. A "Carry on when done" button on a reply sitting in a long command
+  would hand that command's wait over. Codex chats get the tool once they get the chat tools.
 
 **Liam's list, 29 December 2026.** Five ideas Liam gave as a line each; what's written here is
 our reading of them with his answers to four questions. Snoozing is one pull request; the others
@@ -1169,11 +1167,6 @@ are a few each. The default terminal went under Ongoing: working in a folder.
   section kept at the bottom like Done, and comes back at that time at the top, unread, with a
   notification. Unsnooze from its row. Checked by the same timer as Move old chats to Done. To
   decide: whether a snoozed chat that needs you (a card, a failed reply) comes back early.
-- **Waiting, for the model's own waits** (Liam). Waiting is built for Merge when green (HISTORY.md):
-  an hourglass and "Waiting on #606's checks · 12m" in the chat list, ⌘K and the menu bar, and Stop
-  waiting. Carry on when done's waits (under The full app, above) show the same way, through
-  `chatWait` (`shared/waiting.ts`), and unlike a merge's they start a new turn with the result and
-  a notification when they end.
 
 **Skills and / commands** (Liam, 31 December 2026). Skills get a menu of their own on `$`, as in
 Codex, and stay in / at the bottom. / gains the commands people type in Claude Code and Codex.

@@ -122,6 +122,29 @@ alone and in pockagent's own loop:
   another agent tries to prove it wrong or prove the code is needed. An agent asked for
   improvements always finds some.
 
+## Carrying on across turns
+
+A loop ends when the model stops calling tools, and the turn with it. That's a problem when the
+next step depends on something slow outside: CI on a pull request it just pushed, a deploy, a
+build somewhere else. The model either holds the turn open (a shell command that sleeps, or
+`gh pr checks` every few seconds, each look costing tokens and holding the chat busy) or stops and
+forgets to come back.
+
+`carry_on_when_done` (`core/ai/tools/chat-tools.ts`, `core/chats/carry-on.ts`) moves the waiting
+out of the model. It asks pockagent to wake the chat when a pull request's checks finish, or after
+some minutes, with a note from the model on what it'll do then. The tool returns at once, telling
+the model to end its reply. The chat shows Waiting ("Waiting on #642's checks"), which costs
+nothing: no tokens, and Quit doesn't wait for it. pockagent looks every minute, and when it's done
+sends a message in the chat as itself ("#642's checks finished, and Tests failed (link). You asked
+to carry on when this was done: fix it, then merge."). That message starts an ordinary new turn,
+so the loop picks up with the result in context.
+
+It's the same loop with a new caller. Normally only you start a turn. Here the app does, on the
+model's behalf, so a turn can follow a turn with hours between and nobody typing. The model has
+no clock and no way to be woken; a harness that can wake it is what turns one long reply into a
+reply, a wait and a follow-up. A wait that ends while you're in the middle of a reply waits for
+that reply to end, and one of yours queued in the composer goes first.
+
 ## Why we wrote it ourselves
 
 The AI SDK can run this loop for you with `stopWhen`. We wrote it out because it's the part worth

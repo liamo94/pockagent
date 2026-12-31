@@ -71,6 +71,11 @@ What's new in each version of pockagent, newest first.
   so on, apart from a reply that's running. When the merge is waiting on you instead (a failed
   check, a review, conflicts), it's amber, like a question waiting for your answer: "#607's
   Changelog failed". Stop waiting, on the chat's ⋯ menu and in ⌘K, cancels the merge.
+- An agent can wait for something and come back to it by itself. Ask it to "carry on when CI
+  finishes" or "check again in 20 minutes": its reply ends, the chat shows "Waiting on #642's
+  checks", and when the checks finish (or the time's up) pockagent sends a message saying how
+  they went, and the agent carries on from there. It costs nothing while it waits. Stop waiting
+  cancels it.
 - Resizing the window while you're scrolled up in a chat keeps the text you were reading at the
   top. Before, the replies rewrapped to the new width and the text under you moved several
   paragraphs away. At the bottom of a chat it still stays at the bottom.

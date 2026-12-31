@@ -13,6 +13,7 @@ import type { BranchDetails, BranchDetailsList } from './branch-list'
 import type { BranchPullRequests, BranchRef, BranchStatus, PullResult, SwitchResult, UpdateResult } from './git'
 import type { FixIt, GitHubPlace, PullRequestCheck } from './github'
 import type { MergeMethod, MergeRequest } from './merges'
+import type { CarryOn } from './waiting'
 import type { ChatPart } from './markdown'
 import type { McpServerInfo, McpServerInput } from './mcp'
 import type { SkillInfo } from './skills'
@@ -1071,6 +1072,13 @@ export interface PockagentApi {
     /** The merge method picked on the card, kept for the repo. */
     setMethod(id: string, method: MergeMethod): Promise<void>
   }
+  /** Carry on when done (core/chats/carry-on.ts): the waits models asked for. */
+  carryOns: {
+    /** One a chat at most. `carry-ons-changed` says when they change. */
+    list(): Promise<CarryOn[]>
+    /** Stop waiting: the chat won't carry on by itself. */
+    cancel(id: string): Promise<void>
+  }
   changes: {
     /** One file's changes in the reply, as a unified diff. */
     diff(chatId: string, messageId: string, path: string): Promise<string>
@@ -1538,6 +1546,7 @@ export const API_METHODS = {
   },
   tools: { list: true, answer: true, disallowInChat: true, log: true, macAccess: true, allowMac: true },
   merges: { list: true, request: true, cancel: true, setMethod: true },
+  carryOns: { list: true, cancel: true },
   changes: {
     diff: true,
     plan: true,

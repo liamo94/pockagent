@@ -427,7 +427,7 @@ code block, ↩ on an empty last line to leave it) and lists.
 - **A Waiting state** (Liam). A chat whose Merge when green waits shows an hourglass and "Waiting
   on #606's checks · 12m", apart from a running reply, in the chat list, ⌘K and the menu bar, with
   Stop waiting; one waiting on you (a failed check, a review) is amber. Waits the model asks for
-  (Carry on when done, Later) will show the same way and carry on when they end.
+  (Carry on when done) show the same way and carry on when they end.
 
 ## Command palette (⌘K)
 
@@ -845,8 +845,9 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   folder, a meeting is about to start, a reminder comes due.
   _Idea: an agent doesn't have to wait for you. Started by an event, it runs the same loop, but
   no one is watching, so what it may do without asking matters more._
-- **Carry on when done** (Later). The model hands a wait (CI, a merge, a long build) to pockagent
-  and its reply ends; the chat picks up again with the result when it's over.
+- **Carry on when done.** The model hands a wait (a pull request's checks, or some minutes) to
+  pockagent and its reply ends; the chat shows Waiting, and picks up again with the result when
+  it's over. Waiting on a shell command is Later.
   _Idea: an agent's loop can pause on the outside world. The wait is outside the model, so it
   costs nothing while it waits._
 - **Favicons as folder icons** (Later). A project's own icon in place of the coloured folder.

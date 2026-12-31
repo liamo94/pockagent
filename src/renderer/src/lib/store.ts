@@ -1,4 +1,5 @@
 import type { MergeRequest } from '@shared/merges'
+import type { CarryOn } from '@shared/waiting'
 import type { ToolChoices, ToolGroup } from '@shared/model-tools'
 import { create } from 'zustand'
 import { toast } from 'sonner'
@@ -318,6 +319,8 @@ interface State {
   updateStatus: UpdateStatus | null
   /** Merge when green's requests (15.6): the card, the chip's mark and the transcript's line. */
   merges: MergeRequest[]
+  /** Carry on when done's waits: a chat's Waiting, with the merges. */
+  carryOns: CarryOn[]
   /** The update whose notes the What's new dialog shows (13.4): to `version`, up `from` the last, or null while it's closed. */
   whatsNew: { version: string; from: string } | null
   /** Audio in a chat's draft whose speakers are being named (8.14): the draft (null for a new chat) and its key. */
@@ -1355,6 +1358,9 @@ export const useStore = create<StoreState>()((set, get) => {
       case 'merges-changed':
         set({ merges: event.merges })
         break
+      case 'carry-ons-changed':
+        set({ carryOns: event.carryOns })
+        break
       case 'toast':
         if (event.kind === 'error') toast.error(event.message)
         else toast(event.message)
@@ -1437,6 +1443,7 @@ export const useStore = create<StoreState>()((set, get) => {
     attachmentText: null,
     updateStatus: null,
     merges: [],
+    carryOns: [],
     whatsNew: null,
     namingSpeakers: null,
     importing: null,
@@ -1517,6 +1524,10 @@ export const useStore = create<StoreState>()((set, get) => {
         api.merges
           .list()
           .then((merges) => set({ merges }))
+          .catch(() => {}),
+        api.carryOns
+          .list()
+          .then((carryOns) => set({ carryOns }))
           .catch(() => {}),
         loadChats(),
         loadProviders(),

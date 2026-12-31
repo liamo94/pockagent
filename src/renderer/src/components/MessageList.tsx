@@ -459,7 +459,9 @@ function UserMessage({
             title={
               message.parts.some((p) => p.type === 'text' && p.carryOn)
                 ? 'pockagent sent this after moving the chat to another branch, as the agent asked, so it carries on there.'
-                : 'pockagent sent this while updating the branch. The agent can only edit the files in conflict;\npockagent runs git and pushes once it’s done.'
+                : message.parts.some((p) => p.type === 'text' && p.woke)
+                  ? 'pockagent sent this when what the agent was waiting for was done, as it asked, so it carries on.'
+                  : 'pockagent sent this while updating the branch. The agent can only edit the files in conflict;\npockagent runs git and pushes once it’s done.'
             }
           >
             <Mascot className="size-3.5" />

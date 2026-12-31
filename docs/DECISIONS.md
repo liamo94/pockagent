@@ -3748,6 +3748,32 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             Cancel does. When a merge ends, nothing new happens (Liam): the transcript's line and
             the notification, as before, and no new turn. A wait the model asks for (Carry on when
             done) is what starts a new turn.
+        - **Carry on when done** (31 December 2026, `carry_on_when_done` in
+          `core/ai/tools/chat-tools.ts`, `core/chats/carry-on.ts`; Liam: a pull request's checks and
+          a timer first). The model asks pockagent to start a new turn in the chat once a pull
+          request's checks finish (the branch chip's when it names none) or some minutes pass (1 to
+          240), with a note on what it'll do then, and ends its reply. The chat shows Waiting
+          ("Waiting on #642’s checks", "Carries on at 14:32") through `chatWait`, as a merge does,
+          with Stop waiting.
+          - **Done** is every check that started finished (passed, failed, skipped or cancelled),
+            none started in two minutes, the pull request merged or closed, or six hours of checks
+            still running. pockagent looks every minute (`CARRY_ON_TICK_MS`) and at launch, so a
+            timer that came due while it was closed goes at once. Waits are in state.json
+            (`carryOns`), one a chat: a new call replaces the old.
+          - **The new turn** is pockagent's message ("#642’s checks finished, and Tests failed
+            (link). You asked to carry on when this was done: …"), a text part `by: 'pockagent'`
+            with `woke`, labelled From pockagent, with an ordinary reply (retried and undone as any,
+            `byPockagent` false). A reply's own notification says when it's done, so there's no
+            second one.
+          - **A busy chat goes first.** Settled while a reply or summary runs, the message is kept
+            (`ready`, "Carries on after this reply") and sent 1.5 s after the chat is free
+            (`CARRY_ON_FREE_MS`), so a message of yours queued in the composer goes first; if yours
+            started anyway, it waits for that reply too. A send refused for another reason (a
+            spending limit) is a toast, and the wait goes.
+          - **Asking first:** none, as for `merge_when_green`, except after the reply read outside
+            text (`asksAfterOutside`), since a page could ask for a turn later that nobody watches.
+            Not in a temporary chat. Waiting on a shell command was left out (Liam): pockagent would
+            run it outside the harness's own permission rules, again and again.
         - **Fix it** (15.7, `core/folders/check-logs.ts`, `folders.fixItMessage`): a button, as
           Liam chose, on the merge card (when a check it waits for failed), the chip's menu (when
           the pull request's counted checks are failing) and the "Check failed" line. It sends
