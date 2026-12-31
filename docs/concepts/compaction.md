@@ -56,8 +56,11 @@ sent:                               summary  +  you (latest)
   models whose limit we don't know. Claude Code's refusal arrives as plain text that
   `classifyError` reads too. (That's untested against the real Claude Code so far.)
 - **Before a Retry** that picks up after a failed reply's tools, as before any other request.
-- **When you choose Compact,** in the bar above the composer (which shows from 80%) or as Compact
-  chat in ⌘K.
+- **When you choose Compact,** in the bar above the composer (which shows from 80%), as Compact
+  chat in ⌘K, or as `/compact`. Text after it (`/compact the API decisions`) is added to the
+  summary's instructions as a line of its own (`keepLine` in `core/ai/context/summariser.ts`), as
+  Claude Code's `/compact` does: you're telling the small model what matters, which it can't know
+  from the transcript alone. It isn't fenced off like the transcript is, because it's yours.
 
 If no summary can be written (the small model fails, say), the request leaves out the oldest
 messages until the rest fits (`dropOldest`), and a toast says so. Nothing is saved, so the next

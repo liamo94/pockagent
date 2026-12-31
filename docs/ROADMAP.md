@@ -533,9 +533,6 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
     before it's removed.
   - **Stash and rebase when changes are in the way** (15.10c's critic), for Pull's offer, with
     15.10b's stashes rather than git's autostash.
-- **The mode in ⌘K and on the keyboard** (from the mode chip). The chip by the hammer is the only
-  way to change a chat's mode. Add "Mode: Plan" and the rest to ⌘K, and a key that steps through
-  them as Shift-Tab does in Claude Code's terminal (not Shift-Tab itself, which moves focus).
 - **Undo after a commit** (from Commit on the Changed row). Undo puts the files back in the working
   tree, but a reply already committed keeps its commit, so the undo shows as a new change. A row
   whose files were all committed when it showed has no Undo now (Review 3's fix); one you commit
@@ -1186,42 +1183,9 @@ are a few each. The default terminal went under Ongoing: working in a folder.
 **Skills and / commands** (Liam, 31 December 2026). Skills get a menu of their own on `$`, as in
 Codex, and stay in / at the bottom. / gains the commands people type in Claude Code and Codex.
 Four pull requests and a review, in the order below. A review on 31 December checked this against
-the code; its fixes are in. Skills under `$` is built (HISTORY.md); the rest follows.
+the code; its fixes are in. Skills under `$` and the / commands are built (HISTORY.md); the rest
+follows.
 
-- **More / commands.** Each is a row in `shared/slash-commands.ts`, with aliases (`/cost` finds
-  `/usage`, `/review` finds `/code-review`) and a hint for what it takes (`/rename <title>`). A row
-  names the ⌘K command it runs where there is one, so the two can't drift apart; `/undo`, `/diff`,
-  `/mode` and Clear the composer get ⌘K commands of their own in the same pull request. One that
-  takes text writes `/rename ` and waits, as a plugin's command does, and ↩ runs it rather than
-  sending a message; one whose text is optional runs on ↩ straight away. The menu only lists what
-  can run now, as ⌘K does. Typed in full when it can't (`/compact` during a reply), a built-in is
-  never sent or queued as a message: a toast says why, with the command's `why`.
-  - **Chat:** `/new [message]` (exists; text after it becomes the new chat's first message),
-    `/btw` and `/clear` (below), `/compact [what to keep]` (the text goes to the summary prompt, as
-    Claude Code's does), `/fork`, `/handoff` (Move to a new chat), `/rename <title>`, `/tag <tag>`,
-    `/done`, `/bookmark`, `/remember <fact>`, `/copy`, `/export`, `/retry [model]` (Regenerate,
-    or Rerun with model), `/stop`, `/resume [chat]` (Open chat…), `/temporary`.
-  - **Model and context:** `/model [name]` (exists; with a name, switches to the best match
-    without the picker), `/think <level>`, `/mode <ask|edits|plan|full>` and `/plan` (the mode
-    chip; this is "The mode in ⌘K and on the keyboard", Ongoing: working in a folder),
-    `/persona [name]`, `/shape` and `/system` (exist), `/context` (Chat info, where the tokens go,
-    as Claude Code's `/context`), `/usage`, `/tools`, `/mcp` (exists), `/skills`, `/web` (web
-    search on or off for this chat), `/memory` (Settings → Memory; Claude Code's `/memory` edits
-    CLAUDE.md, so it isn't a switch here).
-  - **Project:** `/code-review`, `/security-review` and `/init` (below), `/diff` (Review on the
-    Changed row), `/undo` (the last reply's changes), `/project [name]` (Link project…),
-    `/switch [branch]` (Switch branch…; not `/branch`, which forks the chat in Claude Code),
-    `/pull`, `/worktrees`, `/open [app]` (Open project in…), `/file <name>` (Find file in project;
-    not `/find`, which reads as ⌘F).
-  - **App:** `/help` (Keyboard shortcuts, at the / commands), `/settings [words]` (Settings,
-    searched for the words), `/theme`, `/inspector`, `/bug` (Report a problem),
-    `/background <prompt>` (Do in the background…).
-  - **The menu, now it's long:** headings (Chat, Model, Project, App, Your prompts, Plugins, Claude
-    Code, Skills), with what you've used lately above them. / picks count toward ⌘K's scores
-    (`shared/frecency.ts`, which says only ⌘K picks count today; DECISIONS changes with it). A
-    saved prompt or plugin command with a built-in's name keeps its row; the built-in goes below
-    it.
-    Keyboard shortcuts… lists the / commands.
 - **`/btw <question>`**, a side question, as in Claude Code. The chat's model answers with the
   whole chat in view, and nothing is added to the chat. It works while a reply runs, rather than
   waiting in the queue.
@@ -1270,9 +1234,9 @@ the code; its fixes are in. Skills under `$` is built (HISTORY.md); the rest fol
     from `core/ai/prompts/`. Findings come back as `file:line` links (code links, #519) that open
     at the line. `/init` writes files, so it's offered only where Claude Code or Codex works in the
     folder. None of the three shows in a chat without a project.
-- **Order:** `$` (built) first, then the / commands, `/btw`, then `/clear` and the review commands,
-  then a review of the four. Each changes the composer, so each is checked in the built app and adds a
-  CHANGELOG line.
+- **Order:** `$` and the / commands (built) first, then `/btw`, then `/clear` and the review
+  commands, then a review of the four. Each changes the composer, so each is checked in the built
+  app and adds a CHANGELOG line.
 
 **Agents on another machine** (Liam, 24 December 2026). A Claude Code or Codex chat working in a
 folder on another computer you reach over SSH: a dev box, a VPS, a Mac mini at home, a cloud VM.

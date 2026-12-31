@@ -1020,8 +1020,8 @@ export class ChatService {
   }
 
   /** Summarises the chat's older messages now, rather than waiting until it nearly doesn't fit. */
-  async compact(chatId: string): Promise<void> {
-    await this.runner.compact(chatId)
+  async compact(chatId: string, keep?: string): Promise<void> {
+    await this.runner.compact(chatId, keep)
   }
 
   stop(chatId: string): void {

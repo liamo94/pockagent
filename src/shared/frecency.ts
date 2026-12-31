@@ -3,7 +3,8 @@ import type { ModelRef } from './types'
 /**
  * What you pick in ⌘K, and how much: each pick adds 1 to a score that halves every few days, so
  * something you pick every day stays near the top and something you stopped using drifts down
- * over a week or so. Only picks in ⌘K count, not shortcuts or buttons.
+ * over a week or so. Picks in ⌘K count, and a / command's counts for its ⌘K command, but not
+ * shortcuts or buttons. The / menu keeps its own too (`slash:<kind>:<name>`), for its Recent.
  */
 export interface Pick {
   score: number
@@ -13,7 +14,8 @@ export interface Pick {
 
 /**
  * Picks by what was picked: `command:new-chat`, `model:anthropic/opus`, `chat:<id>`, `prompt:<id>`,
- * `folder:<path>`, and saved prompts run from an app, `app:<bundle ID>:prompt:<id>` (10.6).
+ * `folder:<path>`, saved prompts run from an app, `app:<bundle ID>:prompt:<id>` (10.6), and the /
+ * menu's, `slash:builtin:compact` (shared/slash-commands.ts).
  */
 export type Picks = Record<string, Pick>
 

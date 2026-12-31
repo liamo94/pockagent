@@ -782,6 +782,8 @@ export interface HarnessCommand {
   name: string
   description: string
   argumentHint?: string
+  /** One of Claude Code's built-ins (/compact), not yours, the folder's or a plugin's. */
+  builtin?: true
 }
 
 /** A harness's session for a chat (9.12): its ID, and the last reply it was part of. */

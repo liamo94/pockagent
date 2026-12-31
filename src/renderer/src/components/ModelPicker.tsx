@@ -634,10 +634,16 @@ export function ModeChip() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown, key, settings?.harnessEdits, settings?.codexEdits, asked])
-  if (!shown) return null
   const picks = chat ? chat.harnessMode : draftMode
   const mode = picks && plain ? plainMode(picks) : picks
   const working = mode ?? fallback
+  // ⌘K's mode commands and Next mode (⌥⇧⇥) go from what the chip shows.
+  const setModeChip = useStore((s) => s.setModeChip)
+  useEffect(() => {
+    setModeChip(shown ? { plain, mode: working } : null)
+    return () => setModeChip(null)
+  }, [setModeChip, shown, plain, working])
+  if (!shown) return null
   const modes = plain ? PLAIN_MODES : HARNESS_MODES
   const Icon = MODE_ICONS[working]
   const about = modes.find((m) => m.mode === working)!.about

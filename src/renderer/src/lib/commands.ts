@@ -6,6 +6,7 @@ import { commandContext, currentFilesFolder, currentModel } from '@shared/comman
 import {
   CHAT_NUMBERS,
   commandApplies,
+  nextHarnessMode,
   findCommand,
   bookmarkedChatsOf,
   starredModel,
@@ -27,13 +28,13 @@ import type { TextSwitch } from '@shared/pdf'
 import type { AttachmentMeta, Message, ModelInfo } from '@shared/types'
 import { api, reportErrors } from './api'
 import { startReply } from './past-limit'
-import { attachClipboard, attachScreenshot, chooseFiles } from './attach'
+import { attachClipboard, attachScreenshot, chooseFiles, stopWaiting } from './attach'
 import { attachFromApp, takeFromApp } from './came-from'
 import { chooseFolder } from './folders'
 import { formatShortcut, modelName, sameModel } from './format'
 import { restoreSecrets } from './secrets'
 import { setStarred, toggleStar } from './starred'
-import { bookmarksHint, composerModelMenu, readAloud, useStore } from './store'
+import { bookmarksHint, composerModelMenu, readAloud, revokeUrls, useStore } from './store'
 import { VOICE_EVENT } from './voice'
 import { newLinkedChat } from './link-chat'
 import { exportEverything, pickImport } from './data'
@@ -210,6 +211,18 @@ function switchToStarred(ctx: CommandContext, n: number): void {
     })
   if (sameModel(model, currentModel(useStore.getState()))) return void toast(`Already on ${model.name}.`)
   switchModel(model)
+}
+
+/**
+ * Empties the composer on screen: its text and chips. Audio still being transcribed stops, as ×
+ * on its chip stops it (7.22).
+ */
+export function clearComposer(): void {
+  const { currentChatId, drafts, updateDraft } = useStore.getState()
+  const attachments = drafts[currentChatId ?? '']?.attachments ?? []
+  revokeUrls(attachments)
+  stopWaiting(attachments.map((p) => p.key))
+  updateDraft(currentChatId, () => ({ text: '', attachments: [] }))
 }
 
 /** How the UI runs each 'window' command. Typecheck fails if one is missing. */
@@ -468,6 +481,17 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
     ),
   'compact-chat': (ctx) => reportErrors(api.messages.compact(ctx.chat!.id)),
   'stop-reply': (ctx) => reportErrors(api.messages.stop(ctx.chat!.id)),
+  'clear-composer': () => clearComposer(),
+  'review-changes': (ctx) => useStore.getState().requestChanges({ messageId: ctx.latestChanges!, action: 'review' }),
+  'undo-changes': (ctx) => useStore.getState().requestChanges({ messageId: ctx.latestChanges!, action: 'undo' }),
+  'mode-ask': () => reportErrors(useStore.getState().setHarnessMode('ask')),
+  'mode-edits': () => reportErrors(useStore.getState().setHarnessMode('edits')),
+  'mode-plan': () => reportErrors(useStore.getState().setHarnessMode('plan')),
+  'mode-full': () => reportErrors(useStore.getState().setHarnessMode('full')),
+  'next-mode': (ctx) => {
+    const next = nextHarnessMode(ctx)
+    if (next) reportErrors(useStore.getState().setHarnessMode(next))
+  },
 }
 
 /**

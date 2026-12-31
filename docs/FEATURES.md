@@ -718,10 +718,16 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   own skills are there too. A saved prompt that names one sends it.
   _Idea: a skill the model picks costs a line until it's loaded; one you name goes in whole, so you
   decide rather than the model._
-- **More / commands** (Later, Liam, 31 December 2026). The commands people type in Claude Code and
-  Codex, most of them ⌘K commands already: `/compact`, `/fork`, `/rename`, `/model sonnet`,
-  `/think`, `/mode`, `/context`, `/usage`, `/undo`, `/switch` and more, grouped, with what you used
-  lately first. `/clear` starts over in a new chat, as in Claude Code and Codex; `/code-review`,
+- **More / commands** (shipped, Liam, 31 December 2026). The commands people type in Claude Code
+  and Codex, each running the ⌘K command of its name: `/compact the API decisions`, `/fork`,
+  `/rename Tidy notes`, `/model sonnet`, `/think high`, `/mode plan`, `/context`, `/usage` (or
+  `/cost`), `/diff`, `/undo`, `/switch` and more, under headings, with what you used lately first.
+  The menu lists only what can run now; typed in full when it can't, a toast says why and nothing
+  is sent. ⌘K gains Clear the composer, Review changes, Undo changes, the modes and Next mode (⌥⇧⇥).
+  _Idea: `/compact` with text adds it to the summary's instructions, so you steer what a small
+  model keeps when it shortens the chat for the big one._
+- **`/clear` starts over, and the review commands** (Later, Liam, 31 December 2026). `/clear` (or
+  `/reset`) starts a new chat in the same place, as in Claude Code and Codex; `/code-review`,
   `/security-review` and `/init` are done by Claude Code, Codex or pockagent, whichever works in
   the chat.
 - **`/btw`** (Later, Liam, 31 December 2026). A side question the chat's model answers with the

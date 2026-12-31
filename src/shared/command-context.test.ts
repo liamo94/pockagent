@@ -126,6 +126,29 @@ describe('commandContext', () => {
     expect(commandContext(running).replacing).toBe(false)
   })
 
+  it('names the newest reply whose changes can still be reviewed or undone (/diff, /undo)', () => {
+    const changed = (id: string, undone: boolean): Message => ({
+      ...message(id, 'assistant', 'done'),
+      parts: [{ type: 'changes', files: [], undone } as unknown as Message['parts'][number]],
+    })
+    const withChanges = (...list: Message[]) => commandContext({ ...base, messages: { c1: list } }).latestChanges
+    expect(withChanges(message('m1', 'user', 'hi'), message('m2', 'assistant', 'hello'))).toBeNull()
+    expect(withChanges(changed('m1', false), message('m2', 'user', 'more'))).toBe('m1')
+    expect(withChanges(changed('m1', false), changed('m2', true))).toBeNull()
+  })
+
+  it('has the mode chip’s modes while it shows, and says when the composer has something in it', () => {
+    expect(commandContext(base)).toMatchObject({ harnessModes: null, harnessMode: null, drafted: false })
+    const ctx = commandContext({
+      ...base,
+      modeChip: { plain: true, mode: 'ask' },
+      drafts: { c1: { text: ' ', attachments: [{}] } },
+    })
+    expect(ctx).toMatchObject({ harnessModes: ['ask', 'full'], harnessMode: 'ask', drafted: true })
+    // The same array each time, for ⌘K's shallow comparison.
+    expect(commandContext({ ...base, modeChip: { plain: true, mode: 'full' } }).harnessModes).toBe(ctx.harnessModes)
+  })
+
   it('has no chat while Settings covers it', () => {
     const ctx = commandContext({ ...base, view: 'settings', selectedMessageId: 'm1' })
     expect(ctx.chat).toBeNull()

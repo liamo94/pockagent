@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { toast } from 'sonner'
 import {
   ArrowUpIcon,
@@ -94,7 +94,10 @@ export function ChangesRow({
       : gone === 'folder'
         ? `Changed ${count}, in a folder that’s gone`
         : `Changed ${count}`
+  // Busy, for ⌘K's and /undo's requests: set before the state is, so a second can't start one.
+  const working = useRef(false)
   const undo = (plan: UndoPlan | null): void => {
+    working.current = true
     setBusy(true)
     reportErrors(
       (async () => {
@@ -103,9 +106,48 @@ export function ChangesRow({
         if (!plan && (known.later.length > 0 || known.yours.length > 0)) return setAsking(known)
         setAsking(null)
         await api.changes.undo(chatId, messageId)
-      })().finally(() => setBusy(false)),
+      })().finally(() => {
+        working.current = false
+        setBusy(false)
+      }),
     )
   }
+  // ⌘K's Review changes and Undo changes (/diff, /undo), once this reply is on screen. What would
+  // hide the row's own button says why instead.
+  const request = useStore((s) => (s.changesRequest?.messageId === messageId ? s.changesRequest.action : null))
+  useEffect(() => {
+    if (!request || live) return
+    useStore.getState().requestChanges(null)
+    if (part.undone) return void toast('These changes are undone already.')
+    if (working.current) return
+    working.current = true
+    /** Whether to undo, once it's checked; why not otherwise. */
+    const check = async (): Promise<boolean> => {
+      const where = await api.changes.gone(chatId, messageId)
+      const why =
+        where === 'folder'
+          ? 'The folder these changes were in is gone.'
+          : request === 'review'
+            ? null
+            : where === 'worktree'
+              ? 'The worktree these changes were in has been removed.'
+              : rebased
+                ? 'These changes went into the rebased commits, so there’s nothing to undo.'
+                : isGit && committedReply(await api.changes.repo(chatId, messageId))
+                  ? 'These changes are committed, so Undo would leave the commit. Use git to take it back.'
+                  : null
+      if (why) toast(why)
+      else if (request === 'review') setReviewing(true)
+      return !why && request === 'undo'
+    }
+    reportErrors(
+      check()
+        .finally(() => (working.current = false))
+        .then((go) => go && undo(null)),
+    )
+    // Once per request: what it reads is as it is when the request comes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [request, live])
   return (
     <div className="rounded-lg border text-xs">
       <div className="flex items-center gap-1.5 px-2.5 py-1.5">
