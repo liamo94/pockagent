@@ -58,5 +58,5 @@ export const messagesApi = ({ chats, store, eventKit }: AppContext): ApiGroups['
   continueReply: (chatId) => chats.continueReply(chatId),
   summarise: (chatId) => chats.summarise(chatId),
   recap: (chatId) => chats.recap(chatId),
-  compact: (chatId) => chats.compact(chatId),
+  compact: (chatId, keep) => chats.compact(chatId, typeof keep === 'string' ? keep : undefined),
 })

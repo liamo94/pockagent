@@ -30,6 +30,10 @@ export const PLAIN_MODES: typeof HARNESS_MODES = [
   { mode: 'full', name: 'Full access', about: 'Reads web pages without asking, even after a search.' },
 ]
 
+/** The chip's modes in its order, for ⌘K's Next mode: one array each, so they compare equal. */
+export const HARNESS_MODE_IDS: readonly HarnessMode[] = HARNESS_MODES.map((m) => m.mode)
+export const PLAIN_MODE_IDS: readonly HarnessMode[] = PLAIN_MODES.map((m) => m.mode)
+
 /** A mode in a chat with no project, where Edits and Plan (picked before the project went) ask. */
 export const plainMode = (mode: HarnessMode): 'ask' | 'full' => (mode === 'full' ? 'full' : 'ask')
 

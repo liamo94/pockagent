@@ -19,8 +19,8 @@ export class Compactor {
     },
   ) {}
 
-  /** Writes the summary `plan` asks for and saves it. */
-  async compact(chat: Chat, plan: CompactionPlan, signal?: AbortSignal): Promise<Message> {
+  /** Writes the summary `plan` asks for and saves it. `keep`: what you asked it to keep. */
+  async compact(chat: Chat, plan: CompactionPlan, signal?: AbortSignal, keep?: string): Promise<Message> {
     const { store, summariser, emit } = this.deps
     const { messages: turns } = await buildContext({
       messages: plan.turns,
@@ -33,6 +33,7 @@ export class Compactor {
       messages: turns,
       previous: plan.previous,
       signal,
+      ...(keep?.trim() && { keep: keep.trim() }),
     })
     signal?.throwIfAborted()
     const message = await store.addMessage({

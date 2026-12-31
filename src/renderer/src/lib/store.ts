@@ -477,6 +477,13 @@ interface State {
   openFolds: OpenFolds
   /** Asks one of your messages in the open chat to start editing: ⌘K's Edit last message, or E. */
   editRequested: string | null
+  /**
+   * ⌘K's Review changes or Undo changes (/diff, /undo) for a reply's Changed row (9.16), which
+   * does it once the reply is on screen.
+   */
+  changesRequest: { messageId: string; action: 'review' | 'undo' } | null
+  /** What the mode chip shows, for ⌘K's mode commands (shared/command-context.ts). */
+  modeChip: { plain: boolean; mode: HarnessMode } | null
   /** Settings shows the add-key form. openSettings sets it, so it's never left over from last time. */
   addingKey: boolean
   /** The recorded requests (core/ai/recorder.ts), without their contents, loaded while the inspector is open. */
@@ -705,6 +712,9 @@ interface Actions {
   clearSelectedMessage(focus: boolean): void
   /** Starts or stops a request to edit the open chat's last message. */
   setEditRequested(messageId: string | null): void
+  /** Shows the reply and asks its Changed row to open Review or to Undo; null once it has. */
+  requestChanges(request: { messageId: string; action: 'review' | 'undo' } | null): void
+  setModeChip(shown: { plain: boolean; mode: HarnessMode } | null): void
   dismissClipboardOffer(): void
   /** Hides the chat's context warning until it gets worse. */
   dismissWarning(chatId: string, level: ContextSize['level']): void
@@ -1468,6 +1478,8 @@ export const useStore = create<StoreState>()((set, get) => {
     selectedMessageId: null,
     openFolds: {},
     editRequested: null,
+    changesRequest: null,
+    modeChip: null,
     addingKey: false,
     requests: [],
     inspectedRequestId: null,
@@ -1716,6 +1728,16 @@ export const useStore = create<StoreState>()((set, get) => {
       if (model) api.providers.warm(model).catch(() => {})
     },
     setEditRequested: (editRequested) => set({ editRequested }),
+    requestChanges: (request) =>
+      set(
+        request
+          ? { view: 'chat', selectedMessageId: request.messageId, changesRequest: request }
+          : { changesRequest: null },
+      ),
+    setModeChip: (shown) => {
+      const now = get().modeChip
+      if (shown?.plain !== now?.plain || shown?.mode !== now?.mode) set({ modeChip: shown })
+    },
     addPick: (key) => void api.commands.picked(key).then((picks) => set({ picks })),
 
     setModel: (model) => setModelOf(get().currentChatId, model),

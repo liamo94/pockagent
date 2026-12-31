@@ -53,7 +53,21 @@ import { rememberedFact } from '@shared/memory'
 import { isWebUrl, siteOf } from '@shared/pages'
 import { pastedChatId } from '@shared/deep-link'
 import { pdfPageLimit, pdfsGoing } from '@shared/pdf'
-import { pluginCommands, slashItems, slashQuery, type SlashCommand, type SlashItem } from '@shared/slash-commands'
+import {
+  pluginCommands,
+  slashBuiltin,
+  slashItems,
+  slashPickKey,
+  slashQuery,
+  slashSections,
+  takesText,
+  type SlashCommand,
+  type SlashHeading,
+  type SlashItem,
+} from '@shared/slash-commands'
+import { commandContext } from '@shared/command-context'
+import { frecency } from '@shared/frecency'
+import { useShallow } from 'zustand/react/shallow'
 import { searchOver } from '@shared/retrieval'
 import { composerCount, estimateDraft } from '@shared/token-estimate'
 import type { AttachmentKind, ChatLink, HarnessCommand, PdfInfo, ToolAnswer, ToolPart } from '@shared/types'
@@ -89,6 +103,7 @@ import { SkillMenu, skillOptionId, useSkillMenu } from './SkillMenu'
 import { attachSkill, openSkillFile } from '@/lib/skill-mentions'
 import { declinedSkill, declineSkills, forgetPastedSkills, markPastedSkills, pastedSkill } from '@/lib/pasted-skills'
 import { replaceSelection, runCommand, useShortcutHint } from '@/lib/commands'
+import { runSlash } from '@/lib/slash-run'
 import { maskDraft, secretsIn, sendSignature, useSecretsStop } from '@/lib/secrets'
 import { formatShortcut, modelName, sameModel } from '@/lib/format'
 import { HARNESSES } from '@shared/needs-harness'
@@ -287,7 +302,19 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   // Codex's own skills in a Codex chat, once a `$` or / asks; one with a name of ours goes as ours.
   const codexSkills = useHarnessSkills(folder, query !== null || text.includes('$'))
   const skills = [...slashSkills, ...codexSkills.filter((c) => !slashSkills.some((s) => s.name === c.name))]
-  const slashMenu = query !== null && !slashClosed ? slashItems(prompts, query, skills, commands, harnessCommands) : []
+  // Only the built-ins that can run now (as ⌘K lists them), and what you've used lately at the top.
+  const slashOpen = query !== null && !slashClosed
+  const slashCtx = useStore(useShallow((s) => (slashOpen ? commandContext(s) : null)))
+  const picks = useStore((s) => s.picks)
+  const slashRank = (key: string): number => frecency(picks, key, Date.now())
+  const slashGroups = slashOpen
+    ? slashSections(
+        slashItems(query, { prompts, skills, commands, harness: harnessCommands, ctx: slashCtx, rank: slashRank }),
+        query,
+        slashRank,
+      )
+    : []
+  const slashMenu = slashGroups.flatMap((g) => g.items)
   const slashPicked = slashMenu[Math.min(slashIndex, slashMenu.length - 1)]
   const mention = useMentionMenu({
     text,
@@ -633,6 +660,15 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     }
   }
 
+  // `/new <message>` from another chat: its text is this new chat's draft, sent once it shows.
+  useEffect(() => {
+    if (chatId !== null || !sendInNewChat) return
+    sendInNewChat = false
+    // Not submit(): the ↩ that ran /new is still in it, so it would skip this as a second send.
+    void sendDraft(false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chatId])
+
   /** Back to the text from the secrets bar, with the first secret in your message selected. */
   const editSecrets = (): void => {
     const first = secretsShown?.find((f) => f.where === 'your message')?.secrets[0]
@@ -656,6 +692,17 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       }
       return
     }
+    // One of pockagent's own / commands typed in full (`/compact the API`) runs rather than going
+    // as a message, even mid-reply. A plugin's command or a saved prompt of the same name keeps
+    // it, as its row in the menu does; Claude Code's own go as typed.
+    const typedSlash = typedCommand(useStore.getState().drafts[chatId ?? '']?.text ?? '')
+    if (
+      typedSlash &&
+      slashBuiltin(typedSlash.name) &&
+      !commands.some((c) => c.slash === typedSlash.name) &&
+      !prompts.some((p) => p.name.toLowerCase() === typedSlash.name.toLowerCase())
+    )
+      return runTyped(typedSlash.name, typedSlash.rest, anyway)
     // An `@path` you haven't finished with a space is attached now, unless it may hold secrets:
     // pasted text could name one. Then the draft is read again.
     const tried = triedIn(chatId)
@@ -856,6 +903,21 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
 
   /** Runs what you picked in the `/` menu, in place of the `/word` you typed. */
   const pickSlash = (item: SlashItem): void => {
+    // For the menu's Recent, and a built-in's ⌘K command counts toward ⌘K's scores (runSlash).
+    useStore.getState().addPick(slashPickKey(item))
+    if (item.kind === 'builtin') {
+      // One that needs text waits for it (`/rename `), and ↩ runs it then; the rest run now.
+      if (takesText(item.builtin)) {
+        const written = `/${item.builtin.name} `
+        flushSync(() => setText(written))
+        composerElement()?.setSelectionRange(written.length, written.length)
+        return
+      }
+      // Run first: Clear the composer only applies while there's something in it.
+      runSlash(item.builtin, '')
+      setText('')
+      return
+    }
     setText('')
     if (item.kind === 'prompt') return reportErrors(runPrompt(item.prompt))
     // A plugin's command (9.9): it waits for what you type after it, then goes as its prompt.
@@ -876,19 +938,33 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
       void attachSkill(item.skill, chatId, folder)
       return
     }
-    const store = useStore.getState()
-    if (item.id === 'model') store.openPalette('model')
-    else if (item.id === 'shape') store.openPalette('shape')
-    else if (item.id === 'new') runCommand('new-chat')
-    else if (item.id === 'system') store.setSystemPromptOpen(true)
-    // Your MCP servers, how each is doing and its tools (9.6), as Claude Code's /mcp shows them.
-    else if (item.id === 'mcp') store.showSetting('MCP servers')
-    else {
-      revokeUrls(pending)
-      // Audio still being transcribed stops, as × on its chip stops it (7.22).
-      stopWaiting(pending.map((p) => p.key))
-      updateDraft(chatId, () => ({ text: '', attachments: [] }))
+  }
+
+  /**
+   * One of pockagent's own / commands typed with what goes after it (`/rename Tidy notes`), on ↩:
+   * it runs, and is never sent or queued as a message. /new and /background send their text, in
+   * a new chat and as a background task.
+   */
+  const runTyped = async (name: string, rest: string, anyway: boolean): Promise<void> => {
+    const builtin = slashBuiltin(name)!
+    const after = rest.trim()
+    if (builtin.name === 'background' && after) {
+      setText(after)
+      return sendDraft(anyway, true)
     }
+    if (builtin.name === 'new' && after) {
+      if (chatId === null) {
+        setText(after)
+        return sendDraft(anyway)
+      }
+      // The new chat's composer sends it once it shows (sendInNewChat, below).
+      setText('')
+      updateDraft(null, (d) => ({ ...d, text: after }))
+      sendInNewChat = true
+      runCommand('new-chat')
+      return
+    }
+    if (runSlash(builtin, after)) setText('')
   }
 
   const onPaste = (e: ClipboardEvent, input: ComposerInput): void => {
@@ -1154,7 +1230,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
           />
         ) : (
           slashMenu.length > 0 && (
-            <SlashMenu items={slashMenu} picked={slashPicked} onPick={pickSlash} onHover={setSlashIndex} />
+            <SlashMenu groups={slashGroups} picked={slashPicked} onPick={pickSlash} onHover={setSlashIndex} />
           )
         )}
         {/* Grows and shrinks smoothly with the text and the attachments (12.14). */}
@@ -1423,19 +1499,28 @@ const slashOptionId = (item: SlashItem): string =>
         ? `slash-command-${item.command.slash.replace(/[^\w-]/g, '-')}`
         : item.kind === 'harness'
           ? `slash-harness-${item.command.name.replace(/[^\w-]/g, '-')}`
-          : `slash-${item.id}`
+          : `slash-${item.name}`
+
+/**
+ * `/new <message>` from a chat that isn't new: the new chat's composer sends the message when it
+ * shows. Set just before New chat runs, so no other composer sees it.
+ */
+let sendInNewChat = false
 
 /** An argument hint of up to 24 characters, cut with an ellipsis after. */
 const shortHint = (hint: string): string => (hint.length > 24 ? `${hint.slice(0, 23)}…` : hint)
 
-/** The `/` menu above the composer. The text box keeps the keyboard; a click picks without taking it. */
+/**
+ * The `/` menu above the composer, under headings until you type. The text box keeps the
+ * keyboard; a click picks without taking it.
+ */
 function SlashMenu({
-  items,
+  groups,
   picked,
   onPick,
   onHover,
 }: {
-  items: SlashItem[]
+  groups: { heading: SlashHeading | null; items: SlashItem[] }[]
   picked: SlashItem | undefined
   onPick: (item: SlashItem) => void
   onHover: (index: number) => void
@@ -1444,41 +1529,60 @@ function SlashMenu({
   useEffect(() => {
     if (picked) list.current?.querySelector(`#${slashOptionId(picked)}`)?.scrollIntoView({ block: 'nearest' })
   }, [picked])
+  let index = 0
   return (
     <div
       ref={list}
       id="slash-menu"
       role="listbox"
       aria-label="Commands, saved prompts and skills"
-      className="absolute right-0 bottom-full left-0 mb-2 max-h-64 origin-bottom animate-in overflow-y-auto rounded-xl border bg-popover p-1 shadow-lg fade-in-0 zoom-in-95 slide-in-from-bottom-1"
+      className="absolute right-0 bottom-full left-0 mb-2 max-h-72 origin-bottom animate-in overflow-y-auto rounded-xl border bg-popover p-1 shadow-lg fade-in-0 zoom-in-95 slide-in-from-bottom-1"
     >
-      {items.map((item, index) => (
-        <div
-          key={slashOptionId(item)}
-          id={slashOptionId(item)}
-          role="option"
-          aria-selected={item === picked}
-          onMouseDown={(e) => {
-            e.preventDefault()
-            onPick(item)
-          }}
-          onMouseMove={() => onHover(index)}
-          className={cn(
-            'flex cursor-pointer items-baseline gap-2 rounded-lg px-2.5 py-1.5 text-sm',
-            item === picked && 'bg-accent',
+      {groups.map(({ heading, items }) => (
+        <div key={heading ?? 'all'} role="group" aria-label={heading ?? undefined}>
+          {heading && (
+            <div aria-hidden className="px-2.5 pt-1.5 pb-0.5 text-2xs font-medium text-muted-foreground">
+              {heading}
+            </div>
           )}
-        >
-          <span className="shrink-0 font-medium">
-            /{item.kind === 'builtin' ? item.id : item.kind === 'command' ? item.command.slash : item.name}
-            {(item.kind === 'command' || item.kind === 'harness') && item.command.argumentHint && (
-              // A long hint (Claude Code's /code-review has a whole usage line) would push the rest out.
-              <span className="font-normal text-muted-foreground"> {shortHint(item.command.argumentHint)}</span>
-            )}
-          </span>
-          {item.kind === 'skill' && <span className="shrink-0 text-2xs text-brand">Skill</span>}
-          {item.kind === 'harness' && <span className="shrink-0 text-2xs text-brand">Claude Code</span>}
-          {item.kind === 'command' && <span className="shrink-0 text-2xs text-brand">{item.command.plugin}</span>}
-          <span className="truncate text-xs text-muted-foreground">{item.title}</span>
+          {items.map((item) => {
+            const at = index++
+            const hint =
+              item.kind === 'builtin'
+                ? item.builtin.hint
+                : item.kind === 'command' || item.kind === 'harness'
+                  ? item.command.argumentHint
+                  : undefined
+            return (
+              <div
+                key={slashOptionId(item)}
+                id={slashOptionId(item)}
+                role="option"
+                aria-selected={item === picked}
+                onMouseDown={(e) => {
+                  e.preventDefault()
+                  onPick(item)
+                }}
+                onMouseMove={() => onHover(at)}
+                className={cn(
+                  'flex cursor-pointer items-baseline gap-2 rounded-lg px-2.5 py-1.5 text-sm',
+                  item === picked && 'bg-accent',
+                )}
+              >
+                <span className="shrink-0 font-medium">
+                  /{item.kind === 'command' ? item.command.slash : item.name}
+                  {hint && (
+                    // A long hint (Claude Code's /code-review has a usage line) pushes the rest out.
+                    <span className="font-normal text-muted-foreground"> {shortHint(hint)}</span>
+                  )}
+                </span>
+                {item.kind === 'skill' && <span className="shrink-0 text-2xs text-brand">Skill</span>}
+                {item.kind === 'harness' && <span className="shrink-0 text-2xs text-brand">Claude Code</span>}
+                {item.kind === 'command' && <span className="shrink-0 text-2xs text-brand">{item.command.plugin}</span>}
+                <span className="truncate text-xs text-muted-foreground">{item.title}</span>
+              </div>
+            )
+          })}
         </div>
       ))}
     </div>

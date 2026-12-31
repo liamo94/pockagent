@@ -469,13 +469,16 @@ export class ChatRunner {
     this.runs.get(chatId)?.keepGoing?.(yes)
   }
 
-  /** Summarises the chat's older messages now, as a run of its own so Stop works and sends wait. */
-  async compact(chatId: string): Promise<void> {
+  /**
+   * Summarises the chat's older messages now, as a run of its own so Stop works and sends wait.
+   * `keep`: what you asked the summary to keep (`/compact …`), as Claude Code's /compact takes.
+   */
+  async compact(chatId: string, keep?: string): Promise<void> {
     const run = this.begin(chatId, { type: 'compacting' })
     try {
       const chat = await this.deps.store.getChat(chatId)
       if (!chat) return
-      const summary = await this.summariseOlder(chat, run, null)
+      const summary = await this.summariseOlder(chat, run, null, keep)
       if (!summary) throw new Error('There’s nothing older to summarise yet.')
     } catch (error) {
       if (!run.controller.signal.aborted) throw error
@@ -2326,12 +2329,12 @@ export class ChatRunner {
    * Summarises the messages before your latest one, with the chat showing as compacting until it's
    * done, then as `after`. The saved summary, or null when there's nothing older to summarise.
    */
-  private async summariseOlder(chat: Chat, run: Run, after: ChatStatus | null): Promise<Message | null> {
+  private async summariseOlder(chat: Chat, run: Run, after: ChatStatus | null, keep?: string): Promise<Message | null> {
     const plan = planCompaction(await this.deps.store.listMessages(chat.id))
     if (!plan) return null
     this.deps.statuses.set(chat.id, { type: 'compacting' })
     try {
-      return await this.deps.compactor.compact(chat, plan, run.controller.signal)
+      return await this.deps.compactor.compact(chat, plan, run.controller.signal, keep)
     } finally {
       this.deps.statuses.set(chat.id, after)
     }

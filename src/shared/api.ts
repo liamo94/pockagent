@@ -312,8 +312,11 @@ export interface PockagentApi {
     summarise(chatId: string): Promise<string>
     /** A few sentences on where you left off, for coming back to a chat (6.20). Never saved. */
     recap(chatId: string): Promise<string>
-    /** Summarises the older messages now; the model is sent the summary in their place from then on. */
-    compact(chatId: string): Promise<void>
+    /**
+     * Summarises the older messages now; the model is sent the summary in their place from then on.
+     * `keep`: what the summary should keep, in your words (`/compact the API decisions`).
+     */
+    compact(chatId: string, keep?: string): Promise<void>
   }
   providers: {
     list(): Promise<ProviderInfo[]>

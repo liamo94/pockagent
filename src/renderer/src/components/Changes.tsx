@@ -106,6 +106,31 @@ export function ChangesRow({
       })().finally(() => setBusy(false)),
     )
   }
+  // ⌘K's Review changes and Undo changes (/diff, /undo), once this reply is on screen. What would
+  // hide the row's own button says why instead.
+  const request = useStore((s) => (s.changesRequest?.messageId === messageId ? s.changesRequest.action : null))
+  useEffect(() => {
+    if (!request || live) return
+    useStore.getState().requestChanges(null)
+    if (part.undone) return void toast('These changes are undone already.')
+    reportErrors(
+      (async () => {
+        const where = await api.changes.gone(chatId, messageId)
+        if (request === 'review') {
+          if (where === 'folder') return void toast('The folder these changes were in is gone.')
+          return setReviewing(true)
+        }
+        if (where === 'worktree') return void toast('The worktree these changes were in has been removed.')
+        if (where === 'folder') return void toast('The folder these changes were in is gone.')
+        if (rebased) return void toast('These changes went into the rebased commits, so there’s nothing to undo.')
+        if (isGit && committedReply(await api.changes.repo(chatId, messageId)))
+          return void toast('These changes are committed, so Undo would leave the commit. Use git to take it back.')
+        undo(null)
+      })(),
+    )
+    // Once per request: what it reads is as it is when the request comes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [request, live])
   return (
     <div className="rounded-lg border text-xs">
       <div className="flex items-center gap-1.5 px-2.5 py-1.5">

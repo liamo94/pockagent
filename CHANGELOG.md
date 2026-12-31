@@ -12,6 +12,14 @@ What's new in each version of pockagent, newest first.
   bottom. A skill named in text you paste isn't sent unless you click the offer above the box, and
   a saved prompt that names one sends it whenever it runs. In a Codex chat, Codex's own skills are
   in the menu too.
+- The / menu has the commands you'd type in Claude Code or Codex: `/compact` (with what to keep,
+  like `/compact the API decisions`), `/fork`, `/rename Tidy notes`, `/model sonnet`,
+  `/think high`, `/mode plan`, `/context`, `/usage` (or `/cost`), `/diff`, `/undo`, `/switch`,
+  `/new` with a first message, and more. They're grouped, with the ones you used lately at the
+  top, and the menu only lists what can run right now. Typed when it can't, a command says why
+  instead of being sent. `/help` lists them all.
+- ⌘K can clear the composer, review or undo the last reply's changes, and change the mode of a
+  Claude Code or Codex chat. ⌥⇧⇥ moves to the next mode, as ⇧⇥ does in Claude Code.
 
 ### Projects and git
 

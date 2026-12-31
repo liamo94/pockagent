@@ -54,9 +54,11 @@ export class Summariser {
     signal?: AbortSignal
     /** A recap of where you left off (6.20) rather than a summary to stand in for the chat. */
     recap?: boolean
+    /** What you asked it to keep (`/compact the API decisions`), after its instructions. */
+    keep?: string
   }): Promise<Summary> {
     const kind = input.recap ? 'recap' : 'summary'
-    const instructions = PROMPTS[kind]
+    const instructions = input.keep ? `${PROMPTS[kind]}\n\n${keepLine(input.keep)}` : PROMPTS[kind]
     const model = pickSmallModel(await this.providers.listedModels(), input.chatModel)
     // The chat's own model, when that's the one, may not be listed (OpenRouter's), but has limits.
     const info = (await this.providers.models()).find((m) => sameModel(m, model))
@@ -85,6 +87,10 @@ export class Summariser {
 }
 
 const tokensIn = (text: string): number => Math.ceil(text.length / CHARS_PER_TOKEN)
+
+/** What you asked a summary to keep, as a line after its instructions: yours, so not fenced. */
+export const keepLine = (keep: string): string =>
+  `The user asked the summary to keep this in particular, in full detail: ${keep}`
 
 /**
  * Messages in runs that each fit `maxChars` of transcript, oldest first, for summarising a chat

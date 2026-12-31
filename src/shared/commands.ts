@@ -2,6 +2,7 @@ import { providerKind } from './accounts'
 import type { AttachOffer } from './came-from'
 import { canCompact } from './compaction'
 import { EDITORS, type EditorId } from './editors'
+import { harnessModeName } from './harness-mode'
 import { folderName } from './folders'
 import { pickKey } from './frecency'
 import { fuzzySort, startsWords } from './fuzzy'
@@ -16,6 +17,7 @@ import type {
   Appearance,
   Chat,
   ClickAwayChoice,
+  HarnessMode,
   Message,
   ModelInfo,
   ModelRef,
@@ -65,6 +67,16 @@ export interface CommandContext {
   folderChats: boolean
   /** How many chats link the chat on screen in (8.4). */
   linkedFrom: number
+  /** The composer has text or an attachment in it. */
+  drafted: boolean
+  /**
+   * The modes the mode chip offers (Claude Code or Codex working in a project, or Claude Code's
+   * plain chat), or null where it doesn't show; and the one it shows.
+   */
+  harnessModes: readonly HarnessMode[] | null
+  harnessMode: HarnessMode | null
+  /** The newest reply that changed files in the project (9.16), while its changes aren't undone. */
+  latestChanges: string | null
   /** Your next messages go to a second model too, side by side (6.9). */
   alongside: boolean
   /** A message is waiting for the chat's reply to finish. */
@@ -192,6 +204,33 @@ export const pinHelps = (ctx: Pick<CommandContext, 'pinned' | 'clickAway'>): boo
   ctx.pinned || ctx.clickAway !== 'keep'
 
 const hasMessages = (ctx: CommandContext): boolean => ctx.messages.some((m) => m.role !== 'summary')
+/** The mode after the chip's one, round to the first again (Next mode, ⌥⇧⇥). */
+export const nextHarnessMode = (ctx: Pick<CommandContext, 'harnessModes' | 'harnessMode'>): HarnessMode | null => {
+  const modes = ctx.harnessModes
+  if (!modes?.length) return null
+  return modes[(modes.indexOf(ctx.harnessMode ?? modes[0]!) + 1) % modes.length]!
+}
+
+/** A mode of the chip's, as a command, so ⌘K and the keyboard can change it too (/mode, /plan). */
+const modeCommand = <M extends HarnessMode>(mode: M, aliases: readonly string[]) =>
+  ({
+    id: `mode-${mode}`,
+    title: `Mode: ${harnessModeName(mode)}`,
+    runsIn: 'window',
+    when: (ctx: CommandContext) => !!ctx.harnessModes?.includes(mode) && ctx.harnessMode !== mode,
+    why: (ctx: CommandContext) =>
+      !ctx.harnessModes
+        ? 'needs Claude Code or Codex in a project'
+        : ctx.harnessMode === mode
+          ? 'already in that mode'
+          : 'needs a project',
+    aliases,
+  }) as const
+
+/** Why the newest changes can't be reviewed or undone right now. */
+const noChanges = (ctx: CommandContext): string =>
+  ctx.busy ? 'wait for the reply to finish' : 'no changes in this chat yet'
+
 /** A chat on screen with something in it to copy, export or find. */
 const chatHasMessages = (ctx: CommandContext): boolean => !!ctx.chat && hasMessages(ctx)
 /** The chat's last message, when it's a reply that can be rerun (shared/message-actions.ts). */
@@ -1386,6 +1425,50 @@ export const COMMANDS = [
     when: (ctx) => !!ctx.chat && ctx.busy,
     why: () => 'nothing running in this chat',
     aliases: ['cancel', 'abort', 'halt'],
+  },
+  // Text and chips, and audio still being transcribed stops, as × on its chip stops it (7.22).
+  {
+    id: 'clear-composer',
+    title: 'Clear the composer',
+    runsIn: 'window',
+    when: (ctx) => ctx.view === 'chat' && ctx.drafted,
+    why: () => 'nothing to clear',
+    aliases: ['empty message box', 'discard draft'],
+  },
+  // The Changed row under the newest reply that changed files (9.16), as its Review and Undo do.
+  {
+    id: 'review-changes',
+    title: 'Review changes',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.latestChanges && !ctx.busy,
+    why: noChanges,
+    aliases: ['diff', 'see what changed'],
+  },
+  {
+    id: 'undo-changes',
+    title: 'Undo changes',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.latestChanges && !ctx.busy,
+    why: noChanges,
+    aliases: ['revert changes', 'put the files back'],
+  },
+  modeCommand('ask', ['ask first']),
+  modeCommand('edits', ['accept edits', 'auto edit']),
+  modeCommand('plan', ['plan first', 'read only']),
+  modeCommand('full', ['bypass permissions', 'yolo']),
+  // ⇧⇥ in Claude Code, which moves focus backwards here.
+  {
+    id: 'next-mode',
+    title: 'Next mode',
+    label: (ctx) => {
+      const next = nextHarnessMode(ctx)
+      return next ? `Next mode: ${harnessModeName(next)}` : 'Next mode'
+    },
+    runsIn: 'window',
+    shortcut: 'Alt+Shift+Tab',
+    when: (ctx) => !!ctx.harnessModes,
+    why: () => 'needs Claude Code or Codex in a project',
+    aliases: ['cycle mode', 'switch mode'],
   },
 ] as const satisfies readonly CommandDefinition[]
 

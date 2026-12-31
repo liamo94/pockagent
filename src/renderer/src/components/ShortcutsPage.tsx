@@ -36,11 +36,13 @@ import {
   WrapTextIcon,
   XIcon,
 } from 'lucide-react'
-import { COMMANDS, GLOBAL_COMMANDS, isCommandId } from '@shared/commands'
+import { COMMANDS, GLOBAL_COMMANDS, isCommandId, type CommandContext } from '@shared/commands'
+import { SLASH_BUILTINS, slashTitle, slashUnavailable, takesText } from '@shared/slash-commands'
 import { fuzzySort } from '@shared/fuzzy'
 import { shortcutRows, type ShortcutRow } from '@shared/shortcuts'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { runCommand, runFromPalette, useCommandContext } from '@/lib/commands'
+import { runSlash } from '@/lib/slash-run'
 import { formatShortcut, shortcutKeys } from '@/lib/format'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
@@ -124,11 +126,15 @@ const FIND_KEYS: KeyRow[] = [
   { id: 'close', icon: <XIcon />, title: 'Close the find bar', keys: 'Escape' },
 ]
 
-/** ⌘K's "Keyboard shortcuts…" page: every shortcut, read from the command list and Settings. */
+/**
+ * ⌘K's "Keyboard shortcuts…" page: every shortcut, read from the command list and Settings, and
+ * the / commands. A search starting with / (where /help opens it) shows only those.
+ */
 export function ShortcutsPage({ query, close }: { query: string; close: (then: () => void) => void }) {
   const settings = useStore((s) => s.settings)
   const ctx = useCommandContext()
   if (!settings) return null
+  if (query.startsWith('/')) return <SlashCommands query={query.slice(1)} ctx={ctx} close={close} />
   const commandRows = (rows: ShortcutRow[]): KeyRow[] => rows.map((r) => ({ ...r, icon: anyCommandIcon(r.id, ctx) }))
   const groups = [
     {
@@ -196,6 +202,7 @@ export function ShortcutsPage({ query, close }: { query: string; close: (then: (
           )
         )
       })}
+      <SlashCommands query={query} ctx={ctx} close={close} />
       {!query && (
         <CommandGroup>
           <CommandItem value="change-shortcuts" onSelect={() => close(() => runCommand('open-settings'))}>
@@ -205,6 +212,54 @@ export function ShortcutsPage({ query, close }: { query: string; close: (then: (
         </CommandGroup>
       )}
     </>
+  )
+}
+
+/**
+ * pockagent's own / commands, each with what it takes, at the start of a message. Picking one
+ * runs it, or writes it in the composer when it needs text; one that can't run now says why.
+ */
+function SlashCommands({
+  query,
+  ctx,
+  close,
+}: {
+  query: string
+  ctx: CommandContext
+  close: (then: () => void) => void
+}) {
+  const rows = SLASH_BUILTINS.map((b) => ({ builtin: b, title: slashTitle(b, ctx) }))
+  const shown = fuzzySort(rows, query, (r) => [`${r.builtin.name} ${r.title}`, ...(r.builtin.aliases ?? [])].join('\n'))
+  if (shown.length === 0) return null
+  const pick = (row: (typeof rows)[number]): void =>
+    close(() => {
+      if (!takesText(row.builtin) || slashUnavailable(row.builtin, ctx)) return void runSlash(row.builtin, '')
+      const state = useStore.getState()
+      state.updateDraft(state.currentChatId, (d) => ({ ...d, text: `/${row.builtin.name} ` }))
+      state.focusComposer()
+    })
+  return (
+    <CommandGroup
+      heading={
+        <span className="flex items-center gap-2 [&_svg]:size-3.5">
+          <SquareSlashIcon />/ commands, at the start of a message
+          <span className="ml-auto font-normal tabular-nums opacity-70">{shown.length}</span>
+        </span>
+      }
+    >
+      {shown.map((row) => (
+        <CommandItem key={row.builtin.name} value={`slash:${row.builtin.name}`} onSelect={() => pick(row)}>
+          <SquareSlashIcon />
+          <span className="min-w-0 flex-1">
+            <Matched text={row.title} query={query} />
+          </span>
+          <code className="ml-auto shrink-0 pl-2 text-xs text-muted-foreground">
+            /{row.builtin.name}
+            {row.builtin.hint && ` ${row.builtin.hint}`}
+          </code>
+        </CommandItem>
+      ))}
+    </CommandGroup>
   )
 }
 

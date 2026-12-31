@@ -11,6 +11,7 @@ import { messageText } from './message-parts'
 import { availableModel, modelName, sameModel } from './model-ref'
 import { findPersona, personaForApp, personaSettings } from './personas'
 import { projectOf } from './projects'
+import { HARNESS_MODE_IDS, PLAIN_MODE_IDS } from './harness-mode'
 import { filesFolder } from './worktrees'
 import { canThink, levelToSend, thinkingName } from './reasoning'
 import { sidebarOrder, stepDown } from './recent-chats'
@@ -19,6 +20,7 @@ import type {
   Chat,
   ChatStatus,
   ClickAwayChoice,
+  HarnessMode,
   Message,
   ModelInfo,
   ModelRef,
@@ -93,8 +95,13 @@ export interface CommandState {
   sidebarModal: boolean
   deletedChat: Chat | null
   prompts: SavedPrompt[]
-  /** What's typed in each chat's composer, by chat ID ('' for a new chat). */
-  drafts: Record<string, { text: string }>
+  /** What's typed in each chat's composer, by chat ID ('' for a new chat), and what's attached. */
+  drafts: Record<string, { text: string; attachments?: readonly unknown[] }>
+  /**
+   * What the mode chip shows (Claude Code or Codex in a project, or Claude Code's plain chat), set
+   * by the chip itself, since only it knows the mode Default comes to; null while it doesn't show.
+   */
+  modeChip?: { plain: boolean; mode: HarnessMode } | null
   /** The second model each chat answers side by side with, by chat ID ('' for a new chat). */
   alongside: Record<string, ModelRef>
   /** Messages waiting for each chat's reply to finish, by chat ID. */
@@ -104,6 +111,15 @@ export interface CommandState {
 }
 
 const NO_MESSAGES: Message[] = []
+
+const drafted = (draft: CommandState['drafts'][string] | undefined): boolean =>
+  !!draft && (!!draft.text.trim() || !!draft.attachments?.length)
+
+/** The newest reply whose changes to the project (9.16) are still there to review or undo. */
+function latestChanges(messages: Message[]): string | null {
+  const reply = messages.findLast((m) => m.parts.some((p) => p.type === 'changes'))
+  return reply && !reply.parts.findLast((p) => p.type === 'changes')?.undone ? reply.id : null
+}
 const NO_STARS: ModelRef[] = []
 
 /** ⌘K's offer for each came-from, so its shallow comparison sees the same one until the app changes. */
@@ -341,6 +357,10 @@ export function commandContext(s: CommandState): CommandContext {
     project: onScreen ? projectOf(currentFolder(s), s.projects) : null,
     projects: s.projects.length,
     folderChats: s.chats.some((c) => c.folder && !c.deletedAt),
+    drafted: onScreen && drafted(s.drafts[s.currentChatId ?? '']),
+    harnessModes: onScreen && s.modeChip ? (s.modeChip.plain ? PLAIN_MODE_IDS : HARNESS_MODE_IDS) : null,
+    harnessMode: onScreen ? (s.modeChip?.mode ?? null) : null,
+    latestChanges: latestChanges(messages),
     linkedFrom: onScreen && s.currentChatId ? (s.linkedFrom[s.currentChatId]?.length ?? 0) : 0,
     alongside: onScreen && !!s.alongside[s.currentChatId ?? ''],
     queued: onScreen && !!s.currentChatId && !!s.queued[s.currentChatId],

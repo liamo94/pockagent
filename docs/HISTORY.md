@@ -2171,4 +2171,13 @@ then a review.
   skills last and writes `$name` too. In a Codex chat the menu adds Codex's own skills
   (`skills/list`), sent as Codex's `skill` input, which the harness check now covers. "A saved
   prompt with a skill" (Ongoing: UX and UI polish) went with it. #634
+- **More / commands.** / has 44 built-ins under Chat, Model, Project and App, each a row in
+  `shared/slash-commands.ts` that runs the ⌘K command of its name (its `when` decides whether the
+  menu lists it, its `why` is the toast when typed in full and it can't run). Text after one is
+  read by `lib/slash-run.ts`: `/compact` adds it to the summary's instructions (`keepLine`),
+  `/model`, `/think`, `/mode` and `/persona` switch to the best match, `/new` sends it in a new
+  chat. Recent above the headings, / picks counting toward ⌘K's, aliases (`/cost`), and the /
+  commands on Keyboard shortcuts (`/help`). New ⌘K commands: Clear the composer, Review and Undo
+  changes, the four modes and Next mode (⌥⇧⇥). "The mode in ⌘K and on the keyboard" (Ongoing:
+  working in a folder) went with it.
 

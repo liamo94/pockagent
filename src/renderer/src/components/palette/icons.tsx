@@ -135,6 +135,11 @@ import {
   HashIcon,
   ZapIcon,
   CommandIcon,
+  EraserIcon,
+  FileDiffIcon,
+  ListChecksIcon,
+  ShieldQuestionIcon,
+  RepeatIcon,
   LocateFixedIcon,
   ArrowDownUpIcon,
   ChevronUpIcon,
@@ -299,6 +304,15 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'copy-summary': <ClipboardListIcon />,
   'compact-chat': <ShrinkIcon />,
   'stop-reply': <SquareIcon />,
+  'clear-composer': <EraserIcon />,
+  'review-changes': <FileDiffIcon />,
+  'undo-changes': <Undo2Icon />,
+  // The mode chip's icons (ModelPicker.tsx).
+  'mode-ask': <ShieldQuestionIcon />,
+  'mode-edits': <PencilIcon />,
+  'mode-plan': <ListChecksIcon />,
+  'mode-full': <ZapIcon />,
+  'next-mode': <RepeatIcon />,
 }
 
 export const commandIcon = (id: PaletteCommandId, ctx: CommandContext): ReactNode => {
@@ -352,6 +366,11 @@ const TILES = {
     'previous-model',
     'choose-model',
     'choose-thinking',
+    'mode-ask',
+    'mode-edits',
+    'mode-plan',
+    'mode-full',
+    'next-mode',
     'choose-persona',
     'remember',
     'toggle-chat-memory',
@@ -411,6 +430,7 @@ const TILES = {
     'edit-queued-message',
     'stop-reply',
     'copy-summary',
+    'clear-composer',
   ],
   clipboard: [
     'paste-last-reply',
@@ -459,6 +479,8 @@ const TILES = {
     'update-branch',
     'copy-branch-name',
     'find-file',
+    'review-changes',
+    'undo-changes',
   ],
   remove: ['delete-chat', 'delete-version'],
 } satisfies Record<string, readonly PaletteCommandId[]>

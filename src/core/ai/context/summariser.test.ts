@@ -4,7 +4,7 @@ import { MockLanguageModelV4 } from 'ai/test'
 import type { ModelInfo } from '@shared/types'
 import type { ProviderRegistry } from '../models/registry'
 import { PROMPTS } from '../prompts'
-import { chunkMessages, Summariser, transcript } from './summariser'
+import { chunkMessages, keepLine, Summariser, transcript } from './summariser'
 
 const usage = {
   inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
@@ -208,6 +208,16 @@ describe('Summariser', () => {
     expect(recap.text).toBe('You were checking the dev server port.')
     expect(small.doGenerateCalls[0]!.prompt[0]).toEqual({ role: 'system', content: PROMPTS.recap })
     expect(labels).toEqual([{ kind: 'recap', chatId: 'c' }])
+  })
+
+  it('adds what you asked it to keep (/compact the port) after its instructions', async () => {
+    const { summariser, small } = setup()
+    await summariser.summarise({ chatId: 'c', chatModel: opus, messages: chat, keep: 'the port number' })
+    expect(small.doGenerateCalls[0]!.prompt[0]).toEqual({
+      role: 'system',
+      content: `${PROMPTS.summary}\n\n${keepLine('the port number')}`,
+    })
+    expect(keepLine('x')).toContain('keep this in particular, in full detail: x')
   })
 
   it('fails when the summary comes back empty', async () => {

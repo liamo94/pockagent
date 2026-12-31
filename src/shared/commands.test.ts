@@ -6,6 +6,7 @@ import {
   commandNames,
   findCommand,
   listedChats,
+  nextHarnessMode,
   paletteCommands,
   starredModel,
   suggestedCommands,
@@ -13,72 +14,44 @@ import {
   type CommandDefinition,
 } from './commands'
 import { typedArgument } from './command-args'
+import { BASE_CONTEXT } from './commands.fixture'
 import type { Chat, Message, ModelInfo, ProviderInfo } from './types'
 
 const chat = { id: 'c1', title: 'Chat', archivedAt: null, pinned: null, tags: [] as string[] } as Chat
 const message = (role: Message['role']): Message =>
   ({ id: role, role, parts: [{ type: 'text', text: 'hi' }], status: 'complete' }) as Message
 
-const base: CommandContext = {
-  view: 'chat',
-  chat: null,
-  messages: [],
-  messageSelected: false,
-  busy: false,
-  lastReply: null,
-  lastReplyCard: null,
-  providerName: null,
-  modelName: null,
-  previousModel: null,
-  starred: [],
-  models: [],
-  folder: null,
-  project: null,
-  projects: 0,
-  folderChats: false,
-  linkedFrom: 0,
-  alongside: false,
-  queued: false,
-  recording: false,
-  replacing: false,
-  thinkingName: null,
-  branched: null,
-  bookmarkable: null,
-  personaName: null,
-  personas: 0,
-  pinCount: 0,
-  clipboardHistory: false,
-  cameFromApp: null,
-  cameFromOffer: null,
-  temporary: false,
-  expanded: false,
-  pinned: false,
-  clickAway: 'keep',
-  // The small window's chat list is shut until ⌘\ opens it.
-  sidebarHidden: true,
-  chats: [],
-  backTo: null,
-  forwardTo: null,
-  chatBelow: null,
-  chatAbove: null,
-  nextUnreadChatId: null,
-  runningChats: 0,
-  deletedChat: null,
-  savedPrompts: 0,
-  providers: [],
-  localOnly: false,
-  webSearch: null,
-  appearance: 'system',
-  themeName: 'pockagent',
-  windowOpens: 'cursor',
-  providerLogo: null,
-  textSize: 100,
-  messageFont: 'system',
-  density: 'comfortable',
-  editor: 'default',
-}
+const base = BASE_CONTEXT
 
 const shown = (ctx: CommandContext): string[] => paletteCommands(ctx, '').map((c) => c.label)
+
+describe('the mode commands and Next mode (⌥⇧⇥)', () => {
+  const why = (id: string, ctx: CommandContext): string | null =>
+    commandApplies(findCommand(id)!, ctx) ? null : (findCommand(id)!.why?.(ctx) ?? 'no')
+
+  it('change the mode chip’s mode, while it shows', () => {
+    expect(why('mode-plan', base)).toBe('needs Claude Code or Codex in a project')
+    const project = { ...base, harnessModes: ['ask', 'edits', 'plan', 'full'], harnessMode: 'ask' } as CommandContext
+    expect(why('mode-plan', project)).toBeNull()
+    expect(why('mode-ask', project)).toBe('already in that mode')
+    // A Claude Code chat with no project has only Ask and Full access.
+    expect(why('mode-plan', { ...project, harnessModes: ['ask', 'full'] })).toBe('needs a project')
+  })
+
+  it('go round to the first mode after the last', () => {
+    const ctx = { ...base, harnessModes: ['ask', 'edits', 'plan', 'full'], harnessMode: 'plan' } as CommandContext
+    expect(nextHarnessMode(ctx)).toBe('full')
+    expect(nextHarnessMode({ ...ctx, harnessMode: 'full' })).toBe('ask')
+    expect(nextHarnessMode(base)).toBeNull()
+    expect(findCommand('next-mode')!.label!(ctx)).toBe('Next mode: Full access')
+  })
+
+  it('review or undo the newest changes only once the reply has finished', () => {
+    expect(why('undo-changes', base)).toBe('no changes in this chat yet')
+    expect(why('review-changes', { ...base, latestChanges: 'm1', busy: true })).toBe('wait for the reply to finish')
+    expect(why('review-changes', { ...base, latestChanges: 'm1' })).toBeNull()
+  })
+})
 
 describe('COMMANDS', () => {
   it('have unique IDs', () => {

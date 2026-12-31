@@ -4753,9 +4753,35 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
   prompts, narrowed as you type (`/cod` finds "Code review"). ↑ and ↓ pick, ↩ or Tab runs it, Esc
   closes it and keeps what you typed. It's only for a `/` and one word, so a path or a URL in a
   message never opens it (`shared/slash-commands.ts`).
-  - Built-ins: `/model` opens ⌘K's models, `/new` starts a new chat, `/system` opens the System
-    prompt dialog, `/mcp` opens Settings at MCP servers (9.6, as Claude Code's `/mcp` lists them),
-    `/clear` empties the composer, attachments too.
+  - **Built-ins are the commands people type in Claude Code and Codex** (31 December 2026), under
+    Chat, Model, Project and App: `/new [message]`, `/compact [what to keep]`, `/clear`, `/fork`,
+    `/handoff`, `/rename <title>`, `/tag <tag>`, `/done`, `/bookmark`, `/remember <fact>`, `/copy`,
+    `/export`, `/retry [model]`, `/stop`, `/resume [chat]`, `/temporary`; `/model [name]`,
+    `/think <level>`, `/mode <ask|edits|plan|full>`, `/plan`, `/persona [name]`, `/shape`,
+    `/system`, `/context`, `/usage`, `/tools`, `/mcp`, `/skills`, `/web`, `/memory`; `/diff`,
+    `/undo`, `/project [name]`, `/switch [branch]`, `/pull`, `/worktrees`, `/open [app]`,
+    `/file <name>`; `/help`, `/settings [words]`, `/theme`, `/inspector`, `/bug`,
+    `/background <prompt>`. Aliases find them by Claude Code's and Codex's names (`/cost` is
+    `/usage`), and a name typed in full comes first.
+  - **Each runs the ⌘K command of its name,** whose `when` and `why` decide whether the menu lists
+    it, so the two can't drift apart. `/mcp`, `/skills` and `/memory` open Settings there. `/clear`
+    empties the composer, attachments too (Clear the composer in ⌘K), until it starts over.
+  - **What goes after it:** one that needs text (`<title>`) writes `/rename ` and waits; ↩ runs it
+    rather than sending a message. One whose text is optional (`[name]`) runs when picked. With
+    text, `/model sonnet`, `/think high`, `/mode plan` and `/persona` switch to the best match
+    straight away; `/compact` adds the text to the summary's instructions; `/new` sends it in a new
+    chat; `/background` starts it as a background task; `/resume`, `/project`, `/switch`, `/open`,
+    `/file` and `/settings` open their list searched for it. Typed with nothing after it, each runs
+    its ⌘K command, which asks.
+  - **Only what can run now is listed,** as in ⌘K. Typed in full when it can't (`/compact` during a
+    reply), a built-in is never sent or queued as a message: a toast says why.
+  - **Headings before you type,** with up to three you've used lately above them (Recent). A saved
+    prompt or plugin command with a built-in's name keeps its row and runs when typed in full; the
+    built-in goes below it. Claude Code's own command of a built-in's name is left out: the
+    built-in runs it. Keyboard shortcuts… lists the / commands, and `/help` opens it there.
+  - **⌘K commands of their own** for what / needed: Clear the composer, Review changes and Undo
+    changes (the newest Changed row's Review and Undo), Mode: Ask, Edits, Plan and Full access, and
+    Next mode (⌥⇧⇥: ⇧⇥ in Claude Code, which moves focus backwards here).
   - ⌘K has the same prompts: "Run saved prompt…" lists them, and typing two letters of one's name
     finds it from the top level.
 - **Controls:** Stop (⌘.), Regenerate, Edit (any of your messages), Copy, Retry on errors, and
@@ -6077,8 +6103,9 @@ all.
     belonging to two commands, or repeating the command's own name.
   - **Picks are scored by how often and how lately** (`shared/frecency.ts`): each pick adds 1 to a
     score that halves every three and a half days, so a command you use daily stays near the top
-    and one you stopped using fades over a week or two. Only picks in ⌘K count, not shortcuts or
-    buttons: a command you have a key for doesn't need to be near the top. Kept in `state.json`
+    and one you stopped using fades over a week or two. Picks in ⌘K count, and a / command's
+    counts for its ⌘K command (31 December 2026), but not shortcuts or buttons: a command you have
+    a key for doesn't need to be near the top. Kept in `state.json`
     (up to 300, faded ones dropped); the last-10 list older versions kept carries over.
   - **Before you type,** the commands you've picked most come first, then the rest in their
     order. **Once you type,** the best match comes first and the score only breaks ties, so a
