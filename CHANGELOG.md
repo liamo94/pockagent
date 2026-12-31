@@ -69,6 +69,8 @@ What's new in each version of pockagent, newest first.
 - Resizing the window while you're scrolled up in a chat keeps the text you were reading at the
   top. Before, the replies rewrapped to the new width and the text under you moved several
   paragraphs away. At the bottom of a chat it still stays at the bottom.
+- In ⌘K and the / menu, typing a command's whole name, or another name it goes by, puts it first:
+  "reset" finds Start over in a new chat rather than Actual text size.
 
 ## 0.9.6 (31 December 2026)
 
