@@ -2170,5 +2170,5 @@ then a review.
   ⌃⌥A and command-line runs. The sent message shows them as links that open the SKILL.md. / lists
   skills last and writes `$name` too. In a Codex chat the menu adds Codex's own skills
   (`skills/list`), sent as Codex's `skill` input, which the harness check now covers. "A saved
-  prompt with a skill" (Ongoing: UX and UI polish) went with it. #PR
+  prompt with a skill" (Ongoing: UX and UI polish) went with it. #634
 
