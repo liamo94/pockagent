@@ -3429,10 +3429,13 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
       - **Merged:** a pull request from the branch merged with a tip at or after the worktree's
         (`headRefOid`, from `gh pr list --head`, the repo's own, not a fork's), so a squash or
         rebase merge counts and a commit added after it doesn't; or every tip is in the default
-        branch (GitHub's default for the repo, asked once a run with `gh repo view` and kept, else
+        branch (GitHub's default for the repo, asked with `gh repo view` and kept an hour, else
         the remote's `HEAD`, else its `main` or `master`, else a local one; never `git remote
         set-head -a`, which writes to the repo; with no answer from GitHub it's asked again after
-        ten minutes). A worktree never used is merged that way.
+        ten minutes, keeping the name it had). A worktree never used is merged that way. Every one
+        of those candidates the repo has stays, though only the first is judged against: in a repo
+        whose default is `develop`, `main` is merged into it but never deleted (`defaultRefs`, the
+        review of #628), by Delete branch, Delete on GitHub or Clean up merged.
       - **Pushed:** every tip is on a remote branch, as the last fetch knows, or merged. A branch
         GitHub deleted on merge (`delete_branch_on_merge`) is still merged by its pull request.
       - **Kept**, saying which (`keptLine` in `shared/settled.ts`): changes not committed (new

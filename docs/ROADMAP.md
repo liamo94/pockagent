@@ -528,6 +528,11 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
   - **Watch HEAD rather than poll.** The chip asks git every 15 s while the window shows. Watch
     `.git/HEAD` and the index with `fs.watch` in main and tell the window instead.
 - **After Phase 15's git** (left for later by its reviews; Phase 15 is in HISTORY.md):
+  - **Merged into a branch that went** (review of #628; true before it too). A branch counts as
+    merged once a pull request from it merged, whatever it merged into: one merged into a feature
+    branch (a stack) that was then deleted without reaching the default branch still counts, so
+    Mark done, Clean up merged and Delete branch take its work as safe. Count a pull request only
+    when its base is the default branch, or a branch that itself merged.
   - **A quit in the middle of a conflict fix's push** (15.9). A quit in the middle of the fix's
     push (after 15 s) leaves the branch rebased here but not on GitHub, and the waiting merge says
     it "isn't at the commit it merges" till you push. The next launch could finish or undo it.

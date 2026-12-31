@@ -3,7 +3,7 @@ import { ghProblemLine, type GhAnswer } from '@shared/settled'
 import type { WorktreeMaker } from '@shared/worktree-list'
 import type { BranchPullRequest, RepoPullRequest, RepoPullRequests } from './github'
 import { mapLimited, runGit as git } from './run-git'
-import { defaultRef } from './settled'
+import { defaultRef, defaultRefs } from './settled'
 import { makerOf, parseWorktreeList } from './worktree-list'
 
 /**
@@ -144,7 +144,7 @@ async function detailsWithPullRequests(
   if (!root) return null
   const listed = parseWorktreeList(await git(root, ['worktree', 'list', '--porcelain']).catch(() => ''))
   const repo = listed[0]?.path ?? root
-  const [base, remote] = await Promise.all([defaultRef(repo), mainRemote(repo)])
+  const [{ base, trunks }, remote] = await Promise.all([defaultRefs(repo), mainRemote(repo)])
   const [refs, mergedOut, list] = await Promise.all([
     readRefs(root, base),
     base ? git(root, ['for-each-ref', `--merged=${base}`, '--format=%(refname)', 'refs/heads', 'refs/remotes']) : '',
@@ -152,8 +152,6 @@ async function detailsWithPullRequests(
   ])
   const { answer, prs } = list
   const inBase = new Set(mergedOut.split('\n').filter(Boolean))
-  const trunk = base ? base.replace(/^refs\/(heads|remotes)\//, '') : null
-  const trunkName = trunk ? trunk.slice(trunk.indexOf('/') + 1) : null
   const local = new Set(refs.filter((r) => r.ref.startsWith('refs/heads/')).map((r) => r.ref.slice(11)))
 
   const wanted = one ? refs.filter((r) => nameOf(r.ref) === one) : refs
@@ -174,7 +172,9 @@ async function detailsWithPullRequests(
         break
       }
     if (!merged && inBase.has(r.ref)) merged = 'in-base'
-    const isTrunk = isLocal ? branch === trunkName : name === trunk
+    // Every default candidate stays, not only the one judged against: `main` in a repo whose
+    // default is `develop` (review of #628).
+    const isTrunk = trunks.has(branch) && (isLocal || name === `${remote}/${branch}`)
     const onRemote = isLocal
       ? remote && refs.some((x) => x.ref === `refs/remotes/${remote}/${branch}`)
         ? `${remote}/${branch}`

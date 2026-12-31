@@ -81,7 +81,7 @@ export async function settled(
   const headBranch = gone ? null : await git(tree.top, ['symbolic-ref', '--quiet', '--short', 'HEAD']).catch(() => null)
   const branches = [...new Set([tree.branch, headBranch].filter((b): b is string => !!b))]
 
-  const base = await defaultRef(tree.repo)
+  const { base, trunks } = await defaultRefs(tree.repo)
   let merged: Settled['merged'] = null
   if (tips.length) {
     const prs = pullRequests?.ok ? pullRequests.value : []
@@ -149,7 +149,8 @@ export async function settled(
   const removable = gone || kept.length === 0
   // No branch to delete when it's gone already (deleted outside pockagent): only the worktree goes.
   // A branch the chat took by its own name (15.11) was there before it: never pockagent's to delete.
-  const branchDeletable = removable && !!merged && !!branchTip && !tree.borrowed
+  // Nor a default branch candidate (`main` in a repo whose default is `develop`), which stays.
+  const branchDeletable = removable && !!merged && !!branchTip && !tree.borrowed && !trunks.has(tree.branch)
   return { merged, pushed, kept, removable, branchDeletable, github, gone, at }
 }
 
@@ -180,6 +181,17 @@ export async function mergedBy(
  * `master`. Null with none of them.
  */
 export async function defaultRef(repo: string): Promise<string | null> {
+  return (await defaultRefs(repo)).base
+}
+
+/**
+ * The repo's default branch candidates: `base`, the one work is judged merged into (`defaultRef`),
+ * and `trunks`, the names of every candidate the repo has (GitHub's default, `origin/HEAD`'s,
+ * `main`, `master`). Each of those stays, whichever is the default: a repo whose default on
+ * GitHub is `develop` still has its `main`, which is merged into `develop` but no one's to delete
+ * (review of #628).
+ */
+export async function defaultRefs(repo: string): Promise<{ base: string | null; trunks: Set<string> }> {
   const remotes = (await git(repo, ['remote']).catch(() => '')).split('\n').filter(Boolean)
   const remote = remotes.includes('origin') ? 'origin' : remotes[0]
   const github = remote ? githubRepo(await git(repo, ['remote', 'get-url', remote]).catch(() => '')) : null
@@ -193,10 +205,15 @@ export async function defaultRef(repo: string): Promise<string | null> {
       ]
     : []
   const local = [named && `refs/heads/${named}`, 'refs/heads/main', 'refs/heads/master']
-  for (const ref of [...candidates, ...local].filter((ref): ref is string => !!ref)) {
-    if (await git(repo, ['rev-parse', '--verify', '--quiet', ref]).catch(() => null)) return ref
-  }
-  return null
+  const wanted = [...new Set([...candidates, ...local].filter((ref): ref is string => !!ref))]
+  // One git call for all of them: a pattern also matches refs below it, so only exact names count.
+  const there = new Set(
+    (await git(repo, ['for-each-ref', '--format=%(refname)', ...wanted]).catch(() => '')).split('\n'),
+  )
+  const found = wanted.filter((ref) => there.has(ref))
+  const nameOf = (ref: string) =>
+    ref.startsWith('refs/heads/') ? ref.slice('refs/heads/'.length) : ref.slice(`refs/remotes/${remote}/`.length)
+  return { base: found[0] ?? null, trunks: new Set(found.map(nameOf)) }
 }
 
 /** Whether every one of `tips` is `to` or before it. False when `to` isn't in the repo yet. */
