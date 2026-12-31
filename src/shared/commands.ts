@@ -435,7 +435,8 @@ export const COMMANDS = [
     shortcut: 'Command+N',
     // Only two keys work from any app unless you add more (Liam): ⌃⌥Space then ⌘N is a new chat.
     globalShortcut: '',
-    aliases: ['blank', 'fresh', 'start over'],
+    // Not "start over": that's Start over in a new chat, which keeps the chat's settings.
+    aliases: ['blank', 'fresh'],
   },
   // Kept in memory and gone once you leave it (7.2). In one, it takes you back out (Liam).
   {

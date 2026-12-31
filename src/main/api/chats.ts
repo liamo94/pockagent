@@ -328,7 +328,7 @@ export const chatsApi = ({
     // The chat's text shouldn't outlive it. Undo doesn't need the copy: opening it again writes a new one.
     await rm(editorCopies(chatId), { recursive: true, force: true })
   },
-  restore: (chatId) => store.restoreChat(chatId),
+  restore: (chatId) => chats.restoreChat(chatId),
   archive: async (chatId) => {
     await store.setArchived(chatId, true)
     tidy.soon()

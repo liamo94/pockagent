@@ -40,15 +40,25 @@ function wordScore(word: string, text: string): number | null {
     : null
 }
 
-/** How well `query` matches `text`: higher is better, 0 for an empty query, null for no match. */
+/** A query that is one of the text's lines, whole: above any match of its words alone. */
+const WHOLE = BEST
+
+/**
+ * How well `query` matches `text`: higher is better, 0 for an empty query, null for no match. A
+ * query that's one of the text's lines (a command's name or an alias) scores above one that only
+ * matches as well word by word: "reset" is Start over's alias, above "reset zoom".
+ */
 export function fuzzyScore(query: string, text: string): number | null {
   let total = 0
-  for (const word of query.toLowerCase().split(/\s+/).filter(Boolean)) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  for (const word of words) {
     const score = wordScore(word, text)
     if (score === null) return null
     total += score
   }
-  return total
+  const whole = words.join(' ')
+  const lines = text.toLowerCase().split('\n')
+  return whole && lines.some((line) => line.trim() === whole) ? total + WHOLE : total
 }
 
 /**

@@ -357,6 +357,13 @@ describe('COMMANDS', () => {
     expect(titles({ ...chat, temporary: true })).toEqual([])
   })
 
+  it('find Start over first by its aliases and its name (review of #638)', () => {
+    const ctx = { ...base, chat, messages: [{ id: 'm1' }] as Message[], textSize: 110 }
+    for (const query of ['reset', 'start over', 'clear context'])
+      expect(paletteCommands(ctx, query)[0]?.id, query).toBe('start-over')
+    expect(paletteCommands(ctx, 'fresh')[0]?.id).toBe('new-chat')
+  })
+
   it('count aliases as names, so "pin chat" bookmarks the chat rather than pinning a note', () => {
     const names = commandNames({ ...base, chat })
     expect(names).toContain('pin chat')

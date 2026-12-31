@@ -2200,5 +2200,8 @@ then a review.
 - **Skills and / commands, review.** A review of the whole stack: a page can't pass as a Codex
   skill (`fenced` escapes `</skill>`), Codex skill links open, a failed skills listing isn't kept,
   pasted `/plan …` finds your own, `/clear` hands over a worktree where the project gives every
-  chat one, Codex's review is found with attachments and a failed one isn't followed up. #640
+  chat one, Codex's review is found with attachments and a failed one isn't followed up. Two left
+  from #638's review too: Undo on a temporary chat that started over gives it its worktree back
+  (`ChatService.restoreChat`), and a whole name or alias ranks first in ⌘K and / ("reset" is Start
+  over). #640
 

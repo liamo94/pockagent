@@ -4795,7 +4795,10 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
   tool and MCP choices, tags, the memory switch and the choice of its own worktree too). A
   temporary chat's makes another temporary one.
   - **The old chat stays as it is** in the list, unless it's temporary, which goes when you leave
-    it as any does. Start over's toast has Back, and so does ⌘[.
+    it as any does. Start over's toast has Back, and so does ⌘[. Undo on a temporary one you left
+    gives it back the worktree it handed over, while the new chat is temporary, still has it and
+    isn't replying: going back to the old chat leaves the new one, which would take the work when
+    it's deleted (`ChatService.restoreChat`).
   - **Saved once you send,** as ⌘N's new chat is, so leaving it straight away leaves no empty
     chat. Where a new chat's draft can't be the same (its own worktree, or none where the project
     gives one; memory off; tags), it's saved straight away instead (`ChatService.startOver`).
@@ -6172,6 +6175,9 @@ all.
     "choose provider" finds "Provider: Anthropic" and "dark" finds Appearance. The aliases are a
     built-in list on each command (`aliases` in `shared/commands.ts`); a test keeps any word from
     belonging to two commands, or repeating the command's own name.
+  - **A whole name or alias beats a word match:** typing exactly one of a command's fields ranks it
+    above commands where the words only match ("reset" is Start over, above Actual text size's
+    "reset zoom"; review of #638). The same in the / menu, where a name is a field of its own.
   - **Picks are scored by how often and how lately** (`shared/frecency.ts`): each pick adds 1 to a
     score that halves every three and a half days, so a command you use daily stays near the top
     and one you stopped using fades over a week or two. Picks in ⌘K count, and a / command's

@@ -35,6 +35,7 @@ import type { ImageModelV4 } from '@ai-sdk/provider'
 import { madeImageOf } from '@shared/made-images'
 import { SettingsStore } from '../settings/settings-store'
 import { SqliteChatStore } from '../storage/sqlite-chat-store'
+import { WithTemporaryChats } from '../storage/with-temporary-chats'
 import { fakePng, makeDocx, makePptx, slidePicture, wordParagraph } from '../testing/make-office'
 import type { LoadPictures } from '../ai/context/build-context'
 import { readDocument } from '../ai/context/office'
@@ -157,9 +158,17 @@ function setup(
     spending?: { stops: (providerId: string) => Promise<Spending | null> }
     folderHeld?: (folder: string, pass?: string) => string | null
     mergeWaiting?: (chatId: string) => number | null
+    /** Temporary chats kept apart, as the app keeps them (core/storage/with-temporary-chats.ts). */
+    temporaryChats?: boolean
   } = {},
 ) {
-  const store = new SqliteChatStore(':memory:')
+  // The same methods as the store the tests read: only where it keeps a chat differs.
+  const store = options.temporaryChats
+    ? (new WithTemporaryChats(
+        new SqliteChatStore(':memory:'),
+        new SqliteChatStore(':memory:', Date.now, { temporary: true }),
+      ) as unknown as SqliteChatStore)
+    : new SqliteChatStore(':memory:')
   const events: AppEvent[] = []
   const unseen = vi.fn()
   const titler = new MockLanguageModelV4({
@@ -5289,6 +5298,48 @@ describe('starting over (/clear)', () => {
     })
     expect(await store.listMessages(fresh.id)).toEqual([])
     expect(await store.getChat(chat.id)).toMatchObject({ worktree: null, harnessSession: null, folder: '/dev/app' })
+  })
+
+  it('gives a temporary chat its worktree back when Undo brings it back (review of #638)', async () => {
+    const { store, service } = setup(new MockLanguageModelV4({ doStream: streamOf(['Hello.']) }), {
+      temporaryChats: true,
+    })
+    const chat = await store.createChat(model, { folder: '/dev/app', temporary: true })
+    const tree = {
+      path: '/data/worktrees/app-1',
+      top: '/data/worktrees/app-1',
+      branch: 'pockagent/1',
+      repo: '/dev/app',
+    }
+    await store.updateChat(chat.id, { worktree: tree })
+    const fresh = await service.startOver(chat.id)
+    expect(fresh).toMatchObject({ temporary: true, worktree: tree })
+    // Leaving it deletes it; Undo brings it back, with the worktree it handed over.
+    await service.deleteChat(chat.id)
+    await service.restoreChat(chat.id)
+    expect((await store.getChat(chat.id))!.worktree).toEqual(tree)
+    expect((await store.getChat(fresh.id))!.worktree).toBeNull()
+    // Only once: deleted and brought back again, it keeps what it has.
+    await service.deleteChat(chat.id)
+    await service.restoreChat(chat.id)
+    expect((await store.getChat(chat.id))!.worktree).toEqual(tree)
+  })
+
+  it('leaves a saved chat’s handed-over worktree with the new chat on Undo', async () => {
+    const { store, service } = setup(new MockLanguageModelV4({ doStream: streamOf(['Hello.']) }))
+    const chat = await store.createChat(model, { folder: '/dev/app' })
+    const tree = {
+      path: '/data/worktrees/app-1',
+      top: '/data/worktrees/app-1',
+      branch: 'pockagent/1',
+      repo: '/dev/app',
+    }
+    await store.updateChat(chat.id, { worktree: tree })
+    const fresh = await service.startOver(chat.id)
+    await service.deleteChat(chat.id)
+    await service.restoreChat(chat.id)
+    expect((await store.getChat(chat.id))!.worktree).toBeNull()
+    expect((await store.getChat(fresh.id))!.worktree).toEqual(tree)
   })
 
   it('waits for a reply running in its worktree, or a merge waiting on its branch', async () => {
