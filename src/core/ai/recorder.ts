@@ -81,8 +81,9 @@ export class RequestRecorder {
 
   /**
    * The provider's id for the last reply in a chat on this model, for cache diagnostics to compare
-   * the next request with. Null when none was recorded with one. A replay is left out: it changes
-   * the request on purpose, and the chat's next reply follows the reply before it. So is a request
+   * the next request with. Null when none was recorded with one. A replay or a side question is
+   * left out: each changes the request on purpose, and the chat's next reply follows the reply
+   * before it. So is a request
    * that failed before the provider gave it an id, which nothing can be compared with.
    */
   lastMessageId(chatId: string, model: ModelRef): string | null {
@@ -90,6 +91,7 @@ export class RequestRecorder {
       (r) =>
         r.label.chatId === chatId &&
         r.label.kind !== 'replay' &&
+        r.label.kind !== 'btw' &&
         repeats(r.label) &&
         r.messageId !== undefined &&
         r.model.providerId === model.providerId &&

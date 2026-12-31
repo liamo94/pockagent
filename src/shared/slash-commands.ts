@@ -38,11 +38,23 @@ export interface SlashBuiltin {
   hint?: string
   /** Other words that find it: Claude Code's and Codex's names for it. */
   aliases?: readonly string[]
+  /** Why it can't run now, or null when it can: for one with no ⌘K command to say. */
+  why?: (ctx: CommandContext) => string | null
 }
 
 export const SLASH_BUILTINS: readonly SlashBuiltin[] = [
   { name: 'new', group: 'chat', command: 'new-chat', hint: '[message]' },
   { name: 'compact', group: 'chat', command: 'compact-chat', hint: '[what to keep]' },
+  // Asked on the side, even mid-reply, and answered above the composer: nothing goes in the chat.
+  {
+    name: 'btw',
+    group: 'chat',
+    title: 'Ask on the side',
+    hint: '<question>',
+    aliases: ['aside', 'side question'],
+    why: (ctx) =>
+      ctx.view !== 'chat' || !ctx.chat || ctx.messages.length === 0 ? 'there’s no chat to ask about' : null,
+  },
   { name: 'clear', group: 'chat', command: 'clear-composer' },
   { name: 'fork', group: 'chat', command: 'fork-chat', aliases: ['branch'] },
   { name: 'handoff', group: 'chat', command: 'move-to-new-chat' },
@@ -113,6 +125,7 @@ export const takesText = (builtin: SlashBuiltin): boolean => !!builtin.hint?.sta
  * null when it can.
  */
 export function slashUnavailable(builtin: SlashBuiltin, ctx: CommandContext): string | null {
+  if (builtin.why) return builtin.why(ctx)
   const id = slashCommandId(builtin, ctx)
   const command = id && findCommand(id)
   if (!command || commandApplies(command, ctx)) return null

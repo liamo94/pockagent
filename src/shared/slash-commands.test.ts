@@ -40,7 +40,7 @@ describe('slashItems', () => {
 
   it('lists the built-ins, then your prompts, until you type', () => {
     const items = slashItems('', { prompts })
-    expect(names(items).slice(0, 4)).toEqual(['new', 'compact', 'clear', 'fork'])
+    expect(names(items).slice(0, 5)).toEqual(['new', 'compact', 'btw', 'clear', 'fork'])
     expect(names(items).slice(-2)).toEqual(['Code review', 'Explain'])
     expect(items).toHaveLength(SLASH_BUILTINS.length + 2)
     expect(items.at(-2)!.title).toBe('Review this code.')

@@ -33,9 +33,10 @@ type CacheMark = ReturnType<typeof cacheControl>
 /**
  * Only calls whose beginning another call sends again. A title or summary is a one-off, and
  * writing it to the cache would only add a quarter to its price. A replay sends a reply's chat
- * again, so on the same model it can read what that reply wrote.
+ * again, so on the same model it can read what that reply wrote; so does a side question (/btw),
+ * whose breakpoint on its question looks back to the one the chat's last request wrote.
  */
-const REPEATS: RequestLabel['kind'][] = ['reply', 'continue', 'replay']
+const REPEATS: RequestLabel['kind'][] = ['reply', 'continue', 'replay', 'btw']
 
 /** Whether another call will send this call's beginning again, so it's worth caching. */
 export const repeats = (label: RequestLabel): boolean => REPEATS.includes(label.kind)

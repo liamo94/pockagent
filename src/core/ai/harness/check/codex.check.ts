@@ -455,6 +455,39 @@ describe.skipIf(!path)('Codex', () => {
     expect(await run()).toEqual({ calls: ['echo: "Echo: two"'], asked: ['echo call_two no-ask'] })
   })
 
+  it('answers a side question (/btw) in a fork of the thread, leaving the thread as it was', async ({ skip }) => {
+    if (!models.includes(WORK_MODEL)) skip(`Codex no longer offers ${WORK_MODEL}`)
+    const api = await serve([openaiText('Noted.'), openaiText('Kiwi.'), openaiText('Carried on.')])
+    const work = scratch('codex-aside')
+    let session: string | null = null
+    const run = async (prompt: string, aside?: true) => {
+      const harness = {
+        ...workIn(work, []),
+        sessionId: session,
+        onSession: (id: string) => {
+          if (!aside) session = id
+        },
+        ...(aside && { aside, editsOnly: { files: [] } }),
+      }
+      const result = streamText({
+        model: working(codexModel({ path: path!, account: 'check' }, WORK_MODEL), harness),
+        system: 'You are the harness check.',
+        prompt,
+      })
+      return result.text
+    }
+    expect(await run('Remember the word kiwi.')).toBe('Noted.')
+    const thread = session
+    expect(await run('Which word was it?', true)).toBe('Kiwi.')
+    expect(session).toBe(thread)
+    expect(await run('Carry on.')).toBe('Carried on.')
+    const [, side, next] = api.sent.filter(isResponses).map((s) => JSON.stringify(body(s).input))
+    expect(side).toContain('Remember the word kiwi.')
+    expect(side).toContain('Which word was it?')
+    expect(next).toContain('Remember the word kiwi.')
+    expect(next).not.toContain('Which word was it?')
+  })
+
   it('reaches nowhere new on its own', () => {
     const hosts = hostsOf(net)
     console.log(`It tried to reach: ${hosts.join(', ') || 'nothing'}`)

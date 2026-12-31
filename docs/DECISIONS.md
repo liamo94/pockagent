@@ -4789,6 +4789,28 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     Next mode (⌥⇧⇥: ⇧⇥ in Claude Code, which moves focus backwards here).
   - ⌘K has the same prompts: "Run saved prompt…" lists them, and typing two letters of one's name
     finds it from the top level.
+- **`/btw <question>`, a side question** (Liam, 31 December 2026, as in Claude Code). The chat's
+  model answers with the whole chat in view, and nothing is added to the chat. It runs mid-reply
+  too, rather than waiting in the queue, as the typed check comes before queueing.
+  - **The answer** streams into a card above the composer ("By the way"), with Copy, Add to chat
+    (your question and the answer become two messages, once no reply is running) and × or Esc,
+    which closes it before the composer's Esc does (an open menu still goes first) and stops an
+    answer still coming. Another `/btw`
+    replaces it. Nothing is saved; the inspector records the request (`btw`, Side question), and
+    Usage counts it under Side questions.
+  - **API models:** the chat's last request again (`LastRequests`, in memory, the last four chats;
+    mid-reply the one in flight, cut back to before a tool call still waiting on its result), then
+    the question as a user message. The same tools, tool choice and thinking settings, so it isn't
+    refused (Anthropic wants tools when the messages have tool calls) and reads the chat from the
+    cache. With no request since pockagent started, the one the next reply would send, unsent
+    (`callFor`). The question says to answer without tools; a tool call ends the answer with a
+    note.
+  - **Claude Code and Codex in a folder:** a throwaway fork of the session they carry on:
+    `forkSession` with `persistSession: false`, and Codex's `thread/fork`, ephemeral, read-only,
+    asking nothing. Only reading tools run (`editsOnly` with no files). A session that missed a
+    reply (another model's) isn't forked; the chat's last request goes instead.
+  - **Past a spending limit** it doesn't start and a toast says so, rather than the composer's bar
+    with Send anyway: a side question can wait for the limit.
 - **Controls:** Stop (⌘.), Regenerate, Edit (any of your messages), Copy, Retry on errors, and
   Continue on a cut-off reply. Pin to chat, Remember… and Fork from here are under each message's ⋯.
 - **No alternate reply branches** yet, though storage is ready for them.

@@ -59,6 +59,12 @@ export interface HarnessWork {
    * and its commands refused. pockagent runs git itself once the reply ends.
    */
   editsOnly?: { files: string[] }
+  /**
+   * A side question (/btw): it answers in a fork of `sessionId`, thrown away after, so the session
+   * it carries on never hears of it. Claude Code resumes it with `forkSession` and saves nothing;
+   * Codex forks the thread (`thread/fork`, ephemeral) with a read-only sandbox.
+   */
+  aside?: true
   /** MCP servers to give it, in Claude Code's own config format, by name (9.24's folder consent). */
   mcpServers?: Record<string, unknown>
   /**

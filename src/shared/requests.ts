@@ -16,6 +16,7 @@ export const REQUEST_KINDS: Record<RequestLabel['kind'], string> = {
   description: 'Image description',
   speech: 'Read aloud',
   'commit-message': 'Commit message',
+  btw: 'Side question',
   image: 'Picture',
   embedding: 'Embeddings',
 }

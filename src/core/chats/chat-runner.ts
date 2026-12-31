@@ -72,7 +72,8 @@ import { classifyError, describeError, errorAction, KnownError, type ErrorKind }
 import { errorSummary, log } from '../problems/log'
 import type { SpendingGate } from '../ai/spending-limit'
 import { pastLimitMessage } from '@shared/spending'
-import { runAgent, type AgentEvent } from '../ai/loop/agent-loop'
+import { runAgent, toSdkTools, type AgentEvent } from '../ai/loop/agent-loop'
+import { askAside, callFor, type LastRequests, type SideAnswer } from '../ai/side-question'
 import { PROMPTS } from '../ai/prompts'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { refuseAll, type ApprovalAnswer, type Approver } from '../ai/tools/approval'
@@ -116,6 +117,8 @@ import type { Titler } from './titler'
 
 export interface RunnerDeps {
   store: ChatStore
+  /** Each chat's last request, for a side question (/btw) to send again. */
+  lastRequests?: LastRequests
   providers: Pick<ProviderRegistry, 'languageModel' | 'models' | 'billingUrl' | 'counting' | 'holdsToSchema'> &
     // Missing (in tests) means every model takes tools, none searches, and none is watched for silence.
     Partial<Pick<ProviderRegistry, 'webSearch' | 'takesTools' | 'searchPrice' | 'silence'>>
@@ -1268,13 +1271,15 @@ export class ChatRunner {
   ): Promise<Attempt> {
     const silence = this.deps.providers.silence?.(model.providerId)
     try {
+      const made = await (work || web
+        ? this.deps.providers.languageModel(model, label, work, web)
+        : this.deps.providers.languageModel(model, label))
       const result = await runAgent(
         {
           chatId,
           ...(label.messageId && { messageId: label.messageId }),
-          model: await (work || web
-            ? this.deps.providers.languageModel(model, label, work, web)
-            : this.deps.providers.languageModel(model, label)),
+          // Each call kept as the chat's last on this model, for a side question (/btw).
+          model: this.deps.lastRequests ? this.deps.lastRequests.wrap(made, chatId, model) : made,
           ...context,
           tools,
           approve: this.deps.approve,
@@ -1316,6 +1321,59 @@ export class ChatRunner {
       // The harness deleted the session it was told to carry on (Claude Code's, after 30 days).
       const gone = !!work?.sessionId && !run.controller.signal.aborted && sessionGone(error)
       return { ok: false, ...failed, ...(gone && { sessionGone: true }) }
+    }
+  }
+
+  /**
+   * A side question (/btw) about `chat`, answered by its model with the whole chat in view, and
+   * nothing added to the chat. The chat's last request goes again with the question after it; with
+   * none since pockagent started, the request its next reply would send. Claude Code or Codex
+   * carrying on a session in the chat's folder answers in a throwaway fork of it (`asideWork`),
+   * from that request's system prompt and the question. `onText` hears the answer so far.
+   */
+  async askAside(
+    chat: Chat,
+    question: string,
+    signal: AbortSignal,
+    onText: (text: string) => void,
+  ): Promise<SideAnswer> {
+    const label: RequestLabel = { kind: 'btw', chatId: chat.id }
+    const reasoning = levelToSend(chat.reasoning, await this.infoOf(chat.model))
+    const messages = await this.deps.store.listMessages(chat.id)
+    const work = this.asideWork(chat, messages)
+    const model = await (work
+      ? this.deps.providers.languageModel(chat.model, label, work)
+      : this.deps.providers.languageModel(chat.model, label))
+    const call =
+      this.deps.lastRequests?.get(chat.id, chat.model) ??
+      (await callFor(
+        model,
+        await this.contextOf(chat, messages, false),
+        toSdkTools(this.toolsFor(chat.model, chat), this.searchFor(chat, chat.model)?.tools),
+        reasoning,
+      ))
+    return askAside(model, call, question, signal, onText)
+  }
+
+  /**
+   * How Claude Code or Codex answers a side question in the chat's folder: in a fork of the session
+   * it carries on, thrown away after (`aside`), reading only, with nothing asked. Null where it
+   * carries on no session there, or one that missed a reply since (another model's), so the chat's
+   * last request goes again instead. A reply running now is in the session already.
+   */
+  private asideWork(chat: Chat, messages: Message[]): HarnessWork | null {
+    const saved = chat.harnessSession
+    if (!this.worksIn(chat, chat.model) || !saved || saved.provider !== chat.model.providerId) return null
+    const through = messages.findIndex((m) => m.id === saved.through)
+    const missed = messages.slice(through + 1).some((m) => m.role !== 'user' && m.status !== 'streaming')
+    if (through === -1 || missed) return null
+    return {
+      folder: saved.folder,
+      sessionId: saved.id,
+      aside: true,
+      editsOnly: { files: [] },
+      onSession: () => {},
+      approve: async () => ({ allow: false, reason: 'A side question only reads.' }),
     }
   }
 

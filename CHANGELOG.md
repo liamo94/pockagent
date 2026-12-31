@@ -20,6 +20,10 @@ What's new in each version of pockagent, newest first.
   instead of being sent. `/help` lists them all.
 - ⌘K can clear the composer, review or undo the latest changes a reply made, and change the mode
   of a Claude Code or Codex chat. ⌥⇧⇥ moves to the next mode, as ⇧⇥ does in Claude Code.
+- `/btw` asks a side question, as in Claude Code: `/btw which file had the date bug?` is answered
+  above the composer with the whole chat in view, even while a reply is running, and nothing is
+  added to the chat unless you click Add to chat. Esc closes it. It costs little, since it reuses
+  what the provider has cached of the chat.
 
 ### Projects and git
 

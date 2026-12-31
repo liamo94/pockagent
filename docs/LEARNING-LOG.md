@@ -8,6 +8,20 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-31: a side question is cheap only if the request is the same (/btw)
+
+Asking the model something about the chat without adding to it is one more request with the whole
+chat in it, and the chat may be long. What makes it cheap is the prompt cache, which matches a
+request from its start: the tools, then the system prompt, then the messages. So the side question
+sends the chat's last request byte for byte and adds one message at the end. Changing anything
+early in it, even taking the tools away since the answer shouldn't use them, would miss the cache
+and pay for the whole chat again. Anthropic also refuses a request whose messages have tool calls
+but no tools, so the tools have to stay anyway; the question asks for no tools in words instead.
+The same holds for the thinking settings, which are part of what's cached. Measured on Claude
+Sonnet 5.6, with a chat of 13,255 tokens: each side question sent about 13,330 and read 13,251 of
+them from the cache, so it cost about a tenth of sending the chat again. See
+[context](concepts/context.md#side-questions) and [prompt caching](concepts/prompt-caching.md).
+
 ## 2026-12-31: an approval can be answered by another model (Codex's reviewer, #552)
 
 An agent asks before a risky step, and we read that as asking a person. Codex can send the

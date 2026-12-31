@@ -503,6 +503,38 @@ them, switching a chat to Claude Code or Codex lost what the earlier model had f
 the harness saw only what that model said about it. A result's own `<user>` or `<assistant>` tags
 are escaped, so a page can't pass for one of your turns. Codex reads the same transcript.
 
+## Side questions
+
+`/btw <question>` asks the chat's model something on the side, even while a reply runs
+(`core/ai/side-question.ts`). The model reads the whole context, and nothing it says is written
+back: the answer shows in a card above the composer, and the chat's next request is the same as
+it would have been. Add to chat makes the question and answer two messages, if you want them kept.
+
+Rather than build the context again, pockagent sends the chat's last request again, with the
+question as one more user message at the end. Every reply's requests pass through `LastRequests`,
+which keeps the last one per chat and model, in memory only (the last four chats). Mid-reply, that's
+the request in flight, cut back to before any tool call still waiting on its result, since a
+request can't end on a call with no result. With none since pockagent started, it makes the
+request the next reply would send and keeps it unsent (`callFor`).
+
+Everything else in it stays the same: the tools, the tool choice and the thinking settings. That
+matters for two reasons:
+
+- **Anthropic refuses a request with tool calls in its messages and no tools,** so a chat that
+  used tools can't drop them. The question says to answer without tools instead, and a tool call
+  ends the answer there.
+- **The cache.** A prompt cache matches a request from its start, and the tools come first, then
+  the system prompt, then the messages ([prompt caching](prompt-caching.md)). Changing the tools or
+  the thinking settings would miss it. The same, the whole chat is read from the cache, and a side
+  question costs about a tenth of the chat's tokens on Anthropic's models, plus the question and
+  the answer.
+
+**Claude Code and Codex** carry on a session of their own when they work in a folder, so the chat's
+history is theirs, not ours. A side question goes to a fork of the session instead, thrown away
+after: Claude Code resumes it with `forkSession` and saves nothing (`persistSession: false`);
+Codex starts `thread/fork` with `ephemeral: true`, a read-only sandbox and no approvals. The
+session the chat carries on never hears of it.
+
 ## Switching models in a chat
 
 Every send rebuilds the request from the saved chat (above), so any model can take a chat over.

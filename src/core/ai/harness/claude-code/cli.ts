@@ -264,6 +264,17 @@ function chatOptions({ path, folder }: Pick<ClaudeCodeConnection, 'path' | 'fold
  * tools run without asking) only when you trusted the folder in Claude Code, as the terminal asks
  * first. Otherwise it works with your settings alone, and its CLAUDE.md comes from pockagent.
  */
+/**
+ * Which session a run carries on: the chat's, by `resume`. A side question (`aside`) goes to a fork
+ * of it that's saved nowhere, so the session it came from is left as it was.
+ */
+export const sessionOptions = (
+  work: Pick<HarnessWork, 'sessionId' | 'aside'>,
+): Pick<Options, 'persistSession' | 'resume' | 'forkSession'> => ({
+  persistSession: !work.aside,
+  ...(work.sessionId && { resume: work.sessionId, ...(work.aside && { forkSession: true }) }),
+})
+
 function workOptions(
   work: HarnessWork,
   trusted: boolean,
@@ -292,8 +303,7 @@ function workOptions(
     systemPrompt: { type: 'preset', preset: 'claude_code', ...(append && { append }) },
     mcpServers: { ...(work.mcpServers as Record<string, McpServerConfig>), ...(ours && { [OUR_SERVER]: ours }) },
     strictMcpConfig: true,
-    persistSession: true,
-    ...(work.sessionId && { resume: work.sessionId }),
+    ...sessionOptions(work),
     // Plan mode reads and plans, then asks to go ahead (ExitPlanMode, on its own card).
     permissionMode: work.mode === 'plan' ? 'plan' : 'default',
     canUseTool,

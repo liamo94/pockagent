@@ -4,6 +4,23 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-31: forking a harness's session for a side question (/btw)
+
+A side question (`/btw`) in a Claude Code or Codex chat that works in a folder goes to a fork of
+the session the chat carries on, so the harness reads the whole history and the session never
+hears of it.
+
+- **Claude Agent SDK:** `resume` with `forkSession: true` starts a new session from the old one's
+  history, and `persistSession: false` saves the fork nowhere (`sessionOptions` in
+  `claude-code/cli.ts`). With 2.1.352, the session carried on afterwards doesn't have the
+  question in it, and no session file was added.
+- **Codex 0.179:** `thread/fork` takes the same settings as `thread/resume`, plus `ephemeral`. An
+  ephemeral fork is refused unless it says `excludeTurns: true` ("ephemeral paginated thread/fork
+  requires `excludeTurns: true`"), which only leaves the history out of the response.
+
+`pnpm harness:check` asks a side question in each and checks the next turn of the real session
+has no trace of it.
+
 ## 2026-12-31: Codex's own approval reviewer, set to you (#552)
 
 Codex can send an approval question to its own reviewer instead of the person: `auto_review`
