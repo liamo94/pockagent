@@ -119,7 +119,8 @@ Through the Agent SDK, which starts the `claude` you have installed
   - `account/read`: `account.type` is `chatgpt`, with `planType` and `email`.
   - `model/list`: `id`, `displayName`, `description` and `supportedReasoningEfforts`.
   - `config/read`: `projects.*.trust_level` and `mcp_servers`.
-  - `thread/start` and `thread/resume`, with `cwd`, `approvalPolicy`, `sandbox`,
+  - `thread/start` and `thread/resume`, with `cwd`, `approvalPolicy`, `approvalsReviewer`
+    (`user`, so Codex's own reviewer, `auto_review`, never answers for you), `sandbox`,
     `baseInstructions`, `developerInstructions`, `ephemeral` and `config`.
   - `turn/start` with `input` and `effort`, plus `turn/interrupt` and `turn/steer`.
 - **Plain chat's config** (`PLAIN_CHAT`). It turns off the features `shell_tool`,
@@ -202,11 +203,14 @@ pnpm harness:check
 It runs `src/core/ai/harness/check/*.check.ts` with `vitest.harness.config.ts`. It isn't part of
 `pnpm test`, since it needs the CLIs installed and takes about 20 seconds.
 
-To try a Claude Code before you upgrade, install it in a scratch folder and point the check at it:
+To try a Claude Code or Codex before you upgrade, install it in a scratch folder and point the
+check at it:
 
 ```sh
 npm install --prefix /tmp/cc @anthropic-ai/claude-code@latest
 HARNESS_CLAUDE=/tmp/cc/node_modules/.bin/claude pnpm harness:check
+npm install --prefix /tmp/codex @openai/codex@latest
+HARNESS_CODEX=/tmp/codex/node_modules/.bin/codex pnpm harness:check
 ```
 
 - **How it sends nothing.** Each CLI gets its own scratch config folder (`CLAUDE_CONFIG_DIR`,
@@ -222,7 +226,8 @@ HARNESS_CLAUDE=/tmp/cc/node_modules/.bin/claude pnpm harness:check
     170 ms then). A jump there after an upgrade slows every reply.
   - What a chat sends: our system prompt, the effort, and the tools it offers.
   - That in a folder it asks before a command, runs the one you allow, and tells the model why
-    you said no to the other.
+    you said no to the other. For Codex, with your `config.toml` set to its own reviewer
+    (`approvals_reviewer = "auto_review"`), and each thread saying it will ask you.
   - Which commands Claude Code asks about (14.3): plain reads it runs itself; one with shell
     syntax, a read outside the folder and a write ask on the card. A Claude Code that asks about
     more, or less, fails it.
