@@ -1028,17 +1028,25 @@ export class ChatService {
   }
 
   /**
-   * Starts over (/clear) from a chat in its own worktree: a new chat in the same place (project,
-   * model, thinking level, mode, persona) that takes the worktree and its branch, so the work
-   * carries on with nothing in the context. The old chat stays as it is, working in the project's
-   * folder as if you'd left the worktree. Not while a reply runs there, which works in it.
+   * Starts over (/clear), saved now: a new chat in the same place with nothing in the context. The
+   * same project, model, thinking level, mode, persona, tools, tags and memory switch, and the same
+   * choice of its own worktree. One made goes to the new chat, branch and all, so the work carries
+   * on, and the old chat works in the project's folder, as if you'd left the worktree; one wanted
+   * but not made yet is wanted by the new chat too. Not while something works in the worktree: a
+   * reply, its being made again, or a merge waiting on its branch.
    */
   async startOver(chatId: string): Promise<Chat> {
     const { store, emit } = this.deps
     const chat = await store.getChat(chatId)
     if (!chat) throw new Error('That chat no longer exists.')
-    if (this.runner.isRunning(chatId))
+    const tree = chat.worktree && chat.worktree !== 'new' ? chat.worktree : null
+    if (tree && this.runner.isRunning(chatId))
       throw new Error('Wait for the reply, or stop it, before starting over: its worktree goes to the new chat.')
+    if (tree && this.deps.worktrees?.isMaking(chatId))
+      throw new Error('Wait for its worktree to be made before starting over.')
+    const waiting = tree && this.deps.mergeWaiting?.(chatId)
+    if (waiting)
+      throw new Error(`pockagent is waiting to merge #${waiting} from this chat’s branch. Cancel that first.`)
     const fresh = await store.createChat(chat.model, {
       systemPrompt: chat.systemPrompt,
       reasoning: chat.reasoning,
@@ -1050,12 +1058,12 @@ export class ChatService {
       worksInFolder: chat.worksInFolder,
       harnessMode: chat.harnessMode,
       temporary: chat.temporary,
+      tags: chat.tags,
+      ...(chat.worktree && { worktree: chat.worktree }),
     })
-    if (chat.worktree && chat.worktree !== 'new') {
-      await store.updateChat(fresh.id, { worktree: chat.worktree })
-      // Its session was in the worktree: its next reply starts one in the folder.
-      await store.updateChat(chatId, { worktree: null, harnessSession: null })
-    }
+    if (!chat.usesMemory) await store.updateChat(fresh.id, { usesMemory: false })
+    // Its session was in the worktree: its next reply starts one in the folder.
+    if (tree) await store.updateChat(chatId, { worktree: null, harnessSession: null })
     emit({ type: 'chats-changed' })
     return (await store.getChat(fresh.id))!
   }

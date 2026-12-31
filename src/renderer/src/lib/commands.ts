@@ -227,18 +227,23 @@ export function clearComposer(): void {
 
 /**
  * Starts over (/clear, as in Claude Code and Codex): a new chat in the same place, with nothing in
- * the context. One in its own worktree hands it to the new chat, saved now so it can have it
- * (ChatService.startOver). Any other starts as ⌘N's does, saved once you send, with the chat's
- * project, model, thinking level, mode and persona. The old chat stays in the list.
+ * the context. It starts as ⌘N's does, saved once you send, with the chat's project, model,
+ * thinking level, mode and persona. One a new chat's draft can't be is saved now
+ * (ChatService.startOver): its own worktree, which goes to the new chat, or none where the project
+ * gives one, its memory switched off, or tags. The old chat stays in the list, unless it's
+ * temporary.
  */
 export async function startOver(chat: Chat): Promise<void> {
   const state = useStore.getState()
-  if (chat.worktree && chat.worktree !== 'new') await state.openChat((await api.chats.startOver(chat.id)).id)
+  const ownByDefault = !!projectOf(chat.folder, state.projects)?.worktrees.own
+  const saved = !!chat.worktree !== ownByDefault || !chat.usesMemory || chat.tags.length > 0
+  if (saved) await state.openChat((await api.chats.startOver(chat.id)).id)
   else {
     await state.openChat(null)
     // After opening it: a new chat starts as an ordinary one, and this one may be temporary.
     useStore.setState({
       draftModel: chat.model,
+      draftPreviousModel: null,
       draftReasoning: chat.reasoning,
       draftPersonaId: chat.personaId,
       draftSystemPrompt: chat.systemPrompt,

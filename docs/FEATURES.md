@@ -728,7 +728,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   model keeps when it shortens the chat for the big one._
 - **`/clear` starts over** (shipped, Liam, 31 December 2026). `/clear` (or `/reset`) starts a new
   chat in the same place, as in Claude Code and Codex: the same project, model, thinking level,
-  mode and persona, and its worktree with its branch if it has one. The old chat stays in the list.
+  mode and persona, and its worktree with its branch if it has one. The old chat stays in the list,
+  unless it's temporary.
   _Idea: starting over is the cheapest way to make room: the next request carries nothing of the
   old chat, where a summary still carries a few hundred words of it._
 - **The review commands** (Later, Liam, 31 December 2026). `/code-review`, `/security-review` and

@@ -135,13 +135,15 @@ export interface PockagentApi {
      * the Web toggle's `webSearch`.
      */
     setTool(chatId: string, group: ToolGroup, on: boolean | null): Promise<void>
-    /** Claude Code works in the chat's folder with its tools on, or doesn't (9.12). */
     /**
-     * Starts over (/clear) from a chat in its own worktree: a new chat in the same place takes the
-     * worktree and its branch, and the old one works in the project's folder. Resolves to the new
-     * chat. A chat without one starts over in a new chat that isn't saved yet, as ⌘N does.
+     * Starts over (/clear) in a new chat, saved now, with the chat's settings and nothing in the
+     * context. Its own worktree goes to the new chat, branch and all, and the old one works in the
+     * project's folder. Resolves to the new chat. The window uses this only where a new chat's
+     * draft can't be the same (a worktree, memory off, tags), so leaving straight away leaves no
+     * empty chat.
      */
     startOver(chatId: string): Promise<Chat>
+    /** Claude Code works in the chat's folder with its tools on, or doesn't (9.12). */
     setWorksInFolder(chatId: string, worksInFolder: boolean): Promise<void>
     /** Its mode while the harness works in its folder; null for Settings' default. */
     setHarnessMode(chatId: string, mode: HarnessMode | null): Promise<void>

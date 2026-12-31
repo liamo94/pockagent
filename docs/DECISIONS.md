@@ -4792,14 +4792,21 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
 - **`/clear` starts over** (Liam, 31 December 2026, as in Claude Code and Codex; `/reset` is
   another name for it), as ⌘K's Start over in a new chat: a new chat with nothing in the context,
   in the same project, model, thinking level, mode and persona (the system prompt, web search,
-  tool and MCP choices too). A temporary chat's makes another temporary one.
-  - **The old chat stays as it is** in the list. Start over's toast has Back, and so does ⌘[.
+  tool and MCP choices, tags, the memory switch and the choice of its own worktree too). A
+  temporary chat's makes another temporary one.
+  - **The old chat stays as it is** in the list, unless it's temporary, which goes when you leave
+    it as any does. Start over's toast has Back, and so does ⌘[.
+  - **Saved once you send,** as ⌘N's new chat is, so leaving it straight away leaves no empty
+    chat. Where a new chat's draft can't be the same (its own worktree, or none where the project
+    gives one; memory off; tags), it's saved straight away instead (`ChatService.startOver`).
   - **A chat in its own worktree hands it to the new chat,** branch and all, so the work carries
-    on with a fresh context (`ChatService.startOver`). The new chat is saved straight away to have
-    it; the old one works in the project's folder, its harness session dropped, as leaving the
-    worktree does. Not while a reply runs there, which works in the worktree: a toast says to wait
-    or stop it. Any other chat starts over as ⌘N does, saved once you send, so leaving it straight
-    away leaves no empty chat.
+    on with a fresh context. The old one works in the project's folder, its harness session
+    dropped, as leaving the worktree does; turned back on, its own worktree is a new one, named
+    `<id>-2` beside the one it handed over. Not while something works in the worktree: a reply
+    (stop it or wait), its being made again, or a merge waiting on its branch (cancel it first),
+    which the new chat couldn't see. One wanted but not made yet is wanted by the new chat too.
+  - **The old chat's Changed rows** still point where its replies worked, the worktree now the new
+    chat's: Undo there undoes in the new chat's files. Left so: they're the same files.
   - **Text after it isn't dropped** (Claude Code drops it, and the roadmap said we would): as with
     every command that takes nothing, it doesn't run and your text stays (review of #635).
 - **`/btw <question>`, a side question** (Liam, 31 December 2026, as in Claude Code). The chat's

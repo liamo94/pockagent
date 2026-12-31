@@ -5291,12 +5291,53 @@ describe('starting over (/clear)', () => {
     expect(await store.getChat(chat.id)).toMatchObject({ worktree: null, harnessSession: null, folder: '/dev/app' })
   })
 
-  it('waits for a reply running in it, which works in the worktree', async () => {
-    const { store, service } = setup(new MockLanguageModelV4({ doStream: streamOf(['Hello.'], { hang: true }) }))
-    const chat = await store.createChat(model)
+  it('waits for a reply running in its worktree, or a merge waiting on its branch', async () => {
+    let waiting: number | null = 12
+    const { store, service } = setup(new MockLanguageModelV4({ doStream: streamOf(['Hello.'], { hang: true }) }), {
+      mergeWaiting: () => waiting,
+    })
+    const chat = await store.createChat(model, { folder: '/dev/app' })
+    const tree = {
+      path: '/data/worktrees/app-1',
+      top: '/data/worktrees/app-1',
+      branch: 'pockagent/1',
+      repo: '/dev/app',
+    }
+    await store.updateChat(chat.id, { worktree: tree })
+    await expect(service.startOver(chat.id)).rejects.toThrow('waiting to merge #12')
+    waiting = null
     await service.send(chat.id, 'Hi', [])
     await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(true))
     await expect(service.startOver(chat.id)).rejects.toThrow('Wait for the reply')
     service.stop(chat.id)
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    expect((await store.getChat(chat.id))!.worktree).toEqual(tree)
+    expect(await store.listChats()).toHaveLength(1)
+  })
+
+  it('keeps the rest of the chat’s settings, and a worktree wanted but not made yet', async () => {
+    const { store, service } = setup(new MockLanguageModelV4({ doStream: streamOf(['Hello.']) }))
+    const chat = await store.createChat(model, {
+      folder: '/dev/app',
+      worktree: 'new',
+      personaId: 'p1',
+      webSearch: true,
+      mcpOff: ['github'],
+      tools: { pages: false },
+      tags: ['work'],
+    })
+    await store.updateChat(chat.id, { usesMemory: false })
+    const fresh = await service.startOver(chat.id)
+    expect(fresh).toMatchObject({
+      worktree: 'new',
+      personaId: 'p1',
+      webSearch: true,
+      mcpOff: ['github'],
+      tools: { pages: false },
+      tags: ['work'],
+      usesMemory: false,
+    })
+    // Wanted by both: each makes its own, named for it.
+    expect((await store.getChat(chat.id))!.worktree).toBe('new')
   })
 })

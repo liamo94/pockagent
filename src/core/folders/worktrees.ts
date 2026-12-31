@@ -27,8 +27,20 @@ export class Worktrees {
   /** Repos `canHave` found a commit in. */
   private readonly committed = new Set<string>()
 
-  /** `dir`: where they're kept, one folder each (the data folder's `worktrees`). */
-  constructor(readonly dir: string) {}
+  /**
+   * `dir`: where they're kept, one folder each (the data folder's `worktrees`). `taken`: the tops
+   * every chat's worktree has or had (ChatStore.worktreeTops), so a new one doesn't take another
+   * chat's: after /clear, the new chat has the worktree named for the old one.
+   */
+  constructor(
+    readonly dir: string,
+    private readonly taken: () => Promise<string[]> = async () => [],
+  ) {}
+
+  /** Whether `chatId`'s worktree is being made now. */
+  isMaking(chatId: string): boolean {
+    return this.making.has(chatId)
+  }
 
   /**
    * `chat`'s own worktree, made now if it's wanted (`new`), or made again where it was if it was
@@ -92,13 +104,18 @@ export class Worktrees {
   /**
    * Makes a worktree for `chatId` from the repo's current commit (HEAD), on a new branch named for
    * the chat (`pockagent/<id>`). A chat that had one before, removed, gets its branch back, with
-   * what it committed there. Where `folder` is below the repo's top, the chat works in the same
-   * folder inside the worktree.
+   * what it committed there. Where another chat has that name (it started over from this one, and
+   * took its worktree), it's `<id>-2`, `-3` and so on. Where `folder` is below the repo's top, the
+   * chat works in the same folder inside the worktree.
    */
   async create(folder: string, chatId: string): Promise<ChatWorktree> {
     const root = repoRootOf(folder)
     if (!root) throw new Error('The folder isn’t in a git repo, so it can’t have a worktree.')
-    const id = chatId.slice(0, 8)
+    const taken = new Set(await this.taken().catch(() => []))
+    const named = (n: number): string => `${chatId.slice(0, 8)}${n > 1 ? `-${n}` : ''}`
+    let n = 1
+    while (taken.has(join(this.dir, `${basename(root)}-${named(n)}`))) n++
+    const id = named(n)
     const branch = `pockagent/${id}`
     const top = join(this.dir, `${basename(root)}-${id}`)
     await mkdir(this.dir, { recursive: true })
