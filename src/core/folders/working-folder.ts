@@ -80,7 +80,7 @@ interface Used {
  * again after that.
  *
  * A git worktree stands for its repo: agents make one a branch (T3 Code, Claude Code, Codex,
- * pockagent's own), and Liam's 56 folders were mostly those. Its repo is listed in its place, once,
+ * pockagent's own), and Liam's 59 folders were mostly those. Its repo is listed in its place, once,
  * as used when it was, even if you only ever worked in its worktrees. `keep` (the folder the chat
  * on screen is linked to) is listed as itself, worktree or not.
  */
@@ -105,8 +105,8 @@ export async function recentFolders(
   const repos = await Promise.all([...latest.keys()].map((path) => (path === keep ? null : worktreeRepo(path))))
   const folders = new Map<string, number>()
   ;[...latest].forEach(([path, at], i) => {
-    const listed = repos[i] === null ? path : repos[i]
-    if (listed === undefined || leaveOut(listed)) return
+    const listed = repos[i] ?? path
+    if (leaveOut(listed)) return
     folders.set(listed, Math.max(at, folders.get(listed) ?? 0))
   })
   const newest = [...folders]
@@ -119,17 +119,18 @@ export async function recentFolders(
 
 /**
  * The repo a linked git worktree belongs to, from its `.git` file, whose `gitdir:` points into the
- * repo's `.git/worktrees/<name>`: null for any other folder (a repo, a submodule, not a repo at
- * all), and undefined for a worktree of a bare repo, which has no folder of files to link.
+ * repo's `.git/worktrees/<name>`. Null for any other folder, which is listed as itself: a repo, a
+ * submodule, not a repo at all, and the layouts with no `<repo>/.git` to find the repo by (a
+ * worktree of a bare repo, of a `--separate-git-dir` repo or of a submodule).
  */
-export async function worktreeRepo(folder: string): Promise<string | null | undefined> {
+export async function worktreeRepo(folder: string): Promise<string | null> {
   // A repo's `.git` is a folder, which reading refuses; most folders have none.
   const text = await readFile(join(folder, '.git'), 'utf8').catch(() => null)
   const gitdir = text && /^gitdir:\s*(.+?)\s*$/m.exec(text)?.[1]
   if (!gitdir) return null
   const common = /^(.*)\/worktrees\/[^/]+\/?$/.exec(resolve(folder, gitdir))?.[1]
   if (!common) return null
-  return basename(common) === '.git' ? dirname(common) : undefined
+  return basename(common) === '.git' ? dirname(common) : null
 }
 
 /** Folders Claude Code or Codex has worked in, from their session files (8.6's agent folders). */

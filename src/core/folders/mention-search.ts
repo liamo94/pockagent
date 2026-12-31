@@ -4,7 +4,7 @@ import { walkFolder } from '@core/ai/context/folder'
 import { shortPath } from '@shared/folders'
 import { fuzzySort, startsWords } from '@shared/fuzzy'
 import type { MentionItem } from '@shared/types'
-import { folderPath } from './working-folder'
+import { folderPath, worktreeRepo } from './working-folder'
 
 /**
  * The `@` menu's search (8.2). A plain word searches every file and folder in the chat's folder
@@ -83,7 +83,9 @@ export function mentionSearch({ home, recent, chats, now = Date.now }: MentionSe
    */
   const projectsFor = async (query: string, from: string | null): Promise<MentionItem[]> => {
     if (!from || query.length === 1) return []
-    const others = (await recent()).filter((path) => path !== from && !path.startsWith(`${from}/`))
+    // A chat in a worktree has its repo among the recent folders, and that's not another project.
+    const [used, repo] = await Promise.all([recent(), worktreeRepo(from)])
+    const others = used.filter((path) => path !== from && path !== repo && !path.startsWith(`${from}/`))
     const shown = query
       ? others.filter((path) => startsWords(query, basename(path))).slice(0, MAX_PROJECTS)
       : others.slice(0, MAX_PROJECTS_BEFORE_TYPING)

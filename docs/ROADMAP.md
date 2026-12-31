@@ -521,6 +521,10 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
   - **Watch HEAD rather than poll.** The chip asks git every 15 s while the window shows. Watch
     `.git/HEAD` and the index with `fs.watch` in main and tell the window instead.
 - **After Phase 15's git** (left for later by its reviews; Phase 15 is in HISTORY.md):
+  - **A repo reached through a symlink is listed twice** (review of #626). Recent folders map a
+    worktree to its repo by the path in its `.git` file, which is the real one, so a repo you also
+    use through a symlink (`~/dev` → `~/Documents/dev`) shows once by each path. Compare real paths
+    (`realpath`, one call a folder) and list the one you use.
   - **The default branch from GitHub** (Review 1). `defaultRef` takes `origin/HEAD`, else `main`
     or `master`, so a repo made locally (no `origin/HEAD`) whose default is `develop` gets the
     wrong one: merged checks look unmerged, the safe way, and GitHub refuses to delete its default

@@ -2095,8 +2095,10 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     a file whose `gitdir:` points into the repo's `.git/worktrees/` (`worktreeRepo`, one small read
     a folder, no git). Why: agents make one a branch, and Liam's 59 recent folders were 33
     worktrees. The folder the chat on screen is linked to stays as itself, worktree or not, and so
-    does one a pockagent link opens. A bare repo's worktrees are left out; ⌘K → Worktrees… still
-    lists them all. Attach folder…'s dialog opens in the chat's folder.
+    does one a pockagent link opens, and the `@` menu doesn't offer that chat's repo as another
+    project. A worktree with no `<repo>/.git` to find the repo by (of a bare repo, a
+    `--separate-git-dir` repo or a submodule) is listed as itself. ⌘K → Worktrees… still lists
+    them all. Attach folder…'s dialog opens in the chat's folder.
   - **The header shows it** as a chip with the folder's name, its full path on hover. Clicking it
     opens Link folder…. A folder that's since been moved or deleted shows a dashed red chip that
     says so, checked when the chat opens.

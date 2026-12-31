@@ -152,13 +152,36 @@ describe('worktreeRepo', () => {
     writeFileSync(join(submodule, '.git'), 'gitdir: ../.git/modules/lib\n')
     expect(await worktreeRepo(submodule)).toBeNull()
 
-    // A bare repo's worktree has no repo folder to list.
-    const bare = join(root, 'bare-tree')
-    mkdirSync(bare)
-    writeFileSync(join(bare, '.git'), `gitdir: ${join(root, 'app.git', 'worktrees', 'b')}\n`)
-    expect(await worktreeRepo(bare)).toBeUndefined()
+    // Layouts with no `<repo>/.git` to find the repo by are folders of their own, as git writes them.
+    for (const folder of oddLayouts(root)) expect(await worktreeRepo(folder)).toBeNull()
+  })
+
+  it('lists the layouts it can’t map to a repo as themselves', async () => {
+    const root = tempDir()
+    const folders = oddLayouts(root)
+    const chats = folders.map((folder, i) => ({ folder, lastActiveAt: 1000 - i })) as Chat[]
+    expect(await recentFolders(tempDir(), chats, () => false)).toEqual(folders)
   })
 })
+
+/**
+ * Folders whose `.git` file has no `<repo>/.git` above its `gitdir`, as git 2.5x writes them: a
+ * worktree of a bare repo, a `--separate-git-dir` repo and its worktree, and a submodule's worktree.
+ */
+function oddLayouts(root: string): string[] {
+  const made = (name: string, gitdir: string): string => {
+    const path = join(root, name)
+    mkdirSync(path)
+    writeFileSync(join(path, '.git'), `gitdir: ${gitdir}\n`)
+    return path
+  }
+  return [
+    made('bare-tree', join(root, 'bare.git', 'worktrees', 'bare-tree')),
+    made('sep', join(root, 'sep-store')),
+    made('sep-tree', join(root, 'sep-store', 'worktrees', 'sep-tree')),
+    made('sub-tree', join(root, 'super', '.git', 'modules', 'lib', 'worktrees', 'sub-tree')),
+  ]
+}
 
 describe('listFolders (Liam’s list)', () => {
   it('lists the folders inside one, in Finder’s order, without its files or packages', async () => {
