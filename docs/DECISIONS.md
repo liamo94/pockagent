@@ -3437,8 +3437,13 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
       - **Merged:** a pull request from the branch merged with a tip at or after the worktree's
         (`headRefOid`, from `gh pr list --head`, the repo's own, not a fork's), so a squash or
         rebase merge counts and a commit added after it doesn't; or every tip is in the default
-        branch (the remote's `HEAD`, else its `main` or `master`, else a local one). A worktree
-        never used is merged that way.
+        branch (GitHub's default for the repo, asked with `gh repo view` and kept an hour, else
+        the remote's `HEAD`, else its `main` or `master`, else a local one; never `git remote
+        set-head -a`, which writes to the repo; with no answer from GitHub it's asked again after
+        ten minutes, keeping the name it had). A worktree never used is merged that way. Every one
+        of those candidates the repo has stays, though only the first is judged against: in a repo
+        whose default is `develop`, `main` is merged into it but never deleted (`defaultRefs`, the
+        review of #628), by Delete branch, Delete on GitHub or Clean up merged.
       - **Pushed:** every tip is on a remote branch, as the last fetch knows, or merged. A branch
         GitHub deleted on merge (`delete_branch_on_merge`) is still merged by its pull request.
       - **Kept**, saying which (`keptLine` in `shared/settled.ts`): changes not committed (new
@@ -3562,12 +3567,13 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
         list shows first, from git; these follow, as they need one `gh pr list --state all` for the
         whole repo (kept a minute, shared with the folder chip), not a call a branch. On pockagent's
         own repo: 157 branches in 0.1 s from git, 1.7 s with GitHub. That list has only the newest
-        300 pull requests (pockagent's had 559), so a branch you pick that it has none from is asked
-        about alone (`gh pr list --head`, about a second) before what can be done with it shows, as
-        Worktrees… does; Delete branch and Delete on GitHub look the same way. Not every branch: one
-        call a branch would take minutes (after Review 1, Liam). Cut short is counted on what GitHub
-        listed, before pull requests from forks are left out, or a full list with one would look
-        whole (Review 1b).
+        300 pull requests (pockagent's had 559), so a branch you pick that it has none merged from
+        (none at all, or only a newer closed one from a reused name) is asked about alone (`gh pr
+        list --head`, about a second) before what can be done with it shows, as Worktrees… does;
+        Delete branch and Delete on GitHub look the same way. Not every branch: one call a branch
+        would take minutes (after Review 1, Liam). Cut short is counted on what GitHub listed,
+        before pull requests from forks are left out, or a full list with one would look whole
+        (Review 1b).
       - **Delete branch**: never the default branch, the one checked out, or one checked out in
         another worktree (it says which). Merged, or every commit on a remote or another branch:
         deleted on one pick. Otherwise it shows the commits only on it first (newest 20, and the
@@ -3578,7 +3584,8 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
         an open pull request goes into or comes from, since GitHub would close it. That's asked of
         GitHub just before, about this branch alone (the repo's list has only its newest 300, and
         pockagent's had 559), and with no answer (gh signed out, offline) nothing is deleted
-        (Review 1); the push is leased
+        (Review 1). Whether it merged uses the pull requests Delete on GitHub's look found, so
+        GitHub is asked about the branch alone once, not twice; the push is leased
         (`--force-with-lease`) to the tip it checked, so a push since makes it fail rather than lose
         that commit. The local branch stays.
       - **Worktrees…** gained Link this chat to it and Open in… (every app that opens a folder, as

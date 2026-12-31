@@ -6,6 +6,13 @@ What's new in each version of pockagent, newest first.
 
 ### Projects and git
 
+- In a repo whose main branch on GitHub isn't called main or master (say `develop`), and that you
+  made locally rather than cloned, pockagent now asks GitHub which branch is the default. Branches
+  merged into it show as merged, so Mark done can tidy their worktrees and Delete branch takes
+  them in one pick. Without `gh`, or offline, it guesses from git as before.
+- Branches…, Delete branch and Delete on GitHub find a branch merged long ago when its name was
+  used again for a newer pull request that was closed, rather than calling it unmerged, and
+  Delete on GitHub asks GitHub about such a branch once rather than twice.
 - Link folder…, its Earlier list and the @ menu in a chat with no project no longer fill up with
   git worktrees, one for each branch Claude Code, Codex, T3 Code or pockagent made. Each shows as
   its project instead, once, even if you only ever worked in its worktrees. The folder the chat

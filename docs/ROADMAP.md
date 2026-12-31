@@ -524,18 +524,11 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
     worktree to its repo by the path in its `.git` file, which is the real one, so a repo you also
     use through a symlink (`~/dev` → `~/Documents/dev`) shows once by each path. Compare real paths
     (`realpath`, one call a folder) and list the one you use.
-  - **The default branch from GitHub** (Review 1). `defaultRef` takes `origin/HEAD`, else `main`
-    or `master`, so a repo made locally (no `origin/HEAD`) whose default is `develop` gets the
-    wrong one: merged checks look unmerged, the safe way, and GitHub refuses to delete its default
-    branch. Ask `gh repo view --json defaultBranchRef` once per repo and keep it. Not `git remote
-    set-head -a`, which writes to the repo.
-  - **Delete on GitHub asks once** (Review 1b, #585). When the repo's pull request list is cut
-    short, it asks GitHub about the branch alone twice, in `branchDetails` and again in
-    `deleteRemoteBranch` for the remote tip: about a second more. Ask once and pass it on.
-  - **A reused branch name reads as unmerged** (Review 1b, #585). A branch is asked about alone
-    only when the list has no pull request from it, so one whose newer closed pull request is
-    listed, while its older merged one fell off the newest 300, reads unmerged. The safe way;
-    ask about it alone too when none listed merged.
+  - **Merged into a branch that went** (review of #628; true before it too). A branch counts as
+    merged once a pull request from it merged, whatever it merged into: one merged into a feature
+    branch (a stack) that was then deleted without reaching the default branch still counts, so
+    Mark done, Clean up merged and Delete branch take its work as safe. Count a pull request only
+    when its base is the default branch, or a branch that itself merged.
   - **A quit in the middle of a conflict fix's push** (15.9). A quit in the middle of the fix's
     push (after 15 s) leaves the branch rebased here but not on GitHub, and the waiting merge says
     it "isn't at the commit it merges" till you push. The next launch could finish or undo it.
