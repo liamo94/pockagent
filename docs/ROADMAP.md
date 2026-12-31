@@ -1273,8 +1273,9 @@ the code; its fixes are in.
     `/background <prompt>` (Do in the background…).
   - **The menu, now it's long:** headings (Chat, Model, Project, App, Your prompts, Plugins, Claude
     Code, Skills), with what you've used lately above them. / picks count toward ⌘K's scores
-    (`shared/frecency.ts`, which says only ⌘K picks count today; DECISIONS changes with it). A saved
-    prompt or plugin command with a built-in's name keeps its row; the built-in goes below it.
+    (`shared/frecency.ts`, which says only ⌘K picks count today; DECISIONS changes with it). A
+    saved prompt or plugin command with a built-in's name keeps its row; the built-in goes below
+    it.
     Keyboard shortcuts… lists the / commands.
 - **`/btw <question>`**, a side question, as in Claude Code. The chat's model answers with the
   whole chat in view, and nothing is added to the chat. It works while a reply runs, rather than
