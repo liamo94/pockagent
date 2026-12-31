@@ -2098,3 +2098,18 @@ tools for your chats in Codex (15.12). Windows and Linux became Phase 16. #564
   holds cover folders inside the repo; tidy waits while a merge waits. GitHub is asked at each
   chat's own pace, a GitLab repo says so rather than "signed out", an old git is refused by name,
   and `pnpm harness:check` checks `gh` and git. The forked stack went to Later. #620
+
+## Quick wins (31 December 2026)
+
+Small items from ROADMAP's Ongoing sections, each its own PR.
+
+- **Two flaky tests** (Ongoing: code health, and UX and UI polish from 9.18). The watchdog's
+  "counts bytes no stream part shows, like SSE comments" sent its SSE comments on real timers, so
+  an event loop held up past the 100 ms limit (a full run on a busy Mac) cut the reply: with a
+  150 ms stall every 10 ms the old test failed 30 times in 30, though six busy loops alone never
+  made it fail. It now runs on a fake clock that moves 50 ms only once each comment has reached
+  the client: 0 in 30 with the same stalls, 0 in 400 otherwise, and it still fails at once if the
+  watchdog stops counting body bytes. The snapshot test ("undoes later turns' changes…") was
+  already fixed by #249 (11.3), hours after the item was written: the copied index keeps the
+  index's time, so git reads a same-size edit made in the second it recorded the file again. Under
+  six busy loops the code before #249 failed 2 runs in 150 and today's 0 in 150. #630

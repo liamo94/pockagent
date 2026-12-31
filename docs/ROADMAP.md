@@ -374,9 +374,6 @@ or alongside a phase that changes the same screen.
     composer's chip, with Send all of it there.
   - **A searched document's pictures** (from 9.18). A long Word or PowerPoint file's outline goes
     without its pictures. Send the pictures in the passages the model reads.
-  - **A flaky snapshot test** (seen in 9.18). `snapshot.test.ts` ("undoes later turns' changes…")
-    failed once in a full run and passed alone; probably file times under load. Make it not depend
-    on them.
   - **Undo the rest of a later reply** (from Review 3 of Phase 9). An Undo that takes some of a later
     reply's files marks that reply undone (`changesApi.undo`), so its other files can't be. Mark only
     the files, and keep Undo for the rest.
@@ -739,10 +736,6 @@ Left from the architecture review of 4 December 2026 (HISTORY.md, The architectu
   `rebase-conflicts.ts` calls `execFile` itself in two places. Move each over when it's next
   changed for something else. The branch chip's reads (`branches.ts`) gain most: they can't then
   take another tool's `index.lock` while its agent commits.
-- **A flaky watchdog test** (seen building bare domain links, 30 December 2026).
-  `stream-watchdog.test.ts` ("counts bytes no stream part shows, like SSE comments") failed once
-  in a full run and passed alone and in the next full run; probably its timing over a real HTTP
-  server under load. Make it wait for the bytes rather than for time.
 
 ## Ongoing: learning
 
