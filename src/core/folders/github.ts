@@ -10,6 +10,7 @@ import {
   type PullRequestInfo,
 } from '@shared/github'
 import type { GhAnswer, GhProblem } from '@shared/settled'
+import { knownDefaultBranch } from './default-branch'
 import { restackOf } from './restack'
 
 const run = promisify(execFile)
@@ -54,7 +55,9 @@ export async function githubPlace(folder: string): Promise<GitHubPlace | null> {
   return {
     ...repo,
     branch,
-    base: await baseBranch(root, remote),
+    // GitHub's own answer when it has been asked (default-branch.ts), as it's right where git's
+    // `origin/HEAD` is missing or stale.
+    base: knownDefaultBranch(repo.name) ?? (await baseBranch(root, remote)),
     pushed: !!branch && (await has(root, `refs/remotes/${remote}/${branch}`)),
     upstream: remote !== 'upstream' && remotes.includes('upstream') ? await onGitHub('upstream') : null,
     path,
@@ -371,4 +374,16 @@ export async function openPullRequestsOn(repo: string, ghPath: string, branch: s
   if (!intoList || !fromList) return { ok: false, problem: 'failed', message: 'gh’s answer couldn’t be read.' }
   const numbers = [...intoList, ...fromList.filter((pr) => !pr.isCrossRepository)].map((pr) => pr.number)
   return { ok: true, value: [...new Set(numbers)].sort((a, b) => a - b) }
+}
+
+/**
+ * The default branch of `repo` (`owner/name`) as GitHub says it, for default-branch.ts: '' when it
+ * has none (an empty repo). Asked with a short timeout, as the branch work merges into waits on it.
+ */
+export async function repoDefaultBranch(folder: string, ghPath: string, repo: string): Promise<GhAnswer<string>> {
+  const answer = await askGh(ghPath, folder, ['repo', 'view', repo, '--json', 'defaultBranchRef'], { timeout: 5_000 })
+  if (!answer.ok) return answer
+  const said = parsed<{ defaultBranchRef?: { name?: string } | null }>(answer.value || '{}')
+  if (!said) return { ok: false, problem: 'failed', message: 'gh’s answer couldn’t be read.' }
+  return { ok: true, value: said.defaultBranchRef?.name ?? '' }
 }

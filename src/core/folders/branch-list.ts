@@ -41,7 +41,9 @@ async function repoList(repo: string, deps: BranchDeps) {
 
 /**
  * The pull requests from `branch`: the repo list's, or, when that was cut short and has none from
- * it, GitHub's answer about it alone. An old merged branch then counts as merged, as tidy says.
+ * it that merged, GitHub's answer about it alone. An old merged branch then counts as merged, as
+ * tidy says, and so does a reused name whose newer closed pull request is listed while its older
+ * merged one fell off the list (Review 1b).
  */
 async function pullRequestsFrom(
   repo: string,
@@ -50,9 +52,9 @@ async function pullRequestsFrom(
   deps: BranchDeps,
 ): Promise<BranchPullRequest[]> {
   const mine = list.prs.filter((p) => p.branch === branch)
-  if (mine.length || !list.cut || !deps.branchPullRequests) return mine
+  if (mine.some((p) => p.state === 'MERGED') || !list.cut || !deps.branchPullRequests) return mine
   const answer = await deps.branchPullRequests(repo, branch).catch(() => null)
-  return answer?.ok ? answer.value : []
+  return answer?.ok ? answer.value : mine
 }
 
 /** Who made a branch from its name, as each tool names them, when no worktree says. */
@@ -123,9 +125,21 @@ async function mainRemote(root: string): Promise<string | null> {
 /**
  * The details for the branches `listBranches` gives (local ones, and ones only on a remote), keyed
  * as it names them. Null outside a repo. With `one` (a name as listed), only that branch's, asking
- * GitHub about it alone when the repo's list was cut short and has nothing from it.
+ * GitHub about it alone when the repo's list was cut short and has nothing from it that merged.
  */
 export async function branchDetails(folder: string, deps: BranchDeps, one?: string): Promise<BranchDetailsList | null> {
+  return (await detailsWithPullRequests(folder, deps, one))?.list ?? null
+}
+
+/**
+ * `branchDetails`, with the pull requests each branch's details came from, keyed by its name as
+ * listed: Delete on GitHub judges the remote tip by them rather than asking GitHub again (#585).
+ */
+async function detailsWithPullRequests(
+  folder: string,
+  deps: BranchDeps,
+  one?: string,
+): Promise<{ list: BranchDetailsList; prs: Map<string, BranchPullRequest[]> } | null> {
   const root = await git(folder, ['rev-parse', '--show-toplevel']).catch(() => null)
   if (!root) return null
   const listed = parseWorktreeList(await git(root, ['worktree', 'list', '--porcelain']).catch(() => ''))
@@ -143,6 +157,7 @@ export async function branchDetails(folder: string, deps: BranchDeps, one?: stri
   const local = new Set(refs.filter((r) => r.ref.startsWith('refs/heads/')).map((r) => r.ref.slice(11)))
 
   const wanted = one ? refs.filter((r) => nameOf(r.ref) === one) : refs
+  const from = new Map<string, BranchPullRequest[]>()
   const details = await mapLimited(wanted, 4, async (r): Promise<BranchDetails | null> => {
     const isLocal = r.ref.startsWith('refs/heads/')
     const name = nameOf(r.ref)
@@ -150,6 +165,7 @@ export async function branchDetails(folder: string, deps: BranchDeps, one?: stri
     // A remote branch you have locally is the local one's copy, listed with it.
     if (!isLocal && local.has(branch)) return null
     const mine = one ? await pullRequestsFrom(repo, branch, list, deps) : prs.filter((p) => p.branch === branch)
+    from.set(name, mine)
     const pr = mine.find((p) => p.state === 'OPEN') ?? mine[0] ?? null
     let merged: BranchDetails['merged'] = null
     for (const p of mine.filter((p) => p.state === 'MERGED'))
@@ -195,9 +211,12 @@ export async function branchDetails(folder: string, deps: BranchDeps, one?: stri
     }
   })
   return {
-    details: details.filter((d): d is BranchDetails => !!d),
-    github: answer && !answer.ok ? answer.problem : null,
-    cut: list.cut,
+    list: {
+      details: details.filter((d): d is BranchDetails => !!d),
+      github: answer && !answer.ok ? answer.problem : null,
+      cut: list.cut,
+    },
+    prs: from,
   }
 }
 
@@ -268,9 +287,9 @@ export async function deleteBranch(
  * that.
  */
 export async function deleteRemoteBranch(folder: string, name: string, deps: BranchDeps): Promise<string> {
-  const list = await branchDetails(folder, deps, name)
-  const d = list?.details.find((b) => b.name === name)
-  if (!list || !d?.onRemote) throw new Error(`${name} isn’t on the remote.`)
+  const found = await detailsWithPullRequests(folder, deps, name)
+  const d = found?.list.details.find((b) => b.name === name)
+  if (!found || !d?.onRemote) throw new Error(`${name} isn’t on the remote.`)
   const remoteName = d.onRemote
   const remote = remoteName.slice(0, remoteName.indexOf('/'))
   const branch = remoteName.slice(remote.length + 1)
@@ -288,9 +307,8 @@ export async function deleteRemoteBranch(folder: string, name: string, deps: Bra
       `#${open.value.join(', #')} ${open.value.length === 1 ? 'needs' : 'need'} ${branch}: GitHub would close ${open.value.length === 1 ? 'it' : 'them'}.`,
     )
   const base = await defaultRef(root)
-  const merged = (await pullRequestsFrom(root, branch, await repoList(root, deps), deps)).filter(
-    (p) => p.state === 'MERGED',
-  )
+  // GitHub's answer branchDetails had, about the branch alone if it asked: not asked twice (#585).
+  const merged = (found.prs.get(name) ?? []).filter((p) => p.state === 'MERGED')
   let ok = !!base && (await within(root, tip, base))
   for (const p of merged) if (!ok) ok = await within(root, tip, p.head)
   if (!ok) throw new Error(`${remoteName} has commits that haven’t merged.`)

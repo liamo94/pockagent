@@ -1,7 +1,9 @@
 import { lstat, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
+import { githubRepo } from '@shared/github'
 import type { GhAnswer, Kept, Settled } from '@shared/settled'
 import type { ChatWorktree } from '@shared/types'
+import { githubDefaultBranch } from './default-branch'
 import type { BranchPullRequest } from './github'
 import { runGit as git } from './run-git'
 
@@ -173,20 +175,25 @@ export async function mergedBy(
 }
 
 /**
- * The branch work merges into, as a ref: the remote's default (`origin/HEAD`, else its `main` or
- * `master`), else a local `main` or `master`. Null with none of them.
+ * The branch work merges into, as a ref: the remote's default as GitHub says it (default-branch.ts),
+ * else as git last heard (`origin/HEAD`), else its `main` or `master`, else a local `main` or
+ * `master`. Null with none of them.
  */
 export async function defaultRef(repo: string): Promise<string | null> {
   const remotes = (await git(repo, ['remote']).catch(() => '')).split('\n').filter(Boolean)
   const remote = remotes.includes('origin') ? 'origin' : remotes[0]
+  const github = remote ? githubRepo(await git(repo, ['remote', 'get-url', remote]).catch(() => '')) : null
+  const named = github ? await githubDefaultBranch(repo, github.name) : null
   const candidates = remote
     ? [
+        named && `refs/remotes/${remote}/${named}`,
         await git(repo, ['symbolic-ref', '--quiet', `refs/remotes/${remote}/HEAD`]).catch(() => ''),
         `refs/remotes/${remote}/main`,
         `refs/remotes/${remote}/master`,
       ]
     : []
-  for (const ref of [...candidates, 'refs/heads/main', 'refs/heads/master'].filter(Boolean)) {
+  const local = [named && `refs/heads/${named}`, 'refs/heads/main', 'refs/heads/master']
+  for (const ref of [...candidates, ...local].filter((ref): ref is string => !!ref)) {
     if (await git(repo, ['rev-parse', '--verify', '--quiet', ref]).catch(() => null)) return ref
   }
   return null

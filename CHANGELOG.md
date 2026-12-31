@@ -4,6 +4,16 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+### Projects and git
+
+- In a repo whose main branch on GitHub isn't called main or master (say `develop`), and that you
+  made locally rather than cloned, pockagent now asks GitHub which branch is the default. Branches
+  merged into it show as merged, so Mark done can tidy their worktrees and Delete branch takes
+  them in one pick. Without `gh`, or offline, it guesses from git as before.
+- Branches…, Delete branch and Delete on GitHub find a branch merged long ago when its name was
+  used again for a newer pull request that was closed, rather than calling it unmerged, and
+  Delete on GitHub asks GitHub about such a branch once rather than twice.
+
 ## 0.9.6 (31 December 2026)
 
 ### What works differently
