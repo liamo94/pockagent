@@ -129,6 +129,21 @@ describe('branchDetails', () => {
     expect(list.github).toBeNull()
   })
 
+  it('says you made a branch you named in pockagent’s worktree, with Switch branch… or New branch', async () => {
+    const { repo, own, deps } = place()
+    // A chat's worktree, switched from its own branch to one you named (Review 3 of Phase 15).
+    git(repo, 'worktree', 'add', '-q', '-b', 'feature-x', join(own, 'repo-def'))
+    git(repo, 'worktree', 'add', '-q', '-b', 't3/elsewhere', join(own, 'repo-ghi'))
+    const by = Object.fromEntries((await branchDetails(repo, deps))!.details.map((d) => [d.name, d]))
+    expect(by['feature-x']).toMatchObject({ maker: 'other' })
+    expect(by['feature-x']!.worktree).toContain('repo-def')
+    // Its name's prefix still says who, and pockagent's own branch is still pockagent's.
+    expect(by['t3/elsewhere']).toMatchObject({ maker: 't3' })
+    expect(by['pockagent/abc']).toMatchObject({ maker: 'pockagent' })
+    // Nowhere checked out, a name with no prefix says nothing, rather than guess you.
+    expect(by.mine!.maker).toBeNull()
+  })
+
   it('words each branch and what Delete would do', async () => {
     const { repo, deps } = place()
     const by = Object.fromEntries((await branchDetails(repo, deps))!.details.map((d) => [d.name, d]))

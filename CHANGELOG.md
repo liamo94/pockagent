@@ -13,6 +13,12 @@ What's new in each version of pockagent, newest first.
 - Branches…, Delete branch and Delete on GitHub find a branch merged long ago when its name was
   used again for a newer pull request that was closed, rather than calling it unmerged, and
   Delete on GitHub asks GitHub about such a branch once rather than twice.
+- A branch you made with Switch branch… or New branch in a chat's worktree now shows as made by
+  you in Branches… and Switch branch…, rather than by pockagent.
+- When the agent commits a reply's files itself, as it does after Fix it, the reply's Changed row
+  no longer offers Commit and Undo. It offers Push instead while the branch has commits to push.
+- In a repo whose default branch isn't main (say `develop`), Open a pull request on a reply's
+  Changed row now opens it into that branch, and Push no longer offers to push it.
 - Link folder…, its Earlier list and the @ menu in a chat with no project no longer fill up with
   git worktrees, one for each branch Claude Code, Codex, T3 Code or pockagent made. Each shows as
   its project instead, once, even if you only ever worked in its worktrees. The folder the chat

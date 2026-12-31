@@ -197,7 +197,7 @@ async function detailsWithPullRequests(
       name,
       remote: !isLocal,
       tip: r.tip,
-      maker: (worktree && worktree !== repo ? makerOfTree(worktree, deps) : null) ?? makerOfBranch(branch),
+      maker: makerOfCheckout(worktree && worktree !== repo ? worktree : null, branch, deps),
       worktree,
       commit: { hash: r.tip.slice(0, 7), subject: r.subject, at: r.at },
       ahead: r.ahead,
@@ -224,9 +224,17 @@ async function detailsWithPullRequests(
 const nameOf = (ref: string): string =>
   ref.startsWith('refs/heads/') ? ref.slice('refs/heads/'.length) : ref.slice('refs/remotes/'.length)
 
-const makerOfTree = (path: string, deps: BranchDeps): WorktreeMaker | null => {
-  const maker = makerOf(path, deps.ownDir, deps.home)
-  return maker === 'other' ? null : maker
+/**
+ * Who made `branch`, checked out in the worktree `tree` (null for none, or the repo's own): the
+ * tool whose worktree it's in, else its name's prefix, else nothing, rather than guess "you". In
+ * pockagent's own worktrees, though, pockagent names its branches `pockagent/…`: another name there
+ * is one you gave it with Switch branch… or New branch, or a chat took on your word, so it's yours
+ * (Review 3 of Phase 15), or the tool its prefix says.
+ */
+const makerOfCheckout = (tree: string | null, branch: string, deps: BranchDeps): WorktreeMaker | null => {
+  const maker = tree ? makerOf(tree, deps.ownDir, deps.home) : 'other'
+  if (maker === 'pockagent') return makerOfBranch(branch) ?? 'other'
+  return (maker === 'other' ? null : maker) ?? makerOfBranch(branch)
 }
 
 /** The commits deleting `name` would lose, newest first, at most `limit` of them, and how many in all. */

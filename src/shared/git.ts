@@ -1,5 +1,5 @@
 import type { PullRequestCheck, PullRequestInfo } from './github'
-import type { ChecksNotice } from './types'
+import type { ChecksNotice, RepoState } from './types'
 import { namesList } from './merges'
 
 /**
@@ -412,4 +412,20 @@ export function updateSaid(result: UpdateResult): string {
       : updatedText(result.done)
   if (result.state === 'conflicts' && result.stopped) return `${result.stopped} ${result.branch} is back as it was.`
   return ''
+}
+
+/**
+ * A reply whose files are all committed already, as when the agent committed its fix itself (Fix
+ * it, Review 3 of Phase 15): its Changed row offers no Commit, and no Undo, which would put the
+ * files back as a new change while the commit stays. `next` is what's left for its git panel: Push
+ * when the branch has commits its remote doesn't, or a pull request for ones on the default
+ * branch, which pockagent doesn't push itself. Null while some are still to commit, when they were
+ * thrown away or changed since rather than committed (`committed`), or with no answer.
+ */
+export function committedReply(state: RepoState | null): { next: 'push' | 'pull-request' | null } | null {
+  // Committed as the reply left them: not thrown away, which leaves nothing to commit too.
+  if (!state?.committed || state.uncommitted.length) return null
+  if (!state.remote || !state.branch) return { next: null }
+  if (state.branch === state.base) return { next: state.ahead ? 'pull-request' : null }
+  return { next: state.ahead !== 0 ? 'push' : null }
 }

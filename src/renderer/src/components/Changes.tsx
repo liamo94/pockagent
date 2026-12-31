@@ -1,9 +1,11 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { toast } from 'sonner'
 import {
+  ArrowUpIcon,
   ChevronRightIcon,
   FileDiffIcon,
   GitCommitHorizontalIcon,
+  GitPullRequestIcon,
   MessageSquarePlusIcon,
   Undo2Icon,
   XIcon,
@@ -16,6 +18,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Input } from '@/components/ui/input'
 import { api, reportErrors } from '@/lib/api'
 import { useStore } from '@/lib/store'
+import { committedReply } from '@shared/git'
 import { byPockagent } from '@shared/message-parts'
 import { cn } from '@/lib/utils'
 
@@ -62,6 +65,28 @@ export function ChangesRow({
     }
   }, [chatId, messageId, live, part.undone])
   const count = `${part.files.length} ${part.files.length === 1 ? 'file' : 'files'}`
+  // The agent committed the reply's files itself (Fix it's reply, say): asked once it's shown, so
+  // the row doesn't change under the git panel after you commit from it. Only the chat's newest row
+  // for its folder asks, as each asking runs git five times or so (review of #629).
+  const [committed, setCommitted] = useState<ReturnType<typeof committedReply>>(null)
+  const isGit = part.snapshot.kind === 'git'
+  const newest = useStore(
+    (s) =>
+      (s.messages[chatId] ?? []).findLast((m) =>
+        m.parts.some((p) => p.type === 'changes' && p.snapshot.root === part.snapshot.root),
+      )?.id === messageId,
+  )
+  useEffect(() => {
+    if (live || part.undone || rebased || !isGit || !newest) return
+    let current = true
+    api.changes
+      .repo(chatId, messageId)
+      .then((state) => current && setCommitted(committedReply(state)))
+      .catch(() => {})
+    return () => {
+      current = false
+    }
+  }, [chatId, messageId, live, part.undone, rebased, isGit, newest])
   const label = part.undone
     ? `Changed ${count}, undone`
     : gone === 'worktree'
@@ -109,21 +134,39 @@ export function ChangesRow({
             Review
           </Button>
         )}
-        {!part.undone && !live && !gone && !rebased && part.snapshot.kind === 'git' && (
+        {!part.undone && !live && !gone && !rebased && isGit && (!committed || committed.next) && (
           <Button
             size="md"
             variant="ghost"
             className="h-control-xs shrink-0 gap-1 px-1.5"
             aria-expanded={committing}
-            aria-label="Commit, push or open a pull request"
-            title="Commit these files, then push them or open a pull request"
+            aria-label={
+              committed?.next === 'push'
+                ? 'Push or open a pull request'
+                : committed?.next === 'pull-request'
+                  ? 'Open a pull request'
+                  : 'Commit, push or open a pull request'
+            }
+            title={
+              committed
+                ? 'These files are committed: push them or open a pull request'
+                : 'Commit these files, then push them or open a pull request'
+            }
             onClick={() => setCommitting(!committing)}
           >
-            <GitCommitHorizontalIcon className="size-3.5" />
-            Commit
+            {committed?.next === 'push' ? (
+              <ArrowUpIcon className="size-3.5" />
+            ) : committed?.next === 'pull-request' ? (
+              <GitPullRequestIcon className="size-3.5" />
+            ) : (
+              <GitCommitHorizontalIcon className="size-3.5" />
+            )}
+            {committed?.next === 'push' ? 'Push' : committed?.next === 'pull-request' ? 'Pull request' : 'Commit'}
           </Button>
         )}
-        {!part.undone && !live && !gone && !rebased && (
+        {/* Committed already, Undo would leave the commit and show the files put back as a new
+            change (ROADMAP: Undo after a commit). */}
+        {!part.undone && !live && !gone && !rebased && !committed && (
           <Button
             size="md"
             variant="ghost"

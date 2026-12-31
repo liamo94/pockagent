@@ -542,16 +542,13 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
     before it's removed.
   - **Stash and rebase when changes are in the way** (15.10c's critic), for Pull's offer, with
     15.10b's stashes rather than git's autostash.
-  - **Who made a branch** (Review 3). A branch you made with Switch branch… shows as made by
-    pockagent; it should say you.
-  - **The Changed card after a conflict fix** (Review 3) still offers Commit and Undo after the
-    agent committed its fix.
 - **The mode in ⌘K and on the keyboard** (from the mode chip). The chip by the hammer is the only
   way to change a chat's mode. Add "Mode: Plan" and the rest to ⌘K, and a key that steps through
   them as Shift-Tab does in Claude Code's terminal (not Shift-Tab itself, which moves focus).
 - **Undo after a commit** (from Commit on the Changed row). Undo puts the files back in the working
-  tree, but a reply already committed keeps its commit, so the undo shows as a new change. Offer a
-  revert commit instead once its files are committed, and say so.
+  tree, but a reply already committed keeps its commit, so the undo shows as a new change. A row
+  whose files were all committed when it showed has no Undo now (Review 3's fix); one you commit
+  from its panel still has. Offer a revert commit instead once its files are committed, and say so.
 - **Fewer cards for commands that only read** (from 14.3, parked 23 December 2026). Claude Code
   asks about a reading command with shell syntax in it (`for f in *.ts; do wc -l "$f"; done`,
   `echo "$HOME"`). A reader that lets such commands go when every program only reads files inside

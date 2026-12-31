@@ -830,6 +830,11 @@ export interface RepoState {
   ahead: number | null
   /** Of the files asked about, those with changes not committed. */
   uncommitted: string[]
+  /**
+   * Asked with the reply's snapshot: HEAD has its files as the reply left them, so they were
+   * committed, not thrown away (`git checkout`) or changed since.
+   */
+  committed?: boolean
 }
 
 /** One file a turn changed (9.16), by path inside the repo or folder. */
