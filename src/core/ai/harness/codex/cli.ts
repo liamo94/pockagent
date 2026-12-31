@@ -181,6 +181,15 @@ const PLAIN_CHAT = {
   skills: { include_instructions: false },
 }
 
+/**
+ * Who answers Codex's approval questions: you, on pockagent's card. Codex can send them to its own
+ * reviewer instead (`auto_review`, its Guardian: a second model call that decides for you), which
+ * your config.toml may ask for, and which Codex 0.180 picks by itself for some `workspace-write`
+ * threads (only `on-request` ones so far; ours are `untrusted`). Saying `user` keeps Ask asking.
+ * Codex 0.179 takes it too; a managed policy that forbids it still wins, with a warning.
+ */
+const REVIEWER = 'user'
+
 /** Said to Codex in Plan, the chat's mode: its sandbox reads only, and this says why. */
 const PLAN_NOTE =
   'You are in plan mode: explore and read as much as you need, but change nothing, since your sandbox ' +
@@ -226,8 +235,9 @@ export function ourServerEntry(ours: OurTools): Record<string, unknown> {
  * Codex's tools or MCP servers. Working: the folder, its sandbox (`workspace-write`) and approvals
  * (`untrusted`); a folder you haven't trusted in Codex is started as untrusted, so its own
  * `.codex/config.toml` (MCP servers and hooks that run commands) is left out, Codex doesn't mark
- * it trusted in your config, and its AGENTS.md comes from pockagent instead. Either way, `ours`:
- * the tools for your chats, from pockagent's own server (15.12).
+ * it trusted in your config, and its AGENTS.md comes from pockagent instead. Either way, you answer
+ * its approvals (`REVIEWER`), and `ours`: the tools for your chats, from pockagent's own server
+ * (15.12).
  */
 export function threadSettings(
   config: CodexConfig | null,
@@ -243,6 +253,7 @@ export function threadSettings(
     return {
       cwd: workDir(),
       approvalPolicy: 'never',
+      approvalsReviewer: REVIEWER,
       sandbox: 'read-only',
       baseInstructions: system,
       ephemeral: true,
@@ -272,6 +283,7 @@ export function threadSettings(
     // sandbox, as its own "full access" does. Only editing files (15.9's conflict fix), it works as
     // in Edits whatever the mode, asking before commands, each of which is refused (`onRequest`).
     approvalPolicy: work.mode && !work.editsOnly ? 'never' : 'untrusted',
+    approvalsReviewer: REVIEWER,
     sandbox: work.editsOnly
       ? 'workspace-write'
       : work.mode === 'plan'

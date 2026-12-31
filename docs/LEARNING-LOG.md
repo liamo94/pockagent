@@ -8,6 +8,16 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2026-12-31: an approval can be answered by another model (Codex's reviewer, #552)
+
+An agent asks before a risky step, and we read that as asking a person. Codex can send the
+question to a second model instead (`auto_review`): a subagent that reads the request and its
+surroundings and approves or denies it, a model judging a model. It saves the person a click and
+costs a model call, and the question, with the command or edit in it, goes to the provider.
+Codex 0.180 turns it on by itself for some sessions, so who is in the loop can change with an
+upgrade, while the approval policy still reads the same. A host that promises "asks you" has to
+say so to the harness. See [harnesses](concepts/harnesses.md#codex-913).
+
 ## 2026-12-30: a model names a site rather than guess its address (bare domain links)
 
 Asked for PS3 sites with covers, Claude answered from memory, with no search, and wrote

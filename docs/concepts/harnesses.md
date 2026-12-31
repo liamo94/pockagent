@@ -394,6 +394,12 @@ Code's commands do: tried in Review 3 with a fake model, an allowed `touch ../x`
 folder, where the same command without asking was stopped. When Codex says why it asks (it wants the
 network, or to run outside the sandbox on purpose), the card shows it as `why`.
 
+The question can go to a model instead of you. Codex has its own reviewer (`auto_review`, which it
+calls Guardian): a subagent that reads around the request and approves or denies it with a second
+model call. Your `config.toml` can turn it on, and since 0.180 Codex picks it by itself for some
+`workspace-write` threads on OpenAI's own endpoint. So each thread pockagent starts says who
+answers, `approvalsReviewer: 'user'`, and the questions keep coming to the card.
+
 Codex reads a folder's own `.codex/config.toml` (MCP servers, hooks) once the folder is trusted, and
 starting a thread there with a writable sandbox marks it trusted in your `~/.codex/config.toml`. Tried
 in Review 3: a planted MCP server in a scratch repo's `.codex/config.toml` started on the first message,

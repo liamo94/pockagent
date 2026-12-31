@@ -27,7 +27,7 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
   if (m.id === undefined) return
   if (m.method === 'thread/start' || m.method === 'thread/resume') {
     server = m.params.config?.mcp_servers?.pockagent
-    appendFileSync(process.env.FAKE_OUT, JSON.stringify({ server, method: m.method, approvalPolicy: m.params.approvalPolicy }) + '\\n')
+    appendFileSync(process.env.FAKE_OUT, JSON.stringify({ server, method: m.method, approvalPolicy: m.params.approvalPolicy, approvalsReviewer: m.params.approvalsReviewer }) + '\\n')
     return say({ id: m.id, result: { thread: { id: 'th1' } } })
   }
   if (m.method === 'config/read') return say({ id: m.id, result: { config: {} } })
@@ -114,6 +114,7 @@ describe('Codex with our tools (15.12)', () => {
       server: { url: string; http_headers: Record<string, string>; default_tools_approval_mode: string }
       method: string
       approvalPolicy: string
+      approvalsReviewer: string
     }
     return { parts, asked, seen }
   }
@@ -122,6 +123,8 @@ describe('Codex with our tools (15.12)', () => {
     const { parts, asked, seen } = await reply({ calls: [{ tool: 'echo', arguments: { text: 'hi' } }] }, () => ({
       allow: true,
     }))
+    // You answer its approvals, not Codex's own reviewer (#552).
+    expect(seen).toMatchObject({ method: 'thread/start', approvalsReviewer: 'user' })
     expect(seen.server.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/mcp$/)
     expect(seen.server.http_headers.Authorization).toMatch(/^Bearer .{40,}$/)
     // Codex asks nothing; pockagent does.
@@ -141,7 +144,7 @@ describe('Codex with our tools (15.12)', () => {
       () => ({ allow: true }),
       { sessionId: 'th0' },
     )
-    expect(seen).toMatchObject({ method: 'thread/resume', approvalPolicy: 'untrusted' })
+    expect(seen).toMatchObject({ method: 'thread/resume', approvalPolicy: 'untrusted', approvalsReviewer: 'user' })
     expect(seen.server.default_tools_approval_mode).toBe('approve')
     expect(asked).toEqual([expect.objectContaining({ toolCallId: 'exec-0', toolName: 'echo' })])
     expect(parts.find((p) => p.type === 'tool-result')).toMatchObject({ toolCallId: 'exec-0', output: '{"said":"hi"}' })
