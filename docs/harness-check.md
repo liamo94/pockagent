@@ -227,7 +227,8 @@ HARNESS_CODEX=/tmp/codex/node_modules/.bin/codex pnpm harness:check
   - What a chat sends: our system prompt, the effort, and the tools it offers.
   - That in a folder it asks before a command, runs the one you allow, and tells the model why
     you said no to the other. For Codex, with your `config.toml` set to its own reviewer
-    (`approvals_reviewer = "auto_review"`), and each thread saying it will ask you.
+    (`approvals_reviewer = "auto_review"`), and each thread it starts or resumes saying it will
+    ask you.
   - Which commands Claude Code asks about (14.3): plain reads it runs itself; one with shell
     syntax, a read outside the folder and a write ask on the card. A Claude Code that asks about
     more, or less, fails it.

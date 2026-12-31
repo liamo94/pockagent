@@ -207,23 +207,26 @@ describe.skipIf(!path)('Codex', () => {
     console.log(`In a folder it offers: ${toolsOf(api.sent.filter(isResponses)[0]!).join(', ')}`)
   })
 
-  it('leaves each approval to you, not its own reviewer, even with your Codex set to it (#552)', async () => {
+  it('leaves each approval to you, not its own reviewer, even with your Codex set to it (#552)', async ({ skip }) => {
+    if (!models.includes(WORK_MODEL))
+      skip(`Codex no longer offers ${WORK_MODEL}: pick another model whose tools are functions`)
     // Codex 0.180 picks its reviewer (`auto_review`, a model call that decides) by itself for some
-    // workspace-write threads, and your config.toml may name it. Each thread pockagent starts says
-    // `user`, and Codex reports who it will ask.
-    await serve([], ['approvals_reviewer = "auto_review"'])
+    // workspace-write threads, and your config.toml may name it. Each thread pockagent starts or
+    // resumes says `user`, and Codex reports who it will ask.
+    await serve([openaiText('Hi.')], ['approvals_reviewer = "auto_review"'])
     const work = scratch('codex-reviewer')
+    const harness = workIn(work, [])
+    const threads = {
+      chat: undefined,
+      default: harness,
+      plan: { ...harness, mode: 'plan' as const },
+      full: { ...harness, mode: 'full' as const },
+      editsOnly: { ...harness, editsOnly: { files: [] } },
+    }
+    const reviewers: Record<string, unknown> = {}
+    let kept: string | undefined
     const codex = await openCodex(path!, { ...process.env }, work)
     try {
-      const reviewers: Record<string, unknown> = {}
-      const harness = workIn(work, [])
-      const threads = {
-        chat: undefined,
-        default: harness,
-        plan: { ...harness, mode: 'plan' as const },
-        full: { ...harness, mode: 'full' as const },
-        editsOnly: { ...harness, editsOnly: { files: [] } },
-      }
       for (const [name, at] of Object.entries(threads)) {
         const started = await codex.request<{ approvalsReviewer: unknown }>('thread/start', {
           model: WORK_MODEL,
@@ -232,11 +235,41 @@ describe.skipIf(!path)('Codex', () => {
         })
         reviewers[name] = started.approvalsReviewer
       }
-      console.log(`Approvals go to: ${JSON.stringify(reviewers)}`)
-      expect(Object.values(reviewers)).toEqual(Object.keys(threads).map(() => 'user'))
+      // A thread kept from an earlier reply, started with no reviewer named: your config's.
+      const ended = new Promise<void>((resolve) =>
+        codex.onNotification((method) => method === 'turn/completed' && resolve()),
+      )
+      const before = await codex.request<{ thread: { id: string }; approvalsReviewer: unknown }>('thread/start', {
+        model: WORK_MODEL,
+        cwd: work,
+        approvalPolicy: 'untrusted',
+        sandbox: 'workspace-write',
+      })
+      reviewers.before = before.approvalsReviewer
+      kept = before.thread.id
+      await codex.request('turn/start', { threadId: kept, input: [{ type: 'text', text: 'Say hi.' }] })
+      await ended
     } finally {
       codex.close()
     }
+    // The next reply resumes it, in an app-server of its own, as pockagent does.
+    const next = await openCodex(path!, { ...process.env }, work)
+    try {
+      const resumed = await next.request<{ approvalsReviewer: unknown }>('thread/resume', {
+        threadId: kept!,
+        model: WORK_MODEL,
+        ...threadSettings(null, 'You are the harness check.', harness),
+      })
+      reviewers.resumed = resumed.approvalsReviewer
+    } finally {
+      next.close()
+    }
+    console.log(`Approvals go to: ${JSON.stringify(reviewers)}`)
+    expect(reviewers).toEqual({
+      ...Object.fromEntries(Object.keys(threads).map((name) => [name, 'user'])),
+      before: 'auto_review',
+      resumed: 'user',
+    })
   })
 
   it('takes what you send while it works into the turn (turn/steer)', async ({ skip }) => {

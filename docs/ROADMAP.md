@@ -492,6 +492,12 @@ Add a provider when it's worth it, each in its own small PR (`core/ai/models/pro
   the AI SDK's table of xAI's (now SpaceXSI's) models as it was in 5.0.37. 5.0.69 exports it (`xaiModelCapabilities`),
   but says Grok 4.5 takes Extra high, which ours leaves out. Check against SpaceXSI's docs, then use the
   SDK's table, so a new Grok gets its levels without a change here.
+- **Say when Codex answers approvals itself** (from #552's review, 31 December 2026). pockagent
+  starts each Codex thread with `approvalsReviewer: 'user'`, but a managed policy (a company's
+  Codex requirements) can forbid `user`. Codex then falls back to `auto_review`, with only a
+  warning, and its own reviewer, a second model call, answers the approvals that should be on the
+  card. Read `approvalsReviewer` from the `thread/start` and `thread/resume` replies, and when it
+  isn't `user`, say so in the chat: approvals there are decided by Codex, not asked.
 - **Wispr Flow** (Liam's list, 16 December 2026). Make sure the dictation app works with
   pockagent: with "Use your own dictation app" on, Flow's key puts its words in the composer, and
   Flow's pill showing doesn't hide the window. Try it with Liam's Flow, so ask first.

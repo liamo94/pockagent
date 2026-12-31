@@ -24,8 +24,9 @@ denies with a second model call. Who answers is `approvalsReviewer` on `thread/s
   OpenAI unasked. 0.179 and 0.180 both take it. A managed policy that forbids `user` still wins:
   Codex falls back with a warning rather than refusing the thread.
 
-`pnpm harness:check` starts a thread in each mode with your Codex set to `auto_review` and checks
-that Codex says it will ask you; without our setting it fails on both versions. It can now run a
+`pnpm harness:check` starts a thread in each mode with your Codex set to `auto_review`, and
+resumes one started without a reviewer, and checks that Codex says it will ask you; without our
+setting it fails on both versions. It can now run a
 Codex you haven't installed (`HARNESS_CODEX`).
 
 ## 2026-12-30: Codex's subagents, quoting and hook hashes (15.12 review)
