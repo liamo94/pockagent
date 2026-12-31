@@ -1067,9 +1067,9 @@ export class ChatService {
 
   /**
    * Asks the chat's model `question` on the side (/btw), even mid-reply: it answers with the whole
-   * chat in view, and nothing goes in the chat. Its answer comes as `aside` events under `id`, which
-   * the window gives so it knows its own from the first. A new one stops the chat's last, and
-   * closing one stops it, even before it starts. Past a spending limit, it doesn't start.
+   * chat in view, and nothing goes in the chat. Its answer comes as `aside` events under `id`,
+   * which the window gives so it knows its own from the first. A new one stops the chat's last,
+   * and closing one stops it, even before it starts. Past a spending limit, it doesn't start.
    */
   async askAside(chatId: string, id: string, question: string): Promise<void> {
     const { store, emit } = this.deps
@@ -1101,7 +1101,7 @@ export class ChatService {
       .askAside(chat, question, stop.signal, (text) => update({ text }))
       .then(
         async ({ text, wantedTool }) => {
-          // Added, Claude Code or Codex would start its session over from the chat: it isn't offered.
+          // Added, Claude Code or Codex would start its session over: it isn't offered.
           const now = await store.getChat(chatId)
           const keeps = !!now && this.runner.carriesOnNext(now, await store.listMessages(chatId))
           update({ text, state: 'done', ...(wantedTool && { wantedTool }), ...(keeps && { keepsSession: true }) })

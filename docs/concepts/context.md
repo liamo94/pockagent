@@ -513,9 +513,9 @@ it would have been. Add to chat makes the question and answer two messages, if y
 The request is the one the chat's next reply would send, made and kept unsent (`callFor`), with the
 question as one more user message at the end. So whatever changed since the last reply is in it:
 that reply, a branch you switched to, a summary. Mid-reply, it's the request in flight instead:
-each reply's requests pass through `RequestsInFlight`, which holds the one in flight per chat and model,
-in memory only, until the reply ends. It's cut back to before any tool call still waiting on its
-result, since a request can't end on a call with no result.
+each reply's requests pass through `RequestsInFlight`, which holds the one in flight per chat and
+model, in memory only, until the reply ends. It's cut back to before any tool call still waiting on
+its result, since a request can't end on a call with no result.
 
 Everything else in it stays as the chat's replies send it: the system prompt, the tools, the tool
 choice and the thinking settings. That matters for two reasons:

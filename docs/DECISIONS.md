@@ -4799,10 +4799,10 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     replaces it. Nothing is saved; the inspector records the request (`btw`, Side question), and
     Usage counts it under Side questions.
   - **API models:** the request the chat's next reply would send, unsent (`callFor`), then the
-    question as a user message; mid-reply, the request in flight (`RequestsInFlight`, in memory until
-    the reply ends), cut back to before a tool call still waiting on its result. The same system
-    prompt, tools, tool choice and thinking settings, so it isn't refused (Anthropic wants tools
-    when the messages have tool calls) and reads the chat from the cache. A reply's set shape
+    question as a user message; mid-reply, the request in flight (`RequestsInFlight`, in memory
+    until the reply ends), cut back to before a tool call still waiting on its result. The same
+    system prompt, tools, tool choice and thinking settings, so it isn't refused (Anthropic wants
+    tools when the messages have tool calls) and reads the chat from the cache. A reply's set shape
     (structured output) is left out. The question says to answer without tools; a tool call ends
     the answer with a note.
   - **Claude Code and Codex in a folder:** a throwaway fork of the session they carry on:
