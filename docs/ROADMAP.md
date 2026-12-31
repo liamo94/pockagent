@@ -286,6 +286,7 @@ or alongside a phase that changes the same screen.
     asking as `!` does.
   - **A saved prompt with a skill** (from 9.8). A prompt can't keep a skill picked from / yet, as it
     can't keep a page or a linked chat. Let it, by the skill's name, loaded when the prompt runs.
+    Skills under `$` (Skills and / commands, under What could come next) does this.
   - **Skills in ⌘K** (Liam, after Phase 12's end review). ⌘K only jumps to Settings → Skills. Give
     it a Skills page like Models: search every skill by name and description, see where each comes
     from (yours, Claude Code's, a folder's, a plugin's), and ↩ to add it to the message as / does,
@@ -1208,6 +1209,125 @@ are a few each. The default terminal went under Ongoing: working in a folder.
   - **Set by** the model through Carry on when done's wait (under The full app, above; this is the
     state it shows), and by Merge when green (15.6), which already waits on checks.
   - A new kind in `ChatStatus` (`shared/chat-status.ts`).
+
+**Skills and / commands** (Liam, 31 December 2026). Skills get a menu of their own on `$`, as in
+Codex, and stay in / at the bottom. / gains the commands people type in Claude Code and Codex.
+Four pull requests and a review, in the order below. A review on 31 December checked this against
+the code; its fixes are in.
+
+- **Skills under `$`.** Typing `$` opens a menu of skills, as `@` opens files and chats: at the
+  start of the message or after a space or new line, before a lowercase letter, so `$5` and
+  `$HOME` stay text. It doesn't open inside code. It lists what Settings → Skills lists (yours,
+  Claude Code's, the folder's and plugins'), marked by where each comes from, with its
+  description, narrowed as you type. A second `$` or Esc closes it, so `$x^2$` types as maths.
+  - **Picking one** puts `$name` in the message as an inline link, as an @ project or chat is
+    (#486), and the skill goes with the message as the skill chip does today (9.8). Hovering shows
+    its description; ⌘-click opens its SKILL.md. The message keeps which skills it named, so Edit,
+    Retry and the sent bubble show the same link (`mentioned` is only on a draft's attachments
+    today).
+  - **Typed by hand,** `$name` counts as picked once it's followed by a space or ends the message,
+    when the name is a skill's. That lets a saved prompt name one, which is "A saved prompt with a
+    skill" (Ongoing: UX and UI polish); it goes from there when this ships. Saved prompts that run
+    on a schedule don't go through the composer, so core reads the names too. Pasted text, and a
+    prompt's `{{clipboard}}`, stay text, with an offer to load the skills they name, as a pasted
+    `@` path does. When two places have a skill of the same name, the order Settings → Skills uses
+    picks (the one not shadowed).
+  - **In a Codex chat** the menu adds Codex's own skills (the app-server's `skills/list`), and one
+    of those goes as Codex's `skill` input (`{ type: 'skill', name, path }` in `turn/start`), so
+    Codex loads it as its own `$` would. In a Claude Code chat, a skill only Claude Code has can
+    only run as a `/name` at the start of the message, so pockagent sends its SKILL.md as it sends
+    its own skills instead.
+  - **Still in /, at the bottom:** after the built-ins, saved prompts, plugins' commands and Claude
+    Code's, marked Skill. Picking one there writes `$name` too. As you type, a skill only goes above
+    a command that matches worse. ⌘K's Skills page (Ongoing: UX and UI polish) adds `$name` on ↩
+    the same way.
+  - Concept page: skills (one the model picks costs a line in the system prompt until it's loaded;
+    one you name with `$` goes in whole, whether or not the model would have picked it).
+- **More / commands.** Each is a row in `shared/slash-commands.ts`, with aliases (`/cost` finds
+  `/usage`, `/review` finds `/code-review`) and a hint for what it takes (`/rename <title>`). A row
+  names the ⌘K command it runs where there is one, so the two can't drift apart; `/undo`, `/diff`,
+  `/mode` and Clear the composer get ⌘K commands of their own in the same pull request. One that
+  takes text writes `/rename ` and waits, as a plugin's command does, and ↩ runs it rather than
+  sending a message; one whose text is optional runs on ↩ straight away. The menu only lists what
+  can run now, as ⌘K does. Typed in full when it can't (`/compact` during a reply), a built-in is
+  never sent or queued as a message: a toast says why, with the command's `why`.
+  - **Chat:** `/new [message]` (exists; text after it becomes the new chat's first message),
+    `/btw` and `/clear` (below), `/compact [what to keep]` (the text goes to the summary prompt, as
+    Claude Code's does), `/fork`, `/handoff` (Move to a new chat), `/rename <title>`, `/tag <tag>`,
+    `/done`, `/bookmark`, `/remember <fact>`, `/copy`, `/export`, `/retry [model]` (Regenerate,
+    or Rerun with model), `/stop`, `/resume [chat]` (Open chat…), `/temporary`.
+  - **Model and context:** `/model [name]` (exists; with a name, switches to the best match
+    without the picker), `/think <level>`, `/mode <ask|edits|plan|full>` and `/plan` (the mode
+    chip; this is "The mode in ⌘K and on the keyboard", Ongoing: working in a folder),
+    `/persona [name]`, `/shape` and `/system` (exist), `/context` (Chat info, where the tokens go,
+    as Claude Code's `/context`), `/usage`, `/tools`, `/mcp` (exists), `/skills`, `/web` (web
+    search on or off for this chat), `/memory` (Settings → Memory; Claude Code's `/memory` edits
+    CLAUDE.md, so it isn't a switch here).
+  - **Project:** `/code-review`, `/security-review` and `/init` (below), `/diff` (Review on the
+    Changed row), `/undo` (the last reply's changes), `/project [name]` (Link project…),
+    `/switch [branch]` (Switch branch…; not `/branch`, which forks the chat in Claude Code),
+    `/pull`, `/worktrees`, `/open [app]` (Open project in…), `/file <name>` (Find file in project;
+    not `/find`, which reads as ⌘F).
+  - **App:** `/help` (Keyboard shortcuts, at the / commands), `/settings [words]` (Settings,
+    searched for the words), `/theme`, `/inspector`, `/bug` (Report a problem),
+    `/background <prompt>` (Do in the background…).
+  - **The menu, now it's long:** headings (Chat, Model, Project, App, Your prompts, Plugins, Claude
+    Code, Skills), with what you've used lately above them. / picks count toward ⌘K's scores
+    (`shared/frecency.ts`, which says only ⌘K picks count today; DECISIONS changes with it). A
+    saved prompt or plugin command with a built-in's name keeps its row; the built-in goes below
+    it.
+    Keyboard shortcuts… lists the / commands.
+- **`/btw <question>`**, a side question, as in Claude Code. The chat's model answers with the
+  whole chat in view, and nothing is added to the chat. It works while a reply runs, rather than
+  waiting in the queue.
+  - **The answer** streams into a card above the composer, not into the chat, with Copy, Add to
+    chat (your question and the answer become two messages) and × or Esc. Another `/btw` replaces
+    it. Nothing is saved, though the inspector records the request.
+  - **API models:** the last request the chat sent (during a reply, the one in flight; cut back to
+    before any tool call still waiting on its result), then the question. It keeps the same tools,
+    tool choice and thinking settings: Anthropic refuses a request with tool calls in it and no
+    tools, and the tools are the start of what's cached, so dropping them would miss the cache
+    too. The question says to answer without tools, and a tool call ends it. It gets a cache
+    breakpoint as repeated calls do (`withCacheBreakpoints`, `REPEATS`). Past a spending limit it
+    asks first, as a send does (`SpendingGate`).
+  - **Claude Code:** its `/btw` is terminal-only (`supportedCommands()` doesn't list it), so resume
+    the session with `forkSession` and throw the fork away. Mid-reply, the fork has only what's
+    been written so far. **Codex:** `thread/fork` with `ephemeral: true` and a read-only sandbox.
+    A turn in progress can't be forked, so mid-reply it sees up to the last finished turn. Both go
+    in the harness check.
+  - Concept page: context (a side question reads the whole context and writes nothing back; with
+    prompt caching, the part it shares with the chat costs much less: a tenth on Anthropic's
+    models).
+- **`/clear`**, as in Claude Code and Codex ("clear the terminal and start a new chat" in Codex
+  0.179): it starts over with an empty context. Today it empties the composer. Agreed with Liam
+  (31 December 2026), with `/reset` as another name for it, as Claude Code has.
+  - **A new chat in the same place:** the same project, model, thinking level, mode and persona,
+    and a temporary chat's `/clear` makes another temporary one. Whatever you typed after `/clear`
+    is dropped, as in Claude Code.
+  - **The old chat stays as it is** in the list, just below, since nothing in pockagent is deleted.
+    Back (⌘[) returns to it. A reply still running there carries on.
+  - **Its worktree, if it has one, goes to the new chat with its branch,** so the work carries on
+    and only the context is new. A worktree belongs to one chat today (named after its ID), so this
+    hands it over; the old chat then works in the project's folder, as if you'd unlinked it.
+  - **Emptying the composer** gets a ⌘K command, Clear the composer, which also stops transcribing
+    audio still on a chip, as `/clear` does now.
+  - **Changes with it:** `slash-commands.test.ts`, DECISIONS (the / menu, and the `TERMINAL_ONLY`
+    note) and `concepts/transcription.md`, which say `/clear` empties the composer.
+- **`/code-review`, `/security-review` and `/init`,** done by whoever works in the chat:
+  - **Claude Code:** its own commands, as / sends them now, in one row each rather than two.
+  - **Codex:** `/code-review` starts Codex's own review (`review/start` with `uncommittedChanges`,
+    or `baseBranch` on a branch with a pull request). A `custom` target replaces the diff rather
+    than adding to it, so text after the command goes as a follow-up message once the review is
+    done. Review mode sends items `harness/codex/` doesn't read yet; that's part of this pull
+    request. `/security-review` and `/init` send pockagent's prompts.
+  - **Other models, in a project:** `/code-review` and `/security-review` read the diff themselves
+    (uncommitted changes, or the branch against its base), attach it as a chip, and send a prompt
+    from `core/ai/prompts/`. Findings come back as `file:line` links (code links, #519) that open
+    at the line. `/init` writes files, so it's offered only where Claude Code or Codex works in the
+    folder. None of the three shows in a chat without a project.
+- **Order:** `$` first, then the / commands, `/btw`, then `/clear` and the review commands, then a
+  review of the four. Each changes the composer, so each is checked in the built app and adds a
+  CHANGELOG line.
 
 **Agents on another machine** (Liam, 24 December 2026). A Claude Code or Codex chat working in a
 folder on another computer you reach over SSH: a dev box, a VPS, a Mac mini at home, a cloud VM.

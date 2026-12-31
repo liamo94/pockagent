@@ -713,6 +713,22 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   name and description and loads it when a task matches; / in the composer picks one for a message.
   _Idea: a skill is a folder of instructions (and sometimes scripts) that the model only loads when
   a task needs it, so the context stays small until then._
+- **Skills under `$`** (Later, Liam, 31 December 2026). `$` opens a menu of skills, as in Codex, and
+  `$name` goes in the message as a link; / keeps them at the bottom. In a Codex chat, Codex's own
+  skills are there too.
+  _Idea: a skill the model picks costs a line until it's loaded; one you name goes in whole, so you
+  decide rather than the model._
+- **More / commands** (Later, Liam, 31 December 2026). The commands people type in Claude Code and
+  Codex, most of them ⌘K commands already: `/compact`, `/fork`, `/rename`, `/model sonnet`,
+  `/think`, `/mode`, `/context`, `/usage`, `/undo`, `/switch` and more, grouped, with what you used
+  lately first. `/clear` starts over in a new chat, as in Claude Code and Codex; `/code-review`,
+  `/security-review` and `/init` are done by Claude Code, Codex or pockagent, whichever works in
+  the chat.
+- **`/btw`** (Later, Liam, 31 December 2026). A side question the chat's model answers with the
+  whole chat in view, in a card above the composer, without adding to the chat. It works while a
+  reply runs.
+  _Idea: the side question reuses the chat's context as it is, so the prompt cache makes it cheap,
+  and nothing it says changes what the model sees next._
 - **Plugins** (shipped, 9.9). Claude Code's plugin format: added from a folder or a git address
   (after a look at what they add), or Claude Code's enabled ones; their commands join /, their skills
   join skills and their MCP servers join MCP. Update pulls a git plugin's changes.
