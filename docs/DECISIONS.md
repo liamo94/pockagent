@@ -4519,6 +4519,8 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
       `skill` input (`codexText` in `codex/model.ts` reads build-context's `<skill … path="…">`);
       its SKILL.md text is kept too, for a model the chat switches to. Main attaches only a SKILL.md
       Codex listed. Claude Code gets a skill as text: it runs its own only as `/name` at the start.
+      Only a block with this launch's key (`skill-key.ts`) goes as a skill, so a page, a file, a
+      SKILL.md or a paste holding one can't have Codex load a skill nobody picked (stack review).
   - The front matter is read with a small parser (quoted, plain and block values), not a YAML
     library. Mock loads one for "skill how".
 - **Claude Code's MCP servers are read, never written** (9.24, `core/ai/mcp/claude-code.ts` and
@@ -4842,9 +4844,10 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
   - **Claude Code:** its own commands, sent as typed, one row each in the / menu (ours, whose
     title says what it does; the harness's row of the same name is hidden).
   - **Codex:** `/code-review` is its own review, `review/start` with `uncommittedChanges`, or
-    `baseBranch` and the default branch when everything's committed. Text after it goes as the
-    next turn of the same reply once the review's done: a `custom` target would replace the
-    changes. A review that fails ends the reply with its error, and the text doesn't go.
+    `baseBranch` and the pull request's base (else the default branch) when everything's
+    committed. Text after it goes as the next turn of the same reply once the review's done: a
+    `custom` target would replace the changes. A review that fails ends the reply with its error,
+    and the text doesn't go.
     `/security-review` and `/init` send pockagent's prompts, which say what to read.
   - **Other models:** pockagent reads the diff (uncommitted changes, or the branch since it left
     its pull request's base or the default branch, only the project's folder), attaches it as a
@@ -4855,9 +4858,9 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
   - **Picking one in the menu runs it** with what's in the composer as its text, as typing it and
     ↩ does. Picked in the keyboard shortcuts' list of / commands, a toast says to type it in the
     composer: only the composer sends a message.
-  - **Codex compares a branch with the default branch,** not its pull request's base, which the
-    model doesn't know; the check above uses the pull request's base. Left so: a stacked branch's
-    review covers the layers below as well.
+  - **A branch's base is its pull request's,** asked of GitHub as the chip does
+    (`pullRequestBase`, passed to Codex in `HarnessWork.reviewBase`), so a stacked branch's review
+    covers only its own layer (final stack review).
 - **Controls:** Stop (⌘.), Regenerate, Edit (any of your messages), Copy, Retry on errors, and
   Continue on a cut-off reply. Pin to chat, Remember… and Fork from here are under each message's ⋯.
 - **No alternate reply branches** yet, though storage is ready for them.

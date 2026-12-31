@@ -171,6 +171,8 @@ export interface RunnerDeps {
    * isn't applied, as it would leave it (15.11 review).
    */
   mergeWaiting?: (chatId: string) => number | null
+  /** The base of the pull request from `folder`'s branch, if it has one (Codex's /code-review). */
+  pullRequestBase?: (folder: string) => Promise<string | null>
   /** Why pockagent holds `folder` (15.8: updating its branch), or null: a switch doesn't go into one. */
   folderHeld?: (folder: string, pass?: string) => string | null
   /**
@@ -1493,6 +1495,7 @@ export class ChatRunner {
         ...(tree.setup && { worktreeSetup: tree.setup }),
       }),
       sessionId: carriesOn ? saved.id : null,
+      ...(this.deps.pullRequestBase && { reviewBase: () => this.deps.pullRequestBase!(folder) }),
       ...(undone.length && {
         note: `(Before this message, the user undid your changes to ${undone.join(', ')}: those files are back as they were before that turn. Read them again before relying on them.)`,
       }),

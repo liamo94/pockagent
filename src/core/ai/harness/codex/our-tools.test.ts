@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -209,6 +210,32 @@ describe('Codex with our tools (15.12)', () => {
     )
     expect(turns.map((t) => t.method)).toEqual(['review/start'])
     expect(parts.find((p) => p.type === 'error')).toMatchObject({ error: { message: 'Usage limit reached.' } })
+  })
+
+  it('reviews a branch against its pull request’s base, not main (final stack review)', async () => {
+    const repo = mkdtempSync(join(tmpdir(), 'codex-review-base-'))
+    const git = (...args: string[]) =>
+      execFileSync('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=T', ...args], { cwd: repo })
+    git('init', '-q', '-b', 'main')
+    writeFileSync(join(repo, 'a.txt'), 'a\n')
+    git('add', '.')
+    git('commit', '-qm', 'a')
+    git('switch', '-qc', 'feature')
+    writeFileSync(join(repo, 'b.txt'), 'b\n')
+    git('add', '.')
+    git('commit', '-qm', 'b')
+    git('switch', '-qc', 'fix')
+    writeFileSync(join(repo, 'c.txt'), 'c\n')
+    git('add', '.')
+    git('commit', '-qm', 'c')
+    const { turns } = await reply(
+      { calls: [] },
+      () => ({ allow: true }),
+      { folder: repo, reviewBase: async () => 'feature' },
+      '/code-review',
+    )
+    expect(turns[0]).toMatchObject({ method: 'review/start', target: { type: 'baseBranch', branch: 'feature' } })
+    rmSync(repo, { recursive: true, force: true })
   })
 
   it('sends anything else as a turn, /code-review only at work', async () => {

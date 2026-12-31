@@ -52,9 +52,8 @@ The target is `uncommittedChanges`, or `baseBranch` with the branch to compare a
 go with the review: it goes as the next turn of the same reply, once the review is done, so
 "/code-review mind the loop" reviews, then answers "mind the loop" with the findings in view.
 
-On a branch, Codex compares with the repo's default branch, not the pull request's base, which the
-chat's model doesn't know: a branch stacked on another reviews both. pockagent's check that there's
-something to review uses the pull request's base.
+On a branch, Codex compares with the pull request's base, which pockagent asks GitHub for (`gh`),
+or the repo's default branch: a branch stacked on another reviews only its own commits.
 
 ## Why a command is cheap to add
 

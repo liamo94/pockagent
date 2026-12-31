@@ -678,12 +678,24 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     submitting.current = true
     void sendDraft(false).finally(() => {
       submitting.current = false
-      // The new chat's draft from before comes back, unless what was sent is still in it.
+      // The new chat's draft from before comes back, once what was moved here is sent or cleared:
+      // a send that stopped (the secrets bar, a spending limit) leaves it in the composer.
       const left = useStore.getState().drafts['']
       if (pending.before && !left?.text.trim() && !left?.attachments.length) updateDraft(null, () => pending.before!)
+      else if (pending.before) beforeNewChat = pending.before
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chatId])
+  const newDraftEmpty = useStore(
+    (s) => chatId === null && !s.drafts['']?.text.trim() && !s.drafts['']?.attachments.length,
+  )
+  useEffect(() => {
+    if (!newDraftEmpty || !beforeNewChat) return
+    const before = beforeNewChat
+    beforeNewChat = null
+    updateDraft(null, () => before)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newDraftEmpty])
 
   /** Back to the text from the secrets bar, with the first secret in your message selected. */
   const editSecrets = (): void => {
@@ -1577,6 +1589,8 @@ const slashOptionId = (item: SlashItem): string =>
  * shows. Set just before New chat runs, so no other composer sees it.
  */
 let sendInNewChat: { before?: Draft } | null = null
+/** The new chat's draft from before a `/new <message>` whose send stopped, back once that's gone. */
+let beforeNewChat: Draft | null = null
 
 /** An argument hint of up to 24 characters, cut with an ellipsis after. */
 const shortHint = (hint: string): string => (hint.length > 24 ? `${hint.slice(0, 23)}…` : hint)

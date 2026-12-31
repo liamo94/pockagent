@@ -146,6 +146,8 @@ interface Deps {
   folderHeld?: (folder: string, pass?: string) => string | null
   /** The pull request a merge waits for on the chat's branch (15.6), if one does. */
   mergeWaiting?: (chatId: string) => number | null
+  /** The base of the pull request from `folder`'s branch, if it has one (Codex's /code-review). */
+  pullRequestBase?: (folder: string) => Promise<string | null>
 }
 
 interface NextRequest {

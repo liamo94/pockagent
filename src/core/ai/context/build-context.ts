@@ -1,6 +1,7 @@
 import type { AssistantContent, JSONValue, ModelMessage, ToolContent, ToolResultPart, UserContent } from 'ai'
 import { unseenImageText } from '@shared/capabilities'
 import { latestSummary } from '@shared/compaction'
+import { SKILL_KEY } from '../skills/skill-key'
 import { documentRuns, pictureMarker, picturePlan, type PictureGoing } from '@shared/documents'
 import { messageText } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
@@ -371,7 +372,7 @@ const inlineChat = (chat: ChatLink, text: string): string =>
  * where its SKILL.md is, so a Codex chat sends it as Codex's own `skill` input (codex/model.ts).
  */
 const inlineSkill = ({ name, path }: SkillLink, body: string): string =>
-  `<skill name="${attribute(name)}"${path ? ` path="${attribute(path)}"` : ''}>\n${body}\n</skill>`
+  `<skill name="${attribute(name)}"${path ? ` path="${attribute(path)}" key="${SKILL_KEY}"` : ''}>\n${body}\n</skill>`
 
 /** An image's description, for a model that can't see it (describe-image.ts). */
 /**

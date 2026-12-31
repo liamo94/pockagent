@@ -36,6 +36,7 @@ import { madeImageOf } from '@shared/made-images'
 import { SettingsStore } from '../settings/settings-store'
 import { SqliteChatStore } from '../storage/sqlite-chat-store'
 import { WithTemporaryChats } from '../storage/with-temporary-chats'
+import { SKILL_KEY } from '../ai/skills/skill-key'
 import { fakePng, makeDocx, makePptx, slidePicture, wordParagraph } from '../testing/make-office'
 import type { LoadPictures } from '../ai/context/build-context'
 import { readDocument } from '../ai/context/office'
@@ -3274,7 +3275,7 @@ describe('ChatService', () => {
       ])
       await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
       expect(JSON.stringify(chatModel.doStreamCalls.at(-1)!.prompt.at(-1))).toContain(
-        '<skill name=\\"pdf\\" path=\\"/Users/me/.codex/skills/pdf/SKILL.md\\">\\nRead PDFs.\\n</skill>',
+        `<skill name=\\"pdf\\" path=\\"/Users/me/.codex/skills/pdf/SKILL.md\\" key=\\"${SKILL_KEY}\\">\\nRead PDFs.\\n</skill>`,
       )
     })
 

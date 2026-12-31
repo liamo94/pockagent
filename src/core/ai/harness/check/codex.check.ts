@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { SKILL_KEY } from '../../skills/skill-key'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -163,7 +164,7 @@ describe.skipIf(!path)('Codex', () => {
       // As build-context writes a Codex skill picked with `$`; codex/model.ts sends it as `skill`.
       const result = streamText({
         model: codexModel({ path: path!, account: 'check' }, models[0]!),
-        prompt: `Use it.\n<skill name="check-skill" path="${at}">\nOur copy, not sent.\n</skill>`,
+        prompt: `Use it.\n<skill name="check-skill" path="${at}" key="${SKILL_KEY}">\nOur copy, not sent.\n</skill>`,
       })
       expect(await result.text).toBe('Teal.')
       const input = JSON.stringify(body(api.sent.filter(isResponses)[0]!).input)
