@@ -2192,4 +2192,9 @@ then a review.
   hands it and its branch to the new chat (`ChatService.startOver`), refused mid-reply; any other
   starts as ⌘N does. The /btw review fixes went into #637 first (next request rather than the last
   one, the link-project line, Add to chat refused where a session is kept). #638
+- **The review commands.** `/code-review`, `/security-review` and `/init`, in a project, done by
+  whoever works in the chat: Claude Code's own commands by their own names, Codex's review mode
+  (`review/start`, with what you typed after it as the next turn), or pockagent's prompts
+  (`core/ai/review.ts`) with the diff attached (`core/folders/review-diff.ts`). Nothing to review
+  sends nothing. #639
 
