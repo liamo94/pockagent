@@ -4,7 +4,9 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
-### The window
+## 0.9.6 (31 December 2026)
+
+### What works differently
 
 - ⌃⇧⌘ and an arrow snap the window to the next of nine places on the screen: the corners, the
   middle of each edge and the centre. From the centre, ⌃⇧⌘← goes to the middle of the left edge,
@@ -14,35 +16,11 @@ What's new in each version of pockagent, newest first.
   keys used to move the window 100 pt; ⌃⌘ and an arrow still move it 20 pt, and keep going while
   you hold them. "Move window…" in ⌘K lists the same nine places, each with a picture of where it
   is. Its edges are now the middle of each edge, where before they kept the window at its height.
-
-### Models and agents
-
-- When it becomes clear in a chat with no project that you want to work on one, the reply can
-  offer to link it: "Link pockagent and continue" links the folder and sends your message again
-  there, in Claude Code if the chat's model can't change files. It's offered once a chat, and
-  only for folders you've used. If the chat had read a page or a search first, the reply after
-  linking asks before each change, even in Full access. Choose another… picks a different
-  folder. Before, only you could link a project, from the Project chip or ⌘K.
 - A Claude Code chat with no project has the mode button too, with Ask and Full access. In Full
   access, it reads web pages without asking you about each site first, and its tools for your
   chats no longer ask after it has read a page or searched. Its default follows
   Settings → Tools → Claude Code in a project, which is Full access unless you changed it, so
   these chats now read pages without asking. Pick Ask on the button to be asked again.
-
-### Chat list, Settings and the window
-
-- In a big window, the chat's column grows wider, so replies and the box you type in no longer
-  sit in a narrow strip between wide margins. The small window is the same.
-- A temporary chat is marked more quietly: its chip keeps the dashed outline with the ghost in
-  your accent colour, but the word and the line under "What can I help with?" are grey. In your
-  accent colour they could look like a warning. The mascot there now wears a charcoal balaclava
-  under the red cap, in place of the grey cap and blue face mask.
-
-### Replies
-
-- A site a reply names without `https://`, like `pricecharting.com` or `gametdb.com/PS3`, is now
-  a link you can click, as one written out in full already was. File names such as `README.md`
-  and `Safari.app` stay as text.
 
 ### Projects and git
 
@@ -164,6 +142,30 @@ What's new in each version of pockagent, newest first.
   ask first by the same rules, and the reply shows what they did, with Undo.
 - Codex can ask you for a token or password on a card, as Claude Code does: the model never sees
   it, only the command you allow reads it, and it's forgotten when the reply ends.
+
+### Models and agents
+
+- When it becomes clear in a chat with no project that you want to work on one, the reply can
+  offer to link it: "Link pockagent and continue" links the folder and sends your message again
+  there, in Claude Code if the chat's model can't change files. It's offered once a chat, and
+  only for folders you've used. If the chat had read a page or a search first, the reply after
+  linking asks before each change, even in Full access. Choose another… picks a different
+  folder. Before, only you could link a project, from the Project chip or ⌘K.
+
+### Chat list, Settings and the window
+
+- In a big window, the chat's column grows wider, so replies and the box you type in no longer
+  sit in a narrow strip between wide margins. The small window is the same.
+- A temporary chat is marked more quietly: its chip keeps the dashed outline with the ghost in
+  your accent colour, but the word and the line under "What can I help with?" are grey. In your
+  accent colour they could look like a warning. The mascot there now wears a charcoal balaclava
+  under the red cap, in place of the grey cap and blue face mask.
+
+### Replies
+
+- A site a reply names without `https://`, like `pricecharting.com` or `gametdb.com/PS3`, is now
+  a link you can click, as one written out in full already was. File names such as `README.md`
+  and `Safari.app` stay as text.
 
 ### Fixes
 
