@@ -2,12 +2,14 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
   type HTMLAttributes,
   type KeyboardEvent,
   type ReactNode,
 } from 'react'
+import { flushSync } from 'react-dom'
 import {
   ArrowDownIcon,
   SquareIcon,
@@ -44,7 +46,7 @@ import {
   GitMergeIcon,
   GitPullRequestArrowIcon,
 } from 'lucide-react'
-import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
+import { defaultRangeExtractor, elementScroll, useVirtualizer } from '@tanstack/react-virtual'
 import { toast, useSonner } from 'sonner'
 import { otherKey, providerLabel } from '@shared/accounts'
 import { mergeHeadline, type MergeRequest } from '@shared/merges'
@@ -102,6 +104,7 @@ import { api, reportErrors } from '@/lib/api'
 import { startReply } from '@/lib/past-limit'
 import { attachmentActions } from '@/lib/attachment-actions'
 import { reducedMotion } from '@/lib/motion'
+import { anchorAt, anchorTop, keptScrollTop, stillHeld, type PlaceHold, type ScrollAnchor } from '@/lib/scroll-anchor'
 import { formatBytes } from '@/lib/attachments'
 import {
   copyReply,
@@ -1341,6 +1344,9 @@ const scrollPlaces = new Map<string, number | 'bottom'>()
 /** A toast's height and the gap under it, kept clear below the last reply while one shows. */
 const TOAST_ROOM = 64
 
+/** How long after the column last changed width the text you were reading is held in place. */
+const RESIZE_HOLD_MS = 300
+
 const MESSAGE_BOX =
   'scroll-m-3 rounded-lg outline-none data-selected:ring-2 data-selected:ring-ring/60 data-selected:ring-offset-4 data-selected:ring-offset-background'
 
@@ -1437,6 +1443,9 @@ export function MessageList({ messages }: { messages: Message[] }) {
   // The Reading aloud pill (12.25) sits there too.
   const reading = useStore((s) => s.speakingId !== null)
   const toastRoom = toasts.length > 0 || reading ? TOAST_ROOM : 0
+  /** The text held at the top after the column changed width (below). */
+  const resized = useRef<PlaceHold | null>(null)
+  const [, redraw] = useReducer((n: number) => n + 1, 0)
   // The React Compiler would skip this component, but the app doesn't use it; the virtualiser
   // re-renders the list itself when it scrolls or measures a row.
   // eslint-disable-next-line react-hooks/incompatible-library
@@ -1454,6 +1463,18 @@ export function MessageList({ messages }: { messages: Message[] }) {
     // reply's buttons (12.23).
     paddingEnd: 24 + toastRoom,
     useFlushSync: false,
+    // While the text is held after a change of width: a row above that changes height a moment
+    // after the rewrap (a code block starting to scroll sideways) moves the scroll at once, and
+    // the rows would be placed a frame later, after a frame drawn with the text jumped. Placed
+    // straight after, before that frame is drawn (and not from inside React's own commit).
+    onChange: (_, sync) => {
+      if (sync && resized.current) queueMicrotask(() => flushSync(redraw))
+    },
+    // The virtualiser's own scrolls while the text is held count as the hold's: any other ends it.
+    scrollToFn: (offset, options, instance) => {
+      elementScroll(offset, options, instance)
+      if (resized.current && scroller.current) resized.current.scrollTop = scroller.current.scrollTop
+    },
   })
 
   // Changes when you send something, open another chat or jump to the latest message (⌘K).
@@ -1489,11 +1510,54 @@ export function MessageList({ messages }: { messages: Message[] }) {
   // was on screen. For a moment it stays there, growing down, instead of the list following the
   // bottom and pushing it off the top (Liam's list).
   const toggled = useRef<{ el: Element; top: number; until: number } | null>(null)
+  // Scrolled up, the text at the top of the list, noted as you scroll. When the column changes
+  // width (a resize of the expanded window, the sidebar) the replies rewrap, and for a moment after
+  // each change that text is put back at the top, rather than the list keeping its scroll position
+  // and showing other text there. At the bottom the list follows the bottom instead.
+  const place = useRef<ScrollAnchor | null>(null)
+  const following = useRef(atBottom)
+  /** Puts the text held after a change of width back where it was, while the hold lasts. */
+  const keepPlace = (el: HTMLElement): void => {
+    const hold = stillHeld(resized.current, el.scrollTop, performance.now())
+    resized.current = hold
+    if (!hold) return
+    const now = anchorTop(hold.anchor, el)
+    const next =
+      now === null ? null : keptScrollTop(el.scrollTop, hold.anchor.top, now, el.scrollHeight - el.clientHeight)
+    if (next !== null) el.scrollTop = next
+    hold.scrollTop = el.scrollTop
+  }
+  useEffect(() => {
+    const el = scroller.current
+    if (!el) return
+    let width = el.clientWidth
+    // After the new width's layout, before it's painted.
+    const observer = new ResizeObserver(() => {
+      if (el.clientWidth === width) return
+      width = el.clientWidth
+      const now = performance.now()
+      const anchor = stillHeld(resized.current, el.scrollTop, now)?.anchor ?? place.current
+      if (!anchor || following.current) return
+      resized.current = { anchor, until: now + RESIZE_HOLD_MS, scrollTop: el.scrollTop }
+      // The virtualiser has measured the rewrapped rows (its observer was made first, with the
+      // rows), but would place them a frame late, after one drawn with rows overlapping or apart:
+      // placed now, and the text put back, before this frame is drawn.
+      flushSync(redraw)
+      keepPlace(el)
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
   useLayoutEffect(() => {
     if (restore === null || !scroller.current) return
     scroller.current.scrollTop = restore
     setRestore(null)
   }, [restore])
+  // Another chat's text isn't this one's place.
+  useLayoutEffect(() => {
+    place.current = null
+    resized.current = null
+  }, [chatId])
   // After every render on purpose. setAtBottom settles: a second pass sets the same value.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
@@ -1501,6 +1565,8 @@ export function MessageList({ messages }: { messages: Message[] }) {
     if (!el) return
     const last = followed.current
     const held = toggled.current
+    following.current = atBottom
+    if (atBottom) resized.current = null
     if (held && performance.now() < held.until) {
       el.scrollTop += held.el.getBoundingClientRect().top - held.top
       setAtBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 40)
@@ -1508,7 +1574,13 @@ export function MessageList({ messages }: { messages: Message[] }) {
       // Making room for a toast glides the reply up, rather than jumping it.
       if (toastRoom > last.toastRoom && !reducedMotion()) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
       else el.scrollTop = el.scrollHeight
+    } else if (resized.current) {
+      // The virtualiser has just placed the rewrapped rows: the held text goes back to the top.
+      keepPlace(el)
     }
+    // Noted after the rows are drawn too: a scroll comes before the virtualiser has put the rows
+    // for the new position on the page.
+    if (!atBottom && !resized.current && list.current) place.current = anchorAt(el, list.current)
     followed.current = { height: el.scrollHeight, atBottom, toastRoom }
   })
 
@@ -1523,6 +1595,8 @@ export function MessageList({ messages }: { messages: Message[] }) {
     const el = selectedId && scroller.current?.querySelector<HTMLElement>(`[data-message-id="${selectedId}"]`)
     if (!el) return
     el.focus({ preventScroll: true })
+    // Going to the message is moving on: a resize's hold mustn't pull the list back.
+    resized.current = null
     el.scrollIntoView({ block: 'nearest' })
   }, [selectedId])
 
@@ -1678,13 +1752,21 @@ export function MessageList({ messages }: { messages: Message[] }) {
             if (chatId) scrollPlaces.set(chatId, next ? 'bottom' : top)
             return next
           })
+          // While the text is held after a change of width, the scrolls are the hold's; any other
+          // (a key, the scrollbar, find going to a match) is yours, and ends it.
+          resized.current = stillHeld(resized.current, top, performance.now())
+          if (list.current && !resized.current) place.current = anchorAt(el, list.current)
         }}
         // Scrolling up means you want to read: stop following at once, not only 40px up, or new
         // text pulls you back down mid-step.
         onWheel={(e) => {
           toggled.current = null
+          resized.current = null
           if (e.deltaY < 0) setAtBottom(false)
         }}
+        // Keys and the scrollbar scroll too: the hold lets go of the list for them as well.
+        onKeyDown={() => (resized.current = null)}
+        onPointerDown={() => (resized.current = null)}
         onClickCapture={(e) => {
           const el = (e.target as Element).closest('summary, [aria-expanded]')
           toggled.current = el && { el, top: el.getBoundingClientRect().top, until: performance.now() + 500 }

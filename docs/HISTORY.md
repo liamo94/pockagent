@@ -2131,6 +2131,13 @@ Small items from ROADMAP's Ongoing sections, each its own PR.
   line, JSON Lines are json, an English command word needs a flag, path, pipe or `=` after it, a
   block starting `FROM ` gets no guess, JSX is jsx or tsx, more commands count, and an unlabelled
   SVG gets its preview. #627
+- **Resizing keeps your place** (from the review of the wider column). Scrolled up, a change of the
+  chat column's width (a resize, the sidebar, ⌘⇧E) keeps the text at the top of the list there:
+  MessageList notes a character there as you scroll and scrolls by however far it moved for 300 ms
+  after each change, before the frame is drawn (`lib/scroll-anchor.ts`). Anchoring a whole row, as
+  the roadmap suggested, wasn't enough: a long reply keeps its top while its text rewraps. Measured
+  in the built app, 1300 ↔ 950 px: 68 to 91 px of movement before, under 1 px after, also through
+  a dragged resize, with the same frame times. #631
 
 ## After Phase 15 (from 31 December 2026)
 

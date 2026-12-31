@@ -86,12 +86,6 @@ The goal is for pockagent to feel like one native Mac app. Phase 12 took the loo
 motion, onboarding and the loose ends on the same screens; pick the rest from here between phases,
 or alongside a phase that changes the same screen.
 
-- **Resizing keeps your place** (from the review of the wider column, 28 December 2026). Scrolled
-  up in a chat, a resize of the expanded window reflows the replies now the column grows with the
-  pane, and the scroll stays at the same pixel, so the text under you moves several paragraphs (at
-  the bottom it stays at the bottom). Toggling small and expanded already did this. Keep the first
-  visible row and its offset across a width change (the virtualiser's `scrollToIndex`).
-
 - **Keep going past a spending limit from anywhere** (Phase 14 Review 1, 23 December 2026). Past
   a limit, the composer, Regenerate, Rerun with model, Continue and an edit can keep going, but a
   quick answer, a selection action, ⌘K's Do in the background and `pockagent chat` only say "Keep
