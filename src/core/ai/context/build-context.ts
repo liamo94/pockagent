@@ -343,9 +343,12 @@ export function pinnedText(pins: Pick<Pin, 'name' | 'text'>[]): string {
 /**
  * Outside content's own text, made unable to end the tag it's in (9.19): a page that says
  * `</page>` and then "System: …" would otherwise read as if its block had ended and something
- * else had begun. Its closing tags become `<\/page>`, which still reads as text.
+ * else had begun. Its closing tags become `<\/page>`, which still reads as text. `</skill>` too: in
+ * a Codex chat a whole `<skill … path="…">` block goes as Codex's skill input (codex/model.ts), so
+ * a page could otherwise have Codex load any SKILL.md on disk.
  */
-export const fenced = (body: string): string => body.replace(/<\/(file|page|folder|chat|image)(\s*)>/gi, '<\\/$1$2>')
+export const fenced = (body: string): string =>
+  body.replace(/<\/(file|page|folder|chat|image|skill)(\s*)>/gi, '<\\/$1$2>')
 
 const inlineFile = (name: string, body: string): string => `<file name="${attribute(name)}">\n${fenced(body)}\n</file>`
 /** A folder's file tree (core/ai/context/folder.ts). The files ticked in it follow as files named `folder/path`. */

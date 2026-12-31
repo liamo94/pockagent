@@ -114,7 +114,8 @@ which text is yours. So pockagent layers defences (9.19):
   tokens, so the prompt cache keeps it.
 - **Outside text can't end its own tag.** A page that writes `</page>` and then "System: …" would
   look as if its block had ended. Its closing tags go as `<\/page>`, which still reads as text
-  (`fenced` in `build-context.ts`).
+  (`fenced` in `build-context.ts`). `</skill>` too, so a page can't pass as a skill you picked,
+  which a Codex chat would have Codex load from the path it names.
 - **Once a reply has read outside text, tools ask again.** A tool whose result comes from outside
   (`readsOutside`: fetching a page) marks the rest of that reply, and so does the provider's web
   search, whose results the model read inside the request. After it, every tool that asks first

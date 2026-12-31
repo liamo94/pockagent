@@ -4841,7 +4841,8 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
   - **Codex:** `/code-review` is its own review, `review/start` with `uncommittedChanges`, or
     `baseBranch` and the default branch when everything's committed. Text after it goes as the
     next turn of the same reply once the review's done: a `custom` target would replace the
-    changes. `/security-review` and `/init` send pockagent's prompts, which say what to read.
+    changes. A review that fails ends the reply with its error, and the text doesn't go.
+    `/security-review` and `/init` send pockagent's prompts, which say what to read.
   - **Other models:** pockagent reads the diff (uncommitted changes, or the branch since it left
     its pull request's base or the default branch, only the project's folder), attaches it as a
     chip (`changes.diff`, cut at 200,000 characters) and sends the prompt from `core/ai/prompts/`,

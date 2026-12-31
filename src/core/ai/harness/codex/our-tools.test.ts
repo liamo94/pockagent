@@ -37,6 +37,10 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
   if (m.method === 'review/start') {
     say({ id: m.id, result: { turn: { id: 'rv1' } } })
     note('item/completed', { item: { type: 'enteredReviewMode', id: 'r0', review: 'current changes' } })
+    if (plan.reviewFails) {
+      note('turn/completed', { turn: { status: 'failed', error: { message: 'Usage limit reached.' } } })
+      return
+    }
     note('item/completed', { item: { type: 'exitedReviewMode', id: 'r1', review: 'Found a bug.' } })
     note('item/completed', { item: { type: 'agentMessage', id: 'rm', text: 'Found a bug.' } })
     note('turn/completed', { turn: { status: 'completed', error: null } })
@@ -194,6 +198,17 @@ describe('Codex with our tools (15.12)', () => {
     const text = parts.flatMap((p) => (p.type === 'text-delta' ? [p.text] : [])).join('')
     expect(text).toBe('Found a bug.Done.')
     expect(parts.filter((p) => p.type === 'finish')).toHaveLength(1)
+  })
+
+  it('ends with a failed review’s error, and doesn’t send what you typed after it (stack review)', async () => {
+    const { parts, turns } = await reply(
+      { calls: [], reviewFails: true },
+      () => ({ allow: true }),
+      {},
+      '/code-review mind the loop',
+    )
+    expect(turns.map((t) => t.method)).toEqual(['review/start'])
+    expect(parts.find((p) => p.type === 'error')).toMatchObject({ error: { message: 'Usage limit reached.' } })
   })
 
   it('sends anything else as a turn, /code-review only at work', async () => {

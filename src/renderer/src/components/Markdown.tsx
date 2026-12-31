@@ -909,11 +909,15 @@ function CodeLinkView({ link, href, children }: { link: CodeLink; href: string; 
 function SkillLinkView({ name, children }: { name: string; children: ReactNode }) {
   const open = (event: MouseEvent): void => {
     event.preventDefault()
-    const folder = currentFolder(useStore.getState())
+    const state = useStore.getState()
+    const folder = currentFolder(state)
+    const chat = currentChat(state)
     api.skills
       .list(folder)
-      .then((skills) => {
-        const skill = skills.find((s) => s.name === name && !s.shadowedBy)
+      .then(async (skills) => {
+        // Codex's own, in a Codex chat (empty for any other model).
+        const codex = chat && folder ? await api.skills.harness(chat.model, folder) : []
+        const skill = [...skills.filter((s) => !s.shadowedBy), ...codex].find((s) => s.name === name)
         if (skill) openSkillFile(skill)
         else toast(`${writtenSkill(name)} isn’t one of your skills any more.`)
       })

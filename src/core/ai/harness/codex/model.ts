@@ -64,8 +64,9 @@ export type RunCodex = (input: {
 export function reviewAsked(prompt: LanguageModelV4Prompt): { followUp: string } | null {
   const last = prompt.findLast((m) => m.role === 'user')
   if (!last || typeof last.content === 'string') return null
-  const text = last.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n')
-  const typed = typedCommand(text)
+  // What you typed is the last text part: attachments come before it (build-context.ts).
+  const text = last.content.findLast((part) => part.type === 'text')
+  const typed = text?.type === 'text' ? typedCommand(text.text) : null
   return typed?.name === 'code-review' ? { followUp: typed.rest.trim() } : null
 }
 

@@ -7,7 +7,7 @@ import { errorSummary } from '../../../problems/log'
 import { PROMPTS } from '../../prompts'
 import { connectOver } from './app-server'
 import { refusal, threadSettings } from './cli'
-import { codexText } from './model'
+import { codexText, reviewAsked } from './model'
 import { SECRET_HOOKS } from './secret-gate'
 import { CodexModel, codexModelInfo, turnCount, type CodexEvent, type RunCodex } from './model'
 import { unwrapCommand } from './tools'
@@ -406,6 +406,21 @@ describe('Codex’s thread settings (Review 3)', () => {
     expect(refusal('mcpServer/elicitation/request')).toEqual({ action: 'decline', content: null, _meta: null })
     expect(refusal('item/tool/requestUserInput')).toEqual({ answers: {} })
     expect(() => refusal('item/tool/call')).toThrow()
+  })
+})
+
+describe('reviewAsked', () => {
+  const asked = (...texts: string[]) =>
+    reviewAsked([{ role: 'user', content: texts.map((text) => ({ type: 'text' as const, text })) }])
+
+  it('finds /code-review in what you typed, after an attachment (stack review)', () => {
+    expect(asked('<file name="a.ts">\nx\n</file>', '/code-review mind the loop')).toEqual({ followUp: 'mind the loop' })
+    expect(asked('/code-review')).toEqual({ followUp: '' })
+  })
+
+  it('isn’t fooled by an attachment that starts with it, or another command', () => {
+    expect(asked('/code-review in a file', 'What does this say?')).toBeNull()
+    expect(asked('/security-review')).toBeNull()
   })
 })
 

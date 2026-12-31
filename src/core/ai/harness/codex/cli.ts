@@ -596,6 +596,13 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
         }
         // A review done, with what you typed after /code-review still to go: it goes as the next
         // turn of the same reply, rather than the reply ending here.
+        // A review that failed or was stopped ends the reply with its error, as any turn does.
+        if (
+          method === 'turn/completed' &&
+          followUp &&
+          (params as { turn?: { status?: string } }).turn?.status !== 'completed'
+        )
+          followUp = null
         if (method === 'turn/completed' && followUp && !signal.aborted) {
           const text = followUp
           followUp = null

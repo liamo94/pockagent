@@ -303,7 +303,8 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
   }, [folder])
   const query = slashQuery(text)
   // Claude Code's own commands (/init, /code-review, yours and the folder's), while it works in the folder.
-  const harnessCommands = useHarnessCommands(folder, query !== null)
+  // Any `/` at the start, not only the menu's: pasted `/plan add OAuth` must find your own /plan.
+  const harnessCommands = useHarnessCommands(folder, text.startsWith('/'))
   // Where the caret is, for the `@` and `$` menus (MentionMenu.tsx, SkillMenu.tsx).
   const [caret, setCaret] = useState<number | null>(null)
   // Codex's own skills in a Codex chat, once a `$` or / asks; one with a name of ours goes as ours.
@@ -1801,8 +1802,9 @@ function useHarnessSkills(folder: string | null, asked: boolean): SkillInfo[] {
   const [list, setList] = useState<{ key: string; skills: SkillInfo[] } | null>(null)
   const key =
     model && folder && on && providerKind(model.providerId) === 'codex' ? `${model.providerId}\n${folder}` : null
+  // Asked again each time a `$` or / asks: main keeps the list, and asks Codex again if it failed.
   useEffect(() => {
-    if (!asked || !key || list?.key === key) return
+    if (!asked || !key) return
     let current = true
     api.skills
       .harness(model!, folder!)

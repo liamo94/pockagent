@@ -75,7 +75,9 @@ export const skillsApi = ({ skills, settings, chatWindow, emit, dev, state }: Ap
       const key = `${model.providerId}\n${folder}`
       const known = codexLists.get(key)
       if (known && Date.now() - known.at < CODEX_KEPT) return known.list
-      const found = await listSkills(connection, folder).catch(() => [])
+      // A listing that failed isn't kept, so the next one asks again.
+      const found = await listSkills(connection, folder).catch(() => null)
+      if (!found) return []
       const list = found.map((skill): SkillInfo => ({
         id: `codex:${skill.path}`,
         name: skill.name,

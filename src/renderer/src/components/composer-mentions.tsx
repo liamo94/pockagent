@@ -8,9 +8,9 @@ import { FileIcon } from './FileIcon'
 /**
  * Each file, folder or chat an `@` mention attached, and each skill a `$` named, drawn as a link in
  * the composer's text, as T3 Code has, in place of a chip (Liam's list): its icon where the `@` or
- * `$` is, its name in the link colour. ⌘ over one gives the pointer and an underline, as in an editor; ⌘-click opens it
- * (Composer.tsx, `openLinkAt`). The text stays as typed, `@name` or `$name`, so what's sent is
- * unchanged.
+ * `$` is, its name in the link colour. ⌘ over one gives the pointer and an underline, as in an
+ * editor; ⌘-click opens it (Composer.tsx, `openLinkAt`). The text stays as typed, `@name` or
+ * `$name`, so what's sent is unchanged.
  */
 
 type LinkKind = 'file' | 'folder' | 'chat' | 'skill'
