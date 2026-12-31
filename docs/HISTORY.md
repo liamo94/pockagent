@@ -2105,7 +2105,9 @@ What Phase 15's reviews left under ROADMAP's "After Phase 15's git", the small o
 
 - **The default branch from GitHub, and branches asked about once** (Review 1 and Review 1b,
   Quick wins 31 Dec). The default branch is GitHub's (`gh repo view --json defaultBranchRef`,
-  asked once a run per repo, `core/folders/default-branch.ts`), so a repo made locally whose
+  kept an hour per repo, `core/folders/default-branch.ts`), so a repo made locally whose
   default is `develop` no longer judges merged against `main`; without an answer it's git's guess
   as before. A branch the cut-short pull request list has none merged from is asked about alone
-  (a reused name), and Delete on GitHub reuses that answer rather than asking again. #628
+  (a reused name), and Delete on GitHub reuses that answer rather than asking again. Its review:
+  every default candidate (GitHub's, `origin/HEAD`'s, `main`, `master`) stays as a default branch,
+  so `main` in a `develop` repo is never offered for deletion. #628

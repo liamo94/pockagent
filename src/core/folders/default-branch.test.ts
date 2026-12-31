@@ -4,15 +4,17 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { GhAnswer } from '@shared/settled'
+import { branchDetails, deleteBranch, deleteRemoteBranch } from './branch-list'
 import {
   ASK_AGAIN_MS,
   askGitHubForDefaultBranches,
   githubDefaultBranch,
+  KEEP_MS,
   knownDefaultBranch,
   type DefaultBranchAsker,
 } from './default-branch'
 import { githubPlace, repoDefaultBranch } from './github'
-import { defaultRef } from './settled'
+import { defaultRef, defaultRefs, settled } from './settled'
 
 const made: string[] = []
 afterEach(() => {
@@ -103,6 +105,27 @@ describe('the default branch from GitHub', () => {
     expect(offline.asked).toHaveLength(2)
   })
 
+  it('keeps an answer an hour, then asks again, keeping the name when GitHub can’t say', async () => {
+    const root = localRepo()
+    let said: GhAnswer<string> = { ok: true, value: 'develop' }
+    const asked: number[] = []
+    askGitHubForDefaultBranches(async () => (asked.push(1), said))
+    const now = Date.now()
+    expect(await githubDefaultBranch(root, 'me/app', now)).toBe('develop')
+    expect(await githubDefaultBranch(root, 'me/app', now + KEEP_MS - 1)).toBe('develop')
+    expect(asked).toHaveLength(1)
+    // Renamed on GitHub: seen once the hour is up.
+    said = { ok: true, value: 'trunk' }
+    expect(await githubDefaultBranch(root, 'me/app', now + KEEP_MS + 1)).toBe('trunk')
+    expect(asked).toHaveLength(2)
+    // Offline the hour after: the name it had stands, for another hour.
+    said = { ok: false, problem: 'offline', message: '' }
+    expect(await githubDefaultBranch(root, 'me/app', now + 2 * KEEP_MS + 2)).toBe('trunk')
+    expect(knownDefaultBranch('me/app')).toBe('trunk')
+    expect(await githubDefaultBranch(root, 'me/app', now + 2 * KEEP_MS + 3)).toBe('trunk')
+    expect(asked).toHaveLength(3)
+  })
+
   it('reads gh repo view’s answer', async () => {
     const dir = temp()
     const gh = join(dir, 'gh')
@@ -115,5 +138,50 @@ describe('the default branch from GitHub', () => {
     expect(await repoDefaultBranch(dir, gh, 'me/app')).toEqual({ ok: true, value: '' })
     writeFileSync(answer, 'not json')
     expect(await repoDefaultBranch(dir, gh, 'me/app')).toMatchObject({ ok: false, problem: 'failed' })
+  })
+})
+
+describe('a repo whose default is develop, with a main too', () => {
+  /** `localRepo` with `main` one commit behind `develop`, so merged into it, local and on origin. */
+  function withMain(): string {
+    const root = localRepo()
+    git(root, 'branch', 'main')
+    writeFileSync(join(root, 'b.txt'), 'b')
+    git(root, 'add', '.')
+    git(root, 'commit', '-qm', 'two')
+    git(root, 'update-ref', 'refs/remotes/origin/develop', 'HEAD')
+    git(root, 'update-ref', 'refs/remotes/origin/main', 'main')
+    git(root, 'branch', 'done', 'main')
+    askGitHubForDefaultBranches(asker({ ok: true, value: 'develop' }).ask)
+    return root
+  }
+
+  it('judges merged against develop but keeps main as a default branch', async () => {
+    const root = withMain()
+    expect(await defaultRefs(root)).toEqual({
+      base: 'refs/remotes/origin/develop',
+      trunks: new Set(['develop', 'main']),
+    })
+    const deps = { ownDir: join(root, 'no-worktrees'), home: root }
+    const by = Object.fromEntries((await branchDetails(root, deps))!.details.map((d) => [d.name, d]))
+    expect(by.develop).toMatchObject({ trunk: true })
+    expect(by.main).toMatchObject({ trunk: true, merged: 'in-base', onRemote: 'origin/main' })
+    // A branch merged into develop the same way is anyone's to delete.
+    expect(by.done).toMatchObject({ trunk: false, merged: 'in-base' })
+    await expect(deleteBranch(root, 'main', by.main!.tip, deps)).rejects.toThrow('default branch')
+    await expect(deleteRemoteBranch(root, 'main', deps)).rejects.toThrow('default branch')
+    await deleteBranch(root, 'done', by.done!.tip, deps)
+  })
+
+  it('never lets Clean up delete main from a worktree it’s checked out in', async () => {
+    const root = withMain()
+    const top = join(temp(), 'wt')
+    git(root, 'worktree', 'add', '-q', top, 'main')
+    const main = await settled({ top, branch: 'main', repo: root, readyAt: Date.now() + 60_000 })
+    expect(main).toMatchObject({ merged: 'in-base', removable: true, branchDeletable: false })
+    git(root, 'worktree', 'remove', top)
+    git(root, 'worktree', 'add', '-q', top, 'done')
+    const done = await settled({ top, branch: 'done', repo: root, readyAt: Date.now() + 60_000 })
+    expect(done).toMatchObject({ merged: 'in-base', removable: true, branchDeletable: true })
   })
 })

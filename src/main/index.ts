@@ -888,7 +888,7 @@ async function start(): Promise<void> {
     if (!found) ghFound = null
     return found
   }
-  // The default branch as GitHub says it, once per repo, for everything that asks what merged.
+  // The default branch as GitHub says it, once a repo an hour, for everything that asks what merged.
   askGitHubForDefaultBranches(async (folder, repo) => {
     const gh = await ghPath()
     return gh ? repoDefaultBranch(folder, gh, repo) : null
