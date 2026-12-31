@@ -3,7 +3,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { Chat } from '@shared/types'
-import { findFolder, folderPath, isPackage, listFolders, recentFolders, sessionCwd } from './working-folder'
+import {
+  findFolder,
+  folderPath,
+  isPackage,
+  listFolders,
+  recentFolders,
+  sessionCwd,
+  worktreeRepo,
+} from './working-folder'
 
 const tempDir = (): string => mkdtempSync(join(tmpdir(), 'pockagent-test-'))
 
@@ -81,7 +89,99 @@ describe('recentFolders', () => {
   it('lists nothing without chats or session files', async () => {
     expect(await recentFolders(tempDir(), [], () => false)).toEqual([])
   })
+
+  it('lists a git worktree as its repo, once, unless it’s the chat’s own folder', async () => {
+    const root = tempDir()
+    const { repo, worktree } = fakeRepo(root, 'app')
+    const other = worktree('other')
+    const third = worktree('third')
+    const plain = join(root, 'plain')
+    mkdirSync(plain)
+    const chats = [
+      { folder: third, lastActiveAt: 3000 },
+      { folder: plain, lastActiveAt: 2000 },
+      { folder: other, lastActiveAt: 1000 },
+    ] as Chat[]
+    const home = tempDir()
+
+    // The repo was only ever used through its worktrees, and comes as used when the newest was.
+    expect(await recentFolders(home, chats, () => false)).toEqual([repo, plain])
+    expect(await recentFolders(home, [...chats, { folder: repo, lastActiveAt: 500 } as Chat], () => false)).toEqual([
+      repo,
+      plain,
+    ])
+    // The chat on screen is linked to a worktree: it stays, and the others are its repo.
+    expect(await recentFolders(home, chats, () => false, {}, other)).toEqual([repo, plain, other])
+    // Forgetting the repo forgets its worktrees' use until they're used again.
+    expect(await recentFolders(home, chats, () => false, { [repo]: 3000 })).toEqual([plain])
+  })
 })
+
+/** A repo in `root` whose `.git` is a folder, and its linked worktrees, each with a `.git` file. */
+function fakeRepo(root: string, name: string): { repo: string; worktree: (branch: string) => string } {
+  const repo = join(root, name)
+  mkdirSync(join(repo, '.git', 'worktrees'), { recursive: true })
+  const worktree = (branch: string): string => {
+    const path = join(root, 'worktrees', `${name}-${branch}`)
+    mkdirSync(path, { recursive: true })
+    mkdirSync(join(repo, '.git', 'worktrees', branch))
+    writeFileSync(join(path, '.git'), `gitdir: ${join(repo, '.git', 'worktrees', branch)}\n`)
+    return path
+  }
+  return { repo, worktree }
+}
+
+describe('worktreeRepo', () => {
+  it('finds a worktree’s repo from its .git file, and nothing for a repo or another folder', async () => {
+    const root = tempDir()
+    const { repo, worktree } = fakeRepo(root, 'app')
+    expect(await worktreeRepo(worktree('fix'))).toBe(repo)
+    expect(await worktreeRepo(repo)).toBeNull()
+    expect(await worktreeRepo(root)).toBeNull()
+    expect(await worktreeRepo(join(root, 'gone'))).toBeNull()
+
+    // A relative gitdir, as `worktree.useRelativePaths` writes.
+    const relative = join(root, 'relative')
+    mkdirSync(relative)
+    writeFileSync(join(relative, '.git'), 'gitdir: ../app/.git/worktrees/rel\n')
+    expect(await worktreeRepo(relative)).toBe(repo)
+
+    // A submodule's .git file points into the repo's .git/modules: it's a folder of its own.
+    const submodule = join(repo, 'lib')
+    mkdirSync(submodule)
+    writeFileSync(join(submodule, '.git'), 'gitdir: ../.git/modules/lib\n')
+    expect(await worktreeRepo(submodule)).toBeNull()
+
+    // Layouts with no `<repo>/.git` to find the repo by are folders of their own, as git writes them.
+    for (const folder of oddLayouts(root)) expect(await worktreeRepo(folder)).toBeNull()
+  })
+
+  it('lists the layouts it can’t map to a repo as themselves', async () => {
+    const root = tempDir()
+    const folders = oddLayouts(root)
+    const chats = folders.map((folder, i) => ({ folder, lastActiveAt: 1000 - i })) as Chat[]
+    expect(await recentFolders(tempDir(), chats, () => false)).toEqual(folders)
+  })
+})
+
+/**
+ * Folders whose `.git` file has no `<repo>/.git` above its `gitdir`, as git 2.5x writes them: a
+ * worktree of a bare repo, a `--separate-git-dir` repo and its worktree, and a submodule's worktree.
+ */
+function oddLayouts(root: string): string[] {
+  const made = (name: string, gitdir: string): string => {
+    const path = join(root, name)
+    mkdirSync(path)
+    writeFileSync(join(path, '.git'), `gitdir: ${gitdir}\n`)
+    return path
+  }
+  return [
+    made('bare-tree', join(root, 'bare.git', 'worktrees', 'bare-tree')),
+    made('sep', join(root, 'sep-store')),
+    made('sep-tree', join(root, 'sep-store', 'worktrees', 'sep-tree')),
+    made('sub-tree', join(root, 'super', '.git', 'modules', 'lib', 'worktrees', 'sub-tree')),
+  ]
+}
 
 describe('listFolders (Liam’s list)', () => {
   it('lists the folders inside one, in Finder’s order, without its files or packages', async () => {

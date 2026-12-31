@@ -120,7 +120,8 @@ export const changesApi = ({
     },
     repo: async (chatId, messageId) => {
       const found = await inRepo(chatId, messageId).catch(() => null)
-      return found ? repoState(found.root, found.files) : null
+      const after = found?.part.snapshot.kind === 'git' ? found.part.snapshot.after : undefined
+      return found ? repoState(found.root, found.files, after) : null
     },
     commitMessage: async (chatId, messageId) => {
       const { part, files, asked } = await inRepo(chatId, messageId)

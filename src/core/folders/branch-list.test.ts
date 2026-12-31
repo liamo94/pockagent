@@ -129,6 +129,21 @@ describe('branchDetails', () => {
     expect(list.github).toBeNull()
   })
 
+  it('says you made a branch you named in pockagent’s worktree, with Switch branch… or New branch', async () => {
+    const { repo, own, deps } = place()
+    // A chat's worktree, switched from its own branch to one you named (Review 3 of Phase 15).
+    git(repo, 'worktree', 'add', '-q', '-b', 'feature-x', join(own, 'repo-def'))
+    git(repo, 'worktree', 'add', '-q', '-b', 't3/elsewhere', join(own, 'repo-ghi'))
+    const by = Object.fromEntries((await branchDetails(repo, deps))!.details.map((d) => [d.name, d]))
+    expect(by['feature-x']).toMatchObject({ maker: 'other' })
+    expect(by['feature-x']!.worktree).toContain('repo-def')
+    // Its name's prefix still says who, and pockagent's own branch is still pockagent's.
+    expect(by['t3/elsewhere']).toMatchObject({ maker: 't3' })
+    expect(by['pockagent/abc']).toMatchObject({ maker: 'pockagent' })
+    // Nowhere checked out, a name with no prefix says nothing, rather than guess you.
+    expect(by.mine!.maker).toBeNull()
+  })
+
   it('words each branch and what Delete would do', async () => {
     const { repo, deps } = place()
     const by = Object.fromEntries((await branchDetails(repo, deps))!.details.map((d) => [d.name, d]))
@@ -194,10 +209,60 @@ describe('branchDetails', () => {
     // Not cut short: the list is the answer, and nothing is asked.
     expect((await branchDetails(repo, deps, 'mine'))!.cut).toBe(false)
     expect(asked).toEqual(['t3/squash'])
-    // Delete on GitHub sees it merged too.
+    // Delete on GitHub sees it merged too, asking GitHub about it alone once, not twice (#585).
     expect(await deleteRemoteBranch(repo, 't3/squash', { ...cut, openPullRequests: deps.openPullRequests })).toBe(
       'origin/t3/squash',
     )
+    expect(asked).toEqual(['t3/squash', 't3/squash'])
+  })
+
+  it('asks about a reused name alone when the cut list has its pull requests but none merged', async () => {
+    const { repo, deps, squashTip } = place()
+    // t3/squash's newer pull request was closed, and is listed; its older merged #5 fell off.
+    const closed: RepoPullRequest = {
+      number: 900,
+      state: 'CLOSED',
+      head: 'w',
+      url: 'u900',
+      branch: 't3/squash',
+      base: 'main',
+    }
+    const asked: string[] = []
+    const cut: BranchDeps = {
+      ...deps,
+      pullRequests: async () => ({ ok: true, value: { prs: [closed], cut: true } }),
+      branchPullRequests: async (_repo, branch) => {
+        asked.push(branch)
+        return {
+          ok: true,
+          value: [
+            { number: 900, state: 'CLOSED', head: 'w', url: 'u900' },
+            { number: 5, state: 'MERGED', head: squashTip, url: 'u5' },
+          ],
+        }
+      },
+    }
+    expect((await branchDetails(repo, cut, 't3/squash'))!.details[0]).toMatchObject({ merged: { pr: 5 } })
+    expect(asked).toEqual(['t3/squash'])
+    // One listed as merged is the answer: nothing more is asked.
+    const listed: BranchDeps = {
+      ...cut,
+      pullRequests: async () => ({
+        ok: true,
+        value: { prs: [closed, { ...closed, number: 5, state: 'MERGED', head: squashTip, url: 'u5' }], cut: true },
+      }),
+    }
+    expect((await branchDetails(repo, listed, 't3/squash'))!.details[0]).toMatchObject({ merged: { pr: 5 } })
+    expect(asked).toEqual(['t3/squash'])
+    // No answer about it alone keeps what the list had, rather than nothing.
+    const failing: BranchDeps = {
+      ...cut,
+      branchPullRequests: async () => ({ ok: false, problem: 'offline', message: '' }),
+    }
+    expect((await branchDetails(repo, failing, 't3/squash'))!.details[0]).toMatchObject({
+      merged: null,
+      pr: { number: 900, state: 'CLOSED' },
+    })
   })
 
   it('is null outside a repo', async () => {

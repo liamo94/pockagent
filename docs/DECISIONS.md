@@ -2091,6 +2091,14 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     `~/.codex/sessions` records its `cwd`, read from its first 64 KB on this Mac only (the newest
     session in each Claude Code project, the newest 300 Codex sessions). Most recently used first,
     up to 200, leaving out folders that are gone and temporary ones (`/tmp`, `/var/folders`).
+    A git worktree is listed as its repo, once, as used when its newest worktree was: its `.git` is
+    a file whose `gitdir:` points into the repo's `.git/worktrees/` (`worktreeRepo`, one small read
+    a folder, no git). Why: agents make one a branch, and Liam's 59 recent folders were 33
+    worktrees. The folder the chat on screen is linked to stays as itself, worktree or not, and so
+    does one a pockagent link opens, and the `@` menu doesn't offer that chat's repo as another
+    project. A worktree with no `<repo>/.git` to find the repo by (of a bare repo, a
+    `--separate-git-dir` repo or a submodule) is listed as itself. ⌘K → Worktrees… still lists
+    them all. Attach folder…'s dialog opens in the chat's folder.
   - **The header shows it** as a chip with the folder's name, its full path on hover. Clicking it
     opens Link folder…. A folder that's since been moved or deleted shows a dashed red chip that
     says so, checked when the chat opens.
@@ -3429,8 +3437,13 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
       - **Merged:** a pull request from the branch merged with a tip at or after the worktree's
         (`headRefOid`, from `gh pr list --head`, the repo's own, not a fork's), so a squash or
         rebase merge counts and a commit added after it doesn't; or every tip is in the default
-        branch (the remote's `HEAD`, else its `main` or `master`, else a local one). A worktree
-        never used is merged that way.
+        branch (GitHub's default for the repo, asked with `gh repo view` and kept an hour, else
+        the remote's `HEAD`, else its `main` or `master`, else a local one; never `git remote
+        set-head -a`, which writes to the repo; with no answer from GitHub it's asked again after
+        ten minutes, keeping the name it had). A worktree never used is merged that way. Every one
+        of those candidates the repo has stays, though only the first is judged against: in a repo
+        whose default is `develop`, `main` is merged into it but never deleted (`defaultRefs`, the
+        review of #628), by Delete branch, Delete on GitHub or Clean up merged.
       - **Pushed:** every tip is on a remote branch, as the last fetch knows, or merged. A branch
         GitHub deleted on merge (`delete_branch_on_merge`) is still merged by its pull request.
       - **Kept**, saying which (`keptLine` in `shared/settled.ts`): changes not committed (new
@@ -3549,17 +3562,20 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
         branch…'s list, where picking a branch lists what can be done with it rather than switching;
         Switch branch… still switches on one pick, and both show beside each branch who made it (its
         worktree's folder, else its name's prefix: `pockagent/`, `t3/`, `codex/`, `claude/`; nothing
-        for the rest, rather than guess "you"), its last commit, ahead and behind the default branch
-        (git's `ahead-behind`, left out on a git older than 2.41), its pull request and merged. The
-        list shows first, from git; these follow, as they need one `gh pr list --state all` for the
-        whole repo (kept a minute, shared with the folder chip), not a call a branch. On pockagent's
-        own repo: 157 branches in 0.1 s from git, 1.7 s with GitHub. That list has only the newest
-        300 pull requests (pockagent's had 559), so a branch you pick that it has none from is asked
-        about alone (`gh pr list --head`, about a second) before what can be done with it shows, as
-        Worktrees… does; Delete branch and Delete on GitHub look the same way. Not every branch: one
-        call a branch would take minutes (after Review 1, Liam). Cut short is counted on what GitHub
-        listed, before pull requests from forks are left out, or a full list with one would look
-        whole (Review 1b).
+        for the rest, rather than guess "you"; but in pockagent's own worktree a name not
+        `pockagent/…` is yours, given with Switch branch… or New branch, Review 3 of Phase 15: an
+        agent's own `git switch -c` there reads as yours too), its last commit, ahead and behind
+        the default branch (git's `ahead-behind`, left out on a git older than 2.41), its pull
+        request and merged. The list shows first, from git; these follow, as they need one `gh pr
+        list --state all` for the whole repo (kept a minute, shared with the folder chip), not a
+        call a branch. On pockagent's own repo: 157 branches in 0.1 s from git, 1.7 s with GitHub.
+        That list has only the newest 300 pull requests (pockagent's had 559), so a branch you pick
+        that it has none merged from (none at all, or only a newer closed one from a reused name)
+        is asked about alone (`gh pr list --head`, about a second) before what can be done with it
+        shows, as Worktrees… does; Delete branch and Delete on GitHub look the same way. Not every
+        branch: one call a branch would take minutes (after Review 1, Liam). Cut short is counted
+        on what GitHub listed, before pull requests from forks are left out, or a full list with
+        one would look whole (Review 1b).
       - **Delete branch**: never the default branch, the one checked out, or one checked out in
         another worktree (it says which). Merged, or every commit on a remote or another branch:
         deleted on one pick. Otherwise it shows the commits only on it first (newest 20, and the
@@ -3570,7 +3586,8 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
         an open pull request goes into or comes from, since GitHub would close it. That's asked of
         GitHub just before, about this branch alone (the repo's list has only its newest 300, and
         pockagent's had 559), and with no answer (gh signed out, offline) nothing is deleted
-        (Review 1); the push is leased
+        (Review 1). Whether it merged uses the pull requests Delete on GitHub's look found, so
+        GitHub is asked about the branch alone once, not twice; the push is leased
         (`--force-with-lease`) to the tip it checked, so a push since makes it fail rather than lose
         that commit. The local branch stays.
       - **Worktrees…** gained Link this chat to it and Open in… (every app that opens a folder, as
@@ -4162,6 +4179,19 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
       branch, and the panel says so before you click. You merge the pull request on GitHub.
     - **Each is a click of yours**, never the model's: these reach outside the Mac, so they don't run
       as tools.
+    - **Committed already** (Review 3 of Phase 15): when every one of the reply's files is committed
+      as the row shows (the agent committed its fix itself, as Fix it's reply does), the row has no
+      Commit and no Undo, which would leave the commit and put the files back as a new change. In
+      Commit's place it offers Push when the branch has commits its remote doesn't, or Pull request
+      for commits on the default branch, and nothing once it's all pushed (`committedReply` in
+      `shared/git.ts`). Committed means HEAD has the files as the reply's snapshot left them (`git
+      diff --quiet <after> HEAD`), so files thrown away, or changed by a later reply, keep the row
+      as it was. Asked once when the row shows, so committing from the panel doesn't change the row
+      under it, and only by the chat's newest row for that folder: each look runs git about five
+      times (review of #629).
+    - **The base** is the default branch as the rest of pockagent judges it (`defaultRef`, GitHub's
+      first), not `origin/HEAD` else `main`: in a repo whose default is `develop`, Push isn't
+      offered on `develop` and a pull request goes into it (review of #629).
   - **Its to-do list as a checklist** (same review). Codex sends its plan whole each time it changes
     (`turn/plan/updated`); pockagent makes each an `update_plan` call it ran, and the reply shows only
     the latest as a checklist (`Checklist` in `HarnessCards.tsx`, `shared/checklist.ts`): done struck

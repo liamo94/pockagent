@@ -1523,6 +1523,12 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   works on any of them (Make folder a project… is gone), Settings → Projects and New chat in
   project… list every folder your chats use, and the home folder can't be a project at all. Words
   only: no stored names or ids changed. PR on `folders-to-projects`
+- **Recent folders without the worktrees** and **Attach folder… starts in the linked folder**
+  (quick wins, 31 December 2026). A worktree in Link folder…, Earlier and the `@` menu shows as its
+  repo, from its `.git` file, not a git process; the chat's own folder stays. On Liam's Mac the
+  list went from 59 folders to 26 (33 worktrees gone, every repo already there), at 12–13 ms
+  either way; 60 made-up folders took 0.15 ms before and 0.65 ms after. Attach folder… opens in
+  the chat's folder. #626
 
 ## Phase 14: A solid 0.9, then images and your own files (22 to 23 December 2026)
 
@@ -2101,8 +2107,30 @@ tools for your chats in Codex (15.12). Windows and Linux became Phase 16. #564
 
 ## Quick wins (31 December 2026)
 
-Small items from ROADMAP after 0.9.6, each its own PR.
+Small items from ROADMAP's Ongoing sections, each its own PR.
 
+- **Two flaky tests** (Ongoing: code health, and UX and UI polish from 9.18). The watchdog's
+  "counts bytes no stream part shows, like SSE comments" sent its SSE comments on real timers, so
+  an event loop held up past the 100 ms limit (a full run on a busy Mac) cut the reply: with a
+  150 ms stall every 10 ms the old test failed 30 times in 30, though six busy loops alone never
+  made it fail. It now runs on a fake clock that moves 50 ms only once each comment has reached
+  the client: 0 in 30 with the same stalls, 0 in 400 otherwise, and it still fails at once if the
+  watchdog stops counting body bytes. The snapshot test ("undoes later turns' changes…") was
+  already fixed by #249 (11.3), hours after the item was written: the copied index keeps the
+  index's time, so git reads a same-size edit made in the second it recorded the file again. Under
+  six busy loops the code before #249 failed 2 runs in 150 and today's 0 in 150. #630
+- **A shell command labelled "css"** (from retaking the README's screenshots, Ongoing: UX and UI
+  polish). highlight.js names a block's language by whichever grammar scores highest, however low:
+  `git reset --soft HEAD~1` scored 1 in css, lua, perl and sql, and css came first. A block naming
+  no language now reads as shell when every line starts with a command (`git`, `pnpm`, `brew`,
+  `cd`…), as JSON when it parses, and otherwise takes highlight.js's guess only from 20 likely
+  languages, scoring 4 or more and a tenth ahead of any unrelated grammar; anything less stays
+  plain (`renderer/src/lib/code-language.ts`). No slower: the same scoring as before, skipped for
+  commands. An independent review then found Python and JSON Lines read as css, "make sure you
+  restart the server" as bash and a Dockerfile as SQL; now css needs a `{` and a `name: value;`
+  line, JSON Lines are json, an English command word needs a flag, path, pipe or `=` after it, a
+  block starting `FROM ` gets no guess, JSX is jsx or tsx, more commands count, and an unlabelled
+  SVG gets its preview. #627
 - **Resizing keeps your place** (from the review of the wider column). Scrolled up, a change of the
   chat column's width (a resize, the sidebar, ⌘⇧E) keeps the text at the top of the list there:
   MessageList notes a character there as you scroll and scrolls by however far it moved for 300 ms
@@ -2110,3 +2138,22 @@ Small items from ROADMAP after 0.9.6, each its own PR.
   the roadmap suggested, wasn't enough: a long reply keeps its top while its text rewraps. Measured
   in the built app, 1300 ↔ 950 px: 68 to 91 px of movement before, under 1 px after, also through
   a dragged resize, with the same frame times. #631
+
+## After Phase 15 (from 31 December 2026)
+
+What Phase 15's reviews left under ROADMAP's "After Phase 15's git", the small ones first.
+
+- **The default branch from GitHub, and branches asked about once** (Review 1 and Review 1b,
+  Quick wins 31 Dec). The default branch is GitHub's (`gh repo view --json defaultBranchRef`,
+  kept an hour per repo, `core/folders/default-branch.ts`), so a repo made locally whose
+  default is `develop` no longer judges merged against `main`; without an answer it's git's guess
+  as before. A branch the cut-short pull request list has none merged from is asked about alone
+  (a reused name), and Delete on GitHub reuses that answer rather than asking again. Its review:
+  every default candidate (GitHub's, `origin/HEAD`'s, `main`, `master`) stays as a default branch,
+  so `main` in a `develop` repo is never offered for deletion. #628
+- **Review 3's two nits** (Quick wins 31 Dec). A branch you named in a chat's worktree (Switch
+  branch…, New branch) shows as made by you, not pockagent. A Changed row whose files the agent
+  committed itself (Fix it's reply) drops Commit and Undo, offering Push or a pull request when
+  something is left to send. Its review: committed is checked against the reply's snapshot (not
+  files thrown away), only the newest row per folder looks, and the row's base is `defaultRef`'s,
+  so a `develop` repo's pull request goes into develop. #629

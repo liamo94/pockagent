@@ -86,10 +86,6 @@ The goal is for pockagent to feel like one native Mac app. Phase 12 took the loo
 motion, onboarding and the loose ends on the same screens; pick the rest from here between phases,
 or alongside a phase that changes the same screen.
 
-- **A shell command labelled "css"** (from retaking the README's screenshots, 27 December 2026).
-  A finished code block that names no language has one guessed (`detect: true` in
-  `Markdown.tsx`), and Haiku's bare `git reset --soft HEAD~1` came out as css, coloured as css.
-  Guess among fewer languages, or show no label and no colour below some confidence.
 - **Keep going past a spending limit from anywhere** (Phase 14 Review 1, 23 December 2026). Past
   a limit, the composer, Regenerate, Rerun with model, Continue and an edit can keep going, but a
   quick answer, a selection action, ⌘K's Do in the background and `pockagent chat` only say "Keep
@@ -157,13 +153,6 @@ or alongside a phase that changes the same screen.
     every command after 30 seconds, too short for `pnpm test` or a build. Let one run longer
     when you ask, with its chip showing the time so far (`RunningTime` and `formatRunning`, from
     12.19b).
-  - **Recent folders without the worktrees** (from 8.1). Link folder…'s list and the `@` menu
-    without a folder (`recentFolders` in `core/folders/working-folder.ts`) fill with git
-    worktrees, one per branch, which go once it merges: Liam's had 56 folders, most of them T3
-    Code worktrees. Show each under its main repo (a worktree's `.git` file names it), or leave
-    them out.
-  - **Attach folder… starts in the linked folder** (from 8.1). Pass the chat's folder as the
-    dialog's `defaultPath` (`folders.choose` in `main/api/folders.ts`).
   - **Actions for what's inside a message** (from Review 1 of Phase 8). 8.15d's "Actions for
     selected message…" covers the message's own buttons, but not a table's (Copy and Paste as
     CSV or for a spreadsheet, in `Markdown.tsx`), an image's Save image (`ReplyImage.tsx`) or an
@@ -368,9 +357,6 @@ or alongside a phase that changes the same screen.
     composer's chip, with Send all of it there.
   - **A searched document's pictures** (from 9.18). A long Word or PowerPoint file's outline goes
     without its pictures. Send the pictures in the passages the model reads.
-  - **A flaky snapshot test** (seen in 9.18). `snapshot.test.ts` ("undoes later turns' changes…")
-    failed once in a full run and passed alone; probably file times under load. Make it not depend
-    on them.
   - **Undo the rest of a later reply** (from Review 3 of Phase 9). An Undo that takes some of a later
     reply's files marks that reply undone (`changesApi.undo`), so its other files can't be. Mark only
     the files, and keep Undo for the rest.
@@ -486,6 +472,12 @@ Add a provider when it's worth it, each in its own small PR (`core/ai/models/pro
   the AI SDK's table of xAI's (now SpaceXSI's) models as it was in 5.0.37. 5.0.69 exports it (`xaiModelCapabilities`),
   but says Grok 4.5 takes Extra high, which ours leaves out. Check against SpaceXSI's docs, then use the
   SDK's table, so a new Grok gets its levels without a change here.
+- **Say when Codex answers approvals itself** (from #552's review, 31 December 2026). pockagent
+  starts each Codex thread with `approvalsReviewer: 'user'`, but a managed policy (a company's
+  Codex requirements) can forbid `user`. Codex then falls back to `auto_review`, with only a
+  warning, and its own reviewer, a second model call, answers the approvals that should be on the
+  card. Read `approvalsReviewer` from the `thread/start` and `thread/resume` replies, and when it
+  isn't `user`, say so in the chat: approvals there are decided by Codex, not asked.
 - **Wispr Flow** (Liam's list, 16 December 2026). Make sure the dictation app works with
   pockagent: with "Use your own dictation app" on, Flow's key puts its words in the composer, and
   Flow's pill showing doesn't hide the window. Try it with Liam's Flow, so ask first.
@@ -522,18 +514,15 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
   - **Watch HEAD rather than poll.** The chip asks git every 15 s while the window shows. Watch
     `.git/HEAD` and the index with `fs.watch` in main and tell the window instead.
 - **After Phase 15's git** (left for later by its reviews; Phase 15 is in HISTORY.md):
-  - **The default branch from GitHub** (Review 1). `defaultRef` takes `origin/HEAD`, else `main`
-    or `master`, so a repo made locally (no `origin/HEAD`) whose default is `develop` gets the
-    wrong one: merged checks look unmerged, the safe way, and GitHub refuses to delete its default
-    branch. Ask `gh repo view --json defaultBranchRef` once per repo and keep it. Not `git remote
-    set-head -a`, which writes to the repo.
-  - **Delete on GitHub asks once** (Review 1b, #585). When the repo's pull request list is cut
-    short, it asks GitHub about the branch alone twice, in `branchDetails` and again in
-    `deleteRemoteBranch` for the remote tip: about a second more. Ask once and pass it on.
-  - **A reused branch name reads as unmerged** (Review 1b, #585). A branch is asked about alone
-    only when the list has no pull request from it, so one whose newer closed pull request is
-    listed, while its older merged one fell off the newest 300, reads unmerged. The safe way;
-    ask about it alone too when none listed merged.
+  - **A repo reached through a symlink is listed twice** (review of #626). Recent folders map a
+    worktree to its repo by the path in its `.git` file, which is the real one, so a repo you also
+    use through a symlink (`~/dev` → `~/Documents/dev`) shows once by each path. Compare real paths
+    (`realpath`, one call a folder) and list the one you use.
+  - **Merged into a branch that went** (review of #628; true before it too). A branch counts as
+    merged once a pull request from it merged, whatever it merged into: one merged into a feature
+    branch (a stack) that was then deleted without reaching the default branch still counts, so
+    Mark done, Clean up merged and Delete branch take its work as safe. Count a pull request only
+    when its base is the default branch, or a branch that itself merged.
   - **A quit in the middle of a conflict fix's push** (15.9). A quit in the middle of the fix's
     push (after 15 s) leaves the branch rebased here but not on GitHub, and the waiting merge says
     it "isn't at the commit it merges" till you push. The next launch could finish or undo it.
@@ -547,16 +536,13 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
     before it's removed.
   - **Stash and rebase when changes are in the way** (15.10c's critic), for Pull's offer, with
     15.10b's stashes rather than git's autostash.
-  - **Who made a branch** (Review 3). A branch you made with Switch branch… shows as made by
-    pockagent; it should say you.
-  - **The Changed card after a conflict fix** (Review 3) still offers Commit and Undo after the
-    agent committed its fix.
 - **The mode in ⌘K and on the keyboard** (from the mode chip). The chip by the hammer is the only
   way to change a chat's mode. Add "Mode: Plan" and the rest to ⌘K, and a key that steps through
   them as Shift-Tab does in Claude Code's terminal (not Shift-Tab itself, which moves focus).
 - **Undo after a commit** (from Commit on the Changed row). Undo puts the files back in the working
-  tree, but a reply already committed keeps its commit, so the undo shows as a new change. Offer a
-  revert commit instead once its files are committed, and say so.
+  tree, but a reply already committed keeps its commit, so the undo shows as a new change. A row
+  whose files were all committed when it showed has no Undo now (Review 3's fix); one you commit
+  from its panel still has. Offer a revert commit instead once its files are committed, and say so.
 - **Fewer cards for commands that only read** (from 14.3, parked 23 December 2026). Claude Code
   asks about a reading command with shell syntax in it (`for f in *.ts; do wc -l "$f"; done`,
   `echo "$HOME"`). A reader that lets such commands go when every program only reads files inside
@@ -733,10 +719,6 @@ Left from the architecture review of 4 December 2026 (HISTORY.md, The architectu
   `rebase-conflicts.ts` calls `execFile` itself in two places. Move each over when it's next
   changed for something else. The branch chip's reads (`branches.ts`) gain most: they can't then
   take another tool's `index.lock` while its agent commits.
-- **A flaky watchdog test** (seen building bare domain links, 30 December 2026).
-  `stream-watchdog.test.ts` ("counts bytes no stream part shows, like SSE comments") failed once
-  in a full run and passed alone and in the next full run; probably its timing over a real HTTP
-  server under load. Make it wait for the bytes rather than for time.
 
 ## Ongoing: learning
 

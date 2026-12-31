@@ -64,7 +64,9 @@ import {
   githubPlace,
   pullRequestAbout,
   pullRequestChecks,
+  repoDefaultBranch,
 } from '@core/folders/github'
+import { askGitHubForDefaultBranches } from '@core/folders/default-branch'
 import { mergeActive, mergeIn, type MergeRequest } from '@shared/merges'
 import { planSwitch, startOn } from '@core/folders/chat-switch'
 import { readPullRequest } from '@core/folders/pull-request-read'
@@ -886,6 +888,11 @@ async function start(): Promise<void> {
     if (!found) ghFound = null
     return found
   }
+  // The default branch as GitHub says it, once a repo an hour, for everything that asks what merged.
+  askGitHubForDefaultBranches(async (folder, repo) => {
+    const gh = await ghPath()
+    return gh ? repoDefaultBranch(folder, gh, repo) : null
+  })
   const branchPrs = async (tree: ChatWorktree) => {
     const gh = await ghPath()
     return gh ? branchPullRequests(tree.repo, gh, tree.branch) : null

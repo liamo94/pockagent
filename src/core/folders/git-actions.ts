@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import type { RepoState } from '@shared/types'
 import { hooksIn } from './run-git'
+import { defaultRef } from './settled'
 
 const run = promisify(execFile)
 
@@ -11,23 +12,41 @@ const run = promisify(execFile)
  * only when you click, and only on the reply's own files.
  */
 
-export async function repoState(root: string, files: string[] = []): Promise<RepoState> {
+/**
+ * Where the repo at `root` stands, for the Changed row: its branch, base, remote, how far ahead,
+ * and which of `files` have changes not committed. With `after` (the reply's snapshot of how it left
+ * them), whether HEAD has `files` just so: committed, rather than thrown away or changed since.
+ */
+export async function repoState(root: string, files: string[] = [], after?: string): Promise<RepoState> {
   const branch = (await git(root, ['branch', '--show-current']).catch(() => '')).trim() || null
   const remotes = (await git(root, ['remote']).catch(() => '')).split('\n').filter(Boolean)
   const remote = remotes.includes('origin') ? 'origin' : (remotes[0] ?? null)
-  const head = remote
-    ? (await git(root, ['symbolic-ref', '--short', `refs/remotes/${remote}/HEAD`]).catch(() => '')).trim()
-    : ''
-  const base = head ? head.slice(remote!.length + 1) : 'main'
+  // The default branch as the rest of pockagent judges it (GitHub's first, review of #629): a repo
+  // whose default is `develop` has no `origin/HEAD` to say so, and `main` there isn't the base.
+  const ref = await defaultRef(root).catch(() => null)
+  const base = ref
+    ? ref.startsWith('refs/heads/')
+      ? ref.slice('refs/heads/'.length)
+      : ref.slice(`refs/remotes/${remote}/`.length)
+    : 'main'
   const upstream = await git(root, ['rev-list', '--count', '@{upstream}..HEAD']).catch(() => null)
   // `-z`, so a path with a space or an accent comes as it is, not quoted.
   const status = files.length ? await git(root, ['status', '--porcelain', '-z', '--', ...files]).catch(() => '') : ''
+  const uncommitted = uncommittedOf(status)
+  const committed =
+    !!after && files.length > 0 && uncommitted.length === 0
+      ? await git(root, ['diff', '--quiet', after, 'HEAD', '--', ...files]).then(
+          () => true,
+          () => false,
+        )
+      : false
   return {
     branch,
     base,
     remote,
     ahead: upstream === null ? null : Number(upstream.trim()),
-    uncommitted: uncommittedOf(status),
+    uncommitted,
+    ...(after && { committed }),
   }
 }
 

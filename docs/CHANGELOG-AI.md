@@ -4,6 +4,31 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2026-12-31: Codex's own approval reviewer, set to you (#552)
+
+Codex can send an approval question to its own reviewer instead of the person: `auto_review`
+(called Guardian, and `guardian_subagent` before), a subagent that gathers context and approves or
+denies with a second model call. Who answers is `approvalsReviewer` on `thread/start`,
+`thread/resume` and `turn/start` (`approvals_reviewer` in `config.toml`): `user` or `auto_review`.
+
+- **Codex 0.180.0 picks `auto_review` by itself** when nothing names a reviewer, the provider is
+  OpenAI's own endpoint, the `guardian_approval` feature is on (it is by default), the sandbox is
+  `workspace-write` and the approval policy is one Guardian takes (openai/codex#68884). Codex only
+  sends `on-request` and `granular` to Guardian, and pockagent's threads are `untrusted`, so a
+  `thread/start` with pockagent's settings still came back `user` on 0.180, where `on-request`
+  came back `auto_review`. pockagent wasn't affected yet.
+- **Your `config.toml` could already do it**, in 0.179 too: with
+  `approvals_reviewer = "auto_review"` there, every thread pockagent started said `auto_review`.
+- **What we do:** every thread pockagent starts or resumes says `approvalsReviewer: 'user'`
+  (`REVIEWER` in `codex/cli.ts`), so you answer each approval on the card and no review goes to
+  OpenAI unasked. 0.179 and 0.180 both take it. A managed policy that forbids `user` still wins:
+  Codex falls back with a warning rather than refusing the thread.
+
+`pnpm harness:check` starts a thread in each mode with your Codex set to `auto_review`, and
+resumes one started without a reviewer, and checks that Codex says it will ask you; without our
+setting it fails on both versions. It can now run a
+Codex you haven't installed (`HARNESS_CODEX`).
+
 ## 2026-12-30: Codex's subagents, quoting and hook hashes (15.12 review)
 
 Found live with Codex 0.179 while reviewing 15.12:
