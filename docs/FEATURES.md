@@ -720,9 +720,10 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   decide rather than the model._
 - **More / commands** (Later, Liam, 31 December 2026). The commands people type in Claude Code and
   Codex, most of them ⌘K commands already: `/compact`, `/fork`, `/rename`, `/model sonnet`,
-  `/think`, `/mode`, `/context`, `/usage`, `/undo`, `/branch` and more, grouped, with what you used
-  lately first. `/clear` may start over as in Claude Code; `/code-review`, `/security-review` and
-  `/init` are done by Claude Code, Codex or pockagent, whichever works in the chat.
+  `/think`, `/mode`, `/context`, `/usage`, `/undo`, `/switch` and more, grouped, with what you used
+  lately first. `/clear` starts over in a new chat, as in Claude Code and Codex; `/code-review`,
+  `/security-review` and `/init` are done by Claude Code, Codex or pockagent, whichever works in
+  the chat.
 - **`/btw`** (Later, Liam, 31 December 2026). A side question the chat's model answers with the
   whole chat in view, in a card above the composer, without adding to the chat. It works while a
   reply runs.
