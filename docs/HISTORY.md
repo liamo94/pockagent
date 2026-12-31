@@ -1528,7 +1528,7 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   repo, from its `.git` file, not a git process; the chat's own folder stays. On Liam's Mac the
   list went from 59 folders to 26 (33 worktrees gone, every repo already there), at 12–13 ms
   either way; 60 made-up folders took 0.15 ms before and 0.65 ms after. Attach folder… opens in
-  the chat's folder. PR on `folder-picker-tidy`
+  the chat's folder. #626
 
 ## Phase 14: A solid 0.9, then images and your own files (22 to 23 December 2026)
 
