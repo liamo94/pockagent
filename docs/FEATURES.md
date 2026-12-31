@@ -462,11 +462,11 @@ pages, and Backspace goes back.
   _Idea: an agent's working directory is where its file tools and relative paths start, and
   harnesses like Claude Code scope what they read and change to it (and pick up the folder's
   CLAUDE.md), so the folder decides what the agent can see._
-- **Recent folders without the worktrees.** Git worktrees (T3 Code's, Claude Code's) fill Link
-  folder…'s list and the `@` menu without a folder, one per branch, and go once the branch merges. List each under its repo, or
-  leave out folders in a known worktree folder.
-- **Attach folder… starts in the linked folder.** macOS's folder dialog opens at the chat's
-  folder rather than wherever it was last.
+- **Recent folders without the worktrees** (shipped). Git worktrees (T3 Code's, Claude Code's,
+  Codex's, pockagent's own) show in Link folder…'s list and the `@` menu without a folder as
+  their repo, once, so one per branch doesn't fill them. The chat's own folder stays as it is.
+- **Attach folder… starts in the linked folder** (shipped). macOS's folder dialog opens at the
+  chat's folder rather than wherever it was last.
 - **Continue on…** (shipped, 8.8). Hand the chat, as a summary or in full, to Claude Code, Codex,
   Claude, ChatGPT, T3 Code or a terminal, with its folder where the app takes one. For when a chat
   turns into a coding task, or you want a different app's tools.

@@ -258,6 +258,7 @@ describe('Codex’s thread settings (Review 3)', () => {
       config: { features: Record<string, boolean>; web_search: string; mcp_servers: Record<string, unknown> }
     }
     expect(settings.approvalPolicy).toBe('never')
+    expect(settings).toMatchObject({ approvalsReviewer: 'user' })
     expect(settings.config.features).toMatchObject({ shell_tool: false, multi_agent: false, apps: false })
     // Your Codex memories stay out too, even once you turn them on in Codex (14.1).
     expect(settings.config.features).toMatchObject({ memories: false })
@@ -361,6 +362,10 @@ describe('Codex’s thread settings (Review 3)', () => {
         developerInstructions: string
       }
     expect(settings()).toMatchObject({ approvalPolicy: 'untrusted', sandbox: 'workspace-write' })
+    // You answer its questions, on the card, never Codex's own reviewer (`auto_review`), which
+    // 0.180 picks by itself for some workspace-write threads, and your config.toml may name (#552).
+    for (const mode of [undefined, 'plan', 'full'] as const)
+      expect(settings(mode)).toMatchObject({ approvalsReviewer: 'user' })
     expect(settings('plan')).toMatchObject({ approvalPolicy: 'never', sandbox: 'read-only' })
     expect(settings('plan').developerInstructions).toContain('plan mode')
     expect(settings('full')).toMatchObject({ approvalPolicy: 'never', sandbox: 'danger-full-access' })
@@ -369,6 +374,7 @@ describe('Codex’s thread settings (Review 3)', () => {
       threadSettings(config, 'SYS', { ...work, mode: 'full', editsOnly: { files: ['/dev/app/a.ts'] } }),
     ).toMatchObject({
       approvalPolicy: 'untrusted',
+      approvalsReviewer: 'user',
       sandbox: 'workspace-write',
     })
     // None of its own tools that would run unasked, nor your MCP servers (15.9 review).

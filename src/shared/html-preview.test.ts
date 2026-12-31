@@ -20,6 +20,11 @@ describe('previewKind', () => {
     expect(previewKind('xml', '<?xml version="1.0"?>\n<svg viewBox="0 0 1 1"></svg>')).toBe('svg')
   })
 
+  it('previews a whole SVG picture in a block that names no language', () => {
+    expect(previewKind(undefined, '<svg viewBox="0 0 1 1">\n  <circle r="1" />\n</svg>\n')).toBe('svg')
+    expect(previewKind(undefined, '<svg viewBox="0 0 1 1">')).toBeNull()
+  })
+
   it('leaves other code alone', () => {
     expect(previewKind('xml', '<note><to>Tove</to></note>')).toBeNull()
     expect(previewKind('jsx', '<div />')).toBeNull()

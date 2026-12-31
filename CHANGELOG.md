@@ -13,6 +13,19 @@ What's new in each version of pockagent, newest first.
 - Branches…, Delete branch and Delete on GitHub find a branch merged long ago when its name was
   used again for a newer pull request that was closed, rather than calling it unmerged, and
   Delete on GitHub asks GitHub about such a branch once rather than twice.
+- Link folder…, its Earlier list and the @ menu in a chat with no project no longer fill up with
+  git worktrees, one for each branch Claude Code, Codex, T3 Code or pockagent made. Each shows as
+  its project instead, once, even if you only ever worked in its worktrees. The folder the chat
+  you're in is linked to is still listed, worktree or not, and ⌘K → Worktrees… still lists them
+  all.
+- Attach folder… opens in the chat's project folder, rather than wherever the last dialog was.
+
+### Replies
+
+- A code block that doesn't say what language it's in no longer gets a wrong one guessed: a
+  command like `git reset --soft HEAD~1` is now labelled and coloured as bash, not css, and a block
+  that isn't clearly in any language, such as plain text or a program's output, stays plain. An
+  SVG picture in a block that doesn't say svg now gets its preview too.
 
 ## 0.9.6 (31 December 2026)
 
