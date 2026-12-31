@@ -2098,3 +2098,15 @@ tools for your chats in Codex (15.12). Windows and Linux became Phase 16. #564
   holds cover folders inside the repo; tidy waits while a merge waits. GitHub is asked at each
   chat's own pace, a GitLab repo says so rather than "signed out", an old git is refused by name,
   and `pnpm harness:check` checks `gh` and git. The forked stack went to Later. #620
+
+## Quick wins (31 December 2026)
+
+Small items from ROADMAP after 0.9.6, each its own PR.
+
+- **Resizing keeps your place** (from the review of the wider column). Scrolled up, a change of the
+  chat column's width (a resize, the sidebar, ⌘⇧E) keeps the text at the top of the list there:
+  MessageList notes a character there as you scroll and scrolls by however far it moved for 300 ms
+  after each change, before the frame is drawn (`lib/scroll-anchor.ts`). Anchoring a whole row, as
+  the roadmap suggested, wasn't enough: a long reply keeps its top while its text rewraps. Measured
+  in the built app, 1300 ↔ 950 px: 68 to 91 px of movement before, under 1 px after, also through
+  a dragged resize, with the same frame times. #631
