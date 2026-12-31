@@ -3,10 +3,12 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { askGitHubForDefaultBranches } from './default-branch'
 import { commitFiles, moveToBranch, pushBranch, repoState, splitMessage } from './git-actions'
 
 const made: string[] = []
 afterEach(() => {
+  askGitHubForDefaultBranches(null)
   for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
@@ -91,5 +93,32 @@ describe('committing and pushing a reply’s changes', () => {
     const dir = repo()
     await expect(commitFiles(dir, ['a.txt'], '  ')).rejects.toThrow('Write a commit message first.')
     expect(splitMessage('Title\n\nBody line\nMore')).toEqual({ title: 'Title', body: 'Body line\nMore' })
+  })
+
+  it('tells files committed as the reply left them from ones thrown away', async () => {
+    const dir = repo()
+    writeFileSync(join(dir, 'a.txt'), 'two')
+    // The reply's snapshot of how it left a.txt, as snapshot.ts takes it.
+    git(dir, 'add', 'a.txt')
+    const tree = git(dir, 'write-tree').trim()
+    const after = git(dir, 'commit-tree', tree, '-p', 'HEAD', '-m', 'after').trim()
+    git(dir, 'commit', '-qm', 'The agent’s fix')
+    expect(await repoState(dir, ['a.txt'], after)).toMatchObject({ uncommitted: [], committed: true })
+    // Thrown away: nothing to commit either, but HEAD doesn't have the reply's change.
+    git(dir, 'reset', '-q', '--hard', 'HEAD~1')
+    expect(await repoState(dir, ['a.txt'], after)).toMatchObject({ uncommitted: [], committed: false })
+    // Without a snapshot it isn't said.
+    expect((await repoState(dir, ['a.txt'])).committed).toBeUndefined()
+  })
+
+  it('takes the base from GitHub’s default branch, not a guess of main', async () => {
+    const dir = repo()
+    git(dir, 'switch', '-qc', 'develop')
+    git(dir, 'push', '-q', 'origin', 'develop')
+    git(dir, 'remote', 'set-url', 'origin', 'git@github.com:me/app.git')
+    expect((await repoState(dir)).base).toBe('main')
+    askGitHubForDefaultBranches(async () => ({ ok: true, value: 'develop' }))
+    expect(await repoState(dir)).toMatchObject({ branch: 'develop', base: 'develop' })
+    await expect(pushBranch(dir)).rejects.toThrow('doesn’t push develop')
   })
 })

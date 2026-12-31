@@ -4176,8 +4176,14 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
       Commit and no Undo, which would leave the commit and put the files back as a new change. In
       Commit's place it offers Push when the branch has commits its remote doesn't, or Pull request
       for commits on the default branch, and nothing once it's all pushed (`committedReply` in
-      `shared/git.ts`). Asked once when the row shows, so committing from the panel doesn't change
-      the row under it.
+      `shared/git.ts`). Committed means HEAD has the files as the reply's snapshot left them (`git
+      diff --quiet <after> HEAD`), so files thrown away, or changed by a later reply, keep the row
+      as it was. Asked once when the row shows, so committing from the panel doesn't change the row
+      under it, and only by the chat's newest row for that folder: each look runs git about five
+      times (review of #629).
+    - **The base** is the default branch as the rest of pockagent judges it (`defaultRef`, GitHub's
+      first), not `origin/HEAD` else `main`: in a repo whose default is `develop`, Push isn't
+      offered on `develop` and a pull request goes into it (review of #629).
   - **Its to-do list as a checklist** (same review). Codex sends its plan whole each time it changes
     (`turn/plan/updated`); pockagent makes each an `update_plan` call it ran, and the reply shows only
     the latest as a checklist (`Checklist` in `HarnessCards.tsx`, `shared/checklist.ts`): done struck

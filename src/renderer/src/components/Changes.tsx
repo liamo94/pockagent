@@ -66,11 +66,18 @@ export function ChangesRow({
   }, [chatId, messageId, live, part.undone])
   const count = `${part.files.length} ${part.files.length === 1 ? 'file' : 'files'}`
   // The agent committed the reply's files itself (Fix it's reply, say): asked once it's shown, so
-  // the row doesn't change under the git panel after you commit from it.
+  // the row doesn't change under the git panel after you commit from it. Only the chat's newest row
+  // for its folder asks, as each asking runs git five times or so (review of #629).
   const [committed, setCommitted] = useState<ReturnType<typeof committedReply>>(null)
   const isGit = part.snapshot.kind === 'git'
+  const newest = useStore(
+    (s) =>
+      (s.messages[chatId] ?? []).findLast((m) =>
+        m.parts.some((p) => p.type === 'changes' && p.snapshot.root === part.snapshot.root),
+      )?.id === messageId,
+  )
   useEffect(() => {
-    if (live || part.undone || rebased || !isGit) return
+    if (live || part.undone || rebased || !isGit || !newest) return
     let current = true
     api.changes
       .repo(chatId, messageId)
@@ -79,7 +86,7 @@ export function ChangesRow({
     return () => {
       current = false
     }
-  }, [chatId, messageId, live, part.undone, rebased, isGit])
+  }, [chatId, messageId, live, part.undone, rebased, isGit, newest])
   const label = part.undone
     ? `Changed ${count}, undone`
     : gone === 'worktree'

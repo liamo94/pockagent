@@ -2114,4 +2114,6 @@ What Phase 15's reviews left under ROADMAP's "After Phase 15's git", the small o
 - **Review 3's two nits** (Quick wins 31 Dec). A branch you named in a chat's worktree (Switch
   branch…, New branch) shows as made by you, not pockagent. A Changed row whose files the agent
   committed itself (Fix it's reply) drops Commit and Undo, offering Push or a pull request when
-  something is left to send. #629
+  something is left to send. Its review: committed is checked against the reply's snapshot (not
+  files thrown away), only the newest row per folder looks, and the row's base is `defaultRef`'s,
+  so a `develop` repo's pull request goes into develop. #629

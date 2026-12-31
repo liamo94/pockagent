@@ -17,6 +17,8 @@ What's new in each version of pockagent, newest first.
   you in Branches… and Switch branch…, rather than by pockagent.
 - When the agent commits a reply's files itself, as it does after Fix it, the reply's Changed row
   no longer offers Commit and Undo. It offers Push instead while the branch has commits to push.
+- In a repo whose default branch isn't main (say `develop`), Open a pull request on a reply's
+  Changed row now opens it into that branch, and Push no longer offers to push it.
 
 ## 0.9.6 (31 December 2026)
 

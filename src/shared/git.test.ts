@@ -266,10 +266,19 @@ describe('updatedText', () => {
 })
 
 describe('committedReply', () => {
-  const state = { branch: 'fix', base: 'main', remote: 'origin', ahead: 1, uncommitted: [] as string[] }
+  const state = {
+    branch: 'fix',
+    base: 'main',
+    remote: 'origin',
+    ahead: 1,
+    uncommitted: [] as string[],
+    committed: true,
+  }
   it('is null while the reply has files to commit, or with no answer', () => {
     expect(committedReply({ ...state, uncommitted: ['a.ts'] })).toBeNull()
     expect(committedReply(null)).toBeNull()
+    // Nothing to commit because the files were thrown away, not committed.
+    expect(committedReply({ ...state, committed: false })).toBeNull()
   })
 
   it('offers Push only when the branch has commits its remote doesn’t', () => {
