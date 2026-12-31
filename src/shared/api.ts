@@ -317,6 +317,15 @@ export interface PockagentApi {
      * `keep`: what the summary should keep, in your words (`/compact the API decisions`).
      */
     compact(chatId: string, keep?: string): Promise<void>
+    /**
+     * Asks the chat's model a side question (/btw), even mid-reply: it answers with the whole chat
+     * in view, and nothing goes in the chat. The answer comes as `aside` events under `id`.
+     */
+    askAside(chatId: string, id: string, question: string): Promise<void>
+    /** Stops the chat's side question `id`, when its card closes. */
+    stopAside(chatId: string, id: string): Promise<void>
+    /** Adds an answered side question to the chat, as your message and a reply. */
+    addAside(chatId: string, id: string): Promise<void>
   }
   providers: {
     list(): Promise<ProviderInfo[]>
@@ -1324,6 +1333,9 @@ export const API_METHODS = {
     summarise: true,
     recap: true,
     compact: true,
+    askAside: true,
+    stopAside: true,
+    addAside: true,
   },
   providers: {
     list: true,

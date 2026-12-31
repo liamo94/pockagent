@@ -255,6 +255,17 @@ function chatOptions({ path, folder }: Pick<ClaudeCodeConnection, 'path' | 'fold
 }
 
 /**
+ * Which session a run carries on: the chat's, by `resume`. A side question (`aside`) goes to a fork
+ * of it that's saved nowhere, so the session it came from is left as it was.
+ */
+export const sessionOptions = (
+  work: Pick<HarnessWork, 'sessionId' | 'aside'>,
+): Pick<Options, 'persistSession' | 'resume' | 'forkSession'> => ({
+  persistSession: !work.aside,
+  ...(work.sessionId && { resume: work.sessionId, ...(work.aside && { forkSession: true }) }),
+})
+
+/**
  * Working in a folder (9.12): Claude Code's own tools, in the chat's folder, set up as when you run
  * `claude` there (your settings, the folder's CLAUDE.md, skills and permissions), its session kept
  * to carry on next time. A call its permissions would ask about asks on pockagent's card instead
@@ -292,8 +303,7 @@ function workOptions(
     systemPrompt: { type: 'preset', preset: 'claude_code', ...(append && { append }) },
     mcpServers: { ...(work.mcpServers as Record<string, McpServerConfig>), ...(ours && { [OUR_SERVER]: ours }) },
     strictMcpConfig: true,
-    persistSession: true,
-    ...(work.sessionId && { resume: work.sessionId }),
+    ...sessionOptions(work),
     // Plan mode reads and plans, then asks to go ahead (ExitPlanMode, on its own card).
     permissionMode: work.mode === 'plan' ? 'plan' : 'default',
     canUseTool,

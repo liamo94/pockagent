@@ -12,6 +12,7 @@ import {
   forkAsksHook,
   ourServer,
   signInUrl,
+  sessionOptions,
   tooOld,
 } from './cli'
 import { EDITS_ONLY_OTHER_FILE, EDITS_ONLY_REFUSED } from '../work'
@@ -239,5 +240,20 @@ describe('forkAsksHook (end review of Phase 15)', () => {
       expect(forkAsksHook({ tool_name: tool })).toMatchObject({
         hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask' },
       })
+  })
+})
+
+describe('sessionOptions', () => {
+  it('carries on the chat’s session, and saves it', () => {
+    expect(sessionOptions({ sessionId: 's1' })).toEqual({ persistSession: true, resume: 's1' })
+    expect(sessionOptions({ sessionId: null })).toEqual({ persistSession: true })
+  })
+
+  it('answers a side question in a fork of it saved nowhere', () => {
+    expect(sessionOptions({ sessionId: 's1', aside: true })).toEqual({
+      persistSession: false,
+      resume: 's1',
+      forkSession: true,
+    })
   })
 })

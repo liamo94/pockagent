@@ -13,6 +13,7 @@ import type {
   ImportSummary,
   AppRef,
   AppEvent,
+  Aside,
   AttachmentFile,
   AttachmentInput,
   Chat,
@@ -484,6 +485,8 @@ interface State {
   changesRequest: { messageId: string; action: 'review' | 'undo' } | null
   /** What the mode chip shows, for ⌘K's mode commands (shared/command-context.ts). */
   modeChip: { plain: boolean; mode: HarnessMode } | null
+  /** Each chat's side question (/btw) and its answer so far, shown above the composer. */
+  asides: Record<string, Aside>
   /** Settings shows the add-key form. openSettings sets it, so it's never left over from last time. */
   addingKey: boolean
   /** The recorded requests (core/ai/recorder.ts), without their contents, loaded while the inspector is open. */
@@ -715,6 +718,10 @@ interface Actions {
   /** Shows the reply and asks its Changed row to open Review or to Undo; null once it has. */
   requestChanges(request: { messageId: string; action: 'review' | 'undo' } | null): void
   setModeChip(shown: { plain: boolean; mode: HarnessMode } | null): void
+  /** Asks the chat's model a side question (/btw); another replaces the chat's last. */
+  askAside(chatId: string, question: string): Promise<void>
+  /** Closes the chat's side question, stopping it if it's still answering. */
+  closeAside(chatId: string): void
   dismissClipboardOffer(): void
   /** Hides the chat's context warning until it gets worse. */
   dismissWarning(chatId: string, level: ContextSize['level']): void
@@ -1211,6 +1218,13 @@ export const useStore = create<StoreState>()((set, get) => {
       case 'context-size':
         set({ contextSize: { chatId: event.chatId, size: event.size } })
         break
+      case 'aside': {
+        // Not one whose card was closed, nor an earlier one a new question replaced.
+        const { aside } = event
+        if (asking.get(aside.chatId) !== aside.id) break
+        set((s) => ({ asides: { ...s.asides, [aside.chatId]: aside } }))
+        break
+      }
       case 'mcp-changed':
         void loadMcpServers()
         break
@@ -1480,6 +1494,7 @@ export const useStore = create<StoreState>()((set, get) => {
     editRequested: null,
     changesRequest: null,
     modeChip: null,
+    asides: {},
     addingKey: false,
     requests: [],
     inspectedRequestId: null,
@@ -1734,6 +1749,24 @@ export const useStore = create<StoreState>()((set, get) => {
           ? { view: 'chat', selectedMessageId: request.messageId, changesRequest: request }
           : { changesRequest: null },
       ),
+    askAside: async (chatId, question) => {
+      // Its ID is the window's, so its events are known from the first, whatever came before.
+      const id = crypto.randomUUID()
+      asking.set(chatId, id)
+      try {
+        await api.messages.askAside(chatId, id, question)
+      } catch (error) {
+        // Not started: no card, and the one before it was stopped.
+        if (asking.get(chatId) === id) get().closeAside(chatId)
+        throw error
+      }
+    },
+    closeAside: (chatId) => {
+      const id = asking.get(chatId) ?? get().asides[chatId]?.id
+      asking.delete(chatId)
+      set((s) => ({ asides: withoutKey(s.asides, chatId) }))
+      if (id) api.messages.stopAside(chatId, id).catch(() => {})
+    },
     setModeChip: (shown) => {
       const now = get().modeChip
       if (shown?.plain !== now?.plain || shown?.mode !== now?.mode) set({ modeChip: shown })
@@ -2268,6 +2301,12 @@ export function useFold(key: string): [boolean, (open: boolean) => void] {
 
 /** "1 chat", "3 chats". */
 const countOf = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`
+
+/**
+ * The side question (/btw) each chat's card shows, by its ID. A chat missing has no card, so its
+ * answer's events are dropped.
+ */
+const asking = new Map<string, string>()
 
 /** `record` without `key`. */
 const withoutKey = <T>(record: Record<string, T>, key: string): Record<string, T> =>

@@ -87,7 +87,9 @@ Through the Agent SDK, which starts the `claude` you have installed
 `@anthropic-ai/claude-agent-sdk` (`claude-code/cli.ts`, `claude-code/model.ts`).
 
 - **`query` options.** These are `tools: []` and the `claude_code` preset, `mcpServers` with
-  `strictMcpConfig`, `settingSources`, `skills`, `persistSession`, `resume`, `maxTurns`, the
+  `strictMcpConfig`, `settingSources`, `skills`, `persistSession`, `resume`, `forkSession` (a
+  side question's fork, with `persistSession: false`, which the check says leaves the session as it
+  was), `maxTurns`, the
   `claude_code` system prompt preset with `append`, `permissionMode`, `canUseTool`, `hooks`
   (`PreToolUse`), `effort`, `thinking` (`{ type: 'adaptive', display: 'summarized' }` and
   `{ type: 'disabled' }`), `includePartialMessages`, `abortController`, `cwd`, `env` and
@@ -122,6 +124,8 @@ Through the Agent SDK, which starts the `claude` you have installed
   - `thread/start` and `thread/resume`, with `cwd`, `approvalPolicy`, `approvalsReviewer`
     (`user`, so Codex's own reviewer, `auto_review`, never answers for you), `sandbox`,
     `baseInstructions`, `developerInstructions`, `ephemeral` and `config`.
+  - `thread/fork` for a side question (/btw), with the same and `excludeTurns: true`, which 0.179
+    needs for an ephemeral fork. The check says the thread carries on without it.
   - `turn/start` with `input` and `effort`, plus `turn/interrupt` and `turn/steer`. `input` takes
     `text`, `image` and `skill` (`name` and `path`: Codex reads the SKILL.md itself).
   - `skills/list` with `cwds`: each entry's `skills`, with `name`, `description`, `path` and

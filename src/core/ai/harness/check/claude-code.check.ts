@@ -414,6 +414,44 @@ describe.skipIf(!path)('Claude Code', () => {
     )
   })
 
+  it('answers a side question (/btw) in a fork of the session, leaving the session as it was', async () => {
+    const work = scratch('claude-aside')
+    const api = await serve([anthropicText('Noted.'), anthropicText('Kiwi.'), anthropicText('Carried on.')])
+    const sessions = (): string[] =>
+      execFileSync('find', [folder, '-name', '*.jsonl', '-path', '*projects*'], { encoding: 'utf8' })
+        .split('\n')
+        .filter(Boolean)
+    let session: string | null = null
+    const run = async (prompt: string, aside?: true) => {
+      const harness = {
+        ...workIn(work, []),
+        sessionId: session,
+        onSession: (id: string) => {
+          if (!aside) session = id
+        },
+        ...(aside && { aside, editsOnly: { files: [] } }),
+      }
+      const result = streamText({
+        model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
+        system: 'You are the harness check.',
+        prompt,
+      })
+      return result.text
+    }
+    expect(await run('Remember the word kiwi.')).toBe('Noted.')
+    const saved = sessions()
+    expect(await run('Which word was it?', true)).toBe('Kiwi.')
+    expect(await run('Carry on.')).toBe('Carried on.')
+    const [, side, next] = api.sent.filter(isMessages).map((s) => JSON.stringify(body(s).messages))
+    // The fork has the session's history, and the question.
+    expect(side).toContain('Remember the word kiwi.')
+    expect(side).toContain('Which word was it?')
+    // The session carries on without it, and the fork was saved nowhere.
+    expect(next).toContain('Remember the word kiwi.')
+    expect(next).not.toContain('Which word was it?')
+    expect(sessions()).toEqual(saved)
+  })
+
   it('takes what you send while it works into the task, before its next step', async () => {
     const work = scratch('claude-steer')
     const api = await serve([

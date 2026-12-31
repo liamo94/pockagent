@@ -59,4 +59,7 @@ export const messagesApi = ({ chats, store, eventKit }: AppContext): ApiGroups['
   summarise: (chatId) => chats.summarise(chatId),
   recap: (chatId) => chats.recap(chatId),
   compact: (chatId, keep) => chats.compact(chatId, typeof keep === 'string' ? keep : undefined),
+  askAside: (chatId, id, question) => chats.askAside(chatId, String(id), String(question)),
+  stopAside: async (chatId, id) => chats.stopAside(chatId, String(id)),
+  addAside: (chatId, id) => chats.addAside(chatId, id),
 })

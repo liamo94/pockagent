@@ -4789,6 +4789,31 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     Next mode (⌥⇧⇥: ⇧⇥ in Claude Code, which moves focus backwards here).
   - ⌘K has the same prompts: "Run saved prompt…" lists them, and typing two letters of one's name
     finds it from the top level.
+- **`/btw <question>`, a side question** (Liam, 31 December 2026, as in Claude Code). The chat's
+  model answers with the whole chat in view, and nothing is added to the chat. It runs mid-reply
+  too, rather than waiting in the queue, as the typed check comes before queueing.
+  - **The answer** streams into a card above the composer ("By the way"), with Copy, Add to chat
+    (your question and the answer become two messages, once no reply is running) and × or Esc,
+    which closes it before the composer's Esc does (an open menu still goes first) and stops an
+    answer still coming. Esc only counts in the composer or with nothing focused. Another `/btw`
+    replaces it. Nothing is saved; the inspector records the request (`btw`, Side question), and
+    Usage counts it under Side questions.
+  - **API models:** the request the chat's next reply would send, unsent (`callFor`), then the
+    question as a user message; mid-reply, the request in flight (`RequestsInFlight`, in memory
+    until the reply ends), cut back to before a tool call still waiting on its result. The same
+    system prompt, tools, tool choice and thinking settings, so it isn't refused (Anthropic wants
+    tools when the messages have tool calls) and reads the chat from the cache. A reply's set shape
+    (structured output) is left out. The question says to answer without tools; a tool call ends
+    the answer with a note.
+  - **Claude Code and Codex in a folder:** a throwaway fork of the session they carry on:
+    `forkSession` with `persistSession: false`, and Codex's `thread/fork`, ephemeral, read-only,
+    asking nothing, trusted as the chat's replies are. Only reading tools run (`editsOnly` with no
+    files). A session that missed a reply (another model's) isn't forked, nor one mid-reply, which
+    may end on a call with no result yet; the chat's request goes instead. Add to chat isn't
+    offered while the chat carries on a session: the session wouldn't have the two messages, so
+    its next reply would start over.
+  - **Past a spending limit** it doesn't start and a toast says so, rather than the composer's bar
+    with Send anyway: a side question can wait for the limit.
 - **Controls:** Stop (⌘.), Regenerate, Edit (any of your messages), Copy, Retry on errors, and
   Continue on a cut-off reply. Pin to chat, Remember… and Fork from here are under each message's ⋯.
 - **No alternate reply branches** yet, though storage is ready for them.

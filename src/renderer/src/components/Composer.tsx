@@ -139,6 +139,7 @@ import { ChecksNote } from './ChecksNote'
 import { ContextWarning } from './ContextWarning'
 import { PinnedStrip } from './Pins'
 import { SecretsBar } from './SecretsBar'
+import { AsideCard } from './AsideCard'
 import { SpendingBar } from './SpendingBar'
 import type { Spending } from '@shared/spending'
 import { SmoothHeight } from './SmoothHeight'
@@ -1105,6 +1106,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
           className="mx-auto mb-2 max-w-reading"
         />
       )}
+      {chatId && <AsideCard chatId={chatId} busy={busy} />}
       {chatId && <PinnedStrip chatId={chatId} />}
       {chatId && <SteerChip chatId={chatId} />}
       {chatId && !busy && <PlanReady chatId={chatId} />}

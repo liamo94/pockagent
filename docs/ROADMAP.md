@@ -1183,30 +1183,9 @@ are a few each. The default terminal went under Ongoing: working in a folder.
 **Skills and / commands** (Liam, 31 December 2026). Skills get a menu of their own on `$`, as in
 Codex, and stay in / at the bottom. / gains the commands people type in Claude Code and Codex.
 Four pull requests and a review, in the order below. A review on 31 December checked this against
-the code; its fixes are in. Skills under `$` and the / commands are built (HISTORY.md); the rest
-follows.
+the code; its fixes are in. Skills under `$`, the / commands and `/btw` are built (HISTORY.md);
+the rest follows.
 
-- **`/btw <question>`**, a side question, as in Claude Code. The chat's model answers with the
-  whole chat in view, and nothing is added to the chat. It works while a reply runs, rather than
-  waiting in the queue.
-  - **The answer** streams into a card above the composer, not into the chat, with Copy, Add to
-    chat (your question and the answer become two messages) and × or Esc. Another `/btw` replaces
-    it. Nothing is saved, though the inspector records the request.
-  - **API models:** the last request the chat sent (during a reply, the one in flight; cut back to
-    before any tool call still waiting on its result), then the question. It keeps the same tools,
-    tool choice and thinking settings: Anthropic refuses a request with tool calls in it and no
-    tools, and the tools are the start of what's cached, so dropping them would miss the cache
-    too. The question says to answer without tools, and a tool call ends it. It gets a cache
-    breakpoint as repeated calls do (`withCacheBreakpoints`, `REPEATS`). Past a spending limit it
-    asks first, as a send does (`SpendingGate`).
-  - **Claude Code:** its `/btw` is terminal-only (`supportedCommands()` doesn't list it), so resume
-    the session with `forkSession` and throw the fork away. Mid-reply, the fork has only what's
-    been written so far. **Codex:** `thread/fork` with `ephemeral: true` and a read-only sandbox.
-    A turn in progress can't be forked, so mid-reply it sees up to the last finished turn. Both go
-    in the harness check.
-  - Concept page: context (a side question reads the whole context and writes nothing back; with
-    prompt caching, the part it shares with the chat costs much less: a tenth on Anthropic's
-    models).
 - **`/clear`**, as in Claude Code and Codex ("clear the terminal and start a new chat" in Codex
   0.179): it starts over with an empty context. Today it empties the composer. Agreed with Liam
   (31 December 2026), with `/reset` as another name for it, as Claude Code has.
@@ -1234,7 +1213,7 @@ follows.
     from `core/ai/prompts/`. Findings come back as `file:line` links (code links, #519) that open
     at the line. `/init` writes files, so it's offered only where Claude Code or Codex works in the
     folder. None of the three shows in a chat without a project.
-- **Order:** `$` and the / commands (built) first, then `/btw`, then `/clear` and the review
+- **Order:** `$`, the / commands and `/btw` (built) first, then `/clear` and the review
   commands, then a review of the four. Each changes the composer, so each is checked in the built
   app and adds a CHANGELOG line.
 

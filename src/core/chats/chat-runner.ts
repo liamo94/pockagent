@@ -49,7 +49,7 @@ import type {
 import { TASK_STEPS } from '@shared/types'
 import { TOOL_OUTPUT_KEPT } from '@shared/tool-log'
 import { HARNESSES, takeMarker } from '@shared/needs-harness'
-import { takeLinkMarker } from '@shared/link-project'
+import { takeLinkMarker, withoutLinkMarker } from '@shared/link-project'
 import {
   buildContext,
   type BuiltContext,
@@ -72,7 +72,8 @@ import { classifyError, describeError, errorAction, KnownError, type ErrorKind }
 import { errorSummary, log } from '../problems/log'
 import type { SpendingGate } from '../ai/spending-limit'
 import { pastLimitMessage } from '@shared/spending'
-import { runAgent, type AgentEvent } from '../ai/loop/agent-loop'
+import { runAgent, toSdkTools, type AgentEvent } from '../ai/loop/agent-loop'
+import { askAside, callFor, type RequestsInFlight, type SideAnswer } from '../ai/side-question'
 import { PROMPTS } from '../ai/prompts'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { refuseAll, type ApprovalAnswer, type Approver } from '../ai/tools/approval'
@@ -116,6 +117,8 @@ import type { Titler } from './titler'
 
 export interface RunnerDeps {
   store: ChatStore
+  /** Each reply's request in flight, for a side question (/btw) mid-reply to send again. */
+  requestsInFlight?: RequestsInFlight
   providers: Pick<ProviderRegistry, 'languageModel' | 'models' | 'billingUrl' | 'counting' | 'holdsToSchema'> &
     // Missing (in tests) means every model takes tools, none searches, and none is watched for silence.
     Partial<Pick<ProviderRegistry, 'webSearch' | 'takesTools' | 'searchPrice' | 'silence'>>
@@ -1268,13 +1271,15 @@ export class ChatRunner {
   ): Promise<Attempt> {
     const silence = this.deps.providers.silence?.(model.providerId)
     try {
+      const made = await (work || web
+        ? this.deps.providers.languageModel(model, label, work, web)
+        : this.deps.providers.languageModel(model, label))
       const result = await runAgent(
         {
           chatId,
           ...(label.messageId && { messageId: label.messageId }),
-          model: await (work || web
-            ? this.deps.providers.languageModel(model, label, work, web)
-            : this.deps.providers.languageModel(model, label)),
+          // Each call kept as the request in flight, for a side question (/btw) mid-reply.
+          model: this.deps.requestsInFlight ? this.deps.requestsInFlight.wrap(made, chatId, model) : made,
           ...context,
           tools,
           approve: this.deps.approve,
@@ -1316,6 +1321,77 @@ export class ChatRunner {
       // The harness deleted the session it was told to carry on (Claude Code's, after 30 days).
       const gone = !!work?.sessionId && !run.controller.signal.aborted && sessionGone(error)
       return { ok: false, ...failed, ...(gone && { sessionGone: true }) }
+    } finally {
+      // Nothing is in flight now: a side question builds its request from the chat as it is.
+      this.deps.requestsInFlight?.forget(chatId, model)
+    }
+  }
+
+  /**
+   * A side question (/btw) about `chat`, answered by its model with the whole chat in view, and
+   * nothing added to the chat. Mid-reply, the request in flight goes again with the question after
+   * it; otherwise the request the chat's next reply would send, made from the chat as it is (a
+   * branch, a model or a summary since included). Either way the chat's tools and thinking are the
+   * same, so it starts as the chat's requests do and reads that from the cache. Claude Code or
+   * Codex carrying on a session in the chat's folder answers in a throwaway fork of it
+   * (`asideWork`), from the system prompt and the question. `onText` hears the answer so far.
+   */
+  async askAside(
+    chat: Chat,
+    question: string,
+    signal: AbortSignal,
+    onText: (text: string) => void,
+  ): Promise<SideAnswer> {
+    const label: RequestLabel = { kind: 'btw', chatId: chat.id }
+    const reasoning = levelToSend(chat.reasoning, await this.infoOf(chat.model))
+    const messages = await this.deps.store.listMessages(chat.id)
+    const work = this.asideWork(chat, messages)
+    const model = await (work
+      ? this.deps.providers.languageModel(chat.model, label, work)
+      : this.deps.providers.languageModel(chat.model, label))
+    const inFlight = this.isRunning(chat.id) ? this.deps.requestsInFlight?.get(chat.id, chat.model) : null
+    // With the link-project line where the next reply's system prompt has it (contextFor), or the
+    // cache misses from the system prompt on. The marker it may end with is taken out.
+    const shaped = !!messages.findLast((m) => m.role === 'user')?.format
+    const call =
+      inFlight ??
+      (await callFor(
+        model,
+        await this.contextOf(chat, messages, !shaped),
+        toSdkTools(this.toolsFor(chat.model, chat), this.searchFor(chat, chat.model)?.tools),
+        reasoning,
+      ))
+    const answer = await askAside(model, call, question, signal, (text) => onText(withoutLinkMarker(text).text))
+    return { ...answer, text: withoutLinkMarker(answer.text).text }
+  }
+
+  /**
+   * How Claude Code or Codex answers a side question in the chat's folder: in a fork of the session
+   * it carries on, thrown away after (`aside`), reading only, with nothing asked, trusted as its
+   * replies are. Null where it carries on no session there, or one that missed a reply since
+   * (another model's), and while a reply runs: a session mid-turn may end on a call with no result
+   * yet, which a fork might refuse. Then the chat's request goes, as for any model.
+   */
+  private asideWork(chat: Chat, messages: Message[]): HarnessWork | null {
+    const saved = chat.harnessSession
+    if (!this.worksIn(chat, chat.model) || !saved || saved.provider !== chat.model.providerId) return null
+    if (this.isRunning(chat.id)) return null
+    const through = messages.findIndex((m) => m.id === saved.through)
+    if (through === -1 || messages.slice(through + 1).some((m) => m.role !== 'user')) return null
+    const tree = chat.worktree && chat.worktree !== 'new' && chat.worktree.path === saved.folder ? chat.worktree : null
+    return {
+      folder: saved.folder,
+      sessionId: saved.id,
+      aside: true,
+      // Trusted as the folder it came from, unless it's a fork's code (15.11), as in `workFor`.
+      ...(tree && {
+        ...(!tree.foreign && { trustFrom: chat.folder! }),
+        ...(tree.foreign && { worktreeForeign: true }),
+        worktreeBranch: tree.branch,
+      }),
+      editsOnly: { files: [] },
+      onSession: () => {},
+      approve: async () => ({ allow: false, reason: 'A side question only reads.' }),
     }
   }
 

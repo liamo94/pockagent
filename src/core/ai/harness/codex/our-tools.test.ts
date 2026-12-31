@@ -25,9 +25,9 @@ let server
 createInterface({ input: process.stdin }).on('line', async (line) => {
   const m = JSON.parse(line)
   if (m.id === undefined) return
-  if (m.method === 'thread/start' || m.method === 'thread/resume') {
+  if (m.method === 'thread/start' || m.method === 'thread/resume' || m.method === 'thread/fork') {
     server = m.params.config?.mcp_servers?.pockagent
-    appendFileSync(process.env.FAKE_OUT, JSON.stringify({ server, method: m.method, approvalPolicy: m.params.approvalPolicy, approvalsReviewer: m.params.approvalsReviewer }) + '\\n')
+    appendFileSync(process.env.FAKE_OUT, JSON.stringify({ server, method: m.method, threadId: m.params.threadId, approvalPolicy: m.params.approvalPolicy, approvalsReviewer: m.params.approvalsReviewer, sandbox: m.params.sandbox, ephemeral: m.params.ephemeral }) + '\\n')
     return say({ id: m.id, result: { thread: { id: 'th1' } } })
   }
   if (m.method === 'config/read') return say({ id: m.id, result: { config: {} } })
@@ -113,8 +113,11 @@ describe('Codex with our tools (15.12)', () => {
     const seen = JSON.parse(readFileSync(out, 'utf8').trim().split('\n').at(-1)!) as {
       server: { url: string; http_headers: Record<string, string>; default_tools_approval_mode: string }
       method: string
+      threadId?: string
       approvalPolicy: string
       approvalsReviewer: string
+      sandbox?: string
+      ephemeral?: boolean
     }
     return { parts, asked, seen }
   }
@@ -148,6 +151,21 @@ describe('Codex with our tools (15.12)', () => {
     expect(seen.server.default_tools_approval_mode).toBe('approve')
     expect(asked).toEqual([expect.objectContaining({ toolCallId: 'exec-0', toolName: 'echo' })])
     expect(parts.find((p) => p.type === 'tool-result')).toMatchObject({ toolCallId: 'exec-0', output: '{"said":"hi"}' })
+  })
+
+  it('answers a side question (/btw) in a throwaway fork of the thread that only reads', async () => {
+    const { seen } = await reply({ calls: [] }, () => ({ allow: true }), {
+      sessionId: 'th0',
+      aside: true,
+      editsOnly: { files: [] },
+    })
+    expect(seen).toMatchObject({
+      method: 'thread/fork',
+      threadId: 'th0',
+      approvalPolicy: 'never',
+      sandbox: 'read-only',
+      ephemeral: true,
+    })
   })
 
   it('a subagent’s turn ending doesn’t end the reply, and its words aren’t the reply’s (15.12 review)', async () => {

@@ -26,6 +26,7 @@ import project from './project.md?raw'
 import quickAnswer from './quick-answer.md?raw'
 import recap from './recap.md?raw'
 import skills from './skills.md?raw'
+import sideQuestion from './side-question.md?raw'
 import rewrite from './rewrite.md?raw'
 import structured from './structured.md?raw'
 import summary from './summary.md?raw'
@@ -45,6 +46,11 @@ export const PROMPTS = {
   title: title.trim(),
   /** Sent to a small model with a reply's diff, for Commit on its Changed row. */
   commitMessage: commitMessage.trim(),
+  /**
+   * Before a side question (/btw): the chat's last request goes again with this and the question
+   * after it, so the model answers it without tools, and knows nothing it says is kept.
+   */
+  sideQuestion: sideQuestion.trim(),
   /** Sent after a reply that hit the output limit, as if you'd asked it to go on. */
   continue: continueReply.trim(),
   /** Continue's, for a reply the Mac's sleep cut off (12.26) rather than the output limit. */

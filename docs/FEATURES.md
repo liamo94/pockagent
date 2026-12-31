@@ -730,9 +730,10 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   `/reset`) starts a new chat in the same place, as in Claude Code and Codex; `/code-review`,
   `/security-review` and `/init` are done by Claude Code, Codex or pockagent, whichever works in
   the chat.
-- **`/btw`** (Later, Liam, 31 December 2026). A side question the chat's model answers with the
+- **`/btw`** (shipped, Liam, 31 December 2026). A side question the chat's model answers with the
   whole chat in view, in a card above the composer, without adding to the chat. It works while a
-  reply runs.
+  reply runs; Add to chat keeps it. Claude Code and Codex answer in a throwaway fork of their
+  session.
   _Idea: the side question reuses the chat's context as it is, so the prompt cache makes it cheap,
   and nothing it says changes what the model sees next._
 - **Plugins** (shipped, 9.9). Claude Code's plugin format: added from a folder or a git address

@@ -304,15 +304,19 @@ export function threadSettings(
     // Plan reads only, so nothing needs asking; Full access asks nothing, and runs outside the
     // sandbox, as its own "full access" does. Only editing files (15.9's conflict fix), it works as
     // in Edits whatever the mode, asking before commands, each of which is refused (`onRequest`).
-    approvalPolicy: work.mode && !work.editsOnly ? 'never' : 'untrusted',
+    // A side question's fork (`aside`) only reads, so nothing needs asking, and isn't saved.
+    approvalPolicy: work.aside || (work.mode && !work.editsOnly) ? 'never' : 'untrusted',
     approvalsReviewer: REVIEWER,
-    sandbox: work.editsOnly
-      ? 'workspace-write'
-      : work.mode === 'plan'
-        ? 'read-only'
-        : work.mode === 'full'
-          ? 'danger-full-access'
-          : 'workspace-write',
+    ...(work.aside && { ephemeral: true }),
+    sandbox: work.aside
+      ? 'read-only'
+      : work.editsOnly
+        ? 'workspace-write'
+        : work.mode === 'plan'
+          ? 'read-only'
+          : work.mode === 'full'
+            ? 'danger-full-access'
+            : 'workspace-write',
     ...(instructions.length && { developerInstructions: instructions.join('\n\n') }),
     ...((!trusted || work.editsOnly || ours) && {
       config: {
@@ -777,11 +781,14 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
           ...(gate && { hooks: await cachedHookTrust(connection.path, codex, config).catch(() => ({})) }),
         }
         const settings = threadSettings(config, system, work, web, ours)
+        // A side question (`aside`) goes to a fork of the thread, which the thread never hears of.
+        // Codex 0.179 refuses an ephemeral fork that sends back the history: we don't read it.
         const started = work?.sessionId
-          ? await codex.request<{ thread: { id: string } }>('thread/resume', {
+          ? await codex.request<{ thread: { id: string } }>(work.aside ? 'thread/fork' : 'thread/resume', {
               threadId: work.sessionId,
               model: modelId,
               ...settings,
+              ...(work.aside && { excludeTurns: true }),
             })
           : await codex.request<{ thread: { id: string } }>('thread/start', { model: modelId, ...settings })
         work?.onSession(started.thread.id)

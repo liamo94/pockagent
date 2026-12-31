@@ -4,7 +4,7 @@ import { stopSpeaking } from '@/lib/speech'
 import { useStore } from '@/lib/store'
 
 /** Whatever has Esc first while it's open: ⌘K, a dialog, a menu. */
-const TAKES_ESC = '[role="dialog"], [role="menu"], [role="listbox"], [cmdk-root]'
+export const TAKES_ESC = '[role="dialog"], [role="menu"], [role="listbox"], [cmdk-root]'
 
 /**
  * While a reply is read aloud (12.25), Esc stops it, from anywhere in the window, unless something

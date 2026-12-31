@@ -21,6 +21,7 @@ import { useStore } from './store'
 const WITH_TEXT: Record<string, (text: string, ctx: CommandContext) => void> = {
   // The text goes to the summary's instructions, as Claude Code's /compact does.
   compact: (text, ctx) => reportErrors(api.messages.compact(ctx.chat!.id, text)),
+  btw: (text, ctx) => reportErrors(useStore.getState().askAside(ctx.chat!.id, text)),
   rename: (text, ctx) => reportErrors(api.chats.rename(ctx.chat!.id, text)),
   tag: (text, ctx) => reportErrors(api.chats.tag([ctx.chat!.id], text).then(() => void toast(`Tagged “${text}”.`))),
   remember: (text) =>
@@ -138,6 +139,8 @@ export function runSlash(builtin: SlashBuiltin, text: string): boolean {
   // Keyboard shortcuts, at the / commands.
   else if (builtin.name === 'help') state.openPalette('shortcuts', '/')
   else if (id) runCommand(id)
-  else state.showSetting(SETTINGS[builtin.name] ?? null)
+  else if (SETTINGS[builtin.name]) state.showSetting(SETTINGS[builtin.name]!)
+  // /btw, with nothing to ask.
+  else toast(`Type ${builtin.hint} after /${builtin.name}.`)
   return true
 }

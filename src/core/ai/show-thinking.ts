@@ -11,8 +11,12 @@ import type { RequestLabel } from '@shared/types'
  * It's middleware outside the recorder, like the cache breakpoints, so Sent shows what was asked.
  */
 
-/** Only replies in the chat, whose thinking you see. A replay rebuilds one. */
-const SHOWN: RequestLabel['kind'][] = ['reply', 'continue', 'replay']
+/**
+ * Only replies in the chat, whose thinking you see. A replay rebuilds one. A side question (/btw)
+ * asks as the reply did, though nothing shows it: a change to the thinking settings would miss the
+ * cache of the chat's messages.
+ */
+const SHOWN: RequestLabel['kind'][] = ['reply', 'continue', 'replay', 'btw']
 
 export const showsThinking = (label: RequestLabel): boolean => SHOWN.includes(label.kind)
 
