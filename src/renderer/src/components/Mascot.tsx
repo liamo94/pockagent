@@ -8,16 +8,13 @@ import incognitoFace from '@/assets/mascot-incognito-face.png?inline'
 import { reducedMotion } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
-/**
- * The plain face's box. The mask hangs below the chin, so the masked face takes this box and
- * overflows it downwards: nothing around it moves when a chat turns temporary.
- */
+/** The face's box. The one in a balaclava is drawn over the plain one, so it's the same size. */
 const BOX = 'relative block aspect-[232/219]'
 const LAYER = 'absolute inset-x-0 top-0 w-full select-none'
 
 /**
- * The face in a backwards cap, or masked for a temporary chat (`incognito`). Drawn by
- * scripts/make-icons.py from resources/mascot.png and resources/mascot-incognito.png.
+ * The face in a backwards cap, or in a balaclava for a temporary chat (`incognito`). Drawn by
+ * scripts/make-icons.py from resources/mascot.png.
  *
  * A `lively` one (the empty chat's) blinks every few seconds and, while `looking`, drops its eyes
  * to the composer below. It's drawn as its face and its eyes on top, so only the eyes move. With
@@ -35,11 +32,8 @@ export function Mascot({
   looking?: boolean
 }) {
   if (lively) return <LivelyMascot className={className} incognito={incognito} looking={looking} />
-  if (!incognito) return <img src={mascot} alt="" draggable={false} className={cn('select-none', className)} />
   return (
-    <span className={cn(BOX, className)}>
-      <img src={incognitoMascot} alt="" draggable={false} className={LAYER} />
-    </span>
+    <img src={incognito ? incognitoMascot : mascot} alt="" draggable={false} className={cn('select-none', className)} />
   )
 }
 
@@ -88,18 +82,18 @@ function LivelyMascot({
   // on the other while a picture loads. They're inlined for the same reason.
   return (
     <span ref={box} className={cn(BOX, className)} data-looking={looking || undefined}>
-      <Layers face={mascotFace} eyes={mascotEyes} origin="origin-[50%_60%]" hidden={incognito} />
-      <Layers face={incognitoFace} eyes={incognitoEyes} origin="origin-[50%_51%]" hidden={!incognito} />
+      <Layers face={mascotFace} eyes={mascotEyes} hidden={incognito} />
+      <Layers face={incognitoFace} eyes={incognitoEyes} hidden={!incognito} />
     </span>
   )
 }
 
-/** A face and its eyes, which blink about their middle (`origin`, how far down the picture). */
-function Layers({ face, eyes, origin, hidden }: { face: string; eyes: string; origin: string; hidden?: boolean }) {
+/** A face and its eyes, which blink about their middle, 60% of the way down the picture. */
+function Layers({ face, eyes, hidden }: { face: string; eyes: string; hidden?: boolean }) {
   return (
     <span className={cn(hidden && 'invisible')}>
       <img src={face} alt="" draggable={false} className={LAYER} />
-      <img src={eyes} alt="" draggable={false} className={cn(LAYER, 'mascot-eyes', origin)} />
+      <img src={eyes} alt="" draggable={false} className={cn(LAYER, 'mascot-eyes', 'origin-[50%_60%]')} />
     </span>
   )
 }

@@ -7,8 +7,8 @@ code only. It doesn't cover:
 - **its icon and mascot**, the face in a backwards cap, in every form: the app icon, the menu bar
   icons, the mascot in the app, and the logo they're drawn from. In this repo that's:
   - `build/icon.png`
-  - `resources/app-icon.png`, `resources/logo.svg`, `resources/mascot.png`,
-    `resources/mascot-incognito.png` and everything in `resources/tray/`
+  - `resources/app-icon.png`, `resources/logo.svg`, `resources/mascot.png` and everything in
+    `resources/tray/`
   - `src/renderer/src/assets/mascot*.png`
   - `integrations/raycast/assets/icon.png`
 

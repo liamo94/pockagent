@@ -195,12 +195,16 @@ function TemporaryChip() {
   const about = 'Kept in memory only, never saved, and gone once you leave it'
   const chip =
     'ml-2 flex shrink-0 items-center gap-1 rounded-full border border-foreground/20 px-2 py-0.5 text-2xs [app-region:no-drag]'
+  // Dashes, a faint fill and an accent ghost say temporary; the word stays grey like the other
+  // chips (Liam: red text was "too in your face", and a red dashed chip looked like the
+  // missing-folder warning). The fill tells on from off when the accent is grey too.
+  const temporaryLook = 'border-dashed border-foreground/35 bg-foreground/5 text-muted-foreground'
   if (chat && !chat.temporary) return null
   if (chat)
     return (
       <>
-        <span title={about} className={cn(chip, 'border-dashed border-brand/60 text-brand')}>
-          <GhostIcon className="size-3" /> <span className={cn(cramped && 'sr-only')}>Temporary</span>
+        <span title={about} className={cn(chip, temporaryLook)}>
+          <GhostIcon className="size-3 text-brand" /> <span className={cn(cramped && 'sr-only')}>Temporary</span>
         </span>
         <IconButton label="Keep this chat: save it to your chats" onClick={() => runCommand('keep-chat')}>
           <HardDriveDownloadIcon className="size-4" />
@@ -218,12 +222,12 @@ function TemporaryChip() {
       }}
       className={cn(
         chip,
-        draftTemporary
-          ? 'border-dashed border-brand/60 text-brand'
-          : 'text-muted-foreground hover:bg-muted active:bg-pressed hover:text-foreground',
+        draftTemporary ? temporaryLook : 'text-muted-foreground',
+        'hover:bg-muted hover:text-foreground active:bg-pressed',
       )}
     >
-      <GhostIcon className="size-3" /> <span className={cn(cramped && 'sr-only')}>Temporary</span>
+      <GhostIcon className={cn('size-3', draftTemporary && 'text-brand')} />{' '}
+      <span className={cn(cramped && 'sr-only')}>Temporary</span>
     </button>
   )
 }
