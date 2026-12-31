@@ -1,3 +1,4 @@
+import diagnostics from 'node:diagnostics_channel'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { keepConnectionsOpen } from './latency'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -137,19 +138,40 @@ describe('Watchdog', () => {
     }
 
     it('counts bytes no stream part shows, like SSE comments', async () => {
-      // OpenRouter's keep-alive: a comment every 50 ms for six times the limit, then an event.
+      // OpenRouter's keep-alive: a comment every 50 ms for six times the limit, then an event. The
+      // clock is fake and moves on only once the last bytes have reached the client, so a busy
+      // machine can't stretch a gap past the limit: only bytes the watchdog doesn't count fail it.
+      let response!: ServerResponse
       const url = await serve((res) => {
         res.writeHead(200, { 'content-type': 'text/event-stream' })
-        let n = 0
-        const timer = setInterval(() => {
-          if (++n < 12) return void res.write(': OPENROUTER PROCESSING\n\n')
-          clearInterval(timer)
-          res.end('data: {}\n\n')
-        }, 50)
+        res.flushHeaders()
+        response = res
       })
-      const watchdog = new Watchdog({ first: 100, between: 100 })
-      expect(await read(watchdog, url)).toBe(true)
-      expect(watchdog.error).toBeNull()
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+      let reached = (): void => {}
+      const arrived = (): void => reached()
+      const reach = (): Promise<void> => new Promise((resolve) => (reached = resolve))
+      diagnostics.subscribe('undici:request:headers', arrived)
+      diagnostics.subscribe('undici:request:bodyChunkReceived', arrived)
+      try {
+        const watchdog = new Watchdog({ first: 100, between: 100 })
+        let reaching = reach()
+        const reading = read(watchdog, url)
+        await reaching
+        for (let n = 0; n < 12; n++) {
+          vi.advanceTimersByTime(50)
+          expect(watchdog.signal.aborted).toBe(false)
+          reaching = reach()
+          response.write(': OPENROUTER PROCESSING\n\n')
+          await reaching
+        }
+        response.end('data: {}\n\n')
+        expect(await reading).toBe(true)
+        expect(watchdog.error).toBeNull()
+      } finally {
+        diagnostics.unsubscribe('undici:request:headers', arrived)
+        diagnostics.unsubscribe('undici:request:bodyChunkReceived', arrived)
+      }
     })
 
     it('waits for a slow upload to finish before it counts', async () => {

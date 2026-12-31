@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { streamText } from 'ai'
-import { codexModel, findCodex, listModels, readAccount } from '../codex/cli'
+import { codexModel, findCodex, listModels, readAccount, threadSettings } from '../codex/cli'
+import { openCodex } from '../codex/app-server'
 import type { CodexModel } from '../codex/model'
 import { z } from 'zod'
 import { defineTool } from '../../tools/tool'
@@ -29,7 +30,8 @@ const KNOWN_HOSTS = ['github.com', 'api.github.com', 'chatgpt.com']
  */
 const PLAIN_CHAT_TOOLS = ['apply_patch', 'tool_search', 'message_user']
 
-const path = await findCodex()
+/** The `codex` you have installed, or another to try before upgrading (`HARNESS_CODEX`). */
+const path = process.env.HARNESS_CODEX || (await findCodex())
 /**
  * The model to work in a folder with. Codex's newest models have their tools built in and call them
  * by writing code (`functions.exec`), which a fake API can't script; GPT-5.5 is still sent its tools
@@ -172,13 +174,19 @@ describe.skipIf(!path)('Codex', () => {
     if (!models.includes(WORK_MODEL))
       skip(`Codex no longer offers ${WORK_MODEL}: pick another model whose tools are functions`)
     const work = scratch('codex-work')
-    const api = await serve([
-      openaiShell('call_allowed', 'touch allowed.txt'),
-      openaiShell('call_refused', 'touch refused.txt'),
-      // Why you said no arrives as a message in the turn (`turn/steer`), before or after its reply.
-      openaiText('Done.'),
-      openaiText('Done.'),
-    ])
+    const api = await serve(
+      [
+        openaiShell('call_allowed', 'touch allowed.txt'),
+        openaiShell('call_refused', 'touch refused.txt'),
+        // Why you said no arrives as a message in the turn (`turn/steer`), before or after its
+        // reply.
+        openaiText('Done.'),
+        openaiText('Done.'),
+      ],
+      // Your Codex set to its own reviewer (#552): each command still asks you, on the card, and
+      // no review goes to the model (it would take one of the replies above).
+      ['approvals_reviewer = "auto_review"'],
+    )
     // As in a chat's own worktree, so it's told where it is.
     const harness = { ...workIn(work, [true, 'Not that one.']), worktreeBranch: 'pockagent/check' }
     const result = streamText({
@@ -197,6 +205,71 @@ describe.skipIf(!path)('Codex', () => {
     expect(said).toContain('Not that one.')
     expect(said).toContain('own git worktree, on the branch pockagent/check')
     console.log(`In a folder it offers: ${toolsOf(api.sent.filter(isResponses)[0]!).join(', ')}`)
+  })
+
+  it('leaves each approval to you, not its own reviewer, even with your Codex set to it (#552)', async ({ skip }) => {
+    if (!models.includes(WORK_MODEL))
+      skip(`Codex no longer offers ${WORK_MODEL}: pick another model whose tools are functions`)
+    // Codex 0.180 picks its reviewer (`auto_review`, a model call that decides) by itself for some
+    // workspace-write threads, and your config.toml may name it. Each thread pockagent starts or
+    // resumes says `user`, and Codex reports who it will ask.
+    await serve([openaiText('Hi.')], ['approvals_reviewer = "auto_review"'])
+    const work = scratch('codex-reviewer')
+    const harness = workIn(work, [])
+    const threads = {
+      chat: undefined,
+      default: harness,
+      plan: { ...harness, mode: 'plan' as const },
+      full: { ...harness, mode: 'full' as const },
+      editsOnly: { ...harness, editsOnly: { files: [] } },
+    }
+    const reviewers: Record<string, unknown> = {}
+    let kept: string | undefined
+    const codex = await openCodex(path!, { ...process.env }, work)
+    try {
+      for (const [name, at] of Object.entries(threads)) {
+        const started = await codex.request<{ approvalsReviewer: unknown }>('thread/start', {
+          model: WORK_MODEL,
+          ...threadSettings(null, 'You are the harness check.', at),
+          ephemeral: true,
+        })
+        reviewers[name] = started.approvalsReviewer
+      }
+      // A thread kept from an earlier reply, started with no reviewer named: your config's.
+      const ended = new Promise<void>((resolve) =>
+        codex.onNotification((method) => method === 'turn/completed' && resolve()),
+      )
+      const before = await codex.request<{ thread: { id: string }; approvalsReviewer: unknown }>('thread/start', {
+        model: WORK_MODEL,
+        cwd: work,
+        approvalPolicy: 'untrusted',
+        sandbox: 'workspace-write',
+      })
+      reviewers.before = before.approvalsReviewer
+      kept = before.thread.id
+      await codex.request('turn/start', { threadId: kept, input: [{ type: 'text', text: 'Say hi.' }] })
+      await ended
+    } finally {
+      codex.close()
+    }
+    // The next reply resumes it, in an app-server of its own, as pockagent does.
+    const next = await openCodex(path!, { ...process.env }, work)
+    try {
+      const resumed = await next.request<{ approvalsReviewer: unknown }>('thread/resume', {
+        threadId: kept!,
+        model: WORK_MODEL,
+        ...threadSettings(null, 'You are the harness check.', harness),
+      })
+      reviewers.resumed = resumed.approvalsReviewer
+    } finally {
+      next.close()
+    }
+    console.log(`Approvals go to: ${JSON.stringify(reviewers)}`)
+    expect(reviewers).toEqual({
+      ...Object.fromEntries(Object.keys(threads).map((name) => [name, 'user'])),
+      before: 'auto_review',
+      resumed: 'user',
+    })
   })
 
   it('takes what you send while it works into the turn (turn/steer)', async ({ skip }) => {

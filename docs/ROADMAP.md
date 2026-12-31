@@ -92,10 +92,6 @@ or alongside a phase that changes the same screen.
   the bottom it stays at the bottom). Toggling small and expanded already did this. Keep the first
   visible row and its offset across a width change (the virtualiser's `scrollToIndex`).
 
-- **A shell command labelled "css"** (from retaking the README's screenshots, 27 December 2026).
-  A finished code block that names no language has one guessed (`detect: true` in
-  `Markdown.tsx`), and Haiku's bare `git reset --soft HEAD~1` came out as css, coloured as css.
-  Guess among fewer languages, or show no label and no colour below some confidence.
 - **Keep going past a spending limit from anywhere** (Phase 14 Review 1, 23 December 2026). Past
   a limit, the composer, Regenerate, Rerun with model, Continue and an edit can keep going, but a
   quick answer, a selection action, ⌘K's Do in the background and `pockagent chat` only say "Keep
@@ -163,13 +159,6 @@ or alongside a phase that changes the same screen.
     every command after 30 seconds, too short for `pnpm test` or a build. Let one run longer
     when you ask, with its chip showing the time so far (`RunningTime` and `formatRunning`, from
     12.19b).
-  - **Recent folders without the worktrees** (from 8.1). Link folder…'s list and the `@` menu
-    without a folder (`recentFolders` in `core/folders/working-folder.ts`) fill with git
-    worktrees, one per branch, which go once it merges: Liam's had 56 folders, most of them T3
-    Code worktrees. Show each under its main repo (a worktree's `.git` file names it), or leave
-    them out.
-  - **Attach folder… starts in the linked folder** (from 8.1). Pass the chat's folder as the
-    dialog's `defaultPath` (`folders.choose` in `main/api/folders.ts`).
   - **Actions for what's inside a message** (from Review 1 of Phase 8). 8.15d's "Actions for
     selected message…" covers the message's own buttons, but not a table's (Copy and Paste as
     CSV or for a spreadsheet, in `Markdown.tsx`), an image's Save image (`ReplyImage.tsx`) or an
@@ -374,9 +363,6 @@ or alongside a phase that changes the same screen.
     composer's chip, with Send all of it there.
   - **A searched document's pictures** (from 9.18). A long Word or PowerPoint file's outline goes
     without its pictures. Send the pictures in the passages the model reads.
-  - **A flaky snapshot test** (seen in 9.18). `snapshot.test.ts` ("undoes later turns' changes…")
-    failed once in a full run and passed alone; probably file times under load. Make it not depend
-    on them.
   - **Undo the rest of a later reply** (from Review 3 of Phase 9). An Undo that takes some of a later
     reply's files marks that reply undone (`changesApi.undo`), so its other files can't be. Mark only
     the files, and keep Undo for the rest.
@@ -492,6 +478,12 @@ Add a provider when it's worth it, each in its own small PR (`core/ai/models/pro
   the AI SDK's table of xAI's (now SpaceXSI's) models as it was in 5.0.37. 5.0.69 exports it (`xaiModelCapabilities`),
   but says Grok 4.5 takes Extra high, which ours leaves out. Check against SpaceXSI's docs, then use the
   SDK's table, so a new Grok gets its levels without a change here.
+- **Say when Codex answers approvals itself** (from #552's review, 31 December 2026). pockagent
+  starts each Codex thread with `approvalsReviewer: 'user'`, but a managed policy (a company's
+  Codex requirements) can forbid `user`. Codex then falls back to `auto_review`, with only a
+  warning, and its own reviewer, a second model call, answers the approvals that should be on the
+  card. Read `approvalsReviewer` from the `thread/start` and `thread/resume` replies, and when it
+  isn't `user`, say so in the chat: approvals there are decided by Codex, not asked.
 - **Wispr Flow** (Liam's list, 16 December 2026). Make sure the dictation app works with
   pockagent: with "Use your own dictation app" on, Flow's key puts its words in the composer, and
   Flow's pill showing doesn't hide the window. Try it with Liam's Flow, so ask first.
@@ -528,6 +520,10 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
   - **Watch HEAD rather than poll.** The chip asks git every 15 s while the window shows. Watch
     `.git/HEAD` and the index with `fs.watch` in main and tell the window instead.
 - **After Phase 15's git** (left for later by its reviews; Phase 15 is in HISTORY.md):
+  - **A repo reached through a symlink is listed twice** (review of #626). Recent folders map a
+    worktree to its repo by the path in its `.git` file, which is the real one, so a repo you also
+    use through a symlink (`~/dev` → `~/Documents/dev`) shows once by each path. Compare real paths
+    (`realpath`, one call a folder) and list the one you use.
   - **Merged into a branch that went** (review of #628; true before it too). A branch counts as
     merged once a pull request from it merged, whatever it merged into: one merged into a feature
     branch (a stack) that was then deleted without reaching the default branch still counts, so
@@ -729,10 +725,6 @@ Left from the architecture review of 4 December 2026 (HISTORY.md, The architectu
   `rebase-conflicts.ts` calls `execFile` itself in two places. Move each over when it's next
   changed for something else. The branch chip's reads (`branches.ts`) gain most: they can't then
   take another tool's `index.lock` while its agent commits.
-- **A flaky watchdog test** (seen building bare domain links, 30 December 2026).
-  `stream-watchdog.test.ts` ("counts bytes no stream part shows, like SSE comments") failed once
-  in a full run and passed alone and in the next full run; probably its timing over a real HTTP
-  server under load. Make it wait for the bytes rather than for time.
 
 ## Ongoing: learning
 
