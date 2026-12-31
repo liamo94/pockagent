@@ -20,7 +20,11 @@ export function AsideCard({ chatId, busy }: { chatId: string; busy: boolean }) {
   useEffect(() => {
     if (!shown) return
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector(TAKES_ESC)) return
+      if (e.key !== 'Escape' || document.querySelector(TAKES_ESC)) return
+      // From the composer or nothing focused. Elsewhere Esc is another's: an edit, the find bar,
+      // a card waiting for your answer.
+      const at = e.target instanceof Element ? e.target : null
+      if (at && at !== document.body && !at.closest('[data-composer-input]')) return
       e.preventDefault()
       e.stopPropagation()
       closeAside(chatId)
@@ -54,16 +58,19 @@ export function AsideCard({ chatId, busy }: { chatId: string; busy: boolean }) {
             >
               <CopyIcon />
             </Button>
-            <Button
-              variant="ghost"
-              size="xs"
-              disabled={busy}
-              title={busy ? 'Once the reply finishes' : 'Adds the question and answer to the chat'}
-              onClick={() => reportErrors(api.messages.addAside(chatId, aside.id).then(() => closeAside(chatId)))}
-            >
-              <MessageSquarePlusIcon />
-              Add to chat
-            </Button>
+            {/* Added, Claude Code or Codex would start its session over from the chat. */}
+            {!aside.keepsSession && (
+              <Button
+                variant="ghost"
+                size="xs"
+                disabled={busy}
+                title={busy ? 'Once the reply finishes' : 'Adds the question and answer to the chat'}
+                onClick={() => reportErrors(api.messages.addAside(chatId, aside.id).then(() => closeAside(chatId)))}
+              >
+                <MessageSquarePlusIcon />
+                Add to chat
+              </Button>
+            )}
           </>
         )}
         <Button

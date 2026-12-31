@@ -319,11 +319,11 @@ export interface PockagentApi {
     compact(chatId: string, keep?: string): Promise<void>
     /**
      * Asks the chat's model a side question (/btw), even mid-reply: it answers with the whole chat
-     * in view, and nothing goes in the chat. The answer comes as `aside` events; resolves to its ID.
+     * in view, and nothing goes in the chat. The answer comes as `aside` events under `id`.
      */
-    askAside(chatId: string, question: string): Promise<string>
-    /** Stops the chat's side question, when its card closes. */
-    stopAside(chatId: string): Promise<void>
+    askAside(chatId: string, id: string, question: string): Promise<void>
+    /** Stops the chat's side question `id`, when its card closes. */
+    stopAside(chatId: string, id: string): Promise<void>
     /** Adds an answered side question to the chat, as your message and a reply. */
     addAside(chatId: string, id: string): Promise<void>
   }

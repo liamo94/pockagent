@@ -11,27 +11,27 @@ import { PROMPTS } from './prompts'
 
 /**
  * A side question (/btw, as in Claude Code): the chat's model answers it with the whole chat in
- * view, and nothing is added to the chat. Rather than build the chat's context again, it sends the
- * chat's last request again with the question after it: the same system prompt, messages, tools,
- * tool choice and thinking settings. Anthropic refuses a request with tool calls in its messages
- * and no tools, and the tools are the start of what it caches, so with all of it the same, the
- * provider reads nearly all of it from its cache. The question says to answer without tools, and
- * a tool call ends the answer. See docs/concepts/context.md.
+ * view, and nothing is added to the chat. It's the request the chat's next reply would send (or,
+ * mid-reply, the one in flight) with the question after it: the same system prompt, messages,
+ * tools, tool choice and thinking settings. Anthropic refuses a request with tool calls in its
+ * messages and no tools, and the tools are the start of what it caches, so with all of it the
+ * same, the provider reads the chat from its cache. The question says to answer without tools,
+ * and a tool call ends the answer. See docs/concepts/context.md.
  */
 
-/** How many chats' last requests are kept: each is the whole chat, files included. */
+/** How many requests in flight are kept, at most: each is the whole chat, files included. */
 const KEEP = 4
 
 /**
- * Each chat's last model call on each model, as its reply sent it, in memory only: side by side,
- * the other model's reply is a request of its own.
+ * Each running reply's request in flight, by chat and model (side by side, the other model's
+ * reply is a request of its own), in memory only and only until its reply ends.
  */
-export class LastRequests {
+export class RequestsInFlight {
   private calls = new Map<string, LanguageModelV4CallOptions>()
 
   /**
-   * The model, keeping each call made through it as the chat's last on `ref`. Outermost, so it's
-   * kept before the cache marks, which the side question gets again.
+   * The model, keeping each call made through it as the chat's request in flight on `ref`.
+   * Outermost, so it's kept before the cache marks, which the side question gets again.
    */
   wrap(model: LanguageModelV4, chatId: string, ref: ModelRef): LanguageModelV4 {
     return wrapLanguageModel({
@@ -46,14 +46,15 @@ export class LastRequests {
     })
   }
 
-  /** The chat's last request on `ref`, or null when none was sent since pockagent started (or it's dropped). */
+  /** The chat's request in flight on `ref`, or null. */
   get(chatId: string, ref: ModelRef): LanguageModelV4CallOptions | null {
     return this.calls.get(key(chatId, ref)) ?? null
   }
 
-  /** Forgets a chat's, once it's deleted. */
-  forget(chatId: string): void {
-    for (const k of [...this.calls.keys()]) if (k.startsWith(`${chatId}\n`)) this.calls.delete(k)
+  /** Forgets the chat's request on `ref` once its reply ends, or all of the chat's. */
+  forget(chatId: string, ref?: ModelRef): void {
+    if (ref) this.calls.delete(key(chatId, ref))
+    else for (const k of [...this.calls.keys()]) if (k.startsWith(`${chatId}\n`)) this.calls.delete(k)
   }
 
   private keep(k: string, params: LanguageModelV4CallOptions): void {
@@ -113,9 +114,9 @@ export async function callFor(
 }
 
 /**
- * `prompt` cut back to before the first tool call still waiting on its result: mid-reply, the
- * request in flight may be followed by a call pockagent hasn't run yet. A provider's own (its
- * search) has its result already.
+ * `prompt` cut back to before the first tool call still waiting on its result, which a provider
+ * refuses. A guard: the chat's requests give every call its result, and one in flight was sent
+ * before its own calls came. A provider's own (its search) has its result already.
  */
 export function answeredOnly(prompt: LanguageModelV4Prompt): LanguageModelV4Prompt {
   const answered = new Set(
@@ -136,10 +137,15 @@ export function answeredOnly(prompt: LanguageModelV4Prompt): LanguageModelV4Prom
 /** The side question as the message after the chat: what it's for, then what you asked. */
 export const sideQuestionText = (question: string): string => `${PROMPTS.sideQuestion}\n\n${question.trim()}`
 
-/** The chat's last request with the side question after it, everything else the same. */
+/**
+ * The chat's request with the side question after it, everything else the same but the shape a
+ * reply had to fit (structured output), which was that reply's, not the answer's.
+ */
 export function sideQuestionCall(call: LanguageModelV4CallOptions, question: string): LanguageModelV4CallOptions {
+  const rest = { ...call }
+  delete rest.responseFormat
   return {
-    ...call,
+    ...rest,
     prompt: [
       ...answeredOnly(call.prompt),
       { role: 'user', content: [{ type: 'text', text: sideQuestionText(question) }] },

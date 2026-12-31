@@ -156,6 +156,16 @@ describe('requests', () => {
     expect(sendsWholeChat({ kind: 'title', chatId: 'c' })).toBe(false)
   })
 
+  it('compares a side question with the reply before it, and a reply with the reply, not the side question', () => {
+    const requests = [
+      request({ id: 'first', label: { kind: 'reply', chatId: 'c', messageId: 'm1' } }),
+      request({ id: 'side', label: { kind: 'btw', chatId: 'c' } }),
+      request({ id: 'second', label: { kind: 'reply', chatId: 'c', messageId: 'm2' } }),
+    ]
+    expect(previousRequest(requests, 'side')?.id).toBe('first')
+    expect(previousRequest(requests, 'second')?.id).toBe('first')
+  })
+
   it('compares a replay with the request it replays, and leaves replays out of the chat’s requests', () => {
     const replay = { kind: 'replay', chatId: 'c', messageId: 'm1', replays: 'first' } as const
     const requests = [

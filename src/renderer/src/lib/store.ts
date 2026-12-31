@@ -1221,8 +1221,7 @@ export const useStore = create<StoreState>()((set, get) => {
       case 'aside': {
         // Not one whose card was closed, nor an earlier one a new question replaced.
         const { aside } = event
-        const wanted = asking.get(aside.chatId)
-        if (wanted === undefined || (wanted !== null && wanted !== aside.id)) break
+        if (asking.get(aside.chatId) !== aside.id) break
         set((s) => ({ asides: { ...s.asides, [aside.chatId]: aside } }))
         break
       }
@@ -1751,20 +1750,22 @@ export const useStore = create<StoreState>()((set, get) => {
           : { changesRequest: null },
       ),
     askAside: async (chatId, question) => {
-      // Its first events may come before its ID does.
-      asking.set(chatId, null)
+      // Its ID is the window's, so its events are known from the first, whatever came before.
+      const id = crypto.randomUUID()
+      asking.set(chatId, id)
       try {
-        const id = await api.messages.askAside(chatId, question)
-        if (asking.get(chatId) === null) asking.set(chatId, id)
+        await api.messages.askAside(chatId, id, question)
       } catch (error) {
-        if (asking.get(chatId) === null) asking.delete(chatId)
+        // Not started: no card, and the one before it was stopped.
+        if (asking.get(chatId) === id) get().closeAside(chatId)
         throw error
       }
     },
     closeAside: (chatId) => {
+      const id = asking.get(chatId) ?? get().asides[chatId]?.id
       asking.delete(chatId)
       set((s) => ({ asides: withoutKey(s.asides, chatId) }))
-      api.messages.stopAside(chatId).catch(() => {})
+      if (id) api.messages.stopAside(chatId, id).catch(() => {})
     },
     setModeChip: (shown) => {
       const now = get().modeChip
@@ -2301,13 +2302,13 @@ export function useFold(key: string): [boolean, (open: boolean) => void] {
 /** "1 chat", "3 chats". */
 const countOf = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`
 
-/** `record` without `key`. */
 /**
- * The side question (/btw) each chat's card shows: its ID, or null while asking, before the ID
- * comes. A chat missing has no card, so its answer's events are dropped.
+ * The side question (/btw) each chat's card shows, by its ID. A chat missing has no card, so its
+ * answer's events are dropped.
  */
-const asking = new Map<string, string | null>()
+const asking = new Map<string, string>()
 
+/** `record` without `key`. */
 const withoutKey = <T>(record: Record<string, T>, key: string): Record<string, T> =>
   Object.fromEntries(Object.entries(record).filter(([k]) => k !== key))
 

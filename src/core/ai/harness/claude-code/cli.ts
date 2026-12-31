@@ -255,16 +255,6 @@ function chatOptions({ path, folder }: Pick<ClaudeCodeConnection, 'path' | 'fold
 }
 
 /**
- * Working in a folder (9.12): Claude Code's own tools, in the chat's folder, set up as when you run
- * `claude` there (your settings, the folder's CLAUDE.md, skills and permissions), its session kept
- * to carry on next time. A call its permissions would ask about asks on pockagent's card instead
- * (`canUseTool`). MCP servers are only those given, as pockagent's folder answers have them (9.24).
- *
- * The folder's own settings (`.claude/settings.json`: hooks that run commands, permissions that let
- * tools run without asking) only when you trusted the folder in Claude Code, as the terminal asks
- * first. Otherwise it works with your settings alone, and its CLAUDE.md comes from pockagent.
- */
-/**
  * Which session a run carries on: the chat's, by `resume`. A side question (`aside`) goes to a fork
  * of it that's saved nowhere, so the session it came from is left as it was.
  */
@@ -275,6 +265,16 @@ export const sessionOptions = (
   ...(work.sessionId && { resume: work.sessionId, ...(work.aside && { forkSession: true }) }),
 })
 
+/**
+ * Working in a folder (9.12): Claude Code's own tools, in the chat's folder, set up as when you run
+ * `claude` there (your settings, the folder's CLAUDE.md, skills and permissions), its session kept
+ * to carry on next time. A call its permissions would ask about asks on pockagent's card instead
+ * (`canUseTool`). MCP servers are only those given, as pockagent's folder answers have them (9.24).
+ *
+ * The folder's own settings (`.claude/settings.json`: hooks that run commands, permissions that let
+ * tools run without asking) only when you trusted the folder in Claude Code, as the terminal asks
+ * first. Otherwise it works with your settings alone, and its CLAUDE.md comes from pockagent.
+ */
 function workOptions(
   work: HarnessWork,
   trusted: boolean,

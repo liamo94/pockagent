@@ -510,30 +510,35 @@ are escaped, so a page can't pass for one of your turns. Codex reads the same tr
 back: the answer shows in a card above the composer, and the chat's next request is the same as
 it would have been. Add to chat makes the question and answer two messages, if you want them kept.
 
-Rather than build the context again, pockagent sends the chat's last request again, with the
-question as one more user message at the end. Every reply's requests pass through `LastRequests`,
-which keeps the last one per chat and model, in memory only (the last four chats). Mid-reply, that's
-the request in flight, cut back to before any tool call still waiting on its result, since a
-request can't end on a call with no result. With none since pockagent started, it makes the
-request the next reply would send and keeps it unsent (`callFor`).
+The request is the one the chat's next reply would send, made and kept unsent (`callFor`), with the
+question as one more user message at the end. So whatever changed since the last reply is in it:
+that reply, a branch you switched to, a summary. Mid-reply, it's the request in flight instead:
+each reply's requests pass through `RequestsInFlight`, which holds the one in flight per chat and model,
+in memory only, until the reply ends. It's cut back to before any tool call still waiting on its
+result, since a request can't end on a call with no result.
 
-Everything else in it stays the same: the tools, the tool choice and the thinking settings. That
-matters for two reasons:
+Everything else in it stays as the chat's replies send it: the system prompt, the tools, the tool
+choice and the thinking settings. That matters for two reasons:
 
 - **Anthropic refuses a request with tool calls in its messages and no tools,** so a chat that
   used tools can't drop them. The question says to answer without tools instead, and a tool call
   ends the answer there.
 - **The cache.** A prompt cache matches a request from its start, and the tools come first, then
-  the system prompt, then the messages ([prompt caching](prompt-caching.md)). Changing the tools or
-  the thinking settings would miss it. The same, the whole chat is read from the cache, and a side
-  question costs about a tenth of the chat's tokens on Anthropic's models, plus the question and
-  the answer.
+  the system prompt, then the messages ([prompt caching](prompt-caching.md)). Changing the tools,
+  the thinking settings or one line of the system prompt would miss it. (The first build left out
+  the line offering to link a project, which a chat with no project has; a test comparing the two
+  requests caught it.) The same, the chat is read from the cache up to the last reply, and a side
+  question costs about a tenth of the chat's tokens on Anthropic's models, plus the last reply,
+  the question and the answer.
 
 **Claude Code and Codex** carry on a session of their own when they work in a folder, so the chat's
 history is theirs, not ours. A side question goes to a fork of the session instead, thrown away
 after: Claude Code resumes it with `forkSession` and saves nothing (`persistSession: false`);
 Codex starts `thread/fork` with `ephemeral: true`, a read-only sandbox and no approvals. The
-session the chat carries on never hears of it.
+session the chat carries on never hears of it. Not while a reply runs: a session mid-turn may end on
+a call with no result yet, so the chat's request goes instead, as for any model. And Add to chat
+isn't offered there, since the session didn't see the two messages and its next reply would start
+over without it.
 
 ## Switching models in a chat
 

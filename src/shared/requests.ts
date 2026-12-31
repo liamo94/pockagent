@@ -193,8 +193,8 @@ export function openingRequest(requests: RequestSummary[], messageId?: string): 
 
 /**
  * The request a prompt diff compares `id` with: for a replay, the request it replays; otherwise the
- * one before it that sent the same chat. Replays are left out of that, since they aren't part of
- * the chat. Null when there's none, or it's no longer kept.
+ * one before it that sent the same chat. Replays and side questions are left out of that, since
+ * they aren't part of the chat. Null when there's none, or it's no longer kept.
  */
 export function previousRequest(requests: RequestSummary[], id: string): RequestSummary | null {
   const at = requests.findIndex((r) => r.id === id)
@@ -205,14 +205,21 @@ export function previousRequest(requests: RequestSummary[], id: string): Request
     requests
       .slice(0, at)
       .findLast(
-        (r) => r.label.chatId === current.label.chatId && sendsWholeChat(r.label) && r.label.kind !== 'replay',
+        (r) =>
+          r.label.chatId === current.label.chatId &&
+          sendsWholeChat(r.label) &&
+          r.label.kind !== 'replay' &&
+          r.label.kind !== 'btw',
       ) ?? null
   )
 }
 
-/** Whether a request sent the whole chat: replies and replays do, while a title or summary sends a prompt of its own. */
+/**
+ * Whether a request sent the whole chat: replies, replays and side questions do, while a title or
+ * summary sends a prompt of its own.
+ */
 export const sendsWholeChat = (label: RequestLabel): boolean =>
-  label.kind === 'reply' || label.kind === 'continue' || label.kind === 'replay'
+  label.kind === 'reply' || label.kind === 'continue' || label.kind === 'replay' || label.kind === 'btw'
 
 /**
  * Whether the inspector can send a request again. A reply's can be rebuilt from the messages before

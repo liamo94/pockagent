@@ -18,6 +18,9 @@ hears of it.
   ephemeral fork is refused unless it says `excludeTurns: true` ("ephemeral paginated thread/fork
   requires `excludeTurns: true`"), which only leaves the history out of the response.
 
+Not while a reply runs: a session mid-turn may end on a tool call with no result yet, and neither
+harness says whether a fork takes that, so the chat's request goes to the model instead.
+
 `pnpm harness:check` asks a side question in each and checks the next turn of the real session
 has no trace of it.
 

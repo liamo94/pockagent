@@ -3,7 +3,7 @@ import { streamText, tool } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { answeredOnly, askAside, callFor, LastRequests, readAnswer, sideQuestionCall } from './side-question'
+import { answeredOnly, askAside, callFor, RequestsInFlight, readAnswer, sideQuestionCall } from './side-question'
 
 const usage = {
   inputTokens: { total: 0, noCache: 0, cacheRead: 0, cacheWrite: 0 },
@@ -55,14 +55,17 @@ describe('answeredOnly', () => {
 })
 
 describe('sideQuestionCall', () => {
-  it('is the last request with the question after it, everything else the same', () => {
+  it('is the request with the question after it, everything else the same but a reply’s shape', () => {
     const call = {
       prompt: [user('Hello')],
       tools: [],
       toolChoice: { type: 'auto' },
       reasoning: 'high',
+      responseFormat: { type: 'json' },
     } as LanguageModelV4CallOptions
     const asked = sideQuestionCall(call, '  what did we pick?  ')
+    expect(asked).not.toHaveProperty('responseFormat')
+    expect(call.responseFormat).toEqual({ type: 'json' })
     expect(asked.tools).toBe(call.tools)
     expect(asked.toolChoice).toBe(call.toolChoice)
     expect(asked.reasoning).toBe('high')
@@ -113,22 +116,28 @@ describe('readAnswer', () => {
   })
 })
 
-describe('LastRequests', () => {
-  it('keeps each chat’s last call on each model, without its signal', async () => {
-    const last = new LastRequests()
+describe('RequestsInFlight', () => {
+  it('keeps each chat’s call in flight on each model, without its signal', async () => {
+    const last = new RequestsInFlight()
     const wrapped = last.wrap(model(), 'chat', ref)
     await streamText({ model: wrapped, prompt: 'First', abortSignal: new AbortController().signal }).consumeStream()
     await streamText({ model: wrapped, prompt: 'Second' }).consumeStream()
     const call = last.get('chat', ref)!
     expect(JSON.stringify(call.prompt)).toContain('Second')
     expect(call.abortSignal).toBeUndefined()
-    expect(last.get('chat', { ...ref, modelId: 'claude-haiku' })).toBeNull()
-    last.forget('chat')
+    const other = { ...ref, modelId: 'claude-haiku' }
+    expect(last.get('chat', other)).toBeNull()
+    await streamText({ model: last.wrap(model(), 'chat', other), prompt: 'Side by side' }).consumeStream()
+    // A reply ending forgets its model's; a chat deleted, all of them.
+    last.forget('chat', ref)
     expect(last.get('chat', ref)).toBeNull()
+    expect(last.get('chat', other)).not.toBeNull()
+    last.forget('chat')
+    expect(last.get('chat', other)).toBeNull()
   })
 
-  it('keeps only the last few chats’', async () => {
-    const last = new LastRequests()
+  it('keeps only the last few chats’, in case one isn’t forgotten', async () => {
+    const last = new RequestsInFlight()
     for (const chat of ['a', 'b', 'c', 'd', 'e'])
       await streamText({ model: last.wrap(model(), chat, ref), prompt: chat }).consumeStream()
     expect(last.get('a', ref)).toBeNull()

@@ -1034,7 +1034,7 @@ export interface RequestLabel {
     | 'description'
     | 'speech'
     | 'commit-message'
-    /** A side question (/btw): the chat's last request again, with the question after it. */
+    /** A side question (/btw): the chat's next request (or the one in flight), with the question after it. */
     | 'btw'
     /** A picture the make_image tool made (14.6), for 'image': `messageId` is the reply it's in. */
     | 'image'
@@ -1569,7 +1569,6 @@ export interface NewChat {
 /** The steps a background task (9.14) takes before asking whether to go on; a chat reply takes 20. */
 export const TASK_STEPS = 50
 
-/** Events the main process pushes to the UI. */
 /**
  * A side question (/btw) and its answer so far: the chat's model answers it with the whole chat in
  * view, and nothing goes in the chat unless you add it.
@@ -1584,8 +1583,11 @@ export interface Aside {
   error?: string
   /** It asked for a tool, which a side question doesn't get, so the answer stops there. */
   wantedTool?: boolean
+  /** Claude Code or Codex carries on a session in the chat, so Add to chat isn't offered. */
+  keepsSession?: boolean
 }
 
+/** Events the main process pushes to the UI. */
 export type AppEvent =
   | { type: 'message-added'; message: Message }
   /** A side question's answer grew, finished or failed. */

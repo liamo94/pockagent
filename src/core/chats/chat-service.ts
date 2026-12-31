@@ -31,7 +31,7 @@ import type {
 } from '@shared/types'
 import { buildContext, pinnedText, type BuiltContext, type LoadPictures } from '../ai/context/build-context'
 import { toSdkTools } from '../ai/loop/agent-loop'
-import { LastRequests } from '../ai/side-question'
+import { RequestsInFlight } from '../ai/side-question'
 import type { SpendingGate } from '../ai/spending-limit'
 import type { Skill } from '../ai/skills/library'
 import type { Snapshots } from '../ai/harness/snapshot'
@@ -176,8 +176,8 @@ export class ChatService {
 
   /** Each chat's side question (/btw), running or answered: one at a time. */
   private asides = new Map<string, { aside: Aside; stop: AbortController }>()
-  /** Each chat's last request, which a side question sends again. */
-  private lastRequests = new LastRequests()
+  /** Each reply's request in flight, which a side question mid-reply sends again. */
+  private requestsInFlight = new RequestsInFlight()
 
   constructor(private deps: Deps) {
     this.tools = deps.tools ?? new ToolRegistry()
@@ -188,7 +188,7 @@ export class ChatService {
     })
     this.runner = new ChatRunner({
       ...deps,
-      lastRequests: this.lastRequests,
+      requestsInFlight: this.requestsInFlight,
       tools: this.tools,
       approve: this.approveIn(deps.approve ?? refuseAll),
       statuses: this.statuses,
@@ -1067,56 +1067,73 @@ export class ChatService {
 
   /**
    * Asks the chat's model `question` on the side (/btw), even mid-reply: it answers with the whole
-   * chat in view, and nothing goes in the chat. Its answer comes as `aside` events. A new one stops
-   * the chat's last. Past a spending limit, it doesn't start.
+   * chat in view, and nothing goes in the chat. Its answer comes as `aside` events under `id`, which
+   * the window gives so it knows its own from the first. A new one stops the chat's last, and
+   * closing one stops it, even before it starts. Past a spending limit, it doesn't start.
    */
-  async askAside(chatId: string, question: string): Promise<string> {
+  async askAside(chatId: string, id: string, question: string): Promise<void> {
     const { store, emit } = this.deps
-    const chat = await store.getChat(chatId)
-    if (!chat) throw new Error('That chat no longer exists.')
-    if (!(await store.listMessages(chatId)).length) throw new Error('A side question is about a chat with messages.')
-    const past = this.deps.spending && (await this.deps.spending.stops(chat.model.providerId))
-    if (past) throw new Error(pastLimitMessage(past))
+    if (!question.trim()) throw new Error('Ask something after /btw.')
+    // Kept before anything is awaited, so a close that comes meanwhile stops it.
     this.stopAside(chatId)
     const stop = new AbortController()
-    const entry = {
-      aside: { chatId, id: randomUUID(), question: question.trim(), text: '', state: 'streaming' as const } as Aside,
-      stop,
-    }
+    const entry = { aside: { chatId, id, question: question.trim(), text: '', state: 'streaming' } as Aside, stop }
     this.asides.set(chatId, entry)
     const update = (patch: Partial<Aside>): void => {
       if (this.asides.get(chatId) !== entry) return
       entry.aside = { ...entry.aside, ...patch }
       emit({ type: 'aside', aside: entry.aside })
     }
+    let chat: Chat | null
+    try {
+      chat = await store.getChat(chatId)
+      if (!chat) throw new Error('That chat no longer exists.')
+      if (!(await store.listMessages(chatId)).length) throw new Error('A side question is about a chat with messages.')
+      const past = this.deps.spending && (await this.deps.spending.stops(chat.model.providerId))
+      if (past) throw new Error(pastLimitMessage(past))
+    } catch (error) {
+      if (this.asides.get(chatId) === entry) this.asides.delete(chatId)
+      throw error
+    }
+    if (stop.signal.aborted) return
     update({})
     void this.runner
       .askAside(chat, question, stop.signal, (text) => update({ text }))
       .then(
-        ({ text, wantedTool }) => update({ text, state: 'done', ...(wantedTool && { wantedTool }) }),
+        async ({ text, wantedTool }) => {
+          // Added, Claude Code or Codex would start its session over from the chat: it isn't offered.
+          const now = await store.getChat(chatId)
+          const keeps = !!now && this.runner.carriesOnNext(now, await store.listMessages(chatId))
+          update({ text, state: 'done', ...(wantedTool && { wantedTool }), ...(keeps && { keepsSession: true }) })
+        },
         (error: Error) => update({ state: 'failed', error: describeError(error) }),
       )
-    return entry.aside.id
   }
 
-  /** Stops the chat's side question and forgets it: its card was closed. */
-  stopAside(chatId: string): void {
-    this.asides.get(chatId)?.stop.abort()
+  /** Stops the chat's side question (`id`, or whichever it is) and forgets it: its card was closed. */
+  stopAside(chatId: string, id?: string): void {
+    const entry = this.asides.get(chatId)
+    if (!entry || (id && entry.aside.id !== id)) return
+    entry.stop.abort()
     this.asides.delete(chatId)
   }
 
   /**
    * Adds a side question and its answer to the chat, as your message and a reply, so what follows
-   * sees them. Only once it's answered, and not during a reply.
+   * sees them. Only once it's answered, not during a reply, and not where Claude Code or Codex
+   * carries on a session, which would start over from the chat for its next reply.
    */
   async addAside(chatId: string, id: string): Promise<void> {
     const { store, emit } = this.deps
     const entry = this.asides.get(chatId)
-    if (entry?.aside.id !== id || entry.aside.state !== 'done') throw new Error('That side question isn’t answered.')
+    if (entry?.aside.id !== id || entry.aside.state !== 'done' || !entry.aside.text)
+      throw new Error('That side question isn’t answered.')
     if (this.runner.isRunning(chatId))
       throw new Error('Wait for the reply, or stop it, before adding this to the chat.')
     const chat = await store.getChat(chatId)
     if (!chat) throw new Error('That chat no longer exists.')
+    if (this.runner.carriesOnNext(chat, await store.listMessages(chatId)))
+      throw new Error('Added, Claude Code or Codex would start its session over. Copy the answer instead.')
     await store.addMessage({ chatId, role: 'user', parts: textParts(entry.aside.question) })
     await store.addMessage({
       chatId,
@@ -1131,7 +1148,7 @@ export class ChatService {
 
   async deleteChat(chatId: string): Promise<void> {
     this.stopAside(chatId)
-    this.lastRequests.forget(chatId)
+    this.requestsInFlight.forget(chatId)
     this.runner.stop(chatId)
     await this.deps.store.deleteChat(chatId)
     this.statuses.set(chatId, null)

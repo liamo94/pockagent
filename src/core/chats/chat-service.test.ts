@@ -5053,7 +5053,7 @@ describe('side questions (/btw)', () => {
     })
   const asides = (events: AppEvent[]) => events.flatMap((e) => (e.type === 'aside' ? [e.aside] : []))
 
-  it('sends the chat’s last request again with the question, and adds nothing to the chat', async () => {
+  it('sends the request the next reply would, with the question, and adds nothing to the chat', async () => {
     const chatModel = answering()
     const tools = new ToolRegistry()
     tools.register(
@@ -5071,13 +5071,16 @@ describe('side questions (/btw)', () => {
     await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
     const before = await store.listMessages(chat.id)
 
-    const id = await service.askAside(chat.id, 'what did I say?')
-    await vi.waitFor(() => expect(asides(events).at(-1)).toMatchObject({ id, state: 'done', text: 'Side answer.' }))
+    await service.askAside(chat.id, 'a1', 'what did I say?')
+    await vi.waitFor(() =>
+      expect(asides(events).at(-1)).toMatchObject({ id: 'a1', state: 'done', text: 'Side answer.' }),
+    )
     expect(asides(events).some((a) => a.state === 'streaming' && a.text === 'Side ')).toBe(true)
     const [reply, side] = chatModel.doStreamCalls.slice(-2)
-    // The same request, tools and all, with the question after it.
+    // The reply's request, tools and all, then the reply it made and the question.
     expect(side!.tools).toEqual(reply!.tools)
-    expect(side!.prompt.slice(0, -1)).toEqual(reply!.prompt)
+    expect(side!.prompt.slice(0, -2)).toEqual(reply!.prompt)
+    expect(side!.prompt.at(-2)).toMatchObject({ role: 'assistant', content: [{ type: 'text', text: 'Hello.' }] })
     expect(JSON.stringify(side!.prompt.at(-1))).toContain('what did I say?')
     expect(languageModel.mock.calls.at(-1)![1]).toEqual({ kind: 'btw', chatId: chat.id })
     expect(await store.listMessages(chat.id)).toEqual(before)
@@ -5089,11 +5092,16 @@ describe('side questions (/btw)', () => {
     const chat = await store.createChat(model)
     await service.send(chat.id, 'Write me an essay', [])
     await vi.waitFor(() => expect(chatModel.doStreamCalls).toHaveLength(1))
-    await service.askAside(chat.id, 'how long will it be?')
+    await service.askAside(chat.id, 'a1', 'how long will it be?')
     await vi.waitFor(() => expect(asides(events).at(-1)?.state).toBe('done'))
     expect(service.isRunning(chat.id)).toBe(true)
     expect(chatModel.doStreamCalls[1]!.prompt.slice(0, -1)).toEqual(chatModel.doStreamCalls[0]!.prompt)
     service.stop(chat.id)
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    // Once the reply ends, nothing is in flight: the next is made from the chat as it is.
+    await service.askAside(chat.id, 'a2', 'and now?')
+    await vi.waitFor(() => expect(asides(events).at(-1)).toMatchObject({ id: 'a2', state: 'done' }))
+    expect(chatModel.doStreamCalls[2]!.prompt.slice(0, -1)).not.toEqual(chatModel.doStreamCalls[0]!.prompt)
   })
 
   it('makes the request the next reply would send when none was sent since starting', async () => {
@@ -5108,7 +5116,7 @@ describe('side questions (/btw)', () => {
       model,
       status: 'complete',
     })
-    await service.askAside(chat.id, 'anything?')
+    await service.askAside(chat.id, 'a1', 'anything?')
     await vi.waitFor(() => expect(asides(events).at(-1)?.state).toBe('done'))
     expect(chatModel.doStreamCalls).toHaveLength(1)
     const prompt = chatModel.doStreamCalls[0]!.prompt
@@ -5121,10 +5129,11 @@ describe('side questions (/btw)', () => {
     const chat = await store.createChat(model)
     await service.send(chat.id, 'Hi', [])
     await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
-    const id = await service.askAside(chat.id, 'and?')
+    await service.askAside(chat.id, 'a1', 'and?')
     await expect(service.addAside(chat.id, 'another')).rejects.toThrow('isn’t answered')
     await vi.waitFor(() => expect(asides(events).at(-1)?.state).toBe('done'))
-    await service.addAside(chat.id, id)
+    expect(asides(events).at(-1)!.keepsSession).toBeUndefined()
+    await service.addAside(chat.id, 'a1')
     const messages = await store.listMessages(chat.id)
     expect(messages.slice(-2).map((m) => [m.role, messageText(m)])).toEqual([
       ['user', 'and?'],
@@ -5132,19 +5141,68 @@ describe('side questions (/btw)', () => {
     ])
   })
 
+  it('takes out a link-project marker, as a reply’s is', async () => {
+    const chatModel = new MockLanguageModelV4({
+      doStream: async (call) =>
+        JSON.stringify(call.prompt.at(-1)).includes(PROMPTS.sideQuestion.slice(0, 30))
+          ? streamOf(['Sure.\n', '[[link-project: app]]'])(call)
+          : streamOf(['Hello.'])(call),
+    })
+    const { store, service, events } = setup(chatModel)
+    const chat = await store.createChat(model)
+    await service.send(chat.id, 'Hi', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    await service.askAside(chat.id, 'a1', 'can you fix my app?')
+    await vi.waitFor(() => expect(asides(events).at(-1)).toMatchObject({ state: 'done', text: 'Sure.' }))
+    expect(asides(events).every((a) => !a.text.includes('[['))).toBe(true)
+  })
+
+  it('doesn’t add one where Claude Code or Codex carries on a session, which would start over', async () => {
+    const carries = vi.spyOn(ChatRunner.prototype, 'carriesOnNext').mockReturnValue(true)
+    try {
+      const { store, service, events } = setup(answering())
+      const chat = await store.createChat(model)
+      await service.send(chat.id, 'Hi', [])
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      await service.askAside(chat.id, 'a1', 'and?')
+      await vi.waitFor(() => expect(asides(events).at(-1)).toMatchObject({ state: 'done', keepsSession: true }))
+      await expect(service.addAside(chat.id, 'a1')).rejects.toThrow('start its session over')
+      expect(await store.listMessages(chat.id)).toHaveLength(2)
+    } finally {
+      carries.mockRestore()
+    }
+  })
+
   it('stops the last when another is asked, and doesn’t start past a spending limit', async () => {
     const stops = vi.fn(async () => null as Spending | null)
     const { store, service, events } = setup(answering(), { spending: { stops } })
     const chat = await store.createChat(model)
-    await expect(service.askAside(chat.id, 'empty?')).rejects.toThrow('with messages')
+    await expect(service.askAside(chat.id, 'a0', 'empty?')).rejects.toThrow('with messages')
     await service.send(chat.id, 'Hi', [])
     await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
-    const first = await service.askAside(chat.id, 'one')
-    const second = await service.askAside(chat.id, 'two')
-    await vi.waitFor(() => expect(asides(events).at(-1)).toMatchObject({ id: second, state: 'done' }))
-    expect(asides(events).some((a) => a.id === first && a.state === 'done')).toBe(false)
+    await expect(service.askAside(chat.id, 'a1', '  ')).rejects.toThrow('Ask something')
+    await service.askAside(chat.id, 'a1', 'one')
+    await service.askAside(chat.id, 'a2', 'two')
+    await vi.waitFor(() => expect(asides(events).at(-1)).toMatchObject({ id: 'a2', state: 'done' }))
+    expect(asides(events).some((a) => a.id === 'a1' && a.state === 'done')).toBe(false)
     stops.mockResolvedValue({ limit: { amount: 1, per: 'day' }, spent: 2, share: 2, level: 'over' })
-    await expect(service.askAside(chat.id, 'three')).rejects.toThrow(/limit/i)
+    await expect(service.askAside(chat.id, 'a3', 'three')).rejects.toThrow(/limit/i)
+  })
+
+  it('stops one closed before it starts, and only the one closed', async () => {
+    const chatModel = answering()
+    const { store, service, events } = setup(chatModel)
+    const chat = await store.createChat(model)
+    await service.send(chat.id, 'Hi', [])
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    const asked = service.askAside(chat.id, 'a1', 'one')
+    service.stopAside(chat.id, 'a1')
+    await asked
+    expect(chatModel.doStreamCalls).toHaveLength(1)
+    expect(asides(events)).toEqual([])
+    await service.askAside(chat.id, 'a2', 'two')
+    service.stopAside(chat.id, 'a1')
+    await vi.waitFor(() => expect(asides(events).at(-1)).toMatchObject({ id: 'a2', state: 'done' }))
   })
 
   it('asks Claude Code in a throwaway fork of its session, which it leaves as it was', async () => {
@@ -5183,7 +5241,7 @@ describe('side questions (/btw)', () => {
     const session = (await store.getChat(chat.id))!.harnessSession
     expect(session).toMatchObject({ id: 'session-1' })
 
-    await service.askAside(chat.id, 'which file was it?')
+    await service.askAside(chat.id, 'a1', 'which file was it?')
     await vi.waitFor(() => expect(asides(events).at(-1)).toMatchObject({ state: 'done', text: 'From the fork.' }))
     const side = runs.at(-1)!
     expect(side.work).toMatchObject({

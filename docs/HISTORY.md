@@ -2181,9 +2181,9 @@ then a review.
   changes, the four modes and Next mode (⌥⇧⇥). "The mode in ⌘K and on the keyboard" (Ongoing:
   working in a folder) went with it. #635
 - **`/btw`.** A side question the chat's model answers in a card above the composer, mid-reply
-  too, with nothing added to the chat unless you click Add to chat. API models get the chat's last
-  request again with the question after it (`core/ai/side-question.ts`, `LastRequests`), tools and
-  thinking unchanged, so the chat comes from the cache: 13,251 of 13,330 tokens on Sonnet 5.6.
+  too, with nothing added to the chat unless you click Add to chat. API models get the request the
+  chat's next reply would send (mid-reply, the one in flight) with the question after it
+  (`core/ai/side-question.ts`), tools and thinking unchanged, so the chat comes from the cache.
   Claude Code and Codex answer in a throwaway fork of their session (`forkSession` with
   `persistSession: false`; Codex's ephemeral `thread/fork`), which the harness check covers. A new
   request kind, `btw`. #637
