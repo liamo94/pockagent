@@ -2098,3 +2098,17 @@ tools for your chats in Codex (15.12). Windows and Linux became Phase 16. #564
   holds cover folders inside the repo; tidy waits while a merge waits. GitHub is asked at each
   chat's own pace, a GitLab repo says so rather than "signed out", an old git is refused by name,
   and `pnpm harness:check` checks `gh` and git. The forked stack went to Later. #620
+
+## Quick wins (31 December 2026)
+
+Small items from ROADMAP's Ongoing sections, each its own PR.
+
+- **A shell command labelled "css"** (from retaking the README's screenshots, Ongoing: UX and UI
+  polish). highlight.js names a block's language by whichever grammar scores highest, however low:
+  `git reset --soft HEAD~1` scored 1 in css, lua, perl and sql, and css came first. A block naming
+  no language now reads as shell when every line starts with a command (`git`, `pnpm`, `brew`,
+  `cd`…), as JSON when it parses, and otherwise takes highlight.js's guess only from 20 likely
+  languages, scoring 4 or more and a tenth ahead of any unrelated grammar; anything less stays
+  plain (`renderer/src/lib/code-language.ts`). No slower: the same scoring as before, skipped for
+  commands.
+  PR on `code-language-guess`

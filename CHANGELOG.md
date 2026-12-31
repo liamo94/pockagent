@@ -4,6 +4,12 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+### Replies
+
+- A code block that doesn't say what language it's in no longer gets a wrong one guessed: a
+  command like `git reset --soft HEAD~1` is now labelled and coloured as bash, not css, and a block
+  that isn't clearly in any language, such as plain text or a program's output, stays plain.
+
 ## 0.9.6 (31 December 2026)
 
 ### What works differently

@@ -92,10 +92,6 @@ or alongside a phase that changes the same screen.
   the bottom it stays at the bottom). Toggling small and expanded already did this. Keep the first
   visible row and its offset across a width change (the virtualiser's `scrollToIndex`).
 
-- **A shell command labelled "css"** (from retaking the README's screenshots, 27 December 2026).
-  A finished code block that names no language has one guessed (`detect: true` in
-  `Markdown.tsx`), and Haiku's bare `git reset --soft HEAD~1` came out as css, coloured as css.
-  Guess among fewer languages, or show no label and no colour below some confidence.
 - **Keep going past a spending limit from anywhere** (Phase 14 Review 1, 23 December 2026). Past
   a limit, the composer, Regenerate, Rerun with model, Continue and an edit can keep going, but a
   quick answer, a selection action, ⌘K's Do in the background and `pockagent chat` only say "Keep

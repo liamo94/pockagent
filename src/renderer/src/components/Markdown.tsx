@@ -63,6 +63,7 @@ import { previewUrl, previewUrlNow } from '@/lib/previews'
 import { useFold, useStore, type StoreState } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { rehypeCodeLines } from '@shared/code-lines'
+import { rehypeGuessLanguage } from '@/lib/code-language'
 import { codeLinkPlace, parseCodeLink, type CodeLink } from '@shared/code-links'
 import { currentChat, currentFolder } from '@shared/command-context'
 import { EDITORS } from '@shared/editors'
@@ -1025,7 +1026,8 @@ const remarkPlugins: Options['remarkPlugins'] = [remarkGfm, remarkMath, remarkSe
 // never see maths, and after rehypeTableColumns, which should count a cell's LaTeX rather than the
 // several copies of it KaTeX writes.
 // Guessing a code block's language means trying every grammar, too slow to redo on each streamed
-// token, so a block still streaming only highlights code that names its language.
+// token, so a block still streaming only highlights code that names its language. A finished one
+// gets a guess only when it's a clear one (rehypeGuessLanguage); otherwise it stays plain.
 // Inline code that's only a web address or a path to code becomes a link first (rehypeCodeLinks).
 const rehypeStreaming: Options['rehypePlugins'] = [
   rehypeCodeLinks,
@@ -1040,7 +1042,8 @@ const rehypeDone: Options['rehypePlugins'] = [
   rehypeTableColumns,
   [rehypeKatex, { errorColor: 'var(--destructive)' }],
   rehypeMathBlocks,
-  [rehypeHighlight, { detect: true, ignoreMissing: true }],
+  rehypeGuessLanguage,
+  [rehypeHighlight, { detect: false, ignoreMissing: true }],
   rehypeCodeLines,
 ]
 const components = {
