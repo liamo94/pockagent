@@ -88,6 +88,14 @@ describe('matchRanges (12.19)', () => {
   })
 })
 
+describe('fuzzySort with a whole name', () => {
+  it('puts a query that is a whole line (a name or an alias) above a word match (review of #638)', () => {
+    const items = ['Actual text size\nreset zoom', 'Start over in a new chat\nclear context\nreset']
+    expect(fuzzySort(items, 'reset', (t) => t)[0]).toMatch(/^Start over/)
+    expect(fuzzySort(items, 'Reset  Zoom', (t) => t)[0]).toMatch(/^Actual/)
+  })
+})
+
 describe('matchesWords', () => {
   it('matches words, inside words and typos, not letters picked across the text', () => {
     expect(matchesWords('large', 'Mistral: Mistral Large 4 mistralai/mistral-large-2512')).toBe(true)

@@ -8,7 +8,8 @@ we did about it, and where. When a concept page goes out of date, fix it and log
 
 `/code-review` in a Codex chat that works in a folder starts Codex's own review rather than a turn:
 `review/start` (Codex 0.179) with `target` `uncommittedChanges`, or `baseBranch` with the
-default branch when everything's committed (`harness/codex/cli.ts`).
+branch's pull request's base (else the default branch) when everything's committed
+(`harness/codex/cli.ts`).
 
 - **The turn's items,** seen live: `enteredReviewMode` (`review: "current changes"`), the
   reviewer's commands, the reviewer's own `agentMessage` (its findings as JSON), which is started

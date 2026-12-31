@@ -298,15 +298,14 @@ export function slashItems(query: string, from: SlashSources = {}): SlashItem[] 
     ...skills.map((skill) => ({ kind: 'skill' as const, skill, name: skill.name, title: oneLine(skill.description) })),
   ]
   // Typed words can run together after a slash (`/codereview`), so match the name without spaces
-  // too; a built-in's aliases on a line of their own.
+  // too; each on a line of its own, as a built-in's aliases are, so a whole name counts as one.
   const sorted = fuzzySort(
     items,
     query,
     (item) =>
-      [
-        `${item.name} ${item.name.replace(/\s+/g, '')}`,
-        ...(item.kind === 'builtin' ? (item.builtin.aliases ?? []) : []),
-      ].join('\n'),
+      [item.name, item.name.replace(/\s+/g, ''), ...(item.kind === 'builtin' ? (item.builtin.aliases ?? []) : [])]
+        .filter(Boolean)
+        .join('\n'),
     rank && query.trim() ? (item) => rank(slashPickKey(item)) : undefined,
   )
   // A name typed in full comes first (`/cost` is /usage, not the skill /cost-audit).

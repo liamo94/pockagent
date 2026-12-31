@@ -42,6 +42,8 @@ export function useSkillMenu({
   const [index, setIndex] = useState(0)
   // The `$` Esc closed the menu on, so it stays closed until you start another.
   const [closedAt, setClosedAt] = useState<number | null>(null)
+  // The `$` you moved through the menu at with the arrows, which makes ↩ pick.
+  const [movedAt, setMovedAt] = useState<number | null>(null)
   const items = at && at.start !== closedAt ? fuzzySort(skills, at.query, (skill) => skill.name) : []
   const picked = items[Math.min(index, items.length - 1)]
 
@@ -58,7 +60,14 @@ export function useSkillMenu({
   const onKey = (e: MenuKey): boolean => {
     if (items.length === 0 || e.metaKey || e.altKey || e.ctrlKey) return false
     const move = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
-    if (move) setIndex((items.indexOf(picked!) + move + items.length) % items.length)
+    // ↩ picks once what you typed starts a skill's name, or you've moved through the menu: else it
+    // sends, so `echo $i` isn't turned into a skill that only matched it fuzzily. Tab always picks.
+    const query = at!.query.toLowerCase()
+    const starts = !!query && items.some((skill) => skill.name.toLowerCase().startsWith(query))
+    if (move) {
+      setIndex((items.indexOf(picked!) + move + items.length) % items.length)
+      setMovedAt(at!.start)
+    } else if (e.key === 'Enter' && !e.shiftKey && !starts && movedAt !== at!.start) return false
     else if ((e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey) write(picked!)
     else if (e.key === 'Escape') setClosedAt(at!.start)
     else return false

@@ -8,6 +8,7 @@ import type {
   LanguageModelV4Usage,
 } from '@ai-sdk/provider'
 import { typedCommand } from '@shared/plugins'
+import { SKILL_KEY } from '../../skills/skill-key'
 import type { ModelInfo, ReasoningLevel } from '@shared/types'
 import { toClaudeInput, toWorkInput, type ClaudeContent } from '../claude-code/model'
 import {
@@ -64,8 +65,9 @@ export type RunCodex = (input: {
 export function reviewAsked(prompt: LanguageModelV4Prompt): { followUp: string } | null {
   const last = prompt.findLast((m) => m.role === 'user')
   if (!last || typeof last.content === 'string') return null
-  const text = last.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n')
-  const typed = typedCommand(text)
+  // What you typed is the last text part: attachments come before it (build-context.ts).
+  const text = last.content.findLast((part) => part.type === 'text')
+  const typed = text?.type === 'text' ? typedCommand(text.text) : null
   return typed?.name === 'code-review' ? { followUp: typed.rest.trim() } : null
 }
 
@@ -97,10 +99,11 @@ const effortOf = (reasoning: LanguageModelV4CallOptions['reasoning']): string | 
   reasoning === 'minimal' ? 'low' : reasoning && LEVELS.includes(reasoning as ReasoningLevel) ? reasoning : undefined
 
 /**
- * Codex's own skill picked for the message, as build-context writes it: `<skill name="…"
- * path="…">` with its SKILL.md after. Ours have no path, and go as text.
+ * Codex's own skill picked for the message, as build-context writes it: `<skill name="…" path="…"
+ * key="…">` with its SKILL.md after. Ours have no path, and go as text, and so does one without
+ * this launch's key (skill-key.ts), which pockagent didn't write.
  */
-const CODEX_SKILL = /<skill name="([^"]*)" path="([^"]*)">\n[\s\S]*?\n<\/skill>/g
+const CODEX_SKILL = new RegExp(`<skill name="([^"]*)" path="([^"]*)" key="${SKILL_KEY}">\n[\\s\\S]*?\n</skill>`, 'g')
 
 const unattribute = (value: string): string => value.replace(/&quot;/g, '"').replace(/&amp;/g, '&')
 

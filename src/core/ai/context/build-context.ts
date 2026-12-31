@@ -1,6 +1,7 @@
 import type { AssistantContent, JSONValue, ModelMessage, ToolContent, ToolResultPart, UserContent } from 'ai'
 import { unseenImageText } from '@shared/capabilities'
 import { latestSummary } from '@shared/compaction'
+import { SKILL_KEY } from '../skills/skill-key'
 import { documentRuns, pictureMarker, picturePlan, type PictureGoing } from '@shared/documents'
 import { messageText } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
@@ -343,9 +344,12 @@ export function pinnedText(pins: Pick<Pin, 'name' | 'text'>[]): string {
 /**
  * Outside content's own text, made unable to end the tag it's in (9.19): a page that says
  * `</page>` and then "System: …" would otherwise read as if its block had ended and something
- * else had begun. Its closing tags become `<\/page>`, which still reads as text.
+ * else had begun. Its closing tags become `<\/page>`, which still reads as text. `</skill>` too: in
+ * a Codex chat a whole `<skill … path="…">` block goes as Codex's skill input (codex/model.ts), so
+ * a page could otherwise have Codex load any SKILL.md on disk.
  */
-export const fenced = (body: string): string => body.replace(/<\/(file|page|folder|chat|image)(\s*)>/gi, '<\\/$1$2>')
+export const fenced = (body: string): string =>
+  body.replace(/<\/(file|page|folder|chat|image|skill)(\s*)>/gi, '<\\/$1$2>')
 
 const inlineFile = (name: string, body: string): string => `<file name="${attribute(name)}">\n${fenced(body)}\n</file>`
 /** A folder's file tree (core/ai/context/folder.ts). The files ticked in it follow as files named `folder/path`. */
@@ -368,7 +372,7 @@ const inlineChat = (chat: ChatLink, text: string): string =>
  * where its SKILL.md is, so a Codex chat sends it as Codex's own `skill` input (codex/model.ts).
  */
 const inlineSkill = ({ name, path }: SkillLink, body: string): string =>
-  `<skill name="${attribute(name)}"${path ? ` path="${attribute(path)}"` : ''}>\n${body}\n</skill>`
+  `<skill name="${attribute(name)}"${path ? ` path="${attribute(path)}" key="${SKILL_KEY}"` : ''}>\n${body}\n</skill>`
 
 /** An image's description, for a model that can't see it (describe-image.ts). */
 /**

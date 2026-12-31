@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -37,6 +38,10 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
   if (m.method === 'review/start') {
     say({ id: m.id, result: { turn: { id: 'rv1' } } })
     note('item/completed', { item: { type: 'enteredReviewMode', id: 'r0', review: 'current changes' } })
+    if (plan.reviewFails) {
+      note('turn/completed', { turn: { status: 'failed', error: { message: 'Usage limit reached.' } } })
+      return
+    }
     note('item/completed', { item: { type: 'exitedReviewMode', id: 'r1', review: 'Found a bug.' } })
     note('item/completed', { item: { type: 'agentMessage', id: 'rm', text: 'Found a bug.' } })
     note('turn/completed', { turn: { status: 'completed', error: null } })
@@ -194,6 +199,43 @@ describe('Codex with our tools (15.12)', () => {
     const text = parts.flatMap((p) => (p.type === 'text-delta' ? [p.text] : [])).join('')
     expect(text).toBe('Found a bug.Done.')
     expect(parts.filter((p) => p.type === 'finish')).toHaveLength(1)
+  })
+
+  it('ends with a failed review’s error, and doesn’t send what you typed after it (stack review)', async () => {
+    const { parts, turns } = await reply(
+      { calls: [], reviewFails: true },
+      () => ({ allow: true }),
+      {},
+      '/code-review mind the loop',
+    )
+    expect(turns.map((t) => t.method)).toEqual(['review/start'])
+    expect(parts.find((p) => p.type === 'error')).toMatchObject({ error: { message: 'Usage limit reached.' } })
+  })
+
+  it('reviews a branch against its pull request’s base, not main (final stack review)', async () => {
+    const repo = mkdtempSync(join(tmpdir(), 'codex-review-base-'))
+    const git = (...args: string[]) =>
+      execFileSync('git', ['-c', 'user.email=t@example.com', '-c', 'user.name=T', ...args], { cwd: repo })
+    git('init', '-q', '-b', 'main')
+    writeFileSync(join(repo, 'a.txt'), 'a\n')
+    git('add', '.')
+    git('commit', '-qm', 'a')
+    git('switch', '-qc', 'feature')
+    writeFileSync(join(repo, 'b.txt'), 'b\n')
+    git('add', '.')
+    git('commit', '-qm', 'b')
+    git('switch', '-qc', 'fix')
+    writeFileSync(join(repo, 'c.txt'), 'c\n')
+    git('add', '.')
+    git('commit', '-qm', 'c')
+    const { turns } = await reply(
+      { calls: [] },
+      () => ({ allow: true }),
+      { folder: repo, reviewBase: async () => 'feature' },
+      '/code-review',
+    )
+    expect(turns[0]).toMatchObject({ method: 'review/start', target: { type: 'baseBranch', branch: 'feature' } })
+    rmSync(repo, { recursive: true, force: true })
   })
 
   it('sends anything else as a turn, /code-review only at work', async () => {

@@ -236,7 +236,10 @@ export function clearComposer(): void {
 export async function startOver(chat: Chat): Promise<void> {
   const state = useStore.getState()
   const ownByDefault = !!projectOf(chat.folder, state.projects)?.worktrees.own
-  const saved = !!chat.worktree !== ownByDefault || !chat.usesMemory || chat.tags.length > 0
+  // A made worktree goes to the new chat, which a draft can't take, even where the project gives
+  // each chat one: the draft would make a new one without the work.
+  const made = !!chat.worktree && chat.worktree !== 'new'
+  const saved = made || !!chat.worktree !== ownByDefault || !chat.usesMemory || chat.tags.length > 0
   if (saved) await state.openChat((await api.chats.startOver(chat.id)).id)
   else {
     await state.openChat(null)

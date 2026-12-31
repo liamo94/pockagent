@@ -701,6 +701,11 @@ async function start(): Promise<void> {
     folderHeld: (folder, pass) => folderHolds.why(folder, pass),
     mergeWaiting: (chatId: string): number | null =>
       merges.list().find((r: MergeRequest) => r.chatId === chatId && mergeActive(r))?.pr ?? null,
+    pullRequestBase: async (folder) => {
+      const gh = await ghPath()
+      const answer = gh ? await branchPullRequestAnswer(folder, gh).catch(() => null) : null
+      return answer?.ok ? (answer.value?.pr.base ?? null) : null
+    },
     tools,
     approve: approvals.approve,
     prepareTools: (chat) => {

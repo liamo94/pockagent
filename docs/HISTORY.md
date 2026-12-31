@@ -2197,4 +2197,14 @@ then a review.
   (`review/start`, with what you typed after it as the next turn), or pockagent's prompts
   (`core/ai/review.ts`) with the diff attached (`core/folders/review-diff.ts`). Nothing to review
   sends nothing. #639
+- **Skills and / commands, review.** A review of the whole stack: a page can't pass as a Codex
+  skill (`fenced` escapes `</skill>`), Codex skill links open, a failed skills listing isn't kept,
+  pasted `/plan …` finds your own, `/clear` hands over a worktree where the project gives every
+  chat one, Codex's review is found with attachments and a failed one isn't followed up. Two left
+  from #638's review too: Undo on a temporary chat that started over gives it its worktree back
+  (`ChatService.restoreChat`), and a whole name or alias ranks first in ⌘K and / ("reset" is Start
+  over). The final review's four: Codex's `/code-review` compares a branch with its pull request's
+  base (`pullRequestBase`), a Codex skill block needs this launch's key (`skill-key.ts`), `/new`
+  with text keeps the new chat's earlier draft when its send stops, and ↩ in the `$` menu sends
+  `echo $i` rather than picking a skill that only matched fuzzily. #640
 

@@ -146,6 +146,8 @@ interface Deps {
   folderHeld?: (folder: string, pass?: string) => string | null
   /** The pull request a merge waits for on the chat's branch (15.6), if one does. */
   mergeWaiting?: (chatId: string) => number | null
+  /** The base of the pull request from `folder`'s branch, if it has one (Codex's /code-review). */
+  pullRequestBase?: (folder: string) => Promise<string | null>
 }
 
 interface NextRequest {
@@ -176,6 +178,8 @@ export class ChatService {
 
   /** Each chat's side question (/btw), running or answered: one at a time. */
   private asides = new Map<string, { aside: Aside; stop: AbortController }>()
+  /** A temporary chat that started over, and the chat its worktree went to: Undo hands it back. */
+  private handedOver = new Map<string, { to: string; path: string }>()
   /** Each reply's request in flight, which a side question mid-reply sends again. */
   private requestsInFlight = new RequestsInFlight()
 
@@ -1064,8 +1068,29 @@ export class ChatService {
     if (!chat.usesMemory) await store.updateChat(fresh.id, { usesMemory: false })
     // Its session was in the worktree: its next reply starts one in the folder.
     if (tree) await store.updateChat(chatId, { worktree: null, harnessSession: null })
+    if (tree && chat.temporary) this.handedOver.set(chatId, { to: fresh.id, path: tree.path })
     emit({ type: 'chats-changed' })
     return (await store.getChat(fresh.id))!
+  }
+
+  /**
+   * Brings back a chat you deleted (Undo). A temporary chat that started over gets its worktree back
+   * from the one it went to, while that's temporary, still has it and isn't replying: Undo opens
+   * the old chat, which leaves the new one, and a temporary chat you leave is deleted, so the work
+   * would go with it.
+   */
+  async restoreChat(chatId: string): Promise<void> {
+    const { store, emit } = this.deps
+    await store.restoreChat(chatId)
+    const handed = this.handedOver.get(chatId)
+    this.handedOver.delete(chatId)
+    if (!handed || this.runner.isRunning(handed.to)) return
+    const [chat, fresh] = await Promise.all([store.getChat(chatId), store.getChat(handed.to)])
+    const tree = fresh?.temporary ? fresh.worktree : null
+    if (!chat || chat.worktree || !tree || tree === 'new' || tree.path !== handed.path) return
+    await store.updateChat(handed.to, { worktree: null, harnessSession: null })
+    await store.updateChat(chatId, { worktree: tree })
+    emit({ type: 'chats-changed' })
   }
 
   /** Summarises the chat's older messages now, rather than waiting until it nearly doesn't fit. */

@@ -48,6 +48,11 @@ export interface HarnessWork {
    */
   mode?: 'plan' | 'full'
   /**
+   * The base of the pull request from the folder's branch, if it has one, for Codex's own
+   * /code-review, which compares the branch with it rather than the default branch.
+   */
+  reviewBase?: () => Promise<string | null>
+  /**
    * `mode` and `edits` as the chat has them now, read at each call it asks about: a mode you pick
    * while it works counts from its next call, not its next message. Left out, they hold for the run.
    */

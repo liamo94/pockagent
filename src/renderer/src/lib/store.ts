@@ -183,8 +183,8 @@ export interface DraftAttachment {
   pdfText?: string
   /**
    * A file or folder an `@` mention attached, or a skill a `$` named (`$review`): the name it's
-   * written as in the text, where it shows as a link in place of a chip (composer-mentions.tsx). It goes only while that name is in the
-   * text (lib/folders.ts, sentAttachments).
+   * written as in the text, where it shows as a link in place of a chip (composer-mentions.tsx).
+   * It goes only while that name is in the text (lib/folders.ts, sentAttachments).
    */
   mentioned?: string
 }

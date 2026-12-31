@@ -596,6 +596,13 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
         }
         // A review done, with what you typed after /code-review still to go: it goes as the next
         // turn of the same reply, rather than the reply ending here.
+        // A review that failed or was stopped ends the reply with its error, as any turn does.
+        if (
+          method === 'turn/completed' &&
+          followUp &&
+          (params as { turn?: { status?: string } }).turn?.status !== 'completed'
+        )
+          followUp = null
         if (method === 'turn/completed' && followUp && !signal.aborted) {
           const text = followUp
           followUp = null
@@ -821,8 +828,10 @@ export function codexModel(connection: CodexSetup, modelId: string): LanguageMod
         if (gate) gate.trusted = await hooksOn(codex, started.thread.id).catch(() => false)
         if (gate && !gate.trusted) forgetHookTrust()
         // /code-review: Codex's own review, a turn in review mode, of the changes not committed yet
-        // or the branch's since it left the default branch (core/folders/review-diff.ts).
-        const target = review ? await reviewTarget(work!.folder).catch(() => null) : null
+        // or the branch's since it left its pull request's base or the default branch
+        // (core/folders/review-diff.ts).
+        const base = review ? await work!.reviewBase?.().catch(() => null) : null
+        const target = review ? await reviewTarget(work!.folder, base).catch(() => null) : null
         const begun = review
           ? await codex.request<{ turn: { id: string } }>('review/start', {
               threadId: started.thread.id,
