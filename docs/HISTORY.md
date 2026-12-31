@@ -2197,4 +2197,8 @@ then a review.
   (`review/start`, with what you typed after it as the next turn), or pockagent's prompts
   (`core/ai/review.ts`) with the diff attached (`core/folders/review-diff.ts`). Nothing to review
   sends nothing. #639
+- **Skills and / commands, review.** A review of the whole stack: a page can't pass as a Codex
+  skill (`fenced` escapes `</skill>`), Codex skill links open, a failed skills listing isn't kept,
+  pasted `/plan …` finds your own, `/clear` hands over a worktree where the project gives every
+  chat one, Codex's review is found with attachments and a failed one isn't followed up. #640
 
