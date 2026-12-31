@@ -51,7 +51,7 @@ export function addFolder(listing: FolderListing, chatId: string | null, { pick 
 /** ⌘K → Attach folder…: asks for a folder, adds it to the chat on screen and opens the picker. */
 export async function chooseFolder(): Promise<void> {
   const chatId = useStore.getState().currentChatId
-  const listing = await api.folders.choose()
+  const listing = await api.folders.choose(folderOf(chatId))
   if (listing) addFolder(listing, chatId, { pick: true })
 }
 

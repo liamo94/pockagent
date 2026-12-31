@@ -163,13 +163,6 @@ or alongside a phase that changes the same screen.
     every command after 30 seconds, too short for `pnpm test` or a build. Let one run longer
     when you ask, with its chip showing the time so far (`RunningTime` and `formatRunning`, from
     12.19b).
-  - **Recent folders without the worktrees** (from 8.1). Link folder…'s list and the `@` menu
-    without a folder (`recentFolders` in `core/folders/working-folder.ts`) fill with git
-    worktrees, one per branch, which go once it merges: Liam's had 56 folders, most of them T3
-    Code worktrees. Show each under its main repo (a worktree's `.git` file names it), or leave
-    them out.
-  - **Attach folder… starts in the linked folder** (from 8.1). Pass the chat's folder as the
-    dialog's `defaultPath` (`folders.choose` in `main/api/folders.ts`).
   - **Actions for what's inside a message** (from Review 1 of Phase 8). 8.15d's "Actions for
     selected message…" covers the message's own buttons, but not a table's (Copy and Paste as
     CSV or for a spreadsheet, in `Markdown.tsx`), an image's Save image (`ReplyImage.tsx`) or an
@@ -531,6 +524,10 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
   - **Watch HEAD rather than poll.** The chip asks git every 15 s while the window shows. Watch
     `.git/HEAD` and the index with `fs.watch` in main and tell the window instead.
 - **After Phase 15's git** (left for later by its reviews; Phase 15 is in HISTORY.md):
+  - **A repo reached through a symlink is listed twice** (review of #626). Recent folders map a
+    worktree to its repo by the path in its `.git` file, which is the real one, so a repo you also
+    use through a symlink (`~/dev` → `~/Documents/dev`) shows once by each path. Compare real paths
+    (`realpath`, one call a folder) and list the one you use.
   - **The default branch from GitHub** (Review 1). `defaultRef` takes `origin/HEAD`, else `main`
     or `master`, so a repo made locally (no `origin/HEAD`) whose default is `develop` gets the
     wrong one: merged checks look unmerged, the safe way, and GitHub refuses to delete its default

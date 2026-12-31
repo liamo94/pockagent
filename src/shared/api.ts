@@ -489,8 +489,11 @@ export interface PockagentApi {
    * chat as its working folder (8.1, core/folders/working-folder.ts).
    */
   folders: {
-    /** Asks for a folder with macOS's open dialog, and lists it. Null if you cancel. */
-    choose(): Promise<FolderListing | null>
+    /**
+     * Asks for a folder with macOS's open dialog, opening in `from` (the chat's folder), and lists
+     * it. Null if you cancel.
+     */
+    choose(from?: string | null): Promise<FolderListing | null>
     /**
      * Lists the folder at a path you dropped or typed after `@`, or reads the file there. A path
      * that doesn't start at `/` or `~` starts at the chat's folder `from`, or your home folder.
@@ -521,8 +524,11 @@ export interface PockagentApi {
     check(files: { folderId?: string; path: string }[]): Promise<(FileStamp | 'gone' | 'unknown')[]>
     /** Your home folder, which paths show as `~`. */
     home(): Promise<string>
-    /** Folders to link, most recently used first: your chats', and Claude Code's and Codex's. */
-    recent(): Promise<string[]>
+    /**
+     * Folders to link, most recently used first: your chats', and Claude Code's and Codex's. A git
+     * worktree is listed as its repo, unless it's `keep`, the folder the chat on screen is linked to.
+     */
+    recent(keep?: string | null): Promise<string[]>
     /**
      * The folder a link-project note's name means, among the folders you've used and your projects
      * (shared/link-project.ts matchProject), or null.

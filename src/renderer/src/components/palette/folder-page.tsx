@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   CheckIcon,
   ChevronRightIcon,
@@ -72,12 +72,17 @@ export function FolderPage({ query, setQuery, close, select }: PageProps) {
   const [start] = useState(() => (linked ? `${shortPath(folderAbove(linked, home), home)}` : '~/'))
   // Null until main has answered, so the first row highlighted is a real one (below).
   const [recent, setRecent] = useState<string[] | null>(null)
+  // A worktree comes as its repo, but the chat's own folder stays, worktree or hidden or not.
+  const load = useCallback(
+    () =>
+      api.folders
+        .recent(linked)
+        .then((all) => setRecent(all.filter((path) => path === linked || !inHiddenFolder(path)))),
+    [linked],
+  )
   useEffect(() => {
-    void api.folders.recent().then(
-      (all) => setRecent(all.filter((path) => !inHiddenFolder(path))),
-      () => setRecent([]),
-    )
-  }, [])
+    load().catch(() => setRecent([]))
+  }, [load])
   // It opens where you'd browse from, unless something was typed to open it.
   useEffect(() => {
     if (!query) setQuery(start)
@@ -157,13 +162,7 @@ export function FolderPage({ query, setQuery, close, select }: PageProps) {
           description: 'It comes back when you use it again.',
           action: {
             label: 'Undo',
-            onClick: () =>
-              reportErrors(
-                api.folders
-                  .forget(path, false)
-                  .then(() => api.folders.recent())
-                  .then((all) => setRecent(all.filter((p) => !inHiddenFolder(p)))),
-              ),
+            onClick: () => reportErrors(api.folders.forget(path, false).then(load)),
           },
         }),
       ),
