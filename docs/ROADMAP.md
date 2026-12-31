@@ -1299,7 +1299,8 @@ the code; its fixes are in.
     prompt caching, the part it shares with the chat costs much less: a tenth on Anthropic's
     models).
 - **`/clear`**, as in Claude Code and Codex ("clear the terminal and start a new chat" in Codex
-  0.179): it starts over with an empty context. Today it empties the composer.
+  0.179): it starts over with an empty context. Today it empties the composer. Agreed with Liam
+  (31 December 2026), with `/reset` as another name for it, as Claude Code has.
   - **A new chat in the same place:** the same project, model, thinking level, mode and persona,
     and a temporary chat's `/clear` makes another temporary one. Whatever you typed after `/clear`
     is dropped, as in Claude Code.
