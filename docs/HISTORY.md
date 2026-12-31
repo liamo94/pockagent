@@ -2110,5 +2110,4 @@ Small items from ROADMAP's Ongoing sections, each its own PR.
   `cd`…), as JSON when it parses, and otherwise takes highlight.js's guess only from 20 likely
   languages, scoring 4 or more and a tenth ahead of any unrelated grammar; anything less stays
   plain (`renderer/src/lib/code-language.ts`). No slower: the same scoring as before, skipped for
-  commands.
-  PR on `code-language-guess`
+  commands. #627
