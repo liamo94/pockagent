@@ -1,5 +1,5 @@
-import { open, readdir, stat } from 'node:fs/promises'
-import { isAbsolute, join, resolve } from 'node:path'
+import { open, readdir, readFile, stat } from 'node:fs/promises'
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import type { Chat } from '@shared/types'
 
 /**
@@ -78,12 +78,18 @@ interface Used {
  * takes a few keys. Read on this machine only. Folders that no longer exist are left out, and so
  * are those you forgot in Link folder… (`forgotten`, path to when, Liam's list) until they're used
  * again after that.
+ *
+ * A git worktree stands for its repo: agents make one a branch (T3 Code, Claude Code, Codex,
+ * pockagent's own), and Liam's 59 folders were mostly those. Its repo is listed in its place, once,
+ * as used when it was, even if you only ever worked in its worktrees. `keep` (the folder the chat
+ * on screen is linked to) is listed as itself, worktree or not.
  */
 export async function recentFolders(
   home: string,
   chats: Chat[],
   leaveOut = passing,
   forgotten: Record<string, number> = {},
+  keep: string | null = null,
 ): Promise<string[]> {
   const used: Used[] = [
     ...chats.flatMap((chat) => (chat.folder ? [{ path: chat.folder, at: chat.lastActiveAt }] : [])),
@@ -95,12 +101,36 @@ export async function recentFolders(
     if (!isAbsolute(path) || leaveOut(path)) continue
     latest.set(path, Math.max(at, latest.get(path) ?? 0))
   }
-  const newest = [...latest]
+  // One small read a folder (its `.git`), not a git process: the list shows as Link folder… opens.
+  const repos = await Promise.all([...latest.keys()].map((path) => (path === keep ? null : worktreeRepo(path))))
+  const folders = new Map<string, number>()
+  ;[...latest].forEach(([path, at], i) => {
+    const listed = repos[i] ?? path
+    if (leaveOut(listed)) return
+    folders.set(listed, Math.max(at, folders.get(listed) ?? 0))
+  })
+  const newest = [...folders]
     .filter(([path, at]) => !(at <= (forgotten[path] ?? -Infinity)))
     .sort(([, a], [, b]) => b - a)
     .map(([path]) => path)
   const exist = await Promise.all(newest.map(isFolder))
   return newest.filter((_, i) => exist[i]).slice(0, MAX_RECENT)
+}
+
+/**
+ * The repo a linked git worktree belongs to, from its `.git` file, whose `gitdir:` points into the
+ * repo's `.git/worktrees/<name>`. Null for any other folder, which is listed as itself: a repo, a
+ * submodule, not a repo at all, and the layouts with no `<repo>/.git` to find the repo by (a
+ * worktree of a bare repo, of a `--separate-git-dir` repo or of a submodule).
+ */
+export async function worktreeRepo(folder: string): Promise<string | null> {
+  // A repo's `.git` is a folder, which reading refuses; most folders have none.
+  const text = await readFile(join(folder, '.git'), 'utf8').catch(() => null)
+  const gitdir = text && /^gitdir:\s*(.+?)\s*$/m.exec(text)?.[1]
+  if (!gitdir) return null
+  const common = /^(.*)\/worktrees\/[^/]+\/?$/.exec(resolve(folder, gitdir))?.[1]
+  if (!common) return null
+  return basename(common) === '.git' ? dirname(common) : null
 }
 
 /** Folders Claude Code or Codex has worked in, from their session files (8.6's agent folders). */

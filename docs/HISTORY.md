@@ -1523,6 +1523,12 @@ Liam's ideas after Phase 12, in ROADMAP until they're planned into a phase.
   works on any of them (Make folder a project… is gone), Settings → Projects and New chat in
   project… list every folder your chats use, and the home folder can't be a project at all. Words
   only: no stored names or ids changed. PR on `folders-to-projects`
+- **Recent folders without the worktrees** and **Attach folder… starts in the linked folder**
+  (quick wins, 31 December 2026). A worktree in Link folder…, Earlier and the `@` menu shows as its
+  repo, from its `.git` file, not a git process; the chat's own folder stays. On Liam's Mac the
+  list went from 59 folders to 26 (33 worktrees gone, every repo already there), at 12–13 ms
+  either way; 60 made-up folders took 0.15 ms before and 0.65 ms after. Attach folder… opens in
+  the chat's folder. #626
 
 ## Phase 14: A solid 0.9, then images and your own files (22 to 23 December 2026)
 
@@ -2103,6 +2109,16 @@ tools for your chats in Codex (15.12). Windows and Linux became Phase 16. #564
 
 Small items from ROADMAP's Ongoing sections, each its own PR.
 
+- **Two flaky tests** (Ongoing: code health, and UX and UI polish from 9.18). The watchdog's
+  "counts bytes no stream part shows, like SSE comments" sent its SSE comments on real timers, so
+  an event loop held up past the 100 ms limit (a full run on a busy Mac) cut the reply: with a
+  150 ms stall every 10 ms the old test failed 30 times in 30, though six busy loops alone never
+  made it fail. It now runs on a fake clock that moves 50 ms only once each comment has reached
+  the client: 0 in 30 with the same stalls, 0 in 400 otherwise, and it still fails at once if the
+  watchdog stops counting body bytes. The snapshot test ("undoes later turns' changes…") was
+  already fixed by #249 (11.3), hours after the item was written: the copied index keeps the
+  index's time, so git reads a same-size edit made in the second it recorded the file again. Under
+  six busy loops the code before #249 failed 2 runs in 150 and today's 0 in 150. #630
 - **A shell command labelled "css"** (from retaking the README's screenshots, Ongoing: UX and UI
   polish). highlight.js names a block's language by whichever grammar scores highest, however low:
   `git reset --soft HEAD~1` scored 1 in css, lua, perl and sql, and css came first. A block naming

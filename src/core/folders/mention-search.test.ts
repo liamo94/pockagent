@@ -106,6 +106,18 @@ describe('mentionSearch', () => {
     expect(paths(await search('', repo))).toEqual(['src', '.env', '.gitignore', 'README.md'])
   })
 
+  it('doesn’t list the repo of the worktree the chat is in as another project', async () => {
+    const { home: h, repo } = home()
+    mkdirSync(join(repo, '.git', 'worktrees', 'fix'), { recursive: true })
+    const tree = join(h, 'worktrees', 'app-fix')
+    mkdirSync(tree, { recursive: true })
+    writeFileSync(join(tree, '.git'), `gitdir: ${join(repo, '.git', 'worktrees', 'fix')}\n`)
+    const other = join(h, 'dev', 'pockagent')
+    const search = mentionSearch({ home: h, recent: async () => [repo, other] })
+    const projects = (await search('', tree, { chatId: null })).filter((i) => i.project)
+    expect(projects.map((i) => i.path)).toEqual(['~/dev/pockagent'])
+  })
+
   it('lists your other chats last in the composer’s menu, latest first before you type', async () => {
     const { home: h, repo } = home()
     const chats = async () => [
