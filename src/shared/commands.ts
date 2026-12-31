@@ -1435,6 +1435,15 @@ export const COMMANDS = [
     why: () => 'nothing to clear',
     aliases: ['empty message box', 'discard draft'],
   },
+  // /clear, as in Claude Code and Codex: a new chat in the same place, with nothing in the context.
+  {
+    id: 'start-over',
+    title: 'Start over in a new chat',
+    runsIn: 'window',
+    when: (ctx) => ctx.view === 'chat' && !!ctx.chat && ctx.messages.length > 0,
+    why: () => 'nothing in this chat to start over from',
+    aliases: ['clear context', 'reset', 'fresh context'],
+  },
   // The Changed row under the newest reply that changed files (9.16), as its Review and Undo do.
   {
     id: 'review-changes',

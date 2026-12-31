@@ -55,7 +55,8 @@ export const SLASH_BUILTINS: readonly SlashBuiltin[] = [
     why: (ctx) =>
       ctx.view !== 'chat' || !ctx.chat || ctx.messages.length === 0 ? 'there’s no chat to ask about' : null,
   },
-  { name: 'clear', group: 'chat', command: 'clear-composer' },
+  // Starts over in a new chat, as in Claude Code and Codex. Clear the composer is in ⌘K.
+  { name: 'clear', group: 'chat', command: 'start-over', aliases: ['reset'] },
   { name: 'fork', group: 'chat', command: 'fork-chat', aliases: ['branch'] },
   { name: 'handoff', group: 'chat', command: 'move-to-new-chat' },
   { name: 'rename', group: 'chat', command: 'rename-chat', hint: '<title>' },

@@ -61,8 +61,8 @@ had all gone is logged at its estimated cost, so spending limits don't run low, 
 before that logs nothing, since OpenAI never had the whole file. "Taken" means Node's fetch has
 read the last of the body to send, not that OpenAI has said it got it, so a stop in the instant
 between counts as spent. On the Mac, stopping is free and immediate. Clearing the composer
-(`/clear`) stops a transcription too, as removing its chip does, and so does Mock's, in
-development.
+(Clear the composer in ⌘K) stops a transcription too, as removing its chip does, and so does
+Mock's, in development.
 
 The first time the Mac transcribes a language, it downloads it from Apple, which can take a while.
 The helper says so with a `downloading` line, and the chip says "Downloading French…" until it's

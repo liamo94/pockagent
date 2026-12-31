@@ -247,6 +247,7 @@ describe('COMMANDS', () => {
       'Delete chat',
       'Copy summary of chat',
       'Compact chat',
+      'Start over in a new chat',
     ])
   })
 

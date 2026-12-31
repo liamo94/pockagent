@@ -4135,10 +4135,10 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     the message goes as typed: Claude Code expands it (seen in the harness check: `/greet Liam` from
     a `greet.md` reached the model as "Say hello to Liam.").
     - **Left out:** its built-ins that work its terminal rather than ask the model (`TERMINAL_ONLY`:
-      `/compact`, `/model`, `/config`, `/clear`, `/mcp`, `/usage`…), which through the SDK show
-      nothing or do what pockagent does its own way, and hidden ones (`__…`). `/review` is
-      `/code-review` in Claude Code 2.1.311. A plugin command of pockagent's with the same name wins,
-      as before.
+      `/compact`, `/model`, `/config`, `/clear` (ours starts over), `/mcp`, `/usage`…), which
+      through the SDK show nothing or do what pockagent does its own way, and hidden ones (`__…`).
+      `/review` is `/code-review` in Claude Code 2.1.311. A plugin command of pockagent's with the
+      same name wins, as before.
     - **Where it works:** as the start of what Claude Code is sent. After an Undo, the note that
       says so goes with the instructions rather than before the command, and a new session (an
       edited chat, a Retry, a worktree just made) sends the chat so far with the instructions too,
@@ -4764,8 +4764,8 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     `/background <prompt>`. Aliases find them by Claude Code's and Codex's names (`/cost` is
     `/usage`), and a name typed in full comes first.
   - **Each runs the ⌘K command of its name,** whose `when` and `why` decide whether the menu lists
-    it, so the two can't drift apart. `/mcp`, `/skills` and `/memory` open Settings there. `/clear`
-    empties the composer, attachments too (Clear the composer in ⌘K), until it starts over.
+    it, so the two can't drift apart. `/mcp`, `/skills` and `/memory` open Settings there. Clear the
+    composer, in ⌘K only, empties it, attachments too.
   - **What goes after it:** one that needs text (`<title>`) writes `/rename ` and waits; ↩ runs it
     rather than sending a message. One whose text is optional (`[name]`) runs when picked. With
     text, `/model sonnet`, `/think high`, `/mode plan` and `/persona` switch to the best match
@@ -4789,6 +4789,26 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     Next mode (⌥⇧⇥: ⇧⇥ in Claude Code, which moves focus backwards here).
   - ⌘K has the same prompts: "Run saved prompt…" lists them, and typing two letters of one's name
     finds it from the top level.
+- **`/clear` starts over** (Liam, 31 December 2026, as in Claude Code and Codex; `/reset` is
+  another name for it), as ⌘K's Start over in a new chat: a new chat with nothing in the context,
+  in the same project, model, thinking level, mode and persona (the system prompt, web search,
+  tool and MCP choices, tags, the memory switch and the choice of its own worktree too). A
+  temporary chat's makes another temporary one.
+  - **The old chat stays as it is** in the list, unless it's temporary, which goes when you leave
+    it as any does. Start over's toast has Back, and so does ⌘[.
+  - **Saved once you send,** as ⌘N's new chat is, so leaving it straight away leaves no empty
+    chat. Where a new chat's draft can't be the same (its own worktree, or none where the project
+    gives one; memory off; tags), it's saved straight away instead (`ChatService.startOver`).
+  - **A chat in its own worktree hands it to the new chat,** branch and all, so the work carries
+    on with a fresh context. The old one works in the project's folder, its harness session
+    dropped, as leaving the worktree does; turned back on, its own worktree is a new one, named
+    `<id>-2` beside the one it handed over. Not while something works in the worktree: a reply
+    (stop it or wait), its being made again, or a merge waiting on its branch (cancel it first),
+    which the new chat couldn't see. One wanted but not made yet is wanted by the new chat too.
+  - **The old chat's Changed rows** still point where its replies worked, the worktree now the new
+    chat's: Undo there undoes in the new chat's files. Left so: they're the same files.
+  - **Text after it isn't dropped** (Claude Code drops it, and the roadmap said we would): as with
+    every command that takes nothing, it doesn't run and your text stays (review of #635).
 - **`/btw <question>`, a side question** (Liam, 31 December 2026, as in Claude Code). The chat's
   model answers with the whole chat in view, and nothing is added to the chat. It runs mid-reply
   too, rather than waiting in the queue, as the typed check comes before queueing.

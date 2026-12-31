@@ -25,10 +25,10 @@ function repo(): string {
   return dir
 }
 
-function store(): Worktrees {
+function store(taken?: (dir: string) => string[]): Worktrees {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'worktrees-store-')))
   made.push(dir)
-  return new Worktrees(join(dir, 'worktrees'))
+  return new Worktrees(join(dir, 'worktrees'), async () => taken?.(join(dir, 'worktrees')) ?? [])
 }
 
 describe('a chat’s own worktree', () => {
@@ -46,6 +46,19 @@ describe('a chat’s own worktree', () => {
     expect(execFileSync('git', ['branch', '--list', 'pockagent/*'], { cwd: root, encoding: 'utf8' })).toContain(
       'pockagent/abcdef12',
     )
+  })
+
+  it('names one apart from another chat’s with its name, which started over from it (/clear)', async () => {
+    const root = repo()
+    const tops: string[] = []
+    const worktrees = store(() => tops)
+    const handed = await worktrees.create(root, 'abcdef12-3456')
+    tops.push(handed.top)
+    // The new chat has it now: the chat it was named for makes one of its own beside it.
+    const again = await worktrees.create(root, 'abcdef12-3456')
+    expect(again.branch).toBe('pockagent/abcdef12-2')
+    expect(again.top).toBe(`${handed.top}-2`)
+    expect(existsSync(handed.top)).toBe(true)
   })
 
   it('won’t remove one with changes unless forced, and keeps its branch', async () => {

@@ -25,7 +25,7 @@ import { folderName } from '@shared/folders'
 import { projectOf } from '@shared/projects'
 import { spendingToast } from '@shared/spending'
 import type { TextSwitch } from '@shared/pdf'
-import type { AttachmentMeta, Message, ModelInfo } from '@shared/types'
+import type { AttachmentMeta, Chat, Message, ModelInfo } from '@shared/types'
 import { api, reportErrors } from './api'
 import { startReply } from './past-limit'
 import { attachClipboard, attachScreenshot, chooseFiles, stopWaiting } from './attach'
@@ -223,6 +223,42 @@ export function clearComposer(): void {
   revokeUrls(attachments)
   stopWaiting(attachments.map((p) => p.key))
   updateDraft(currentChatId, () => ({ text: '', attachments: [] }))
+}
+
+/**
+ * Starts over (/clear, as in Claude Code and Codex): a new chat in the same place, with nothing in
+ * the context. It starts as ⌘N's does, saved once you send, with the chat's project, model,
+ * thinking level, mode and persona. One a new chat's draft can't be is saved now
+ * (ChatService.startOver): its own worktree, which goes to the new chat, or none where the project
+ * gives one, its memory switched off, or tags. The old chat stays in the list, unless it's
+ * temporary.
+ */
+export async function startOver(chat: Chat): Promise<void> {
+  const state = useStore.getState()
+  const ownByDefault = !!projectOf(chat.folder, state.projects)?.worktrees.own
+  const saved = !!chat.worktree !== ownByDefault || !chat.usesMemory || chat.tags.length > 0
+  if (saved) await state.openChat((await api.chats.startOver(chat.id)).id)
+  else {
+    await state.openChat(null)
+    // After opening it: a new chat starts as an ordinary one, and this one may be temporary.
+    useStore.setState({
+      draftModel: chat.model,
+      draftPreviousModel: null,
+      draftReasoning: chat.reasoning,
+      draftPersonaId: chat.personaId,
+      draftSystemPrompt: chat.systemPrompt,
+      draftFolder: chat.folder,
+      draftWebSearch: chat.webSearch,
+      draftTools: chat.tools,
+      draftMcpOff: chat.mcpOff,
+      draftWorksInFolder: chat.worksInFolder,
+      draftHarnessMode: chat.harnessMode,
+      draftTemporary: chat.temporary,
+    })
+  }
+  toast(chat.temporary ? 'Started over in a new temporary chat.' : 'Started over in a new chat.', {
+    ...(!chat.temporary && { action: { label: 'Back', onClick: () => void useStore.getState().openChat(chat.id) } }),
+  })
 }
 
 /** How the UI runs each 'window' command. Typecheck fails if one is missing. */
@@ -482,6 +518,7 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'compact-chat': (ctx) => reportErrors(api.messages.compact(ctx.chat!.id)),
   'stop-reply': (ctx) => reportErrors(api.messages.stop(ctx.chat!.id)),
   'clear-composer': () => clearComposer(),
+  'start-over': (ctx) => reportErrors(startOver(ctx.chat!)),
   'review-changes': (ctx) => useStore.getState().requestChanges({ messageId: ctx.latestChanges!, action: 'review' }),
   'undo-changes': (ctx) => useStore.getState().requestChanges({ messageId: ctx.latestChanges!, action: 'undo' }),
   'mode-ask': () => reportErrors(useStore.getState().setHarnessMode('ask')),

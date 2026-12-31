@@ -675,7 +675,7 @@ async function start(): Promise<void> {
   // Claude Code's changes in a folder, and Undo (9.16): git snapshots in the repo, copies outside git here.
   const snapshots = new Snapshots({ dir: join(dataDir, 'snapshots') })
   // Chats' own worktrees, beside the snapshots.
-  const worktrees = new Worktrees(join(dataDir, 'worktrees'))
+  const worktrees = new Worktrees(join(dataDir, 'worktrees'), () => store.worktreeTops())
   const approvals = new Approvals({
     allowed: async (chatId, tool, scope) => {
       const always = settings.settings.alwaysAllowedTools
