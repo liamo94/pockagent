@@ -2238,4 +2238,4 @@ it first, as a stack of two: Waiting for Merge when green, then Carry on when do
   process garbles the saved session), so he chose the simpler one: the reply stays open while the
   commands run, says so ("Waiting for “Run tests” to finish", Waiting's hourglass in the chat
   list), and Claude Code's turn with the result comes into it. A message you send meanwhile goes
-  straight in. #TBD
+  straight in. #648
