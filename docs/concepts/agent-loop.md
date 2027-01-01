@@ -150,6 +150,17 @@ no clock and no way to be woken; a harness that can wake it is what turns one lo
 reply, a wait and a follow-up. A wait that ends while you're in the middle of a reply waits for
 that reply to end, and one of yours queued in the composer goes first.
 
+Claude Code has a wake-up of its own, for commands. A Bash call with `run_in_background` returns
+at once ("running in the background with ID …"), the model ends its turn, and Claude Code keeps
+the command running. When it ends, Claude Code starts the next turn itself, with the result as the
+message (a `task_notification`). That only happens while its input is open, so pockagent keeps the
+reply open past the turn's `result` while Claude Code lists anything running in the background
+(`background_tasks_changed`), and the next turn comes into the same reply (`runClaude` in
+`core/ai/harness/claude-code/cli.ts`). Meanwhile the chat says "Waiting for “Run tests” to
+finish…" rather than thinking: the model isn't running, only the command. Ending the reply and
+carrying on in a new one, as Carry on when done does, would have needed the same process to serve
+two replies, since two processes on one session garble it.
+
 ## Why we wrote it ourselves
 
 The AI SDK can run this loop for you with `stopWhen`. We wrote it out because it's the part worth

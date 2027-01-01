@@ -1594,6 +1594,55 @@ describe('ChatService', () => {
       expect((await lastMessage(store, chat.id)).parts.some((p) => p.type === 'folder-servers')).toBe(false)
     })
 
+    it('says a reply waits for commands it left running in the background, and the Mac’s sleep leaves it', async () => {
+      let done!: () => void
+      const ended = new Promise<void>((resolve) => (done = resolve))
+      const run: RunClaude = (input) => ({
+        messages: (async function* () {
+          yield { type: 'system', subtype: 'init', session_id: 'session-1' } as unknown as SDKMessage
+          yield {
+            type: 'assistant',
+            parent_tool_use_id: null,
+            message: { content: [{ type: 'text', text: 'Started the tests.' }] },
+          } as unknown as SDKMessage
+          if (input.work) {
+            input.work.onWaiting?.([{ id: 'b1', description: 'Run tests', command: 'pnpm test' }])
+            await ended
+            input.work.onWaiting?.(null)
+          }
+          yield {
+            type: 'result',
+            subtype: 'success',
+            is_error: false,
+            usage: { input_tokens: 10, output_tokens: 3 },
+            total_cost_usd: 0,
+            stop_reason: 'end_turn',
+          } as unknown as SDKMessage
+        })(),
+        effort: Promise.resolve(undefined),
+        denied: new Set(),
+      })
+      const { store, service } = setup(new ClaudeCodeModel('sonnet', run) as unknown as MockLanguageModelV4)
+      const chat = await store.createChat(
+        { providerId: 'claude-code', modelId: 'sonnet' },
+        { folder: '/dev/app', worksInFolder: true },
+      )
+      await service.send(chat.id, 'Run the tests', [])
+      await vi.waitFor(() =>
+        expect(service.getStatuses()[chat.id]).toMatchObject({
+          type: 'replying',
+          activity: { type: 'waiting', on: '“Run tests”' },
+        }),
+      )
+      // Nothing is on the network while it waits, and the command carries on after the Mac wakes.
+      await service.sleep()
+      expect(service.isRunning(chat.id)).toBe(true)
+      expect(await lastMessage(store, chat.id)).toMatchObject({ status: 'streaming' })
+      done()
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(await lastMessage(store, chat.id)).toMatchObject({ status: 'complete' })
+    })
+
     it('lets Claude Code work in the chat’s folder: its calls show and ask, and its session carries on (9.12)', async () => {
       const runs: Parameters<RunClaude>[0][] = []
       const run: RunClaude = (input) => {

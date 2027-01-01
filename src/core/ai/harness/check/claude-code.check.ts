@@ -483,6 +483,75 @@ describe.skipIf(!path)('Claude Code', () => {
     expect(requests[1]).toContain('Also say hi.')
   })
 
+  it('keeps the reply open for a command it left in the background, and carries on when it ends', async () => {
+    const work = scratch('claude-background')
+    const marker = join(work, 'done.txt')
+    const api = await serve([
+      anthropicToolCall('toolu_bg', 'Bash', {
+        command: `sleep 3 && echo ok > ${marker}`,
+        description: 'Run tests',
+        run_in_background: true,
+      }),
+      anthropicText('Started it.'),
+      anthropicText('It finished.'),
+    ])
+    const waits: unknown[] = []
+    const harness = { ...workIn(work, []), mode: 'full' as const, onWaiting: (c: unknown) => void waits.push(c) }
+    const result = streamText({
+      model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
+      system: 'You are the harness check.',
+      prompt: 'Run the tests.',
+    })
+    const text = await result.text
+    // The turn Claude Code started when it ended came into the same reply.
+    expect(text).toContain('Started it.')
+    expect(text).toContain('It finished.')
+    expect(existsSync(marker)).toBe(true)
+    expect(waits).toEqual([
+      [{ id: expect.any(String), description: 'Run tests', command: expect.stringMatching(/^sleep 3/) }],
+      null,
+    ])
+    const last = JSON.stringify(body(api.sent.filter(isMessages).at(-1)!).messages)
+    expect(last).toContain('task-notification')
+    expect(JSON.stringify(body(api.sent.filter(isMessages)[0]!).system)).toContain(
+      'keeps running after you end your turn',
+    )
+  })
+
+  it('takes what you send while it waits on a command in the background at once', async () => {
+    const work = scratch('claude-background-steer')
+    const api = await serve([
+      anthropicToolCall('toolu_bg', 'Bash', { command: 'sleep 4', description: 'Build', run_in_background: true }),
+      anthropicText('Started the build.'),
+      anthropicText('Still building.'),
+      anthropicText('Built.'),
+    ])
+    const { steers, send, went } = steering()
+    const harness = {
+      ...workIn(work, []),
+      mode: 'full' as const,
+      steers,
+      // Sent as soon as it says it's waiting.
+      onWaiting: (c: unknown) => void (c && !went.length && send('How is it going?')),
+    }
+    const started = Date.now()
+    const result = streamText({
+      model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
+      system: 'You are the harness check.',
+      prompt: 'Build it.',
+    })
+    const text = await result.text
+    expect(text).toContain('Still building.')
+    expect(text).toContain('Built.')
+    expect(went).toEqual(['How is it going?'])
+    const requests = api.sent.filter(isMessages).map((s) => JSON.stringify(body(s).messages))
+    // Its answer came before the build ended, and the build's result after.
+    expect(requests).toHaveLength(4)
+    expect(requests[2]).toContain('How is it going?')
+    expect(requests[3]).toContain('task-notification')
+    expect(Date.now() - started).toBeGreaterThan(3500)
+  })
+
   it('plans in plan mode, asking to go ahead on the plan’s card, then works', async () => {
     const work = scratch('claude-plan')
     // By 2.1.352 ExitPlanMode shows a plan file the model writes first, at a path the plan-mode

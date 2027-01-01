@@ -26,10 +26,20 @@ export type ChatStatus =
 /**
  * What a running reply is doing: thinking, writing its answer, or running a tool. `summary` is the
  * call in a few words, as its card says it ("Read example.com/docs"); `provider` marks the
- * provider's own web search (9.4).
+ * provider's own web search (9.4). `waiting`: its turn ended with commands still running in the
+ * background (`on`, what they're called), and it carries on when they finish.
  */
 export type Activity =
-  { type: 'thinking' } | { type: 'writing' } | { type: 'tool'; name: string; summary?: string; provider?: true }
+  | { type: 'thinking' }
+  | { type: 'writing' }
+  | { type: 'tool'; name: string; summary?: string; provider?: true }
+  | { type: 'waiting'; on: string }
+
+/** What a reply waits for, from the commands it left running: "“Run tests”", "2 commands". */
+export function waitingOn(commands: { description: string }[]): string {
+  if (commands.length === 1) return `“${commands[0]!.description}”`
+  return `${commands.length} commands`
+}
 
 /** Shown under a reply while it waits to retry, e.g. "Rate limited. Retrying in 4s". */
 export interface RetryNote {
@@ -87,6 +97,7 @@ export function statusLabel(status: ChatStatus, now?: number): string {
   }
   if (activity?.type === 'thinking') return 'Thinking…'
   if (activity?.type === 'writing') return 'Writing…'
+  if (activity?.type === 'waiting') return `Waiting for ${activity.on} to finish…`
   if (activity) return toolWords(activity)
   return STATUS_LABELS.replying
 }

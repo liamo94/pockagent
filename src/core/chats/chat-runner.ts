@@ -1,6 +1,6 @@
 import { providerKind } from '@shared/accounts'
 import { seesImages } from '@shared/capabilities'
-import { needsYou, type Activity, type ChatStatus } from '@shared/chat-status'
+import { needsYou, waitingOn, type Activity, type ChatStatus } from '@shared/chat-status'
 import { documentFormat, documentType, type DocumentFormat } from '@shared/documents'
 import { folderName, shortPath } from '@shared/folders'
 import { answersKept } from '@shared/questions'
@@ -417,13 +417,17 @@ export class ChatRunner {
    * The Mac is going to sleep (12.26): stops each reply that's streaming, as Stop does, keeping what
    * it wrote and its finished tool calls, and saves it as stopped by sleep, rather than leaving the
    * connection to drop mid-reply and fail. One waiting for you (a tool's card, a sign-in) is left
-   * to wait: nothing's on the wire. Resolves to the chats it stopped, once they've saved (or after
+   * to wait: nothing's on the wire, as is one waiting for commands it left running in the
+   * background. Resolves to the chats it stopped, once they've saved (or after
    * `wait` ms).
    */
   async stopForSleep(wait = 2000): Promise<string[]> {
     const stopped: string[] = []
     for (const [chatId, run] of this.runs) {
-      if (needsYou(this.deps.statuses.get(chatId))) continue
+      const status = this.deps.statuses.get(chatId)
+      // Nor one waiting for commands it left running in the background: nothing is on the network
+      // meanwhile, and they carry on after the Mac wakes.
+      if (needsYou(status) || (status?.type === 'replying' && status.activity?.type === 'waiting')) continue
       run.slept = true
       run.controller.abort()
       stopped.push(chatId)
@@ -1527,6 +1531,13 @@ export class ChatRunner {
       mcpServers: (await this.deps.harnessMcp?.(chat)) ?? {},
       // A fork's code (15.11) is someone else's words: every reply there has read outside text.
       approve: this.harnessApprover(chat, live, onEvent, folder, earlier, !!tree?.foreign),
+      // Its turn ended with commands still running in the background: the reply stays open for
+      // them, and the chat says it's waiting rather than thinking (Liam: "different from running").
+      onWaiting: (commands) =>
+        this.deps.statuses.doing(
+          chat.id,
+          commands ? { type: 'waiting', on: waitingOn(commands) } : { type: 'thinking' },
+        ),
       ...(editsOnly && { editsOnly }),
       ...modeNow(chat),
       // A mode you pick while it works counts from its next call. By the harness writing this reply,

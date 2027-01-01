@@ -79,6 +79,11 @@ export interface ClaudeRun {
    * after its final step is a turn of its own, so the reply reads on until the session ends.
    */
   steered?: () => boolean
+  /**
+   * Whether its last turn ended with commands still running in the background: the reply stays
+   * open, and the turn Claude Code starts when they end comes into it, so a result isn't the last.
+   */
+  waiting?: () => boolean
 }
 
 /**
@@ -363,6 +368,7 @@ export async function* toStreamParts(
     spentBefore?: number
     onSpent?: (total: number) => void
     steered?: () => boolean
+    waiting?: () => boolean
   },
 ): AsyncGenerator<LanguageModelV4StreamPart> {
   yield { type: 'stream-start', warnings: [] }
@@ -492,8 +498,9 @@ export async function* toStreamParts(
             raw: message.stop_reason ?? undefined,
           },
         }
-        // Something you sent went in: it may be a turn of its own still to come, so read to the end.
-        if (!work?.steered?.()) {
+        // Something you sent went in, or commands it left running in the background will start a
+        // turn when they end: more is to come, so read to the end.
+        if (!work?.steered?.() && !work?.waiting?.()) {
           yield finish
           return
         }
@@ -614,6 +621,7 @@ export class ClaudeCodeModel implements LanguageModelV4, WorksInFolder, Searches
             ...(work.spentBefore && { spentBefore: work.spentBefore }),
             ...(work.onSpent && { onSpent: (total: number) => work.onSpent!(total) }),
             ...(run.steered && { steered: run.steered }),
+            ...(run.waiting && { waiting: run.waiting }),
           }
         : this.web && { ...(run.denied && { denied: run.denied }) },
     )

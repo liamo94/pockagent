@@ -76,6 +76,11 @@ What's new in each version of pockagent, newest first.
   checks", and when the checks finish (or the time's up) pockagent sends a message saying how
   they went, and the agent carries on from there. It costs nothing while it waits. Stop waiting
   cancels it.
+- In a Claude Code chat, a command the agent runs in the background (tests, a build) no longer
+  stops when its reply ends. The reply stays open and says "Waiting for “Run tests” to finish",
+  the chat list shows an hourglass, and when the command finishes the agent gets the result and
+  carries on in the same reply. A message you send meanwhile goes in at once, as in Claude Code.
+  Stop stops the command too.
 - Resizing the window while you're scrolled up in a chat keeps the text you were reading at the
   top. Before, the replies rewrapped to the new width and the text under you moved several
   paragraphs away. At the bottom of a chat it still stays at the bottom.

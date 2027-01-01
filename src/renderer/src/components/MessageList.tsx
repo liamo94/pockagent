@@ -45,6 +45,7 @@ import {
   Trash2Icon,
   GitMergeIcon,
   GitPullRequestArrowIcon,
+  HourglassIcon,
 } from 'lucide-react'
 import { defaultRangeExtractor, elementScroll, useVirtualizer } from '@tanstack/react-virtual'
 import { toast, useSonner } from 'sonner'
@@ -367,6 +368,19 @@ function describeSent(
 }
 
 /** "Rate limited. Retrying in 4s", counting down while a reply waits to try again. */
+/**
+ * Under a reply whose turn ended with commands still running in the background: it carries on when
+ * they end, or with what you send meanwhile. Stop stops them.
+ */
+function WaitingFor({ on }: { on: string }) {
+  return (
+    <div className="flex items-center gap-1.5 py-1.5 text-xs text-muted-foreground">
+      <HourglassIcon className="size-3 text-sky-600 dark:text-sky-400" />
+      Waiting for {on} to finish, then it carries on.
+    </div>
+  )
+}
+
 function Retrying({ retry }: { retry: RetryNote }) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
@@ -960,6 +974,9 @@ function AssistantMessage({
   const streaming = message.status === 'streaming'
   const status = useChatStatus(message.chatId)
   const retry = streaming && status?.type === 'replying' ? status.retry : undefined
+  // Its turn ended with commands still running in the background: the reply waits for them.
+  const waitingOn =
+    streaming && status?.type === 'replying' && status.activity?.type === 'waiting' ? status.activity.on : null
   const models = useStore((s) => s.models)
   const providers = useStore((s) => s.providers)
   const accounts = useStore((s) => s.settings?.accounts)
@@ -1022,7 +1039,8 @@ function AssistantMessage({
   )
 
   return (
-    <div className="group relative">
+    // Waiting on a background command, nothing is being written: styles.css drops the caret.
+    <div className="group relative" data-waiting={waitingOn ? '' : undefined}>
       <Speaker>{message.model ? `${modelName(models, message.model)} said:` : 'The reply:'}</Speaker>
       {message.parts.length > 0 ? (
         <MessageParts
@@ -1042,6 +1060,7 @@ function AssistantMessage({
         streaming && <Waiting model={message.model ?? chatModel} since={message.createdAt} />
       )}
       {retry && <Retrying retry={retry} />}
+      {waitingOn && <WaitingFor on={waitingOn} />}
       {message.status === 'error' && (
         <ErrorBox
           className="mt-2"

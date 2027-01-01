@@ -92,6 +92,21 @@ export interface HarnessWork {
   tools?: Tool[]
   /** The reply it's writing, for our tools that keep something with it (make_image's picture, 14.6). */
   reply?: { chatId: string; messageId: string }
+  /**
+   * Its turn ended with commands still running in the background (Claude Code's
+   * `run_in_background`, or a subagent): the reply stays open until they end, and this says which,
+   * for the chat's Waiting. Null once a turn starts again.
+   */
+  onWaiting?(commands: BackgroundCommand[] | null): void
+}
+
+/** A command, or a subagent, a harness left running in the background. */
+export interface BackgroundCommand {
+  id: string
+  /** What the model called it: "Run tests". */
+  description: string
+  /** The command line, when it's one. */
+  command?: string
 }
 
 /** What a reply that only edits files (`editsOnly`) is told of an edit to a file not in conflict. */

@@ -476,6 +476,11 @@ body:has(> [role='dialog'], > [data-radix-popper-content-wrapper] > :is([role='m
     background: var(--brand);
     animation: caret-blink 1s steps(1) infinite;
   }
+  /* Its turn ended and it waits on a command in the background: nothing is being written. */
+  [data-waiting] &[data-streaming] > :is(p, h1, h2, h3, h4, h5, h6):last-child::after,
+  [data-waiting] &[data-streaming] > :is(ul, ol):last-child > li:last-child::after {
+    content: none;
+  }
   & th {
     @apply bg-muted/60 font-medium;
   }

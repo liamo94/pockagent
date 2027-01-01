@@ -3079,8 +3079,10 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
     - **No command in the background beside a secret.** One left running could read the file
       during a later command, unasked. So while the reply has a secret, a Bash call with
       `run_in_background` is refused (the PreToolUse hook says why), and a reply that already ran
-      one can't ask for a secret: the model is told to ask in a new reply. pockagent ends the session
-      with the reply, which stops its background commands.
+      one can't ask for a secret: the model is told to ask in a new reply. A task Claude Code says
+      it moved to the background (a subagent, say) counts too (`is_backgrounded`). pockagent ends
+      the session with the reply, which stops its background commands; a reply stays open while
+      they run (below, "Waiting on a background command"), so the secret rule holds for as long.
     - **A call that could read it asks, whatever lets it go otherwise.** One that names the path or
       the folder (as a path: pockagent's own code saying `'pockagent-secrets'` doesn't count), or any
       call while a secret's file is there for another, asks on its card, even in Full access, even
@@ -3800,10 +3802,37 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
           - **Claude Code's own background commands** don't have that problem (checked 1 January
             2027): Claude Code runs them under its rules, the SDK reports each one
             (`background_tasks_changed`, `task_notification`), and when one ends Claude Code starts
-            the next turn itself. But pockagent closes the session when the reply ends, which kills
-            them, so a reply that starts one never hears back. Keeping the session open while one
-            runs, and showing the chat as Waiting, is in ROADMAP under "Carry on when done, the
-            rest".
+            the next turn itself. So pockagent waits for those instead (next).
+        - **Waiting on a background command** (1 January 2027, `runClaude` in
+          `core/ai/harness/claude-code/cli.ts`; Liam chose it over ending the reply). A Claude Code
+          reply whose turn ends with commands still running in the background (`run_in_background`,
+          or a subagent) stays open until they end, rather than stopping them as it did. Claude Code
+          starts a turn of its own with their result when they end, which comes into the same reply.
+          - **Only while its input is open.** With the input closed, Claude Code still waits and
+            runs that turn, but pockagent would have stopped reading; so the input stays open past a
+            result while `background_tasks_changed` lists any (without `ambient` ones), and
+            `toStreamParts` reads on, as it does after a message you sent while it worked.
+          - **Why not end the reply and carry on in a new one**, as Carry on when done does (Liam's
+            first pick): the reply that carries on would need the same `claude` process, since a
+            second one resuming the session while the first lives garbles it (tried: the later
+            turn was lost). Handing a live process from one reply to the next raced, and every
+            reply's cards, secrets, hooks and tools are wired into the process that started it.
+          - **It says it waits, not thinks:** the status's activity is `waiting` ("Waiting for “Run
+            tests” to finish…", `waitingOn`), the chat list and ⌘K show Waiting's hourglass in
+            place of the spinner, and the reply has the line under its text, with no caret after
+            it, since nothing is being written. It's still a running
+            reply underneath: Stop stops the commands, Quit stops them as it stops any reply, and
+            Restart to Update waits. The Mac's sleep leaves it (`stopForSleep`): nothing is on the
+            network, and the commands carry on after it wakes.
+          - **A message you send meanwhile goes in at once** and starts a turn, as in Claude Code's
+            terminal and T3 Code (what you send while a reply works already went in at its next
+            step). The reply then waits again if the commands still run.
+          - **The model is told** (`WORK_NOTE`): end its turn rather than wait or check on it, and
+            never leave a server or watcher running, as the reply can't finish until it ends.
+            Monitor, ScheduleWakeup and the like stay off (`OUTLIVES_REPLY`).
+          - **Only at work in a project.** A Claude Code chat with no project, or a side question,
+            has no running task to add to (`HarnessWork`), so its reply still ends with its turn and
+            stops what it left running, as before.
         - **Fix it** (15.7, `core/folders/check-logs.ts`, `folders.fixItMessage`): a button, as
           Liam chose, on the merge card (when a check it waits for failed), the chip's menu (when
           the pull request's counted checks are failing) and the "Check failed" line. It sends

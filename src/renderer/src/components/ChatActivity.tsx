@@ -5,16 +5,25 @@ import { cn } from '@/lib/utils'
 /**
  * A running chat's second line in the chat list, in place of its model and folder until the reply
  * ends: what it's doing (statusLabel). Thinking and writing shimmer, a tool is said plainly, and a
- * wait for you or to retry is amber, its seconds counting down.
+ * wait for you or to retry is amber, its seconds counting down. A wait for commands it left
+ * running in the background is said plainly too, as Waiting's line is.
  */
 export function ChatActivity({ status, id }: { status: ChatStatus; id?: string }) {
   const waits = needsYou(status) || (status.type === 'replying' && !!status.retry)
-  const tool = status.type === 'replying' && status.activity?.type === 'tool'
+  const activity = status.type === 'replying' ? status.activity?.type : undefined
   return (
     <div id={id} className="flex min-w-0 text-2xs text-muted-foreground">
       <StatusLabel
         status={status}
-        className={waits ? 'text-amber-700 dark:text-amber-400' : tool ? 'text-foreground/80' : 'shimmer'}
+        className={
+          waits
+            ? 'text-amber-700 dark:text-amber-400'
+            : activity === 'tool'
+              ? 'text-foreground/80'
+              : activity === 'waiting'
+                ? undefined
+                : 'shimmer'
+        }
       />
     </div>
   )

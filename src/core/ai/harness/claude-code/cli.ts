@@ -13,6 +13,7 @@ import {
   type McpServerConfig,
   type Options,
   type Query,
+  type SDKMessage,
   type SDKUserMessage,
 } from '@anthropic-ai/claude-agent-sdk'
 import type { LanguageModelV4 } from '@ai-sdk/provider'
@@ -31,6 +32,7 @@ import {
   OUR_SERVER,
   ourTool,
   worktreeNote,
+  type BackgroundCommand,
   type HarnessWeb,
   type HarnessWork,
 } from '../work'
@@ -456,11 +458,15 @@ const PLANNING =
   'You are in plan mode: nothing changes until the user agrees to your plan. Finish exploring, then ' +
   'present it with ExitPlanMode.'
 
-/** Said to it at work: what runs in the background stops with the reply. */
+/**
+ * Said to it at work: the reply stays open while what it runs in the background runs, so it should
+ * end its turn rather than poll, and leave nothing running that never ends.
+ */
 const WORK_NOTE =
-  'You are running inside pockagent, which ends your session when this reply ends. A command you run in the ' +
-  'background stops then, so run what you need to finish (tests, builds) in the foreground, and say so ' +
-  'rather than leaving a server running.'
+  'You are running inside pockagent. A command you run in the background keeps running after you end your turn: ' +
+  'pockagent keeps this reply open, and when the command finishes you get its result and carry on. So end your ' +
+  'turn rather than waiting or checking on it. Never leave a server or watcher running in the background: the ' +
+  'reply can’t finish until it ends, so the user would have to stop it.'
 
 /**
  * A call Claude Code says a person must answer, which even Full access asks about: an ask rule of
@@ -910,19 +916,34 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
       }
     }
     // At work, the input stays open for what you send while it works, which goes in at its next
-    // step (`priority: 'next'`), as in its terminal. It closes once the task has its result.
+    // step (`priority: 'next'`), as in its terminal. It closes once the task has its result, unless
+    // commands it left running in the background still run: then the reply stays open, and Claude
+    // Code starts a turn of its own with their result when they end (it only does that while its
+    // input is open). What you send meanwhile starts a turn at once, as in its terminal.
     let finished = false
     const waiting: { wake?: () => void } = {}
     let steered = false
     const steers = work?.steers
+    // What it left running in the background, as Claude Code last listed it (a level, not start and
+    // end events to pair), without its housekeeping (`ambient`). Each command's line comes from the
+    // call that started it, which Claude Code may name after listing it.
+    let live: { id: string; description: string }[] = []
+    const commandOf = new Map<string, string>()
+    const taskCommand = new Map<string, string>()
+    const background = (): BackgroundCommand[] =>
+      live.map((task) => {
+        const command = taskCommand.get(task.id)
+        return { ...task, ...(command && { command }) }
+      })
+    // Its last turn ended with some still running: the reply reads on for the turn they'll start.
+    let holding = false
     const prompt = (async function* (): AsyncGenerator<SDKUserMessage> {
       yield { type: 'user', parent_tool_use_id: null, message: { role: 'user', content } }
-      if (!steers) return
-      const stop = steers.subscribe(() => waiting.wake?.())
+      const stop = steers?.subscribe(() => waiting.wake?.())
       try {
         while (!finished && !abortController.signal.aborted) {
-          const text = steers.take()
-          if (text) {
+          const text = steers?.take()
+          if (text && steers) {
             steered = true
             yield { type: 'user', parent_tool_use_id: null, message: { role: 'user', content: text }, priority: 'next' }
             steers.delivered(text)
@@ -935,9 +956,35 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
           delete waiting.wake
         }
       } finally {
-        stop()
+        stop?.()
       }
     })()
+    /** Keeps track of what runs in the background, from the messages that say. */
+    const track = (message: SDKMessage): void => {
+      if (message.type === 'assistant') {
+        for (const block of message.message.content)
+          if (block.type === 'tool_use' && block.name === 'Bash') {
+            const command = (block.input as { command?: unknown }).command
+            if (typeof command === 'string') commandOf.set(block.id, command)
+          }
+        return
+      }
+      if (message.type !== 'system') return
+      if (message.subtype === 'task_started') {
+        const command = message.tool_use_id ? commandOf.get(message.tool_use_id) : undefined
+        if (command) taskCommand.set(message.task_id, command)
+        // One moved to the background counts as one run there (a secret can't be asked for after).
+        if (message.is_backgrounded) secrets.noteBackground()
+      } else if (message.subtype === 'task_updated' && message.patch.is_backgrounded) {
+        secrets.noteBackground()
+      } else if (message.subtype === 'background_tasks_changed') {
+        live = message.tasks
+          .filter((task) => !task.ambient)
+          .map((task) => ({ id: task.task_id, description: task.description }))
+        // One of several ended. Once they all have, the turn that starts says so (`init`).
+        if (holding && live.length) work?.onWaiting?.(background())
+      }
+    }
     const session = query({
       prompt,
       options: {
@@ -964,16 +1011,28 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
     const messages = (async function* () {
       try {
         for await (const message of session) {
+          track(message)
           // A call's result: its secrets' files go, if a hook didn't see it end (one that never ran).
           if (message.type === 'user' && Array.isArray(message.message.content)) {
             for (const block of message.message.content) {
               if (block.type === 'tool_result') await secrets.hide(block.tool_use_id)
             }
           }
-          // The task has its result: no more goes in, so the session can end.
+          // A turn starts again (what they left running ended, or you sent something).
+          if (holding && message.type === 'system' && message.subtype === 'init') {
+            holding = false
+            work?.onWaiting?.(null)
+          }
+          // The task has its result: no more goes in, so the session can end. Unless what it left
+          // running in the background still runs, at work: the reply waits for the turn that
+          // starts when it ends.
           if (message.type === 'result') {
-            finished = true
-            waiting.wake?.()
+            holding = !!work && !work.aside && live.length > 0 && !abortController.signal.aborted
+            if (holding) work!.onWaiting?.(background())
+            else {
+              finished = true
+              waiting.wake?.()
+            }
           }
           yield message
         }
@@ -990,6 +1049,7 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
       effort: appliedEffort(session, abortController.signal),
       ...((work || web) && { denied }),
       ...(steers && { steered: () => steered }),
+      ...(work && { waiting: () => holding }),
     }
   }
   return new ClaudeCodeModel(modelId, runClaude)

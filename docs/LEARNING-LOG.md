@@ -16,9 +16,14 @@ and where to read more. Leave it out when a task only taught us about our own co
   ends it starts the next turn itself, with the result as the message. Who wakes the model is the
   harness, not the person.
 - **Only while the process lives.** The wait lives in the `claude` process, not in the model or
-  the saved session. pockagent closes that process when a reply ends, so the command dies and
-  nothing comes back. An app that wants the harness to wait for it has to keep the harness
-  running, which costs memory but no tokens.
+  the saved session. pockagent used to close that process when a reply ended, so the command died
+  and nothing came back. An app that wants the harness to wait for it has to keep the harness
+  running, which costs memory (about 40 MB) but no tokens. pockagent now keeps the reply open.
+- **A saved session has one writer.** A second `claude` resuming the same session while the first
+  still runs doesn't share it: both append to the same transcript, and the next resume followed
+  the first one's branch and lost the second's turn. The transcript is a tree, each line naming
+  its parent, not a log two programs can add to. So what the model "remembers" between turns is
+  whichever branch the next resume picks.
 
 See [harnesses](concepts/harnesses.md) and
 [agent loop](concepts/agent-loop.md#carrying-on-across-turns).

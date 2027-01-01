@@ -2230,3 +2230,12 @@ it first, as a stack of two: Waiting for Merge when green, then Carry on when do
   hidden behind its top, a checks wait judging the commit before a push, a wait sent after Stop
   waiting, Stop waiting cancelling merges along with the model's wait, a held folder dropping the
   wait, and Mark done leaving it (Liam: Mark done cancels it). #642 #643
+- **Waiting on a Claude Code background command** (ROADMAP's "Carry on when done, the rest").
+  Checked first, against the harness check's fake API (#645), with the memory measured (#646): the
+  SDK says what runs in the background, and Claude Code starts a turn of its own when it ends, but
+  only while its input is open. Liam first picked ending the reply and waiting in a new one; a
+  review of that plan found the hand-off between two processes on one session raced (a second
+  process garbles the saved session), so he chose the simpler one: the reply stays open while the
+  commands run, says so ("Waiting for “Run tests” to finish", Waiting's hourglass in the chat
+  list), and Claude Code's turn with the result comes into it. A message you send meanwhile goes
+  straight in. #TBD
