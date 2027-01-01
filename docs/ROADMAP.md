@@ -291,8 +291,6 @@ or alongside a phase that changes the same screen.
   - **Claude Code's calls waiting their turn** (from 9.12). Claude Code can ask for several tools in
     one message; each shows Running at once, though one may be waiting for another's card. Its SDK
     says nothing when a call starts, so show the later ones as queued until the earlier finish.
-  - **Claude Code's subagents in the reply** (from 9.12). Since Review 3 of Phase 9 a Task call's
-    own tool calls are rows of their own (`parent_tool_use_id`). Fold them under the Task.
   - **Trust a folder from pockagent** (from Review 3 of Phase 9). Claude Code and Codex use a folder's
     own settings (`.claude/settings.json`, `.codex/config.toml`) only when you trusted it in their
     terminal (`core/ai/harness/trust.ts`). Ask on a card instead, naming its hooks, permissions and
@@ -1062,13 +1060,9 @@ Msty's Mac apps added this year, and at what pockagent teaches):
 the menu bar window when you don't. Liam's pick for the next phase is still open; this is the
 proposed order. A few pull requests each.
 
-- **First, how it works as an agent orchestrator.** A report-first review, as the CLI and
-  compaction reviews were, against T3 Code, Claude Code and Codex. What's there: background tasks,
-  scheduled prompts, the tools for your chats (`start_chat`, `find_chats`, `read_chat`,
-  `mark_chat_done`), Claude Code's subagents, a worktree per chat, Active in the menu bar. Gaps
-  seen so far: a chat can start another but can't wait for it or get its answer back; nothing
-  shows everything running at once; a Claude chat can't hand work to Codex; nothing waits past the
-  end of a reply. Its answers decide what the right panel shows.
+- **How it works as an agent orchestrator:** reviewed on 1 January 2027 against T3 Code, Claude
+  Code and Codex (HISTORY.md). Its plan is Agents that hand off work, below, and it settled what
+  the right panel's Running tab holds.
 - **Full app mode.** A Dock icon, ⌘Tab, a normal window you can resize and make full screen, and a
   way back to the menu bar window, switched while it runs (`app.setActivationPolicy`). What has to
   be decided: which window the hotkey shows, what clicking away does (nothing, in a full app),
@@ -1076,12 +1070,14 @@ proposed order. A few pull requests each.
   1240×860) and has no Dock icon (DECISIONS).
 - **A right panel.** Beside the chat, shown past a width in every kind of window and hidden below
   it, with a key to toggle it. What it holds: the branch's changes (below), the pull request and
-  its stack, what's running (from the review), the inspector, and later the Canvas.
+  its stack, Running (as Agents that hand off work, below, sets out), the inspector, and later the
+  Canvas.
 - **Diffs in the app.** Review already shows a reply's diff. The panel adds the branch against its
   base (`git diff base...HEAD`, "Diff against the base" under working in a folder) and changes no
   reply made, with the same line comments.
 - **Carry on when done, the rest** (the tool is built for a pull request's checks and a timer,
-  HISTORY.md). Codex chats get the tool once they get the chat tools.
+  HISTORY.md, and every chat has it, Codex included). Waiting on a chat it started, and on a pull
+  request's comments, reviews and conflicts, are in Agents that hand off work, below.
   - **After waiting on a background command** (HISTORY.md: the reply stays open while Claude
     Code's background commands run, and its turn with the result comes into it).
     - **The button.** "Carry on when done" on a reply sitting in a long command calls
@@ -1094,31 +1090,19 @@ proposed order. A few pull requests each.
     still needs a design of its own. It would run outside any harness's permission rules, again
     and again, so it would have to ask as their shell tool does, and say what a command that
     changes things does when run every minute.
-  - **Codex** keeps a long command running inside a turn (`write_stdin`). Whether its app-server
-    says when one outlives the turn hasn't been checked.
+  - **Codex** keeps a long command running inside a turn (`write_stdin`). The orchestrator review
+    checked its app-server (0.179): nothing says a command outlives the turn, and pockagent closes
+    `codex app-server` at `turn/completed`, which ends it. Listing and stopping them
+    (`thread/backgroundTerminals/*`) is in its experimental API. Step 4 of Agents that hand off
+    work (below) keeps the reply open for them.
 
 **Liam's list, 29 December 2026.** Five ideas Liam gave as a line each; what's written here is
 our reading of them with his answers to four questions. Snoozing is one pull request; the others
 are a few each. The default terminal went under Ongoing: working in a folder.
 
-- **Subagents for every chat.** Claude Code chats already run their own (Task, folded under the
-  call in Ongoing: UX and UI polish), and `start_chat` starts a chat but can't wait for it. Liam's
-  pick: any chat, on any model, can hand a piece of work to a worker with a context of its own and
-  get the answer back in the same reply.
-  - **A tool pockagent serves,** as it serves `start_chat`: a brief, and optionally a model (a
-    cheaper one by default, set in Settings) or a harness (Claude Code or Codex, for work in the
-    chat's folder). It returns the worker's last message, or a result in a shape the brief asks
-    for. Several in one step run at once, up to a limit.
-  - **Shown folded under the call:** the worker's own steps, its model, time and cost. The cost
-    counts toward the chat's usage and spending limit.
-  - **Asking first is unchanged.** A worker runs under the parent chat's mode, and its cards show
-    in the parent. A harness worker that edits gets a worktree of its own, so two don't edit the
-    same files.
-  - **To decide:** whether a worker is a real chat you can open (hidden from the list, as T3 Code
-    does with a workflow's steps) or lives only in the reply. Deep research (above) is built on
-    this.
-  - Concept page: agent loop (a fresh context for a sub-task keeps the parent's small, but the
-    worker knows only its brief, so the brief is the whole handover).
+- **Subagents for every chat.** Liam's pick: any chat, on any model, can hand a piece of work to a
+  worker with a context of its own and get the answer back in the same reply. Planned, with the
+  orchestrator review's answers, in Agents that hand off work (below).
 - **Bots: agents that keep working on their own** (Liam: "AI bots. See things like grok bots").
   SpaceXSI's Grok Bot (beta 11 August 2026, 1.0 on 11 November) is a named agent given a job
   rather than a chat. It has a cloud computer of its own and works around the clock, starts work
@@ -1177,6 +1161,93 @@ are a few each. The default terminal went under Ongoing: working in a folder.
     - **A saved prompt is a one-step workflow,** still called Saved prompts. Add a step to one and
       it becomes a workflow, so there's one runner and one place in ⌘K, and scheduled prompts
       run workflows for free. One with no extra steps runs as now, so nothing is migrated.
+
+**Agents that hand off work** (the orchestrator review, 1 January 2027, with Liam's answers the
+same day). A phase of its own, whenever Liam picks it: subagents, then workflows, then bots, the
+order he agreed on 30 December. The review compared pockagent with T3 Code, Claude Code 2.1.352 and
+Codex 0.179 (HISTORY.md has what it found). In short: pockagent starts work almost anywhere (a
+background task, a scheduled prompt, a chat on another model or harness, a worktree on a branch or
+pull request) and waits well on the outside world, but a chat that starts another never hears
+back, and all three of the others close that loop. T3 Code's way is the one to copy: hand off,
+end the turn, and be woken with the answer. What only pockagent and T3 Code can do is mix
+providers (Claude writes, Codex reviews; a cheap model on your keys does the legwork), so lean on
+that.
+
+- **Agreed with Liam** (1 January 2027, all as recommended):
+  - **Step 0 comes first:** waiting on a chat it started, before the subagent tool.
+  - **A worker is a real chat, hidden** from the list and search and deleted with its parent, as
+    T3 Code and Codex make each worker a thread with a parent. It reuses the runner, the cards,
+    the worktree, Undo and usage, you can open one to see what it did, and Running's tree comes
+    from the link to its parent (`startedFrom` is half of it).
+  - **A long Claude Code or Codex worker keeps the parent's reply open,** as #648 does for
+    background commands, and its answer comes in as the next turn of the same reply. The parent
+    may end its reply instead and be woken as step 0 wakes it.
+  - **How many at once:** 4 workers at once in a reply, with more waiting their turn rather than
+    refused (as Claude Code's workflows do); at most 2 of them Claude Code or Codex, the heavy
+    ones (a process and a worktree each); at most 20 in a reply; 8 running across the app. One
+    level deep: a worker doesn't get the tool that starts workers. All in one place in Settings,
+    with the spending limit still stopping everything. For comparison: Codex allows 6 open
+    subagents and one level (`agents.max_threads`, `max_depth`); Claude Code 20 subagents at once
+    by most accounts and 200 a session, refusing past the cap; its workflows 16 at once, the rest
+    waiting; T3 Code shows no cap; Cursor 8 cloud agents on Pro.
+  - **Codex's own subagents stay on** in chats at work until step 4 shows them.
+- **0. Wait for a chat it started** (one pull request). `start_chat` gains a way to say "tell me
+  when it's done" (or `carry_on_when_done` gains a chat). The parent ends its reply and shows
+  Waiting ("Waiting on “Review #512” in Codex"); when the started chat's reply ends, pockagent
+  sends a message in the parent with that reply's last message (cut as `read_chat` cuts it) and a
+  link, which starts a new turn. If the started chat needs you, the parent shows "Needs you in …"
+  in amber. Several started together wake it once, when the last ends. In the same pull request,
+  `find_chats` and `read_chat` say whether each chat is replying, waiting, needs you or failed,
+  and which chats this one started. This is carry-on's path with a chat as what it waits on, so
+  "Claude hands it to Codex and hears back" comes with it.
+- **1. Claude Code's subagents folded under their call** (one pull request; it was under Ongoing:
+  UX and UI polish). Today the call shows as "Hand off: …" and the subagent's own calls as rows
+  beside it (`parent_tool_use_id` is read, then dropped). Fold them under it, with the model, the
+  time, the cost, the one-line progress the SDK can send (`agentProgressSummaries`,
+  `task_progress`) and Stop for that one (`Query.stopTask`). It's the look the workers of steps 2
+  and 3 use.
+- **2. `hand_off` on models on keys** (one or two pull requests). The tool pockagent serves, as it
+  serves `start_chat`: a brief, and optionally a model (a cheaper one by default, set in Settings)
+  and a shape for the answer. Each worker is a fresh agent loop with the brief, the parent's tools
+  under the parent's mode, and its cards in the parent. It returns the worker's last message, or
+  the answer in the shape asked for. Several in one step run at once up to the caps above. Its
+  cost counts toward the chat's usage and spending limit. Named after the "Hand off:" rows.
+- **3. `hand_off` to Claude Code or Codex** (one or two pull requests). For work in the chat's
+  folder, each worker that edits in a worktree of its own, so two never change the same files.
+  A long one keeps the reply open (above). With it, a Running page in ⌘K: the same list as the
+  right panel's Running tab (below), before the panel exists.
+- **4. Codex's subagents shown and kept alive** (one or two pull requests). Codex's model starts
+  its own (`spawnAgent`, then `wait`), each a thread with `parentThreadId`, and pockagent shows
+  only their tool calls: the `collabAgentToolCall` and `subAgentActivity` items, their nicknames
+  and states are dropped. Show them as step 1 shows Claude Code's. And pockagent closes
+  `codex app-server` at `turn/completed`, which ends a subagent or a background terminal still
+  running; keep it open while one runs, as for Claude Code. Listing and stopping terminals needs
+  `experimentalApi: true`. Run `pnpm harness:check` and move to Codex 0.180 first.
+- **5. Wider waits** (a pull request each). Carry on when a pull request gets a comment or a
+  review, conflicts with its base, or merges or closes, as T3 Code's `watch_pull_request` wakes a
+  thread, staying on until the chat stops watching. Monitor and ScheduleWakeup for Claude Code
+  (Carry on when done, the rest, above).
+- **Then** workflows (each step a `hand_off`), deep research (workers reading at once) and bots,
+  as in Liam's list (above). Later, with bots: sending a running chat a message (T3 Code's
+  `t3_thread_send`, Claude Code's `SendMessage`, Codex's `sendInput`), and more than one level
+  with a cap.
+- **The right panel's Running tab** (with the right panel, after full app mode; the ⌘K page of
+  step 3 first):
+  - **Needs you,** first: every card waiting anywhere, in amber, opening where it waits.
+  - **This chat:** its reply's workers, ours and the harness's, as a tree, each with its model,
+    state, time, cost and Stop; then its background commands, the chats it started and whether it
+    waits on them, and its carry-on or merge.
+  - **Everywhere else:** other running replies, background tasks and waits, grouped by the chat
+    that started them.
+  - **Coming up:** the next scheduled prompts, and snoozed chats that come back today.
+  - **Spent today,** against your limit.
+- **Not copied:** Claude Code's agent teams (experimental, off by default, and never formed in an
+  SDK session), workflows as scripts (decided on 30 December), and Codex's goals (an objective
+  with a token budget it keeps working on by itself), which wait for bots.
+- Concept page: agent loop (a subagent is a fresh loop that knows only its brief; waiting in the
+  turn or being woken, and why being woken always needs a harness, since the model has no clock;
+  fan-out and fan-in, and why every tool caps it; workers in a tree; a worker never gets a wider
+  mode than its parent).
 
 **Agents on another machine** (Liam, 24 December 2026). A Claude Code or Codex chat working in a
 folder on another computer you reach over SSH: a dev box, a VPS, a Mac mini at home, a cloud VM.

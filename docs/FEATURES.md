@@ -854,10 +854,20 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   send meanwhile goes straight in. A shell command pockagent runs itself is Later.
   _Idea: an agent's loop can pause on the outside world. The wait is outside the model, so it
   costs nothing while it waits._
+- **Wake on a pull request's reviews** (Later, from the orchestrator review). Carry on when done
+  also for a new comment or review, a conflict with its base, or its merging or closing.
 - **Favicons as folder icons** (Later). A project's own icon in place of the coloured folder.
+- **Wait for a chat it started** (Later, from the orchestrator review). A chat that starts another
+  can wait for it: it shows Waiting, and when the other's reply ends its last message comes back
+  in a new turn, with a link. So a Claude chat can hand a review to Codex and act on what it
+  found. The chat tools also say whether a chat is replying, waiting, needs you or failed.
+  _Idea: delegating without waiting in the turn. The parent ends its turn, and something outside
+  the model wakes it with the answer, since a model has no clock of its own._
 - **Subagents for every chat** (Later, Liam). Any chat, on any model, hands a piece of work to a
   worker with its own context, a cheaper model or Claude Code or Codex, and gets the answer back
-  in the same reply, folded under the call with its cost.
+  in the same reply, folded under the call with its cost. Each worker is a hidden chat you can
+  open; four run at once in a reply, two of them at most Claude Code or Codex, and the rest wait
+  their turn.
   _Idea: a subagent's fresh context keeps the parent's small, but it knows only the brief it was
   given, so the brief is the whole handover._
 - **Bots** (Later, Liam). Named agents with a job, their own memory, tools and folders, that keep
@@ -1054,6 +1064,10 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **The full app** (Later). A Dock icon and a normal window you can make full screen, and back to
   the menu bar window, with a right panel past a width for the branch's diff, the pull request
   and what's running.
+- **Running** (Later, from the orchestrator review). Everything running at once in one list: what
+  needs you first, then this chat's workers, commands and waits as a tree, then every other
+  chat's, what's coming up (scheduled prompts, snoozes) and what you've spent today. A page in
+  ⌘K first, then a tab of the right panel.
 
 ## Developer and learning
 
@@ -1170,7 +1184,11 @@ Follow-ups from code reviews. They're small, and would get lost otherwise.
 - **Claude Code's calls waiting their turn** (from 9.12). A call behind another's card shows as queued,
   not running.
 - **Claude Code's subagents in the reply** (from 9.12; shown since Review 3 of Phase 9). A Task's own
-  calls are rows of their own; fold them under it.
+  calls are rows of their own; fold them under it, with its model, time, cost, a progress line
+  and Stop for that one.
+- **Codex's subagents in the reply** (from the orchestrator review). Codex's own subagents show
+  only as their tool calls, and end with the reply's turn: show each under the call that started
+  it, and keep the reply open while one runs.
 - **Trust a folder from pockagent** (from Review 3 of Phase 9). A folder's own Claude Code or Codex
   settings are used only once you've trusted it in that harness's terminal. Ask on a card instead,
   naming what the settings do (hooks, permissions, MCP servers), as 9.24 asks about `.mcp.json`.

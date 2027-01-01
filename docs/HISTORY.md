@@ -2274,3 +2274,26 @@ times editable in Settings.
   early; sending in one unsnoozes it. Times in Settings → Chat → Snooze times (`snoozeTimes`).
   A fresh review found seven bugs before merging, all fixed (Keep chats erasing a snoozed chat,
   a card's wait undoing a snooze, the timer stopping after a failed look, and more). #647
+
+## The orchestrator review (1 January 2027)
+
+The first item of ROADMAP's "The full app": how pockagent works as an agent orchestrator,
+report-first, against T3 Code, Claude Code 2.1.352 and Codex 0.179. Nothing in the app changed.
+
+- **What it found.** pockagent starts work almost anywhere and waits well on the outside world,
+  but a chat that starts another never hears back, nothing waits on another chat, the model can't
+  see or steer the chats it started, nothing shows everything running at once, and waits stop at a
+  pull request's checks and a timer. All three of the others close the loop: T3 Code's
+  `delegate_task` wakes the parent with the child's answer, Claude Code's background subagents
+  start the parent's next turn, and Codex's model waits on its subagents in the turn.
+- **Two things the brief had wrong.** Claude Code's subagents weren't folded under their call
+  (their calls are rows beside it), and a Claude chat could already hand work to Codex with
+  `start_chat`; what was missing was the answer coming back. It also found that pockagent closes
+  `codex app-server` at the end of a turn, which ends any Codex subagent or background terminal
+  still running (read in the code, not tried).
+- **What Liam chose** (all as recommended, and how many workers run at once after comparing Codex,
+  Claude Code, T3 Code and Cursor): waiting on a started chat first, then Claude Code's subagents
+  folded, `hand_off` on models on keys, then on Claude Code and Codex, Codex's subagents shown,
+  and wider waits; workers as hidden chats; 4 at once in a reply, 2 of them harnesses, 20 in a
+  reply, 8 across the app, one level deep. ROADMAP's "Agents that hand off work" has the plan, and
+  the right panel's Running tab. #PR
