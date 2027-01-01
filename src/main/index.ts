@@ -56,7 +56,7 @@ import { FolderHolds, updateHold } from '@core/folders/folder-holds'
 import { runGit } from '@core/folders/run-git'
 import { underWay, updateBranch, UpdateLater, type UpdateOptions } from '@core/folders/update-branch'
 import { MERGE_WATCH_TICK_MS, MergeWatch } from '@core/folders/merge-watch'
-import { CARRY_ON_FREE_MS, CARRY_ON_TICK_MS, CarryOnWatch, carryOnWords } from '@core/chats/carry-on'
+import { CARRY_ON_FREE_MS, CARRY_ON_TICK_MS, CarryOnWatch, carryOnWords, readOutsideBy } from '@core/chats/carry-on'
 import { Snoozes } from '@core/chats/snoozes'
 import { isBusy, needsYou, waitsInBackground } from '@shared/chat-status'
 import { lastPush, mergeGitHub } from '@core/folders/merge-github'
@@ -104,9 +104,8 @@ import { isLocalAddress, LOCAL_ONLY } from '@shared/local-only'
 import { keepChatsFor, resolveSettings } from '@shared/settings'
 import { guardNetwork } from './local-only'
 import { chipOffer } from '@shared/clipboard-chip'
-import type { AppEvent, ChatWorktree, Message, Settings, UsageEntry } from '@shared/types'
+import type { AppEvent, ChatWorktree, Settings, UsageEntry } from '@shared/types'
 import { messageText } from '@shared/message-parts'
-import { readsOutside as harnessReadsOutside } from '@core/ai/harness/claude-code/tools'
 import { branchWatched, filesFolder, inOwnWorktree, toMake } from '@shared/worktrees'
 import { justUpdated, restartWaitsFor } from '@shared/updates'
 import { Updates } from '@core/updates/updates'
@@ -872,8 +871,9 @@ async function start(): Promise<void> {
             const status = chats.status(chatId)
             const wait = chatWait(chatId, merges.list(), carryOns?.list())
             if (needsYou(status) || wait?.needsYou) return 'needs-you'
+            // A reply running says so, though the chat has a wait too (one it just asked for).
+            if (isBusy(status) && !waitsInBackground(status)) return 'replying'
             if (waitsInBackground(status) || wait) return 'waiting'
-            if (isBusy(status)) return 'replying'
             if (status?.type === 'error') return 'failed'
             const last = (await store.listMessages(chatId)).findLast((m) => m.role === 'assistant')
             return last?.status === 'error' ? 'failed' : undefined
@@ -959,12 +959,11 @@ async function start(): Promise<void> {
         .flatMap((w) =>
           w.on.kind !== 'chats'
             ? []
-            : [
-                `${w.chatId}:${isBusy(statuses[w.chatId])}`,
-                ...w.on.chats
-                  .filter((c) => c.state !== 'ended')
-                  .map((c) => `${c.id}:${needsYou(statuses[c.id]) ? 'you' : isBusy(statuses[c.id])}`),
-              ],
+            : // Not the waiting chat's own: one settled while it replied goes by `free`, after the
+              // moment a message you queued needs to go first.
+              w.on.chats
+                .filter((c) => c.state !== 'ended')
+                .map((c) => `${c.id}:${needsYou(statuses[c.id]) ? 'you' : isBusy(statuses[c.id])}`),
         )
         .join(' ')
       if (key !== chatsWaitKey) {
@@ -1174,18 +1173,6 @@ async function start(): Promise<void> {
             : 'GitHub’s gh isn’t there any more, so pockagent can’t merge pull requests when they’re green.',
       }),
   })
-  /**
-   * Whether a reply brought outside text in, as the runner judges it (9.19): the provider's search,
-   * a harness's own fetch or MCP call by name, or one of ours that reads outside text.
-   */
-  const broughtOutside = (reply: Message): boolean =>
-    reply.parts.some((p) => {
-      if (p.type !== 'tool' || p.state !== 'done') return false
-      if (p.provider) return true
-      const ours = p.harness ? undefined : tools.list().find((t) => t.name === p.toolName)
-      if (!ours) return harnessReadsOutside(p.toolName, p.input)
-      return typeof ours.readsOutside === 'function' ? ours.readsOutside(p.input) : !!ours.readsOutside
-    })
   // Carry on when done: a new turn by pockagent once a pull request's checks finish or the minutes
   // are up, looked at every minute, picked up after a restart from state.json.
   const mergeGh = mergeGitHub(ghPath)
@@ -1231,7 +1218,12 @@ async function start(): Promise<void> {
       const reply =
         (messageId && messages.find((m) => m.id === messageId)) || messages.findLast((m) => m.role === 'assistant')
       if (!reply) return null
-      return { text: messageText(reply), status: reply.status, error: reply.error, outside: broughtOutside(reply) }
+      // Outside text read by then, in this reply or an earlier one, as the runner counts it.
+      const chat = await store.getChat(chatId)
+      const foreign = !!chat?.worktree && chat.worktree !== 'new' && !!chat.worktree.foreign
+      const upTo = messages.slice(0, messages.indexOf(reply) + 1)
+      const outside = readOutsideBy(upTo, (name) => tools.list().find((t) => t.name === name), foreign)
+      return { text: messageText(reply), status: reply.status, error: reply.error, outside }
     },
     failed: (chatId, message) =>
       emit({ type: 'toast', kind: 'error', message: `Couldn’t carry on by itself: ${message}`, chatId }),

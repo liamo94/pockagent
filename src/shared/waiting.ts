@@ -71,6 +71,11 @@ export interface CarryOn {
   ready?: string
   /** Ready, but the chat couldn't start a reply (its folder held, a spending limit): tried each minute. */
   stuck?: true
+  /**
+   * A wait on chats that replaced a timer or checks: put back if Undo takes away every chat it was
+   * on, as the model was told that wait had gone only because of them.
+   */
+  replaced?: Pick<CarryOn, 'askedAt' | 'then' | 'on' | 'said'>
 }
 
 /**
@@ -95,6 +100,8 @@ export interface WaitedChat {
   idleSince?: number
   /** The reply it ended with, by message ID: what the wake-up passes on, whatever's said there later. */
   reply?: string
+  /** When it joined the wait: six hours waiting to carry on by itself count from then. */
+  since?: number
 }
 
 /**

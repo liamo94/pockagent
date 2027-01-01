@@ -15,6 +15,7 @@ import {
   carryOnWords,
   chatsMessage,
   judgeChecks,
+  readOutsideBy,
   NO_CHECKS_WAIT_MS,
   type CarryOnGitHub,
   type ChatLook,
@@ -590,6 +591,56 @@ describe('waiting on chats it started', () => {
     expect(list()).toMatchObject([{ then: 'c', on: { kind: 'time' } }])
   })
 
+  it('puts back the timer it replaced when Undo takes away every chat', () => {
+    const { watch, child, list } = chatsWatch()
+    child('k1', 'Review')
+    const timer = watch.ask('p1', { kind: 'time', minutes: 30 }, 'check the deploy.')
+    watch.ask('p1', { kind: 'chat', chatId: 'k1', title: 'Review' }, '')
+    watch.forget('k1')
+    expect(list()).toEqual([
+      {
+        id: list()[0]!.id,
+        chatId: 'p1',
+        askedAt: timer.askedAt,
+        then: 'check the deploy.',
+        on: timer.on,
+        said: timer.said,
+      },
+    ])
+  })
+
+  it('leaves one that settled while its chat replied to `free`, so a message you queued goes first', async () => {
+    let parentBusy = true
+    const { watch, send, child, later } = chatsWatch({ busy: (id) => id === 'p1' && parentBusy })
+    const review = child('k1', 'Review')
+    watch.ask('p1', { kind: 'chat', chatId: 'k1', title: 'Review' }, '')
+    review.state = 'idle'
+    review.replies.push(reply('r1', 'Done.'))
+    await watch.lookAtChats()
+    await later(MOMENT)
+    parentBusy = false
+    // The status change as its reply ends looks again: it doesn't send there.
+    await watch.lookAtChats()
+    expect(send).not.toHaveBeenCalled()
+    await watch.free('p1')
+    expect(send).toHaveBeenCalledOnce()
+  })
+
+  it('gives each chat its six hours from when it joined', async () => {
+    const { watch, send, child, later } = chatsWatch()
+    child('k1', 'First', 'waits')
+    watch.ask('p1', { kind: 'chat', chatId: 'k1', title: 'First' }, '')
+    await later(CHATS_GIVE_UP_MS - 60_000)
+    child('k2', 'Second', 'waits')
+    watch.ask('p1', { kind: 'chat', chatId: 'k2', title: 'Second' }, '')
+    await later(60_000)
+    await watch.lookAtChats()
+    expect(send).not.toHaveBeenCalled()
+    await later(CHATS_GIVE_UP_MS)
+    await watch.lookAtChats()
+    expect(send).toHaveBeenCalledOnce()
+  })
+
   it('drops the wait of a chat deleted while it waits', async () => {
     const { watch, send, child, list } = chatsWatch()
     child('k1', 'Review', 'idle')
@@ -646,5 +697,33 @@ describe('chatsMessage', () => {
     expect(files).toEqual([])
     expect(text).toContain('- [“A”](pockagent://chat/a) failed: Rate limited.')
     expect(text).toContain('- [“B”](pockagent://chat/b) ended without a reply.')
+  })
+})
+
+describe('readOutsideBy', () => {
+  const tool = (toolName: string, input: unknown = {}, more: object = {}): Message =>
+    ({
+      role: 'assistant',
+      parts: [{ type: 'tool', toolName, input, state: 'done', ...more }],
+      attachments: [],
+    }) as unknown as Message
+  const none = () => undefined
+
+  it('counts what the runner counts, in any reply up to the one passed on', () => {
+    expect(readOutsideBy([tool('mark_chat_done'), tool('merge_when_green')], none)).toBe(false)
+    // Ours built for a chat only, which the app's list doesn't have: read_pull_request, knowledge.
+    expect(readOutsideBy([tool('read_pull_request', { pr: 7 })], none)).toBe(true)
+    expect(readOutsideBy([tool('search_knowledge')], none)).toBe(true)
+    expect(readOutsideBy([tool('find_chats', { query: '' })], none)).toBe(false)
+    expect(readOutsideBy([tool('find_chats', { query: 'tram' })], none)).toBe(true)
+    expect(readOutsideBy([tool('use_worktree', { pr: 7 })], none)).toBe(true)
+    expect(readOutsideBy([tool('WebFetch', {}, { harness: true })], none)).toBe(true)
+    expect(readOutsideBy([tool('Read', {}, { harness: true })], none)).toBe(false)
+    expect(readOutsideBy([tool('web_search', {}, { provider: true })], none)).toBe(true)
+    const known = (name: string) => (name === 'calculator' ? ({ readsOutside: false } as never) : undefined)
+    expect(readOutsideBy([tool('calculator')], known)).toBe(false)
+    const page = { role: 'user', parts: [], attachments: [{ kind: 'page' }] } as unknown as Message
+    expect(readOutsideBy([page, tool('mark_chat_done')], none)).toBe(true)
+    expect(readOutsideBy([tool('mark_chat_done')], none, true)).toBe(true)
   })
 })

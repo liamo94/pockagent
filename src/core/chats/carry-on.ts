@@ -1,9 +1,20 @@
-import { MAX_READ, cutText } from '@shared/chat-tools'
+import {
+  CARRY_ON_TOOL,
+  FIND_CHATS_TOOL,
+  MARK_DONE_TOOL,
+  MAX_READ,
+  MERGE_WHEN_GREEN_TOOL,
+  START_CHAT_TOOL,
+  USE_WORKTREE_TOOL,
+  cutText,
+} from '@shared/chat-tools'
 import { chatLink } from '@shared/deep-link'
 import type { PullRequestCheck } from '@shared/github'
 import { namesList } from '@shared/merges'
 import type { GhAnswer } from '@shared/settled'
-import type { AttachmentInput, MessageStatus } from '@shared/types'
+import type { AttachmentInput, Message, MessageStatus } from '@shared/types'
+import { readsOutside as harnessReadsOutside } from '../ai/harness/claude-code/tools'
+import type { Tool } from '../ai/tools/tool'
 import { chatsSaid, quotedTitle, type CarryOn, type WaitedChat } from '@shared/waiting'
 
 /**
@@ -153,6 +164,36 @@ export function judgeChecks(
   return done(`${pr}’s checks all passed.`)
 }
 
+/** Ours that never bring outside text in, whichever chat they're built for. */
+const QUIET_TOOLS = new Set([START_CHAT_TOOL, MARK_DONE_TOOL, MERGE_WHEN_GREEN_TOOL, CARRY_ON_TOOL])
+
+/**
+ * Whether a started chat had read outside text by the reply passed on, as the runner counts it for
+ * its later replies (9.19): a tool that brought some in (the provider's search, a harness's own
+ * fetch or MCP call by name, ours that read outside), a page or an outside last message attached,
+ * in that reply or any before it, or working in a fork's code. `ours` finds a tool of the app's by
+ * name; one built for a chat only (read_chat, read_pull_request, knowledge, skills) isn't there, so
+ * past the few that never read outside text, one it can't find counts as reading some.
+ */
+export function readOutsideBy(messages: Message[], ours: (name: string) => Tool | undefined, foreign = false): boolean {
+  if (foreign) return true
+  const input = (value: unknown): Record<string, unknown> => (value ?? {}) as Record<string, unknown>
+  return messages.some(
+    (m) =>
+      !!m.attachments?.some((a) => a.kind === 'page' || !!a.chat?.outside) ||
+      m.parts.some((p) => {
+        if (p.type !== 'tool' || p.state !== 'done') return false
+        if (p.provider) return true
+        if (p.harness) return harnessReadsOutside(p.toolName, p.input)
+        const tool = ours(p.toolName)
+        if (tool) return typeof tool.readsOutside === 'function' ? tool.readsOutside(p.input) : !!tool.readsOutside
+        if (p.toolName === USE_WORKTREE_TOOL) return typeof input(p.input).pr === 'number'
+        if (p.toolName === FIND_CHATS_TOOL) return !!String(input(p.input).query ?? '').trim()
+        return !QUIET_TOOLS.has(p.toolName)
+      }),
+  )
+}
+
 /** What a wait is on, in a few words, for the model told it's replaced: "#642’s checks". */
 export function carryOnWords(wait: CarryOn): string {
   if (wait.on.kind === 'checks') return `#${wait.on.pr}’s checks`
@@ -225,10 +266,14 @@ export function chatsMessage(
   return { text: carryOnText(wait, what), files }
 }
 
-/** Whether every chat the wait is on has ended, or it's waited long enough on the rest. */
+/**
+ * Whether every chat the wait is on has ended, or the rest have waited to carry on by themselves for
+ * six hours since each joined.
+ */
 function settled(wait: CarryOn & { on: { kind: 'chats' } }, now: number): boolean {
-  const going = wait.on.chats.filter((c) => c.state !== 'ended')
-  return !going.length || (now - wait.askedAt >= CHATS_GIVE_UP_MS && going.every((c) => c.state === 'waits'))
+  return wait.on.chats.every(
+    (c) => c.state === 'ended' || (c.state === 'waits' && now - (c.since ?? wait.askedAt) >= CHATS_GIVE_UP_MS),
+  )
 }
 
 /**
@@ -265,7 +310,7 @@ export class CarryOnWatch {
     if (ask.kind === 'chat' && had?.on.kind === 'chats') {
       const chats: WaitedChat[] = [
         ...had.on.chats.filter((c) => c.id !== ask.chatId),
-        { id: ask.chatId, title: ask.title, ...(ask.model && { model: ask.model }), state: 'running' },
+        { id: ask.chatId, title: ask.title, ...(ask.model && { model: ask.model }), state: 'running', since: now },
       ]
       const joined: CarryOn = {
         ...had,
@@ -284,7 +329,15 @@ export class CarryOnWatch {
         : ask.kind === 'chat'
           ? {
               kind: 'chats',
-              chats: [{ id: ask.chatId, title: ask.title, ...(ask.model && { model: ask.model }), state: 'running' }],
+              chats: [
+                {
+                  id: ask.chatId,
+                  title: ask.title,
+                  ...(ask.model && { model: ask.model }),
+                  state: 'running',
+                  since: now,
+                },
+              ],
             }
           : {
               kind: 'checks',
@@ -307,14 +360,21 @@ export class CarryOnWatch {
           : on.kind === 'chats'
             ? chatsSaid(on.chats)
             : `Waiting for #${on.pr}’s checks.`,
+      // Kept, so undoing the chat it started puts it back.
+      ...(on.kind === 'chats' &&
+        had &&
+        had.on.kind !== 'chats' && {
+          replaced: { askedAt: had.askedAt, then: had.then, on: had.on, said: had.said },
+        }),
     }
     this.put([...this.deps.load().filter((w) => w.chatId !== chatId), wait])
     return wait
   }
 
   /**
-   * A started chat undone (its chip's Undo, which stops and deletes it): no longer waited on, and a
-   * wait left on nothing goes, so undoing it doesn't wake the chat that started it.
+   * A started chat undone (its chip's Undo, which stops and deletes it): no longer waited on, so
+   * undoing it doesn't wake the chat that started it. A wait left on nothing goes, or becomes the
+   * timer or checks it replaced again.
    */
   forget(chatId: string): void {
     const list = this.deps.load()
@@ -323,7 +383,9 @@ export class CarryOnWatch {
       list.flatMap((w): CarryOn[] => {
         if (w.on.kind !== 'chats' || !w.on.chats.some((c) => c.id === chatId)) return [w]
         const chats = w.on.chats.filter((c) => c.id !== chatId)
-        return chats.length ? [{ ...w, on: { kind: 'chats', chats }, said: chatsSaid(chats) }] : []
+        if (chats.length) return [{ ...w, on: { kind: 'chats', chats }, said: chatsSaid(chats) }]
+        // The timer or checks it replaced, back as they were.
+        return w.replaced ? [{ id: w.id, chatId: w.chatId, ...w.replaced }] : []
       }),
     )
     // The others may all have ended already.
@@ -353,7 +415,8 @@ export class CarryOnWatch {
     try {
       // Each as it is now: one stopped, sent or replaced meanwhile is passed over. Waits on chats
       // have their own look, one at a time, which status changes ask for too.
-      for (const { id } of this.deps.load().filter((w) => w.on.kind !== 'chats')) {
+      // One ready is sent here too, in case the chat freed without a status change to send it.
+      for (const { id } of this.deps.load().filter((w) => w.on.kind !== 'chats' || w.ready)) {
         const wait = this.deps.load().find((w) => w.id === id)
         if (wait) await this.step(wait).catch(() => {})
       }
@@ -375,9 +438,11 @@ export class CarryOnWatch {
     try {
       do {
         this.lookAgain = false
-        for (const { id } of this.deps.load().filter((w) => w.on.kind === 'chats')) {
+        // Not one ready while its chat replied: that goes by `free`, a moment after the chat is
+        // free, so a message you queued goes first.
+        for (const { id } of this.deps.load().filter((w) => w.on.kind === 'chats' && !w.ready)) {
           const wait = this.deps.load().find((w) => w.id === id)
-          if (wait) await this.step(wait).catch(() => {})
+          if (wait && !wait.ready) await this.step(wait).catch(() => {})
         }
       } while (this.lookAgain)
     } finally {
