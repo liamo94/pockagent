@@ -38,6 +38,7 @@ import type {
   RequestLabel,
   TokenUsage,
   ToolOutcome,
+  SubagentRun,
   ToolPart,
   StepLimitPart,
   SignInPart,
@@ -216,6 +217,11 @@ interface Run {
   steers: string[]
   /** A harness at work takes them as they come: this wakes it (`HarnessWork.steers`). */
   wakeHarness?: () => void
+  /**
+   * Stops one of the harness's subagents by its hand-off's call ID: one for each harness run going,
+   * two side by side, each answering only for its own.
+   */
+  stoppers: Set<(toolCallId: string) => Promise<boolean>>
   /** Answers the step-limit question while it's asked (9.5). */
   keepGoing?: (yes: boolean) => void
   /** Answers each sign-in card while it asks, by server (9.7). */
@@ -463,6 +469,15 @@ export class ChatRunner {
     run.steers.push(text.trim())
     run.wakeHarness?.()
     return true
+  }
+
+  /**
+   * Stops one subagent a harness's hand-off started (Claude Code's `Query.stopTask`), leaving the
+   * reply running: the model hears it stopped. False when there's none to stop.
+   */
+  async stopSubagent(chatId: string, toolCallId: string): Promise<boolean> {
+    for (const stop of this.runs.get(chatId)?.stoppers ?? []) if (await stop(toolCallId)) return true
+    return false
   }
 
   /** Answers a sign-in card (9.7): sign in to the server now and go on with it, or go on without it. */
@@ -731,7 +746,13 @@ export class ChatRunner {
    */
   private begin(chatId: string, status: ChatStatus): Run {
     if (this.runs.has(chatId)) throw new Error('Wait for the current reply, or stop it first.')
-    const run: Run = { controller: new AbortController(), replies: [], steers: [], signIns: new Map() }
+    const run: Run = {
+      controller: new AbortController(),
+      replies: [],
+      steers: [],
+      signIns: new Map(),
+      stoppers: new Set(),
+    }
     this.runs.set(chatId, run)
     this.deps.statuses.set(chatId, status)
     return run
@@ -1046,6 +1067,12 @@ export class ChatRunner {
         },
         delivered: (text) => onEvent({ type: 'steer', text }),
         giveBack: (text) => void run.steers.unshift(text),
+      }
+      // Its subagents: how each is getting on, shown on its hand-off, and Stop for one.
+      work.onSubagent = (toolCallId, change) => onEvent({ type: 'subagent', toolCallId, change })
+      work.onStopper = (stop) => {
+        run.stoppers.add(stop)
+        return () => void run.stoppers.delete(stop)
       }
     }
     // A harness's plain chat with its own search and page reading (12.22), asking per site on the card.
@@ -1829,7 +1856,16 @@ export class ChatRunner {
     const show = (activity: Activity): void => {
       if (!waiting) doing(activity)
     }
+    // What's known of each subagent, by its hand-off: a change can come before the hand-off's row,
+    // since it doesn't pass through the AI SDK's stream as the row does, so it waits for it.
+    const subagents = new Map<string, SubagentRun>()
     return (event) => {
+      if (event.type === 'subagent') {
+        const subagent = { ...subagents.get(event.toolCallId), ...event.change }
+        subagents.set(event.toolCallId, subagent)
+        if (this.toolPart(reply, event.toolCallId)) send(parts.updateTool(event.toolCallId, { subagent }))
+        return
+      }
       if (event.type === 'sent') {
         reply.sent = event.reasoning
         return
@@ -1879,10 +1915,13 @@ export class ChatRunner {
         reply.written += event.text
         send(parts.append(event.type, event.text, event.step === undefined ? undefined : event.step + stepsBefore))
       } else if (event.type === 'tool-call' && event.harness && this.toolPart(reply, event.toolCallId)) {
-        // Claude Code asked about it before its row came (9.12): the row is there, and may be waiting.
+        // Claude Code asked about it before its row came (9.12): the row is there, and may be
+        // waiting. A subagent's call says here which hand-off it ran under.
+        if (event.parent) send(parts.updateTool(event.toolCallId, { parent: event.parent }))
         return
       } else if (event.type === 'tool-call') {
-        send(parts.add({ ...event, type: 'tool', step: event.step + stepsBefore }))
+        const subagent = subagents.get(event.toolCallId)
+        send(parts.add({ ...event, type: 'tool', step: event.step + stepsBefore, ...(subagent && { subagent }) }))
         // A harness's call that never asked ran on its own permissions (9.12): it doesn't ask.
         const allowedBy = event.provider ? 'provider' : event.harness ? 'no-ask' : null
         reply.tools.set(event.toolCallId, { startedAt: Date.now(), allowedBy })

@@ -12,6 +12,11 @@ What's new in each version of pockagent, newest first.
   chat needs you. When the other chat finishes, its last message comes back to the first chat,
   which carries on with it. Start several at once and it carries on when the last one is done.
   Stop waiting stops it. Undo on the started chat doesn't bring the first one back.
+- When Claude Code hands part of the work to a subagent, the subagent's steps now fold under "Hand
+  off: …" rather than mixing with the main agent's. The row says which model it runs on and for how
+  long, with a line on what it's doing and Stop for that one subagent, which leaves the rest of the
+  reply running. Open it for what it was asked and what it did, and what it found when it ran in the
+  foreground.
 - Pick your terminal in Settings → General → Terminal: Terminal, iTerm, Ghostty or Warp,
   whichever you have. Continue on… offers "claude in …" and "codex in …" in it, and "open in
   terminal" in ⌘K lists it first. Ghostty and iTerm now open a new tab when they're already open,

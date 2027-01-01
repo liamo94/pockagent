@@ -5586,3 +5586,97 @@ describe('starting over (/clear)', () => {
     expect((await store.getChat(chat.id))!.worktree).toBe('new')
   })
 })
+
+describe('Claude Code’s subagents (Agents that hand off work, step 1)', () => {
+  it('folds a subagent’s calls under its hand-off, keeps how it got on, and stops it by its call', async () => {
+    let carryOn!: () => void
+    const onward = new Promise<void>((resolve) => (carryOn = resolve))
+    const stopped: string[] = []
+    const sys = (subtype: string, more: object) =>
+      ({ type: 'system', subtype, session_id: 'session-1', uuid: 'u', ...more }) as unknown as SDKMessage
+    const run: RunClaude = (input) => ({
+      messages: (async function* () {
+        yield sys('init', {})
+        // What's said of it can come before its row.
+        input.work!.onSubagent!('a', { model: 'claude-haiku-4-5' })
+        yield {
+          type: 'assistant',
+          parent_tool_use_id: null,
+          message: { content: [{ type: 'tool_use', id: 'a', name: 'Agent', input: { description: 'Look around' } }] },
+        } as unknown as SDKMessage
+        yield sys('task_started', { task_id: 't1', tool_use_id: 'a', task_type: 'local_agent', description: 'x' })
+        // Its subagent asks about a call before the call's row comes.
+        await input.work!.approve(
+          { toolCallId: 's1', toolName: 'Bash', input: { command: 'ls' } },
+          new AbortController().signal,
+        )
+        yield {
+          type: 'assistant',
+          parent_tool_use_id: 'a',
+          message: { content: [{ type: 'tool_use', id: 's1', name: 'Bash', input: { command: 'ls' } }] },
+        } as unknown as SDKMessage
+        // Its searches fold too.
+        yield {
+          type: 'assistant',
+          parent_tool_use_id: 'a',
+          message: { content: [{ type: 'tool_use', id: 'w1', name: 'WebSearch', input: { query: 'dates' } }] },
+        } as unknown as SDKMessage
+        await onward
+        yield sys('task_notification', {
+          task_id: 't1',
+          tool_use_id: 'a',
+          status: 'stopped',
+          output_file: '',
+          summary: '',
+          usage: { total_tokens: 800, tool_uses: 1, duration_ms: 3000 },
+        })
+        yield {
+          type: 'user',
+          parent_tool_use_id: null,
+          message: {
+            role: 'user',
+            content: [{ type: 'tool_result', tool_use_id: 'a', content: 'Stopped', is_error: true }],
+          },
+        } as unknown as SDKMessage
+        yield {
+          type: 'result',
+          subtype: 'success',
+          is_error: false,
+          usage: { input_tokens: 10, output_tokens: 3 },
+          total_cost_usd: 0,
+          stop_reason: 'end_turn',
+        } as unknown as SDKMessage
+      })(),
+      effort: Promise.resolve(undefined),
+      denied: new Set(),
+      stopping: new Set(['a']),
+      stopSubagent: async (id) => {
+        stopped.push(id)
+        return true
+      },
+    })
+    const approvals = new Approvals({ allowed: () => false, allowInChat: () => {} })
+    const { store, service } = setup(new ClaudeCodeModel('sonnet', run) as unknown as MockLanguageModelV4, {
+      approve: approvals.approve,
+    })
+    const chat = await store.createChat(
+      { providerId: 'claude-code', modelId: 'sonnet' },
+      { folder: '/dev/app', worksInFolder: true },
+    )
+    await service.send(chat.id, 'Look around', [])
+    await vi.waitFor(() => expect(service.getStatuses()[chat.id]).toMatchObject({ needsYou: true }))
+    await approvals.answer(chat.id, 's1', { allow: 'once' })
+    expect(await service.stopSubagent(chat.id, 'a')).toBe(true)
+    expect(stopped).toEqual(['a'])
+    carryOn()
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+    expect(await service.stopSubagent(chat.id, 'a')).toBe(false)
+    const tools = (await lastMessage(store, chat.id)).parts.filter((p) => p.type === 'tool')
+    expect(tools.find((p) => p.toolCallId === 'a')).toMatchObject({
+      subagent: { model: 'claude-haiku-4-5', state: 'stopped', tokens: 800, tools: 1, ms: 3000 },
+    })
+    expect(tools.find((p) => p.toolCallId === 'a')!.subagent).not.toHaveProperty('stoppable')
+    expect(tools.find((p) => p.toolCallId === 's1')).toMatchObject({ parent: 'a' })
+    expect(tools.find((p) => p.toolCallId === 'w1')).toMatchObject({ parent: 'a', provider: true })
+  })
+})

@@ -13,7 +13,15 @@ import {
   type ToolSet,
 } from 'ai'
 import { sentReasoning } from '@shared/reasoning'
-import type { AllowedBy, FinishReason, ReasoningLevel, ReplyFormat, TokenUsage, ToolState } from '@shared/types'
+import type {
+  AllowedBy,
+  FinishReason,
+  ReasoningLevel,
+  ReplyFormat,
+  SubagentRun,
+  TokenUsage,
+  ToolState,
+} from '@shared/types'
 import { deniedText, type Approver } from '../tools/approval'
 import type { Tool } from '../tools/tool'
 import type { ModelContext } from '../context/build-context'
@@ -64,7 +72,14 @@ export type AgentEvent =
        * misses the prompt cache from there.
        */
       caller?: unknown
+      /** A harness's subagent's call: the hand-off it ran under (ToolPart.parent). */
+      parent?: string
     }
+  /**
+   * How a subagent a harness's hand-off started is getting on, by the hand-off's call ID: changes
+   * to merge into what's known (ToolPart.subagent).
+   */
+  | { type: 'subagent'; toolCallId: string; change: Partial<SubagentRun> }
   /** A page the provider's search drew on (9.4). */
   | { type: 'source'; url: string; title?: string }
   /** The provider's search suggestions for this call, as its own HTML (Gemini's): shown, never saved. */
@@ -418,9 +433,19 @@ async function readReply(
       const { toolCallId, toolName, input } = part
       const said = part.providerMetadata?.[HARNESS_METADATA] as HarnessCallMetadata | undefined
       const summary = said?.summary
+      const parent = said?.parent
       // Its web search (12.22) shows as a provider's does: a "Searched:" row and Sources.
       if (said?.search) {
-        onEvent({ type: 'tool-call', toolCallId, toolName, input, state: 'running', provider: true, step })
+        onEvent({
+          type: 'tool-call',
+          toolCallId,
+          toolName,
+          input,
+          state: 'running',
+          provider: true,
+          step,
+          ...(parent && { parent }),
+        })
         continue
       }
       onEvent({
@@ -432,6 +457,7 @@ async function readReply(
         harness: true,
         step,
         ...(summary && { summary }),
+        ...(parent && { parent }),
       })
     } else if (part.type === 'tool-call' && part.providerExecuted) {
       // The provider's own search (9.4): it runs on its side and streams the result back, so

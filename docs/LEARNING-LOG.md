@@ -8,6 +8,24 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2027-01-01: a subagent is a loop inside the loop
+
+- **A subagent saves the parent's context, not work.** It starts empty with only its brief, reads
+  what it needs, and hands back one message, so the forty files it read never enter the parent's
+  context. The price is that it knows nothing the parent knew unless the brief says so, which is why
+  a good brief matters more than a good prompt.
+- **Who's talking is a field, not a guess.** Every message Claude Code sends says which call it
+  belongs to (`parent_tool_use_id`): null for the main loop, the Agent call's ID for a subagent.
+  That one field is what lets the app draw a tree of loops instead of one list of calls.
+- **Progress is another model call.** The line saying what a subagent is doing isn't read off its
+  work: Claude Code forks the subagent every half minute and asks its model for a sentence, from the
+  prompt cache so it's cheap. Status lines in agent apps are often summaries written by a model, not
+  logs.
+- **Tokens aren't a cost without a price and a total.** Claude Code reports one subagent's tokens,
+  but not what they cost, and the figure may be its last request's rather than the run's.
+  Multiplying a number you don't understand by a price gives a confident wrong answer. Read more:
+  [harnesses](concepts/harnesses.md), "Its subagents fold under their call".
+
 ## 2027-01-01: hearing back from another agent (Wait for a chat it started)
 
 - **"Is it done?" is a guess from outside.** A chat that started another ends its turn, and the

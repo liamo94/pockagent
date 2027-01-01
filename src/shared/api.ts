@@ -296,6 +296,11 @@ export interface PockagentApi {
      */
     steer(chatId: string, text: string): Promise<boolean>
     /**
+     * Stops one subagent a running reply's hand-off started (Claude Code's), by the hand-off's
+     * call ID: the reply carries on. Resolves to false when there's none to stop.
+     */
+    stopSubagent(chatId: string, toolCallId: string): Promise<boolean>
+    /**
      * Answers a running reply's sign-in card (9.7): sign in to the server in your browser, then go
      * on with it, or go on without it.
      */
@@ -1369,6 +1374,7 @@ export const API_METHODS = {
     stop: true,
     regenerate: true,
     steer: true,
+    stopSubagent: true,
     keepGoing: true,
     act: true,
     undoReminder: true,

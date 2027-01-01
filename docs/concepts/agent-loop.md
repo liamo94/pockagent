@@ -180,6 +180,12 @@ watching, so a reply woken with such an answer counts as having read outside tex
 read_chat. Only the parent's model started the other chat, and a chat started that way can't start
 another, so waits never go round in a circle.
 
+A harness does the same inside one reply. Claude Code's Agent tool starts a subagent, a second loop
+with a fresh context that knows only the brief, so the files it reads don't fill the parent's
+context; only its answer comes back. It usually runs in the background, and the reply stays open
+until it ends. pockagent folds the subagent's calls under the call that started it, with its model,
+time and a line on what it's doing, so you can see which loop did what ([harnesses](harnesses.md)).
+
 ## Why we wrote it ourselves
 
 The AI SDK can run this loop for you with `stopWhen`. We wrote it out because it's the part worth

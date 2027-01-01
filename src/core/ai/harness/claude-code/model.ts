@@ -16,7 +16,8 @@ import type {
   LanguageModelV4StreamPart,
   LanguageModelV4Usage,
 } from '@ai-sdk/provider'
-import type { ModelInfo } from '@shared/types'
+import type { ModelInfo, SubagentRun } from '@shared/types'
+import { HAND_OFF_TOOLS } from '@shared/hand-offs'
 import { KnownError, type ErrorKind } from '../../errors'
 import { PLAN_METADATA } from '../../usage'
 import { quoting } from '../../../problems/log'
@@ -84,6 +85,10 @@ export interface ClaudeRun {
    * open, and the turn Claude Code starts when they end comes into it, so a result isn't the last.
    */
   waiting?: () => boolean
+  /** Stops one subagent by its hand-off's call ID (`Query.stopTask`): false when it can't. */
+  stopSubagent?: (toolCallId: string) => Promise<boolean>
+  /** The hand-offs Stop was pressed on, so the error their call ends with reads as stopped. */
+  stopping?: ReadonlySet<string>
 }
 
 /**
@@ -367,6 +372,19 @@ const resultText = (content: unknown): string =>
           .join('\n')
       : ''
 
+/** The parts of the Agent tool's result (`tool_use_result`, sdk-tools.d.ts AgentOutput) read here. */
+interface AgentOutputSaid {
+  status?: string
+  resolvedModel?: unknown
+  content?: { type?: string; text?: unknown }[]
+  totalTokens?: unknown
+  totalToolUseCount?: unknown
+  totalDurationMs?: unknown
+}
+
+/** A task's status, when `task_updated` says it ended, as a subagent's state. */
+const ENDED_TASK: Record<string, SubagentRun['state']> = { completed: 'completed', failed: 'failed', killed: 'stopped' }
+
 /**
  * Turns Claude Code's messages into AI SDK stream parts: text, and thinking as reasoning parts.
  * Working in a folder (9.12), or in plain chat with the web (12.22), its tool calls and their
@@ -385,6 +403,10 @@ export async function* toStreamParts(
     onSpent?: (total: number) => void
     steered?: () => boolean
     waiting?: () => boolean
+    /** How each hand-off's subagent is getting on (HarnessWork.onSubagent). */
+    onSubagent?: (toolCallId: string, change: Partial<SubagentRun>) => void
+    /** The hand-offs Stop was pressed on (ClaudeRun.stopping); with it, a subagent can be stopped. */
+    stopping?: ReadonlySet<string>
   },
 ): AsyncGenerator<LanguageModelV4StreamPart> {
   yield { type: 'stream-start', warnings: [] }
@@ -404,6 +426,40 @@ export async function* toStreamParts(
    * background, made more than one: the reply's are their sum.
    */
   const turns: LanguageModelV4Usage[] = []
+  // Its hand-offs (the Agent tool), each starting a subagent: which have started one, and whose
+  // model is known, by the call's ID, and each subagent's task, for what's said of it by task.
+  const handOffs = new Set<string>()
+  const started = new Set<string>()
+  const modelled = new Set<string>()
+  const handOffOf = new Map<string, string>()
+  const subagent = (toolCallId: string, change: Partial<SubagentRun>): void => {
+    if (change.model) modelled.add(toolCallId)
+    work?.onSubagent?.(toolCallId, change)
+  }
+  /** A hand-off's call came back: its subagent started in the background, or answered, or failed. */
+  const handOffEnded = (toolCallId: string, said: unknown, isError: boolean): void => {
+    const out = (said ?? {}) as AgentOutputSaid
+    const model = typeof out.resolvedModel === 'string' && out.resolvedModel ? { model: out.resolvedModel } : {}
+    // Started in the background (or on Claude Code's servers): it carries on past its call.
+    if (out.status === 'async_launched' || out.status === 'remote_launched')
+      subagent(toolCallId, { background: true, ...model })
+    else if (out.status === 'completed') {
+      const answer = Array.isArray(out.content)
+        ? out.content.flatMap((b) => (b?.type === 'text' && typeof b.text === 'string' ? [b.text] : [])).join('\n\n')
+        : ''
+      subagent(toolCallId, {
+        state: 'completed',
+        ...model,
+        ...(typeof out.totalTokens === 'number' && { tokens: out.totalTokens }),
+        ...(typeof out.totalToolUseCount === 'number' && { tools: out.totalToolUseCount }),
+        ...(typeof out.totalDurationMs === 'number' && { ms: out.totalDurationMs }),
+        ...(answer && { answer }),
+      })
+    } else if (isError && started.has(toolCallId)) {
+      // Refused before it started (a hook, beside a secret) isn't a subagent that failed.
+      subagent(toolCallId, { state: work?.stopping?.has(toolCallId) ? 'stopped' : 'failed' })
+    }
+  }
 
   for await (const message of messages) {
     if (work?.onSession && 'session_id' in message && message.session_id && message.session_id !== session) {
@@ -437,6 +493,10 @@ export async function* toStreamParts(
         code = message.error
         problem = PROBLEMS[message.error] ?? (textOf(message) || undefined)
       } else if (main) fullText += textOf(message)
+      // Its model, until the hand-off's result names it: a subagent that runs no tools says nothing.
+      const under = message.parent_tool_use_id
+      if (under && handOffs.has(under) && !modelled.has(under) && message.message.model)
+        subagent(under, { model: message.message.model })
       // Its tool calls, once each is whole: Claude Code asks permission (canUseTool) after this.
       for (const block of work ? message.message.content : []) {
         if (block.type !== 'tool_use') continue
@@ -444,9 +504,12 @@ export async function* toStreamParts(
         // One of ours, through pockagent's own MCP server, goes by its own name.
         const name = ourTool(block.name) ?? block.name
         called.set(block.id, name)
+        if (HAND_OFF_TOOLS.has(name)) handOffs.add(block.id)
         const metadata: HarnessCallMetadata = {
           summary: describeClaudeTool(name, input, work!.folder ?? ''),
           ...(block.name === 'WebSearch' && { search: true as const }),
+          // A subagent's call folds under the hand-off that started it.
+          ...(!main && { parent: message.parent_tool_use_id! }),
         }
         yield {
           type: 'tool-call',
@@ -485,6 +548,7 @@ export async function* toStreamParts(
           }
           continue
         }
+        if (handOffs.has(block.tool_use_id)) handOffEnded(block.tool_use_id, message.tool_use_result, !!block.is_error)
         yield {
           type: 'tool-result',
           toolCallId: block.tool_use_id,
@@ -493,6 +557,40 @@ export async function* toStreamParts(
           ...(block.is_error && { isError: true }),
           dynamic: true,
         }
+      }
+    } else if (message.type === 'system' && work) {
+      // What Claude Code says of each subagent as it runs, by the hand-off that started it.
+      if (message.subtype === 'task_started' && message.tool_use_id && handOffs.has(message.tool_use_id)) {
+        const id = message.tool_use_id
+        started.add(id)
+        handOffOf.set(message.task_id, id)
+        // Stop reaches a subagent's own task (`ClaudeRun.stopSubagent` keeps only those).
+        const stoppable = !!work.stopping && message.task_type === 'local_agent'
+        subagent(id, { state: 'running', startedAt: Date.now(), ...(stoppable && { stoppable: true as const }) })
+      } else if (message.subtype === 'task_progress' && message.tool_use_id && started.has(message.tool_use_id)) {
+        const { summary, usage: used } = message
+        subagent(message.tool_use_id, {
+          ...(summary && { progress: summary }),
+          tokens: used.total_tokens,
+          tools: used.tool_uses,
+          ms: used.duration_ms,
+        })
+      } else if (message.subtype === 'task_notification') {
+        const id = message.tool_use_id ?? handOffOf.get(message.task_id)
+        if (!id || !started.has(id)) continue
+        const stopped = message.status === 'stopped' || (message.status === 'failed' && !!work.stopping?.has(id))
+        subagent(id, {
+          state: stopped ? 'stopped' : message.status,
+          ...(message.usage && {
+            tokens: message.usage.total_tokens,
+            tools: message.usage.tool_uses,
+            ms: message.usage.duration_ms,
+          }),
+        })
+      } else if (message.subtype === 'task_updated' && handOffOf.has(message.task_id)) {
+        const id = handOffOf.get(message.task_id)!
+        const state = ENDED_TASK[message.patch.status ?? '']
+        if (state) subagent(id, { state: state === 'failed' && work.stopping?.has(id) ? 'stopped' : state })
       }
     } else if (message.type === 'result') {
       if (message.subtype === 'success' && !message.is_error) {
@@ -629,6 +727,8 @@ export class ClaudeCodeModel implements LanguageModelV4, WorksInFolder, Searches
     })
     // What it applied is the level sent, so the reply and the inspector say so when the CLI lowered it.
     // With thinking off, the effort it would apply doesn't matter.
+    // Stop on one of its subagents reaches it while this run lasts.
+    const unstop = run.stopSubagent ? work?.onStopper?.(run.stopSubagent) : undefined
     const applied = thinkingOff ? null : await run.effort
     const effort = applied === undefined ? asked : (applied ?? undefined)
     const parts = toStreamParts(
@@ -642,6 +742,8 @@ export class ClaudeCodeModel implements LanguageModelV4, WorksInFolder, Searches
             ...(work.onSpent && { onSpent: (total: number) => work.onSpent!(total) }),
             ...(run.steered && { steered: run.steered }),
             ...(run.waiting && { waiting: run.waiting }),
+            ...(work.onSubagent && { onSubagent: work.onSubagent.bind(work) }),
+            ...(run.stopping && { stopping: run.stopping }),
           }
         : this.web && { ...(run.denied && { denied: run.denied }) },
     )
@@ -649,14 +751,18 @@ export class ClaudeCodeModel implements LanguageModelV4, WorksInFolder, Searches
       async pull(controller) {
         try {
           const next = await parts.next()
-          if (next.done) controller.close()
-          else controller.enqueue(next.value)
+          if (next.done) {
+            unstop?.()
+            controller.close()
+          } else controller.enqueue(next.value)
         } catch (error) {
+          unstop?.()
           controller.enqueue({ type: 'error', error })
           controller.close()
         }
       },
       async cancel() {
+        unstop?.()
         await parts.return(undefined)
       },
     })

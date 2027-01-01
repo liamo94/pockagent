@@ -1173,7 +1173,8 @@ that.
 
 - **Agreed with Liam** (1 January 2027, all as recommended):
   - **Step 0 came first:** waiting on a chat it started, before the subagent tool. It's built
-    (start_chat's `tellMeWhenDone`, HISTORY.md), so the steps below start at 1.
+    (start_chat's `tellMeWhenDone`, HISTORY.md), and so is step 1, Claude Code's subagents folded
+    under their call, so the steps below start at 2.
   - **A worker is a real chat, hidden** from the list and search and deleted with its parent, as
     T3 Code and Codex make each worker a thread with a parent. It reuses the runner, the cards,
     the worktree, Undo and usage, you can open one to see what it did, and Running's tree comes
@@ -1190,18 +1191,13 @@ that.
     by most accounts and 200 a session, refusing past the cap; its workflows 16 at once, the rest
     waiting; T3 Code shows no cap; Cursor 8 cloud agents on Pro.
   - **Codex's own subagents stay on** in chats at work until step 4 shows them.
-- **1. Claude Code's subagents folded under their call** (one pull request; it was under Ongoing:
-  UX and UI polish). Today the call shows as "Hand off: …" and the subagent's own calls as rows
-  beside it (`parent_tool_use_id` is read, then dropped). Fold them under it, with the model, the
-  time, the cost, the one-line progress the SDK can send (`agentProgressSummaries`,
-  `task_progress`) and Stop for that one (`Query.stopTask`). It's the look the workers of steps 2
-  and 3 use.
 - **2. `hand_off` on models on keys** (one or two pull requests). The tool pockagent serves, as it
   serves `start_chat`: a brief, and optionally a model (a cheaper one by default, set in Settings)
   and a shape for the answer. Each worker is a fresh agent loop with the brief, the parent's tools
   under the parent's mode, and its cards in the parent. It returns the worker's last message, or
   the answer in the shape asked for. Several in one step run at once up to the caps above. Its
-  cost counts toward the chat's usage and spending limit. Named after the "Hand off:" rows.
+  cost counts toward the chat's usage and spending limit. Named after the "Hand off:" rows, and
+  shown as Claude Code's subagents are (`HandOffCall`, HISTORY.md).
 - **3. `hand_off` to Claude Code or Codex** (one or two pull requests). For work in the chat's
   folder, each worker that edits in a worktree of its own, so two never change the same files.
   A long one keeps the reply open (above). With it, a Running page in ⌘K: the same list as the
@@ -1209,7 +1205,7 @@ that.
 - **4. Codex's subagents shown and kept alive** (one or two pull requests). Codex's model starts
   its own (`spawnAgent`, then `wait`), each a thread with `parentThreadId`, and pockagent shows
   only their tool calls: the `collabAgentToolCall` and `subAgentActivity` items, their nicknames
-  and states are dropped. Show them as step 1 shows Claude Code's. And pockagent closes
+  and states are dropped. Show them as Claude Code's are (step 1, built). And pockagent closes
   `codex app-server` at `turn/completed`, which ends a subagent or a background terminal still
   running; keep it open while one runs, as for Claude Code. Listing and stopping terminals needs
   `experimentalApi: true`. Run `pnpm harness:check` and move to Codex 0.180 first.

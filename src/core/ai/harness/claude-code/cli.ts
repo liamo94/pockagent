@@ -298,6 +298,9 @@ function workOptions(
     cwd: work.folder,
     tools: { type: 'preset', preset: 'claude_code' },
     disallowedTools: OUTLIVES_REPLY,
+    // A line on what each subagent is doing, every half minute or so while its conversation
+    // changes: a fork of the subagent on its own model, from its prompt cache.
+    agentProgressSummaries: true,
     skills: 'all',
     // No limit on its turns: it carries on until the task is done, or you stop it.
     maxTurns: undefined,
@@ -971,6 +974,9 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
     let live: { id: string; description: string; agent?: true }[] = []
     const commandOf = new Map<string, string>()
     const taskCommand = new Map<string, string>()
+    // Each subagent's task by its hand-off's call, for Stop, and the ones Stop was pressed on.
+    const agentTask = new Map<string, string>()
+    const stopping = new Set<string>()
     const background = (): BackgroundCommand[] =>
       live.map((task) => {
         const command = taskCommand.get(task.id)
@@ -1036,6 +1042,8 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
       if (message.subtype === 'task_started') {
         const command = message.tool_use_id ? commandOf.get(message.tool_use_id) : undefined
         if (command) taskCommand.set(message.task_id, command)
+        if (message.task_type === 'local_agent' && message.tool_use_id)
+          agentTask.set(message.tool_use_id, message.task_id)
         // One moved to the background counts as one run there (a secret can't be asked for after).
         if (message.is_backgrounded) secrets.noteBackground()
       } else if (message.subtype === 'task_updated' && message.patch.is_backgrounded) {
@@ -1133,6 +1141,24 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
       ...((work || web) && { denied }),
       ...(steers && { steered: () => steered }),
       ...(work && { waiting: () => holding }),
+      ...(work && {
+        stopSubagent: async (toolCallId: string) => {
+          const task = agentTask.get(toolCallId)
+          if (!task || abortController.signal.aborted) return false
+          // Pressed again while the first stop is on its way: that one still counts.
+          const first = !stopping.has(toolCallId)
+          stopping.add(toolCallId)
+          try {
+            await session.stopTask(task)
+            return true
+          } catch {
+            // It had ended already.
+            if (first) stopping.delete(toolCallId)
+            return false
+          }
+        },
+        stopping,
+      }),
     }
   }
   return new ClaudeCodeModel(modelId, runClaude)

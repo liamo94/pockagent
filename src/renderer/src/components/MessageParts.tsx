@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
+  BotIcon,
   BrainIcon,
   ChevronRightIcon,
   GlobeIcon,
@@ -13,7 +14,8 @@ import {
   ShieldQuestionIcon,
   WrenchIcon,
 } from 'lucide-react'
-import { formatSeconds } from '@shared/format'
+import { formatSeconds, formatTokens } from '@shared/format'
+import { handOffTree, isHandOff, subagentModelName } from '@shared/hand-offs'
 import { latestLine } from '@shared/message-parts'
 import { foldKey } from '@shared/open-folds'
 import type {
@@ -25,6 +27,7 @@ import type {
   SignInPart,
   SourcePart,
   StepLimitPart,
+  SubagentRun,
   ToolAnswer,
   ToolPart,
   ToolState,
@@ -127,106 +130,130 @@ export function MessageParts({
   // A finished reply that used several tools shows them as one row, so its answer isn't buried (9.5).
   // What the model remembered (9.21) stays a chip of its own, with Undo, rather than in the fold.
   // An agent's to-do list (its TodoWrite, Codex's plan) shows once, as its latest checklist.
-  const lists = parts.flatMap((p, i) => (p.type === 'tool' && checklistOf(p.toolName, p.input) ? [i] : []))
+  // A subagent's calls fold under the hand-off that started it, but for a card waiting for you and
+  // a chip of its own. Its to-do list is its own, not the reply's.
+  const tree = handOffTree(
+    parts,
+    (p) =>
+      (streaming && p.state === 'awaiting-approval') ||
+      isRemembered(p) ||
+      !!actionOf(p) ||
+      !!switchOf(p) ||
+      !!madeOf(p),
+  )
+  const lists = parts.flatMap((p, i) =>
+    p.type === 'tool' && !tree.folded.has(i) && checklistOf(p.toolName, p.input) ? [i] : [],
+  )
   const tools = parts.flatMap((p, i) =>
-    p.type === 'tool' && !isRemembered(p) && !actionOf(p) && !switchOf(p) && !madeOf(p) && !lists.includes(i)
+    p.type === 'tool' &&
+    !tree.folded.has(i) &&
+    !isRemembered(p) &&
+    !actionOf(p) &&
+    !switchOf(p) &&
+    !madeOf(p) &&
+    !lists.includes(i)
       ? [i]
       : [],
   )
   const folded = !streaming && tools.length >= 2
   const shown = new Set(parts.flatMap((p) => (p.type === 'tool' ? [madeOf(p)?.attachmentId] : [])))
   const loose = pictures.filter((a) => a.kind === 'image' && !shown.has(a.id))
-  const unrun = streaming ? undefined : parts.find((p) => p.type === 'tool' && whyNotRun(p.state, ending))
+  // Not one folded under a hand-off, whose why would be out of sight: the hand-off says it.
+  const unrun = streaming
+    ? undefined
+    : parts.find((p, i) => p.type === 'tool' && !tree.folded.has(i) && whyNotRun(p.state, ending))
   return (
     <Ended value={{ ending, tryAgain: onTryAgain, tryAgainOn: unrun?.type === 'tool' ? unrun.toolCallId : undefined }}>
-      {/* data-parts: the reply's own text, whose tables and code can widen (styles.css, 12.23). */}
-      <div data-parts className="flex flex-col gap-2">
-        {parts.map((part, i) => {
-          const last = i === parts.length - 1
-          if (lists.includes(i)) {
-            return i === lists.at(-1) && part.type === 'tool' ? (
-              <Checklist key={i} items={checklistOf(part.toolName, part.input)!} live={streaming} />
-            ) : null
-          }
-          // Only the tools in the row: a chip or picture of its own still shows.
-          if (folded && tools.includes(i)) {
-            return i === tools[0] ? <ToolsSummary key={i} messageId={messageId} parts={parts} tools={tools} /> : null
-          }
-          switch (part.type) {
-            case 'text':
-              // The markers for 9.17's note and the link-project one are the model's, not yours to read:
-              // hidden as they stream. The runner takes a finished one out (and only where it asked).
-              return part.text ? (
-                <Markdown
-                  key={i}
-                  text={withoutMarker(streaming && last ? withoutLinkMarker(part.text).text : part.text)}
-                  streaming={streaming && last}
-                  messageId={messageId}
-                />
+      <HandOffs.Provider value={{ chatId, messageId, parts, under: tree.under }}>
+        {/* data-parts: the reply's own text, whose tables and code can widen (styles.css, 12.23). */}
+        <div data-parts className="flex flex-col gap-2">
+          {parts.map((part, i) => {
+            const last = i === parts.length - 1
+            // Under its hand-off.
+            if (tree.folded.has(i)) return null
+            if (lists.includes(i)) {
+              return i === lists.at(-1) && part.type === 'tool' ? (
+                <Checklist key={i} items={checklistOf(part.toolName, part.input)!} live={streaming} />
               ) : null
-            case 'reasoning':
-              // A thought with nothing in it shows while it's the latest thing, "Thinking…", and after
-              // if it took a while: "Thought for 12s" (12.13).
-              return part.text || (streaming && last) || timed(part) ? (
-                <Reasoning key={i} fold={foldKey(messageId, i)} part={part} active={streaming && last} />
-              ) : null
-            case 'tool':
-              // A call waiting for you asks where it is, while the reply is still running (9.1).
-              // A harness's question or plan has a card of its own.
-              return streaming && part.state === 'awaiting-approval' ? (
-                questionsOf(part.toolName, part.input) ? (
-                  <QuestionCard key={i} chatId={chatId} part={part} />
-                ) : part.harness && part.toolName === REQUEST_SECRET_TOOL ? (
-                  <SecretCard key={i} chatId={chatId} part={part} />
-                ) : part.harness && part.toolName === 'ExitPlanMode' ? (
-                  <PlanCard key={i} chatId={chatId} part={part} />
+            }
+            // Only the tools in the row: a chip or picture of its own still shows.
+            if (folded && tools.includes(i)) {
+              return i === tools[0] ? <ToolsSummary key={i} messageId={messageId} parts={parts} tools={tools} /> : null
+            }
+            switch (part.type) {
+              case 'text':
+                // The markers for 9.17's note and the link-project one are the model's, not yours to read:
+                // hidden as they stream. The runner takes a finished one out (and only where it asked).
+                return part.text ? (
+                  <Markdown
+                    key={i}
+                    text={withoutMarker(streaming && last ? withoutLinkMarker(part.text).text : part.text)}
+                    streaming={streaming && last}
+                    messageId={messageId}
+                  />
+                ) : null
+              case 'reasoning':
+                // A thought with nothing in it shows while it's the latest thing, "Thinking…", and after
+                // if it took a while: "Thought for 12s" (12.13).
+                return part.text || (streaming && last) || timed(part) ? (
+                  <Reasoning key={i} fold={foldKey(messageId, i)} part={part} active={streaming && last} />
+                ) : null
+              case 'tool':
+                // A call waiting for you asks where it is, while the reply is still running (9.1).
+                // A harness's question or plan has a card of its own.
+                return streaming && part.state === 'awaiting-approval' ? (
+                  questionsOf(part.toolName, part.input) ? (
+                    <QuestionCard key={i} chatId={chatId} part={part} />
+                  ) : part.harness && part.toolName === REQUEST_SECRET_TOOL ? (
+                    <SecretCard key={i} chatId={chatId} part={part} />
+                  ) : part.harness && part.toolName === 'ExitPlanMode' ? (
+                    <PlanCard key={i} chatId={chatId} part={part} />
+                  ) : (
+                    <ApprovalCard key={i} chatId={chatId} part={part} />
+                  )
+                ) : isRemembered(part) ? (
+                  <RememberedChip key={i} fact={rememberedOf(part.output)!} />
+                ) : actionOf(part) ? (
+                  <ChatActionChip key={i} action={actionOf(part)!} />
+                ) : switchOf(part) ? (
+                  <SwitchChip key={i} chatId={chatId} messageId={messageId} action={switchOf(part)!} live={streaming} />
+                ) : madeOf(part) ? (
+                  <MadeImageCard
+                    key={i}
+                    fold={foldKey(messageId, i)}
+                    made={madeOf(part)!}
+                    {...(editsPictures && { editIn: chatId })}
+                  />
                 ) : (
-                  <ApprovalCard key={i} chatId={chatId} part={part} />
+                  <ToolRow key={i} fold={foldKey(messageId, i)} part={part} live={streaming} />
                 )
-              ) : isRemembered(part) ? (
-                <RememberedChip key={i} fact={rememberedOf(part.output)!} />
-              ) : actionOf(part) ? (
-                <ChatActionChip key={i} action={actionOf(part)!} />
-              ) : switchOf(part) ? (
-                <SwitchChip key={i} chatId={chatId} messageId={messageId} action={switchOf(part)!} live={streaming} />
-              ) : madeOf(part) ? (
-                <MadeImageCard
-                  key={i}
-                  fold={foldKey(messageId, i)}
-                  made={madeOf(part)!}
-                  {...(editsPictures && { editIn: chatId })}
-                />
-              ) : part.provider ? (
-                <SearchRow key={i} fold={foldKey(messageId, i)} part={part} live={streaming} />
-              ) : (
-                <ToolCall key={i} fold={foldKey(messageId, i)} part={part} live={streaming} />
-              )
-            case 'source':
-              // Listed together at the end (Sources).
-              return null
-            case 'steer':
-              return <SteerNote key={i} text={part.text} />
-            case 'step-limit':
-              return <StepLimit key={i} part={part} live={streaming} />
-            case 'sign-in':
-              return <SignInCard key={i} chatId={chatId} part={part} live={streaming} />
-            case 'folder-servers':
-              return <FolderServersCard key={i} chatId={chatId} part={part} live={streaming} />
-            case 'needs-harness':
-              return streaming ? null : <NeedsHarnessNote key={i} chatId={chatId} messageId={messageId} />
-            case 'link-project':
-              return streaming ? null : <LinkProjectNote key={i} chatId={chatId} messageId={messageId} part={part} />
-            case 'changes':
-              return <ChangesRow key={i} chatId={chatId} messageId={messageId} part={part} live={streaming} />
-          }
-        })}
-        {loose.map((picture) => (
-          <KeptPicture key={picture.id} id={picture.id} name={picture.name.replace(/\.\w+$/, '')} />
-        ))}
-        {streaming && !waiting && tools.length > 0 && <StepLine parts={parts} />}
-        <Sources parts={parts} />
-        <SearchSuggestions messageId={messageId} />
-      </div>
+              case 'source':
+                // Listed together at the end (Sources).
+                return null
+              case 'steer':
+                return <SteerNote key={i} text={part.text} />
+              case 'step-limit':
+                return <StepLimit key={i} part={part} live={streaming} />
+              case 'sign-in':
+                return <SignInCard key={i} chatId={chatId} part={part} live={streaming} />
+              case 'folder-servers':
+                return <FolderServersCard key={i} chatId={chatId} part={part} live={streaming} />
+              case 'needs-harness':
+                return streaming ? null : <NeedsHarnessNote key={i} chatId={chatId} messageId={messageId} />
+              case 'link-project':
+                return streaming ? null : <LinkProjectNote key={i} chatId={chatId} messageId={messageId} part={part} />
+              case 'changes':
+                return <ChangesRow key={i} chatId={chatId} messageId={messageId} part={part} live={streaming} />
+            }
+          })}
+          {loose.map((picture) => (
+            <KeptPicture key={picture.id} id={picture.id} name={picture.name.replace(/\.\w+$/, '')} />
+          ))}
+          {streaming && !waiting && tools.length > 0 && <StepLine parts={parts} />}
+          <Sources parts={parts} />
+          <SearchSuggestions messageId={messageId} />
+        </div>
+      </HandOffs.Provider>
     </Ended>
   )
 }
@@ -337,7 +364,7 @@ function SearchRow({ fold, part, live }: { fold: string; part: ToolPart; live: b
   return (
     <Fold fold={fold}>
       <summary className={cn(FOLD_ROW, 'items-center')}>
-        <ChevronRightIcon className="size-3.5 shrink-0 transition-transform group-open/fold:rotate-90" />
+        <ChevronRightIcon className="size-3.5 shrink-0 transition-transform [details[open]>summary_&]:rotate-90" />
         {searching ? <Spinner className="size-3.5 shrink-0" /> : <GlobeIcon className="size-3.5 shrink-0" />}
         <span className="truncate">
           {searching ? 'Searching' : 'Searched'}
@@ -364,11 +391,13 @@ function SearchRow({ fold, part, live }: { fold: string; part: ToolPart; live: b
  * reply saved before that counts runs of tool calls with the model's words or thinking between.
  */
 function stepsOf(parts: MessagePart[]): number {
-  const tools = parts.filter((p): p is ToolPart => p.type === 'tool')
+  // A subagent's calls are its own steps, not the reply's.
+  const tools = parts.filter((p): p is ToolPart => p.type === 'tool' && !p.parent)
   if (tools.length > 0 && tools.every((p) => p.step !== undefined)) return new Set(tools.map((p) => p.step)).size
   let steps = 0
   let inTools = false
   for (const p of parts) {
+    if (p.type === 'tool' && p.parent) continue
     if (p.type === 'tool') {
       if (!inTools) steps++
       inTools = true
@@ -415,13 +444,14 @@ function ToolsSummary({ messageId, parts, tools }: { messageId: string; parts: M
   const steps = stepsOf(parts)
   const failed = tools.filter((i) => {
     const p = parts[i]
-    // Failed, refused, or never run (the reply stopped first).
-    return p?.type === 'tool' && p.state !== 'done'
+    // Failed, refused, or never run (the reply stopped first); a subagent by how it ended.
+    return p?.type === 'tool' && (p.subagent?.state ? p.subagent.state !== 'completed' : p.state !== 'done')
   }).length
   return (
-    <Fold fold={foldKey(messageId, tools[0]!)}>
+    // Its own key: the first call's is its row's inside, which would open with it.
+    <Fold fold={foldKey(messageId, 'tools')}>
       <summary className={cn(FOLD_ROW, 'items-center')}>
-        <ChevronRightIcon className="size-3.5 shrink-0 transition-transform group-open/fold:rotate-90" />
+        <ChevronRightIcon className="size-3.5 shrink-0 transition-transform [details[open]>summary_&]:rotate-90" />
         <WrenchIcon className="size-3.5 shrink-0" />
         Used {tools.length} tools in {steps} {steps === 1 ? 'step' : 'steps'}
         {failed > 0 && <span className="ml-auto">{failed} didn’t run</span>}
@@ -430,11 +460,7 @@ function ToolsSummary({ messageId, parts, tools }: { messageId: string; parts: M
         {tools.map((i) => {
           const part = parts[i]
           if (part?.type !== 'tool') return null
-          return part.provider ? (
-            <SearchRow key={i} fold={foldKey(messageId, i)} part={part} live={false} />
-          ) : (
-            <ToolCall key={i} fold={foldKey(messageId, i)} part={part} live={false} />
-          )
+          return <ToolRow key={i} fold={foldKey(messageId, i)} part={part} live={false} />
         })}
       </div>
     </Fold>
@@ -617,11 +643,11 @@ function Reasoning({ fold, part, active }: { fold: string; part: ReasoningPart; 
     <Fold fold={fold}>
       <summary className={cn(FOLD_ROW, 'flex-col gap-0.5')}>
         <span className="flex items-center gap-1.5">
-          <ChevronRightIcon className="size-3.5 shrink-0 transition-transform group-open/fold:rotate-90" />
+          <ChevronRightIcon className="size-3.5 shrink-0 transition-transform [details[open]>summary_&]:rotate-90" />
           {heading}
         </span>
         {/* Under the label; open, the whole thought shows instead. */}
-        {latest && <span className="truncate pl-10 group-open/fold:hidden">{latest}</span>}
+        {latest && <span className="truncate pl-10 [details[open]>summary_&]:hidden">{latest}</span>}
       </summary>
       <div className={cn(FOLD_BODY, 'selectable whitespace-pre-wrap text-muted-foreground wrap-anywhere')}>
         {part.text}
@@ -657,15 +683,181 @@ const ENDED_STATE: Partial<Record<ToolState, string>> = {
   running: 'Interrupted',
 }
 
+/** One tool call's row: a hand-off with its subagent, a provider's search, or a call. */
+function ToolRow({ fold, part, live }: { fold: string; part: ToolPart; live: boolean }) {
+  if (isHandOff(part)) return <HandOffCall fold={fold} part={part} live={live} />
+  if (part.provider) return <SearchRow fold={fold} part={part} live={live} />
+  return <ToolCall fold={fold} part={part} live={live} />
+}
+
+/** The reply's parts and which calls fold under each hand-off, for HandOffCall (shared/hand-offs.ts). */
+const HandOffs = createContext<{
+  chatId: string
+  messageId: string
+  parts: MessagePart[]
+  under: Map<string, number[]>
+}>({
+  chatId: '',
+  messageId: '',
+  parts: [],
+  under: new Map(),
+})
+
+const SUBAGENT_STATE: Record<NonNullable<SubagentRun['state']>, string> = {
+  running: 'Running',
+  completed: 'Done',
+  failed: 'Failed',
+  stopped: 'Stopped',
+}
+
+/**
+ * A hand-off (Claude Code's Agent tool) with the subagent it started folded under it: its model,
+ * how long it's taken, its tokens and tool calls, and while it runs, a line on what it's doing and
+ * Stop for that one. Opened: its brief, its calls, and its answer.
+ */
+function HandOffCall({ fold, part, live }: { fold: string; part: ToolPart; live: boolean }) {
+  const { chatId, messageId, parts, under } = useContext(HandOffs)
+  const [stopping, setStopping] = useState(false)
+  const sub = part.subagent ?? {}
+  const calls = (under.get(part.toolCallId) ?? []).flatMap((i) => {
+    const p = parts[i]
+    return p?.type === 'tool' ? [{ i, part: p }] : []
+  })
+  // Running in the background, it carries on after its call came back.
+  const running = live && (sub.state ? sub.state === 'running' : part.state === 'running' || !!sub.background)
+  const seconds = useElapsed(running ? sub.startedAt : undefined, 1)
+  const time = running
+    ? seconds === null
+      ? null
+      : formatSeconds(seconds * 1000)
+    : sub.ms
+      ? formatSeconds(sub.ms)
+      : null
+  const tools = sub.tools ?? calls.length
+  const model = sub.model && subagentModelName(sub.model)
+  const label = running
+    ? null
+    : sub.state
+      ? SUBAGENT_STATE[sub.state]
+      : (!live && ENDED_STATE[part.state]) || TOOL_STATE[part.state]
+  // The row keeps room for what it was asked: its model and time there, the rest inside.
+  const meta = [model, time, label].filter(Boolean).join(' · ')
+  const counts = [
+    sub.tokens ? `${formatTokens(sub.tokens)} tokens` : null,
+    tools ? `${tools} tool ${tools === 1 ? 'call' : 'calls'}` : null,
+  ].filter(Boolean)
+  // What it's doing: the line its model writes, or else its latest call.
+  const busy = calls.findLast((c) => c.part.state === 'running' || c.part.state === 'awaiting-approval')?.part
+  const doing = sub.progress ?? busy?.summary
+  const brief = (part.input as { prompt?: unknown } | null)?.prompt
+  // Its answer, not the note a background one's call came back with.
+  const answer = sub.answer ?? (sub.background ? undefined : part.output)
+  return (
+    <WithWhy part={part} live={live}>
+      <div className="flex flex-col gap-0.5">
+        <Fold fold={fold}>
+          <summary className={cn(FOLD_ROW, 'items-center')}>
+            <ChevronRightIcon className="size-3.5 shrink-0 transition-transform [details[open]>summary_&]:rotate-90" />
+            {running ? <Spinner className="size-3.5 shrink-0" /> : <BotIcon className="size-3.5 shrink-0" />}
+            <span className="min-w-0 truncate" title={part.toolName}>
+              {part.summary ?? 'Hand off'}
+            </span>
+            {meta && (
+              <span
+                className={cn(
+                  'ml-auto shrink-0 tabular-nums',
+                  (sub.state === 'failed' || (!sub.state && part.state === 'error')) && 'text-destructive',
+                )}
+                title={[model && `Its model: ${model}`, ...counts].filter(Boolean).join(' · ') || undefined}
+              >
+                {meta}
+              </span>
+            )}
+          </summary>
+          <div className={cn(FOLD_BODY, 'selectable space-y-2')}>
+            {(model || counts.length > 0) && (
+              <div className="text-muted-foreground">{[model, ...counts].filter(Boolean).join(' · ')}</div>
+            )}
+            {typeof brief === 'string' && brief.trim() && (
+              <div className="space-y-0.5">
+                <div className="text-muted-foreground">Its brief</div>
+                <p className="whitespace-pre-wrap">{brief.trim()}</p>
+              </div>
+            )}
+            {calls.length > 0 && (
+              <div className="-mx-1 flex flex-col gap-0.5">
+                {calls.map(({ i, part: call }) => (
+                  <ToolRow key={i} fold={foldKey(messageId, i)} part={call} live={live} />
+                ))}
+              </div>
+            )}
+            {part.error && <pre className="font-mono whitespace-pre-wrap text-destructive">{part.error}</pre>}
+            {answer !== undefined && (
+              <div className="space-y-0.5">
+                <div className="text-muted-foreground">Its answer</div>
+                <pre className="font-mono whitespace-pre-wrap wrap-anywhere text-muted-foreground">
+                  {pretty(answer)}
+                </pre>
+              </div>
+            )}
+            <InToolLog toolCallId={part.toolCallId} />
+          </div>
+        </Fold>
+        {running && (doing || sub.stoppable) && (
+          <div className="flex min-h-6 items-center gap-2 pl-5 text-xs text-muted-foreground">
+            <span className="min-w-0 flex-1 truncate" title={doing}>
+              {doing && `${doing.replace(/[.…]+$/, '')}…`}
+            </span>
+            {sub.stoppable && (
+              <Button
+                size="xs"
+                variant="ghost"
+                disabled={stopping}
+                title="Stop this subagent; the reply carries on without it"
+                onClick={() => {
+                  setStopping(true)
+                  // It had ended already: nothing to wait for.
+                  reportErrors(
+                    api.messages.stopSubagent(chatId, part.toolCallId).then((stopped) => stopped || setStopping(false)),
+                  )
+                }}
+              >
+                {stopping ? 'Stopping…' : 'Stop'}
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+    </WithWhy>
+  )
+}
+
+/** Under a call that didn't run or finish, why, and on the first one, what to do (12.23). */
+function WithWhy({ part, live, children }: { part: ToolPart; live: boolean; children: ReactNode }) {
+  const { ending, tryAgain, tryAgainOn } = useContext(Ended)
+  const why = live ? null : whyNotRun(part.state, ending)
+  if (!why) return children
+  return (
+    <div className="flex flex-col gap-1">
+      {children}
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <span className="min-w-0 flex-1">{why}</span>
+        {tryAgain && tryAgainOn === part.toolCallId && (
+          <Button size="xs" variant="outline" onClick={tryAgain} title="Write this reply again, keeping this one">
+            Try again
+          </Button>
+        )}
+      </div>
+    </div>
+  )
+}
+
 function ToolCall({ fold, part, live }: { fold: string; part: ToolPart; live: boolean }) {
   const label = (!live && ENDED_STATE[part.state]) || TOOL_STATE[part.state]
-  const { ending, tryAgain, tryAgainOn } = useContext(Ended)
-  // Under a call that didn't run or finish, why, and on the first one, what to do (12.23).
-  const why = live ? null : whyNotRun(part.state, ending)
   const call = (
     <Fold fold={fold}>
       <summary className={cn(FOLD_ROW, 'items-center')}>
-        <ChevronRightIcon className="size-3.5 shrink-0 transition-transform group-open/fold:rotate-90" />
+        <ChevronRightIcon className="size-3.5 shrink-0 transition-transform [details[open]>summary_&]:rotate-90" />
         {part.state === 'running' && live ? (
           <Spinner className="size-3.5 shrink-0" />
         ) : (
@@ -715,19 +907,10 @@ function ToolCall({ fold, part, live }: { fold: string; part: ToolPart; live: bo
       </div>
     </Fold>
   )
-  if (!why) return call
   return (
-    <div className="flex flex-col gap-1">
+    <WithWhy part={part} live={live}>
       {call}
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <span className="min-w-0 flex-1">{why}</span>
-        {tryAgain && tryAgainOn === part.toolCallId && (
-          <Button size="xs" variant="outline" onClick={tryAgain} title="Write this reply again, keeping this one">
-            Try again
-          </Button>
-        )}
-      </div>
-    </div>
+    </WithWhy>
   )
 }
 
@@ -1116,7 +1299,7 @@ function MadeImageCard({ fold, made, editIn }: { fold: string; made: MadeImage; 
         <summary className="flex cursor-pointer list-none items-center gap-1 hover:text-foreground [&::-webkit-details-marker]:hidden">
           <ImageIcon className="size-3.5 shrink-0" />
           {made.editedFrom ? 'Changed' : 'Made'} with {made.model}
-          <ChevronRightIcon className="size-3 shrink-0 transition-transform group-open/fold:rotate-90" />
+          <ChevronRightIcon className="size-3 shrink-0 transition-transform [details[open]>summary_&]:rotate-90" />
         </summary>
         <div className="mt-1.5 flex flex-col gap-1.5 rounded-md border bg-card/50 p-2 text-foreground">
           <p>
