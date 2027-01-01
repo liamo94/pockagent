@@ -1349,12 +1349,8 @@ function SettingsPages({ children }: { children: ReactNode }) {
 }
 
 /**
- * Settings → General → Command-line tool (10.8): installs `pockagent` in ~/.local/bin and opens the
- * socket it talks to. Says where it is, and the line for your shell when a new terminal won't find it.
- */
-/**
  * Your terminal (shared/terminals.ts): the ones on this Mac, with the first you have ticked until
- * you pick one.
+ * you pick one. Blank until main has said which you have, rather than guessing wrong for a moment.
  */
 function TerminalRow({ picked, onChange }: { picked: TerminalId | null; onChange: (id: TerminalId) => void }) {
   const [installed, setInstalled] = useState<TerminalId[] | null>(null)
@@ -1371,7 +1367,7 @@ function TerminalRow({ picked, onChange }: { picked: TerminalId | null; onChange
     >
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <MenuButton>{TERMINAL_NAMES[current]}</MenuButton>
+          <MenuButton>{installed || picked ? TERMINAL_NAMES[current] : '\u00a0'}</MenuButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuRadioGroup value={current} onValueChange={(id) => isTerminal(id) && onChange(id)}>
@@ -1387,6 +1383,10 @@ function TerminalRow({ picked, onChange }: { picked: TerminalId | null; onChange
   )
 }
 
+/**
+ * Settings → General → Command-line tool (10.8): installs `pockagent` in ~/.local/bin and opens the
+ * socket it talks to. Says where it is, and the line for your shell when a new terminal won't find it.
+ */
 function CommandLineRow({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
   const [status, setStatus] = useState<{ command: string; onPath: boolean } | null>(null)
   useEffect(() => {

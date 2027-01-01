@@ -36,7 +36,7 @@ const RENAMED: Record<string, HandoffAppId> = { 'ghostty-claude': 'terminal-clau
 
 export const handoffApp = (id: string): HandoffApp | undefined => HANDOFF_APPS.find((a) => a.id === (RENAMED[id] ?? id))
 
-/** What the app is called here: claude and codex by the terminal they open in, "claude in Ghostty". */
+/** What the app is called: claude and codex by the terminal they open in, "claude in Ghostty". */
 export const handoffName = (app: HandoffApp, terminal: TerminalId): string =>
   app.cli ? `${app.cli} in ${TERMINAL_NAMES[terminal]}` : app.name
 

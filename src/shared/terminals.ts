@@ -23,7 +23,7 @@ export const isTerminal = (id: string): id is TerminalId => (TERMINAL_IDS as rea
  */
 const FIRST_FOUND: TerminalId[] = ['ghostty', 'iterm', 'warp', 'terminal']
 
-/** Your terminal: the one you picked while it's installed, else the first of FIRST_FOUND you have. */
+/** Your terminal: the one you picked while it's installed, else the first of FIRST_FOUND here. */
 export function yourTerminal(picked: TerminalId | null, installed: readonly string[]): TerminalId {
   if (picked && installed.includes(picked)) return picked
   return FIRST_FOUND.find((id) => installed.includes(id)) ?? 'terminal'
@@ -61,6 +61,9 @@ export function yourTerminalFirst<T extends { id: string }>(apps: T[], picked: T
 
 /** `text` as one word to a shell, in single quotes, so a space or `$` in a path stays in it. */
 export const shellQuote = (text: string): string => `'${text.replace(/'/g, `'\\''`)}'`
+
+/** `text` as it is when a shell would read it as one word already, else quoted. */
+export const shellWord = (text: string): string => (/^[\w@%+=:,./-]+$/.test(text) ? text : shellQuote(text))
 
 /**
  * What's typed into a terminal that only takes text (iTerm, Terminal): go to `folder`, then run

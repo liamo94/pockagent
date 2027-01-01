@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { commandTerminal, shellLine, shellQuote, yourTerminal, yourTerminalFirst } from './terminals'
+import { commandTerminal, shellLine, shellQuote, shellWord, yourTerminal, yourTerminalFirst } from './terminals'
 
 describe('your terminal', () => {
   it('is the one you picked while it’s installed', () => {
@@ -30,6 +30,12 @@ describe('your terminal', () => {
 describe('what’s typed into a terminal', () => {
   it('keeps spaces, dollars and quotes in a path as one word', () => {
     expect(shellQuote("/Users/me/it's $HOME")).toBe(`'/Users/me/it'\\''s $HOME'`)
+  })
+
+  it('quotes a word only when a shell would split or expand it', () => {
+    expect(shellWord('/opt/homebrew/bin/claude')).toBe('/opt/homebrew/bin/claude')
+    expect(shellWord('/Users/me/my tools/claude')).toBe(`'/Users/me/my tools/claude'`)
+    expect(shellWord('/Users/me/$bin/codex')).toBe(`'/Users/me/$bin/codex'`)
   })
 
   it('goes to the folder, then runs the command', () => {

@@ -12,7 +12,7 @@ import { isPrivateClipboard } from '../clipboard'
 import { BROWSERS } from '@shared/came-from'
 import { parseInstalledApps } from '@shared/apps'
 import { warpUrl } from '@shared/open-in'
-import { shellLine, TERMINAL_NAMES, type TerminalId } from '@shared/terminals'
+import { shellLine, shellWord, TERMINAL_NAMES, type TerminalId } from '@shared/terminals'
 import type { Platform } from './index'
 import { NotAllowed } from './not-allowed'
 
@@ -138,8 +138,9 @@ const GHOSTTY_TAB = `on run argv
 end run`
 
 /**
- * iTerm types what it's given into a new tab of its front window, or into the window it opens as
- * it starts when it wasn't running.
+ * iTerm types what it's given into a new tab of its front window, into a new window when it's
+ * running with none (it stays open after its last closes), or into the window it opens as it starts
+ * when it wasn't running.
  */
 const ITERM_TAB = `on run argv
   set wasRunning to application id "com.googlecode.iterm2" is running
@@ -147,6 +148,9 @@ const ITERM_TAB = `on run argv
     if wasRunning and (count of windows) > 0 then
       tell current window to set newTab to (create tab with default profile)
       set theSession to current session of newTab
+    else if wasRunning then
+      create window with default profile
+      set theSession to current session of current window
     else
       activate
       repeat 50 times
@@ -186,13 +190,19 @@ const TERMINAL_WINDOW = `on run argv
   end tell
 end run`
 
-/** Runs one of the scripts above, waiting up to 2 minutes, as macOS asks you the first time. */
+/**
+ * Runs one of the scripts above, waiting up to 2 minutes, as macOS asks you the first time. Throws
+ * NotAllowed when you said no (error -1743), else what went wrong.
+ */
 const terminalScript = async (terminal: TerminalId, script: string, ...args: string[]): Promise<string> => {
   try {
     return (await run('osascript', ['-e', script, ...args], { timeout: 120_000 })).stdout.trim()
   } catch (error) {
+    const said = (error as { stderr?: string }).stderr ?? ''
+    if (!/-1743|Not authori[sz]ed to send Apple events/i.test(said)) throw error
     throw new NotAllowed(
-      `macOS didn’t let pockagent open ${TERMINAL_NAMES[terminal]}. Allow it in System Settings → Privacy & Security → Automation.`,
+      `macOS didn’t let pockagent open ${TERMINAL_NAMES[terminal]}. ` +
+        'Allow it in System Settings → Privacy & Security → Automation.',
       { cause: error },
     )
   }
@@ -373,7 +383,10 @@ export const mac: Platform = {
         // A running Ghostty ignores arguments given to it, so it's asked for a tab. When it isn't
         // running, or won't say (you said no, or turned off its macos-applescript setting), a new
         // one (-n) takes the folder and command.
-        const tab = await terminalScript(terminal, GHOSTTY_TAB, folder, ...(command ? [command] : [])).catch(() => null)
+        // Ghostty runs a command with a space in it through /bin/sh, so a path that needs quotes
+        // gets them. A plain one goes as it is: its `shell:` prefix doesn't work here (tried).
+        const shellCommand = command ? [shellWord(command)] : []
+        const tab = await terminalScript(terminal, GHOSTTY_TAB, folder, ...shellCommand).catch(() => null)
         if (tab === 'opened') return
         const then = command ? ['-e', command] : []
         await run('open', ['-na', 'Ghostty', '--args', `--working-directory=${folder}`, ...then])
@@ -390,9 +403,16 @@ export const mac: Platform = {
           () => true,
           () => false,
         )
-        // Given a folder, a closed one opens a window in it without needing to be scripted.
-        if (!command && (terminal === 'terminal' || !running)) return void (await run('open', ['-b', bundleId, folder]))
-        await terminalScript(terminal, terminal === 'iterm' ? ITERM_TAB : TERMINAL_WINDOW, shellLine(folder, command))
+        // Given only a folder, `open -b` opens a window in it without needing to be scripted: for
+        // Terminal, a closed iTerm, and an open one that can't be (you said no to a tab).
+        const window = async (): Promise<void> => void (await run('open', ['-b', bundleId, folder]))
+        if (!command && (terminal === 'terminal' || !running)) return window()
+        const script = terminalScript(
+          terminal,
+          terminal === 'iterm' ? ITERM_TAB : TERMINAL_WINDOW,
+          shellLine(folder, command),
+        )
+        await (command ? script : script.catch(window))
         return
       }
     }

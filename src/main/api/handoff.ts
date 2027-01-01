@@ -39,9 +39,19 @@ export async function findCommand(name: string): Promise<string | null> {
   }
 }
 
+/** How long where claude and codex are is kept: each look starts a login shell (0.3 s or more). */
+const KEEP_MS = 60_000
+let found: { at: number; paths: Promise<[string | null, string | null]> } | null = null
+
+/** Where claude and codex are installed, looked up at most once a minute. */
+function clis(): Promise<[string | null, string | null]> {
+  if (!found || Date.now() - found.at >= KEEP_MS)
+    found = { at: Date.now(), paths: Promise.all([findClaude(), findCommand('codex')]) }
+  return found.paths
+}
+
 /** The command a terminal handoff runs: the CLI, found where you installed it. */
-const cliCommand = (app: HandoffApp): Promise<string | null> =>
-  app.cli === 'claude' ? findClaude() : findCommand('codex')
+const cliCommand = async (app: HandoffApp): Promise<string | null> => (await clis())[app.cli === 'claude' ? 0 : 1]
 
 /**
  * Continue on… (8.8). Each app gets the handoff the way it takes one (shared/handoff.ts): a link
@@ -64,7 +74,7 @@ export const handoffApi = ({
 
   return {
     async apps() {
-      const [claude, codex, inTerminal] = await Promise.all([findClaude(), findCommand('codex'), terminal()])
+      const [[claude, codex], inTerminal] = await Promise.all([clis(), terminal()])
       const here: Record<HandoffAppId, boolean> = {
         'claude-code': handles('claude'),
         codex: handles('codex'),

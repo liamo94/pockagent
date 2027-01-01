@@ -922,7 +922,10 @@ export interface PockagentApi {
   }
   /** Continue on… (8.8): hands a chat to another app (shared/handoff.ts). */
   handoff: {
-    /** The apps on this Mac it can go to, the one you used last first, claude and codex named by your terminal. */
+    /**
+     * The apps on this Mac it can go to, the one you used last first, claude and codex named by
+     * your terminal.
+     */
     apps(): Promise<HandoffChoice[]>
     /**
      * Hands the chat to `app`: a summary (one small call to the summary model) and your last
