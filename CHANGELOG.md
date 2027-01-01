@@ -4,6 +4,24 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+## 0.9.7 (1 January 2027)
+
+### What works differently
+
+- `/clear` (or `/reset`) starts over in a new chat, as in Claude Code and Codex: the same project,
+  model, thinking level, mode and persona, with nothing of the old chat in its context. A chat in
+  its own worktree hands the worktree to the new chat, so the work carries on. The old chat stays
+  in the list (a temporary one goes when you leave it, as before). Clear the composer is in ⌘K.
+- In a Claude Code chat, a command the agent runs in the background (tests, a build) no longer
+  stops when its reply ends. The reply stays open and says "Waiting for “Run tests” to finish",
+  the chat list shows an hourglass, and when the command finishes the agent gets the result and
+  carries on in the same reply. A message you send meanwhile goes in at once, as in Claude Code.
+  Stop stops the command too.
+- A Claude Code chat working in a project now follows its system prompt, persona and memory as
+  they are now. Before, it kept the ones it had at its first reply, so changing them in a chat
+  already under way, or in Settings, did nothing for that chat. Side questions (`/btw`) follow
+  them too.
+
 ### Writing a message
 
 - Type `$` to pick a skill, as in Codex: a menu lists your skills with what each is for, and the
@@ -18,12 +36,6 @@ What's new in each version of pockagent, newest first.
   `/new` with a first message, and more. They're grouped, with the ones you used lately at the
   top, and the menu only lists what can run right now. Typed when it can't, a command says why
   instead of being sent. `/help` lists them all.
-- ⌘K can clear the composer, review or undo the latest changes a reply made, and change the mode
-  of a Claude Code or Codex chat. ⌥⇧⇥ moves to the next mode, as ⇧⇥ does in Claude Code.
-- `/clear` (or `/reset`) starts over in a new chat, as in Claude Code and Codex: the same project,
-  model, thinking level, mode and persona, with nothing of the old chat in its context. A chat in
-  its own worktree hands the worktree to the new chat, so the work carries on. The old chat stays
-  in the list (a temporary one goes when you leave it, as before). Clear the composer is in ⌘K.
 - `/btw` asks a side question, as in Claude Code: `/btw which file had the date bug?` is answered
   above the composer with the whole chat in view, even while a reply is running, and nothing is
   added to the chat unless you click Add to chat. Esc closes it. It costs little, since it reuses
@@ -34,6 +46,23 @@ What's new in each version of pockagent, newest first.
   diff attached, and their findings link to the file and line. Text after the command says what
   else to look at, like `/code-review the date parsing`. In a Claude Code or Codex chat, `/init`
   writes the project's instructions for agents. With nothing to review, nothing is sent.
+- ⌘K can clear the composer, review or undo the latest changes a reply made, and change the mode
+  of a Claude Code or Codex chat. ⌥⇧⇥ moves to the next mode, as ⇧⇥ does in Claude Code.
+- In ⌘K and the / menu, typing a command's whole name, or another name it goes by, puts it first:
+  "reset" finds Start over in a new chat rather than Actual text size.
+
+### Models and agents
+
+- An agent can wait for something and come back to it by itself. Ask it to "carry on when CI
+  finishes" or "check again in 20 minutes": its reply ends, the chat shows "Waiting on #642's
+  checks", and when the checks finish (or the time's up) pockagent sends a message saying how
+  they went, and the agent carries on from there. It costs nothing while it waits. Stop waiting
+  cancels it.
+- A chat waiting for its pull request to merge when green says so in the chat list, ⌘K and the
+  menu bar: an hourglass and "Waiting on #606's checks · 12m", "#606 is in main's merge queue" and
+  so on, apart from a reply that's running. When the merge is waiting on you instead (a failed
+  check, a review, conflicts), it's amber, like a question waiting for your answer: "#607's
+  Changelog failed". Stop waiting, on the chat's ⋯ menu and in ⌘K, cancels the merge.
 
 ### Projects and git
 
@@ -57,13 +86,6 @@ What's new in each version of pockagent, newest first.
   all.
 - Attach folder… opens in the chat's project folder, rather than wherever the last dialog was.
 
-### Replies
-
-- A code block that doesn't say what language it's in no longer gets a wrong one guessed: a
-  command like `git reset --soft HEAD~1` is now labelled and coloured as bash, not css, and a block
-  that isn't clearly in any language, such as plain text or a program's output, stays plain. An
-  SVG picture in a block that doesn't say svg now gets its preview too.
-
 ### Chat list, Settings and the window
 
 - Snooze a chat, as with an email: right-click it (or its ⋯ menu) → Snooze, and pick Later today,
@@ -72,32 +94,21 @@ What's new in each version of pockagent, newest first.
   selected. The chat moves to Snoozed at the end of the chat list, and at that time it comes back
   to the top, marked unread, with a notification. Unsnooze one from its row to bring it back now.
   Change the times on offer in Settings → Chat → Snooze times.
-- A chat waiting for its pull request to merge when green says so in the chat list, ⌘K and the
-  menu bar: an hourglass and "Waiting on #606's checks · 12m", "#606 is in main's merge queue" and
-  so on, apart from a reply that's running. When the merge is waiting on you instead (a failed
-  check, a review, conflicts), it's amber, like a question waiting for your answer: "#607's
-  Changelog failed". Stop waiting, on the chat's ⋯ menu and in ⌘K, cancels the merge.
-- An agent can wait for something and come back to it by itself. Ask it to "carry on when CI
-  finishes" or "check again in 20 minutes": its reply ends, the chat shows "Waiting on #642's
-  checks", and when the checks finish (or the time's up) pockagent sends a message saying how
-  they went, and the agent carries on from there. It costs nothing while it waits. Stop waiting
-  cancels it.
-- In a Claude Code chat, a command the agent runs in the background (tests, a build) no longer
-  stops when its reply ends. The reply stays open and says "Waiting for “Run tests” to finish",
-  the chat list shows an hourglass, and when the command finishes the agent gets the result and
-  carries on in the same reply. A message you send meanwhile goes in at once, as in Claude Code.
-  Stop stops the command too.
-- A Claude Code chat working in a project now follows its system prompt, persona and memory as
-  they are now. Before, it kept the ones it had at its first reply, so changing them in a chat
-  already under way, or in Settings, did nothing for that chat. Side questions (`/btw`) follow
-  them too.
-- A Claude Code reply that ran over three or more turns (a message you sent while it worked, say)
-  no longer counts its first turns' tokens twice in its usage and cost.
 - Resizing the window while you're scrolled up in a chat keeps the text you were reading at the
   top. Before, the replies rewrapped to the new width and the text under you moved several
   paragraphs away. At the bottom of a chat it still stays at the bottom.
-- In ⌘K and the / menu, typing a command's whole name, or another name it goes by, puts it first:
-  "reset" finds Start over in a new chat rather than Actual text size.
+
+### Replies
+
+- A code block that doesn't say what language it's in no longer gets a wrong one guessed: a
+  command like `git reset --soft HEAD~1` is now labelled and coloured as bash, not css, and a block
+  that isn't clearly in any language, such as plain text or a program's output, stays plain. An
+  SVG picture in a block that doesn't say svg now gets its preview too.
+
+### Fixes
+
+- A Claude Code reply that ran over three or more turns (a message you sent while it worked, say)
+  no longer counts its first turns' tokens twice in its usage and cost.
 
 ## 0.9.6 (31 December 2026)
 
