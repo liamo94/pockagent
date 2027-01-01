@@ -2244,3 +2244,5 @@ times editable in Settings.
   hidden: `unsnoozed_at` counts as its newest activity, so it's at the top, with the unread dot
   and a notification unless you're in pockagent. A tool waiting for your answer brings one back
   early; sending in one unsnoozes it. Times in Settings → Chat → Snooze times (`snoozeTimes`).
+  A fresh review found seven bugs before merging, all fixed (Keep chats erasing a snoozed chat,
+  a card's wait undoing a snooze, the timer stopping after a failed look, and more). #647
