@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { readFilter, type ChatFilter } from '@shared/chat-filter'
 import { addPick, readPicks, type Picks } from '@shared/frecency'
 import type { MergeMethod, MergeRequest } from '@shared/merges'
+import type { CarryOn } from '@shared/waiting'
 import type { ModelInfo, ProviderId } from '@shared/types'
 import type { SpendingWarned } from '../ai/spending-limit'
 import { readJson, writeJson } from '../lib/json-file'
@@ -79,6 +80,8 @@ interface State {
    * for the transcript's line. Here, not in the database, so no migration; a restart picks them up.
    */
   merges: MergeRequest[]
+  /** Carry on when done: the waits models asked for, one a chat (core/chats/carry-on.ts). */
+  carryOns: CarryOn[]
   /** The merge method picked for each repo (`owner/name`) that allows several, asked once. */
   mergeMethods: Record<string, MergeMethod>
   /**
@@ -122,6 +125,7 @@ const DEFAULT_STATE: State = {
   running: false,
   crashesSeenAt: null,
   merges: [],
+  carryOns: [],
   mergeMethods: {},
   rebasing: [],
 }
@@ -226,6 +230,15 @@ export class AppState {
 
   setMerges(merges: MergeRequest[]): void {
     this.state.merges = merges
+    this.save()
+  }
+
+  carryOns(): CarryOn[] {
+    return Array.isArray(this.state.carryOns) ? this.state.carryOns : []
+  }
+
+  setCarryOns(waits: CarryOn[]): void {
+    this.state.carryOns = waits
     this.save()
   }
 

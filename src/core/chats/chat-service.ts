@@ -58,6 +58,7 @@ import { ChatRunner, type ReplyEnded } from './chat-runner'
 import { Compactor } from './compactor'
 import { StatusTracker } from './status-tracker'
 import { firstLine, Titler } from './titler'
+import { isBusy } from '@shared/chat-status'
 
 interface Deps {
   store: ChatStore
@@ -358,6 +359,7 @@ export class ChatService {
       by,
       whenEnded,
       carryOn,
+      woke,
     }: {
       quick?: boolean
       alongside?: ModelRef
@@ -372,13 +374,27 @@ export class ChatService {
       whenEnded?: (ended: ReplyEnded) => void
       /** pockagent's message carrying on after a switch (15.11): its reply doesn't move the chat again. */
       carryOn?: boolean
+      /** pockagent's message when what the model waited on is done (Carry on when done). */
+      woke?: boolean
     } = {},
   ): Promise<void> {
     if (this.runner.isRunning(chatId)) throw new Error('Wait for the current reply, or stop it first.')
-    const started = await this.mayStart(chatId, undefined, pass)
+    // Refused before anything's saved: `notStarted`, so pockagent's own message tries again later.
+    const started = await this.mayStart(chatId, undefined, pass).catch((error: Error) => {
+      throw Object.assign(error, { notStarted: true })
+    })
     try {
       if (alongside) (await this.mayStart(chatId, alongside))()
-      await this.sendNow(chatId, text, attachments, { quick, alongside, format, editsOnly, by, whenEnded, carryOn })
+      await this.sendNow(chatId, text, attachments, {
+        quick,
+        alongside,
+        format,
+        editsOnly,
+        by,
+        whenEnded,
+        carryOn,
+        woke,
+      })
     } finally {
       started()
     }
@@ -397,6 +413,7 @@ export class ChatService {
       by,
       whenEnded,
       carryOn,
+      woke,
     }: {
       quick: boolean
       alongside?: ModelRef
@@ -405,6 +422,7 @@ export class ChatService {
       by?: 'pockagent'
       whenEnded?: (ended: ReplyEnded) => void
       carryOn?: boolean
+      woke?: boolean
     },
   ): Promise<void> {
     const { store, emit } = this.deps
@@ -432,7 +450,11 @@ export class ChatService {
     const message = await store.addMessage({
       chatId,
       role: 'user',
-      parts: carryOn ? [{ type: 'text', text, by: 'pockagent', carryOn }] : textParts(text, by),
+      parts: carryOn
+        ? [{ type: 'text', text, by: 'pockagent', carryOn }]
+        : woke
+          ? [{ type: 'text', text, by: 'pockagent', woke }]
+          : textParts(text, by),
       attachments: saved,
       format: format && { name: format.name, schema: format.schema, ...(format.action && { action: format.action }) },
     })
@@ -569,9 +591,11 @@ export class ChatService {
 
   /** The Mac is awake and back online (12.26): carries on each reply its sleep stopped, by itself. */
   async wake(): Promise<void> {
-    const chats = this.slept
-    this.slept = []
-    for (const chatId of chats) await this.carryOn(chatId).catch(() => {})
+    // Each stays slept (busy, for Carry on when done) till its reply has started again.
+    for (const chatId of [...this.slept]) {
+      await this.carryOn(chatId).catch(() => {})
+      this.slept = this.slept.filter((id) => id !== chatId)
+    }
   }
 
   /**
@@ -1124,6 +1148,14 @@ export class ChatService {
   /** A reply running, or about to (past `mayStart`): what Update branch's hold waits for (15.8). */
   replyingOrStarting(chatId: string): boolean {
     return this.runner.isRunning(chatId) || this.starting.has(chatId)
+  }
+
+  /**
+   * A reply running or about to, a summary, or a reply the Mac's sleep stopped that carries on when
+   * it wakes: a message pockagent sends waits for it (Carry on when done).
+   */
+  busy(chatId: string): boolean {
+    return this.replyingOrStarting(chatId) || isBusy(this.statuses.get(chatId)) || this.slept.includes(chatId)
   }
 
   /** The chat on screen and those with a reply running, which Keep chats (7.3) mustn't erase. */

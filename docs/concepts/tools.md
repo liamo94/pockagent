@@ -291,6 +291,12 @@ rest.
   own default (Settings → Tools' row for it, Full access unless you changed it), so a chat on a
   key, which can't touch files, can start Codex with Full access on a copy. You named the model,
   and the copy keeps it off your files; Ask before another model (below) shows a card first.
+- **`carry_on_when_done` hands any wait to the app, and comes back** (31 December 2026). The same
+  idea as `merge_when_green` below, for when the model wants the answer itself: it asks for a new
+  turn once a pull request's checks finish or some minutes pass, and ends its reply. pockagent
+  looks every minute and sends the result as a message from pockagent, which starts the next turn
+  ([agent loop](agent-loop.md#carrying-on-across-turns)). It asks first after outside text, as
+  `merge_when_green` does, since a page could otherwise ask for a turn later that nobody watches.
 - **`merge_when_green` hands the waiting to the app** (15.6b, 29 December 2026). "Merge it when CI
   is green" can take minutes or an hour, far longer than a reply should run, and a model that polls
   (`gh pr checks` every few seconds in Claude Code's shell) spends tokens on every look. So the tool

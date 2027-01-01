@@ -944,8 +944,14 @@ describe('ChatService', () => {
     await new Promise((r) => setTimeout(r, 20))
     await service.sleep()
     expect(await lastMessage(store, chat.id)).toMatchObject({ status: 'stopped', finishReason: 'slept' })
-    await service.wake()
+    // Busy till it carries on, so a Carry on when done message doesn't start first.
+    expect(service.isRunning(chat.id)).toBe(false)
+    expect(service.busy(chat.id)).toBe(true)
+    const waking = service.wake()
+    expect(service.busy(chat.id)).toBe(true)
+    await waking
     await vi.waitFor(async () => expect((await lastMessage(store, chat.id)).status).toBe('complete'))
+    await vi.waitFor(() => expect(service.busy(chat.id)).toBe(false))
     expect(messageText(await lastMessage(store, chat.id))).toBe('Half a sentence.')
     // Told the connection broke, not that it hit its limit.
     const asked = chatModel.doStreamCalls[1]!.prompt.at(-1)!

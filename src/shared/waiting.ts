@@ -1,11 +1,14 @@
+import { dateFormat } from './format'
+import { locale } from './locale'
 import { mergeActive, mergedPrs, namesList, type MergeRequest } from './merges'
 
 /**
  * Waiting (Liam: "like waiting for CI to turn green. This should maybe be different from
- * 'running'"): a chat that isn't replying but waits on something outside it, today a Merge when
- * green (15.6). It isn't a ChatStatus: a chat can wait and have an unread reply at once, and the
- * wait outlives every reply in between. It's worked out from the merges each time, so there's one
- * copy of what's waited on, and it costs nothing: Quit, sending and Compact don't wait for it.
+ * 'running'"): a chat that isn't replying but waits on something outside it: a Merge when green
+ * (15.6), or a wait its model asked for (Carry on when done, `CarryOn`). It isn't a ChatStatus: a
+ * chat can wait and have an unread reply at once, and the wait outlives every reply in between.
+ * It's worked out from the merges and waits each time, so there's one copy of what's waited on, and
+ * it costs nothing: Quit, sending and Compact don't wait for it.
  */
 export interface ChatWait {
   /** In a few words, for the chat list's second line, ⌘K and the menu bar: "Waiting on #606’s checks". */
@@ -16,8 +19,53 @@ export interface ChatWait {
   since: number
   /** It waits on you (a failed check, a review, conflicts): shown as Needs you, not as Waiting. */
   needsYou: boolean
-  /** The merges it waits on, which Stop waiting cancels. */
+  /** The merges it shows, which Stop waiting cancels: none when it shows the model's own wait. */
   merges: string[]
+  /** The model's own wait, when that's what it shows, which Stop waiting cancels instead. */
+  carryOn?: string
+}
+
+/**
+ * Carry on when done: the model asked pockagent to start a new turn in the chat once something
+ * settles, so its reply could end rather than sit polling. A pull request's checks finishing, or a
+ * few minutes going by. Kept in state.json, so a restart picks it up.
+ */
+export interface CarryOn {
+  id: string
+  chatId: string
+  askedAt: number
+  /** What the model will do then, in its words: sent back to it with the result. */
+  then: string
+  /**
+   * What it waits on. Checks are the ones on `head`, the commit the chat's folder last pushed to
+   * the branch when it was asked, so a push GitHub hasn't shown yet isn't judged by the old
+   * commit's finished checks; a newer push since is waited on instead. `seenAt`: when GitHub
+   * first showed it.
+   */
+  on:
+    | {
+        kind: 'checks'
+        folder: string
+        repo: string
+        pr: number
+        url: string
+        head?: string
+        /** GitHub's head when it was asked: still showing it, GitHub hasn't caught up with `head`. */
+        was?: string
+        seenAt?: number
+        /** Since when GitHub couldn't be asked, each minute: past a while it carries on, saying so. */
+        failingSince?: number
+      }
+    | { kind: 'time'; at: number }
+  /** What it last heard, for the tooltip: "Waiting for Checks (Linux).". */
+  said: string
+  /**
+   * Settled while the chat was busy (a reply of yours running): the message for the new turn,
+   * sent once the chat is free.
+   */
+  ready?: string
+  /** Ready, but the chat couldn't start a reply (its folder held, a spending limit): tried each minute. */
+  stuck?: true
 }
 
 /**
@@ -26,14 +74,26 @@ export interface ChatWait {
  * top's place, and one left waiting after its top ended counts as asked. Several say their
  * numbers: "Waiting on #3 and #4".
  */
-export function chatWait(chatId: string, merges: MergeRequest[]): ChatWait | null {
+export function chatWait(chatId: string, merges: MergeRequest[], carryOns: CarryOn[] = []): ChatWait | null {
   const active = merges.filter((r) => r.chatId === chatId && mergeActive(r))
   const ids = new Set(active.map((r) => r.id))
   const asked = active.filter((r) => !r.addedFor || !ids.has(r.addedFor))
-  if (!asked.length) return null
   // Each by what holds it up: a layer below it that needs you, else itself.
   const shown = asked.map((r) => active.find((layer) => layer.addedFor === r.id && layer.you) ?? r)
   const you = shown.filter((r) => r.you)
+  const carryOn = carryOns.find((w) => w.chatId === chatId)
+  // The model's own wait says what the chat does next, unless a merge waits on you. Stop waiting
+  // stops what the row shows: the model's wait, or else the merges.
+  if (carryOn && !you.length)
+    return {
+      label: carryOnLabel(carryOn),
+      detail: carryOn.said,
+      since: carryOn.askedAt,
+      needsYou: false,
+      merges: [],
+      carryOn: carryOn.id,
+    }
+  if (!asked.length) return null
   const first = you[0] ?? shown[0]!
   const label =
     shown.length === 1 || you.length === 1
@@ -48,6 +108,13 @@ export function chatWait(chatId: string, merges: MergeRequest[]): ChatWait | nul
     needsYou: !!you.length,
     merges: asked.map((r) => r.id),
   }
+}
+
+/** "Waiting on #642’s checks", "Carries on at 14:32". */
+function carryOnLabel(carryOn: CarryOn): string {
+  if (carryOn.ready) return carryOn.stuck ? 'Carries on once it can' : 'Carries on after this reply'
+  if (carryOn.on.kind === 'checks') return `Waiting on #${carryOn.on.pr}’s checks`
+  return `Carries on at ${dateFormat(locale(), { hour: 'numeric', minute: '2-digit' }).format(carryOn.on.at)}`
 }
 
 /** One merge's few words. */
@@ -67,11 +134,11 @@ function mergeWaitLabel(request: MergeRequest, merges: MergeRequest[]): string {
 const checkWord = (failed: string[]): string => (failed.length === 1 ? failed[0]! : 'checks')
 
 /** Each chat's wait, for the menu bar's Active list. */
-export function chatWaits(merges: MergeRequest[]): Record<string, ChatWait> {
-  const ids = new Set(merges.filter(mergeActive).map((r) => r.chatId))
+export function chatWaits(merges: MergeRequest[], carryOns: CarryOn[] = []): Record<string, ChatWait> {
+  const ids = new Set([...merges.filter(mergeActive).map((r) => r.chatId), ...carryOns.map((w) => w.chatId)])
   return Object.fromEntries(
     [...ids].flatMap((id) => {
-      const wait = chatWait(id, merges)
+      const wait = chatWait(id, merges, carryOns)
       return wait ? [[id, wait] as const] : []
     }),
   )

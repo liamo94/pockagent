@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MergeRequest } from './merges'
-import { chatWait, chatWaits } from './waiting'
+import { chatWait, chatWaits, type CarryOn } from './waiting'
 
 const merge = (change: Partial<MergeRequest> = {}): MergeRequest => ({
   id: 'm1',
@@ -98,5 +98,46 @@ describe('chatWaits', () => {
   it('gives each waiting chat its wait', () => {
     const waits = chatWaits([merge(), merge({ id: 'm2', chatId: 'c2', status: 'merged' })])
     expect(Object.keys(waits)).toEqual(['c1'])
+  })
+})
+
+describe('chatWait with Carry on when done', () => {
+  const carryOn = (change: Partial<CarryOn> = {}): CarryOn => ({
+    id: 'w1',
+    chatId: 'c1',
+    askedAt: 2000,
+    then: 'merge it.',
+    on: { kind: 'checks', folder: '/repo', repo: 'me/repo', pr: 642, url: 'https://github.com/me/repo/pull/642' },
+    said: 'Waiting for Tests.',
+    ...change,
+  })
+
+  it('says what the model waits on, and Stop waiting stops only that', () => {
+    expect(chatWait('c1', [], [carryOn()])).toEqual({
+      label: 'Waiting on #642’s checks',
+      detail: 'Waiting for Tests.',
+      since: 2000,
+      needsYou: false,
+      merges: [],
+      carryOn: 'w1',
+    })
+    expect(chatWait('c1', [merge()], [carryOn({ ready: 'x' })])).toMatchObject({
+      label: 'Carries on after this reply',
+      merges: [],
+      carryOn: 'w1',
+    })
+    expect(chatWait('c1', [], [carryOn({ on: { kind: 'time', at: Date.UTC(2026, 11, 31, 14, 32) } })])?.label).toMatch(
+      /^Carries on at /,
+    )
+  })
+
+  it('gives way to a merge that waits on you', () => {
+    const wait = chatWait('c1', [merge({ you: true, said: 'Waiting for a review.' })], [carryOn()])
+    expect(wait).toMatchObject({ label: '#606 needs you', needsYou: true, merges: ['m1'] })
+    expect(wait?.carryOn).toBeUndefined()
+  })
+
+  it('counts a chat that only has a carry-on in the menu bar', () => {
+    expect(Object.keys(chatWaits([], [carryOn({ chatId: 'c9' })]))).toEqual(['c9'])
   })
 })

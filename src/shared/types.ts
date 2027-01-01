@@ -1,4 +1,5 @@
 import type { MergeRequest } from './merges'
+import type { CarryOn } from './waiting'
 import type { KnowledgeStatus } from './knowledge'
 import type { ToolChoices } from './model-tools'
 // Types shared by the main process and the UI.
@@ -610,6 +611,11 @@ export interface TextPart {
    * pockagent's, but its reply is an ordinary one, retried and undone as any (`byPockagent` is false).
    */
   carryOn?: boolean
+  /**
+   * pockagent's message when what the model waited on is done (Carry on when done): labelled as
+   * pockagent's, with an ordinary reply, retried and undone as any (`byPockagent` is false).
+   */
+  woke?: boolean
   /** On pockagent's last message of a conflict fix: how the fix ended, shown under its reply. */
   report?: ConflictReport
 }
@@ -1643,6 +1649,8 @@ export type AppEvent =
   | { type: 'toast'; message: string; kind: 'info' | 'error'; chatId?: string }
   /** Merge when green's requests changed (15.6): the card, the chip and the transcript's line. */
   | { type: 'merges-changed'; merges: MergeRequest[] }
+  /** Carry on when done's waits changed: the chat list's Waiting. */
+  | { type: 'carry-ons-changed'; carryOns: CarryOn[] }
   /** What's been heard so far as you speak (12.25): `said` settled, `tentative` still a guess. */
   | { type: 'heard'; id: string; said: string; tentative: string }
   /** A recorded request was added or grew (core/ai/recorder.ts); the inspector reloads. */

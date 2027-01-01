@@ -534,3 +534,72 @@ describe('read_pull_request and start_chat on a branch (15.11c)', () => {
     expect(started[0]).toMatchObject({ model: CLAUDE, worktreeOn: { pr: 7 } })
   })
 })
+
+describe('carry_on_when_done', () => {
+  const withWaits = (here: Chat) => {
+    const asked: { chatId: string; ask: { pr?: number; minutes?: number }; then: string }[] = []
+    let waiting = false
+    const deps = {
+      carryOnWhenDone: async (chatId: string, ask: { pr?: number; minutes?: number }, then: string) => {
+        if (ask.pr === 404) throw new Error('fix-login has no open pull request. Open one first.')
+        asked.push({ chatId, ask, then })
+        waiting = true
+        return ask.minutes !== undefined
+          ? `in ${ask.minutes} minutes`
+          : `once #${ask.pr ?? 7}’s checks finish (https://github.com/me/trip/pull/${ask.pr ?? 7})`
+      },
+      cancelCarryOn: () => {
+        const had = waiting
+        waiting = false
+        return had
+      },
+      canHaveWorktree: () => true,
+    } as unknown as ChatToolDeps
+    const tools = Object.fromEntries(chatTools(here, deps).map((t) => [t.name, t]))
+    const run = (input: unknown) => tools.carry_on_when_done!.execute(input, { signal: new AbortController().signal })
+    return { tools, run, asked }
+  }
+
+  it('asks for a new turn when the checks finish or the minutes are up, and tells the model to stop', async () => {
+    const { run, asked, tools } = withWaits(tripChat)
+    expect(await run({ then: 'merge it if green.' })).toBe(
+      'pockagent will send a message in this chat once #7’s checks finish (https://github.com/me/trip/pull/7), ' +
+        'which starts a new turn. Tell the user, and end your reply now without checking on it.',
+    )
+    expect(await run({ minutes: 15 })).toMatch(/^pockagent will send a message in this chat in 15 minutes,/)
+    expect(asked).toEqual([
+      { chatId: tripChat.id, ask: { pr: undefined }, then: 'merge it if green.' },
+      { chatId: tripChat.id, ask: { minutes: 15 }, then: '' },
+    ])
+    await expect(run({ pr: 404 })).rejects.toThrow(/no open pull request/)
+    expect(tools.carry_on_when_done!.asksAfterOutside).toBe(true)
+  })
+
+  it('stops the wait, and says when there was none', async () => {
+    const { run } = withWaits(tripChat)
+    await run({ minutes: 5 })
+    expect(await run({ cancel: true })).toBe('Stopped: this chat won’t carry on by itself.')
+    expect(await run({ cancel: true })).toBe('No wait was set.')
+  })
+
+  it('offers only the timer in a chat with no project', async () => {
+    const { tools, run } = withWaits(chat({ id: 'here', folder: null }))
+    expect(tools.carry_on_when_done!.description).not.toMatch(/pull request/)
+    const schema = jsonSchemaOf(tools.carry_on_when_done!) as { properties: object }
+    expect(Object.keys(schema.properties)).toEqual(['minutes', 'then', 'cancel'])
+    await expect(run({ then: 'check again.' })).rejects.toThrow(/Give `minutes`/)
+    expect(await run({ minutes: 5 })).toMatch(/in 5 minutes/)
+  })
+
+  it('isn’t offered to a temporary chat, nor without the watcher', () => {
+    expect(Object.keys(withWaits(chat({ id: 'here', temporary: true })).tools)).not.toContain('carry_on_when_done')
+    expect(Object.keys(setup().tools)).not.toContain('carry_on_when_done')
+  })
+
+  it('says what it waits on in a few words', () => {
+    expect(describeChatTool('carry_on_when_done', {})).toBe('Carry on when the pull request’s checks finish')
+    expect(describeChatTool('carry_on_when_done', { pr: 7 })).toBe('Carry on when #7’s checks finish')
+    expect(describeChatTool('carry_on_when_done', { minutes: 10 })).toBe('Carry on in 10 min')
+    expect(describeChatTool('carry_on_when_done', { cancel: true })).toBe('Stop waiting')
+  })
+})

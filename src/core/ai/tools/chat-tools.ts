@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  CARRY_ON_TOOL,
   FIND_CHATS_TOOL,
   MARK_DONE_TOOL,
   MERGE_WHEN_GREEN_TOOL,
@@ -115,6 +116,14 @@ export interface ChatToolDeps {
    * unless `diff` is false (pull-request-read.ts). Rejects, saying why, when GitHub can't say.
    */
   readPullRequest?(folder: string, pr: number, diff: boolean): Promise<string>
+  /**
+   * Carry on when done (core/chats/carry-on.ts): a new turn in the chat once pull request `pr`'s
+   * checks finish (the chat's branch's when it's left out), or once `minutes` pass, replacing a
+   * wait it had. What it waits on, in words. Rejects, saying why, when there's no pull request.
+   */
+  carryOnWhenDone?(chatId: string, ask: { pr?: number; minutes?: number }, then: string): Promise<string>
+  /** Stops the chat's wait: false when it had none. */
+  cancelCarryOn?(chatId: string): boolean
 }
 
 /** A switch use_worktree asked for (15.11), applied when the reply ends (chat-runner). */
@@ -597,9 +606,61 @@ export function chatTools(chat: Chat, deps: ChatToolDeps, run: ChatToolRun = {})
     execute: ({ pr, diff }: ReadPrInput) => deps.readPullRequest!(chat.folder!, pr, diff !== false),
   })
 
+  type CarryOnInput = { pr?: number; minutes?: number; then?: string; cancel?: boolean }
+  // With no project there's no pull request to wait on: only the timer is offered.
+  const onPr = !!chat.folder
+  const carryOnFields = z.object({
+    minutes: z
+      .number()
+      .int()
+      .min(1)
+      .max(240)
+      .optional()
+      .describe(onPr ? 'Wait this many minutes instead of on checks.' : 'How many minutes to wait.'),
+    then: z.string().optional().describe('What you’ll do when it’s done, as a note to yourself.'),
+    cancel: z.boolean().optional().describe('True stops the wait this chat has.'),
+  })
+  const carryOn = defineTool({
+    name: CARRY_ON_TOOL,
+    description: onPr
+      ? 'Has pockagent start a new turn in this chat later, so you can end this reply instead of waiting: once a ' +
+        'pull request’s checks finish (give `pr`, or leave it out for this branch’s), or after `minutes` (1 to ' +
+        '240). Use it rather than polling CI or sleeping in a shell command. Call it, tell the user what you’re ' +
+        'waiting for, then end your reply without checking again: pockagent sends a message with the result ' +
+        '(which checks passed or failed, with links) and what you wrote in `then`. One wait a chat: a new call ' +
+        'replaces it, and `cancel` stops it.'
+      : 'Has pockagent start a new turn in this chat after `minutes` (1 to 240), so you can end this reply ' +
+        'instead of waiting. Use it rather than sleeping in a shell command. Call it, tell the user when you’ll ' +
+        'carry on, then end your reply: pockagent sends a message then, with what you wrote in `then`. One wait ' +
+        'a chat: a new call replaces it, and `cancel` stops it.',
+    forPeople: {
+      title: 'Carry on when done',
+      about: onPr
+        ? 'Starts a new turn once a pull request’s checks finish, or after a few minutes'
+        : 'Starts a new turn after a few minutes',
+    },
+    inputSchema: onPr
+      ? carryOnFields.extend({
+          pr: z.number().int().positive().optional().describe('The pull request whose checks to wait for.'),
+        })
+      : carryOnFields,
+    needsApproval: false,
+    // A page or file could ask for a turn later, unwatched: after outside text, the user is asked.
+    asksAfterOutside: true,
+    describe: (input: CarryOnInput) => describeChatTool(CARRY_ON_TOOL, input)!,
+    execute: async ({ pr, minutes, then, cancel }: CarryOnInput) => {
+      if (cancel)
+        return deps.cancelCarryOn!(chat.id) ? 'Stopped: this chat won’t carry on by itself.' : 'No wait was set.'
+      if (!onPr && minutes === undefined) throw new Error('Give `minutes`: this chat has no pull request to wait on.')
+      const what = await deps.carryOnWhenDone!(chat.id, minutes !== undefined ? { minutes } : { pr }, then ?? '')
+      return `pockagent will send a message in this chat ${what}, which starts a new turn. Tell the user, and end your reply now without checking on it.`
+    },
+  })
+
   const own = chat.task ? [markDone, find, read] : [start, markDone, find, read]
   const inFolder = chat.folder ? [...own, merge] : own
-  return [...inFolder, ...(switches ? [useWorktree] : []), ...(readsPr ? [readPr] : [])]
+  const waits = !!deps.carryOnWhenDone && !chat.temporary
+  return [...inFolder, ...(switches ? [useWorktree] : []), ...(readsPr ? [readPr] : []), ...(waits ? [carryOn] : [])]
 }
 
 /**
