@@ -13,6 +13,7 @@ import { noteAsks } from '@shared/link-project'
 import { readFilter } from '@shared/chat-filter'
 import { readChatPart } from '@shared/markdown'
 import { tagName } from '@shared/tags'
+import { snoozeable } from '@shared/snooze'
 import { keepChatsFor } from '@shared/settings'
 import { harnessModel } from '@shared/needs-harness'
 import { projectOf } from '@shared/projects'
@@ -120,6 +121,7 @@ export const chatsApi = ({
   emit,
   merges,
   carryOns,
+  snoozes,
 }: AppContext): ApiGroups['chats'] => ({
   list: () => store.listChats(),
   create: async (start) => {
@@ -329,19 +331,33 @@ export const chatsApi = ({
     // The chat's text shouldn't outlive it. Undo doesn't need the copy: opening it again writes a new one.
     await rm(editorCopies(chatId), { recursive: true, force: true })
   },
-  restore: (chatId) => chats.restoreChat(chatId),
+  restore: async (chatId) => {
+    await chats.restoreChat(chatId)
+    // A snoozed chat brought back may be due now, or be the next to come back.
+    void snoozes.check().catch(() => {})
+  },
   // Done: the model's wait to carry on goes too (Liam). A merge still merges.
   archive: async (chatId) => {
     await store.setArchived(chatId, true)
     carryOns.cancel(chatId)
     tidy.soon()
   },
-  unarchive: (chatId) => store.setArchived(chatId, false),
-  setArchived: async (chatIds, archived) => {
-    await store.setArchivedMany(chatIds, archived)
-    if (!archived) return
+  // Not done again: a snooze it had is back, so the timer may need to come sooner.
+  unarchive: async (chatId) => {
+    await store.setArchived(chatId, false)
+    void snoozes.check().catch(() => {})
+  },
+  setArchived: async (chatIds, archived, at) => {
+    await store.setArchivedMany(chatIds, archived, at)
+    if (!archived) return void snoozes.check().catch(() => {})
     for (const chatId of chatIds) carryOns.cancel(chatId)
     tidy.soon()
+  },
+  snooze: async (chatIds, until, top = true) => {
+    if (until !== null && !snoozeable(until, Date.now(), 0)) throw new Error('Pick a time that hasn’t gone yet.')
+    await store.setSnoozed(chatIds, until, top)
+    // Not waited for: a look already running that fails isn't this snooze failing.
+    void snoozes.check().catch(() => {})
   },
   pin: (chatId) => store.setPinned(chatId, true),
   unpin: (chatId) => store.setPinned(chatId, false),

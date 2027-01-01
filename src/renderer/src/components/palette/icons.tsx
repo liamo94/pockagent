@@ -2,6 +2,8 @@ import type { CSSProperties, ReactNode } from 'react'
 import { placeCell, type WindowPlace } from '@shared/window-move'
 import {
   AArrowDownIcon,
+  AlarmClockIcon,
+  AlarmClockOffIcon,
   AppWindowIcon,
   FolderOutputIcon,
   FolderGit2Icon,
@@ -298,6 +300,8 @@ const ICONS: Record<PaletteCommandId, ReactNode | ((ctx: CommandContext) => Reac
   'rename-chat': <PencilLineIcon />,
   'archive-chat': <CircleCheckIcon />,
   'unarchive-chat': <CircleIcon />,
+  'snooze-chat': <AlarmClockIcon />,
+  'unsnooze-chat': <AlarmClockOffIcon />,
   'stop-waiting': <CircleStopIcon />,
   'bookmark-chat': <BookmarkIcon />,
   'go-forward': <ArrowRightIcon />,
@@ -409,6 +413,8 @@ const TILES = {
     'rename-chat',
     'archive-chat',
     'unarchive-chat',
+    'snooze-chat',
+    'unsnooze-chat',
     'stop-waiting',
     'bookmark-chat',
     'remove-chat-bookmark',

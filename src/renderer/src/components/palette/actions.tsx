@@ -29,6 +29,8 @@ import {
   Trash2Icon,
   DownloadIcon,
   ZapIcon,
+  AlarmClockIcon,
+  AlarmClockOffIcon,
 } from 'lucide-react'
 import { currentMessages } from '@shared/command-context'
 import { pickKey } from '@shared/frecency'
@@ -128,6 +130,11 @@ function useActions(target: ActionTarget, close: PageProps['close']): { title: s
         chat.archivedAt
           ? act('unarchive', 'Mark not done', <CircleIcon />, () => s.unarchive(chat))
           : act('archive', 'Mark done', <CircleCheckIcon />, () => s.archive(chat)),
+        ...(chat.temporary
+          ? []
+          : chat.snoozedUntil !== null
+            ? [act('unsnooze', 'Unsnooze', <AlarmClockOffIcon />, () => s.snoozeChats([chat], null))]
+            : [act('snooze', 'Snooze…', <AlarmClockIcon />, () => s.snoozeWith([chat]))]),
         act('fork', 'Fork it', <GitForkIcon />, () =>
           reportErrors(
             api.messages.list(chat.id).then((list) => {

@@ -409,6 +409,61 @@ describe('SqliteChatStore', () => {
     expect((await store.getChat(c.id))!.unarchivedAt).toBeNull()
   })
 
+  it('snoozes chats, brings them back at the top, and leaves them where they were on Undo', async () => {
+    const a = await store.createChat(model)
+    await store.addMessage({ chatId: a.id, role: 'user', parts: textParts('first') })
+    const b = await store.createChat(model)
+    await store.addMessage({ chatId: b.id, role: 'user', parts: textParts('second') })
+    const order = async (): Promise<string[]> => (await store.listChats()).map((c) => c.id)
+    expect(await order()).toEqual([b.id, a.id])
+
+    await store.setSnoozed([a.id], 50_000)
+    expect((await store.getChat(a.id))!.snoozedUntil).toBe(50_000)
+    expect(await store.snoozedChats()).toEqual([{ id: a.id, until: 50_000 }])
+    // Back: not snoozed, and at the top, as if something had just happened in it.
+    await store.setSnoozed([a.id], null)
+    expect((await store.getChat(a.id))!.snoozedUntil).toBeNull()
+    expect(await store.snoozedChats()).toEqual([])
+    expect(await order()).toEqual([a.id, b.id])
+
+    // Undo of a snooze (top false) leaves b where it was: below a.
+    await store.setSnoozed([b.id], 60_000)
+    await store.setSnoozed([b.id], null, false)
+    expect((await store.getChat(b.id))!.snoozedUntil).toBeNull()
+    expect(await order()).toEqual([a.id, b.id])
+  })
+
+  it('takes a snoozed chat out of Done, and marking it done hides its snooze till it’s not done', async () => {
+    const chat = await store.createChat(model)
+    await store.setArchived(chat.id, true)
+    await store.setSnoozed([chat.id], 50_000)
+    expect(await store.getChat(chat.id)).toMatchObject({ archivedAt: null, snoozedUntil: 50_000 })
+    await store.setArchived(chat.id, true)
+    expect((await store.getChat(chat.id))!.snoozedUntil).toBeNull()
+    expect(await store.snoozedChats()).toEqual([])
+    // Done wins: bringing it back from a snooze does nothing, and doesn't move it.
+    const before = (await store.getChat(chat.id))!.lastActiveAt
+    await store.setSnoozed([chat.id], null)
+    expect((await store.getChat(chat.id))!.lastActiveAt).toBe(before)
+    // Not done again (Undo): snoozed again till the same time.
+    await store.setArchived(chat.id, false)
+    expect(await store.getChat(chat.id)).toMatchObject({ archivedAt: null, snoozedUntil: 50_000 })
+    expect(await store.snoozedChats()).toEqual([{ id: chat.id, until: 50_000 }])
+    // Its time passed while it was done: it's just not done.
+    await store.setArchivedMany([chat.id], true)
+    clock = 60_000
+    await store.setArchivedMany([chat.id], false)
+    expect((await store.getChat(chat.id))!.snoozedUntil).toBeNull()
+    expect(await store.snoozedChats()).toEqual([])
+  })
+
+  it('doesn’t list a deleted chat among the snoozed', async () => {
+    const chat = await store.createChat(model)
+    await store.setSnoozed([chat.id], 50_000)
+    await store.deleteChat(chat.id)
+    expect(await store.snoozedChats()).toEqual([])
+  })
+
   it('pins chats in the order you pin them, reorders them and unpins one (11.1)', async () => {
     const [a, b, c] = [await store.createChat(model), await store.createChat(model), await store.createChat(model)]
     const pins = async (): Promise<Record<string, number | null>> =>
@@ -1009,6 +1064,17 @@ describe('SqliteChatStore', () => {
     await store.purgeDeleted(30 * day)
     expect((await store.listChats()).map((c) => c.id)).toEqual([pinned.id])
     expect(rawDb(store).prepare('SELECT id FROM chats').all()).toEqual([{ id: pinned.id }])
+  })
+
+  it('never erases a snoozed chat for Keep chats while it waits', async () => {
+    const day = 24 * 60 * 60 * 1000
+    const snoozed = await store.createChat(model)
+    await store.setSnoozed([snoozed.id], clock + 60 * day)
+    await store.createChat(model)
+    clock += 40 * day
+    expect(await store.countUnusedChats(30 * day)).toBe(1)
+    await store.purgeDeleted(30 * day)
+    expect((await store.listChats()).map((c) => c.id)).toEqual([snoozed.id])
   })
 
   it('shrinks the write-ahead log back after a big attachment', async () => {

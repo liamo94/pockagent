@@ -224,14 +224,14 @@ for your chats, below, `make_image`, and its project's knowledge folder's.
 
 Most tools reach out: a page, your calendar, a sandbox. Six reach in, to pockagent
 (`core/ai/tools/chat-tools.ts`): `start_chat` starts a new chat that carries on from this one,
-`mark_chat_done` marks a chat done (or not), `find_chats` and `read_chat` find your other chats
-and read one, its summary or all of it, `merge_when_green` (15.6) asks pockagent to merge the
-chat's pull request once its checks pass, and `use_worktree` (15.11) moves the chat to another
-branch or pull request. (`read_pull_request`, in the same file, reaches out to GitHub instead,
-below.) They are the app's own commands, the ones ⌘K has, offered to
-the model as tools. That's what lets "can we carry this on in another thread?" do something: the
-words alone can't open a chat, but a model that has a tool for it can call it, and the app does the
-rest.
+`mark_chat_done` marks a chat done (or not), `find_chats` and `read_chat` find your other chats and
+read one, its summary or all of it (`find_chats` says when a snoozed chat comes back, so the model
+doesn't take one you've put away for one you're on), `merge_when_green` (15.6) asks pockagent to
+merge the chat's pull request once its checks pass, and `use_worktree` (15.11) moves the chat to
+another branch or pull request. (`read_pull_request`, in the same file, reaches out to GitHub
+instead, below.) They are the app's own commands, the ones ⌘K has, offered to the model as tools.
+That's what lets "can we carry this on in another thread?" do something: the words alone can't open
+a chat, but a model that has a tool for it can call it, and the app does the rest.
 
 - **`start_chat` runs in the background.** The new chat is a background task (9.14) with this chat
   linked in as its summary (8.4), the same model, folder and settings, and the model's own first

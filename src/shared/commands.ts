@@ -1384,6 +1384,23 @@ export const COMMANDS = [
     aliases: ['unarchive', 'reopen'],
   },
   {
+    id: 'snooze-chat',
+    title: 'Snooze chat…',
+    // Says when once it's snoozed: "Snoozed until Mon, 09:00" is the unsnooze command's.
+    runsIn: 'window',
+    // A temporary chat is in no list, and it's gone once you leave it.
+    when: (ctx) => !!ctx.chat && !ctx.chat.temporary,
+    aliases: ['remind me', 'later', 'come back', 'defer', 'snooze until'],
+  },
+  {
+    id: 'unsnooze-chat',
+    title: 'Unsnooze chat',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.chat?.snoozedUntil,
+    why: () => 'the chat isn’t snoozed',
+    aliases: ['wake', 'back from snooze', 'cancel snooze'],
+  },
+  {
     id: 'bookmark-chat',
     title: 'Bookmark chat',
     runsIn: 'window',

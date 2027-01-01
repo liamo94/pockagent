@@ -297,6 +297,8 @@ export interface Chat extends Timestamps {
   archivedAt: number | null
   /** When it last came back from Archived, or null: archiving by itself (11.13) counts from then. */
   unarchivedAt: number | null
+  /** When it comes back from a snooze, or null when it isn't snoozed (shared/snooze.ts). */
+  snoozedUntil: number | null
   /**
    * Its place among bookmarked chats, lowest first, or null when it isn't bookmarked. Named for the
    * Pinned section bookmarked chats had until they joined bookmarks; the column kept its name.
