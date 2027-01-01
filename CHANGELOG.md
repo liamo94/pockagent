@@ -12,6 +12,12 @@ What's new in each version of pockagent, newest first.
   chat needs you. When the other chat finishes, its last message comes back to the first chat,
   which carries on with it. Start several at once and it carries on when the last one is done.
   Stop waiting stops it. Undo on the started chat doesn't bring the first one back.
+- Pick your terminal in Settings → General → Terminal: Terminal, iTerm, Ghostty or Warp,
+  whichever you have. Continue on… offers "claude in …" and "codex in …" in it, and "open in
+  terminal" in ⌘K lists it first. Ghostty and iTerm now open a new tab when they're already open,
+  rather than another window (Ghostty opened a second copy of itself, with its own Dock icon). The
+  first time, macOS asks whether pockagent may control that terminal. Warp can't be told to run
+  claude or codex, so with Warp picked they open in the next terminal you have.
 
 ## 0.9.7 (1 January 2027)
 

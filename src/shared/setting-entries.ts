@@ -309,6 +309,8 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     words: ['vscode', 'cursor', 'zed'],
     options: options(EDITOR_IDS, (id) => EDITORS[id].name),
   },
+  // A jump, not a choice: Settings lists only the terminals on this Mac.
+  { kind: 'jump', label: 'Terminal', section: 'General', words: ['ghostty', 'iterm', 'warp', 'default terminal'] },
   { kind: 'switch', key: 'recordRequests', label: 'Record requests', section: 'Developer', words: ['inspector'] },
   {
     kind: 'switch',

@@ -51,7 +51,7 @@ import { toggleStar } from '@/lib/starred'
 import { useBusy, useCurrentModel, useStore } from '@/lib/store'
 import { askInNewChat, askInThisChat, askQuickly } from '@/lib/ask'
 import { flipSetting } from '@/lib/setting-actions'
-import { continueOn } from '@/lib/handoff'
+import { continueOn, handoffName } from '@/lib/handoff'
 import { rerunWith } from './model-pages'
 import type { ActionTarget } from '@shared/palette-targets'
 import type { PageProps } from './pages'
@@ -227,7 +227,7 @@ function useActions(target: ActionTarget, close: PageProps['close']): { title: s
     const app = handoffApp(target.id)
     if (!app) return null
     return {
-      title: `Continue on ${app.name}`,
+      title: `Continue on ${handoffName(app.id) ?? app.name}`,
       actions: [
         act('summary', 'With a summary', <ScrollTextIcon />, () => reportErrors(continueOn(app.id, false))),
         act('whole', 'With the whole chat', <FileTextIcon />, () => reportErrors(continueOn(app.id, true))),

@@ -3,8 +3,10 @@ import { stat } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { nativeImage, shell } from 'electron'
 import { isPackage } from '@core/folders/working-folder'
-import { openInApp, OPEN_IN_APPS, warpUrl, type OpenInApp, type OpenInAppId, type OpenInChoice } from '@shared/open-in'
+import { openInApp, OPEN_IN_APPS, type OpenInApp, type OpenInAppId, type OpenInChoice } from '@shared/open-in'
+import { isTerminal } from '@shared/terminals'
 import { platform } from './platform'
+import { NotAllowed } from './platform/not-allowed'
 
 /** How long the list of apps is kept before Spotlight is asked again, so one installed since shows. */
 const KEEP_MS = 60_000
@@ -61,14 +63,13 @@ export async function openIn(folder: string, appId: OpenInAppId): Promise<void> 
         if (error) throw new Error(error)
         return
       }
-      case 'ghostty':
-        return await platform.openInGhostty(folder)
-      case 'warp':
-        return await shell.openExternal(warpUrl(folder))
-      default:
-        return await platform.openWith(folder, installed?.bundleId ?? target.bundleIds[0]!)
+      case 'terminal':
+        if (!isTerminal(appId)) break
+        return await platform.openInTerminal(appId, folder)
     }
-  } catch {
-    throw new Error(`Couldn’t open the folder in ${target.name}. Is it still installed?`)
+    return await platform.openWith(folder, installed?.bundleId ?? target.bundleIds[0]!)
+  } catch (error) {
+    if (error instanceof NotAllowed) throw error
+    throw new Error(`Couldn’t open the folder in ${target.name}. Is it still installed?`, { cause: error })
   }
 }

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { BotIcon, MessageCircleIcon, SquareTerminalIcon } from 'lucide-react'
 import { fuzzySort } from '@shared/fuzzy'
-import { handoffApp, type HandoffAppId } from '@shared/handoff'
+import { handoffApp, type HandoffAppId, type HandoffChoice } from '@shared/handoff'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
-import { api, reportErrors } from '@/lib/api'
-import { continueOn } from '@/lib/handoff'
+import { reportErrors } from '@/lib/api'
+import { continueOn, handoffApps } from '@/lib/handoff'
 import type { PageProps } from './pages'
 
 const ICONS: Record<HandoffAppId, typeof BotIcon> = {
@@ -13,8 +13,8 @@ const ICONS: Record<HandoffAppId, typeof BotIcon> = {
   'claude-ai': MessageCircleIcon,
   chatgpt: MessageCircleIcon,
   't3-code': BotIcon,
-  'ghostty-claude': SquareTerminalIcon,
-  'ghostty-codex': SquareTerminalIcon,
+  'terminal-claude': SquareTerminalIcon,
+  'terminal-codex': SquareTerminalIcon,
 }
 
 /**
@@ -22,13 +22,16 @@ const ICONS: Record<HandoffAppId, typeof BotIcon> = {
  * hands on a summary; ⌘↩ offers the whole chat.
  */
 export function HandoffPage({ query, close }: PageProps) {
-  const [apps, setApps] = useState<HandoffAppId[] | null>(null)
+  const [apps, setApps] = useState<HandoffChoice[] | null>(null)
   useEffect(() => {
-    void api.handoff.apps().then(setApps, () => setApps([]))
+    void handoffApps().then(setApps, () => setApps([]))
   }, [])
   if (!apps) return null
   const shown = fuzzySort(
-    apps.flatMap((id) => handoffApp(id) ?? []),
+    apps.flatMap(({ id, name }) => {
+      const app = handoffApp(id)
+      return app ? [{ ...app, name }] : []
+    }),
     query,
     (a) => a.name,
   )

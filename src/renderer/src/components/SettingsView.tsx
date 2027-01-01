@@ -16,6 +16,7 @@ import {
 import { COMMANDS, GLOBAL_COMMANDS, WINDOW_OPENS_NAMES, type NumberedFamily } from '@shared/commands'
 import { CLIPBOARD_CHIP, CLIPBOARD_CHIP_IDS, type ClipboardChip } from '@shared/clipboard-chip'
 import { EDITOR_IDS, EDITORS, type EditorId } from '@shared/editors'
+import { isTerminal, TERMINAL_NAMES, yourTerminal, type TerminalId } from '@shared/terminals'
 import { findPersona } from '@shared/personas'
 import {
   ARCHIVE_CHATS,
@@ -1111,6 +1112,7 @@ export function SettingsView() {
             </DropdownMenuContent>
           </DropdownMenu>
         </Row>
+        <TerminalRow picked={settings.terminal} onChange={(terminal) => update({ terminal })} />
       </Section>
 
       <Section title="Developer">
@@ -1343,6 +1345,41 @@ function SettingsPages({ children }: { children: ReactNode }) {
         </div>
       </div>
     </div>
+  )
+}
+
+/**
+ * Your terminal (shared/terminals.ts): the ones on this Mac, with the first you have ticked until
+ * you pick one. Blank until main has said which you have, rather than guessing wrong for a moment.
+ */
+function TerminalRow({ picked, onChange }: { picked: TerminalId | null; onChange: (id: TerminalId) => void }) {
+  const [installed, setInstalled] = useState<TerminalId[] | null>(null)
+  useEffect(() => {
+    reportErrors(
+      api.folders.openInApps().then((apps) => setInstalled(apps.map((a) => a.id).filter((id) => isTerminal(id)))),
+    )
+  }, [])
+  const current = yourTerminal(picked, installed ?? (picked ? [picked] : []))
+  return (
+    <Row
+      label="Terminal"
+      hint="Where Continue on… opens claude and codex, and first for Open in terminal. Ghostty and iTerm open a tab when they’re already open"
+    >
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <MenuButton>{installed || picked ? TERMINAL_NAMES[current] : '\u00a0'}</MenuButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuRadioGroup value={current} onValueChange={(id) => isTerminal(id) && onChange(id)}>
+            {(installed ?? [current]).map((id) => (
+              <DropdownMenuRadioItem key={id} value={id}>
+                {TERMINAL_NAMES[id]}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </Row>
   )
 }
 
