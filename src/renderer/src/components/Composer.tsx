@@ -75,7 +75,7 @@ import { frecency } from '@shared/frecency'
 import { useShallow } from 'zustand/react/shallow'
 import { searchOver } from '@shared/retrieval'
 import { composerCount, estimateDraft } from '@shared/token-estimate'
-import type { AttachmentKind, ChatLink, HarnessCommand, PdfInfo, ToolAnswer, ToolPart } from '@shared/types'
+import type { AttachmentKind, HarnessCommand, PdfInfo, ToolAnswer, ToolPart } from '@shared/types'
 import { questionsOf } from '@shared/questions'
 import { Button } from '@/components/ui/button'
 import {
@@ -99,7 +99,7 @@ import {
   stopWaiting,
 } from '@/lib/attach'
 import { attachLines, attachPath, dropAttachments, freshenDraft, mentionWriter, sentAttachments } from '@/lib/folders'
-import { linkChat, relinkChat } from '@/lib/link-chat'
+import { linkChat, relinkChat, type LinkForm } from '@/lib/link-chat'
 import { runInShell } from '@/lib/shell'
 import type { DrawnMention, MentionLink } from './composer-mentions'
 import { ComposerEditor, type ComposerKey } from './ComposerEditor'
@@ -568,7 +568,7 @@ export function Composer({ busy, chatId }: { busy: boolean; chatId: string | nul
     }
     // A linked chat (8.4) can go as the other form, or have its summary written again.
     if (input.chat) {
-      const relink = (form: ChatLink['form']): void => reportErrors(relinkChat(chatId, key, form))
+      const relink = (form: LinkForm): void => reportErrors(relinkChat(chatId, key, form))
       const full = input.chat.form === 'full'
       actions.menu.push({
         label: full ? 'Send its summary instead' : 'Send its full text instead',

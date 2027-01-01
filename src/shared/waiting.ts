@@ -57,6 +57,11 @@ export interface CarryOn {
         failingSince?: number
       }
     | { kind: 'time'; at: number }
+    /**
+     * Chats this one started with start_chat's `tellMeWhenDone` (DECISIONS.md, Wait for a chat it
+     * started): it carries on once every one of them has ended, with their last messages.
+     */
+    | { kind: 'chats'; chats: WaitedChat[] }
   /** What it last heard, for the tooltip: "Waiting for Checks (Linux).". */
   said: string
   /**
@@ -66,6 +71,37 @@ export interface CarryOn {
   ready?: string
   /** Ready, but the chat couldn't start a reply (its folder held, a spending limit): tried each minute. */
   stuck?: true
+  /**
+   * A wait on chats that replaced a timer or checks: put back if Undo takes away every chat it was
+   * on, as the model was told that wait had gone only because of them.
+   */
+  replaced?: Pick<CarryOn, 'askedAt' | 'then' | 'on' | 'said'>
+}
+
+/**
+ * A chat a wait is on (`CarryOn.on.chats`), as it was at the last look. `running` covers a reply
+ * running, summarising, retrying or waiting on its own background commands; `waits`, a chat whose
+ * reply ended with a Carry on when done of its own, so it will reply again by itself. `ended` is
+ * kept once reached: chatting in it afterwards doesn't hold the wait up again. `how` says why one
+ * ended without a reply of its own: deleted, or marked done.
+ */
+export interface WaitedChat {
+  id: string
+  title: string
+  /** The model or app it was started on, as the model named it ("Codex"): only when it named one. */
+  model?: string
+  state: 'running' | 'needs-you' | 'waits' | 'ended'
+  how?: 'deleted' | 'done'
+  /**
+   * Since when it's been seen with nothing running: it counts as ended only after a moment of that
+   * (a minute after a reply you stopped, so a correction you type goes first), since a chat is
+   * idle for an instant between a reply and the next (its own Carry on when done, a queued message).
+   */
+  idleSince?: number
+  /** The reply it ended with, by message ID: what the wake-up passes on, whatever's said there later. */
+  reply?: string
+  /** When it joined the wait: six hours waiting to carry on by itself count from then. */
+  since?: number
 }
 
 /**
@@ -89,7 +125,8 @@ export function chatWait(chatId: string, merges: MergeRequest[], carryOns: Carry
       label: carryOnLabel(carryOn),
       detail: carryOn.said,
       since: carryOn.askedAt,
-      needsYou: false,
+      // A chat it waits on has a card waiting for you: amber, as a merge that needs you is.
+      needsYou: !carryOn.ready && carryOn.on.kind === 'chats' && carryOn.on.chats.some((c) => c.state === 'needs-you'),
       merges: [],
       carryOn: carryOn.id,
     }
@@ -110,11 +147,49 @@ export function chatWait(chatId: string, merges: MergeRequest[], carryOns: Carry
   }
 }
 
-/** "Waiting on #642’s checks", "Carries on at 14:32". */
+/** "Waiting on #642’s checks", "Carries on at 14:32", "Waiting on “Review #512” in Codex". */
 function carryOnLabel(carryOn: CarryOn): string {
   if (carryOn.ready) return carryOn.stuck ? 'Carries on once it can' : 'Carries on after this reply'
   if (carryOn.on.kind === 'checks') return `Waiting on #${carryOn.on.pr}’s checks`
+  if (carryOn.on.kind === 'chats') return chatsLabel(carryOn.on.chats)
   return `Carries on at ${dateFormat(locale(), { hour: 'numeric', minute: '2-digit' }).format(carryOn.on.at)}`
+}
+
+/** A chat's title in quotes, cut short enough for a row: "“Review #512”". */
+export const quotedTitle = (title: string): string =>
+  `“${title.length > 40 ? `${title.slice(0, 39).trimEnd()}…` : title}”`
+
+/**
+ * What a wait on chats shows: the one that needs you, else the ones still going. One says where it
+ * runs when the model named that ("Waiting on “Review #512” in Codex"); more than two, how many.
+ */
+function chatsLabel(chats: WaitedChat[]): string {
+  const you = chats.find((c) => c.state === 'needs-you')
+  if (you) return `Needs you in ${quotedTitle(you.title)}`
+  const going = chats.filter((c) => c.state !== 'ended')
+  const shown = going.length ? going : chats
+  if (shown.length === 1)
+    return `Waiting on ${quotedTitle(shown[0]!.title)}${shown[0]!.model ? ` in ${shown[0]!.model}` : ''}`
+  if (shown.length === 2) return `Waiting on ${namesList(shown.map((c) => quotedTitle(c.title)))}`
+  return `Waiting on ${shown.length} chats`
+}
+
+/**
+ * Where each chat a wait is on has got to, for the tooltip: "“Review #512” is replying.",
+ * "“Tests” needs you. “Docs” has finished."
+ */
+export function chatsSaid(chats: WaitedChat[]): string {
+  return chats
+    .map((c) => {
+      const name = quotedTitle(c.title)
+      if (c.how === 'deleted') return `${name} was deleted.`
+      if (c.how === 'done') return `${name} was marked done.`
+      if (c.state === 'ended') return `${name} has finished.`
+      if (c.state === 'needs-you') return `${name} needs you.`
+      if (c.state === 'waits') return `${name} waits to carry on.`
+      return `${name} is replying.`
+    })
+    .join(' ')
 }
 
 /** One merge's few words. */

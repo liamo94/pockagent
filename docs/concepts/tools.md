@@ -238,6 +238,13 @@ a chat, but a model that has a tool for it can call it, and the app does the res
   message. It starts replying while this reply goes on, and the reply shows "Started “…” in the
   background", with Open and Undo (which stops and deletes it). A chat started this way doesn't get
   `start_chat` itself, so one request can't set off a chain of chats.
+- **It can report back** (1 January 2027). With `tellMeWhenDone`, the chat that started it ends its
+  reply and pockagent wakes it with the new chat's last message once that reply ends
+  ([agent loop](agent-loop.md), "Handing work off and hearing back"). The tool's own answer tells
+  the model to end its reply rather than check on it, since a model told nothing polls with
+  `read_chat`. `find_chats` and `read_chat` say what each chat is doing (replying, waiting, needs
+  the user, failed) and which chats one started, so a model can see the work it handed off without
+  reading it all.
 - **Its description depends on the chat** (27 December 2026). A chat with no folder starts one
   with none, so there `start_chat` doesn't mention folders: no sentence on copies of the files,
   and no `askFirst` or `withChanges`. Its description says instead that the new chat can't see

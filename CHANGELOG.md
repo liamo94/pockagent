@@ -4,6 +4,14 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+### What works differently
+
+- Ask a chat to hand something off and tell you what comes back ("have Codex review this and fix
+  what it finds"), and it starts the other chat and stops, rather than waiting in its reply. The
+  chat list, ⌘K and the menu bar say "Waiting on “Review #512” in Codex", in amber when the other
+  chat needs you. When the other chat finishes, its last message comes back to the first chat,
+  which carries on with it. Start several at once and it carries on when the last one is done.
+  Stop waiting stops it. Undo on the started chat doesn't bring the first one back.
 - Pick your terminal in Settings → General → Terminal: Terminal, iTerm, Ghostty or Warp,
   whichever you have. Continue on… offers "claude in …" and "codex in …" in it, and "open in
   terminal" in ⌘K lists it first. Ghostty and iTerm now open a new tab when they're already open,

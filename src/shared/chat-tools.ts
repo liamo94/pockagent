@@ -21,6 +21,18 @@ export const READ_PULL_REQUEST_TOOL = 'read_pull_request'
 /** Carry on when done: a new turn in this chat once a pull request's checks finish or minutes pass. */
 export const CARRY_ON_TOOL = 'carry_on_when_done'
 
+/**
+ * The most of a chat read_chat hands over in full, and of a started chat's last message the wake-up
+ * passes on (core/chats/carry-on.ts); past it, the start is kept and it says so.
+ */
+export const MAX_READ = 60_000
+
+/** `text` cut to its first `max` characters, saying so: read_chat's cut. */
+export function cutText(text: string, max: number, what: 'chat' | 'message'): string {
+  if (text.length <= max) return text
+  return `${text.slice(0, max)}\n\n[The ${what} goes on; this is its first ${max.toLocaleString('en')} characters.]`
+}
+
 export const CHAT_TOOLS = [
   START_CHAT_TOOL,
   MARK_DONE_TOOL,
@@ -120,7 +132,12 @@ export function describeChatTool(name: string, input: Record<string, unknown>, w
     case START_CHAT_TOOL: {
       // The model and how much it may do, when they're picked: the card asks about those.
       const on = typeof input.pr === 'number' ? `on #${input.pr}` : text('branch') && `on ${text('branch')}`
-      const how = [text('model') && `in ${text('model')}`, on, works ?? (input.askFirst === true && 'asking first')]
+      const how = [
+        text('model') && `in ${text('model')}`,
+        on,
+        works ?? (input.askFirst === true && 'asking first'),
+        input.tellMeWhenDone === true && 'reporting back',
+      ]
         .filter(Boolean)
         .join(', ')
       const said = text('title') ? `Start a chat: “${text('title')}”` : 'Start a chat from this one'

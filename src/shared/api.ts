@@ -113,7 +113,7 @@ export interface PockagentApi {
      * What linking `chatId` into another chat sends (8.4): a summary by the small summary model
      * (one call, logged under that chat), or its full text as Markdown. With its title now.
      */
-    linkText(chatId: string, form: ChatLink['form']): Promise<{ title: string; text: string }>
+    linkText(chatId: string, form: Exclude<ChatLink['form'], 'reply'>): Promise<{ title: string; text: string }>
     /** The chats whose messages link `chatId` in, most recently first (8.4). */
     linkedFrom(chatId: string): Promise<{ id: string; title: string }[]>
     /**
@@ -1091,6 +1091,11 @@ export interface PockagentApi {
     list(): Promise<CarryOn[]>
     /** Stop waiting: the chat won't carry on by itself. */
     cancel(id: string): Promise<void>
+    /**
+     * Undo of a chat start_chat started: it's no longer waited on, so deleting it doesn't wake the
+     * chat that started it (a wait left on nothing goes).
+     */
+    forget(chatId: string): Promise<void>
   }
   changes: {
     /** One file's changes in the reply, as a unified diff. */
@@ -1560,7 +1565,7 @@ export const API_METHODS = {
   },
   tools: { list: true, answer: true, disallowInChat: true, log: true, macAccess: true, allowMac: true },
   merges: { list: true, request: true, cancel: true, setMethod: true },
-  carryOns: { list: true, cancel: true },
+  carryOns: { list: true, cancel: true, forget: true },
   changes: {
     diff: true,
     plan: true,

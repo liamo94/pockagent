@@ -56,9 +56,9 @@ import { FolderHolds, updateHold } from '@core/folders/folder-holds'
 import { runGit } from '@core/folders/run-git'
 import { underWay, updateBranch, UpdateLater, type UpdateOptions } from '@core/folders/update-branch'
 import { MERGE_WATCH_TICK_MS, MergeWatch } from '@core/folders/merge-watch'
-import { CARRY_ON_FREE_MS, CARRY_ON_TICK_MS, CarryOnWatch } from '@core/chats/carry-on'
+import { CARRY_ON_FREE_MS, CARRY_ON_TICK_MS, CarryOnWatch, carryOnWords, readOutsideBy } from '@core/chats/carry-on'
 import { Snoozes } from '@core/chats/snoozes'
-import { isBusy, needsYou } from '@shared/chat-status'
+import { isBusy, needsYou, waitsInBackground } from '@shared/chat-status'
 import { lastPush, mergeGitHub } from '@core/folders/merge-github'
 import {
   askGh,
@@ -105,6 +105,7 @@ import { keepChatsFor, resolveSettings } from '@shared/settings'
 import { guardNetwork } from './local-only'
 import { chipOffer } from '@shared/clipboard-chip'
 import type { AppEvent, ChatWorktree, Settings, UsageEntry } from '@shared/types'
+import { messageText } from '@shared/message-parts'
 import { branchWatched, filesFolder, inOwnWorktree, toMake } from '@shared/worktrees'
 import { justUpdated, restartWaitsFor } from '@shared/updates'
 import { Updates } from '@core/updates/updates'
@@ -138,7 +139,7 @@ import {
 } from './notifications'
 import { platform } from './platform'
 import { TrayIcon } from './tray'
-import { chatWaits } from '@shared/waiting'
+import { chatWait, chatWaits, quotedTitle } from '@shared/waiting'
 import { quickActions } from './quick-actions'
 import { pageRenderer } from './rendered-page'
 import { ClipboardHistory } from './clipboard-history'
@@ -742,6 +743,9 @@ async function start(): Promise<void> {
   let snoozes: Snoozes | null = null
   // Chats a tool was waiting in at the last status change: only a new wait unsnoozes one.
   let neededYou = new Set<string>()
+  // Where the chats a wait is on (start_chat's tellMeWhenDone), and the chats waiting, were at the
+  // last status change: the waits on chats are looked at only when that changes, not at every step.
+  let chatsWaitKey = ''
   /** Ready waits about to go as their chat frees (`CARRY_ON_FREE_MS`): cleared at quit. */
   const freeTimers = new Set<ReturnType<typeof setTimeout>>()
 
@@ -782,8 +786,10 @@ async function start(): Promise<void> {
           setArchived: async (id, done) => {
             await store.setArchived(id, done)
             if (!done) return void snoozes?.check().catch(() => {})
-            // As Mark done by hand: the chat's wait to carry on goes, its merges don't.
+            // As Mark done by hand: the chat's wait to carry on goes, its merges don't; a chat waiting
+            // on this one hears of it.
             carryOns?.cancel(id)
+            void carryOns?.lookAtChats().catch(() => {})
             tidy.soon()
           },
           setTitle: async (id, title) => void (await store.updateChat(id, { title, titleSource: 'user' })),
@@ -848,6 +854,30 @@ async function start(): Promise<void> {
             return `once #${number}’s checks finish (${url})`
           },
           cancelCarryOn: (chatId) => !!carryOns?.cancel(chatId),
+          // start_chat's tellMeWhenDone: joins a wait on chats the chat has, or replaces its wait.
+          waitForChat: (chatId, started, then) => {
+            if (!carryOns) throw new Error('pockagent is still starting. Try again in a moment.')
+            const had = carryOns.list().find((w) => w.chatId === chatId)
+            const others = had?.on.kind === 'chats' ? had.on.chats.filter((c) => c.id !== started.chatId).length : 0
+            carryOns.ask(chatId, { kind: 'chat', ...started }, then)
+            void carryOns.lookAtChats().catch(() => {})
+            return { others, ...(had && had.on.kind !== 'chats' && { replaced: carryOnWords(had) }) }
+          },
+          waitingOnChats: (chatId) => {
+            const wait = carryOns?.list().find((w) => w.chatId === chatId)
+            return wait?.on.kind === 'chats' ? wait.on.chats.map((c) => quotedTitle(c.title)) : []
+          },
+          chatState: async (chatId) => {
+            const status = chats.status(chatId)
+            const wait = chatWait(chatId, merges.list(), carryOns?.list())
+            if (needsYou(status) || wait?.needsYou) return 'needs-you'
+            // A reply running says so, though the chat has a wait too (one it just asked for).
+            if (isBusy(status) && !waitsInBackground(status)) return 'replying'
+            if (waitsInBackground(status) || wait) return 'waiting'
+            if (status?.type === 'error') return 'failed'
+            const last = (await store.listMessages(chatId)).findLast((m) => m.role === 'assistant')
+            return last?.status === 'error' ? 'failed' : undefined
+          },
           readPullRequest: async (folder, pr, diff) => {
             const gh = await ghPath()
             if (!gh) throw new Error('GitHub’s gh isn’t installed, so pockagent can’t read the pull request.')
@@ -925,6 +955,21 @@ async function start(): Promise<void> {
           }, CARRY_ON_FREE_MS)
           freeTimers.add(timer)
         }
+      const key = (carryOns?.list() ?? [])
+        .flatMap((w) =>
+          w.on.kind !== 'chats'
+            ? []
+            : // Not the waiting chat's own: one settled while it replied goes by `free`, after the
+              // moment a message you queued needs to go first.
+              w.on.chats
+                .filter((c) => c.state !== 'ended')
+                .map((c) => `${c.id}:${needsYou(statuses[c.id]) ? 'you' : isBusy(statuses[c.id])}`),
+        )
+        .join(' ')
+      if (key !== chatsWaitKey) {
+        chatsWaitKey = key
+        void carryOns?.lookAtChats().catch(() => {})
+      }
     },
     // How many background tasks are running, beside the menu bar icon (9.14).
     onTasksChanged: () => {
@@ -1150,7 +1195,36 @@ async function start(): Promise<void> {
       const chat = await store.getChat(chatId)
       return !!chat && chat.deletedAt === null && !chat.archivedAt
     },
-    send: (chatId, text) => chats.send(chatId, text, [], { by: 'pockagent', woke: true }),
+    send: (chatId, text, files = []) => chats.send(chatId, text, files, { by: 'pockagent', woke: true }),
+    // A chat a wait is on (start_chat's tellMeWhenDone): busy wins over marked done, so one marked
+    // done mid-reply ends with that reply.
+    look: async (chatId) => {
+      const chat = await store.getChat(chatId)
+      if (!chat || chat.deletedAt !== null) return { state: 'deleted' }
+      const { title } = chat
+      const done = !!chat.archivedAt
+      if (chats.busy(chatId)) return { state: needsYou(chats.status(chatId)) ? 'needs-you' : 'busy', title, done }
+      if (carryOns?.list().some((w) => w.chatId === chatId)) return { state: 'waits', title, done }
+      const last = (await store.listMessages(chatId)).at(-1)
+      return {
+        state: 'idle',
+        title,
+        done,
+        reply: last?.role === 'assistant' ? { id: last.id, status: last.status } : null,
+      }
+    },
+    lastReply: async (chatId, messageId) => {
+      const messages = await store.listMessages(chatId)
+      const reply =
+        (messageId && messages.find((m) => m.id === messageId)) || messages.findLast((m) => m.role === 'assistant')
+      if (!reply) return null
+      // Outside text read by then, in this reply or an earlier one, as the runner counts it.
+      const chat = await store.getChat(chatId)
+      const foreign = !!chat?.worktree && chat.worktree !== 'new' && !!chat.worktree.foreign
+      const upTo = messages.slice(0, messages.indexOf(reply) + 1)
+      const outside = readOutsideBy(upTo, (name) => tools.list().find((t) => t.name === name), foreign)
+      return { text: messageText(reply), status: reply.status, error: reply.error, outside }
+    },
     failed: (chatId, message) =>
       emit({ type: 'toast', kind: 'error', message: `Couldn’t carry on by itself: ${message}`, chatId }),
   })
@@ -1674,6 +1748,7 @@ async function start(): Promise<void> {
     clearInterval(prTimer)
     clearInterval(mergeTimer)
     clearInterval(carryOnTimer)
+    carryOnWatch.stop()
     snoozeWatch.stop()
     for (const timer of freeTimers) clearTimeout(timer)
     tidy.stop()

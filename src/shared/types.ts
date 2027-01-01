@@ -408,12 +408,25 @@ export type AttachmentKind =
 
 /**
  * Another chat linked into a message (8.4): which one, its title then, and whether its summary or
- * its full text goes. The text itself is the attachment's data.
+ * its full text goes, or its last message: a chat this one started and waited on, passed on by
+ * pockagent when it ended (core/chats/carry-on.ts). The text itself is the attachment's data.
  */
 export interface ChatLink {
   chatId: string
   title: string
-  form: 'summary' | 'full'
+  form: 'summary' | 'full' | 'reply'
+  /**
+   * A last message passed on whose reply brought outside text in (a page, a search, an MCP server's
+   * answer): the reply it wakes counts as having read it, so tools that ask after outside text ask.
+   */
+  outside?: true
+}
+
+/** How a linked chat goes, in a few words: "full text". */
+export const CHAT_FORM_WORDS: Record<ChatLink['form'], string> = {
+  summary: 'summary',
+  full: 'full text',
+  reply: 'last message',
 }
 
 /** A page from a link (shared/pages.ts): where it was, its title, and how much text it had. */

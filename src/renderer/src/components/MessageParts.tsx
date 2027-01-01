@@ -959,6 +959,8 @@ function ChatActionChip({ action }: { action: ChatAction }) {
     reportErrors(
       (async () => {
         if (action.action === 'started') {
+          // Not waited on any more first, so deleting it doesn't wake this chat with the news.
+          await api.carryOns.forget(action.chatId)
           await api.messages.stop(action.chatId)
           await api.chats.delete(action.chatId)
         } else if (action.action === 'done') await api.chats.unarchive(action.chatId)

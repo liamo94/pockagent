@@ -42,6 +42,7 @@ function setup(
   diff: string | null = 'diff --git a/x b/x\n+new line',
   git = true,
   askBeforeOtherModel = false,
+  extra: Partial<ChatToolDeps> = {},
 ) {
   const chats = new Map<string, Chat>([
     [here.id, here],
@@ -93,6 +94,7 @@ function setup(
         : pr === 12
           ? [mergeRequest({ pr: 11, status: 'cancelled' }), mergeRequest({ pr: 12, status: 'cancelled' })]
           : [mergeRequest({ pr: pr ?? 7, status: 'cancelled' })],
+    ...extra,
   }
   const tools = Object.fromEntries(chatTools(here, deps).map((t) => [t.name, t]))
   const run = (name: string, input: unknown) => tools[name]!.execute(input, { signal: new AbortController().signal })
@@ -616,5 +618,104 @@ describe('carry_on_when_done', () => {
     expect(describeChatTool('carry_on_when_done', { pr: 7 })).toBe('Carry on when #7’s checks finish')
     expect(describeChatTool('carry_on_when_done', { minutes: 10 })).toBe('Carry on in 10 min')
     expect(describeChatTool('carry_on_when_done', { cancel: true })).toBe('Stop waiting')
+  })
+})
+
+describe('waiting on a chat it started (Agents that hand off work)', () => {
+  const withTelling = (here: Chat = tripChat, had: { replaced?: string; others: number } = { others: 0 }) => {
+    const waits: { chatId: string; started: { chatId: string; title: string; model?: string }; then: string }[] = []
+    const found = setup(here, null, true, false, {
+      waitForChat: (chatId, started, then) => {
+        waits.push({ chatId, started, then })
+        return had
+      },
+    })
+    return { ...found, waits }
+  }
+
+  it('starts a chat and has pockagent tell this one when it’s done', async () => {
+    const { run, waits, tools } = withTelling()
+    const schema = jsonSchemaOf(tools.start_chat!) as { properties: object }
+    expect(Object.keys(schema.properties)).toEqual(expect.arrayContaining(['tellMeWhenDone', 'then']))
+    expect(tools.start_chat!.description).toMatch(/tellMeWhenDone/)
+    const action = (await run('start_chat', {
+      message: 'Review the login change.',
+      title: 'Review login',
+      model: 'Codex',
+      tellMeWhenDone: true,
+      then: 'fix what it finds.',
+    })) as { note?: string }
+    expect(waits).toEqual([
+      {
+        chatId: 'here',
+        started: { chatId: 'new', title: 'Review login', model: 'GPT-5.5' },
+        then: 'fix what it finds.',
+      },
+    ])
+    expect(action.note).toBe(
+      'pockagent will send you its last message once its reply ends, which starts a new turn here. Tell the user, then end your reply now without checking on it.',
+    )
+    // Without asking, it's started as ever, and nothing waits.
+    await run('start_chat', { message: 'Another.' })
+    expect(waits).toHaveLength(1)
+  })
+
+  it('says it joins the others it waits on, or what wait it replaced', async () => {
+    const joined = withTelling(tripChat, { others: 2 })
+    const note = ((await joined.run('start_chat', { message: 'x', tellMeWhenDone: true })) as { note: string }).note
+    expect(note).toMatch(/once its reply ends, when the 2 other chats you’re waiting on have ended too,/)
+    const replaced = withTelling(tripChat, { replaced: '#7’s checks', others: 0 })
+    const said = ((await replaced.run('start_chat', { message: 'x', tellMeWhenDone: true })) as { note: string }).note
+    expect(said).toMatch(/That replaces the wait on #7’s checks this chat had\./)
+  })
+
+  it('says it reports back on its row', () => {
+    expect(describeChatTool('start_chat', { title: 'Review', model: 'Codex', tellMeWhenDone: true })).toBe(
+      'Start a chat: “Review” (in Codex, reporting back)',
+    )
+  })
+
+  it('isn’t offered in a temporary chat, nor without the watcher', () => {
+    const temporary = withTelling(chat({ id: 'here', temporary: true }))
+    const fields = (tool: Parameters<typeof jsonSchemaOf>[0]) =>
+      Object.keys((jsonSchemaOf(tool) as { properties: object }).properties)
+    expect(fields(temporary.tools.start_chat!)).not.toContain('tellMeWhenDone')
+    expect(fields(setup().tools.start_chat!)).not.toContain('tellMeWhenDone')
+    expect(setup().tools.start_chat!.description).not.toMatch(/tellMeWhenDone/)
+  })
+
+  it('won’t let carry_on_when_done drop the chats it waits on', async () => {
+    const { run } = setup(tripChat, null, true, false, {
+      carryOnWhenDone: async () => 'in 5 minutes',
+      cancelCarryOn: () => true,
+      waitingOnChats: () => ['“Review login”'],
+    })
+    await expect(run('carry_on_when_done', { minutes: 5 })).rejects.toThrow(
+      /This chat is waiting on “Review login”, which it started/,
+    )
+    expect(await run('carry_on_when_done', { cancel: true })).toMatch(/^Stopped/)
+  })
+
+  it('says what each chat is doing, and which this one started, in find_chats and read_chat', async () => {
+    const { run, chats } = setup(tripChat, null, true, false, {
+      chatState: async (id) => (id === 'lisbon' ? 'needs-you' : id === 'kid' ? 'replying' : undefined),
+    })
+    chats.set(
+      'kid',
+      chat({ id: 'kid', title: 'Review login', startedFrom: 'here', lastActiveAt: Date.UTC(2026, 11, 22) }),
+    )
+    const latest = (await run('find_chats', { query: '' })) as { id: string; state?: string; startedHere?: true }[]
+    expect(latest.map(({ id, state, startedHere }) => ({ id, state, startedHere }))).toEqual([
+      { id: 'kid', state: 'replying', startedHere: true },
+      { id: 'lisbon', state: 'needs-you', startedHere: undefined },
+    ])
+    const found = (await run('find_chats', { query: 'tram' })) as { state?: string }[]
+    expect(found[0]!.state).toBe('needs-you')
+    expect(await run('read_chat', { chatId: 'lisbon' })).toBe(
+      'It needs the user: something in it waits for their answer.\n\n“Lisbon in spring”, summarised:\n\nSummary of lisbon.',
+    )
+    expect(await run('read_chat', { chatId: 'here' })).toMatch(
+      /^Chats it started: “Review login” \(ID kid, replying\)\.\n\n“Trip planning”, summarised:/,
+    )
   })
 })
